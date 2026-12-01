@@ -93,6 +93,9 @@ está em uso: não tocar no bundle nem nos arquivos dele.
 
 ## Regras gerais
 
+- **Branch fecha com o merge.** No GitHub só fica a `main`: mergeado o PR,
+  apague a branch dele no remoto e a local (e a worktree, se houver). As
+  `ci/<nome>` de validar o pipeline também saem quando o CI responder.
 - **Comentário só de porquê** — decisão contraintuitiva, armadilha de
   plataforma. Nada de narrar código ou numerar etapas.
 - **Onde se clica, o ponteiro diz** — mão em tudo que responde a clique; seta só
