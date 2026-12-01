@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -15,6 +17,7 @@ import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
 import '../../domain/entities/usage_view.dart';
 import '../cubit/usage_cubit.dart';
+import 'rolling_text.dart';
 import 'usage_panel.dart';
 
 /// O consumo no canto (U1): numa peça de vidro, o cronômetro da bancada
@@ -132,17 +135,7 @@ class _UsageChipState extends State<UsageChip> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       if (clock != null) ...[
-                        _Phase(
-                          icon: EgIcons.hammer,
-                          tint: c.running,
-                          seconds: clock.running,
-                        ),
-                        const SizedBox(width: 10),
-                        _Phase(
-                          icon: EgIcons.hand,
-                          tint: c.attention,
-                          seconds: clock.waiting,
-                        ),
+                        _LiveClock(clock),
                         const SizedBox(width: 10),
                         SizedBox(
                           width: 1,
@@ -151,10 +144,9 @@ class _UsageChipState extends State<UsageChip> {
                         ),
                         const SizedBox(width: 10),
                       ],
-                      Text(
+                      RollingText(
                         view.pill.text,
                         key: const ValueKey('usage-pill-text'),
-                        maxLines: 1,
                         style: EgeonType.monoMeta.copyWith(
                           color: c.textPrimary,
                           decoration: TextDecoration.none,
@@ -178,8 +170,94 @@ class _UsageChipState extends State<UsageChip> {
   );
 }
 
-/// Um tempo do chip: ícone na cor da fase e o `mm:ss` em mono. Só há dois
-/// (trabalhando e parado); o erro aparece no painel, não aqui.
+/// Os dois tempos do chip, contando sozinhos. O core manda o total só quando
+/// a fase muda, dizendo quais estão correndo ([WorkbenchClock.ticking]); daí
+/// em diante a conta do segundo a segundo é daqui, até o próximo total.
+class _LiveClock extends StatefulWidget {
+  const _LiveClock(this.clock);
+
+  final WorkbenchClock clock;
+
+  @override
+  State<_LiveClock> createState() => _LiveClockState();
+}
+
+class _LiveClockState extends State<_LiveClock> {
+  // Somado pelos tiques, e não por um Stopwatch: é o tempo que os timers
+  // marcam, e o teste avança o mesmo relógio.
+  var _extra = Duration.zero;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _arm();
+  }
+
+  @override
+  void didUpdateWidget(_LiveClock old) {
+    super.didUpdateWidget(old);
+    // O `==` do relógio arredonda ao segundo: aqui vale qualquer entrega nova.
+    if (!identical(old.clock, widget.clock)) {
+      _extra = Duration.zero;
+      _arm();
+    }
+  }
+
+  /// Agenda a virada do próximo segundo inteiro da fase que corre: com o
+  /// total em 10,6 s, o primeiro tique vem em 0,4 s, e não em 1 s.
+  void _arm() {
+    _timer?.cancel();
+    _timer = null;
+    final ticking = widget.clock.ticking;
+    if (ticking.isEmpty) return;
+    final ms = (_now(ticking.first) * 1000).round();
+    final step = Duration(milliseconds: 1000 - ms % 1000);
+    _timer = Timer(step, () {
+      if (!mounted) return;
+      setState(() => _extra += step);
+      _arm();
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  double _now(ClockPhase phase) {
+    final base = widget.clock.of(phase);
+    return widget.clock.ticking.contains(phase)
+        ? base + _extra.inMilliseconds / 1000
+        : base;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.eg;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _Phase(
+          icon: EgIcons.hammer,
+          tint: c.running,
+          seconds: _now(ClockPhase.running),
+        ),
+        const SizedBox(width: 10),
+        _Phase(
+          icon: EgIcons.hand,
+          tint: c.attention,
+          seconds: _now(ClockPhase.waiting),
+        ),
+      ],
+    );
+  }
+}
+
+/// Um tempo do chip: ícone na cor da fase e o `mm:ss` em mono, com os
+/// dígitos rolando. Só há dois (trabalhando e parado); o erro aparece no
+/// painel, não aqui.
 class _Phase extends StatelessWidget {
   const _Phase({required this.icon, required this.tint, required this.seconds});
 
@@ -193,7 +271,7 @@ class _Phase extends StatelessWidget {
     children: [
       EgIcon(icon, size: 13, color: tint),
       const SizedBox(width: 4),
-      Text(
+      RollingText(
         eg.WorkbenchClock.format(Duration(seconds: seconds.floor())),
         style: EgeonType.monoMeta.copyWith(
           color: context.eg.textPrimary,

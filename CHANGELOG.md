@@ -11,6 +11,7 @@ citados entre parênteses.
 
 ### Corrigido
 
+- O cronômetro do chip de consumo conta segundo a segundo enquanto a bancada trabalha ou espera você, em vez de só mudar quando tudo para; os dígitos do tempo e do custo rolam ao mudar.
 - As versões de teste (alpha, beta) voltam a se atualizar pelo app: procuravam só a versão estável mais recente, que para o GitHub ainda era a 1.8.0, e diziam estar em dia (decisão 58).
 
 ## [2.0.0-alpha.3] - 2026-12-01
