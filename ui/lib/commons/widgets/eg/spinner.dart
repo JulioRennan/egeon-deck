@@ -23,7 +23,7 @@ class Spinner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = this.color ?? context.eg.running;
-    // No relógio comum das animações: dez quadros por segundo, não um por
+    // No relógio comum das animações: 30 quadros por segundo, não um por
     // vsync (o porquê está no MotionClock).
     final period = Duration(
       milliseconds: MediaQuery.disableAnimationsOf(context) ? 1800 : 900,

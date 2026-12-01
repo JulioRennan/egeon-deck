@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Compila e empacota o app novo — o make.sh do Swift adaptado ao Flutter.
 #
-#   ui/scripts/make.sh [debug|release] [stable|dev]
+#   ui/scripts/make.sh [debug|profile|release] [stable|dev]
 #
 # Dois flavors, dois apps lado a lado. O estável é o que segura os seus
 # agentes; o dev é o que se derruba e reconstrói. Sem essa separação, todo
@@ -25,8 +25,9 @@ FLAVOR="${2:-stable}"
 
 case "$CONFIG" in
   debug) PRODUCTS=Debug ;;
+  profile) PRODUCTS=Profile ;;
   release) PRODUCTS=Release ;;
-  *) echo "config desconhecida: $CONFIG (use debug ou release)"; exit 1 ;;
+  *) echo "config desconhecida: $CONFIG (use debug, profile ou release)"; exit 1 ;;
 esac
 
 case "$FLAVOR" in

@@ -4,19 +4,19 @@ import 'package:flutter/animation.dart';
 import 'package:flutter/foundation.dart';
 
 /// O relógio das animações que não param (spinner, pulso): um só para o app,
-/// batendo [step] — dez quadros por segundo, como o spinner de texto do Swift
-/// — e só enquanto alguém o ouve.
+/// batendo [step] — 30 quadros por segundo — e só enquanto alguém o ouve.
 ///
 /// Um `AnimationController` por spinner pedia um quadro novo a cada vsync, de
 /// 60 a 120 por segundo, para sempre: medido, um ponto pulsando levava a UI de
 /// 4% para 21% de CPU, e no Linux a GPU a 99%. Batendo junto, dez spinners
-/// pedem dez quadros por segundo, não dez vezes mais.
+/// pedem 30 quadros por segundo, não dez vezes mais. A 10 por segundo o
+/// spinner pulava 40° por quadro e parecia travado.
 class MotionClock extends ChangeNotifier {
   MotionClock._();
 
   static final instance = MotionClock._();
 
-  static const step = Duration(milliseconds: 100);
+  static const step = Duration(microseconds: 33333);
 
   Timer? _timer;
   var _elapsed = Duration.zero;
@@ -37,8 +37,10 @@ class MotionClock extends ChangeNotifier {
   @override
   void addListener(VoidCallback listener) {
     super.addListener(listener);
-    _timer ??= Timer.periodic(step, (_) {
-      _elapsed += step;
+    // Pelo `tick`, que conta também as batidas perdidas: com a UI ocupada o
+    // timer atrasa, e somando um passo por batida o spinner desacelerava.
+    _timer ??= Timer.periodic(step, (timer) {
+      _elapsed = step * timer.tick;
       notifyListeners();
     });
   }

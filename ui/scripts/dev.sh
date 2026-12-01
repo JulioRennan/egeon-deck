@@ -2,7 +2,7 @@
 # Recompila, encerra e sobe de novo — o flavor DEV por padrão, como o dev.sh do
 # Swift.
 #
-#   ui/scripts/dev.sh [debug|release] [dev|stable]
+#   ui/scripts/dev.sh [debug|profile|release] [dev|stable]
 #
 # DART_DEFINES vai para o `flutter build` (flags de teste, como
 # DART_DEFINES=--dart-define=EGEON_WEB_LIVE_ZOOM=true).

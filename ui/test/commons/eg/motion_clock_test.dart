@@ -8,15 +8,18 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   testWidgets(
-    'o relógio bate a cada 100 ms só enquanto alguém ouve, e zera ao parar',
+    'o relógio bate 30 vezes por segundo só enquanto alguém ouve, e zera ao parar',
     (tester) async {
       final clock = MotionClock.instance;
       var beats = 0;
       void listener() => beats++;
       clock.addListener(listener);
-      await tester.pump(const Duration(milliseconds: 350));
-      expect(beats, 3, reason: 'dez batidas por segundo, não uma por vsync');
-      expect(clock.phase(const Duration(milliseconds: 900)), 300 / 900);
+      await tester.pump(const Duration(milliseconds: 110));
+      expect(beats, 3, reason: '30 batidas por segundo, não uma por vsync');
+      expect(
+        clock.phase(const Duration(milliseconds: 900)),
+        closeTo(100 / 900, 0.001),
+      );
       clock.removeListener(listener);
       expect(clock.phase(const Duration(milliseconds: 900)), 0);
       await tester.pump(const Duration(milliseconds: 500));
