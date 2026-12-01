@@ -1,3 +1,4 @@
+import 'package:egeon_deck/commons/widgets/eg/orbit_ring.dart';
 import 'package:egeon_deck/commons/widgets/eg/eg_icon.dart';
 import 'package:egeon_deck/commons/widgets/eg/status_dot.dart';
 import 'package:egeon_deck/commons/widgets/workspace_mark.dart';
@@ -265,6 +266,48 @@ void main() {
   );
 
   testEg(
+    'bancada: borda laranja quando pede você, verde quando terminou; a selecionada não leva',
+    (tester) async {
+      injectFakes();
+      Color? border(ActivitySummary activity, {bool selected = false}) {
+        return tester
+            .widgetList<OrbitRing>(find.byType(OrbitRing))
+            .map((r) => r.color)
+            .nonNulls
+            .firstOrNull;
+      }
+
+      Future<void> show(ActivitySummary activity, {bool selected = false}) =>
+          tester.pumpWidget(
+            _host(
+              SidebarItem.bench(
+                bench: bench('a', activity: activity, selected: selected),
+                onPressed: () {},
+                onMenu: (_) {},
+              ),
+            ),
+          );
+      final c = EgeonColors.dark;
+      await show(const ActivitySummary(attention: 1, done: 1));
+      expect(
+        border(ActivitySummary.none),
+        c.attention,
+        reason: 'laranja vence verde',
+      );
+      await show(const ActivitySummary(done: 1));
+      expect(border(ActivitySummary.none), c.success);
+      await show(const ActivitySummary(working: 1));
+      expect(border(ActivitySummary.none), isNull);
+      await show(const ActivitySummary(done: 1), selected: true);
+      expect(
+        border(ActivitySummary.none),
+        isNull,
+        reason: 'o foco vence o aviso',
+      );
+    },
+  );
+
+  testEg(
     'bancada: o traço fica 11 à esquerda do cartão, curto e inteiro no hover',
     (tester) async {
       injectFakes();
@@ -333,7 +376,38 @@ void main() {
       // Vários estados: o preço continua abaixo de todos.
       await check(
         const ActivitySummary(attention: 2, working: 2, done: 1),
-        find.byKey(const ValueKey('state-work')),
+        find.byKey(const ValueKey('state-working')),
+      );
+    },
+  );
+
+  testEg(
+    'bancada: quem espera um vizinho aparece com a ampulheta, à parte do trabalho',
+    (tester) async {
+      injectFakes(usage: FakeUsageRepository(const UsageView()));
+      await tester.pumpWidget(
+        _host(
+          SidebarItem.bench(
+            bench: bench(
+              'a',
+              activity: const ActivitySummary(working: 1, background: 2),
+            ),
+            onPressed: () {},
+            onMenu: (_) {},
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.text('1 em trabalho'), findsOneWidget);
+      expect(find.text('2 em segundo plano'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('state-background')),
+          matching: find.byWidgetPredicate(
+            (w) => w is EgIcon && w.icon == EgIcons.hourglass,
+          ),
+        ),
+        findsOneWidget,
       );
     },
   );

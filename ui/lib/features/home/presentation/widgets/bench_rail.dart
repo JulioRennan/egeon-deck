@@ -10,6 +10,8 @@ import '../../../../commons/widgets/eg/pressable.dart';
 import '../../../../commons/widgets/eg/spinner.dart';
 import '../../../../commons/widgets/eg/tool_button.dart';
 import '../../../../commons/widgets/eg/tooltip.dart';
+import '../../../../commons/widgets/eg/orbit_ring.dart';
+import '../../../../core/domain/entities/activity_summary.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
@@ -286,11 +288,9 @@ class _RailListState extends State<_RailList> {
   }
 }
 
-/// O que a tecla da bancada mostra no canto.
-enum RailBadge { none, attention, done, working }
-
-/// Uma bancada no trilho. O estado que aparece é um só: pedido esperando você
-/// primeiro, depois "terminou" e por fim o trabalho.
+/// Uma bancada no trilho. O canto mostra o primeiro dos estados que a barra
+/// aberta escreve (pedido, terminou, trabalho, segundo plano), e a dica os
+/// traz todos, com o mesmo texto.
 class RailBench extends StatelessWidget {
   const RailBench({
     required this.tab,
@@ -305,28 +305,26 @@ class RailBench extends StatelessWidget {
   /// Ligado, o botão direito abre o menu "Fechar bancada".
   final VoidCallback? onClose;
 
-  RailBadge get badge {
-    final s = tab.summary;
-    if (s.attention > 0) return RailBadge.attention;
-    if (s.done > 0) return RailBadge.done;
-    if (s.isWorking) return RailBadge.working;
-    return RailBadge.none;
-  }
+  /// O estado do canto; nulo é bancada parada.
+  BenchState? get badge => tab.summary.states.firstOrNull;
 
-  /// "2 esperando você", "terminou", "1 em trabalho" ou "parada".
-  String get status => switch (badge) {
-    RailBadge.attention => '${tab.summary.attention} esperando você',
-    RailBadge.done => 'terminou',
-    RailBadge.working =>
-      '${tab.summary.working + tab.summary.starting} em trabalho',
-    RailBadge.none => 'parada',
-  };
+  /// "2 esperando você · 1 em trabalho", ou "parada".
+  String get status {
+    final s = tab.summary;
+    final states = s.states;
+    return states.isEmpty ? 'parada' : states.map(s.label).join(' · ');
+  }
 
   @override
   Widget build(BuildContext context) {
     final c = context.eg;
     final color = BenchIdentity.of(tab.color).color(c);
     final label = '${tab.name} · $status';
+    final ring = switch (tab.summary.ring) {
+      BenchState.attention => c.attention,
+      BenchState.done => c.success,
+      _ => null,
+    };
     return Tooltip(
       message: label,
       child: Pressable(
@@ -357,28 +355,34 @@ class RailBench extends StatelessWidget {
         builder: (context, s) => Stack(
           clipBehavior: Clip.none,
           children: [
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: tab.isActive
-                    ? color.withValues(alpha: 0.14)
-                    : (s.hovered ? c.steel : EgeonColors.overlay4),
-                borderRadius: BorderRadius.circular(EgeonRadius.md),
-                border: s.focused
-                    ? Border.all(color: c.accent, width: EgeonBorder.focus)
-                    : null,
-              ),
-              child: SizedBox(
-                width: EgeonSize.controlMd,
-                height: EgeonSize.controlMd,
-                child: Center(
-                  child: Text(
-                    BenchRail.initials(tab.name),
-                    style: EgeonType.caption.copyWith(
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 0,
-                      height: 1,
-                      color: color,
-                      decoration: TextDecoration.none,
+            OrbitRing(
+              // O aro do foco do teclado vence o aviso, como antes.
+              color: s.focused ? null : ring,
+              radius: EgeonRadius.md,
+              width: EgeonBorder.focus,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: tab.isActive
+                      ? color.withValues(alpha: 0.14)
+                      : (s.hovered ? c.steel : EgeonColors.overlay4),
+                  borderRadius: BorderRadius.circular(EgeonRadius.md),
+                  border: s.focused
+                      ? Border.all(color: c.accent, width: EgeonBorder.focus)
+                      : null,
+                ),
+                child: SizedBox(
+                  width: EgeonSize.controlMd,
+                  height: EgeonSize.controlMd,
+                  child: Center(
+                    child: Text(
+                      BenchRail.initials(tab.name),
+                      style: EgeonType.caption.copyWith(
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0,
+                        height: 1,
+                        color: color,
+                        decoration: TextDecoration.none,
+                      ),
                     ),
                   ),
                 ),
@@ -397,7 +401,7 @@ class RailBench extends StatelessWidget {
                   ),
                 ),
               ),
-            if (badge != RailBadge.none)
+            if (badge case final badge?)
               Positioned(right: -2, top: -2, child: _BadgeDot(badge)),
           ],
         ),
@@ -453,7 +457,7 @@ class _NeedsCount extends StatelessWidget {
 class _BadgeDot extends StatelessWidget {
   const _BadgeDot(this.badge);
 
-  final RailBadge badge;
+  final BenchState badge;
 
   @override
   Widget build(BuildContext context) {
@@ -467,28 +471,29 @@ class _BadgeDot extends StatelessWidget {
       ),
       child: const SizedBox(width: 8, height: 8),
     );
+    Widget onPill(Widget child) => DecoratedBox(
+      decoration: BoxDecoration(color: c.graphite, shape: BoxShape.circle),
+      child: Padding(padding: const EdgeInsets.all(1), child: child),
+    );
     return switch (badge) {
-      RailBadge.attention => AttentionRing(
+      BenchState.attention => AttentionRing(
         round: true,
         ring: false,
         child: dot(c.attention),
       ),
       // O "terminou" pulsa como o `.pulse-g` da v3: o mesmo halo do "precisa
       // de você", em verde.
-      RailBadge.done => AttentionRing(
+      BenchState.done => AttentionRing(
         round: true,
         ring: false,
         color: c.success,
         child: dot(c.success),
       ),
-      RailBadge.working => DecoratedBox(
-        decoration: BoxDecoration(color: c.graphite, shape: BoxShape.circle),
-        child: const Padding(
-          padding: EdgeInsets.all(1),
-          child: Spinner(size: 10),
-        ),
+      BenchState.preparing ||
+      BenchState.working => onPill(const Spinner(size: 10)),
+      BenchState.background => onPill(
+        EgIcon(EgIcons.hourglass, size: 10, color: c.waiting),
       ),
-      RailBadge.none => const SizedBox.shrink(),
     };
   }
 }

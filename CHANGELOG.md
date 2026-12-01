@@ -15,6 +15,7 @@ citados entre parênteses.
 
 ### Alterado
 
+- A notificação do sistema sai também com o app na frente quando o agente é de outra bancada, fora da tela; na bancada à vista fica só a borda (decisão 56).
 - No Windows e no Linux os atalhos do app passam a ser Ctrl+Shift (Ctrl+Shift+P abre Processos, Ctrl+Shift+W fecha a aba, Ctrl+Shift+1…9, Ctrl+Tab e Ctrl+PgUp/PgDn vão às abas…) no lugar do ⌘, que lá é a tecla Win/Super; no terminal, Ctrl+Shift+C copia, Ctrl+Shift+V cola e Ctrl+C continua interrompendo. Sem barra de menus, o menu ☰ no cabeçalho da barra lateral reúne os itens do menu do app; o macOS não muda (decisão 55).
 - No Windows e no Linux o Ctrl faz o papel do ⌘ nos gestos: Ctrl-clique abre o link (no terminal e no subtítulo do card), Ctrl+roda dá zoom no canvas e Ctrl+V cola na fila (decisão 55).
 - No Linux, terminais e agentes sobem no seu shell (bash, zsh ou fish), com a sua configuração (`~/.bashrc`, `~/.profile`): o PATH, o nvm e o `claude` instalado pelo npm valem dentro do Egeon, e o zsh deixa de ser exigido (decisão 53).
@@ -23,6 +24,8 @@ citados entre parênteses.
 
 - O pacote .deb abre a janela num Ubuntu mínimo: declara as bibliotecas gráficas (libEGL, GLES) que o app usa.
 - A notificação do sistema volta a sair quando um agente termina ou precisa de você com o app em segundo plano: o app avisava sempre que estava na frente, e no macOS o pedido de permissão era recusado sem chegar a você (decisão 33).
+- A barra lateral recolhida mostra o mesmo estado da aberta, e volta a ampulheta de quem está em segundo plano esperando um vizinho: antes a aberta contava esses como "em trabalho" e o trilho não mostrava nada (decisão 56).
+- A bancada que parou volta a ganhar borda na barra lateral, como no Swift: laranja quando precisa de você, verde quando terminou, na linha da barra aberta e na pastilha do trilho (decisão 56).
 
 ## [2.0.0-alpha.1] - 2026-11-25
 

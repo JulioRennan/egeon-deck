@@ -1386,7 +1386,7 @@ impl crate::features::dispatch::coordination::World for World {
     fn workbench(&self, name: &str) -> Option<WorkbenchConfig> {
         MaestroWiring::bench(self, name)
     }
-    fn app_active(&self) -> bool {
+    fn in_view(&self, _: &str) -> bool {
         false
     }
     fn notifier_authorized(&self) -> bool {
