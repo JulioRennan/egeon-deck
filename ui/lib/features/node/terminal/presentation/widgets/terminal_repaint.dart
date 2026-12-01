@@ -14,17 +14,29 @@ class TerminalRepaint extends ChangeNotifier {
   /// que o agente está escrevendo.
   static const slowStep = Duration(milliseconds: 250);
 
+  // Um relógio para todos os terminais lentos: cada um com o seu, fora de
+  // fase, 20 terminais pediam quadro a toda hora (medido: ~40 por segundo).
+  static final _due = <TerminalRepaint>{};
+  static Timer? _clock;
+
+  static void _tick() {
+    _clock = null;
+    final due = [..._due];
+    _due.clear();
+    for (final repaint in due) {
+      repaint._flush();
+    }
+  }
+
   BodyPace _pace;
   var _stale = false;
-  Timer? _timer;
 
   BodyPace get pace => _pace;
 
   set pace(BodyPace value) {
     if (value == _pace) return;
     _pace = value;
-    _timer?.cancel();
-    _timer = null;
+    _leaveClock();
     // Voltou à vista (ou ao zoom legível) com mudança guardada: mostra já.
     if (value != BodyPace.frozen) _flush();
   }
@@ -36,22 +48,30 @@ class TerminalRepaint extends ChangeNotifier {
       case BodyPace.live:
         _flush();
       case BodyPace.slow:
-        _timer ??= Timer(slowStep, _flush);
+        _due.add(this);
+        _clock ??= Timer(slowStep, _tick);
       case BodyPace.frozen:
         break;
     }
   }
 
   void _flush() {
-    _timer = null;
     if (!_stale) return;
     _stale = false;
     notifyListeners();
   }
 
+  void _leaveClock() {
+    _due.remove(this);
+    if (_due.isEmpty) {
+      _clock?.cancel();
+      _clock = null;
+    }
+  }
+
   @override
   void dispose() {
-    _timer?.cancel();
+    _leaveClock();
     super.dispose();
   }
 }
