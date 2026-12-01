@@ -260,6 +260,9 @@ void main() {
       participants: [frontInfo, backInfo, shellInfo],
       queues: [_fila],
     );
+    // O estado novo chega pelo stream e só monta a linha no quadro seguinte;
+    // antes o spinner de 60 quadros por segundo dava esse quadro de graça.
+    await tester.pump();
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('participant-sh1')));
     await tester.pump();

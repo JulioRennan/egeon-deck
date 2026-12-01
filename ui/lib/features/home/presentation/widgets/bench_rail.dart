@@ -5,11 +5,13 @@ import '../../../../commons/utils/bench_identity.dart';
 import '../../../../commons/widgets/eg/attention_ring.dart';
 import '../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../commons/widgets/eg/glass_surface.dart';
+import '../../../../commons/widgets/eg/hourglass.dart';
 import '../../../../commons/widgets/eg/menu.dart';
 import '../../../../commons/widgets/eg/pressable.dart';
 import '../../../../commons/widgets/eg/spinner.dart';
 import '../../../../commons/widgets/eg/tool_button.dart';
 import '../../../../commons/widgets/eg/tooltip.dart';
+import '../../../../core/domain/entities/activity_summary.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
@@ -31,7 +33,6 @@ class BenchRail extends StatelessWidget {
     required this.onToggleDrawer,
     this.onClose,
     this.onReorder,
-    this.drawerGroup,
     this.drawerHover,
     super.key,
   });
@@ -47,9 +48,6 @@ class BenchRail extends StatelessWidget {
 
   /// Soltar uma tecla noutro lugar: a nova ordem, só com os ids.
   final ValueChanged<List<String>>? onReorder;
-
-  /// O grupo da gaveta: clicar na tecla dela não conta como clique fora.
-  final Object? drawerGroup;
 
   /// Passar o mouse no botão da gaveta a abre.
   final DrawerHover? drawerHover;
@@ -101,32 +99,29 @@ class BenchRail extends StatelessWidget {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        TapRegion(
-                          groupId: drawerGroup,
-                          child: Stack(
-                            clipBehavior: Clip.none,
-                            children: [
-                              ToolButton(
-                                icon: EgIcons.sidebar,
-                                tooltip: 'Todas as bancadas',
-                                shortcut: appShortcutLabel('/'),
-                                selected: drawerOpen,
-                                onPressed: onToggleDrawer,
-                              ),
-                              if (_attention > 0)
-                                Positioned(
-                                  right: 1,
-                                  top: 1,
-                                  child: IgnorePointer(
-                                    child: AttentionRing(
-                                      round: true,
-                                      ring: false,
-                                      child: _NeedsCount(_attention),
-                                    ),
+                        Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            ToolButton(
+                              icon: EgIcons.sidebar,
+                              tooltip: 'Todas as bancadas',
+                              shortcut: appShortcutLabel('/'),
+                              selected: drawerOpen,
+                              onPressed: onToggleDrawer,
+                            ),
+                            if (_attention > 0)
+                              Positioned(
+                                right: 1,
+                                top: 1,
+                                child: IgnorePointer(
+                                  child: AttentionRing(
+                                    round: true,
+                                    ring: false,
+                                    child: _NeedsCount(_attention),
                                   ),
                                 ),
-                            ],
-                          ),
+                              ),
+                          ],
                         ),
                         Padding(
                           padding: const EdgeInsets.symmetric(
@@ -286,11 +281,9 @@ class _RailListState extends State<_RailList> {
   }
 }
 
-/// O que a tecla da bancada mostra no canto.
-enum RailBadge { none, attention, done, working }
-
-/// Uma bancada no trilho. O estado que aparece é um só: pedido esperando você
-/// primeiro, depois "terminou" e por fim o trabalho.
+/// Uma bancada no trilho. O canto mostra o primeiro dos estados que a barra
+/// aberta escreve (pedido, terminou, trabalho, segundo plano), e a dica os
+/// traz todos, com o mesmo texto.
 class RailBench extends StatelessWidget {
   const RailBench({
     required this.tab,
@@ -305,22 +298,15 @@ class RailBench extends StatelessWidget {
   /// Ligado, o botão direito abre o menu "Fechar bancada".
   final VoidCallback? onClose;
 
-  RailBadge get badge {
-    final s = tab.summary;
-    if (s.attention > 0) return RailBadge.attention;
-    if (s.done > 0) return RailBadge.done;
-    if (s.isWorking) return RailBadge.working;
-    return RailBadge.none;
-  }
+  /// O estado do canto; nulo é bancada parada.
+  BenchState? get badge => tab.summary.states.firstOrNull;
 
-  /// "2 esperando você", "terminou", "1 em trabalho" ou "parada".
-  String get status => switch (badge) {
-    RailBadge.attention => '${tab.summary.attention} esperando você',
-    RailBadge.done => 'terminou',
-    RailBadge.working =>
-      '${tab.summary.working + tab.summary.starting} em trabalho',
-    RailBadge.none => 'parada',
-  };
+  /// "2 esperando você · 1 em trabalho", ou "parada".
+  String get status {
+    final s = tab.summary;
+    final states = s.states;
+    return states.isEmpty ? 'parada' : states.map(s.label).join(' · ');
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -397,7 +383,7 @@ class RailBench extends StatelessWidget {
                   ),
                 ),
               ),
-            if (badge != RailBadge.none)
+            if (badge case final badge?)
               Positioned(right: -2, top: -2, child: _BadgeDot(badge)),
           ],
         ),
@@ -453,7 +439,7 @@ class _NeedsCount extends StatelessWidget {
 class _BadgeDot extends StatelessWidget {
   const _BadgeDot(this.badge);
 
-  final RailBadge badge;
+  final BenchState badge;
 
   @override
   Widget build(BuildContext context) {
@@ -467,28 +453,27 @@ class _BadgeDot extends StatelessWidget {
       ),
       child: const SizedBox(width: 8, height: 8),
     );
+    Widget onPill(Widget child) => DecoratedBox(
+      decoration: BoxDecoration(color: c.graphite, shape: BoxShape.circle),
+      child: Padding(padding: const EdgeInsets.all(1), child: child),
+    );
     return switch (badge) {
-      RailBadge.attention => AttentionRing(
+      BenchState.attention => AttentionRing(
         round: true,
         ring: false,
         child: dot(c.attention),
       ),
       // O "terminou" pulsa como o `.pulse-g` da v3: o mesmo halo do "precisa
       // de você", em verde.
-      RailBadge.done => AttentionRing(
+      BenchState.done => AttentionRing(
         round: true,
         ring: false,
         color: c.success,
         child: dot(c.success),
       ),
-      RailBadge.working => DecoratedBox(
-        decoration: BoxDecoration(color: c.graphite, shape: BoxShape.circle),
-        child: const Padding(
-          padding: EdgeInsets.all(1),
-          child: Spinner(size: 10),
-        ),
-      ),
-      RailBadge.none => const SizedBox.shrink(),
+      BenchState.preparing ||
+      BenchState.working => onPill(const Spinner(size: 10)),
+      BenchState.background => onPill(const Hourglass(size: 10)),
     };
   }
 }

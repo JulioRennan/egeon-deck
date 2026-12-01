@@ -42,7 +42,7 @@ impl World for Bench {
     fn workbench(&self, name: &str) -> Option<WorkbenchConfig> {
         (self.bench.name == name).then(|| self.bench.clone())
     }
-    fn app_active(&self) -> bool {
+    fn in_view(&self, _: &str) -> bool {
         self.active
     }
     fn notifier_authorized(&self) -> bool {

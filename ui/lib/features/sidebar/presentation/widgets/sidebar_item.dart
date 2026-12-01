@@ -10,6 +10,7 @@ import '../../../../commons/widgets/eg/status_dot.dart';
 import '../../../../commons/widgets/eg/status.dart';
 import '../../../../commons/widgets/eg/tooltip.dart';
 import '../../../../commons/widgets/press_drag.dart';
+import '../../../../commons/widgets/eg/live_dot.dart';
 import '../../../../core/domain/entities/activity_summary.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
@@ -438,6 +439,15 @@ class _BenchBody extends StatelessWidget {
     final color = BenchIdentity.of(bench.color).color(c);
     final selected = bench.selected;
     final lit = selected || hovered;
+    // O foco vence o aviso na linha, como no Swift: a bancada selecionada
+    // está na tela, e os cards dela já mostram quem parou.
+    final ring = selected
+        ? null
+        : switch (bench.activity.ring) {
+            BenchState.attention => c.attention,
+            BenchState.done => c.success,
+            _ => null,
+          };
     return Stack(
       clipBehavior: Clip.none,
       children: [
@@ -476,6 +486,18 @@ class _BenchBody extends StatelessWidget {
             ),
           ),
         ),
+        // A bolinha do aviso, parada na lateral direita, no meio da altura. No
+        // hover sai: o ⋯ aparece no mesmo lugar.
+        if (ring != null && !hovered)
+          Positioned(
+            // Folga do texto, que pode ir até o respiro de 14 do cartão.
+            right: 4,
+            top: 0,
+            bottom: 0,
+            child: Center(
+              child: IgnorePointer(child: LiveDot(color: ring)),
+            ),
+          ),
         // O traço sobre o fio da árvore, 11 à esquerda do cartão: curto e a
         // 60% em repouso; no hover e na selecionada, de ponta a ponta e a 100%.
         Positioned(
@@ -597,8 +619,6 @@ class BenchStatusLine extends StatelessWidget {
       ],
     );
 
-    final working = a.working + a.starting + a.background;
-    final done = a.done;
     final states = <Widget>[];
     if (!bench.pathExists) {
       states.add(
@@ -612,50 +632,47 @@ class BenchStatusLine extends StatelessWidget {
     } else if (bench.removing) {
       states.add(status(const Spinner(size: 12), 'removendo…', c.danger));
     } else {
-      if (a.attention > 0) {
-        states.add(
-          status(
+      for (final state in a.states) {
+        final text = a.label(state);
+        final key = ValueKey('state-${state.name}');
+        states.add(switch (state) {
+          BenchState.attention => status(
             const StatusDot(
               Status.attention,
               size: StatusDotSize.sm,
               animated: true,
             ),
-            '${a.attention} esperando você',
+            text,
             c.attention,
             weight: FontWeight.w500,
-            key: const ValueKey('state-needs'),
+            key: key,
           ),
-        );
-      }
-      if (done > 0) {
-        states.add(
-          status(
+          BenchState.done => status(
             const StatusDot(Status.success, size: StatusDotSize.sm),
-            done == 1 ? '1 terminou' : '$done terminaram',
+            text,
             c.success,
             weight: FontWeight.w500,
-            key: const ValueKey('state-done'),
+            key: key,
           ),
-        );
-      }
-      if (a.isPreparing) {
-        states.add(
-          status(
+          BenchState.preparing => status(
             const Spinner(size: 12),
-            'preparando…',
+            text,
             c.textMuted,
-            key: const ValueKey('state-preparing'),
+            key: key,
           ),
-        );
-      } else if (working > 0) {
-        states.add(
-          status(
+          BenchState.working => status(
             const Spinner(size: 12),
-            '$working em trabalho',
+            text,
             c.textPrimary,
-            key: const ValueKey('state-work'),
+            key: key,
           ),
-        );
+          BenchState.background => status(
+            const StatusDot(Status.background, size: StatusDotSize.sm),
+            text,
+            c.textPrimary,
+            key: key,
+          ),
+        });
       }
       if (states.isEmpty) {
         states.add(
@@ -757,12 +774,4 @@ class DrawerRow extends StatelessWidget {
       },
     );
   }
-}
-
-/// Resumo de atividade de um grupo, para quem precisa de um texto curto.
-String activityLabel(ActivitySummary a) {
-  if (a.attention > 0) return '${a.attention} esperando você';
-  if (a.isWorking) return '${a.working + a.starting} em trabalho';
-  if (a.done > 0) return a.done == 1 ? '1 terminou' : '${a.done} terminaram';
-  return 'Parada';
 }

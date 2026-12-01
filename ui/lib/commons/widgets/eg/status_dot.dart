@@ -5,6 +5,7 @@ import '../../../theme/egeon_tokens.dart';
 import '../../../theme/egeon_type.dart';
 import 'attention_ring.dart';
 import 'eg_icon.dart';
+import 'hourglass.dart';
 import 'spinner.dart';
 import 'status.dart';
 
@@ -66,8 +67,7 @@ class StatusDot extends StatelessWidget {
       Status.running => animated ? const Spinner(size: 12) : solid(c.running),
       Status.success => solid(c.success),
       Status.danger => solid(c.danger),
-      Status.background ||
-      Status.waiting => EgIcon(EgIcons.hourglass, size: 12, color: c.waiting),
+      Status.background || Status.waiting => const Hourglass(),
       Status.retrying => EgIcon(
         EgIcons.refresh,
         size: 12,

@@ -7,10 +7,11 @@ import '../../../../../commons/widgets/eg/status_dot.dart';
 import '../../../../../commons/widgets/eg/tooltip.dart';
 import '../../domain/entities/card_activity.dart';
 
-/// O estado de um card, em cinco, como o DS o desenha: o texto e o glifo vêm
-/// do core ([CardActivity]); aqui se escolhe só qual dos cinco.
+/// O estado de um card, em seis, como o DS o desenha: o texto e o glifo vêm
+/// do core ([CardActivity]); aqui se escolhe só qual dos seis.
 enum CardState {
   working('Trabalhando', Status.running),
+  background('Em segundo plano', Status.background),
   attention('Precisa de você', Status.attention),
   done('Concluído', Status.success),
   idle('Parado', Status.idle),
@@ -27,10 +28,8 @@ enum CardState {
         activity.glyph == ActivityGlyph.cross) {
       return CardState.error;
     }
-    if (activity.glyph == ActivityGlyph.spinner ||
-        activity.glyph == ActivityGlyph.hourglass) {
-      return CardState.working;
-    }
+    if (activity.glyph == ActivityGlyph.hourglass) return CardState.background;
+    if (activity.glyph == ActivityGlyph.spinner) return CardState.working;
     if (activity.tone == ActivityTone.green) return CardState.done;
     return CardState.idle;
   }

@@ -1,3 +1,4 @@
+import 'package:egeon_deck/commons/widgets/eg/hourglass.dart';
 import 'package:egeon_deck/commons/widgets/eg/agent_name.dart';
 import 'package:egeon_deck/commons/widgets/eg/attention_ring.dart';
 import 'package:egeon_deck/commons/widgets/eg/badge.dart';
@@ -103,11 +104,8 @@ void main() {
 
       for (final s in [Status.background, Status.waiting]) {
         await show(s);
-        expect(
-          tester.widget<EgIcon>(find.byType(EgIcon)).icon,
-          EgIcons.hourglass,
-        );
-        expect(tester.widget<EgIcon>(find.byType(EgIcon)).color, _c.waiting);
+        // A ampulheta do Swift, ⏳ e ⌛ se revezando, não um ícone.
+        expect(find.byType(Hourglass), findsOneWidget);
       }
       await show(Status.retrying);
       expect(tester.widget<EgIcon>(find.byType(EgIcon)).icon, EgIcons.refresh);
@@ -192,6 +190,8 @@ void main() {
         final normal = shadows().first.spreadRadius;
         expect(normal, greaterThan(0));
 
+        // Desmontado, o relógio comum para e recomeça do zero.
+        await tester.pumpWidget(egHost(const SizedBox()));
         await tester.pumpWidget(egHost(reduceMotion: true, ring));
         await tester.pump(const Duration(milliseconds: 800));
         final slow = shadows().first.spreadRadius;
@@ -219,6 +219,7 @@ void main() {
       await tester.pumpWidget(egHost(const Spinner()));
       await tester.pump(const Duration(milliseconds: 300));
       expect(turns(), closeTo(300 / 900, 0.02));
+      await tester.pumpWidget(egHost(const SizedBox()));
       await tester.pumpWidget(egHost(reduceMotion: true, const Spinner()));
       await tester.pump(const Duration(milliseconds: 300));
       expect(turns(), closeTo(300 / 1800, 0.02));

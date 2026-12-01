@@ -11,6 +11,7 @@ import '../../../node/card/presentation/widgets/card_motion.dart';
 import '../../domain/entities/canvas_card.dart';
 import '../../domain/entities/canvas_component.dart';
 import '../../domain/entities/canvas_probe.dart';
+import '../../domain/entities/canvas_viewport.dart';
 import '../../domain/entities/edge_link.dart';
 import '../../../../commons/utils/agent_identity.dart';
 import '../../../../commons/widgets/eg/identity.dart';
@@ -153,11 +154,22 @@ class _CanvasSurfaceState extends State<CanvasSurface> {
   /// `dispose` o contexto já não serve para lê-lo.
   CanvasCubit? _attached;
   StreamSubscription<Rect>? _configure;
+  AppLifecycleListener? _lifecycle;
 
   @override
   void initState() {
     super.initState();
     final cubit = _attached = context.read<CanvasCubit>();
+    // Bancada nova, cubit novo: o aviso vai sem nó e o core esquece o foco
+    // do terminal da bancada anterior, que saiu da tela.
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    if (lifecycle != null) {
+      cubit.setAppActive(lifecycle == AppLifecycleState.resumed);
+    }
+    _lifecycle = AppLifecycleListener(
+      onStateChange: (state) =>
+          cubit.setAppActive(state == AppLifecycleState.resumed),
+    );
     final tools = context.read<CanvasToolCubit>();
     _configure = tools.configureTerminal.listen(
       (frame) => widget.onConfigureTerminalAt?.call(frame),
@@ -188,6 +200,7 @@ class _CanvasSurfaceState extends State<CanvasSurface> {
 
   @override
   void dispose() {
+    _lifecycle?.dispose();
     unawaited(_configure?.cancel());
     final attached = _attached;
     if (attached != null) widget.commands?.detach(attached);
@@ -501,6 +514,7 @@ class _CanvasSurfaceState extends State<CanvasSurface> {
                   live:
                       !moving &&
                       (webLiveAtAnyZoom || (view.zoom - 1).abs() < 0.001),
+                  pace: paceOf(card.frame, view),
                 ),
             ],
           ),
@@ -512,6 +526,7 @@ class _CanvasSurfaceState extends State<CanvasSurface> {
   Widget _card(
     CanvasCard card, {
     required bool live,
+    required BodyPace pace,
     Identity? identity,
   }) => Positioned.fromRect(
     key: ValueKey('card-${card.id}'),
@@ -580,6 +595,7 @@ class _CanvasSurfaceState extends State<CanvasSurface> {
             accessory: widget.accessoryBuilder?.call(context, card),
             child: CardMotion(
               live: live,
+              pace: pace,
               child: widget.bodyBuilder(context, card),
             ),
           ),
@@ -587,4 +603,15 @@ class _CanvasSurfaceState extends State<CanvasSurface> {
       ),
     ),
   );
+}
+
+/// Abaixo deste zoom o texto do terminal mal se lê e ele redesenha devagar
+/// (decisão 57).
+const slowPaceZoom = 0.5;
+
+/// O ritmo de redesenho de um card: fora da vista, parado; com o zoom
+/// afastado, devagar; senão, a cada mudança (decisão 57).
+BodyPace paceOf(Rect frame, CanvasViewport view) {
+  if (!view.seen.overlaps(frame)) return BodyPace.frozen;
+  return view.zoom < slowPaceZoom ? BodyPace.slow : BodyPace.live;
 }

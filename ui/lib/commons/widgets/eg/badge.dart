@@ -4,6 +4,7 @@ import '../../../theme/egeon_colors.dart';
 import '../../../theme/egeon_tokens.dart';
 import '../../../theme/egeon_type.dart';
 import 'eg_icon.dart';
+import 'hourglass.dart';
 import 'spinner.dart';
 import 'status.dart';
 
@@ -87,11 +88,7 @@ class Badge extends StatelessWidget {
           ),
           Status.success => EgIcon(EgIcons.check, size: 12, color: iconColor),
           Status.danger => EgIcon(EgIcons.octagon, size: 12, color: iconColor),
-          Status.background || Status.waiting => EgIcon(
-            EgIcons.hourglass,
-            size: 12,
-            color: iconColor,
-          ),
+          Status.background || Status.waiting => const Hourglass(),
           Status.retrying => EgIcon(
             EgIcons.refresh,
             size: 12,

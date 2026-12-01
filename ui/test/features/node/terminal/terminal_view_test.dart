@@ -1,8 +1,13 @@
+import 'dart:ui' as ui;
+
+import 'package:egeon_deck/features/node/card/presentation/widgets/card_motion.dart';
+import 'package:egeon_deck/features/node/terminal/presentation/widgets/terminal_grid_painter.dart';
 import 'package:egeon_deck/commons/utils/focused_edit.dart';
 import 'package:egeon_deck/core/adapters/native_edit.dart';
 import 'package:egeon_deck/features/node/terminal/domain/entities/terminal_cursor.dart';
 import 'package:egeon_deck/features/node/terminal/domain/entities/terminal_frame.dart';
 import 'package:egeon_deck/features/node/terminal/domain/entities/terminal_line.dart';
+import 'package:egeon_deck/features/node/terminal/domain/entities/terminal_scrollbar.dart';
 import 'package:egeon_deck/features/node/terminal/domain/usecase/resize_terminal.dart';
 import 'package:egeon_deck/features/node/terminal/domain/usecase/send_terminal_input.dart';
 import 'package:egeon_deck/features/node/terminal/domain/usecase/watch_terminal.dart';
@@ -13,6 +18,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../support/eg_host.dart';
 import '../../../support/fake_terminal_repository.dart';
 
 TerminalFrame frame(
@@ -37,7 +43,21 @@ void main() {
   late FakeTerminalRepository repository;
   late TerminalCubit cubit;
 
-  Future<void> pumpTerminal(WidgetTester tester) async {
+  Future<void> showAt(WidgetTester tester, BodyPace pace) => tester.pumpWidget(
+    egHost(
+      CardMotion(
+        live: true,
+        pace: pace,
+        child: BlocProvider.value(value: cubit, child: const TerminalPage()),
+      ),
+      fill: true,
+    ),
+  );
+
+  Future<void> pumpTerminal(
+    WidgetTester tester, {
+    BodyPace pace = BodyPace.live,
+  }) async {
     repository = FakeTerminalRepository();
     cubit = TerminalCubit(
       nodeId: 'n1',
@@ -45,17 +65,14 @@ void main() {
       input: SendTerminalInput(repository),
       resize: ResizeTerminal(repository),
     );
-    await tester.pumpWidget(
-      Directionality(
-        textDirection: TextDirection.ltr,
-        child: BlocProvider.value(value: cubit, child: const TerminalPage()),
-      ),
-    );
+    await showAt(tester, pace);
   }
 
-  Iterable<CustomPaint> rowPaints(WidgetTester tester) => tester
+  TerminalGridPainter grid(WidgetTester tester) => tester
       .widgetList<CustomPaint>(find.byType(CustomPaint))
-      .where((p) => p.painter != null);
+      .map((p) => p.painter)
+      .whereType<TerminalGridPainter>()
+      .single;
 
   testWidgets('uma linha por linha da grade, com o texto do quadro', (
     tester,
@@ -64,7 +81,7 @@ void main() {
     repository.push(frame({0: 'echo oi', 1: 'oi'}));
     await tester.pump();
 
-    expect(rowPaints(tester), hasLength(4));
+    expect(grid(tester).lines, hasLength(4), reason: 'uma camada, 4 linhas');
     expect(
       cubit.state,
       isA<TerminalLive>().having((s) => s.columns, 'columns', 20),
@@ -77,16 +94,85 @@ void main() {
     repository.push(frame({0: 'a', 1: 'b', 2: 'c'}));
     await tester.pump();
     await tester.pump();
-    final before = rowPaints(tester).map((p) => p.painter).toList();
+    final pictures = grid(tester).pictures;
+    final before = [for (var i = 0; i < 3; i++) pictures.pictureAt(i)];
 
     repository.push(frame({1: 'novo'}));
     await tester.pump();
     await tester.pump();
-    final after = rowPaints(tester).map((p) => p.painter).toList();
+    final after = [for (var i = 0; i < 3; i++) pictures.pictureAt(i)];
 
     expect(identical(before[0], after[0]), isTrue);
-    expect(identical(before[1], after[1]), isFalse);
+    expect(identical(before[1], after[1]), isFalse, reason: 'só ela regrava');
     expect(identical(before[2], after[2]), isTrue);
+  });
+
+  group('ritmo de redesenho (decisão 57)', () {
+    Future<ui.Picture?> firstLine(WidgetTester tester) async {
+      await tester.pump();
+      return grid(tester).pictures.pictureAt(0);
+    }
+
+    testWidgets('fora da vista não redesenha; ao voltar, mostra o de agora', (
+      tester,
+    ) async {
+      await pumpTerminal(tester, pace: BodyPace.frozen);
+      // O primeiro quadro dá tamanho à grade, e grade nova pinta sempre.
+      repository.push(frame({0: 'x'}));
+      final shown = await firstLine(tester);
+
+      repository.push(frame({0: 'a'}));
+      repository.push(frame({0: 'ab'}));
+      await tester.pump();
+      expect(identical(await firstLine(tester), shown), isTrue);
+
+      await showAt(tester, BodyPace.live);
+      await tester.pump();
+      expect(identical(await firstLine(tester), shown), isFalse);
+      expect(cubit.lastFrame!.lines[0]!.runs.single.text, 'ab');
+    });
+
+    testWidgets('fora da vista, a barra de rolagem também espera', (
+      tester,
+    ) async {
+      await pumpTerminal(tester, pace: BodyPace.frozen);
+      repository.push(frame({0: 'x'}));
+      await tester.pump();
+      final thumb = find.byKey(const ValueKey('scrollbar-thumb'));
+
+      repository.push(
+        const TerminalFrame(
+          columns: 20,
+          rows: 4,
+          lines: {},
+          cursor: TerminalCursor(row: 0, column: 0),
+          scrollbar: TerminalScrollbar(total: 100, offset: 76, len: 24),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(thumb, findsNothing);
+
+      await showAt(tester, BodyPace.live);
+      await tester.pump();
+      expect(thumb, findsOneWidget);
+    });
+
+    testWidgets('zoom afastado: no máximo um redesenho por passo', (
+      tester,
+    ) async {
+      await pumpTerminal(tester, pace: BodyPace.slow);
+      // O primeiro quadro dá tamanho à grade, e grade nova pinta sempre.
+      repository.push(frame({0: 'x'}));
+      final shown = await firstLine(tester);
+
+      repository.push(frame({0: 'a'}));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(identical(await firstLine(tester), shown), isTrue);
+
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(identical(await firstLine(tester), shown), isFalse);
+    });
   });
 
   testWidgets('texto digitado chega como texto UTF-8 pelo método de entrada', (

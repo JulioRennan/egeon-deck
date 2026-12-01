@@ -104,7 +104,8 @@ impl Announcer {
         self.last_sound = self.before;
     }
 
-    /// `app_active`: a UI está na frente — a borda já diz tudo, e a
+    /// `in_view`: o terminal está à vista (app na frente, bancada na tela) —
+    /// a borda já diz tudo, e a
     /// notificação seria o mesmo aviso duas vezes. `authorized`: a central
     /// vai tocar o som dela, e o de atenção cala para não tocar em dobro.
     #[allow(clippy::too_many_arguments)]
@@ -115,11 +116,11 @@ impl Announcer {
         detail: Option<&str>,
         sound: Option<&str>,
         volume: f64,
-        app_active: bool,
+        in_view: bool,
         authorized: bool,
         now: SystemTime,
     ) -> Announcement {
-        let will_sound = authorized && !app_active;
+        let will_sound = authorized && !in_view;
         let sound = sound
             .filter(|_| activity.needs_attention() && !will_sound)
             .filter(|name| !name.is_empty() && volume > 0.0)
@@ -135,9 +136,9 @@ impl Announcer {
             });
         let notice = system_notice(address, activity, detail);
         let notice = match notice {
-            Some(n) if app_active => {
+            Some(n) if in_view => {
                 log!(
-                    "notificação[{}/{}]: app na frente, só a borda",
+                    "notificação[{}/{}]: à vista, só a borda",
                     n.workbench,
                     n.node
                 );

@@ -80,6 +80,9 @@ publish)
     MAC="$WORK/mac"
     ditto -x -k "$WORK/EgeonDeck-macos-arm64.zip" "$MAC"
     APP=$(find "$MAC" -maxdepth 1 -name '*.app' | head -1)
+    # O mesmo do make.sh: o core assina com o identificador do bundle, senão a notificação é recusada.
+    BUNDLE_ID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Contents/Info.plist")
+    codesign --force --sign "$SIGN_ID" --identifier "$BUNDLE_ID" "$APP/Contents/MacOS/egeon-app"
     codesign --force --sign "$SIGN_ID" --preserve-metadata=entitlements,flags "$APP"
     rm "$WORK/EgeonDeck-macos-arm64.zip"
     ditto -c -k --keepParent "$APP" "$WORK/EgeonDeck-macos-arm64.zip"

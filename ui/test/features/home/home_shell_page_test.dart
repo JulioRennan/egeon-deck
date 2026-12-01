@@ -441,7 +441,9 @@ void main() {
       expect(find.byType(SidebarPanel), findsNothing);
     });
 
-    testWidgets('clicar fora fecha; clicar dentro não', (tester) async {
+    testWidgets('aberta pelo clique, clicar fora não fecha; o botão fecha', (
+      tester,
+    ) async {
       await mount(tester);
       await tester.tapAt(
         tester.getCenter(find.byType(SidebarPanel)).translate(0, 60),
@@ -450,6 +452,9 @@ void main() {
       expect(find.byType(SidebarPanel), findsOneWidget);
       // Fora: bem à direita, no conteúdo.
       await tester.tapAt(const Offset(900, 500));
+      await settleDrawer(tester);
+      expect(find.byType(SidebarPanel), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Todas as bancadas'));
       await settleDrawer(tester);
       expect(find.byType(SidebarPanel), findsNothing);
     });

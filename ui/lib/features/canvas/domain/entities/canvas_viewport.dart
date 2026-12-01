@@ -54,6 +54,9 @@ class CanvasViewport {
   /// Quanto do documento a vista cobre, em unidades de documento.
   Size get visible => Size(size.width / zoom, size.height / zoom);
 
+  /// O pedaço do documento na tela, em unidades de documento.
+  Rect get seen => origin & visible;
+
   CanvasViewport copyWith({
     double? zoom,
     double? rawZoom,

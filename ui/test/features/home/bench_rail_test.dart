@@ -1,3 +1,4 @@
+import 'package:egeon_deck/commons/widgets/eg/hourglass.dart';
 import 'package:egeon_deck/commons/widgets/eg/glass_surface.dart';
 import 'package:egeon_deck/commons/widgets/eg/spinner.dart';
 import 'package:egeon_deck/core/domain/entities/activity_summary.dart';
@@ -188,54 +189,69 @@ void main() {
     expect(bars, isNotEmpty, reason: 'o traço da atual');
   });
 
-  testEg('o estado que aparece: pedido, terminou, trabalhando ou nada', (
-    tester,
-  ) async {
-    String? label(WorkbenchTab tab) {
-      final bench = RailBench(tab: tab, onPressed: () {});
-      return bench.status;
-    }
+  testEg(
+    'o canto mostra o primeiro estado e a dica traz todos, como a barra aberta',
+    (tester) async {
+      String? label(WorkbenchTab tab) {
+        final bench = RailBench(tab: tab, onPressed: () {});
+        return bench.status;
+      }
 
-    final attention = _tab(
-      'a',
-      'um',
-      summary: const ActivitySummary(attention: 2, working: 1, done: 1),
-    );
-    final done = _tab('b', 'dois', summary: const ActivitySummary(done: 1));
-    final doneHere = _tab(
-      'c',
-      'tres',
-      active: true,
-      summary: const ActivitySummary(done: 1),
-    );
-    final work = _tab(
-      'd',
-      'quatro',
-      summary: const ActivitySummary(working: 3),
-    );
-    final idle = _tab('e', 'cinco');
-    expect(label(attention), '2 esperando você');
-    expect(label(done), 'terminou');
-    expect(
-      label(doneHere),
-      'terminou',
-      reason: 'também na bancada que está na tela (a v3 mostra o ponto)',
-    );
-    expect(label(work), '3 em trabalho');
-    expect(label(idle), 'parada');
-    expect(
-      RailBench(tab: attention, onPressed: () {}).badge,
-      RailBadge.attention,
-    );
-    expect(RailBench(tab: done, onPressed: () {}).badge, RailBadge.done);
-    expect(RailBench(tab: work, onPressed: () {}).badge, RailBadge.working);
-    expect(RailBench(tab: idle, onPressed: () {}).badge, RailBadge.none);
+      final attention = _tab(
+        'a',
+        'um',
+        summary: const ActivitySummary(attention: 2, working: 1, done: 1),
+      );
+      final done = _tab('b', 'dois', summary: const ActivitySummary(done: 1));
+      final doneHere = _tab(
+        'c',
+        'tres',
+        active: true,
+        summary: const ActivitySummary(done: 1),
+      );
+      final work = _tab(
+        'd',
+        'quatro',
+        summary: const ActivitySummary(working: 3),
+      );
+      final idle = _tab('e', 'cinco');
+      final waiting = _tab(
+        'f',
+        'seis',
+        summary: const ActivitySummary(background: 1),
+      );
+      expect(label(attention), '2 esperando você · 1 terminou · 1 em trabalho');
+      expect(label(done), '1 terminou');
+      expect(
+        label(doneHere),
+        '1 terminou',
+        reason: 'também na bancada que está na tela (a v3 mostra o ponto)',
+      );
+      expect(label(work), '3 em trabalho');
+      expect(label(idle), 'parada');
+      expect(label(waiting), '1 em segundo plano');
+      expect(
+        RailBench(tab: attention, onPressed: () {}).badge,
+        BenchState.attention,
+      );
+      expect(RailBench(tab: done, onPressed: () {}).badge, BenchState.done);
+      expect(RailBench(tab: work, onPressed: () {}).badge, BenchState.working);
+      expect(
+        RailBench(tab: waiting, onPressed: () {}).badge,
+        BenchState.background,
+        reason: 'esperando um vizinho: a ampulheta, como na barra aberta',
+      );
+      expect(RailBench(tab: idle, onPressed: () {}).badge, isNull);
 
-    await tester.pumpWidget(egHost(_rail([work])));
-    expect(find.byType(Spinner), findsOneWidget);
-    await tester.pumpWidget(egHost(_rail([idle])));
-    expect(find.byType(Spinner), findsNothing);
-  });
+      await tester.pumpWidget(egHost(_rail([work])));
+      expect(find.byType(Spinner), findsOneWidget);
+      await tester.pumpWidget(egHost(_rail([idle])));
+      expect(find.byType(Spinner), findsNothing);
+      await tester.pumpWidget(egHost(_rail([waiting])));
+      expect(find.byType(Spinner), findsNothing);
+      expect(find.byType(Hourglass), findsOneWidget);
+    },
+  );
 
   testEg('o ponto de terminou pulsa em verde; o de trabalhando não pulsa', (
     tester,

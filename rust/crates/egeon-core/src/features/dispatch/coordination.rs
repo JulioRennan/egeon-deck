@@ -23,8 +23,10 @@ use crate::features::workbench::model::WorkbenchConfig;
 pub trait World: Surface {
     /// A bancada pelo nome — a primeira parte do endereço.
     fn workbench(&self, name: &str) -> Option<WorkbenchConfig>;
-    /// A UI está na frente: a borda já diz tudo, e a notificação não sai.
-    fn app_active(&self) -> bool;
+    /// Você está vendo este terminal: o app na frente e a bancada dele na
+    /// tela. Aí a borda já diz tudo e a notificação não sai; em outra bancada
+    /// ela sai mesmo com o app na frente (decisão 56).
+    fn in_view(&self, address: &str) -> bool;
     /// A central de notificações vai tocar o som dela.
     fn notifier_authorized(&self) -> bool;
 }
@@ -235,7 +237,7 @@ impl Coordination {
                         detail.as_deref(),
                         sound.as_deref(),
                         volume,
-                        world.app_active(),
+                        world.in_view(&address),
                         world.notifier_authorized(),
                         now,
                     );

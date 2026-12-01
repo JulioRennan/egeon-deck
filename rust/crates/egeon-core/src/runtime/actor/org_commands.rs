@@ -410,7 +410,7 @@ impl Actor {
 
     /// `renameWorkbench` do Swift: aparado, vazio ou igual não muda nada, e o
     /// nome sai livre entre os das outras bancadas.
-    fn rename(&mut self, index: usize, typed: &str) {
+    pub(super) fn rename(&mut self, index: usize, typed: &str) {
         let current = self.org.state.workbenches[index].name.clone();
         let Ok(typed) = WorkbenchName::new(typed) else {
             return;
@@ -429,7 +429,19 @@ impl Actor {
             .collect();
         let name = WorkbenchName::available(typed.as_str(), &taken);
         crate::log!("bancada \"{current}\" renomeada para \"{name}\"");
+        let old: Vec<String> = {
+            let bench = &self.org.state.workbenches[index];
+            bench.nodes.iter().map(|n| bench.address_of(n)).collect()
+        };
         self.org.state.workbenches[index].name = name.to_string();
+        // O nome é a primeira parte do endereço: sem trocar a chave dos alvos
+        // de pé, o gancho, o envio e o cronômetro seguiam no nome velho e a
+        // bancada ficava "parada" (`workbenchRenamed` do Swift).
+        let bench = &self.org.state.workbenches[index];
+        let new: Vec<String> = bench.nodes.iter().map(|n| bench.address_of(n)).collect();
+        for (old, new) in old.iter().zip(&new) {
+            self.dispatch_rename(old, new);
+        }
     }
 
     /// Cumpre o que os handlers do `org` pediram e manda o estado novo a quem
