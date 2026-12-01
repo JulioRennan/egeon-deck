@@ -21,6 +21,7 @@ import 'package:egeon_deck/features/chat/presentation/widgets/participants_colum
 import 'package:egeon_deck/features/canvas/domain/entities/canvas_tool.dart';
 import 'package:egeon_deck/features/canvas/presentation/widgets/canvas_bench_actions.dart';
 import 'package:egeon_deck/features/canvas/presentation/widgets/canvas_toolbar.dart';
+import 'package:egeon_deck/features/usage/presentation/widgets/rolling_text.dart';
 import 'package:egeon_deck/features/usage/domain/usecase/watch_usage.dart';
 import 'package:egeon_deck/features/usage/presentation/cubit/usage_cubit.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -917,11 +918,21 @@ void main() {
       final chip = find.byType(UsageChip);
       expect(chip, findsOneWidget);
       expect(
-        find.descendant(of: chip, matching: find.text('US\$ 12,34')),
+        find.descendant(
+          of: chip,
+          matching: find.byWidgetPredicate(
+            (w) => w is RollingText && w.text == 'US\$ 12,34',
+          ),
+        ),
         findsOneWidget,
       );
       expect(
-        find.descendant(of: chip, matching: find.text('01:15')),
+        find.descendant(
+          of: chip,
+          matching: find.byWidgetPredicate(
+            (w) => w is RollingText && w.text == '01:15',
+          ),
+        ),
         findsOneWidget,
       );
       // Na moldura, no canto de cima à direita, e não mais na barra de cima.

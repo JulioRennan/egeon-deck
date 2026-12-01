@@ -4,6 +4,7 @@ import 'package:egeon_deck/core/domain/entities/workbench_clock.dart';
 import 'package:egeon_deck/features/usage/domain/entities/usage_view.dart';
 import 'package:egeon_deck/features/usage/domain/usecase/watch_usage.dart';
 import 'package:egeon_deck/features/usage/presentation/cubit/usage_cubit.dart';
+import 'package:egeon_deck/features/usage/presentation/widgets/rolling_text.dart';
 import 'package:egeon_deck/features/usage/presentation/widgets/usage_chip.dart';
 import 'package:egeon_deck/features/usage/presentation/widgets/usage_panel.dart';
 import 'package:egeon_deck/theme/egeon_colors.dart';
@@ -17,6 +18,12 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../support/eg_host.dart';
 import '../../support/fake_usage_repository.dart';
 import '../../support/inject_fakes.dart';
+
+/// O texto de um [RollingText], que desenha um caractere por widget.
+Finder rolling(String text) => find.byWidgetPredicate(
+  (w) => w is RollingText && w.text == text,
+  description: 'RollingText "$text"',
+);
 
 void main() {
   late FakeUsageRepository repo;
@@ -100,7 +107,7 @@ void main() {
     await pumpChip(tester);
     expect(find.byType(GlassSurface), findsOneWidget);
     expect(tester.getSize(find.byType(UsageChip)).height, UsageChip.height);
-    expect(find.text('US\$ 12,34'), findsOneWidget);
+    expect(rolling('US\$ 12,34'), findsOneWidget);
     expect(repo.watched, ['bancada']);
   });
 
@@ -115,10 +122,10 @@ void main() {
         ticking: {ClockPhase.running},
       ),
     );
-    expect(find.text('24:29'), findsOneWidget);
-    expect(find.text('00:29'), findsOneWidget);
-    final clock = tester.getRect(find.text('24:29'));
-    final cost = tester.getRect(find.text('US\$ 12,34'));
+    expect(rolling('24:29'), findsOneWidget);
+    expect(rolling('00:29'), findsOneWidget);
+    final clock = tester.getRect(rolling('24:29'));
+    final cost = tester.getRect(rolling('US\$ 12,34'));
     expect(clock.right, lessThan(cost.left));
   });
 
@@ -130,8 +137,8 @@ void main() {
         waiting: 61,
       ),
     );
-    expect(find.text('27:29:32'), findsOneWidget);
-    expect(find.text('01:01'), findsOneWidget);
+    expect(rolling('27:29:32'), findsOneWidget);
+    expect(rolling('01:01'), findsOneWidget);
   });
 
   testWidgets('o custo acompanha o que o core manda', (tester) async {
@@ -144,19 +151,59 @@ void main() {
     );
     await tester.pump();
     await tester.pump();
-    expect(find.text('US\$ 13,00'), findsOneWidget);
+    expect(rolling('US\$ 13,00'), findsOneWidget);
   });
 
   testWidgets('o chip tem a mão do ponteiro', (tester) async {
     await pumpChip(tester);
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer(location: Offset.zero);
-    await mouse.moveTo(tester.getCenter(find.text('US\$ 12,34')));
+    await mouse.moveTo(tester.getCenter(rolling('US\$ 12,34')));
     await tester.pump();
     expect(
       RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1),
       SystemMouseCursors.click,
     );
+  });
+
+  testWidgets('o tempo que corre conta sozinho entre uma entrega e outra', (
+    tester,
+  ) async {
+    await pumpChip(
+      tester,
+      clock: const WorkbenchClock(
+        running: 59.5,
+        waiting: 29,
+        ticking: {ClockPhase.running},
+      ),
+    );
+    expect(rolling('00:59'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(RollingText.duration);
+    expect(rolling('01:00'), findsOneWidget);
+    expect(rolling('00:29'), findsOneWidget, reason: 'a mão está parada');
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump(RollingText.duration);
+    expect(rolling('01:02'), findsOneWidget);
+  });
+
+  testWidgets('só o dígito que muda rola; os outros ficam', (tester) async {
+    await pumpChip(tester);
+    repo.push(
+      UsageView.fromMap({
+        'pill': {'text': 'US\$ 12,35'},
+        'panel': (sampleUsage()['panel']),
+      }),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    final switching = find.descendant(
+      of: find.byKey(const ValueKey('usage-pill-text')),
+      matching: find.text('4'),
+    );
+    expect(switching, findsOneWidget, reason: 'o 4 ainda saindo');
+    await tester.pump(RollingText.duration);
+    expect(rolling('US\$ 12,35'), findsOneWidget);
   });
 
   group('o painel', () {
