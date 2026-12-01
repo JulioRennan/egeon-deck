@@ -9,6 +9,10 @@ citados entre parênteses.
 
 ## [Unreleased]
 
+## [2.0.0-alpha.2] - 2026-12-01
+
+Segunda versão de teste do app novo, agora para macOS, Linux e Windows.
+
 ### Adicionado
 
 - App para Windows (x64, Windows 10 1809 ou mais novo): terminais no PowerShell, agentes, canvas, chat e a janela de Processos; sai num zip, sem instalador (decisão 54).
