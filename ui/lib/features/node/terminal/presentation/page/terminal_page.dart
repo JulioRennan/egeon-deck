@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../../commons/widgets/file_drop_target.dart';
+import '../../../card/presentation/widgets/card_motion.dart';
 import '../cubit/terminal_cubit.dart';
 import '../widgets/terminal_view.dart';
 
@@ -61,6 +62,7 @@ class _TerminalPageState extends State<TerminalPage> {
       onCopy: cubit.copy,
       onClipboardResponse: cubit.sendClipboard,
       onLinkHover: cubit.linkHover,
+      pace: CardMotion.paceOf(context),
     );
   }
 }

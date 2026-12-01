@@ -55,14 +55,16 @@ class TerminalLinePictures {
 /// `RepaintBoundary` de cada uma) deixava o motor guardar uma imagem por linha
 /// na memória de vídeo — com o zoom do canvas, uma por escala; no Mac, uns
 /// 9 MB por terminal. Agora a linha que muda regrava só a figura dela, e a
-/// camada repõe as figuras.
+/// camada repõe as figuras. Quem manda repintar é o `TerminalRepaint`, não
+/// cada linha: fora da vista ou com o zoom afastado, a tela espera (decisão 57).
 class TerminalGridPainter extends CustomPainter {
   TerminalGridPainter({
     required this.lines,
+    required Listenable repaint,
     required this.metrics,
     required this.pictures,
     required this.columns,
-  }) : super(repaint: Listenable.merge(lines));
+  }) : super(repaint: repaint);
 
   final List<ValueListenable<TerminalLine>> lines;
   final TerminalMetrics metrics;

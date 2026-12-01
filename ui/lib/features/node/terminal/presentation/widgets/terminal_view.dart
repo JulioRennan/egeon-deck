@@ -16,8 +16,10 @@ import 'terminal_buffer.dart';
 import 'terminal_key_mapper.dart';
 import 'terminal_grid_painter.dart';
 import 'terminal_metrics.dart';
+import 'terminal_repaint.dart';
 import 'terminal_text_input.dart';
 import '../../../../../theme/egeon_colors.dart';
+import '../../../card/presentation/widgets/card_motion.dart';
 
 /// Pinta a grade do terminal a partir de um stream de quadros, captura o
 /// teclado e informa colunas × linhas quando o espaço muda. Não sabe de
@@ -40,6 +42,7 @@ class TerminalView extends StatefulWidget {
     this.onClipboardResponse,
     this.onLinkHover,
     this.focusNode,
+    this.pace = BodyPace.live,
   });
 
   final Stream<TerminalFrame> frames;
@@ -71,6 +74,10 @@ class TerminalView extends StatefulWidget {
   /// o cria e o solta; sem ele, a vista cuida do seu.
   final FocusNode? focusNode;
 
+  /// Quantas vezes a tela se redesenha (decisão 57); o que chega do core
+  /// nunca se perde.
+  final BodyPace pace;
+
   /// Enquanto o botão segura fora da vista, o último arrasto se repete assim,
   /// e cada repetição rola a seleção.
   static const dragRepeat = Duration(milliseconds: 50);
@@ -92,6 +99,7 @@ class _TerminalViewState extends State<TerminalView> {
   );
   final _metrics = TerminalMetrics.measure();
   final _pictures = TerminalLinePictures();
+  late final _repaint = TerminalRepaint(widget.pace);
   StreamSubscription<TerminalFrame>? _subscription;
   StreamSubscription<TerminalEffect>? _effects;
   (int, int)? _reported;
@@ -108,7 +116,7 @@ class _TerminalViewState extends State<TerminalView> {
     super.initState();
     final initial = widget.initialFrame;
     if (initial != null) _buffer.apply(initial);
-    _subscription = widget.frames.listen(_buffer.apply);
+    _subscription = widget.frames.listen(_onFrame);
     _effects = widget.effects.listen(_onEffect);
   }
 
@@ -117,8 +125,14 @@ class _TerminalViewState extends State<TerminalView> {
     super.didUpdateWidget(old);
     if (old.frames != widget.frames) {
       unawaited(_subscription?.cancel());
-      _subscription = widget.frames.listen(_buffer.apply);
+      _subscription = widget.frames.listen(_onFrame);
     }
+    _repaint.pace = widget.pace;
+  }
+
+  void _onFrame(TerminalFrame frame) {
+    _buffer.apply(frame);
+    _repaint.changed();
   }
 
   @override
@@ -129,6 +143,7 @@ class _TerminalViewState extends State<TerminalView> {
     _input.dispose();
     _buffer.dispose();
     _pictures.dispose();
+    _repaint.dispose();
     if (widget.focusNode == null) _focus.dispose();
     super.dispose();
   }
@@ -447,15 +462,20 @@ class _TerminalViewState extends State<TerminalView> {
               right: 2,
               bottom: 2,
               width: _scrollbarWidth,
-              child: ValueListenableBuilder<TerminalScrollbar?>(
-                valueListenable: _buffer.scrollbar,
-                builder: (context, bar, _) => bar == null || !bar.scrollable
-                    ? const SizedBox.shrink()
-                    : _TerminalScrollbar(
-                        bar: bar,
-                        onScroll: (rows) =>
-                            widget.onScroll?.call(ScrollRows(rows)),
-                      ),
+              // A barra muda em quase toda saída que rola: passa pelo mesmo
+              // portão da grade, senão o card fora da vista repintaria por ela.
+              child: ListenableBuilder(
+                listenable: _repaint,
+                builder: (context, _) {
+                  final bar = _buffer.scrollbar.value;
+                  return bar == null || !bar.scrollable
+                      ? const SizedBox.shrink()
+                      : _TerminalScrollbar(
+                          bar: bar,
+                          onScroll: (rows) =>
+                              widget.onScroll?.call(ScrollRows(rows)),
+                        );
+                },
               ),
             ),
           ],
@@ -476,15 +496,16 @@ class _TerminalViewState extends State<TerminalView> {
             ),
             painter: TerminalGridPainter(
               lines: lines,
+              repaint: _repaint,
               metrics: _metrics,
               pictures: _pictures,
               columns: _buffer.columns,
             ),
           ),
         ),
-        ValueListenableBuilder<TerminalCursor>(
-          valueListenable: _buffer.cursor,
-          builder: (context, cursor, _) => _cursor(cursor),
+        ListenableBuilder(
+          listenable: _repaint,
+          builder: (context, _) => _cursor(_buffer.cursor.value),
         ),
       ],
     );
