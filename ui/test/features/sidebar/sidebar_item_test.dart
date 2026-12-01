@@ -1,5 +1,5 @@
 import 'package:egeon_deck/commons/widgets/eg/hourglass.dart';
-import 'package:egeon_deck/commons/widgets/eg/orbit_ring.dart';
+import 'package:egeon_deck/commons/widgets/eg/live_dot.dart';
 import 'package:egeon_deck/commons/widgets/eg/eg_icon.dart';
 import 'package:egeon_deck/commons/widgets/eg/status_dot.dart';
 import 'package:egeon_deck/commons/widgets/workspace_mark.dart';
@@ -267,12 +267,12 @@ void main() {
   );
 
   testEg(
-    'bancada: borda laranja quando pede você, verde quando terminou; a selecionada não leva',
+    'bancada: bolinha laranja na lateral quando pede você, verde quando terminou; a selecionada não leva',
     (tester) async {
       injectFakes();
       Color? border(ActivitySummary activity, {bool selected = false}) {
         return tester
-            .widgetList<OrbitRing>(find.byType(OrbitRing))
+            .widgetList<LiveDot>(find.byType(LiveDot))
             .map((r) => r.color)
             .nonNulls
             .firstOrNull;

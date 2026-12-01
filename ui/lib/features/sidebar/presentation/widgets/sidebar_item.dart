@@ -10,7 +10,7 @@ import '../../../../commons/widgets/eg/status_dot.dart';
 import '../../../../commons/widgets/eg/status.dart';
 import '../../../../commons/widgets/eg/tooltip.dart';
 import '../../../../commons/widgets/press_drag.dart';
-import '../../../../commons/widgets/eg/orbit_ring.dart';
+import '../../../../commons/widgets/eg/live_dot.dart';
 import '../../../../core/domain/entities/activity_summary.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
@@ -452,44 +452,51 @@ class _BenchBody extends StatelessWidget {
       clipBehavior: Clip.none,
       children: [
         // O fundo da cor dela a 12% (selecionada ou sob o mouse), raio 6.
-        OrbitRing(
-          color: ring,
-          radius: EgeonRadius.sm,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: lit ? color.withValues(alpha: 0.12) : null,
-              borderRadius: BorderRadius.circular(EgeonRadius.sm),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(right: 26),
-                    child: Text(
-                      bench.name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: _text(
-                        EgeonType.label,
-                        bench.removing ? c.textDisabled : color,
-                        weight: selected ? FontWeight.w600 : FontWeight.w500,
-                      ),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: lit ? color.withValues(alpha: 0.12) : null,
+            borderRadius: BorderRadius.circular(EgeonRadius.sm),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(right: 26),
+                  child: Text(
+                    bench.name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: _text(
+                      EgeonType.label,
+                      bench.removing ? c.textDisabled : color,
+                      weight: selected ? FontWeight.w600 : FontWeight.w500,
                     ),
                   ),
-                  if (showOrigin && bench.project != null) ...[
-                    const SizedBox(height: EgeonSpace.s2),
-                    _Origin(owner: bench.owner, project: bench.project!),
-                  ],
+                ),
+                if (showOrigin && bench.project != null) ...[
                   const SizedBox(height: EgeonSpace.s2),
-                  BenchStatusLine(bench: bench),
+                  _Origin(owner: bench.owner, project: bench.project!),
                 ],
-              ),
+                const SizedBox(height: EgeonSpace.s2),
+                BenchStatusLine(bench: bench),
+              ],
             ),
           ),
         ),
+        // A bolinha do aviso, parada na lateral direita, no meio da altura.
+        if (ring != null)
+          Positioned(
+            // Dentro do respiro de 14 do cartão: não encosta no texto.
+            right: 6,
+            top: 0,
+            bottom: 0,
+            child: Center(
+              child: IgnorePointer(child: LiveDot(color: ring)),
+            ),
+          ),
         // O traço sobre o fio da árvore, 11 à esquerda do cartão: curto e a
         // 60% em repouso; no hover e na selecionada, de ponta a ponta e a 100%.
         Positioned(

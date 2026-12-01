@@ -1,5 +1,4 @@
 import 'package:egeon_deck/commons/widgets/eg/hourglass.dart';
-import 'package:egeon_deck/commons/widgets/eg/orbit_ring.dart';
 import 'package:egeon_deck/commons/widgets/eg/glass_surface.dart';
 import 'package:egeon_deck/commons/widgets/eg/spinner.dart';
 import 'package:egeon_deck/core/domain/entities/activity_summary.dart';
@@ -251,43 +250,6 @@ void main() {
       await tester.pumpWidget(egHost(_rail([waiting])));
       expect(find.byType(Spinner), findsNothing);
       expect(find.byType(Hourglass), findsOneWidget);
-    },
-  );
-
-  testEg(
-    'a pastilha ganha borda laranja quando pede você e verde quando terminou',
-    (tester) async {
-      Color? border() {
-        return tester
-            .widgetList<OrbitRing>(find.byType(OrbitRing))
-            .map((r) => r.color)
-            .nonNulls
-            .firstOrNull;
-      }
-
-      final c = EgeonColors.dark;
-      await tester.pumpWidget(
-        egHost(
-          _rail([
-            _tab('a', 'um', summary: const ActivitySummary(attention: 1)),
-          ]),
-        ),
-      );
-      expect(border(), c.attention);
-      await tester.pumpWidget(
-        egHost(
-          _rail([_tab('a', 'um', summary: const ActivitySummary(done: 1))]),
-        ),
-      );
-      expect(border(), c.success);
-      await tester.pumpWidget(
-        egHost(
-          _rail([
-            _tab('a', 'um', summary: const ActivitySummary(background: 1)),
-          ]),
-        ),
-      );
-      expect(border(), isNull);
     },
   );
 

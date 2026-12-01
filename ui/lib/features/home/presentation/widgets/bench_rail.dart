@@ -11,7 +11,6 @@ import '../../../../commons/widgets/eg/pressable.dart';
 import '../../../../commons/widgets/eg/spinner.dart';
 import '../../../../commons/widgets/eg/tool_button.dart';
 import '../../../../commons/widgets/eg/tooltip.dart';
-import '../../../../commons/widgets/eg/orbit_ring.dart';
 import '../../../../core/domain/entities/activity_summary.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
@@ -314,11 +313,6 @@ class RailBench extends StatelessWidget {
     final c = context.eg;
     final color = BenchIdentity.of(tab.color).color(c);
     final label = '${tab.name} · $status';
-    final ring = switch (tab.summary.ring) {
-      BenchState.attention => c.attention,
-      BenchState.done => c.success,
-      _ => null,
-    };
     return Tooltip(
       message: label,
       child: Pressable(
@@ -349,34 +343,28 @@ class RailBench extends StatelessWidget {
         builder: (context, s) => Stack(
           clipBehavior: Clip.none,
           children: [
-            OrbitRing(
-              // O aro do foco do teclado vence o aviso, como antes.
-              color: s.focused ? null : ring,
-              radius: EgeonRadius.md,
-              width: EgeonBorder.focus,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: tab.isActive
-                      ? color.withValues(alpha: 0.14)
-                      : (s.hovered ? c.steel : EgeonColors.overlay4),
-                  borderRadius: BorderRadius.circular(EgeonRadius.md),
-                  border: s.focused
-                      ? Border.all(color: c.accent, width: EgeonBorder.focus)
-                      : null,
-                ),
-                child: SizedBox(
-                  width: EgeonSize.controlMd,
-                  height: EgeonSize.controlMd,
-                  child: Center(
-                    child: Text(
-                      BenchRail.initials(tab.name),
-                      style: EgeonType.caption.copyWith(
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 0,
-                        height: 1,
-                        color: color,
-                        decoration: TextDecoration.none,
-                      ),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: tab.isActive
+                    ? color.withValues(alpha: 0.14)
+                    : (s.hovered ? c.steel : EgeonColors.overlay4),
+                borderRadius: BorderRadius.circular(EgeonRadius.md),
+                border: s.focused
+                    ? Border.all(color: c.accent, width: EgeonBorder.focus)
+                    : null,
+              ),
+              child: SizedBox(
+                width: EgeonSize.controlMd,
+                height: EgeonSize.controlMd,
+                child: Center(
+                  child: Text(
+                    BenchRail.initials(tab.name),
+                    style: EgeonType.caption.copyWith(
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0,
+                      height: 1,
+                      color: color,
+                      decoration: TextDecoration.none,
                     ),
                   ),
                 ),
