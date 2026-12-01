@@ -190,6 +190,8 @@ void main() {
         final normal = shadows().first.spreadRadius;
         expect(normal, greaterThan(0));
 
+        // Desmontado, o relógio comum para e recomeça do zero.
+        await tester.pumpWidget(egHost(const SizedBox()));
         await tester.pumpWidget(egHost(reduceMotion: true, ring));
         await tester.pump(const Duration(milliseconds: 800));
         final slow = shadows().first.spreadRadius;
@@ -217,6 +219,7 @@ void main() {
       await tester.pumpWidget(egHost(const Spinner()));
       await tester.pump(const Duration(milliseconds: 300));
       expect(turns(), closeTo(300 / 900, 0.02));
+      await tester.pumpWidget(egHost(const SizedBox()));
       await tester.pumpWidget(egHost(reduceMotion: true, const Spinner()));
       await tester.pump(const Duration(milliseconds: 300));
       expect(turns(), closeTo(300 / 1800, 0.02));

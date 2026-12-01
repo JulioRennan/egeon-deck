@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../../../theme/egeon_colors.dart';
+import 'motion_clock.dart';
 import 'svg_path.dart';
 
 /// O traço do spinner (DS `Spinner`): 1.75 na grade de 16.
@@ -11,7 +12,7 @@ final _arc = parseSvgPath('M8 2a6 6 0 0 1 6 6');
 /// "Trabalhando": arco que gira numa volta de 900 ms sobre um trilho a 22%
 /// (DS `Spinner`: grade de 16, círculo r 6, traço 1.75, padrão 14). Com
 /// movimento reduzido o DS desacelera para 1800 ms, não para.
-class Spinner extends StatefulWidget {
+class Spinner extends StatelessWidget {
   const Spinner({this.size = 14, this.color, super.key});
 
   final double size;
@@ -20,37 +21,17 @@ class Spinner extends StatefulWidget {
   final Color? color;
 
   @override
-  State<Spinner> createState() => _SpinnerState();
-}
-
-class _SpinnerState extends State<Spinner> with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 900),
-  );
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _controller.duration = Duration(
+  Widget build(BuildContext context) {
+    final color = this.color ?? context.eg.running;
+    // No relógio comum das animações: dez quadros por segundo, não um por
+    // vsync (o porquê está no MotionClock).
+    final period = Duration(
       milliseconds: MediaQuery.disableAnimationsOf(context) ? 1800 : 900,
     );
-    if (!_controller.isAnimating) _controller.repeat();
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final color = widget.color ?? context.eg.running;
     return RotationTransition(
-      turns: _controller,
+      turns: MotionClock.cycle(period),
       child: CustomPaint(
-        size: Size.square(widget.size),
+        size: Size.square(size),
         painter: _SpinnerPainter(color),
       ),
     );

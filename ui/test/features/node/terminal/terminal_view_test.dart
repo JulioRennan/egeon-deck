@@ -1,3 +1,4 @@
+import 'package:egeon_deck/features/node/terminal/presentation/widgets/terminal_grid_painter.dart';
 import 'package:egeon_deck/commons/utils/focused_edit.dart';
 import 'package:egeon_deck/core/adapters/native_edit.dart';
 import 'package:egeon_deck/features/node/terminal/domain/entities/terminal_cursor.dart';
@@ -53,9 +54,11 @@ void main() {
     );
   }
 
-  Iterable<CustomPaint> rowPaints(WidgetTester tester) => tester
+  TerminalGridPainter grid(WidgetTester tester) => tester
       .widgetList<CustomPaint>(find.byType(CustomPaint))
-      .where((p) => p.painter != null);
+      .map((p) => p.painter)
+      .whereType<TerminalGridPainter>()
+      .single;
 
   testWidgets('uma linha por linha da grade, com o texto do quadro', (
     tester,
@@ -64,7 +67,7 @@ void main() {
     repository.push(frame({0: 'echo oi', 1: 'oi'}));
     await tester.pump();
 
-    expect(rowPaints(tester), hasLength(4));
+    expect(grid(tester).lines, hasLength(4), reason: 'uma camada, 4 linhas');
     expect(
       cubit.state,
       isA<TerminalLive>().having((s) => s.columns, 'columns', 20),
@@ -77,15 +80,16 @@ void main() {
     repository.push(frame({0: 'a', 1: 'b', 2: 'c'}));
     await tester.pump();
     await tester.pump();
-    final before = rowPaints(tester).map((p) => p.painter).toList();
+    final pictures = grid(tester).pictures;
+    final before = [for (var i = 0; i < 3; i++) pictures.pictureAt(i)];
 
     repository.push(frame({1: 'novo'}));
     await tester.pump();
     await tester.pump();
-    final after = rowPaints(tester).map((p) => p.painter).toList();
+    final after = [for (var i = 0; i < 3; i++) pictures.pictureAt(i)];
 
     expect(identical(before[0], after[0]), isTrue);
-    expect(identical(before[1], after[1]), isFalse);
+    expect(identical(before[1], after[1]), isFalse, reason: 'só ela regrava');
     expect(identical(before[2], after[2]), isTrue);
   });
 

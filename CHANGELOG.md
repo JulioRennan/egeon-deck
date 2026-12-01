@@ -24,6 +24,7 @@ citados entre parênteses.
 
 ### Corrigido
 
+- A interface gasta bem menos CPU e GPU: spinners e pulsos andam juntos num relógio de 10 quadros por segundo, em vez de pedir um quadro a cada atualização da tela para sempre, e cada terminal é desenhado numa camada só (medido no Mac: com um ponto pulsando, de 21% para 4% de CPU; com saída contínua, de 27% para 13%).
 - Renomear uma bancada com terminais abertos não a deixa mais "parada" na barra lateral: os agentes passam a atender pelo nome novo, e o cronômetro, os ganchos e o envio seguem funcionando, como no Swift.
 - O pacote .deb abre a janela num Ubuntu mínimo: declara as bibliotecas gráficas (libEGL, GLES) que o app usa.
 - A notificação do sistema volta a sair quando um agente termina ou precisa de você com o app em segundo plano: o app avisava sempre que estava na frente, e no macOS o pedido de permissão era recusado sem chegar a você (decisão 33).

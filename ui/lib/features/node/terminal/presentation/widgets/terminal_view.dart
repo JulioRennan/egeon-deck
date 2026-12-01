@@ -10,12 +10,11 @@ import '../../domain/entities/terminal_cursor.dart';
 import '../../domain/entities/terminal_effect.dart';
 import '../../domain/entities/terminal_frame.dart';
 import '../../domain/entities/terminal_key.dart';
-import '../../domain/entities/terminal_line.dart';
 import '../../domain/entities/terminal_pointer.dart';
 import '../../domain/entities/terminal_scrollbar.dart';
 import 'terminal_buffer.dart';
 import 'terminal_key_mapper.dart';
-import 'terminal_line_painter.dart';
+import 'terminal_grid_painter.dart';
 import 'terminal_metrics.dart';
 import 'terminal_text_input.dart';
 import '../../../../../theme/egeon_colors.dart';
@@ -92,6 +91,7 @@ class _TerminalViewState extends State<TerminalView> {
     },
   );
   final _metrics = TerminalMetrics.measure();
+  final _pictures = TerminalLinePictures();
   StreamSubscription<TerminalFrame>? _subscription;
   StreamSubscription<TerminalEffect>? _effects;
   (int, int)? _reported;
@@ -128,6 +128,7 @@ class _TerminalViewState extends State<TerminalView> {
     _dragTimer?.cancel();
     _input.dispose();
     _buffer.dispose();
+    _pictures.dispose();
     if (widget.focusNode == null) _focus.dispose();
     super.dispose();
   }
@@ -467,26 +468,19 @@ class _TerminalViewState extends State<TerminalView> {
     final lines = _buffer.lines;
     return Stack(
       children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (final line in lines)
-              RepaintBoundary(
-                child: ValueListenableBuilder<TerminalLine>(
-                  valueListenable: line,
-                  builder: (context, value, _) => CustomPaint(
-                    size: Size(
-                      _buffer.columns * _metrics.cellWidth,
-                      _metrics.cellHeight,
-                    ),
-                    painter: TerminalLinePainter(
-                      line: value,
-                      metrics: _metrics,
-                    ),
-                  ),
-                ),
-              ),
-          ],
+        RepaintBoundary(
+          child: CustomPaint(
+            size: Size(
+              _buffer.columns * _metrics.cellWidth,
+              lines.length * _metrics.cellHeight,
+            ),
+            painter: TerminalGridPainter(
+              lines: lines,
+              metrics: _metrics,
+              pictures: _pictures,
+              columns: _buffer.columns,
+            ),
+          ),
         ),
         ValueListenableBuilder<TerminalCursor>(
           valueListenable: _buffer.cursor,
