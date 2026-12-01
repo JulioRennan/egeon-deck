@@ -24,6 +24,7 @@ citados entre parênteses.
 
 ### Corrigido
 
+- Renomear uma bancada com terminais abertos não a deixa mais "parada" na barra lateral: os agentes passam a atender pelo nome novo, e o cronômetro, os ganchos e o envio seguem funcionando, como no Swift.
 - O pacote .deb abre a janela num Ubuntu mínimo: declara as bibliotecas gráficas (libEGL, GLES) que o app usa.
 - A notificação do sistema volta a sair quando um agente termina ou precisa de você com o app em segundo plano: o app avisava sempre que estava na frente, e no macOS o pedido de permissão era recusado sem chegar a você (decisão 33).
 - A barra lateral recolhida mostra o mesmo estado da aberta, e volta a ampulheta do Swift (⏳/⌛ revezando) de quem está em segundo plano esperando um vizinho, também no cabeçalho do card: antes a aberta contava esses como "em trabalho" e o trilho não mostrava nada (decisão 56).

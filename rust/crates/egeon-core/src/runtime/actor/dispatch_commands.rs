@@ -380,6 +380,28 @@ impl Actor {
         result
     }
 
+    /// A bancada do terminal mudou de nome: o mesmo alvo passa a atender pelo
+    /// endereço novo, com as esperas e a atividade dele. O nó e o registro
+    /// trocam junto, mantendo a geração: com só um dos três trocado, a origem
+    /// dos ganchos e a saída do pty caíam no nome velho, ou o `dispatch_sync`
+    /// recriava o alvo do zero.
+    pub(super) fn dispatch_rename(&mut self, old: &str, new: &str) {
+        self.dispatch.coordination.rekey(old, new);
+        for node in self.nodes.values_mut() {
+            if node.address.as_deref() == Some(old) {
+                node.address = Some(new.to_owned());
+            }
+        }
+        for (address, _) in self.dispatch.registered.values_mut() {
+            if address == old {
+                new.clone_into(address);
+            }
+        }
+        if self.focused.as_deref() == Some(old) {
+            self.focused = Some(new.to_owned());
+        }
+    }
+
     /// Registra os terminais de nó novos e tira os que saíram.
     fn dispatch_sync(&mut self, now: SystemTime) {
         let live: HashMap<NodeId, (String, u64)> = self
@@ -1739,6 +1761,78 @@ mod tests {
         assert!(focus(&mut rig));
         rig.actor.app_active = false;
         assert!(!focus(&mut rig), "app no fundo: ninguém está olhando");
+    }
+
+    /// Renomear a bancada troca a chave dos alvos de pé: o gancho e o
+    /// cronômetro seguem a bancada pelo nome novo, e ela não fica "parada".
+    #[tokio::test]
+    async fn renomear_a_bancada_leva_os_alvos_para_o_nome_novo() {
+        use crate::features::dispatch::Hook;
+        use crate::features::dispatch::marker::HookEvent;
+        let (mut rig, bench) = deck();
+        let now = SystemTime::now();
+        // Um estado que um alvo recriado do zero não teria.
+        rig.actor.with_coordination(|c, w| {
+            c.hook("deck/a", Hook::new(HookEvent::Prompt), now, w);
+            (
+                (),
+                c.hook("deck/a", Hook::new(HookEvent::Ask), now, w)
+                    .unwrap_or_default(),
+            )
+        });
+        rig.actor.focused = Some("deck/a".into());
+        rig.actor.rename(0, "nova bancada");
+        assert!(
+            rig.actor
+                .dispatch
+                .activity("nova bancada/a")
+                .is_some_and(|a| a.needs_attention()),
+            "o mesmo alvo, com o pedido que ele tinha"
+        );
+        rig.actor.dispatch_tick(now);
+        let node = screen_id(&bench, "a").unwrap();
+
+        let addresses = rig.actor.dispatch.coordination.dispatcher.addresses();
+        assert_eq!(
+            addresses.iter().filter(|a| a.ends_with("/a")).count(),
+            1,
+            "um alvo só: {addresses:?}"
+        );
+        assert!(
+            addresses.contains(&"nova bancada/a".to_owned()),
+            "{addresses:?}"
+        );
+        assert!(
+            !addresses.iter().any(|a| a.starts_with("deck/")),
+            "{addresses:?}"
+        );
+        assert_eq!(
+            rig.actor.nodes[&node].address.as_deref(),
+            Some("nova bancada/a"),
+            "o nó responde pelo nome novo: ganchos e saída do pty chegam ao alvo"
+        );
+        assert_eq!(
+            rig.actor.dispatch.registered[&node].0, "nova bancada/a",
+            "o registro acompanha, e o dispatch_sync não recria o alvo"
+        );
+        assert_eq!(rig.actor.focused.as_deref(), Some("nova bancada/a"));
+        // A saída do pty vai para o alvo do nome novo, sem refazer o registro.
+        rig.actor.dispatch_output(&node, now);
+        assert_eq!(rig.actor.dispatch.registered[&node].0, "nova bancada/a");
+        assert_eq!(
+            rig.actor.dispatch.coordination.dispatcher.addresses().len(),
+            addresses.len()
+        );
+        let summary = rig
+            .actor
+            .dispatch
+            .coordination
+            .dispatcher
+            .activity_summary();
+        assert!(
+            summary.contains_key("nova bancada") && !summary.contains_key("deck"),
+            "o cronômetro acha a bancada pelo nome novo: {summary:?}"
+        );
     }
 
     /// App na frente, mas você está noutra bancada: o terminal não está à
