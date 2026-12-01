@@ -28,10 +28,54 @@ fn versoes_comparam_como_numeros() {
     assert!(v("v1.10.0") > v("1.9.2"));
     assert_eq!(v("1.6"), v("v1.6.0"));
     assert!(v("1.6.0") < v("1.6.1"));
-    assert!(AppVersion::parse("1.6.0-beta").is_none());
     assert!(AppVersion::parse("nightly").is_none());
+    assert!(AppVersion::parse("1.6.0-").is_none());
+    assert!(AppVersion::parse("1.6.0-al pha").is_none());
     assert!(AppVersion::parse("1..2").is_none());
     assert!(AppVersion::parse("").is_none());
+}
+
+#[test]
+fn pre_release_vem_antes_da_estavel_e_compara_pelo_semver() {
+    assert!(v("2.0.0-alpha.3") > v("2.0.0-alpha.2"));
+    assert!(v("2.0.0-alpha.10") > v("2.0.0-alpha.9"));
+    assert!(v("2.0.0-beta.1") > v("2.0.0-alpha.9"));
+    assert!(v("2.0.0") > v("2.0.0-rc.1"));
+    assert!(v("2.0.0-alpha") < v("2.0.0-alpha.1"));
+    assert!(v("2.0.0-alpha.1") > v("1.8.0"));
+    assert_eq!(v("2.0.0-alpha.2+2"), v("v2.0.0-alpha.2"));
+    assert!(v("2.0.0-alpha.1").is_prerelease());
+    assert!(!v("2.0.0").is_prerelease());
+}
+
+#[test]
+fn quem_roda_pre_release_consulta_a_lista_e_a_estavel_so_a_latest() {
+    use super::controller::{PRERELEASE_FEED, feed_for};
+    assert_eq!(feed_for("2.0.0-alpha.3"), PRERELEASE_FEED);
+    assert_eq!(feed_for("2.0.0"), FEED);
+    assert_eq!(feed_for("nightly"), FEED);
+}
+
+#[test]
+fn da_lista_sai_a_versao_mais_alta_publicada_que_traz_o_zip() {
+    let one = |tag: &str, assets: &[&str], draft: bool| {
+        let mut r: serde_json::Value = serde_json::from_slice(&release(tag, assets)).unwrap();
+        r["draft"] = json!(draft);
+        r
+    };
+    let list = serde_json::to_vec(&json!([
+        one("v2.0.0-alpha.9", &BOTH, true),
+        one("v2.0.0-alpha.3", &BOTH, false),
+        one("v2.0.0-alpha.4", &["outro.zip"], false),
+        one("v1.8.0", &BOTH, false),
+        one("v2.0.0-alpha.2", &BOTH, false),
+    ]))
+    .unwrap();
+    let update = AvailableUpdate::parse(&list, &names()).unwrap();
+    assert_eq!(update.version, "2.0.0-alpha.3");
+    assert!(update.is_newer("2.0.0-alpha.2"));
+    assert!(!update.is_newer("2.0.0-alpha.3"));
+    assert_eq!(AvailableUpdate::parse(b"[]", &names()), None);
 }
 
 fn release(tag: &str, assets: &[&str]) -> Vec<u8> {

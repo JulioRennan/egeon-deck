@@ -68,9 +68,24 @@ pub struct AvailableUpdate {
 }
 
 impl AvailableUpdate {
-    /// `None` quando o JSON não é uma release com o zip de nome fixo.
+    /// `None` quando o JSON não é uma release com o zip de nome fixo. A
+    /// lista de releases (o feed de quem roda pré-release, decisão 58) dá a
+    /// de versão mais alta entre as publicadas que trazem o zip.
     pub fn parse(release: &[u8], names: &AssetNames) -> Option<AvailableUpdate> {
         let json: Value = serde_json::from_slice(release).ok()?;
+        match json.as_array() {
+            Some(list) => list
+                .iter()
+                .filter(|r| r.get("draft").and_then(Value::as_bool) != Some(true))
+                .filter_map(|r| Self::from_release(r, names))
+                .filter_map(|u| AppVersion::parse(&u.version).map(|v| (v, u)))
+                .max_by(|a, b| a.0.cmp(&b.0))
+                .map(|(_, update)| update),
+            None => Self::from_release(&json, names),
+        }
+    }
+
+    fn from_release(json: &Value, names: &AssetNames) -> Option<AvailableUpdate> {
         let tag = json.get("tag_name")?.as_str()?;
         AppVersion::parse(tag)?;
         let page = url(json.get("html_url")?.as_str()?)?;
