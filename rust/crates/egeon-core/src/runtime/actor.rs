@@ -47,6 +47,7 @@ pub(super) fn not_ported(route: FeatureRoute, reply: Replier) {
 }
 
 use crate::features::activity::model::ActivitySummary;
+use crate::features::agent::claude::trust_dialog::TrustDialog;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -163,6 +164,9 @@ struct Node {
     /// próprio, flag de system prompt e os argumentos de relato. Shell e
     /// terminal solto, não.
     hooked: bool,
+    /// O diálogo de confiança do Claude Code, respondido pela tela (ADR-071).
+    /// Só o agente que roda o `claude` tem; os outros ficam em `None`.
+    trust: Option<TrustDialog>,
     /// Distingue o nó de um outro com o mesmo id que venha depois: evento do
     /// pty antigo, ainda na fila, não cai no novo.
     generation: u64,
@@ -1120,6 +1124,7 @@ impl Actor {
                 address,
                 launched: SystemTime::now(),
                 hooked: false,
+                trust: None,
                 generation,
                 session: Some(child.session),
                 screen,
@@ -1239,6 +1244,7 @@ impl Actor {
         // Depois da tela: o sino e o OSC 52 que o programa mandou, e o
         // marcador que o dispatch lê.
         self.screen_effects(&id);
+        self.answer_trust(&id);
         self.dispatch_output(&id, SystemTime::now());
     }
 

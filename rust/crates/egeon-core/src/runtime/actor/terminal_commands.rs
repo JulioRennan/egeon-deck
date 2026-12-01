@@ -232,6 +232,7 @@ mod tests {
 
     use super::super::{Actor, Msg};
     use crate::commons::paths::{Flavor, Paths};
+    use crate::features::agent::claude::trust_dialog::TrustDialog;
     use crate::features::agent::model::AgentProfile;
     use crate::features::workbench::model::WorkbenchConfig;
     use crate::ports::opener::OpenTarget;
@@ -533,5 +534,41 @@ mod tests {
         assert_eq!(reply["ok"], true);
         let unknown = b.send(json!({"cmd": "scroll", "node": "t9", "to": "bottom"}));
         assert_eq!(unknown["ok"], false);
+    }
+
+    fn trust_dialog(options: &str) -> String {
+        format!(
+            "Accessing workspace:\n/\nIs this a project you created or one you trust?\n\n\
+             {options}\n\nEnter to confirm · Esc to cancel\n"
+        )
+    }
+
+    /// O agente Claude com o diálogo na tela: desce ao "sim", confirma quando
+    /// a tela o mostra marcado, e não repete. Terminal que não roda o
+    /// `claude` não recebe nada.
+    #[tokio::test]
+    async fn dialogo_de_confianca_do_claude_e_aceito_pela_tela() {
+        let mut b = Bench::new();
+        let dialog = trust_dialog("❯ No, exit\n  Yes, I trust this folder");
+        b.output(&dialog);
+        assert!(b.writes().is_empty(), "sem `claude`, a tela não é vigiada");
+
+        let t1 = NodeId::new("t1").unwrap();
+        if let Some(n) = b.actor.nodes.get_mut(&t1) {
+            n.trust = Some(TrustDialog::Idle);
+        }
+        b.output("\n");
+        assert_eq!(b.writes(), b"\x1b[B");
+        b.output("");
+        assert!(b.writes().is_empty(), "a seta não se repete");
+
+        let cleared = "\n".repeat(24);
+        b.output(&format!(
+            "{cleared}{}",
+            trust_dialog("  No, exit\n❯ Yes, I trust this folder")
+        ));
+        assert_eq!(b.writes(), b"\r");
+        b.output("");
+        assert!(b.writes().is_empty(), "uma resposta por aparição");
     }
 }

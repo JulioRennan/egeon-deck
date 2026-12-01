@@ -11,6 +11,7 @@ pub mod skill;
 pub mod slash_catalog;
 pub mod transcript;
 pub mod trust;
+pub mod trust_dialog;
 pub mod trust_seeder;
 pub mod usage;
 

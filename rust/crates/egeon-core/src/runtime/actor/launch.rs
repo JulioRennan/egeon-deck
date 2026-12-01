@@ -8,6 +8,7 @@ use std::path::PathBuf;
 use super::Actor;
 use crate::commons::ids::NodeId;
 use crate::features::agent::claude::catalog::applies_to;
+use crate::features::agent::claude::trust_dialog::TrustDialog;
 use crate::features::agent::model::AgentProfile;
 use crate::features::node::edit::prepare_conversation;
 use crate::features::node::launch::{
@@ -191,6 +192,7 @@ impl Actor {
             },
             env,
             hooked,
+            claude: profile.as_ref().is_some_and(applies_to),
             role,
         };
         // Claude herda a confiança do repositório antes de subir (ADR-071,
@@ -227,6 +229,7 @@ impl Actor {
             shell_role,
             env,
             hooked,
+            claude,
             role,
             ..
         } = launch;
@@ -251,6 +254,7 @@ impl Actor {
             Ok(info) => {
                 if let Some(n) = self.nodes.get_mut(&terminal) {
                     n.hooked = hooked;
+                    n.trust = claude.then(TrustDialog::default);
                 }
                 crate::log!("terminal {address}: pid {}", info.pid);
                 if let Some(role) = role {
@@ -315,6 +319,8 @@ struct Launch {
     shell_role: Role,
     env: Vec<(String, String)>,
     hooked: bool,
+    /// Roda o `claude`: a tela é vigiada pelo diálogo de confiança.
+    claude: bool,
     role: Option<String>,
 }
 
@@ -348,6 +354,7 @@ mod tests {
             shell_role: Role::Shell,
             env: Vec::new(),
             hooked: false,
+            claude: false,
             role: None,
         };
         rig.actor.org.state.workbenches.push(bench);
