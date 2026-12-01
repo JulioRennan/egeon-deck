@@ -486,11 +486,12 @@ class _BenchBody extends StatelessWidget {
             ),
           ),
         ),
-        // A bolinha do aviso, parada na lateral direita, no meio da altura.
-        if (ring != null)
+        // A bolinha do aviso, parada na lateral direita, no meio da altura. No
+        // hover sai: o ⋯ aparece no mesmo lugar.
+        if (ring != null && !hovered)
           Positioned(
-            // Dentro do respiro de 14 do cartão: não encosta no texto.
-            right: 6,
+            // Folga do texto, que pode ir até o respiro de 14 do cartão.
+            right: 4,
             top: 0,
             bottom: 0,
             child: Center(

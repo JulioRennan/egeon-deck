@@ -15,6 +15,7 @@ citados entre parênteses.
 
 ### Alterado
 
+- A bancada que parou ganha uma bolinha pulsando na lateral da linha da barra aberta: laranja quando precisa de você, verde quando terminou; no trilho recolhido, o ponto no canto da pastilha (decisão 56).
 - A gaveta de bancadas aberta pelo botão "Todas as bancadas" fica aberta até você fechar (no mesmo botão, no recolher do cabeçalho, com ⌘/ ou com Esc quando o foco está nela): clicar no canvas não a fecha mais. Aberta só passando o mouse, continua sumindo quando ele sai.
 - A notificação do sistema sai também com o app na frente quando o agente é de outra bancada, fora da tela; na bancada à vista fica só a borda (decisão 56).
 - No Windows e no Linux os atalhos do app passam a ser Ctrl+Shift (Ctrl+Shift+P abre Processos, Ctrl+Shift+W fecha a aba, Ctrl+Shift+1…9, Ctrl+Tab e Ctrl+PgUp/PgDn vão às abas…) no lugar do ⌘, que lá é a tecla Win/Super; no terminal, Ctrl+Shift+C copia, Ctrl+Shift+V cola e Ctrl+C continua interrompendo. Sem barra de menus, o menu ☰ no cabeçalho da barra lateral reúne os itens do menu do app; o macOS não muda (decisão 55).
@@ -26,7 +27,6 @@ citados entre parênteses.
 - O pacote .deb abre a janela num Ubuntu mínimo: declara as bibliotecas gráficas (libEGL, GLES) que o app usa.
 - A notificação do sistema volta a sair quando um agente termina ou precisa de você com o app em segundo plano: o app avisava sempre que estava na frente, e no macOS o pedido de permissão era recusado sem chegar a você (decisão 33).
 - A barra lateral recolhida mostra o mesmo estado da aberta, e volta a ampulheta do Swift (⏳/⌛ revezando) de quem está em segundo plano esperando um vizinho, também no cabeçalho do card: antes a aberta contava esses como "em trabalho" e o trilho não mostrava nada (decisão 56).
-- A bancada que parou ganha uma bolinha pulsando na lateral da linha da barra aberta: laranja quando precisa de você, verde quando terminou; no trilho recolhido, o ponto no canto da pastilha (decisão 56).
 
 ## [2.0.0-alpha.1] - 2026-11-25
 
