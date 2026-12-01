@@ -34,7 +34,6 @@ class BenchRail extends StatelessWidget {
     required this.onToggleDrawer,
     this.onClose,
     this.onReorder,
-    this.drawerGroup,
     this.drawerHover,
     super.key,
   });
@@ -50,9 +49,6 @@ class BenchRail extends StatelessWidget {
 
   /// Soltar uma tecla noutro lugar: a nova ordem, só com os ids.
   final ValueChanged<List<String>>? onReorder;
-
-  /// O grupo da gaveta: clicar na tecla dela não conta como clique fora.
-  final Object? drawerGroup;
 
   /// Passar o mouse no botão da gaveta a abre.
   final DrawerHover? drawerHover;
@@ -104,32 +100,29 @@ class BenchRail extends StatelessWidget {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        TapRegion(
-                          groupId: drawerGroup,
-                          child: Stack(
-                            clipBehavior: Clip.none,
-                            children: [
-                              ToolButton(
-                                icon: EgIcons.sidebar,
-                                tooltip: 'Todas as bancadas',
-                                shortcut: appShortcutLabel('/'),
-                                selected: drawerOpen,
-                                onPressed: onToggleDrawer,
-                              ),
-                              if (_attention > 0)
-                                Positioned(
-                                  right: 1,
-                                  top: 1,
-                                  child: IgnorePointer(
-                                    child: AttentionRing(
-                                      round: true,
-                                      ring: false,
-                                      child: _NeedsCount(_attention),
-                                    ),
+                        Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            ToolButton(
+                              icon: EgIcons.sidebar,
+                              tooltip: 'Todas as bancadas',
+                              shortcut: appShortcutLabel('/'),
+                              selected: drawerOpen,
+                              onPressed: onToggleDrawer,
+                            ),
+                            if (_attention > 0)
+                              Positioned(
+                                right: 1,
+                                top: 1,
+                                child: IgnorePointer(
+                                  child: AttentionRing(
+                                    round: true,
+                                    ring: false,
+                                    child: _NeedsCount(_attention),
                                   ),
                                 ),
-                            ],
-                          ),
+                              ),
+                          ],
                         ),
                         Padding(
                           padding: const EdgeInsets.symmetric(

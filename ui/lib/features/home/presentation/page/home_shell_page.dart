@@ -88,9 +88,6 @@ class _HomeShellPageState extends State<HomeShellPage> {
   late final OverlayEntry _entry = OverlayEntry(builder: _build);
   final _captures = ScreenCaptures();
 
-  /// O grupo do clique fora da gaveta: o botão do trilho que a abre é dele.
-  final _drawerGroup = Object();
-
   /// Lido na hora: o cubit da casca nasce abaixo deste estado.
   late final _drawerHover = DrawerHover(
     onOpen: () => _shellContext?.read<ShellCubit>().peek(),
@@ -191,7 +188,6 @@ class _HomeShellPageState extends State<HomeShellPage> {
                 builder: (context, tabsState) => BenchRail(
                   tabs: tabsState.tabs,
                   drawerOpen: !collapsed,
-                  drawerGroup: _drawerGroup,
                   drawerHover: _drawerHover,
                   // Reflexo da aba Ativas: a ordem e quem entra são do core,
                   // então o trilho não reordena nem fecha.
@@ -202,7 +198,6 @@ class _HomeShellPageState extends State<HomeShellPage> {
               ),
               drawer: BenchDrawer(
                 open: !collapsed,
-                group: _drawerGroup,
                 hover: _drawerHover,
                 onClose: () => shell.setCollapsed(true),
                 child: RepaintBoundary(

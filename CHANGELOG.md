@@ -15,6 +15,7 @@ citados entre parênteses.
 
 ### Alterado
 
+- A gaveta de bancadas aberta pelo botão "Todas as bancadas" fica aberta até você fechar (no mesmo botão, no recolher do cabeçalho, com ⌘/ ou com Esc quando o foco está nela): clicar no canvas não a fecha mais. Aberta só passando o mouse, continua sumindo quando ele sai.
 - A notificação do sistema sai também com o app na frente quando o agente é de outra bancada, fora da tela; na bancada à vista fica só a borda (decisão 56).
 - No Windows e no Linux os atalhos do app passam a ser Ctrl+Shift (Ctrl+Shift+P abre Processos, Ctrl+Shift+W fecha a aba, Ctrl+Shift+1…9, Ctrl+Tab e Ctrl+PgUp/PgDn vão às abas…) no lugar do ⌘, que lá é a tecla Win/Super; no terminal, Ctrl+Shift+C copia, Ctrl+Shift+V cola e Ctrl+C continua interrompendo. Sem barra de menus, o menu ☰ no cabeçalho da barra lateral reúne os itens do menu do app; o macOS não muda (decisão 55).
 - No Windows e no Linux o Ctrl faz o papel do ⌘ nos gestos: Ctrl-clique abre o link (no terminal e no subtítulo do card), Ctrl+roda dá zoom no canvas e Ctrl+V cola na fila (decisão 55).
