@@ -26,21 +26,28 @@ class _HourglassState extends State<Hourglass> {
   Timer? _timer;
   late String _glyph = Hourglass.glyphAt(DateTime.now());
 
+  var _still = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-    if (still) {
-      _timer?.cancel();
-      _timer = null;
-    } else {
-      _timer ??= Timer.periodic(Hourglass.turn ~/ 6, (_) => _tick());
-    }
+    _still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    _timer?.cancel();
+    _timer = null;
+    if (!_still) _schedule();
+  }
+
+  /// Acorda só na próxima virada do relógio, não a cada tanto para conferir.
+  void _schedule() {
+    final turn = Hourglass.turn.inMilliseconds;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    _timer = Timer(Duration(milliseconds: turn - now % turn), _tick);
   }
 
   void _tick() {
-    final glyph = Hourglass.glyphAt(DateTime.now());
-    if (glyph != _glyph && mounted) setState(() => _glyph = glyph);
+    if (!mounted || _still) return;
+    setState(() => _glyph = Hourglass.glyphAt(DateTime.now()));
+    _schedule();
   }
 
   @override
@@ -53,14 +60,17 @@ class _HourglassState extends State<Hourglass> {
   Widget build(BuildContext context) => SizedBox(
     width: widget.size,
     height: widget.size,
-    child: Center(
-      child: Text(
-        _glyph,
-        textScaler: TextScaler.noScaling,
-        style: TextStyle(
-          fontSize: widget.size * 0.85,
-          height: 1,
-          decoration: TextDecoration.none,
+    // O estado já tem nome em quem a usa (o StatusDot): o emoji não fala de novo.
+    child: ExcludeSemantics(
+      child: Center(
+        child: Text(
+          _glyph,
+          textScaler: TextScaler.noScaling,
+          style: TextStyle(
+            fontSize: widget.size * 0.85,
+            height: 1,
+            decoration: TextDecoration.none,
+          ),
         ),
       ),
     ),

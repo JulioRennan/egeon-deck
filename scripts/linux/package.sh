@@ -115,13 +115,15 @@ desktop /usr/bin/egeon-deck > "$PKG/usr/share/applications/$APP_ID.desktop"
 cp "$ICON" "$PKG/usr/share/pixmaps/egeon-deck.png"
 # O Flutter abre a libEGL e a GLES com dlopen ao criar a janela: o ldd não
 # as vê, e sem elas a UI morre no Ubuntu mínimo. O zsh não entra: no Linux o
-# terminal sobe no shell do usuário (decisão 53).
+# terminal sobe no shell do usuário (decisão 53). A fonte de emoji é só
+# recomendada: sem ela a ampulheta (⏳/⌛) sai como quadrado, e o resto funciona.
 cat > "$PKG/DEBIAN/control" <<EOF
 Package: egeon-deck
 Version: $DEB_VERSION
 Architecture: $DEB_ARCH
 Maintainer: Duck Coder Tecnologia
 Depends: libgtk-3-0, libegl1, libgles2
+Recommends: fonts-noto-color-emoji
 Section: devel
 Priority: optional
 Homepage: https://github.com/JulioRennan/egeon-deck
