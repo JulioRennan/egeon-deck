@@ -9,6 +9,8 @@ citados entre parênteses.
 
 ## [Unreleased]
 
+## [2.0.0-alpha.3] - 2026-12-01
+
 ### Corrigido
 
 - O spinner e a borda que gira de quem está trabalhando voltam a andar lisos e na velocidade certa: a 10 quadros por segundo pareciam travados, e com o app ocupado ainda desaceleravam.
