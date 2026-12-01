@@ -122,6 +122,7 @@ install)
   ditto "$WORK/app/EgeonDeck Next.app" "$APP"
   xattr -dr com.apple.quarantine "$APP" 2>/dev/null || true
   echo "$TAG instalada em $APP"
-  ps -axo command= | grep -F "$APP/Contents/MacOS/" >/dev/null && echo "o app está aberto: feche com ⌘Q e abra de novo para entrar na versão nova" || true
+  # O grep da linha de comando também casa com o padrão: fica de fora.
+  ps -axo command= | grep -F "$APP/Contents/MacOS/" | grep -v grep >/dev/null && echo "o app está aberto: feche com ⌘Q e abra de novo para entrar na versão nova" || true
   ;;
 esac

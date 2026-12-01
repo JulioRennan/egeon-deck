@@ -5,6 +5,8 @@
 // corre por dentro dele — N terminais (EGEON_CARGA_N, padrão 20) escrevendo
 // sem parar, como agentes em turno, medidos parados e depois com saída em
 // cada zoom, do mais perto (poucos à vista) ao mais longe (todos, miúdos).
+// Com mais de uma bancada (EGEON_CARGA_BANCADAS), N é o total, e as cenas
+// olham a bancada aberta enquanto as outras escrevem por trás.
 // O `flutter drive`
 // não serve: o binding de teste pede um quadro novo depois de cada quadro, e
 // a UI parada desenharia a 60 por segundo.
@@ -19,6 +21,7 @@ import 'dart:ui';
 
 import 'package:egeon_deck/features/canvas/presentation/cubit/canvas_cubit.dart';
 import 'package:egeon_deck/features/canvas/presentation/widgets/canvas_surface.dart';
+import 'package:egeon_deck/features/tabs/presentation/cubit/tabs_cubit.dart';
 import 'package:egeon_deck/main.dart' as app;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
@@ -34,7 +37,26 @@ const _load =
     r'adipiscing elit, sed do eiusmod tempor %s\n" $((i%7+1)) $i "$(date +%T)"; '
     r'sleep 0.02; done';
 
-final _home = Platform.environment['EGEON_HOME']!;
+/// Para agentes: escrever sem ferramenta, sem parar por uns minutos.
+const _task =
+    'Sem usar nenhuma ferramenta, escreva quatro contos curtos, de umas 600 '
+    'palavras cada, sobre um farol, um após o outro, sem perguntar nada.';
+
+final _agents = Platform.environment['EGEON_CARGA_TIPO'] == 'agente';
+
+/// Pasta de teste em /tmp, ou a do app dev (`scripts/carga/dev.sh`, para
+/// acompanhar na tela). Nunca a do app em uso.
+final String _home = () {
+  final env = Platform.environment;
+  final home =
+      env['EGEON_HOME'] ??
+      (env['EGEON_FLAVOR'] == 'dev' ? '${env['HOME']}/.egeon-next-dev' : '');
+  if (!home.startsWith('/tmp/') && !home.endsWith('/.egeon-next-dev')) {
+    stderr.writeln('carga: pasta $home recusada');
+    exit(2);
+  }
+  return home;
+}();
 final _count = int.parse(Platform.environment['EGEON_CARGA_N'] ?? '20');
 
 /// Zoom das cenas com saída: perto, 100%, o limite da decisão 57 e longe.
@@ -73,12 +95,13 @@ Future<List<String>> _terminals() async {
   }
 }
 
-CanvasCubit? _canvas() {
-  CanvasCubit? found;
+/// O primeiro elemento cujo widget passa em [test], lido por [read].
+T? _find<T>(bool Function(Widget) test, T Function(Element) read) {
+  T? found;
   void visit(Element e) {
     if (found != null) return;
-    if (e.widget is CanvasSurface) {
-      found = BlocProvider.of<CanvasCubit>(e);
+    if (test(e.widget)) {
+      found = read(e);
       return;
     }
     e.visitChildren(visit);
@@ -89,8 +112,32 @@ CanvasCubit? _canvas() {
   return found;
 }
 
-/// CPU da UI pelo `top`, a cada 2 s (o `ps` dá a média da vida do processo).
-Future<double> _cpu(Duration window) async {
+CanvasCubit? _canvas() =>
+    _find((w) => w is CanvasSurface, (e) => BlocProvider.of<CanvasCubit>(e));
+
+// Lido de um descendente: o `of` procura nos ancestrais, não no próprio.
+TabsCubit? _tabs() => _find(
+  (w) => w is CanvasSurface,
+  (e) => BlocProvider.of<TabsCubit>(e, listen: false),
+);
+
+/// O core que a UI lançou: o `egeon-app` de EGEON_APP_BIN.
+Future<int?> _corePid() async {
+  // Sem EGEON_APP_BIN, o core que vem dentro do bundle.
+  final bin =
+      Platform.environment['EGEON_APP_BIN'] ??
+      '${File(Platform.resolvedExecutable).parent.path}/egeon-app';
+  final out =
+      (await Process.run('ps', ['-axo', 'pid=,command='])).stdout as String;
+  for (final line in out.split('\n')) {
+    final l = line.trim();
+    if (l.contains(bin)) return int.tryParse(l.split(' ').first);
+  }
+  return null;
+}
+
+/// CPU de um processo pelo `top`, a cada 2 s (o `ps` dá a média da vida dele).
+Future<double> _cpu(Duration window, int pid) async {
   final result = await Process.run('top', [
     '-l',
     '${window.inSeconds ~/ 2 + 1}',
@@ -152,7 +199,9 @@ Future<Map<String, Object>> _measure() async {
   final timings = <FrameTiming>[];
   void collect(List<FrameTiming> list) => timings.addAll(list);
   SchedulerBinding.instance.addTimingsCallback(collect);
-  final cpu = _cpu(_window);
+  final cpu = _cpu(_window, pid);
+  final core = await _corePid();
+  final coreCpu = core == null ? Future.value(-1.0) : _cpu(_window, core);
   final gpu = <double>[];
   final end = DateTime.now().add(_window);
   while (DateTime.now().isBefore(end)) {
@@ -177,6 +226,7 @@ Future<Map<String, Object>> _measure() async {
     'buildMsMedio': avg(timings.map((t) => t.buildDuration)),
     'rasterMsMedio': avg(timings.map((t) => t.rasterDuration)),
     'cpuUiPct': cpuAvg,
+    'cpuCorePct': await coreCpu,
     'gpuSistemaPct': gpu.isEmpty
         ? -1
         : gpu.reduce((a, b) => a + b) / gpu.length,
@@ -190,32 +240,88 @@ Future<void> _script() async {
   void say(String s) =>
       log.writeAsStringSync('${DateTime.now()} $s\n', mode: FileMode.append);
 
-  var terminals = <String>[];
-  CanvasCubit? canvas;
-  final deadline = DateTime.now().add(const Duration(seconds: 60));
-  while (terminals.length < _count || canvas == null) {
+  Future<void> wait(int seconds) =>
+      Future<void>.delayed(Duration(seconds: seconds));
+  final results = <String, Object>{};
+
+  var deadline = DateTime.now().add(const Duration(seconds: 60));
+  while (_tabs() == null || _canvas() == null) {
     if (DateTime.now().isAfter(deadline)) {
-      say('só ${terminals.length} terminais; canvas: ${canvas != null}');
+      say('sem abas ou sem canvas');
       exit(2);
     }
     await Future<void>.delayed(const Duration(milliseconds: 500));
-    terminals = await _terminals();
-    canvas = _canvas();
   }
-  say('subiu: ${terminals.join(' ')}');
-  final results = <String, Object>{};
+  final tabs = _tabs()!;
+  // As bancadas da carga pelos ids do roteiro de montagem: as abas só listam
+  // as que já subiram, e no app dev há também as suas.
+  final benches = int.parse(
+    Platform.environment['EGEON_CARGA_BANCADAS'] ?? '1',
+  );
+  final ids = [for (var b = 0; b < benches; b++) 'c4a9a00$b'];
 
-  canvas.resetZoom();
+  /// Os terminais da bancada [bench] (o id deles começa pelo dela).
+  Future<List<String>> upIn(String bench) async {
+    final end = DateTime.now().add(const Duration(seconds: 60));
+    while (true) {
+      final mine = [
+        for (final t in await _terminals())
+          if (t.startsWith('$bench.')) t,
+      ];
+      if (mine.length >= _count ~/ ids.length) return mine;
+      if (DateTime.now().isAfter(end)) {
+        say('$bench: só ${mine.length} terminais');
+        exit(2);
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+    }
+  }
+
+  tabs.select(ids.first);
+  await wait(3);
+  final first = await upIn(ids.first);
+  _canvas()!.resetZoom();
   await Future<void>.delayed(_settle);
   results['1_parado_zoom100'] = await _measure();
   say('cena 1 ok');
 
-  for (final t in terminals) {
-    await _socket('POST', '/terminal/$t/input', '$_load\r');
+  // Como um usuário: abre uma bancada (os terminais dela só sobem aí), dá a
+  // tarefa a um terminal por vez, e só então passa à próxima.
+  final terminals = <String>[];
+  for (final bench in ids) {
+    if (bench != ids.first) {
+      tabs.select(bench);
+      await wait(3);
+    }
+    final mine = bench == ids.first ? first : await upIn(bench);
+    if (_agents) await wait(12); // o Claude Code subindo
+    for (final t in mine) {
+      if (_agents) {
+        // O Claude Code pergunta se confia na pasta nova: Enter aceita, e
+        // num prompt vazio não faz nada.
+        await _socket('POST', '/terminal/$t/input', '\r');
+        await wait(1);
+        await _socket('POST', '/terminal/$t/input', _task);
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+        await _socket('POST', '/terminal/$t/input', '\r');
+        await wait(3);
+      } else {
+        await _socket('POST', '/terminal/$t/input', '$_load\r');
+        await wait(1);
+      }
+    }
+    terminals.addAll(mine);
+    say('$bench: ${mine.length} trabalhando');
   }
+  tabs.select(ids.first);
+  await wait(3);
+  final canvas = _canvas()!;
   await Future<void>.delayed(_settle);
-  final peek = await _socket('GET', '/peek?target=carga%2Ft1&lines=5');
-  results['cargaChegou'] = peek.contains('lorem');
+  final peek = await _socket('GET', '/peek?target=carga%2Ft1&lines=40');
+  say('peek t1: $peek');
+  results['cargaChegou'] = _agents
+      ? peek.contains('arol')
+      : peek.contains('lorem');
   results['terminais'] = terminals.length;
   for (final (i, zoom) in _zooms.indexed) {
     canvas.pinchZoom(1, zoom, Offset.zero);
@@ -231,8 +337,10 @@ Future<void> _script() async {
     say('zoom $zoom ok');
   }
 
-  for (final t in terminals) {
-    await _socket('POST', '/terminal/$t/input', '\u0003');
+  if (!_agents) {
+    for (final t in terminals) {
+      await _socket('POST', '/terminal/$t/input', '\u0003');
+    }
   }
   File('$_home/carga-$label.json')
       .writeAsStringSync(const JsonEncoder.withIndent('  ').convert(results));
