@@ -322,5 +322,46 @@ void main() {
         expect(repo.focuses.last.window, const Size(1000, 700));
       },
     );
+
+    testWidgets(
+      'o app vai para trás e volta: o core sabe, com o nó em foco',
+      (tester) async {
+        final repo = InMemoryCanvasRepository(
+          cards: [agent('a', 200)],
+          links: const [],
+        );
+        await pumpCanvas(tester, repo);
+        await tester.tapAt(tester.getTopLeft(card('a')) + const Offset(60, 20));
+        await tester.pump();
+        expect(repo.focuses, hasLength(1));
+
+        final binding = tester.binding;
+        binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+        await tester.pump();
+        expect(repo.focuses, hasLength(2));
+        expect(
+          repo.focuses.last.appActive,
+          isFalse,
+          reason: 'atrás, o aviso vira notificação do sistema',
+        );
+        expect(repo.focuses.last.nodeId, 'a');
+
+        binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+        await tester.pump();
+        expect(repo.focuses, hasLength(2), reason: 'continua atrás');
+
+        binding
+          ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+          ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        await tester.pump();
+        expect(repo.focuses, hasLength(3));
+        expect(repo.focuses.last.appActive, isTrue);
+        expect(repo.focuses.last.nodeId, 'a');
+
+        await tester.tapAt(tester.getTopLeft(card('a')) + const Offset(80, 20));
+        await tester.pump();
+        expect(repo.focuses, hasLength(3), reason: 'o mesmo card não repete');
+      },
+    );
   });
 }

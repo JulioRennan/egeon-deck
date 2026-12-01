@@ -153,11 +153,22 @@ class _CanvasSurfaceState extends State<CanvasSurface> {
   /// `dispose` o contexto já não serve para lê-lo.
   CanvasCubit? _attached;
   StreamSubscription<Rect>? _configure;
+  AppLifecycleListener? _lifecycle;
 
   @override
   void initState() {
     super.initState();
     final cubit = _attached = context.read<CanvasCubit>();
+    // Bancada nova, cubit novo: o aviso vai sem nó e o core esquece o foco
+    // do terminal da bancada anterior, que saiu da tela.
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    if (lifecycle != null) {
+      cubit.setAppActive(lifecycle == AppLifecycleState.resumed);
+    }
+    _lifecycle = AppLifecycleListener(
+      onStateChange: (state) =>
+          cubit.setAppActive(state == AppLifecycleState.resumed),
+    );
     final tools = context.read<CanvasToolCubit>();
     _configure = tools.configureTerminal.listen(
       (frame) => widget.onConfigureTerminalAt?.call(frame),
@@ -188,6 +199,7 @@ class _CanvasSurfaceState extends State<CanvasSurface> {
 
   @override
   void dispose() {
+    _lifecycle?.dispose();
     unawaited(_configure?.cancel());
     final attached = _attached;
     if (attached != null) widget.commands?.detach(attached);

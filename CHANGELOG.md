@@ -22,6 +22,7 @@ citados entre parênteses.
 ### Corrigido
 
 - O pacote .deb abre a janela num Ubuntu mínimo: declara as bibliotecas gráficas (libEGL, GLES) que o app usa.
+- A notificação do sistema volta a sair quando um agente termina ou precisa de você com o app em segundo plano: o app avisava sempre que estava na frente, e no macOS o pedido de permissão era recusado sem chegar a você (decisão 33).
 
 ## [2.0.0-alpha.1] - 2026-11-25
 

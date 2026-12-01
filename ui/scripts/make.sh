@@ -85,14 +85,21 @@ fi
 # Assinatura, como no Swift: o TCC guarda as permissões (Documentos,
 # Acessibilidade, microfone) pela identidade de código, e ad-hoc gera uma nova
 # a cada build. Com o certificado local `egeon-dev` a permissão sobrevive.
-# Só o bundle de fora é reassinado: os frameworks e o core dentro não mudaram,
-# e as entitlements do Runner vão junto.
+# Os frameworks dentro não mudaram e não são reassinados; as entitlements do
+# Runner vão junto.
 SIGN_ID="${EG_SIGN_ID:-}"
 if [ -z "$SIGN_ID" ]; then
   SIGN_ID=$(security find-identity -v -p codesigning 2>/dev/null \
             | awk -F'"' '/"egeon-dev"/ { print $2; exit }')
 fi
 SIGN_ID="${SIGN_ID:--}"
+# A notificação sai do core, não da UI: o usernoted recusa na hora
+# (UNErrorDomain 1) quem não assina com o identificador do bundle, e o linker
+# deixa o `egeon-app` como `egeon_app` avulso. Assinado antes do bundle, que o sela.
+if ! codesign --force --sign "$SIGN_ID" --identifier "$BUNDLE_ID" "$APP/Contents/MacOS/egeon-app" >/dev/null 2>&1; then
+  echo "erro: codesign do egeon-app falhou com identidade '$SIGN_ID'"
+  exit 1
+fi
 if ! codesign --force --sign "$SIGN_ID" --preserve-metadata=entitlements,flags "$APP" >/dev/null 2>&1; then
   echo "erro: codesign falhou com identidade '$SIGN_ID'"
   exit 1

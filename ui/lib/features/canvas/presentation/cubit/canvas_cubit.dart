@@ -58,6 +58,10 @@ class CanvasCubit extends Cubit<CanvasState> {
   final SetUiFocus _setFocus;
   String? _focusedNode;
 
+  /// Nulo até o motor dizer; aí o clique num card vale como app na frente,
+  /// porque só se clica com o app na frente.
+  bool? _appActive;
+
   /// Área coberta por barras e barra lateral flutuantes; enquadrar usa só o que
   /// sobra.
   EdgeInsets visibleInsets;
@@ -205,11 +209,11 @@ class CanvasCubit extends Cubit<CanvasState> {
     });
   }
 
-  void _sendFocus(String id) {
+  void _sendFocus(String? id) {
     final size = state.viewport.size;
     _fire(
       _setFocus(
-        appActive: true,
+        appActive: _appActive ?? true,
         workbenchId: workbenchId,
         nodeId: id,
         window: size.isEmpty ? null : size,
@@ -530,6 +534,14 @@ class CanvasCubit extends Cubit<CanvasState> {
     if (_focusedNode == id) return;
     _focusedNode = id;
     _sendFocus(id);
+  }
+
+  /// O app foi para trás ou voltou para a frente (decisão 33). Atrás, o aviso
+  /// do agente vira notificação do sistema; na frente, a borda do card basta.
+  void setAppActive(bool active) {
+    if (_appActive == active) return;
+    _appActive = active;
+    _sendFocus(_focusedNode);
   }
 
   // ---- utilidades ----------------------------------------------------------
