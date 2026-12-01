@@ -47,7 +47,7 @@ class AttentionRing extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.eg;
-    // No relógio comum das animações, em passos de 100 ms (MotionClock).
+    // No relógio comum das animações, a 30 quadros por segundo (MotionClock).
     final period = MediaQuery.disableAnimationsOf(context)
         ? EgeonMotion.attention * 2
         : EgeonMotion.attention;
