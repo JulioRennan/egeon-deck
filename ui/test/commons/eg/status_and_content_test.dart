@@ -1,3 +1,4 @@
+import 'package:egeon_deck/commons/widgets/eg/hourglass.dart';
 import 'package:egeon_deck/commons/widgets/eg/agent_name.dart';
 import 'package:egeon_deck/commons/widgets/eg/attention_ring.dart';
 import 'package:egeon_deck/commons/widgets/eg/badge.dart';
@@ -103,11 +104,8 @@ void main() {
 
       for (final s in [Status.background, Status.waiting]) {
         await show(s);
-        expect(
-          tester.widget<EgIcon>(find.byType(EgIcon)).icon,
-          EgIcons.hourglass,
-        );
-        expect(tester.widget<EgIcon>(find.byType(EgIcon)).color, _c.waiting);
+        // A ampulheta do Swift, ⏳ e ⌛ se revezando, não um ícone.
+        expect(find.byType(Hourglass), findsOneWidget);
       }
       await show(Status.retrying);
       expect(tester.widget<EgIcon>(find.byType(EgIcon)).icon, EgIcons.refresh);

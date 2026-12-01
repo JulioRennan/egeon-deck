@@ -1,3 +1,4 @@
+import 'package:egeon_deck/commons/widgets/eg/hourglass.dart';
 import 'package:egeon_deck/commons/widgets/eg/orbit_ring.dart';
 import 'package:egeon_deck/commons/widgets/eg/eg_icon.dart';
 import 'package:egeon_deck/commons/widgets/eg/status_dot.dart';
@@ -403,9 +404,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byKey(const ValueKey('state-background')),
-          matching: find.byWidgetPredicate(
-            (w) => w is EgIcon && w.icon == EgIcons.hourglass,
-          ),
+          matching: find.byType(Hourglass),
         ),
         findsOneWidget,
       );

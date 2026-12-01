@@ -24,7 +24,7 @@ citados entre parênteses.
 
 - O pacote .deb abre a janela num Ubuntu mínimo: declara as bibliotecas gráficas (libEGL, GLES) que o app usa.
 - A notificação do sistema volta a sair quando um agente termina ou precisa de você com o app em segundo plano: o app avisava sempre que estava na frente, e no macOS o pedido de permissão era recusado sem chegar a você (decisão 33).
-- A barra lateral recolhida mostra o mesmo estado da aberta, e volta a ampulheta de quem está em segundo plano esperando um vizinho: antes a aberta contava esses como "em trabalho" e o trilho não mostrava nada (decisão 56).
+- A barra lateral recolhida mostra o mesmo estado da aberta, e volta a ampulheta do Swift (⏳/⌛ revezando) de quem está em segundo plano esperando um vizinho, também no cabeçalho do card: antes a aberta contava esses como "em trabalho" e o trilho não mostrava nada (decisão 56).
 - A bancada que parou volta a ganhar borda na barra lateral, como no Swift: laranja quando precisa de você, verde quando terminou, na linha da barra aberta e na pastilha do trilho (decisão 56).
 
 ## [2.0.0-alpha.1] - 2026-11-25

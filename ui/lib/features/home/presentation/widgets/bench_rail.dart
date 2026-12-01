@@ -5,6 +5,7 @@ import '../../../../commons/utils/bench_identity.dart';
 import '../../../../commons/widgets/eg/attention_ring.dart';
 import '../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../commons/widgets/eg/glass_surface.dart';
+import '../../../../commons/widgets/eg/hourglass.dart';
 import '../../../../commons/widgets/eg/menu.dart';
 import '../../../../commons/widgets/eg/pressable.dart';
 import '../../../../commons/widgets/eg/spinner.dart';
@@ -491,9 +492,7 @@ class _BadgeDot extends StatelessWidget {
       ),
       BenchState.preparing ||
       BenchState.working => onPill(const Spinner(size: 10)),
-      BenchState.background => onPill(
-        EgIcon(EgIcons.hourglass, size: 10, color: c.waiting),
-      ),
+      BenchState.background => onPill(const Hourglass(size: 10)),
     };
   }
 }

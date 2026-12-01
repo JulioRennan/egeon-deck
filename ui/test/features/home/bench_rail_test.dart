@@ -1,6 +1,6 @@
+import 'package:egeon_deck/commons/widgets/eg/hourglass.dart';
 import 'package:egeon_deck/commons/widgets/eg/orbit_ring.dart';
 import 'package:egeon_deck/commons/widgets/eg/glass_surface.dart';
-import 'package:egeon_deck/commons/widgets/eg/eg_icon.dart';
 import 'package:egeon_deck/commons/widgets/eg/spinner.dart';
 import 'package:egeon_deck/core/domain/entities/activity_summary.dart';
 import 'package:egeon_deck/features/home/presentation/widgets/bench_rail.dart';
@@ -250,12 +250,7 @@ void main() {
       expect(find.byType(Spinner), findsNothing);
       await tester.pumpWidget(egHost(_rail([waiting])));
       expect(find.byType(Spinner), findsNothing);
-      expect(
-        find.byWidgetPredicate(
-          (w) => w is EgIcon && w.icon == EgIcons.hourglass,
-        ),
-        findsOneWidget,
-      );
+      expect(find.byType(Hourglass), findsOneWidget);
     },
   );
 
