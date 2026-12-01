@@ -15,9 +15,24 @@ use super::installer::{Failure, UpdateInstaller};
 use super::policy::{Action, Reason, UpdatePolicy};
 use super::release::{AssetNames, AvailableUpdate};
 use super::settings::Settings;
+use super::version::AppVersion;
 
-/// A release mais recente do projeto.
+/// A release mais recente do projeto. O GitHub não conta pré-release como
+/// "latest": é o feed de quem roda a estável.
 pub const FEED: &str = "https://api.github.com/repos/JulioRennan/egeon-deck/releases/latest";
+
+/// As releases mais novas, pré-releases inclusive: o feed de quem roda alpha
+/// ou beta, que recebe a próxima delas ou a estável (decisão 58).
+pub const PRERELEASE_FEED: &str =
+    "https://api.github.com/repos/JulioRennan/egeon-deck/releases?per_page=30";
+
+/// O feed de quem roda [`installed`]: a estável nunca vê pré-release.
+pub fn feed_for(installed: &str) -> &'static str {
+    match AppVersion::parse(installed) {
+        Some(version) if version.is_prerelease() => PRERELEASE_FEED,
+        _ => FEED,
+    }
+}
 
 /// De quanto em quanto o core consulta ([`Reason::Periodic`]).
 pub const CHECK_EVERY: Duration = Duration::from_secs(6 * 60 * 60);

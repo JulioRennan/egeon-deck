@@ -13,7 +13,7 @@ use std::time::SystemTime;
 use super::{Actor, Msg, Replier, not_ported};
 use crate::features::update::controller::State;
 use crate::features::update::controller::{
-    CHECK_EVERY, Effect, FEED, FIRST_CHECK_AFTER, UpdateConfig, UpdateController,
+    CHECK_EVERY, Effect, FIRST_CHECK_AFTER, UpdateConfig, UpdateController, feed_for,
 };
 use crate::features::update::fetch::UpdateClient;
 use crate::features::update::installer::UpdateInstaller;
@@ -103,9 +103,9 @@ impl Actor {
             .update
             .feed_override
             .clone()
-            .unwrap_or_else(|| FEED.to_owned());
+            .unwrap_or_else(|| feed_for(&config.version).to_owned());
         #[cfg(not(test))]
-        let feed = FEED.to_owned();
+        let feed = feed_for(&config.version).to_owned();
         self.update.inner.get_or_insert_with(|| {
             let installer = Arc::new(UpdateInstaller::new(
                 app_bundle(),

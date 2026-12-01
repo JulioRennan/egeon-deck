@@ -9,6 +9,10 @@ citados entre parênteses.
 
 ## [Unreleased]
 
+### Corrigido
+
+- As versões de teste (alpha, beta) voltam a se atualizar pelo app: procuravam só a versão estável mais recente, que para o GitHub ainda era a 1.8.0, e diziam estar em dia (decisão 58).
+
 ## [2.0.0-alpha.3] - 2026-12-01
 
 ### Corrigido
