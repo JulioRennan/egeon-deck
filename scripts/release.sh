@@ -6,6 +6,8 @@
 #   scripts/release.sh publish X.Y.Z   baixa o rascunho, reassina o app do macOS
 #                                      com o certificado local, assina cada
 #                                      arquivo que o app instala sozinho e publica
+#   scripts/release.sh install X.Y.Z   instala a versão publicada do macOS por
+#                                      cima de /Applications/EgeonDeck Next.app
 #
 # A assinatura acontece aqui, e não no CI, porque a chave das atualizações mora
 # só no Keychain desta máquina (scripts/release-key.swift). Cada passo que sai
@@ -17,8 +19,8 @@ cd "$ROOT"
 
 MODE=${1:-}
 VERSION=${2:-}
-[[ "$MODE" =~ ^(tag|publish)$ && "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] \
-  || { echo "uso: scripts/release.sh tag|publish X.Y.Z[-alpha.N]"; exit 1; }
+[[ "$MODE" =~ ^(tag|publish|install)$ && "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] \
+  || { echo "uso: scripts/release.sh tag|publish|install X.Y.Z[-alpha.N]"; exit 1; }
 TAG="v$VERSION"
 # Com sufixo (2.0.0-alpha.1) é pré-release: não vira a "mais recente", e o
 # atualizador de quem está na estável não a vê.
@@ -105,5 +107,21 @@ publish)
     gh release edit "$TAG" --draft=false --latest
   fi
   gh release view "$TAG" --json url -q .url
+  ;;
+
+install)
+  APP="/Applications/EgeonDeck Next.app"
+  WORK=$(mktemp -d)
+  trap 'rm -rf "$WORK"' EXIT
+  gh release download "$TAG" -D "$WORK" -p EgeonDeck-macos-arm64.zip
+  ditto -x -k "$WORK/EgeonDeck-macos-arm64.zip" "$WORK/app"
+  codesign --verify --deep "$WORK/app/EgeonDeck Next.app"
+  # Com o app aberto, troca o bundle e deixa o processo de pé: quem roda dentro
+  # dele (este terminal, os agentes) não cai. A versão nova vale ao reabrir.
+  rm -rf "$APP"
+  ditto "$WORK/app/EgeonDeck Next.app" "$APP"
+  xattr -dr com.apple.quarantine "$APP" 2>/dev/null || true
+  echo "$TAG instalada em $APP"
+  ps -axo command= | grep -F "$APP/Contents/MacOS/" >/dev/null && echo "o app está aberto: feche com ⌘Q e abra de novo para entrar na versão nova" || true
   ;;
 esac
