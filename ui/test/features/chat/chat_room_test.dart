@@ -102,6 +102,11 @@ void main() {
         participants: const [frontInfo, backInfo, shellInfo],
       );
       expect(find.byKey(const ValueKey('room-geral')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('chat-wallpaper')),
+        findsOneWidget,
+        reason: 'a textura no fundo da conversa',
+      );
       expect(find.byKey(const ValueKey('bench-avatar')), findsOneWidget);
       expect(find.byKey(const ValueKey('section-Agentes')), findsOneWidget);
       expect(

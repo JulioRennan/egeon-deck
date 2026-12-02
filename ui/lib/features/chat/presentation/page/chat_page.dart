@@ -14,6 +14,7 @@ import '../cubit/chat_conversation_cubit.dart';
 import '../widgets/chat_block_view.dart';
 import '../widgets/chat_composer.dart';
 import '../widgets/chat_thread_view.dart';
+import '../widgets/chat_wallpaper.dart';
 import '../widgets/participants_column.dart';
 import '../widgets/permission_trays.dart';
 import '../widgets/size_reporter.dart';
@@ -132,6 +133,8 @@ class _ChatState extends State<_Chat> {
                 : composerHeight + ShellLayers.bottomMargin + ShellLayers.gap;
             return Stack(
               children: [
+                // O papel de parede atrás da thread, como num mensageiro.
+                const Positioned.fill(child: ChatWallpaper()),
                 Positioned.fill(
                   child: switch (composer.state) {
                     // O shell em foco no lugar da thread: o mesmo terminal do
