@@ -6,6 +6,7 @@ import 'package:egeon_deck/features/chat/presentation/widgets/diff_rows.dart';
 import 'package:egeon_deck/features/chat/presentation/widgets/message_frame.dart';
 import 'package:egeon_deck/theme/egeon_colors.dart';
 import 'package:egeon_deck/commons/widgets/eg/spinner.dart';
+import 'package:egeon_deck/commons/widgets/eg/eg_icon.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -125,7 +126,7 @@ void main() {
     },
   );
 
-  testWidgets('o prompt de um agente para outro é uma linha com seta', (
+  testWidgets('o prompt de um agente para outro é uma linha: quem para quem', (
     tester,
   ) async {
     await show(tester, {
@@ -137,11 +138,27 @@ void main() {
       'pending': false,
       'mention': false,
     });
-    expect(find.text('maestro'), findsOneWidget);
-    expect(find.text('front'), findsOneWidget);
+    expect(
+      find.textContaining('maestro para front', findRichText: true),
+      findsOneWidget,
+    );
     expect(find.text('Revisar o diff'), findsOneWidget);
-    final name = tester.widget<Text>(find.text('maestro'));
-    expect(name.style!.color, ChatPalette.ofId(EgeonColors.dark, 'maestro'));
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is EgIcon && w.icon == EgIcons.arrowRight,
+      ),
+      findsNothing,
+      reason: 'sem seta',
+    );
+    final pair = tester.widget<RichText>(
+      find.textContaining('maestro para front', findRichText: true),
+    );
+    TextSpan? name;
+    pair.text.visitChildren((span) {
+      if (span is TextSpan && span.text == 'maestro') name = span;
+      return name == null;
+    });
+    expect(name!.style!.color, ChatPalette.ofId(EgeonColors.dark, 'maestro'));
   });
 
   testWidgets('o cabeçalho da resposta: nome na cor, hora e custo em mono', (
@@ -227,7 +244,11 @@ void main() {
       'open': false,
     });
     expect(find.byKey(const ValueKey('exchange-line')), findsOneWidget);
-    expect(find.text('claude-2'), findsOneWidget);
+    expect(
+      find.textContaining('para claude-2', findRichText: true),
+      findsOneWidget,
+      reason: 'os nomes ligados por "para", sem seta',
+    );
     expect(
       find.textContaining('Lista'),
       findsOneWidget,

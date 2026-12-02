@@ -228,51 +228,48 @@ class ChatBlockView extends StatelessWidget {
       child: Pressable(
         onPressed: () => actions.onToggleStep(b.id),
         semanticLabel: 'Mensagem de ${b.fromText} para ${b.to.id}',
-        builder: (context, s) => Padding(
-          padding: const EdgeInsets.only(left: 2),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  AgentPair(
-                    from: b.fromText!,
-                    fromColor: ChatPalette.ofId(c, b.fromText!),
-                    to: b.to.id,
-                    toColor: ChatPalette.of(c, b.to),
-                  ),
-                  const SizedBox(width: 10),
-                  Flexible(
-                    child: Text(
-                      b.text.split('\n').first,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: EgeonType.small.copyWith(
-                        color: s.hovered ? c.textSecondary : c.textMuted,
-                        decoration: TextDecoration.none,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  _Chevron(open: b.open, hovered: s.hovered),
-                  const SizedBox(width: 10),
-                  Text(_clock(b.at), style: _mono(c)),
-                ],
-              ),
-              if (b.open)
-                Padding(
-                  key: const ValueKey('relay-body'),
-                  padding: const EdgeInsets.only(top: 6, left: 2),
+        builder: (context, s) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                AgentPair(
+                  from: b.fromText!,
+                  fromColor: ChatPalette.ofId(c, b.fromText!),
+                  to: b.to.id,
+                  toColor: ChatPalette.of(c, b.to),
+                ),
+                _gap,
+                Flexible(
                   child: Text(
-                    b.text,
+                    b.text.split('\n').first,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: EgeonType.small.copyWith(
-                      color: c.textSecondary,
+                      color: s.hovered ? c.textSecondary : c.textMuted,
                       decoration: TextDecoration.none,
                     ),
                   ),
                 ),
-            ],
-          ),
+                _gap,
+                _Chevron(open: b.open, hovered: s.hovered),
+                _gap,
+                Text(_clock(b.at), style: _mono(c)),
+              ],
+            ),
+            if (b.open)
+              Padding(
+                key: const ValueKey('relay-body'),
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  b.text,
+                  style: EgeonType.small.copyWith(
+                    color: c.textSecondary,
+                    decoration: TextDecoration.none,
+                  ),
+                ),
+              ),
+          ],
         ),
       ),
     );
@@ -592,7 +589,8 @@ class GroupCover extends StatelessWidget {
   }
 }
 
-/// "front → back": os dois nomes na cor de cada um.
+/// "front para back": os dois nomes na cor de cada um, ligados por uma
+/// palavra em vez de seta.
 class AgentPair extends StatelessWidget {
   const AgentPair({
     required this.from,
@@ -609,24 +607,26 @@ class AgentPair extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    TextStyle name(Color color) => EgeonType.label.copyWith(
-      fontSize: 13,
-      fontWeight: FontWeight.w600,
-      color: color,
-      decoration: TextDecoration.none,
-    );
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(from, style: name(fromColor)),
-        const SizedBox(width: 8),
-        EgIcon(EgIcons.arrowRight, size: 14, color: context.eg.textMuted),
-        const SizedBox(width: 8),
-        Text(to, style: name(toColor)),
-      ],
+    TextStyle name(Color color) =>
+        TextStyle(color: color, fontWeight: FontWeight.w600);
+    return Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(text: from, style: name(fromColor)),
+          TextSpan(
+            text: ' para ',
+            style: TextStyle(color: context.eg.textMuted),
+          ),
+          TextSpan(text: to, style: name(toColor)),
+        ],
+      ),
+      style: EgeonType.small.copyWith(decoration: TextDecoration.none),
     );
   }
 }
+
+/// O vão entre as peças de uma linha entre agentes: nomes, texto, seta e hora.
+const _gap = SizedBox(width: 8);
 
 class _Chevron extends StatelessWidget {
   const _Chevron({required this.open, required this.hovered});
@@ -665,17 +665,14 @@ class ExchangeLine extends StatelessWidget {
       builder: (context, s) => Row(
         key: const ValueKey('exchange-line'),
         children: [
-          if (live != null) ...[
-            const Spinner(size: 12),
-            const SizedBox(width: 8),
-          ],
+          if (live != null) ...[const Spinner(size: 12), _gap],
           AgentPair(
             from: block.from.id,
             fromColor: ChatPalette.of(c, block.from),
             to: block.to,
             toColor: ChatPalette.ofId(c, block.to),
           ),
-          const SizedBox(width: 10),
+          _gap,
           Flexible(
             child: Text(
               live?.label ?? block.text,
@@ -687,7 +684,7 @@ class ExchangeLine extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(width: 6),
+          _gap,
           _Chevron(open: block.open, hovered: s.hovered),
         ],
       ),
