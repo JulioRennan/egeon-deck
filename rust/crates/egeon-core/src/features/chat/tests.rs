@@ -2546,6 +2546,48 @@ fn sample_blocks() -> Vec<ChatBlock> {
     rows
 }
 
+/// Duas conversas em paralelo com o mesmo revisor: cada troca fica logo
+/// abaixo da bolha de quem a acionou, em vez de intercalada pelo relógio.
+#[test]
+fn trocas_em_paralelo_ficam_cada_uma_na_sua_bolha() {
+    let (a, b, rev) = (
+        agent("a", Activity::Working),
+        agent("b", Activity::Working),
+        agent("rev", Activity::Working),
+    );
+    let asking = |id: &str, at_secs: f64| {
+        let mut turn = ChatTurn::new(id, "pede", at(at_secs), None);
+        let mut send = ChatStep::new("⇄", "egeon send deck/rev");
+        send.send_to = Some("deck/rev".into());
+        turn.steps = vec![send.clone()];
+        turn.parts = vec![ChatPart::Step(send)];
+        turn.reply_at = Some(at(at_secs + 1.0));
+        turn
+    };
+    let work = |id: &str, from: &str, at_secs: f64| {
+        let mut turn = ChatTurn::new(id, "faz", at(at_secs), Some(from.into()));
+        turn.reply_text = "feito".into();
+        turn.parts = vec![ChatPart::Text("feito".into())];
+        turn.reply_at = Some(at(at_secs + 1.0));
+        turn
+    };
+    let messages = vec![
+        ChatMessage::reply(&a, asking("a1", 1_000.0)),
+        ChatMessage::reply(&b, asking("b1", 1_001.0)),
+        ChatMessage::reply(&rev, work("r1", "deck/a", 1_003.0)),
+        ChatMessage::reply(&rev, work("r2", "deck/b", 1_005.0)),
+    ];
+    let rows = plain(&messages);
+    let order: Vec<&str> = rows.iter().map(|b| b.id.as_str()).collect();
+    assert_eq!(
+        order,
+        ["h|a1", "g|a1|0", "x|r1", "h|b1", "g|b1|0", "x|r2"],
+        "a troca do a fica com o a, mesmo com o b no meio"
+    );
+    assert_eq!(rows[2].message_key, "r|a1");
+    assert_eq!(rows[5].message_key, "r|b1");
+}
+
 /// O turno que um agente fez para outro vira uma linha recolhida — ao vivo,
 /// com o que ele faz agora. A volta, quando o agente recebe a resposta do que
 /// ele mesmo pediu, é dele: bolha inteira (decisão 61).
@@ -2589,6 +2631,18 @@ fn trabalho_para_outro_agente_vira_uma_linha_e_a_volta_e_bolha() {
         !rows.iter().any(|b| b.id == "h|b1"),
         "recolhida: sem a bolha"
     );
+    assert_eq!(
+        (exchange.message_key.as_str(), exchange.depth),
+        ("r|f1", 1),
+        "entra na bolha do front, que acionou, um degrau para dentro"
+    );
+    let bubble: Vec<&str> = rows
+        .iter()
+        .filter(|b| b.message_key == "r|f1")
+        .map(|b| b.id.as_str())
+        .collect();
+    assert_eq!(bubble.first(), Some(&"h|f1"));
+    assert_eq!(bubble.last(), Some(&"x|b1"));
     assert!(
         rows.iter().any(|b| b.id == "h|f2"),
         "a volta ao front é bolha"

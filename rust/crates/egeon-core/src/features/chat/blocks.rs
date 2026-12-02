@@ -291,6 +291,94 @@ fn on_behalf(messages: &[ChatMessage]) -> BTreeSet<String> {
     out
 }
 
+/// A bolha que acolhe cada troca entre agentes: a resposta de quem acionou. A
+/// mensagem dele ao vizinho, o trabalho do vizinho e a volta entram nela como
+/// passos, em vez de soltos na linha do tempo. Por `message_key` da troca, a
+/// chave da bolha de quem acionou.
+fn exchange_hosts(messages: &[ChatMessage], behalf: &BTreeSet<String>) -> BTreeMap<String, String> {
+    let mut asker: BTreeMap<(String, String), String> = BTreeMap::new();
+    let mut out = BTreeMap::new();
+    let pair = |a: &str, b: &str| (a.to_owned(), b.to_owned());
+    for message in messages {
+        let key = message.key();
+        match message {
+            ChatMessage::Reply { from, turn, .. } if behalf.contains(&key) => {
+                if let Some(host) = turn
+                    .from
+                    .as_deref()
+                    .and_then(|asked_by| asker.get(&pair(id_of(asked_by), &from.id)))
+                {
+                    out.insert(key, host.clone());
+                }
+            }
+            ChatMessage::Reply { from, turn, .. } => {
+                for to in turn.steps.iter().filter_map(|s| s.send_to.as_deref()) {
+                    asker.insert(pair(&from.id, id_of(to)), key.clone());
+                }
+            }
+            ChatMessage::Prompt {
+                to,
+                from: Some(sender),
+                ..
+            } => {
+                let sender = id_of(sender);
+                if let Some(host) = asker
+                    .get(&pair(sender, &to.id))
+                    .or_else(|| asker.get(&pair(&to.id, sender)))
+                {
+                    out.insert(key, host.clone());
+                }
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+/// A troca entra na bolha de quem acionou, um degrau para dentro, e logo depois
+/// dela: com duas conversas em paralelo, a ordem do relógio intercalaria as duas
+/// trocas e cada uma viraria um pedaço de trilho solto, longe da sua bolha.
+/// Bolha fora da janela carregada: a troca fica onde estava, como linha solta.
+fn nest_exchanges(blocks: Vec<ChatBlock>, hosts: &BTreeMap<String, String>) -> Vec<ChatBlock> {
+    let present: BTreeSet<&str> = blocks
+        .iter()
+        .filter(|b| !hosts.contains_key(&b.message_key))
+        .map(|b| b.message_key.as_str())
+        .collect();
+    let host_of = |block: &ChatBlock| {
+        hosts
+            .get(&block.message_key)
+            .filter(|h| present.contains(h.as_str()))
+            .cloned()
+    };
+    let mut children: BTreeMap<String, Vec<ChatBlock>> = BTreeMap::new();
+    let mut base: Vec<ChatBlock> = Vec::new();
+    for mut block in blocks.iter().cloned() {
+        match host_of(&block) {
+            Some(host) => {
+                block.message_key.clone_from(&host);
+                block.depth = block.depth.max(1);
+                children.entry(host).or_default().push(block);
+            }
+            None => base.push(block),
+        }
+    }
+    let mut out = Vec::with_capacity(blocks.len());
+    for (index, block) in base.iter().enumerate() {
+        out.push(block.clone());
+        let ends_run = base
+            .get(index + 1)
+            .is_none_or(|next| next.message_key != block.message_key);
+        if ends_run && let Some(mine) = children.remove(&block.message_key) {
+            // A linha de status fecha a bolha ao vivo: a troca entra antes dela.
+            let status = out.pop_if(|b| matches!(b.kind, BlockKind::Status { .. }));
+            out.extend(mine);
+            out.extend(status);
+        }
+    }
+    out
+}
+
 /// A linha de quem trabalhou para outro agente: a última frase dele, ou o que
 /// os passos fizeram.
 fn exchange_text(turn: &super::model::ChatTurn) -> String {
@@ -385,6 +473,7 @@ pub fn build(input: &BuildInput) -> Vec<ChatBlock> {
             }
         }
     }
+    let mut out = nest_exchanges(out, &exchange_hosts(input.messages, &behalf));
     for agent in input.typing {
         let key = format!("t|{}", agent.id);
         out.push(ChatBlock::new(

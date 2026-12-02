@@ -319,12 +319,12 @@ class ChatThreadViewState extends State<ChatThreadView> {
   }
 }
 
-/// O bloco seguinte ainda é passo da capa aberta (o recuo diz): a caixa cinza
-/// do grupo continua nele.
+/// O bloco seguinte ainda está no trilho (o recuo diz): passo da capa aberta ou
+/// troca com outro agente.
 bool _continuesGroup(List<ChatBlock> blocks, int index) {
   if (index + 1 >= blocks.length) return false;
   final next = blocks[index + 1];
-  return (next is StepBlock || next is DiffBlock) && next.depth > 0;
+  return next.depth > 0;
 }
 
 /// O instante do bloco no relógio da máquina: o core manda UTC, e o dia que

@@ -103,6 +103,14 @@ class ChatBlockView extends StatelessWidget {
         ),
       ),
       DiffBlock() => _piece(DiffBox(block: block as DiffBlock)),
+      // Dentro da bolha de quem acionou, a troca anda no trilho dos passos.
+      ExchangeBlock(depth: > 0) => _inGroup(
+        context,
+        ExchangeLine(
+          block: block as ExchangeBlock,
+          onToggle: actions.onToggleStep,
+        ),
+      ),
       ExchangeBlock() => _piece(
         ExchangeLine(
           block: block as ExchangeBlock,
@@ -223,56 +231,56 @@ class ChatBlockView extends StatelessWidget {
   /// do texto e a hora. O clique abre o texto inteiro embaixo.
   Widget _relay(BuildContext context, PromptBlock b) {
     final c = context.eg;
-    return MessageFrame(
-      first: block.first,
-      child: Pressable(
-        onPressed: () => actions.onToggleStep(b.id),
-        semanticLabel: 'Mensagem de ${b.fromText} para ${b.to.id}',
-        builder: (context, s) => Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                AgentPair(
-                  from: b.fromText!,
-                  fromColor: ChatPalette.ofId(c, b.fromText!),
-                  to: b.to.id,
-                  toColor: ChatPalette.of(c, b.to),
-                ),
-                _gap,
-                Flexible(
-                  child: Text(
-                    b.text.split('\n').first,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: EgeonType.small.copyWith(
-                      color: s.hovered ? c.textSecondary : c.textMuted,
-                      decoration: TextDecoration.none,
-                    ),
-                  ),
-                ),
-                _gap,
-                _Chevron(open: b.open, hovered: s.hovered),
-                _gap,
-                Text(_clock(b.at), style: _mono(c)),
-              ],
-            ),
-            if (b.open)
-              Padding(
-                key: const ValueKey('relay-body'),
-                padding: const EdgeInsets.only(top: 6),
+    final line = Pressable(
+      onPressed: () => actions.onToggleStep(b.id),
+      semanticLabel: 'Mensagem de ${b.fromText} para ${b.to.id}',
+      builder: (context, s) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              AgentPair(
+                from: b.fromText!,
+                fromColor: ChatPalette.ofId(c, b.fromText!),
+                to: b.to.id,
+                toColor: ChatPalette.of(c, b.to),
+              ),
+              _gap,
+              Flexible(
                 child: Text(
-                  b.text,
+                  b.text.split('\n').first,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: EgeonType.small.copyWith(
-                    color: c.textSecondary,
+                    color: s.hovered ? c.textSecondary : c.textMuted,
                     decoration: TextDecoration.none,
                   ),
                 ),
               ),
-          ],
-        ),
+              _gap,
+              _Chevron(open: b.open, hovered: s.hovered),
+              _gap,
+              Text(_clock(b.at), style: _mono(c)),
+            ],
+          ),
+          if (b.open)
+            Padding(
+              key: const ValueKey('relay-body'),
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                b.text,
+                style: EgeonType.small.copyWith(
+                  color: c.textSecondary,
+                  decoration: TextDecoration.none,
+                ),
+              ),
+            ),
+        ],
       ),
     );
+    // Dentro da bolha de quem acionou, no trilho dos passos.
+    if (b.depth > 0) return _inGroup(context, line);
+    return MessageFrame(first: block.first, child: line);
   }
 
   Widget _header(BuildContext context, HeaderBlock b) {
