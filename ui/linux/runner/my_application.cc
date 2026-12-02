@@ -59,6 +59,12 @@ static void my_application_activate(GApplication* application) {
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(
       project, self->dart_entrypoint_arguments);
+  // Skia, não o Impeller (decisão 59): no Linux o Impeller desenha por OpenGL
+  // ES, o caminho menos trabalhado dele, e numa GPU integrada custa mais
+  // memória de vídeo e mais tempo por quadro (flutter#194433, #195566).
+  // EGEON_RENDERER=impeller volta ao padrão do Flutter, para comparar.
+  fl_dart_project_set_enable_impeller(
+      project, g_strcmp0(g_getenv("EGEON_RENDERER"), "impeller") == 0);
 
   FlView* view = fl_view_new(project);
   GdkRGBA background_color;

@@ -9,6 +9,10 @@ citados entre parênteses.
 
 ## [Unreleased]
 
+### Alterado
+
+- No Linux o app desenha com o Skia em vez do Impeller: em GPU integrada ocupa menos memória de vídeo e pesa menos ao arrastar o canvas; `EGEON_RENDERER=impeller` volta ao Impeller (decisão 59).
+
 ### Corrigido
 
 - O cronômetro do chip de consumo conta segundo a segundo enquanto a bancada trabalha ou espera você, em vez de só mudar quando tudo para; os dígitos do tempo e do custo rolam ao mudar.
