@@ -10,6 +10,7 @@
       "last": true,
       "mention": false,
       "messageKey": "p|u1",
+      "open": false,
       "pending": false,
       "quote": null,
       "text": "faz",
@@ -233,6 +234,7 @@
       "last": true,
       "mention": false,
       "messageKey": "p|f2",
+      "open": false,
       "pending": false,
       "quote": null,
       "text": "cita a anterior",
@@ -253,6 +255,7 @@
       "last": true,
       "mention": false,
       "messageKey": "e|front|1030.0",
+      "open": false,
       "pending": true,
       "quote": null,
       "text": "eco",
@@ -386,6 +389,26 @@
       "level": "summary",
       "messageKey": "r|u1",
       "summary": "Executou 1 comando"
+    },
+    {
+      "depth": 0,
+      "first": true,
+      "from": {
+        "address": "deck/back",
+        "id": "back",
+        "isAgent": true,
+        "role": null
+      },
+      "id": "x|k1",
+      "kind": "exchange",
+      "last": true,
+      "live": {
+        "state": "thinking"
+      },
+      "messageKey": "r|k1",
+      "open": false,
+      "text": "Lendo o diff.",
+      "to": "front"
     }
   ]
 }

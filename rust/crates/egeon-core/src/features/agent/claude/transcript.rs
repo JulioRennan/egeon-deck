@@ -255,11 +255,33 @@ fn prompt_text(content: Option<&Value>) -> Option<String> {
         }
         parts.join("\n")
     };
-    let text = text.trim();
+    let text = unwrap_pasted(text.trim());
     if text.is_empty() || text.starts_with("<command-") || text.starts_with("<local-command") {
         return None;
     }
     Some(text.to_owned())
+}
+
+/// O texto colado inteiro chega embrulhado (`<pasted_content id="…">…
+/// </pasted_content>`): é assim que a mensagem longa de outro agente entra, e
+/// com o embrulho o envelope `[ED] mensagem de` não estava mais no começo — a
+/// mensagem do agente aparecia como se fosse sua.
+fn unwrap_pasted(text: &str) -> &str {
+    let Some(rest) = text.strip_prefix("<pasted_content") else {
+        return text;
+    };
+    let Some(inner) = rest
+        .find('>')
+        .map(|at| &rest[at + 1..])
+        .and_then(|body| body.strip_suffix("</pasted_content>"))
+    else {
+        return text;
+    };
+    // Dois embrulhos lado a lado não são um: o fim do primeiro está no meio.
+    if inner.contains("</pasted_content>") {
+        return text;
+    }
+    inner.trim()
 }
 
 /// O envelope que o Dispatcher põe em mensagem de outro agente: primeira linha

@@ -230,6 +230,22 @@ fn marca_antiga_ainda_e_desembrulhada() {
     assert_eq!(envelope.1, "e a mensagem de ontem?");
 }
 
+/// A mensagem longa de outro agente chega embrulhada em `<pasted_content>`: o
+/// envelope ainda é lido, e o embrulho não aparece no prompt.
+#[test]
+fn mensagem_de_agente_colada_ainda_e_do_agente() {
+    let jsonl = r#"{"type":"user","uuid":"u1","timestamp":"2026-08-24T23:13:27.000Z","message":{"content":"<pasted_content id=\"e0f1\">\n[ED] mensagem de deck/rev\n\nReview rápido.\n</pasted_content>"}}"#;
+    let turns = transcript::parse(jsonl, &ctx());
+    assert_eq!(turns[0].from.as_deref(), Some("deck/rev"));
+    assert_eq!(turns[0].prompt, "Review rápido.");
+    let mine = r#"{"type":"user","uuid":"u2","timestamp":"2026-08-24T23:13:27.000Z","message":{"content":"<pasted_content id=\"a\">um</pasted_content> e <pasted_content id=\"b\">dois</pasted_content>"}}"#;
+    let turns = transcript::parse(mine, &ctx());
+    assert!(
+        turns[0].prompt.starts_with("<pasted_content"),
+        "dois embrulhos ficam"
+    );
+}
+
 #[test]
 fn passo_de_envio_leva_o_destino() {
     assert_eq!(
@@ -2499,7 +2515,88 @@ fn sample_blocks() -> Vec<ChatBlock> {
         &BTreeSet::new(),
         &BTreeMap::new(),
     ));
+    // O back trabalhando para o front: a linha recolhida, ao vivo.
+    let back = agent("back", Activity::Working);
+    let mut asked = ChatTurn::new("k1", "revisa", at(1_040.0), Some("deck/front".into()));
+    asked.parts = vec![ChatPart::Text("Lendo o diff.".into())];
+    asked.reply_text = "Lendo o diff.".into();
+    asked.reply_at = Some(at(1_041.0));
+    rows.extend(build_blocks(
+        &[ChatMessage::reply(&back, asked)],
+        &BTreeMap::from([(
+            "back".to_owned(),
+            LiveStatus {
+                turn_id: "k1".into(),
+                status: ChatLive::Thinking,
+            },
+        )]),
+        &[],
+        &BTreeSet::new(),
+        &BTreeMap::new(),
+    ));
     rows
+}
+
+/// O turno que um agente fez para outro vira uma linha recolhida — ao vivo,
+/// com o que ele faz agora. A volta, quando o agente recebe a resposta do que
+/// ele mesmo pediu, é dele: bolha inteira (decisão 61).
+#[test]
+fn trabalho_para_outro_agente_vira_uma_linha_e_a_volta_e_bolha() {
+    let (front, back) = (
+        agent("front", Activity::Working),
+        agent("back", Activity::Working),
+    );
+    let mut ask = ChatTurn::new("f1", "revisa com o back", at(1_000.0), None);
+    let mut send = ChatStep::new("⇄", "egeon send deck/back");
+    send.send_to = Some("deck/back".into());
+    ask.steps = vec![send.clone()];
+    ask.parts = vec![ChatPart::Step(send)];
+    ask.reply_at = Some(at(1_001.0));
+    let mut review = ChatTurn::new("b1", "revisa", at(1_002.0), Some("deck/front".into()));
+    review.parts = vec![ChatPart::Text("Achei dois problemas.\n\nDetalhes.".into())];
+    review.reply_text = "Achei dois problemas.\n\nDetalhes.".into();
+    review.reply_at = Some(at(1_003.0));
+    let mut back_turn = ChatTurn::new(
+        "f2",
+        "dois problemas",
+        at(1_004.0),
+        Some("deck/back".into()),
+    );
+    back_turn.parts = vec![ChatPart::Text("Corrigi os dois.".into())];
+    back_turn.reply_text = "Corrigi os dois.".into();
+    back_turn.reply_at = Some(at(1_005.0));
+    let messages = vec![
+        ChatMessage::prompt(&front, "f1", "revisa com o back", at(1_000.0)),
+        ChatMessage::reply(&front, ask),
+        ChatMessage::reply(&back, review),
+        ChatMessage::reply(&front, back_turn),
+    ];
+    let rows = plain(&messages);
+    let exchange = rows.iter().find(|b| b.id == "x|b1").expect("linha do back");
+    assert!(
+        matches!(&exchange.kind, BlockKind::Exchange { to, text, live: None, open: false, .. } if to == "front" && text == "Achei dois problemas.")
+    );
+    assert!(
+        !rows.iter().any(|b| b.id == "h|b1"),
+        "recolhida: sem a bolha"
+    );
+    assert!(
+        rows.iter().any(|b| b.id == "h|f2"),
+        "a volta ao front é bolha"
+    );
+    assert!(!rows.iter().any(|b| b.id == "x|f2"));
+
+    let open = build_blocks(
+        &messages,
+        &BTreeMap::new(),
+        &[],
+        &BTreeSet::from(["x|b1".to_owned()]),
+        &BTreeMap::new(),
+    );
+    assert!(
+        open.iter().any(|b| b.id == "h|b1"),
+        "aberta, a resposta inteira"
+    );
 }
 
 #[test]

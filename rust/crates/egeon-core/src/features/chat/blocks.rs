@@ -118,6 +118,10 @@ pub enum BlockKind {
         quote: Option<ChatQuote>,
         pending: bool,
         mention: bool,
+        /// A mensagem de um agente para outro, aberta: o texto inteiro embaixo
+        /// da linha. Fechada é só a linha.
+        #[serde(default)]
+        open: bool,
     },
     /// Cabeçalho da resposta: nome, endereço, hora (`None` é "agora"), a citação e
     /// o custo do turno (ADR-085).
@@ -168,6 +172,17 @@ pub enum BlockKind {
         file: String,
         diff: Vec<String>,
     },
+    /// O turno de um agente que trabalhava para outro, recolhido numa linha:
+    /// "rev → claude-2 · Enviei o review". Ao vivo, diz o que ele faz agora.
+    /// Aberto, a resposta inteira vem embaixo (decisão 61).
+    Exchange {
+        from: Who,
+        /// Para quem ele trabalhava: o id do agente (ou o endereço cru).
+        to: String,
+        text: String,
+        live: Option<ChatLive>,
+        open: bool,
+    },
     /// A linha de status no fim da bolha ao vivo.
     Status { from: Who, live: ChatLive },
     /// O agente trabalha e ainda não gravou nada: bolha só de status.
@@ -209,6 +224,7 @@ impl ChatBlock {
             | BlockKind::Step { from, .. }
             | BlockKind::Group { from, .. }
             | BlockKind::Diff { from, .. }
+            | BlockKind::Exchange { from, .. }
             | BlockKind::Status { from, .. }
             | BlockKind::Typing { from } => from,
         }
@@ -242,9 +258,52 @@ pub struct BuildInput<'a> {
     pub prices: &'a PriceTable,
 }
 
+/// O id do participante num endereço `bancada/id`, ou o que veio.
+fn id_of(address: &str) -> &str {
+    address.rsplit('/').next().unwrap_or(address)
+}
+
+/// As respostas que foram trabalho para outro agente: a de um turno que veio de
+/// outro agente e não é a volta de um pedido de quem respondeu. A volta — o
+/// agente mandou para B e B respondeu — é dele: é o fim do que você pediu.
+fn on_behalf(messages: &[ChatMessage]) -> BTreeSet<String> {
+    let mut asked: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    let mut out = BTreeSet::new();
+    for message in messages {
+        let ChatMessage::Reply { from, turn, .. } = message else {
+            continue;
+        };
+        let mine = asked.entry(from.id.clone()).or_default();
+        if let Some(sender) = turn.from.as_deref().map(id_of)
+            && !mine.remove(sender)
+        {
+            out.insert(message.key());
+        }
+        for step in &turn.steps {
+            if let Some(to) = &step.send_to {
+                mine.insert(id_of(to).to_owned());
+            }
+        }
+    }
+    out
+}
+
+/// A linha de quem trabalhou para outro agente: a última frase dele, ou o que
+/// os passos fizeram.
+fn exchange_text(turn: &super::model::ChatTurn) -> String {
+    if let Some(text) = turn.last_text()
+        && let Some(line) = text.lines().map(str::trim).find(|l| !l.is_empty())
+    {
+        return line.chars().take(160).collect();
+    }
+    let steps: Vec<&ChatStep> = turn.steps.iter().collect();
+    summary(&steps)
+}
+
 /// A thread inteira em linhas.
 pub fn build(input: &BuildInput) -> Vec<ChatBlock> {
     let mut out: Vec<ChatBlock> = Vec::new();
+    let behalf = on_behalf(input.messages);
     for (index, message) in input.messages.iter().enumerate() {
         let key = message.key();
         // Contínua é a que vem logo depois de uma fala do mesmo destinatário (ou é
@@ -270,6 +329,7 @@ pub fn build(input: &BuildInput) -> Vec<ChatBlock> {
                     quote: quote.clone(),
                     pending: false,
                     mention,
+                    open: from.is_some() && input.expanded.contains(&key),
                 },
                 0,
             )),
@@ -289,9 +349,34 @@ pub fn build(input: &BuildInput) -> Vec<ChatBlock> {
                     quote: quote.clone(),
                     pending: true,
                     mention,
+                    open: false,
                 },
                 0,
             )),
+            ChatMessage::Reply { from, turn, quote } if behalf.contains(&key) => {
+                let id = format!("x|{}", turn.id);
+                let open = input.expanded.contains(&id);
+                let live = input
+                    .live
+                    .get(&from.id)
+                    .filter(|live| live.turn_id == turn.id)
+                    .map(|live| live.status.clone());
+                out.push(ChatBlock::new(
+                    id,
+                    &key,
+                    BlockKind::Exchange {
+                        from: from.who(),
+                        to: turn.from.as_deref().map(id_of).unwrap_or("").to_owned(),
+                        text: exchange_text(turn),
+                        live,
+                        open,
+                    },
+                    0,
+                ));
+                if open {
+                    reply_rows(&mut out, input, &key, from, turn, quote.clone());
+                }
+            }
             ChatMessage::Reply { from, turn, quote } => {
                 reply_rows(&mut out, input, &key, from, turn, quote.clone());
             }

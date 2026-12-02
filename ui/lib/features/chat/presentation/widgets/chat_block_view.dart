@@ -103,6 +103,12 @@ class ChatBlockView extends StatelessWidget {
         ),
       ),
       DiffBlock() => _piece(DiffBox(block: block as DiffBlock)),
+      ExchangeBlock() => _piece(
+        ExchangeLine(
+          block: block as ExchangeBlock,
+          onToggle: actions.onToggleStep,
+        ),
+      ),
       StatusBlock(:final live) => _piece(StatusLine(live: live)),
       TypingBlock(:final from) => _piece(
         StatusLine(live: const LiveWorking(), name: from),
@@ -213,50 +219,60 @@ class ChatBlockView extends StatelessWidget {
   }
 
   /// O prompt de um agente para outro: "maestro → revisor  texto  hora".
+  /// A mensagem de um agente para outro: uma linha — quem, para quem, o começo
+  /// do texto e a hora. O clique abre o texto inteiro embaixo.
   Widget _relay(BuildContext context, PromptBlock b) {
     final c = context.eg;
     return MessageFrame(
       first: block.first,
-      child: Padding(
-        padding: const EdgeInsets.only(left: 2),
-        child: Row(
-          children: [
-            Text(
-              b.fromText!,
-              style: EgeonType.label.copyWith(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: ChatPalette.ofId(c, b.fromText!),
-                decoration: TextDecoration.none,
+      child: Pressable(
+        onPressed: () => actions.onToggleStep(b.id),
+        semanticLabel: 'Mensagem de ${b.fromText} para ${b.to.id}',
+        builder: (context, s) => Padding(
+          padding: const EdgeInsets.only(left: 2),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  AgentPair(
+                    from: b.fromText!,
+                    fromColor: ChatPalette.ofId(c, b.fromText!),
+                    to: b.to.id,
+                    toColor: ChatPalette.of(c, b.to),
+                  ),
+                  const SizedBox(width: 10),
+                  Flexible(
+                    child: Text(
+                      b.text.split('\n').first,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: EgeonType.small.copyWith(
+                        color: s.hovered ? c.textSecondary : c.textMuted,
+                        decoration: TextDecoration.none,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  _Chevron(open: b.open, hovered: s.hovered),
+                  const SizedBox(width: 10),
+                  Text(_clock(b.at), style: _mono(c)),
+                ],
               ),
-            ),
-            const SizedBox(width: 10),
-            EgIcon(EgIcons.arrowRight, size: 14, color: c.textMuted),
-            const SizedBox(width: 10),
-            Text(
-              b.to.id,
-              style: EgeonType.label.copyWith(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: ChatPalette.of(c, b.to),
-                decoration: TextDecoration.none,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Flexible(
-              child: Text(
-                b.text,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: EgeonType.small.copyWith(
-                  color: c.textSecondary,
-                  decoration: TextDecoration.none,
+              if (b.open)
+                Padding(
+                  key: const ValueKey('relay-body'),
+                  padding: const EdgeInsets.only(top: 6, left: 2),
+                  child: Text(
+                    b.text,
+                    style: EgeonType.small.copyWith(
+                      color: c.textSecondary,
+                      decoration: TextDecoration.none,
+                    ),
+                  ),
                 ),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Text(_clock(b.at), style: _mono(c)),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -572,6 +588,109 @@ class GroupCover extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// "front → back": os dois nomes na cor de cada um.
+class AgentPair extends StatelessWidget {
+  const AgentPair({
+    required this.from,
+    required this.fromColor,
+    required this.to,
+    required this.toColor,
+    super.key,
+  });
+
+  final String from;
+  final Color fromColor;
+  final String to;
+  final Color toColor;
+
+  @override
+  Widget build(BuildContext context) {
+    TextStyle name(Color color) => EgeonType.label.copyWith(
+      fontSize: 13,
+      fontWeight: FontWeight.w600,
+      color: color,
+      decoration: TextDecoration.none,
+    );
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(from, style: name(fromColor)),
+        const SizedBox(width: 8),
+        EgIcon(EgIcons.arrowRight, size: 14, color: context.eg.textMuted),
+        const SizedBox(width: 8),
+        Text(to, style: name(toColor)),
+      ],
+    );
+  }
+}
+
+class _Chevron extends StatelessWidget {
+  const _Chevron({required this.open, required this.hovered});
+
+  final bool open;
+  final bool hovered;
+
+  @override
+  Widget build(BuildContext context) => AnimatedRotation(
+    turns: open ? 0.25 : 0,
+    duration: const Duration(milliseconds: 140),
+    child: EgIcon(
+      EgIcons.chevronRight,
+      size: 12,
+      color: hovered ? context.eg.textSecondary : context.eg.textMuted,
+    ),
+  );
+}
+
+/// O turno de um agente que trabalhava para outro, numa linha: "rev → claude-2
+/// · Achei dois problemas ›". Ao vivo, o spinner e o que ele faz agora; o
+/// clique abre a resposta inteira embaixo.
+class ExchangeLine extends StatelessWidget {
+  const ExchangeLine({required this.block, required this.onToggle, super.key});
+
+  final ExchangeBlock block;
+  final ValueChanged<String> onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.eg;
+    final live = block.live;
+    return Pressable(
+      onPressed: () => onToggle(block.id),
+      semanticLabel: '${block.from.id} trabalhando para ${block.to}',
+      builder: (context, s) => Row(
+        key: const ValueKey('exchange-line'),
+        children: [
+          if (live != null) ...[
+            const Spinner(size: 12),
+            const SizedBox(width: 8),
+          ],
+          AgentPair(
+            from: block.from.id,
+            fromColor: ChatPalette.of(c, block.from),
+            to: block.to,
+            toColor: ChatPalette.ofId(c, block.to),
+          ),
+          const SizedBox(width: 10),
+          Flexible(
+            child: Text(
+              live?.label ?? block.text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: EgeonType.small.copyWith(
+                color: s.hovered ? c.textSecondary : c.textMuted,
+                decoration: TextDecoration.none,
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
+          _Chevron(open: block.open, hovered: s.hovered),
+        ],
+      ),
     );
   }
 }

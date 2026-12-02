@@ -5,6 +5,7 @@ import 'package:egeon_deck/features/chat/presentation/widgets/chat_palette.dart'
 import 'package:egeon_deck/features/chat/presentation/widgets/diff_rows.dart';
 import 'package:egeon_deck/features/chat/presentation/widgets/message_frame.dart';
 import 'package:egeon_deck/theme/egeon_colors.dart';
+import 'package:egeon_deck/commons/widgets/eg/spinner.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -209,6 +210,39 @@ void main() {
     });
     expect(find.byKey(const ValueKey('step-title')), findsOneWidget);
     expect(find.byType(DiffView), findsOneWidget);
+  });
+
+  testWidgets('o trabalho para outro agente é uma linha; ao vivo, o spinner', (
+    tester,
+  ) async {
+    await show(tester, {
+      'kind': 'exchange',
+      'from': _who,
+      'to': 'claude-2',
+      'text': 'Achei dois problemas.',
+      'live': {
+        'state': 'step',
+        'step': {'glyph': r'$', 'text': 'Lista'},
+      },
+      'open': false,
+    });
+    expect(find.byKey(const ValueKey('exchange-line')), findsOneWidget);
+    expect(find.text('claude-2'), findsOneWidget);
+    expect(
+      find.textContaining('Lista'),
+      findsOneWidget,
+      reason: 'o que faz agora',
+    );
+    expect(find.byType(Spinner), findsOneWidget);
+    await show(tester, {
+      'kind': 'exchange',
+      'from': _who,
+      'to': 'claude-2',
+      'text': 'Achei dois problemas.',
+      'open': false,
+    });
+    expect(find.text('Achei dois problemas.'), findsOneWidget);
+    expect(find.byType(Spinner), findsNothing);
   });
 
   testWidgets('sem resumo do core, a capa conta os passos', (tester) async {

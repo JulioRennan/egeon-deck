@@ -29,9 +29,20 @@ void main() {
       'StepBlock',
       'GroupBlock',
       'DiffBlock',
+      'ExchangeBlock',
       'StatusBlock',
       'TypingBlock',
     });
+  });
+
+  test('o trabalho para outro agente traz para quem, o texto e o ao vivo', () {
+    final exchange = blocks.whereType<ExchangeBlock>().single;
+    expect(exchange.id, 'x|k1');
+    expect(exchange.from.id, 'back');
+    expect(exchange.to, 'front');
+    expect(exchange.text, 'Lendo o diff.');
+    expect(exchange.live, isA<LiveThinking>());
+    expect(exchange.open, isFalse);
   });
 
   test('o prompt traz destinatário, hora, eco pendente e citação', () {

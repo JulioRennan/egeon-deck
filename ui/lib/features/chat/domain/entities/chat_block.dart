@@ -225,6 +225,7 @@ sealed class ChatBlock {
           quote: quote,
           pending: map['pending'] as bool? ?? false,
           mention: map['mention'] as bool? ?? false,
+          open: map['open'] as bool? ?? false,
         );
       case 'header':
         return HeaderBlock(
@@ -308,6 +309,22 @@ sealed class ChatBlock {
           file: map['file']! as String,
           lines: [for (final l in map['diff']! as List<Object?>) l! as String],
         );
+      case 'exchange':
+        return ExchangeBlock(
+          id: id,
+          messageKey: key,
+          first: first,
+          last: last,
+          depth: depth,
+          raw: map,
+          from: who('from')!,
+          to: map['to'] as String? ?? '',
+          text: map['text'] as String? ?? '',
+          live: map['live'] == null
+              ? null
+              : ChatLive.fromMap(map['live']! as Map<String, Object?>),
+          open: map['open'] as bool? ?? false,
+        );
       case 'status':
         return StatusBlock(
           id: id,
@@ -348,9 +365,14 @@ class PromptBlock extends ChatBlock {
     required this.at,
     required this.pending,
     required this.mention,
+    this.open = false,
     this.fromText,
     this.quote,
   });
+
+  /// A mensagem de um agente para outro, aberta: o texto inteiro embaixo da
+  /// linha.
+  final bool open;
 
   final ChatWho to;
 
@@ -487,6 +509,32 @@ class DiffBlock extends ChatBlock {
   final ChatWho from;
   final String file;
   final List<String> lines;
+}
+
+/// O turno de um agente que trabalhava para outro, recolhido numa linha; ao
+/// vivo, [live] diz o que ele faz agora.
+class ExchangeBlock extends ChatBlock {
+  const ExchangeBlock({
+    required super.id,
+    required super.messageKey,
+    required super.first,
+    required super.last,
+    required super.depth,
+    required super.raw,
+    required this.from,
+    required this.to,
+    required this.text,
+    required this.open,
+    this.live,
+  });
+
+  final ChatWho from;
+
+  /// Para quem ele trabalhava: o id do agente.
+  final String to;
+  final String text;
+  final ChatLive? live;
+  final bool open;
 }
 
 /// A linha de status no fim da bolha ao vivo.

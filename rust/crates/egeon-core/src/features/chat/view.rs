@@ -463,6 +463,7 @@ impl ChatView {
                     BlockKind::Status { .. } => ("status".to_owned(), true),
                     BlockKind::Typing { .. } => ("typing".to_owned(), true),
                     BlockKind::Diff { .. } => ("diff".to_owned(), true),
+                    BlockKind::Exchange { open, .. } => ("exchange".to_owned(), *open),
                     BlockKind::Step { step, expanded, .. } => {
                         ("step".to_owned(), *expanded || !step.is_expandable())
                     }
