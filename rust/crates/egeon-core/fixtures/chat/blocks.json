@@ -123,7 +123,25 @@
       "messageKey": "r|u1"
     },
     {
+      "count": 2,
       "depth": 0,
+      "first": false,
+      "from": {
+        "address": "deck/front",
+        "id": "front",
+        "isAgent": true,
+        "role": null
+      },
+      "id": "g|u1|3",
+      "kind": "group",
+      "last": false,
+      "lastStep": "a.swift",
+      "level": "titles",
+      "messageKey": "r|u1",
+      "summary": "Executou 1 comando e editou 1 arquivo"
+    },
+    {
+      "depth": 1,
       "expanded": true,
       "first": false,
       "from": {
@@ -144,7 +162,7 @@
       }
     },
     {
-      "depth": 0,
+      "depth": 1,
       "diff": [
         "@@ -1 +1 @@",
         "-a",
@@ -291,7 +309,8 @@
       "last": false,
       "lastStep": "três",
       "level": "summary",
-      "messageKey": "r|u1"
+      "messageKey": "r|u1",
+      "summary": "Executou 3 comandos"
     },
     {
       "blocks": [
@@ -351,8 +370,8 @@
       ]
     },
     {
+      "count": 1,
       "depth": 0,
-      "expanded": false,
       "first": false,
       "from": {
         "address": "deck/front",
@@ -360,16 +379,13 @@
         "isAgent": true,
         "role": null
       },
-      "id": "b|u1|5",
-      "kind": "step",
+      "id": "g|u1|5",
+      "kind": "group",
       "last": true,
+      "lastStep": "quatro",
+      "level": "summary",
       "messageKey": "r|u1",
-      "step": {
-        "detail": "d",
-        "glyph": "$",
-        "isError": false,
-        "text": "quatro"
-      }
+      "summary": "Executou 1 comando"
     }
   ]
 }

@@ -149,11 +149,14 @@ pub enum BlockKind {
         step: ChatStep,
         expanded: bool,
     },
-    /// A capa de uma sequência de passos: "3 passos · echo três". O clique
-    /// aprofunda — resumo, títulos, tudo aberto (ADR-049).
+    /// A capa de uma sequência de passos, recolhida numa linha como no Claude
+    /// desktop: "Pensou e executou 3 comandos". O clique aprofunda — resumo,
+    /// títulos, tudo aberto (ADR-049).
     Group {
         from: Who,
         count: usize,
+        /// O que o trecho fez, por tipo de passo ([`summary`]).
+        summary: String,
         /// Título do último passo. No JSON é `lastStep`: o `last` do bloco (a
         /// última linha da bolha) mora no mesmo objeto e os dois colidiam.
         #[serde(rename = "lastStep")]
@@ -328,20 +331,12 @@ impl Rows<'_> {
         }
     }
 
+    /// Todo trecho de passos — comando, leitura, edição, pensamento — vira uma
+    /// capa recolhida, mesmo de um passo só: a bolha mostra o que o agente disse,
+    /// e o que ele fez fica a um clique.
     fn flush_run(&mut self, input: &BuildInput) {
         let run = std::mem::take(&mut self.run);
         if run.is_empty() {
-            return;
-        }
-        let step_kind = |step: &ChatStep, id: &str, agent: &Who| BlockKind::Step {
-            from: agent.clone(),
-            step: step.clone(),
-            expanded: !step.is_expandable() || input.expanded.contains(id),
-        };
-        if run.len() == 1 {
-            let (step, id) = &run[0];
-            let kind = step_kind(step, id, &self.agent);
-            self.add(kind, Some(id.clone()), 0);
             return;
         }
         let group_id = format!("g|{}", &run[0].1[2..]);
@@ -351,10 +346,12 @@ impl Rows<'_> {
             .copied()
             .unwrap_or(ChatGroupLevel::Summary);
         let last = run.last().map(|(s, _)| s.text.clone()).unwrap_or_default();
+        let steps: Vec<&ChatStep> = run.iter().map(|(s, _)| s).collect();
         self.add(
             BlockKind::Group {
                 from: self.agent.clone(),
                 count: run.len(),
+                summary: summary(&steps),
                 last,
                 level,
             },
@@ -368,7 +365,20 @@ impl Rows<'_> {
         // ABRE os passos (o `view` põe os ids lá) e sai da frente, senão fechar um
         // deles não teria efeito nenhum (ADR-053).
         for (step, id) in &run {
-            let kind = step_kind(step, id, &self.agent);
+            let open = input.expanded.contains(id);
+            let kind = match &step.diff {
+                // A edição aberta é o diff dela, na caixa do diff.
+                Some(diff) if open && !diff.is_empty() => BlockKind::Diff {
+                    from: self.agent.clone(),
+                    file: step.text.clone(),
+                    diff: diff.clone(),
+                },
+                _ => BlockKind::Step {
+                    from: self.agent.clone(),
+                    step: step.clone(),
+                    expanded: !step.is_expandable() || open,
+                },
+            };
             self.add(kind, Some(id.clone()), 1);
         }
     }
@@ -420,25 +430,9 @@ fn reply_rows(
                 }
             }
             ChatPart::Step(step) => {
-                // Diff nunca recolhe: ver o que mudou no arquivo é o que sempre
-                // interessa — é o passo de comando, com o seu despejo de saída, que
-                // nasce só no título.
-                if let Some(diff) = step.diff.as_ref().filter(|d| !d.is_empty()) {
-                    rows.flush_run(input);
-                    rows.add(
-                        BlockKind::Diff {
-                            from: agent.clone(),
-                            file: step.text.clone(),
-                            diff: diff.clone(),
-                        },
-                        None,
-                        0,
-                    );
-                } else {
-                    let id = format!("b|{}|{}", turn.id, rows.index);
-                    rows.run.push((step, id));
-                    rows.index += 1;
-                }
+                let id = format!("b|{}|{}", turn.id, rows.index);
+                rows.run.push((step, id));
+                rows.index += 1;
             }
         }
     }
@@ -456,6 +450,84 @@ fn reply_rows(
         ));
     }
     out.extend(collected);
+}
+
+/// O que um trecho de passos fez, por tipo, na ordem em que cada tipo apareceu:
+/// "Pensou, executou 3 comandos e editou 2 arquivos". Arquivo conta uma vez, por
+/// mais que seja lido ou editado de novo.
+pub fn summary(steps: &[&ChatStep]) -> String {
+    #[derive(PartialEq, Eq, Clone, Copy)]
+    enum Kind {
+        Think,
+        Command,
+        Edit,
+        Read,
+        Send,
+        Search,
+        Web,
+        Agent,
+        Other,
+    }
+    let kind_of = |step: &ChatStep| match step.glyph.as_str() {
+        ChatStep::THINKING => Kind::Think,
+        "$" => Kind::Command,
+        "±" => Kind::Edit,
+        "⇄" => Kind::Send,
+        _ if step.text.starts_with("read ") => Kind::Read,
+        _ => match step.text.as_str() {
+            "Grep" | "Glob" | "LS" => Kind::Search,
+            "WebSearch" | "WebFetch" => Kind::Web,
+            "Task" | "Agent" => Kind::Agent,
+            _ => Kind::Other,
+        },
+    };
+    let mut order: Vec<Kind> = Vec::new();
+    let mut counts: BTreeMap<u8, BTreeSet<String>> = BTreeMap::new();
+    for (index, step) in steps.iter().enumerate() {
+        let kind = kind_of(step);
+        if !order.contains(&kind) {
+            order.push(kind);
+        }
+        // Arquivo pelo nome; o resto, um por passo.
+        let item = match kind {
+            Kind::Edit | Kind::Read => step.text.clone(),
+            _ => index.to_string(),
+        };
+        counts.entry(kind as u8).or_default().insert(item);
+    }
+    let plural = |n: usize, one: &str, many: &str| {
+        if n == 1 {
+            format!("1 {one}")
+        } else {
+            format!("{n} {many}")
+        }
+    };
+    let phrases: Vec<String> = order
+        .iter()
+        .map(|kind| {
+            let n = counts.get(&(*kind as u8)).map_or(0, BTreeSet::len);
+            match kind {
+                Kind::Think => "pensou".to_owned(),
+                Kind::Command => format!("executou {}", plural(n, "comando", "comandos")),
+                Kind::Edit => format!("editou {}", plural(n, "arquivo", "arquivos")),
+                Kind::Read => format!("leu {}", plural(n, "arquivo", "arquivos")),
+                Kind::Send => format!("enviou {}", plural(n, "mensagem", "mensagens")),
+                Kind::Search => "buscou no código".to_owned(),
+                Kind::Web => "pesquisou na web".to_owned(),
+                Kind::Agent => format!("chamou {}", plural(n, "agente", "agentes")),
+                Kind::Other => format!("usou {}", plural(n, "ferramenta", "ferramentas")),
+            }
+        })
+        .collect();
+    let mut text = match phrases.as_slice() {
+        [] => String::new(),
+        [only] => only.clone(),
+        [init @ .., last] => format!("{} e {last}", init.join(", ")),
+    };
+    if let Some(first) = text.chars().next() {
+        text.replace_range(..first.len_utf8(), &first.to_uppercase().to_string());
+    }
+    text
 }
 
 /// A prosa em linhas: parágrafos, títulos e listas seguidos numa linha só; cada

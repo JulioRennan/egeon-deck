@@ -54,6 +54,8 @@ impl ChatStep {
     pub const MAX_OUTPUT_LINES: usize = 40;
     pub const MAX_OUTPUT_BYTES: usize = 2048;
     pub const MAX_DIFF_LINES: usize = 200;
+    /// O glifo do pensamento: um passo como os outros, recolhido na bolha.
+    pub const THINKING: &'static str = "✻";
 
     pub fn new(glyph: &str, text: &str) -> Self {
         ChatStep {
@@ -68,11 +70,14 @@ impl ChatStep {
         }
     }
 
-    /// Tem mais que o título: comando ou saída. Na bolha o passo nasce recolhido
-    /// — só o título — e é isto que decide se há o que abrir. Diff não conta:
-    /// ele nunca recolhe.
+    /// Tem mais que o título: comando, saída ou diff. Na bolha o passo nasce
+    /// recolhido — só o título — e é isto que decide se há o que abrir.
     pub fn is_expandable(&self) -> bool {
-        self.detail.is_some() || self.output.is_some()
+        self.detail.is_some() || self.output.is_some() || self.has_diff()
+    }
+
+    pub fn has_diff(&self) -> bool {
+        self.diff.as_ref().is_some_and(|d| !d.is_empty())
     }
 
     /// `+a −b` do diff, para o cabeçalho do grupo.

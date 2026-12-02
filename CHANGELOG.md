@@ -12,9 +12,12 @@ citados entre parênteses.
 ### Alterado
 
 - No Linux o app desenha com o Skia em vez do Impeller: em GPU integrada ocupa menos memória de vídeo e pesa menos ao arrastar o canvas; `EGEON_RENDERER=impeller` volta ao Impeller (decisão 59).
+- No chat, comandos, leituras, edições e o pensamento do agente ficam recolhidos numa linha que resume o trecho ("Pensou e executou 3 comandos ›"), como no Claude desktop; o clique abre os passos e cada passo o seu detalhe (decisão 60).
 
 ### Corrigido
 
+- A última fala do agente não some mais do chat: o turno era gravado antes de o Claude Code terminar de escrevê-la, e agora é relido até fechar (decisão 60).
+- Rolar o chat para cima atrás de mensagens antigas não devolve mais a conversa ao fim sozinha (decisão 60).
 - O cronômetro do chip de consumo conta segundo a segundo enquanto a bancada trabalha ou espera você, em vez de só mudar quando tudo para; os dígitos do tempo e do custo rolam ao mudar.
 - As versões de teste (alpha, beta) voltam a se atualizar pelo app: procuravam só a versão estável mais recente, que para o GitHub ainda era a 1.8.0, e diziam estar em dia (decisão 58).
 - O Claude Code não para mais na pergunta "você confia nesta pasta?": o Egeon responde sim sozinho, inclusive quando a pasta da bancada não existe e o agente sobe na raiz (ADR-071).

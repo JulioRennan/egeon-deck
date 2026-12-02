@@ -124,10 +124,14 @@ fn cadeia_guarda_prosa_e_passos_em_ordem() {
     let turn = &turns[0];
     let mut ls = ChatStep::new("$", "Lista");
     ls.detail = Some("ls".into());
+    // O pensamento entra na cadeia como passo, com o texto para abrir.
+    let mut thought = ChatStep::new(ChatStep::THINKING, "Pensou");
+    thought.output = Some("hmm".into());
     assert_eq!(
         turn.parts,
         [
             ChatPart::Text("Vou olhar.".into()),
+            ChatPart::Step(thought),
             ChatPart::Step(ls),
             ChatPart::Step(ChatStep::new("→", "read a/b.swift")),
             ChatPart::Text("Achei.".into()),
@@ -137,7 +141,7 @@ fn cadeia_guarda_prosa_e_passos_em_ordem() {
     assert_eq!(turn.last_text().as_deref(), Some("Achei."));
     // As somas continuam valendo para citação, troca e histórico antigo.
     assert_eq!(turn.reply_text, "Vou olhar.\n\nAchei.");
-    assert_eq!(turn.steps.len(), 2);
+    assert_eq!(turn.steps.len(), 3);
     assert_eq!(last, Some(LastBlock::Text));
 }
 
@@ -297,7 +301,7 @@ fn leitura_ao_vivo_parte_do_offset_do_prompt() {
     let next = transcript::live_turn(&url, None, first.prompt_offset, 64, &ctx())
         .expect("a partir do offset");
     assert_eq!(next.turn.id, "u2");
-    assert_eq!(next.turn.parts.len(), 1);
+    assert_eq!(next.turn.parts.len(), 2, "a fala e o pensamento");
     assert_eq!(next.last, Some(LastBlock::Thinking));
     assert_eq!(
         next.prompt_offset, first.prompt_offset,
@@ -350,11 +354,62 @@ fn ultimo_turno_leva_prompt_e_resposta() {
         ]
         .join("\n"),
     );
-    let turn =
+    let (turn, ended) =
         transcript::last_turn(&url, None, transcript::LAST_TURN_TAIL_BYTES, &ctx()).expect("turno");
     assert_eq!(turn.id, "u2");
     assert_eq!(turn.prompt, "dois");
     assert_eq!(turn.reply_text, "r2");
+    assert!(!ended, "o CLI ainda não fechou o turno");
+}
+
+/// O gancho `Stop` chega antes de a última fala estar no arquivo; o turno só
+/// está fechado quando o CLI grava o resumo dos ganchos (ou a duração).
+#[test]
+fn o_turno_so_fecha_com_a_linha_de_fim_do_cli() {
+    let dir = temp();
+    let url = dir.path().join("t.jsonl");
+    let end =
+        r#"{"type":"system","subtype":"stop_hook_summary","timestamp":"2026-08-25T17:01:06Z"}"#;
+    write(
+        &url,
+        &[
+            user_line("um", "u1", "2026-08-25T17:00:00Z"),
+            assistant_line("r1", "2026-08-25T17:00:05Z"),
+            end.to_owned(),
+            user_line("dois", "u2", "2026-08-25T17:01:00Z"),
+            assistant_line("r2", "2026-08-25T17:01:05Z"),
+        ]
+        .join("\n"),
+    );
+    let read = || transcript::last_turn(&url, None, 1 << 20, &ctx()).expect("turno");
+    assert!(!read().1, "o fim do turno anterior não fecha este");
+    let mut file = fs::OpenOptions::new()
+        .append(true)
+        .open(&url)
+        .expect("abre");
+    writeln!(file, "\n{end}").expect("grava");
+    let (turn, ended) = read();
+    assert_eq!(turn.id, "u2");
+    assert!(ended);
+}
+
+/// A cauda corta onde cair: no meio de um "ç", o turno ainda é lido.
+#[test]
+fn cauda_que_parte_um_caractere_ainda_le_o_turno() {
+    let dir = temp();
+    let url = dir.path().join("t.jsonl");
+    let lines = [
+        user_line("ação", "u1", "2026-08-25T17:00:00Z"),
+        user_line("dois", "u2", "2026-08-25T17:01:00Z"),
+        assistant_line("r2", "2026-08-25T17:01:05Z"),
+    ]
+    .join("\n");
+    write(&url, &lines);
+    let after = &lines[lines.find('ç').expect("tem ç")..];
+    // Um byte a mais que o resto: o corte cai no segundo byte do "ç".
+    let tail = after.len() as u64 - 1;
+    let (turn, _) = transcript::last_turn(&url, None, tail, &ctx()).expect("turno");
+    assert_eq!(turn.id, "u2");
 }
 
 /// A cauda cortou a linha do prompt atual: o parse da cauda devolve o turno
@@ -376,11 +431,11 @@ fn cauda_que_perde_o_prompt_volta_ao_arquivo_inteiro() {
     );
     let started = parse_iso("2026-08-25T17:00:50Z");
     assert_eq!(
-        transcript::last_turn(&url, started, 200, &ctx()).map(|t| t.id),
+        transcript::last_turn(&url, started, 200, &ctx()).map(|(t, _)| t.id),
         Some("u2".to_owned())
     );
     assert_eq!(
-        transcript::last_turn(&url, None, 200, &ctx()).map(|t| t.id),
+        transcript::last_turn(&url, None, 200, &ctx()).map(|(t, _)| t.id),
         Some("u2".to_owned())
     );
 }
@@ -1224,76 +1279,110 @@ fn uma_linha_por_bloco_com_id_estavel() {
     assert_eq!(
         ids(&rows),
         [
-            "p|u1", "h|u1", "b|u1|0", "b|u1|1", "b|u1|2", "b|u1|3", "b|u1|4", "b|u1|5"
+            "p|u1", "h|u1", "b|u1|0", "b|u1|1", "b|u1|2", "g|u1|3", "b|u1|5"
         ]
     );
     let keys: Vec<&str> = rows.iter().map(|b| b.message_key.as_str()).collect();
     assert_eq!(
         keys,
-        [
-            "p|u1", "r|u1", "r|u1", "r|u1", "r|u1", "r|u1", "r|u1", "r|u1"
-        ]
+        ["p|u1", "r|u1", "r|u1", "r|u1", "r|u1", "r|u1", "r|u1"]
     );
     assert_eq!(
         rows.iter().map(|b| b.first).collect::<Vec<_>>(),
-        [true, true, false, false, false, false, false, false]
+        [true, true, false, false, false, false, false]
     );
     assert_eq!(
         rows.iter().map(|b| b.last).collect::<Vec<_>>(),
-        [true, false, false, false, false, false, false, true]
+        [true, false, false, false, false, false, true]
     );
-    // Prosa, código, prosa, passo, diff, prosa — na ordem da cadeia.
+    // Prosa, código, prosa, a capa do comando e da edição, prosa — na ordem da
+    // cadeia.
     assert!(matches!(rows[2].kind, BlockKind::Prose { .. }));
     assert!(
         matches!(&rows[3].kind, BlockKind::Code { language: Some(l), code, .. } if l == "swift" && code == "let a = 1")
     );
     assert!(matches!(rows[4].kind, BlockKind::Prose { .. }));
-    assert!(matches!(
-        rows[5].kind,
-        BlockKind::Step {
-            expanded: false,
-            ..
-        }
-    ));
-    assert!(matches!(&rows[6].kind, BlockKind::Diff { file, .. } if file == "a.swift"));
-    assert!(matches!(rows[7].kind, BlockKind::Prose { .. }));
+    assert!(
+        matches!(&rows[5].kind, BlockKind::Group { count: 2, summary, level: ChatGroupLevel::Summary, .. } if summary == "Executou 1 comando e editou 1 arquivo")
+    );
+    assert!(matches!(rows[6].kind, BlockKind::Prose { .. }));
     assert!(rows[0].aligns_right());
     assert!(!rows[1].aligns_right());
 }
 
-/// Passo de comando nasce só no título e abre por id. Passo sem nada além do
-/// título é sempre inteiro, e o de edição nunca recolhe: o diff é justamente o
-/// que se quer ver.
+/// Todo passo — comando, edição, até um só — nasce recolhido na capa, como no
+/// Claude desktop. Aberta a capa, cada passo abre por id; a edição aberta é o
+/// diff dela.
 #[test]
-fn passos_recolhem_ate_abrir_por_id_mas_o_diff_nunca() {
+fn passos_e_diff_recolhem_na_capa_e_abrem_por_id() {
     let front = agent("front", Activity::Working);
     let mut turn = block_turn();
     turn.parts
         .push(ChatPart::Step(ChatStep::new("→", "só título")));
     let messages = vec![ChatMessage::reply(&front, turn)];
     let closed = plain(&messages);
-    assert!(
-        matches!(&closed[4].kind, BlockKind::Step { step, expanded: false, .. } if step.text == "Roda")
+    assert_eq!(
+        ids(&closed),
+        [
+            "h|u1", "b|u1|0", "b|u1|1", "b|u1|2", "g|u1|3", "b|u1|5", "g|u1|6"
+        ],
+        "um passo sozinho também ganha capa"
     );
-    assert!(matches!(&closed[5].kind, BlockKind::Diff { file, .. } if file == "a.swift"));
-    assert!(matches!(
-        closed[7].kind,
-        BlockKind::Step { expanded: true, .. }
-    ));
+
+    let cover = BTreeMap::from([("g|u1|3".to_owned(), ChatGroupLevel::Titles)]);
+    let titles = build_blocks(&messages, &BTreeMap::new(), &[], &BTreeSet::new(), &cover);
+    assert!(
+        matches!(&titles[5].kind, BlockKind::Step { step, expanded: false, .. } if step.text == "Roda")
+    );
+    assert!(
+        matches!(&titles[6].kind, BlockKind::Step { step, expanded: false, .. } if step.text == "a.swift" && step.has_diff()),
+        "a edição fechada é só o título"
+    );
 
     let open = build_blocks(
         &messages,
         &BTreeMap::new(),
         &[],
-        &BTreeSet::from(["b|u1|3".to_owned()]),
-        &BTreeMap::new(),
+        &BTreeSet::from(["b|u1|3".to_owned(), "b|u1|4".to_owned()]),
+        &cover,
     );
     assert!(matches!(
-        open[4].kind,
+        open[5].kind,
         BlockKind::Step { expanded: true, .. }
     ));
-    assert!(matches!(&open[5].kind, BlockKind::Diff { file, .. } if file == "a.swift"));
-    assert_eq!(ids(&open), ids(&closed), "abrir não muda o id");
+    assert!(matches!(&open[6].kind, BlockKind::Diff { file, .. } if file == "a.swift"));
+    assert_eq!(ids(&open), ids(&titles), "abrir não muda o id");
+    assert_eq!(open[6].depth, 1);
+}
+
+/// O resumo diz o que o trecho fez, por tipo, na ordem em que apareceu; arquivo
+/// conta uma vez.
+#[test]
+fn a_capa_resume_o_trecho_por_tipo() {
+    let step = |glyph: &str, text: &str| ChatStep::new(glyph, text);
+    let steps = [
+        step(ChatStep::THINKING, "Pensou"),
+        step("$", "ls"),
+        step("$", "cargo test"),
+        step("±", "a.rs"),
+        step("±", "a.rs"),
+        step("±", "b.rs"),
+        step("→", "read c.rs"),
+        step("→", "WebSearch"),
+        step("⇄", "egeon send deck/b"),
+        step("→", "TodoWrite"),
+    ];
+    let all: Vec<&ChatStep> = steps.iter().collect();
+    assert_eq!(
+        blocks::summary(&all),
+        "Pensou, executou 2 comandos, editou 2 arquivos, leu 1 arquivo, pesquisou na web, \
+         enviou 1 mensagem e usou 1 ferramenta"
+    );
+    assert_eq!(blocks::summary(&all[..1]), "Pensou");
+    assert_eq!(
+        blocks::summary(&[&steps[1], &steps[3]]),
+        "Executou 1 comando e editou 1 arquivo"
+    );
 }
 
 fn group_turn() -> ChatTurn {
@@ -1314,9 +1403,9 @@ fn group_turn() -> ChatTurn {
     turn
 }
 
-/// Passos seguidos viram uma CAPA — "3 passos · três" — e o clique nela aprofunda:
-/// capa, títulos, tudo aberto, capa de novo. Um passo sozinho não ganha capa, e
-/// prosa, diff ou código cortam a sequência.
+/// Passos seguidos viram uma CAPA — "Executou 3 comandos" — e o clique nela
+/// aprofunda: capa, títulos, tudo aberto, capa de novo. Prosa ou código cortam a
+/// sequência; o passo que sobra sozinho ganha a sua capa.
 #[test]
 fn passos_seguidos_viram_uma_capa() {
     let front = agent("front", Activity::Working);
@@ -1325,13 +1414,13 @@ fn passos_seguidos_viram_uma_capa() {
     let summary = plain(&messages);
     assert_eq!(
         ids(&summary),
-        ["h|u1", "g|u1|0", "b|u1|3", "b|u1|4", "b|u1|5"]
+        ["h|u1", "g|u1|0", "b|u1|3", "b|u1|4", "g|u1|5"]
     );
     assert!(
         matches!(&summary[1].kind, BlockKind::Group { count: 3, last, level: ChatGroupLevel::Summary, .. } if last == "três")
     );
     assert!(
-        matches!(&summary[4].kind, BlockKind::Step { step, expanded: false, .. } if step.text == "quatro")
+        matches!(&summary[4].kind, BlockKind::Group { count: 1, last, .. } if last == "quatro")
     );
 
     // Um clique: a capa e os três títulos, tudo numa caixa só.
@@ -1345,7 +1434,7 @@ fn passos_seguidos_viram_uma_capa() {
     assert_eq!(
         ids(&titles),
         [
-            "h|u1", "g|u1|0", "b|u1|0", "b|u1|1", "b|u1|2", "b|u1|3", "b|u1|4", "b|u1|5"
+            "h|u1", "g|u1|0", "b|u1|0", "b|u1|1", "b|u1|2", "b|u1|3", "b|u1|4", "g|u1|5"
         ]
     );
     // A capa fica na raiz; os passos dela entram um tab, cada um na sua caixinha.
@@ -1673,8 +1762,8 @@ fn formato_da_linha_e_o_do_swift() {
 fn o_mesmo_turno_nao_e_gravado_duas_vezes() {
     let root = temp();
     let mut history = ChatHistory::new(root.path().to_path_buf(), utc);
-    history.append(&simple("a", "u1"), "w");
-    history.append(&record("a", "u1", "oi", "outra", 3.5), "w");
+    assert!(history.append(&simple("a", "u1"), "w"));
+    assert!(!history.append(&simple("a", "u1"), "w"), "igual: não grava");
     history.append(&simple("b", "u1"), "w"); // outro nó, mesmo uuid: vale
     assert_eq!(
         history
@@ -1684,6 +1773,8 @@ fn o_mesmo_turno_nao_e_gravado_duas_vezes() {
             .collect::<Vec<_>>(),
         ["a", "b"]
     );
+    let lines = fs::read_to_string(history.current("w")).expect("lê");
+    assert_eq!(lines.lines().count(), 2);
 
     // Um processo novo não sabe do anterior: aprende do arquivo.
     let mut again = ChatHistory::new(root.path().to_path_buf(), utc);
@@ -1697,6 +1788,31 @@ fn o_mesmo_turno_nao_e_gravado_duas_vezes() {
             .collect::<Vec<_>>(),
         ["u1", "u1", "u2"]
     );
+}
+
+/// O `Stop` chega antes de a última fala estar no transcript: a releitura
+/// traz o turno maior, e ele vale no lugar do primeiro, mesmo depois de reabrir.
+#[test]
+fn o_turno_relido_com_mais_fala_substitui_o_gravado() {
+    let root = temp();
+    let mut history = ChatHistory::new(root.path().to_path_buf(), utc);
+    history.append(&record("a", "u1", "oi", "lendo", 3.5), "w");
+    history.append(&simple("b", "u2"), "w");
+    assert!(history.append(&record("a", "u1", "oi", "lendo\n\npronto", 9.0), "w"));
+    let replies = |h: &ChatHistory| {
+        h.load("w", None)
+            .iter()
+            .map(|r| (r.node.clone(), r.turn.reply_text.clone()))
+            .collect::<Vec<_>>()
+    };
+    let want = vec![
+        ("a".to_owned(), "lendo\n\npronto".to_owned()),
+        ("b".to_owned(), "olá".to_owned()),
+    ];
+    assert_eq!(replies(&history), want);
+    let mut again = ChatHistory::new(root.path().to_path_buf(), utc);
+    assert!(!again.append(&record("a", "u1", "oi", "lendo\n\npronto", 9.0), "w"));
+    assert_eq!(replies(&again), want);
 }
 
 fn name_matches_period(name: &str) -> bool {
@@ -1801,9 +1917,10 @@ fn linha_ruim_e_pulada_e_arquivo_invalido_e_vazio() {
     let history = ChatHistory::new(root.path().to_path_buf(), utc);
     let file = history.current("w");
     let good = serde_json::to_string(&simple("a", "u1")).expect("grava");
+    let other = serde_json::to_string(&simple("a", "u2")).expect("grava");
     write(
         &file,
-        &format!("{good}\nisto não é json\n{{\"node\":\"x\"}}\n{good}\n"),
+        &format!("{good}\nisto não é json\n{{\"node\":\"x\"}}\n{other}\n"),
     );
     assert_eq!(read_history(&file).len(), 2, "só as linhas que decodificam");
     fs::write(&file, [0xff, 0xfe, b'\n']).expect("grava");
@@ -1939,9 +2056,11 @@ fn limpar_zera_o_estado_da_thread() {
     let participants = vec![agent("a", Activity::Waiting)];
     let step = vec![step_record()];
     rebuild(&mut view, &participants, &step);
+    view.toggle_step("g|u1|0");
+    rebuild(&mut view, &participants, &step);
     view.toggle_step("b|u1|0");
     assert!(!view.expanded_steps().is_empty());
-    let records: Vec<ChatRecord> = (0..100).map(|i| turn_record("a", i)).collect();
+    let records: Vec<ChatRecord> = (100..200).map(|i| turn_record("a", i)).collect();
     rebuild(&mut view, &participants, &records);
     assert!(view.load_more(true, false));
     assert_eq!(view.loaded_messages(), 2 * WINDOW_STEP);
@@ -1949,6 +2068,24 @@ fn limpar_zera_o_estado_da_thread() {
     assert!(view.expanded_steps().is_empty());
     assert!(view.group_levels().is_empty());
     assert_eq!(view.loaded_messages(), WINDOW_STEP);
+}
+
+/// Mensagem que chega não empurra a janela: a primeira carregada continua lá.
+#[test]
+fn mensagem_nova_alarga_a_janela_em_vez_de_empurrar() {
+    let participants = vec![ready("front")];
+    let mut records: Vec<ChatRecord> = (0..100).map(|i| turn_record("front", i)).collect();
+    let mut view = ChatView::new("w");
+    rebuild(&mut view, &participants, &records);
+    let top = view.blocks()[0].id.clone();
+    records.push(turn_record("front", 100));
+    rebuild(&mut view, &participants, &records);
+    assert_eq!(
+        view.blocks()[0].id,
+        top,
+        "o topo do que está carregado fica"
+    );
+    assert!(view.blocks().iter().any(|b| b.id == "p|u100"));
 }
 
 /// A thread é preguiçosa: o histórico entra em janelas — o fim primeiro, o resto
@@ -2049,58 +2186,48 @@ fn is_step(block: &ChatBlock, expanded: bool) -> bool {
 }
 
 #[test]
-fn alternar_abre_o_passo_e_o_diff_continua_aberto() {
+fn a_capa_abre_e_cada_passo_abre_o_seu_detalhe() {
     let participants = vec![agent("a", Activity::Waiting)];
     let records = vec![step_record()];
     let mut view = ChatView::new("w");
     rebuild(&mut view, &participants, &records);
-
-    let step = view
-        .blocks()
-        .iter()
-        .find(|b| b.id == "b|u1|0")
-        .expect("passo")
-        .clone();
-    assert!(is_step(&step, false));
+    let find = |view: &ChatView, id: &str| view.blocks().iter().find(|b| b.id == id).cloned();
     assert!(
-        matches!(&view.blocks().iter().find(|b| b.id == "b|u1|1").expect("diff").kind,
-        BlockKind::Diff { file, .. } if file == "a.swift"),
-        "o diff nasce aberto"
+        find(&view, "b|u1|0").is_none(),
+        "o passo nasce dentro da capa"
     );
+    assert!(find(&view, "b|u1|1").is_none(), "o diff também");
 
-    view.toggle_step("b|u1|0");
-    let update = rebuild(&mut view, &participants, &records).expect("o passo abriu");
-    assert!(matches!(update.ops.as_slice(), [BlockOp::Update { block }] if block.id == "b|u1|0"));
-    assert_eq!(
-        view.expanded_steps(),
-        &BTreeSet::from(["b|u1|0".to_owned()])
-    );
-    assert!(is_step(
-        view.blocks()
-            .iter()
-            .find(|b| b.id == "b|u1|0")
-            .expect("passo"),
-        true
+    view.toggle_step("g|u1|0");
+    rebuild(&mut view, &participants, &records).expect("a capa abriu");
+    assert!(is_step(&find(&view, "b|u1|0").expect("passo"), false));
+    assert!(is_step(&find(&view, "b|u1|1").expect("edição"), false));
+
+    view.toggle_step("b|u1|1");
+    let update = rebuild(&mut view, &participants, &records).expect("a edição abriu");
+    assert!(matches!(update.ops.as_slice(), [BlockOp::Update { block }] if block.id == "b|u1|1"));
+    assert!(matches!(
+        &find(&view, "b|u1|1").expect("diff").kind,
+        BlockKind::Diff { file, .. } if file == "a.swift"
     ));
-    assert!(
-        matches!(
-            &view
-                .blocks()
-                .iter()
-                .find(|b| b.id == "b|u1|1")
-                .expect("diff")
-                .kind,
-            BlockKind::Diff { .. }
-        ),
-        "o diff continua aberto"
-    );
-
     view.toggle_step("b|u1|0");
     rebuild(&mut view, &participants, &records);
-    assert!(view.expanded_steps().is_empty());
-    view.toggle_step("não existe");
+    assert!(is_step(&find(&view, "b|u1|0").expect("passo"), true));
+    assert_eq!(
+        view.expanded_steps(),
+        &BTreeSet::from(["b|u1|0".to_owned(), "b|u1|1".to_owned()])
+    );
+
+    view.toggle_step("b|u1|1");
+    rebuild(&mut view, &participants, &records);
     assert!(
-        view.expanded_steps().is_empty(),
+        is_step(&find(&view, "b|u1|1").expect("edição"), false),
+        "fecha de novo"
+    );
+    view.toggle_step("não existe");
+    assert_eq!(
+        view.expanded_steps(),
+        &BTreeSet::from(["b|u1|0".to_owned()]),
         "id desconhecido não abre nada"
     );
 }
@@ -2292,7 +2419,7 @@ fn estado_da_rota_de_conferencia() {
     assert!(
         blocks
             .iter()
-            .any(|b| b["id"] == "b|u1|0" && b["kind"] == "step" && b["expanded"] == false)
+            .any(|b| b["id"] == "g|u1|0" && b["kind"] == "group:0" && b["expanded"] == false)
     );
     let messages = state["messages"].as_array().expect("mensagens");
     let reply = messages
@@ -2360,8 +2487,9 @@ fn sample_blocks() -> Vec<ChatBlock> {
         &messages,
         &live,
         &[ready("back")],
-        &BTreeSet::from(["b|u1|3".to_owned()]),
-        &BTreeMap::new(),
+        &BTreeSet::from(["b|u1|3".to_owned(), "b|u1|4".to_owned()]),
+        // A capa aberta: o passo e o diff entram, um tab para dentro.
+        &BTreeMap::from([("g|u1|3".to_owned(), ChatGroupLevel::Titles)]),
     );
     let group = group_turn();
     rows.extend(build_blocks(
@@ -2382,7 +2510,7 @@ fn o_json_de_um_bloco_e_o_contrato() {
     assert_eq!(
         value,
         json!({
-            "id": "b|u1|3", "messageKey": "r|u1", "kind": "step", "first": false, "last": false, "depth": 0,
+            "id": "b|u1|3", "messageKey": "r|u1", "kind": "step", "first": false, "last": false, "depth": 1,
             "from": {"id": "front", "address": "deck/front", "isAgent": true, "role": null},
             "step": {"glyph": "$", "text": "Roda", "detail": "swift test", "isError": false},
             "expanded": true
@@ -2747,7 +2875,7 @@ fn comandos_do_canal_chegam_aos_handlers() {
             .rebuild(&view_input(&participants, &records, &live));
     }
     assert_eq!(
-        routes.step("w1", "b|u1|0"),
+        routes.step("w1", "g|u1|0"),
         [ChatEffect::Rebuild {
             workbench: "w1".into()
         }]

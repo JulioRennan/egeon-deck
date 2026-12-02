@@ -51,7 +51,8 @@ class ChatStep {
     this.isError = false,
   });
 
-  /// `$` comando · `±` edição · `→` outra ferramenta · `⇄` egeon send.
+  /// `$` comando · `±` edição · `→` outra ferramenta · `⇄` egeon send ·
+  /// `✻` pensamento.
   final String glyph;
   final String text;
   final String? sendTo;
@@ -60,8 +61,14 @@ class ChatStep {
   final String? output;
   final bool isError;
 
-  /// Tem mais que o título: comando ou saída. Diff não conta, ele nunca recolhe.
-  bool get isExpandable => detail != null || output != null;
+  static const thinking = '✻';
+
+  bool get isThinking => glyph == thinking;
+
+  bool get hasDiff => diff?.isNotEmpty ?? false;
+
+  /// Tem mais que o título: comando, saída ou diff.
+  bool get isExpandable => detail != null || output != null || hasDiff;
 
   factory ChatStep.fromMap(Map<String, Object?> map) => ChatStep(
     glyph: map['glyph'] as String? ?? '→',
@@ -285,6 +292,7 @@ sealed class ChatBlock {
           raw: map,
           from: who('from')!,
           count: map['count']! as int,
+          summary: map['summary'] as String? ?? '',
           lastStep: map['lastStep'] as String? ?? '',
           level: GroupLevel.fromWire(map['level']),
         );
@@ -437,7 +445,8 @@ class StepBlock extends ChatBlock {
   final bool expanded;
 }
 
-/// A capa de uma sequência de passos: "3 passos · echo três".
+/// A capa de uma sequência de passos, recolhida numa linha: "Pensou e executou
+/// 3 comandos".
 class GroupBlock extends ChatBlock {
   const GroupBlock({
     required super.id,
@@ -448,12 +457,16 @@ class GroupBlock extends ChatBlock {
     required super.raw,
     required this.from,
     required this.count,
+    required this.summary,
     required this.lastStep,
     required this.level,
   });
 
   final ChatWho from;
   final int count;
+
+  /// O que o trecho fez, por tipo, pronto do core.
+  final String summary;
   final String lastStep;
   final GroupLevel level;
 }

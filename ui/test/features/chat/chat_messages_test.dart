@@ -161,9 +161,57 @@ void main() {
     expect(find.textContaining('US\$ 1,12'), findsOneWidget);
   });
 
-  testWidgets('a capa de passos tem o fundo de 2,5% e o resumo em muted', (
+  testWidgets('a capa é uma linha só, sem caixa, com o resumo em muted', (
     tester,
   ) async {
+    await show(tester, {
+      'kind': 'group',
+      'from': _who,
+      'count': 3,
+      'summary': 'Pensou e executou 2 comandos',
+      'lastStep': 'ligou a fila',
+      'level': 'summary',
+    });
+    expect(
+      tester
+          .widget<Text>(find.text('Pensou e executou 2 comandos'))
+          .style!
+          .color,
+      EgeonColors.dark.textMuted,
+    );
+    expect(find.text('ligou a fila'), findsNothing);
+  });
+
+  testWidgets('o pensamento aberto é texto corrido, não a caixa de comando', (
+    tester,
+  ) async {
+    await show(tester, {
+      'kind': 'step',
+      'from': _who,
+      'depth': 1,
+      'expanded': true,
+      'step': {'glyph': '✻', 'text': 'Pensou', 'output': 'conferir a rota'},
+    });
+    expect(find.text('Pensou'), findsOneWidget);
+    final body = tester.widget<Text>(find.text('conferir a rota'));
+    expect(body.style!.fontFamily, isNot(contains('Mono')));
+  });
+
+  testWidgets('a edição aberta na capa mostra o título que fecha e o diff', (
+    tester,
+  ) async {
+    await show(tester, {
+      'kind': 'diff',
+      'from': _who,
+      'depth': 1,
+      'file': 'lib/a.dart',
+      'diff': ['@@ -1 +1 @@', '-a', '+b'],
+    });
+    expect(find.byKey(const ValueKey('step-title')), findsOneWidget);
+    expect(find.byType(DiffView), findsOneWidget);
+  });
+
+  testWidgets('sem resumo do core, a capa conta os passos', (tester) async {
     await show(tester, {
       'kind': 'group',
       'from': _who,
@@ -172,10 +220,6 @@ void main() {
       'level': 'summary',
     });
     expect(find.text('3 passos'), findsOneWidget);
-    expect(
-      tester.widget<Text>(find.text('· ligou a fila')).style!.color,
-      EgeonColors.dark.textMuted,
-    );
   });
 
   test('a coluna da conversa: 760 com 32 de respiro, 28 e 10 de vão', () {

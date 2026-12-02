@@ -94,9 +94,12 @@ void main() {
     expect(step.step.isError, isFalse);
   });
 
-  test('a capa (lastStep), o diff e o status ao vivo', () {
-    final group = blocks.whereType<GroupBlock>().first;
+  test('a capa (resumo e lastStep), o diff e o status ao vivo', () {
+    final group = blocks.whereType<GroupBlock>().firstWhere(
+      (g) => g.id == 'g|u1|0',
+    );
     expect(group.count, 3);
+    expect(group.summary, 'Executou 3 comandos');
     expect(group.lastStep, 'três');
     expect(group.level, GroupLevel.summary);
     final diff = blocks.whereType<DiffBlock>().first;

@@ -72,25 +72,17 @@ class ChatThreadViewState extends State<ChatThreadView> {
     super.initState();
     scroll.controller.addListener(_onScroll);
     scroll.controller.addListener(_updateArrow);
-    // A primeira entrega nasce no fim, como a conversa de um mensageiro.
-    _settleAtBottom();
   }
 
   @override
   void didUpdateWidget(ChatThreadView oldWidget) {
     super.didUpdateWidget(oldWidget);
     final changed = !identical(widget.blocks, oldWidget.blocks);
-    if (widget.bottomInset != oldWidget.bottomInset && scroll.isAtBottom) {
-      _settleAtBottom();
-    }
     if (widget.blocks.length != oldWidget.blocks.length) _loadingMore = false;
-    if (changed && scroll.isAtBottom) {
-      // No fim: a lista cresce e continua no fim.
-      _settleAtBottom();
-    } else if (changed) {
-      // No meio, lendo: a primeira linha visível fica onde estava.
-      _holdAnchor(oldWidget.blocks);
-    }
+    // No fim a lista invertida já fica no fim sozinha. No meio, lendo: o que
+    // cresce embaixo empurraria a leitura para cima, e a primeira linha visível
+    // volta para onde estava.
+    if (changed && !scroll.isAtBottom) _holdAnchor(oldWidget.blocks);
     // Linhas que saíram não precisam mais de chave.
     final ids = {for (final b in widget.blocks) b.id};
     _keys.removeWhere((id, _) => !ids.contains(id));
@@ -100,22 +92,9 @@ class ChatThreadViewState extends State<ChatThreadView> {
   }
 
   /// Uma mensagem sua: a lista desce até o fim, de onde quer que esteja.
-  void jumpToEnd() => _settleAtBottom();
-
-  /// Desce depois do quadro em que a lista cresce, e de novo no seguinte, porque
-  /// linhas fora da tela ganham altura ao entrar.
-  void _settleAtBottom() {
-    var rounds = 0;
-    void step() {
-      if (!mounted) return;
-      if (!scroll.isAtVeryBottom) scroll.scrollToBottom();
-      if (++rounds < 3) {
-        WidgetsBinding.instance.addPostFrameCallback((_) => step());
-      }
-    }
-
-    WidgetsBinding.instance.addPostFrameCallback((_) => step());
-  }
+  void jumpToEnd() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted) scroll.scrollToBottom();
+  });
 
   /// O topo de uma linha, em relação ao topo da área visível; `null` se ela não
   /// está montada.
@@ -135,8 +114,7 @@ class ChatThreadViewState extends State<ChatThreadView> {
   void _holdAnchor(List<ChatBlock> before) {
     String? anchor;
     double? offset;
-    var index = 0;
-    for (final (i, block) in before.indexed) {
+    for (final block in before) {
       final top = _topOf(block.id);
       // O tamanho vem do render object do quadro anterior: o `size` do elemento
       // não pode ser lido enquanto se constrói.
@@ -145,7 +123,6 @@ class ChatThreadViewState extends State<ChatThreadView> {
       if (top != null && top + height > 0) {
         anchor = block.id;
         offset = top;
-        index = i;
         break;
       }
     }
@@ -156,24 +133,17 @@ class ChatThreadViewState extends State<ChatThreadView> {
     void restore() {
       if (!mounted || !scroll.controller.hasClients) return;
       final position = scroll.controller.position;
-      final at = widget.blocks.indexWhere((b) => b.id == id);
-      if (at < 0) return;
       final top = _topOf(id);
-      double target;
-      if (top != null) {
-        target = position.pixels + (top - wanted);
-      } else {
-        // A linha ainda não foi montada (veio de longe, empurrada por cima):
-        // estima pela altura média e deixa o quadro seguinte afinar.
-        final average =
-            (position.maxScrollExtent + position.viewportDimension) /
-            widget.blocks.length.clamp(1, 1 << 30);
-        target = position.pixels + (at - index) * average;
-      }
-      target = target.clamp(0.0, position.maxScrollExtent);
+      // A linha saiu ou não está montada: não há medida, fica onde está.
+      if (top == null) return;
+      // Invertida, rolar para trás (mais deslocamento) desce o conteúdo.
+      final target = (position.pixels + (wanted - top)).clamp(
+        0.0,
+        position.maxScrollExtent,
+      );
       final moved = (target - position.pixels).abs() > 0.5;
       if (moved) scroll.controller.jumpTo(target);
-      if ((moved || top == null) && ++rounds < 5) {
+      if (moved && ++rounds < 3) {
         WidgetsBinding.instance.addPostFrameCallback((_) => restore());
       }
     }
@@ -187,9 +157,9 @@ class ChatThreadViewState extends State<ChatThreadView> {
   /// Perto do topo (a menos de 300 pt), sem descida animada e sem carga em
   /// curso: pede mais histórico uma vez só.
   void _onScroll() {
-    if (!scroll.controller.hasClients) return;
-    final nearTop = scroll.controller.position.pixels < 300;
-    if (!nearTop || scroll.scrollingToBottom || _loadingMore) return;
+    if (!scroll.nearTop(300) || scroll.scrollingToBottom || _loadingMore) {
+      return;
+    }
     if (widget.blocks.isEmpty) return;
     _loadingMore = true;
     // Falhou: libera o próximo pedido em vez de esperar a lista mudar.
@@ -228,8 +198,12 @@ class ChatThreadViewState extends State<ChatThreadView> {
       final average =
           (position.maxScrollExtent + position.viewportDimension) /
           widget.blocks.length.clamp(1, 1 << 30);
+      // Invertida: a distância conta do fim.
       scroll.controller.jumpTo(
-        (at * average).clamp(0.0, position.maxScrollExtent),
+        ((widget.blocks.length - 1 - at) * average).clamp(
+          0.0,
+          position.maxScrollExtent,
+        ),
       );
       if (++rounds < 5) {
         WidgetsBinding.instance.addPostFrameCallback((_) => seek());
@@ -276,14 +250,17 @@ class ChatThreadViewState extends State<ChatThreadView> {
           },
           child: ListView.builder(
             controller: scroll.controller,
+            reverse: true,
             padding: EdgeInsets.only(bottom: 24 + widget.bottomInset),
             itemCount: widget.blocks.length,
             findChildIndexCallback: (key) {
               final id = (key as ValueKey<String>).value;
               final at = widget.blocks.indexWhere((b) => b.id == id);
-              return at < 0 ? null : at;
+              return at < 0 ? null : widget.blocks.length - 1 - at;
             },
-            itemBuilder: (context, index) {
+            itemBuilder: (context, reversed) {
+              // A lista é invertida: o item 0 é a última linha.
+              final index = widget.blocks.length - 1 - reversed;
               final block = widget.blocks[index];
               final day = dayStartingAt(widget.blocks, index);
               final row = KeyedSubtree(
@@ -347,7 +324,7 @@ class ChatThreadViewState extends State<ChatThreadView> {
 bool _continuesGroup(List<ChatBlock> blocks, int index) {
   if (index + 1 >= blocks.length) return false;
   final next = blocks[index + 1];
-  return next is StepBlock && next.depth > 0;
+  return (next is StepBlock || next is DiffBlock) && next.depth > 0;
 }
 
 /// O instante do bloco no relógio da máquina: o core manda UTC, e o dia que

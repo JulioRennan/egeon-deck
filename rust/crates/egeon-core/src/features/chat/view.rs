@@ -263,6 +263,15 @@ impl ChatView {
                 None => {}
             }
         }
+        // Mensagem nova alarga a janela em vez de empurrá-la: o começo do que está
+        // carregado não some debaixo de quem está lendo lá em cima.
+        // Conta só o que entrou depois da última de antes: o histórico que chega
+        // do disco por baixo dela é passado, e esse espera o usuário rolar.
+        if let Some(last) = self.messages.last().map(ChatMessage::key)
+            && let Some(at) = messages.iter().rposition(|m| m.key() == last)
+        {
+            self.loaded_messages += messages.len() - at - 1;
+        }
         let window_start = messages.len().saturating_sub(self.loaded_messages);
         let blocks = build_blocks(&BuildInput {
             messages: &messages[window_start..],
@@ -358,7 +367,9 @@ impl ChatView {
     fn steps_under(&self, cover: usize) -> Vec<String> {
         self.blocks[cover + 1..]
             .iter()
-            .take_while(|b| matches!(b.kind, BlockKind::Step { .. }) && b.depth > 0)
+            .take_while(|b| {
+                matches!(b.kind, BlockKind::Step { .. } | BlockKind::Diff { .. }) && b.depth > 0
+            })
             .map(|b| b.id.clone())
             .collect()
     }

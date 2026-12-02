@@ -55,6 +55,10 @@ pub const LIVE_EVERY: Duration = Duration::from_millis(300);
 pub const LIVE_LINGER: Duration = Duration::from_secs(20);
 /// De quanto em quanto tempo o consumo é relido.
 pub const USAGE_EVERY: Duration = Duration::from_secs(8);
+/// O `Stop` chega antes de o CLI gravar a última fala: enquanto o transcript não
+/// mostra o turno fechado, o turno é relido a cada intervalo, até o teto.
+pub const RECORD_RETRY_EVERY: Duration = Duration::from_millis(500);
+pub const RECORD_ATTEMPTS: u8 = 10;
 
 // ---------------------------------------------------------------------------
 // O que o runtime pergunta ao ator
@@ -303,23 +307,25 @@ pub struct RecordJob {
     not_before: Option<SystemTime>,
     prices: PriceTable,
     now: SystemTime,
+    attempt: u8,
 }
 
 impl RecordJob {
-    fn run(self) -> bool {
+    /// Se gravou, e se o CLI já tinha fechado o turno.
+    fn run(self) -> (bool, bool) {
         let ctx = Context {
             now: self.now,
             prices: &self.prices,
         };
         // Só o Claude Code grava transcript hoje; outro CLI entra pelo leitor do
         // perfil dele, quando existir.
-        let Some(turn) = transcript::last_turn(
+        let Some((turn, ended)) = transcript::last_turn(
             &self.transcript,
             self.not_before,
             transcript::LAST_TURN_TAIL_BYTES,
             &ctx,
         ) else {
-            return false;
+            return (false, false);
         };
         let record = ChatRecord {
             node: self.node,
@@ -329,8 +335,7 @@ impl RecordJob {
             turn,
         };
         let mut history = ChatHistory::new(self.workbenches_dir, self.clock_offset);
-        history.append(&record, &self.workbench);
-        true
+        (history.append(&record, &self.workbench), ended)
     }
 }
 
@@ -375,7 +380,11 @@ pub enum ChatDone {
     Refresh(RefreshResult),
     Record {
         workbench: String,
+        node: String,
         wrote: bool,
+        /// O transcript já mostrava o turno fechado.
+        ended: bool,
+        attempt: u8,
     },
     Archive {
         workbench: String,
@@ -429,9 +438,15 @@ impl ChatJob {
             ChatJob::Refresh(job) => ChatDone::Refresh(job.run()),
             ChatJob::Record(job) => {
                 let workbench = job.workbench.clone();
+                let node = job.node.clone();
+                let attempt = job.attempt;
+                let (wrote, ended) = job.run();
                 ChatDone::Record {
-                    wrote: job.run(),
                     workbench,
+                    node,
+                    wrote,
+                    ended,
+                    attempt,
                 }
             }
             ChatJob::Archive(job) => {
@@ -531,6 +546,8 @@ pub struct ChatRuntime {
     refreshed: BTreeMap<String, SystemTime>,
     flying: BTreeSet<String>,
     dirty: BTreeSet<String>,
+    /// Turnos a reler por `(bancada, nó)`: quando, e a tentativa seguinte.
+    rerecords: BTreeMap<(String, String), (SystemTime, u8)>,
 }
 
 impl ChatRuntime {
@@ -555,6 +572,7 @@ impl ChatRuntime {
             refreshed: BTreeMap::new(),
             flying: BTreeSet::new(),
             dirty: BTreeSet::new(),
+            rerecords: BTreeMap::new(),
         }
     }
 
@@ -848,24 +866,40 @@ impl ChatRuntime {
         {
             return out;
         }
-        if let Some(source) = host.source(&bench.id, node) {
-            out.jobs.push((
-                0,
-                ChatJob::Record(RecordJob {
-                    workbench: bench.id.clone(),
-                    workbenches_dir: self.workbenches_dir.clone(),
-                    clock_offset: self.clock_offset,
-                    node: node.to_owned(),
-                    identity: host.identity(&bench.id, node),
-                    transcript: source.path,
-                    not_before: source.not_before,
-                    prices: host.prices(),
-                    now,
-                }),
-            ));
-        }
+        // Um `Stop` novo recomeça a contagem de quem ainda relia o turno anterior.
+        self.rerecords.remove(&(bench.id.clone(), node.to_owned()));
+        self.plan_record(host, &bench.id, node, now, 0, &mut out);
         self.plan_usage(host, now, true, &mut out);
         out
+    }
+
+    fn plan_record(
+        &self,
+        host: &dyn ChatHost,
+        workbench: &str,
+        node: &str,
+        now: SystemTime,
+        attempt: u8,
+        out: &mut Out,
+    ) {
+        let Some(source) = host.source(workbench, node) else {
+            return;
+        };
+        out.jobs.push((
+            0,
+            ChatJob::Record(RecordJob {
+                workbench: workbench.to_owned(),
+                workbenches_dir: self.workbenches_dir.clone(),
+                clock_offset: self.clock_offset,
+                node: node.to_owned(),
+                identity: host.identity(workbench, node),
+                transcript: source.path,
+                not_before: source.not_before,
+                prices: host.prices(),
+                now,
+                attempt,
+            }),
+        ));
     }
 
     /// O relógio de 300 ms do runtime: remonta o que mudou (sem disco), e relê a
@@ -890,6 +924,16 @@ impl ChatRuntime {
             if working && due {
                 self.plan_refresh(host, &bench.id, now, &mut out);
             }
+        }
+        let due: Vec<((String, String), u8)> = self
+            .rerecords
+            .iter()
+            .filter(|(_, (at, _))| *at <= now)
+            .map(|(key, (_, attempt))| (key.clone(), *attempt))
+            .collect();
+        for ((workbench, node), attempt) in due {
+            self.rerecords.remove(&(workbench.clone(), node.clone()));
+            self.plan_record(host, &workbench, &node, now, attempt, &mut out);
         }
         self.settle(host, now, &mut out);
         self.plan_usage(host, now, false, &mut out);
@@ -998,7 +1042,19 @@ impl ChatRuntime {
         let mut out = Out::default();
         match done {
             ChatDone::Refresh(result) => self.refreshed_with(host, result, now, &mut out),
-            ChatDone::Record { workbench, wrote } => {
+            ChatDone::Record {
+                workbench,
+                node,
+                wrote,
+                ended,
+                attempt,
+            } => {
+                if !ended && attempt + 1 < RECORD_ATTEMPTS {
+                    self.rerecords.insert(
+                        (workbench.clone(), node),
+                        (now + RECORD_RETRY_EVERY, attempt + 1),
+                    );
+                }
                 if wrote {
                     // O histórico mudou em disco: relê.
                     self.histories.remove(&workbench);

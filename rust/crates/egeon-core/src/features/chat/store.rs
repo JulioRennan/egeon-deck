@@ -15,7 +15,7 @@
 //! Funções síncronas sobre `&mut self`: o core as chama de `spawn_blocking`, fora
 //! do ator, com o histórico atrás de um dono só.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -36,9 +36,9 @@ pub struct ChatHistory {
     /// Swift usa o do sistema, e o core não o lê por conta própria. É só um rótulo
     /// legível; o mesmo valor lê o período de volta.
     clock_offset: Offset,
-    /// Chaves já gravadas na conversa corrente, por bancada. Carregado do arquivo
-    /// no primeiro toque; zera ao arquivar.
-    seen: BTreeMap<String, BTreeSet<String>>,
+    /// A linha gravada por último de cada turno da conversa corrente, por
+    /// bancada. Carregado do arquivo no primeiro toque; zera ao arquivar.
+    seen: BTreeMap<String, BTreeMap<String, String>>,
 }
 
 impl ChatHistory {
@@ -100,33 +100,30 @@ impl ChatHistory {
         Some((start, end.max(start)))
     }
 
-    pub fn append(&mut self, record: &ChatRecord, workbench: &str) {
+    /// Grava o turno. O mesmo turno de novo só entra se mudou: o `Stop` chega
+    /// antes de a última fala estar no transcript, e a releitura que a traz tem
+    /// de valer. A linha nova vai para o fim e o [`read`] fica com a última de
+    /// cada turno, no lugar da primeira. Devolve se gravou.
+    pub fn append(&mut self, record: &ChatRecord, workbench: &str) -> bool {
         let url = self.current(workbench);
-        if !self.seen.contains_key(workbench) {
-            let keys = read(&url).iter().map(ChatRecord::key).collect();
-            self.seen.insert(workbench.to_owned(), keys);
-        }
-        let key = record.key();
-        if self
-            .seen
-            .get(workbench)
-            .is_some_and(|keys| keys.contains(&key))
-        {
-            return;
-        }
-        let line = serde_json::to_value(record)
-            .ok()
-            .and_then(|v| serde_json::to_string(&canonical(v)).ok());
-        let Some(line) = line else {
+        let Some(line) = canonical_line(record) else {
             crate::log!(
                 "chat[{workbench}/{}]: turno não serializável, não gravado",
                 record.node
             );
-            return;
+            return false;
         };
-        if let Some(keys) = self.seen.get_mut(workbench) {
-            keys.insert(key);
+        let seen = self.seen.entry(workbench.to_owned()).or_insert_with(|| {
+            read(&url)
+                .iter()
+                .filter_map(|r| Some((r.key(), canonical_line(r)?)))
+                .collect()
+        });
+        let key = record.key();
+        if seen.get(&key) == Some(&line) {
+            return false;
         }
+        seen.insert(key, line.clone());
         if let Some(dir) = url.parent() {
             let _ = fs::create_dir_all(dir);
         }
@@ -136,13 +133,17 @@ impl ChatHistory {
             .open(&url)
             .and_then(|mut file| file.write_all(format!("{line}\n").as_bytes()));
         match written {
-            Ok(()) => crate::log!("chat[{workbench}/{}]: turno gravado", record.node),
+            Ok(()) => {
+                crate::log!("chat[{workbench}/{}]: turno gravado", record.node);
+                true
+            }
             Err(error) => {
                 crate::log!(
                     "chat[{workbench}/{}]: não gravei {} — {error}",
                     record.node,
                     url.display()
                 );
+                false
             }
         }
     }
@@ -180,7 +181,7 @@ impl ChatHistory {
             );
             return None;
         }
-        self.seen.insert(workbench.to_owned(), BTreeSet::new());
+        self.seen.insert(workbench.to_owned(), BTreeMap::new());
         Some(target)
     }
 
@@ -193,8 +194,15 @@ impl ChatHistory {
     }
 }
 
+fn canonical_line(record: &ChatRecord) -> Option<String> {
+    serde_json::to_value(record)
+        .ok()
+        .and_then(|v| serde_json::to_string(&canonical(v)).ok())
+}
+
 /// Linha que não decodifica é pulada, não derruba a conversa: arquivo editado à
-/// mão ou meia linha de um crash não podem apagar o resto.
+/// mão ou meia linha de um crash não podem apagar o resto. O turno regravado
+/// ([`ChatHistory::append`]) vale pela última versão, no lugar da primeira.
 pub fn read(url: &Path) -> Vec<ChatRecord> {
     let Ok(bytes) = fs::read(url) else {
         return Vec::new();
@@ -203,10 +211,22 @@ pub fn read(url: &Path) -> Vec<ChatRecord> {
     let Ok(text) = String::from_utf8(bytes) else {
         return Vec::new();
     };
-    text.split('\n')
+    let mut out: Vec<ChatRecord> = Vec::new();
+    let mut at: BTreeMap<String, usize> = BTreeMap::new();
+    for record in text
+        .split('\n')
         .filter(|l| !l.is_empty())
         .filter_map(|line| crate::features::json_file::parse::<ChatRecord>(line.as_bytes()).ok())
-        .collect()
+    {
+        match at.get(&record.key()) {
+            Some(&index) => out[index] = record,
+            None => {
+                at.insert(record.key(), out.len());
+                out.push(record);
+            }
+        }
+    }
+    out
 }
 
 fn is_empty(path: &Path) -> bool {

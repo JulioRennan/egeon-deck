@@ -54,10 +54,21 @@ pub struct Scan {
     /// Byte (relativo ao início dos dados) da linha do prompt de cada turno, na
     /// ordem de `turns`.
     pub prompt_offsets: Vec<usize>,
+    /// O CLI já fechou o último turno: gravou o resumo dos ganchos do `Stop` ou a
+    /// duração do turno. O gancho `Stop` chega ANTES de a última fala estar no
+    /// arquivo; quem grava o turno espera por isto para não perdê-la.
+    pub ended: bool,
 }
 
 const USER_MARK: &[u8] = b"\"type\":\"user\"";
 const ASSISTANT_MARK: &[u8] = b"\"type\":\"assistant\"";
+const SYSTEM_MARK: &[u8] = b"\"type\":\"system\"";
+const TURN_END_MARKS: [&[u8]; 2] = [b"\"stop_hook_summary\"", b"\"turn_duration\""];
+
+/// Teto do pensamento guardado: é raciocínio, e um turno longo pensa dezenas de
+/// KB que o histórico não precisa carregar inteiros.
+const MAX_THINKING_LINES: usize = 200;
+const MAX_THINKING_BYTES: usize = 8192;
 
 pub fn parse(jsonl: &str, ctx: &Context) -> Vec<ChatTurn> {
     scan(jsonl.as_bytes(), ctx).turns
@@ -89,6 +100,12 @@ pub fn scan(data: &[u8], ctx: &Context) -> Scan {
         // um transcript de dezenas de MB ser lido em tempo útil. A linha
         // inteira, e não só o começo: `type` vem depois de parentUuid, cwd,
         // sessionId e afins.
+        if has(line, SYSTEM_MARK) && TURN_END_MARKS.iter().any(|m| has(line, m)) {
+            if is_turn_end(line) {
+                out.ended = !turns.is_empty();
+            }
+            continue;
+        }
         if line.is_empty() || !(has(line, USER_MARK) || has(line, ASSISTANT_MARK)) {
             continue;
         }
@@ -143,6 +160,7 @@ pub fn scan(data: &[u8], ctx: &Context) -> Scan {
                 };
                 turns.push(ChatTurn::new(&id, &prompt, at, from));
                 out.prompt_offsets.push(line_offset);
+                out.ended = false;
                 last = None;
             }
             "assistant" => {
@@ -180,7 +198,12 @@ pub fn scan(data: &[u8], ctx: &Context) -> Scan {
                             turn.reply_at = Some(at);
                             last = Some(LastBlock::Tool);
                         }
-                        Some("thinking") => last = Some(LastBlock::Thinking),
+                        Some("thinking") => {
+                            let step = thinking(str_of(block, "thinking").unwrap_or(""));
+                            turn.steps.push(step.clone());
+                            turn.parts.push(ChatPart::Step(step));
+                            last = Some(LastBlock::Thinking);
+                        }
                         _ => {}
                     }
                 }
@@ -191,6 +214,18 @@ pub fn scan(data: &[u8], ctx: &Context) -> Scan {
     out.turns = turns;
     out.last = last;
     out
+}
+
+/// A linha `system` que o CLI grava depois de fechar o turno. Confere no JSON: o
+/// filtro de bytes acharia as mesmas palavras citadas dentro de outra linha.
+fn is_turn_end(line: &[u8]) -> bool {
+    serde_json::from_slice::<Value>(line).is_ok_and(|entry| {
+        str_of(&entry, "type") == Some("system")
+            && matches!(
+                str_of(&entry, "subtype"),
+                Some("stop_hook_summary" | "turn_duration")
+            )
+    })
 }
 
 /// `as? [[String: Any]]`: uma lista cujos elementos são todos objetos.
@@ -250,6 +285,18 @@ pub fn agent_envelope(prompt: &str) -> Option<(String, String)> {
 /// O passo como o terminal o mostra: a linha, o comando por extenso, e — para
 /// edição — o diff já na hora do `tool_use`, antes de o resultado voltar: é o que
 /// se quer acompanhar ao vivo.
+/// O pensamento do agente como passo: recolhido na bolha como os outros, e o
+/// texto (com teto) é o que ele abre. Pensamento sem texto — o CLI pode gravá-lo
+/// só assinado — fica só no título.
+fn thinking(text: &str) -> ChatStep {
+    let mut step = ChatStep::new(ChatStep::THINKING, "Pensou");
+    let capped = ChatStep::capped_with(text, MAX_THINKING_LINES, MAX_THINKING_BYTES);
+    if !capped.is_empty() {
+        step.output = Some(capped);
+    }
+    step
+}
+
 fn step(block: &Value) -> ChatStep {
     let name = str_of(block, "name").unwrap_or("?");
     let empty = Value::Object(serde_json::Map::new());
@@ -546,9 +593,10 @@ fn tail(path: &Path, bytes: u64) -> Option<String> {
     file.seek(SeekFrom::Start(start)).ok()?;
     let mut data = Vec::new();
     file.read_to_end(&mut data).ok()?;
-    // Como `String(data:encoding:.utf8)`: cauda que corta um caractere ao meio
-    // não é texto — defeito do legado, portado como está.
-    String::from_utf8(data).ok()
+    // A cauda corta onde cair, às vezes no meio de um caractere: a linha partida
+    // do começo não decodifica e é pulada, o resto vale. Recusar o texto inteiro
+    // perdia o turno do histórico.
+    Some(String::from_utf8_lossy(&data).into_owned())
 }
 
 /// Cauda lida para o último turno: maior que a do marcador, porque um turno com
@@ -556,7 +604,7 @@ fn tail(path: &Path, bytes: u64) -> Option<String> {
 pub const LAST_TURN_TAIL_BYTES: u64 = 2 * 1024 * 1024;
 
 /// O último turno inteiro — prompt, passos, resposta — para o histórico do chat
-/// (ADR-037).
+/// (ADR-037), e se o CLI já o fechou ([`Scan::ended`]).
 ///
 /// A cauda pode cortar justamente a linha do prompt — aí o parse devolve o turno
 /// ANTERIOR inteiro, que parece certo. `not_before` é o instante do `prompt`
@@ -566,15 +614,17 @@ pub fn last_turn(
     not_before: Option<SystemTime>,
     tail_bytes: u64,
     ctx: &Context,
-) -> Option<ChatTurn> {
+) -> Option<(ChatTurn, bool)> {
     let text = tail(path, tail_bytes)?;
-    if let Some(turn) = parse(&text, ctx).pop()
+    let mut scanned = scan(text.as_bytes(), ctx);
+    if let Some(turn) = scanned.turns.pop()
         && not_before.is_none_or(|limit| turn.prompt_at >= limit)
     {
-        return Some(turn);
+        return Some((turn, scanned.ended));
     }
-    let whole = std::fs::read_to_string(path).ok()?;
-    parse(&whole, ctx).pop()
+    let whole = std::fs::read(path).ok()?;
+    let mut scanned = scan(&whole, ctx);
+    scanned.turns.pop().map(|turn| (turn, scanned.ended))
 }
 
 /// O turno EM CURSO, para a bolha ao vivo (ADR-039): a cadeia até onde o CLI já

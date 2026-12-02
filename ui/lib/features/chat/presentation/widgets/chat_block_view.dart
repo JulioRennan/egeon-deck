@@ -79,10 +79,28 @@ class ChatBlockView extends StatelessWidget {
         CodeBox(code: code, lines: lines),
       ),
       StepBlock() => _inGroup(
+        context,
         StepTile(block: block as StepBlock, onToggle: actions.onToggleStep),
       ),
       GroupBlock() => _piece(
         GroupCover(block: block as GroupBlock, onCycle: actions.onCycleGroup),
+      ),
+      // A edição aberta dentro da capa: o título fecha, o diff vem embaixo.
+      DiffBlock(depth: > 0) => _inGroup(
+        context,
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            StepTitle(
+              text: (block as DiffBlock).file,
+              open: true,
+              onTap: () => actions.onToggleStep(block.id),
+            ),
+            const SizedBox(height: 4),
+            DiffBox(block: block as DiffBlock),
+            const SizedBox(height: 4),
+          ],
+        ),
       ),
       DiffBlock() => _piece(DiffBox(block: block as DiffBlock)),
       StatusBlock(:final live) => _piece(StatusLine(live: live)),
@@ -105,22 +123,21 @@ class ChatBlockView extends StatelessWidget {
 
   bool get _afterHeader => false;
 
-  /// Um passo da capa aberta: mora DENTRO da caixa cinza do grupo, colado ao
-  /// cabeçalho "3 passos · …" (22 por linha), recuado 34; o último fecha a
-  /// caixa com o raio de baixo.
-  Widget _inGroup(Widget child) => MessageFrame(
+  /// Um passo da capa aberta, como no Claude desktop: sem caixa, num trilho
+  /// fino à esquerda que desce da capa até o último passo.
+  Widget _inGroup(BuildContext context, Widget child) => MessageFrame(
     first: false,
     top: 0,
-    child: DecoratedBox(
-      decoration: BoxDecoration(
-        color: EgeonColors.overlay2,
-        borderRadius: groupTail
-            ? const BorderRadius.vertical(bottom: Radius.circular(10))
-            : null,
-      ),
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(34, 0, 14, groupTail ? 10 : 0),
-        child: child,
+    child: Padding(
+      padding: const EdgeInsets.only(left: 6),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(left: BorderSide(color: context.eg.line)),
+        ),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(14, 2, 0, groupTail ? 6 : 2),
+          child: child,
+        ),
       ),
     ),
   );
@@ -364,33 +381,79 @@ class QuoteView extends StatelessWidget {
   }
 }
 
-/// O título de um passo como a v3 o escreve: o verbo em `accent` ("$",
-/// "criar nó", "aresta"), o resto no cinza da linha e a meta em `textMuted`
-/// depois de um "·". Glifo que não é o "$" não aparece: o tofu do `⇄` na fonte
-/// mono era o quadrado quebrado, e a v3 não tem ícone.
-List<InlineSpan> _stepSpans(EgeonColors c, ChatStep step, bool open) {
-  final accent = step.isError ? c.danger : c.accent;
-  final words = step.text.split(' ');
-  final shell = step.glyph == r'$';
-  final verb = shell ? r'$' : words.first;
-  final rest = shell ? step.text : words.skip(1).join(' ');
-  return [
-    TextSpan(
-      text: verb,
-      style: TextStyle(color: accent),
-    ),
-    if (rest.isNotEmpty) TextSpan(text: ' $rest'),
-    if (!open && step.detail != null)
-      TextSpan(
-        text: ' · ${step.detail}',
-        style: TextStyle(color: c.textMuted),
+/// O título de um passo: o que ele fez, em cinza, e a seta quando há o que
+/// abrir. O comando sem descrição aparece cru, com o `$` na frente.
+String _stepTitle(ChatStep step) =>
+    step.glyph == r'$' && step.detail == null ? '\$ ${step.text}' : step.text;
+
+/// A linha clicável de um passo, no tom apagado do Claude desktop: acende ao
+/// passar o mouse, e a seta gira quando ele está aberto.
+class StepTitle extends StatelessWidget {
+  const StepTitle({
+    required this.text,
+    required this.open,
+    this.onTap,
+    this.error = false,
+    super.key,
+  });
+
+  final String text;
+  final bool open;
+  final bool error;
+
+  /// Sem nada para abrir, é só texto.
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.eg;
+    Widget line(bool hovered) => Padding(
+      key: const ValueKey('step-title'),
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(
+        children: [
+          Flexible(
+            child: Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: EgeonType.small.copyWith(
+                color: error
+                    ? c.danger
+                    : hovered
+                    ? c.textSecondary
+                    : c.textMuted,
+                decoration: TextDecoration.none,
+              ),
+            ),
+          ),
+          if (onTap != null) ...[
+            const SizedBox(width: 4),
+            AnimatedRotation(
+              turns: open ? 0.25 : 0,
+              duration: const Duration(milliseconds: 140),
+              child: EgIcon(
+                EgIcons.chevronRight,
+                size: 12,
+                color: hovered ? c.textSecondary : c.textMuted,
+              ),
+            ),
+          ],
+        ],
       ),
-  ];
+    );
+    if (onTap == null) return line(false);
+    return Pressable(
+      onPressed: onTap,
+      semanticLabel: text,
+      builder: (context, s) => line(s.hovered),
+    );
+  }
 }
 
-/// Um passo do agente (`Step` do DS): o glifo em `accent` e o texto em mono
-/// 12/18; aberto, o comando e a saída recuados 34. Só a linha do título
-/// responde ao clique — o resto é texto para ler e copiar.
+/// Um passo da capa aberta: o título e, aberto, o comando e a saída numa caixa
+/// discreta; o pensamento abre como texto corrido. Só o título responde ao
+/// clique — o resto é para ler e copiar.
 class StepTile extends StatelessWidget {
   const StepTile({required this.block, required this.onToggle, super.key});
 
@@ -402,43 +465,59 @@ class StepTile extends StatelessWidget {
     final c = context.eg;
     final step = block.step;
     final open = block.expanded && step.isExpandable;
-    final title = Padding(
-      key: const ValueKey('step-title'),
-      // 22 por linha: 18 de texto e 2 de respiro em cima e embaixo.
-      padding: const EdgeInsets.symmetric(vertical: 2),
-      child: Text.rich(
-        TextSpan(children: _stepSpans(c, step, open)),
-        style: _mono(c, color: step.isError ? c.danger : c.textSecondary),
-      ),
-    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        step.isExpandable
-            ? MouseRegion(
-                cursor: SystemMouseCursors.click,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => onToggle(block.id),
-                  child: title,
-                ),
-              )
-            : title,
-        if (open)
+        StepTitle(
+          text: _stepTitle(step),
+          open: open,
+          error: step.isError,
+          onTap: step.isExpandable ? () => onToggle(block.id) : null,
+        ),
+        if (open && step.isThinking && step.output != null)
           Padding(
             key: const ValueKey('step-body'),
-            padding: const EdgeInsets.only(left: 20, top: 4, bottom: 4),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (step.detail != null)
-                  Text(step.detail!, style: _mono(c, color: c.textSecondary)),
-                if (step.output != null)
-                  Padding(
-                    padding: EdgeInsets.only(top: step.detail != null ? 8 : 0),
-                    child: Text(step.output!, style: _mono(c)),
-                  ),
-              ],
+            padding: const EdgeInsets.only(top: 2, bottom: 6),
+            child: Text(
+              step.output!,
+              style: EgeonType.small.copyWith(
+                color: c.textMuted,
+                decoration: TextDecoration.none,
+              ),
+            ),
+          )
+        else if (open)
+          Padding(
+            key: const ValueKey('step-body'),
+            padding: const EdgeInsets.only(top: 4, bottom: 6),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: EgeonColors.overlay2,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (step.detail != null)
+                      Text(
+                        step.detail!,
+                        style: _mono(c, color: c.textSecondary),
+                      ),
+                    if (step.output != null)
+                      Padding(
+                        padding: EdgeInsets.only(
+                          top: step.detail != null ? 8 : 0,
+                        ),
+                        child: Text(step.output!, style: _mono(c)),
+                      ),
+                  ],
+                ),
+              ),
             ),
           ),
       ],
@@ -446,8 +525,9 @@ class StepTile extends StatelessWidget {
   }
 }
 
-/// A capa de uma sequência de passos (`StepGroup` do DS): "3 passos · o último".
-/// Clicar avança o nível.
+/// A capa de um trecho de passos, como no Claude desktop: uma linha cinza que
+/// resume o que o agente fez ("Pensou e executou 3 comandos ›"). Clicar avança
+/// o nível.
 class GroupCover extends StatelessWidget {
   const GroupCover({required this.block, required this.onCycle, super.key});
 
@@ -458,59 +538,40 @@ class GroupCover extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.eg;
     final open = block.level != GroupLevel.summary;
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => onCycle(block.id),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: EgeonColors.overlay2,
-            // Aberta, a caixa continua nos passos: só o topo é arredondado.
-            borderRadius: open
-                ? const BorderRadius.vertical(top: Radius.circular(10))
-                : BorderRadius.circular(10),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            child: Row(
-              children: [
-                AnimatedRotation(
-                  turns: open ? 0.25 : 0,
-                  duration: const Duration(milliseconds: 140),
-                  child: EgIcon(
-                    EgIcons.chevronRight,
-                    size: 14,
-                    color: c.textSecondary,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Text(
-                  '${block.count} ${block.count == 1 ? 'passo' : 'passos'}',
-                  style: EgeonType.label.copyWith(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                    color: c.textSecondary,
+    final text = block.summary.isNotEmpty
+        ? block.summary
+        : '${block.count} ${block.count == 1 ? 'passo' : 'passos'}';
+    return Pressable(
+      onPressed: () => onCycle(block.id),
+      semanticLabel: text,
+      builder: (context, s) {
+        final color = s.hovered ? c.textSecondary : c.textMuted;
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: Row(
+            children: [
+              Flexible(
+                child: Text(
+                  text,
+                  key: const ValueKey('group-summary'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: EgeonType.body.copyWith(
+                    color: color,
                     decoration: TextDecoration.none,
                   ),
                 ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    '· ${block.lastStep}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: EgeonType.small.copyWith(
-                      color: c.textMuted,
-                      decoration: TextDecoration.none,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+              ),
+              const SizedBox(width: 4),
+              AnimatedRotation(
+                turns: open ? 0.25 : 0,
+                duration: const Duration(milliseconds: 140),
+                child: EgIcon(EgIcons.chevronRight, size: 14, color: color),
+              ),
+            ],
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

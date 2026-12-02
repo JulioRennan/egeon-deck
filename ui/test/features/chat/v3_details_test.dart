@@ -61,7 +61,7 @@ void main() {
     },
   );
 
-  testWidgets('passo da capa aberta mora na caixa do grupo e sem glifo tofu', (
+  testWidgets('passo da capa aberta é o título, sem glifo tofu nem comando', (
     tester,
   ) async {
     ChatBlock step(String glyph, String text, {String? detail}) =>
@@ -103,9 +103,11 @@ void main() {
     expect(find.textContaining('⇄', findRichText: true), findsNothing);
     expect(
       find.textContaining('59 arquivos', findRichText: true),
-      findsOneWidget,
+      findsNothing,
+      reason: 'o comando fica para quando abre',
     );
     expect(find.textContaining('aresta', findRichText: true), findsOneWidget);
+    expect(find.text('ls x'), findsOneWidget);
   });
 
   testWidgets('participante concluído é um ✓ verde, não um ponto', (

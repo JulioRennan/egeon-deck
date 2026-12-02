@@ -628,10 +628,10 @@ mod tests {
             .iter()
             .map(|b| b["id"].as_str().expect("id"))
             .collect();
-        assert_eq!(ids, ["p|u1", "h|u1", "b|u1|0", "b|u1|1"]);
+        assert_eq!(ids, ["p|u1", "h|u1", "g|u1|0", "b|u1|1"]);
         assert_eq!(
             json["blocks"][2],
-            json!({"id": "b|u1|0", "kind": "step", "expanded": false})
+            json!({"id": "g|u1|0", "kind": "group:0", "expanded": false})
         );
     }
 
@@ -665,13 +665,13 @@ mod tests {
         rebuild(&mut routes, &[record()]);
         let (_, effects) = chat_get(
             &mut routes,
-            &request("GET", "/chat?target=deck&expand=b%7Cu1%7C0", ""),
+            &request("GET", "/chat?target=deck&expand=g%7Cu1%7C0", ""),
             at(0.0),
         );
         // `RouteRequest` já chega decodificado; aqui o id vai cru no mapa.
         assert!(effects.is_empty(), "id com `%7C` não é um bloco");
         let mut req = request("GET", "/chat?target=deck", "");
-        req.query.insert("expand".into(), "b|u1|0".into());
+        req.query.insert("expand".into(), "g|u1|0".into());
         let (_, effects) = chat_get(&mut routes, &req, at(0.0));
         assert_eq!(
             effects,
@@ -679,6 +679,10 @@ mod tests {
                 workbench: "w1".into()
             }]
         );
+        rebuild(&mut routes, &[record()]);
+        // Aberta a capa, o passo de dentro abre pelo id dele.
+        req.query.insert("expand".into(), "b|u1|0".into());
+        chat_get(&mut routes, &req, at(0.0));
         assert_eq!(
             routes.view("w1").expect("view").expanded_steps(),
             &BTreeSet::from(["b|u1|0".to_owned()])
@@ -690,7 +694,7 @@ mod tests {
             at(0.0),
         );
         assert_eq!(
-            reply.json["blocks"][2],
+            reply.json["blocks"][3],
             json!({"id": "b|u1|0", "kind": "step", "expanded": true})
         );
     }

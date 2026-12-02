@@ -390,6 +390,69 @@ fn o_stop_grava_o_turno_e_o_consumo_e_o_historico_e_relido() {
     assert!(rt.turn_ended(&host, "outra/front", at(502)).jobs.is_empty());
 }
 
+fn records_planned(out: &Out) -> usize {
+    out.jobs
+        .iter()
+        .filter(|(_, job)| matches!(job, ChatJob::Record(_)))
+        .count()
+}
+
+/// O `Stop` chega antes de o CLI gravar a última fala. Enquanto o transcript não
+/// mostra o turno fechado, o turno é relido; a releitura com a fala nova vale no
+/// lugar da gravada, e o turno fechado para de ser relido.
+#[test]
+fn o_turno_e_relido_ate_o_cli_fechar_e_a_ultima_fala_entra() {
+    let dir = tempfile::tempdir().expect("pasta");
+    let transcript = dir.path().join("t.jsonl");
+    let prompt = r#"{"type":"user","uuid":"u9","timestamp":"2026-08-25T17:00:00.000Z","message":{"content":"faz"}}"#;
+    let first = r#"{"type":"assistant","timestamp":"2026-08-25T17:00:01.000Z","message":{"content":[{"type":"text","text":"Lendo."}]}}"#;
+    let last = r#"{"type":"assistant","timestamp":"2026-08-25T17:00:05.000Z","message":{"content":[{"type":"text","text":"Pronto. [[ED:ok]]"}]}}"#;
+    let end =
+        r#"{"type":"system","subtype":"stop_hook_summary","timestamp":"2026-08-25T17:00:06.000Z"}"#;
+    std::fs::write(&transcript, format!("{prompt}\n{first}\n")).expect("grava");
+    let mut rt = runtime(dir.path());
+    let mut host = Fake::new("chat");
+    host.sources.insert(
+        "front".into(),
+        Source {
+            path: transcript.clone(),
+            not_before: None,
+        },
+    );
+    let mut sink = Out::default();
+    rt.sync(&host, &mut sink);
+    let ms = |n: u64| UNIX_EPOCH + Duration::from_millis(500_000 + n);
+    let replies = || {
+        ChatHistory::new(dir.path().join("workbenches"), utc)
+            .load("w1", None)
+            .iter()
+            .map(|r| r.turn.reply_text.clone())
+            .collect::<Vec<_>>()
+    };
+
+    let out = rt.turn_ended(&host, "deck/front", ms(0));
+    for (token, job) in out.jobs {
+        let done = job.run();
+        rt.done(&host, token, done, ms(0));
+    }
+    assert_eq!(replies(), ["Lendo."], "o que havia no Stop");
+    assert_eq!(records_planned(&rt.tick(&host, ms(300))), 0, "cedo demais");
+
+    std::fs::write(&transcript, format!("{prompt}\n{first}\n{last}\n{end}\n")).expect("grava");
+    let out = rt.tick(&host, ms(600));
+    assert_eq!(records_planned(&out), 1, "o turno não estava fechado: relê");
+    for (token, job) in out.jobs {
+        let done = job.run();
+        rt.done(&host, token, done, ms(600));
+    }
+    assert_eq!(replies(), ["Lendo.\n\nPronto."], "a última fala entrou");
+    assert_eq!(
+        records_planned(&rt.tick(&host, ms(5_000))),
+        0,
+        "fechado, não relê mais"
+    );
+}
+
 /// A seção FILAS: o resumo e a pergunta vêm prontos do core, o op só vai quando a
 /// lista muda, e a fila nova nasce ligada ao agente em foco.
 #[test]
