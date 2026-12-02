@@ -40,6 +40,7 @@ Map<String, Object?> blockMap(Map<String, Object?> extra) => {
 Future<FakeChatRepository> mount(
   WidgetTester tester, {
   Size size = const Size(800, 500),
+  String? colorName,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -51,7 +52,10 @@ Future<FakeChatRepository> mount(
     agent: (_) => FakeAgentRepository(),
   );
   await tester.pumpWidget(
-    overlayHost(const ChatPage(workbenchId: 'b1'), size: size),
+    overlayHost(
+      ChatPage(workbenchId: 'b1', colorName: colorName),
+      size: size,
+    ),
   );
   return repository;
 }

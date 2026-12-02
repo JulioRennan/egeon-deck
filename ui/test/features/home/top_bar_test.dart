@@ -1,6 +1,7 @@
 import 'package:egeon_deck/core/adapters/window_chrome.dart';
 import 'package:egeon_deck/core/domain/entities/workbench.dart';
 import 'package:egeon_deck/features/home/presentation/widgets/bench_frame.dart';
+import 'package:egeon_deck/commons/widgets/bench_glow.dart';
 import 'package:egeon_deck/features/home/presentation/widgets/top_bar.dart';
 import 'package:egeon_deck/commons/widgets/eg/menu.dart';
 import 'package:egeon_deck/theme/egeon_colors.dart';

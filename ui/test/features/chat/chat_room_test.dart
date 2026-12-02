@@ -1,4 +1,6 @@
+import 'package:egeon_deck/commons/widgets/bench_glow.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_block.dart';
+import 'package:egeon_deck/features/chat/presentation/widgets/participants_column.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_room.dart';
 import 'package:egeon_deck/features/chat/presentation/widgets/chat_composer.dart';
 import 'package:flutter/widgets.dart';
@@ -151,4 +153,24 @@ void main() {
       ], reason: 'da Geral sai para todos');
     },
   );
+
+  testWidgets('a cor da bancada contorna só a conversa, não a lista', (
+    tester,
+  ) async {
+    final repository = await mount(
+      tester,
+      size: const Size(1100, 600),
+      colorName: 'blue',
+    );
+    await deliver(
+      tester,
+      repository,
+      1,
+      thread,
+      participants: const [frontInfo, backInfo],
+    );
+    final glow = tester.getRect(find.byType(BenchGlow));
+    final list = tester.getRect(find.byType(ParticipantsColumn));
+    expect(glow.left, greaterThanOrEqualTo(list.right), reason: 'à direita');
+  });
 }

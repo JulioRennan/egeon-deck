@@ -18,6 +18,7 @@ import '../widgets/chat_wallpaper.dart';
 import '../widgets/participants_column.dart';
 import '../widgets/permission_trays.dart';
 import '../widgets/size_reporter.dart';
+import '../../../../commons/widgets/bench_glow.dart';
 import '../../../../commons/widgets/shell_layers.dart';
 import '../../../../theme/egeon_colors.dart';
 
@@ -25,7 +26,15 @@ import '../../../../theme/egeon_colors.dart';
 /// compõe; o cubit nasce aqui, preso à bancada, e fecha a assinatura quando a
 /// bancada troca.
 class ChatPage extends StatelessWidget {
-  const ChatPage({required this.workbenchId, this.traitsFor, super.key});
+  const ChatPage({
+    required this.workbenchId,
+    this.traitsFor,
+    this.colorName,
+    super.key,
+  });
+
+  /// A cor da bancada: o brilho dela contorna só a conversa, não a lista.
+  final String? colorName;
 
   final String workbenchId;
 
@@ -47,14 +56,15 @@ class ChatPage extends StatelessWidget {
         create: (context) => inject<ChatComposerCubit>(_feed(context)),
       ),
     ],
-    child: _Chat(traitsFor: traitsFor),
+    child: _Chat(traitsFor: traitsFor, colorName: colorName),
   );
 }
 
 class _Chat extends StatefulWidget {
-  const _Chat({this.traitsFor});
+  const _Chat({this.traitsFor, this.colorName});
 
   final Widget Function(String nodeId)? traitsFor;
+  final String? colorName;
 
   @override
   State<_Chat> createState() => _ChatState();
@@ -218,7 +228,16 @@ class _ChatState extends State<_Chat> {
                     onOpen: (room) => _open(composer, room),
                     width: ParticipantsColumn.widthFor(box.maxWidth),
                   ),
-                Expanded(child: conversation),
+                Expanded(
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      conversation,
+                      if (widget.colorName != null)
+                        BenchGlow(colorName: widget.colorName),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),

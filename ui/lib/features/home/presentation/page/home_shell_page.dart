@@ -219,7 +219,9 @@ class _HomeShellPageState extends State<HomeShellPage> {
               shell: (frameLeft) => WorkbenchShell(
                 leftInset: frameLeft,
                 colorName: bench?.color,
-                lit: bench != null,
+                // No chat a cor fica só em volta da conversa: quem a pinta é o
+                // chat, e a lista de conversas fica de fora.
+                lit: bench != null && mode != ViewMode.chat,
                 topBar: BlocBuilder<NavigationCubit, NavigationState>(
                   builder: (context, history) => TopBar(
                     bench: bench,
