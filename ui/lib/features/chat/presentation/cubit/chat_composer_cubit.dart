@@ -33,6 +33,10 @@ class ChatComposerCubit extends Cubit<ChatComposerState> {
 
   var _participants = const <ChatParticipantInfo>[];
   String? _focus;
+
+  /// A conversa aberta na coluna: `null` é a Geral, a da bancada; um id é a
+  /// conversa daquele participante, e o composer manda para ele.
+  String? _room;
   ChatBlock? _quote;
 
   /// Cada mensagem que o usuário mandou: a thread desce até o fim, mesmo
@@ -57,30 +61,20 @@ class ChatComposerCubit extends Cubit<ChatComposerState> {
       _cycleable.firstOrNull ??
       _alive.firstOrNull;
 
-  /// A fila nova liga a um agente: o que está em foco, e na falta dele o
-  /// primeiro. Terminal em foco não vale — fila só fala com agente.
-  String? get _queueAgent {
-    final agents = _participants.where((p) => p.isAgent);
-    return (agents.where((a) => a.id == _focus).firstOrNull ??
-            agents.firstOrNull)
-        ?.id;
-  }
-
   void _derive() {
     if (isClosed) return;
-    final queueAgent = _queueAgent;
+    // A conversa de quem saiu da bancada fecha: volta a Geral.
+    if (_room != null && !_participants.any((p) => p.id == _room)) {
+      _room = null;
+    }
     emit(switch (_target) {
-      null => ComposerNobody(queueAgent: queueAgent),
+      null => ComposerNobody(room: _room),
       final agent when agent.isAgent => ComposerToAgent(
         agent,
         quote: _quote,
-        queueAgent: queueAgent,
+        room: _room,
       ),
-      final shell => ComposerToShell(
-        shell,
-        quote: _quote,
-        queueAgent: queueAgent,
-      ),
+      final shell => ComposerToShell(shell, quote: _quote, room: _room),
     });
   }
 
@@ -90,13 +84,26 @@ class ChatComposerCubit extends Cubit<ChatComposerState> {
     _derive();
   }
 
+  /// Abre uma conversa da coluna: a Geral (`null`) mantém o foco de antes; a
+  /// de um participante põe ele em foco.
+  void openRoom(String? id) {
+    _room = id;
+    if (id != null) _focus = id;
+    _derive();
+  }
+
   /// Tab no composer alterna entre os agentes vivos; de um shell em foco, vai
-  /// ao primeiro.
+  /// ao primeiro. Na conversa de um agente, passa à conversa do próximo.
   void focusNext() {
     final agents = _cycleable;
     if (agents.isEmpty) return;
     final at = agents.indexWhere((a) => a.id == _target?.id);
-    focusOn(agents[(at + 1) % agents.length].id);
+    final next = agents[(at + 1) % agents.length].id;
+    if (_room != null) {
+      openRoom(next);
+    } else {
+      focusOn(next);
+    }
   }
 
   void quote(ChatBlock block) {
@@ -137,6 +144,8 @@ class ChatComposerCubit extends Cubit<ChatComposerState> {
             to: [target.id],
             text: typed,
             quoteKey: _quote?.messageKey,
+            // Da conversa de um agente sai privado; da Geral, para todos.
+            private: _room != null,
           )
           .catchError((_) {}, test: (error) => error is ChatError),
     );

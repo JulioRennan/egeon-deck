@@ -43,13 +43,17 @@ class ChatActions {
 
   Future<void> openLink(String url) => _repository.openLink(url);
 
-  Future<String> newQueue(String workbenchId, {String? agent}) =>
-      _repository.newQueue(workbenchId, agent: agent);
-
   Future<void> send(
     String workbenchId, {
     required List<String> to,
     required String text,
     String? quoteKey,
-  }) => _repository.send(workbenchId, to: to, text: text, quoteKey: quoteKey);
+    bool private = false,
+  }) => _repository.send(
+    workbenchId,
+    to: to,
+    text: text,
+    quoteKey: quoteKey,
+    private: private,
+  );
 }

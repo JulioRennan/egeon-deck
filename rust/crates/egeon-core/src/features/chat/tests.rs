@@ -938,6 +938,7 @@ fn pending(text: &str, target: &str, sent: SystemTime, known: &[&str]) -> Pendin
         target: target.to_owned(),
         sent_at: sent,
         known_turn_ids: known.iter().map(|s| (*s).to_owned()).collect(),
+        private: false,
     }
 }
 
@@ -1276,8 +1277,11 @@ fn build_blocks(
         expanded,
         groups,
         prices: &PRICES,
+        private: &NO_PRIVATE,
     })
 }
+
+static NO_PRIVATE: LazyLock<BTreeSet<String>> = LazyLock::new(BTreeSet::new);
 
 fn plain(messages: &[ChatMessage]) -> Vec<ChatBlock> {
     build_blocks(
@@ -1995,6 +1999,92 @@ fn rebuild(
     view.rebuild(&view_input(participants, records, &live))
 }
 
+/// O canal do turno: o que veio de outro agente é da Geral; o que bate com um
+/// envio seu pelo chat segue o canal dele; o digitado no terminal é privado
+/// (decisão 63).
+#[test]
+fn o_canal_do_turno_sai_de_quem_mandou() {
+    use super::model::ChatSendMark;
+    let mark = |text: &str, private: bool| ChatSendMark {
+        text: text.into(),
+        private,
+    };
+    let sends = [mark("oi", false), mark("só nós", true), mark("oi", true)];
+    let turn = |prompt: &str, from: Option<&str>| {
+        ChatTurn::new("t", prompt, at(0.0), from.map(str::to_owned))
+    };
+    assert!(turn("só nós", None).private_by(&sends));
+    assert!(
+        turn(" oi ", None).private_by(&sends),
+        "o envio mais recente vence"
+    );
+    assert!(!turn("oi", None).private_by(&sends[..1]));
+    assert!(turn("digitei no terminal", None).private_by(&sends));
+    assert!(
+        !turn("só nós", Some("deck/back")).private_by(&sends),
+        "de agente: Geral"
+    );
+}
+
+/// A conversa privada leva a marca em toda linha: o eco do envio, o prompt e a
+/// resposta. O histórico antigo, sem a marca, fica na Geral; e o canal vai e
+/// volta pelo `chat.jsonl`.
+#[test]
+fn a_conversa_privada_marca_as_linhas_e_vai_ao_disco() {
+    let participants = vec![ready("front")];
+    let mut view = ChatView::new("w");
+    view.sent(
+        "só nós",
+        "front",
+        at(1_787_679_000.0),
+        BTreeSet::new(),
+        true,
+    );
+    let mut old = turn_record("front", 0);
+    old.turn.private = false;
+    rebuild(&mut view, &participants, &[old.clone()]);
+    let echo = view
+        .blocks()
+        .iter()
+        .find(|b| b.message_key.starts_with("e|"))
+        .expect("eco");
+    assert!(echo.private, "o eco do envio privado já nasce privado");
+    assert!(
+        view.blocks()
+            .iter()
+            .filter(|b| b.message_key.ends_with("|u0"))
+            .all(|b| !b.private)
+    );
+
+    let mut private = turn_record("front", 1);
+    private.turn.private = true;
+    rebuild(&mut view, &participants, &[old, private.clone()]);
+    let marked: Vec<&str> = view
+        .blocks()
+        .iter()
+        .filter(|b| b.private)
+        .map(|b| b.id.as_str())
+        .collect();
+    assert!(marked.contains(&"p|u1") && marked.contains(&"h|u1"));
+    let json = serde_json::to_value(
+        view.blocks()
+            .iter()
+            .find(|b| b.id == "p|u1")
+            .expect("prompt"),
+    )
+    .expect("json");
+    assert_eq!(json["private"], true);
+
+    let line = serde_json::to_string(&private).expect("grava");
+    assert!(line.contains("\"private\":true"));
+    let back: ChatRecord = serde_json::from_str(&line).expect("lê");
+    assert!(back.turn.private);
+    let legacy: ChatRecord =
+        serde_json::from_str(&serde_json::to_string(&turn_record("front", 2)).expect("grava"))
+            .expect("lê");
+    assert!(!legacy.turn.private, "sem a marca: Geral");
+}
+
 fn turn_record(node: &str, i: usize) -> ChatRecord {
     let mut turn = ChatTurn::new(
         &format!("u{i}"),
@@ -2050,6 +2140,7 @@ fn limpar_o_historico_leva_o_eco_junto() {
         "front",
         at(1_787_678_000.0),
         BTreeSet::new(),
+        false,
     );
     assert!(rebuild(&mut view, &participants, &[]).is_some());
     assert_eq!(view.pending_count(), 1, "o envio precisa aparecer na hora");
@@ -2436,7 +2527,7 @@ fn bolha_ao_vivo_ate_o_historico_gravar() {
 fn estado_da_rota_de_conferencia() {
     let participants = vec![agent("a", Activity::Waiting)];
     let mut view = ChatView::new("w");
-    view.sent("pendente", "a", at(1_787_678_999.0), BTreeSet::new());
+    view.sent("pendente", "a", at(1_787_678_999.0), BTreeSet::new(), false);
     rebuild(&mut view, &participants, &[step_record()]);
     let state = view.route_snapshot();
     assert_eq!(state["pending"], 1);
@@ -2524,6 +2615,17 @@ fn sample_blocks() -> Vec<ChatBlock> {
         &BTreeSet::new(),
         &BTreeMap::new(),
     ));
+    // Uma mensagem sua pelo chat privado do front: a linha leva a marca.
+    let quiet = ChatMessage::prompt(&front, "s1", "só nós", at(1_050.0));
+    rows.extend(blocks::build(&BuildInput {
+        messages: &[quiet],
+        live: &BTreeMap::new(),
+        typing: &[],
+        expanded: &BTreeSet::new(),
+        groups: &BTreeMap::new(),
+        prices: &PRICES,
+        private: &BTreeSet::from(["p|s1".to_owned()]),
+    }));
     // O back trabalhando para o front: a linha recolhida, ao vivo.
     let back = agent("back", Activity::Working);
     let mut asked = ChatTurn::new("k1", "revisa", at(1_040.0), Some("deck/front".into()));
@@ -3045,18 +3147,19 @@ fn comandos_do_canal_chegam_aos_handlers() {
         "back".to_owned(),
         "nao-existe".to_owned(),
     ];
-    let sends = routes.send("w1", &to, "  olha isso  ");
+    let sends = routes.send("w1", &to, "  olha isso  ", false);
     assert_eq!(
         sends,
         [ChatEffect::Send {
             workbench: "w1".into(),
             target: "front".into(),
-            text: "olha isso".into()
+            text: "olha isso".into(),
+            private: false,
         }]
     );
-    assert!(routes.send("w1", &to, "   ").is_empty());
+    assert!(routes.send("w1", &to, "   ", false).is_empty());
     assert!(
-        routes.send("w9", &to, "oi").is_empty(),
+        routes.send("w9", &to, "oi", false).is_empty(),
         "bancada desconhecida"
     );
 

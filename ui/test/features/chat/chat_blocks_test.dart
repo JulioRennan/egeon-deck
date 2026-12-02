@@ -35,6 +35,12 @@ void main() {
     });
   });
 
+  test('a linha da conversa privada vem marcada; as outras não', () {
+    final quiet = blocks.firstWhere((b) => b.id == 'p|s1');
+    expect(quiet.private, isTrue);
+    expect(blocks.where((b) => b.private).length, 1);
+  });
+
   test('o trabalho para outro agente traz para quem, o texto e o ao vivo', () {
     final exchange = blocks.whereType<ExchangeBlock>().single;
     expect(exchange.id, 'x|k1');

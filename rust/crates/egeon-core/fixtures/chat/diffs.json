@@ -394,6 +394,28 @@
           "summary": "Executou 1 comando"
         },
         {
+          "at": "1970-01-01T00:17:30.000Z",
+          "depth": 0,
+          "first": true,
+          "from": null,
+          "id": "p|s1",
+          "kind": "prompt",
+          "last": true,
+          "mention": false,
+          "messageKey": "p|s1",
+          "open": false,
+          "pending": false,
+          "private": true,
+          "quote": null,
+          "text": "só nós",
+          "to": {
+            "address": "deck/front",
+            "id": "front",
+            "isAgent": true,
+            "role": null
+          }
+        },
+        {
           "depth": 0,
           "first": true,
           "from": {
@@ -807,6 +829,28 @@
               "level": "summary",
               "messageKey": "r|u1",
               "summary": "Executou 1 comando"
+            },
+            {
+              "at": "1970-01-01T00:17:30.000Z",
+              "depth": 0,
+              "first": true,
+              "from": null,
+              "id": "p|s1",
+              "kind": "prompt",
+              "last": true,
+              "mention": false,
+              "messageKey": "p|s1",
+              "open": false,
+              "pending": false,
+              "private": true,
+              "quote": null,
+              "text": "só nós",
+              "to": {
+                "address": "deck/front",
+                "id": "front",
+                "isAgent": true,
+                "role": null
+              }
             },
             {
               "depth": 0,
@@ -1227,6 +1271,28 @@
           "summary": "Executou 1 comando"
         },
         {
+          "at": "1970-01-01T00:17:30.000Z",
+          "depth": 0,
+          "first": true,
+          "from": null,
+          "id": "p|s1",
+          "kind": "prompt",
+          "last": true,
+          "mention": false,
+          "messageKey": "p|s1",
+          "open": false,
+          "pending": false,
+          "private": true,
+          "quote": null,
+          "text": "só nós",
+          "to": {
+            "address": "deck/front",
+            "id": "front",
+            "isAgent": true,
+            "role": null
+          }
+        },
+        {
           "depth": 0,
           "first": true,
           "from": {
@@ -1637,6 +1703,28 @@
           "level": "summary",
           "messageKey": "r|u1",
           "summary": "Executou 1 comando"
+        },
+        {
+          "at": "1970-01-01T00:17:30.000Z",
+          "depth": 0,
+          "first": true,
+          "from": null,
+          "id": "p|s1",
+          "kind": "prompt",
+          "last": true,
+          "mention": false,
+          "messageKey": "p|s1",
+          "open": false,
+          "pending": false,
+          "private": true,
+          "quote": null,
+          "text": "só nós",
+          "to": {
+            "address": "deck/front",
+            "id": "front",
+            "isAgent": true,
+            "role": null
+          }
         },
         {
           "depth": 0,
@@ -2030,6 +2118,28 @@
           "summary": "Executou 1 comando"
         },
         {
+          "at": "1970-01-01T00:17:30.000Z",
+          "depth": 0,
+          "first": true,
+          "from": null,
+          "id": "p|s1",
+          "kind": "prompt",
+          "last": true,
+          "mention": false,
+          "messageKey": "p|s1",
+          "open": false,
+          "pending": false,
+          "private": true,
+          "quote": null,
+          "text": "só nós",
+          "to": {
+            "address": "deck/front",
+            "id": "front",
+            "isAgent": true,
+            "role": null
+          }
+        },
+        {
           "depth": 0,
           "first": true,
           "from": {
@@ -2440,6 +2550,28 @@
           "level": "summary",
           "messageKey": "r|u1",
           "summary": "Executou 1 comando"
+        },
+        {
+          "at": "1970-01-01T00:17:30.000Z",
+          "depth": 0,
+          "first": true,
+          "from": null,
+          "id": "p|s1",
+          "kind": "prompt",
+          "last": true,
+          "mention": false,
+          "messageKey": "p|s1",
+          "open": false,
+          "pending": false,
+          "private": true,
+          "quote": null,
+          "text": "só nós",
+          "to": {
+            "address": "deck/front",
+            "id": "front",
+            "isAgent": true,
+            "role": null
+          }
         },
         {
           "depth": 0,
@@ -2989,6 +3121,28 @@
           "summary": "Executou 1 comando"
         },
         {
+          "at": "1970-01-01T00:17:30.000Z",
+          "depth": 0,
+          "first": true,
+          "from": null,
+          "id": "p|s1",
+          "kind": "prompt",
+          "last": true,
+          "mention": false,
+          "messageKey": "p|s1",
+          "open": false,
+          "pending": false,
+          "private": true,
+          "quote": null,
+          "text": "só nós",
+          "to": {
+            "address": "deck/front",
+            "id": "front",
+            "isAgent": true,
+            "role": null
+          }
+        },
+        {
           "depth": 0,
           "first": true,
           "from": {
@@ -3433,6 +3587,28 @@
           "summary": "Executou 1 comando"
         },
         {
+          "at": "1970-01-01T00:17:30.000Z",
+          "depth": 0,
+          "first": true,
+          "from": null,
+          "id": "p|s1",
+          "kind": "prompt",
+          "last": true,
+          "mention": false,
+          "messageKey": "p|s1",
+          "open": false,
+          "pending": false,
+          "private": true,
+          "quote": null,
+          "text": "só nós",
+          "to": {
+            "address": "deck/front",
+            "id": "front",
+            "isAgent": true,
+            "role": null
+          }
+        },
+        {
           "depth": 0,
           "first": true,
           "from": {
@@ -3523,7 +3699,7 @@
               ]
             ]
           },
-          "index": 20,
+          "index": 21,
           "op": "insert"
         },
         {
@@ -3992,6 +4168,28 @@
           "summary": "Executou 1 comando"
         },
         {
+          "at": "1970-01-01T00:17:30.000Z",
+          "depth": 0,
+          "first": true,
+          "from": null,
+          "id": "p|s1",
+          "kind": "prompt",
+          "last": true,
+          "mention": false,
+          "messageKey": "p|s1",
+          "open": false,
+          "pending": false,
+          "private": true,
+          "quote": null,
+          "text": "só nós",
+          "to": {
+            "address": "deck/front",
+            "id": "front",
+            "isAgent": true,
+            "role": null
+          }
+        },
+        {
           "depth": 0,
           "first": true,
           "from": {
@@ -4402,6 +4600,28 @@
           "level": "summary",
           "messageKey": "r|u1",
           "summary": "Executou 1 comando"
+        },
+        {
+          "at": "1970-01-01T00:17:30.000Z",
+          "depth": 0,
+          "first": true,
+          "from": null,
+          "id": "p|s1",
+          "kind": "prompt",
+          "last": true,
+          "mention": false,
+          "messageKey": "p|s1",
+          "open": false,
+          "pending": false,
+          "private": true,
+          "quote": null,
+          "text": "só nós",
+          "to": {
+            "address": "deck/front",
+            "id": "front",
+            "isAgent": true,
+            "role": null
+          }
         },
         {
           "depth": 0,
@@ -4816,6 +5036,28 @@
               "level": "summary",
               "messageKey": "r|u1",
               "summary": "Executou 1 comando"
+            },
+            {
+              "at": "1970-01-01T00:17:30.000Z",
+              "depth": 0,
+              "first": true,
+              "from": null,
+              "id": "p|s1",
+              "kind": "prompt",
+              "last": true,
+              "mention": false,
+              "messageKey": "p|s1",
+              "open": false,
+              "pending": false,
+              "private": true,
+              "quote": null,
+              "text": "só nós",
+              "to": {
+                "address": "deck/front",
+                "id": "front",
+                "isAgent": true,
+                "role": null
+              }
             },
             {
               "depth": 0,
@@ -5237,6 +5479,28 @@
           "summary": "Executou 1 comando"
         },
         {
+          "at": "1970-01-01T00:17:30.000Z",
+          "depth": 0,
+          "first": true,
+          "from": null,
+          "id": "p|s1",
+          "kind": "prompt",
+          "last": true,
+          "mention": false,
+          "messageKey": "p|s1",
+          "open": false,
+          "pending": false,
+          "private": true,
+          "quote": null,
+          "text": "só nós",
+          "to": {
+            "address": "deck/front",
+            "id": "front",
+            "isAgent": true,
+            "role": null
+          }
+        },
+        {
           "depth": 0,
           "first": true,
           "from": {
@@ -5328,6 +5592,10 @@
         },
         {
           "id": "g|u1|5",
+          "op": "remove"
+        },
+        {
+          "id": "p|s1",
           "op": "remove"
         },
         {

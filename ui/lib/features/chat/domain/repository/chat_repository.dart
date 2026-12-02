@@ -47,11 +47,6 @@ abstract interface class ChatRepository {
     Map<String, List<String>>? answers,
   });
 
-  /// Cria uma fila na bancada, ligada ao agente [agent] — o que está em foco no
-  /// chat, que só a tela sabe; sem ele o core liga ao primeiro. Devolve o id do
-  /// nó novo.
-  Future<String> newQueue(String workbenchId, {String? agent});
-
   /// Manda a mensagem do composer para [to] (ids dos participantes), citando a
   /// linha de [quoteKey] se houver.
   Future<void> send(
@@ -59,5 +54,8 @@ abstract interface class ChatRepository {
     required List<String> to,
     required String text,
     String? quoteKey,
+
+    /// Pelo chat privado do agente: fica fora da Geral (decisão 63).
+    bool private = false,
   });
 }

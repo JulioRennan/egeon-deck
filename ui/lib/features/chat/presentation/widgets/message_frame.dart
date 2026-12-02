@@ -199,24 +199,35 @@ class BubbleSlice extends InheritedWidget {
 /// A inicial do agente num círculo de 28, na cor da identidade dele sobre o
 /// tom suave da mesma cor — a cor diz quem é, como no nome.
 class ChatAvatar extends StatelessWidget {
-  const ChatAvatar({required this.name, required this.color, super.key});
+  const ChatAvatar({
+    required this.name,
+    required this.color,
+    this.size = MessageFrame.avatar,
+    this.label,
+    super.key,
+  });
 
   final String name;
   final Color color;
+  final double size;
+
+  /// No lugar da inicial ("+3" no avatar da conversa da bancada).
+  final String? label;
 
   @override
   Widget build(BuildContext context) => Container(
     key: const ValueKey('chat-avatar'),
-    width: MessageFrame.avatar,
-    height: MessageFrame.avatar,
+    width: size,
+    height: size,
     alignment: Alignment.center,
     decoration: BoxDecoration(
       shape: BoxShape.circle,
       color: color.withValues(alpha: 0.16),
     ),
     child: Text(
-      name.isEmpty ? '?' : name.characters.first.toUpperCase(),
+      label ?? (name.isEmpty ? '?' : name.characters.first.toUpperCase()),
       style: EgeonType.label.copyWith(
+        fontSize: size * 0.46,
         fontWeight: FontWeight.w600,
         color: color,
         decoration: TextDecoration.none,

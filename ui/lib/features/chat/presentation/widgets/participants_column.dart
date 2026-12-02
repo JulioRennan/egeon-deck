@@ -11,39 +11,45 @@ import '../../../node/card/domain/entities/card_activity.dart'
     show ActivityTone;
 import '../../domain/entities/chat_block.dart';
 import '../../domain/entities/chat_participant.dart';
-import '../../domain/entities/chat_queue.dart';
+import '../../domain/entities/chat_room.dart';
 import 'chat_palette.dart';
+import 'message_frame.dart';
 
-/// A coluna de quem está na conversa (`Participant` do DS): "Participantes",
-/// cada agente com o nome na cor, o endereço em mono e o estado em ponto; os
-/// terminais depois; e as filas de prompts como participantes à parte. O clique
-/// põe em foco — é para o focado que o composer manda.
+/// A lista de conversas da bancada, como num mensageiro: no topo a Geral (a
+/// conversa da bancada inteira), depois uma por agente e uma por terminal, cada
+/// uma com o avatar, a última fala e a hora. Abrir a de um agente mostra só a
+/// conversa dele, e o composer manda para ele.
 class ParticipantsColumn extends StatelessWidget {
   const ParticipantsColumn({
     required this.participants,
-    required this.focused,
-    required this.onPick,
-    this.queues = const [],
-    this.shownQueue,
-    this.onPickQueue,
-    this.onNewQueue,
+    required this.blocks,
+    required this.room,
+    required this.onOpen,
+    this.width = maxWidth,
     super.key,
   });
 
-  static const width = 232.0;
+  static const maxWidth = 320.0;
+  static const minWidth = 232.0;
+
+  /// O avatar de cada conversa, e o do cacho da Geral.
+  static const avatar = 44.0;
+
+  /// A largura da lista: 320 quando cabe, até 232 quando a janela aperta —
+  /// a conversa ao lado tem de continuar legível.
+  static double widthFor(double available) =>
+      (available * 0.32).clamp(minWidth, maxWidth);
+
+  final double width;
 
   final List<ChatParticipantInfo> participants;
 
-  /// O id em foco.
-  final String? focused;
-  final ValueChanged<String> onPick;
+  /// A thread inteira: dela saem as prévias de cada conversa.
+  final List<ChatBlock> blocks;
 
-  /// As filas da bancada, a que está aberta no painel e os dois gestos: abrir
-  /// uma e criar outra.
-  final List<ChatQueueInfo> queues;
-  final String? shownQueue;
-  final ValueChanged<String>? onPickQueue;
-  final VoidCallback? onNewQueue;
+  /// A conversa aberta: `null` é a Geral.
+  final String? room;
+  final ValueChanged<String?> onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -63,59 +69,93 @@ class ParticipantsColumn extends StatelessWidget {
       child: SizedBox(
         width: width,
         child: ListView(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
-              child: Text(
-                'Participantes',
-                style: EgeonType.caption.copyWith(
-                  color: c.textMuted,
-                  fontWeight: FontWeight.w500,
-                  decoration: TextDecoration.none,
-                ),
-              ),
+            _ChatRow(
+              key: const ValueKey('room-geral'),
+              avatar: _BenchAvatar(agents: agents),
+              title: 'Geral',
+              preview: _benchPreview(c, lastPreview(benchBlocks(blocks))),
+              at: lastPreview(benchBlocks(blocks))?.at,
+              selected: room == null,
+              onTap: () => onOpen(null),
             ),
-            for (final p in agents)
-              _Row(participant: p, focused: p.id == focused, onTap: onPick),
-            for (final p in shells)
-              _Row(participant: p, focused: p.id == focused, onTap: onPick),
-            if (onPickQueue != null || onNewQueue != null) ...[
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  vertical: 10,
-                  horizontal: 10,
-                ),
-                child: SizedBox(
-                  height: 1,
-                  child: ColoredBox(color: c.lineSubtle),
-                ),
-              ),
-              for (final queue in queues)
-                _QueueRow(
-                  queue: queue,
-                  shown: queue.id == shownQueue,
-                  onTap: () => onPickQueue?.call(queue.id),
-                ),
-              if (onNewQueue != null) _NewQueueRow(onTap: onNewQueue!),
-            ],
+            for (final (title, group) in [
+              ('Agentes', agents),
+              ('Terminais', shells),
+            ])
+              if (group.isNotEmpty) ...[
+                _SectionTitle(title),
+                for (final p in group)
+                  _ParticipantRow(
+                    participant: p,
+                    preview: lastPreview(roomBlocks(blocks, p.id)),
+                    selected: room == p.id,
+                    onTap: () => onOpen(p.id),
+                  ),
+              ],
           ],
         ),
       ),
     );
   }
+
+  /// "claude-2: texto" na Geral, que junta todos; "você: …" quando foi você.
+  static InlineSpan? _benchPreview(EgeonColors c, ChatPreview? preview) {
+    if (preview == null) return null;
+    return TextSpan(
+      children: [
+        TextSpan(
+          text: '${preview.author ?? 'você'}: ',
+          style: TextStyle(
+            color: preview.author == null
+                ? c.textSecondary
+                : ChatPalette.ofId(c, preview.author!),
+          ),
+        ),
+        TextSpan(text: preview.text),
+      ],
+    );
+  }
 }
 
-class _Row extends StatelessWidget {
-  const _Row({
+/// O título de uma seção da lista: separa a Geral dos agentes e os agentes
+/// dos terminais, que juntos se confundiam.
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(14, 22, 14, 8),
+    child: Text(
+      text,
+      key: ValueKey('section-$text'),
+      style: EgeonType.caption.copyWith(
+        color: context.eg.textSecondary,
+        fontWeight: FontWeight.w600,
+        decoration: TextDecoration.none,
+      ),
+    ),
+  );
+}
+
+/// A conversa de um participante: avatar com o estado no canto, o nome na cor
+/// e a prévia — o que ele faz agora, se trabalha ou pede você; senão a última
+/// fala.
+class _ParticipantRow extends StatelessWidget {
+  const _ParticipantRow({
     required this.participant,
-    required this.focused,
+    required this.preview,
+    required this.selected,
     required this.onTap,
   });
 
   final ChatParticipantInfo participant;
-  final bool focused;
-  final ValueChanged<String> onTap;
+  final ChatPreview? preview;
+  final bool selected;
+  final VoidCallback onTap;
 
   Status get _status {
     if (participant.isDead) return Status.dead;
@@ -146,94 +186,170 @@ class _Row extends StatelessWidget {
     final label = participant.status.isEmpty
         ? status.label
         : participant.status;
-    // Terminal fechado fica na coluna, mas não recebe: sem mão e sem clique.
-    final dead = participant.isDead;
+    // O que acontece agora vence a última fala, como o "digitando…".
+    final InlineSpan? line = switch (status) {
+      Status.running ||
+      Status.attention ||
+      Status.danger ||
+      Status.dead => TextSpan(
+        text: label,
+        style: TextStyle(
+          color: switch (status) {
+            Status.running => color,
+            Status.attention => c.attention,
+            Status.danger => c.danger,
+            _ => c.textMuted,
+          },
+        ),
+      ),
+      _ when preview != null => TextSpan(
+        children: [
+          if (preview!.author == null)
+            TextSpan(
+              text: 'você: ',
+              style: TextStyle(color: c.textSecondary),
+            ),
+          TextSpan(text: preview!.text),
+        ],
+      ),
+      _ => participant.isAgent ? null : TextSpan(text: participant.address),
+    };
+    final avatar = Stack(
+      clipBehavior: Clip.none,
+      children: [
+        participant.isAgent
+            ? ChatAvatar(
+                name: participant.id,
+                color: color,
+                size: ParticipantsColumn.avatar,
+              )
+            : _ShellAvatar(color: c.textSecondary),
+        if (status != Status.idle)
+          Positioned(
+            right: -1,
+            bottom: -1,
+            child: Tooltip(
+              message: label,
+              child: KeyedSubtree(
+                key: ValueKey('activity-${participant.activity}'),
+                child: _Badge(
+                  child: status == Status.success
+                      ? EgIcon(EgIcons.check, size: 10, color: c.success)
+                      : StatusDot(status, animated: true),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+    return _ChatRow(
+      key: ValueKey('participant-${participant.id}'),
+      avatar: avatar,
+      title: participant.id,
+      titleColor: color,
+      preview: line,
+      at: status == Status.idle || status == Status.success
+          ? preview?.at
+          : null,
+      selected: selected,
+      // Terminal fechado fica na lista, mas não recebe: sem mão e sem clique.
+      onTap: participant.isDead ? null : onTap,
+    );
+  }
+}
+
+/// Uma linha da lista: avatar de 44, título e hora em cima, a prévia em uma
+/// linha embaixo, com o respiro do mensageiro; a aberta fica no `steel`.
+class _ChatRow extends StatelessWidget {
+  const _ChatRow({
+    required this.avatar,
+    required this.title,
+    required this.selected,
+    required this.onTap,
+    this.titleColor,
+    this.preview,
+    this.at,
+    super.key,
+  });
+
+  final Widget avatar;
+  final String title;
+  final Color? titleColor;
+  final InlineSpan? preview;
+  final DateTime? at;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.eg;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 2),
+      padding: const EdgeInsets.only(bottom: 4),
       child: Pressable(
-        key: ValueKey('participant-${participant.id}'),
-        onPressed: dead ? null : () => onTap(participant.id),
-        semanticLabel: '${participant.id}, $label',
+        onPressed: onTap,
+        semanticLabel: title,
         builder: (context, s) => DecoratedBox(
           decoration: BoxDecoration(
-            color: focused
-                ? EgeonColors.overlay4
-                : s.hovered && !dead
+            color: selected
+                ? c.steel
+                : s.hovered && onTap != null
                 ? EgeonColors.overlay4
                 : null,
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(12),
           ),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             child: Row(
               children: [
+                SizedBox(
+                  width: ParticipantsColumn.avatar,
+                  height: ParticipantsColumn.avatar,
+                  child: avatar,
+                ),
+                const SizedBox(width: 14),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        participant.id,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: EgeonType.label.copyWith(
-                          fontSize: 13,
-                          height: 18 / 13,
-                          fontWeight: FontWeight.w600,
-                          color: color,
-                          decoration: TextDecoration.none,
-                        ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: EgeonType.label.copyWith(
+                                fontWeight: FontWeight.w600,
+                                color: titleColor ?? c.textPrimary,
+                                decoration: TextDecoration.none,
+                              ),
+                            ),
+                          ),
+                          if (at != null)
+                            Text(
+                              _when(at!),
+                              style: EgeonType.caption.copyWith(
+                                color: c.textSecondary,
+                                decoration: TextDecoration.none,
+                              ),
+                            ),
+                        ],
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        participant.address,
-                        key: ValueKey('participant-address-${participant.id}'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: EgeonType.monoMeta.copyWith(
-                          fontSize: 11,
-                          height: 15 / 11,
-                          color: c.textMuted,
-                          decoration: TextDecoration.none,
-                        ),
-                      ),
-                      // Só a falha escreve embaixo (o motivo importa); o papel e
-                      // o "precisa de você" ficam no ícone do canto (v3).
-                      if (participant.statusTone == StatusTone.red &&
-                          participant.status.isNotEmpty)
-                        Text(
-                          participant.status,
-                          key: ValueKey('participant-status-${participant.id}'),
+                      if (preview != null) const SizedBox(height: 3),
+                      if (preview != null)
+                        Text.rich(
+                          preview!,
+                          key: ValueKey('preview-$title'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: EgeonType.caption.copyWith(
-                            fontSize: 11,
-                            color: c.danger,
+                          style: EgeonType.small.copyWith(
+                            color: c.textSecondary,
                             decoration: TextDecoration.none,
                           ),
                         ),
                     ],
                   ),
                 ),
-                const SizedBox(width: 10),
-                Tooltip(
-                  message: label,
-                  child: KeyedSubtree(
-                    key: ValueKey('activity-${participant.activity}'),
-                    // Concluído é um ✓ verde (a v3); os outros estados ficam
-                    // como o StatusDot os desenha.
-                    child: status == Status.success
-                        ? SizedBox(
-                            width: 12,
-                            height: 12,
-                            child: EgIcon(
-                              EgIcons.check,
-                              size: 12,
-                              color: c.success,
-                            ),
-                          )
-                        : StatusDot(status, animated: true),
-                  ),
-                ),
               ],
             ),
           ),
@@ -241,122 +357,117 @@ class _Row extends StatelessWidget {
       ),
     );
   }
+
+  /// "14:02" hoje, "Ontem", e a data antes disso — como no mensageiro.
+  static String _when(DateTime at) {
+    final local = at.toLocal();
+    final now = DateTime.now();
+    final days = DateTime(
+      now.year,
+      now.month,
+      now.day,
+    ).difference(DateTime(local.year, local.month, local.day)).inDays;
+    String two(int n) => n.toString().padLeft(2, '0');
+    if (days == 0) return '${two(local.hour)}:${two(local.minute)}';
+    if (days == 1) return 'Ontem';
+    return '${two(local.day)}/${two(local.month)}';
+  }
 }
 
-/// Uma fila na coluna: não é participante — ninguém "fala" com ela pelo
-/// composer; o clique abre a lista dela ao lado da conversa.
-class _QueueRow extends StatelessWidget {
-  const _QueueRow({
-    required this.queue,
-    required this.shown,
-    required this.onTap,
-  });
+/// O avatar da Geral: um cacho de até três agentes, dois em cima e um
+/// embaixo, cada um com o anel do fundo; com mais gente, o "+x" no canto de
+/// baixo à direita, só texto. Cabe no quadrado dos outros avatares: os nomes
+/// da lista ficam alinhados.
+class _BenchAvatar extends StatelessWidget {
+  const _BenchAvatar({required this.agents});
 
-  final ChatQueueInfo queue;
-  final bool shown;
-  final VoidCallback onTap;
+  final List<ChatParticipantInfo> agents;
+
+  static const _size = 22.0;
+  static const _spots = [Offset(0, 0), Offset(19, 0), Offset(9.5, 18)];
 
   @override
   Widget build(BuildContext context) {
     final c = context.eg;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 2),
-      child: Pressable(
-        key: ValueKey('queue-${queue.id}'),
-        onPressed: onTap,
-        semanticLabel: 'Fila ${queue.id}',
-        builder: (context, s) => DecoratedBox(
-          decoration: BoxDecoration(
-            color: shown
-                ? c.steel
-                : s.hovered
-                ? EgeonColors.overlay4
-                : null,
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        queue.id,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: EgeonType.label.copyWith(
-                          fontSize: 13,
-                          height: 18 / 13,
-                          fontWeight: FontWeight.w600,
-                          color: c.textPrimary,
-                          decoration: TextDecoration.none,
-                        ),
-                      ),
-                      Text(
-                        queue.summary,
-                        key: ValueKey('queue-summary-${queue.id}'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: EgeonType.monoMeta.copyWith(
-                          fontSize: 11,
-                          height: 15 / 11,
-                          color: queue.asking ? c.attention : c.textMuted,
-                          decoration: TextDecoration.none,
-                        ),
-                      ),
-                    ],
-                  ),
+    if (agents.isEmpty) {
+      return ChatAvatar(
+        name: '#',
+        color: c.textSecondary,
+        size: ParticipantsColumn.avatar,
+      );
+    }
+    final shown = agents.take(_spots.length).toList();
+    final rest = agents.length - shown.length;
+    return Stack(
+      key: const ValueKey('bench-avatar'),
+      clipBehavior: Clip.none,
+      children: [
+        for (final (i, p) in shown.indexed)
+          Positioned(
+            left: _spots[i].dx - 2,
+            top: _spots[i].dy - 2,
+            child: _Badge(
+              child: ChatAvatar(
+                name: p.id,
+                color: ChatPalette.of(
+                  c,
+                  ChatWho(id: p.id, address: p.address, isAgent: true),
                 ),
-              ],
+                size: _size,
+              ),
             ),
           ),
-        ),
-      ),
+        if (rest > 0)
+          Positioned(
+            right: -2,
+            bottom: -1,
+            child: Text(
+              '+$rest',
+              key: const ValueKey('bench-more'),
+              style: EgeonType.caption.copyWith(
+                color: c.textSecondary,
+                fontWeight: FontWeight.w600,
+                decoration: TextDecoration.none,
+              ),
+            ),
+          ),
+      ],
     );
   }
 }
 
-/// O "+ Nova fila": sem ele, bancada sem fila teria de voltar ao canvas para
-/// começar uma.
-class _NewQueueRow extends StatelessWidget {
-  const _NewQueueRow({required this.onTap});
+/// O círculo do terminal, com o glifo dele no lugar da inicial.
+class _ShellAvatar extends StatelessWidget {
+  const _ShellAvatar({required this.color});
 
-  final VoidCallback onTap;
+  final Color color;
 
   @override
-  Widget build(BuildContext context) {
-    final c = context.eg;
-    return Pressable(
-      key: const ValueKey('new-queue'),
-      onPressed: onTap,
-      semanticLabel: 'Nova fila',
-      builder: (context, s) => SizedBox(
-        height: 32,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          child: Row(
-            children: [
-              EgIcon(
-                EgIcons.plus,
-                size: 14,
-                color: s.hovered ? c.textPrimary : c.textSecondary,
-              ),
-              const SizedBox(width: 8),
-              Text(
-                'Nova fila',
-                style: EgeonType.label.copyWith(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                  color: s.hovered ? c.textPrimary : c.textSecondary,
-                  decoration: TextDecoration.none,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Container(
+    width: ParticipantsColumn.avatar,
+    height: ParticipantsColumn.avatar,
+    alignment: Alignment.center,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      color: color.withValues(alpha: 0.16),
+    ),
+    child: EgIcon(EgIcons.terminal, size: 18, color: color),
+  );
+}
+
+/// O anel do fundo da coluna em volta do que fica no canto do avatar: separa
+/// os dois círculos, como no mensageiro.
+class _Badge extends StatelessWidget {
+  const _Badge({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      color: context.eg.obsidian,
+    ),
+    child: Padding(padding: const EdgeInsets.all(2), child: child),
+  );
 }

@@ -218,11 +218,11 @@ fn enviar_so_para_agente_vivo_e_o_eco_entra_na_thread() {
     rt.sync(&host, &mut sink);
 
     let to = vec!["front".to_owned(), "back".to_owned()];
-    let out = rt.send("w1", &to, "olha isso");
+    let out = rt.send("w1", &to, "olha isso", false);
     assert_eq!(out.deliveries.len(), 1);
     assert_eq!(out.deliveries[0].node, "front");
 
-    let echo = rt.sent(&host, "w1", "front", "olha isso", at(50));
+    let echo = rt.sent(&host, "w1", "front", "olha isso", false, at(50));
     assert!(echo.publish.iter().any(|(t, _)| t == "chat/w1"));
     assert_eq!(rt.routes().view("w1").map(|v| v.pending_count()), Some(1));
 }
@@ -453,6 +453,59 @@ fn o_turno_e_relido_ate_o_cli_fechar_e_a_ultima_fala_entra() {
     );
 }
 
+/// O turno gravado no `Stop` leva o canal: o envio privado pelo chat vira turno
+/// privado no histórico; o digitado no terminal também (decisão 63).
+#[test]
+fn o_turno_gravado_leva_o_canal_do_envio() {
+    let dir = tempfile::tempdir().expect("pasta");
+    let transcript = dir.path().join("t.jsonl");
+    let line = |uuid: &str, text: &str, secs: u32| {
+        format!(
+            r#"{{"type":"user","uuid":"{uuid}","timestamp":"2026-08-25T17:00:{secs:02}.000Z","message":{{"content":"{text}"}}}}
+{{"type":"assistant","timestamp":"2026-08-25T17:00:{:02}.000Z","message":{{"content":[{{"type":"text","text":"ok"}}]}}}}
+{{"type":"system","subtype":"turn_duration","timestamp":"2026-08-25T17:00:{:02}.000Z"}}
+"#,
+            secs + 1,
+            secs + 2
+        )
+    };
+    let mut rt = runtime(dir.path());
+    let mut host = Fake::new("chat");
+    host.sources.insert(
+        "front".into(),
+        Source {
+            path: transcript.clone(),
+            not_before: None,
+        },
+    );
+    let mut sink = Out::default();
+    rt.sync(&host, &mut sink);
+    let channel = |id: &str| {
+        ChatHistory::new(dir.path().join("workbenches"), utc)
+            .load("w1", None)
+            .into_iter()
+            .find(|r| r.turn.id == id)
+            .map(|r| r.turn.private)
+    };
+
+    rt.sent(&host, "w1", "front", "só nós", true, at(10));
+    std::fs::write(&transcript, line("u1", "só nós", 0)).expect("grava");
+    let out = rt.turn_ended(&host, "deck/front", at(20));
+    run_jobs(&mut rt, &host, out, 20);
+    assert_eq!(channel("u1"), Some(true), "enviado pelo privado");
+
+    rt.sent(&host, "w1", "front", "pra todos", false, at(30));
+    std::fs::write(&transcript, line("u2", "pra todos", 10)).expect("grava");
+    let out = rt.turn_ended(&host, "deck/front", at(40));
+    run_jobs(&mut rt, &host, out, 40);
+    assert_eq!(channel("u2"), Some(false), "enviado pela Geral");
+
+    std::fs::write(&transcript, line("u3", "digitei", 20)).expect("grava");
+    let out = rt.turn_ended(&host, "deck/front", at(50));
+    run_jobs(&mut rt, &host, out, 50);
+    assert_eq!(channel("u3"), Some(true), "digitado no terminal");
+}
+
 /// A seção FILAS: o resumo e a pergunta vêm prontos do core, o op só vai quando a
 /// lista muda, e a fila nova nasce ligada ao agente em foco.
 #[test]
@@ -616,7 +669,7 @@ fn arquivar_e_esvaziar_pelo_caminho_do_clear_workbench() {
     host.activity.insert("deck/front".into(), Activity::Waiting);
     let out = rt.subscribe(&host, "w1", at(2_000)).expect("bancada");
     run_jobs(&mut rt, &host, out, 2_000);
-    rt.sent(&host, "w1", "front", "eco", at(2_001));
+    rt.sent(&host, "w1", "front", "eco", false, at(2_001));
     assert_eq!(rt.routes().view("w1").map(|v| v.pending_count()), Some(1));
 
     let archived = rt.archive_now("w1", at(3_000)).expect("arquivou");

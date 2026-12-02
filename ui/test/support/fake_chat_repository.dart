@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:egeon_deck/features/chat/domain/errors/chat_error.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_block.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_completion.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_participant.dart';
@@ -86,14 +85,6 @@ class FakeChatRepository implements ChatRepository {
   }
 
   var clears = 0;
-  var newQueues = 0;
-  final newQueueAgents = <String?>[];
-
-  /// Se preenchido, o core recusa criar a fila com este texto.
-  String? refuseNewQueue;
-
-  /// O id que o "core" dá à fila nova.
-  var newQueueId = 'fila-nova';
   final completions = <({String text, int caret, String? to})>[];
 
   /// O que o "core" sugere; por padrão, nada.
@@ -128,15 +119,6 @@ class FakeChatRepository implements ChatRepository {
   }
 
   @override
-  Future<String> newQueue(String workbenchId, {String? agent}) async {
-    newQueues++;
-    newQueueAgents.add(agent);
-    final reason = refuseNewQueue;
-    if (reason != null) throw ChatRefused(reason);
-    return newQueueId;
-  }
-
-  @override
   Future<void> clear(String workbenchId) async => clears++;
 
   final links = <String>[];
@@ -150,5 +132,12 @@ class FakeChatRepository implements ChatRepository {
     required List<String> to,
     required String text,
     String? quoteKey,
-  }) async => sent.add((to: to, text: text, quote: quoteKey));
+    bool private = false,
+  }) async {
+    sent.add((to: to, text: text, quote: quoteKey));
+    if (private) privateSends.add(text);
+  }
+
+  /// Os textos mandados pelo chat privado de um agente.
+  final privateSends = <String>[];
 }

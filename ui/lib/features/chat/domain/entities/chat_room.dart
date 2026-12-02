@@ -1,0 +1,96 @@
+import 'chat_block.dart';
+import 'chat_markdown.dart';
+
+/// De quem é cada mensagem da thread: a sua é do agente a quem você mandou; a
+/// resposta, de quem respondeu; a mensagem de um agente a outro, dos dois. É o
+/// que separa a conversa de um agente da conversa da bancada inteira.
+Map<String, Set<String>> ownersByMessage(List<ChatBlock> blocks) {
+  final owners = <String, Set<String>>{};
+  for (final block in blocks) {
+    if (owners.containsKey(block.messageKey)) continue;
+    owners[block.messageKey] = switch (block) {
+      PromptBlock(:final to, :final fromText) => {to.id, ?fromText},
+      HeaderBlock(:final from) ||
+      ProseBlock(:final from) ||
+      CodeBlock(:final from) ||
+      StepBlock(:final from) ||
+      GroupBlock(:final from) ||
+      DiffBlock(:final from) ||
+      ExchangeBlock(:final from) ||
+      StatusBlock(:final from) ||
+      TypingBlock(:final from) => {from.id},
+    };
+  }
+  return owners;
+}
+
+/// A conversa privada de um agente: o que você falou direto com ele — pelo
+/// chat privado ou no terminal dele — e o que ele respondeu, com as trocas que
+/// moram nessas bolhas. Não é um filtro da Geral: o que foi pela Geral fica lá.
+List<ChatBlock> roomBlocks(List<ChatBlock> blocks, String agent) {
+  final owners = ownersByMessage(blocks);
+  return [
+    for (final block in blocks)
+      if (block.private && (owners[block.messageKey]?.contains(agent) ?? false))
+        block,
+  ];
+}
+
+/// A conversa da bancada: tudo, menos o que foi privado com algum agente.
+List<ChatBlock> benchBlocks(List<ChatBlock> blocks) => [
+  for (final block in blocks)
+    if (!block.private) block,
+];
+
+/// A última mensagem de uma conversa, para a linha da lista: quem falou
+/// (`null` é você), o texto numa linha e quando.
+class ChatPreview {
+  const ChatPreview({required this.text, this.author, this.at});
+
+  final String? author;
+  final String text;
+  final DateTime? at;
+}
+
+/// A prévia da conversa: a última fala com texto — a sua ou a de um agente.
+/// Passos, código e status não contam: a lista mostra o que foi dito.
+ChatPreview? lastPreview(List<ChatBlock> blocks) {
+  final when = <String, DateTime?>{};
+  for (final block in blocks) {
+    when.putIfAbsent(
+      block.messageKey,
+      () => switch (block) {
+        PromptBlock(:final at) => at,
+        HeaderBlock(:final at) => at,
+        _ => null,
+      },
+    );
+  }
+  for (final block in blocks.reversed) {
+    final at = when[block.messageKey];
+    switch (block) {
+      case PromptBlock(:final text, :final fromText):
+        return ChatPreview(author: fromText, text: _line(text), at: at);
+      case ProseBlock(:final from, blocks: final md):
+        final text = _line(md.map(_plain).join(' '));
+        if (text.isNotEmpty) {
+          return ChatPreview(author: from.id, text: text, at: at);
+        }
+      case ExchangeBlock(:final from, :final text):
+        return ChatPreview(author: from.id, text: _line(text), at: at);
+      default:
+        break;
+    }
+  }
+  return null;
+}
+
+String _plain(MdBlock block) => switch (block) {
+  MdParagraph(:final spans) ||
+  MdHeading(:final spans) ||
+  MdBullet(:final spans) ||
+  MdNumbered(:final spans) => spans.map((s) => s.plain).join(),
+  _ => '',
+};
+
+String _line(String text) => text.replaceAll(RegExp(r'\s+'), ' ').trim();

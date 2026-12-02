@@ -29,7 +29,7 @@ use std::time::{Duration, SystemTime};
 
 use serde_json::{Value, json};
 
-use super::model::{ChatRecord, ChatTurn};
+use super::model::{ChatRecord, ChatSendMark, ChatTurn};
 use super::parsers::{mention, slash};
 use super::routes::{ChatEffect, ChatRoutes};
 use super::store::{self, ChatHistory};
@@ -146,6 +146,8 @@ pub struct Delivery {
     pub workbench: String,
     pub node: String,
     pub text: String,
+    /// Pelo chat privado do agente (decisão 63).
+    pub private: bool,
 }
 
 #[derive(Debug, Default)]
@@ -179,10 +181,12 @@ impl Out {
                     workbench,
                     target,
                     text,
+                    private,
                 } => self.deliveries.push(Delivery {
                     workbench,
                     node: target,
                     text,
+                    private,
                 }),
             }
         }
@@ -308,6 +312,8 @@ pub struct RecordJob {
     prices: PriceTable,
     now: SystemTime,
     attempt: u8,
+    /// Os envios recentes pelo chat a este agente: o canal do turno.
+    sends: Vec<ChatSendMark>,
 }
 
 impl RecordJob {
@@ -319,7 +325,7 @@ impl RecordJob {
         };
         // Só o Claude Code grava transcript hoje; outro CLI entra pelo leitor do
         // perfil dele, quando existir.
-        let Some((turn, ended)) = transcript::last_turn(
+        let Some((mut turn, ended)) = transcript::last_turn(
             &self.transcript,
             self.not_before,
             transcript::LAST_TURN_TAIL_BYTES,
@@ -327,6 +333,7 @@ impl RecordJob {
         ) else {
             return (false, false);
         };
+        turn.private = turn.private_by(&self.sends);
         let record = ChatRecord {
             node: self.node,
             conversation: self.identity.conversation,
@@ -700,9 +707,9 @@ impl ChatRuntime {
     }
 
     /// `chat_send`: devolve as entregas; o ator as faz e chama [`ChatRuntime::sent`].
-    pub fn send(&mut self, workbench: &str, to: &[String], text: &str) -> Out {
+    pub fn send(&mut self, workbench: &str, to: &[String], text: &str, private: bool) -> Out {
         let mut out = Out::default();
-        let effects = self.routes.send(workbench, to, text);
+        let effects = self.routes.send(workbench, to, text, private);
         let mut rebuild = BTreeSet::new();
         out.effects(effects, &mut rebuild);
         out
@@ -715,10 +722,11 @@ impl ChatRuntime {
         workbench: &str,
         node: &str,
         text: &str,
+        private: bool,
         now: SystemTime,
     ) -> Out {
         let known: BTreeSet<String> = self.known_turns(workbench, node);
-        self.routes.sent(workbench, text, node, now, known);
+        self.routes.sent(workbench, text, node, now, known, private);
         self.dirty.insert(workbench.to_owned());
         let mut out = Out::default();
         self.settle(host, now, &mut out);
@@ -898,6 +906,11 @@ impl ChatRuntime {
                 prices: host.prices(),
                 now,
                 attempt,
+                sends: self
+                    .routes
+                    .view(workbench)
+                    .map(|v| v.sends_to(node))
+                    .unwrap_or_default(),
             }),
         ));
     }

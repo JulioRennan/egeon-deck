@@ -125,8 +125,9 @@ void main() {
               tone: ActivityTone.green,
             ),
           ],
-          focused: null,
-          onPick: (_) {},
+          blocks: const [],
+          room: null,
+          onOpen: (_) {},
         ),
       ),
     );

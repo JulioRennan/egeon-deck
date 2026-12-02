@@ -61,6 +61,8 @@ pub enum ChatEffect {
         workbench: String,
         target: String,
         text: String,
+        /// Pelo chat privado do agente (decisão 63).
+        private: bool,
     },
 }
 
@@ -218,7 +220,7 @@ impl ChatRoutes {
     /// Quem entrega é o core; depois chama [`ChatRoutes::sent`] por destinatário.
     /// A citação (`quote`, o `messageKey` da bolha citada) é da bolha do usuário e
     /// não vai ao agente.
-    pub fn send(&mut self, id: &str, to: &[String], text: &str) -> Vec<ChatEffect> {
+    pub fn send(&mut self, id: &str, to: &[String], text: &str, private: bool) -> Vec<ChatEffect> {
         let Some(bench) = self.benches.get_mut(id) else {
             return Vec::new();
         };
@@ -238,6 +240,7 @@ impl ChatRoutes {
                 workbench: id.to_owned(),
                 target: node.clone(),
                 text: message.to_owned(),
+                private,
             })
             .collect()
     }
@@ -313,9 +316,10 @@ impl ChatRoutes {
         target: &str,
         at: SystemTime,
         known_turn_ids: std::collections::BTreeSet<String>,
+        private: bool,
     ) {
         if let Some(bench) = self.benches.get_mut(id) {
-            bench.view.sent(text, target, at, known_turn_ids);
+            bench.view.sent(text, target, at, known_turn_ids, private);
         }
     }
 
@@ -397,6 +401,7 @@ pub fn chat_compose(
                 workbench: bench.id.clone(),
                 target: to,
                 text: message,
+                private: false,
             });
             bench.composer.clear();
         }
@@ -722,7 +727,8 @@ mod tests {
             [ChatEffect::Send {
                 workbench: "w1".into(),
                 target: "front".into(),
-                text: "olha essa melhoria".into()
+                text: "olha essa melhoria".into(),
+                private: false,
             }]
         );
         assert_eq!(
@@ -737,6 +743,7 @@ mod tests {
             "front",
             at(5.0),
             BTreeSet::new(),
+            false,
         );
         rebuild(&mut routes, &[]);
         let (reply, _) = chat_get(
@@ -835,7 +842,7 @@ mod tests {
         let dir = tempfile::tempdir().expect("pasta");
         let mut routes = routes(dir.path());
         routes.history().append(&record(), "w1");
-        routes.sent("w1", "eco", "front", at(2.0), BTreeSet::new());
+        routes.sent("w1", "eco", "front", at(2.0), BTreeSet::new(), false);
         rebuild(&mut routes, &[record()]);
 
         let (reply, effects) = chat_clear(

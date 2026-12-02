@@ -493,6 +493,8 @@ pub struct Pending {
     /// Os turnos que o agente JÁ tinha quando este envio saiu — e os que foram
     /// aparecendo depois sem ser este eco.
     pub known_turn_ids: BTreeSet<String>,
+    /// Pelo chat privado do agente (decisão 63).
+    pub private: bool,
 }
 
 /// Monta a thread cruzando os transcripts de todos os agentes por tempo.

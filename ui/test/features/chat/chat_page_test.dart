@@ -940,7 +940,11 @@ void main() {
           ],
         );
         expect(find.text('falhou — problema de cobrança'), findsOneWidget);
-        expect(find.text('terminal fechado'), findsNothing);
+        expect(
+          find.text('terminal fechado'),
+          findsOneWidget,
+          reason: 'a prévia diz o que acontece: o terminal fechou',
+        );
         await tester.tap(find.byKey(const ValueKey('participant-sh1')));
         await tester.pump();
         expect(find.byType(TerminalBody), findsNothing);
@@ -1190,25 +1194,30 @@ void main() {
   });
 
   group('participantes', () {
-    testWidgets('a coluna separa agentes e terminais e mostra o que fazem', (
-      tester,
-    ) async {
-      final repository = await mount(tester);
-      await deliver(
-        tester,
-        repository,
-        1,
-        conversation(1),
-        participants: const [frontInfo, backInfo, shellInfo],
-      );
-      expect(find.text('Participantes'), findsOneWidget);
-      expect(
-        find.text('revisor'),
-        findsNothing,
-        reason: 'sem a linha do papel',
-      );
-      expect(find.byKey(const ValueKey('activity-working')), findsOneWidget);
-    });
+    testWidgets(
+      'a lista tem a Geral, os agentes e os terminais, e o que fazem',
+      (tester) async {
+        final repository = await mount(tester);
+        await deliver(
+          tester,
+          repository,
+          1,
+          conversation(1),
+          participants: const [frontInfo, backInfo, shellInfo],
+        );
+        expect(
+          find.byKey(const ValueKey('room-geral')),
+          findsOneWidget,
+          reason: 'a conversa da bancada no topo',
+        );
+        expect(
+          find.text('revisor'),
+          findsNothing,
+          reason: 'sem a linha do papel',
+        );
+        expect(find.byKey(const ValueKey('activity-working')), findsOneWidget);
+      },
+    );
 
     testWidgets('sem participantes a coluna não aparece', (tester) async {
       final repository = await mount(tester);

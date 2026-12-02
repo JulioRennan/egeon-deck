@@ -892,6 +892,7 @@ pub fn chat_commands() -> Vec<(&'static str, Command)> {
                     to: vec![node("claude"), node("rev")],
                     text: "revisa o delta da US-105".into(),
                     quote: Some("r|u1".into()),
+                    private: false,
                 }),
             ),
         ),

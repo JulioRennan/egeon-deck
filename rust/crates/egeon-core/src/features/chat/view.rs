@@ -39,7 +39,7 @@ use serde_json::{Value, json};
 use super::blocks::{
     BlockKind, BuildInput, ChatBlock, ChatGroupLevel, ChatLive, LiveStatus, build as build_blocks,
 };
-use super::model::{ChatPart, ChatRecord, ChatTurn};
+use super::model::{ChatPart, ChatRecord, ChatSendMark, ChatTurn};
 use super::thread::{
     ChatMessage, ChatParticipant, ParticipantInfo, Pending, QueueInfo, build_with_pending,
 };
@@ -52,6 +52,10 @@ use crate::features::usage::PriceTable;
 /// cresce quando o usuário rola até o começo do que há — como o WhatsApp
 /// carregando mensagens antigas.
 pub const WINDOW_STEP: usize = 60;
+
+/// Quantos envios recentes por agente decidem o canal de um turno ainda não
+/// gravado (decisão 63).
+pub const SEND_MARKS: usize = 20;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "camelCase")]
@@ -115,6 +119,8 @@ pub struct ChatView {
     participants: Vec<ParticipantInfo>,
     queues: Vec<QueueInfo>,
     permissions: Vec<Value>,
+    /// Os envios recentes pelo chat, por agente: o canal do turno ao vivo.
+    sends: BTreeMap<String, Vec<ChatSendMark>>,
 }
 
 impl ChatView {
@@ -132,6 +138,7 @@ impl ChatView {
             participants: Vec::new(),
             queues: Vec::new(),
             permissions: Vec::new(),
+            sends: BTreeMap::new(),
         }
     }
 
@@ -225,9 +232,32 @@ impl ChatView {
     /// não monta nem manda nada.
     pub fn rebuild(&mut self, input: &ThreadInput) -> Option<ChatUpdate> {
         let recorded: BTreeSet<String> = input.records.iter().map(ChatRecord::key).collect();
-        let (messages, pending) = build_with_pending(input.participants, &self.pending, |agent| {
-            turns_of(agent, input)
-        });
+        let sends = &self.sends;
+        let turns = |agent: &ChatParticipant| {
+            turns_of(
+                agent,
+                input,
+                sends.get(&agent.id).map_or(&[], Vec::as_slice),
+            )
+        };
+        let (messages, pending) = build_with_pending(input.participants, &self.pending, turns);
+        // O canal de cada mensagem: a conversa privada fica fora da Geral.
+        let mut private: BTreeSet<String> = BTreeSet::new();
+        for agent in input.participants.iter().filter(|p| p.is_agent) {
+            for turn in turns(agent).iter().filter(|t| t.private) {
+                private.insert(format!("p|{}", turn.id));
+                private.insert(format!("r|{}", turn.id));
+            }
+        }
+        for message in &messages {
+            if let ChatMessage::Pending { to, at, .. } = message
+                && pending
+                    .iter()
+                    .any(|p| p.private && p.target == to.id && p.sent_at == *at)
+            {
+                private.insert(message.key());
+            }
+        }
 
         // O turno ao vivo de cada agente que trabalha: a bolha dele ganha a linha
         // de status. Quem trabalha e ainda não gravou nada do turno (ou não tem
@@ -280,6 +310,7 @@ impl ChatView {
             expanded: &self.expanded,
             groups: &self.groups,
             prices: input.prices,
+            private: &private,
         });
         self.messages = messages;
         self.pending = pending;
@@ -382,13 +413,33 @@ impl ChatView {
         target: &str,
         at: SystemTime,
         known_turn_ids: BTreeSet<String>,
+        private: bool,
     ) {
         self.pending.push(Pending {
             text: text.to_owned(),
             target: target.to_owned(),
             sent_at: at,
             known_turn_ids,
+            private,
         });
+        let marks = self.sends.entry(target.to_owned()).or_default();
+        marks.push(ChatSendMark {
+            text: text.to_owned(),
+            private,
+        });
+        // Só os envios recentes decidem o canal de um turno que ainda não foi
+        // gravado; o gravado leva o canal consigo.
+        if marks.len() > SEND_MARKS {
+            marks.remove(0);
+        }
+    }
+
+    /// Os envios recentes a um agente: o [`RecordJob`] decide com eles o canal
+    /// do turno que grava.
+    ///
+    /// [`RecordJob`]: super::runtime::RecordJob
+    pub fn sends_to(&self, node: &str) -> Vec<ChatSendMark> {
+        self.sends.get(node).cloned().unwrap_or_default()
     }
 
     /// Topo é o usuário rolando até o começo do que há — não a descida animada
@@ -534,7 +585,7 @@ fn chain_line(part: &ChatPart) -> String {
 
 /// Os turnos de um agente: os gravados e, se ainda não estiver entre eles, o ao
 /// vivo. O consumo sem preço congela aqui, com a tabela em vigor.
-fn turns_of(agent: &ChatParticipant, input: &ThreadInput) -> Vec<ChatTurn> {
+fn turns_of(agent: &ChatParticipant, input: &ThreadInput, sends: &[ChatSendMark]) -> Vec<ChatTurn> {
     let mut turns: Vec<ChatTurn> = input
         .records
         .iter()
@@ -544,7 +595,10 @@ fn turns_of(agent: &ChatParticipant, input: &ThreadInput) -> Vec<ChatTurn> {
     if let Some(live) = input.live.get(&agent.id)
         && !turns.iter().any(|t| t.id == live.turn.id)
     {
-        turns.push(live.turn.clone());
+        // Ainda não gravado: o canal sai dos envios recentes.
+        let mut turn = live.turn.clone();
+        turn.private = turn.private_by(sends);
+        turns.push(turn);
     }
     for turn in &mut turns {
         turn.settle(input.prices);

@@ -14,6 +14,8 @@ citados entre parênteses.
 - No Linux o app desenha com o Skia em vez do Impeller: em GPU integrada ocupa menos memória de vídeo e pesa menos ao arrastar o canvas; `EGEON_RENDERER=impeller` volta ao Impeller (decisão 59).
 - No chat, comandos, leituras, edições e o pensamento do agente ficam recolhidos numa linha que resume o trecho ("Pensou e executou 3 comandos ›"), como no Claude desktop; o clique abre os passos e cada passo o seu detalhe (decisão 60).
 - Agente que termina ou pergunta algo enquanto trabalha para outro agente não te notifica mais: o card e a barra lateral mostram o estado dele, e o aviso vem de quem você acionou (decisão 61).
+- A coluna do chat virou a lista de conversas: a Geral, da bancada inteira, e uma conversa privada por agente, com avatar, a última fala e a hora; o que você fala no privado (ou digita no terminal do agente) não aparece na Geral (decisão 63).
+- O chat fica no fundo mais escuro do app, e as filas saíram da coluna do chat (continuam no canvas) (decisão 63).
 - O chat tem cara de mensageiro: a resposta de cada agente é um balão com avatar, nome e o bico curvo, e a sua mensagem é o balão azul do Telegram (decisão 62).
 - No chat, o trabalho de um agente para outro vira uma linha recolhida, com o spinner e o que ele faz agora enquanto trabalha; a mensagem entre agentes abre ao clicar (decisão 61).
 

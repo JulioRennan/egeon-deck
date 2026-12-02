@@ -391,6 +391,28 @@
       "summary": "Executou 1 comando"
     },
     {
+      "at": "1970-01-01T00:17:30.000Z",
+      "depth": 0,
+      "first": true,
+      "from": null,
+      "id": "p|s1",
+      "kind": "prompt",
+      "last": true,
+      "mention": false,
+      "messageKey": "p|s1",
+      "open": false,
+      "pending": false,
+      "private": true,
+      "quote": null,
+      "text": "só nós",
+      "to": {
+        "address": "deck/front",
+        "id": "front",
+        "isAgent": true,
+        "role": null
+      }
+    },
+    {
       "depth": 0,
       "first": true,
       "from": {

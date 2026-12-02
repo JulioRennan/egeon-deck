@@ -217,9 +217,37 @@ pub struct ChatTurn {
     /// O que o turno gastou, por tarifa (ADR-085) — o custo no cabeçalho da
     /// bolha. Vazio em turno gravado antes do registro de consumo.
     pub usage: UsageByPrice,
+    /// Conversa privada com o agente — pelo chat privado dele ou digitada no
+    /// terminal —, fora da Geral. Turno gravado antes disso é da Geral
+    /// (decisão 63).
+    pub private: bool,
+}
+
+/// Um envio seu pelo chat a um agente: o texto e o canal. É por ele que o turno
+/// que o transcript mostra depois sabe de onde veio.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ChatSendMark {
+    pub text: String,
+    pub private: bool,
 }
 
 impl ChatTurn {
+    /// O canal do turno: o que veio de outro agente é da Geral; o que bate com
+    /// um envio seu pelo chat segue o canal dele (o mais recente, se o mesmo
+    /// texto foi mandado duas vezes); o que você digitou no terminal, sem envio
+    /// pelo chat, é conversa direta com o agente — privada.
+    pub fn private_by(&self, sends: &[ChatSendMark]) -> bool {
+        if self.from.is_some() {
+            return false;
+        }
+        let prompt = self.prompt.trim();
+        sends
+            .iter()
+            .rev()
+            .find(|s| s.text.trim() == prompt)
+            .is_none_or(|s| s.private)
+    }
+
     pub fn new(id: &str, prompt: &str, prompt_at: SystemTime, from: Option<String>) -> Self {
         ChatTurn {
             id: id.to_owned(),
@@ -231,6 +259,7 @@ impl ChatTurn {
             reply_at: None,
             parts: Vec::new(),
             usage: UsageByPrice::new(),
+            private: false,
         }
     }
 
@@ -281,6 +310,8 @@ struct TurnOut<'a> {
     parts: &'a [ChatPart],
     #[serde(skip_serializing_if = "UsageByPrice::is_empty")]
     usage: &'a UsageByPrice,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    private: bool,
 }
 
 impl Serialize for ChatTurn {
@@ -295,6 +326,7 @@ impl Serialize for ChatTurn {
             reply_at: self.reply_at,
             parts: &self.parts,
             usage: &self.usage,
+            private: self.private,
         }
         .serialize(s)
     }
@@ -319,6 +351,8 @@ struct TurnIn {
     parts: Vec<ChatPart>,
     #[serde(default)]
     usage: UsageByPrice,
+    #[serde(default)]
+    private: bool,
 }
 
 impl<'de> Deserialize<'de> for ChatTurn {
@@ -343,6 +377,7 @@ impl<'de> Deserialize<'de> for ChatTurn {
                 .filter(|p| !matches!(p, ChatPart::Text(t) if t.is_empty()))
                 .collect(),
             usage: raw.usage,
+            private: raw.private,
         })
     }
 }

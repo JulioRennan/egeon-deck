@@ -197,6 +197,9 @@ sealed class ChatBlock {
   /// ele que se sabe se mudou.
   final Map<String, Object?> raw;
 
+  /// Da conversa privada com o agente: fica fora da Geral (decisão 63).
+  bool get private => raw['private'] == true;
+
   factory ChatBlock.fromMap(Map<String, Object?> map) {
     final id = map['id']! as String;
     final key = map['messageKey']! as String;

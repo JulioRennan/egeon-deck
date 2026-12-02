@@ -252,7 +252,7 @@ impl Actor {
             CommandKind::ChatSend(s) => {
                 let id = s.workbench.to_string();
                 let to: Vec<String> = s.to.iter().map(ToString::to_string).collect();
-                let out = self.chat_with(|rt, _| rt.send(&id, &to, &s.text));
+                let out = self.chat_with(|rt, _| rt.send(&id, &to, &s.text, s.private));
                 self.chat_out(out);
                 Some(Reply::ok(re))
             }
@@ -419,6 +419,7 @@ impl Actor {
                             &delivery.workbench,
                             &delivery.node,
                             &delivery.text,
+                            delivery.private,
                             now,
                         )
                     });

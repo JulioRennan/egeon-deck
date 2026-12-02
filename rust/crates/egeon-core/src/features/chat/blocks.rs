@@ -201,6 +201,9 @@ pub struct ChatBlock {
     /// Um degrau de recuo por nível: o passo que pertence a uma capa entra um tab,
     /// e cada um fica na SUA caixinha, separadas por um respiro (ADR-050).
     pub depth: u8,
+    /// Da conversa privada com o agente, fora da Geral (decisão 63).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub private: bool,
 }
 
 impl ChatBlock {
@@ -212,6 +215,7 @@ impl ChatBlock {
             first: true,
             last: true,
             depth,
+            private: false,
         }
     }
 
@@ -256,6 +260,8 @@ pub struct BuildInput<'a> {
     pub expanded: &'a BTreeSet<String>,
     pub groups: &'a BTreeMap<String, ChatGroupLevel>,
     pub prices: &'a PriceTable,
+    /// As `message_key` da conversa privada com algum agente (decisão 63).
+    pub private: &'a BTreeSet<String>,
 }
 
 /// O id do participante num endereço `bancada/id`, ou o que veio.
@@ -482,6 +488,11 @@ pub fn build(input: &BuildInput) -> Vec<ChatBlock> {
             BlockKind::Typing { from: agent.who() },
             0,
         ));
+    }
+    // A troca que mora numa bolha privada é privada com ela: o canal vai pela
+    // chave da bolha, depois de a troca entrar nela.
+    for block in &mut out {
+        block.private = input.private.contains(&block.message_key);
     }
     positioned(&mut out);
     out
