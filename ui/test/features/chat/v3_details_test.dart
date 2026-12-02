@@ -110,20 +110,25 @@ void main() {
     expect(find.text('ls x'), findsOneWidget);
   });
 
-  testWidgets('participante concluído é um ✓ verde, não um ponto', (
+  testWidgets('a conversa diz o estado com os sinais do card da bancada', (
     tester,
   ) async {
+    ChatParticipantInfo agent(String id, String activity) =>
+        ChatParticipantInfo(
+          id: id,
+          address: 'd/$id',
+          isAgent: true,
+          activity: activity,
+          tone: activity == 'waiting' ? ActivityTone.green : null,
+        );
     await tester.pumpWidget(
       egHost(
         ParticipantsColumn(
-          participants: const [
-            ChatParticipantInfo(
-              id: 'testes',
-              address: 'd/testes',
-              isAgent: true,
-              activity: 'done',
-              tone: ActivityTone.green,
-            ),
+          participants: [
+            agent('pronto', 'waiting'),
+            agent('duvida', 'asking'),
+            agent('fazendo', 'working'),
+            agent('fundo', 'background'),
           ],
           blocks: const [],
           room: null,
@@ -131,9 +136,17 @@ void main() {
         ),
       ),
     );
-    final icons = tester.widgetList<EgIcon>(find.byType(EgIcon));
-    expect(icons.map((i) => i.icon), contains(EgIcons.check));
-    expect(icons.firstWhere((i) => i.icon == EgIcons.check).color, _c.success);
+    Color? tone(String text) =>
+        tester.widget<Text>(find.text(text)).style?.color;
+    expect(tone('terminou'), _c.success, reason: 'verde, como no card');
+    expect(tone('precisa de você'), _c.attention, reason: 'laranja');
+    expect(find.text('trabalhando…'), findsOneWidget);
+    expect(find.text('em segundo plano'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate((w) => w is EgIcon && w.icon == EgIcons.check),
+      findsNothing,
+      reason: 'sem o ✓ no canto do avatar',
+    );
   });
 
   testWidgets(

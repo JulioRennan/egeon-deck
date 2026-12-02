@@ -3,12 +3,10 @@ import 'package:flutter/widgets.dart';
 import '../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../commons/widgets/eg/pressable.dart';
 import '../../../../commons/widgets/eg/status.dart';
+import '../../../../commons/widgets/eg/spinner.dart';
 import '../../../../commons/widgets/eg/status_dot.dart';
-import '../../../../commons/widgets/eg/tooltip.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_type.dart';
-import '../../../node/card/domain/entities/card_activity.dart'
-    show ActivityTone;
 import '../../domain/entities/chat_block.dart';
 import '../../domain/entities/chat_participant.dart';
 import '../../domain/entities/chat_room.dart';
@@ -75,7 +73,7 @@ class ParticipantsColumn extends StatelessWidget {
               key: const ValueKey('room-geral'),
               avatar: _BenchAvatar(agents: agents),
               title: 'Geral',
-              preview: _benchPreview(c, lastPreview(benchBlocks(blocks))),
+              line: _benchLine(c, lastPreview(benchBlocks(blocks))),
               at: lastPreview(benchBlocks(blocks))?.at,
               selected: room == null,
               onTap: () => onOpen(null),
@@ -101,20 +99,28 @@ class ParticipantsColumn extends StatelessWidget {
   }
 
   /// "claude-2: texto" na Geral, que junta todos; "você: …" quando foi você.
-  static InlineSpan? _benchPreview(EgeonColors c, ChatPreview? preview) {
+  static Widget? _benchLine(EgeonColors c, ChatPreview? preview) {
     if (preview == null) return null;
-    return TextSpan(
-      children: [
-        TextSpan(
-          text: '${preview.author ?? 'você'}: ',
-          style: TextStyle(
-            color: preview.author == null
-                ? c.textSecondary
-                : ChatPalette.ofId(c, preview.author!),
+    return Text.rich(
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: EgeonType.small.copyWith(
+        color: c.textSecondary,
+        decoration: TextDecoration.none,
+      ),
+      TextSpan(
+        children: [
+          TextSpan(
+            text: '${preview.author ?? 'você'}: ',
+            style: TextStyle(
+              color: preview.author == null
+                  ? c.textSecondary
+                  : ChatPalette.ofId(c, preview.author!),
+            ),
           ),
-        ),
-        TextSpan(text: preview.text),
-      ],
+          TextSpan(text: preview.text),
+        ],
+      ),
     );
   }
 }
@@ -141,9 +147,10 @@ class _SectionTitle extends StatelessWidget {
   );
 }
 
-/// A conversa de um participante: avatar com o estado no canto, o nome na cor
-/// e a prévia — o que ele faz agora, se trabalha ou pede você; senão a última
-/// fala.
+/// A conversa de um participante: o avatar, o nome na cor e, embaixo, o estado
+/// dele com os mesmos sinais do card da bancada — "precisa de você" em
+/// laranja, "terminou" em verde, o giro de quem trabalha, a ampulheta do
+/// segundo plano. Parado, a linha é a última fala, como numa conversa.
 class _ParticipantRow extends StatelessWidget {
   const _ParticipantRow({
     required this.participant,
@@ -157,20 +164,60 @@ class _ParticipantRow extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
 
-  Status get _status {
-    if (participant.isDead) return Status.dead;
-    if (participant.isWorking) return Status.running;
-    if (participant.needsAttention ||
-        participant.tone == ActivityTone.orange ||
-        participant.statusTone == StatusTone.orange) {
-      return Status.attention;
-    }
-    if (participant.tone == ActivityTone.red ||
-        participant.statusTone == StatusTone.red) {
-      return Status.danger;
-    }
-    if (participant.tone == ActivityTone.green) return Status.success;
-    return Status.idle;
+  /// O sinal, o texto e a cor do estado — os do card da bancada. `null` é
+  /// parado: a linha fica com a última fala.
+  (Widget, String, Color, FontWeight?)? _state(EgeonColors c) {
+    String said(String fallback) =>
+        participant.status.isEmpty ? fallback : participant.status;
+    return switch (participant.activity) {
+      'asking' => (
+        const StatusDot(
+          Status.attention,
+          size: StatusDotSize.sm,
+          animated: true,
+        ),
+        said('precisa de você'),
+        c.attention,
+        FontWeight.w500,
+      ),
+      'waiting' => (
+        const StatusDot(Status.success, size: StatusDotSize.sm),
+        'terminou',
+        c.success,
+        FontWeight.w500,
+      ),
+      'starting' => (
+        const Spinner(size: 12),
+        said('preparando…'),
+        c.textMuted,
+        null,
+      ),
+      'working' || 'retrying' => (
+        const Spinner(size: 12),
+        said('trabalhando…'),
+        c.textPrimary,
+        null,
+      ),
+      'background' || 'awaiting' => (
+        const StatusDot(Status.background, size: StatusDotSize.sm),
+        said('em segundo plano'),
+        c.textPrimary,
+        null,
+      ),
+      'failed' => (
+        const StatusDot(Status.danger, size: StatusDotSize.sm),
+        said('falhou'),
+        c.danger,
+        FontWeight.w500,
+      ),
+      'dead' => (
+        const StatusDot(Status.dead, size: StatusDotSize.sm),
+        said('terminal fechado'),
+        c.textMuted,
+        null,
+      ),
+      _ => null,
+    };
   }
 
   @override
@@ -182,78 +229,63 @@ class _ParticipantRow extends StatelessWidget {
       isAgent: participant.isAgent,
     );
     final color = participant.isAgent ? ChatPalette.of(c, who) : c.textPrimary;
-    final status = _status;
-    final label = participant.status.isEmpty
-        ? status.label
-        : participant.status;
-    // O que acontece agora vence a última fala, como o "digitando…".
-    final InlineSpan? line = switch (status) {
-      Status.running ||
-      Status.attention ||
-      Status.danger ||
-      Status.dead => TextSpan(
-        text: label,
-        style: TextStyle(
-          color: switch (status) {
-            Status.running => color,
-            Status.attention => c.attention,
-            Status.danger => c.danger,
-            _ => c.textMuted,
-          },
-        ),
-      ),
-      _ when preview != null => TextSpan(
+    final state = _state(c);
+    final Widget? line = switch (state) {
+      (final glyph, final text, final tone, final weight) => Row(
+        key: ValueKey('activity-${participant.activity}'),
         children: [
-          if (preview!.author == null)
-            TextSpan(
-              text: 'você: ',
-              style: TextStyle(color: c.textSecondary),
-            ),
-          TextSpan(text: preview!.text),
-        ],
-      ),
-      _ => participant.isAgent ? null : TextSpan(text: participant.address),
-    };
-    final avatar = Stack(
-      clipBehavior: Clip.none,
-      children: [
-        participant.isAgent
-            ? ChatAvatar(
-                name: participant.id,
-                color: color,
-                size: ParticipantsColumn.avatar,
-              )
-            : _ShellAvatar(color: c.textSecondary),
-        if (status != Status.idle)
-          Positioned(
-            right: -1,
-            bottom: -1,
-            child: Tooltip(
-              message: label,
-              child: KeyedSubtree(
-                key: ValueKey('activity-${participant.activity}'),
-                child: _Badge(
-                  child: status == Status.success
-                      ? EgIcon(EgIcons.check, size: 10, color: c.success)
-                      : StatusDot(status, animated: true),
-                ),
+          SizedBox(width: 12, height: 12, child: Center(child: glyph)),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: EgeonType.small.copyWith(
+                color: tone,
+                fontWeight: weight,
+                decoration: TextDecoration.none,
               ),
             ),
           ),
-      ],
-    );
+        ],
+      ),
+      null when preview != null => Text.rich(
+        TextSpan(
+          children: [
+            if (preview!.author == null)
+              TextSpan(
+                text: 'você: ',
+                style: TextStyle(color: c.textSecondary),
+              ),
+            TextSpan(text: preview!.text),
+          ],
+        ),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: EgeonType.small.copyWith(
+          color: c.textSecondary,
+          decoration: TextDecoration.none,
+        ),
+      ),
+      null => null,
+    };
     return _ChatRow(
       key: ValueKey('participant-${participant.id}'),
-      avatar: avatar,
+      avatar: participant.isAgent
+          ? ChatAvatar(
+              name: participant.id,
+              color: color,
+              size: ParticipantsColumn.avatar,
+            )
+          : _ShellAvatar(color: c.textSecondary),
       title: participant.id,
       titleColor: color,
-      preview: line,
-      at: status == Status.idle || status == Status.success
-          ? preview?.at
-          : null,
+      line: line,
+      at: preview?.at,
       selected: selected,
       // Terminal fechado fica na lista, mas não recebe: sem mão e sem clique.
-      onTap: participant.isDead ? null : onTap,
+      onTap: participant.activity == 'dead' ? null : onTap,
     );
   }
 }
@@ -267,7 +299,7 @@ class _ChatRow extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.titleColor,
-    this.preview,
+    this.line,
     this.at,
     super.key,
   });
@@ -275,7 +307,9 @@ class _ChatRow extends StatelessWidget {
   final Widget avatar;
   final String title;
   final Color? titleColor;
-  final InlineSpan? preview;
+
+  /// A linha de baixo: a última fala ou o estado.
+  final Widget? line;
   final DateTime? at;
   final bool selected;
   final VoidCallback? onTap;
@@ -335,18 +369,13 @@ class _ChatRow extends StatelessWidget {
                             ),
                         ],
                       ),
-                      if (preview != null) const SizedBox(height: 3),
-                      if (preview != null)
-                        Text.rich(
-                          preview!,
+                      if (line != null) ...[
+                        const SizedBox(height: 3),
+                        KeyedSubtree(
                           key: ValueKey('preview-$title'),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: EgeonType.small.copyWith(
-                            color: c.textSecondary,
-                            decoration: TextDecoration.none,
-                          ),
+                          child: line!,
                         ),
+                      ],
                     ],
                   ),
                 ),
