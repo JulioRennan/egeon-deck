@@ -582,7 +582,10 @@ fn attach(block: &Value, structured: Option<&Value>, turn: &mut ChatTurn) {
     }
 }
 
-static SEND_TARGET: LazyLock<Regex> = LazyLock::new(|| regex(r"egeon[ \t]+send[ \t]+([^\s<]+)"));
+/// O endereço pode vir entre aspas — a bancada tem espaço no nome
+/// (`egeon send "bot afiliados/rev"`).
+static SEND_TARGET: LazyLock<Regex> =
+    LazyLock::new(|| regex(r#"egeon[ \t]+send[ \t]+(?:"([^"\n]+)"|'([^'\n]+)'|([^\s<]+))"#));
 
 /// O endereço num `egeon send <bancada/id>`, se o comando for um. Só espaço e tab
 /// entre as palavras, e o alvo sem `<`: num heredoc torto, `send\nMB` e
@@ -590,7 +593,7 @@ static SEND_TARGET: LazyLock<Regex> = LazyLock::new(|| regex(r"egeon[ \t]+send[ 
 pub fn send_target(command: &str) -> Option<String> {
     SEND_TARGET
         .captures(command)
-        .and_then(|c| c.get(1))
+        .and_then(|c| c.get(1).or_else(|| c.get(2)).or_else(|| c.get(3)))
         .map(|m| m.as_str().to_owned())
 }
 

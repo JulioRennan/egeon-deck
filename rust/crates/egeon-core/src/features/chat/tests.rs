@@ -253,6 +253,15 @@ fn passo_de_envio_leva_o_destino() {
         Some("deck/back")
     );
     assert_eq!(send_target("egeon peers"), None);
+    assert_eq!(
+        send_target("egeon send \"bot afiliados/rev\" <<'MB'\noi\nMB").as_deref(),
+        Some("bot afiliados/rev"),
+        "bancada com espaço vem entre aspas"
+    );
+    assert_eq!(
+        send_target("egeon send 'bot afiliados/rev' <<'MB'").as_deref(),
+        Some("bot afiliados/rev")
+    );
 }
 
 #[test]
@@ -2596,6 +2605,42 @@ fn trabalho_para_outro_agente_vira_uma_linha_e_a_volta_e_bolha() {
     assert!(
         open.iter().any(|b| b.id == "h|b1"),
         "aberta, a resposta inteira"
+    );
+
+    // Segunda rodada: a resposta do back (um `egeon send` ao front) não conta
+    // como pedido dele — o próximo pedido do front ainda é trabalho para o front.
+    let reply_send = || {
+        let mut send = ChatStep::new("⇄", "egeon send front");
+        send.send_to = Some("front".into());
+        send
+    };
+    let mut review = ChatTurn::new("b1", "revisa", at(1_002.0), Some("deck/front".into()));
+    review.steps = vec![reply_send()];
+    review.parts = vec![ChatPart::Step(reply_send())];
+    review.reply_at = Some(at(1_003.0));
+    let mut again = ChatTurn::new("f3", "de novo", at(1_006.0), None);
+    let mut send = ChatStep::new("⇄", "egeon send deck/back");
+    send.send_to = Some("deck/back".into());
+    again.steps = vec![send.clone()];
+    again.parts = vec![ChatPart::Step(send)];
+    again.reply_at = Some(at(1_007.0));
+    let mut second = ChatTurn::new(
+        "b2",
+        "revisa de novo",
+        at(1_008.0),
+        Some("deck/front".into()),
+    );
+    second.reply_text = "ok".into();
+    second.parts = vec![ChatPart::Text("ok".into())];
+    second.reply_at = Some(at(1_009.0));
+    let rows = plain(&[
+        ChatMessage::reply(&back, review),
+        ChatMessage::reply(&front, again),
+        ChatMessage::reply(&back, second),
+    ]);
+    assert!(
+        rows.iter().any(|b| b.id == "x|b2"),
+        "trabalho para o front de novo"
     );
 }
 

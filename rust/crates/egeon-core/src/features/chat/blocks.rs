@@ -277,7 +277,10 @@ fn on_behalf(messages: &[ChatMessage]) -> BTreeSet<String> {
         if let Some(sender) = turn.from.as_deref().map(id_of)
             && !mine.remove(sender)
         {
+            // O envio de quem trabalhava para outro é a resposta, não um pedido
+            // dele: não abre volta.
             out.insert(message.key());
+            continue;
         }
         for step in &turn.steps {
             if let Some(to) = &step.send_to {
