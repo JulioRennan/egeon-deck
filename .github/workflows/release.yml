@@ -27,6 +27,7 @@ env:
 
 jobs:
   macos:
+    if: false  # ensaio só do Linux
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
@@ -89,7 +90,7 @@ jobs:
       - name: Testes da UI
         run: scripts/linux/run.sh bash -lc 'cd ui && flutter test'
       - name: AppImage e .deb
-        run: scripts/linux/run.sh scripts/linux/package.sh "${{ matrix.arch }}"
+        run: scripts/linux/run.sh env EGEON_PACKAGE_VERSION=2.0.0-alpha.3+skia.1 scripts/linux/package.sh "${{ matrix.arch }}"
       - uses: actions/upload-artifact@v4
         with:
           name: linux-${{ matrix.arch }}
@@ -98,6 +99,7 @@ jobs:
 
   # Windows (decisão 54).
   windows:
+    if: false  # ensaio só do Linux
     runs-on: windows-2022
     defaults:
       run:

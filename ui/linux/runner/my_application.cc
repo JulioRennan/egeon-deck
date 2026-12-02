@@ -59,6 +59,14 @@ static void my_application_activate(GApplication* application) {
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(
       project, self->dart_entrypoint_arguments);
+  // Build de ensaio: Skia por padrão, para medir contra o Impeller numa GPU
+  // integrada (#194433, #195566). EGEON_RENDERER=impeller volta ao padrão do
+  // Flutter na mesma instalação.
+  const gchar* renderer = g_getenv("EGEON_RENDERER");
+  fl_dart_project_set_enable_impeller(
+      project, g_strcmp0(renderer, "impeller") == 0);
+  g_message("renderizador: %s",
+            g_strcmp0(renderer, "impeller") == 0 ? "impeller" : "skia");
 
   FlView* view = fl_view_new(project);
   GdkRGBA background_color;
