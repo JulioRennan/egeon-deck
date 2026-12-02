@@ -61,6 +61,7 @@ Como no Swift: dois apps lado a lado (decisão 41).
 
 - `ui/scripts/dev.sh` recompila, derruba e reabre o DEV (`dev.sh release stable`
   para o outro). `ui/scripts/make.sh [debug|release] [stable|dev]` só monta.
+- `ui/scripts/install.sh` compila o estável, instala em `/Applications/EgeonDeck Next.app` e fecha e reabre o app aberto (`SKIP_BUILD=1` só instala; `RESTART_DELAY` em segundos).
 - Conferir pelo socket: `curl --unix-socket ~/.egeon-next-dev/sock http://eg/targets`.
 - `EGEON_HOME` vence o flavor (testes e o e2e usam pasta temporária).
 
