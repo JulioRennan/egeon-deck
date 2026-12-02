@@ -452,7 +452,12 @@ void main() {
       await deliver(tester, repository, 1, conversation(20));
       toTop(tester);
       await tester.pump();
-      final before = tester.getTopLeft(find.text('pergunta 0')).dy;
+      // A primeira pergunta montada perto do topo é a que se está lendo.
+      final reading = List.generate(
+        20,
+        (i) => find.text('pergunta $i'),
+      ).firstWhere((f) => f.evaluate().isNotEmpty);
+      final before = tester.getTopLeft(reading).dy;
       repository.push(
         ChatUpdate(workbench: 'b1', rev: 2, ops: [InsertOp(60, prompt(99))]),
       );
@@ -460,7 +465,7 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(
-        tester.getTopLeft(find.text('pergunta 0')).dy,
+        tester.getTopLeft(reading).dy,
         closeTo(before, 2),
         reason: 'o que se lia fica no mesmo ponto da tela',
       );
