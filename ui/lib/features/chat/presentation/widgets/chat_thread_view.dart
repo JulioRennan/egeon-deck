@@ -251,7 +251,20 @@ class ChatThreadViewState extends State<ChatThreadView> {
     }
     // O indicador é o item 0 da lista invertida: fica embaixo da última linha
     // e rola com ela.
-    final footer = widget.busy.isEmpty ? 0 : 1;
+    // Quem terminou ou pergunta fecha o balão da última fala dele; só sem fala
+    // nenhuma na janela ele cai no indicador do fim.
+    final marks = <int, ChatParticipantInfo>{};
+    for (final p in widget.busy.where(ChatWaitingMark.applies)) {
+      final at = widget.blocks.lastIndexWhere(
+        (b) => b.last && ChatBlockView.speakerOf(b)?.id == p.id,
+      );
+      if (at >= 0) marks[at] = p;
+    }
+    final busy = [
+      for (final p in widget.busy)
+        if (!marks.containsValue(p)) p,
+    ];
+    final footer = busy.isEmpty ? 0 : 1;
     return Stack(
       children: [
         NotificationListener<ScrollStartNotification>(
@@ -278,7 +291,7 @@ class ChatThreadViewState extends State<ChatThreadView> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    for (final p in widget.busy)
+                    for (final p in busy)
                       ChatActivityBubble(
                         key: ValueKey('busy-${p.id}'),
                         participant: p,
@@ -314,6 +327,13 @@ class ChatThreadViewState extends State<ChatThreadView> {
                         mentions: widget.mentions,
                         // O último passo de uma capa aberta fecha a caixa.
                         groupTail: !_continuesGroup(widget.blocks, index),
+                        footer: switch (marks[index]) {
+                          final p? => ChatWaitingMark(
+                            key: ValueKey('waiting-${p.id}'),
+                            participant: p,
+                          ),
+                          null => null,
+                        },
                       ),
                     ),
                   ),

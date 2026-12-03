@@ -115,3 +115,48 @@ class ChatActivityBubble extends StatelessWidget {
     );
   }
 }
+
+/// Quem terminou ou pergunta: a última linha do balão da última fala dele,
+/// dentro dele — o ponto e "esperando você" ou "precisa de você".
+class ChatWaitingMark extends StatelessWidget {
+  const ChatWaitingMark({required this.participant, super.key});
+
+  final ChatParticipantInfo participant;
+
+  static bool applies(ChatParticipantInfo p) =>
+      p.activity == 'waiting' || p.activity == 'asking';
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.eg;
+    final signal = activitySignal(c, participant);
+    if (signal == null) return const SizedBox.shrink();
+    final (glyph, _, _, _) = signal;
+    final asking = participant.activity == 'asking';
+    final status = participant.status.trim();
+    final extra = !asking || ChatActivityBubble._generic.contains(status)
+        ? ''
+        : status;
+    return Row(
+      children: [
+        SizedBox(width: 12, height: 12, child: Center(child: glyph)),
+        const SizedBox(width: 8),
+        Flexible(
+          child: Text(
+            asking
+                ? 'precisa de você${extra.isEmpty ? '' : ' · $extra'}'
+                : 'esperando você',
+            key: ValueKey('chat-waiting-${participant.activity}'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: EgeonType.small.copyWith(
+              color: asking ? c.attention : c.textMuted,
+              fontWeight: asking ? FontWeight.w500 : null,
+              decoration: TextDecoration.none,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}

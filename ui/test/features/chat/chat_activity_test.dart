@@ -2,6 +2,7 @@ import 'package:egeon_deck/features/chat/domain/entities/chat_block.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_participant.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_room.dart';
 import 'package:egeon_deck/features/chat/presentation/widgets/chat_activity_bubble.dart';
+import 'package:egeon_deck/features/chat/presentation/widgets/message_frame.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -104,9 +105,8 @@ void main() {
     expect(find.byType(ChatActivityBubble), findsNothing, reason: 'parado');
   });
 
-  testWidgets('quem terminou mostra no fim que está esperando você', (
-    tester,
-  ) async {
+  testWidgets('quem terminou fecha o balão da última fala com "esperando '
+      'você", dentro dele', (tester) async {
     final repository = await mount(tester, size: const Size(1100, 700));
     await deliver(
       tester,
@@ -122,10 +122,11 @@ void main() {
         ),
       ],
     );
-    final line = find.byKey(const ValueKey('chat-activity-waiting'));
-    expect(
-      tester.widget<Text>(line).textSpan!.toPlainText(),
-      'front está esperando você',
-    );
+    final mark = find.byKey(const ValueKey('chat-waiting-waiting'));
+    expect(tester.widget<Text>(mark).data, 'esperando você');
+    expect(find.byType(ChatActivityBubble), findsNothing, reason: 'não solta');
+    final bubble = find.ancestor(of: mark, matching: find.byType(BubbleSlice));
+    expect(bubble, findsOneWidget, reason: 'dentro do balão do agente');
+    expect(tester.widget<BubbleSlice>(bubble).last, isTrue);
   });
 }

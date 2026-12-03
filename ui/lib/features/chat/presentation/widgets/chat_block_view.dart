@@ -56,8 +56,13 @@ class ChatBlockView extends StatelessWidget {
     required this.actions,
     this.mentions = const {},
     this.groupTail = true,
+    this.footer,
     super.key,
   });
+
+  /// Fecha o balão embaixo desta linha, ainda dentro dele: o "esperando você"
+  /// na última fala do agente.
+  final Widget? footer;
 
   final ChatBlock block;
   final ChatRowActions actions;
@@ -78,15 +83,33 @@ class ChatBlockView extends StatelessWidget {
       _ => true,
     };
     if (!inBubble) return row;
-    final who = _speaker(block);
+    final who = speakerOf(block);
     final c = context.eg;
-    return BubbleSlice(
+    final color = who == null ? c.textMuted : ChatPalette.of(c, who);
+    final slice = BubbleSlice(
       first: block.first,
-      last: block.last,
+      last: block.last && this.footer == null,
       continued: block.bubble > 0,
       who: who?.id,
-      color: who == null ? c.textMuted : ChatPalette.of(c, who),
+      color: color,
       child: row,
+    );
+    final footer = this.footer;
+    if (footer == null) return slice;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        slice,
+        BubbleSlice(
+          first: false,
+          last: true,
+          continued: block.bubble > 0,
+          who: who?.id,
+          color: color,
+          child: MessageFrame(first: false, child: footer),
+        ),
+      ],
     );
   }
 
@@ -147,7 +170,8 @@ class ChatBlockView extends StatelessWidget {
   }
 
   /// Quem fala na linha: é o avatar da primeira fatia do balão.
-  static ChatWho? _speaker(ChatBlock block) => switch (block) {
+  /// Quem fala na linha; `null` é você.
+  static ChatWho? speakerOf(ChatBlock block) => switch (block) {
     HeaderBlock(:final from) ||
     ProseBlock(:final from) ||
     CodeBlock(:final from) ||

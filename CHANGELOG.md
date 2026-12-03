@@ -15,7 +15,7 @@ citados entre parênteses.
 
 ### Alterado
 
-- No chat, quando o agente termina ou pergunta algo, o fim da conversa mostra "claude está esperando você" (ou "precisa de você"), na mesma linha compacta de quem trabalha.
+- No chat, quando o agente termina ou pergunta algo, a última fala dele fecha com "esperando você" (ou "precisa de você"), dentro do balão.
 - No modo chat, o card da bancada na aba Recentes mostra de onde ela vem, como no canvas: a inicial do workspace e o nome do projeto.
 - No chat, a resposta do agente chega em mensagens: cada vez que ele volta a falar depois de trabalhar, a fala vem num balão novo, em vez de crescer um balão contínuo (decisão 70).
 - No chat, o agente ocupado (trabalhando, preparando, em segundo plano) aparece numa linha compacta — avatar pequeno, sinal, "claude está trabalhando · o que faz agora" — em vez do balão grande.
