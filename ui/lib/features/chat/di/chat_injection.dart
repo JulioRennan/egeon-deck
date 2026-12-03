@@ -6,6 +6,8 @@ import '../domain/usecase/watch_chat.dart';
 import '../domain/entities/chat_thread.dart';
 import '../presentation/cubit/chat_composer_cubit.dart';
 import '../presentation/cubit/chat_conversation_cubit.dart';
+import '../presentation/cubit/chat_queue_cubit.dart';
+import '../presentation/cubit/chat_send_mode_cubit.dart';
 
 void registerChatRepositories() {
   Injector.factory<ChatRepository>(() => SocketChatRepository(inject()));
@@ -29,6 +31,17 @@ void registerChatDomain() {
       actions: inject(),
     ),
   );
+  // A fila da bancada segue a mesma thread; os usecases são os da fila.
+  Injector.factoryParam<ChatQueueCubit, ChatFeed>(
+    (feed) => ChatQueueCubit(
+      workbenchId: feed.workbenchId,
+      threads: feed.threads,
+      watch: inject(feed.workbenchId),
+      edit: inject(feed.workbenchId),
+      actions: inject(),
+    ),
+  );
+  Injector.factory(ChatSendModeCubit.new);
 }
 
 /// A thread de uma bancada para quem a segue sem assiná-la de novo.

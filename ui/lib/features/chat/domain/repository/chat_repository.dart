@@ -58,4 +58,8 @@ abstract interface class ChatRepository {
     /// Pelo chat privado do agente: fica fora da Geral (decisão 63).
     bool private = false,
   });
+
+  /// Cria uma fila na bancada, já ligada a [agent] (sem ele, o core escolhe o
+  /// agente), e devolve o id do nó.
+  Future<String> newQueue(String workbenchId, {String? agent});
 }

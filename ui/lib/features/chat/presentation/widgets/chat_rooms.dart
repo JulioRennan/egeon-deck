@@ -23,8 +23,13 @@ class ChatRooms extends StatelessWidget {
     required this.blocks,
     required this.room,
     required this.onOpen,
+    this.showBench = true,
     super.key,
   });
+
+  /// A linha da conversa geral. Na coluna das bancadas ela não existe: a
+  /// própria bancada é a conversa geral; sozinho, o chat precisa dela.
+  final bool showBench;
 
   /// O avatar de cada conversa.
   static const avatar = 26.0;
@@ -53,22 +58,25 @@ class ChatRooms extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        _RoomRow(
-          key: const ValueKey('room-geral'),
-          avatar: _IconAvatar(icon: EgIcons.message, color: c.textSecondary),
-          title: 'Geral',
-          line: _benchLine(c, bench),
-          at: bench?.at,
-          selected: room == null,
-          onTap: () => onOpen(null),
-        ),
-        for (final p in ordered)
+        if (showBench)
+          _RoomRow(
+            key: const ValueKey('room-geral'),
+            avatar: _IconAvatar(icon: EgIcons.message, color: c.textSecondary),
+            title: 'Geral',
+            line: _benchLine(c, bench),
+            at: bench?.at,
+            selected: room == null,
+            onTap: () => onOpen(null),
+          ),
+        for (final (i, p) in ordered.indexed) ...[
+          if (i > 0 || showBench) const SizedBox(height: EgeonSpace.s1),
           _ParticipantRow(
             participant: p,
             preview: lastPreview(roomBlocks(blocks, p.id)),
             selected: room == p.id,
             onTap: () => onOpen(p.id),
           ),
+        ],
       ],
     );
   }
@@ -280,8 +288,8 @@ class _RoomRow extends StatelessWidget {
         ),
         child: Padding(
           padding: const EdgeInsets.symmetric(
-            horizontal: EgeonSpace.s2,
-            vertical: 6,
+            horizontal: EgeonSpace.s3,
+            vertical: 10,
           ),
           child: Row(
             children: [
@@ -290,7 +298,7 @@ class _RoomRow extends StatelessWidget {
                 height: ChatRooms.avatar,
                 child: avatar,
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: EgeonSpace.s3),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -364,7 +372,8 @@ class _InitialAvatar extends StatelessWidget {
     key: const ValueKey('chat-avatar'),
     decoration: BoxDecoration(
       color: color.withValues(alpha: 0.14),
-      borderRadius: BorderRadius.circular(EgeonRadius.md),
+      // Redondo, como num mensageiro: o círculo diz "conversa".
+      shape: BoxShape.circle,
     ),
     child: Center(
       child: Text(
@@ -390,7 +399,8 @@ class _IconAvatar extends StatelessWidget {
   Widget build(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
       color: color.withValues(alpha: 0.14),
-      borderRadius: BorderRadius.circular(EgeonRadius.md),
+      // Redondo, como num mensageiro: o círculo diz "conversa".
+      shape: BoxShape.circle,
     ),
     child: Center(child: EgIcon(icon, size: 14, color: color)),
   );

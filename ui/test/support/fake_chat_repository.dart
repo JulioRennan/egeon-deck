@@ -140,4 +140,13 @@ class FakeChatRepository implements ChatRepository {
 
   /// Os textos mandados pelo chat privado de um agente.
   final privateSends = <String>[];
+
+  /// As filas criadas pelo chat: o agente a que cada uma nasceu ligada.
+  final newQueues = <String?>[];
+
+  @override
+  Future<String> newQueue(String workbenchId, {String? agent}) async {
+    newQueues.add(agent);
+    return 'fila${newQueues.length}';
+  }
 }

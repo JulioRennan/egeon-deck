@@ -14,6 +14,7 @@ import 'package:flutter/foundation.dart'
 import 'package:egeon_deck/commons/widgets/eg/diff_view.dart';
 import 'package:egeon_deck/commons/widgets/shell_layers.dart';
 import 'package:egeon_deck/features/chat/presentation/widgets/chat_composer.dart';
+import 'package:egeon_deck/features/chat/presentation/widgets/chat_header.dart';
 import 'package:egeon_deck/commons/widgets/eg/status_dot.dart';
 import 'package:egeon_deck/theme/egeon_colors.dart';
 import 'package:flutter/services.dart';
@@ -98,8 +99,12 @@ void main() {
       find.textContaining('Resposta 7 com texto', findRichText: true),
     );
     expect(last.bottom, lessThanOrEqualTo(composer.top));
-    // A lista ocupa a altura toda por baixo do cartão de vidro.
-    expect(tester.getSize(find.byType(ChatThreadView)).height, 500);
+    // A lista ocupa a altura toda por baixo do cartão de vidro, abaixo do
+    // cabeçalho da conversa.
+    expect(
+      tester.getSize(find.byType(ChatThreadView)).height,
+      500 - ChatHeader.height,
+    );
   });
 
   testWidgets('sem mensagem nenhuma, o convite em display', (tester) async {
@@ -452,7 +457,11 @@ void main() {
     testWidgets('subiu para ler: a mensagem nova não puxa de volta', (
       tester,
     ) async {
-      final repository = await mount(tester);
+      // A thread com os mesmos 500 de antes do cabeçalho da conversa.
+      final repository = await mount(
+        tester,
+        size: const Size(800, 500 + ChatHeader.height),
+      );
       await deliver(tester, repository, 1, conversation(20));
       toTop(tester);
       await tester.pump();
@@ -1435,7 +1444,11 @@ void main() {
     testWidgets(
       'várias perguntas juntam as escolhas e só enviam com "Responder"',
       (tester) async {
-        final repository = await mount(tester);
+        // As perguntas e o cabeçalho da conversa não cabem em 500 de altura.
+        final repository = await mount(
+          tester,
+          size: const Size(800, 500 + ChatHeader.height),
+        );
         await deliver(
           tester,
           repository,

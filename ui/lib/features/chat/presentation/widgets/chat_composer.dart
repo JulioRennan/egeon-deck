@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -6,6 +8,7 @@ import '../../../../commons/widgets/eg/glass_surface.dart';
 import '../../../../commons/widgets/eg/icon_button.dart' as eg;
 import '../../../../commons/widgets/eg/menu.dart';
 import '../../../../commons/widgets/eg/pressable.dart';
+import '../../../../commons/widgets/eg/segmented_control.dart';
 import '../../../../commons/widgets/eg/tooltip.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
@@ -13,6 +16,7 @@ import '../../domain/entities/chat_block.dart';
 import '../../domain/entities/chat_completion.dart';
 import '../../domain/entities/chat_participant.dart';
 import '../../../../theme/egeon_colors.dart';
+import '../cubit/chat_send_mode_cubit.dart';
 import 'chat_palette.dart';
 import 'completion_menu.dart';
 
@@ -34,8 +38,38 @@ class ChatComposer extends StatefulWidget {
     this.participants = const [],
     this.onPickTarget,
     this.traits,
+    this.toAll = false,
+    this.onPickAll,
+    this.fixedTarget = false,
+    this.mode,
+    this.onQueueMode,
+    this.onCancelEdit,
+    this.drafts,
     super.key,
   });
+
+  /// Para todos os agentes da Geral: no lugar do agente, "todos".
+  final bool toAll;
+
+  /// "todos" no menu do destinatário; sem isso, a opção não aparece.
+  final VoidCallback? onPickAll;
+
+  /// A conversa privada de um agente: "Para agente" fixo, sem menu e sem @.
+  final bool fixedTarget;
+
+  /// O que o enviar faz (agora, fila, salvar o item); nulo é só mandar, sem o
+  /// seletor Agora | Fila.
+  final ChatSendMode? mode;
+
+  /// O seletor Agora | Fila: `true` é a fila.
+  final ValueChanged<bool>? onQueueMode;
+
+  /// Esc com um item da fila em edição desiste dele.
+  final VoidCallback? onCancelEdit;
+
+  /// Texto que passa a ser o do campo, vindo de fora (o item da fila em
+  /// edição; vazio ao cancelar).
+  final Stream<String>? drafts;
 
   /// "modelo · esforço" do destinatário, ao lado do enviar; vem de fora porque
   /// o estado do agente é de outra feature.
@@ -87,11 +121,39 @@ class _ChatComposerState extends State<ChatComposer> {
   var _asked = 0;
   String _lastAsked = '';
 
+  StreamSubscription<String>? _drafts;
+
   @override
   void initState() {
     super.initState();
     _text.addListener(_onEdit);
+    _listenDrafts();
   }
+
+  @override
+  void didUpdateWidget(ChatComposer old) {
+    super.didUpdateWidget(old);
+    if (old.drafts != widget.drafts) _listenDrafts();
+  }
+
+  void _listenDrafts() {
+    unawaited(_drafts?.cancel());
+    _drafts = widget.drafts?.listen((text) {
+      _text.value = TextEditingValue(
+        text: text,
+        selection: TextSelection.collapsed(offset: text.length),
+      );
+      widget.focusNode?.requestFocus();
+    });
+  }
+
+  /// Fila e edição não pedem destinatário: o item vai para o destino da fila.
+  bool get _canSend =>
+      widget.target != null ||
+      widget.toAll ||
+      (widget.mode != null && widget.mode is! SendNow);
+
+  bool get _editing => widget.mode is SendEditing;
 
   /// Texto ou cursor mudaram: pergunta ao core se há o que sugerir.
   void _onEdit() {
@@ -129,7 +191,7 @@ class _ChatComposerState extends State<ChatComposer> {
 
   void _send() {
     final typed = _text.text.trim();
-    if (typed.isEmpty || widget.target == null) return;
+    if (typed.isEmpty || !_canSend) return;
     widget.onSend(typed);
     _text.clear();
   }
@@ -157,6 +219,12 @@ class _ChatComposerState extends State<ChatComposer> {
         _close();
         return KeyEventResult.handled;
       }
+    }
+    if (event.logicalKey == LogicalKeyboardKey.escape &&
+        _editing &&
+        widget.onCancelEdit != null) {
+      widget.onCancelEdit!();
+      return KeyEventResult.handled;
     }
     if (event.logicalKey == LogicalKeyboardKey.tab &&
         widget.onNextTarget != null) {
@@ -204,10 +272,18 @@ class _ChatComposerState extends State<ChatComposer> {
       width: 240,
       items: [
         const MenuHeader('Mandar para'),
+        if (widget.onPickAll case final onAll?)
+          MenuItem(
+            'todos',
+            checked: widget.toAll,
+            onSelected: onAll,
+            leading: null,
+            desc: '${alive.where((p) => p.isAgent).length} agentes',
+          ),
         for (final p in alive)
           MenuItem(
             p.id,
-            checked: p.id == widget.target?.id,
+            checked: !widget.toAll && p.id == widget.target?.id,
             onSelected: () => onPick(p.id),
             leading: null,
             desc: p.address,
@@ -220,7 +296,8 @@ class _ChatComposerState extends State<ChatComposer> {
   Widget build(BuildContext context) {
     final c = context.eg;
     final target = widget.target;
-    final canSend = target != null;
+    final canSend = _canSend;
+    final mode = widget.mode;
     final style = EgeonType.body.copyWith(
       fontSize: 14,
       height: 22 / 14,
@@ -263,13 +340,14 @@ class _ChatComposerState extends State<ChatComposer> {
                       spacing: 4,
                       children: [
                         _SlashButton(onTap: canSend ? () => _type('/') : null),
-                        eg.IconButton(
-                          key: const ValueKey('composer-at'),
-                          icon: EgIcons.at,
-                          tooltip: 'Mencionar agente (@)',
-                          compact: true,
-                          onPressed: canSend ? () => _type('@') : null,
-                        ),
+                        if (!widget.fixedTarget)
+                          eg.IconButton(
+                            key: const ValueKey('composer-at'),
+                            icon: EgIcons.at,
+                            tooltip: 'Mencionar agente (@)',
+                            compact: true,
+                            onPressed: canSend ? () => _type('@') : null,
+                          ),
                         Expanded(
                           child: LayoutBuilder(
                             builder: (context, room) => Row(
@@ -280,26 +358,46 @@ class _ChatComposerState extends State<ChatComposer> {
                                   constraints: BoxConstraints(
                                     maxWidth: room.maxWidth * 0.6,
                                   ),
-                                  child: target == null
-                                      ? const SizedBox.shrink()
-                                      : _recipient(c, target, label: wide),
+                                  child: widget.toAll || target != null
+                                      ? _recipient(
+                                          c,
+                                          target,
+                                          // O "Para" sai antes de o nome sumir.
+                                          label: wide && room.maxWidth >= 160,
+                                        )
+                                      : const SizedBox.shrink(),
                                 ),
                                 Expanded(
                                   child: Align(
                                     alignment: Alignment.centerRight,
-                                    child: widget.traits != null && roomy
-                                        ? widget.traits
-                                        : null,
+                                    child: !roomy
+                                        ? null
+                                        : widget.toAll
+                                        ? _allLabel(c)
+                                        : widget.traits,
                                   ),
                                 ),
                               ],
                             ),
                           ),
                         ),
+                        if (widget.onQueueMode case final onMode?
+                            when mode != null && mode is! SendEditing)
+                          SegmentedControl<bool>(
+                            key: const ValueKey('composer-mode'),
+                            label: 'Ao enviar',
+                            value: mode is SendToQueue,
+                            onChanged: onMode,
+                            options: const [
+                              SegmentOption(false, 'Agora'),
+                              SegmentOption(true, 'Fila', icon: EgIcons.queue),
+                            ],
+                          ),
                         ListenableBuilder(
                           listenable: _text,
                           builder: (context, _) => _SendButton(
                             enabled: _text.text.trim().isNotEmpty && canSend,
+                            mode: mode,
                             onTap: _send,
                           ),
                         ),
@@ -329,10 +427,7 @@ class _ChatComposerState extends State<ChatComposer> {
             builder: (context, _) => _text.text.isEmpty
                 ? IgnorePointer(
                     child: Text(
-                      canSend
-                          ? 'Peça algo ao time… / para comandos, @ para '
-                                'mencionar'
-                          : 'Ninguém na conversa ainda',
+                      _placeholder(canSend),
                       style: style.copyWith(color: c.textMuted),
                     ),
                   )
@@ -358,10 +453,35 @@ class _ChatComposerState extends State<ChatComposer> {
     );
   }
 
+  String _placeholder(bool canSend) {
+    final private = widget.fixedTarget ? widget.target?.id : null;
+    return switch (widget.mode) {
+      _ when !canSend => 'Ninguém na conversa ainda',
+      SendEditing() => 'O texto do item da fila…',
+      SendToQueue() when private != null => 'Adicionar à fila de $private…',
+      SendToQueue() => 'Adicionar à fila…',
+      _ when private != null => 'Mensagem para $private… / para comandos',
+      _ => 'Peça algo ao time… / para comandos, @ para mencionar',
+    };
+  }
+
+  /// Para todos, no lugar do modelo do agente.
+  Widget _allLabel(EgeonColors c) => Text(
+    'cada agente usa o próprio modelo',
+    key: const ValueKey('composer-all-label'),
+    maxLines: 1,
+    overflow: TextOverflow.ellipsis,
+    style: EgeonType.monoMeta.copyWith(
+      color: c.textMuted,
+      decoration: TextDecoration.none,
+    ),
+  );
+
   FocusNode? _ownFocus;
 
   @override
   void dispose() {
+    unawaited(_drafts?.cancel());
     _ownFocus?.dispose();
     _text.dispose();
     super.dispose();
@@ -408,22 +528,25 @@ class _ChatComposerState extends State<ChatComposer> {
     );
   }
 
-  /// "Para agente ▾": quem recebe; Tab troca, o clique abre a lista.
+  /// "Para agente ▾": quem recebe; Tab troca, o clique abre a lista. Na
+  /// conversa privada é fixo: só "Para agente". Sem agente, "todos".
   Widget _recipient(
     EgeonColors c,
-    ChatParticipantInfo target, {
+    ChatParticipantInfo? target, {
     bool label = true,
   }) {
-    final color = target.isAgent
+    final name = target == null || widget.toAll ? 'todos' : target.id;
+    final color = target != null && !widget.toAll && target.isAgent
         ? ChatPalette.of(
             c,
             ChatWho(id: target.id, address: target.address, isAgent: true),
           )
         : c.textPrimary;
+    final fixed = widget.fixedTarget;
     return Pressable(
       key: _recipientKey,
-      onPressed: widget.onPickTarget == null ? null : _pickRecipient,
-      semanticLabel: 'Destinatário: ${target.id}',
+      onPressed: widget.onPickTarget == null || fixed ? null : _pickRecipient,
+      semanticLabel: 'Destinatário: $name',
       builder: (context, s) => DecoratedBox(
         decoration: BoxDecoration(
           color: s.hovered ? c.steel : null,
@@ -448,7 +571,7 @@ class _ChatComposerState extends State<ChatComposer> {
                 ],
                 Flexible(
                   child: Text(
-                    target.id,
+                    name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     key: const ValueKey('composer-target'),
@@ -460,8 +583,10 @@ class _ChatComposerState extends State<ChatComposer> {
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
-                EgIcon(EgIcons.chevronDown, size: 12, color: c.textMuted),
+                if (!fixed) ...[
+                  const SizedBox(width: 8),
+                  EgIcon(EgIcons.chevronDown, size: 12, color: c.textMuted),
+                ],
               ],
             ),
           ),
@@ -517,12 +642,18 @@ class _SlashButton extends StatelessWidget {
   }
 }
 
-/// Enviar (↵): `primary`, 32; sem texto fica a 40%.
+/// Enviar (↵): `primary`, 32; sem texto fica a 40%. O ícone diz o que ele
+/// faz: mandar, pôr na fila ou salvar o item em edição.
 class _SendButton extends StatelessWidget {
-  const _SendButton({required this.enabled, required this.onTap});
+  const _SendButton({
+    required this.enabled,
+    required this.onTap,
+    required this.mode,
+  });
 
   final bool enabled;
   final VoidCallback onTap;
+  final ChatSendMode? mode;
 
   @override
   Widget build(BuildContext context) {
@@ -530,7 +661,11 @@ class _SendButton extends StatelessWidget {
     return Pressable(
       key: const ValueKey('composer-send'),
       onPressed: enabled ? onTap : null,
-      semanticLabel: 'Enviar',
+      semanticLabel: switch (mode) {
+        SendEditing() => 'Salvar item da fila (↵)',
+        SendToQueue() => 'Adicionar à fila (↵)',
+        _ => 'Enviar',
+      },
       builder: (context, s) => Opacity(
         opacity: enabled ? 1 : EgeonOpacity.disabled,
         child: DecoratedBox(
@@ -546,7 +681,16 @@ class _SendButton extends StatelessWidget {
             width: 32,
             height: 32,
             child: Center(
-              child: EgIcon(EgIcons.send, size: 16, color: c.onPrimary),
+              child: EgIcon(
+                switch (mode) {
+                  SendEditing() => EgIcons.check,
+                  SendToQueue() => EgIcons.queue,
+                  _ => EgIcons.send,
+                },
+                key: ValueKey('composer-send-${mode.runtimeType}'),
+                size: 16,
+                color: c.onPrimary,
+              ),
             ),
           ),
         ),

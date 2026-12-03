@@ -119,4 +119,13 @@ class SocketChatRepository implements ChatRepository {
     'quote': ?quoteKey,
     if (private) 'private': true,
   });
+
+  @override
+  Future<String> newQueue(String workbenchId, {String? agent}) async {
+    final reply = await _request('chat_new_queue', {
+      'workbench': workbenchId,
+      'agent': ?agent,
+    });
+    return reply['node'] as String? ?? '';
+  }
 }

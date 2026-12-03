@@ -266,10 +266,18 @@ class _HomeShellPageState extends State<HomeShellPage> {
                     onForward: navigation.forward,
                     onSelectView: shell.setView,
                     onPickBench: shell.toggleCollapsed,
+                    // No chat o consumo sobe para a faixa: em cima da conversa
+                    // ele cobria o cabeçalho dela.
+                    trailing: bench != null && mode == ViewMode.chat
+                        ? UsageCorner(
+                            workbenchId: bench.id,
+                            clock: view.snapshot.clock,
+                          )
+                        : null,
                   ),
                 ),
-                // O consumo no canto, no canvas e no chat: a camada fixa do canto.
-                layers: bench == null
+                // O consumo no canto do canvas: a camada fixa do canto.
+                layers: bench == null || mode == ViewMode.chat
                     ? null
                     : ShellLayers(
                         inset: mode == ViewMode.canvas

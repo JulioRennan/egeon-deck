@@ -34,6 +34,9 @@ class ChatComposerCubit extends Cubit<ChatComposerState> {
   var _participants = const <ChatParticipantInfo>[];
   String? _focus;
 
+  /// "todos" no Para da Geral: a mensagem vai a cada agente vivo.
+  var _all = false;
+
   /// A conversa aberta na coluna: `null` é a Geral, a da bancada; um id é a
   /// conversa daquele participante, e o composer manda para ele.
   String? _room;
@@ -67,6 +70,11 @@ class ChatComposerCubit extends Cubit<ChatComposerState> {
     if (_room != null && !_participants.any((p) => p.id == _room)) {
       _room = null;
     }
+    final agents = _cycleable;
+    if (_all && _room == null && agents.isNotEmpty) {
+      emit(ComposerToAll(agents, quote: _quote));
+      return;
+    }
     emit(switch (_target) {
       null => ComposerNobody(room: _room),
       final agent when agent.isAgent => ComposerToAgent(
@@ -81,6 +89,13 @@ class ChatComposerCubit extends Cubit<ChatComposerState> {
   /// Clicar num participante o põe em foco: é para ele que o composer manda.
   void focusOn(String id) {
     _focus = id;
+    _all = false;
+    _derive();
+  }
+
+  /// "todos" no Para da Geral: manda a cada agente vivo de uma vez.
+  void focusAll() {
+    _all = true;
     _derive();
   }
 
@@ -135,13 +150,16 @@ class ChatComposerCubit extends Cubit<ChatComposerState> {
   /// Manda a mensagem. Texto vazio não vai; a citação sai junto e se esvazia.
   void send(String text) {
     final typed = text.trim();
-    final target = state.target;
-    if (typed.isEmpty || target == null) return;
+    final to = switch (state) {
+      ComposerToAll(:final agents) => [for (final a in agents) a.id],
+      final s => [?s.target?.id],
+    };
+    if (typed.isEmpty || to.isEmpty) return;
     unawaited(
       _actions
           .send(
             workbenchId,
-            to: [target.id],
+            to: to,
             text: typed,
             quoteKey: _quote?.messageKey,
             // Da conversa de um agente sai privado; da Geral, para todos.

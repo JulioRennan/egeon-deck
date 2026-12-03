@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../../../../commons/widgets/bench_conversation_scope.dart';
 import '../../../../commons/utils/bench_identity.dart';
 import '../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../commons/widgets/eg/motion.dart';
@@ -66,12 +67,21 @@ class _ChatBenchRowState extends State<ChatBenchRow> {
     final bench = widget.bench;
     final color = BenchIdentity.of(bench.color).color(c);
     final current = bench.selected;
+    // No chat a bancada na tela é a conversa geral: o clique a abre, e a linha
+    // fica marcada enquanto ela está aberta.
+    final scope = current ? BenchConversationScope.maybeOf(context) : null;
+    final onClick = scope?.openBench ?? widget.onPressed;
+    final marked = scope?.benchOpen ?? false;
     final canOpen = current || bench.live;
     final open = widget.conversations != null && !_folded;
     final drag = widget.drag;
     final row = DecoratedBox(
       decoration: BoxDecoration(
-        color: current ? color.withValues(alpha: 0.07) : null,
+        color: marked
+            ? color.withValues(alpha: 0.16)
+            : current
+            ? color.withValues(alpha: 0.07)
+            : null,
         borderRadius: BorderRadius.circular(10),
       ),
       child: Padding(
@@ -100,7 +110,7 @@ class _ChatBenchRowState extends State<ChatBenchRow> {
                 child: MouseRegion(
                   cursor: SystemMouseCursors.click,
                   child: PressDrag(
-                    onClick: widget.onPressed,
+                    onClick: onClick,
                     onBegin: drag == null
                         ? null
                         : (p) => drag.onBegin(drag.item, p),
@@ -131,7 +141,7 @@ class _ChatBenchRowState extends State<ChatBenchRow> {
           if (open)
             Container(
               key: ValueKey('bench-conversations-${bench.id}'),
-              margin: const EdgeInsets.fromLTRB(39, 2, 0, 6),
+              margin: const EdgeInsets.fromLTRB(39, 4, 0, 10),
               padding: const EdgeInsets.only(left: EgeonSpace.s2),
               decoration: BoxDecoration(
                 border: Border(
@@ -151,7 +161,7 @@ class _ChatBenchRowState extends State<ChatBenchRow> {
   Widget _body(EgeonColors c, Color color, bool current) {
     final bench = widget.bench;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(EgeonSpace.s1, 6, EgeonSpace.s2, 6),
+      padding: const EdgeInsets.fromLTRB(EgeonSpace.s2, 10, EgeonSpace.s3, 10),
       child: Row(
         children: [
           Container(
@@ -160,7 +170,8 @@ class _ChatBenchRowState extends State<ChatBenchRow> {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: color.withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(EgeonRadius.md),
+              // Redonda como os avatares das conversas: a bancada é a geral.
+              shape: BoxShape.circle,
               border: current
                   ? Border.all(color: color.withValues(alpha: 0.4))
                   : null,
@@ -199,7 +210,7 @@ class _ChatBenchRowState extends State<ChatBenchRow> {
                     BenchCostLabel(workbenchId: bench.id),
                   ],
                 ),
-                const SizedBox(height: 1),
+                const SizedBox(height: 3),
                 Row(
                   children: [
                     Flexible(

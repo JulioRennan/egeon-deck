@@ -1409,16 +1409,17 @@ void main() {
       expect(find.byKey(const ValueKey('bench-deck')), findsOneWidget);
     });
 
-    testWidgets('a bancada na tela abre com a Geral e um privado por agente', (
+    testWidgets('a bancada na tela é a Geral e abre um privado por agente', (
       tester,
     ) async {
       await chatShell(tester);
       expect(openRows(), findsOneWidget);
-      for (final key in [
-        'room-geral',
-        'participant-front',
-        'participant-back',
-      ]) {
+      expect(
+        find.byKey(const ValueKey('room-geral')),
+        findsNothing,
+        reason: 'a própria bancada é a conversa geral',
+      );
+      for (final key in ['participant-front', 'participant-back']) {
         expect(
           find.descendant(of: openRows(), matching: find.byKey(ValueKey(key))),
           findsOneWidget,
@@ -1452,7 +1453,8 @@ void main() {
       expect(s.chatRepository.sent.single.to, ['back']);
       expect(s.chatRepository.privateSends, ['oi, back']);
 
-      await tester.tap(find.byKey(const ValueKey('room-geral')));
+      // A linha da bancada volta à conversa geral.
+      await tester.tap(find.byKey(const ValueKey('bench-initials-deck')));
       await tester.pump();
       await tester.enterText(find.byType(EditableText), 'pra todos');
       await tester.pump();
@@ -1517,6 +1519,14 @@ void main() {
         final chip = tester.getRect(find.byType(UsageChip));
         final column = tester.getRect(find.byType(ChatRooms));
         expect(chip.overlaps(column), isFalse);
+        // No chat o consumo mora na faixa de cima, fora da conversa.
+        expect(
+          find.descendant(
+            of: find.byType(TopBar),
+            matching: find.byType(UsageChip),
+          ),
+          findsOneWidget,
+        );
       },
     );
 

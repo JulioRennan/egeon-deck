@@ -32,3 +32,11 @@ final class ComposerToShell extends ChatComposerState {
   const ComposerToShell(ChatParticipantInfo shell, {super.quote, super.room})
     : super(target: shell);
 }
+
+/// Para todos os agentes vivos da Geral: cada um responde com o próprio
+/// modelo.
+final class ComposerToAll extends ChatComposerState {
+  const ComposerToAll(this.agents, {super.quote});
+
+  final List<ChatParticipantInfo> agents;
+}

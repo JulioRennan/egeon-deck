@@ -26,6 +26,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'fake_chat_repository.dart';
 import 'fake_menu.dart';
 import 'fake_usage_repository.dart';
+import 'in_memory_queue_repository.dart';
 
 /// Registra o domínio do app (usecases, cubits, registros da casca) sobre os
 /// repositórios falsos dados, e zera o registro no fim do teste. Os de
@@ -81,7 +82,10 @@ void injectFakes({
   // Nenhum teste abre janela do sistema (ver teste-sem-janela).
   put<AppWindows>(windows ?? FakeAppWindows());
   if (agent != null) Injector.factoryParam<AgentRepository, String>(agent);
-  if (queue != null) Injector.factoryParam<QueueRepository, String>(queue);
+  // O chat segue a fila da bancada: sem falso dado, uma fila em memória vazia.
+  Injector.factoryParam<QueueRepository, String>(
+    queue ?? (_) => InMemoryQueueRepository(),
+  );
   if (web != null) Injector.factoryParam<WebRepository, String>(web);
   addTearDown(Injector.reset);
 }

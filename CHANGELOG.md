@@ -19,7 +19,11 @@ citados entre parênteses.
 - No modo chat, a borda na cor da bancada contorna só a conversa, não a lista de conversas (decisão 63).
 - No canvas, a faixa de cima fica separada do conteúdo: o canvas vai de borda a borda, e o trilho e a gaveta de bancadas flutuam dentro dele, alinhados com a barra de ações (decisão 64).
 - O canvas não tem mais o composer flutuante: para falar com o time, use o chat ou o terminal do agente (decisão 64).
-- No chat, a barra lateral é uma coluna de bancadas com as abas Todas e Ativas, e a bancada na tela mostra embaixo a Geral e as conversas privadas com cada agente; o trilho e a gaveta saem do modo chat (decisão 65).
+- No chat, a barra lateral é uma coluna de bancadas com as abas Todas e Ativas, a própria bancada é a conversa geral (clicar nela abre a Geral) e embaixo dela vêm as conversas privadas com cada agente; o trilho e a gaveta saem do modo chat (decisão 65).
+- A fila de prompts da bancada volta ao chat: uma faixa acima do composer mostra quantos itens esperam e o próximo, e o botão Fila abre ao lado da conversa o que roda agora, os próximos e os feitos, com subir, tirar, enviar agora, mandar de novo e Pausar/Retomar (decisão 66).
+- O composer do chat ganha o seletor Agora | Fila: em Fila o enviar põe o texto na fila (e cria uma, ligada ao agente, se a bancada não tem); editar um item da fila carrega o texto no composer, e ↵ salva (decisão 66).
+- No composer do chat, o agente que recebe mostra as pastilhas de modelo, esforço e contexto, com os mesmos menus do card; a Geral pode mandar para "todos", e no privado o destino é fixo, sem @ (decisão 66).
+- A conversa do chat tem cabeçalho: na Geral, quem está nela; no privado, o agente com endereço e estado, o papel e regras e abrir no canvas; o consumo da bancada sobe para a faixa de cima no modo chat (decisão 66).
 - O chat tem cara de mensageiro: a resposta de cada agente é um balão com avatar, nome e o bico curvo, e a sua mensagem é o balão azul do Telegram (decisão 62).
 - No chat, o trabalho de um agente para outro vira uma linha recolhida, com o spinner e o que ele faz agora enquanto trabalha; a mensagem entre agentes abre ao clicar (decisão 61).
 

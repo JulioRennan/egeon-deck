@@ -56,4 +56,7 @@ class ChatActions {
     quoteKey: quoteKey,
     private: private,
   );
+
+  Future<String> newQueue(String workbenchId, {String? agent}) =>
+      _repository.newQueue(workbenchId, agent: agent);
 }

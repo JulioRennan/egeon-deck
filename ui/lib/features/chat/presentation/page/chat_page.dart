@@ -11,6 +11,13 @@ import '../../domain/entities/chat_room.dart';
 import '../../di/chat_injection.dart';
 import '../cubit/chat_composer_cubit.dart';
 import '../cubit/chat_conversation_cubit.dart';
+import '../cubit/chat_queue_cubit.dart';
+import '../cubit/chat_send_mode_cubit.dart';
+import '../../../node/queue/domain/entities/queue_panel.dart';
+import '../widgets/chat_header.dart';
+import '../widgets/chat_queue_panel.dart';
+import '../widgets/queue_edit_bar.dart';
+import '../widgets/queue_strip.dart';
 import '../widgets/chat_block_view.dart';
 import '../widgets/chat_composer.dart';
 import '../widgets/chat_thread_view.dart';
@@ -18,6 +25,7 @@ import '../widgets/chat_wallpaper.dart';
 import '../widgets/chat_rooms.dart';
 import '../widgets/permission_trays.dart';
 import '../widgets/size_reporter.dart';
+import '../../../../commons/widgets/bench_conversation_scope.dart';
 import '../../../../commons/widgets/bench_glow.dart';
 import '../../../../commons/widgets/shell_layers.dart';
 import '../../../../theme/egeon_colors.dart';
@@ -32,8 +40,17 @@ class ChatPage extends StatelessWidget {
     this.traitsFor,
     this.colorName,
     this.column,
+    this.onEditAgent,
+    this.onShowCanvas,
     super.key,
   });
+
+  /// O papel e as regras do agente da conversa privada: o formulário do card,
+  /// que é de outra feature; quem o abre é a home.
+  final ValueChanged<String>? onEditAgent;
+
+  /// Troca para o canvas da bancada.
+  final VoidCallback? onShowCanvas;
 
   /// A largura da coluna das bancadas: a conversa começa depois dela.
   static const columnWidth = 324.0;
@@ -65,17 +82,33 @@ class ChatPage extends StatelessWidget {
       BlocProvider(
         create: (context) => inject<ChatComposerCubit>(_feed(context)),
       ),
+      BlocProvider(create: (context) => inject<ChatQueueCubit>(_feed(context))),
+      BlocProvider(create: (_) => inject<ChatSendModeCubit>()),
     ],
-    child: _Chat(traitsFor: traitsFor, colorName: colorName, column: column),
+    child: _Chat(
+      traitsFor: traitsFor,
+      colorName: colorName,
+      column: column,
+      onEditAgent: onEditAgent,
+      onShowCanvas: onShowCanvas,
+    ),
   );
 }
 
 class _Chat extends StatefulWidget {
-  const _Chat({this.traitsFor, this.colorName, this.column});
+  const _Chat({
+    this.traitsFor,
+    this.colorName,
+    this.column,
+    this.onEditAgent,
+    this.onShowCanvas,
+  });
 
   final Widget Function(String nodeId)? traitsFor;
   final String? colorName;
   final Widget Function(Widget conversations)? column;
+  final ValueChanged<String>? onEditAgent;
+  final VoidCallback? onShowCanvas;
 
   @override
   State<_Chat> createState() => _ChatState();
@@ -89,6 +122,9 @@ class _ChatState extends State<_Chat> {
   final _composerHeight = ValueNotifier<double>(0);
   final _composer = FocusNode(debugLabel: 'composer');
   StreamSubscription<void>? _sent;
+
+  /// O painel da fila ao lado da conversa.
+  var _queueOpen = false;
 
   /// A conversa aberta, filtrada da thread uma vez por mudança: refiltrar a
   /// cada quadro daria à lista uma lista nova e ela tentaria segurar a leitura.
@@ -128,6 +164,52 @@ class _ChatState extends State<_Chat> {
     _thread.currentState?.jumpToEnd();
   }
 
+  /// O enviar decide pelo modo: salva o item em edição, põe na fila (para o
+  /// agente em foco, se a fila ainda não existe) ou manda agora.
+  void _send(String text) {
+    final composer = context.read<ChatComposerCubit>();
+    final queue = context.read<ChatQueueCubit>();
+    final mode = context.read<ChatSendModeCubit>();
+    switch (mode.state) {
+      case SendEditing(:final item?):
+        queue.save(item, text);
+        mode.finish();
+      case SendEditing():
+        unawaited(queue.resend(text));
+        mode.finish();
+        setState(() => _queueOpen = true);
+      case SendToQueue():
+        final target = composer.state.target;
+        unawaited(
+          queue.add(text, agent: target?.isAgent == true ? target!.id : null),
+        );
+      case SendNow():
+        composer.send(text);
+    }
+  }
+
+  QueueGestures _gestures(ChatQueueCubit queue, ChatSendModeCubit mode) =>
+      QueueGestures(
+        onEdit: (item, number) {
+          mode.edit(item.id, number, item.text);
+          _composer.requestFocus();
+        },
+        onRaise: queue.raise,
+        onSendNow: queue.sendNow,
+        onRemove: queue.remove,
+        onPause: (paused) => queue.setPaused(paused: paused),
+      );
+
+  /// Na coluna, a linha da bancada é a conversa geral: abre e marca por aqui.
+  Widget? _benchScope(ChatComposerCubit composer, Widget? column) =>
+      column == null
+      ? null
+      : BenchConversationScope(
+          benchOpen: composer.state.room == null,
+          openBench: () => _open(composer, null),
+          child: column,
+        );
+
   @override
   void dispose() {
     unawaited(_sent?.cancel());
@@ -141,7 +223,17 @@ class _ChatState extends State<_Chat> {
   Widget build(BuildContext context) {
     final cubit = context.read<ChatConversationCubit>();
     final composer = context.watch<ChatComposerCubit>();
+    final queueCubit = context.read<ChatQueueCubit>();
+    final queue = context.watch<ChatQueueCubit>().state;
+    final modeCubit = context.read<ChatSendModeCubit>();
+    final mode = context.watch<ChatSendModeCubit>().state;
+    final editing = switch (mode) {
+      SendEditing(:final item) => item,
+      _ => null,
+    };
+    final gestures = _gestures(queueCubit, modeCubit);
     final target = composer.state.target;
+    final room = composer.state.room;
     return BlocBuilder<ChatConversationCubit, ChatConversationState>(
       builder: (context, state) {
         final conversation = ValueListenableBuilder<double>(
@@ -152,7 +244,7 @@ class _ChatState extends State<_Chat> {
             final inset = composerHeight == 0
                 ? 0.0
                 : composerHeight + ShellLayers.bottomMargin + ShellLayers.gap;
-            return Stack(
+            final stack = Stack(
               children: [
                 // O papel de parede atrás da thread, como num mensageiro.
                 const Positioned.fill(child: ChatWallpaper()),
@@ -198,25 +290,118 @@ class _ChatState extends State<_Chat> {
                   child: ShellLayers(
                     composer: SizeReporter(
                       onHeight: (h) => _composerHeight.value = h,
-                      child: ChatComposer(
-                        focusNode: _composer,
-                        margin: EdgeInsets.zero,
-                        participants: state.participants,
-                        onPickTarget: (id) => _pick(composer, id),
-                        // Dois agentes pedindo ao mesmo tempo: uma faixa por
-                        // pedido, na ordem do core, dentro do composer.
-                        above: permissionTrays(state, cubit),
-                        target: target,
-                        quote: composer.state.quote,
-                        onClearQuote: composer.clearQuote,
-                        onNextTarget: composer.focusNext,
-                        onComplete: composer.complete,
-                        onSend: composer.send,
-                        traits: target?.isAgent == true
-                            ? widget.traitsFor?.call(target!.id)
-                            : null,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          QueueStrip(
+                            state: queue,
+                            gestures: gestures,
+                            editing: editing,
+                          ),
+                          ChatComposer(
+                            focusNode: _composer,
+                            margin: EdgeInsets.zero,
+                            participants: state.participants,
+                            onPickTarget: (id) => _pick(composer, id),
+                            onPickAll: composer.focusAll,
+                            toAll: composer.state is ComposerToAll,
+                            fixedTarget: room != null,
+                            // Dois agentes pedindo ao mesmo tempo: uma faixa
+                            // por pedido, na ordem do core, dentro do composer.
+                            above: [
+                              ...permissionTrays(state, cubit),
+                              if (mode case SendEditing(:final number))
+                                QueueEditBar(
+                                  number: number,
+                                  destinationId: queue.queue.destination,
+                                  destination: queue.destination,
+                                  onCancel: modeCubit.cancel,
+                                ),
+                            ],
+                            target: target,
+                            quote: composer.state.quote,
+                            onClearQuote: composer.clearQuote,
+                            onNextTarget: composer.focusNext,
+                            onComplete: composer.complete,
+                            onSend: _send,
+                            mode: mode,
+                            onQueueMode: (queued) =>
+                                queued ? modeCubit.queue() : modeCubit.now(),
+                            onCancelEdit: modeCubit.cancel,
+                            drafts: modeCubit.drafts,
+                            traits:
+                                target?.isAgent == true &&
+                                    composer.state is! ComposerToAll
+                                ? widget.traitsFor?.call(target!.id)
+                                : null,
+                          ),
+                        ],
                       ),
                     ),
+                  ),
+                ),
+              ],
+            );
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ChatHeader(
+                  participants: state.participants,
+                  room: room == null
+                      ? null
+                      : state.participants
+                            .where((p) => p.id == room)
+                            .firstOrNull,
+                  queueCount: queue.next.length,
+                  queueOpen: _queueOpen,
+                  onToggleQueue: () => setState(() => _queueOpen = !_queueOpen),
+                  onEditAgent: widget.onEditAgent,
+                  onShowCanvas: widget.onShowCanvas,
+                ),
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (context, box) {
+                      final panel = _queueOpen
+                          ? ChatQueuePanel(
+                              state: queue,
+                              gestures: gestures,
+                              editing: editing,
+                              onClose: () => setState(() => _queueOpen = false),
+                              onView: (id) => _open(composer, id),
+                              onResend: (text) =>
+                                  unawaited(queueCubit.resend(text)),
+                              onEditResend: (text) {
+                                modeCubit.editResend(text);
+                                _composer.requestFocus();
+                              },
+                            )
+                          : null;
+                      // Em janela estreita o painel cobre a conversa em vez
+                      // de espremê-la abaixo do que o composer precisa.
+                      final beside =
+                          box.maxWidth >=
+                          ChatQueuePanel.width + QueuePanel.minThread;
+                      return beside
+                          ? Row(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Expanded(child: stack),
+                                ?panel,
+                              ],
+                            )
+                          : Stack(
+                              children: [
+                                Positioned.fill(child: stack),
+                                if (panel != null)
+                                  Positioned(
+                                    top: 0,
+                                    right: 0,
+                                    bottom: 0,
+                                    child: panel,
+                                  ),
+                              ],
+                            );
+                    },
                   ),
                 ),
               ],
@@ -228,6 +413,7 @@ class _ChatState extends State<_Chat> {
           blocks: state.blocks,
           room: composer.state.room,
           onOpen: (room) => _open(composer, room),
+          showBench: widget.column == null,
         );
         const corner = BorderRadius.only(
           topLeft: Radius.circular(EgeonRadius.lg),
@@ -246,7 +432,7 @@ class _ChatState extends State<_Chat> {
                   key: const ValueKey('chat-column'),
                   width: ChatPage.columnWidth,
                   child:
-                      widget.column?.call(rooms) ??
+                      _benchScope(composer, widget.column?.call(rooms)) ??
                       SingleChildScrollView(
                         padding: const EdgeInsets.all(EgeonSpace.s3),
                         child: rooms,
