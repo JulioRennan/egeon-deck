@@ -1525,7 +1525,7 @@ fn passos_seguidos_viram_uma_capa() {
 }
 
 #[test]
-fn turno_ao_vivo_ganha_linha_de_status_e_nao_tem_hora() {
+fn turno_ao_vivo_nao_tem_hora_nem_linha_de_status() {
     let front = agent("front", Activity::Working);
     let messages = vec![ChatMessage::reply(&front, block_turn())];
     let live = BTreeMap::from([(
@@ -1537,20 +1537,15 @@ fn turno_ao_vivo_ganha_linha_de_status_e_nao_tem_hora() {
     )]);
     let rows = build_blocks(&messages, &live, &[], &BTreeSet::new(), &BTreeMap::new());
     let last = rows.last().expect("linha");
-    assert_eq!(last.id, "s|u1");
-    assert!(matches!(
-        &last.kind,
-        BlockKind::Status {
-            live: ChatLive::Thinking,
-            ..
-        }
-    ));
+    assert_eq!(
+        last.id, "b|u1|5",
+        "sem linha de status: o que ele faz é o digitando"
+    );
     assert!(
         matches!(&rows[0].kind, BlockKind::Header { at: None, .. }),
         "ao vivo é 'agora'"
     );
     assert!(last.last);
-    assert!(!rows[rows.len() - 2].last);
 
     // Outro turno ao vivo do mesmo agente não pinga aqui.
     let other = BTreeMap::from([(
@@ -2491,11 +2486,10 @@ fn bolha_ao_vivo_ate_o_historico_gravar() {
     let mut view = ChatView::new("w");
     view.rebuild(&view_input(&participants, &[], &live))
         .expect("monta ao vivo");
-    let last = view.blocks().last().expect("linha");
-    assert_eq!(last.id, "s|u1");
-    assert!(
-        matches!(&last.kind, BlockKind::Status { live: ChatLive::Step { step }, .. } if step.text == "Roda")
-    );
+    // Ao vivo, o comando em curso não entra no balão nem ganha linha de status:
+    // ele é o "digitando" da UI; o balão tem só o que já foi dito (decisão 70).
+    let ids: Vec<&str> = view.blocks().iter().map(|b| b.id.as_str()).collect();
+    assert_eq!(ids, ["p|u1", "h|u1", "b|u1|0"]);
     assert!(
         !view.blocks().iter().any(|b| b.id.starts_with("t|")),
         "com turno ao vivo não há 'digitando'"
@@ -2507,17 +2501,11 @@ fn bolha_ao_vivo_ate_o_historico_gravar() {
         .expect("troca");
     assert!(!view.blocks().iter().any(|b| b.id == "s|u1"));
 
-    // Pedido de permissão: laranja, sem spinner.
+    // Pedido de permissão: também sem linha de status no balão.
     let asking = vec![agent("a", Activity::Asking)];
     let mut again = ChatView::new("w");
     again.rebuild(&view_input(&asking, &[], &live));
-    assert!(matches!(
-        &again.blocks().last().expect("linha").kind,
-        BlockKind::Status {
-            live: ChatLive::Asking,
-            ..
-        }
-    ));
+    assert!(!again.blocks().iter().any(|b| b.id == "s|u1"));
 
     // Trabalhando e ainda sem nada gravado: bolha só de status.
     let mut quiet = ChatView::new("w");
@@ -2836,9 +2824,6 @@ fn o_json_de_um_bloco_e_o_contrato() {
     let prose =
         serde_json::to_value(rows.iter().find(|b| b.id == "b|u1|0").expect("prosa")).expect("json");
     assert_eq!(prose["blocks"][0]["kind"], "paragraph");
-    let status =
-        serde_json::to_value(rows.iter().find(|b| b.id == "s|u1").expect("status")).expect("json");
-    assert_eq!(status["live"], json!({"state": "thinking"}));
     // Todo bloco volta do JSON igual.
     for block in &rows {
         let back: ChatBlock =

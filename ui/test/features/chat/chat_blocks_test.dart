@@ -30,7 +30,6 @@ void main() {
       'GroupBlock',
       'DiffBlock',
       'ExchangeBlock',
-      'StatusBlock',
       'TypingBlock',
     });
   });
@@ -111,7 +110,7 @@ void main() {
     expect(step.step.isError, isFalse);
   });
 
-  test('a capa (resumo e lastStep), o diff e o status ao vivo', () {
+  test('a capa (resumo e lastStep), o diff, e nada de status no balão', () {
     final group = blocks.whereType<GroupBlock>().firstWhere(
       (g) => g.id == 'g|u1|0',
     );
@@ -122,9 +121,9 @@ void main() {
     final diff = blocks.whereType<DiffBlock>().first;
     expect(diff.file, 'a.swift');
     expect(diff.lines, ['@@ -1 +1 @@', '-a', '+b']);
-    final status = blocks.whereType<StatusBlock>().first;
-    expect(status.live, isA<LiveThinking>());
-    expect(status.live.label, 'pensando…');
+    // Ao vivo, o que o agente faz é o "digitando" do fim da conversa, não
+    // uma linha no balão (decisão 70).
+    expect(blocks.whereType<StatusBlock>(), isEmpty);
   });
 
   test('a bolha é o conjunto de linhas com a mesma messageKey', () {

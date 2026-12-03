@@ -211,25 +211,7 @@
           },
           "id": "b|u1|5",
           "kind": "prose",
-          "last": false,
-          "messageKey": "r|u1"
-        },
-        {
-          "bubble": 1,
-          "depth": 0,
-          "first": false,
-          "from": {
-            "address": "deck/front",
-            "id": "front",
-            "isAgent": true,
-            "role": null
-          },
-          "id": "s|u1",
-          "kind": "status",
           "last": true,
-          "live": {
-            "state": "thinking"
-          },
           "messageKey": "r|u1"
         },
         {
@@ -654,25 +636,7 @@
               },
               "id": "b|u1|5",
               "kind": "prose",
-              "last": false,
-              "messageKey": "r|u1"
-            },
-            {
-              "bubble": 1,
-              "depth": 0,
-              "first": false,
-              "from": {
-                "address": "deck/front",
-                "id": "front",
-                "isAgent": true,
-                "role": null
-              },
-              "id": "s|u1",
-              "kind": "status",
               "last": true,
-              "live": {
-                "state": "thinking"
-              },
               "messageKey": "r|u1"
             },
             {
@@ -1100,25 +1064,7 @@
           },
           "id": "b|u1|5",
           "kind": "prose",
-          "last": false,
-          "messageKey": "r|u1"
-        },
-        {
-          "bubble": 1,
-          "depth": 0,
-          "first": false,
-          "from": {
-            "address": "deck/front",
-            "id": "front",
-            "isAgent": true,
-            "role": null
-          },
-          "id": "s|u1",
-          "kind": "status",
           "last": true,
-          "live": {
-            "state": "thinking"
-          },
           "messageKey": "r|u1"
         },
         {
@@ -1540,25 +1486,7 @@
           },
           "id": "b|u1|5",
           "kind": "prose",
-          "last": false,
-          "messageKey": "r|u1"
-        },
-        {
-          "bubble": 1,
-          "depth": 0,
-          "first": false,
-          "from": {
-            "address": "deck/front",
-            "id": "front",
-            "isAgent": true,
-            "role": null
-          },
-          "id": "s|u1",
-          "kind": "status",
           "last": true,
-          "live": {
-            "state": "thinking"
-          },
           "messageKey": "r|u1"
         },
         {
@@ -1959,25 +1887,7 @@
           },
           "id": "b|u1|5",
           "kind": "prose",
-          "last": false,
-          "messageKey": "r|u1"
-        },
-        {
-          "bubble": 1,
-          "depth": 0,
-          "first": false,
-          "from": {
-            "address": "deck/front",
-            "id": "front",
-            "isAgent": true,
-            "role": null
-          },
-          "id": "s|u1",
-          "kind": "status",
           "last": true,
-          "live": {
-            "state": "thinking"
-          },
           "messageKey": "r|u1"
         },
         {
@@ -2399,25 +2309,7 @@
           },
           "id": "b|u1|5",
           "kind": "prose",
-          "last": false,
-          "messageKey": "r|u1"
-        },
-        {
-          "bubble": 1,
-          "depth": 0,
-          "first": false,
-          "from": {
-            "address": "deck/front",
-            "id": "front",
-            "isAgent": true,
-            "role": null
-          },
-          "id": "s|u1",
-          "kind": "status",
           "last": true,
-          "live": {
-            "state": "thinking"
-          },
           "messageKey": "r|u1"
         },
         {
@@ -2976,25 +2868,7 @@
           },
           "id": "b|u1|5",
           "kind": "prose",
-          "last": false,
-          "messageKey": "r|u1"
-        },
-        {
-          "bubble": 1,
-          "depth": 0,
-          "first": false,
-          "from": {
-            "address": "deck/front",
-            "id": "front",
-            "isAgent": true,
-            "role": null
-          },
-          "id": "s|u1",
-          "kind": "status",
           "last": true,
-          "live": {
-            "state": "thinking"
-          },
           "messageKey": "r|u1"
         },
         {
@@ -3448,25 +3322,7 @@
           },
           "id": "b|u1|5",
           "kind": "prose",
-          "last": false,
-          "messageKey": "r|u1"
-        },
-        {
-          "bubble": 1,
-          "depth": 0,
-          "first": false,
-          "from": {
-            "address": "deck/front",
-            "id": "front",
-            "isAgent": true,
-            "role": null
-          },
-          "id": "s|u1",
-          "kind": "status",
           "last": true,
-          "live": {
-            "state": "thinking"
-          },
           "messageKey": "r|u1"
         },
         {
@@ -3749,7 +3605,7 @@
               ]
             ]
           },
-          "index": 21,
+          "index": 20,
           "op": "insert"
         },
         {
@@ -4037,25 +3893,7 @@
           },
           "id": "b|u1|5",
           "kind": "prose",
-          "last": false,
-          "messageKey": "r|u1"
-        },
-        {
-          "bubble": 1,
-          "depth": 0,
-          "first": false,
-          "from": {
-            "address": "deck/front",
-            "id": "front",
-            "isAgent": true,
-            "role": null
-          },
-          "id": "s|u1",
-          "kind": "status",
           "last": true,
-          "live": {
-            "state": "thinking"
-          },
           "messageKey": "r|u1"
         },
         {
@@ -4477,25 +4315,7 @@
           },
           "id": "b|u1|5",
           "kind": "prose",
-          "last": false,
-          "messageKey": "r|u1"
-        },
-        {
-          "bubble": 1,
-          "depth": 0,
-          "first": false,
-          "from": {
-            "address": "deck/front",
-            "id": "front",
-            "isAgent": true,
-            "role": null
-          },
-          "id": "s|u1",
-          "kind": "status",
           "last": true,
-          "live": {
-            "state": "thinking"
-          },
           "messageKey": "r|u1"
         },
         {
@@ -4919,25 +4739,7 @@
               },
               "id": "b|u1|5",
               "kind": "prose",
-              "last": false,
-              "messageKey": "r|u1"
-            },
-            {
-              "bubble": 1,
-              "depth": 0,
-              "first": false,
-              "from": {
-                "address": "deck/front",
-                "id": "front",
-                "isAgent": true,
-                "role": null
-              },
-              "id": "s|u1",
-              "kind": "status",
               "last": true,
-              "live": {
-                "state": "thinking"
-              },
               "messageKey": "r|u1"
             },
             {
@@ -5366,25 +5168,7 @@
           },
           "id": "b|u1|5",
           "kind": "prose",
-          "last": false,
-          "messageKey": "r|u1"
-        },
-        {
-          "bubble": 1,
-          "depth": 0,
-          "first": false,
-          "from": {
-            "address": "deck/front",
-            "id": "front",
-            "isAgent": true,
-            "role": null
-          },
-          "id": "s|u1",
-          "kind": "status",
           "last": true,
-          "live": {
-            "state": "thinking"
-          },
           "messageKey": "r|u1"
         },
         {
@@ -5632,10 +5416,6 @@
         },
         {
           "id": "b|u1|5",
-          "op": "remove"
-        },
-        {
-          "id": "s|u1",
           "op": "remove"
         },
         {

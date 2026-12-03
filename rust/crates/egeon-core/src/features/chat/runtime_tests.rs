@@ -331,8 +331,8 @@ fn o_tique_so_le_a_cauda_enquanto_um_agente_trabalha_e_no_modo_chat() {
         .filter_map(|b| b["id"].as_str())
         .collect();
     assert!(
-        ids.contains(&"s|u1"),
-        "a bolha ao vivo ganha a linha de status: {ids:?}"
+        ids.contains(&"b|u1|0") && !ids.contains(&"s|u1"),
+        "a fala ao vivo chega, sem linha de status: {ids:?}"
     );
     assert!(after.publish.iter().all(|(t, _)| t == "chat/w1"));
 

@@ -651,23 +651,18 @@ fn reply_rows(
             }
         }
     }
-    rows.flush_run(input);
-    let bubble = rows.bubble;
-    let mut collected = rows.rows;
-    if let Some(status) = status {
-        let mut block = ChatBlock::new(
-            format!("s|{}", turn.id),
-            key,
-            BlockKind::Status {
-                from: agent,
-                live: status,
-            },
-            0,
-        );
-        block.bubble = bubble;
-        collected.push(block);
+    // Ao vivo, o que ele está fazendo é o "digitando" do fim da conversa: o
+    // trabalho depois da última fala só entra no balão junto com a fala
+    // seguinte, e um turno sem fala ainda não tem balão (decisão 70).
+    if status.is_some() {
+        if !rows.spoke && rows.bubble == 0 {
+            return;
+        }
+        out.extend(rows.rows);
+        return;
     }
-    out.extend(collected);
+    rows.flush_run(input);
+    out.extend(rows.rows);
 }
 
 /// O que um trecho de passos fez, por tipo, na ordem em que cada tipo apareceu:
