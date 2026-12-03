@@ -93,7 +93,9 @@ está em uso: não tocar no bundle nem nos arquivos dele.
 
 Reinstalar o app novo (`ui/scripts/install.sh`, que fecha e reabre o
 `/Applications/EgeonDeck Next.app`) **só quando o Julio pedir**: ele trabalha
-dentro desse app, e terminar uma mudança não é motivo para reinstalar.
+dentro desse app, e terminar uma mudança não é motivo para reinstalar. O dev
+(`ui/scripts/dev.sh`), ao contrário, se reconstrói e reabre ao fim de toda
+mudança, para ele testar.
 
 ## Regras gerais
 
