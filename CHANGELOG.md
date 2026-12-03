@@ -15,6 +15,7 @@ citados entre parênteses.
 
 ### Alterado
 
+- No chat, o agente ocupado (trabalhando, preparando, em segundo plano) aparece numa linha compacta — avatar pequeno, sinal, "claude está trabalhando · o que faz agora" — em vez do balão grande.
 - No modo chat, o consumo fica encostado à direita da faixa de cima, sem a caixa de vidro, só com as divisórias entre os valores; e as bancadas da coluna viram cards normais, sem a seta de recolher.
 - A aba Ativas da barra lateral virou Recentes: mostra as bancadas usadas nos últimos 7 dias, mesmo fechadas, da mais recente para a mais antiga, em vez de só as de pé (decisão 69).
 - O que você digita no terminal de um agente aparece na Geral do chat, e as conversas privadas por agente saíram da coluna por enquanto: o que estava nelas aparece na Geral (decisão 68).

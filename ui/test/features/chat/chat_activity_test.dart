@@ -77,7 +77,11 @@ void main() {
     expect(working, findsOneWidget);
     expect(waiting, findsOneWidget);
     expect(find.byType(ChatActivityBubble), findsNWidgets(2));
-    expect(tester.widget<Text>(working).data, 'trabalhando…');
+    expect(
+      tester.widget<Text>(working).textSpan!.toPlainText(),
+      'front está trabalhando',
+      reason: 'uma linha, sem balão, sem repetir o verbo',
+    );
     final last = tester.getBottomLeft(find.byKey(const ValueKey('b|u1|0')));
     expect(tester.getTopLeft(working).dy, greaterThan(last.dy));
     expect(tester.getTopLeft(waiting).dy, greaterThan(last.dy));

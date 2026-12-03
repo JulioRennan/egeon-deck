@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../../../../theme/egeon_colors.dart';
+import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
 import '../../domain/entities/chat_block.dart';
 import '../../domain/entities/chat_participant.dart';
@@ -8,80 +9,102 @@ import 'chat_palette.dart';
 import 'chat_rooms.dart';
 import 'message_frame.dart';
 
-/// O agente ocupado, no fim da conversa, onde viria a resposta: trabalhando, é
-/// um balão dele com o giro e o que faz agora, como o "digitando" de um
-/// mensageiro; em segundo plano, só a ampulheta e o texto apagado, fora do
-/// balão — ele não está respondendo, está esperando algo terminar.
+/// O agente ocupado, no fim da conversa, onde viria a resposta: uma linha só,
+/// sem balão — o avatar pequeno, o sinal do estado (o giro de quem trabalha, a
+/// ampulheta de quem espera), "claude está trabalhando" e, depois de um
+/// ponto, o que ele faz agora.
 class ChatActivityBubble extends StatelessWidget {
   const ChatActivityBubble({required this.participant, super.key});
 
   final ChatParticipantInfo participant;
 
-  bool get _waiting =>
-      participant.activity == 'background' ||
-      participant.activity == 'awaiting';
+  static const _avatar = 22.0;
+
+  static const _generic = {
+    'trabalhando…',
+    'preparando…',
+    'em segundo plano',
+    'aguardando',
+  };
+
+  /// O verbo do estado, depois do nome.
+  String get _doing => switch (participant.activity) {
+    'starting' => 'está preparando',
+    'retrying' => 'está tentando de novo',
+    'background' => 'está em segundo plano',
+    'awaiting' => 'está aguardando',
+    _ => 'está trabalhando',
+  };
 
   @override
   Widget build(BuildContext context) {
     final c = context.eg;
     final signal = activitySignal(c, participant);
     if (signal == null) return const SizedBox.shrink();
-    final (glyph, text, _, _) = signal;
-    final line = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        SizedBox(width: 12, height: 12, child: Center(child: glyph)),
-        const SizedBox(width: 8),
-        Flexible(
-          child: Text(
-            text,
-            key: ValueKey('chat-activity-${participant.activity}'),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: EgeonType.small.copyWith(
-              color: _waiting ? c.textMuted : c.textSecondary,
-              decoration: TextDecoration.none,
-            ),
-          ),
-        ),
-      ],
-    );
+    final (glyph, _, _, _) = signal;
     final who = ChatWho(
       id: participant.id,
       address: participant.address,
       isAgent: true,
     );
-    if (_waiting) {
-      return MessageFrame(
-        first: true,
-        top: MessageFrame.pieceGap,
-        child: Padding(
-          padding: const EdgeInsets.only(
-            left: MessageFrame.avatar + MessageFrame.avatarGap,
-          ),
-          child: Row(
-            children: [
-              Text(
-                '${participant.id} · ',
-                style: EgeonType.small.copyWith(
-                  color: ChatPalette.of(c, who),
-                  decoration: TextDecoration.none,
+    final color = ChatPalette.of(c, who);
+    // O texto padrão do core repete o verbo ("trabalhando…"): só o que diz
+    // algo a mais vai depois do ponto.
+    final status = participant.status.trim();
+    final extra = _generic.contains(status) ? '' : status;
+    final id = participant.id;
+    return MessageFrame(
+      first: true,
+      top: MessageFrame.pieceGap,
+      child: Row(
+        children: [
+          SizedBox(
+            width: MessageFrame.avatar,
+            child: Center(
+              child: Container(
+                width: _avatar,
+                height: _avatar,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(EgeonRadius.sm),
+                ),
+                child: Text(
+                  id.isEmpty ? '?' : id.characters.first.toUpperCase(),
+                  style: EgeonType.caption.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: color,
+                    decoration: TextDecoration.none,
+                  ),
                 ),
               ),
-              Flexible(child: line),
-            ],
+            ),
           ),
-        ),
-      );
-    }
-    return BubbleSlice(
-      first: true,
-      last: true,
-      who: participant.id,
-      color: ChatPalette.of(c, who),
-      child: MessageFrame(
-        first: true,
-        child: Align(alignment: Alignment.centerLeft, child: line),
+          const SizedBox(width: MessageFrame.avatarGap),
+          SizedBox(width: 12, height: 12, child: Center(child: glyph)),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text.rich(
+              key: ValueKey('chat-activity-${participant.activity}'),
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: id,
+                    style: TextStyle(color: color, fontWeight: FontWeight.w600),
+                  ),
+                  TextSpan(text: ' $_doing'),
+                  if (extra.isNotEmpty) TextSpan(text: ' · $extra'),
+                ],
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: EgeonType.small.copyWith(
+                color: c.textMuted,
+                decoration: TextDecoration.none,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
