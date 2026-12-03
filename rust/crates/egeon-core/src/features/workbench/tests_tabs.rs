@@ -238,8 +238,10 @@ fn ago(hours: f64) -> SystemTime {
     now() - Duration::from_secs_f64(hours * 3600.0)
 }
 
+/// Decisão 69: fechada que rodou nos últimos 7 dias continua; mais velha que
+/// isso só se estiver de pé.
 #[test]
-fn so_as_de_pe_mais_novas_primeiro_cortadas_em_24_horas() {
+fn as_dos_ultimos_7_dias_e_as_de_pe_mais_novas_primeiro_cortadas_em_24_horas() {
     let last: HashMap<usize, SystemTime> = HashMap::from([
         (0, ago(30.0)),
         (1, ago(0.1)),
@@ -247,10 +249,16 @@ fn so_as_de_pe_mais_novas_primeiro_cortadas_em_24_horas() {
         (3, ago(72.0)),
         (4, ago(0.0)),
         (5, ago(5.0)),
+        (6, ago(100.0)),
+        (8, ago(24.0 * 8.0)),
     ]);
     let list = ActiveWorkbenches::new(&[0, 1, 2, 3, 5], &last, now());
-    assert_eq!(list.recent, [1, 5, 2]);
-    assert_eq!(list.stale, [0, 3], "a 4 rodou agora, mas não está de pé");
+    assert_eq!(list.recent, [4, 1, 5, 2], "a 4 rodou agora: fechada, entra");
+    assert_eq!(
+        list.stale,
+        [0, 3, 6],
+        "a 6 está fechada há 4 dias; a 8, há 8, sai"
+    );
 }
 
 #[test]
@@ -264,9 +272,11 @@ fn nunca_rodou_vai_por_ultimo_e_o_empate_guarda_a_ordem_da_lista() {
 
 #[test]
 fn vazio() {
-    let last = HashMap::from([(0, now())]);
-    assert!(ActiveWorkbenches::new(&[], &last, now()).is_empty());
-    assert!(!ActiveWorkbenches::new(&[0], &last, now()).is_empty());
+    let old = HashMap::from([(0, ago(24.0 * 30.0))]);
+    assert!(ActiveWorkbenches::new(&[], &old, now()).is_empty());
+    assert!(!ActiveWorkbenches::new(&[0], &old, now()).is_empty());
+    let fresh = HashMap::from([(0, now())]);
+    assert!(!ActiveWorkbenches::new(&[], &fresh, now()).is_empty());
 }
 
 #[test]

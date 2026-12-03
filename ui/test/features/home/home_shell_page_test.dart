@@ -1405,7 +1405,7 @@ void main() {
         reason: 'as bancadas são linhas de chat',
       );
       expect(find.byKey(const ValueKey('bench-deck')), findsOneWidget);
-      await tester.tap(find.text('Ativas'));
+      await tester.tap(find.text('Recentes'));
       await tester.pump();
       expect(find.byKey(const ValueKey('active-deck')), findsOneWidget);
       expect(find.byKey(const ValueKey('bench-deck')), findsNothing);

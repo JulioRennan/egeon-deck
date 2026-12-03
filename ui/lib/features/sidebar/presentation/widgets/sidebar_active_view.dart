@@ -13,8 +13,9 @@ import 'sidebar_commands.dart';
 import 'sidebar_item.dart';
 import 'sidebar_menus.dart';
 
-/// A visão Ativas: as bancadas de pé, da que rodou por último para a que rodou
-/// há mais tempo, separadas pela janela de 24 horas. Cada linha diz de onde a
+/// A visão Recentes: as bancadas que rodaram nos últimos 7 dias e as de pé, da
+/// que rodou por último para a que rodou há mais tempo, separadas pela janela
+/// de 24 horas (decisão 69). Cada linha diz de onde a
 /// bancada vem (workspace › projeto).
 class SidebarActiveView extends StatelessWidget {
   const SidebarActiveView({
@@ -38,7 +39,7 @@ class SidebarActiveView extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       _section(context, 'Últimas 24 horas', tree.recent),
-      _section(context, 'Paradas há mais de 24 horas', tree.stale),
+      _section(context, 'Últimos 7 dias', tree.stale),
     ],
   );
 

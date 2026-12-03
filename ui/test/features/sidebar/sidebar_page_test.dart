@@ -128,7 +128,7 @@ void main() {
   testWidgets('o cabeçalho conta as bancadas das duas visões', (tester) async {
     await mount(tester, repository, calls);
     expect(find.text('Todas'), findsOneWidget);
-    expect(find.text('Ativas'), findsOneWidget);
+    expect(find.text('Recentes'), findsOneWidget);
     // sampleTree: 4 bancadas (3 em projeto e 1 órfã); 2 de pé.
     final header = find.byType(SidebarHeader);
     expect(
@@ -472,7 +472,7 @@ void main() {
         findsNothing,
       );
 
-      await tester.tap(find.text('Ativas'));
+      await tester.tap(find.text('Recentes'));
       await tester.pump();
 
       expect(
@@ -480,7 +480,7 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.textContaining('Paradas há mais de 24 horas', findRichText: true),
+        find.textContaining('Últimos 7 dias', findRichText: true),
         findsOneWidget,
       );
       expect(find.text('Duck'), findsNothing, reason: 'a árvore sai de cena');
@@ -495,7 +495,7 @@ void main() {
         calls,
         tree: SidebarTree(orphans: [bench('a')]),
       );
-      await tester.tap(find.text('Ativas'));
+      await tester.tap(find.text('Recentes'));
       await tester.pump();
       expect(find.textContaining('Nenhuma bancada de pé'), findsOneWidget);
     });
@@ -511,7 +511,7 @@ void main() {
         ],
       );
       await mount(tester, repository, calls, tree: tree);
-      await tester.tap(find.text('Ativas'));
+      await tester.tap(find.text('Recentes'));
       await tester.pump();
       expect(find.text('egeon'), findsOneWidget, reason: 'o projeto');
       expect(
@@ -536,7 +536,7 @@ void main() {
         calls,
         tree: SidebarTree(recent: [bench('deck')]),
       );
-      await tester.tap(find.text('Ativas'));
+      await tester.tap(find.text('Recentes'));
       await tester.pump();
       await rightClick(tester, find.text('deck'));
       expect(find.text('Renomear…'), findsOneWidget);
@@ -956,7 +956,7 @@ void main() {
   ) async {
     await mount(tester, repository, calls, tree: sampleTree(storedOpen: true));
     expectHandOnEveryClickable(tester);
-    await tester.tap(find.text('Ativas'));
+    await tester.tap(find.text('Recentes'));
     await tester.pump();
     expectHandOnEveryClickable(tester);
   });
