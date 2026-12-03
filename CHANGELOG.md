@@ -15,6 +15,7 @@ citados entre parênteses.
 
 ### Alterado
 
+- No modo chat, o card da bancada na aba Recentes mostra de onde ela vem, como no canvas: a inicial do workspace e o nome do projeto.
 - No chat, a resposta do agente chega em mensagens: cada vez que ele volta a falar depois de trabalhar, a fala vem num balão novo, em vez de crescer um balão contínuo (decisão 70).
 - No chat, o agente ocupado (trabalhando, preparando, em segundo plano) aparece numa linha compacta — avatar pequeno, sinal, "claude está trabalhando · o que faz agora" — em vez do balão grande.
 - No modo chat, o consumo fica encostado à direita da faixa de cima, sem a caixa de vidro, só com as divisórias entre os valores; e as bancadas da coluna viram cards normais, sem a seta de recolher.

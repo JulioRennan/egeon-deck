@@ -18,6 +18,7 @@ import '../../../../theme/egeon_type.dart';
 import '../../domain/entities/sidebar_bench.dart';
 import '../../domain/entities/sidebar_tree.dart';
 import 'bench_cost_label.dart';
+import 'bench_origin.dart';
 import '../../../../commons/widgets/workspace_mark.dart';
 import 'drag_hooks.dart';
 import 'stack_badges.dart';
@@ -478,7 +479,7 @@ class _BenchBody extends StatelessWidget {
                 ),
                 if (showOrigin && bench.project != null) ...[
                   const SizedBox(height: EgeonSpace.s2),
-                  _Origin(owner: bench.owner, project: bench.project!),
+                  BenchOrigin(owner: bench.owner, project: bench.project!),
                 ],
                 const SizedBox(height: EgeonSpace.s2),
                 BenchStatusLine(bench: bench),
@@ -513,64 +514,6 @@ class _BenchBody extends StatelessWidget {
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// De onde a bancada vem, na visão Ativas: a inicial do workspace (14, raio 4)
-/// e o nome do projeto.
-class _Origin extends StatelessWidget {
-  const _Origin({required this.owner, required this.project});
-
-  final BenchOwner? owner;
-  final String project;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.eg;
-    return Row(
-      children: [
-        if (owner != null) ...[
-          SizedBox(
-            width: 14,
-            height: 14,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: c.steelActive,
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: Center(
-                child: Text(
-                  owner!.initial,
-                  key: const ValueKey('bench-origin-initial'),
-                  style: TextStyle(
-                    fontFamily: EgeonType.sans,
-                    fontFamilyFallback: EgeonType.sansFallback,
-                    fontSize: 9,
-                    height: 1,
-                    fontWeight: FontWeight.w600,
-                    color: c.textPrimary,
-                    decoration: TextDecoration.none,
-                  ),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 6),
-        ],
-        Expanded(
-          child: Text(
-            project,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: _text(
-              EgeonType.caption,
-              c.textSecondary,
-              weight: FontWeight.w400,
-            ).copyWith(letterSpacing: 0),
           ),
         ),
       ],

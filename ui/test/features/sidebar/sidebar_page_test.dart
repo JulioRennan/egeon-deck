@@ -1,3 +1,4 @@
+import 'package:egeon_deck/features/sidebar/presentation/widgets/chat_bench_row.dart';
 import 'package:egeon_deck/commons/widgets/eg/status_dot.dart';
 import 'package:egeon_deck/commons/widgets/eg/spinner.dart';
 import 'package:egeon_deck/core/adapters/injector.dart';
@@ -468,18 +469,12 @@ void main() {
   group('visão Ativas', () {
     testWidgets('separa as últimas 24 horas das paradas', (tester) async {
       await mount(tester, repository, calls);
-      expect(
-        find.textContaining('Atuais', findRichText: true),
-        findsNothing,
-      );
+      expect(find.textContaining('Atuais', findRichText: true), findsNothing);
 
       await tester.tap(find.text('Recentes'));
       await tester.pump();
 
-      expect(
-        find.textContaining('Atuais', findRichText: true),
-        findsOneWidget,
-      );
+      expect(find.textContaining('Atuais', findRichText: true), findsOneWidget);
       expect(
         find.textContaining('Paradas há mais de 24 horas', findRichText: true),
         findsOneWidget,
@@ -525,6 +520,38 @@ void main() {
             .widget<Text>(find.byKey(const ValueKey('bench-origin-initial')))
             .data,
         'D',
+      );
+    });
+
+    testWidgets('no chat, o card também diz de onde a bancada vem', (
+      tester,
+    ) async {
+      injectFakes(sidebar: repository);
+      await tester.pumpWidget(
+        egHost(
+          SizedBox(
+            width: 300,
+            child: ChatBenchRow(
+              bench: bench(
+                'deck',
+                owner: const BenchOwner(id: 'w1', name: 'Duck'),
+                project: 'egeon',
+              ),
+              showOrigin: true,
+              onPressed: () {},
+              onMenu: (_) {},
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.text('egeon'), findsOneWidget, reason: 'o projeto');
+      expect(
+        tester
+            .widget<Text>(find.byKey(const ValueKey('bench-origin-initial')))
+            .data,
+        'D',
+        reason: 'a inicial do workspace, como no canvas',
       );
     });
 
@@ -674,10 +701,7 @@ void main() {
       await tester.tap(find.text('Última atividade'));
       await tester.pump();
       await tester.pump();
-      expect(
-        find.textContaining('Atuais', findRichText: true),
-        findsOneWidget,
-      );
+      expect(find.textContaining('Atuais', findRichText: true), findsOneWidget);
     });
   });
 

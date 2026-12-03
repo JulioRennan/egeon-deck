@@ -8,6 +8,7 @@ import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
 import '../../domain/entities/sidebar_bench.dart';
 import 'bench_cost_label.dart';
+import 'bench_origin.dart';
 import 'drag_hooks.dart';
 import 'sidebar_item.dart';
 
@@ -193,28 +194,12 @@ class _ChatBenchRowState extends State<ChatBenchRow> {
                     BenchCostLabel(workbenchId: bench.id),
                   ],
                 ),
+                if (widget.showOrigin && bench.project != null) ...[
+                  const SizedBox(height: 3),
+                  BenchOrigin(owner: bench.owner, project: bench.project!),
+                ],
                 const SizedBox(height: 3),
-                Row(
-                  children: [
-                    Flexible(
-                      child: BenchStatusLine(bench: bench, showCost: false),
-                    ),
-                    if (widget.showOrigin && bench.project != null) ...[
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: Text(
-                          '· ${bench.project}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: EgeonType.caption.copyWith(
-                            color: c.textDisabled,
-                            decoration: TextDecoration.none,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
+                BenchStatusLine(bench: bench, showCost: false),
               ],
             ),
           ),
