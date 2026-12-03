@@ -1,9 +1,11 @@
 import '../../../core/adapters/injector.dart';
+import '../../../core/adapters/png_file.dart';
 import '../domain/repository/chat_repository.dart';
 import '../domain/repository/socket_chat_repository.dart';
 import '../domain/usecase/chat_actions.dart';
 import '../domain/usecase/watch_chat.dart';
 import '../domain/entities/chat_thread.dart';
+import '../presentation/cubit/chat_attachments_cubit.dart';
 import '../presentation/cubit/chat_composer_cubit.dart';
 import '../presentation/cubit/chat_conversation_cubit.dart';
 import '../presentation/cubit/chat_queue_cubit.dart';
@@ -42,6 +44,7 @@ void registerChatDomain() {
     ),
   );
   Injector.factory(ChatSendModeCubit.new);
+  Injector.factory(() => ChatAttachmentsCubit(savePng: saveDroppedPng));
 }
 
 /// A thread de uma bancada para quem a segue sem assiná-la de novo.

@@ -9,6 +9,8 @@ import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
 import '../../domain/entities/chat_block.dart';
+import '../../domain/entities/chat_participant.dart';
+import 'chat_activity_bubble.dart';
 import 'chat_block_view.dart';
 import 'chat_scroll.dart';
 
@@ -24,10 +26,15 @@ class ChatThreadView extends StatefulWidget {
     required this.onTop,
     this.bottomInset = 0,
     this.mentions = const {},
+    this.busy = const [],
     super.key,
   });
 
   final List<ChatBlock> blocks;
+
+  /// Os agentes ocupados: cada um ganha o indicador no fim, depois da última
+  /// linha, onde viria a resposta.
+  final List<ChatParticipantInfo> busy;
 
   /// Os ids dos agentes da conversa, para pintar a menção no texto.
   final Set<String> mentions;
@@ -239,7 +246,12 @@ class ChatThreadViewState extends State<ChatThreadView> {
   @override
   Widget build(BuildContext context) {
     _builds++;
-    if (widget.blocks.isEmpty) return const _EmptyThread();
+    if (widget.blocks.isEmpty && widget.busy.isEmpty) {
+      return const _EmptyThread();
+    }
+    // O indicador é o item 0 da lista invertida: fica embaixo da última linha
+    // e rola com ela.
+    final footer = widget.busy.isEmpty ? 0 : 1;
     return Stack(
       children: [
         NotificationListener<ScrollStartNotification>(
@@ -252,15 +264,30 @@ class ChatThreadViewState extends State<ChatThreadView> {
             controller: scroll.controller,
             reverse: true,
             padding: EdgeInsets.only(bottom: 24 + widget.bottomInset),
-            itemCount: widget.blocks.length,
+            itemCount: widget.blocks.length + footer,
             findChildIndexCallback: (key) {
               final id = (key as ValueKey<String>).value;
+              if (id == _busyKey) return footer == 1 ? 0 : null;
               final at = widget.blocks.indexWhere((b) => b.id == id);
-              return at < 0 ? null : widget.blocks.length - 1 - at;
+              return at < 0 ? null : widget.blocks.length - 1 - at + footer;
             },
             itemBuilder: (context, reversed) {
+              if (reversed < footer) {
+                return Column(
+                  key: const ValueKey(_busyKey),
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final p in widget.busy)
+                      ChatActivityBubble(
+                        key: ValueKey('busy-${p.id}'),
+                        participant: p,
+                      ),
+                  ],
+                );
+              }
               // A lista é invertida: o item 0 é a última linha.
-              final index = widget.blocks.length - 1 - reversed;
+              final index = widget.blocks.length - 1 - (reversed - footer);
               final block = widget.blocks[index];
               final day = dayStartingAt(widget.blocks, index);
               final row = KeyedSubtree(
@@ -318,6 +345,8 @@ class ChatThreadViewState extends State<ChatThreadView> {
     );
   }
 }
+
+const _busyKey = '__busy';
 
 /// O bloco seguinte ainda está no trilho (o recuo diz): passo da capa aberta ou
 /// troca com outro agente.

@@ -150,6 +150,17 @@ pub fn scan(data: &[u8], ctx: &Context) -> Scan {
                 if entry.get("isMeta").and_then(Value::as_bool) == Some(true) {
                     continue;
                 }
+                // Aviso de tarefa em segundo plano e resumo de compactação chegam
+                // como `user`, mas ninguém falou: o agente retoma o turno em que
+                // estava. Como turno próprio, a resposta ia para um prompt que não
+                // bate com envio nenhum — caía no privado e sumia da Geral.
+                if is_automatic(&entry, &raw) {
+                    if !turns.is_empty() {
+                        out.ended = false;
+                        last = None;
+                    }
+                    continue;
+                }
                 let id = str_of(&entry, "uuid")
                     .map(str::to_owned)
                     .unwrap_or_else(|| format!("t-{}-{}", swift_double(unix_f64(at)), turns.len()));
@@ -167,6 +178,9 @@ pub fn scan(data: &[u8], ctx: &Context) -> Scan {
                 let Some(turn) = turns.last_mut() else {
                     continue;
                 };
+                // Fala depois do fim gravado (mensagem de outro agente, gancho
+                // `Stop` que pediu para seguir): o turno reabriu.
+                out.ended = false;
                 // Uma linha por bloco, o mesmo uso em todas: conta o id uma vez.
                 if let Some(usage) = entry_from_message(message)
                     && counted.insert(usage.id.clone())
@@ -256,10 +270,32 @@ fn prompt_text(content: Option<&Value>) -> Option<String> {
         parts.join("\n")
     };
     let text = unwrap_pasted(text.trim());
-    if text.is_empty() || text.starts_with("<command-") || text.starts_with("<local-command") {
+    // `<bash-…>` é o modo `!` (comando de shell seu, que o modelo não responde)
+    // e `[Request interrupted…` é a marca do Esc: nenhum é fala com o agente.
+    let not_prompt = [
+        "<command-",
+        "<local-command",
+        "<bash-input>",
+        "<bash-stdout>",
+        "<bash-stderr>",
+        "[Request interrupted by user",
+    ];
+    if text.is_empty() || not_prompt.iter().any(|p| text.starts_with(p)) {
         return None;
     }
     Some(text.to_owned())
+}
+
+/// Linha `user` que o próprio CLI escreve: o aviso de tarefa em segundo plano
+/// (`origin.kind`, e a etiqueta para o CLI que ainda não grava a origem) e o
+/// resumo que abre a conversa depois de compactar.
+fn is_automatic(entry: &Value, text: &str) -> bool {
+    entry.get("isCompactSummary").and_then(Value::as_bool) == Some(true)
+        || entry
+            .get("origin")
+            .and_then(|o| str_of(o, "kind"))
+            .is_some_and(|kind| kind == "task-notification")
+        || text.starts_with("<task-notification>")
 }
 
 /// O texto colado inteiro chega embrulhado (`<pasted_content id="…">…
@@ -640,16 +676,38 @@ pub fn last_turn(
     tail_bytes: u64,
     ctx: &Context,
 ) -> Option<(ChatTurn, bool)> {
+    let (mut turns, ended) = turns_since(path, not_before, None, tail_bytes, ctx)?;
+    turns.pop().map(|turn| (turn, ended))
+}
+
+/// Os turnos do `since` (inclusive) até o último, e se o CLI fechou o último.
+/// Turno sem `Stop` próprio — interrompido com Esc, ou prompt digitado enquanto
+/// o agente trabalhava — só entra no histórico assim, no `Stop` do seguinte. O
+/// `since` volta junto porque pode ter crescido: o agente retoma o turno depois
+/// de um aviso de tarefa. Sem `since`, ou com um que a cauda não tem (conversa
+/// nova, histórico limpo), só o último — reler o arquivo inteiro atrás dele
+/// pesaria, e depois de limpar traria de volta o que foi limpo.
+pub fn turns_since(
+    path: &Path,
+    not_before: Option<SystemTime>,
+    since: Option<&str>,
+    tail_bytes: u64,
+    ctx: &Context,
+) -> Option<(Vec<ChatTurn>, bool)> {
     let text = tail(path, tail_bytes)?;
     let mut scanned = scan(text.as_bytes(), ctx);
-    if let Some(turn) = scanned.turns.pop()
-        && not_before.is_none_or(|limit| turn.prompt_at >= limit)
-    {
-        return Some((turn, scanned.ended));
+    let fresh = scanned
+        .turns
+        .last()
+        .is_some_and(|turn| not_before.is_none_or(|limit| turn.prompt_at >= limit));
+    if !fresh {
+        scanned = scan(&std::fs::read(path).ok()?, ctx);
     }
-    let whole = std::fs::read(path).ok()?;
-    let mut scanned = scan(&whole, ctx);
-    scanned.turns.pop().map(|turn| (turn, scanned.ended))
+    let last = scanned.turns.len().checked_sub(1)?;
+    let start = since
+        .and_then(|id| scanned.turns.iter().position(|turn| turn.id == id))
+        .unwrap_or(last);
+    Some((scanned.turns.split_off(start), scanned.ended))
 }
 
 /// O turno EM CURSO, para a bolha ao vivo (ADR-039): a cadeia até onde o CLI já

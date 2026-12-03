@@ -17,6 +17,7 @@ import '../../domain/entities/chat_completion.dart';
 import '../../domain/entities/chat_participant.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../cubit/chat_send_mode_cubit.dart';
+import 'attachment_previews.dart';
 import 'chat_palette.dart';
 import 'completion_menu.dart';
 
@@ -45,8 +46,15 @@ class ChatComposer extends StatefulWidget {
     this.onQueueMode,
     this.onCancelEdit,
     this.drafts,
+    this.attachments = const [],
+    this.onRemoveAttachment,
     super.key,
   });
+
+  /// Os arquivos soltos na conversa, que vão com a mensagem: com eles, o
+  /// enviar vale mesmo sem texto.
+  final List<String> attachments;
+  final ValueChanged<String>? onRemoveAttachment;
 
   /// Para todos os agentes da Geral: no lugar do agente, "todos".
   final bool toAll;
@@ -189,9 +197,12 @@ class _ChatComposerState extends State<ChatComposer> {
     );
   }
 
+  bool get _hasContent =>
+      _text.text.trim().isNotEmpty || widget.attachments.isNotEmpty;
+
   void _send() {
     final typed = _text.text.trim();
-    if (typed.isEmpty || !_canSend) return;
+    if (!_hasContent || !_canSend) return;
     widget.onSend(typed);
     _text.clear();
   }
@@ -330,6 +341,11 @@ class _ChatComposerState extends State<ChatComposer> {
                     onPick: (item) => setState(() => _insert(item)),
                   ),
                 if (widget.quote != null) _quote(widget.quote!),
+                if (widget.attachments.isNotEmpty)
+                  AttachmentPreviews(
+                    paths: widget.attachments,
+                    onRemove: widget.onRemoveAttachment ?? (_) {},
+                  ),
                 _field(style, canSend),
                 const SizedBox(height: 8),
                 LayoutBuilder(
@@ -396,7 +412,7 @@ class _ChatComposerState extends State<ChatComposer> {
                         ListenableBuilder(
                           listenable: _text,
                           builder: (context, _) => _SendButton(
-                            enabled: _text.text.trim().isNotEmpty && canSend,
+                            enabled: _hasContent && canSend,
                             mode: mode,
                             onTap: _send,
                           ),

@@ -1,0 +1,91 @@
+import 'package:egeon_deck/features/chat/domain/entities/chat_block.dart';
+import 'package:egeon_deck/features/chat/domain/entities/chat_participant.dart';
+import 'package:egeon_deck/features/chat/domain/entities/chat_room.dart';
+import 'package:egeon_deck/features/chat/presentation/widgets/chat_activity_bubble.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../support/chat_fixtures.dart';
+import 'chat_page_test.dart' show deliver, mount;
+
+const _waiting = ChatParticipantInfo(
+  id: 'back',
+  address: 'deck/back',
+  isAgent: true,
+  activity: 'background',
+  status: 'em segundo plano',
+);
+
+const _idle = ChatParticipantInfo(
+  id: 'rev',
+  address: 'deck/rev',
+  isAgent: true,
+  status: 'revisor',
+);
+
+ChatBlock _typing(String id) => ChatBlock.fromMap({
+  'id': 't|$id',
+  'messageKey': 't|$id',
+  'kind': 'typing',
+  'first': true,
+  'last': true,
+  'depth': 0,
+  'from': {'id': id, 'address': 'deck/$id', 'isAgent': true, 'role': null},
+});
+
+void main() {
+  test('ocupado é quem sobe, trabalha, tenta de novo ou espera em segundo '
+      'plano; no privado, só o dono', () {
+    const people = [frontInfo, _waiting, _idle, shellInfo];
+    expect(busyAgents(people, null).map((p) => p.id), ['front', 'back']);
+    expect(busyAgents(people, 'back').map((p) => p.id), ['back']);
+    expect(busyAgents(people, 'rev'), isEmpty);
+    for (final activity in ['starting', 'retrying', 'awaiting']) {
+      final p = ChatParticipantInfo(
+        id: 'x',
+        address: 'deck/x',
+        isAgent: true,
+        activity: activity,
+      );
+      expect(busyAgents([p], null), [p], reason: activity);
+    }
+  });
+
+  test(
+    'a linha de "digitando" do core sai da Geral: o indicador a substitui',
+    () {
+      final blocks = [...conversation(1), _typing('front')];
+      expect(benchBlocks(blocks).whereType<TypingBlock>(), isEmpty);
+    },
+  );
+
+  testWidgets('na Geral, quem trabalha e quem espera aparecem no fim da '
+      'conversa, embaixo da última mensagem', (tester) async {
+    final repository = await mount(tester, size: const Size(1100, 700));
+    await deliver(
+      tester,
+      repository,
+      1,
+      conversation(2),
+      participants: const [frontInfo, _waiting, _idle],
+    );
+    final working = find.byKey(const ValueKey('chat-activity-working'));
+    final waiting = find.byKey(const ValueKey('chat-activity-background'));
+    expect(working, findsOneWidget);
+    expect(waiting, findsOneWidget);
+    expect(find.byType(ChatActivityBubble), findsNWidgets(2));
+    expect(tester.widget<Text>(working).data, 'trabalhando…');
+    final last = tester.getBottomLeft(find.byKey(const ValueKey('b|u1|0')));
+    expect(tester.getTopLeft(working).dy, greaterThan(last.dy));
+    expect(tester.getTopLeft(waiting).dy, greaterThan(last.dy));
+
+    await tester.tap(find.byKey(const ValueKey('participant-back')));
+    await tester.pump();
+    expect(waiting, findsOneWidget, reason: 'no privado do back, o dele');
+    expect(working, findsNothing, reason: 'o front não é deste privado');
+
+    await tester.tap(find.byKey(const ValueKey('participant-rev')));
+    await tester.pump();
+    expect(find.byType(ChatActivityBubble), findsNothing, reason: 'parado');
+  });
+}

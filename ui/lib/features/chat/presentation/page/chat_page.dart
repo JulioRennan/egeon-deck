@@ -9,6 +9,7 @@ import '../../domain/entities/chat_block.dart';
 import '../../domain/entities/chat_participant.dart';
 import '../../domain/entities/chat_room.dart';
 import '../../di/chat_injection.dart';
+import '../cubit/chat_attachments_cubit.dart';
 import '../cubit/chat_composer_cubit.dart';
 import '../cubit/chat_conversation_cubit.dart';
 import '../cubit/chat_queue_cubit.dart';
@@ -20,6 +21,7 @@ import '../widgets/queue_edit_bar.dart';
 import '../widgets/queue_strip.dart';
 import '../widgets/chat_block_view.dart';
 import '../widgets/chat_composer.dart';
+import '../widgets/chat_drop_overlay.dart';
 import '../widgets/chat_thread_view.dart';
 import '../widgets/chat_wallpaper.dart';
 import '../widgets/chat_rooms.dart';
@@ -27,6 +29,7 @@ import '../widgets/permission_trays.dart';
 import '../widgets/size_reporter.dart';
 import '../../../../commons/widgets/bench_conversation_scope.dart';
 import '../../../../commons/widgets/bench_glow.dart';
+import '../../../../commons/widgets/file_drop_target.dart';
 import '../../../../commons/widgets/shell_layers.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
@@ -84,6 +87,7 @@ class ChatPage extends StatelessWidget {
       ),
       BlocProvider(create: (context) => inject<ChatQueueCubit>(_feed(context))),
       BlocProvider(create: (_) => inject<ChatSendModeCubit>()),
+      BlocProvider(create: (_) => inject<ChatAttachmentsCubit>()),
     ],
     child: _Chat(
       traitsFor: traitsFor,
@@ -166,7 +170,11 @@ class _ChatState extends State<_Chat> {
 
   /// O enviar decide pelo modo: salva o item em edição, põe na fila (para o
   /// agente em foco, se a fila ainda não existe) ou manda agora.
-  void _send(String text) {
+  void _send(String typed) {
+    // Os anexos vão no texto, em Agora e em Fila: o item da fila só guarda
+    // imagem, e o caminho no texto serve a qualquer arquivo.
+    final text = context.read<ChatAttachmentsCubit>().take(typed);
+    if (text.isEmpty) return;
     final composer = context.read<ChatComposerCubit>();
     final queue = context.read<ChatQueueCubit>();
     final mode = context.read<ChatSendModeCubit>();
@@ -234,6 +242,11 @@ class _ChatState extends State<_Chat> {
     final gestures = _gestures(queueCubit, modeCubit);
     final target = composer.state.target;
     final room = composer.state.room;
+    final attachments = context.read<ChatAttachmentsCubit>();
+    final attached = context.watch<ChatAttachmentsCubit>().state.paths;
+    // Com o shell no lugar da thread, o arquivo solto é do terminal dele.
+    final terminalShown =
+        composer.state is ComposerToShell && target?.screen != null;
     return BlocBuilder<ChatConversationCubit, ChatConversationState>(
       builder: (context, state) {
         final conversation = ValueListenableBuilder<double>(
@@ -269,6 +282,10 @@ class _ChatState extends State<_Chat> {
                       child: ChatThreadView(
                         key: _thread,
                         blocks: _blocksFor(state.blocks, composer.state.room),
+                        busy: busyAgents(
+                          state.participants,
+                          composer.state.room,
+                        ),
                         bottomInset: inset,
                         mentions: {
                           for (final p in state.participants)
@@ -329,6 +346,8 @@ class _ChatState extends State<_Chat> {
                                 queued ? modeCubit.queue() : modeCubit.now(),
                             onCancelEdit: modeCubit.cancel,
                             drafts: modeCubit.drafts,
+                            attachments: attached,
+                            onRemoveAttachment: attachments.remove,
                             traits:
                                 target?.isAgent == true &&
                                     composer.state is! ComposerToAll
@@ -442,13 +461,24 @@ class _ChatState extends State<_Chat> {
                 child: ClipRRect(
                   key: const ValueKey('chat-conversation'),
                   borderRadius: corner,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      conversation,
-                      if (widget.colorName != null)
-                        BenchGlow(colorName: widget.colorName, corners: corner),
-                    ],
+                  // Solto em qualquer ponto da conversa, o arquivo vai para o
+                  // composer da conversa aberta.
+                  child: FileDropTarget(
+                    enabled: !terminalShown,
+                    onFiles: attachments.add,
+                    onImage: (png) => unawaited(attachments.addPng(png)),
+                    overlay: const ChatDropOverlay(),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        conversation,
+                        if (widget.colorName != null)
+                          BenchGlow(
+                            colorName: widget.colorName,
+                            corners: corner,
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               ),

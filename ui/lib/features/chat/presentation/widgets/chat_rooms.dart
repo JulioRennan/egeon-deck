@@ -108,6 +108,62 @@ class ChatRooms extends StatelessWidget {
   }
 }
 
+/// O sinal, o texto e a cor do estado de um participante — os do card da
+/// bancada; a coluna e o indicador no fim da conversa usam os mesmos. `null` é
+/// parado.
+(Widget, String, Color, FontWeight?)? activitySignal(
+  EgeonColors c,
+  ChatParticipantInfo participant,
+) {
+  String said(String fallback) =>
+      participant.status.isEmpty ? fallback : participant.status;
+  return switch (participant.activity) {
+    'asking' => (
+      const StatusDot(Status.attention, size: StatusDotSize.sm, animated: true),
+      said('precisa de você'),
+      c.attention,
+      FontWeight.w500,
+    ),
+    'waiting' => (
+      const StatusDot(Status.success, size: StatusDotSize.sm),
+      'terminou',
+      c.success,
+      FontWeight.w500,
+    ),
+    'starting' => (
+      const Spinner(size: 12),
+      said('preparando…'),
+      c.textMuted,
+      null,
+    ),
+    'working' || 'retrying' => (
+      const Spinner(size: 12),
+      said('trabalhando…'),
+      c.textPrimary,
+      null,
+    ),
+    'background' || 'awaiting' => (
+      const StatusDot(Status.background, size: StatusDotSize.sm),
+      said('em segundo plano'),
+      c.textPrimary,
+      null,
+    ),
+    'failed' => (
+      const StatusDot(Status.danger, size: StatusDotSize.sm),
+      said('falhou'),
+      c.danger,
+      FontWeight.w500,
+    ),
+    'dead' => (
+      const StatusDot(Status.dead, size: StatusDotSize.sm),
+      said('terminal fechado'),
+      c.textMuted,
+      null,
+    ),
+    _ => null,
+  };
+}
+
 /// A conversa de um participante: o avatar, o nome na cor e, embaixo, o estado
 /// dele com os mesmos sinais do card da bancada — "precisa de você" em
 /// laranja, "terminou" em verde, o giro de quem trabalha, a ampulheta do
@@ -125,62 +181,6 @@ class _ParticipantRow extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
 
-  /// O sinal, o texto e a cor do estado — os do card da bancada. `null` é
-  /// parado: a linha fica com a última fala.
-  (Widget, String, Color, FontWeight?)? _state(EgeonColors c) {
-    String said(String fallback) =>
-        participant.status.isEmpty ? fallback : participant.status;
-    return switch (participant.activity) {
-      'asking' => (
-        const StatusDot(
-          Status.attention,
-          size: StatusDotSize.sm,
-          animated: true,
-        ),
-        said('precisa de você'),
-        c.attention,
-        FontWeight.w500,
-      ),
-      'waiting' => (
-        const StatusDot(Status.success, size: StatusDotSize.sm),
-        'terminou',
-        c.success,
-        FontWeight.w500,
-      ),
-      'starting' => (
-        const Spinner(size: 12),
-        said('preparando…'),
-        c.textMuted,
-        null,
-      ),
-      'working' || 'retrying' => (
-        const Spinner(size: 12),
-        said('trabalhando…'),
-        c.textPrimary,
-        null,
-      ),
-      'background' || 'awaiting' => (
-        const StatusDot(Status.background, size: StatusDotSize.sm),
-        said('em segundo plano'),
-        c.textPrimary,
-        null,
-      ),
-      'failed' => (
-        const StatusDot(Status.danger, size: StatusDotSize.sm),
-        said('falhou'),
-        c.danger,
-        FontWeight.w500,
-      ),
-      'dead' => (
-        const StatusDot(Status.dead, size: StatusDotSize.sm),
-        said('terminal fechado'),
-        c.textMuted,
-        null,
-      ),
-      _ => null,
-    };
-  }
-
   @override
   Widget build(BuildContext context) {
     final c = context.eg;
@@ -190,7 +190,7 @@ class _ParticipantRow extends StatelessWidget {
       isAgent: participant.isAgent,
     );
     final color = participant.isAgent ? ChatPalette.of(c, who) : c.textPrimary;
-    final state = _state(c);
+    final state = activitySignal(c, participant);
     final Widget? line = switch (state) {
       (final glyph, final text, final tone, final weight) => Row(
         key: ValueKey('activity-${participant.activity}'),

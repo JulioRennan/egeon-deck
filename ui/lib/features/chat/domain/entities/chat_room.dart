@@ -1,5 +1,6 @@
 import 'chat_block.dart';
 import 'chat_markdown.dart';
+import 'chat_participant.dart';
 
 /// De quem é cada mensagem da thread: a sua é do agente a quem você mandou; a
 /// resposta, de quem respondeu; a mensagem de um agente a outro, dos dois. É o
@@ -36,11 +37,35 @@ List<ChatBlock> roomBlocks(List<ChatBlock> blocks, String agent) {
   ];
 }
 
-/// A conversa da bancada: tudo, menos o que foi privado com algum agente.
+/// A conversa da bancada: tudo, menos o que foi privado com algum agente. A
+/// linha de "digitando" do core sai: quem trabalha aparece no indicador do fim
+/// da conversa ([busyAgents]), que vale também no privado.
 List<ChatBlock> benchBlocks(List<ChatBlock> blocks) => [
   for (final block in blocks)
-    if (!block.private) block,
+    if (!block.private && block is! TypingBlock) block,
 ];
+
+/// Os agentes da conversa que estão ocupados — subindo, trabalhando, tentando
+/// de novo ou em segundo plano — e ganham o indicador no fim dela, onde viria a
+/// resposta: na Geral, todos; no privado, só o dono dele.
+List<ChatParticipantInfo> busyAgents(
+  List<ChatParticipantInfo> participants,
+  String? room,
+) => [
+  for (final p in participants)
+    if (p.isAgent &&
+        (room == null || p.id == room) &&
+        busyActivities.contains(p.activity))
+      p,
+];
+
+const busyActivities = {
+  'starting',
+  'working',
+  'retrying',
+  'background',
+  'awaiting',
+};
 
 /// A última mensagem de uma conversa, para a linha da lista: quem falou
 /// (`null` é você), o texto numa linha e quando.

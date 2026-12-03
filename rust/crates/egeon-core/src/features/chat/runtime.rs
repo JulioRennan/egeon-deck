@@ -323,26 +323,42 @@ impl RecordJob {
             now: self.now,
             prices: &self.prices,
         };
+        let mut history = ChatHistory::new(self.workbenches_dir, self.clock_offset);
+        let since = history
+            .load(&self.workbench, None)
+            .into_iter()
+            .rev()
+            .find(|r| r.node == self.node)
+            .map(|r| r.turn);
         // Só o Claude Code grava transcript hoje; outro CLI entra pelo leitor do
         // perfil dele, quando existir.
-        let Some((mut turn, ended)) = transcript::last_turn(
+        let Some((turns, ended)) = transcript::turns_since(
             &self.transcript,
             self.not_before,
+            since.as_ref().map(|t| t.id.as_str()),
             transcript::LAST_TURN_TAIL_BYTES,
             &ctx,
         ) else {
             return (false, false);
         };
-        turn.private = turn.private_by(&self.sends);
-        let record = ChatRecord {
-            node: self.node,
-            conversation: self.identity.conversation,
-            cli: self.identity.cli,
-            model: self.identity.model,
-            turn,
-        };
-        let mut history = ChatHistory::new(self.workbenches_dir, self.clock_offset);
-        (history.append(&record, &self.workbench), ended)
+        let mut wrote = false;
+        for mut turn in turns {
+            // O turno já gravado fica no canal em que nasceu: os envios
+            // recentes não dizem mais de onde ele veio.
+            turn.private = match &since {
+                Some(old) if old.id == turn.id => old.private,
+                _ => turn.private_by(&self.sends),
+            };
+            let record = ChatRecord {
+                node: self.node.clone(),
+                conversation: self.identity.conversation.clone(),
+                cli: self.identity.cli.clone(),
+                model: self.identity.model.clone(),
+                turn,
+            };
+            wrote |= history.append(&record, &self.workbench);
+        }
+        (wrote, ended)
     }
 }
 
