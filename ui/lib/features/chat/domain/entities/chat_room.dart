@@ -37,12 +37,23 @@ List<ChatBlock> roomBlocks(List<ChatBlock> blocks, String agent) {
   ];
 }
 
-/// A conversa da bancada: tudo, menos o que foi privado com algum agente. A
-/// linha de "digitando" do core sai: quem trabalha aparece no indicador do fim
-/// da conversa ([busyAgents]), que vale também no privado.
-List<ChatBlock> benchBlocks(List<ChatBlock> blocks) => [
+/// As conversas privadas por agente estão escondidas até o Julio decidir que
+/// dor elas resolvem (decisão 68): sem elas, o que foi privado aparece na
+/// Geral, para nada sumir do chat. Variável, e não constante, para os testes
+/// do privado continuarem valendo enquanto ele está guardado.
+// ignore: prefer_const_declarations
+var privateRooms = false;
+
+/// A conversa da bancada: tudo, menos o que foi privado com algum agente
+/// (com [withPrivate], tudo). A linha de "digitando" do core sai: quem
+/// trabalha aparece no indicador do fim da conversa ([busyAgents]), que vale
+/// também no privado.
+List<ChatBlock> benchBlocks(
+  List<ChatBlock> blocks, {
+  bool withPrivate = false,
+}) => [
   for (final block in blocks)
-    if (!block.private && block is! TypingBlock) block,
+    if ((withPrivate || !block.private) && block is! TypingBlock) block,
 ];
 
 /// Os agentes da conversa que estão ocupados — subindo, trabalhando, tentando

@@ -2000,8 +2000,8 @@ fn rebuild(
 }
 
 /// O canal do turno: o que veio de outro agente é da Geral; o que bate com um
-/// envio seu pelo chat segue o canal dele; o digitado no terminal é privado
-/// (decisão 63).
+/// envio seu pelo chat segue o canal dele; o digitado no terminal é da Geral
+/// (decisão 68).
 #[test]
 fn o_canal_do_turno_sai_de_quem_mandou() {
     use super::model::ChatSendMark;
@@ -2019,7 +2019,10 @@ fn o_canal_do_turno_sai_de_quem_mandou() {
         "o envio mais recente vence"
     );
     assert!(!turn("oi", None).private_by(&sends[..1]));
-    assert!(turn("digitei no terminal", None).private_by(&sends));
+    assert!(
+        !turn("digitei no terminal", None).private_by(&sends),
+        "do terminal: Geral"
+    );
     assert!(
         !turn("só nós", Some("deck/back")).private_by(&sends),
         "de agente: Geral"

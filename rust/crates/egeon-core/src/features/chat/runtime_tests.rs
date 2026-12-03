@@ -455,7 +455,7 @@ fn o_turno_e_relido_ate_o_cli_fechar_e_a_ultima_fala_entra() {
 }
 
 /// O turno gravado no `Stop` leva o canal: o envio privado pelo chat vira turno
-/// privado no histórico; o digitado no terminal também (decisão 63).
+/// privado no histórico; o digitado no terminal fica na Geral (decisão 68).
 #[test]
 fn o_turno_gravado_leva_o_canal_do_envio() {
     let dir = tempfile::tempdir().expect("pasta");
@@ -504,7 +504,7 @@ fn o_turno_gravado_leva_o_canal_do_envio() {
     std::fs::write(&transcript, line("u3", "digitei", 20)).expect("grava");
     let out = rt.turn_ended(&host, "deck/front", at(50));
     run_jobs(&mut rt, &host, out, 50);
-    assert_eq!(channel("u3"), Some(true), "digitado no terminal");
+    assert_eq!(channel("u3"), Some(false), "digitado no terminal");
 }
 
 /// A seção FILAS: o resumo e a pergunta vêm prontos do core, o op só vai quando a

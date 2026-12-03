@@ -15,7 +15,8 @@ citados entre parênteses.
 
 ### Alterado
 
-- No chat, o agente ocupado aparece no fim da conversa, onde viria a resposta: trabalhando, um balão dele com o giro e o que faz agora; em segundo plano ou aguardando outro agente, a ampulheta com o estado. Vale na Geral, para cada agente, e no privado do agente (decisão 66).
+- O que você digita no terminal de um agente aparece na Geral do chat, e as conversas privadas por agente saíram da coluna por enquanto: o que estava nelas aparece na Geral (decisão 68).
+- No chat, o agente ocupado aparece no fim da conversa, onde viria a resposta: trabalhando, um balão dele com o giro e o que faz agora; em segundo plano ou aguardando outro agente, a ampulheta com o estado. Vale para cada agente (decisão 66).
 
 ### Corrigido
 

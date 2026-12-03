@@ -24,8 +24,12 @@ class ChatRooms extends StatelessWidget {
     required this.room,
     required this.onOpen,
     this.showBench = true,
+    this.showAgents = true,
     super.key,
   });
+
+  /// As conversas privadas dos agentes; os terminais ficam sempre.
+  final bool showAgents;
 
   /// A linha da conversa geral. Na coluna das bancadas ela não existe: a
   /// própria bancada é a conversa geral; sozinho, o chat precisa dela.
@@ -46,11 +50,12 @@ class ChatRooms extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.eg;
-    final bench = lastPreview(benchBlocks(blocks));
+    final bench = lastPreview(benchBlocks(blocks, withPrivate: !showAgents));
     // Os agentes antes dos terminais: os terminais são a ponta da lista.
     final ordered = [
-      for (final p in participants)
-        if (p.isAgent) p,
+      if (showAgents)
+        for (final p in participants)
+          if (p.isAgent) p,
       for (final p in participants)
         if (!p.isAgent) p,
     ];

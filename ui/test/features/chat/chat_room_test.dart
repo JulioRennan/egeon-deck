@@ -68,7 +68,28 @@ List<ChatBlock> _withBack(int i) => [
 ];
 
 void main() {
+  // O privado está guardado na tela (decisão 68); os testes dele seguem.
+  setUp(() => privateRooms = true);
+  tearDown(() => privateRooms = false);
   final thread = [...conversation(2), ..._withBack(0)];
+
+  // Com o privado guardado (decisão 68), a coluna só tem a Geral e os
+  // terminais, e o que foi privado aparece na Geral: nada some do chat.
+  testWidgets('com o privado guardado, tudo fica na Geral', (tester) async {
+    privateRooms = false;
+    final repository = await mount(tester, size: const Size(1100, 600));
+    await deliver(
+      tester,
+      repository,
+      1,
+      thread,
+      participants: const [frontInfo, backInfo, shellInfo],
+    );
+    expect(find.byKey(const ValueKey('participant-front')), findsNothing);
+    expect(find.byKey(const ValueKey('participant-back')), findsNothing);
+    expect(find.byKey(const ValueKey('participant-sh1')), findsOneWidget);
+    expect(find.text('para o back 0'), findsOneWidget);
+  });
 
   test('o privado de um agente é só o que foi direto com ele', () {
     expect(

@@ -34,6 +34,9 @@ ChatBlock _typing(String id) => ChatBlock.fromMap({
 });
 
 void main() {
+  // O privado está guardado na tela (decisão 68); os testes dele seguem.
+  setUp(() => privateRooms = true);
+  tearDown(() => privateRooms = false);
   test('ocupado é quem sobe, trabalha, tenta de novo ou espera em segundo '
       'plano; no privado, só o dono', () {
     const people = [frontInfo, _waiting, _idle, shellInfo];

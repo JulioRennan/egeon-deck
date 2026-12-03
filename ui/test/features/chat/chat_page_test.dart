@@ -29,6 +29,8 @@ import '../../support/hand_cursor.dart';
 import '../../support/inject_fakes.dart';
 import '../../support/overlay_host.dart';
 
+import 'package:egeon_deck/features/chat/domain/entities/chat_room.dart';
+
 Map<String, Object?> blockMap(Map<String, Object?> extra) => {
   'messageKey': 'r|u1',
   'first': false,
@@ -87,6 +89,9 @@ ScrollController controllerOf(WidgetTester tester) => tester
     .controller;
 
 void main() {
+  // O privado está guardado na tela (decisão 68); os testes dele seguem.
+  setUp(() => privateRooms = true);
+  tearDown(() => privateRooms = false);
   testWidgets('o composer flutua embaixo e a última mensagem fica acima dele', (
     tester,
   ) async {

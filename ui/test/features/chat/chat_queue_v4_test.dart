@@ -18,6 +18,8 @@ import '../../support/in_memory_queue_repository.dart';
 import '../../support/inject_fakes.dart';
 import '../../support/overlay_host.dart';
 
+import 'package:egeon_deck/features/chat/domain/entities/chat_room.dart';
+
 const size = Size(1300, 800);
 
 PromptQueue sampleQueue({bool auto = true}) => PromptQueue(
@@ -114,6 +116,9 @@ Future<void> typeAndEnter(WidgetTester tester, String text) async {
 }
 
 void main() {
+  // O privado está guardado na tela (decisão 68); os testes dele seguem.
+  setUp(() => privateRooms = true);
+  tearDown(() => privateRooms = false);
   test('o "há quanto tempo" é curto', () {
     final now = DateTime(2026, 12, 2, 12);
     expect(sinceLabel(now.subtract(const Duration(seconds: 40)), now), '40 s');

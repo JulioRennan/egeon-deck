@@ -68,6 +68,8 @@ import '../../support/fake_ui_request_repository.dart';
 import '../../support/eg_host.dart';
 import '../../support/sidebar_fixtures.dart';
 
+import 'package:egeon_deck/features/chat/domain/entities/chat_room.dart';
+
 const bench = Workbench(
   id: 'b1',
   name: 'deck',
@@ -262,6 +264,9 @@ Future<void> chooseMenu(WidgetTester tester, String label) async {
 }
 
 void main() {
+  // O privado está guardado na tela (decisão 68); os testes dele seguem.
+  setUp(() => privateRooms = true);
+  tearDown(() => privateRooms = false);
   setUp(() {
     menuCalls.clear();
     TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger

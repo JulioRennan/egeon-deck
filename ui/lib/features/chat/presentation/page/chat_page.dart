@@ -139,7 +139,9 @@ class _ChatState extends State<_Chat> {
     if (cached != null && identical(cached.all, all) && cached.room == room) {
       return cached.shown;
     }
-    final shown = room == null ? benchBlocks(all) : roomBlocks(all, room);
+    final shown = room == null
+        ? benchBlocks(all, withPrivate: !privateRooms)
+        : roomBlocks(all, room);
     _shown = (all: all, room: room, shown: shown);
     return shown;
   }
@@ -433,6 +435,7 @@ class _ChatState extends State<_Chat> {
           room: composer.state.room,
           onOpen: (room) => _open(composer, room),
           showBench: widget.column == null,
+          showAgents: privateRooms,
         );
         const corner = BorderRadius.only(
           topLeft: Radius.circular(EgeonRadius.lg),

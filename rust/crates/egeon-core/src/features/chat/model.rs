@@ -217,9 +217,8 @@ pub struct ChatTurn {
     /// O que o turno gastou, por tarifa (ADR-085) — o custo no cabeçalho da
     /// bolha. Vazio em turno gravado antes do registro de consumo.
     pub usage: UsageByPrice,
-    /// Conversa privada com o agente — pelo chat privado dele ou digitada no
-    /// terminal —, fora da Geral. Turno gravado antes disso é da Geral
-    /// (decisão 63).
+    /// Conversa privada com o agente, mandada pelo chat privado dele, fora da
+    /// Geral. Turno gravado antes disso é da Geral (decisões 63 e 68).
     pub private: bool,
 }
 
@@ -235,7 +234,8 @@ impl ChatTurn {
     /// O canal do turno: o que veio de outro agente é da Geral; o que bate com
     /// um envio seu pelo chat segue o canal dele (o mais recente, se o mesmo
     /// texto foi mandado duas vezes); o que você digitou no terminal, sem envio
-    /// pelo chat, é conversa direta com o agente — privada.
+    /// pelo chat, é da Geral — o privado só existe quando nasce no chat
+    /// (decisão 68).
     pub fn private_by(&self, sends: &[ChatSendMark]) -> bool {
         if self.from.is_some() {
             return false;
@@ -245,7 +245,7 @@ impl ChatTurn {
             .iter()
             .rev()
             .find(|s| s.text.trim() == prompt)
-            .is_none_or(|s| s.private)
+            .is_some_and(|s| s.private)
     }
 
     pub fn new(id: &str, prompt: &str, prompt_at: SystemTime, from: Option<String>) -> Self {
