@@ -39,7 +39,7 @@ class SidebarActiveView extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       _section(context, 'Últimas 24 horas', tree.recent),
-      _section(context, 'Últimos 7 dias', tree.stale),
+      _section(context, 'Paradas há mais de 24 horas', tree.stale),
     ],
   );
 

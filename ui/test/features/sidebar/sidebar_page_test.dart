@@ -480,7 +480,7 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.textContaining('Últimos 7 dias', findRichText: true),
+        find.textContaining('Paradas há mais de 24 horas', findRichText: true),
         findsOneWidget,
       );
       expect(find.text('Duck'), findsNothing, reason: 'a árvore sai de cena');
