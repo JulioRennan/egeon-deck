@@ -110,17 +110,28 @@ class TopBar extends StatelessWidget {
                   ),
                 ),
               ),
-              Flexible(
-                child: Breadcrumb(
-                  projectName: projectName,
-                  benchName: bench.name,
-                  colorName: bench.color,
-                  onPressed: onPickBench,
-                ),
-              ),
             ],
             // A parte vazia da faixa arrasta a janela e maximiza no duplo clique.
-            Expanded(child: drag),
+            // A trilha mora no mesmo espaço, por cima: num `Flexible` ao lado
+            // do vazio, ela ficava com metade da sobra e o resto da metade
+            // virava um buraco antes do consumo.
+            Expanded(
+              child: Stack(
+                children: [
+                  Positioned.fill(child: drag),
+                  if (bench != null)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Breadcrumb(
+                        projectName: projectName,
+                        benchName: bench.name,
+                        colorName: bench.color,
+                        onPressed: onPickBench,
+                      ),
+                    ),
+                ],
+              ),
+            ),
             ?trailing,
           ],
         ),

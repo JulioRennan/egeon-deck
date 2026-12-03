@@ -272,6 +272,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
                         ? UsageCorner(
                             workbenchId: bench.id,
                             clock: view.snapshot.clock,
+                            flat: true,
                           )
                         : null,
                   ),

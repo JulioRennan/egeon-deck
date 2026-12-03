@@ -1,3 +1,5 @@
+import 'package:egeon_deck/theme/egeon_tokens.dart';
+import 'package:egeon_deck/commons/widgets/eg/glass_surface.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:egeon_deck/commons/utils/app_shortcut.dart';
 import 'package:egeon_deck/core/adapters/app_windows.dart';
@@ -1436,13 +1438,11 @@ void main() {
         findsNothing,
         reason: 'só a bancada na tela tem as conversas',
       );
-
-      await tester.tap(find.byKey(const ValueKey('bench-twist-deck')));
-      await tester.pump();
-      expect(openRows(), findsNothing, reason: 'a seta recolhe');
-      await tester.tap(find.byKey(const ValueKey('bench-twist-deck')));
-      await tester.pump();
-      expect(openRows(), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('bench-twist-deck')),
+        findsNothing,
+        reason: 'card normal, sem seta de recolher',
+      );
     });
 
     testWidgets('abrir o privado manda só para ele; a Geral, para todos', (
@@ -1531,6 +1531,19 @@ void main() {
             matching: find.byType(UsageChip),
           ),
           findsOneWidget,
+        );
+        // Na faixa ele vai sem o vidro, encostado à direita: só os valores e
+        // as divisórias.
+        expect(
+          find.ancestor(
+            of: find.byType(UsageChip),
+            matching: find.byType(GlassSurface),
+          ),
+          findsNothing,
+        );
+        expect(
+          tester.getRect(find.byType(TopBar)).right - chip.right,
+          EgeonSpace.s4,
         );
       },
     );

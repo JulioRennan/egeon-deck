@@ -2,9 +2,6 @@ import 'package:flutter/widgets.dart';
 
 import '../../../../commons/widgets/bench_conversation_scope.dart';
 import '../../../../commons/utils/bench_identity.dart';
-import '../../../../commons/widgets/eg/eg_icon.dart';
-import '../../../../commons/widgets/eg/motion.dart';
-import '../../../../commons/widgets/eg/pressable.dart';
 import '../../../../commons/widgets/press_drag.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
@@ -50,7 +47,6 @@ class ChatBenchRow extends StatefulWidget {
 
 class _ChatBenchRowState extends State<ChatBenchRow> {
   /// Recolhida à mão; nasce aberta.
-  bool _folded = false;
 
   /// Até duas iniciais, das duas primeiras palavras do nome.
   static String _initials(String name) {
@@ -73,7 +69,7 @@ class _ChatBenchRowState extends State<ChatBenchRow> {
     final onClick = scope?.openBench ?? widget.onPressed;
     final marked = scope?.benchOpen ?? false;
     final canOpen = current || bench.live;
-    final open = widget.conversations != null && !_folded;
+    final open = widget.conversations != null;
     final drag = widget.drag;
     final row = DecoratedBox(
       decoration: BoxDecoration(
@@ -85,22 +81,9 @@ class _ChatBenchRowState extends State<ChatBenchRow> {
         borderRadius: BorderRadius.circular(10),
       ),
       child: Padding(
-        padding: const EdgeInsets.only(left: EgeonSpace.s05),
+        padding: const EdgeInsets.only(left: EgeonSpace.s1),
         child: Row(
           children: [
-            if (canOpen)
-              _Twist(
-                key: ValueKey('bench-twist-${bench.id}'),
-                open: open,
-                label: open
-                    ? 'Recolher ${bench.name}'
-                    : 'Mostrar conversas de ${bench.name}',
-                onPressed: widget.conversations == null
-                    ? widget.onPressed
-                    : () => setState(() => _folded = !_folded),
-              )
-            else
-              const SizedBox(width: 20),
             Expanded(
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
@@ -239,43 +222,4 @@ class _ChatBenchRowState extends State<ChatBenchRow> {
       ),
     );
   }
-}
-
-/// A seta de abrir (`.tw`): 20 de largura, a altura da linha, em
-/// `textDisabled`; no hover, `textPrimary` sobre o `overlay2`.
-class _Twist extends StatelessWidget {
-  const _Twist({
-    required this.open,
-    required this.label,
-    required this.onPressed,
-    super.key,
-  });
-
-  final bool open;
-  final String label;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) => Pressable(
-    onPressed: onPressed,
-    semanticLabel: label,
-    builder: (context, s) => Container(
-      width: 20,
-      height: 44,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: s.hovered ? EgeonColors.overlay2 : null,
-        borderRadius: BorderRadius.circular(EgeonRadius.sm),
-      ),
-      child: AnimatedRotation(
-        turns: open ? 0.25 : 0,
-        duration: egDuration(context, EgeonMotion.fast),
-        child: EgIcon(
-          EgIcons.chevronRight,
-          size: 12,
-          color: s.hovered ? context.eg.textPrimary : context.eg.textDisabled,
-        ),
-      ),
-    ),
-  );
 }
