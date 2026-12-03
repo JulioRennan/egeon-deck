@@ -21,8 +21,9 @@ pub struct ActiveWorkbenches {
 
 impl ActiveWorkbenches {
     /// `last_active` é o último instante com alguma fase do cronômetro andando,
-    /// de qualquer bancada, de pé ou não. Bancada de pé que nunca rodou vai
-    /// para o fim — está de pé, mas não há o que ordenar nela. Empate pela posição na lista, para a ordem não
+    /// de qualquer bancada, de pé ou não. Bancada de pé que nunca rodou (a
+    /// recém-criada) é atual, no fim delas — não está parada há 24 horas, só
+    /// não há o que ordenar nela. Empate pela posição na lista, para a ordem não
     /// pular entre um quadro e outro. `now` é parâmetro para o teste andar o
     /// relógio.
     pub fn new(live: &[usize], last_active: &HashMap<usize, SystemTime>, now: SystemTime) -> Self {
@@ -50,7 +51,7 @@ impl ActiveWorkbenches {
         for index in sorted {
             let recent = last_active
                 .get(&index)
-                .is_some_and(|date| within(date, WINDOW));
+                .is_none_or(|date| within(date, WINDOW));
             if recent {
                 out.recent.push(index);
             } else {

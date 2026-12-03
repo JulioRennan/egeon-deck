@@ -262,12 +262,12 @@ fn as_dos_ultimos_7_dias_e_as_de_pe_mais_novas_primeiro_cortadas_em_24_horas() {
 }
 
 #[test]
-fn nunca_rodou_vai_por_ultimo_e_o_empate_guarda_a_ordem_da_lista() {
+fn nunca_rodou_e_atual_no_fim_e_o_empate_guarda_a_ordem_da_lista() {
     let last: HashMap<usize, SystemTime> =
         HashMap::from([(7, ago(40.0)), (2, ago(1.0)), (9, ago(1.0))]);
     let list = ActiveWorkbenches::new(&[4, 2, 7, 9], &last, now());
-    assert_eq!(list.recent, [2, 9]);
-    assert_eq!(list.stale, [7, 4]);
+    assert_eq!(list.recent, [2, 9, 4], "a 4 nunca rodou: atual, no fim");
+    assert_eq!(list.stale, [7]);
 }
 
 #[test]
