@@ -404,14 +404,18 @@ class _Tab extends StatelessWidget {
                   ),
                 ),
                 if (attention)
-                  const Positioned(
+                  // O aviso é só para o leitor de tela: o `label` do
+                  // StatusDot vira texto ao lado do ponto, por cima das abas.
+                  Positioned(
                     top: 7,
                     right: 8,
-                    child: StatusDot(
-                      Status.attention,
-                      size: StatusDotSize.sm,
-                      animated: true,
+                    child: Semantics(
                       label: 'Alguma precisa de você',
+                      child: const StatusDot(
+                        Status.attention,
+                        size: StatusDotSize.sm,
+                        animated: true,
+                      ),
                     ),
                   ),
               ],

@@ -1,3 +1,4 @@
+import 'package:egeon_deck/commons/widgets/eg/status_dot.dart';
 import 'package:egeon_deck/commons/widgets/eg/spinner.dart';
 import 'package:egeon_deck/core/adapters/injector.dart';
 import 'package:egeon_deck/core/domain/entities/activity_summary.dart';
@@ -575,6 +576,36 @@ void main() {
         const SidebarWorkspace(id: 'w2', name: 'Casa'),
       ],
     );
+
+    testWidgets('o ponto de atenção nas abas não escreve texto por cima', (
+      tester,
+    ) async {
+      await mount(
+        tester,
+        repository,
+        calls,
+        tree: SidebarTree(
+          workspaces: [
+            SidebarWorkspace(
+              id: 'w1',
+              name: 'Duck',
+              activity: const ActivitySummary(attention: 1),
+              projects: [
+                SidebarProject(id: 'p1', name: 'egeon', benches: [bench('a')]),
+              ],
+            ),
+          ],
+        ),
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('tab-active')),
+          matching: find.byType(StatusDot),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Alguma precisa de você'), findsNothing);
+    });
 
     testWidgets('o painel traz Mostrar, Agrupar por e Workspace', (
       tester,

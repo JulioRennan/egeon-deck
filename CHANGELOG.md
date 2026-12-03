@@ -21,6 +21,7 @@ citados entre parênteses.
 
 ### Corrigido
 
+- O aviso "Alguma precisa de você" não aparece mais escrito por cima das abas da barra lateral: era o rótulo do ponto laranja, que só o leitor de tela deve ler.
 - A fala do agente que vem depois de uma tarefa em segundo plano terminar não some mais da Geral: o aviso da tarefa era lido como um prompt digitado no terminal, e a resposta ia para o privado (decisão 60).
 - Toda fala do terminal entra no chat: o turno interrompido com Esc e o prompt digitado enquanto o agente trabalhava, que não tinham fim próprio, eram perdidos; o resumo da compactação, a marca do Esc e os comandos `!` não aparecem mais como se fossem mensagens suas (decisão 60).
 
