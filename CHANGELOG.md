@@ -17,6 +17,8 @@ citados entre parênteses.
 - A coluna do chat virou a lista de conversas: a Geral, da bancada inteira, e uma conversa privada por agente, com avatar, a última fala e a hora; o que você fala no privado (ou digita no terminal do agente) não aparece na Geral (decisão 63).
 - O chat fica no fundo mais escuro do app, com uma textura de rabiscos discreta atrás da conversa, e as filas saíram da coluna do chat (continuam no canvas) (decisão 63).
 - No modo chat, a borda na cor da bancada contorna só a conversa, não a lista de conversas (decisão 63).
+- No canvas, a faixa de cima fica separada do conteúdo: o canvas vai de borda a borda, e o trilho e a gaveta de bancadas flutuam dentro dele, alinhados com a barra de ações (decisão 64).
+- O canvas não tem mais o composer flutuante: para falar com o time, use o chat ou o terminal do agente (decisão 64).
 - O chat tem cara de mensageiro: a resposta de cada agente é um balão com avatar, nome e o bico curvo, e a sua mensagem é o balão azul do Telegram (decisão 62).
 - No chat, o trabalho de um agente para outro vira uma linha recolhida, com o spinner e o que ele faz agora enquanto trabalha; a mensagem entre agentes abre ao clicar (decisão 61).
 

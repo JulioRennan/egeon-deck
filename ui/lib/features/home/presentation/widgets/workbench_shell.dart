@@ -14,8 +14,13 @@ class WorkbenchShell extends StatelessWidget {
     this.layers,
     this.curtains = const [],
     this.leftInset = frameLeft,
+    this.frameless = false,
     super.key,
   });
+
+  /// O conteúdo encosta na faixa de cima e nas bordas da janela, sem o painel
+  /// de raio 16: o canvas na v4, com o trilho e a gaveta flutuando dentro dele.
+  final bool frameless;
 
   final Widget topBar;
   final Widget content;
@@ -48,10 +53,13 @@ class WorkbenchShell extends StatelessWidget {
       topBar,
       Expanded(
         child: Padding(
-          padding: EdgeInsets.fromLTRB(leftInset, gapTop, gapRight, gapBottom),
+          padding: frameless
+              ? EdgeInsets.zero
+              : EdgeInsets.fromLTRB(leftInset, gapTop, gapRight, gapBottom),
           child: BenchFrame(
             colorName: colorName,
             lit: lit,
+            flush: frameless,
             child: Stack(
               children: [
                 Positioned.fill(

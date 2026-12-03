@@ -15,6 +15,7 @@ import '../../domain/entities/canvas_viewport.dart';
 import '../../domain/entities/edge_link.dart';
 import '../../../../commons/utils/agent_identity.dart';
 import '../../../../commons/widgets/eg/identity.dart';
+import '../../../../commons/widgets/shell_layers.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../cubit/canvas_commands.dart';
 import '../cubit/canvas_cubit.dart';
@@ -381,7 +382,7 @@ class _CanvasSurfaceState extends State<CanvasSurface> {
                   ),
                 ),
               Positioned(
-                top: 16,
+                top: ShellLayers.canvasMargin,
                 left: 0,
                 right: 0,
                 child: ToolbarSlot(
@@ -409,7 +410,7 @@ class _CanvasSurfaceState extends State<CanvasSurface> {
               ),
               if (hint != null || widget.infoBar != null)
                 Positioned(
-                  top: 16 + CanvasToolbar.height + 10,
+                  top: ShellLayers.canvasMargin + CanvasToolbar.height + 10,
                   left: 0,
                   right: 0,
                   child: Column(

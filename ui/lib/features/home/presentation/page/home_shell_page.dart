@@ -187,6 +187,9 @@ class _HomeShellPageState extends State<HomeShellPage> {
               rail: BlocBuilder<TabsCubit, TabsState>(
                 builder: (context, tabsState) => BenchRail(
                   tabs: tabsState.tabs,
+                  inset: mode == ViewMode.canvas
+                      ? RootLayout.canvasInset
+                      : BenchRail.left,
                   drawerOpen: !collapsed,
                   drawerHover: _drawerHover,
                   // Reflexo da aba Ativas: a ordem e quem entra são do core,
@@ -218,6 +221,9 @@ class _HomeShellPageState extends State<HomeShellPage> {
               ),
               shell: (frameLeft) => WorkbenchShell(
                 leftInset: frameLeft,
+                // O canvas vai de borda a borda sob a faixa; a moldura com
+                // respiro fica para o chat (decisão 64).
+                frameless: mode == ViewMode.canvas,
                 colorName: bench?.color,
                 // No chat a cor fica só em volta da conversa: quem a pinta é o
                 // chat, e a lista de conversas fica de fora.
@@ -239,6 +245,9 @@ class _HomeShellPageState extends State<HomeShellPage> {
                 layers: bench == null
                     ? null
                     : ShellLayers(
+                        inset: mode == ViewMode.canvas
+                            ? ShellLayers.canvasMargin
+                            : ShellLayers.margin,
                         corner: UsageCorner(
                           workbenchId: bench.id,
                           clock: view.snapshot.clock,

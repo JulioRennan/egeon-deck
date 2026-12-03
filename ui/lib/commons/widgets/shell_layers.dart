@@ -19,6 +19,7 @@ class ShellLayers extends StatefulWidget {
     this.corner,
     this.permissions,
     this.composer,
+    this.inset = margin,
     super.key,
   });
 
@@ -35,6 +36,13 @@ class ShellLayers extends StatefulWidget {
 
   /// O respiro entre as camadas de cima e a borda da moldura.
   static const margin = EgeonSpace.s4;
+
+  /// O do canvas, que não tem moldura: as peças de cima alinham com o trilho
+  /// de bancadas, a 12 da faixa e da borda (decisão 64).
+  static const canvasMargin = EgeonSpace.s3;
+
+  /// O respiro de cima e dos lados desta pilha.
+  final double inset;
 
   /// O do pé (composer e pedidos): 20 na v3, e a barra do topo fica a 16.
   static const bottomMargin = EgeonSpace.s5;
@@ -62,9 +70,7 @@ class _ShellLayersState extends State<ShellLayers> {
       final box = _cornerKey.currentContext?.findRenderObject();
       final width = box is RenderBox && box.hasSize ? box.size.width : 0.0;
       _cornerOwner = this;
-      cornerInset.value = width == 0
-          ? 0
-          : width + ShellLayers.margin + _cornerGap;
+      cornerInset.value = width == 0 ? 0 : width + widget.inset + _cornerGap;
     }
     // Só o pé mede o pé: uma camada só de canto não mexe no que o composer
     // mediu.
@@ -99,10 +105,10 @@ class _ShellLayersState extends State<ShellLayers> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
     final hasBottom = widget.permissions != null || widget.composer != null;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        ShellLayers.margin,
-        ShellLayers.margin,
-        ShellLayers.margin,
+      padding: EdgeInsets.fromLTRB(
+        widget.inset,
+        widget.inset,
+        widget.inset,
         ShellLayers.bottomMargin,
       ),
       child: Stack(

@@ -12,8 +12,13 @@ class BenchFrame extends StatelessWidget {
     required this.child,
     this.colorName,
     this.lit = true,
+    this.flush = false,
     super.key,
   });
+
+  /// Sem painel: o conteúdo vai de borda a borda, separado da faixa de cima só
+  /// por um fio, e a cor da bancada por dentro sem cantos (o canvas da v4).
+  final bool flush;
 
   /// O nome gravado pelo core (`blue`, `sand`…); ver [BenchIdentity].
   final String? colorName;
@@ -27,6 +32,23 @@ class BenchFrame extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.eg;
+    if (flush) {
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          color: c.graphite,
+          border: const Border(top: BorderSide(color: EgeonGlass.border)),
+        ),
+        child: ClipRect(
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              child,
+              if (lit) BenchGlow(colorName: colorName, radius: 0),
+            ],
+          ),
+        ),
+      );
+    }
     final shape = BorderRadius.circular(radius);
     return DecoratedBox(
       decoration: BoxDecoration(

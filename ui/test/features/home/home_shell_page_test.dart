@@ -197,8 +197,8 @@ Future<Shell> mount(
 Workbench _bench(String id) => Workbench(id: id, name: id, path: '~');
 
 /// A casca com três abas, a do meio na frente.
-Future<Shell> withTabs(WidgetTester tester) async {
-  final s = await mount(tester);
+Future<Shell> withTabs(WidgetTester tester, {bool drawer = true}) async {
+  final s = await mount(tester, null, drawer);
   s.tabs.push([
     const WorkbenchTab(id: 'a', name: 'a'),
     const WorkbenchTab(id: 'b', name: 'b', isActive: true),
@@ -309,13 +309,18 @@ void main() {
     final canvas = tester.getRect(find.byKey(const ValueKey('shell-content')));
     expect(
       canvas.left,
-      WorkbenchShell.frameLeft,
+      0,
       reason: 'no canvas a gaveta aberta fica por cima do grid',
     );
+    expect(canvas.width, 1000, reason: 'de borda a borda (decisão 64)');
+    expect(canvas.top, TopBar.height, reason: 'encosta na faixa de cima');
+    final drawer = tester.getRect(find.byType(BenchDrawer));
     expect(
-      canvas.width,
-      1000 - WorkbenchShell.frameLeft - WorkbenchShell.gapRight,
+      drawer.left,
+      RootLayout.canvasDrawerLeft,
+      reason: 'dentro do canvas, ao lado do trilho',
     );
+    expect(drawer.top, TopBar.height + RootLayout.canvasInset);
     expect(find.byKey(const ValueKey('canvas')), findsOneWidget);
   });
 
@@ -374,7 +379,13 @@ void main() {
       expect(find.byType(SidebarPanel), findsNothing);
       expect(find.byType(BenchRail), findsOneWidget);
       final frame = tester.getRect(find.byKey(const ValueKey('shell-content')));
-      expect(frame.left, WorkbenchShell.frameLeft);
+      expect(frame.left, 0);
+      final keys = tester.getRect(find.bySemanticsLabel('Todas as bancadas'));
+      expect(
+        keys.left,
+        greaterThanOrEqualTo(RootLayout.canvasInset),
+        reason: 'o trilho flutua dentro do canvas',
+      );
     });
 
     testWidgets('o botão do trilho abre e fecha', (tester) async {
@@ -382,8 +393,14 @@ void main() {
       await openDrawer(tester);
       expect(find.byType(SidebarPanel), findsOneWidget);
       final drawer = tester.getRect(find.byType(BenchDrawer));
-      expect(drawer.left, WorkbenchShell.frameLeft);
+      expect(drawer.left, RootLayout.canvasDrawerLeft);
       expect(drawer.width, BenchDrawer.width);
+      final rail = tester.getRect(find.bySemanticsLabel('Todas as bancadas'));
+      expect(
+        rail.right,
+        lessThan(drawer.left),
+        reason: 'a gaveta abre ao lado do trilho, que continua à vista',
+      );
       await tester.tap(find.bySemanticsLabel('Todas as bancadas'));
       await settleDrawer(tester);
       expect(find.byType(SidebarPanel), findsNothing);
@@ -481,8 +498,8 @@ void main() {
       final frame = tester.getRect(find.byKey(const ValueKey('shell-content')));
       expect(
         frame.left,
-        WorkbenchShell.frameLeft,
-        reason: 'no canvas ela flutua, não empurra a moldura',
+        0,
+        reason: 'no canvas ela flutua, não empurra o conteúdo',
       );
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await settleDrawer(tester);
@@ -944,7 +961,11 @@ void main() {
         findsNothing,
       );
       final rect = tester.getRect(chip);
-      expect(rect.right, closeTo(1000 - 24 - ShellLayers.margin, 1));
+      expect(
+        rect.right,
+        closeTo(1000 - ShellLayers.canvasMargin, 1),
+        reason: 'no canvas sem moldura, a 12 da borda',
+      );
     });
 
     testWidgets('sem bancada não há chip', (tester) async {
@@ -1282,9 +1303,13 @@ void main() {
   test('a gaveta só cobre o canvas; no chat fica ao lado', () {
     expect(
       RootLayout.floatingInset(collapsed: false, beside: false),
-      BenchDrawer.width + RootLayout.gap,
+      RootLayout.canvasDrawerLeft + BenchDrawer.width + RootLayout.gap,
     );
-    expect(RootLayout.floatingInset(collapsed: true, beside: false), 0);
+    expect(
+      RootLayout.floatingInset(collapsed: true, beside: false),
+      RootLayout.canvasInset + BenchRail.width + RootLayout.gap,
+      reason: 'o trilho também flutua sobre o canvas',
+    );
     expect(
       RootLayout.floatingInset(collapsed: false, beside: true),
       0,
