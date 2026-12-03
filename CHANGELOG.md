@@ -15,8 +15,9 @@ citados entre parênteses.
 
 ### Alterado
 
+- No chat, o clique em "Executou N comandos" abre os passos e o clique seguinte fecha, sem precisar abrir tudo antes (decisão 71).
 - No chat, enquanto o agente trabalha, o "pensou e executou" fica só no indicador de digitando; o balão chega inteiro quando ele fala, sem linha de status dentro (decisão 70).
-- No chat, quando o agente termina, a última fala dele fecha com "terminou", dentro do balão, e qualquer clique no chat o dá por visto, como no canvas; quando ele pergunta, "precisa de você" (decisão 70).
+- No chat, quando o agente termina, a última fala dele fecha com "terminou", dentro do balão, e qualquer clique no chat ou tecla no composer o dá por visto, como no canvas; quando ele pergunta, "precisa de você" (decisão 70).
 - No chat, a linha de digitando diz o que o agente faz agora: "pensando…", "executando…", "lendo…", "consultando o revisor…", em vez de só "trabalhando" (decisão 70).
 - No modo chat, o card da bancada na aba Recentes mostra de onde ela vem, como no canvas: a inicial do workspace e o nome do projeto.
 - No chat, a resposta do agente chega em mensagens: cada vez que ele volta a falar depois de trabalhar, a fala vem num balão novo, em vez de crescer um balão contínuo (decisão 70).

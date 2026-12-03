@@ -137,5 +137,9 @@ void main() {
     await tester.tapAt(tester.getCenter(mark));
     await tester.pump();
     expect(repository.seens, 1, reason: 'qualquer clique no chat');
+
+    await tester.enterText(find.byType(EditableText), 'o');
+    await tester.pump();
+    expect(repository.seens, greaterThan(1), reason: 'digitar no composer');
   });
 }

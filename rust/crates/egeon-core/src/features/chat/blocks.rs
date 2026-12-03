@@ -72,8 +72,8 @@ impl ChatLive {
     }
 }
 
-/// Quanto de uma sequência de passos está à vista. O clique na capa avança um
-/// nível e volta ao começo depois do último (ADR-049).
+/// Quanto de uma sequência de passos está à vista. O clique na capa abre os
+/// títulos ou fecha (decisão 71, no lugar do ciclo de três do ADR-049).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum ChatGroupLevel {
@@ -94,15 +94,13 @@ impl ChatGroupLevel {
         }
     }
 
-    /// Para onde o clique na capa leva. `opened` é "o usuário já abriu algum passo
-    /// desta capa à mão": aí o clique FECHA, em vez de aprofundar — a capa nunca
-    /// desfaz o que ele acabou de abrir (ADR-053).
-    pub fn next(self, opened: bool) -> ChatGroupLevel {
+    /// Para onde o clique na capa leva: abre os títulos ou fecha. Aprofundar até
+    /// os detalhes pela capa obrigava a abrir tudo para conseguir fechar
+    /// (decisão 71); cada passo abre no clique dele.
+    pub fn next(self) -> ChatGroupLevel {
         match self {
             ChatGroupLevel::Summary => ChatGroupLevel::Titles,
-            ChatGroupLevel::Titles if opened => ChatGroupLevel::Summary,
-            ChatGroupLevel::Titles => ChatGroupLevel::Details,
-            ChatGroupLevel::Details => ChatGroupLevel::Summary,
+            ChatGroupLevel::Titles | ChatGroupLevel::Details => ChatGroupLevel::Summary,
         }
     }
 

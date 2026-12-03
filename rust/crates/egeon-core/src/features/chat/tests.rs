@@ -1510,18 +1510,10 @@ fn passos_seguidos_viram_uma_capa() {
             .iter()
             .all(|b| matches!(b.kind, BlockKind::Step { expanded: true, .. }))
     );
-    assert_eq!(ChatGroupLevel::Summary.next(false), ChatGroupLevel::Titles);
-    assert_eq!(ChatGroupLevel::Titles.next(false), ChatGroupLevel::Details);
-    assert_eq!(
-        ChatGroupLevel::Titles.next(true),
-        ChatGroupLevel::Summary,
-        "com passo aberto à mão, a capa fecha em vez de aprofundar"
-    );
-    assert_eq!(
-        ChatGroupLevel::Details.next(true),
-        ChatGroupLevel::Summary,
-        "o ciclo volta ao começo"
-    );
+    // Decisão 71: a capa abre ou fecha, sem nível do meio para atravessar.
+    assert_eq!(ChatGroupLevel::Summary.next(), ChatGroupLevel::Titles);
+    assert_eq!(ChatGroupLevel::Titles.next(), ChatGroupLevel::Summary);
+    assert_eq!(ChatGroupLevel::Details.next(), ChatGroupLevel::Summary);
 }
 
 #[test]
@@ -2382,10 +2374,10 @@ fn open_steps(view: &ChatView) -> Vec<String> {
         .collect()
 }
 
-/// O clique na capa avança o nível, e voltar ao resumo esquece o que estava
-/// aberto lá dentro.
+/// O clique na capa abre ou fecha, e fechar esquece o que estava aberto lá
+/// dentro.
 #[test]
-fn clicar_na_capa_cicla_os_niveis() {
+fn clicar_na_capa_abre_e_fecha() {
     let participants = vec![agent("a", Activity::Waiting)];
     let records = vec![group_record()];
     let mut view = ChatView::new("w");
@@ -2408,23 +2400,11 @@ fn clicar_na_capa_cicla_os_niveis() {
 
     // Sem nada aberto à mão, o clique aprofunda — e detalhar é abrir os passos de
     // verdade, não sobrescrevê-los.
-    view.toggle_step("g|u1|0");
-    rebuild(&mut view, &participants, &records);
-    assert_eq!(level(&view), Some(ChatGroupLevel::Details));
-    assert_eq!(open_steps(&view).len(), 2);
-    assert_eq!(
-        view.expanded_steps(),
-        &BTreeSet::from(["b|u1|0".to_owned(), "b|u1|1".to_owned()])
-    );
-
-    // E cada um continua seu: clicar num passo aberto pela capa o fecha.
+    // Um passo aberto à mão, e o segundo clique na capa fecha tudo: não há
+    // nível do meio para atravessar (decisão 71).
     view.toggle_step("b|u1|0");
     rebuild(&mut view, &participants, &records);
-    assert_eq!(
-        open_steps(&view),
-        ["b|u1|1"],
-        "o passo aberto pela capa fecha no clique"
-    );
+    assert_eq!(open_steps(&view), ["b|u1|0"]);
 
     view.toggle_step("g|u1|0");
     rebuild(&mut view, &participants, &records);

@@ -48,8 +48,12 @@ class ChatComposer extends StatefulWidget {
     this.drafts,
     this.attachments = const [],
     this.onRemoveAttachment,
+    this.onTyped,
     super.key,
   });
+
+  /// Uma tecla que mudou o texto: quem digita já viu o "terminou" (decisão 70).
+  final VoidCallback? onTyped;
 
   /// Os arquivos soltos na conversa, que vão com a mensagem: com eles, o
   /// enviar vale mesmo sem texto.
@@ -121,6 +125,7 @@ class ChatComposer extends StatefulWidget {
 
 class _ChatComposerState extends State<ChatComposer> {
   final _text = TextEditingController();
+  var _lastText = '';
 
   /// As sugestões de agora, a escolhida e a pergunta mais nova: resposta de
   /// pergunta velha, que chega depois, não vale.
@@ -165,6 +170,10 @@ class _ChatComposerState extends State<ChatComposer> {
 
   /// Texto ou cursor mudaram: pergunta ao core se há o que sugerir.
   void _onEdit() {
+    if (_text.text != _lastText) {
+      _lastText = _text.text;
+      widget.onTyped?.call();
+    }
     final complete = widget.onComplete;
     if (complete == null) return;
     final text = _text.text;

@@ -408,8 +408,7 @@ impl ChatView {
         };
         if let BlockKind::Group { level, .. } = &self.blocks[at].kind {
             let inside = self.steps_under(at);
-            let opened = inside.iter().any(|s| self.expanded.contains(s));
-            let next = level.next(opened);
+            let next = level.next();
             self.groups.insert(id.to_owned(), next);
             match next {
                 // Voltar ao resumo esquece o que o usuário tinha aberto lá dentro: a

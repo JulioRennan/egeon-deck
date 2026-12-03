@@ -319,6 +319,7 @@ class _ChatState extends State<_Chat> {
                           ),
                           ChatComposer(
                             focusNode: _composer,
+                            onTyped: cubit.seen,
                             margin: EdgeInsets.zero,
                             participants: state.participants,
                             onPickTarget: (id) => _pick(composer, id),
