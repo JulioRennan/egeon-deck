@@ -9,10 +9,10 @@ import 'chat_palette.dart';
 import 'chat_rooms.dart';
 import 'message_frame.dart';
 
-/// O agente ocupado, no fim da conversa, onde viria a resposta: uma linha só,
-/// sem balão — o avatar pequeno, o sinal do estado (o giro de quem trabalha, a
-/// ampulheta de quem espera), "claude está trabalhando" e, depois de um
-/// ponto, o que ele faz agora.
+/// O agente ocupado ou esperando você, no fim da conversa, onde viria a resposta: uma linha só,
+/// sem balão — o avatar pequeno, o sinal do estado (o giro de quem trabalha, o
+/// ponto de quem terminou ou pergunta), "claude está trabalhando" ou "claude
+/// está esperando você" e, depois de um ponto, o que ele faz agora.
 class ChatActivityBubble extends StatelessWidget {
   const ChatActivityBubble({required this.participant, super.key});
 
@@ -25,6 +25,8 @@ class ChatActivityBubble extends StatelessWidget {
     'preparando…',
     'em segundo plano',
     'aguardando',
+    'terminou',
+    'precisa de você',
   };
 
   /// O verbo do estado, depois do nome.
@@ -33,6 +35,8 @@ class ChatActivityBubble extends StatelessWidget {
     'retrying' => 'está tentando de novo',
     'background' => 'está em segundo plano',
     'awaiting' => 'está aguardando',
+    'waiting' => 'está esperando você',
+    'asking' => 'precisa de você',
     _ => 'está trabalhando',
   };
 
@@ -99,7 +103,9 @@ class ChatActivityBubble extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: EgeonType.small.copyWith(
-                color: c.textMuted,
+                color: participant.activity == 'asking'
+                    ? c.attention
+                    : c.textMuted,
                 decoration: TextDecoration.none,
               ),
             ),

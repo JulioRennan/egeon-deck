@@ -20,6 +20,7 @@ const _idle = ChatParticipantInfo(
   id: 'rev',
   address: 'deck/rev',
   isAgent: true,
+  activity: 'ready',
   status: 'revisor',
 );
 
@@ -37,13 +38,20 @@ void main() {
   // O privado está guardado na tela (decisão 68); os testes dele seguem.
   setUp(() => privateRooms = true);
   tearDown(() => privateRooms = false);
-  test('ocupado é quem sobe, trabalha, tenta de novo ou espera em segundo '
-      'plano; no privado, só o dono', () {
+  test('o indicador é de quem sobe, trabalha, tenta de novo, espera em '
+      'segundo plano ou espera você; no privado, só o dono', () {
     const people = [frontInfo, _waiting, _idle, shellInfo];
     expect(busyAgents(people, null).map((p) => p.id), ['front', 'back']);
     expect(busyAgents(people, 'back').map((p) => p.id), ['back']);
     expect(busyAgents(people, 'rev'), isEmpty);
-    for (final activity in ['starting', 'retrying', 'awaiting']) {
+    // Quem terminou ou pergunta também: o chat mostra que espera você.
+    for (final activity in [
+      'starting',
+      'retrying',
+      'awaiting',
+      'waiting',
+      'asking',
+    ]) {
       final p = ChatParticipantInfo(
         id: 'x',
         address: 'deck/x',
@@ -94,5 +102,30 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('participant-rev')));
     await tester.pump();
     expect(find.byType(ChatActivityBubble), findsNothing, reason: 'parado');
+  });
+
+  testWidgets('quem terminou mostra no fim que está esperando você', (
+    tester,
+  ) async {
+    final repository = await mount(tester, size: const Size(1100, 700));
+    await deliver(
+      tester,
+      repository,
+      1,
+      conversation(2),
+      participants: const [
+        ChatParticipantInfo(
+          id: 'front',
+          address: 'deck/front',
+          isAgent: true,
+          status: 'terminou',
+        ),
+      ],
+    );
+    final line = find.byKey(const ValueKey('chat-activity-waiting'));
+    expect(
+      tester.widget<Text>(line).textSpan!.toPlainText(),
+      'front está esperando você',
+    );
   });
 }

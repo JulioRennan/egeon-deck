@@ -56,9 +56,10 @@ List<ChatBlock> benchBlocks(
     if ((withPrivate || !block.private) && block is! TypingBlock) block,
 ];
 
-/// Os agentes da conversa que estão ocupados — subindo, trabalhando, tentando
-/// de novo ou em segundo plano — e ganham o indicador no fim dela, onde viria a
-/// resposta: na Geral, todos; no privado, só o dono dele.
+/// Os agentes da conversa que ganham o indicador no fim dela, onde viria a
+/// resposta — subindo, trabalhando, tentando de novo, em segundo plano, e
+/// também os que pararam esperando você (terminaram ou perguntam): na Geral,
+/// todos; no privado, só o dono dele.
 List<ChatParticipantInfo> busyAgents(
   List<ChatParticipantInfo> participants,
   String? room,
@@ -76,6 +77,8 @@ const busyActivities = {
   'retrying',
   'background',
   'awaiting',
+  'waiting',
+  'asking',
 };
 
 /// A última mensagem de uma conversa, para a linha da lista: quem falou
