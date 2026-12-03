@@ -9,6 +9,8 @@ citados entre parênteses.
 
 ## [Unreleased]
 
+## [2.0.0-alpha.4] - 2026-12-03
+
 ### Alterado
 
 - No Linux o app desenha com o Skia em vez do Impeller: em GPU integrada ocupa menos memória de vídeo e pesa menos ao arrastar o canvas; `EGEON_RENDERER=impeller` volta ao Impeller (decisão 59).
