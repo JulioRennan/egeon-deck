@@ -7,8 +7,9 @@ use std::time::Duration;
 
 use super::{Actor, Msg};
 use crate::commons::ids::NodeId;
-use crate::features::agent::claude::trust_dialog::{self, TrustDialog};
+use crate::features::agent::claude::trust_dialog::{self, TrustDialog, TrustKey};
 use crate::features::agent::claude::trust_seeder::{self, GitCli};
+use crate::protocol::screen::{Key, KeyPress, Mods, NamedKey};
 
 const TRUST_RETRY: Duration = Duration::from_millis(1500);
 const TRUST_RETRIES: u8 = 5;
@@ -58,6 +59,21 @@ impl Actor {
         let Some(keys) = keys else {
             return;
         };
+        let keys: Vec<u8> = keys
+            .iter()
+            .flat_map(|key| {
+                let named = match key {
+                    TrustKey::Up => NamedKey::Up,
+                    TrustKey::Down => NamedKey::Down,
+                    TrustKey::Enter => NamedKey::Enter,
+                };
+                node.screen.encode_key(&KeyPress {
+                    key: Key::Named(named),
+                    mods: Mods::default(),
+                    text: None,
+                })
+            })
+            .collect();
         let target = node.address.clone().unwrap_or_else(|| id.to_string());
         let generation = node.generation;
         match self.write_raw(id, &keys) {

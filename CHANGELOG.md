@@ -21,7 +21,7 @@ citados entre parênteses.
 
 ### Corrigido
 
-- O "você confia nesta pasta?" do Claude Code numa pasta nova volta a ser aceito sozinho: o Enter chegava antes de o Claude ler o teclado e se perdia; agora o Egeon confere e responde de novo (ADR-071).
+- O "você confia nesta pasta?" do Claude Code numa pasta nova não aparece mais: o Egeon via um pai aceito (como `Documents`) e não gravava a pasta, mas o Claude só olha a própria pasta; e, quando o diálogo aparece, a resposta vai codificada como as suas teclas, em vez de a seta virar Esc e fechar o Claude (ADR-071).
 - O aviso "Alguma precisa de você" não aparece mais escrito por cima das abas da barra lateral: era o rótulo do ponto laranja, que só o leitor de tela deve ler.
 - A fala do agente que vem depois de uma tarefa em segundo plano terminar não some mais da Geral: o aviso da tarefa era lido como um prompt digitado no terminal, e a resposta ia para o privado (decisão 60).
 - Toda fala do terminal entra no chat: o turno interrompido com Esc e o prompt digitado enquanto o agente trabalhava, que não tinham fim próprio, eram perdidos; o resumo da compactação, a marca do Esc e os comandos `!` não aparecem mais como se fossem mensagens suas (decisão 60).

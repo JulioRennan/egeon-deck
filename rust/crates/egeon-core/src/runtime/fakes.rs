@@ -284,6 +284,7 @@ impl Screen for FakeScreen {
         match &key.key {
             Key::Named(NamedKey::Enter) => b"\r".to_vec(),
             Key::Named(NamedKey::Up) => b"\x1b[A".to_vec(),
+            Key::Named(NamedKey::Down) => b"\x1b[B".to_vec(),
             Key::Named(_) => Vec::new(),
             Key::Char(c) if key.mods.ctrl => c.bytes().map(|b| b & 0x1f).collect(),
             Key::Char(c) => key.text.clone().unwrap_or_else(|| c.clone()).into_bytes(),

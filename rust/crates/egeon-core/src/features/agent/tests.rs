@@ -1672,6 +1672,27 @@ fn prefixo_private_e_mantido() {
     ));
 }
 
+/// Aceitar a pasta olha só a entrada dela: o Claude Code pergunta numa pasta
+/// nova mesmo com um pai (`Documents`, `/`) aceito, e o pai mais perto pode
+/// estar recusado.
+#[test]
+fn aceitar_grava_a_pasta_mesmo_com_pai_aceito() {
+    let config = root_with(json!({
+        "/": {"hasTrustDialogAccepted": true},
+        "/u/docs": {"hasTrustDialogAccepted": true},
+        "/u/docs/ws": {"hasTrustDialogAccepted": false},
+    }));
+    let updated = trust::accepting(&config, "/u/docs/ws/nova").expect("grava a pasta");
+    assert_eq!(
+        updated["projects"]["/u/docs/ws/nova"]["hasTrustDialogAccepted"],
+        true
+    );
+    assert!(
+        trust::accepting(&updated, "/u/docs/ws/nova").is_none(),
+        "já aceita"
+    );
+}
+
 /// Aceito num pai também vale, como o Claude lê.
 #[test]
 fn pai_aceito_conta() {
