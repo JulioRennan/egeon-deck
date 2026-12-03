@@ -469,7 +469,7 @@ void main() {
     testWidgets('separa as últimas 24 horas das paradas', (tester) async {
       await mount(tester, repository, calls);
       expect(
-        find.textContaining('Últimas 24 horas', findRichText: true),
+        find.textContaining('Atuais', findRichText: true),
         findsNothing,
       );
 
@@ -477,7 +477,7 @@ void main() {
       await tester.pump();
 
       expect(
-        find.textContaining('Últimas 24 horas', findRichText: true),
+        find.textContaining('Atuais', findRichText: true),
         findsOneWidget,
       );
       expect(
@@ -675,7 +675,7 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(
-        find.textContaining('Últimas 24 horas', findRichText: true),
+        find.textContaining('Atuais', findRichText: true),
         findsOneWidget,
       );
     });
