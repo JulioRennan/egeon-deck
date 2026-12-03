@@ -88,6 +88,10 @@ class SocketChatRepository implements ChatRepository {
       _request('chat_clear', {'workbench': workbenchId});
 
   @override
+  Future<void> seen(String workbenchId) =>
+      _request('chat_seen', {'workbench': workbenchId});
+
+  @override
   Future<void> openLink(String url) => _request('open_url', {'url': url});
 
   @override

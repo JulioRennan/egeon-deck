@@ -249,6 +249,20 @@ impl Actor {
                 self.chat_out(out);
                 None
             }
+            CommandKind::ChatSeen(r) => {
+                let id = r.workbench.to_string();
+                let name = self
+                    .org
+                    .state
+                    .workbenches
+                    .iter()
+                    .find(|w| w.id == id)
+                    .map(|w| w.name.clone());
+                if let Some(name) = name {
+                    self.dispatch_workbench_opened(&name);
+                }
+                Some(Reply::ok(re))
+            }
             CommandKind::ChatSend(s) => {
                 let id = s.workbench.to_string();
                 let to: Vec<String> = s.to.iter().map(ToString::to_string).collect();

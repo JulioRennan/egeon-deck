@@ -3234,3 +3234,24 @@ fn o_relogio_do_nome_usa_o_fuso_de_cada_data() {
     assert_eq!(parse_clock("20260115-120000", new_york), Some(winter));
     assert_eq!(parse_clock("20260715-130000", new_york), Some(summer));
 }
+
+#[test]
+fn o_que_ele_faz_agora_no_gerundio() {
+    let step = |glyph: &str, text: &str| ChatLive::Step {
+        step: ChatStep::new(glyph, text),
+    };
+    let mut send = ChatStep::new("⇄", "egeon send deck/revisor");
+    send.send_to = Some("deck/revisor".into());
+    assert_eq!(ChatLive::Thinking.doing(), "pensando…");
+    assert_eq!(ChatLive::Working.doing(), "trabalhando…");
+    assert_eq!(step(ChatStep::THINKING, "Pensou").doing(), "pensando…");
+    assert_eq!(
+        ChatLive::Step { step: send }.doing(),
+        "consultando o revisor…"
+    );
+    assert_eq!(step("$", "cargo test").doing(), "executando cargo test…");
+    assert_eq!(step("±", "src/a.rs").doing(), "editando src/a.rs…");
+    assert_eq!(step("→", "read src/a.rs").doing(), "lendo src/a.rs…");
+    assert_eq!(step("→", "Grep").doing(), "procurando no código…");
+    assert_eq!(step("→", "WebSearch").doing(), "pesquisando na web…");
+}

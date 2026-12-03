@@ -474,7 +474,11 @@ class _ChatState extends State<_Chat> {
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
-                        conversation,
+                        Listener(
+                          behavior: HitTestBehavior.translucent,
+                          onPointerDown: (_) => cubit.seen(),
+                          child: conversation,
+                        ),
                         if (widget.colorName != null)
                           BenchGlow(
                             colorName: widget.colorName,

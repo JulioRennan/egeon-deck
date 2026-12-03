@@ -105,8 +105,8 @@ void main() {
     expect(find.byType(ChatActivityBubble), findsNothing, reason: 'parado');
   });
 
-  testWidgets('quem terminou fecha o balão da última fala com "esperando '
-      'você", dentro dele', (tester) async {
+  testWidgets('quem terminou fecha o balão da última fala com "terminou", '
+      'dentro dele; o clique no chat o dá por visto', (tester) async {
     final repository = await mount(tester, size: const Size(1100, 700));
     await deliver(
       tester,
@@ -123,10 +123,19 @@ void main() {
       ],
     );
     final mark = find.byKey(const ValueKey('chat-waiting-waiting'));
-    expect(tester.widget<Text>(mark).data, 'esperando você');
+    expect(
+      tester.widget<Text>(mark).data,
+      'terminou',
+      reason: 'como no canvas',
+    );
     expect(find.byType(ChatActivityBubble), findsNothing, reason: 'não solta');
     final bubble = find.ancestor(of: mark, matching: find.byType(BubbleSlice));
     expect(bubble, findsOneWidget, reason: 'dentro do balão do agente');
     expect(tester.widget<BubbleSlice>(bubble).last, isTrue);
+
+    expect(repository.seens, 0);
+    await tester.tapAt(tester.getCenter(mark));
+    await tester.pump();
+    expect(repository.seens, 1, reason: 'qualquer clique no chat');
   });
 }

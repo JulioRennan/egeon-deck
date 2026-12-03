@@ -117,6 +117,11 @@ pub struct ChatView {
     messages: Vec<ChatMessage>,
     blocks: Vec<ChatBlock>,
     participants: Vec<ParticipantInfo>,
+    /// A lista como veio, antes de o turno ao vivo trocar o "trabalhando…" de
+    /// quem trabalha pelo que ele faz agora ([`ChatView::doing`]).
+    given: Vec<ParticipantInfo>,
+    /// O que cada agente que trabalha faz agora: "pensando…", "executando…".
+    doing: BTreeMap<String, String>,
     queues: Vec<QueueInfo>,
     permissions: Vec<Value>,
     /// Os envios recentes pelo chat, por agente: o canal do turno ao vivo.
@@ -136,6 +141,8 @@ impl ChatView {
             messages: Vec::new(),
             blocks: Vec::new(),
             participants: Vec::new(),
+            given: Vec::new(),
+            doing: BTreeMap::new(),
             queues: Vec::new(),
             permissions: Vec::new(),
             sends: BTreeMap::new(),
@@ -172,11 +179,32 @@ impl ChatView {
     /// A barra de quem está na conversa mudou? Só sai evento quando a lista (ou o
     /// estado de alguém) é outra.
     pub fn set_participants(&mut self, list: Vec<ParticipantInfo>) -> Option<ChatUpdate> {
+        self.given = list;
+        let op = self.participants_op()?;
+        Some(self.update(vec![op]))
+    }
+
+    /// A lista que a UI vê: quem trabalha diz o que faz agora, no lugar do
+    /// "trabalhando…" genérico. Sai op só se mudou.
+    fn participants_op(&mut self) -> Option<BlockOp> {
+        let list: Vec<ParticipantInfo> = self
+            .given
+            .iter()
+            .cloned()
+            .map(|mut p| {
+                if p.activity == "working"
+                    && let Some(doing) = self.doing.get(&p.id)
+                {
+                    p.status.clone_from(doing);
+                }
+                p
+            })
+            .collect();
         if list == self.participants {
             return None;
         }
         self.participants = list.clone();
-        Some(self.update(vec![BlockOp::Participants { list }]))
+        Some(BlockOp::Participants { list })
     }
 
     /// As filas da bancada mudaram?
@@ -259,21 +287,30 @@ impl ChatView {
             }
         }
 
-        // O turno ao vivo de cada agente que trabalha: a bolha dele ganha a linha
-        // de status. Quem trabalha e ainda não gravou nada do turno (ou não tem
+        // O turno ao vivo de cada agente que trabalha: o que ele faz agora vai
+        // para a linha de "digitando" da UI (pelo status do participante). Quem trabalha e ainda não gravou nada do turno (ou não tem
         // transcript) ganha a bolha de "trabalhando…" solta no fim. Terminal
         // subindo não está respondendo a ninguém — a coluna já diz "preparando…",
         // e uma bolha ali era resposta a um prompt que não existe.
         let mut live_by_agent: BTreeMap<String, LiveStatus> = BTreeMap::new();
+        let mut doing: BTreeMap<String, String> = BTreeMap::new();
         let mut typing: Vec<ChatParticipant> = Vec::new();
         for agent in input
             .participants
             .iter()
             .filter(|a| a.is_agent && matches!(a.activity, Activity::Working | Activity::Asking))
         {
-            let live = input.live.get(&agent.id).filter(|l| {
-                l.turn.has_reply() && !recorded.contains(&format!("{}#{}", agent.id, l.turn.id))
-            });
+            let fresh = |l: &&LiveTurn| !recorded.contains(&format!("{}#{}", agent.id, l.turn.id));
+            if agent.activity == Activity::Working
+                && let Some(live) = input.live.get(&agent.id).filter(fresh)
+            {
+                doing.insert(agent.id.clone(), live_status(live).doing());
+            }
+            let live = input
+                .live
+                .get(&agent.id)
+                .filter(fresh)
+                .filter(|l| l.turn.has_reply());
             match live {
                 Some(live) => {
                     let status = if agent.activity == Activity::Asking {
@@ -315,15 +352,15 @@ impl ChatView {
         self.messages = messages;
         self.pending = pending;
         self.loading_more = false;
-        self.apply(blocks)
-    }
-
-    fn apply(&mut self, next: Vec<ChatBlock>) -> Option<ChatUpdate> {
-        let ops = diff_blocks(&self.blocks, &next);
+        self.doing = doing;
+        let mut ops = diff_blocks(&self.blocks, &blocks);
+        if !ops.is_empty() {
+            self.blocks = blocks;
+        }
+        ops.extend(self.participants_op());
         if ops.is_empty() {
             return None;
         }
-        self.blocks = next;
         Some(self.update(ops))
     }
 

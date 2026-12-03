@@ -85,6 +85,13 @@ class ChatConversationCubit extends Cubit<ChatConversationState> {
   /// Arquiva a conversa; quem chama já confirmou.
   void clear() => _fire(_actions.clear(workbenchId));
 
+  /// Qualquer clique no chat é você olhando: o "terminou" de quem acabou
+  /// cai, como no canvas. Só pede quando há o que apagar.
+  void seen() {
+    final done = state.participants.any((p) => p.activity == 'waiting');
+    if (done) _fire(_actions.seen(workbenchId));
+  }
+
   /// O link da resposta, no navegador; recusa do sistema não tem o que mostrar.
   void openLink(String url) => _fire(_actions.openLink(url));
 

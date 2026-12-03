@@ -41,6 +41,8 @@ class ChatActions {
 
   Future<void> clear(String workbenchId) => _repository.clear(workbenchId);
 
+  Future<void> seen(String workbenchId) => _repository.seen(workbenchId);
+
   Future<void> openLink(String url) => _repository.openLink(url);
 
   Future<void> send(

@@ -35,7 +35,7 @@ class ChatActivityBubble extends StatelessWidget {
     'retrying' => 'está tentando de novo',
     'background' => 'está em segundo plano',
     'awaiting' => 'está aguardando',
-    'waiting' => 'está esperando você',
+    'waiting' => 'terminou',
     'asking' => 'precisa de você',
     _ => 'está trabalhando',
   };
@@ -117,7 +117,8 @@ class ChatActivityBubble extends StatelessWidget {
 }
 
 /// Quem terminou ou pergunta: a última linha do balão da última fala dele,
-/// dentro dele — o ponto e "esperando você" ou "precisa de você".
+/// dentro dele — o ponto verde e "terminou" (some no primeiro clique no chat,
+/// como no canvas) ou o laranja e "precisa de você".
 class ChatWaitingMark extends StatelessWidget {
   const ChatWaitingMark({required this.participant, super.key});
 
@@ -145,13 +146,13 @@ class ChatWaitingMark extends StatelessWidget {
           child: Text(
             asking
                 ? 'precisa de você${extra.isEmpty ? '' : ' · $extra'}'
-                : 'esperando você',
+                : 'terminou',
             key: ValueKey('chat-waiting-${participant.activity}'),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: EgeonType.small.copyWith(
-              color: asking ? c.attention : c.textMuted,
-              fontWeight: asking ? FontWeight.w500 : null,
+              color: asking ? c.attention : c.success,
+              fontWeight: FontWeight.w500,
               decoration: TextDecoration.none,
             ),
           ),

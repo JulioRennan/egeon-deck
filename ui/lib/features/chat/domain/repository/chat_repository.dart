@@ -33,6 +33,9 @@ abstract interface class ChatRepository {
   /// Arquiva a conversa (não é o limpar dos agentes).
   Future<void> clear(String workbenchId);
 
+  /// Um clique no chat: o "terminou" dos agentes fica por visto (decisão 70).
+  Future<void> seen(String workbenchId);
+
   /// Abre o link da resposta no navegador do sistema; quem abre é o core.
   Future<void> openLink(String url);
 

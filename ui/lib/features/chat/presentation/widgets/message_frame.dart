@@ -55,6 +55,26 @@ class MessageFrame extends StatelessWidget {
     const corner = Radius.circular(12);
     final fill = context.eg.carbon;
     final opens = slice.first && !slice.continued;
+    final box = DecoratedBox(
+      decoration: BoxDecoration(
+        color: fill,
+        borderRadius: BorderRadius.only(
+          topLeft: slice.first && slice.continued ? corner : Radius.zero,
+          topRight: slice.first ? corner : Radius.zero,
+          bottomLeft: slice.last ? corner : Radius.zero,
+          bottomRight: slice.last ? corner : Radius.zero,
+        ),
+      ),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          14,
+          slice.first ? pieceGap : gap,
+          14,
+          slice.last ? pieceGap : 0,
+        ),
+        child: child,
+      ),
+    );
     return column(
       slice.first ? (slice.continued ? continuedGap : messageGap) : 0,
       Row(
@@ -71,28 +91,24 @@ class MessageFrame extends StatelessWidget {
             child: BubbleTail(
               show: opens,
               color: fill,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: fill,
-                  borderRadius: BorderRadius.only(
-                    topLeft: slice.first && slice.continued
-                        ? corner
-                        : Radius.zero,
-                    topRight: slice.first ? corner : Radius.zero,
-                    bottomLeft: slice.last ? corner : Radius.zero,
-                    bottomRight: slice.last ? corner : Radius.zero,
-                  ),
-                ),
-                child: Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    14,
-                    slice.first ? pieceGap : gap,
-                    14,
-                    slice.last ? pieceGap : 0,
-                  ),
-                  child: child,
-                ),
-              ),
+              child: slice.first
+                  ? box
+                  // Cada linha da lista é uma faixa do balão; em posição
+                  // fracionária, duas faixas vizinhas deixavam uma costura
+                  // fina entre elas. A de baixo sobe 1 px sobre a de cima.
+                  : Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        box,
+                        Positioned(
+                          top: -1,
+                          left: 0,
+                          right: 0,
+                          height: 1.5,
+                          child: ColoredBox(color: fill),
+                        ),
+                      ],
+                    ),
             ),
           ),
         ],

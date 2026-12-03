@@ -16,7 +16,8 @@ citados entre parênteses.
 ### Alterado
 
 - No chat, enquanto o agente trabalha, o "pensou e executou" fica só no indicador de digitando; o balão chega inteiro quando ele fala, sem linha de status dentro (decisão 70).
-- No chat, quando o agente termina ou pergunta algo, a última fala dele fecha com "esperando você" (ou "precisa de você"), dentro do balão.
+- No chat, quando o agente termina, a última fala dele fecha com "terminou", dentro do balão, e qualquer clique no chat o dá por visto, como no canvas; quando ele pergunta, "precisa de você" (decisão 70).
+- No chat, a linha de digitando diz o que o agente faz agora: "pensando…", "executando…", "lendo…", "consultando o revisor…", em vez de só "trabalhando" (decisão 70).
 - No modo chat, o card da bancada na aba Recentes mostra de onde ela vem, como no canvas: a inicial do workspace e o nome do projeto.
 - No chat, a resposta do agente chega em mensagens: cada vez que ele volta a falar depois de trabalhar, a fala vem num balão novo, em vez de crescer um balão contínuo (decisão 70).
 - No chat, o agente ocupado (trabalhando, preparando, em segundo plano) aparece numa linha compacta — avatar pequeno, sinal, "claude está trabalhando · o que faz agora" — em vez do balão grande.
@@ -27,6 +28,7 @@ citados entre parênteses.
 
 ### Corrigido
 
+- O balão do agente no chat não mostra mais linhas finas entre as partes da mensagem.
 - O "você confia nesta pasta?" do Claude Code numa pasta nova não aparece mais: o Egeon via um pai aceito (como `Documents`) e não gravava a pasta, mas o Claude só olha a própria pasta; e, quando o diálogo aparece, a resposta vai codificada como as suas teclas, em vez de a seta virar Esc e fechar o Claude (ADR-071).
 - O aviso "Alguma precisa de você" não aparece mais escrito por cima das abas da barra lateral: era o rótulo do ponto laranja, que só o leitor de tela deve ler.
 - A fala do agente que vem depois de uma tarefa em segundo plano terminar não some mais da Geral: o aviso da tarefa era lido como um prompt digitado no terminal, e a resposta ia para o privado (decisão 60).

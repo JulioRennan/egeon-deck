@@ -121,6 +121,11 @@ class FakeChatRepository implements ChatRepository {
   @override
   Future<void> clear(String workbenchId) async => clears++;
 
+  int seens = 0;
+
+  @override
+  Future<void> seen(String workbenchId) async => seens++;
+
   final links = <String>[];
 
   @override

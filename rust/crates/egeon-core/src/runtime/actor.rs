@@ -555,6 +555,7 @@ impl Actor {
             | CommandKind::ChatStep(_)
             | CommandKind::ChatMore(_)
             | CommandKind::ChatClear(_)
+            | CommandKind::ChatSeen(_)
             | CommandKind::ChatSend(_)) => match self.chat_command(client, re, kind) {
                 Some(reply) => reply,
                 // A resposta sai quando o trabalho fora do ator terminar.

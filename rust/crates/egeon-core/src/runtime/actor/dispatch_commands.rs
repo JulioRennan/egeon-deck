@@ -1345,6 +1345,39 @@ mod tests {
         assert_eq!(activity(&rig), Some(Activity::Ready));
     }
 
+    /// Decisão 70: no chat, qualquer clique dá por visto o "terminou", como
+    /// abrir a bancada no canvas.
+    #[tokio::test]
+    async fn clique_no_chat_apaga_o_verde() {
+        use crate::features::activity::model::Activity;
+        use crate::protocol::chat::ChatRef;
+        use crate::protocol::message::CommandKind;
+        let (mut rig, _) = deck();
+        for query in ["event=prompt", "event=stop&last=[[ED:ok]]"] {
+            rig.call(
+                FeatureRoute::Activity,
+                request("POST", &format!("/activity?{query}"), Some("deck/b")),
+            )
+            .await;
+        }
+        let activity = |rig: &Rig| {
+            rig.actor
+                .dispatch
+                .coordination
+                .dispatcher
+                .target("deck/b")
+                .map(|t| t.activity().clone())
+        };
+        assert_eq!(activity(&rig), Some(Activity::Waiting));
+        let id = rig.actor.org.state.workbenches[0].id.clone();
+        let workbench = crate::commons::ids::WorkbenchId::new(&id).expect("id");
+        let reply = rig
+            .actor
+            .chat_command(1, 7, CommandKind::ChatSeen(ChatRef { workbench }));
+        assert!(reply.is_some(), "responde na hora");
+        assert_eq!(activity(&rig), Some(Activity::Ready));
+    }
+
     /// O resumo de atividade vai na árvore (`workspaces`), e o gancho de um
     /// agente o muda sem nenhuma ação sobre a organização: o relógio republica
     /// a árvore quando o resumo muda, e só então — nunca a cada tick.

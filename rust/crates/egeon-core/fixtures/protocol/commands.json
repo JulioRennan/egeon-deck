@@ -77,6 +77,11 @@
     "id": 405,
     "workbench": "1a2b3c4d"
   },
+  "chat_seen": {
+    "cmd": "chat_seen",
+    "id": 213,
+    "workbench": "1a2b3c4d"
+  },
   "chat_send": {
     "cmd": "chat_send",
     "id": 205,

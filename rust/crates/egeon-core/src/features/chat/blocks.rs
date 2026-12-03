@@ -41,6 +41,35 @@ impl ChatLive {
             ChatLive::Asking => "precisa de você".to_owned(),
         }
     }
+
+    /// O que ele faz agora, no gerúndio, para a linha de "digitando" do fim da
+    /// conversa: "pensando…", "executando cargo test…", "consultando o rev…".
+    pub fn doing(&self) -> String {
+        let ChatLive::Step { step } = self else {
+            return self.label();
+        };
+        let text = step.text.trim();
+        let tail = |prefix: &str| text.strip_prefix(prefix).unwrap_or(text).trim().to_owned();
+        match step.glyph.as_str() {
+            ChatStep::THINKING => "pensando…".to_owned(),
+            "⇄" => {
+                let to = step.send_to.as_deref().unwrap_or(text);
+                format!("consultando o {}…", to.rsplit('/').next().unwrap_or(to))
+            }
+            "$" if text.is_empty() || text == "bash" => "executando um comando…".to_owned(),
+            "$" => format!("executando {text}…"),
+            "±" => format!("editando {text}…"),
+            _ if text.starts_with("read ") => format!("lendo {}…", tail("read ")),
+            _ => match text {
+                "Grep" | "Glob" | "LS" => "procurando no código…".to_owned(),
+                "WebFetch" | "WebSearch" => "pesquisando na web…".to_owned(),
+                "Task" | "Agent" => "delegando a um subagente…".to_owned(),
+                "TodoWrite" => "organizando as tarefas…".to_owned(),
+                "" => "trabalhando…".to_owned(),
+                name => format!("usando {name}…"),
+            },
+        }
+    }
 }
 
 /// Quanto de uma sequência de passos está à vista. O clique na capa avança um
