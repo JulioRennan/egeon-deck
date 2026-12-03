@@ -1,6 +1,6 @@
 import 'package:egeon_deck/commons/widgets/bench_glow.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_block.dart';
-import 'package:egeon_deck/features/chat/presentation/widgets/participants_column.dart';
+import 'package:egeon_deck/features/chat/presentation/widgets/chat_rooms.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_room.dart';
 import 'package:egeon_deck/features/chat/presentation/widgets/chat_composer.dart';
 import 'package:flutter/widgets.dart';
@@ -109,14 +109,22 @@ void main() {
         findsOneWidget,
         reason: 'a textura no fundo da conversa',
       );
-      expect(find.byKey(const ValueKey('bench-avatar')), findsOneWidget);
-      expect(find.byKey(const ValueKey('section-Agentes')), findsOneWidget);
       expect(
-        find.byKey(const ValueKey('bench-more')),
-        findsNothing,
-        reason: 'dois agentes cabem no cacho, sem "+x"',
+        find.byKey(const ValueKey('participant-sh1')),
+        findsOneWidget,
+        reason: 'os terminais também têm conversa',
       );
-      expect(find.byKey(const ValueKey('section-Terminais')), findsOneWidget);
+      final front = tester.getTopLeft(
+        find.byKey(const ValueKey('participant-front')),
+      );
+      final shell = tester.getTopLeft(
+        find.byKey(const ValueKey('participant-sh1')),
+      );
+      expect(
+        front.dy,
+        lessThan(shell.dy),
+        reason: 'agentes antes de terminais',
+      );
       expect(
         find.text('para o back 0'),
         findsNothing,
@@ -170,7 +178,7 @@ void main() {
       participants: const [frontInfo, backInfo],
     );
     final glow = tester.getRect(find.byType(BenchGlow));
-    final list = tester.getRect(find.byType(ParticipantsColumn));
+    final list = tester.getRect(find.byType(ChatRooms));
     expect(glow.left, greaterThanOrEqualTo(list.right), reason: 'à direita');
   });
 }

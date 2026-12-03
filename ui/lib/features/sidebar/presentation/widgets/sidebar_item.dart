@@ -583,9 +583,12 @@ class _Origin extends StatelessWidget {
 /// em laranja, "terminou" em verde,
 /// trabalhando com o giro, e "Parada" só quando nada disso se aplica.
 class BenchStatusLine extends StatelessWidget {
-  const BenchStatusLine({required this.bench, super.key});
+  const BenchStatusLine({required this.bench, this.showCost = true, super.key});
 
   final SidebarBench bench;
+
+  /// Sem o custo embaixo: a linha de chat o põe ao lado do nome.
+  final bool showCost;
 
   @override
   Widget build(BuildContext context) {
@@ -698,7 +701,7 @@ class BenchStatusLine extends StatelessWidget {
           crossAxisAlignment: WrapCrossAlignment.center,
           children: states,
         ),
-        BenchCostLabel(workbenchId: bench.id, gap: EgeonSpace.s1),
+        if (showCost) BenchCostLabel(workbenchId: bench.id, gap: EgeonSpace.s1),
       ],
     );
   }

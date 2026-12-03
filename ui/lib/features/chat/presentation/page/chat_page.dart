@@ -15,23 +15,33 @@ import '../widgets/chat_block_view.dart';
 import '../widgets/chat_composer.dart';
 import '../widgets/chat_thread_view.dart';
 import '../widgets/chat_wallpaper.dart';
-import '../widgets/participants_column.dart';
+import '../widgets/chat_rooms.dart';
 import '../widgets/permission_trays.dart';
 import '../widgets/size_reporter.dart';
 import '../../../../commons/widgets/bench_glow.dart';
 import '../../../../commons/widgets/shell_layers.dart';
 import '../../../../theme/egeon_colors.dart';
+import '../../../../theme/egeon_tokens.dart';
 
-/// O chat de uma bancada: a lista de conversas, a thread e o composer. Só
-/// compõe; o cubit nasce aqui, preso à bancada, e fecha a assinatura quando a
-/// bancada troca.
+/// O chat de uma bancada: à esquerda a coluna das bancadas com as conversas
+/// desta embaixo dela, à direita a thread e o composer. Só compõe; o cubit
+/// nasce aqui, preso à bancada, e fecha a assinatura quando a bancada troca.
 class ChatPage extends StatelessWidget {
   const ChatPage({
     required this.workbenchId,
     this.traitsFor,
     this.colorName,
+    this.column,
     super.key,
   });
+
+  /// A largura da coluna das bancadas: a conversa começa depois dela.
+  static const columnWidth = 324.0;
+
+  /// A coluna das bancadas, que recebe as conversas desta bancada para pôr
+  /// embaixo dela: quem a monta é a casca. As conversas moram nos cubits
+  /// daqui, por isso a coluna nasce dentro do chat. Sem ela, só as conversas.
+  final Widget Function(Widget conversations)? column;
 
   /// A cor da bancada: o brilho dela contorna só a conversa, não a lista.
   final String? colorName;
@@ -56,15 +66,16 @@ class ChatPage extends StatelessWidget {
         create: (context) => inject<ChatComposerCubit>(_feed(context)),
       ),
     ],
-    child: _Chat(traitsFor: traitsFor, colorName: colorName),
+    child: _Chat(traitsFor: traitsFor, colorName: colorName, column: column),
   );
 }
 
 class _Chat extends StatefulWidget {
-  const _Chat({this.traitsFor, this.colorName});
+  const _Chat({this.traitsFor, this.colorName, this.column});
 
   final Widget Function(String nodeId)? traitsFor;
   final String? colorName;
+  final Widget Function(Widget conversations)? column;
 
   @override
   State<_Chat> createState() => _ChatState();
@@ -212,34 +223,50 @@ class _ChatState extends State<_Chat> {
             );
           },
         );
-        // O chat inteiro no `obsidian`, a camada mais funda: os balões
-        // `carbon` saltam dela como num mensageiro escuro.
+        final rooms = ChatRooms(
+          participants: state.participants,
+          blocks: state.blocks,
+          room: composer.state.room,
+          onOpen: (room) => _open(composer, room),
+        );
+        const corner = BorderRadius.only(
+          topLeft: Radius.circular(EgeonRadius.lg),
+        );
+        // A coluna no `obsidian`, a camada mais funda, sem vidro; a conversa
+        // encosta no topo e nas bordas, só com o canto de cima à esquerda.
         return ColoredBox(
           color: context.eg.obsidian,
-          child: LayoutBuilder(
-            builder: (context, box) => Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (state.participants.isNotEmpty)
-                  ParticipantsColumn(
-                    participants: state.participants,
-                    blocks: state.blocks,
-                    room: composer.state.room,
-                    onOpen: (room) => _open(composer, room),
-                    width: ParticipantsColumn.widthFor(box.maxWidth),
-                  ),
-                Expanded(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Sozinho (sem a casca), o chat só abre a coluna quando há com
+              // quem conversar.
+              if (widget.column != null || state.participants.isNotEmpty)
+                SizedBox(
+                  key: const ValueKey('chat-column'),
+                  width: ChatPage.columnWidth,
+                  child:
+                      widget.column?.call(rooms) ??
+                      SingleChildScrollView(
+                        padding: const EdgeInsets.all(EgeonSpace.s3),
+                        child: rooms,
+                      ),
+                ),
+              Expanded(
+                child: ClipRRect(
+                  key: const ValueKey('chat-conversation'),
+                  borderRadius: corner,
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
                       conversation,
                       if (widget.colorName != null)
-                        BenchGlow(colorName: widget.colorName),
+                        BenchGlow(colorName: widget.colorName, corners: corner),
                     ],
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         );
       },

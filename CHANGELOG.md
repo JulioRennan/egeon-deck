@@ -19,6 +19,7 @@ citados entre parênteses.
 - No modo chat, a borda na cor da bancada contorna só a conversa, não a lista de conversas (decisão 63).
 - No canvas, a faixa de cima fica separada do conteúdo: o canvas vai de borda a borda, e o trilho e a gaveta de bancadas flutuam dentro dele, alinhados com a barra de ações (decisão 64).
 - O canvas não tem mais o composer flutuante: para falar com o time, use o chat ou o terminal do agente (decisão 64).
+- No chat, a barra lateral é uma coluna de bancadas com as abas Todas e Ativas, e a bancada na tela mostra embaixo a Geral e as conversas privadas com cada agente; o trilho e a gaveta saem do modo chat (decisão 65).
 - O chat tem cara de mensageiro: a resposta de cada agente é um balão com avatar, nome e o bico curvo, e a sua mensagem é o balão azul do Telegram (decisão 62).
 - No chat, o trabalho de um agente para outro vira uma linha recolhida, com o spinner e o que ele faz agora enquanto trabalha; a mensagem entre agentes abre ao clicar (decisão 61).
 

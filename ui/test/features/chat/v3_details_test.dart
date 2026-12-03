@@ -5,7 +5,7 @@ import 'package:egeon_deck/features/chat/domain/entities/chat_participant.dart';
 import 'package:egeon_deck/features/chat/presentation/widgets/chat_block_view.dart';
 import 'package:egeon_deck/features/chat/presentation/widgets/chat_palette.dart';
 import 'package:egeon_deck/features/chat/presentation/widgets/md_text.dart';
-import 'package:egeon_deck/features/chat/presentation/widgets/participants_column.dart';
+import 'package:egeon_deck/features/chat/presentation/widgets/chat_rooms.dart';
 import 'package:egeon_deck/commons/widgets/eg/tooltip.dart';
 import 'package:egeon_deck/features/chat/domain/entities/permission_request.dart';
 import 'package:egeon_deck/features/chat/presentation/widgets/permission_tray.dart';
@@ -123,7 +123,7 @@ void main() {
         );
     await tester.pumpWidget(
       egHost(
-        ParticipantsColumn(
+        ChatRooms(
           participants: [
             agent('pronto', 'waiting'),
             agent('duvida', 'asking'),

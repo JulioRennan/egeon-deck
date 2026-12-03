@@ -29,9 +29,10 @@ class HomePage extends StatelessWidget {
         title: title,
         canvas: (context, bench) =>
             bench == null ? const HomeContent() : _BenchCanvas(bench: bench),
-        chat: (context, bench) => ChatPage(
+        chat: (context, bench, column) => ChatPage(
           workbenchId: bench.id,
           colorName: bench.color,
+          column: column,
           traitsFor: (nodeId) =>
               AgentTraits(workbenchId: bench.id, nodeId: nodeId),
         ),
