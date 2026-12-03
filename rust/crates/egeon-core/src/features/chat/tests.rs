@@ -1316,13 +1316,19 @@ fn uma_linha_por_bloco_com_id_estavel() {
         keys,
         ["p|u1", "r|u1", "r|u1", "r|u1", "r|u1", "r|u1", "r|u1"]
     );
+    // Depois de trabalhar, o agente volta a falar num balão novo (decisão 70):
+    // a capa do comando e a prosa seguinte são a segunda mensagem do turno.
+    assert_eq!(
+        rows.iter().map(|b| b.bubble).collect::<Vec<_>>(),
+        [0, 0, 0, 0, 0, 1, 1]
+    );
     assert_eq!(
         rows.iter().map(|b| b.first).collect::<Vec<_>>(),
-        [true, true, false, false, false, false, false]
+        [true, true, false, false, false, true, false]
     );
     assert_eq!(
         rows.iter().map(|b| b.last).collect::<Vec<_>>(),
-        [true, false, false, false, false, false, true]
+        [true, false, false, false, true, false, true]
     );
     // Prosa, código, prosa, a capa do comando e da edição, prosa — na ordem da
     // cadeia.
@@ -2811,7 +2817,7 @@ fn o_json_de_um_bloco_e_o_contrato() {
     assert_eq!(
         value,
         json!({
-            "id": "b|u1|3", "messageKey": "r|u1", "kind": "step", "first": false, "last": false, "depth": 1,
+            "id": "b|u1|3", "messageKey": "r|u1", "kind": "step", "first": false, "last": false, "depth": 1, "bubble": 1,
             "from": {"id": "front", "address": "deck/front", "isAgent": true, "role": null},
             "step": {"glyph": "$", "text": "Roda", "detail": "swift test", "isError": false},
             "expanded": true

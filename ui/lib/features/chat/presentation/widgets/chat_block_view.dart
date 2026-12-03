@@ -83,6 +83,7 @@ class ChatBlockView extends StatelessWidget {
     return BubbleSlice(
       first: block.first,
       last: block.last,
+      continued: block.bubble > 0,
       who: who?.id,
       color: who == null ? c.textMuted : ChatPalette.of(c, who),
       child: row,

@@ -120,13 +120,14 @@
       },
       "id": "b|u1|2",
       "kind": "prose",
-      "last": false,
+      "last": true,
       "messageKey": "r|u1"
     },
     {
+      "bubble": 1,
       "count": 2,
       "depth": 0,
-      "first": false,
+      "first": true,
       "from": {
         "address": "deck/front",
         "id": "front",
@@ -142,6 +143,7 @@
       "summary": "Executou 1 comando e editou 1 arquivo"
     },
     {
+      "bubble": 1,
       "depth": 1,
       "expanded": true,
       "first": false,
@@ -163,6 +165,7 @@
       }
     },
     {
+      "bubble": 1,
       "depth": 1,
       "diff": [
         "@@ -1 +1 @@",
@@ -194,6 +197,7 @@
           ]
         }
       ],
+      "bubble": 1,
       "depth": 0,
       "first": false,
       "from": {
@@ -208,6 +212,7 @@
       "messageKey": "r|u1"
     },
     {
+      "bubble": 1,
       "depth": 0,
       "first": false,
       "from": {
@@ -353,7 +358,7 @@
       "id": "b|u1|4",
       "kind": "code",
       "language": "swift",
-      "last": false,
+      "last": true,
       "messageKey": "r|u1",
       "spans": [
         [
@@ -373,9 +378,10 @@
       ]
     },
     {
+      "bubble": 1,
       "count": 1,
       "depth": 0,
-      "first": false,
+      "first": true,
       "from": {
         "address": "deck/front",
         "id": "front",

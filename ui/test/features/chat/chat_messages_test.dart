@@ -283,6 +283,26 @@ void main() {
     expect(find.text('front'), findsOneWidget);
   });
 
+  testWidgets('a fala depois do trabalho é outro balão, encostado e sem '
+      'avatar (decisão 70)', (tester) async {
+    await show(tester, {
+      'kind': 'prose',
+      'from': _who,
+      'bubble': 1,
+      'blocks': [
+        {
+          'kind': 'paragraph',
+          'spans': [
+            {'kind': 'text', 'text': 'pronto'},
+          ],
+        },
+      ],
+    });
+    expect(find.text('pronto'), findsOneWidget);
+    expect(find.byKey(const ValueKey('chat-avatar')), findsNothing);
+    expect(find.byKey(const ValueKey('bubble-tail')), findsNothing);
+  });
+
   testWidgets('a mensagem sua não ganha avatar', (tester) async {
     await show(tester, {
       'kind': 'prompt',

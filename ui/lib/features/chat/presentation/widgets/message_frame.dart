@@ -30,6 +30,9 @@ class MessageFrame extends StatelessWidget {
   static const messageGap = 28.0;
   static const pieceGap = 10.0;
 
+  /// Entre dois balões do mesmo turno.
+  static const continuedGap = 4.0;
+
   /// O avatar e o vão até o balão.
   static const avatar = 28.0;
   static const avatarGap = 8.0;
@@ -51,27 +54,30 @@ class MessageFrame extends StatelessWidget {
     if (slice == null) return column(gap, child);
     const corner = Radius.circular(12);
     final fill = context.eg.carbon;
+    final opens = slice.first && !slice.continued;
     return column(
-      slice.first ? messageGap : 0,
+      slice.first ? (slice.continued ? continuedGap : messageGap) : 0,
       Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
             width: avatar,
-            child: slice.first && slice.who != null
+            child: opens && slice.who != null
                 ? ChatAvatar(name: slice.who!, color: slice.color)
                 : null,
           ),
           const SizedBox(width: avatarGap),
           Expanded(
             child: BubbleTail(
-              show: slice.first,
+              show: opens,
               color: fill,
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   color: fill,
                   borderRadius: BorderRadius.only(
-                    topLeft: Radius.zero,
+                    topLeft: slice.first && slice.continued
+                        ? corner
+                        : Radius.zero,
                     topRight: slice.first ? corner : Radius.zero,
                     bottomLeft: slice.last ? corner : Radius.zero,
                     bottomRight: slice.last ? corner : Radius.zero,
@@ -177,11 +183,15 @@ class BubbleSlice extends InheritedWidget {
     required this.color,
     required super.child,
     this.who,
+    this.continued = false,
     super.key,
   });
 
   final bool first;
   final bool last;
+
+  /// Mais um balão do mesmo turno: encosta no anterior, sem avatar nem bico.
+  final bool continued;
   final String? who;
   final Color color;
 
@@ -192,6 +202,7 @@ class BubbleSlice extends InheritedWidget {
   bool updateShouldNotify(BubbleSlice old) =>
       first != old.first ||
       last != old.last ||
+      continued != old.continued ||
       who != old.who ||
       color != old.color;
 }

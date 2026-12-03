@@ -204,6 +204,16 @@ pub struct ChatBlock {
     /// Da conversa privada com o agente, fora da Geral (decisão 63).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub private: bool,
+    /// Qual balão do turno: cada vez que o agente volta a falar depois de
+    /// trabalhar, a fala chega como mensagem nova, não como mais um pedaço do
+    /// mesmo balão (decisão 70). O 0 leva o cabeçalho; os outros, não.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub bubble: u16,
+}
+
+#[allow(clippy::trivially_copy_pass_by_ref)]
+fn is_zero(n: &u16) -> bool {
+    *n == 0
 }
 
 impl ChatBlock {
@@ -216,6 +226,7 @@ impl ChatBlock {
             last: true,
             depth,
             private: false,
+            bubble: 0,
         }
     }
 
@@ -378,7 +389,11 @@ fn nest_exchanges(blocks: Vec<ChatBlock>, hosts: &BTreeMap<String, String>) -> V
         if ends_run && let Some(mine) = children.remove(&block.message_key) {
             // A linha de status fecha a bolha ao vivo: a troca entra antes dela.
             let status = out.pop_if(|b| matches!(b.kind, BlockKind::Status { .. }));
-            out.extend(mine);
+            let bubble = block.bubble;
+            out.extend(mine.into_iter().map(|mut child| {
+                child.bubble = bubble;
+                child
+            }));
             out.extend(status);
         }
     }
@@ -507,13 +522,18 @@ struct Rows<'a> {
     turn_id: &'a str,
     agent: Who,
     run: Vec<(ChatStep, String)>,
+    bubble: u16,
+    /// O balão de agora já tem fala: o próximo trabalho abre outro.
+    spoke: bool,
 }
 
 impl Rows<'_> {
     fn add(&mut self, kind: BlockKind, id: Option<String>, depth: u8) {
         let fresh = id.is_none();
         let id = id.unwrap_or_else(|| format!("b|{}|{}", self.turn_id, self.index));
-        self.rows.push(ChatBlock::new(id, self.key, kind, depth));
+        let mut block = ChatBlock::new(id, self.key, kind, depth);
+        block.bubble = self.bubble;
+        self.rows.push(block);
         if fresh {
             self.index += 1;
         }
@@ -608,6 +628,8 @@ fn reply_rows(
         turn_id: &turn.id,
         agent: agent.clone(),
         run: Vec::new(),
+        bubble: 0,
+        spoke: false,
     };
     for part in turn.chain() {
         match part {
@@ -616,8 +638,13 @@ fn reply_rows(
                 for kind in split(&text, &agent) {
                     rows.add(kind, None, 0);
                 }
+                rows.spoke = true;
             }
             ChatPart::Step(step) => {
+                if rows.spoke {
+                    rows.bubble += 1;
+                    rows.spoke = false;
+                }
                 let id = format!("b|{}|{}", turn.id, rows.index);
                 rows.run.push((step, id));
                 rows.index += 1;
@@ -625,9 +652,10 @@ fn reply_rows(
         }
     }
     rows.flush_run(input);
+    let bubble = rows.bubble;
     let mut collected = rows.rows;
     if let Some(status) = status {
-        collected.push(ChatBlock::new(
+        let mut block = ChatBlock::new(
             format!("s|{}", turn.id),
             key,
             BlockKind::Status {
@@ -635,7 +663,9 @@ fn reply_rows(
                 live: status,
             },
             0,
-        ));
+        );
+        block.bubble = bubble;
+        collected.push(block);
     }
     out.extend(collected);
 }
@@ -760,9 +790,13 @@ pub fn code_spans(language: Option<&str>, code: &str) -> Vec<Vec<Token>> {
         .collect()
 }
 
-/// Marca a primeira e a última linha de cada bolha.
+/// Marca a primeira e a última linha de cada balão: mesma mensagem e mesmo
+/// [`ChatBlock::bubble`].
 pub fn positioned(blocks: &mut [ChatBlock]) {
-    let keys: Vec<String> = blocks.iter().map(|b| b.message_key.clone()).collect();
+    let keys: Vec<(String, u16)> = blocks
+        .iter()
+        .map(|b| (b.message_key.clone(), b.bubble))
+        .collect();
     for i in 0..blocks.len() {
         blocks[i].first = i == 0 || keys[i - 1] != keys[i];
         blocks[i].last = i == blocks.len() - 1 || keys[i + 1] != keys[i];

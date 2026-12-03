@@ -15,6 +15,7 @@ citados entre parênteses.
 
 ### Alterado
 
+- No chat, a resposta do agente chega em mensagens: cada vez que ele volta a falar depois de trabalhar, a fala vem num balão novo, em vez de crescer um balão contínuo (decisão 70).
 - No chat, o agente ocupado (trabalhando, preparando, em segundo plano) aparece numa linha compacta — avatar pequeno, sinal, "claude está trabalhando · o que faz agora" — em vez do balão grande.
 - No modo chat, o consumo fica encostado à direita da faixa de cima, sem a caixa de vidro, só com as divisórias entre os valores; e as bancadas da coluna viram cards normais, sem a seta de recolher.
 - A aba Ativas da barra lateral virou Recentes: mostra as bancadas usadas nos últimos 7 dias, mesmo fechadas, da mais recente para a mais antiga, em vez de só as de pé (decisão 69).

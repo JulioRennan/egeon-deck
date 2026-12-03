@@ -200,6 +200,10 @@ sealed class ChatBlock {
   /// Da conversa privada com o agente: fica fora da Geral (decisão 63).
   bool get private => raw['private'] == true;
 
+  /// Qual balão do turno: depois de trabalhar, o agente volta a falar numa
+  /// mensagem nova (decisão 70). Do segundo em diante, sem avatar nem bico.
+  int get bubble => raw['bubble'] as int? ?? 0;
+
   factory ChatBlock.fromMap(Map<String, Object?> map) {
     final id = map['id']! as String;
     final key = map['messageKey']! as String;
