@@ -5,7 +5,6 @@ import 'package:egeon_deck/core/di/injection.dart';
 import 'package:egeon_deck/features/canvas/domain/entities/canvas_probe.dart';
 import 'package:egeon_deck/features/canvas/domain/repository/canvas_repository.dart';
 import 'package:egeon_deck/features/chat/domain/repository/chat_repository.dart';
-import 'package:egeon_deck/features/chat/presentation/cubit/queue_panel_width.dart';
 import 'package:egeon_deck/features/node/agent/domain/repository/agent_repository.dart';
 import 'package:egeon_deck/features/node/agent/domain/repository/socket_agent_repository.dart';
 import 'package:egeon_deck/features/node/agent/domain/usecase/watch_agent.dart';
@@ -53,10 +52,6 @@ void main() {
       );
       expect(
         identical(inject<WebCaptureRegistry>(), inject<WebCaptureRegistry>()),
-        isTrue,
-      );
-      expect(
-        identical(inject<QueuePanelWidth>(), inject<QueuePanelWidth>()),
         isTrue,
       );
     });

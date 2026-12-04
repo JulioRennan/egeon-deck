@@ -3,11 +3,16 @@
 //! a herança não bastou.
 
 use std::path::PathBuf;
+use std::time::Duration;
 
 use super::{Actor, Msg};
 use crate::commons::ids::NodeId;
-use crate::features::agent::claude::trust_dialog;
+use crate::features::agent::claude::trust_dialog::{self, TrustDialog, TrustKey};
 use crate::features::agent::claude::trust_seeder::{self, GitCli};
+use crate::protocol::screen::{Key, KeyPress, Mods, NamedKey};
+
+const TRUST_RETRY: Duration = Duration::from_millis(1500);
+const TRUST_RETRIES: u8 = 5;
 
 impl Actor {
     /// Grava a herança fora do laço do ator — o `git` é processo filho — e só
@@ -48,16 +53,68 @@ impl Actor {
         let rows = node.screen.rows_text();
         let (next, keys) = trust_dialog::step(state, &rows);
         node.trust = Some(next);
+        if next == TrustDialog::Idle {
+            node.trust_retries = 0;
+        }
         let Some(keys) = keys else {
             return;
         };
+        let keys: Vec<u8> = keys
+            .iter()
+            .flat_map(|key| {
+                let named = match key {
+                    TrustKey::Up => NamedKey::Up,
+                    TrustKey::Down => NamedKey::Down,
+                    TrustKey::Enter => NamedKey::Enter,
+                };
+                node.screen.encode_key(&KeyPress {
+                    key: Key::Named(named),
+                    mods: Mods::default(),
+                    text: None,
+                })
+            })
+            .collect();
         let target = node.address.clone().unwrap_or_else(|| id.to_string());
+        let generation = node.generation;
         match self.write_raw(id, &keys) {
-            Ok(()) if next == trust_dialog::TrustDialog::Answered => {
+            Ok(()) if next == TrustDialog::Answered => {
                 crate::log!("confiança[claude]: diálogo aceito em {target}");
             }
             Ok(()) => {}
             Err(err) => crate::log!("confiança[claude]: resposta perdida em {target}: {err}"),
         }
+        self.recheck_trust(id.clone(), generation);
+    }
+
+    /// A tecla que chega enquanto o Claude ainda monta a tela se perde: ele
+    /// desenha o diálogo antes de ler o teclado, e sem saída nova a tela não
+    /// é relida. Passado um instante, com o diálogo ainda aberto, responde de
+    /// novo — poucas vezes, para não martelar um diálogo que não cede.
+    fn recheck_trust(&self, id: crate::commons::ids::NodeId, generation: u64) {
+        let inbox = self.inbox.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(TRUST_RETRY).await;
+            let _ = inbox
+                .send(Msg::Run(Box::new(move |actor: &mut Actor| {
+                    actor.retry_trust(&id, generation);
+                })))
+                .await;
+        });
+    }
+
+    pub(super) fn retry_trust(&mut self, id: &crate::commons::ids::NodeId, generation: u64) {
+        let Some(node) = self.live(id, generation) else {
+            return;
+        };
+        let pending = matches!(node.trust, Some(TrustDialog::Moved | TrustDialog::Answered));
+        if !pending
+            || node.trust_retries >= TRUST_RETRIES
+            || trust_dialog::dialog_keys(&node.screen.rows_text()).is_none()
+        {
+            return;
+        }
+        node.trust_retries += 1;
+        node.trust = Some(TrustDialog::Idle);
+        self.answer_trust(id);
     }
 }

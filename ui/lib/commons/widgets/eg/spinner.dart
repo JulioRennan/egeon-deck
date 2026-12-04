@@ -28,11 +28,14 @@ class Spinner extends StatelessWidget {
     final period = Duration(
       milliseconds: MediaQuery.disableAnimationsOf(context) ? 1800 : 900,
     );
-    return RotationTransition(
-      turns: MotionClock.cycle(period),
-      child: CustomPaint(
-        size: Size.square(size),
-        painter: _SpinnerPainter(color),
+    // Camada própria: girando, não repinta o que está em volta (AttentionRing).
+    return RepaintBoundary(
+      child: RotationTransition(
+        turns: MotionClock.cycle(period),
+        child: CustomPaint(
+          size: Size.square(size),
+          painter: _SpinnerPainter(color),
+        ),
       ),
     );
   }

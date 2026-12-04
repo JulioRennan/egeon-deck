@@ -33,6 +33,9 @@ abstract interface class ChatRepository {
   /// Arquiva a conversa (não é o limpar dos agentes).
   Future<void> clear(String workbenchId);
 
+  /// Um clique no chat: o "terminou" dos agentes fica por visto (decisão 70).
+  Future<void> seen(String workbenchId);
+
   /// Abre o link da resposta no navegador do sistema; quem abre é o core.
   Future<void> openLink(String url);
 
@@ -47,11 +50,6 @@ abstract interface class ChatRepository {
     Map<String, List<String>>? answers,
   });
 
-  /// Cria uma fila na bancada, ligada ao agente [agent] — o que está em foco no
-  /// chat, que só a tela sabe; sem ele o core liga ao primeiro. Devolve o id do
-  /// nó novo.
-  Future<String> newQueue(String workbenchId, {String? agent});
-
   /// Manda a mensagem do composer para [to] (ids dos participantes), citando a
   /// linha de [quoteKey] se houver.
   Future<void> send(
@@ -59,5 +57,12 @@ abstract interface class ChatRepository {
     required List<String> to,
     required String text,
     String? quoteKey,
+
+    /// Pelo chat privado do agente: fica fora da Geral (decisão 63).
+    bool private = false,
   });
+
+  /// Cria uma fila na bancada, já ligada a [agent] (sem ele, o core escolhe o
+  /// agente), e devolve o id do nó.
+  Future<String> newQueue(String workbenchId, {String? agent});
 }

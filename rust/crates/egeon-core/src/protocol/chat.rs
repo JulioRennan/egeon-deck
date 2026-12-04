@@ -37,7 +37,8 @@ pub struct ChatStep {
 }
 
 /// O composer: `to` são os agentes que recebem, e `quote` cita uma mensagem
-/// pelo `messageKey`.
+/// pelo `messageKey`. `private` é o envio pelo chat privado do agente, fora da
+/// Geral (decisão 63).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ChatSend {
     pub workbench: WorkbenchId,
@@ -45,6 +46,8 @@ pub struct ChatSend {
     pub text: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub quote: Option<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub private: bool,
 }
 
 /// O menu do composer: o core acha o gatilho (`@` ou `/`) antes do cursor e

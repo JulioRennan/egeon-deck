@@ -17,8 +17,13 @@ class SidebarPage extends StatelessWidget {
     required this.commands,
     this.onCollapse,
     this.onAppMenu,
+    this.conversations,
     super.key,
   });
+
+  /// Tipo chat: a coluna fixa do modo chat, com as conversas da bancada na
+  /// tela abertas embaixo dela.
+  final Widget? conversations;
 
   final SidebarCommands commands;
 
@@ -45,6 +50,7 @@ class SidebarPage extends StatelessWidget {
           commands: commands,
           onCollapse: onCollapse,
           onAppMenu: onAppMenu,
+          conversations: conversations,
           onDrop: (item, target) => _drop(cubit, item, target),
           onPlan: cubit.planMove,
           groups: GroupActions(

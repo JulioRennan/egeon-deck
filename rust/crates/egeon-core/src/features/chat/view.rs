@@ -39,7 +39,7 @@ use serde_json::{Value, json};
 use super::blocks::{
     BlockKind, BuildInput, ChatBlock, ChatGroupLevel, ChatLive, LiveStatus, build as build_blocks,
 };
-use super::model::{ChatPart, ChatRecord, ChatTurn};
+use super::model::{ChatPart, ChatRecord, ChatSendMark, ChatTurn};
 use super::thread::{
     ChatMessage, ChatParticipant, ParticipantInfo, Pending, QueueInfo, build_with_pending,
 };
@@ -52,6 +52,10 @@ use crate::features::usage::PriceTable;
 /// cresce quando o usuário rola até o começo do que há — como o WhatsApp
 /// carregando mensagens antigas.
 pub const WINDOW_STEP: usize = 60;
+
+/// Quantos envios recentes por agente decidem o canal de um turno ainda não
+/// gravado (decisão 63).
+pub const SEND_MARKS: usize = 20;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "camelCase")]
@@ -113,8 +117,15 @@ pub struct ChatView {
     messages: Vec<ChatMessage>,
     blocks: Vec<ChatBlock>,
     participants: Vec<ParticipantInfo>,
+    /// A lista como veio, antes de o turno ao vivo trocar o "trabalhando…" de
+    /// quem trabalha pelo que ele faz agora ([`ChatView::doing`]).
+    given: Vec<ParticipantInfo>,
+    /// O que cada agente que trabalha faz agora: "pensando…", "executando…".
+    doing: BTreeMap<String, String>,
     queues: Vec<QueueInfo>,
     permissions: Vec<Value>,
+    /// Os envios recentes pelo chat, por agente: o canal do turno ao vivo.
+    sends: BTreeMap<String, Vec<ChatSendMark>>,
 }
 
 impl ChatView {
@@ -130,8 +141,11 @@ impl ChatView {
             messages: Vec::new(),
             blocks: Vec::new(),
             participants: Vec::new(),
+            given: Vec::new(),
+            doing: BTreeMap::new(),
             queues: Vec::new(),
             permissions: Vec::new(),
+            sends: BTreeMap::new(),
         }
     }
 
@@ -165,11 +179,32 @@ impl ChatView {
     /// A barra de quem está na conversa mudou? Só sai evento quando a lista (ou o
     /// estado de alguém) é outra.
     pub fn set_participants(&mut self, list: Vec<ParticipantInfo>) -> Option<ChatUpdate> {
+        self.given = list;
+        let op = self.participants_op()?;
+        Some(self.update(vec![op]))
+    }
+
+    /// A lista que a UI vê: quem trabalha diz o que faz agora, no lugar do
+    /// "trabalhando…" genérico. Sai op só se mudou.
+    fn participants_op(&mut self) -> Option<BlockOp> {
+        let list: Vec<ParticipantInfo> = self
+            .given
+            .iter()
+            .cloned()
+            .map(|mut p| {
+                if p.activity == "working"
+                    && let Some(doing) = self.doing.get(&p.id)
+                {
+                    p.status.clone_from(doing);
+                }
+                p
+            })
+            .collect();
         if list == self.participants {
             return None;
         }
         self.participants = list.clone();
-        Some(self.update(vec![BlockOp::Participants { list }]))
+        Some(BlockOp::Participants { list })
     }
 
     /// As filas da bancada mudaram?
@@ -225,25 +260,57 @@ impl ChatView {
     /// não monta nem manda nada.
     pub fn rebuild(&mut self, input: &ThreadInput) -> Option<ChatUpdate> {
         let recorded: BTreeSet<String> = input.records.iter().map(ChatRecord::key).collect();
-        let (messages, pending) = build_with_pending(input.participants, &self.pending, |agent| {
-            turns_of(agent, input)
-        });
+        let sends = &self.sends;
+        let turns = |agent: &ChatParticipant| {
+            turns_of(
+                agent,
+                input,
+                sends.get(&agent.id).map_or(&[], Vec::as_slice),
+            )
+        };
+        let (messages, pending) = build_with_pending(input.participants, &self.pending, turns);
+        // O canal de cada mensagem: a conversa privada fica fora da Geral.
+        let mut private: BTreeSet<String> = BTreeSet::new();
+        for agent in input.participants.iter().filter(|p| p.is_agent) {
+            for turn in turns(agent).iter().filter(|t| t.private) {
+                private.insert(format!("p|{}", turn.id));
+                private.insert(format!("r|{}", turn.id));
+            }
+        }
+        for message in &messages {
+            if let ChatMessage::Pending { to, at, .. } = message
+                && pending
+                    .iter()
+                    .any(|p| p.private && p.target == to.id && p.sent_at == *at)
+            {
+                private.insert(message.key());
+            }
+        }
 
-        // O turno ao vivo de cada agente que trabalha: a bolha dele ganha a linha
-        // de status. Quem trabalha e ainda não gravou nada do turno (ou não tem
+        // O turno ao vivo de cada agente que trabalha: o que ele faz agora vai
+        // para a linha de "digitando" da UI (pelo status do participante). Quem trabalha e ainda não gravou nada do turno (ou não tem
         // transcript) ganha a bolha de "trabalhando…" solta no fim. Terminal
         // subindo não está respondendo a ninguém — a coluna já diz "preparando…",
         // e uma bolha ali era resposta a um prompt que não existe.
         let mut live_by_agent: BTreeMap<String, LiveStatus> = BTreeMap::new();
+        let mut doing: BTreeMap<String, String> = BTreeMap::new();
         let mut typing: Vec<ChatParticipant> = Vec::new();
         for agent in input
             .participants
             .iter()
             .filter(|a| a.is_agent && matches!(a.activity, Activity::Working | Activity::Asking))
         {
-            let live = input.live.get(&agent.id).filter(|l| {
-                l.turn.has_reply() && !recorded.contains(&format!("{}#{}", agent.id, l.turn.id))
-            });
+            let fresh = |l: &&LiveTurn| !recorded.contains(&format!("{}#{}", agent.id, l.turn.id));
+            if agent.activity == Activity::Working
+                && let Some(live) = input.live.get(&agent.id).filter(fresh)
+            {
+                doing.insert(agent.id.clone(), live_status(live).doing());
+            }
+            let live = input
+                .live
+                .get(&agent.id)
+                .filter(fresh)
+                .filter(|l| l.turn.has_reply());
             match live {
                 Some(live) => {
                     let status = if agent.activity == Activity::Asking {
@@ -263,6 +330,15 @@ impl ChatView {
                 None => {}
             }
         }
+        // Mensagem nova alarga a janela em vez de empurrá-la: o começo do que está
+        // carregado não some debaixo de quem está lendo lá em cima.
+        // Conta só o que entrou depois da última de antes: o histórico que chega
+        // do disco por baixo dela é passado, e esse espera o usuário rolar.
+        if let Some(last) = self.messages.last().map(ChatMessage::key)
+            && let Some(at) = messages.iter().rposition(|m| m.key() == last)
+        {
+            self.loaded_messages += messages.len() - at - 1;
+        }
         let window_start = messages.len().saturating_sub(self.loaded_messages);
         let blocks = build_blocks(&BuildInput {
             messages: &messages[window_start..],
@@ -271,19 +347,20 @@ impl ChatView {
             expanded: &self.expanded,
             groups: &self.groups,
             prices: input.prices,
+            private: &private,
         });
         self.messages = messages;
         self.pending = pending;
         self.loading_more = false;
-        self.apply(blocks)
-    }
-
-    fn apply(&mut self, next: Vec<ChatBlock>) -> Option<ChatUpdate> {
-        let ops = diff_blocks(&self.blocks, &next);
+        self.doing = doing;
+        let mut ops = diff_blocks(&self.blocks, &blocks);
+        if !ops.is_empty() {
+            self.blocks = blocks;
+        }
+        ops.extend(self.participants_op());
         if ops.is_empty() {
             return None;
         }
-        self.blocks = next;
         Some(self.update(ops))
     }
 
@@ -331,8 +408,7 @@ impl ChatView {
         };
         if let BlockKind::Group { level, .. } = &self.blocks[at].kind {
             let inside = self.steps_under(at);
-            let opened = inside.iter().any(|s| self.expanded.contains(s));
-            let next = level.next(opened);
+            let next = level.next();
             self.groups.insert(id.to_owned(), next);
             match next {
                 // Voltar ao resumo esquece o que o usuário tinha aberto lá dentro: a
@@ -358,7 +434,9 @@ impl ChatView {
     fn steps_under(&self, cover: usize) -> Vec<String> {
         self.blocks[cover + 1..]
             .iter()
-            .take_while(|b| matches!(b.kind, BlockKind::Step { .. }) && b.depth > 0)
+            .take_while(|b| {
+                matches!(b.kind, BlockKind::Step { .. } | BlockKind::Diff { .. }) && b.depth > 0
+            })
             .map(|b| b.id.clone())
             .collect()
     }
@@ -371,13 +449,33 @@ impl ChatView {
         target: &str,
         at: SystemTime,
         known_turn_ids: BTreeSet<String>,
+        private: bool,
     ) {
         self.pending.push(Pending {
             text: text.to_owned(),
             target: target.to_owned(),
             sent_at: at,
             known_turn_ids,
+            private,
         });
+        let marks = self.sends.entry(target.to_owned()).or_default();
+        marks.push(ChatSendMark {
+            text: text.to_owned(),
+            private,
+        });
+        // Só os envios recentes decidem o canal de um turno que ainda não foi
+        // gravado; o gravado leva o canal consigo.
+        if marks.len() > SEND_MARKS {
+            marks.remove(0);
+        }
+    }
+
+    /// Os envios recentes a um agente: o [`RecordJob`] decide com eles o canal
+    /// do turno que grava.
+    ///
+    /// [`RecordJob`]: super::runtime::RecordJob
+    pub fn sends_to(&self, node: &str) -> Vec<ChatSendMark> {
+        self.sends.get(node).cloned().unwrap_or_default()
     }
 
     /// Topo é o usuário rolando até o começo do que há — não a descida animada
@@ -452,6 +550,7 @@ impl ChatView {
                     BlockKind::Status { .. } => ("status".to_owned(), true),
                     BlockKind::Typing { .. } => ("typing".to_owned(), true),
                     BlockKind::Diff { .. } => ("diff".to_owned(), true),
+                    BlockKind::Exchange { open, .. } => ("exchange".to_owned(), *open),
                     BlockKind::Step { step, expanded, .. } => {
                         ("step".to_owned(), *expanded || !step.is_expandable())
                     }
@@ -522,7 +621,7 @@ fn chain_line(part: &ChatPart) -> String {
 
 /// Os turnos de um agente: os gravados e, se ainda não estiver entre eles, o ao
 /// vivo. O consumo sem preço congela aqui, com a tabela em vigor.
-fn turns_of(agent: &ChatParticipant, input: &ThreadInput) -> Vec<ChatTurn> {
+fn turns_of(agent: &ChatParticipant, input: &ThreadInput, sends: &[ChatSendMark]) -> Vec<ChatTurn> {
     let mut turns: Vec<ChatTurn> = input
         .records
         .iter()
@@ -532,7 +631,10 @@ fn turns_of(agent: &ChatParticipant, input: &ThreadInput) -> Vec<ChatTurn> {
     if let Some(live) = input.live.get(&agent.id)
         && !turns.iter().any(|t| t.id == live.turn.id)
     {
-        turns.push(live.turn.clone());
+        // Ainda não gravado: o canal sai dos envios recentes.
+        let mut turn = live.turn.clone();
+        turn.private = turn.private_by(sends);
+        turns.push(turn);
     }
     for turn in &mut turns {
         turn.settle(input.prices);

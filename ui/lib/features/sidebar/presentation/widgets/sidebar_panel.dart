@@ -38,8 +38,13 @@ class SidebarPanel extends StatefulWidget {
     this.takeFindPending,
     this.onCollapse,
     this.onAppMenu,
+    this.conversations,
     super.key,
   });
+
+  /// Tipo chat (a coluna fixa do modo chat): as bancadas viram linhas de chat,
+  /// e a da tela abre com estas conversas embaixo.
+  final Widget? conversations;
 
   final SidebarTree tree;
   final SidebarTab tab;
@@ -222,8 +227,11 @@ class _SidebarPanelState extends State<SidebarPanel> {
           ),
         Expanded(
           child: SingleChildScrollView(
-            // 10 do painel e 2 da lista (a v3), 4 de ar em cima.
-            padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
+            // 10 do painel e 2 da lista (a v3), 4 de ar em cima; na coluna do
+            // chat o respiro é da coluna.
+            padding: widget.conversations == null
+                ? const EdgeInsets.fromLTRB(12, 4, 12, 10)
+                : const EdgeInsets.only(top: EgeonSpace.s1),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -235,12 +243,14 @@ class _SidebarPanelState extends State<SidebarPanel> {
                     commands: widget.commands,
                     onDrop: widget.onDrop,
                     onPlan: widget.onPlan,
+                    conversations: widget.conversations,
                   )
                 else
                   SidebarActiveView(
                     tree: shown,
                     benches: widget.benches,
                     commands: widget.commands,
+                    conversations: widget.conversations,
                   ),
                 if (empty)
                   _Empty(searching: searching, active: active, onClear: _clear),

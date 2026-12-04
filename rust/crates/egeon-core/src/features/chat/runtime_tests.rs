@@ -13,6 +13,7 @@ use super::runtime::{
     SlashInputs, Source,
 };
 use super::store::ChatHistory;
+use super::thread::{ChatMessage, ChatParticipant, build};
 use super::time::utc;
 use crate::features::activity::model::Activity;
 use crate::features::node::model::NodeConfig;
@@ -218,11 +219,11 @@ fn enviar_so_para_agente_vivo_e_o_eco_entra_na_thread() {
     rt.sync(&host, &mut sink);
 
     let to = vec!["front".to_owned(), "back".to_owned()];
-    let out = rt.send("w1", &to, "olha isso");
+    let out = rt.send("w1", &to, "olha isso", false);
     assert_eq!(out.deliveries.len(), 1);
     assert_eq!(out.deliveries[0].node, "front");
 
-    let echo = rt.sent(&host, "w1", "front", "olha isso", at(50));
+    let echo = rt.sent(&host, "w1", "front", "olha isso", false, at(50));
     assert!(echo.publish.iter().any(|(t, _)| t == "chat/w1"));
     assert_eq!(rt.routes().view("w1").map(|v| v.pending_count()), Some(1));
 }
@@ -330,8 +331,8 @@ fn o_tique_so_le_a_cauda_enquanto_um_agente_trabalha_e_no_modo_chat() {
         .filter_map(|b| b["id"].as_str())
         .collect();
     assert!(
-        ids.contains(&"s|u1"),
-        "a bolha ao vivo ganha a linha de status: {ids:?}"
+        ids.contains(&"b|u1|0") && !ids.contains(&"s|u1"),
+        "a fala ao vivo chega, sem linha de status: {ids:?}"
     );
     assert!(after.publish.iter().all(|(t, _)| t == "chat/w1"));
 
@@ -388,6 +389,122 @@ fn o_stop_grava_o_turno_e_o_consumo_e_o_historico_e_relido() {
     // Agente de outro tipo ou endereço malformado não grava nada.
     assert!(rt.turn_ended(&host, "sem-barra", at(502)).jobs.is_empty());
     assert!(rt.turn_ended(&host, "outra/front", at(502)).jobs.is_empty());
+}
+
+fn records_planned(out: &Out) -> usize {
+    out.jobs
+        .iter()
+        .filter(|(_, job)| matches!(job, ChatJob::Record(_)))
+        .count()
+}
+
+/// O `Stop` chega antes de o CLI gravar a última fala. Enquanto o transcript não
+/// mostra o turno fechado, o turno é relido; a releitura com a fala nova vale no
+/// lugar da gravada, e o turno fechado para de ser relido.
+#[test]
+fn o_turno_e_relido_ate_o_cli_fechar_e_a_ultima_fala_entra() {
+    let dir = tempfile::tempdir().expect("pasta");
+    let transcript = dir.path().join("t.jsonl");
+    let prompt = r#"{"type":"user","uuid":"u9","timestamp":"2026-08-25T17:00:00.000Z","message":{"content":"faz"}}"#;
+    let first = r#"{"type":"assistant","timestamp":"2026-08-25T17:00:01.000Z","message":{"content":[{"type":"text","text":"Lendo."}]}}"#;
+    let last = r#"{"type":"assistant","timestamp":"2026-08-25T17:00:05.000Z","message":{"content":[{"type":"text","text":"Pronto. [[ED:ok]]"}]}}"#;
+    let end =
+        r#"{"type":"system","subtype":"stop_hook_summary","timestamp":"2026-08-25T17:00:06.000Z"}"#;
+    std::fs::write(&transcript, format!("{prompt}\n{first}\n")).expect("grava");
+    let mut rt = runtime(dir.path());
+    let mut host = Fake::new("chat");
+    host.sources.insert(
+        "front".into(),
+        Source {
+            path: transcript.clone(),
+            not_before: None,
+        },
+    );
+    let mut sink = Out::default();
+    rt.sync(&host, &mut sink);
+    let ms = |n: u64| UNIX_EPOCH + Duration::from_millis(500_000 + n);
+    let replies = || {
+        ChatHistory::new(dir.path().join("workbenches"), utc)
+            .load("w1", None)
+            .iter()
+            .map(|r| r.turn.reply_text.clone())
+            .collect::<Vec<_>>()
+    };
+
+    let out = rt.turn_ended(&host, "deck/front", ms(0));
+    for (token, job) in out.jobs {
+        let done = job.run();
+        rt.done(&host, token, done, ms(0));
+    }
+    assert_eq!(replies(), ["Lendo."], "o que havia no Stop");
+    assert_eq!(records_planned(&rt.tick(&host, ms(300))), 0, "cedo demais");
+
+    std::fs::write(&transcript, format!("{prompt}\n{first}\n{last}\n{end}\n")).expect("grava");
+    let out = rt.tick(&host, ms(600));
+    assert_eq!(records_planned(&out), 1, "o turno não estava fechado: relê");
+    for (token, job) in out.jobs {
+        let done = job.run();
+        rt.done(&host, token, done, ms(600));
+    }
+    assert_eq!(replies(), ["Lendo.\n\nPronto."], "a última fala entrou");
+    assert_eq!(
+        records_planned(&rt.tick(&host, ms(5_000))),
+        0,
+        "fechado, não relê mais"
+    );
+}
+
+/// O turno gravado no `Stop` leva o canal: o envio privado pelo chat vira turno
+/// privado no histórico; o digitado no terminal fica na Geral (decisão 68).
+#[test]
+fn o_turno_gravado_leva_o_canal_do_envio() {
+    let dir = tempfile::tempdir().expect("pasta");
+    let transcript = dir.path().join("t.jsonl");
+    let line = |uuid: &str, text: &str, secs: u32| {
+        format!(
+            r#"{{"type":"user","uuid":"{uuid}","timestamp":"2026-08-25T17:00:{secs:02}.000Z","message":{{"content":"{text}"}}}}
+{{"type":"assistant","timestamp":"2026-08-25T17:00:{:02}.000Z","message":{{"content":[{{"type":"text","text":"ok"}}]}}}}
+{{"type":"system","subtype":"turn_duration","timestamp":"2026-08-25T17:00:{:02}.000Z"}}
+"#,
+            secs + 1,
+            secs + 2
+        )
+    };
+    let mut rt = runtime(dir.path());
+    let mut host = Fake::new("chat");
+    host.sources.insert(
+        "front".into(),
+        Source {
+            path: transcript.clone(),
+            not_before: None,
+        },
+    );
+    let mut sink = Out::default();
+    rt.sync(&host, &mut sink);
+    let channel = |id: &str| {
+        ChatHistory::new(dir.path().join("workbenches"), utc)
+            .load("w1", None)
+            .into_iter()
+            .find(|r| r.turn.id == id)
+            .map(|r| r.turn.private)
+    };
+
+    rt.sent(&host, "w1", "front", "só nós", true, at(10));
+    std::fs::write(&transcript, line("u1", "só nós", 0)).expect("grava");
+    let out = rt.turn_ended(&host, "deck/front", at(20));
+    run_jobs(&mut rt, &host, out, 20);
+    assert_eq!(channel("u1"), Some(true), "enviado pelo privado");
+
+    rt.sent(&host, "w1", "front", "pra todos", false, at(30));
+    std::fs::write(&transcript, line("u2", "pra todos", 10)).expect("grava");
+    let out = rt.turn_ended(&host, "deck/front", at(40));
+    run_jobs(&mut rt, &host, out, 40);
+    assert_eq!(channel("u2"), Some(false), "enviado pela Geral");
+
+    std::fs::write(&transcript, line("u3", "digitei", 20)).expect("grava");
+    let out = rt.turn_ended(&host, "deck/front", at(50));
+    run_jobs(&mut rt, &host, out, 50);
+    assert_eq!(channel("u3"), Some(false), "digitado no terminal");
 }
 
 /// A seção FILAS: o resumo e a pergunta vêm prontos do core, o op só vai quando a
@@ -553,7 +670,7 @@ fn arquivar_e_esvaziar_pelo_caminho_do_clear_workbench() {
     host.activity.insert("deck/front".into(), Activity::Waiting);
     let out = rt.subscribe(&host, "w1", at(2_000)).expect("bancada");
     run_jobs(&mut rt, &host, out, 2_000);
-    rt.sent(&host, "w1", "front", "eco", at(2_001));
+    rt.sent(&host, "w1", "front", "eco", false, at(2_001));
     assert_eq!(rt.routes().view("w1").map(|v| v.pending_count()), Some(1));
 
     let archived = rt.archive_now("w1", at(3_000)).expect("arquivou");
@@ -565,4 +682,291 @@ fn arquivar_e_esvaziar_pelo_caminho_do_clear_workbench() {
     let view = rt.routes().view("w1").expect("view");
     assert_eq!(view.pending_count(), 0);
     assert!(view.blocks().is_empty());
+}
+
+/// Uma fala do transcript como o chat deve mostrá-la.
+#[derive(Debug, PartialEq)]
+enum Said {
+    User(String),
+    Agent(String),
+}
+
+/// O que o transcript diz que foi falado, lido direto do JSON, sem o leitor do
+/// core. Fica de fora só o que o produto exclui de propósito:
+/// - `tool_use` e `tool_result` (e o pensamento): vão para a linha recolhida
+///   dos passos, não são fala;
+/// - linha `isMeta`: texto que o CLI injeta (corpo de skill, origem de imagem,
+///   aviso de comando local, mensagem de outra sessão);
+/// - aviso de tarefa em segundo plano (`origin.kind = task-notification`) e o
+///   resumo de compactação (`isCompactSummary`): o CLI escreve, ninguém fala —
+///   a resposta que vem depois continua o turno em que o agente estava;
+/// - comando de barra (`<command-…>`, `<local-command-…>`), o modo `!`
+///   (`<bash-…>`) e a marca do Esc (`[Request interrupted by user…`): não são
+///   fala com o agente;
+/// - os marcadores `[[ED:…]]`, que saem do texto (e a fala que só tinha o
+///   marcador).
+fn said(jsonl: &str) -> Vec<Said> {
+    use crate::features::dispatch::marker::stripping_markers;
+    let mut out = Vec::new();
+    for entry in jsonl
+        .lines()
+        .filter_map(|l| serde_json::from_str::<Value>(l).ok())
+    {
+        let content = &entry["message"]["content"];
+        match entry["type"].as_str() {
+            Some("user") => {
+                let automatic = entry["isMeta"] == true
+                    || entry["isCompactSummary"] == true
+                    || entry["origin"]["kind"] == "task-notification";
+                let text = match content {
+                    Value::String(s) => s.clone(),
+                    Value::Array(blocks) => {
+                        if blocks.iter().any(|b| b["type"] == "tool_result") {
+                            continue;
+                        }
+                        blocks
+                            .iter()
+                            .filter(|b| b["type"] == "text")
+                            .filter_map(|b| b["text"].as_str())
+                            .collect::<Vec<_>>()
+                            .join("\n")
+                    }
+                    _ => continue,
+                };
+                let text = text.trim();
+                let not_speech = [
+                    "<command-",
+                    "<local-command",
+                    "<bash-",
+                    "[Request interrupted by user",
+                ];
+                if automatic || text.is_empty() || not_speech.iter().any(|p| text.starts_with(p)) {
+                    continue;
+                }
+                out.push(Said::User(text.to_owned()));
+            }
+            Some("assistant") => {
+                for block in content.as_array().into_iter().flatten() {
+                    if block["type"] != "text" {
+                        continue;
+                    }
+                    let text = stripping_markers(block["text"].as_str().unwrap_or(""));
+                    if !text.is_empty() {
+                        out.push(Said::Agent(text));
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+/// Garantia de ponta a ponta: toda fala trocada no terminal entra no histórico
+/// do chat, na ordem. O transcript é uma cópia reduzida de uma sessão real, com
+/// todo tipo de linha que ela tinha — prompt digitado no terminal, prompt
+/// digitado enquanto o agente trabalhava, turno interrompido com Esc, aviso de
+/// tarefa em segundo plano, resumo de compactação, mensagem de outra sessão,
+/// comando de barra, modo `!`, resposta sintética, imagem e turnos que fecham
+/// em `[[ED:ask]]` e `[[ED:wait]]`. O CLI grava o arquivo aos poucos e o core
+/// grava o histórico a cada `Stop`; aqui o arquivo cresce até cada fim de turno
+/// e o `Stop` chega ali. A thread olha os dois canais: o canal (Geral ou
+/// privado) é outra regra, e a perda é a que importa aqui.
+#[test]
+fn toda_fala_do_terminal_entra_no_historico_do_chat_na_ordem() {
+    let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("fixtures/chat/transcript-real.jsonl");
+    let jsonl = std::fs::read_to_string(fixture).expect("fixture");
+    let dir = tempfile::tempdir().expect("pasta");
+    let transcript = dir.path().join("t.jsonl");
+    let mut rt = runtime(dir.path());
+    let mut host = Fake::new("chat");
+    host.sources.insert(
+        "front".into(),
+        Source {
+            path: transcript.clone(),
+            not_before: None,
+        },
+    );
+    let mut sink = Out::default();
+    rt.sync(&host, &mut sink);
+    let mut written = String::new();
+    for (n, line) in jsonl.lines().enumerate() {
+        written.push_str(line);
+        written.push('\n');
+        if line.contains(r#""subtype":"stop_hook_summary""#) {
+            std::fs::write(&transcript, &written).expect("grava");
+            let now = 1_000 + n as u64;
+            let out = rt.turn_ended(&host, "deck/front", at(now));
+            run_jobs(&mut rt, &host, out, now);
+        }
+    }
+
+    let records = ChatHistory::new(dir.path().join("workbenches"), utc).load("w1", None);
+    let front = ChatParticipant {
+        id: "front".into(),
+        address: "deck/front".into(),
+        is_agent: true,
+        role: None,
+        activity: Activity::Ready,
+        screen: None,
+    };
+    let thread = build(&[front], |p| super::runtime::turns_of(&records, &p.id));
+    let shown: Vec<(bool, String)> = thread
+        .iter()
+        .filter_map(|m| match m {
+            ChatMessage::Prompt { text, .. } => Some((true, text.clone())),
+            ChatMessage::Reply { turn, .. } => Some((false, turn.reply_text.clone())),
+            ChatMessage::Pending { .. } => None,
+        })
+        .collect();
+
+    let expected = said(&jsonl);
+    assert!(
+        expected.len() > 40,
+        "a fixture tem falas: {}",
+        expected.len()
+    );
+    // Cursor sobre a thread: cada fala tem de aparecer depois da anterior — na
+    // mesma bolha de resposta, mais adiante no texto.
+    let (mut index, mut offset) = (0usize, 0usize);
+    for item in &expected {
+        let found = shown
+            .iter()
+            .enumerate()
+            .skip(index)
+            .find_map(|(i, (prompt, text))| {
+                let from = if i == index { offset } else { 0 };
+                match item {
+                    Said::User(want) if *prompt && from == 0 => {
+                        (text == want).then_some((i, text.len()))
+                    }
+                    Said::Agent(want) if !*prompt => text
+                        .get(from..)
+                        .and_then(|rest| rest.find(want.as_str()))
+                        .map(|at| (i, from + at + want.len())),
+                    _ => None,
+                }
+            });
+        let Some((i, end)) = found else {
+            panic!("fora do chat (ou fora de ordem): {item:?}");
+        };
+        index = i;
+        offset = end;
+    }
+}
+
+/// O caso que sumia da Geral: o agente fecha o turno esperando tarefas em
+/// segundo plano, o aviso de cada tarefa chega como linha `user`, e a última
+/// fala vem depois dele. O aviso não é prompt: a fala continua o turno do envio
+/// pela Geral e fica na Geral, com o marcador fora (decisão 60).
+#[test]
+fn a_fala_depois_do_aviso_de_tarefa_continua_o_turno_e_fica_na_geral() {
+    let dir = tempfile::tempdir().expect("pasta");
+    let transcript = dir.path().join("t.jsonl");
+    let prompt = r#"{"type":"user","uuid":"u1","timestamp":"2026-12-03T19:51:04.000Z","origin":{"kind":"human"},"message":{"role":"user","content":"gera a alpha"}}"#;
+    let first = r#"{"type":"assistant","timestamp":"2026-12-03T19:51:59.000Z","message":{"content":[{"type":"text","text":"Vou lançar como alpha.4.\n\n[[ED:wait]]"}]}}"#;
+    let end = |secs: u32| {
+        format!(
+            r#"{{"type":"system","subtype":"stop_hook_summary","timestamp":"2026-12-03T19:5{secs}:00.000Z"}}"#
+        )
+    };
+    let notice = r#"{"type":"user","uuid":"n1","timestamp":"2026-12-03T19:53:32.000Z","origin":{"kind":"task-notification"},"message":{"role":"user","content":"<task-notification>\n<task-id>b1</task-id>\n<status>completed</status>\n</task-notification>"}}"#;
+    let last = r#"{"type":"assistant","timestamp":"2026-12-03T19:54:41.000Z","message":{"content":[{"type":"text","text":"A versão está pronta:\n\n```\n! git push\n```\n\n1. confira\n2. publique\n\n[[ED:ask]]"}]}}"#;
+    let mut rt = runtime(dir.path());
+    let mut host = Fake::new("chat");
+    host.sources.insert(
+        "front".into(),
+        Source {
+            path: transcript.clone(),
+            not_before: None,
+        },
+    );
+    let mut sink = Out::default();
+    rt.sync(&host, &mut sink);
+    rt.sent(&host, "w1", "front", "gera a alpha", false, at(10));
+    let records = || ChatHistory::new(dir.path().join("workbenches"), utc).load("w1", None);
+
+    std::fs::write(&transcript, format!("{prompt}\n{first}\n{}\n", end(2))).expect("grava");
+    let out = rt.turn_ended(&host, "deck/front", at(20));
+    run_jobs(&mut rt, &host, out, 20);
+    std::fs::write(
+        &transcript,
+        format!(
+            "{prompt}\n{first}\n{}\n{notice}\n{last}\n{}\n",
+            end(2),
+            end(4)
+        ),
+    )
+    .expect("grava");
+    let out = rt.turn_ended(&host, "deck/front", at(30));
+    run_jobs(&mut rt, &host, out, 30);
+
+    let written = records();
+    assert_eq!(written.len(), 1, "o aviso não abre turno: {written:?}");
+    let turn = &written[0].turn;
+    assert_eq!(turn.prompt, "gera a alpha");
+    assert!(!turn.private, "enviado pela Geral, continua na Geral");
+    assert_eq!(
+        turn.reply_text,
+        "Vou lançar como alpha.4.\n\nA versão está pronta:\n\n```\n! git push\n```\n\n1. confira\n2. publique"
+    );
+}
+
+/// Prompt digitado enquanto o agente trabalhava e turno interrompido não têm
+/// `Stop` próprio: entram no histórico no `Stop` do turno seguinte.
+#[test]
+fn turno_sem_stop_proprio_entra_no_stop_do_seguinte() {
+    let dir = tempfile::tempdir().expect("pasta");
+    let transcript = dir.path().join("t.jsonl");
+    let turn = |uuid: &str, text: &str, secs: u32| {
+        format!(
+            r#"{{"type":"user","uuid":"{uuid}","timestamp":"2026-08-25T17:00:{secs:02}.000Z","message":{{"content":"{text}"}}}}
+{{"type":"assistant","timestamp":"2026-08-25T17:00:{:02}.000Z","message":{{"content":[{{"type":"text","text":"ok {uuid}"}}]}}}}
+"#,
+            secs + 1
+        )
+    };
+    let end =
+        r#"{"type":"system","subtype":"stop_hook_summary","timestamp":"2026-08-25T17:00:59.000Z"}"#;
+    let interrupted = r#"{"type":"user","timestamp":"2026-08-25T17:00:15.000Z","message":{"content":[{"type":"text","text":"[Request interrupted by user]"}]}}"#;
+    let mut rt = runtime(dir.path());
+    let mut host = Fake::new("chat");
+    host.sources.insert(
+        "front".into(),
+        Source {
+            path: transcript.clone(),
+            not_before: None,
+        },
+    );
+    let mut sink = Out::default();
+    rt.sync(&host, &mut sink);
+
+    std::fs::write(&transcript, format!("{}{end}\n", turn("u1", "um", 0))).expect("grava");
+    let out = rt.turn_ended(&host, "deck/front", at(20));
+    run_jobs(&mut rt, &host, out, 20);
+    std::fs::write(
+        &transcript,
+        format!(
+            "{}{end}\n{}{}{interrupted}\n{}{end}\n",
+            turn("u1", "um", 0),
+            turn("u2", "dois", 10),
+            turn("u3", "três", 12),
+            turn("u4", "quatro", 20)
+        ),
+    )
+    .expect("grava");
+    let out = rt.turn_ended(&host, "deck/front", at(30));
+    run_jobs(&mut rt, &host, out, 30);
+
+    let ids: Vec<String> = ChatHistory::new(dir.path().join("workbenches"), utc)
+        .load("w1", None)
+        .into_iter()
+        .map(|r| r.turn.id)
+        .collect();
+    assert_eq!(
+        ids,
+        ["u1", "u2", "u3", "u4"],
+        "a marca do Esc não vira turno"
+    );
 }

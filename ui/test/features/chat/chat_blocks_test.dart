@@ -29,9 +29,25 @@ void main() {
       'StepBlock',
       'GroupBlock',
       'DiffBlock',
-      'StatusBlock',
+      'ExchangeBlock',
       'TypingBlock',
     });
+  });
+
+  test('a linha da conversa privada vem marcada; as outras não', () {
+    final quiet = blocks.firstWhere((b) => b.id == 'p|s1');
+    expect(quiet.private, isTrue);
+    expect(blocks.where((b) => b.private).length, 1);
+  });
+
+  test('o trabalho para outro agente traz para quem, o texto e o ao vivo', () {
+    final exchange = blocks.whereType<ExchangeBlock>().single;
+    expect(exchange.id, 'x|k1');
+    expect(exchange.from.id, 'back');
+    expect(exchange.to, 'front');
+    expect(exchange.text, 'Lendo o diff.');
+    expect(exchange.live, isA<LiveThinking>());
+    expect(exchange.open, isFalse);
   });
 
   test('o prompt traz destinatário, hora, eco pendente e citação', () {
@@ -94,17 +110,20 @@ void main() {
     expect(step.step.isError, isFalse);
   });
 
-  test('a capa (lastStep), o diff e o status ao vivo', () {
-    final group = blocks.whereType<GroupBlock>().first;
+  test('a capa (resumo e lastStep), o diff, e nada de status no balão', () {
+    final group = blocks.whereType<GroupBlock>().firstWhere(
+      (g) => g.id == 'g|u1|0',
+    );
     expect(group.count, 3);
+    expect(group.summary, 'Executou 3 comandos');
     expect(group.lastStep, 'três');
     expect(group.level, GroupLevel.summary);
     final diff = blocks.whereType<DiffBlock>().first;
     expect(diff.file, 'a.swift');
     expect(diff.lines, ['@@ -1 +1 @@', '-a', '+b']);
-    final status = blocks.whereType<StatusBlock>().first;
-    expect(status.live, isA<LiveThinking>());
-    expect(status.live.label, 'pensando…');
+    // Ao vivo, o que o agente faz é o "digitando" do fim da conversa, não
+    // uma linha no balão (decisão 70).
+    expect(blocks.whereType<StatusBlock>(), isEmpty);
   });
 
   test('a bolha é o conjunto de linhas com a mesma messageKey', () {

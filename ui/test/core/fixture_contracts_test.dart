@@ -247,25 +247,4 @@ void main() {
       await again;
     },
   );
-
-  test('chat_new_queue manda o agente em foco e lê o nó criado', () async {
-    final chat = SocketChatRepository(client);
-    final created = chat.newQueue('1a2b3c4d', agent: 'claude');
-    expect(await exchange('chat_new_queue'), command('chat_new_queue'));
-    expect(await created, 'fila1');
-
-    final loose = chat.newQueue('1a2b3c4d');
-    await pump();
-    final sent = withoutId(connection.sent.last);
-    expect(
-      sent.containsKey('agent'),
-      isFalse,
-      reason: 'sem agente, fila solta',
-    );
-    connection.say({
-      ...replies['chat_new_queue']!,
-      're': connection.sent.last['id'],
-    });
-    await loose;
-  });
 }

@@ -34,8 +34,13 @@ class BenchRail extends StatelessWidget {
     this.onClose,
     this.onReorder,
     this.drawerHover,
+    this.inset = left,
     super.key,
   });
+
+  /// A distância da borda esquerda até as teclas: 24 fora da moldura (chat), 12
+  /// dentro do canvas.
+  final double inset;
 
   final List<WorkbenchTab> tabs;
   final bool drawerOpen;
@@ -76,7 +81,7 @@ class BenchRail extends StatelessWidget {
       hover: drawerHover,
       opens: true,
       child: Padding(
-        padding: const EdgeInsets.only(left: left),
+        padding: EdgeInsets.only(left: inset),
         child: Align(
           alignment: Alignment.topLeft,
           child: SizedBox(

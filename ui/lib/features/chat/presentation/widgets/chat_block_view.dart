@@ -22,7 +22,11 @@ class ChatRowActions {
     required this.onCycleGroup,
     required this.onQuote,
     this.onLink,
+    this.onReply,
   });
+
+  /// "Responder" no hover da mensagem: ela vai citada no composer.
+  final ValueChanged<ChatBlock>? onReply;
 
   final ValueChanged<String> onToggleStep;
   final ValueChanged<String> onCycleGroup;
@@ -36,7 +40,8 @@ TextStyle _mono(EgeonColors c, {double size = 12, Color? color}) =>
     EgeonType.monoMeta.copyWith(
       fontSize: size,
       height: size >= 13 ? 20 / 13 : 18 / 12,
-      color: color ?? c.textMuted,
+      // Dentro do balão `carbon` o `textMuted` some: a meta sobe um degrau.
+      color: color ?? c.textSecondary,
       decoration: TextDecoration.none,
     );
 
@@ -55,8 +60,13 @@ class ChatBlockView extends StatelessWidget {
     required this.actions,
     this.mentions = const {},
     this.groupTail = true,
+    this.footer,
     super.key,
   });
+
+  /// Fecha o balão embaixo desta linha, ainda dentro dele: o "esperando você"
+  /// na última fala do agente.
+  final Widget? footer;
 
   final ChatBlock block;
   final ChatRowActions actions;
@@ -69,6 +79,45 @@ class ChatBlockView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final row = _row(context);
+    // A resposta de um agente é um balão, como num grupo de mensageiro: toda
+    // linha dela (e a troca com outro agente que ela acolhe) é uma fatia.
+    final inBubble = switch (block) {
+      PromptBlock(:final depth) || ExchangeBlock(:final depth) => depth > 0,
+      _ => true,
+    };
+    if (!inBubble) return row;
+    final who = speakerOf(block);
+    final c = context.eg;
+    final color = who == null ? c.textMuted : ChatPalette.of(c, who);
+    final slice = BubbleSlice(
+      first: block.first,
+      last: block.last && this.footer == null,
+      continued: block.bubble > 0,
+      who: who?.id,
+      color: color,
+      child: row,
+    );
+    final footer = this.footer;
+    if (footer == null) return slice;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        slice,
+        BubbleSlice(
+          first: false,
+          last: true,
+          continued: block.bubble > 0,
+          who: who?.id,
+          color: color,
+          child: MessageFrame(first: false, child: footer),
+        ),
+      ],
+    );
+  }
+
+  Widget _row(BuildContext context) {
     return switch (block) {
       PromptBlock() => _prompt(context, block as PromptBlock),
       HeaderBlock() => _header(context, block as HeaderBlock),
@@ -79,18 +128,65 @@ class ChatBlockView extends StatelessWidget {
         CodeBox(code: code, lines: lines),
       ),
       StepBlock() => _inGroup(
+        context,
         StepTile(block: block as StepBlock, onToggle: actions.onToggleStep),
       ),
       GroupBlock() => _piece(
         GroupCover(block: block as GroupBlock, onCycle: actions.onCycleGroup),
       ),
+      // A edição aberta dentro da capa: o título fecha, o diff vem embaixo.
+      DiffBlock(depth: > 0) => _inGroup(
+        context,
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            StepTitle(
+              text: (block as DiffBlock).file,
+              open: true,
+              onTap: () => actions.onToggleStep(block.id),
+            ),
+            const SizedBox(height: 4),
+            DiffBox(block: block as DiffBlock),
+            const SizedBox(height: 4),
+          ],
+        ),
+      ),
       DiffBlock() => _piece(DiffBox(block: block as DiffBlock)),
+      // Dentro da bolha de quem acionou, a troca anda no trilho dos passos.
+      ExchangeBlock(depth: > 0) => _inGroup(
+        context,
+        ExchangeLine(
+          block: block as ExchangeBlock,
+          onToggle: actions.onToggleStep,
+        ),
+      ),
+      ExchangeBlock() => _piece(
+        ExchangeLine(
+          block: block as ExchangeBlock,
+          onToggle: actions.onToggleStep,
+        ),
+      ),
       StatusBlock(:final live) => _piece(StatusLine(live: live)),
       TypingBlock(:final from) => _piece(
         StatusLine(live: const LiveWorking(), name: from),
       ),
     };
   }
+
+  /// Quem fala na linha: é o avatar da primeira fatia do balão.
+  /// Quem fala na linha; `null` é você.
+  static ChatWho? speakerOf(ChatBlock block) => switch (block) {
+    HeaderBlock(:final from) ||
+    ProseBlock(:final from) ||
+    CodeBlock(:final from) ||
+    StepBlock(:final from) ||
+    GroupBlock(:final from) ||
+    DiffBlock(:final from) ||
+    ExchangeBlock(:final from) ||
+    StatusBlock(:final from) ||
+    TypingBlock(:final from) => from,
+    PromptBlock() => null,
+  };
 
   /// Uma peça da resposta, colada ao cabeçalho com 8 e às outras com 10; o
   /// passo de uma capa entra um degrau.
@@ -105,22 +201,21 @@ class ChatBlockView extends StatelessWidget {
 
   bool get _afterHeader => false;
 
-  /// Um passo da capa aberta: mora DENTRO da caixa cinza do grupo, colado ao
-  /// cabeçalho "3 passos · …" (22 por linha), recuado 34; o último fecha a
-  /// caixa com o raio de baixo.
-  Widget _inGroup(Widget child) => MessageFrame(
+  /// Um passo da capa aberta, como no Claude desktop: sem caixa, num trilho
+  /// fino à esquerda que desce da capa até o último passo.
+  Widget _inGroup(BuildContext context, Widget child) => MessageFrame(
     first: false,
     top: 0,
-    child: DecoratedBox(
-      decoration: BoxDecoration(
-        color: EgeonColors.overlay2,
-        borderRadius: groupTail
-            ? const BorderRadius.vertical(bottom: Radius.circular(10))
-            : null,
-      ),
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(34, 0, 14, groupTail ? 10 : 0),
-        child: child,
+    child: Padding(
+      padding: const EdgeInsets.only(left: 6),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(left: BorderSide(color: context.eg.line)),
+        ),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(14, 2, 0, groupTail ? 6 : 2),
+          child: child,
+        ),
       ),
     ),
   );
@@ -129,6 +224,9 @@ class ChatBlockView extends StatelessWidget {
     final c = context.eg;
     if (b.fromText != null) return _relay(context, b);
     final mention = b.mention ? '@${b.to.id} ' : '';
+    // A sua mensagem no azul do Telegram ([EgeonColors.outgoing]); a dos
+    // agentes fica no `carbon`: de relance se sabe de quem é cada balão.
+    const blue = EgeonColors.outgoing;
     return MessageFrame(
       first: block.first,
       child: Align(
@@ -137,55 +235,67 @@ class ChatBlockView extends StatelessWidget {
           constraints: const BoxConstraints(maxWidth: 520),
           child: Opacity(
             opacity: b.pending ? 0.6 : 1,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: c.carbon,
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(12),
-                  topRight: Radius.circular(12),
-                  bottomLeft: Radius.circular(12),
-                  bottomRight: Radius.circular(4),
-                ),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 10,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (b.quote != null)
-                      QuoteView(
-                        quote: b.quote!,
-                        onTap: () => actions.onQuote(b.quote!.targetKey),
-                      ),
-                    Text.rich(
-                      TextSpan(
-                        children: [
-                          if (mention.isNotEmpty)
-                            TextSpan(
-                              text: mention,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w600,
+            child: BubbleTail(
+              show: true,
+              right: true,
+              color: blue,
+              child: BubbleCorner.wrap(
+                context,
+                blue,
+                true,
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: blue,
+                    borderRadius: const BorderRadius.only(
+                      topLeft: Radius.circular(12),
+                      bottomLeft: Radius.circular(12),
+                      bottomRight: Radius.circular(12),
+                    ),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (b.quote != null)
+                          QuoteView(
+                            quote: b.quote!,
+                            onTap: () => actions.onQuote(b.quote!.targetKey),
+                          ),
+                        Text.rich(
+                          TextSpan(
+                            children: [
+                              if (mention.isNotEmpty)
+                                TextSpan(
+                                  text: mention,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              TextSpan(text: b.text),
+                            ],
+                          ),
+                          style: mdBase(c).copyWith(color: c.onPrimary),
+                        ),
+                        if (block.last)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Text(
+                              'você · ${_clock(b.at)}',
+                              textAlign: TextAlign.end,
+                              style: _mono(
+                                c,
+                                color: c.onPrimary.withValues(alpha: 0.72),
                               ),
                             ),
-                          TextSpan(text: b.text),
-                        ],
-                      ),
-                      style: mdBase(c),
+                          ),
+                      ],
                     ),
-                    if (block.last)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Text(
-                          'você · ${_clock(b.at)}',
-                          textAlign: TextAlign.end,
-                          style: _mono(c),
-                        ),
-                      ),
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -196,53 +306,60 @@ class ChatBlockView extends StatelessWidget {
   }
 
   /// O prompt de um agente para outro: "maestro → revisor  texto  hora".
+  /// A mensagem de um agente para outro: uma linha — quem, para quem, o começo
+  /// do texto e a hora. O clique abre o texto inteiro embaixo.
   Widget _relay(BuildContext context, PromptBlock b) {
     final c = context.eg;
-    return MessageFrame(
-      first: block.first,
-      child: Padding(
-        padding: const EdgeInsets.only(left: 2),
-        child: Row(
-          children: [
-            Text(
-              b.fromText!,
-              style: EgeonType.label.copyWith(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: ChatPalette.ofId(c, b.fromText!),
-                decoration: TextDecoration.none,
+    final line = Pressable(
+      onPressed: () => actions.onToggleStep(b.id),
+      semanticLabel: 'Mensagem de ${b.fromText} para ${b.to.id}',
+      builder: (context, s) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              AgentPair(
+                from: b.fromText!,
+                fromColor: ChatPalette.ofId(c, b.fromText!),
+                to: b.to.id,
+                toColor: ChatPalette.of(c, b.to),
               ),
-            ),
-            const SizedBox(width: 10),
-            EgIcon(EgIcons.arrowRight, size: 14, color: c.textMuted),
-            const SizedBox(width: 10),
-            Text(
-              b.to.id,
-              style: EgeonType.label.copyWith(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: ChatPalette.of(c, b.to),
-                decoration: TextDecoration.none,
+              _gap,
+              Flexible(
+                child: Text(
+                  b.text.split('\n').first,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: EgeonType.small.copyWith(
+                    color: s.hovered ? c.textPrimary : c.textSecondary,
+                    decoration: TextDecoration.none,
+                  ),
+                ),
               ),
-            ),
-            const SizedBox(width: 10),
-            Flexible(
+              _gap,
+              _Chevron(open: b.open, hovered: s.hovered),
+              _gap,
+              Text(_clock(b.at), style: _mono(c)),
+            ],
+          ),
+          if (b.open)
+            Padding(
+              key: const ValueKey('relay-body'),
+              padding: const EdgeInsets.only(top: 6),
               child: Text(
                 b.text,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
                 style: EgeonType.small.copyWith(
                   color: c.textSecondary,
                   decoration: TextDecoration.none,
                 ),
               ),
             ),
-            const SizedBox(width: 10),
-            Text(_clock(b.at), style: _mono(c)),
-          ],
-        ),
+        ],
       ),
     );
+    // Dentro da bolha de quem acionou, no trilho dos passos.
+    if (b.depth > 0) return _inGroup(context, line);
+    return MessageFrame(first: block.first, child: line);
   }
 
   Widget _header(BuildContext context, HeaderBlock b) {
@@ -295,9 +412,11 @@ class ChatBlockView extends StatelessWidget {
   }
 }
 
-/// A mensagem que uma resposta cita (`Quote` do DS): `steel` (hover
-/// `steelActive`), raio 8, 8 × 12, até 560; o autor em 12 e o texto em uma
-/// linha. Clicar leva até ela.
+/// A mensagem que uma resposta cita, como no mensageiro: um tom abaixo do
+/// balão (`graphite`, hover `obsidian`), o fio à esquerda na cor de quem é
+/// citado, raio 8, 8 × 12, na largura toda do balão; o autor em 12 e o texto
+/// em uma linha.
+/// Clicar leva até ela.
 class QuoteView extends StatelessWidget {
   const QuoteView({required this.quote, required this.onTap, super.key});
 
@@ -308,53 +427,50 @@ class QuoteView extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.eg;
     final author = quote.authorId;
+    final tone = author == null ? c.textSecondary : ChatPalette.ofId(c, author);
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
-      child: Align(
-        alignment: Alignment.centerLeft,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 560),
-          child: Pressable(
-            onPressed: onTap,
-            semanticLabel: 'Ir à mensagem citada',
-            builder: (context, s) => DecoratedBox(
-              decoration: BoxDecoration(
-                color: s.hovered || s.pressed ? c.steelActive : c.steel,
-                borderRadius: BorderRadius.circular(EgeonRadius.md),
+      child: Pressable(
+        onPressed: onTap,
+        semanticLabel: 'Ir à mensagem citada',
+        builder: (context, s) => ClipRRect(
+          borderRadius: BorderRadius.circular(EgeonRadius.md),
+          child: DecoratedBox(
+            key: const ValueKey('quote-box'),
+            decoration: BoxDecoration(
+              color: s.hovered || s.pressed ? c.obsidian : c.graphite,
+              border: Border(left: BorderSide(color: tone, width: 3)),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: EgeonSpace.s3,
+                vertical: EgeonSpace.s2,
               ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: EgeonSpace.s3,
-                  vertical: EgeonSpace.s2,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      author ?? 'você',
-                      style: EgeonType.label.copyWith(
-                        fontSize: 12,
-                        height: 16 / 12,
-                        fontWeight: FontWeight.w600,
-                        color: author == null
-                            ? c.textSecondary
-                            : ChatPalette.ofId(c, author),
-                        decoration: TextDecoration.none,
-                      ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    author ?? 'você',
+                    style: EgeonType.label.copyWith(
+                      fontSize: 12,
+                      height: 16 / 12,
+                      fontWeight: FontWeight.w600,
+                      color: tone,
+                      decoration: TextDecoration.none,
                     ),
-                    Text(
-                      quote.text,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: EgeonType.small.copyWith(
-                        height: 18 / 13,
-                        color: c.textSecondary,
-                        decoration: TextDecoration.none,
-                      ),
+                  ),
+                  Text(
+                    quote.text,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: EgeonType.small.copyWith(
+                      height: 18 / 13,
+                      color: c.textSecondary,
+                      decoration: TextDecoration.none,
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -364,33 +480,79 @@ class QuoteView extends StatelessWidget {
   }
 }
 
-/// O título de um passo como a v3 o escreve: o verbo em `accent` ("$",
-/// "criar nó", "aresta"), o resto no cinza da linha e a meta em `textMuted`
-/// depois de um "·". Glifo que não é o "$" não aparece: o tofu do `⇄` na fonte
-/// mono era o quadrado quebrado, e a v3 não tem ícone.
-List<InlineSpan> _stepSpans(EgeonColors c, ChatStep step, bool open) {
-  final accent = step.isError ? c.danger : c.accent;
-  final words = step.text.split(' ');
-  final shell = step.glyph == r'$';
-  final verb = shell ? r'$' : words.first;
-  final rest = shell ? step.text : words.skip(1).join(' ');
-  return [
-    TextSpan(
-      text: verb,
-      style: TextStyle(color: accent),
-    ),
-    if (rest.isNotEmpty) TextSpan(text: ' $rest'),
-    if (!open && step.detail != null)
-      TextSpan(
-        text: ' · ${step.detail}',
-        style: TextStyle(color: c.textMuted),
+/// O título de um passo: o que ele fez, em cinza, e a seta quando há o que
+/// abrir. O comando sem descrição aparece cru, com o `$` na frente.
+String _stepTitle(ChatStep step) =>
+    step.glyph == r'$' && step.detail == null ? '\$ ${step.text}' : step.text;
+
+/// A linha clicável de um passo, no tom apagado do Claude desktop: acende ao
+/// passar o mouse, e a seta gira quando ele está aberto.
+class StepTitle extends StatelessWidget {
+  const StepTitle({
+    required this.text,
+    required this.open,
+    this.onTap,
+    this.error = false,
+    super.key,
+  });
+
+  final String text;
+  final bool open;
+  final bool error;
+
+  /// Sem nada para abrir, é só texto.
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.eg;
+    Widget line(bool hovered) => Padding(
+      key: const ValueKey('step-title'),
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(
+        children: [
+          Flexible(
+            child: Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: EgeonType.small.copyWith(
+                color: error
+                    ? c.danger
+                    : hovered
+                    ? c.textPrimary
+                    : c.textSecondary,
+                decoration: TextDecoration.none,
+              ),
+            ),
+          ),
+          if (onTap != null) ...[
+            const SizedBox(width: 4),
+            AnimatedRotation(
+              turns: open ? 0.25 : 0,
+              duration: const Duration(milliseconds: 140),
+              child: EgIcon(
+                EgIcons.chevronRight,
+                size: 12,
+                color: hovered ? c.textPrimary : c.textSecondary,
+              ),
+            ),
+          ],
+        ],
       ),
-  ];
+    );
+    if (onTap == null) return line(false);
+    return Pressable(
+      onPressed: onTap,
+      semanticLabel: text,
+      builder: (context, s) => line(s.hovered),
+    );
+  }
 }
 
-/// Um passo do agente (`Step` do DS): o glifo em `accent` e o texto em mono
-/// 12/18; aberto, o comando e a saída recuados 34. Só a linha do título
-/// responde ao clique — o resto é texto para ler e copiar.
+/// Um passo da capa aberta: o título e, aberto, o comando e a saída numa caixa
+/// discreta; o pensamento abre como texto corrido. Só o título responde ao
+/// clique — o resto é para ler e copiar.
 class StepTile extends StatelessWidget {
   const StepTile({required this.block, required this.onToggle, super.key});
 
@@ -402,43 +564,60 @@ class StepTile extends StatelessWidget {
     final c = context.eg;
     final step = block.step;
     final open = block.expanded && step.isExpandable;
-    final title = Padding(
-      key: const ValueKey('step-title'),
-      // 22 por linha: 18 de texto e 2 de respiro em cima e embaixo.
-      padding: const EdgeInsets.symmetric(vertical: 2),
-      child: Text.rich(
-        TextSpan(children: _stepSpans(c, step, open)),
-        style: _mono(c, color: step.isError ? c.danger : c.textSecondary),
-      ),
-    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        step.isExpandable
-            ? MouseRegion(
-                cursor: SystemMouseCursors.click,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => onToggle(block.id),
-                  child: title,
-                ),
-              )
-            : title,
-        if (open)
+        StepTitle(
+          text: _stepTitle(step),
+          open: open,
+          error: step.isError,
+          onTap: step.isExpandable ? () => onToggle(block.id) : null,
+        ),
+        if (open && step.isThinking && step.output != null)
           Padding(
             key: const ValueKey('step-body'),
-            padding: const EdgeInsets.only(left: 20, top: 4, bottom: 4),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (step.detail != null)
-                  Text(step.detail!, style: _mono(c, color: c.textSecondary)),
-                if (step.output != null)
-                  Padding(
-                    padding: EdgeInsets.only(top: step.detail != null ? 8 : 0),
-                    child: Text(step.output!, style: _mono(c)),
-                  ),
-              ],
+            padding: const EdgeInsets.only(top: 2, bottom: 6),
+            child: Text(
+              step.output!,
+              style: EgeonType.small.copyWith(
+                color: c.textSecondary,
+                decoration: TextDecoration.none,
+              ),
+            ),
+          )
+        else if (open)
+          Padding(
+            key: const ValueKey('step-body'),
+            padding: const EdgeInsets.only(top: 4, bottom: 6),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                // Um tom abaixo do balão, como tudo que mora dentro dele.
+                color: c.graphite,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (step.detail != null)
+                      Text(
+                        step.detail!,
+                        style: _mono(c, color: c.textSecondary),
+                      ),
+                    if (step.output != null)
+                      Padding(
+                        padding: EdgeInsets.only(
+                          top: step.detail != null ? 8 : 0,
+                        ),
+                        child: Text(step.output!, style: _mono(c)),
+                      ),
+                  ],
+                ),
+              ),
             ),
           ),
       ],
@@ -446,8 +625,9 @@ class StepTile extends StatelessWidget {
   }
 }
 
-/// A capa de uma sequência de passos (`StepGroup` do DS): "3 passos · o último".
-/// Clicar avança o nível.
+/// A capa de um trecho de passos, como no Claude desktop: uma linha cinza que
+/// resume o que o agente fez ("Pensou e executou 3 comandos ›"). Clicar avança
+/// o nível.
 class GroupCover extends StatelessWidget {
   const GroupCover({required this.block, required this.onCycle, super.key});
 
@@ -458,58 +638,142 @@ class GroupCover extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.eg;
     final open = block.level != GroupLevel.summary;
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => onCycle(block.id),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: EgeonColors.overlay2,
-            // Aberta, a caixa continua nos passos: só o topo é arredondado.
-            borderRadius: open
-                ? const BorderRadius.vertical(top: Radius.circular(10))
-                : BorderRadius.circular(10),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            child: Row(
-              children: [
-                AnimatedRotation(
-                  turns: open ? 0.25 : 0,
-                  duration: const Duration(milliseconds: 140),
-                  child: EgIcon(
-                    EgIcons.chevronRight,
-                    size: 14,
-                    color: c.textSecondary,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Text(
-                  '${block.count} ${block.count == 1 ? 'passo' : 'passos'}',
-                  style: EgeonType.label.copyWith(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                    color: c.textSecondary,
+    final text = block.summary.isNotEmpty
+        ? block.summary
+        : '${block.count} ${block.count == 1 ? 'passo' : 'passos'}';
+    return Pressable(
+      onPressed: () => onCycle(block.id),
+      semanticLabel: text,
+      builder: (context, s) {
+        final color = s.hovered ? c.textPrimary : c.textSecondary;
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: Row(
+            children: [
+              Flexible(
+                child: Text(
+                  text,
+                  key: const ValueKey('group-summary'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: EgeonType.body.copyWith(
+                    color: color,
                     decoration: TextDecoration.none,
                   ),
                 ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    '· ${block.lastStep}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: EgeonType.small.copyWith(
-                      color: c.textMuted,
-                      decoration: TextDecoration.none,
-                    ),
-                  ),
-                ),
-              ],
+              ),
+              const SizedBox(width: 4),
+              AnimatedRotation(
+                turns: open ? 0.25 : 0,
+                duration: const Duration(milliseconds: 140),
+                child: EgIcon(EgIcons.chevronRight, size: 14, color: color),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// "front para back": os dois nomes na cor de cada um, ligados por uma
+/// palavra em vez de seta.
+class AgentPair extends StatelessWidget {
+  const AgentPair({
+    required this.from,
+    required this.fromColor,
+    required this.to,
+    required this.toColor,
+    super.key,
+  });
+
+  final String from;
+  final Color fromColor;
+  final String to;
+  final Color toColor;
+
+  @override
+  Widget build(BuildContext context) {
+    TextStyle name(Color color) =>
+        TextStyle(color: color, fontWeight: FontWeight.w600);
+    return Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(text: from, style: name(fromColor)),
+          TextSpan(
+            text: ' para ',
+            style: TextStyle(color: context.eg.textSecondary),
+          ),
+          TextSpan(text: to, style: name(toColor)),
+        ],
+      ),
+      style: EgeonType.small.copyWith(decoration: TextDecoration.none),
+    );
+  }
+}
+
+/// O vão entre as peças de uma linha entre agentes: nomes, texto, seta e hora.
+const _gap = SizedBox(width: 8);
+
+class _Chevron extends StatelessWidget {
+  const _Chevron({required this.open, required this.hovered});
+
+  final bool open;
+  final bool hovered;
+
+  @override
+  Widget build(BuildContext context) => AnimatedRotation(
+    turns: open ? 0.25 : 0,
+    duration: const Duration(milliseconds: 140),
+    child: EgIcon(
+      EgIcons.chevronRight,
+      size: 12,
+      color: hovered ? context.eg.textPrimary : context.eg.textSecondary,
+    ),
+  );
+}
+
+/// O turno de um agente que trabalhava para outro, numa linha: "rev → claude-2
+/// · Achei dois problemas ›". Ao vivo, o spinner e o que ele faz agora; o
+/// clique abre a resposta inteira embaixo.
+class ExchangeLine extends StatelessWidget {
+  const ExchangeLine({required this.block, required this.onToggle, super.key});
+
+  final ExchangeBlock block;
+  final ValueChanged<String> onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.eg;
+    final live = block.live;
+    return Pressable(
+      onPressed: () => onToggle(block.id),
+      semanticLabel: '${block.from.id} trabalhando para ${block.to}',
+      builder: (context, s) => Row(
+        key: const ValueKey('exchange-line'),
+        children: [
+          if (live != null) ...[const Spinner(size: 12), _gap],
+          AgentPair(
+            from: block.from.id,
+            fromColor: ChatPalette.of(c, block.from),
+            to: block.to,
+            toColor: ChatPalette.ofId(c, block.to),
+          ),
+          _gap,
+          Flexible(
+            child: Text(
+              live?.label ?? block.text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: EgeonType.small.copyWith(
+                color: s.hovered ? c.textPrimary : c.textSecondary,
+                decoration: TextDecoration.none,
+              ),
             ),
           ),
-        ),
+          _gap,
+          _Chevron(open: block.open, hovered: s.hovered),
+        ],
       ),
     );
   }

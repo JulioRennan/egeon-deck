@@ -1,3 +1,5 @@
+import 'package:egeon_deck/theme/egeon_tokens.dart';
+import 'package:egeon_deck/commons/widgets/eg/glass_surface.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:egeon_deck/commons/utils/app_shortcut.dart';
 import 'package:egeon_deck/core/adapters/app_windows.dart';
@@ -17,7 +19,7 @@ import 'package:egeon_deck/features/canvas/domain/entities/canvas_probe.dart'
     show WindowFrame;
 import 'package:egeon_deck/features/chat/presentation/page/chat_page.dart';
 import 'package:egeon_deck/features/chat/presentation/widgets/chat_composer.dart';
-import 'package:egeon_deck/features/chat/presentation/widgets/participants_column.dart';
+import 'package:egeon_deck/features/chat/presentation/widgets/chat_rooms.dart';
 import 'package:egeon_deck/features/canvas/domain/entities/canvas_tool.dart';
 import 'package:egeon_deck/features/canvas/presentation/widgets/canvas_bench_actions.dart';
 import 'package:egeon_deck/features/canvas/presentation/widgets/canvas_toolbar.dart';
@@ -33,15 +35,16 @@ import 'package:egeon_deck/features/home/presentation/widgets/bench_drawer.dart'
 import 'package:egeon_deck/features/home/presentation/widgets/drawer_hover.dart';
 import 'package:egeon_deck/features/home/presentation/widgets/bench_rail.dart';
 import 'package:egeon_deck/features/home/presentation/widgets/root_layout.dart';
-import 'package:egeon_deck/features/home/presentation/widgets/workbench_shell.dart';
 import 'package:egeon_deck/theme/egeon_colors.dart';
 import 'package:egeon_deck/features/home/presentation/widgets/top_bar.dart';
 import 'package:egeon_deck/commons/widgets/shell_layers.dart';
+import 'package:egeon_deck/commons/widgets/bench_glow.dart';
 import 'package:egeon_deck/core/domain/entities/workbench_clock.dart';
 import 'package:egeon_deck/features/usage/domain/entities/usage_view.dart';
 import 'package:egeon_deck/features/usage/presentation/widgets/usage_chip.dart';
 import 'package:egeon_deck/features/update/domain/entities/app_snapshot.dart';
 import 'package:egeon_deck/features/sidebar/presentation/widgets/sidebar_panel.dart';
+import 'package:egeon_deck/features/sidebar/presentation/widgets/chat_bench_row.dart';
 import 'package:egeon_deck/features/sidebar/domain/entities/sidebar_tab.dart';
 import 'package:egeon_deck/features/tabs/domain/entities/workbench_tab.dart';
 import 'package:flutter/foundation.dart'
@@ -66,6 +69,8 @@ import '../../support/fake_tabs_repository.dart';
 import '../../support/fake_ui_request_repository.dart';
 import '../../support/eg_host.dart';
 import '../../support/sidebar_fixtures.dart';
+
+import 'package:egeon_deck/features/chat/domain/entities/chat_room.dart';
 
 const bench = Workbench(
   id: 'b1',
@@ -122,8 +127,9 @@ class Shell {
   /// O que ocupa o lugar do canvas; sem isso, um texto.
   final Widget? content;
 
-  /// O que ocupa o lugar do chat; sem isso, um texto.
-  final Widget? chat;
+  /// O que ocupa o lugar do chat, com a coluna das bancadas que a casca
+  /// entrega; sem isso, a coluna e um texto.
+  final Widget Function(Widget Function(Widget conversations) column)? chat;
 
   final shell = FakeShellRepository();
   final sidebar = FakeSidebarRepository();
@@ -145,7 +151,18 @@ class Shell {
             autofocus: true,
             child: Text('CANVAS', key: ValueKey('canvas')),
           ),
-      chat: (_, _) => chat ?? const Text('CHAT', key: ValueKey('chat')),
+      chat: (_, _, column) =>
+          chat?.call(column) ??
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(
+                width: ChatPage.columnWidth,
+                child: column(const Text('CONVERSAS')),
+              ),
+              const Expanded(child: Text('CHAT', key: ValueKey('chat'))),
+            ],
+          ),
       onForm: (_, request) => forms.add(request),
       window: const _FixedWindow(),
       activator: activator,
@@ -176,7 +193,8 @@ Future<void> openDrawer(WidgetTester tester) async {
 }
 
 /// Monta a casca. Com [drawer] (o padrão) a gaveta já está aberta, que é onde
-/// a barra lateral mora; sem ele, só o trilho.
+/// a barra lateral mora; sem ele, só o trilho. No chat não há gaveta: a barra
+/// mora na coluna do chat.
 Future<Shell> mount(
   WidgetTester tester, [
   ShellSnapshot? state,
@@ -190,15 +208,15 @@ Future<Shell> mount(
   final s = Shell();
   await tester.pumpWidget(s.build());
   await s.show(tester, state ?? const ShellSnapshot(bench: bench));
-  if (drawer) await openDrawer(tester);
+  if (drawer && state?.bench?.view != ViewMode.chat) await openDrawer(tester);
   return s;
 }
 
 Workbench _bench(String id) => Workbench(id: id, name: id, path: '~');
 
 /// A casca com três abas, a do meio na frente.
-Future<Shell> withTabs(WidgetTester tester) async {
-  final s = await mount(tester);
+Future<Shell> withTabs(WidgetTester tester, {bool drawer = true}) async {
+  final s = await mount(tester, null, drawer);
   s.tabs.push([
     const WorkbenchTab(id: 'a', name: 'a'),
     const WorkbenchTab(id: 'b', name: 'b', isActive: true),
@@ -248,6 +266,9 @@ Future<void> chooseMenu(WidgetTester tester, String label) async {
 }
 
 void main() {
+  // O privado está guardado na tela (decisão 68); os testes dele seguem.
+  setUp(() => privateRooms = true);
+  tearDown(() => privateRooms = false);
   setUp(() {
     menuCalls.clear();
     TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger
@@ -284,62 +305,66 @@ void main() {
     }
   });
 
-  testWidgets('a gaveta empurra o conteúdo no chat e cobre o canvas', (
-    tester,
-  ) async {
+  testWidgets(
+    'no chat a coluna das bancadas fica fixa; a gaveta cobre o canvas',
+    (tester) async {
+      await mount(
+        tester,
+        const ShellSnapshot(
+          bench: Workbench(id: 'b', name: 'd', path: '~', view: ViewMode.chat),
+        ),
+      );
+      // No chat (v4) não há trilho nem gaveta: o conteúdo encosta na faixa e nas
+      // bordas, e a barra lateral do tipo chat mora na coluna dele.
+      final chat = tester.getRect(find.byKey(const ValueKey('shell-content')));
+      expect(chat, const Rect.fromLTRB(0, TopBar.height, 1000, 800));
+      expect(find.byType(BenchRail), findsNothing);
+      expect(find.byType(BenchDrawer), findsNothing);
+      expect(find.byType(SidebarPanel), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.byKey(const ValueKey('chat'))).dx,
+        ChatPage.columnWidth,
+        reason: 'a conversa começa depois da coluna',
+      );
+      expect(find.byKey(const ValueKey('canvas')), findsNothing);
+
+      await tester.pumpWidget(const SizedBox());
+      await mount(tester);
+      final canvas = tester.getRect(
+        find.byKey(const ValueKey('shell-content')),
+      );
+      expect(
+        canvas.left,
+        0,
+        reason: 'no canvas a gaveta aberta fica por cima do grid',
+      );
+      expect(canvas.width, 1000, reason: 'de borda a borda (decisão 64)');
+      expect(canvas.top, TopBar.height, reason: 'encosta na faixa de cima');
+      final drawer = tester.getRect(find.byType(BenchDrawer));
+      expect(
+        drawer.left,
+        RootLayout.canvasDrawerLeft,
+        reason: 'dentro do canvas, ao lado do trilho',
+      );
+      expect(drawer.top, TopBar.height + RootLayout.canvasInset);
+      expect(find.byKey(const ValueKey('canvas')), findsOneWidget);
+    },
+  );
+
+  testWidgets('no chat o ⌘/ não mexe na coluna das bancadas', (tester) async {
     await mount(
       tester,
       const ShellSnapshot(
         bench: Workbench(id: 'b', name: 'd', path: '~', view: ViewMode.chat),
       ),
     );
-    // No chat a gaveta aberta fica ao lado: sobreposição é mensagem coberta.
-    final chat = tester.getRect(find.byKey(const ValueKey('shell-content')));
-    expect(
-      chat.left,
-      WorkbenchShell.frameLeft + BenchDrawer.width + RootLayout.gap,
-    );
-    expect(chat.right, 1000 - WorkbenchShell.gapRight);
-    expect(chat.top, TopBar.height + WorkbenchShell.gapTop);
-    expect(find.byKey(const ValueKey('chat')), findsOneWidget);
-    expect(find.byKey(const ValueKey('canvas')), findsNothing);
-
-    await tester.pumpWidget(const SizedBox());
-    await mount(tester);
-    final canvas = tester.getRect(find.byKey(const ValueKey('shell-content')));
-    expect(
-      canvas.left,
-      WorkbenchShell.frameLeft,
-      reason: 'no canvas a gaveta aberta fica por cima do grid',
-    );
-    expect(
-      canvas.width,
-      1000 - WorkbenchShell.frameLeft - WorkbenchShell.gapRight,
-    );
-    expect(find.byKey(const ValueKey('canvas')), findsOneWidget);
-  });
-
-  testWidgets('fechar a gaveta devolve a largura ao chat', (tester) async {
-    await mount(
-      tester,
-      const ShellSnapshot(
-        bench: Workbench(id: 'b', name: 'd', path: '~', view: ViewMode.chat),
-      ),
-    );
-    final before = tester
-        .getRect(find.byKey(const ValueKey('shell-content')))
-        .left;
-
-    // Sem ✕ na gaveta: o botão do trilho a recolhe (e o Esc, sem fixar).
-    await tester.tap(find.bySemanticsLabel('Todas as bancadas'));
+    final before = tester.getRect(find.byType(SidebarPanel));
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.slash);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
     await settleDrawer(tester);
-
-    final after = tester
-        .getRect(find.byKey(const ValueKey('shell-content')))
-        .left;
-    expect(after, lessThan(before));
-    expect(after, WorkbenchShell.frameLeft);
-    expect(find.byType(SidebarPanel), findsNothing);
+    expect(tester.getRect(find.byType(SidebarPanel)), before);
+    expect(find.byType(BenchRail), findsNothing);
   });
 
   testWidgets('Canvas | Chat troca o modo e a trilha diz a bancada', (
@@ -374,7 +399,13 @@ void main() {
       expect(find.byType(SidebarPanel), findsNothing);
       expect(find.byType(BenchRail), findsOneWidget);
       final frame = tester.getRect(find.byKey(const ValueKey('shell-content')));
-      expect(frame.left, WorkbenchShell.frameLeft);
+      expect(frame.left, 0);
+      final keys = tester.getRect(find.bySemanticsLabel('Todas as bancadas'));
+      expect(
+        keys.left,
+        greaterThanOrEqualTo(RootLayout.canvasInset),
+        reason: 'o trilho flutua dentro do canvas',
+      );
     });
 
     testWidgets('o botão do trilho abre e fecha', (tester) async {
@@ -382,8 +413,14 @@ void main() {
       await openDrawer(tester);
       expect(find.byType(SidebarPanel), findsOneWidget);
       final drawer = tester.getRect(find.byType(BenchDrawer));
-      expect(drawer.left, WorkbenchShell.frameLeft);
+      expect(drawer.left, RootLayout.canvasDrawerLeft);
       expect(drawer.width, BenchDrawer.width);
+      final rail = tester.getRect(find.bySemanticsLabel('Todas as bancadas'));
+      expect(
+        rail.right,
+        lessThan(drawer.left),
+        reason: 'a gaveta abre ao lado do trilho, que continua à vista',
+      );
       await tester.tap(find.bySemanticsLabel('Todas as bancadas'));
       await settleDrawer(tester);
       expect(find.byType(SidebarPanel), findsNothing);
@@ -481,8 +518,8 @@ void main() {
       final frame = tester.getRect(find.byKey(const ValueKey('shell-content')));
       expect(
         frame.left,
-        WorkbenchShell.frameLeft,
-        reason: 'no canvas ela flutua, não empurra a moldura',
+        0,
+        reason: 'no canvas ela flutua, não empurra o conteúdo',
       );
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await settleDrawer(tester);
@@ -944,7 +981,11 @@ void main() {
         findsNothing,
       );
       final rect = tester.getRect(chip);
-      expect(rect.right, closeTo(1000 - 24 - ShellLayers.margin, 1));
+      expect(
+        rect.right,
+        closeTo(1000 - ShellLayers.canvasMargin, 1),
+        reason: 'no canvas sem moldura, a 12 da borda',
+      );
     });
 
     testWidgets('sem bancada não há chip', (tester) async {
@@ -1279,12 +1320,16 @@ void main() {
     });
   });
 
-  test('a gaveta só cobre o canvas; no chat fica ao lado', () {
+  test('a gaveta só cobre o canvas; no chat não há gaveta', () {
     expect(
       RootLayout.floatingInset(collapsed: false, beside: false),
-      BenchDrawer.width + RootLayout.gap,
+      RootLayout.canvasDrawerLeft + BenchDrawer.width + RootLayout.gap,
     );
-    expect(RootLayout.floatingInset(collapsed: true, beside: false), 0);
+    expect(
+      RootLayout.floatingInset(collapsed: true, beside: false),
+      RootLayout.canvasInset + BenchRail.width + RootLayout.gap,
+      reason: 'o trilho também flutua sobre o canvas',
+    );
     expect(
       RootLayout.floatingInset(collapsed: false, beside: true),
       0,
@@ -1292,15 +1337,163 @@ void main() {
     );
   });
 
+  group('a coluna das bancadas no chat (v4)', () {
+    /// A casca no chat com o chat de verdade: a coluna nasce dentro dele.
+    Future<Shell> chatShell(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1000, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await Injector.reset();
+      final s = Shell(
+        chat: (column) =>
+            ChatPage(workbenchId: 'b1', colorName: 'blue', column: column),
+      );
+      await tester.pumpWidget(s.build());
+      await s.show(
+        tester,
+        const ShellSnapshot(
+          bench: Workbench(
+            id: 'b1',
+            name: 'deck',
+            path: '~',
+            color: 'blue',
+            view: ViewMode.chat,
+          ),
+        ),
+      );
+      s.chatRepository.reset(
+        1,
+        conversation(2),
+        participants: const [frontInfo, backInfo],
+      );
+      await tester.pump();
+      await tester.pump();
+      return s;
+    }
+
+    Finder openRows() => find.byKey(const ValueKey('bench-conversations-deck'));
+
+    testWidgets('sem trilho nem gaveta; a conversa começa em 324 no topo', (
+      tester,
+    ) async {
+      await chatShell(tester);
+      expect(find.byType(BenchRail), findsNothing);
+      expect(find.byType(BenchDrawer), findsNothing);
+      final column = tester.getRect(find.byKey(const ValueKey('chat-column')));
+      expect(column, const Rect.fromLTRB(0, TopBar.height, 324, 800));
+      final conversation = tester.getRect(
+        find.byKey(const ValueKey('chat-conversation')),
+      );
+      expect(
+        conversation,
+        const Rect.fromLTRB(324, TopBar.height, 1000, 800),
+        reason: 'encostada na faixa de cima e nas bordas',
+      );
+      final glow = tester.getRect(find.byType(BenchGlow));
+      expect(glow.left, 324, reason: 'a cor contorna só a conversa');
+    });
+
+    testWidgets('as abas Todas e Ativas são as da barra lateral', (
+      tester,
+    ) async {
+      await chatShell(tester);
+      expect(find.byType(SidebarPanel), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(SidebarPanel),
+          matching: find.byType(ChatBenchRow),
+        ),
+        findsWidgets,
+        reason: 'as bancadas são linhas de chat',
+      );
+      expect(find.byKey(const ValueKey('bench-deck')), findsOneWidget);
+      await tester.tap(find.text('Recentes'));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('active-deck')), findsOneWidget);
+      expect(find.byKey(const ValueKey('bench-deck')), findsNothing);
+      await tester.tap(find.text('Todas'));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('bench-deck')), findsOneWidget);
+    });
+
+    testWidgets('a bancada na tela é a Geral e abre um privado por agente', (
+      tester,
+    ) async {
+      await chatShell(tester);
+      expect(openRows(), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('room-geral')),
+        findsNothing,
+        reason: 'a própria bancada é a conversa geral',
+      );
+      for (final key in ['participant-front', 'participant-back']) {
+        expect(
+          find.descendant(of: openRows(), matching: find.byKey(ValueKey(key))),
+          findsOneWidget,
+          reason: key,
+        );
+      }
+      expect(
+        find.byKey(const ValueKey('bench-conversations-nexus')),
+        findsNothing,
+        reason: 'só a bancada na tela tem as conversas',
+      );
+      expect(
+        find.byKey(const ValueKey('bench-twist-deck')),
+        findsNothing,
+        reason: 'card normal, sem seta de recolher',
+      );
+    });
+
+    testWidgets('abrir o privado manda só para ele; a Geral, para todos', (
+      tester,
+    ) async {
+      final s = await chatShell(tester);
+      await tester.tap(find.byKey(const ValueKey('participant-back')));
+      await tester.pump();
+      await tester.enterText(find.byType(EditableText), 'oi, back');
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('composer-send')));
+      await tester.pump();
+      expect(s.chatRepository.sent.single.to, ['back']);
+      expect(s.chatRepository.privateSends, ['oi, back']);
+
+      // A linha da bancada volta à conversa geral.
+      await tester.tap(find.byKey(const ValueKey('bench-initials-deck')));
+      await tester.pump();
+      await tester.enterText(find.byType(EditableText), 'pra todos');
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('composer-send')));
+      await tester.pump();
+      expect(s.chatRepository.privateSends, [
+        'oi, back',
+      ], reason: 'da Geral sai para todos');
+    });
+
+    testWidgets('clicar noutra bancada troca para ela', (tester) async {
+      final s = await chatShell(tester);
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const ValueKey('bench-nexus')),
+          matching: find.text('nexus'),
+        ),
+      );
+      await tester.pump();
+      expect(s.sidebar.selected, ['nexus']);
+    });
+  });
+
   group('janela no tamanho mínimo', () {
     testWidgets(
-      'chat com a gaveta aberta ao lado: nada estoura e a conversa tem largura',
+      'chat com a coluna das bancadas: nada estoura e a conversa tem largura',
       (tester) async {
         tester.view.physicalSize = RootLayout.minWindow;
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.reset);
         await Injector.reset();
-        final s = Shell(chat: const ChatPage(workbenchId: 'b1'));
+        final s = Shell(
+          chat: (column) => ChatPage(workbenchId: 'b1', column: column),
+        );
         await tester.pumpWidget(s.build());
         await s.show(
           tester,
@@ -1320,18 +1513,38 @@ void main() {
         );
         await tester.pump();
         await tester.pump();
-        await openDrawer(tester);
         await tester.pump(const Duration(milliseconds: 300));
 
         expect(tester.takeException(), isNull);
-        expect(find.byType(ParticipantsColumn), findsOneWidget);
+        expect(find.byType(ChatRooms), findsOneWidget);
         expect(
           tester.getSize(find.byType(ChatComposer)).width,
           greaterThan(260),
         );
         final chip = tester.getRect(find.byType(UsageChip));
-        final column = tester.getRect(find.byType(ParticipantsColumn));
+        final column = tester.getRect(find.byType(ChatRooms));
         expect(chip.overlaps(column), isFalse);
+        // No chat o consumo mora na faixa de cima, fora da conversa.
+        expect(
+          find.descendant(
+            of: find.byType(TopBar),
+            matching: find.byType(UsageChip),
+          ),
+          findsOneWidget,
+        );
+        // Na faixa ele vai sem o vidro, encostado à direita: só os valores e
+        // as divisórias.
+        expect(
+          find.ancestor(
+            of: find.byType(UsageChip),
+            matching: find.byType(GlassSurface),
+          ),
+          findsNothing,
+        );
+        expect(
+          tester.getRect(find.byType(TopBar)).right - chip.right,
+          EgeonSpace.s4,
+        );
       },
     );
 

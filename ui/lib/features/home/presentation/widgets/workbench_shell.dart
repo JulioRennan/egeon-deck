@@ -14,8 +14,18 @@ class WorkbenchShell extends StatelessWidget {
     this.layers,
     this.curtains = const [],
     this.leftInset = frameLeft,
+    this.frameless = false,
+    this.bare = false,
     super.key,
   });
+
+  /// Sem moldura nenhuma, nem fio nem fundo: o chat da v4 pinta a própria (a
+  /// coluna no fundo e a conversa de canto arredondado com a cor da bancada).
+  final bool bare;
+
+  /// O conteúdo encosta na faixa de cima e nas bordas da janela, sem o painel
+  /// de raio 16: o canvas na v4, com o trilho e a gaveta flutuando dentro dele.
+  final bool frameless;
 
   final Widget topBar;
   final Widget content;
@@ -47,26 +57,38 @@ class WorkbenchShell extends StatelessWidget {
     children: [
       topBar,
       Expanded(
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(leftInset, gapTop, gapRight, gapBottom),
-          child: BenchFrame(
-            colorName: colorName,
-            lit: lit,
-            child: Stack(
-              children: [
-                Positioned.fill(
-                  child: KeyedSubtree(
-                    key: const ValueKey('shell-content'),
-                    child: content,
-                  ),
+        child: bare
+            ? _layered()
+            : Padding(
+                padding: frameless
+                    ? EdgeInsets.zero
+                    : EdgeInsets.fromLTRB(
+                        leftInset,
+                        gapTop,
+                        gapRight,
+                        gapBottom,
+                      ),
+                child: BenchFrame(
+                  colorName: colorName,
+                  lit: lit,
+                  flush: frameless,
+                  child: _layered(),
                 ),
-                ?layers == null ? null : Positioned.fill(child: layers!),
-                for (final curtain in curtains) Positioned.fill(child: curtain),
-              ],
-            ),
-          ),
+              ),
+      ),
+    ],
+  );
+
+  Widget _layered() => Stack(
+    children: [
+      Positioned.fill(
+        child: KeyedSubtree(
+          key: const ValueKey('shell-content'),
+          child: content,
         ),
       ),
+      ?layers == null ? null : Positioned.fill(child: layers!),
+      for (final curtain in curtains) Positioned.fill(child: curtain),
     ],
   );
 }

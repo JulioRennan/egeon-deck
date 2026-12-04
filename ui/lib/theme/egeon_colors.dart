@@ -379,6 +379,11 @@ class EgeonColors extends ThemeExtension<EgeonColors> {
   static const overlay10 = Color(0x1AFFFFFF);
   static const overlay12 = Color(0x1FFFFFFF);
 
+  /// O balão da sua mensagem no chat: o azul da mensagem enviada do Telegram
+  /// no tema escuro. Um tom só — o app é sempre escuro —, com texto
+  /// `onPrimary`.
+  static const outgoing = Color(0xFF2B5278);
+
   static const dark = EgeonColors(
     obsidian: Color(0xFF0D0F11),
     graphite: Color(0xFF15181B),

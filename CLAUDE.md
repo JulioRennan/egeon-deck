@@ -91,6 +91,12 @@ no Swift.
 O Egeon estável instalado (`/Applications/Egeon Deck.app`, `~/.egeon/`) é o que
 está em uso: não tocar no bundle nem nos arquivos dele.
 
+Reinstalar o app novo (`ui/scripts/install.sh`, que fecha e reabre o
+`/Applications/EgeonDeck Next.app`) **só quando o Julio pedir**: ele trabalha
+dentro desse app, e terminar uma mudança não é motivo para reinstalar. O dev
+(`ui/scripts/dev.sh`), ao contrário, se reconstrói e reabre ao fim de toda
+mudança, para ele testar.
+
 ## Regras gerais
 
 - **Branch fecha com o merge.** No GitHub só fica a `main`: mergeado o PR,

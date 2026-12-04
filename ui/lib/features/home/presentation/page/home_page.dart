@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 
 import '../../../../core/domain/entities/workbench.dart';
@@ -11,6 +13,8 @@ import '../widgets/home_content.dart';
 import '../widgets/workbench_canvas.dart';
 import '../../../chat/presentation/page/chat_page.dart';
 import '../../../node/agent/presentation/widgets/agent_traits.dart';
+import '../../../node/agent/presentation/widgets/node_form.dart';
+import '../../../../core/domain/entities/view_mode.dart';
 import 'home_shell_page.dart';
 
 class HomePage extends StatelessWidget {
@@ -29,11 +33,24 @@ class HomePage extends StatelessWidget {
         title: title,
         canvas: (context, bench) =>
             bench == null ? const HomeContent() : _BenchCanvas(bench: bench),
-        chat: (context, bench) => ChatPage(
+        chat: (context, bench, column) => ChatPage(
           workbenchId: bench.id,
-          offerQueues: true,
+          colorName: bench.color,
+          column: column,
           traitsFor: (nodeId) =>
               AgentTraits(workbenchId: bench.id, nodeId: nodeId),
+          onEditAgent: (nodeId) => unawaited(
+            showNodeForm(
+              context,
+              workbenchId: bench.id,
+              nodeId: nodeId,
+              root: bench.path,
+            ),
+          ),
+          // Ainda não há como pôr um nó em foco no canvas de fora dele: só
+          // troca o modo.
+          onShowCanvas: () =>
+              context.read<ShellCubit>().setView(ViewMode.canvas),
         ),
       ),
     );

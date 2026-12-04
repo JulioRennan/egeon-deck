@@ -1,14 +1,11 @@
 import 'dart:async';
 
 import 'package:egeon_deck/features/chat/domain/entities/chat_participant.dart';
-import 'package:egeon_deck/features/chat/domain/entities/chat_queue.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_thread.dart';
-import 'package:egeon_deck/features/chat/domain/errors/chat_error.dart';
 import 'package:egeon_deck/features/chat/domain/usecase/chat_actions.dart';
 import 'package:egeon_deck/features/chat/domain/usecase/watch_chat.dart';
 import 'package:egeon_deck/features/chat/presentation/cubit/chat_composer_cubit.dart';
 import 'package:egeon_deck/features/chat/presentation/cubit/chat_conversation_cubit.dart';
-import 'package:egeon_deck/features/chat/presentation/cubit/chat_queue_panel_cubit.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/fake_chat_repository.dart';
@@ -59,16 +56,6 @@ void main() {
     return cubit;
   }
 
-  ChatQueuePanelCubit panel() {
-    final cubit = ChatQueuePanelCubit(
-      workbenchId: 'wb',
-      threads: threads.stream,
-      actions: ChatActions(repository),
-    );
-    addTearDown(cubit.close);
-    return cubit;
-  }
-
   Future<void> people(List<ChatParticipantInfo> list) async {
     threads.add(ChatThread(participants: list));
     await pump();
@@ -102,7 +89,6 @@ void main() {
         cubit.state,
         isA<ComposerToShell>().having((s) => s.target?.screen, 'tela', 'wb.sh'),
       );
-      expect(cubit.state.queueAgent, 'front', reason: 'fila só liga a agente');
     });
 
     test('o foco que morre cai no primeiro agente vivo', () async {
@@ -125,50 +111,6 @@ void main() {
       await pump();
       expect(sent, hasLength(1));
       expect(repository.sent.single.to, ['front']);
-      await listening.cancel();
-    });
-  });
-
-  group('o painel das filas', () {
-    const q1 = ChatQueueInfo(id: 'q1', summary: '1 pendente');
-
-    test('abre, fecha no mesmo clique e fecha se a fila sai', () async {
-      final cubit = panel();
-      threads.add(const ChatThread(queues: [q1]));
-      await pump();
-      expect(cubit.state, isA<QueuePanelClosed>());
-      cubit.toggle('q1');
-      expect(cubit.state, isA<QueuePanelOpen>());
-      cubit.toggle('q1');
-      expect(cubit.state, isA<QueuePanelClosed>());
-      cubit.toggle('q1');
-      threads.add(const ChatThread());
-      await pump();
-      expect(cubit.state, isA<QueuePanelClosed>());
-    });
-
-    test('a fila nova abre; a recusa sai como evento', () async {
-      final cubit = panel();
-      final refusals = <ChatError>[];
-      final listening = cubit.refusals.listen(refusals.add);
-      repository.refuseNewQueue = 'sem agente';
-      await cubit.newQueue(agent: 'front');
-      await pump();
-      expect(refusals.single, isA<ChatRefused>());
-      expect(repository.newQueueAgents, ['front']);
-
-      repository.refuseNewQueue = null;
-      await cubit.newQueue(agent: 'front');
-      threads.add(
-        const ChatThread(
-          queues: [ChatQueueInfo(id: 'fila-nova', summary: '')],
-        ),
-      );
-      await pump();
-      expect(
-        cubit.state,
-        isA<QueuePanelOpen>().having((s) => s.queue.id, 'id', 'fila-nova'),
-      );
       await listening.cancel();
     });
   });

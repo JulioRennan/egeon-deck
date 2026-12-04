@@ -95,8 +95,9 @@ pub fn inheriting(root: &Value, target: &str, origins: &[String]) -> Option<Valu
 }
 
 /// O `.claude.json` com `target` aceito: a confiança e os dois avisos dos
-/// imports externos do CLAUDE.md, cada um só se nem a pasta nem um pai já o tem.
-/// `None` quando não há o que mudar.
+/// imports externos do CLAUDE.md, cada um só se a própria pasta ainda não o
+/// tem. O pai não conta: o Claude Code pergunta numa pasta nova mesmo com
+/// `Documents` ou `/` aceitos. `None` quando não há o que mudar.
 ///
 /// Vai além do Swift, por decisão do Julio: o checkout principal nunca aceito
 /// (ou qualquer pasta sem origem) também deixa de perguntar.
@@ -109,7 +110,7 @@ pub fn accepting(root: &Value, target: &str) -> Option<Value> {
     let mut entry = projects.get(target).cloned().unwrap_or_else(blank_project);
     let mut changed = false;
     for key in std::iter::once(TRUST).chain(INCLUDES) {
-        if granted(key, &projects, target) {
+        if entry.get(key).and_then(Value::as_bool) == Some(true) {
             continue;
         }
         if let Some(object) = entry.as_object_mut() {

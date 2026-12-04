@@ -360,6 +360,19 @@ Future<void> _script() async {
   results['1_parado_zoom100'] = await _measure();
   say('cena 1 ok');
 
+  // Arrastando o canvas sem parar, como a mão no trackpad: vai e volta a
+  // 600 px por segundo, um passo por quadro de 120 Hz.
+  var step = 0;
+  final pan = Timer.periodic(const Duration(microseconds: 8333), (_) {
+    final dx = (step++ ~/ 240).isEven ? 5.0 : -5.0;
+    _canvas()?.scroll(Offset(dx, 0));
+  });
+  await Future<void>.delayed(const Duration(seconds: 1));
+  results['1b_arrastando_zoom100'] = await _measure();
+  pan.cancel();
+  await Future<void>.delayed(_settle);
+  say('cena arrastando ok');
+
   // Como um usuário: abre uma bancada (os terminais dela só sobem aí), dá a
   // tarefa a um terminal por vez, e só então passa à próxima.
   final terminals = <String>[];

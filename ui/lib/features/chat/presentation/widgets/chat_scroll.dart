@@ -1,9 +1,11 @@
 import 'package:flutter/widgets.dart';
 
-/// A rolagem da thread: ela desce sozinha quando você está no fim — e continua
-/// descendo. Os três jeitos de isso quebrar: a lista ainda não cresceu quando se
-/// mede o fim, uma descida animada em curso parecer "subiu para ler", e você
-/// mandar mensagem de um ponto um pouco acima do fim.
+/// A rolagem da thread, numa lista invertida: o deslocamento conta a partir do
+/// FIM, e o fim é o zero. Com a lista de cima para baixo o fim era a altura
+/// total estimada — linhas fora da tela ainda sem medida —, a estimativa mudava
+/// ao carregar o histórico e "estar no fim" virava verdade no meio da leitura,
+/// e a conversa descia sozinha. Invertida, o zero é exato, o histórico antigo
+/// entra lá no alto sem tirar ninguém do lugar e a conversa nasce no fim.
 class ChatScroll {
   ChatScroll([ScrollController? controller])
     : controller = controller ?? ScrollController();
@@ -20,47 +22,39 @@ class ChatScroll {
   /// O fim de verdade, sem a folga.
   bool get isAtVeryBottom {
     if (!controller.hasClients) return true;
-    final position = controller.position;
-    return position.pixels >= position.maxScrollExtent - 1;
+    return controller.position.pixels <= 1;
   }
 
   /// No fim, ou a caminho dele.
   bool get isAtBottom {
     if (scrollingToBottom) return true;
     if (!controller.hasClients) return true;
-    final position = controller.position;
-    return position.pixels >= position.maxScrollExtent - tolerance;
+    return controller.position.pixels <= tolerance;
   }
 
-  /// Desce até o fim. A lista pode crescer enquanto se mede — as linhas abaixo
-  /// do que está montado só ganham altura quando entram na tela —, então o
-  /// salto repete até o fim parar de se mover.
+  /// Perto do começo do que está carregado: é hora de pedir mais histórico.
+  bool nearTop(double margin) {
+    if (!controller.hasClients) return false;
+    final position = controller.position;
+    return position.pixels >= position.maxScrollExtent - margin;
+  }
+
+  /// Desce até o fim.
   void scrollToBottom({bool animated = false}) {
     if (!controller.hasClients) return;
     if (animated) {
       scrollingToBottom = true;
       controller
           .animateTo(
-            controller.position.maxScrollExtent,
+            0,
             duration: const Duration(milliseconds: 250),
             curve: Curves.easeOut,
           )
-          .whenComplete(() {
-            scrollingToBottom = false;
-            _settle(3);
-          });
+          .whenComplete(() => scrollingToBottom = false);
       return;
     }
     scrollingToBottom = false;
-    controller.jumpTo(controller.position.maxScrollExtent);
-  }
-
-  /// Linhas que estavam longe só ganham altura ao entrar: depois da descida o
-  /// fim pode ter andado, e o salto repete até ele parar.
-  void _settle(int rounds) {
-    if (rounds == 0 || !controller.hasClients || isAtVeryBottom) return;
-    controller.jumpTo(controller.position.maxScrollExtent);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _settle(rounds - 1));
+    controller.jumpTo(0);
   }
 
   /// Pegar a thread na mão no meio da descida cancela a descida: quem parou

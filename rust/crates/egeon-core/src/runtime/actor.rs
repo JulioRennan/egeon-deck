@@ -167,6 +167,8 @@ struct Node {
     /// O diálogo de confiança do Claude Code, respondido pela tela (ADR-071).
     /// Só o agente que roda o `claude` tem; os outros ficam em `None`.
     trust: Option<TrustDialog>,
+    /// Quantas vezes a resposta ao diálogo já foi reenviada nesta aparição.
+    trust_retries: u8,
     /// Distingue o nó de um outro com o mesmo id que venha depois: evento do
     /// pty antigo, ainda na fila, não cai no novo.
     generation: u64,
@@ -553,6 +555,7 @@ impl Actor {
             | CommandKind::ChatStep(_)
             | CommandKind::ChatMore(_)
             | CommandKind::ChatClear(_)
+            | CommandKind::ChatSeen(_)
             | CommandKind::ChatSend(_)) => match self.chat_command(client, re, kind) {
                 Some(reply) => reply,
                 // A resposta sai quando o trabalho fora do ator terminar.
@@ -1125,6 +1128,7 @@ impl Actor {
                 launched: SystemTime::now(),
                 hooked: false,
                 trust: None,
+                trust_retries: 0,
                 generation,
                 session: Some(child.session),
                 screen,

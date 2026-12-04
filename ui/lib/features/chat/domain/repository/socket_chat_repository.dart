@@ -55,15 +55,6 @@ class SocketChatRepository implements ChatRepository {
   /// Passo e capa são o mesmo comando: o core sabe o que cada linha faz ao
   /// clique.
   @override
-  Future<String> newQueue(String workbenchId, {String? agent}) async {
-    final reply = await _request('chat_new_queue', {
-      'workbench': workbenchId,
-      'agent': ?agent,
-    });
-    return reply['node']! as String;
-  }
-
-  @override
   Future<void> toggleStep(String workbenchId, String blockId) => _client
       .request('chat_step', {'workbench': workbenchId, 'block': blockId});
 
@@ -97,6 +88,10 @@ class SocketChatRepository implements ChatRepository {
       _request('chat_clear', {'workbench': workbenchId});
 
   @override
+  Future<void> seen(String workbenchId) =>
+      _request('chat_seen', {'workbench': workbenchId});
+
+  @override
   Future<void> openLink(String url) => _request('open_url', {'url': url});
 
   @override
@@ -120,10 +115,21 @@ class SocketChatRepository implements ChatRepository {
     required List<String> to,
     required String text,
     String? quoteKey,
+    bool private = false,
   }) => _request('chat_send', {
     'workbench': workbenchId,
     'to': to,
     'text': text,
     'quote': ?quoteKey,
+    if (private) 'private': true,
   });
+
+  @override
+  Future<String> newQueue(String workbenchId, {String? agent}) async {
+    final reply = await _request('chat_new_queue', {
+      'workbench': workbenchId,
+      'agent': ?agent,
+    });
+    return reply['node'] as String? ?? '';
+  }
 }

@@ -15,18 +15,15 @@ class LiveDot extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = this.color;
     if (color == null) return const SizedBox.shrink();
-    // Camada própria: o pulso pode durar horas sem repintar a lista em volta.
-    return RepaintBoundary(
-      child: AttentionRing(
-        round: true,
-        ring: false,
-        color: color,
-        child: SizedBox(
-          width: size,
-          height: size,
-          child: DecoratedBox(
-            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-          ),
+    return AttentionRing(
+      round: true,
+      ring: false,
+      color: color,
+      child: SizedBox(
+        width: size,
+        height: size,
+        child: DecoratedBox(
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
         ),
       ),
     );

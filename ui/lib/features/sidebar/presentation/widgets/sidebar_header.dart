@@ -15,7 +15,7 @@ import '../../domain/entities/sidebar_tab.dart';
 import '../../../../commons/utils/app_shortcut.dart';
 
 /// O cabeçalho da gaveta, numa linha só (a v3, `Sidebar`): as abas Todas N |
-/// Ativas N com o sublinhado que desliza (e o ponto de atenção na Ativas
+/// Recentes N com o sublinhado que desliza (e o ponto de atenção na Recentes
 /// quando alguém espera), e à direita buscar (⌘K), filtrar, novo e recolher a
 /// gaveta. Buscar troca as abas pelo campo, na mesma linha; fecha com Esc ou
 /// com o ✕. Um fio embaixo, de borda a borda.
@@ -322,7 +322,7 @@ class _Tabs extends StatelessWidget {
                     ),
                     _Tab(
                       key: const ValueKey('tab-active'),
-                      label: 'Ativas',
+                      label: 'Recentes',
                       count: activeCount,
                       selected: tab == SidebarTab.active,
                       attention: wantsAttention,
@@ -404,14 +404,18 @@ class _Tab extends StatelessWidget {
                   ),
                 ),
                 if (attention)
-                  const Positioned(
+                  // O aviso é só para o leitor de tela: o `label` do
+                  // StatusDot vira texto ao lado do ponto, por cima das abas.
+                  Positioned(
                     top: 7,
                     right: 8,
-                    child: StatusDot(
-                      Status.attention,
-                      size: StatusDotSize.sm,
-                      animated: true,
+                    child: Semantics(
                       label: 'Alguma precisa de você',
+                      child: const StatusDot(
+                        Status.attention,
+                        size: StatusDotSize.sm,
+                        animated: true,
+                      ),
                     ),
                   ),
               ],

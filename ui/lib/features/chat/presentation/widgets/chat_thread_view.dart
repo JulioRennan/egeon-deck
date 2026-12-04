@@ -3,14 +3,19 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 
 import '../../../../commons/widgets/eg/eg_icon.dart';
+import '../../../../commons/widgets/eg/menu.dart';
+import '../../../../commons/widgets/eg/popover.dart';
 import '../../../../commons/widgets/eg/pressable.dart';
-import '../../../../commons/widgets/hand_cursor.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
 import '../../domain/entities/chat_block.dart';
+import '../../domain/entities/chat_participant.dart';
+import '../../domain/entities/chat_room.dart';
+import 'chat_activity_bubble.dart';
 import 'chat_block_view.dart';
 import 'chat_scroll.dart';
+import 'message_frame.dart';
 
 /// A lista de linhas da thread, só o que está na tela. Fica no fim enquanto
 /// você está no fim; ao subir para ler, não mexe; [ChatThreadViewState.jumpToEnd]
@@ -24,10 +29,15 @@ class ChatThreadView extends StatefulWidget {
     required this.onTop,
     this.bottomInset = 0,
     this.mentions = const {},
+    this.busy = const [],
     super.key,
   });
 
   final List<ChatBlock> blocks;
+
+  /// Os agentes ocupados: cada um ganha o indicador no fim, depois da última
+  /// linha, onde viria a resposta.
+  final List<ChatParticipantInfo> busy;
 
   /// Os ids dos agentes da conversa, para pintar a menção no texto.
   final Set<String> mentions;
@@ -72,25 +82,17 @@ class ChatThreadViewState extends State<ChatThreadView> {
     super.initState();
     scroll.controller.addListener(_onScroll);
     scroll.controller.addListener(_updateArrow);
-    // A primeira entrega nasce no fim, como a conversa de um mensageiro.
-    _settleAtBottom();
   }
 
   @override
   void didUpdateWidget(ChatThreadView oldWidget) {
     super.didUpdateWidget(oldWidget);
     final changed = !identical(widget.blocks, oldWidget.blocks);
-    if (widget.bottomInset != oldWidget.bottomInset && scroll.isAtBottom) {
-      _settleAtBottom();
-    }
     if (widget.blocks.length != oldWidget.blocks.length) _loadingMore = false;
-    if (changed && scroll.isAtBottom) {
-      // No fim: a lista cresce e continua no fim.
-      _settleAtBottom();
-    } else if (changed) {
-      // No meio, lendo: a primeira linha visível fica onde estava.
-      _holdAnchor(oldWidget.blocks);
-    }
+    // No fim a lista invertida já fica no fim sozinha. No meio, lendo: o que
+    // cresce embaixo empurraria a leitura para cima, e a primeira linha visível
+    // volta para onde estava.
+    if (changed && !scroll.isAtBottom) _holdAnchor(oldWidget.blocks);
     // Linhas que saíram não precisam mais de chave.
     final ids = {for (final b in widget.blocks) b.id};
     _keys.removeWhere((id, _) => !ids.contains(id));
@@ -100,22 +102,9 @@ class ChatThreadViewState extends State<ChatThreadView> {
   }
 
   /// Uma mensagem sua: a lista desce até o fim, de onde quer que esteja.
-  void jumpToEnd() => _settleAtBottom();
-
-  /// Desce depois do quadro em que a lista cresce, e de novo no seguinte, porque
-  /// linhas fora da tela ganham altura ao entrar.
-  void _settleAtBottom() {
-    var rounds = 0;
-    void step() {
-      if (!mounted) return;
-      if (!scroll.isAtVeryBottom) scroll.scrollToBottom();
-      if (++rounds < 3) {
-        WidgetsBinding.instance.addPostFrameCallback((_) => step());
-      }
-    }
-
-    WidgetsBinding.instance.addPostFrameCallback((_) => step());
-  }
+  void jumpToEnd() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted) scroll.scrollToBottom();
+  });
 
   /// O topo de uma linha, em relação ao topo da área visível; `null` se ela não
   /// está montada.
@@ -135,8 +124,7 @@ class ChatThreadViewState extends State<ChatThreadView> {
   void _holdAnchor(List<ChatBlock> before) {
     String? anchor;
     double? offset;
-    var index = 0;
-    for (final (i, block) in before.indexed) {
+    for (final block in before) {
       final top = _topOf(block.id);
       // O tamanho vem do render object do quadro anterior: o `size` do elemento
       // não pode ser lido enquanto se constrói.
@@ -145,7 +133,6 @@ class ChatThreadViewState extends State<ChatThreadView> {
       if (top != null && top + height > 0) {
         anchor = block.id;
         offset = top;
-        index = i;
         break;
       }
     }
@@ -156,24 +143,17 @@ class ChatThreadViewState extends State<ChatThreadView> {
     void restore() {
       if (!mounted || !scroll.controller.hasClients) return;
       final position = scroll.controller.position;
-      final at = widget.blocks.indexWhere((b) => b.id == id);
-      if (at < 0) return;
       final top = _topOf(id);
-      double target;
-      if (top != null) {
-        target = position.pixels + (top - wanted);
-      } else {
-        // A linha ainda não foi montada (veio de longe, empurrada por cima):
-        // estima pela altura média e deixa o quadro seguinte afinar.
-        final average =
-            (position.maxScrollExtent + position.viewportDimension) /
-            widget.blocks.length.clamp(1, 1 << 30);
-        target = position.pixels + (at - index) * average;
-      }
-      target = target.clamp(0.0, position.maxScrollExtent);
+      // A linha saiu ou não está montada: não há medida, fica onde está.
+      if (top == null) return;
+      // Invertida, rolar para trás (mais deslocamento) desce o conteúdo.
+      final target = (position.pixels + (wanted - top)).clamp(
+        0.0,
+        position.maxScrollExtent,
+      );
       final moved = (target - position.pixels).abs() > 0.5;
       if (moved) scroll.controller.jumpTo(target);
-      if ((moved || top == null) && ++rounds < 5) {
+      if (moved && ++rounds < 3) {
         WidgetsBinding.instance.addPostFrameCallback((_) => restore());
       }
     }
@@ -187,9 +167,9 @@ class ChatThreadViewState extends State<ChatThreadView> {
   /// Perto do topo (a menos de 300 pt), sem descida animada e sem carga em
   /// curso: pede mais histórico uma vez só.
   void _onScroll() {
-    if (!scroll.controller.hasClients) return;
-    final nearTop = scroll.controller.position.pixels < 300;
-    if (!nearTop || scroll.scrollingToBottom || _loadingMore) return;
+    if (!scroll.nearTop(300) || scroll.scrollingToBottom || _loadingMore) {
+      return;
+    }
     if (widget.blocks.isEmpty) return;
     _loadingMore = true;
     // Falhou: libera o próximo pedido em vez de esperar a lista mudar.
@@ -228,8 +208,12 @@ class ChatThreadViewState extends State<ChatThreadView> {
       final average =
           (position.maxScrollExtent + position.viewportDimension) /
           widget.blocks.length.clamp(1, 1 << 30);
+      // Invertida: a distância conta do fim.
       scroll.controller.jumpTo(
-        (at * average).clamp(0.0, position.maxScrollExtent),
+        ((widget.blocks.length - 1 - at) * average).clamp(
+          0.0,
+          position.maxScrollExtent,
+        ),
       );
       if (++rounds < 5) {
         WidgetsBinding.instance.addPostFrameCallback((_) => seek());
@@ -241,18 +225,31 @@ class ChatThreadViewState extends State<ChatThreadView> {
 
   /// O clique numa linha: o prompt leva ao que ele cita; a resposta, ao
   /// prompt que ela responde, como no WhatsApp.
-  void _rowClicked(ChatBlock block) {
-    final target = switch (block) {
-      PromptBlock(:final quote) => quote?.targetKey,
-      _ when block.messageKey.length > 2 =>
-        'p|${block.messageKey.substring(2)}',
-      _ => null,
-    };
-    if (target != null) revealMessage(target);
+  /// O balão sob o mouse: a setinha ⌄ fica na primeira linha dele, por mais
+  /// que o mouse esteja numa linha de baixo.
+  final _hoveredBubble = ValueNotifier<String?>(null);
+
+  static String _bubbleOf(ChatBlock b) => '${b.messageKey}#${b.bubble}';
+
+  bool _startsBubble(int index) =>
+      index == 0 ||
+      _bubbleOf(widget.blocks[index - 1]) != _bubbleOf(widget.blocks[index]);
+
+  /// O que o "Responder" do balão que começa em [index] cita: a primeira linha
+  /// dele com texto.
+  ChatBlock? _quotableIn(int index) {
+    final id = _bubbleOf(widget.blocks[index]);
+    for (var i = index; i < widget.blocks.length; i++) {
+      final b = widget.blocks[i];
+      if (_bubbleOf(b) != id) break;
+      if (quotableText(b) != null) return b;
+    }
+    return null;
   }
 
   @override
   void dispose() {
+    _hoveredBubble.dispose();
     _flashTimer?.cancel();
     _flash.dispose();
     _away.dispose();
@@ -265,7 +262,25 @@ class ChatThreadViewState extends State<ChatThreadView> {
   @override
   Widget build(BuildContext context) {
     _builds++;
-    if (widget.blocks.isEmpty) return const _EmptyThread();
+    if (widget.blocks.isEmpty && widget.busy.isEmpty) {
+      return const _EmptyThread();
+    }
+    // O indicador é o item 0 da lista invertida: fica embaixo da última linha
+    // e rola com ela.
+    // Quem terminou ou pergunta fecha o balão da última fala dele; só sem fala
+    // nenhuma na janela ele cai no indicador do fim.
+    final marks = <int, ChatParticipantInfo>{};
+    for (final p in widget.busy.where(ChatWaitingMark.applies)) {
+      final at = widget.blocks.lastIndexWhere(
+        (b) => b.last && ChatBlockView.speakerOf(b)?.id == p.id,
+      );
+      if (at >= 0) marks[at] = p;
+    }
+    final busy = [
+      for (final p in widget.busy)
+        if (!marks.containsValue(p)) p,
+    ];
+    final footer = busy.isEmpty ? 0 : 1;
     return Stack(
       children: [
         NotificationListener<ScrollStartNotification>(
@@ -276,41 +291,74 @@ class ChatThreadViewState extends State<ChatThreadView> {
           },
           child: ListView.builder(
             controller: scroll.controller,
+            reverse: true,
             padding: EdgeInsets.only(bottom: 24 + widget.bottomInset),
-            itemCount: widget.blocks.length,
+            itemCount: widget.blocks.length + footer,
             findChildIndexCallback: (key) {
               final id = (key as ValueKey<String>).value;
+              if (id == _busyKey) return footer == 1 ? 0 : null;
               final at = widget.blocks.indexWhere((b) => b.id == id);
-              return at < 0 ? null : at;
+              return at < 0 ? null : widget.blocks.length - 1 - at + footer;
             },
-            itemBuilder: (context, index) {
+            itemBuilder: (context, reversed) {
+              if (reversed < footer) {
+                return Column(
+                  key: const ValueKey(_busyKey),
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final p in busy)
+                      ChatActivityBubble(
+                        key: ValueKey('busy-${p.id}'),
+                        participant: p,
+                      ),
+                  ],
+                );
+              }
+              // A lista é invertida: o item 0 é a última linha.
+              final index = widget.blocks.length - 1 - (reversed - footer);
               final block = widget.blocks[index];
               final day = dayStartingAt(widget.blocks, index);
               final row = KeyedSubtree(
                 key: ValueKey(block.id),
-                // A linha toda leva à mensagem citada; sobre o texto, o I-beam
-                // de quem seleciona fica por cima da mão.
-                child: HandCursor(
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.translucent,
-                    onTap: () => _rowClicked(block),
-                    child: ValueListenableBuilder<String?>(
-                      valueListenable: _flash,
-                      builder: (context, flash, child) => AnimatedContainer(
-                        key: _key(block.id),
-                        duration: const Duration(milliseconds: 200),
-                        color: flash == block.messageKey
-                            ? context.eg.accentSoft
-                            : EgeonColors.clear,
-                        child: child,
+                // Só o cartão da citação leva à mensagem citada; clicar na
+                // linha não pula para lugar nenhum.
+                child: ValueListenableBuilder<String?>(
+                  valueListenable: _flash,
+                  builder: (context, flash, child) => AnimatedContainer(
+                    key: _key(block.id),
+                    duration: const Duration(milliseconds: 200),
+                    color: flash == block.messageKey
+                        ? context.eg.accentSoft
+                        : EgeonColors.clear,
+                    child: child,
+                  ),
+                  child: _ReplyHover(
+                    bubble: _bubbleOf(block),
+                    hovered: _hoveredBubble,
+                    onReply: switch ((
+                      _startsBubble(index),
+                      widget.actions.onReply,
+                      _quotableIn(index),
+                    )) {
+                      (true, final reply?, final target?) => () => reply(
+                        target,
                       ),
-                      child: ChatBlockView(
-                        block: block,
-                        actions: widget.actions,
-                        mentions: widget.mentions,
-                        // O último passo de uma capa aberta fecha a caixa.
-                        groupTail: !_continuesGroup(widget.blocks, index),
-                      ),
+                      _ => null,
+                    },
+                    child: ChatBlockView(
+                      block: block,
+                      actions: widget.actions,
+                      mentions: widget.mentions,
+                      // O último passo de uma capa aberta fecha a caixa.
+                      groupTail: !_continuesGroup(widget.blocks, index),
+                      footer: switch (marks[index]) {
+                        final p? => ChatWaitingMark(
+                          key: ValueKey('waiting-${p.id}'),
+                          participant: p,
+                        ),
+                        null => null,
+                      },
                     ),
                   ),
                 ),
@@ -342,12 +390,14 @@ class ChatThreadViewState extends State<ChatThreadView> {
   }
 }
 
-/// O bloco seguinte ainda é passo da capa aberta (o recuo diz): a caixa cinza
-/// do grupo continua nele.
+const _busyKey = '__busy';
+
+/// O bloco seguinte ainda está no trilho (o recuo diz): passo da capa aberta ou
+/// troca com outro agente.
 bool _continuesGroup(List<ChatBlock> blocks, int index) {
   if (index + 1 >= blocks.length) return false;
   final next = blocks[index + 1];
-  return next is StepBlock && next.depth > 0;
+  return next.depth > 0;
 }
 
 /// O instante do bloco no relógio da máquina: o core manda UTC, e o dia que
@@ -483,6 +533,97 @@ class _ToBottom extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// "Responder", como no mensageiro: no hover do balão, a setinha ⌄ no canto
+/// de cima dele; o clique abre o menu da mensagem. Toda linha avisa o balão
+/// sob o mouse; só a primeira dele ([onReply] não nulo) desenha a setinha.
+class _ReplyHover extends StatefulWidget {
+  const _ReplyHover({
+    required this.bubble,
+    required this.hovered,
+    required this.onReply,
+    required this.child,
+  });
+
+  final String bubble;
+  final ValueNotifier<String?> hovered;
+  final VoidCallback? onReply;
+  final Widget child;
+
+  @override
+  State<_ReplyHover> createState() => _ReplyHoverState();
+}
+
+class _ReplyHoverState extends State<_ReplyHover> {
+  var _open = false;
+  final _arrow = GlobalKey();
+
+  void _menu(VoidCallback reply) {
+    final box = _arrow.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null) return;
+    final anchor = box.localToGlobal(Offset.zero) & box.size;
+    setState(() => _open = true);
+    showMenu(
+      context,
+      anchor: anchor,
+      placement: PopoverPlacement.bottomEnd,
+      width: 200,
+      items: [MenuItem('Responder', icon: EgIcons.reply, onSelected: reply)],
+      onClosed: () {
+        if (mounted) setState(() => _open = false);
+      },
+    );
+  }
+
+  Widget _arrowButton(EgeonColors c, Color fill, VoidCallback reply) =>
+      Pressable(
+        key: const ValueKey('chat-reply'),
+        onPressed: () => _menu(reply),
+        semanticLabel: 'Mais opções da mensagem',
+        builder: (context, s) => Container(
+          key: _arrow,
+          width: 24,
+          height: 20,
+          alignment: Alignment.center,
+          // O fundo na cor do balão esconde o fim da linha embaixo, como no
+          // mensageiro; o hover clareia um tom.
+          decoration: BoxDecoration(
+            color: Color.alphaBlend(
+              s.hovered || _open ? EgeonColors.overlay8 : EgeonColors.clear,
+              fill,
+            ),
+            borderRadius: BorderRadius.circular(EgeonRadius.sm),
+            boxShadow: [BoxShadow(color: fill, blurRadius: 8, spreadRadius: 4)],
+          ),
+          child: EgIcon(EgIcons.chevronDown, size: 14, color: c.textSecondary),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final reply = widget.onReply;
+    final c = context.eg;
+    final hovered = widget.hovered;
+    return MouseRegion(
+      onEnter: (_) => hovered.value = widget.bubble,
+      onExit: (_) {
+        if (hovered.value == widget.bubble) hovered.value = null;
+      },
+      child: reply == null
+          ? widget.child
+          : ValueListenableBuilder<String?>(
+              valueListenable: hovered,
+              child: widget.child,
+              builder: (context, over, child) => BubbleCorner(
+                builder: over == widget.bubble || _open
+                    ? (fill) => _arrowButton(c, fill, reply)
+                    : null,
+                child: child!,
+              ),
+            ),
     );
   }
 }

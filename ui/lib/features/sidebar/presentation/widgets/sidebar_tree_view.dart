@@ -9,6 +9,7 @@ import '../../domain/entities/sidebar_bench.dart';
 import '../../domain/entities/sidebar_tree.dart';
 import '../../domain/repository/sidebar_repository.dart';
 import 'bench_actions.dart';
+import 'chat_bench_row.dart';
 import 'sidebar_commands.dart';
 import 'sidebar_item.dart';
 import 'sidebar_menus.dart';
@@ -36,8 +37,13 @@ class SidebarTreeView extends StatefulWidget {
     required this.onDrop,
     required this.onPlan,
     required this.commands,
+    this.conversations,
     super.key,
   });
+
+  /// Tipo chat: as bancadas viram linhas de chat, e a da tela abre com estas
+  /// conversas embaixo.
+  final Widget? conversations;
 
   final SidebarTree tree;
   final GroupActions groups;
@@ -378,28 +384,39 @@ class _SidebarTreeViewState extends State<SidebarTreeView> {
     ],
   ];
 
-  Widget _bench(SidebarBench bench, {SidebarProject? project}) => Padding(
-    key: ValueKey('bench-${bench.id}'),
-    padding: EdgeInsets.zero,
-    child: KeyedSubtree(
-      key: _key('bench:${bench.id}'),
-      child: SidebarItem.bench(
+  Widget _bench(SidebarBench bench, {SidebarProject? project}) {
+    void menu(Rect anchor) => _menu(
+      anchor,
+      benchMenu(
+        context,
         bench: bench,
-        onPressed: () => widget.benches.onSelect(bench.id),
-        onMenu: (anchor) => _menu(
-          anchor,
-          benchMenu(
-            context,
-            bench: bench,
-            actions: widget.benches,
-            commands: widget.commands,
-            project: project,
-          ),
-        ),
-        drag: _hooks(DragBench(bench.id)),
+        actions: widget.benches,
+        commands: widget.commands,
+        project: project,
       ),
-    ),
-  );
+    );
+    return Padding(
+      key: ValueKey('bench-${bench.id}'),
+      padding: EdgeInsets.zero,
+      child: KeyedSubtree(
+        key: _key('bench:${bench.id}'),
+        child: widget.conversations == null
+            ? SidebarItem.bench(
+                bench: bench,
+                onPressed: () => widget.benches.onSelect(bench.id),
+                onMenu: menu,
+                drag: _hooks(DragBench(bench.id)),
+              )
+            : ChatBenchRow(
+                bench: bench,
+                conversations: bench.selected ? widget.conversations : null,
+                onPressed: () => widget.benches.onSelect(bench.id),
+                onMenu: menu,
+                drag: _hooks(DragBench(bench.id)),
+              ),
+      ),
+    );
+  }
 
   Widget _orphans(List<SidebarBench> orphans) {
     final c = context.eg;

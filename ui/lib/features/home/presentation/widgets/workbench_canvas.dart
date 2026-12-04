@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import '../../../node/agent/presentation/widgets/agent_traits.dart';
 
 import 'package:flutter/widgets.dart';
 
@@ -30,9 +29,7 @@ import '../../../canvas/domain/usecase/edit_links.dart';
 import '../../../canvas/domain/usecase/remove_node.dart';
 import '../../../canvas/presentation/page/canvas_page.dart';
 import '../../../canvas/presentation/widgets/canvas_bench_actions.dart';
-import '../../../chat/presentation/widgets/chat_dock.dart';
 import '../forms/app_forms.dart';
-import '../../../../commons/widgets/shell_layers.dart';
 import '../forms/form_request.dart';
 import '../../../canvas/domain/entities/canvas_probe.dart';
 import '../../../canvas/presentation/cubit/canvas_commands.dart';
@@ -104,21 +101,8 @@ class WorkbenchCanvas extends StatelessWidget {
       );
 
   @override
-  Widget build(BuildContext context) => Stack(
-    children: [
-      Positioned.fill(child: _canvas(context)),
-      // O composer fica no lugar fixo da pilha de baixo (E2/H6).
-      Positioned.fill(
-        child: ShellLayers(
-          composer: ChatDock(
-            workbenchId: bench.id,
-            traitsFor: (nodeId) =>
-                AgentTraits(workbenchId: bench.id, nodeId: nodeId),
-          ),
-        ),
-      ),
-    ],
-  );
+  // Sem composer no canvas: fala-se com o agente no terminal dele ou no chat.
+  Widget build(BuildContext context) => _canvas(context);
 
   Widget _canvas(BuildContext context) => CanvasPage(
     key: ValueKey(bench.id),

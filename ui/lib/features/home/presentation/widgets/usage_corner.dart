@@ -17,7 +17,15 @@ import '../cubit/shell_cubit.dart';
 /// e abre a nova. "Zerar cronômetro" vai ao core; recusa dele não tem o que
 /// mostrar, o relógio continua como está.
 class UsageCorner extends StatelessWidget {
-  const UsageCorner({required this.workbenchId, this.clock, super.key});
+  const UsageCorner({
+    required this.workbenchId,
+    this.clock,
+    this.flat = false,
+    super.key,
+  });
+
+  /// Sem o vidro: na faixa de cima do modo chat.
+  final bool flat;
 
   final String workbenchId;
   final WorkbenchClock? clock;
@@ -33,6 +41,7 @@ class UsageCorner extends StatelessWidget {
         ),
       ),
       clock: clock,
+      flat: flat,
       onReset: () => unawaited(
         inject<ResetClock>()(workbenchId)
             .catchError((_) {}, test: (e) => e is WorkbenchError),

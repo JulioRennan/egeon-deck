@@ -210,7 +210,7 @@ class _SampleControlsState extends State<SampleControls> {
             onChanged: (v) => setState(() => _filter = v),
             options: const [
               SegmentOption('todas', 'Todas'),
-              SegmentOption('ativas', 'Ativas'),
+              SegmentOption('ativas', 'Recentes'),
             ],
           ),
           const SegmentedControl<String>(

@@ -9,9 +9,62 @@ citados entre parênteses.
 
 ## [Unreleased]
 
+### Adicionado
+
+- No chat, a setinha ⌄ no canto do balão abre o menu da mensagem com "Responder": ela vai citada no composer e chega ao agente junto com o que você escreveu, com o cartão da citação na thread (decisão 72).
+- No chat, arraste imagens e arquivos para qualquer ponto da conversa: um aviso "Solte para anexar" cobre a conversa e, ao soltar, as prévias aparecem no composer (miniatura para imagem, nome para os demais, com ✕ para tirar); enviar manda o texto com os anexos, em Agora ou em Fila (decisão 67).
+
+### Alterado
+
+- No chat, o botão de enviar é redondo, azul, com o aviãozinho branco deitado, como no mensageiro.
+- No chat, clicar numa mensagem não pula mais para a mensagem de origem; só o cartão da citação leva até ela (decisão 72).
+- No chat, o clique em "Executou N comandos" abre os passos e o clique seguinte fecha, sem precisar abrir tudo antes (decisão 71).
+- No chat, enquanto o agente trabalha, o "pensou e executou" fica só no indicador de digitando; o balão chega inteiro quando ele fala, sem linha de status dentro (decisão 70).
+- No chat, quando o agente termina, a última fala dele fecha com "terminou", dentro do balão, e qualquer clique no chat ou tecla no composer o dá por visto, como no canvas; quando ele pergunta, "precisa de você" (decisão 70).
+- No chat, a linha de digitando diz o que o agente faz agora: "pensando…", "executando…", "lendo…", "consultando o revisor…", em vez de só "trabalhando" (decisão 70).
+- No modo chat, o card da bancada na aba Recentes mostra de onde ela vem, como no canvas: a inicial do workspace e o nome do projeto.
+- No chat, a resposta do agente chega em mensagens: cada vez que ele volta a falar depois de trabalhar, a fala vem num balão novo, em vez de crescer um balão contínuo (decisão 70).
+- No chat, o agente ocupado (trabalhando, preparando, em segundo plano) aparece numa linha compacta — avatar pequeno, sinal, "claude está trabalhando · o que faz agora" — em vez do balão grande.
+- No modo chat, o consumo fica encostado à direita da faixa de cima, sem a caixa de vidro, só com as divisórias entre os valores; e as bancadas da coluna viram cards normais, sem a seta de recolher.
+- A aba Ativas da barra lateral virou Recentes: mostra as bancadas usadas nos últimos 7 dias, mesmo fechadas, da mais recente para a mais antiga, em vez de só as de pé (decisão 69).
+- O que você digita no terminal de um agente aparece na Geral do chat, e as conversas privadas por agente saíram da coluna por enquanto: o que estava nelas aparece na Geral (decisão 68).
+- No chat, o agente ocupado aparece no fim da conversa, onde viria a resposta: trabalhando, um balão dele com o giro e o que faz agora; em segundo plano ou aguardando outro agente, a ampulheta com o estado. Vale para cada agente (decisão 66).
+
 ### Corrigido
 
 - No Linux, a limpeza automática de órfãos não encerra mais a sessão do sistema: ela enviava o sinal ao `systemd --user`, que adota os processos soltos, e você era deslogado de hora em hora (ADR-083).
+- No chat, a mensagem enviada não aparece mais duas vezes (o eco e a confirmada) quando o transcript devolve o texto com outra quebra de linha ou com a citação (decisão 72).
+- O balão do agente no chat não mostra mais linhas finas entre as partes da mensagem.
+- O "você confia nesta pasta?" do Claude Code numa pasta nova não aparece mais: o Egeon via um pai aceito (como `Documents`) e não gravava a pasta, mas o Claude só olha a própria pasta; e, quando o diálogo aparece, a resposta vai codificada como as suas teclas, em vez de a seta virar Esc e fechar o Claude (ADR-071).
+- O aviso "Alguma precisa de você" não aparece mais escrito por cima das abas da barra lateral: era o rótulo do ponto laranja, que só o leitor de tela deve ler.
+- A fala do agente que vem depois de uma tarefa em segundo plano terminar não some mais da Geral: o aviso da tarefa era lido como um prompt digitado no terminal, e a resposta ia para o privado (decisão 60).
+- Toda fala do terminal entra no chat: o turno interrompido com Esc e o prompt digitado enquanto o agente trabalhava, que não tinham fim próprio, eram perdidos; o resumo da compactação, a marca do Esc e os comandos `!` não aparecem mais como se fossem mensagens suas (decisão 60).
+
+## [2.0.0-alpha.4] - 2026-12-03
+
+### Alterado
+
+- No Linux o app desenha com o Skia em vez do Impeller: em GPU integrada ocupa menos memória de vídeo e pesa menos ao arrastar o canvas; `EGEON_RENDERER=impeller` volta ao Impeller (decisão 59).
+- No chat, comandos, leituras, edições e o pensamento do agente ficam recolhidos numa linha que resume o trecho ("Pensou e executou 3 comandos ›"), como no Claude desktop; o clique abre os passos e cada passo o seu detalhe (decisão 60).
+- Agente que termina ou pergunta algo enquanto trabalha para outro agente não te notifica mais: o card e a barra lateral mostram o estado dele, e o aviso vem de quem você acionou (decisão 61).
+- A coluna do chat virou a lista de conversas: a Geral, da bancada inteira, e uma conversa privada por agente, com avatar, a última fala e a hora; o que você fala no privado (ou digita no terminal do agente) não aparece na Geral (decisão 63).
+- O chat fica no fundo mais escuro do app, com uma textura de rabiscos discreta atrás da conversa, e as filas saíram da coluna do chat (continuam no canvas) (decisão 63).
+- No modo chat, a borda na cor da bancada contorna só a conversa, não a lista de conversas (decisão 63).
+- No canvas, a faixa de cima fica separada do conteúdo: o canvas vai de borda a borda, e o trilho e a gaveta de bancadas flutuam dentro dele, alinhados com a barra de ações (decisão 64).
+- O canvas não tem mais o composer flutuante: para falar com o time, use o chat ou o terminal do agente (decisão 64).
+- No chat, a barra lateral é uma coluna de bancadas com as abas Todas e Ativas, a própria bancada é a conversa geral (clicar nela abre a Geral) e embaixo dela vêm as conversas privadas com cada agente; o trilho e a gaveta saem do modo chat (decisão 65).
+- A fila de prompts da bancada volta ao chat: uma faixa acima do composer mostra quantos itens esperam e o próximo, e o botão Fila abre ao lado da conversa o que roda agora, os próximos e os feitos, com subir, tirar, enviar agora, mandar de novo e Pausar/Retomar (decisão 66).
+- O composer do chat ganha o seletor Agora | Fila: em Fila o enviar põe o texto na fila (e cria uma, ligada ao agente, se a bancada não tem); editar um item da fila carrega o texto no composer, e ↵ salva (decisão 66).
+- No composer do chat, o agente que recebe mostra as pastilhas de modelo, esforço e contexto, com os mesmos menus do card; a Geral pode mandar para "todos", e no privado o destino é fixo, sem @ (decisão 66).
+- A conversa do chat tem cabeçalho: na Geral, quem está nela; no privado, o agente com endereço e estado, o papel e regras e abrir no canvas; o consumo da bancada sobe para a faixa de cima no modo chat (decisão 66).
+- O chat tem cara de mensageiro: a resposta de cada agente é um balão com avatar, nome e o bico curvo, e a sua mensagem é o balão azul do Telegram (decisão 62).
+- No chat, o trabalho de um agente para outro vira uma linha recolhida, com o spinner e o que ele faz agora enquanto trabalha; a mensagem entre agentes abre ao clicar (decisão 61).
+
+### Corrigido
+
+- A última fala do agente não some mais do chat: o turno era gravado antes de o Claude Code terminar de escrevê-la, e agora é relido até fechar (decisão 60).
+- Rolar o chat para cima atrás de mensagens antigas não devolve mais a conversa ao fim sozinha (decisão 60).
+- Mensagem longa de um agente para outro não aparece mais no chat como se fosse sua, com o texto cru do `<pasted_content>` (decisão 61).
 - O cronômetro do chip de consumo conta segundo a segundo enquanto a bancada trabalha ou espera você, em vez de só mudar quando tudo para; os dígitos do tempo e do custo rolam ao mudar.
 - As versões de teste (alpha, beta) voltam a se atualizar pelo app: procuravam só a versão estável mais recente, que para o GitHub ainda era a 1.8.0, e diziam estar em dia (decisão 58).
 - O Claude Code não para mais na pergunta "você confia nesta pasta?": o Egeon responde sim sozinho, inclusive quando a pasta da bancada não existe e o agente sobe na raiz (ADR-071).

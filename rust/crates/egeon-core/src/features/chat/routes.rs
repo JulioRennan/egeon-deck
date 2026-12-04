@@ -61,6 +61,8 @@ pub enum ChatEffect {
         workbench: String,
         target: String,
         text: String,
+        /// Pelo chat privado do agente (decisão 63).
+        private: bool,
     },
 }
 
@@ -218,7 +220,7 @@ impl ChatRoutes {
     /// Quem entrega é o core; depois chama [`ChatRoutes::sent`] por destinatário.
     /// A citação (`quote`, o `messageKey` da bolha citada) é da bolha do usuário e
     /// não vai ao agente.
-    pub fn send(&mut self, id: &str, to: &[String], text: &str) -> Vec<ChatEffect> {
+    pub fn send(&mut self, id: &str, to: &[String], text: &str, private: bool) -> Vec<ChatEffect> {
         let Some(bench) = self.benches.get_mut(id) else {
             return Vec::new();
         };
@@ -238,8 +240,17 @@ impl ChatRoutes {
                 workbench: id.to_owned(),
                 target: node.clone(),
                 text: message.to_owned(),
+                private,
             })
             .collect()
+    }
+
+    /// O texto do envio com a mensagem de `key` citada (decisão 72).
+    pub fn quoted(&self, id: &str, key: Option<&str>, text: &str) -> String {
+        self.benches.get(id).map_or_else(
+            || text.to_owned(),
+            |bench| super::thread::quoted_text(bench.view.messages(), key, text),
+        )
     }
 
     /// Os ids das bancadas cadastradas.
@@ -313,9 +324,10 @@ impl ChatRoutes {
         target: &str,
         at: SystemTime,
         known_turn_ids: std::collections::BTreeSet<String>,
+        private: bool,
     ) {
         if let Some(bench) = self.benches.get_mut(id) {
-            bench.view.sent(text, target, at, known_turn_ids);
+            bench.view.sent(text, target, at, known_turn_ids, private);
         }
     }
 
@@ -397,6 +409,7 @@ pub fn chat_compose(
                 workbench: bench.id.clone(),
                 target: to,
                 text: message,
+                private: false,
             });
             bench.composer.clear();
         }
@@ -628,10 +641,10 @@ mod tests {
             .iter()
             .map(|b| b["id"].as_str().expect("id"))
             .collect();
-        assert_eq!(ids, ["p|u1", "h|u1", "b|u1|0", "b|u1|1"]);
+        assert_eq!(ids, ["p|u1", "h|u1", "g|u1|0", "b|u1|1"]);
         assert_eq!(
             json["blocks"][2],
-            json!({"id": "b|u1|0", "kind": "step", "expanded": false})
+            json!({"id": "g|u1|0", "kind": "group:0", "expanded": false})
         );
     }
 
@@ -665,13 +678,13 @@ mod tests {
         rebuild(&mut routes, &[record()]);
         let (_, effects) = chat_get(
             &mut routes,
-            &request("GET", "/chat?target=deck&expand=b%7Cu1%7C0", ""),
+            &request("GET", "/chat?target=deck&expand=g%7Cu1%7C0", ""),
             at(0.0),
         );
         // `RouteRequest` já chega decodificado; aqui o id vai cru no mapa.
         assert!(effects.is_empty(), "id com `%7C` não é um bloco");
         let mut req = request("GET", "/chat?target=deck", "");
-        req.query.insert("expand".into(), "b|u1|0".into());
+        req.query.insert("expand".into(), "g|u1|0".into());
         let (_, effects) = chat_get(&mut routes, &req, at(0.0));
         assert_eq!(
             effects,
@@ -679,6 +692,10 @@ mod tests {
                 workbench: "w1".into()
             }]
         );
+        rebuild(&mut routes, &[record()]);
+        // Aberta a capa, o passo de dentro abre pelo id dele.
+        req.query.insert("expand".into(), "b|u1|0".into());
+        chat_get(&mut routes, &req, at(0.0));
         assert_eq!(
             routes.view("w1").expect("view").expanded_steps(),
             &BTreeSet::from(["b|u1|0".to_owned()])
@@ -690,7 +707,7 @@ mod tests {
             at(0.0),
         );
         assert_eq!(
-            reply.json["blocks"][2],
+            reply.json["blocks"][3],
             json!({"id": "b|u1|0", "kind": "step", "expanded": true})
         );
     }
@@ -718,7 +735,8 @@ mod tests {
             [ChatEffect::Send {
                 workbench: "w1".into(),
                 target: "front".into(),
-                text: "olha essa melhoria".into()
+                text: "olha essa melhoria".into(),
+                private: false,
             }]
         );
         assert_eq!(
@@ -733,6 +751,7 @@ mod tests {
             "front",
             at(5.0),
             BTreeSet::new(),
+            false,
         );
         rebuild(&mut routes, &[]);
         let (reply, _) = chat_get(
@@ -831,7 +850,7 @@ mod tests {
         let dir = tempfile::tempdir().expect("pasta");
         let mut routes = routes(dir.path());
         routes.history().append(&record(), "w1");
-        routes.sent("w1", "eco", "front", at(2.0), BTreeSet::new());
+        routes.sent("w1", "eco", "front", at(2.0), BTreeSet::new(), false);
         rebuild(&mut routes, &[record()]);
 
         let (reply, effects) = chat_clear(
