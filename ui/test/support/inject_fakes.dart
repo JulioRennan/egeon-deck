@@ -2,6 +2,7 @@ import 'package:egeon_deck/core/adapters/app_windows.dart';
 import 'package:egeon_deck/core/adapters/injector.dart';
 import 'package:egeon_deck/core/adapters/clipboard_writer.dart';
 import 'package:egeon_deck/core/adapters/path_picker.dart';
+import 'package:egeon_deck/features/goto/domain/repository/goto_repository.dart';
 import 'package:egeon_deck/features/home/domain/repository/menu_repository.dart';
 import 'package:egeon_deck/features/canvas/domain/repository/canvas_repository.dart';
 import 'package:egeon_deck/features/chat/domain/repository/chat_repository.dart';
@@ -24,6 +25,7 @@ import 'package:egeon_deck/core/di/injection.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'fake_chat_repository.dart';
+import 'fake_goto_repository.dart';
 import 'fake_menu.dart';
 import 'fake_usage_repository.dart';
 import 'in_memory_queue_repository.dart';
@@ -41,6 +43,7 @@ void injectFakes({
   PathPicker? paths,
   CanvasRepository? canvas,
   ChatRepository? chat,
+  GotoRepository? goto,
   UiRequestRepository? uiRequests,
   AppRepository? app,
   UsageRepository? usage,
@@ -68,6 +71,7 @@ void injectFakes({
   put(paths);
   put(canvas);
   put<ChatRepository>(chat ?? FakeChatRepository());
+  put<GotoRepository>(goto ?? FakeGotoRepository());
   put(uiRequests);
   put(app);
   // Toda linha da barra lateral assina o consumo da sua bancada: sem falso

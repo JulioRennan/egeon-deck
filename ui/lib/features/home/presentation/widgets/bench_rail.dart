@@ -61,13 +61,7 @@ class BenchRail extends StatelessWidget {
   static const width = 44.0;
   static const left = 24.0;
 
-  /// As iniciais da bancada: a primeira letra em maiúscula e a segunda como
-  /// está.
-  static String initials(String name) {
-    final letters = name.trim().characters.take(2).toList();
-    if (letters.isEmpty) return '?';
-    return [letters.first.toUpperCase(), ...letters.skip(1)].join();
-  }
+  static String initials(String name) => benchInitials(name);
 
   /// Quantos pedidos esperam você, somando as bancadas.
   int get _attention => tabs.fold(0, (sum, t) => sum + t.summary.attention);

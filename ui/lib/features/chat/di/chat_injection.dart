@@ -1,6 +1,7 @@
 import '../../../core/adapters/injector.dart';
 import '../../../core/adapters/png_file.dart';
 import '../domain/repository/chat_repository.dart';
+import '../domain/repository/conversation_requests.dart';
 import '../domain/repository/socket_chat_repository.dart';
 import '../domain/usecase/chat_actions.dart';
 import '../domain/usecase/watch_chat.dart';
@@ -18,6 +19,8 @@ void registerChatRepositories() {
 void registerChatDomain() {
   Injector.factory(() => WatchChat(inject()));
   Injector.factory(() => ChatActions(inject()));
+  // Única: quem pede a conversa e o chat que a atende são telas diferentes.
+  Injector.lazySingleton(ConversationRequests.new);
   Injector.factoryParam<ChatConversationCubit, String>(
     (workbenchId) => ChatConversationCubit(
       workbenchId: workbenchId,
@@ -31,6 +34,7 @@ void registerChatDomain() {
       workbenchId: feed.workbenchId,
       threads: feed.threads,
       actions: inject(),
+      requests: inject(),
     ),
   );
   // A fila da bancada segue a mesma thread; os usecases são os da fila.

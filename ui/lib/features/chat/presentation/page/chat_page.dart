@@ -126,6 +126,7 @@ class _ChatState extends State<_Chat> {
   final _composerHeight = ValueNotifier<double>(0);
   final _composer = FocusNode(debugLabel: 'composer');
   StreamSubscription<void>? _sent;
+  StreamSubscription<void>? _arrivals;
 
   /// O painel da fila ao lado da conversa.
   var _queueOpen = false;
@@ -150,9 +151,23 @@ class _ChatState extends State<_Chat> {
   void initState() {
     super.initState();
     // Cada mensagem sua leva a thread ao fim, de onde quer que esteja.
-    _sent = context.read<ChatComposerCubit>().sent.listen(
-      (_) => _thread.currentState?.jumpToEnd(),
-    );
+    final composer = context.read<ChatComposerCubit>();
+    _sent = composer.sent.listen((_) => _thread.currentState?.jumpToEnd());
+    _arrivals = composer.arrivals.listen((_) => _arrive(composer));
+    _arrive(composer);
+  }
+
+  /// A conversa pedida de fora (a paleta): depois do quadro, que a camada que
+  /// pediu ainda devolve o foco a quem o tinha antes dela.
+  void _arrive(ChatComposerCubit composer) {
+    if (!composer.takeArrival()) return;
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        if (!mounted) return;
+        _composer.requestFocus();
+        _thread.currentState?.jumpToEnd();
+      })
+      ..ensureVisualUpdate();
   }
 
   /// Escolher alguém na coluna é para falar com ele: o teclado vai ao
@@ -223,6 +238,7 @@ class _ChatState extends State<_Chat> {
   @override
   void dispose() {
     unawaited(_sent?.cancel());
+    unawaited(_arrivals?.cancel());
     _composer.dispose();
     _selection.dispose();
     _composerHeight.dispose();

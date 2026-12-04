@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/widgets.dart';
 
 import '../../../../commons/widgets/eg/button.dart';
@@ -34,8 +32,6 @@ class SidebarPanel extends StatefulWidget {
     required this.commands,
     required this.onDrop,
     required this.onPlan,
-    this.findRequests,
-    this.takeFindPending,
     this.onCollapse,
     this.onAppMenu,
     this.conversations,
@@ -55,12 +51,6 @@ class SidebarPanel extends StatefulWidget {
   final void Function(DragItem item, Drop target) onDrop;
   final PlanDrop onPlan;
 
-  /// ⌘K: cada evento abre a busca e põe o foco nela.
-  final Stream<void>? findRequests;
-
-  /// Um ⌘K que chegou com a barra fora da tela: ela o atende ao nascer.
-  final bool Function()? takeFindPending;
-
   /// Recolher a gaveta (o último botão do cabeçalho).
   final VoidCallback? onCollapse;
 
@@ -78,25 +68,6 @@ class _SidebarPanelState extends State<SidebarPanel> {
   bool _searching = false;
   String _text = '';
   final _filters = ValueNotifier(SidebarFilters.none);
-  StreamSubscription<void>? _subscription;
-
-  @override
-  void initState() {
-    super.initState();
-    _listen();
-    if (widget.takeFindPending?.call() ?? false) _openSearch();
-  }
-
-  void _listen() => _subscription = widget.findRequests?.listen((_) {
-    if (widget.takeFindPending?.call() ?? true) _openSearch();
-  });
-
-  void _openSearch() {
-    setState(() => _searching = true);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _focus.requestFocus();
-    });
-  }
 
   void _toggleSearch() {
     setState(() {
@@ -126,15 +97,10 @@ class _SidebarPanelState extends State<SidebarPanel> {
         workspaceId: _filters.value.workspaceId,
       );
     });
-    if (old.findRequests != widget.findRequests) {
-      _subscription?.cancel();
-      _listen();
-    }
   }
 
   @override
   void dispose() {
-    _subscription?.cancel();
     _query.dispose();
     _focus.dispose();
     _filters.dispose();

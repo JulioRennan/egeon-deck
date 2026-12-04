@@ -12,11 +12,10 @@ import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
 import '../../domain/entities/sidebar_tab.dart';
-import '../../../../commons/utils/app_shortcut.dart';
 
 /// O cabeçalho da gaveta, numa linha só (a v3, `Sidebar`): as abas Todas N |
 /// Recentes N com o sublinhado que desliza (e o ponto de atenção na Recentes
-/// quando alguém espera), e à direita buscar (⌘K), filtrar, novo e recolher a
+/// quando alguém espera), e à direita buscar, filtrar, novo e recolher a
 /// gaveta. Buscar troca as abas pelo campo, na mesma linha; fecha com Esc ou
 /// com o ✕. Um fio embaixo, de borda a borda.
 class SidebarHeader extends StatelessWidget {
@@ -108,7 +107,6 @@ class SidebarHeader extends StatelessWidget {
               _HeaderButton(
                 icon: EgIcons.search,
                 tooltip: 'Buscar bancada ou projeto',
-                shortcut: appShortcutLabel('K'),
                 onPressed: onToggleSearch,
               ),
               const SizedBox(width: EgeonSpace.s1),
@@ -188,7 +186,6 @@ class _HeaderButton extends StatelessWidget {
     required this.icon,
     required this.tooltip,
     required this.onPressed,
-    this.shortcut,
     this.selected = false,
     this.iconSize = 16,
     this.badge,
@@ -196,7 +193,6 @@ class _HeaderButton extends StatelessWidget {
 
   final EgIconData icon;
   final String tooltip;
-  final String? shortcut;
   final VoidCallback? onPressed;
   final bool selected;
   final double iconSize;
@@ -207,7 +203,6 @@ class _HeaderButton extends StatelessWidget {
     final c = context.eg;
     return Tooltip(
       message: tooltip,
-      shortcut: shortcut,
       child: Pressable(
         onPressed: onPressed,
         semanticLabel: tooltip,

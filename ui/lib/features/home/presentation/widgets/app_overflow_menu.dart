@@ -104,7 +104,7 @@ List<MenuElement> appOverflowItems({
       actions.toggleSidebar,
       shortcut: appShortcutLabel('/'),
     ),
-    item('Buscar bancada…', actions.findBench, shortcut: appShortcutLabel('K')),
+    item('Ir para…', actions.goTo, shortcut: gotoShortcutLabel),
     const MenuSeparator(),
     for (final (label, tool) in [
       ('Cursor', CanvasTool.cursor),
