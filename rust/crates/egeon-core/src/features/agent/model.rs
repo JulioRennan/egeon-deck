@@ -423,7 +423,7 @@ impl AgentProfile {
     }
 
     /// Há modelo para escolher no cabeçalho: a flag sozinha não basta — com a
-    /// lista vazia (Codex e Gemini de fábrica) o menu teria só "padrão do CLI".
+    /// lista vazia (Codex e Antigravity de fábrica) o menu teria só "padrão do CLI".
     /// Modelo escrito à mão no nó ainda conta: esconder seria esconder o que
     /// roda.
     pub fn offers_model_choice(

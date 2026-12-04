@@ -9,6 +9,10 @@ citados entre parênteses.
 
 ## [Unreleased]
 
+### Alterado
+
+- O Gemini CLI sai e entra o Antigravity CLI (`agy`) na lista de CLIs de agente: o `agents.json` que você já tinha ganha o Antigravity e perde o Gemini, e os nós salvos com Gemini passam a abrir como terminal comum (pergunta 74 da proposta da migração).
+
 ## [2.0.0-alpha.5] - 2026-12-04
 
 ### Adicionado

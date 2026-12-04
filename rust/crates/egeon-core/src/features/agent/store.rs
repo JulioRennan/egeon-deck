@@ -55,19 +55,21 @@ pub fn default_profiles() -> Profiles {
     opencode.inject = Some(InjectConfig::default());
     opencode.attention = Some(AttentionConfig::default());
 
-    let mut gemini = AgentProfile::new("Gemini CLI", &["gemini"]);
-    gemini.idle = Some(IdleConfig::default());
-    gemini.inject = Some(InjectConfig::default());
-    gemini.model = Some(vec!["--model".into(), "{model}".into()]);
-    gemini.models = Some(Vec::new());
-    gemini.attention = Some(AttentionConfig::default());
+    // O binário é `agy`; `antigravity` é o launcher do IDE. Os ids de modelo do
+    // `agy models` já embutem o esforço, então não há flag de esforço aqui.
+    let mut antigravity = AgentProfile::new("Antigravity CLI", &["agy"]);
+    antigravity.idle = Some(IdleConfig::default());
+    antigravity.inject = Some(InjectConfig::default());
+    antigravity.model = Some(vec!["--model".into(), "{model}".into()]);
+    antigravity.models = Some(Vec::new());
+    antigravity.attention = Some(AttentionConfig::default());
 
     BTreeMap::from([
         // O que é do Claude mora no submódulo `claude`; aqui só a chave.
         ("claude".to_owned(), claude_code()),
         ("codex".to_owned(), codex),
         ("opencode".to_owned(), opencode),
-        ("gemini".to_owned(), gemini),
+        ("antigravity".to_owned(), antigravity),
     ])
 }
 
@@ -90,10 +92,24 @@ macro_rules! fill {
     };
 }
 
-fn migrated(home: &Path, map: Profiles) -> Profiles {
+fn migrated(home: &Path, mut map: Profiles) -> Profiles {
     let defaults = default_profiles();
-    let mut updated = map.clone();
     let mut changed: Vec<String> = Vec::new();
+
+    // O Antigravity CLI tomou o lugar do Gemini CLI: quem já tinha um
+    // `agents.json` passa a ver o `agy`, e o `gemini` deixa de existir. A troca
+    // vai presa à saída do `gemini` para valer uma vez só: quem apagar o
+    // `antigravity` depois não o vê voltar a cada abertura.
+    if map.remove("gemini").is_some() {
+        changed.push("gemini (removido)".to_owned());
+        if !map.contains_key("antigravity")
+            && let Some(profile) = defaults.get("antigravity")
+        {
+            map.insert("antigravity".to_owned(), profile.clone());
+            changed.push("antigravity".to_owned());
+        }
+    }
+    let mut updated = map.clone();
 
     fill!(map, updated, defaults, changed, system_prompt, []);
     // `new_session` é o par de `resume`, e sem ele o app não sabe CRIAR uma

@@ -305,7 +305,7 @@ fn sem_arquivo_grava_os_padroes() {
     let profiles = store::load(home.path());
     assert_eq!(
         profiles.keys().collect::<Vec<_>>(),
-        ["claude", "codex", "gemini", "opencode"]
+        ["antigravity", "claude", "codex", "opencode"]
     );
     assert!(store::config_path(home.path()).exists());
     assert_eq!(
@@ -353,6 +353,56 @@ fn migracao_preenche_campos_novos_com_a_trava_de_comando() {
     // E foi gravado.
     let again = store::load(home.path());
     assert_eq!(again, profiles);
+}
+
+/// O Antigravity CLI tomou o lugar do Gemini CLI: o arquivo antigo ganha o
+/// `antigravity` e perde o `gemini`, editado ou não.
+#[test]
+fn migracao_troca_o_gemini_pelo_antigravity() {
+    let home = fresh_dir("agents-");
+    write(
+        &store::config_path(home.path()),
+        r#"{
+          "claude": {"displayName":"Claude Code","command":["claude"]},
+          "gemini": {"displayName":"Meu Gemini","command":["gemini","--yolo"]}
+        }"#,
+    );
+    let profiles = store::load(home.path());
+    assert_eq!(
+        profiles.keys().collect::<Vec<_>>(),
+        ["antigravity", "claude"]
+    );
+    assert_eq!(profiles["antigravity"].command, strings(&["agy"]));
+    assert_eq!(profiles["antigravity"].display_name, "Antigravity CLI");
+    assert_eq!(store::load(home.path()), profiles, "foi gravado");
+}
+
+/// Sem `gemini` para trocar, a migração já rodou: o `antigravity` que o
+/// usuário apagou não volta.
+#[test]
+fn antigravity_apagado_nao_volta() {
+    let home = fresh_dir("agents-");
+    write(
+        &store::config_path(home.path()),
+        r#"{"claude": {"displayName":"Claude Code","command":["claude"]}}"#,
+    );
+    let profiles = store::load(home.path());
+    assert_eq!(profiles.keys().collect::<Vec<_>>(), ["claude"]);
+}
+
+#[test]
+fn migracao_nao_pisa_no_antigravity_que_o_arquivo_ja_tem() {
+    let home = fresh_dir("agents-");
+    write(
+        &store::config_path(home.path()),
+        r#"{"antigravity": {"displayName":"Meu agy","command":["agy","--mode","x"]}}"#,
+    );
+    let profiles = store::load(home.path());
+    assert_eq!(profiles["antigravity"].display_name, "Meu agy");
+    assert_eq!(
+        profiles["antigravity"].command,
+        strings(&["agy", "--mode", "x"])
+    );
 }
 
 #[test]
@@ -1963,7 +2013,7 @@ fn perfil_sem_nome_ou_comando_descarta_o_arquivo_como_no_swift() {
     let profiles = store::load(home.path());
     assert_eq!(
         profiles.keys().collect::<Vec<_>>(),
-        ["claude", "codex", "gemini", "opencode"]
+        ["antigravity", "claude", "codex", "opencode"]
     );
 }
 
