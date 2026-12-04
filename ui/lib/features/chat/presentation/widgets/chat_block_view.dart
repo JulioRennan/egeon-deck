@@ -239,57 +239,62 @@ class ChatBlockView extends StatelessWidget {
               show: true,
               right: true,
               color: blue,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: blue,
-                  borderRadius: const BorderRadius.only(
-                    topLeft: Radius.circular(12),
-                    bottomLeft: Radius.circular(12),
-                    bottomRight: Radius.circular(12),
+              child: BubbleCorner.wrap(
+                context,
+                blue,
+                true,
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: blue,
+                    borderRadius: const BorderRadius.only(
+                      topLeft: Radius.circular(12),
+                      bottomLeft: Radius.circular(12),
+                      bottomRight: Radius.circular(12),
+                    ),
                   ),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 10,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (b.quote != null)
-                        QuoteView(
-                          quote: b.quote!,
-                          onTap: () => actions.onQuote(b.quote!.targetKey),
-                        ),
-                      Text.rich(
-                        TextSpan(
-                          children: [
-                            if (mention.isNotEmpty)
-                              TextSpan(
-                                text: mention,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w600,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (b.quote != null)
+                          QuoteView(
+                            quote: b.quote!,
+                            onTap: () => actions.onQuote(b.quote!.targetKey),
+                          ),
+                        Text.rich(
+                          TextSpan(
+                            children: [
+                              if (mention.isNotEmpty)
+                                TextSpan(
+                                  text: mention,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
-                              ),
-                            TextSpan(text: b.text),
-                          ],
+                              TextSpan(text: b.text),
+                            ],
+                          ),
+                          style: mdBase(c).copyWith(color: c.onPrimary),
                         ),
-                        style: mdBase(c).copyWith(color: c.onPrimary),
-                      ),
-                      if (block.last)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 4),
-                          child: Text(
-                            'você · ${_clock(b.at)}',
-                            textAlign: TextAlign.end,
-                            style: _mono(
-                              c,
-                              color: c.onPrimary.withValues(alpha: 0.72),
+                        if (block.last)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Text(
+                              'você · ${_clock(b.at)}',
+                              textAlign: TextAlign.end,
+                              style: _mono(
+                                c,
+                                color: c.onPrimary.withValues(alpha: 0.72),
+                              ),
                             ),
                           ),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),

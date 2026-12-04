@@ -578,6 +578,30 @@ class _ReplyHoverState extends State<_ReplyHover> {
     );
   }
 
+  Widget _arrowButton(EgeonColors c, Color fill, VoidCallback reply) =>
+      Pressable(
+        key: const ValueKey('chat-reply'),
+        onPressed: () => _menu(reply),
+        semanticLabel: 'Mais opções da mensagem',
+        builder: (context, s) => Container(
+          key: _arrow,
+          width: 24,
+          height: 20,
+          alignment: Alignment.center,
+          // O fundo na cor do balão esconde o fim da linha embaixo, como no
+          // mensageiro; o hover clareia um tom.
+          decoration: BoxDecoration(
+            color: Color.alphaBlend(
+              s.hovered || _open ? EgeonColors.overlay8 : EgeonColors.clear,
+              fill,
+            ),
+            borderRadius: BorderRadius.circular(EgeonRadius.sm),
+            boxShadow: [BoxShadow(color: fill, blurRadius: 8, spreadRadius: 4)],
+          ),
+          child: EgIcon(EgIcons.chevronDown, size: 14, color: c.textSecondary),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final reply = widget.onReply;
@@ -593,56 +617,11 @@ class _ReplyHoverState extends State<_ReplyHover> {
           : ValueListenableBuilder<String?>(
               valueListenable: hovered,
               child: widget.child,
-              builder: (context, over, child) => Stack(
-                children: [
-                  child!,
-                  if (over == widget.bubble || _open)
-                    Positioned.fill(
-                      child: Align(
-                        alignment: Alignment.topCenter,
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(
-                            maxWidth: MessageFrame.maxWidth,
-                          ),
-                          child: Align(
-                            alignment: Alignment.topRight,
-                            child: Padding(
-                              // Dentro do balão, no canto de cima: a coluna tem o
-                              // respiro lateral, e o balão começa nela.
-                              padding: const EdgeInsets.only(
-                                top: 6,
-                                right: MessageFrame.side + 6,
-                              ),
-                              child: Pressable(
-                                key: const ValueKey('chat-reply'),
-                                onPressed: () => _menu(reply),
-                                semanticLabel: 'Mais opções da mensagem',
-                                builder: (context, s) => Container(
-                                  key: _arrow,
-                                  width: 22,
-                                  height: 22,
-                                  alignment: Alignment.center,
-                                  decoration: BoxDecoration(
-                                    color: s.hovered || _open
-                                        ? EgeonColors.overlay8
-                                        : EgeonColors.overlay4,
-                                    borderRadius: BorderRadius.circular(
-                                      EgeonRadius.sm,
-                                    ),
-                                  ),
-                                  child: EgIcon(
-                                    EgIcons.chevronDown,
-                                    size: 12,
-                                    color: c.textSecondary,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
+              builder: (context, over, child) => BubbleCorner(
+                builder: over == widget.bubble || _open
+                    ? (fill) => _arrowButton(c, fill, reply)
+                    : null,
+                child: child!,
               ),
             ),
     );

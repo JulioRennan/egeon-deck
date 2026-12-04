@@ -161,6 +161,19 @@ void main() {
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
       await mouse.addPointer(location: tester.getCenter(row));
       await tester.pump();
+      final arrow = tester.getRect(find.byKey(const ValueKey('chat-reply')));
+      final bubble = tester.getRect(
+        find
+            .ancestor(
+              of: find.byKey(const ValueKey('chat-reply')),
+              matching: find.byType(Stack),
+            )
+            .first,
+      );
+      expect(arrow.top - bubble.top, 4, reason: 'dentro do balão, no topo');
+      expect(bubble.right - arrow.right, 4, reason: 'no canto direito');
+      expect(arrow.bottom, lessThanOrEqualTo(bubble.bottom));
+      // SHOT
       await tester.tap(find.byKey(const ValueKey('chat-reply')));
       await tester.pump();
       await tester.tap(find.text('Responder'));

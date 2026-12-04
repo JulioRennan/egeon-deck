@@ -55,24 +55,29 @@ class MessageFrame extends StatelessWidget {
     const corner = Radius.circular(12);
     final fill = context.eg.carbon;
     final opens = slice.first && !slice.continued;
-    final box = DecoratedBox(
-      decoration: BoxDecoration(
-        color: fill,
-        borderRadius: BorderRadius.only(
-          topLeft: slice.first && slice.continued ? corner : Radius.zero,
-          topRight: slice.first ? corner : Radius.zero,
-          bottomLeft: slice.last ? corner : Radius.zero,
-          bottomRight: slice.last ? corner : Radius.zero,
+    final box = BubbleCorner.wrap(
+      context,
+      fill,
+      slice.first,
+      DecoratedBox(
+        decoration: BoxDecoration(
+          color: fill,
+          borderRadius: BorderRadius.only(
+            topLeft: slice.first && slice.continued ? corner : Radius.zero,
+            topRight: slice.first ? corner : Radius.zero,
+            bottomLeft: slice.last ? corner : Radius.zero,
+            bottomRight: slice.last ? corner : Radius.zero,
+          ),
         ),
-      ),
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          14,
-          slice.first ? pieceGap : gap,
-          14,
-          slice.last ? pieceGap : 0,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            14,
+            slice.first ? pieceGap : gap,
+            14,
+            slice.last ? pieceGap : 0,
+          ),
+          child: child,
         ),
-        child: child,
       ),
     );
     return column(
@@ -261,4 +266,30 @@ class ChatAvatar extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// O que vai no canto de cima, à direita, DENTRO do balão — a setinha ⌄ do
+/// menu da mensagem, no hover, como no mensageiro. Só a primeira faixa do balão
+/// desenha; [builder] recebe a cor do balão para o fundo da setinha cobrir o
+/// texto embaixo.
+class BubbleCorner extends InheritedWidget {
+  const BubbleCorner({required this.builder, required super.child, super.key});
+
+  final Widget Function(Color fill)? builder;
+
+  static Widget wrap(BuildContext context, Color fill, bool first, Widget box) {
+    final corner = first
+        ? context.dependOnInheritedWidgetOfExactType<BubbleCorner>()?.builder
+        : null;
+    if (corner == null) return box;
+    return Stack(
+      children: [
+        box,
+        Positioned(top: 4, right: 4, child: corner(fill)),
+      ],
+    );
+  }
+
+  @override
+  bool updateShouldNotify(BubbleCorner old) => builder != old.builder;
 }
