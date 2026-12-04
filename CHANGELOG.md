@@ -15,11 +15,6 @@ citados entre parênteses.
 - "Nova bancada de template…" no menu + da barra lateral (decisão 78).
 - A pasta `workbenches/` ganha um índice (`INDEX.md` e `index.json`) que diz qual pasta é de qual bancada, com um resumo de cada uma (decisão 76).
 
-### Corrigido
-
-- Mensagem de outro agente não responde mais a pergunta que está esperando você: ela fica na fila até você responder (decisão 80).
-- A mensagem com imagem não aparece mais duas vezes no chat, e a imagem vira uma pastilha "imagem" no balão em vez de "[Image #N]" no texto.
-
 ### Alterado
 
 - Criar bancada pede só o projeto: o + abre a lista de projetos agrupada por workspace, sem nome nem template (decisão 78).
@@ -28,6 +23,11 @@ citados entre parênteses.
 - O maestro monta time, revisão e trabalho em paralelo com os terminais do Egeon, não com subagentes ou plugins do CLI.
 - O modo chat ou canvas vale para o app inteiro: trocar numa bancada troca em todas, e abrir outra bancada mantém o modo em que você está (decisão 74).
 - O terminal de agente novo já nasce maestro: o interruptor vem ligado no formulário, e o agente desenhado no canvas também (decisão 75).
+
+### Corrigido
+
+- Mensagem de outro agente não responde mais a pergunta que está esperando você: ela fica na fila até você responder (decisão 80).
+- A mensagem com imagem não aparece mais duas vezes no chat, e a imagem vira uma pastilha "imagem" no balão em vez de "[Image #N]" no texto.
 
 ## [2.0.0-alpha.5] - 2026-12-04
 
