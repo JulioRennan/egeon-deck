@@ -9,6 +9,19 @@ citados entre parênteses.
 
 ## [Unreleased]
 
+### Adicionado
+
+- Paleta "Ir para…" para buscar bancadas e conversas: ⌘K no macOS; no Linux e no Windows, Ctrl+K fora do terminal e Ctrl+Shift+K dentro dele (decisão 79).
+- "Nova bancada de template…" no menu + da barra lateral (decisão 78).
+- A pasta `workbenches/` ganha um índice (`INDEX.md` e `index.json`) que diz qual pasta é de qual bancada, com um resumo de cada uma (decisão 76).
+
+### Alterado
+
+- Criar bancada pede só o projeto: o + abre a lista de projetos agrupada por workspace, sem nome nem template (decisão 78).
+- A bancada se nomeia sozinha pelo primeiro prompt, resumido pelo CLI do terminal; renomear à mão continua valendo (decisão 77).
+- ⌘K e o clique na trilha abrem a paleta "Ir para…" em vez da gaveta, e "Buscar bancada…" virou "Ir para…" (decisão 79).
+- O maestro monta time, revisão e trabalho em paralelo com os terminais do Egeon, não com subagentes ou plugins do CLI.
+
 ## [2.0.0-alpha.5] - 2026-12-04
 
 ### Adicionado
