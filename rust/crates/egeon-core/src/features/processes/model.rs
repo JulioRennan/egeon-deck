@@ -8,7 +8,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::mark;
-use crate::ports::procs::RawProcess;
+use crate::ports::procs::{RawProcess, ancestors};
 
 /// Nomes (`p_comm`) de outro Egeon de pé: o Swift de hoje e o core novo.
 /// Processo debaixo de outro Egeon é daquele.
@@ -89,6 +89,12 @@ pub fn classify(all: &[RawProcess], app: u32, deck: &str) -> Vec<EgeonProcess> {
         }
     }
 
+    // Quem sustenta o app (no Linux, o `systemd --user` que adota os órfãos, e
+    // a sessão acima dele) nunca é órfão dele, qualquer que seja a marca.
+    // Fica depois da varredura acima, que não pode parar num ancestral e
+    // deixar de fora o que há debaixo dele.
+    seen.extend(ancestors(app, all));
+
     // Do mais velho para o mais novo: o primeiro marcado de uma árvore órfã
     // leva os filhos, que entram com a marca dele se não tiverem a própria.
     let mut by_age: Vec<&RawProcess> = all.iter().collect();
@@ -131,7 +137,10 @@ pub fn classify(all: &[RawProcess], app: u32, deck: &str) -> Vec<EgeonProcess> {
     // O laço que relança o filho (`while true; do aws ssm …; done`) é o dono
     // da árvore, mas a marca dele às vezes não se lê; só os filhos a mostram,
     // e eles renascem a cada queda. Pai sem marca legível, solto no launchd,
-    // que não é app, vira órfão junto com a família.
+    // que não é app, vira órfão junto com a família. Só vale para pai cujos
+    // filhos são todos do Egeon: no Linux o órfão é reparentado ao
+    // `systemd --user` (subreaper, ppid 1, sem marca), que é pai de toda a
+    // sessão; no launchd a cadeia nem começa.
     let by_pid: HashMap<u32, &RawProcess> = all.iter().rev().map(|p| (p.pid, p)).collect();
     // Só os que já estavam: o Swift percorre `result.indices` de antes do
     // laço, e quem entra agora não adota mais ninguém.
@@ -144,6 +153,12 @@ pub fn classify(all: &[RawProcess], app: u32, deck: &str) -> Vec<EgeonProcess> {
                     || candidate.pid <= 1
                     || mark::node_in(&candidate.environment).is_some()
                     || is_app(candidate)
+                    || has_foreign_children(
+                        &children,
+                        &seen,
+                        candidate.pid,
+                        chain.last().map_or(result[index].pid, |p| p.pid),
+                    )
                 {
                     break;
                 }
@@ -195,6 +210,22 @@ fn walk(
         result.push(EgeonProcess::from_raw(child, own.clone(), orphan));
         walk(children, seen, result, child.pid, own, orphan);
     }
+}
+
+/// O processo tem filho que não é do Egeon: então não é o dono de uma árvore
+/// nossa, é um pai de outras coisas (init de sessão, shell do usuário). O elo
+/// de onde a subida veio (`from`) não conta: ele só entra em `seen` quando a
+/// cadeia inteira é adotada.
+fn has_foreign_children(
+    children: &HashMap<u32, Vec<&RawProcess>>,
+    seen: &HashSet<u32>,
+    pid: u32,
+    from: u32,
+) -> bool {
+    children.get(&pid).is_some_and(|list| {
+        list.iter()
+            .any(|child| child.pid != from && !seen.contains(&child.pid))
+    })
 }
 
 /// App de pé por conta própria: outro Egeon, bundle que não é o nosso, ou
@@ -654,6 +685,65 @@ mod tests {
             .map(|p| p.pid)
             .collect();
         assert!(victims.is_superset(&HashSet::from([200, 201, 202])));
+    }
+
+    #[test]
+    fn laco_em_dois_niveis_e_adotado() {
+        let m = [(mark::NODE, "3614/claude"), (mark::DECK, DECK)];
+        let all = [
+            raw(1, 0, "launchd", &[]),
+            raw(100, 1, "EgeonDeck", &[]),
+            raw_at(199, 1, "sh", 0, &[]),
+            raw_at(200, 199, "bash", 0, &[]),
+            raw_at(201, 200, "aws", 90_000, &m),
+        ];
+        let found = classify(&all, 100, DECK);
+        assert_eq!(pids(&found), [199, 200, 201]);
+        assert!(found.iter().all(|p| p.orphan));
+    }
+
+    /// Linux: o `systemd --user` é subreaper, então o órfão do terminal vira
+    /// filho dele, e ele (sem marca, ppid 1, pai da sessão toda) não pode ser
+    /// adotado como "dono do laço" — encerrá-lo derruba a sessão do usuário.
+    #[test]
+    fn subreaper_da_sessao_nao_e_adotado_com_o_orfao() {
+        let m = [(mark::NODE, "bancada/dev"), (mark::DECK, DECK)];
+        let all = [
+            raw(1, 0, "systemd", &[]),
+            raw(623_457, 1, "systemd", &[]),
+            raw(623_500, 623_457, "gnome-shell", &[]),
+            raw(623_501, 623_457, "pipewire", &[]),
+            raw(623_502, 623_457, "gnome-terminal-", &[]),
+            raw(100, 623_457, "egeon-app", &[]),
+            raw_at(200, 623_457, "chromium", 0, &m),
+            raw_at(201, 200, "chromium", 1, &[]),
+        ];
+        let found = classify(&all, 100, DECK);
+        assert_eq!(pids(&found), [200, 201]);
+        assert!(found.iter().all(|p| p.orphan));
+    }
+
+    /// Mesmo que o subreaper tivesse só filhos do Egeon, quem sustenta o app
+    /// (ancestral dele) nunca entra.
+    #[test]
+    fn ancestral_do_app_nunca_e_orfao() {
+        let m = [(mark::NODE, "bancada/dev"), (mark::DECK, DECK)];
+        let all = [
+            raw(1, 0, "systemd", &[]),
+            raw(50, 1, "systemd", &[]),
+            raw(100, 50, "egeon-app", &[]),
+            raw_at(200, 50, "node", 0, &m),
+        ];
+        assert_eq!(pids(&classify(&all, 100, DECK)), [200]);
+        // O app lançado de um terminal nosso: o shell marcado sustenta o app e
+        // fica de fora, mesmo com a marca; o irmão do app continua órfão.
+        let all = [
+            raw(1, 0, "systemd", &[]),
+            raw_at(60, 1, "zsh", 0, &m),
+            raw(61, 60, "egeon-app", &[]),
+            raw_at(201, 60, "node", 1, &m),
+        ];
+        assert_eq!(pids(&classify(&all, 61, DECK)), [201]);
     }
 
     #[test]

@@ -11,6 +11,7 @@ citados entre parênteses.
 
 ### Corrigido
 
+- No Linux, a limpeza automática de órfãos não encerra mais a sessão do sistema: ela enviava o sinal ao `systemd --user`, que adota os processos soltos, e você era deslogado de hora em hora (ADR-083).
 - O cronômetro do chip de consumo conta segundo a segundo enquanto a bancada trabalha ou espera você, em vez de só mudar quando tudo para; os dígitos do tempo e do custo rolam ao mudar.
 - As versões de teste (alpha, beta) voltam a se atualizar pelo app: procuravam só a versão estável mais recente, que para o GitHub ainda era a 1.8.0, e diziam estar em dia (decisão 58).
 - O Claude Code não para mais na pergunta "você confia nesta pasta?": o Egeon responde sim sozinho, inclusive quando a pasta da bancada não existe e o agente sobe na raiz (ADR-071).
