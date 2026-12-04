@@ -218,7 +218,7 @@ session/prompt {sessionId, prompt:[{type:"text"…}]}
   resposta {outcome:{outcome:"selected", optionId}} →
                                                   ←  resposta do prompt {stopReason, usage}
 session/load | session/resume {sessionId, cwd, mcpServers}
-session/cancel {sessionId}   (notificação; não testado)
+session/cancel {sessionId}   (notificação) →  resposta do prompt com stopReason "cancelled"
 ```
 
 Com `fs` e `terminal` desligados, o agy usa os próprios arquivos e o próprio
@@ -240,7 +240,7 @@ shell. Assim o cliente não precisa implementar `fs/*` nem `terminal/*`.
 | 5 chat | `session/update` vira turnos e blocos, ao vivo; `session/load` repõe o histórico. O `transcript.jsonl` fica como fonte alternativa ou de reconciliação |
 | 6a/6c consumo e contexto | `usage` no fim de cada prompt (`inputTokens`, `outputTokens`, `cachedReadTokens`, `thoughtTokens`) e `usage_update {used, size}` para o medidor; a janela vem pronta |
 | 8c comandos de barra | `available_commands_update`. Faltam os da TUI (`/model`, `/clear`…), que no Egeon viram controles do cabeçalho |
-| 9 pasta alternativa | `agy acp --gemini-dir`/`--app-data-dir` existem (`help`); ainda falta medir se o login segue junto |
+| 9 pasta alternativa | `agy acp --gemini-dir <dir> [--app-data-dir <nome>]` **funciona com login** (medido): config, conversas e transcripts vão para `<dir>/config` e `<dir>/<nome>`. A conta é a mesma (o login fica fora da pasta): isola **dados**, não troca de **conta** |
 | título | `session_info_update.title`, como nome sugerido do nó ou da conversa |
 
 **Ainda precisa do plugin `egeon`** em `~/.gemini/config/plugins/egeon/`:
@@ -254,8 +254,10 @@ shell. Assim o cliente não precisa implementar `fs/*` nem `terminal/*`.
 - **`egeon send`/`peek`/`trace` de dentro do agy:** o comando roda como filho
   do `agy acp` e herda `EGEON_*` (medido nos ganchos). A identidade sai do pid
   (ADR-040, `terminal/peer.rs::owner` sobe pelos pais): basta o core registrar
-  o pid do `agy acp` como dono do nó. **Falta medir** se o `run_command` é
-  descendente direto do `agy acp`, e não de um servidor de linguagem à parte.
+  o pid do `agy acp` como dono do nó. **Medido:** o `run_command` é filho
+  **direto** do `agy acp` (`sh … ← agy acp ← cliente`), e os ganchos são netos
+  (`hook.sh ← sh -c ← agy acp`). Não há servidor de linguagem à parte no
+  caminho.
 - **Marcadores `[[ED:…]]`:** continuam pelo system prompt. Leitura no texto
   final do turno (o último `agent_message_chunk`), não na tela.
 
@@ -347,8 +349,10 @@ shell. Assim o cliente não precisa implementar `fs/*` nem `terminal/*`.
 - **Um processo por nó:** cada `agy acp` tem ~290 MB de binário mapeado (só o
   que é tocado vai para a memória). Existe `--process-per-session` e o
   multi-sessão num processo só, mas fica para depois.
-- **Identidade pelo pid** do `egeon` chamado dentro do agy: falta medir (ver
-  acima).
+- **Identidade pelo pid:** resolvido (o `run_command` é filho direto do
+  `agy acp`). O risco que sobra é o modo assíncrono: comando longo o agy manda
+  para o fundo (`WaitMsBeforeAsync`, `NotificationTimeoutSeconds`), e falta ver
+  se ele continua na árvore do `agy acp`.
 
 **Fora da 1ª entrega**
 
@@ -381,14 +385,28 @@ shell. Assim o cliente não precisa implementar `fs/*` nem `terminal/*`.
 
 O que precisa de decisão no `3-proposta.html`: o nó sem terminal (ADR novo), a
 porta de processo com pipes e a extensão do ADR-054 ao plugin do agy (já
-aprovada pelo usuário; falta registrar).
+aprovada pelo usuário). As três entradas foram redigidas como perguntas
+abertas #75–77, no formato do `3-proposta.html`, para o maestro registrar:
+este terminal só edita este documento.
 
-## Ainda em aberto (precisa de teste)
+## Itens em aberto, medidos
 
-- A identidade de `egeon send` chamado de dentro do agy: o `run_command` é
-  descendente do `agy acp`?
-- `session/cancel` no meio de um turno e o `stopReason` que volta.
-- Comando de barra mandado como texto no `session/prompt` (`/compact`).
-- `agy acp --gemini-dir`: o login acompanha?
-- O onboarding da TUI num `HOME` novo, que depende da resposta do usuário
-  sobre a caixa de coleta de dados.
+Rodados em 2026-12-04 pelo `agy acp`, nas mesmas condições da seção de testes
+(`HOME` temporário, nada em `~/.gemini`), com 4 turnos curtos. Evidência em
+`/tmp/agytest/logs/b1-identidade-cancel.jsonl`, `ancestry-*.txt` e
+`b2-geminidir.jsonl`.
+
+| Item | Resultado | O que muda |
+|---|---|---|
+| Identidade do `egeon` chamado de dentro do agy | Cadeia de `/proc` do comando do `run_command`: `ancestry.sh` → **`agy acp`** → cliente. Do gancho: `ancestry.sh` → `hook.sh` → `sh -c` → **`agy acp`**. Os dois herdam `EGEON_*` | O core registra o **pid do `agy acp`** como dono do nó, no lugar do pid do shell do pty, e o `terminal/peer.rs::owner` acha o nó sem mudança. `egeon send/peek/trace` e as guardas de cadeia funcionam de dentro do agy |
+| `session/cancel` no meio do turno | Mandado 8 s depois de o `sleep 40` começar. Volta na hora: `tool_call_update` `status:"failed"`, `rawOutput {output:"Command was terminated by signal or canceled…", exit_code:-1}`, e a resposta do prompt com **`stopReason:"cancelled"`** (com `usage`). No transcript, o passo fica `GENERIC` `status:"CANCELED"` | Parar o nó = notificação `session/cancel`, sem matar o processo; a sessão continua utilizável (o prompt seguinte rodou). O comando em curso é morto pelo agy |
+| `/compact` como texto no `session/prompt` | **Executado como comando**, não lido pelo modelo como texto: nenhuma `agent_message_chunk`, `end_turn` com `usage` (≈580 tokens de saída, o resumo) e, no transcript, um passo novo **`CHECKPOINT`** (*"Resuming from a compaction…"*) depois do `USER_INPUT` "/compact". `usage_update.used` subiu de 9 831 para 11 340 | Os comandos do `available_commands_update` vão como texto `/<nome>` no prompt, como o padrão do ACP. O leitor do transcript precisa conhecer o tipo `CHECKPOINT`. O chat precisa mostrar "conversa compactada", porque não vem mensagem |
+| `--gemini-dir` com login | `agy acp --gemini-dir /tmp/agytest/gdir/.gemini --app-data-dir no1`: respondeu (*"MORANGO ok"*), e tudo foi para `gdir/.gemini/config/` (skills, plugins, `config.json`) e `gdir/.gemini/no1/` (conversas, `brain/`, log). O `HOME` não recebeu nenhum arquivo novo | Dá para isolar os dados por nó ou por bancada, mas **não troca de conta**: o login é o mesmo. Se o Egeon usar `--gemini-dir`, o plugin `egeon` vai em `<dir>/config/plugins/egeon/`, e não só em `~/.gemini/config/`. Os ganchos de `.agents/` do workspace continuam valendo |
+
+Continua de fora o onboarding da TUI num `HOME` novo, que depende da resposta
+do usuário sobre a caixa de coleta de dados.
+
+Dois fatos novos para o desenho: o comando longo vira **assíncrono** sozinho
+(`WaitMsBeforeAsync`, `NotificationTimeoutSeconds` nos `args` do
+`run_command`), e o agente pode reportar o fim depois. E o tipo de passo
+`CHECKPOINT` entra no leitor do transcript.
