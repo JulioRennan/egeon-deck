@@ -698,7 +698,8 @@ class _SendButton extends StatelessWidget {
                 : s.hovered
                 ? c.primaryHover
                 : c.primary,
-            borderRadius: BorderRadius.circular(8),
+            // Redondo, como o enviar do mensageiro.
+            shape: BoxShape.circle,
           ),
           child: SizedBox(
             width: 32,
@@ -708,7 +709,7 @@ class _SendButton extends StatelessWidget {
                 switch (mode) {
                   SendEditing() => EgIcons.check,
                   SendToQueue() => EgIcons.queue,
-                  _ => EgIcons.send,
+                  _ => EgIcons.sendPlane,
                 },
                 key: ValueKey('composer-send-${mode.runtimeType}'),
                 size: 16,

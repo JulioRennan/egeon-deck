@@ -16,6 +16,7 @@ citados entre parênteses.
 
 ### Alterado
 
+- No chat, o botão de enviar é redondo, azul, com o aviãozinho branco deitado, como no mensageiro.
 - No chat, clicar numa mensagem não pula mais para a mensagem de origem; só o cartão da citação leva até ela (decisão 72).
 - No chat, o clique em "Executou N comandos" abre os passos e o clique seguinte fecha, sem precisar abrir tudo antes (decisão 71).
 - No chat, enquanto o agente trabalha, o "pensou e executou" fica só no indicador de digitando; o balão chega inteiro quando ele fala, sem linha de status dentro (decisão 70).

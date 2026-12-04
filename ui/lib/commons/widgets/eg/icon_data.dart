@@ -293,6 +293,12 @@ abstract final class EgIcons {
   ]);
 
   /// Os nomes do DS cujo caminho vem da v3 e não do `Icon` do DS.
+  /// O aviãozinho deitado do botão de enviar do chat, cheio, como no
+  /// mensageiro.
+  static const sendPlane = EgIconData('send-plane', [
+    EgPath('M3 3l10.5 5L3 13l1.5-5z'),
+  ], strokeWidth: 1.2, filled: true);
+
   static const v3Overrides = <String>{
     'terminal',
     'globe',
