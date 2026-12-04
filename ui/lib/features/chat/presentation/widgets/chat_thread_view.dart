@@ -3,16 +3,18 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 
 import '../../../../commons/widgets/eg/eg_icon.dart';
+import '../../../../commons/widgets/eg/icon_button.dart' as eg;
 import '../../../../commons/widgets/eg/pressable.dart';
-import '../../../../commons/widgets/hand_cursor.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
 import '../../domain/entities/chat_block.dart';
 import '../../domain/entities/chat_participant.dart';
+import '../../domain/entities/chat_room.dart';
 import 'chat_activity_bubble.dart';
 import 'chat_block_view.dart';
 import 'chat_scroll.dart';
+import 'message_frame.dart';
 
 /// A lista de linhas da thread, só o que está na tela. Fica no fim enquanto
 /// você está no fim; ao subir para ler, não mexe; [ChatThreadViewState.jumpToEnd]
@@ -222,16 +224,6 @@ class ChatThreadViewState extends State<ChatThreadView> {
 
   /// O clique numa linha: o prompt leva ao que ele cita; a resposta, ao
   /// prompt que ela responde, como no WhatsApp.
-  void _rowClicked(ChatBlock block) {
-    final target = switch (block) {
-      PromptBlock(:final quote) => quote?.targetKey,
-      _ when block.messageKey.length > 2 =>
-        'p|${block.messageKey.substring(2)}',
-      _ => null,
-    };
-    if (target != null) revealMessage(target);
-  }
-
   @override
   void dispose() {
     _flashTimer?.cancel();
@@ -305,36 +297,39 @@ class ChatThreadViewState extends State<ChatThreadView> {
               final day = dayStartingAt(widget.blocks, index);
               final row = KeyedSubtree(
                 key: ValueKey(block.id),
-                // A linha toda leva à mensagem citada; sobre o texto, o I-beam
-                // de quem seleciona fica por cima da mão.
-                child: HandCursor(
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.translucent,
-                    onTap: () => _rowClicked(block),
-                    child: ValueListenableBuilder<String?>(
-                      valueListenable: _flash,
-                      builder: (context, flash, child) => AnimatedContainer(
-                        key: _key(block.id),
-                        duration: const Duration(milliseconds: 200),
-                        color: flash == block.messageKey
-                            ? context.eg.accentSoft
-                            : EgeonColors.clear,
-                        child: child,
-                      ),
-                      child: ChatBlockView(
-                        block: block,
-                        actions: widget.actions,
-                        mentions: widget.mentions,
-                        // O último passo de uma capa aberta fecha a caixa.
-                        groupTail: !_continuesGroup(widget.blocks, index),
-                        footer: switch (marks[index]) {
-                          final p? => ChatWaitingMark(
-                            key: ValueKey('waiting-${p.id}'),
-                            participant: p,
-                          ),
-                          null => null,
-                        },
-                      ),
+                // Só o cartão da citação leva à mensagem citada; clicar na
+                // linha não pula para lugar nenhum.
+                child: ValueListenableBuilder<String?>(
+                  valueListenable: _flash,
+                  builder: (context, flash, child) => AnimatedContainer(
+                    key: _key(block.id),
+                    duration: const Duration(milliseconds: 200),
+                    color: flash == block.messageKey
+                        ? context.eg.accentSoft
+                        : EgeonColors.clear,
+                    child: child,
+                  ),
+                  child: _ReplyHover(
+                    onReply: switch ((
+                      widget.actions.onReply,
+                      quotableText(block),
+                    )) {
+                      (final reply?, _?) => () => reply(block),
+                      _ => null,
+                    },
+                    child: ChatBlockView(
+                      block: block,
+                      actions: widget.actions,
+                      mentions: widget.mentions,
+                      // O último passo de uma capa aberta fecha a caixa.
+                      groupTail: !_continuesGroup(widget.blocks, index),
+                      footer: switch (marks[index]) {
+                        final p? => ChatWaitingMark(
+                          key: ValueKey('waiting-${p.id}'),
+                          participant: p,
+                        ),
+                        null => null,
+                      },
                     ),
                   ),
                 ),
@@ -508,6 +503,61 @@ class _ToBottom extends StatelessWidget {
             child: EgIcon(EgIcons.chevronDown, size: 16, color: c.textPrimary),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// "Responder", como no mensageiro: no hover da mensagem, a setinha na beira
+/// da coluna; o clique a põe citada no composer.
+class _ReplyHover extends StatefulWidget {
+  const _ReplyHover({required this.onReply, required this.child});
+
+  final VoidCallback? onReply;
+  final Widget child;
+
+  @override
+  State<_ReplyHover> createState() => _ReplyHoverState();
+}
+
+class _ReplyHoverState extends State<_ReplyHover> {
+  var _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final reply = widget.onReply;
+    if (reply == null) return widget.child;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: Stack(
+        children: [
+          widget.child,
+          if (_hovered)
+            Positioned.fill(
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxWidth: MessageFrame.maxWidth,
+                  ),
+                  child: Align(
+                    alignment: Alignment.topRight,
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 4, right: 4),
+                      child: eg.IconButton(
+                        key: const ValueKey('chat-reply'),
+                        icon: EgIcons.reply,
+                        tooltip: 'Responder',
+                        compact: true,
+                        onPressed: reply,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

@@ -3235,3 +3235,35 @@ fn o_que_ele_faz_agora_no_gerundio() {
     assert_eq!(step("→", "Grep").doing(), "procurando no código…");
     assert_eq!(step("→", "WebSearch").doing(), "pesquisando na web…");
 }
+
+/// Decisão 72: responder a uma mensagem manda a citação no texto e a thread a
+/// mostra como cartão, apontando para a mensagem citada.
+#[test]
+fn responder_cita_a_mensagem_escolhida() {
+    use super::thread::quoted_text;
+    let front = agent("front", Activity::Waiting);
+    let mut turn = ChatTurn::new("u1", "faz", at(1_000.0), None);
+    turn.reply_text = "Pronto, rodei os testes.".into();
+    turn.parts = vec![ChatPart::Text(turn.reply_text.clone())];
+    turn.reply_at = Some(at(1_001.0));
+    let before = vec![
+        ChatMessage::prompt(&front, "u1", "faz", at(1_000.0)),
+        ChatMessage::reply(&front, turn.clone()),
+    ];
+    let text = quoted_text(&before, Some("r|u1"), "e o lint?");
+    assert_eq!(text, "> front: Pronto, rodei os testes.\n\ne o lint?");
+    assert_eq!(quoted_text(&before, None, "oi"), "oi");
+    assert_eq!(quoted_text(&before, Some("r|nada"), "oi"), "oi");
+
+    let mut sorted = before;
+    sorted.push(ChatMessage::prompt(&front, "u2", &text, at(1_002.0)));
+    let out = ChatMessage::quoting(&sorted);
+    let ChatMessage::Prompt { text, quote, .. } = &out[2] else {
+        panic!("prompt");
+    };
+    assert_eq!(text, "e o lint?", "o texto sem a citação");
+    let quote = quote.as_ref().expect("cartão");
+    assert_eq!(quote.target_key, "r|u1");
+    assert_eq!(quote.author_id.as_deref(), Some("front"));
+    assert_eq!(quote.text, "Pronto, rodei os testes.");
+}

@@ -22,7 +22,11 @@ class ChatRowActions {
     required this.onCycleGroup,
     required this.onQuote,
     this.onLink,
+    this.onReply,
   });
+
+  /// "Responder" no hover da mensagem: ela vai citada no composer.
+  final ValueChanged<ChatBlock>? onReply;
 
   final ValueChanged<String> onToggleStep;
   final ValueChanged<String> onCycleGroup;

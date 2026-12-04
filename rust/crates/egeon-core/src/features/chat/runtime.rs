@@ -723,6 +723,11 @@ impl ChatRuntime {
     }
 
     /// `chat_send`: devolve as entregas; o ator as faz e chama [`ChatRuntime::sent`].
+    /// O texto do envio com a citação de `key`, se houver (decisão 72).
+    pub fn quoted(&self, workbench: &str, key: Option<&str>, text: &str) -> String {
+        self.routes.quoted(workbench, key, text.trim())
+    }
+
     pub fn send(&mut self, workbench: &str, to: &[String], text: &str, private: bool) -> Out {
         let mut out = Out::default();
         let effects = self.routes.send(workbench, to, text, private);

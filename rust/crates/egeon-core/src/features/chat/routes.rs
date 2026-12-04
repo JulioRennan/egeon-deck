@@ -245,6 +245,14 @@ impl ChatRoutes {
             .collect()
     }
 
+    /// O texto do envio com a mensagem de `key` citada (decisão 72).
+    pub fn quoted(&self, id: &str, key: Option<&str>, text: &str) -> String {
+        self.benches.get(id).map_or_else(
+            || text.to_owned(),
+            |bench| super::thread::quoted_text(bench.view.messages(), key, text),
+        )
+    }
+
     /// Os ids das bancadas cadastradas.
     pub fn ids(&self) -> impl Iterator<Item = &str> {
         self.benches.keys().map(String::as_str)

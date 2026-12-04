@@ -2,7 +2,9 @@ import 'package:egeon_deck/features/chat/domain/entities/chat_block.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_participant.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_room.dart';
 import 'package:egeon_deck/features/chat/presentation/widgets/chat_activity_bubble.dart';
+import 'package:egeon_deck/features/chat/presentation/widgets/chat_composer.dart';
 import 'package:egeon_deck/features/chat/presentation/widgets/message_frame.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -141,5 +143,57 @@ void main() {
     await tester.enterText(find.byType(EditableText), 'o');
     await tester.pump();
     expect(repository.seens, greaterThan(1), reason: 'digitar no composer');
+  });
+
+  testWidgets('responder (decisão 72): no hover a setinha cita a mensagem no '
+      'composer, e ela vai junto no envio', (tester) async {
+    final repository = await mount(tester, size: const Size(1100, 700));
+    await deliver(
+      tester,
+      repository,
+      1,
+      conversation(2),
+      participants: const [frontInfo],
+    );
+    final row = find.byKey(const ValueKey('b|u1|0'));
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: tester.getCenter(row));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('chat-reply')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('quote-clear')), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(ChatComposer),
+        matching: find.textContaining('Resposta 1 com texto'),
+      ),
+      findsOneWidget,
+      reason: 'a citação no composer',
+    );
+
+    await tester.enterText(find.byType(EditableText), 'e o lint?');
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('composer-send')));
+    await tester.pump();
+    expect(repository.sent.single.quote, 'r|u1');
+    await mouse.removePointer();
+  });
+
+  testWidgets('clicar na linha não pula para a mensagem de origem', (
+    tester,
+  ) async {
+    final repository = await mount(tester, size: const Size(1100, 700));
+    await deliver(
+      tester,
+      repository,
+      1,
+      conversation(20),
+      participants: const [frontInfo],
+    );
+    final list = tester.widget<ListView>(find.byType(ListView).first);
+    final before = list.controller!.position.pixels;
+    await tester.tap(find.byKey(const ValueKey('b|u19|0')));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(list.controller!.position.pixels, before);
   });
 }

@@ -13,6 +13,7 @@ import '../../../../commons/widgets/eg/tooltip.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
 import '../../domain/entities/chat_block.dart';
+import '../../domain/entities/chat_room.dart';
 import '../../domain/entities/chat_completion.dart';
 import '../../domain/entities/chat_participant.dart';
 import '../../../../theme/egeon_colors.dart';
@@ -514,10 +515,7 @@ class _ChatComposerState extends State<ChatComposer> {
 
   Widget _quote(ChatBlock block) {
     final c = context.eg;
-    final text = switch (block) {
-      PromptBlock(:final text) => text,
-      _ => block.messageKey,
-    };
+    final text = quotableText(block) ?? '';
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(

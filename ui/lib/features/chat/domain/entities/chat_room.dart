@@ -124,6 +124,20 @@ ChatPreview? lastPreview(List<ChatBlock> blocks) {
   return null;
 }
 
+/// O texto de uma linha para citar ("responder", como no mensageiro): o que
+/// foi dito nela. Passo, capa, cabeçalho e status não se citam: `null`.
+String? quotableText(ChatBlock block) {
+  final text = switch (block) {
+    PromptBlock(:final text) => text,
+    ProseBlock(blocks: final md) => md.map(_plain).join(' '),
+    ExchangeBlock(:final text) => text,
+    CodeBlock(:final code) => code,
+    _ => '',
+  };
+  final line = _line(text);
+  return line.isEmpty ? null : line;
+}
+
 String _plain(MdBlock block) => switch (block) {
   MdParagraph(:final spans) ||
   MdHeading(:final spans) ||

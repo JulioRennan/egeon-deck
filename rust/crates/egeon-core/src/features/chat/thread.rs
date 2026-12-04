@@ -368,6 +368,30 @@ impl ChatMessage {
         }
     }
 
+    /// O que foi dito nela: o prompt ou a resposta.
+    pub fn said(&self) -> &str {
+        match self {
+            ChatMessage::Prompt { text, .. } | ChatMessage::Pending { text, .. } => text,
+            ChatMessage::Reply { turn, .. } => &turn.reply_text,
+        }
+    }
+
+    /// Quem disse: o agente da resposta, o remetente do prompt, `None` é você.
+    fn author(&self) -> Option<String> {
+        match self {
+            ChatMessage::Reply { from, .. } => Some(from.id.clone()),
+            _ => self.sender_id().map(str::to_owned),
+        }
+    }
+
+    fn with_text(mut self, new: String) -> ChatMessage {
+        match &mut self {
+            ChatMessage::Prompt { text, .. } | ChatMessage::Pending { text, .. } => *text = new,
+            ChatMessage::Reply { .. } => {}
+        }
+        self
+    }
+
     fn with_quote(&self, new: Option<ChatQuote>) -> ChatMessage {
         let mut copy = self.clone();
         match &mut copy {
@@ -454,6 +478,25 @@ impl ChatMessage {
                     }
                 }
                 ChatMessage::Prompt { to, .. } | ChatMessage::Pending { to, .. } => {
+                    // "Responder" escolhido por você: a citação vai no próprio
+                    // texto, em `> ` (decisão 72), e vira o cartão aqui.
+                    if let Some((author, quoted, rest)) = explicit_quote(message.said()) {
+                        let target = sorted[..index]
+                            .iter()
+                            .rev()
+                            .find(|m| one_line(m.said()).starts_with(quoted.trim_end_matches('…')));
+                        out.push(
+                            message
+                                .with_quote(Some(ChatQuote {
+                                    author_id: target.map_or(author, ChatMessage::author),
+                                    text: target.map_or(quoted.clone(), |m| m.said().to_owned()),
+                                    at: target.map_or_else(|| message.at(), ChatMessage::at),
+                                    target_key: target.map(ChatMessage::key).unwrap_or_default(),
+                                }))
+                                .with_text(rest),
+                        );
+                        continue;
+                    }
                     // Mensagem de agente para agente já diz de quem é e para quem
                     // vai: não é resposta a nada, não cita.
                     if previous.is_none_or(|p| p.participant_id() == to.id)
@@ -482,6 +525,50 @@ impl ChatMessage {
         }
         out
     }
+}
+
+/// Quanto da mensagem citada vai junto, numa linha.
+const QUOTE_CHARS: usize = 200;
+
+fn one_line(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// O texto que sai para o agente quando você responde a uma mensagem (decisão
+/// 72): a citação em `> autor: trecho`, uma linha em branco e o que você
+/// escreveu. O agente lê o contexto; a thread desfaz isso no cartão.
+pub fn quoted_text(messages: &[ChatMessage], key: Option<&str>, text: &str) -> String {
+    let Some(target) = key
+        .filter(|_| !text.trim().is_empty())
+        .and_then(|k| messages.iter().find(|m| m.key() == k))
+    else {
+        return text.to_owned();
+    };
+    let said = one_line(target.said());
+    if said.is_empty() {
+        return text.to_owned();
+    }
+    let mut excerpt: String = said.chars().take(QUOTE_CHARS).collect();
+    if said.chars().count() > QUOTE_CHARS {
+        excerpt.push('…');
+    }
+    let author = target.author().unwrap_or_else(|| "você".to_owned());
+    format!("> {author}: {excerpt}\n\n{text}")
+}
+
+/// O inverso de [`quoted_text`]: `(autor, trecho, resto)`. `None` é "você".
+fn explicit_quote(text: &str) -> Option<(Option<String>, String, String)> {
+    let first = text.strip_prefix("> ")?;
+    let (head, rest) = first.split_once("\n\n")?;
+    if head.contains('\n') {
+        return None;
+    }
+    let (author, quoted) = head
+        .split_once(": ")
+        .filter(|(a, _)| !a.is_empty() && a.len() <= 40 && !a.contains(' '))
+        .map_or((None, head), |(a, q)| (Some(a), q));
+    let author = author.filter(|a| *a != "você").map(str::to_owned);
+    Some((author, quoted.to_owned(), rest.trim_start().to_owned()))
 }
 
 /// O eco local de um envio que o transcript ainda não confirmou.

@@ -11,10 +11,12 @@ citados entre parênteses.
 
 ### Adicionado
 
+- No chat, "Responder" no hover de uma mensagem: ela vai citada no composer e chega ao agente junto com o que você escreveu, com o cartão da citação na thread (decisão 72).
 - No chat, arraste imagens e arquivos para qualquer ponto da conversa: um aviso "Solte para anexar" cobre a conversa e, ao soltar, as prévias aparecem no composer (miniatura para imagem, nome para os demais, com ✕ para tirar); enviar manda o texto com os anexos, em Agora ou em Fila (decisão 67).
 
 ### Alterado
 
+- No chat, clicar numa mensagem não pula mais para a mensagem de origem; só o cartão da citação leva até ela (decisão 72).
 - No chat, o clique em "Executou N comandos" abre os passos e o clique seguinte fecha, sem precisar abrir tudo antes (decisão 71).
 - No chat, enquanto o agente trabalha, o "pensou e executou" fica só no indicador de digitando; o balão chega inteiro quando ele fala, sem linha de status dentro (decisão 70).
 - No chat, quando o agente termina, a última fala dele fecha com "terminou", dentro do balão, e qualquer clique no chat ou tecla no composer o dá por visto, como no canvas; quando ele pergunta, "precisa de você" (decisão 70).

@@ -303,6 +303,25 @@ void main() {
     expect(find.byKey(const ValueKey('bubble-tail')), findsNothing);
   });
 
+  testWidgets('a resposta que não segue a pergunta leva o quadradinho da '
+      'citação em cima', (tester) async {
+    await show(tester, {
+      'kind': 'header',
+      'from': _who,
+      'at': '2026-11-19T23:08:00',
+      'first': true,
+      'last': false,
+      'quote': {
+        'authorId': null,
+        'text': 'faz a coluna',
+        'at': '2026-11-19T23:07:00',
+        'targetKey': 'p|f1',
+      },
+    });
+    expect(find.byKey(const ValueKey('quote-box')), findsOneWidget);
+    expect(find.text('faz a coluna'), findsOneWidget);
+  });
+
   testWidgets('a mensagem sua não ganha avatar', (tester) async {
     await show(tester, {
       'kind': 'prompt',
