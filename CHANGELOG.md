@@ -9,6 +9,10 @@ citados entre parênteses.
 
 ## [Unreleased]
 
+### Alterado
+
+- O terminal de agente novo já nasce maestro: o interruptor vem ligado no formulário, e o agente desenhado no canvas também (decisão 75).
+
 ## [2.0.0-alpha.5] - 2026-12-04
 
 ### Adicionado

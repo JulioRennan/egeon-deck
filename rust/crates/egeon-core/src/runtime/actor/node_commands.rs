@@ -234,17 +234,24 @@ impl Actor {
                 }
                 node
             }
-            None => edit::new_node(
-                config_kind(c.kind),
-                NewNode {
-                    agent: c.agent,
-                    cwd: c.cwd,
-                    cmd: c.cmd,
-                    url: c.url,
-                    frame,
-                },
-                bench,
-            ),
+            None => {
+                let mut node = edit::new_node(
+                    config_kind(c.kind),
+                    NewNode {
+                        agent: c.agent,
+                        cwd: c.cwd,
+                        cmd: c.cmd,
+                        url: c.url,
+                        frame,
+                    },
+                    bench,
+                );
+                // Agente novo já vem maestro (decisão 75), como no formulário.
+                if node.kind == ConfigKind::Agent {
+                    node.maestro = Some(true);
+                }
+                node
+            }
         };
         let profile = self.profile_of(&node);
         edit::prepare_conversation(&mut node, profile.as_ref());

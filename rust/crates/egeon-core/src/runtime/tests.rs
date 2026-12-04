@@ -3694,6 +3694,10 @@ async fn formulario_de_terminal_novo_abre_com_o_claude_e_as_pastas() {
     let form = ui.reply(1).await;
     assert_eq!(form["template"]["kind"], "agent");
     assert_eq!(form["template"]["agent"], "claude");
+    assert_eq!(
+        form["template"]["maestro"], true,
+        "terminal novo vem maestro (decisão 75)"
+    );
     assert_eq!(form["cli"], "claude");
     assert!(
         form["clis"]
@@ -3712,7 +3716,12 @@ async fn formulario_de_terminal_novo_abre_com_o_claude_e_as_pastas() {
     // Do nó: o que ele tem, com o nome dele.
     ui.send(json!({"id": 2, "cmd": "node_form", "workbench": "1a2b3c4d", "node": "claude"}))
         .await;
-    assert_eq!(ui.reply(2).await["template"]["name"], "claude");
+    let node = ui.reply(2).await;
+    assert_eq!(node["template"]["name"], "claude");
+    assert_ne!(
+        node["template"]["maestro"], true,
+        "o nó que existe fica como está"
+    );
     ui.send(json!({"id": 3, "cmd": "node_form", "workbench": "1a2b3c4d", "node": "nada"}))
         .await;
     assert_eq!(ui.reply(3).await["error"], "nó desconhecido 'nada'");
@@ -3760,6 +3769,36 @@ async fn trocar_de_cli_guarda_a_tela_e_a_pasta_grava_relativa() {
     h.stop().await.unwrap();
 }
 
+/// Decisão 75: o agente desenhado no canvas, sem formulário, já nasce
+/// maestro; o shell, não.
+#[tokio::test]
+async fn agente_novo_nasce_maestro() {
+    let dir = TempHome::new();
+    let h = Harness::start_with_files(&two_benches(&dir.0)).await;
+    let mut ui = h.ui().await;
+    ui.send(
+        json!({"id": 1, "cmd": "create_node", "workbench": "1a2b3c4d", "type": "agent",
+        "frame": {"x": 10.0, "y": 20.0, "w": 600.0, "h": 400.0}}),
+    )
+    .await;
+    assert_eq!(ui.reply(1).await["ok"], true);
+    ui.send(
+        json!({"id": 2, "cmd": "create_node", "workbench": "1a2b3c4d", "type": "shell",
+        "frame": {"x": 700.0, "y": 20.0, "w": 600.0, "h": 400.0}}),
+    )
+    .await;
+    assert_eq!(ui.reply(2).await["ok"], true);
+    let saved = saved_eventually(&h, |v| {
+        v[0]["nodes"].as_array().is_some_and(|n| n.len() == 4)
+    })
+    .await;
+    let nodes = saved[0]["nodes"].as_array().unwrap();
+    assert_eq!(nodes[2]["type"], "agent");
+    assert_eq!(nodes[2]["maestro"], true, "{saved}");
+    assert_ne!(nodes[3]["maestro"], true, "shell não é maestro");
+    h.stop().await.unwrap();
+}
+
 /// Criar pelo formulário: o id vem do nome, salvar como componente grava o
 /// `components.json`; aplicar renomeia e mantém o lugar.
 #[tokio::test]
@@ -3786,6 +3825,10 @@ async fn criar_e_aplicar_pelo_formulario() {
     .await;
     let node = &saved[0]["nodes"][2];
     assert_eq!(node["model"], "opus");
+    assert_ne!(
+        node["maestro"], true,
+        "o interruptor desligado no formulário vale"
+    );
     assert_eq!(node["prompt"], "revisa o core");
     assert_eq!(node["x"], 10.0);
     let components =
