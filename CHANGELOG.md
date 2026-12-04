@@ -9,6 +9,10 @@ citados entre parênteses.
 
 ## [Unreleased]
 
+### Alterado
+
+- O modo chat ou canvas vale para o app inteiro: trocar numa bancada troca em todas, e abrir outra bancada mantém o modo em que você está (decisão 74).
+
 ## [2.0.0-alpha.5] - 2026-12-04
 
 ### Adicionado

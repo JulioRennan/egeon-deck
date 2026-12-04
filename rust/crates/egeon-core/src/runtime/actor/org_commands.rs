@@ -156,11 +156,15 @@ impl Actor {
                     let (_, effects) = org_routes::workbench_color(&mut self.org.state, req);
                     self.apply_org(effects);
                 }
+                // O modo é do app, não da bancada (decisão 74): vale para todas.
                 if let Some(view) = s.view {
-                    self.org.state.workbenches[index].view = Some(match view {
+                    let view = match view {
                         ViewMode::Canvas => ConfigView::Canvas,
                         ViewMode::Chat => ConfigView::Chat,
-                    });
+                    };
+                    for bench in &mut self.org.state.workbenches {
+                        bench.view = Some(view);
+                    }
                 }
                 if let Some(typed) = s.name {
                     self.rename(index, &typed);
@@ -500,6 +504,18 @@ impl Actor {
                     }
                     if let Some(name) = name_of(&id, &self.org) {
                         self.dispatch_workbench_opened(&name);
+                    }
+                    // A bancada que entra na frente abre no modo de quem estava
+                    // (decisão 74): a nova e a que ficou de outra época também.
+                    let current = previous
+                        .as_deref()
+                        .and_then(|p| self.org.state.workbenches.iter().find(|w| w.id == p))
+                        .and_then(|w| w.view);
+                    if let Some(view) = current
+                        && let Some(bench) =
+                            self.org.state.workbenches.iter_mut().find(|w| w.id == id)
+                    {
+                        bench.view = Some(view);
                     }
                     self.org.state.active_id = Some(id);
                     persist = true;
