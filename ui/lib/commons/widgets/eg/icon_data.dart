@@ -212,6 +212,12 @@ abstract final class EgIcons {
       'M12.5 7.25l-4.6 4.6a2.75 2.75 0 0 1-3.9-3.9l4.95-4.95a1.75 1.75 0 0 1 2.5 2.5l-4.9 4.9a.75.75 0 0 1-1.05-1.05l4.4-4.4',
     ),
   ]);
+  static const mic = EgIconData('mic', [
+    EgPath(
+      'M8 1.75a2.25 2.25 0 0 1 2.25 2.25v3.5a2.25 2.25 0 0 1-4.5 0V4A2.25 2.25 0 0 1 8 1.75z',
+    ),
+    EgPath('M3.75 7.25a4.25 4.25 0 0 0 8.5 0M8 11.5v2.75M5.75 14.25h4.5'),
+  ]);
   static const maximize = EgIconData('maximize', [
     EgPath('M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5l-4.5 4.5M2.5 13.5L7 9'),
   ]);
@@ -372,6 +378,7 @@ abstract final class EgIcons {
     edit,
     file,
     paperclip,
+    mic,
     maximize,
     expand,
     gauge,

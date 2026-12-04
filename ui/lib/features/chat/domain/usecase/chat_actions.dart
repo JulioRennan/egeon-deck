@@ -59,6 +59,15 @@ class ChatActions {
     private: private,
   );
 
+  Future<void> holdVoice(String workbenchId, String to) =>
+      _repository.holdVoice(workbenchId, to);
+
+  Future<void> releaseVoice(
+    String workbenchId,
+    String to, {
+    bool private = false,
+  }) => _repository.releaseVoice(workbenchId, to, private: private);
+
   Future<String> newQueue(String workbenchId, {String? agent}) =>
       _repository.newQueue(workbenchId, agent: agent);
 }

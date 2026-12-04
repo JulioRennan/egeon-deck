@@ -29,6 +29,7 @@ use tokio::sync::{mpsc, watch};
 
 use crate::commons::paths::{Flavor, Paths};
 use crate::features::agent::store as agent_store;
+use crate::features::chat::image_cache::ImageCache;
 use crate::features::node::launch::install_shell_hook;
 use crate::features::workbench::index as bench_index;
 use crate::features::workbench::model::WorkbenchConfig;
@@ -288,6 +289,12 @@ async fn load_org(config: &Config, drivers: &Drivers) -> org::Org {
         loaded.org.existing = org::probe_paths(loaded.org.watched_paths());
         loaded.org.denied = org::probe_access(loaded.org.bench_paths(), &loaded.org.home);
         loaded.org.web_profiles = actor::load_web_profiles(&paths.config(actor::WEB_PROFILES));
+        let swept = ImageCache::new(paths.chat_images_dir()).sweep(std::time::SystemTime::now());
+        if swept > 0 {
+            loaded
+                .notes
+                .push(format!("chat: {swept} imagem(ns) sem uso saíram do cache"));
+        }
         // O gancho do shell é escrito a cada arranque, como no Swift: um app
         // novo traz o gancho novo.
         loaded

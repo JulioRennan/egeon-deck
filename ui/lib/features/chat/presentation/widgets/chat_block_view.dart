@@ -2,7 +2,6 @@ import 'package:flutter/widgets.dart';
 
 import '../../../../commons/widgets/eg/diff_view.dart';
 import '../../../../commons/widgets/eg/eg_icon.dart';
-import '../../../../commons/widgets/eg/info_pill.dart';
 import '../../../../commons/widgets/eg/pressable.dart';
 import '../../../../commons/widgets/eg/spinner.dart';
 import '../../../../commons/widgets/eg/status.dart';
@@ -15,6 +14,7 @@ import 'chat_palette.dart';
 import 'diff_rows.dart';
 import 'md_text.dart';
 import 'message_frame.dart';
+import 'message_images.dart';
 
 /// O que uma linha da thread pede à tela que a hospeda.
 class ChatRowActions {
@@ -267,9 +267,10 @@ class ChatBlockView extends StatelessWidget {
                             quote: b.quote!,
                             onTap: () => actions.onQuote(b.quote!.targetKey),
                           ),
-                        if (b.imagesLabel case final label?)
-                          _ImagesChip(
-                            label,
+                        if (b.imageCount > 0)
+                          MessageImages(
+                            paths: b.imagePaths,
+                            count: b.imageCount,
                             below: mention.isNotEmpty || b.text.isNotEmpty,
                           ),
                         if (mention.isNotEmpty || b.text.isNotEmpty)
@@ -357,8 +358,13 @@ class ChatBlockView extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (b.imagesLabel case final label?)
-                    _ImagesChip(label, below: b.text.isNotEmpty),
+                  // Entre agentes, só a pastilha: a linha toda é um clique.
+                  if (b.imageCount > 0)
+                    MessageImages(
+                      paths: const [],
+                      count: b.imageCount,
+                      below: b.text.isNotEmpty,
+                    ),
                   if (b.text.isNotEmpty)
                     Text(
                       b.text,
@@ -426,25 +432,6 @@ class ChatBlockView extends StatelessWidget {
       ),
     );
   }
-}
-
-/// As imagens anexadas a uma mensagem, numa pastilha: o chat não as mostra.
-class _ImagesChip extends StatelessWidget {
-  const _ImagesChip(this.label, {required this.below});
-
-  final String label;
-
-  /// Há texto embaixo dela.
-  final bool below;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.only(bottom: below ? EgeonSpace.s2 : 0),
-    child: Align(
-      alignment: Alignment.centerLeft,
-      child: InfoPill(label, icon: EgIcons.paperclip),
-    ),
-  );
 }
 
 /// A mensagem que uma resposta cita, como no mensageiro: um tom abaixo do

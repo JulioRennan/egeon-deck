@@ -40,6 +40,11 @@ class WatchChat {
         unawaited(heal());
         return;
       }
+      if (update.voice case final voice?) {
+        // Vai uma vez só: a thread guardada segue sem ele.
+        out.add(thread.hearing(voice));
+        return;
+      }
       final resets = update.ops.any((op) => op is ResetOp);
       if (!resets) {
         // Evento velho (já veio no instantâneo): descarta.

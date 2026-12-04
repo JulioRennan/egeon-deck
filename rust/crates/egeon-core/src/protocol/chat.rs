@@ -87,3 +87,51 @@ pub struct PermissionAnswer {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub answers: Option<BTreeMap<String, Vec<String>>>,
 }
+
+/// O botão de voz do composer: `to` é o participante que ouve. `private`
+/// (no soltar) é o envio pelo chat privado dele, como no `chat_send`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VoiceTarget {
+    pub workbench: WorkbenchId,
+    pub to: NodeId,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub private: bool,
+}
+
+/// O andamento do botão de voz (`voice_hold`/`voice_release`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum VoiceState {
+    /// Ligando o voice mode do CLI (`/voice hold`); `message` avisa que ele
+    /// fica ligado nesse CLI fora do app também.
+    Enabling,
+    /// Segurando; o CLI ainda conta os Espaços.
+    Warming,
+    Recording,
+    /// Soltou; esperando o texto no prompt.
+    Transcribing,
+    /// Transcrito e enviado com Enter: vem com `text`.
+    Sent,
+    /// Vem com `message`, pronta para mostrar.
+    Error,
+    /// Acabou sem gravar nem enviar; `message` às vezes diz por quê.
+    Idle,
+}
+
+/// Um passo do botão de voz, sem o nó.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VoiceEvent {
+    pub state: VoiceState,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub message: Option<String>,
+}
+
+/// O corpo do `voice` no tópico `chat/<wb id>`: `{node, state, text?, message?}`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VoiceNotice {
+    pub node: NodeId,
+    #[serde(flatten)]
+    pub event: VoiceEvent,
+}

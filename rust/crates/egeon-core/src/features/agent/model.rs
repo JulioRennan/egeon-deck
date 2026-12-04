@@ -217,6 +217,11 @@ pub struct AgentProfile {
     /// `~/.claude*` acha `.claude`, `.claude-trabalho`. Não é glob de verdade.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub config_glob: Option<String>,
+    /// Como este CLI grava a voz, para o botão de áudio do chat. Hoje só
+    /// `hold-space`: o Claude Code grava enquanto o Espaço se repete e
+    /// transcreve no prompt ao soltar (`/voice hold`). `None`: CLI sem voz.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub voice: Option<String>,
 }
 
 /// Milissegundos como o `Int` do Swift os guarda — um negativo editado à mão
@@ -480,13 +485,9 @@ impl AgentProfile {
         }
     }
 
-    /// O que "padrão" significa para este CLI nesta configuração: o `model` do
-    /// `settings.json` da pasta de config em uso. `None` quando não há arquivo ou
-    /// ele não fixa modelo — aí só o transcript, depois do primeiro turno, sabe.
-    ///
-    /// A pasta é a do nó (`config`), senão a do ambiente do perfil, senão a
-    /// padrão do CLI.
-    pub fn default_model_name(&self, config: Option<&str>, home: &Path) -> Option<String> {
+    /// O `settings.json` da pasta de config em uso: a do nó (`config`), senão a
+    /// do ambiente do perfil, senão a padrão do CLI.
+    pub fn settings_file(&self, config: Option<&str>, home: &Path) -> Option<PathBuf> {
         let directory: String = config
             .map(str::to_owned)
             .or_else(|| {
@@ -498,7 +499,17 @@ impl AgentProfile {
         if directory.is_empty() {
             return None;
         }
-        let path = expand_tilde(&directory, home).join("settings.json");
+        Some(expand_tilde(&directory, home).join("settings.json"))
+    }
+
+    /// O que "padrão" significa para este CLI nesta configuração: o `model` do
+    /// `settings.json` da pasta de config em uso. `None` quando não há arquivo ou
+    /// ele não fixa modelo — aí só o transcript, depois do primeiro turno, sabe.
+    ///
+    /// A pasta é a do nó (`config`), senão a do ambiente do perfil, senão a
+    /// padrão do CLI.
+    pub fn default_model_name(&self, config: Option<&str>, home: &Path) -> Option<String> {
+        let path = self.settings_file(config, home)?;
         let value: serde_json::Value = serde_json::from_slice(&std::fs::read(path).ok()?).ok()?;
         let model = value.get("model")?.as_str()?;
         (!model.is_empty()).then(|| model.to_owned())

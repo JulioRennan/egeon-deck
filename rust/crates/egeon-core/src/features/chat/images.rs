@@ -9,6 +9,7 @@
 use std::sync::LazyLock;
 
 use regex::{Captures, Regex};
+use serde::{Deserialize, Serialize};
 
 const EXTENSIONS: &str = "png|jpe?g|gif|webp|heic|heif|tiff?|bmp";
 
@@ -26,6 +27,77 @@ static PATH: LazyLock<Option<Regex>> = LazyLock::new(|| {
     .ok()
 });
 
+/// Uma imagem da mensagem com arquivo para a UI abrir. No fio é
+/// `{"path": …, "kind": "image"}`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Attachment {
+    pub path: String,
+    pub kind: AttachmentKind,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum AttachmentKind {
+    Image,
+}
+
+/// Os anexos de um prompt: os arquivos que o transcript deu ao cache
+/// (`cached`) ou, sem eles — o eco ainda pendente —, os caminhos colados.
+pub fn attachments(text: &str, cached: &[String]) -> Vec<Attachment> {
+    let paths = if cached.is_empty() {
+        pasted(text)
+    } else {
+        cached.to_vec()
+    };
+    paths
+        .into_iter()
+        .map(|path| Attachment {
+            path,
+            kind: AttachmentKind::Image,
+        })
+        .collect()
+}
+
+/// Os caminhos colados no último parágrafo, sem as aspas e os escapes. O `~/`
+/// fica de fora: a UI abre o arquivo pelo caminho como ele vem.
+fn pasted(text: &str) -> Vec<String> {
+    let rest = TOKEN
+        .as_ref()
+        .map_or_else(|| text.into(), |re| re.replace_all(text, ""));
+    let (_, last) = last_paragraph(&rest);
+    let (Some(re), Some(_)) = (PATH.as_ref(), only_paths(last)) else {
+        return Vec::new();
+    };
+    re.find_iter(last)
+        .map(|found| unquoted(found.as_str()))
+        .filter(|path| !path.starts_with('~'))
+        .collect()
+}
+
+fn unquoted(raw: &str) -> String {
+    if let Some(inner) = raw.strip_prefix('\'').and_then(|r| r.strip_suffix('\'')) {
+        return inner.replace(r"'\''", "'");
+    }
+    if let Some(inner) = raw.strip_prefix('"').and_then(|r| r.strip_suffix('"')) {
+        return inner.to_owned();
+    }
+    // No caminho do Windows a barra invertida é separador, não escape.
+    if !raw.starts_with(['/', '~']) {
+        return raw.to_owned();
+    }
+    let mut out = String::with_capacity(raw.len());
+    let mut chars = raw.chars();
+    while let Some(c) = chars.next() {
+        out.extend(if c == '\\' { chars.next() } else { Some(c) });
+    }
+    out
+}
+
+fn last_paragraph(text: &str) -> (&str, &str) {
+    let trimmed = text.trim_end();
+    trimmed.rsplit_once("\n\n").unwrap_or(("", trimmed))
+}
+
 /// O texto sem as imagens e quantas eram. O `[Image #N]` sai de onde estiver;
 /// o caminho, só do último parágrafo e só se ele for feito de caminhos de
 /// imagem — no meio do texto, o caminho é assunto, não anexo.
@@ -36,8 +108,7 @@ pub fn split(text: &str) -> (String, usize) {
         count += re.find_iter(&rest).count();
         rest = re.replace_all(&rest, "").into_owned();
     }
-    let trimmed = rest.trim_end();
-    let (head, last) = trimmed.rsplit_once("\n\n").unwrap_or(("", trimmed));
+    let (head, last) = last_paragraph(&rest);
     if let Some(paths) = only_paths(last) {
         count += paths;
         rest = head.to_owned();
@@ -88,7 +159,37 @@ fn tidy(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{quoted, split};
+    use super::{attachments, quoted, split};
+
+    fn paths(text: &str) -> Vec<String> {
+        attachments(text, &[]).into_iter().map(|a| a.path).collect()
+    }
+
+    #[test]
+    fn caminhos_colados_saem_sem_aspas_nem_escape() {
+        let sent = "olha\n\n'/tmp/João'\\''s às 15.png' \"/tmp/b c.PNG\" /tmp/d\\ e.jpg";
+        assert_eq!(
+            paths(sent),
+            ["/tmp/João's às 15.png", "/tmp/b c.PNG", "/tmp/d e.jpg"]
+        );
+        assert_eq!(paths(r"veja\n\n"), Vec::<String>::new());
+        assert_eq!(paths("x\n\nC:\\fotos\\a.png"), ["C:\\fotos\\a.png"]);
+        assert!(paths("o ícone está em /app/icon.png, troca").is_empty());
+        assert!(paths("[Image #1]olha").is_empty());
+        assert!(paths("x\n\n~/Desktop/a.png").is_empty());
+    }
+
+    #[test]
+    fn com_cache_o_caminho_do_texto_nao_vale() {
+        let cached = ["/h/cache/chat-images/ab.png".to_owned()];
+        let got = attachments("x\n\n/tmp/a.png", &cached);
+        assert_eq!(got.len(), 1);
+        assert_eq!(got[0].path, cached[0]);
+        assert_eq!(
+            serde_json::to_value(&got[0]).unwrap(),
+            serde_json::json!({"path": cached[0], "kind": "image"})
+        );
+    }
 
     #[test]
     fn captura_entre_aspas_com_espaco_e_acento() {

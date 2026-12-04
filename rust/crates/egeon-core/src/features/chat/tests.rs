@@ -16,6 +16,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use serde_json::{Value, json};
 
 use super::blocks::{self, BlockKind, BuildInput, ChatBlock, ChatGroupLevel, ChatLive, LiveStatus};
+use super::image_cache::{ImageCache, ImageError, MAX_IMAGE_BYTES};
 use super::layout;
 use super::model::{ChatPart, ChatRecord, ChatStep, ChatTurn};
 use super::store::{ChatHistory, read as read_history};
@@ -46,6 +47,8 @@ fn ctx() -> Context<'static> {
     Context {
         now: at(1_000.0),
         prices: &PRICES,
+        images: None,
+        known: None,
     }
 }
 
@@ -57,6 +60,7 @@ fn agent(id: &str, activity: Activity) -> ChatParticipant {
         role: None,
         activity,
         screen: Some(format!("w1.{id}")),
+        voice: false,
     }
 }
 
@@ -857,6 +861,7 @@ fn thread_intercala_por_tempo() {
         role: None,
         activity: Activity::Ready,
         screen: None,
+        voice: false,
     };
     // Shell não tem transcript: mesmo que a fechadura devolva algo, fica fora.
     let thread = build(&[front.clone(), back.clone(), shell], |p| {
@@ -1183,6 +1188,7 @@ fn participante_leva_o_tom_e_a_atencao_do_estado() {
             role: None,
             activity: activity.clone(),
             screen: None,
+            voice: false,
         };
         let info = p.info();
         assert_eq!(info.tone.as_deref(), tone, "{activity:?}");
@@ -2949,7 +2955,11 @@ fn fixtures_do_contrato_do_dart() {
     let mut envelope = ChatView::new("w1");
     let bar = envelope
         .set_participants(vec![
-            agent("front", Activity::Working).info(),
+            ChatParticipant {
+                voice: true,
+                ..agent("front", Activity::Working)
+            }
+            .info(),
             agent("back", Activity::Waiting).info(),
         ])
         .expect("barra");
@@ -3336,7 +3346,21 @@ fn eco_com_imagem_casa_com_o_image_n_do_transcript() {
         at: sent,
         quote: None,
     };
-    assert_eq!(bubble(echoed), (text.to_owned(), 1), "a pendente também");
+    assert_eq!(
+        bubble(echoed.clone()),
+        (text.to_owned(), 1),
+        "a pendente também"
+    );
+    // A prévia da pendente é o próprio arquivo colado.
+    let wire = serde_json::to_value(&plain(&[echoed])[0]).unwrap();
+    assert_eq!(
+        wire["attachments"],
+        serde_json::json!([{
+            "path": "/var/folders/x1/T/TemporaryItems/NSIRD_screencaptureui_Ab12/\
+                     Captura de Tela 2026-12-04 às 15.04.53.png",
+            "kind": "image",
+        }])
+    );
 }
 
 /// Duas imagens: dois caminhos colados contra dois tokens.
@@ -3386,6 +3410,170 @@ fn prompt_so_com_imagem_e_turno() {
     assert_eq!(turns.len(), 2);
     assert_eq!(turns[0].prompt, "[Image #1]");
     assert_eq!(turns[1].prompt, "[Image #2]olha isso");
+}
+
+fn image_line(uuid: &str, data: &[&str]) -> String {
+    let mut content = vec![serde_json::json!({"type": "text", "text": "olha"})];
+    content.extend(data.iter().map(|data| {
+        serde_json::json!({"type": "image",
+            "source": {"type": "base64", "media_type": "image/png", "data": data}})
+    }));
+    serde_json::json!({"type": "user", "uuid": uuid,
+        "timestamp": "2026-12-04T15:05:00.000Z", "message": {"content": content}})
+    .to_string()
+}
+
+fn files_in(dir: &std::path::Path) -> usize {
+    std::fs::read_dir(dir).map_or(0, |d| d.count())
+}
+
+/// A confirmada: o bloco base64 do transcript vira arquivo no cache, a mesma
+/// imagem (no mesmo turno ou em outro) é um arquivo só, e a bolha e o
+/// `chat.jsonl` levam o caminho dele.
+#[test]
+fn imagem_do_transcript_vira_um_arquivo_no_cache() {
+    let dir = tempfile::tempdir().unwrap();
+    let folder = dir.path().join("chat-images");
+    let cache = ImageCache::new(folder.clone());
+    let ctx = Context {
+        images: Some(&cache),
+        ..ctx()
+    };
+    let url = dir.path().join("t.jsonl");
+    // "AQID" e "BAUG": os bytes 1,2,3 e 4,5,6.
+    let lines = [
+        image_line("u1", &["AQID", "AQID"]),
+        image_line("u2", &["AQID", "BAUG"]),
+    ];
+    std::fs::write(&url, lines.join("\n")).unwrap();
+    let (turns, _) =
+        transcript::turns_since(&url, None, Some("u1"), 1 << 20, &ctx).expect("turnos");
+    assert_eq!(files_in(&folder), 2);
+    assert_eq!(turns[0].attachments.len(), 2);
+    assert_eq!(turns[0].attachments[0], turns[0].attachments[1]);
+    assert_eq!(turns[1].attachments[0], turns[0].attachments[0]);
+    assert!(turns[1].attachments[1].ends_with(".png"));
+    assert_eq!(std::fs::read(&turns[1].attachments[1]).unwrap(), [4, 5, 6]);
+
+    let live = transcript::live_turn(&url, None, 0, 1 << 20, &ctx).expect("ao vivo");
+    assert_eq!(live.turn.attachments, turns[1].attachments);
+    assert_eq!(files_in(&folder), 2, "reler não grava de novo");
+
+    let files = ["/ja/resolvido.png".to_owned()];
+    let again = Context {
+        known: Some(("u2", &files)),
+        ..ctx
+    };
+    let live = transcript::live_turn(&url, None, 0, 1 << 20, &again).expect("ao vivo");
+    assert_eq!(
+        live.turn.attachments, files,
+        "turno conhecido não decodifica"
+    );
+
+    let record = ChatRecord::new("front", turns[1].clone());
+    let back: ChatRecord = serde_json::from_str(&serde_json::to_string(&record).unwrap()).unwrap();
+    assert_eq!(back.turn.attachments, turns[1].attachments);
+
+    let front = agent("front", Activity::Waiting);
+    let thread = ChatMessage::thread(std::slice::from_ref(&front), Vec::new(), |_| {
+        vec![turns[1].clone()]
+    });
+    let wire = serde_json::to_value(&plain(&thread)[0]).unwrap();
+    assert_eq!(wire["images"], 2);
+    assert_eq!(
+        wire["attachments"],
+        serde_json::json!([
+            {"path": turns[1].attachments[0], "kind": "image"},
+            {"path": turns[1].attachments[1], "kind": "image"},
+        ])
+    );
+}
+
+/// Grande demais, formato estranho ou fonte que aponta para fora não viram
+/// arquivo; a contagem para a pastilha continua. A cauda que não tem o prompt
+/// cai no arquivo inteiro, e o offset da imagem é o dele.
+#[test]
+fn imagem_recusada_fica_sem_previa() {
+    let dir = tempfile::tempdir().unwrap();
+    let folder = dir.path().join("chat-images");
+    let cache = ImageCache::new(folder.clone());
+    let huge = "A".repeat(MAX_IMAGE_BYTES / 3 * 4 + 8);
+    assert!(matches!(
+        cache.store(
+            &serde_json::json!({"source":
+                {"type": "base64", "media_type": "image/png", "data": huge}}),
+            at(0.0)
+        ),
+        Err(ImageError::TooBig)
+    ));
+    for source in [
+        serde_json::json!({"type": "file", "path": "/etc/hosts"}),
+        serde_json::json!({"type": "base64", "media_type": "text/plain", "data": "AQID"}),
+        serde_json::json!({"type": "base64", "media_type": "image/png", "data": "!!"}),
+    ] {
+        assert!(
+            cache
+                .store(&serde_json::json!({ "source": source }), at(0.0))
+                .is_err()
+        );
+    }
+    assert_eq!(files_in(&folder), 0);
+
+    let ctx = Context {
+        images: Some(&cache),
+        ..ctx()
+    };
+    let url = dir.path().join("t.jsonl");
+    let reply = serde_json::json!({"type": "assistant", "uuid": "a1",
+        "timestamp": "2026-12-04T15:05:01.000Z",
+        "message": {"content": [{"type": "text", "text": "ã".repeat(400)}]}});
+    std::fs::write(&url, format!("{}\n{reply}\n", image_line("u1", &["AQID"]))).unwrap();
+    let (turn, _) = transcript::last_turn(&url, None, 201, &ctx).expect("turno");
+    assert_eq!(turn.attachments.len(), 1);
+}
+
+/// A data do arquivo é a do último uso: o parado há mais de 30 dias sai no
+/// arranque; o regravado ou o tocado fica.
+#[test]
+fn varredura_do_cache_conta_o_ultimo_uso() {
+    let dir = tempfile::tempdir().unwrap();
+    let folder = dir.path().join("chat-images");
+    let cache = ImageCache::new(folder.clone());
+    let day = 24.0 * 60.0 * 60.0;
+    let now = at(100.0 * day);
+    let block = |data: &str| {
+        serde_json::json!({"source":
+            {"type": "base64", "media_type": "image/png", "data": data}})
+    };
+    let aged = |data: &str, days: f64| {
+        let path = cache.store(&block(data), now).unwrap();
+        std::fs::File::options()
+            .write(true)
+            .open(&path)
+            .and_then(|f| f.set_modified(at((100.0 - days) * day)))
+            .unwrap();
+        path
+    };
+    let old = aged("AQID", 31.0);
+    let recent = aged("BAUG", 29.0);
+    let stored = aged("BwgJ", 90.0);
+    let touched = aged("CgsM", 90.0);
+    cache.store(&block("BwgJ"), now).unwrap();
+    cache.touch(&touched, now);
+    // Fora da pasta nada é tocado nem apagado.
+    let outside = dir.path().join("fora.png");
+    std::fs::write(&outside, [1]).unwrap();
+    let before = std::fs::metadata(&outside).unwrap().modified().unwrap();
+    cache.touch(&outside, now);
+    assert_eq!(
+        std::fs::metadata(&outside).unwrap().modified().unwrap(),
+        before
+    );
+
+    assert_eq!(cache.sweep(now), 1);
+    assert!(!old.exists());
+    assert!(recent.exists() && stored.exists() && touched.exists() && outside.exists());
+    assert_eq!(ImageCache::new(dir.path().join("nada")).sweep(now), 0);
 }
 
 /// Citar o seu prompt com imagem leva o texto sem o caminho (citado com ele,

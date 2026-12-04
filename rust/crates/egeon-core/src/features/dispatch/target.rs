@@ -318,6 +318,9 @@ pub struct Target {
     /// O `[[ED:ask]]` já visto na tela (o do arranque, o que você respondeu):
     /// só outro abre pergunta.
     question_signature: Option<String>,
+    /// O botão de voz do chat está com este terminal: a fila espera, senão o
+    /// texto injetado se mistura com a transcrição no prompt.
+    voice: bool,
     settles: Vec<PendingSettle>,
 
     activity: Activity,
@@ -390,6 +393,7 @@ impl Target {
             awaiting_latched: false,
             question: None,
             question_signature: None,
+            voice: false,
             settles: Vec::new(),
             activity: Activity::Starting,
             attention,
@@ -415,9 +419,39 @@ impl Target {
         self.question.is_some()
     }
 
+    /// O botão de voz está com este terminal, e a fila espera.
+    pub fn voice_held(&self) -> bool {
+        self.voice
+    }
+
+    /// O botão de voz pegou ou largou este terminal.
+    pub fn set_voice(&mut self, busy: bool) {
+        if self.voice != busy {
+            crate::log!(
+                "dispatch[{}]: {}",
+                self.address,
+                if busy {
+                    "voz no prompt, fila espera"
+                } else {
+                    "voz acabou, fila liberada"
+                }
+            );
+        }
+        self.voice = busy;
+    }
+
+    /// A pergunta aberta é um diálogo do CLI (permissão, menu, AskUserQuestion):
+    /// ali a tecla escolhe opção em vez de escrever no prompt.
+    pub fn dialog_open(&self) -> bool {
+        matches!(self.question, Some(Question::Dialog | Question::Choices))
+    }
+
     /// A próxima da fila que pode sair: com pergunta aberta, só o que você
     /// mandou; o resto espera na ordem.
     fn next_deliverable(&self) -> Option<usize> {
+        if self.voice {
+            return None;
+        }
         if self.question.is_some() {
             self.queue.iter().position(|q| q.from_user)
         } else {

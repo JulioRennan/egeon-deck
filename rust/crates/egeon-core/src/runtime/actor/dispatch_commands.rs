@@ -392,6 +392,7 @@ impl Actor {
     /// recriava o alvo do zero.
     pub(super) fn dispatch_rename(&mut self, old: &str, new: &str) {
         self.dispatch.coordination.rekey(old, new);
+        self.voice_rename(old, new);
         for node in self.nodes.values_mut() {
             if node.address.as_deref() == Some(old) {
                 node.address = Some(new.to_owned());

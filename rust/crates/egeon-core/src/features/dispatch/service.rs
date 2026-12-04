@@ -393,6 +393,14 @@ impl Dispatcher {
         true
     }
 
+    /// O botão de voz pegou (`true`) ou largou o terminal: com ele, a fila
+    /// espera.
+    pub fn voice_busy(&mut self, address: &str, busy: bool) {
+        if let Some(target) = self.targets.get_mut(address) {
+            target.set_voice(busy);
+        }
+    }
+
     /// O CLI abriu o diálogo de permissão ou do AskUserQuestion: a fila deste
     /// terminal espera a resposta.
     pub fn dialog_opened(&mut self, address: &str, choices: bool) {

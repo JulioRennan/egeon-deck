@@ -154,6 +154,8 @@ fn migrated(home: &Path, map: Profiles) -> Profiles {
     fill!(map, updated, defaults, changed, ultracode, [effort_env]);
     // `clear` é comando de barra DAQUELE CLI: mesma trava de comando.
     fill!(map, updated, defaults, changed, clear, []);
+    // A voz também é DAQUELE CLI: a tecla e o `/voice` são do Claude.
+    fill!(map, updated, defaults, changed, voice, []);
 
     // `attention` não depende de qual binário roda: som, limiar de silêncio e
     // marcador valem para qualquer CLI. Por isso aqui não vale a trava de

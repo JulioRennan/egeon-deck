@@ -231,6 +231,12 @@ impl Paths {
         self.workbenches_dir().join(name)
     }
 
+    /// O cache das imagens do chat, pelo conteúdo. Fora das bancadas: a mesma
+    /// imagem serve a qualquer uma e à conversa arquivada.
+    pub fn chat_images_dir(&self) -> PathBuf {
+        self.config("cache").join("chat-images")
+    }
+
     /// O mesmo para workspace: hoje só a imagem dele mora aqui.
     pub fn workspaces_dir(&self) -> PathBuf {
         self.config("workspaces")
@@ -277,6 +283,14 @@ mod tests {
         assert_eq!(
             log(Flavor::Dev),
             PathBuf::from("/Users/eu/.egeon-next-dev/egeon.log")
+        );
+    }
+
+    #[test]
+    fn imagens_do_chat_no_cache_da_pasta_de_dados() {
+        assert_eq!(
+            Paths::new(PathBuf::from("/h")).chat_images_dir(),
+            PathBuf::from("/h/cache/chat-images")
         );
     }
 

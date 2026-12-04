@@ -28,6 +28,8 @@ pub struct ChatParticipant {
     /// O terminal que a UI assina em `screen/<id>`: o chat mostra o shell em
     /// foco no lugar da thread.
     pub screen: Option<String>,
+    /// O CLI grava a voz (`features::voice`): o composer mostra o botão.
+    pub voice: bool,
 }
 
 /// O participante como a linha o mostra. Sem `activity`: ela muda a cada turno de
@@ -72,6 +74,9 @@ pub struct ParticipantInfo {
     /// do agente) trabalhando; ausente, o cinza de sempre.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub status_tone: Option<String>,
+    /// Só vem, `true`, de quem tem voz: o composer esconde o botão dos outros.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub voice: bool,
 }
 
 /// O `"\(p.activity)"` do Swift: o nome do caso em minúsculas, sem os valores
@@ -170,6 +175,7 @@ impl ChatParticipant {
             screen: self.screen.clone(),
             status: status_text(&self.activity, self.role.as_deref()),
             status_tone: status_tone(&self.activity).map(str::to_owned),
+            voice: self.voice,
         }
     }
 
@@ -219,6 +225,7 @@ impl ChatParticipant {
                     address,
                     is_agent,
                     role,
+                    voice: false,
                 }
             })
             .collect()
@@ -284,6 +291,8 @@ pub enum ChatMessage {
         at: SystemTime,
         quote: Option<ChatQuote>,
         from: Option<String>,
+        /// [`ChatTurn::attachments`].
+        attachments: Vec<String>,
     },
     Reply {
         from: ChatParticipant,
@@ -309,6 +318,7 @@ impl ChatMessage {
             at,
             quote: None,
             from: None,
+            attachments: Vec::new(),
         }
     }
 
@@ -445,6 +455,7 @@ impl ChatMessage {
                     at: turn.prompt_at,
                     quote: None,
                     from,
+                    attachments: turn.attachments.clone(),
                 });
                 if turn.has_reply() {
                     messages.push(ChatMessage::reply(agent, turn));

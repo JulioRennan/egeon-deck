@@ -382,6 +382,7 @@ pub(super) mod support {
     pub struct Rig {
         pub actor: Actor,
         pub rx: mpsc::Receiver<Msg>,
+        pub pty: Arc<FakePty>,
         pub procs: Arc<FakeProcs>,
         pub opener: Arc<FakeOpener>,
         pub data: PathBuf,
@@ -444,6 +445,7 @@ pub(super) mod support {
             Rig {
                 actor: Actor::new(config, drivers, tx),
                 rx,
+                pty,
                 procs,
                 opener,
                 data,

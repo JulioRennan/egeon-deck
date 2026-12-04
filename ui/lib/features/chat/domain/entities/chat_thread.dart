@@ -2,6 +2,7 @@ import 'chat_block.dart';
 import 'chat_participant.dart';
 import 'chat_queue.dart';
 import 'chat_update.dart';
+import 'chat_voice.dart';
 import 'permission_request.dart';
 
 /// A thread inteira num instante: as linhas e a revisão do core a que valem,
@@ -13,6 +14,7 @@ class ChatThread {
     this.participants = const [],
     this.queues = const [],
     this.permissions = const [],
+    this.voice,
   });
 
   final int rev;
@@ -22,6 +24,19 @@ class ChatThread {
 
   /// Os pedidos em aberto, na ordem em que o core os empilha.
   final List<PermissionRequest> permissions;
+
+  /// O evento de voz que esta entrega trouxe; a próxima já não o tem.
+  final VoiceEvent? voice;
+
+  /// Esta thread com um evento de voz, as linhas intocadas.
+  ChatThread hearing(VoiceEvent event) => ChatThread(
+    rev: rev,
+    blocks: blocks,
+    participants: participants,
+    queues: queues,
+    permissions: permissions,
+    voice: event,
+  );
 
   /// Esta thread depois de [update]: as linhas pelo diff, a lista de
   /// participantes, as filas e os pedidos de permissão quando o evento os traz.

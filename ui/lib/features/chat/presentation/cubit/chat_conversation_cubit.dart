@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../domain/entities/chat_block.dart';
 import '../../domain/entities/chat_participant.dart';
 import '../../domain/entities/chat_thread.dart';
+import '../../domain/entities/chat_voice.dart';
 import '../../domain/entities/permission_request.dart';
 import '../../domain/errors/chat_error.dart';
 import '../../domain/usecase/chat_actions.dart';
@@ -30,8 +31,17 @@ class ChatConversationCubit extends Cubit<ChatConversationState> {
   StreamSubscription<ChatThread>? _subscription;
   var _thread = const ChatThread();
   final _changes = StreamController<ChatThread>.broadcast();
+  final _voice = StreamController<VoiceEvent>.broadcast();
+
+  /// Os eventos de voz, na hora em que chegam: não mudam a conversa, e quem
+  /// nasce depois não recebe um passo que já passou.
+  Stream<VoiceEvent> get voiceEvents => _voice.stream;
 
   void _onThread(ChatThread thread) {
+    if (thread.voice case final event?) {
+      _voice.add(event);
+      return;
+    }
     _thread = thread;
     emit(
       ChatShown(
@@ -103,6 +113,7 @@ class ChatConversationCubit extends Cubit<ChatConversationState> {
   Future<void> close() async {
     await _subscription?.cancel();
     await _changes.close();
+    await _voice.close();
     return super.close();
   }
 }

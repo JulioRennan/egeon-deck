@@ -33,6 +33,7 @@ mod trace_commands;
 mod trust_commands;
 mod ui_requests;
 mod update_commands;
+mod voice_commands;
 mod worktree_copy;
 
 /// Onde a resposta de uma rota HTTP vai: quem bloqueia a leva para fora do
@@ -211,6 +212,7 @@ pub struct Actor {
     exists: exists::ExistsState,
     activity_watch: activity_watch::ActivityWatch,
     naming: crate::features::workbench::naming::Naming,
+    voice: voice_commands::VoiceDesk,
     /// O app está na frente (decisão 33); sem a UI dizer, não está.
     pub(super) app_active: bool,
     /// O terminal com o foco, como `bancada/nó`.
@@ -254,6 +256,7 @@ impl Actor {
             exists: exists::ExistsState::default(),
             activity_watch: activity_watch::ActivityWatch::default(),
             naming: crate::features::workbench::naming::Naming::default(),
+            voice: voice_commands::VoiceDesk::default(),
             app_active: false,
             focused: None,
             window: None,
@@ -462,6 +465,7 @@ impl Actor {
             Msg::UiReply { client, reply } => self.send_reply(client, &reply),
             Msg::UiClose { client } => {
                 self.clients.remove(&client);
+                self.voice_client_gone(client, SystemTime::now());
             }
             Msg::Pty {
                 node,
@@ -695,6 +699,9 @@ impl Actor {
             | CommandKind::ReaperEnabled(_)) => self.app_command(re, kind),
             CommandKind::CopyTargets => self.copy_targets(re),
             CommandKind::OpenUrl(open) => self.open_url(re, open),
+            kind @ (CommandKind::VoiceHold(_) | CommandKind::VoiceRelease(_)) => {
+                self.voice_command(client, re, kind)
+            }
             other => self.org_command(re, other),
         };
         self.send_reply(client, &reply);

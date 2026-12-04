@@ -234,6 +234,12 @@
     },
     {
       "at": "1970-01-01T00:17:10.000Z",
+      "attachments": [
+        {
+          "kind": "image",
+          "path": "/tmp/Captura de Tela às 15.04.53.png"
+        }
+      ],
       "depth": 0,
       "first": true,
       "from": null,

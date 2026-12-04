@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../../../../commons/utils/wire.dart';
 import 'chat_markdown.dart';
 
@@ -80,6 +82,23 @@ class ChatStep {
         : [for (final l in map['diff']! as List<Object?>) l! as String],
     output: map['output'] as String?,
     isError: map['isError'] as bool? ?? false,
+  );
+}
+
+/// Um anexo de um prompt, com o arquivo no disco desta máquina.
+class ChatAttachment {
+  const ChatAttachment({required this.path, required this.kind});
+
+  final String path;
+
+  /// `image`; o que a tela não conhece ela ignora.
+  final String kind;
+
+  static const image = 'image';
+
+  factory ChatAttachment.fromMap(Map<String, Object?> map) => ChatAttachment(
+    path: map['path'] as String? ?? '',
+    kind: map['kind'] as String? ?? '',
   );
 }
 
@@ -234,6 +253,7 @@ sealed class ChatBlock {
           mention: map['mention'] as bool? ?? false,
           open: map['open'] as bool? ?? false,
           images: map['images'] as int? ?? 0,
+          attachments: mapList(map['attachments'], ChatAttachment.fromMap),
         );
       case 'header':
         return HeaderBlock(
@@ -377,6 +397,7 @@ class PromptBlock extends ChatBlock {
     this.fromText,
     this.quote,
     this.images = 0,
+    this.attachments = const [],
   });
 
   /// A mensagem de um agente para outro, aberta: o texto inteiro embaixo da
@@ -401,12 +422,25 @@ class PromptBlock extends ChatBlock {
   /// mensagem é só imagem.
   final int images;
 
-  /// "imagem" ou "3 imagens"; `null` sem anexo.
-  String? get imagesLabel => switch (images) {
+  /// Os anexos de que o core sabe o caminho.
+  final List<ChatAttachment> attachments;
+
+  List<String> get imagePaths => [
+    for (final a in attachments)
+      if (a.kind == ChatAttachment.image && a.path.isNotEmpty) a.path,
+  ];
+
+  /// Todas as imagens, com ou sem caminho.
+  int get imageCount => math.max(images, imagePaths.length);
+
+  /// "imagem" ou "3 imagens"; `null` sem nenhuma.
+  static String? labelOfImages(int count) => switch (count) {
     0 => null,
     1 => 'imagem',
-    _ => '$images imagens',
+    _ => '$count imagens',
   };
+
+  String? get imagesLabel => labelOfImages(imageCount);
 
   /// O que a mensagem diz onde só cabe texto: sem ele, as imagens.
   String get summary => text.isEmpty ? imagesLabel ?? '' : text;

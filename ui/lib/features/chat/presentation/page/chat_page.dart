@@ -14,6 +14,7 @@ import '../cubit/chat_composer_cubit.dart';
 import '../cubit/chat_conversation_cubit.dart';
 import '../cubit/chat_queue_cubit.dart';
 import '../cubit/chat_send_mode_cubit.dart';
+import '../cubit/chat_voice_cubit.dart';
 import '../../../node/queue/domain/entities/queue_panel.dart';
 import '../widgets/chat_header.dart';
 import '../widgets/chat_queue_panel.dart';
@@ -24,6 +25,7 @@ import '../widgets/chat_composer.dart';
 import '../widgets/chat_drop_overlay.dart';
 import '../widgets/chat_thread_view.dart';
 import '../widgets/chat_wallpaper.dart';
+import '../widgets/voice_button.dart';
 import '../widgets/chat_rooms.dart';
 import '../widgets/permission_trays.dart';
 import '../widgets/size_reporter.dart';
@@ -84,6 +86,12 @@ class ChatPage extends StatelessWidget {
       BlocProvider(create: (_) => inject<ChatConversationCubit>(workbenchId)),
       BlocProvider(
         create: (context) => inject<ChatComposerCubit>(_feed(context)),
+      ),
+      BlocProvider(
+        create: (context) => inject<ChatVoiceCubit>((
+          workbenchId: workbenchId,
+          events: context.read<ChatConversationCubit>().voiceEvents,
+        )),
       ),
       BlocProvider(create: (context) => inject<ChatQueueCubit>(_feed(context))),
       BlocProvider(create: (_) => inject<ChatSendModeCubit>()),
@@ -253,6 +261,11 @@ class _ChatState extends State<_Chat> {
     final queue = context.watch<ChatQueueCubit>().state;
     final modeCubit = context.read<ChatSendModeCubit>();
     final mode = context.watch<ChatSendModeCubit>().state;
+    final voiceCubit = context.read<ChatVoiceCubit>();
+    final voice = composerVoice(
+      composer.state,
+      context.watch<ChatVoiceCubit>().state,
+    );
     final editing = switch (mode) {
       SendEditing(:final item) => item,
       _ => null,
@@ -371,6 +384,12 @@ class _ChatState extends State<_Chat> {
                             drafts: modeCubit.drafts,
                             attachments: attached,
                             onRemoveAttachment: attachments.remove,
+                            voice: voice,
+                            // Da conversa de um agente sai privado, como o
+                            // texto.
+                            onVoiceHold: (agent) =>
+                                voiceCubit.hold(agent, private: room != null),
+                            onVoiceRelease: voiceCubit.release,
                             traits:
                                 target?.isAgent == true &&
                                     composer.state is! ComposerToAll

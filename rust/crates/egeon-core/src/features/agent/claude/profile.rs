@@ -49,6 +49,7 @@ pub fn claude_code() -> AgentProfile {
         attention: Some(AttentionConfig::default()),
         config_env: Some("CLAUDE_CONFIG_DIR".to_owned()),
         config_glob: Some("~/.claude*".to_owned()),
+        voice: Some(crate::features::voice::HOLD_SPACE.to_owned()),
         ..AgentProfile::default()
     }
 }

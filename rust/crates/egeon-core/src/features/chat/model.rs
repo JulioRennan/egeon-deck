@@ -220,6 +220,9 @@ pub struct ChatTurn {
     /// Conversa privada com o agente, mandada pelo chat privado dele, fora da
     /// Geral. Turno gravado antes disso é da Geral (decisões 63 e 68).
     pub private: bool,
+    /// Os arquivos das imagens do prompt no cache do core, na ordem do
+    /// transcript. Vazio sem imagem, e em turno gravado antes do cache.
+    pub attachments: Vec<String>,
 }
 
 /// Um envio seu pelo chat a um agente: o texto e o canal. É por ele que o turno
@@ -260,6 +263,7 @@ impl ChatTurn {
             parts: Vec::new(),
             usage: UsageByPrice::new(),
             private: false,
+            attachments: Vec::new(),
         }
     }
 
@@ -312,6 +316,8 @@ struct TurnOut<'a> {
     usage: &'a UsageByPrice,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     private: bool,
+    #[serde(skip_serializing_if = "<[String]>::is_empty")]
+    attachments: &'a [String],
 }
 
 impl Serialize for ChatTurn {
@@ -327,6 +333,7 @@ impl Serialize for ChatTurn {
             parts: &self.parts,
             usage: &self.usage,
             private: self.private,
+            attachments: &self.attachments,
         }
         .serialize(s)
     }
@@ -353,6 +360,8 @@ struct TurnIn {
     usage: UsageByPrice,
     #[serde(default)]
     private: bool,
+    #[serde(default)]
+    attachments: Vec<String>,
 }
 
 impl<'de> Deserialize<'de> for ChatTurn {
@@ -378,6 +387,7 @@ impl<'de> Deserialize<'de> for ChatTurn {
                 .collect(),
             usage: raw.usage,
             private: raw.private,
+            attachments: raw.attachments,
         })
     }
 }

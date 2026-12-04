@@ -17,7 +17,10 @@ use serde_json::{Map, Value};
 
 use super::ProtocolError;
 use super::app::{AppEffect, AppState, OpenUrl, ReaperEnabled, UpdateAnswer, UpdateAuto};
-use super::chat::{ChatComplete, ChatNewQueue, ChatRef, ChatSend, ChatStep, PermissionAnswer};
+use super::chat::{
+    ChatComplete, ChatNewQueue, ChatRef, ChatSend, ChatStep, PermissionAnswer, VoiceNotice,
+    VoiceTarget,
+};
 use super::node::{
     ClipboardReply, Drop, EffortMove, LinkHover, NodeDetail, NodeEffect, NodeTarget, PointerAt,
     ProcessesKill, ProcessesReap, QueueAdd, QueueAttach, QueueDetach, QueueItemRef, QueueItemText,
@@ -296,6 +299,13 @@ pub enum CommandKind {
     CopyTargets,
     /// O link da resposta do chat, no navegador do sistema.
     OpenUrl(OpenUrl),
+    /// O botão de voz do chat apertado: o terminal passa a receber o Espaço
+    /// em repetição, como o Espaço segurado. O andamento sai no tópico
+    /// `chat/<wb id>` como `{"voice":{node,state,text?,message?}}`.
+    VoiceHold(VoiceTarget),
+    /// O botão solto: o CLI transcreve e o core manda o Enter quando o texto
+    /// aparece no prompt.
+    VoiceRelease(VoiceTarget),
 }
 
 impl CommandKind {
@@ -419,6 +429,11 @@ pub struct Event {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum EventBody {
+    /// `{"voice":{…}}` no tópico do chat. Primeiro da lista: com `untagged`,
+    /// um corpo de campos opcionais mais acima o leria como seu.
+    Voice {
+        voice: VoiceNotice,
+    },
     Screen(Frame),
     Terminals {
         terminals: Vec<TerminalInfo>,

@@ -11,7 +11,7 @@ use std::time::SystemTime;
 
 use serde::{Deserialize, Serialize};
 
-use super::images;
+use super::images::{self, Attachment};
 use super::markdown::{self, Block as MdBlock};
 use super::model::{ChatPart, ChatStep};
 use super::syntax::{Language, Token, tokens};
@@ -155,6 +155,10 @@ pub enum BlockKind {
         /// chip.
         #[serde(default, skip_serializing_if = "is_zero_count")]
         images: usize,
+        /// As imagens com arquivo para a prévia, na ordem. Pode ter menos que
+        /// `images`: a grande demais, ou de turno antigo, não tem arquivo.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        attachments: Vec<Attachment>,
     },
     /// Cabeçalho da resposta: nome, endereço, hora (`None` é "agora"), a citação e
     /// o custo do turno (ADR-085).
@@ -467,8 +471,10 @@ pub fn build(input: &BuildInput) -> Vec<ChatBlock> {
                 at,
                 quote,
                 from,
+                attachments: cached,
                 ..
             } => {
+                let attachments = images::attachments(text, cached);
                 let (text, images) = images::split(text);
                 out.push(ChatBlock::new(
                     key.clone(),
@@ -482,7 +488,8 @@ pub fn build(input: &BuildInput) -> Vec<ChatBlock> {
                         pending: false,
                         mention,
                         open: from.is_some() && input.expanded.contains(&key),
-                        images,
+                        images: images.max(attachments.len()),
+                        attachments,
                     },
                     0,
                 ));
@@ -493,6 +500,7 @@ pub fn build(input: &BuildInput) -> Vec<ChatBlock> {
                 at,
                 quote,
             } => {
+                let attachments = images::attachments(text, &[]);
                 let (text, images) = images::split(text);
                 out.push(ChatBlock::new(
                     key.clone(),
@@ -507,6 +515,7 @@ pub fn build(input: &BuildInput) -> Vec<ChatBlock> {
                         mention,
                         open: false,
                         images,
+                        attachments,
                     },
                     0,
                 ));

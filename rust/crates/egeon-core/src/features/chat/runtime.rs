@@ -29,6 +29,7 @@ use std::time::{Duration, SystemTime};
 
 use serde_json::{Value, json};
 
+use super::image_cache::ImageCache;
 use super::model::{ChatRecord, ChatSendMark, ChatTurn};
 use super::parsers::{mention, slash};
 use super::routes::{ChatEffect, ChatRoutes};
@@ -116,6 +117,10 @@ pub trait ChatHost {
     /// As filas da bancada, para a seção FILAS da coluna. Sem filas por padrão.
     fn queues(&self, _workbench: &str) -> Vec<ChatQueue> {
         Vec::new()
+    }
+    /// O agente grava voz pelo botão do chat. Ninguém, por padrão.
+    fn voice(&self, _address: &str) -> bool {
+        false
     }
 }
 
@@ -218,10 +223,14 @@ struct LiveRead {
     not_before: Option<SystemTime>,
     from: u64,
     cached: Option<Stamp>,
+    /// O turno já lido e os arquivos das imagens dele: enquanto for o mesmo,
+    /// o base64 não é decodificado de novo a cada mudança do transcript.
+    known: Option<(String, Vec<String>)>,
 }
 
 #[derive(Debug)]
 pub struct RefreshJob {
+    images: ImageCache,
     workbench: String,
     history: PathBuf,
     history_stamp: Option<Stamp>,
@@ -253,12 +262,18 @@ impl RefreshJob {
             if now.is_some() && now == self.history_stamp {
                 None
             } else {
-                Some((now, store::read(&self.history)))
+                let records = store::read(&self.history);
+                for file in records.iter().flat_map(|r| &r.turn.attachments) {
+                    self.images.touch(std::path::Path::new(file), self.now);
+                }
+                Some((now, records))
             }
         };
         let ctx = Context {
             now: self.now,
             prices: &self.prices,
+            images: Some(&self.images),
+            known: None,
         };
         let lives = self
             .lives
@@ -280,7 +295,13 @@ impl RefreshJob {
                     read.not_before,
                     read.from,
                     LIVE_TAIL_BYTES,
-                    &ctx,
+                    &Context {
+                        known: read
+                            .known
+                            .as_ref()
+                            .map(|(turn, files)| (turn.as_str(), files.as_slice())),
+                        ..ctx
+                    },
                 );
                 LiveDone {
                     node: read.node,
@@ -302,6 +323,7 @@ impl RefreshJob {
 /// chega a MB, por isso é job.
 #[derive(Debug)]
 pub struct RecordJob {
+    images: ImageCache,
     workbench: String,
     workbenches_dir: PathBuf,
     clock_offset: Offset,
@@ -322,6 +344,8 @@ impl RecordJob {
         let ctx = Context {
             now: self.now,
             prices: &self.prices,
+            images: Some(&self.images),
+            known: None,
         };
         let mut history = ChatHistory::new(self.workbenches_dir, self.clock_offset);
         let since = history
@@ -567,6 +591,7 @@ pub struct ChatRuntime {
     histories: BTreeMap<String, HistoryCache>,
     lives: BTreeMap<(String, String), LiveEntry>,
     refreshed: BTreeMap<String, SystemTime>,
+    images: ImageCache,
     flying: BTreeSet<String>,
     dirty: BTreeSet<String>,
     /// Turnos a reler por `(bancada, nó)`: quando, e a tentativa seguinte.
@@ -574,9 +599,15 @@ pub struct ChatRuntime {
 }
 
 impl ChatRuntime {
-    /// `workbenches_dir` é `<home>/workbenches`; `clock_offset`, o fuso do nome dos
+    /// `workbenches_dir` é `<home>/workbenches`; `images_dir`, o cache das
+    /// imagens ([`Paths::chat_images_dir`](crate::commons::paths::Paths)); `clock_offset`, o fuso do nome dos
     /// arquivos arquivados; `usage`, o registro de consumo já aberto.
-    pub fn new(workbenches_dir: PathBuf, clock_offset: Offset, usage: UsageStore) -> ChatRuntime {
+    pub fn new(
+        workbenches_dir: PathBuf,
+        images_dir: PathBuf,
+        clock_offset: Offset,
+        usage: UsageStore,
+    ) -> ChatRuntime {
         ChatRuntime {
             routes: ChatRoutes::new(ChatHistory::new(workbenches_dir.clone(), clock_offset)),
             usage_routes: UsageRoutes {
@@ -588,6 +619,7 @@ impl ChatRuntime {
             usage: Some(usage),
             usage_flying: false,
             usage_at: None,
+            images: ImageCache::new(images_dir),
             workbenches_dir,
             clock_offset,
             histories: BTreeMap::new(),
@@ -638,10 +670,13 @@ impl ChatRuntime {
             .collect();
         for bench in &benches {
             self.routes.register(&bench.id, &bench.name, &bench.mode);
-            let participants =
+            let mut participants =
                 ChatParticipant::from_nodes(&bench.nodes, &bench.id, &bench.name, |address| {
                     host.activity(address)
                 });
+            for participant in &mut participants {
+                participant.voice = host.voice(&participant.address);
+            }
             let before = self.routes.participants(&bench.id).to_vec();
             if before != participants {
                 self.dirty.insert(bench.id.clone());
@@ -917,6 +952,7 @@ impl ChatRuntime {
         out.jobs.push((
             0,
             ChatJob::Record(RecordJob {
+                images: self.images.clone(),
                 workbench: workbench.to_owned(),
                 workbenches_dir: self.workbenches_dir.clone(),
                 clock_offset: self.clock_offset,
@@ -1262,6 +1298,9 @@ impl ChatRuntime {
                     .and_then(|c| c.live.as_ref())
                     .map_or(0, |l| l.prompt_offset),
                 cached: cached.and_then(|c| c.stamp),
+                known: cached
+                    .and_then(|c| c.live.as_ref())
+                    .map(|l| (l.turn.id.clone(), l.turn.attachments.clone())),
             });
         }
         let history_stamp = self.histories.get(workbench).and_then(|h| h.stamp);
@@ -1271,6 +1310,7 @@ impl ChatRuntime {
         out.jobs.push((
             0,
             ChatJob::Refresh(RefreshJob {
+                images: self.images.clone(),
                 workbench: workbench.to_owned(),
                 history: self
                     .workbenches_dir
