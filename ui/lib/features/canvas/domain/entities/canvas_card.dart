@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import '../../../../core/domain/entities/workbench_node.dart';
+import '../../../node/agent/domain/entities/acp_status.dart';
 import '../../../node/card/domain/entities/card_activity.dart';
 
 /// Um nó posicionado no canvas. O frame é o que o core grava; o resto é o que
@@ -21,6 +22,7 @@ class CanvasCard {
     this.activity = CardActivity.none,
     this.port = false,
     this.linkable = const [],
+    this.acp,
   });
 
   /// Duas linhas no cabeçalho: nome em cima, pasta embaixo.
@@ -67,6 +69,12 @@ class CanvasCard {
   /// Os nós em que dá para soltar a ligação, como o core decide.
   final List<String> linkable;
 
+  /// Presente no nó sem terminal (`transport: "acp"`): o corpo do card é a
+  /// conversa dele, não uma tela de terminal.
+  final AcpStatus? acp;
+
+  bool get isAcp => acp != null;
+
   /// O nó como o core o manda em `workbench/<id>/nodes`.
   factory CanvasCard.fromNode(Map<String, Object?> map) {
     final f = map['frame'] as Map<String, Object?>?;
@@ -95,6 +103,9 @@ class CanvasCard {
         for (final id in (map['linkable'] as List<Object?>? ?? const []))
           id! as String,
       ],
+      acp: map['transport'] == 'acp'
+          ? AcpStatus.fromMap(map['acp'] as Map<String, Object?>?)
+          : null,
     );
   }
 
@@ -121,5 +132,6 @@ class CanvasCard {
         activity: activity,
         port: port ?? this.port,
         linkable: linkable ?? this.linkable,
+        acp: acp,
       );
 }

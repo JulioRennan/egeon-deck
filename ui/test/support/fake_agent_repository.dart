@@ -85,4 +85,23 @@ class FakeAgentRepository implements AgentRepository {
   @override
   Future<void> retry(String nodeId, {required bool now}) async =>
       retries.add(now);
+
+  /// Os turnos cancelados e os logins pedidos (id do método) do nó sem terminal.
+  var cancelled = 0;
+
+  /// Faz cancelar e entrar falharem, como o core recusando ou caindo.
+  Object? commandFailure;
+  final logins = <String>[];
+
+  @override
+  Future<void> cancelTurn(String nodeId) async {
+    if (commandFailure != null) throw commandFailure!;
+    cancelled++;
+  }
+
+  @override
+  Future<void> login(String nodeId, String method) async {
+    if (commandFailure != null) throw commandFailure!;
+    logins.add(method);
+  }
 }

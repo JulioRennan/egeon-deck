@@ -12,10 +12,10 @@ import '../../../../theme/egeon_colors.dart';
 /// O verbo de uma ferramenta, para "revisor quer editar lib/a.dart": o que o
 /// pedido diz em português. Ferramenta que não se conhece fica "usar X".
 String toolVerb(String tool) => switch (tool) {
-  'Edit' || 'MultiEdit' || 'NotebookEdit' => 'editar',
-  'Write' => 'escrever',
+  'Edit' || 'MultiEdit' || 'NotebookEdit' || 'edit_file' => 'editar',
+  'Write' || 'write_file' => 'escrever',
   'Read' => 'ler',
-  'Bash' || 'BashOutput' => 'rodar',
+  'Bash' || 'BashOutput' || 'run_command' => 'rodar',
   'Glob' || 'Grep' || 'LS' => 'buscar em',
   'WebFetch' => 'abrir',
   'WebSearch' => 'pesquisar',

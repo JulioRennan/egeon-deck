@@ -14,4 +14,11 @@ abstract interface class AgentRepository {
   /// A tentativa agendada depois de uma falha da API: [now] tenta já; falso
   /// cancela (ADR-072).
   Future<void> retry(String nodeId, {required bool now});
+
+  /// Cancela o turno em andamento de um nó sem terminal (ACP).
+  Future<void> cancelTurn(String nodeId);
+
+  /// Entra pelo método [method] que o agente anunciou; o agente abre o
+  /// navegador.
+  Future<void> login(String nodeId, String method);
 }

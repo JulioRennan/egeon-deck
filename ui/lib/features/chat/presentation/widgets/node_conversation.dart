@@ -1,0 +1,187 @@
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../../../../commons/widgets/eg/button.dart';
+import '../../../../commons/widgets/file_drop_target.dart';
+import '../../../../core/adapters/injector.dart';
+import '../../domain/entities/chat_participant.dart';
+import '../../domain/entities/chat_room.dart';
+import '../cubit/chat_attachments_cubit.dart';
+import '../cubit/chat_composer_cubit.dart';
+import '../cubit/chat_conversation_cubit.dart';
+import 'chat_block_view.dart';
+import 'chat_composer.dart';
+import 'chat_thread_view.dart';
+import 'chat_drop_overlay.dart';
+import 'permission_trays.dart';
+import 'size_reporter.dart';
+
+/// A conversa de um nó sem terminal, no corpo do card: a thread privada dele,
+/// o composer e as bandejas de permissão e pergunta. É a mesma peça do chat
+/// da bancada, presa a um nó só.
+class NodeConversation extends StatelessWidget {
+  const NodeConversation({
+    required this.workbenchId,
+    required this.nodeId,
+    this.onStop,
+    super.key,
+  });
+
+  final String workbenchId;
+  final String nodeId;
+
+  /// O botão parar, quando o agente está com um turno em andamento.
+  final VoidCallback? onStop;
+
+  @override
+  Widget build(BuildContext context) => MultiBlocProvider(
+    providers: [
+      BlocProvider(create: (_) => inject<ChatConversationCubit>(workbenchId)),
+      BlocProvider(
+        create: (context) => inject<ChatComposerCubit>((
+          workbenchId: workbenchId,
+          threads: context.read<ChatConversationCubit>().threads,
+        ))..openRoom(nodeId),
+      ),
+      BlocProvider(create: (_) => inject<ChatAttachmentsCubit>()),
+    ],
+    child: _Conversation(nodeId: nodeId, onStop: onStop),
+  );
+}
+
+class _Conversation extends StatefulWidget {
+  const _Conversation({required this.nodeId, this.onStop});
+
+  final String nodeId;
+  final VoidCallback? onStop;
+
+  @override
+  State<_Conversation> createState() => _ConversationState();
+}
+
+class _ConversationState extends State<_Conversation> {
+  final _thread = GlobalKey<ChatThreadViewState>();
+  final _composer = FocusNode(debugLabel: 'node-composer');
+  final _composerHeight = ValueNotifier<double>(0);
+  StreamSubscription<void>? _sent;
+
+  @override
+  void initState() {
+    super.initState();
+    _sent = context.read<ChatComposerCubit>().sent.listen(
+      (_) => _thread.currentState?.jumpToEnd(),
+    );
+  }
+
+  @override
+  void dispose() {
+    unawaited(_sent?.cancel());
+    _composer.dispose();
+    _composerHeight.dispose();
+    super.dispose();
+  }
+
+  static const _running = {'working', 'retrying', 'background'};
+
+  @override
+  Widget build(BuildContext context) {
+    final cubit = context.read<ChatConversationCubit>();
+    final composer = context.watch<ChatComposerCubit>();
+    final attachments = context.read<ChatAttachmentsCubit>();
+    final attached = context.watch<ChatAttachmentsCubit>().state.paths;
+    return BlocBuilder<ChatConversationCubit, ChatConversationState>(
+      builder: (context, state) {
+        final me = state.participants
+            .where((p) => p.id == widget.nodeId)
+            .firstOrNull;
+        // Só os pedidos deste nó: a bancada pode ter outros pedindo.
+        final mine = ChatShown(
+          blocks: state.blocks,
+          participants: state.participants,
+          permissions: [
+            for (final p in state.permissions)
+              if (p.agent == widget.nodeId ||
+                  (me != null && p.address == me.address))
+                p,
+          ],
+        );
+        // Arquivo solto vira anexo; imagem arrastada fica fora da 1ª entrega
+        // do ACP (sem `onImage`, o agente não recebe imagem).
+        return FileDropTarget(
+          onFiles: attachments.add,
+          overlay: const ChatDropOverlay(),
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: ValueListenableBuilder<double>(
+                  valueListenable: _composerHeight,
+                  builder: (context, height, _) => ChatThreadView(
+                    key: _thread,
+                    blocks: roomBlocks(state.blocks, widget.nodeId),
+                    busy: busyAgents(state.participants, widget.nodeId),
+                    bottomInset: height,
+                    mentions: const {},
+                    onTop: cubit.loadMore,
+                    actions: ChatRowActions(
+                      onToggleStep: cubit.toggleStep,
+                      onCycleGroup: cubit.cycleGroup,
+                      onQuote: (key) =>
+                          _thread.currentState?.revealMessage(key),
+                      onLink: cubit.openLink,
+                      onReply: (block) {
+                        composer.quote(block);
+                        _composer.requestFocus();
+                      },
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: SizeReporter(
+                  onHeight: (h) => _composerHeight.value = h,
+                  child: ChatComposer(
+                    focusNode: _composer,
+                    onTyped: cubit.seen,
+                    participants: [?me],
+                    fixedTarget: true,
+                    target: me,
+                    quote: composer.state.quote,
+                    onClearQuote: composer.clearQuote,
+                    onComplete: composer.complete,
+                    onSend: (typed) {
+                      final text = attachments.take(typed);
+                      if (text.isNotEmpty) composer.send(text);
+                    },
+                    attachments: attached,
+                    onRemoveAttachment: attachments.remove,
+                    above: [
+                      ...permissionTrays(mine, cubit),
+                      if (widget.onStop != null && _isRunning(me))
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: Button(
+                            key: const ValueKey('acp-stop'),
+                            label: 'Parar',
+                            size: ButtonSize.sm,
+                            onPressed: widget.onStop,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  bool _isRunning(ChatParticipantInfo? me) =>
+      me != null && _running.contains(me.activity);
+}
