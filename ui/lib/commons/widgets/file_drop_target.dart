@@ -15,6 +15,8 @@ class FileDropTarget extends StatefulWidget {
     required this.onFiles,
     required this.child,
     this.onImage,
+    this.overlay,
+    this.enabled = true,
     super.key,
   });
 
@@ -24,6 +26,14 @@ class FileDropTarget extends StatefulWidget {
   /// isto, um arrasto assim é ignorado.
   final void Function(Uint8List png)? onImage;
   final Widget child;
+
+  /// O que cobre [child] enquanto o arquivo está por cima, no lugar da borda
+  /// (o "Solte para anexar" do chat). Não recebe clique.
+  final Widget? overlay;
+
+  /// Desligado, o arrasto passa direto: quem está por baixo (o terminal que o
+  /// chat mostra no lugar da conversa) o recebe sozinho, sem entregar duas vezes.
+  final bool enabled;
 
   @override
   State<FileDropTarget> createState() => _FileDropTargetState();
@@ -39,6 +49,7 @@ class _FileDropTargetState extends State<FileDropTarget> {
 
   @override
   Widget build(BuildContext context) => DropTarget(
+    enable: widget.enabled,
     onDragEntered: (_) => setState(() => _over = true),
     onDragExited: (_) => setState(() => _over = false),
     onDragDone: (detail) {
@@ -53,12 +64,22 @@ class _FileDropTargetState extends State<FileDropTarget> {
         unawaited(_dropImage());
       }
     },
-    child: DecoratedBox(
-      position: DecorationPosition.foreground,
-      decoration: BoxDecoration(
-        border: _over ? Border.all(color: context.eg.accent, width: 2) : null,
+    child: switch (widget.overlay) {
+      final overlay? => Stack(
+        fit: StackFit.passthrough,
+        children: [
+          widget.child,
+          if (_over && widget.enabled)
+            Positioned.fill(child: IgnorePointer(child: overlay)),
+        ],
       ),
-      child: widget.child,
-    ),
+      null => DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          border: _over ? Border.all(color: context.eg.accent, width: 2) : null,
+        ),
+        child: widget.child,
+      ),
+    },
   );
 }

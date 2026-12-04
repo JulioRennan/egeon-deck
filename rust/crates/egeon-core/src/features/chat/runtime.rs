@@ -29,7 +29,7 @@ use std::time::{Duration, SystemTime};
 
 use serde_json::{Value, json};
 
-use super::model::{ChatRecord, ChatTurn};
+use super::model::{ChatRecord, ChatSendMark, ChatTurn};
 use super::parsers::{mention, slash};
 use super::routes::{ChatEffect, ChatRoutes};
 use super::store::{self, ChatHistory};
@@ -55,6 +55,10 @@ pub const LIVE_EVERY: Duration = Duration::from_millis(300);
 pub const LIVE_LINGER: Duration = Duration::from_secs(20);
 /// De quanto em quanto tempo o consumo é relido.
 pub const USAGE_EVERY: Duration = Duration::from_secs(8);
+/// O `Stop` chega antes de o CLI gravar a última fala: enquanto o transcript não
+/// mostra o turno fechado, o turno é relido a cada intervalo, até o teto.
+pub const RECORD_RETRY_EVERY: Duration = Duration::from_millis(500);
+pub const RECORD_ATTEMPTS: u8 = 10;
 
 // ---------------------------------------------------------------------------
 // O que o runtime pergunta ao ator
@@ -142,6 +146,8 @@ pub struct Delivery {
     pub workbench: String,
     pub node: String,
     pub text: String,
+    /// Pelo chat privado do agente (decisão 63).
+    pub private: bool,
 }
 
 #[derive(Debug, Default)]
@@ -175,10 +181,12 @@ impl Out {
                     workbench,
                     target,
                     text,
+                    private,
                 } => self.deliveries.push(Delivery {
                     workbench,
                     node: target,
                     text,
+                    private,
                 }),
             }
         }
@@ -303,34 +311,54 @@ pub struct RecordJob {
     not_before: Option<SystemTime>,
     prices: PriceTable,
     now: SystemTime,
+    attempt: u8,
+    /// Os envios recentes pelo chat a este agente: o canal do turno.
+    sends: Vec<ChatSendMark>,
 }
 
 impl RecordJob {
-    fn run(self) -> bool {
+    /// Se gravou, e se o CLI já tinha fechado o turno.
+    fn run(self) -> (bool, bool) {
         let ctx = Context {
             now: self.now,
             prices: &self.prices,
         };
+        let mut history = ChatHistory::new(self.workbenches_dir, self.clock_offset);
+        let since = history
+            .load(&self.workbench, None)
+            .into_iter()
+            .rev()
+            .find(|r| r.node == self.node)
+            .map(|r| r.turn);
         // Só o Claude Code grava transcript hoje; outro CLI entra pelo leitor do
         // perfil dele, quando existir.
-        let Some(turn) = transcript::last_turn(
+        let Some((turns, ended)) = transcript::turns_since(
             &self.transcript,
             self.not_before,
+            since.as_ref().map(|t| t.id.as_str()),
             transcript::LAST_TURN_TAIL_BYTES,
             &ctx,
         ) else {
-            return false;
+            return (false, false);
         };
-        let record = ChatRecord {
-            node: self.node,
-            conversation: self.identity.conversation,
-            cli: self.identity.cli,
-            model: self.identity.model,
-            turn,
-        };
-        let mut history = ChatHistory::new(self.workbenches_dir, self.clock_offset);
-        history.append(&record, &self.workbench);
-        true
+        let mut wrote = false;
+        for mut turn in turns {
+            // O turno já gravado fica no canal em que nasceu: os envios
+            // recentes não dizem mais de onde ele veio.
+            turn.private = match &since {
+                Some(old) if old.id == turn.id => old.private,
+                _ => turn.private_by(&self.sends),
+            };
+            let record = ChatRecord {
+                node: self.node.clone(),
+                conversation: self.identity.conversation.clone(),
+                cli: self.identity.cli.clone(),
+                model: self.identity.model.clone(),
+                turn,
+            };
+            wrote |= history.append(&record, &self.workbench);
+        }
+        (wrote, ended)
     }
 }
 
@@ -375,7 +403,11 @@ pub enum ChatDone {
     Refresh(RefreshResult),
     Record {
         workbench: String,
+        node: String,
         wrote: bool,
+        /// O transcript já mostrava o turno fechado.
+        ended: bool,
+        attempt: u8,
     },
     Archive {
         workbench: String,
@@ -429,9 +461,15 @@ impl ChatJob {
             ChatJob::Refresh(job) => ChatDone::Refresh(job.run()),
             ChatJob::Record(job) => {
                 let workbench = job.workbench.clone();
+                let node = job.node.clone();
+                let attempt = job.attempt;
+                let (wrote, ended) = job.run();
                 ChatDone::Record {
-                    wrote: job.run(),
                     workbench,
+                    node,
+                    wrote,
+                    ended,
+                    attempt,
                 }
             }
             ChatJob::Archive(job) => {
@@ -531,6 +569,8 @@ pub struct ChatRuntime {
     refreshed: BTreeMap<String, SystemTime>,
     flying: BTreeSet<String>,
     dirty: BTreeSet<String>,
+    /// Turnos a reler por `(bancada, nó)`: quando, e a tentativa seguinte.
+    rerecords: BTreeMap<(String, String), (SystemTime, u8)>,
 }
 
 impl ChatRuntime {
@@ -555,6 +595,7 @@ impl ChatRuntime {
             refreshed: BTreeMap::new(),
             flying: BTreeSet::new(),
             dirty: BTreeSet::new(),
+            rerecords: BTreeMap::new(),
         }
     }
 
@@ -682,9 +723,14 @@ impl ChatRuntime {
     }
 
     /// `chat_send`: devolve as entregas; o ator as faz e chama [`ChatRuntime::sent`].
-    pub fn send(&mut self, workbench: &str, to: &[String], text: &str) -> Out {
+    /// O texto do envio com a citação de `key`, se houver (decisão 72).
+    pub fn quoted(&self, workbench: &str, key: Option<&str>, text: &str) -> String {
+        self.routes.quoted(workbench, key, text.trim())
+    }
+
+    pub fn send(&mut self, workbench: &str, to: &[String], text: &str, private: bool) -> Out {
         let mut out = Out::default();
-        let effects = self.routes.send(workbench, to, text);
+        let effects = self.routes.send(workbench, to, text, private);
         let mut rebuild = BTreeSet::new();
         out.effects(effects, &mut rebuild);
         out
@@ -697,10 +743,11 @@ impl ChatRuntime {
         workbench: &str,
         node: &str,
         text: &str,
+        private: bool,
         now: SystemTime,
     ) -> Out {
         let known: BTreeSet<String> = self.known_turns(workbench, node);
-        self.routes.sent(workbench, text, node, now, known);
+        self.routes.sent(workbench, text, node, now, known, private);
         self.dirty.insert(workbench.to_owned());
         let mut out = Out::default();
         self.settle(host, now, &mut out);
@@ -848,24 +895,45 @@ impl ChatRuntime {
         {
             return out;
         }
-        if let Some(source) = host.source(&bench.id, node) {
-            out.jobs.push((
-                0,
-                ChatJob::Record(RecordJob {
-                    workbench: bench.id.clone(),
-                    workbenches_dir: self.workbenches_dir.clone(),
-                    clock_offset: self.clock_offset,
-                    node: node.to_owned(),
-                    identity: host.identity(&bench.id, node),
-                    transcript: source.path,
-                    not_before: source.not_before,
-                    prices: host.prices(),
-                    now,
-                }),
-            ));
-        }
+        // Um `Stop` novo recomeça a contagem de quem ainda relia o turno anterior.
+        self.rerecords.remove(&(bench.id.clone(), node.to_owned()));
+        self.plan_record(host, &bench.id, node, now, 0, &mut out);
         self.plan_usage(host, now, true, &mut out);
         out
+    }
+
+    fn plan_record(
+        &self,
+        host: &dyn ChatHost,
+        workbench: &str,
+        node: &str,
+        now: SystemTime,
+        attempt: u8,
+        out: &mut Out,
+    ) {
+        let Some(source) = host.source(workbench, node) else {
+            return;
+        };
+        out.jobs.push((
+            0,
+            ChatJob::Record(RecordJob {
+                workbench: workbench.to_owned(),
+                workbenches_dir: self.workbenches_dir.clone(),
+                clock_offset: self.clock_offset,
+                node: node.to_owned(),
+                identity: host.identity(workbench, node),
+                transcript: source.path,
+                not_before: source.not_before,
+                prices: host.prices(),
+                now,
+                attempt,
+                sends: self
+                    .routes
+                    .view(workbench)
+                    .map(|v| v.sends_to(node))
+                    .unwrap_or_default(),
+            }),
+        ));
     }
 
     /// O relógio de 300 ms do runtime: remonta o que mudou (sem disco), e relê a
@@ -890,6 +958,16 @@ impl ChatRuntime {
             if working && due {
                 self.plan_refresh(host, &bench.id, now, &mut out);
             }
+        }
+        let due: Vec<((String, String), u8)> = self
+            .rerecords
+            .iter()
+            .filter(|(_, (at, _))| *at <= now)
+            .map(|(key, (_, attempt))| (key.clone(), *attempt))
+            .collect();
+        for ((workbench, node), attempt) in due {
+            self.rerecords.remove(&(workbench.clone(), node.clone()));
+            self.plan_record(host, &workbench, &node, now, attempt, &mut out);
         }
         self.settle(host, now, &mut out);
         self.plan_usage(host, now, false, &mut out);
@@ -998,7 +1076,19 @@ impl ChatRuntime {
         let mut out = Out::default();
         match done {
             ChatDone::Refresh(result) => self.refreshed_with(host, result, now, &mut out),
-            ChatDone::Record { workbench, wrote } => {
+            ChatDone::Record {
+                workbench,
+                node,
+                wrote,
+                ended,
+                attempt,
+            } => {
+                if !ended && attempt + 1 < RECORD_ATTEMPTS {
+                    self.rerecords.insert(
+                        (workbench.clone(), node),
+                        (now + RECORD_RETRY_EVERY, attempt + 1),
+                    );
+                }
                 if wrote {
                     // O histórico mudou em disco: relê.
                     self.histories.remove(&workbench);

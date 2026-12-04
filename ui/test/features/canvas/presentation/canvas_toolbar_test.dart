@@ -31,7 +31,7 @@ void main() {
       expect(find.byType(BackdropFilter), findsNWidgets(2));
       final hint = tester.getRect(find.byType(ToolHint));
       expect(hint.height, 32);
-      expect(hint.top, 16 + CanvasToolbar.height + 10);
+      expect(hint.top, 12 + CanvasToolbar.height + 10);
       // A grade e os nós não borram nada.
       expect(
         find.descendant(
@@ -49,7 +49,7 @@ void main() {
     await pumpCanvas(tester, InMemoryCanvasRepository());
     final box = tester.getRect(find.byType(CanvasToolbar));
     expect(box.height, CanvasToolbar.height);
-    expect(box.top, 16);
+    expect(box.top, 12, reason: 'alinhada ao trilho de bancadas (decisão 64)');
     expect(box.center.dx, closeTo(600, 1));
   });
 

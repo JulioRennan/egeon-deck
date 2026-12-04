@@ -28,6 +28,7 @@ import '../../../../commons/utils/app_shortcut.dart';
 import '../widgets/app_menu.dart';
 import '../widgets/app_overflow_menu.dart';
 import '../../../../commons/widgets/shell_layers.dart';
+import '../../../../theme/egeon_tokens.dart';
 import '../widgets/usage_corner.dart';
 import '../widgets/root_layout.dart';
 import '../widgets/shell_shortcuts.dart';
@@ -63,9 +64,16 @@ class HomeShellPage extends StatefulWidget {
     super.key,
   });
 
-  /// O conteúdo de cada modo. Quem é dono de cada um é a feature dele.
+  /// O conteúdo de cada modo. Quem é dono de cada um é a feature dele. O chat
+  /// recebe a coluna das bancadas, que a casca monta: ele a põe à esquerda,
+  /// com as conversas da bancada embaixo dela.
   final Widget Function(BuildContext context, Workbench? bench) canvas;
-  final Widget Function(BuildContext context, Workbench bench) chat;
+  final Widget Function(
+    BuildContext context,
+    Workbench bench,
+    Widget Function(Widget conversations) column,
+  )
+  chat;
   final FormsHandler onForm;
 
   /// O título do menu do app.
@@ -181,12 +189,42 @@ class _HomeShellPageState extends State<HomeShellPage> {
             final collapsed = view is ShellCollapsed;
             void ask(FormRequest request) =>
                 widget.onForm(overlayContext, request);
+            Widget sidebarPage({
+              VoidCallback? onCollapse,
+              Widget? conversations,
+            }) => SidebarPage(
+              commands: _commands(shell, ask),
+              onCollapse: onCollapse,
+              conversations: conversations,
+              // Sem barra de menus fora do macOS: o ☰ leva o menu do app.
+              onAppMenu: usesCommandKey
+                  ? null
+                  : (menuContext, anchor) =>
+                        showAppOverflowMenu(menuContext, anchor, menuActions),
+            );
+            // A coluna fixa do chat: a barra lateral do tipo chat, no fundo,
+            // sem vidro e sem recolher.
+            Widget chatColumn(Widget conversations) => RepaintBoundary(
+              key: _captures.keyFor('sidebar'),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  EgeonSpace.s3,
+                  EgeonSpace.s1,
+                  EgeonSpace.s3,
+                  EgeonSpace.s3,
+                ),
+                child: sidebarPage(conversations: conversations),
+              ),
+            );
             final layout = RootLayout(
               collapsed: collapsed,
               beside: mode == ViewMode.chat,
               rail: BlocBuilder<TabsCubit, TabsState>(
                 builder: (context, tabsState) => BenchRail(
                   tabs: tabsState.tabs,
+                  inset: mode == ViewMode.canvas
+                      ? RootLayout.canvasInset
+                      : BenchRail.left,
                   drawerOpen: !collapsed,
                   drawerHover: _drawerHover,
                   // Reflexo da aba Ativas: a ordem e quem entra são do core,
@@ -201,25 +239,22 @@ class _HomeShellPageState extends State<HomeShellPage> {
                 hover: _drawerHover,
                 onClose: () => shell.setCollapsed(true),
                 child: RepaintBoundary(
-                  key: _captures.keyFor('sidebar'),
-                  child: SidebarPage(
-                    commands: _commands(shell, ask),
+                  key: mode == ViewMode.chat
+                      ? null
+                      : _captures.keyFor('sidebar'),
+                  child: sidebarPage(
                     onCollapse: () => shell.setCollapsed(true),
-                    // Sem barra de menus fora do macOS: o ☰ leva o menu do app.
-                    onAppMenu: usesCommandKey
-                        ? null
-                        : (menuContext, anchor) => showAppOverflowMenu(
-                            menuContext,
-                            anchor,
-                            menuActions,
-                          ),
                   ),
                 ),
               ),
-              shell: (frameLeft) => WorkbenchShell(
-                leftInset: frameLeft,
+              shell: WorkbenchShell(
+                // O canvas vai de borda a borda sob a faixa (decisão 64); o
+                // chat pinta a própria moldura: a cor fica só em volta da
+                // conversa, e a coluna das bancadas fica de fora.
+                frameless: mode == ViewMode.canvas,
+                bare: mode == ViewMode.chat,
                 colorName: bench?.color,
-                lit: bench != null,
+                lit: bench != null && mode != ViewMode.chat,
                 topBar: BlocBuilder<NavigationCubit, NavigationState>(
                   builder: (context, history) => TopBar(
                     bench: bench,
@@ -231,19 +266,31 @@ class _HomeShellPageState extends State<HomeShellPage> {
                     onForward: navigation.forward,
                     onSelectView: shell.setView,
                     onPickBench: shell.toggleCollapsed,
+                    // No chat o consumo sobe para a faixa: em cima da conversa
+                    // ele cobria o cabeçalho dela.
+                    trailing: bench != null && mode == ViewMode.chat
+                        ? UsageCorner(
+                            workbenchId: bench.id,
+                            clock: view.snapshot.clock,
+                            flat: true,
+                          )
+                        : null,
                   ),
                 ),
-                // O consumo no canto, no canvas e no chat: a camada fixa do canto.
-                layers: bench == null
+                // O consumo no canto do canvas: a camada fixa do canto.
+                layers: bench == null || mode == ViewMode.chat
                     ? null
                     : ShellLayers(
+                        inset: mode == ViewMode.canvas
+                            ? ShellLayers.canvasMargin
+                            : ShellLayers.margin,
                         corner: UsageCorner(
                           workbenchId: bench.id,
                           clock: view.snapshot.clock,
                         ),
                       ),
                 content: bench != null && mode == ViewMode.chat
-                    ? widget.chat(context, bench)
+                    ? widget.chat(context, bench, chatColumn)
                     : widget.canvas(context, bench),
                 curtains: [
                   if (banner != null)

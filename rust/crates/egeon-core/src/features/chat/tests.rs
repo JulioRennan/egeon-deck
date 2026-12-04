@@ -124,10 +124,14 @@ fn cadeia_guarda_prosa_e_passos_em_ordem() {
     let turn = &turns[0];
     let mut ls = ChatStep::new("$", "Lista");
     ls.detail = Some("ls".into());
+    // O pensamento entra na cadeia como passo, com o texto para abrir.
+    let mut thought = ChatStep::new(ChatStep::THINKING, "Pensou");
+    thought.output = Some("hmm".into());
     assert_eq!(
         turn.parts,
         [
             ChatPart::Text("Vou olhar.".into()),
+            ChatPart::Step(thought),
             ChatPart::Step(ls),
             ChatPart::Step(ChatStep::new("→", "read a/b.swift")),
             ChatPart::Text("Achei.".into()),
@@ -137,7 +141,7 @@ fn cadeia_guarda_prosa_e_passos_em_ordem() {
     assert_eq!(turn.last_text().as_deref(), Some("Achei."));
     // As somas continuam valendo para citação, troca e histórico antigo.
     assert_eq!(turn.reply_text, "Vou olhar.\n\nAchei.");
-    assert_eq!(turn.steps.len(), 2);
+    assert_eq!(turn.steps.len(), 3);
     assert_eq!(last, Some(LastBlock::Text));
 }
 
@@ -226,6 +230,22 @@ fn marca_antiga_ainda_e_desembrulhada() {
     assert_eq!(envelope.1, "e a mensagem de ontem?");
 }
 
+/// A mensagem longa de outro agente chega embrulhada em `<pasted_content>`: o
+/// envelope ainda é lido, e o embrulho não aparece no prompt.
+#[test]
+fn mensagem_de_agente_colada_ainda_e_do_agente() {
+    let jsonl = r#"{"type":"user","uuid":"u1","timestamp":"2026-08-24T23:13:27.000Z","message":{"content":"<pasted_content id=\"e0f1\">\n[ED] mensagem de deck/rev\n\nReview rápido.\n</pasted_content>"}}"#;
+    let turns = transcript::parse(jsonl, &ctx());
+    assert_eq!(turns[0].from.as_deref(), Some("deck/rev"));
+    assert_eq!(turns[0].prompt, "Review rápido.");
+    let mine = r#"{"type":"user","uuid":"u2","timestamp":"2026-08-24T23:13:27.000Z","message":{"content":"<pasted_content id=\"a\">um</pasted_content> e <pasted_content id=\"b\">dois</pasted_content>"}}"#;
+    let turns = transcript::parse(mine, &ctx());
+    assert!(
+        turns[0].prompt.starts_with("<pasted_content"),
+        "dois embrulhos ficam"
+    );
+}
+
 #[test]
 fn passo_de_envio_leva_o_destino() {
     assert_eq!(
@@ -233,6 +253,15 @@ fn passo_de_envio_leva_o_destino() {
         Some("deck/back")
     );
     assert_eq!(send_target("egeon peers"), None);
+    assert_eq!(
+        send_target("egeon send \"bot afiliados/rev\" <<'MB'\noi\nMB").as_deref(),
+        Some("bot afiliados/rev"),
+        "bancada com espaço vem entre aspas"
+    );
+    assert_eq!(
+        send_target("egeon send 'bot afiliados/rev' <<'MB'").as_deref(),
+        Some("bot afiliados/rev")
+    );
 }
 
 #[test]
@@ -297,7 +326,7 @@ fn leitura_ao_vivo_parte_do_offset_do_prompt() {
     let next = transcript::live_turn(&url, None, first.prompt_offset, 64, &ctx())
         .expect("a partir do offset");
     assert_eq!(next.turn.id, "u2");
-    assert_eq!(next.turn.parts.len(), 1);
+    assert_eq!(next.turn.parts.len(), 2, "a fala e o pensamento");
     assert_eq!(next.last, Some(LastBlock::Thinking));
     assert_eq!(
         next.prompt_offset, first.prompt_offset,
@@ -350,11 +379,62 @@ fn ultimo_turno_leva_prompt_e_resposta() {
         ]
         .join("\n"),
     );
-    let turn =
+    let (turn, ended) =
         transcript::last_turn(&url, None, transcript::LAST_TURN_TAIL_BYTES, &ctx()).expect("turno");
     assert_eq!(turn.id, "u2");
     assert_eq!(turn.prompt, "dois");
     assert_eq!(turn.reply_text, "r2");
+    assert!(!ended, "o CLI ainda não fechou o turno");
+}
+
+/// O gancho `Stop` chega antes de a última fala estar no arquivo; o turno só
+/// está fechado quando o CLI grava o resumo dos ganchos (ou a duração).
+#[test]
+fn o_turno_so_fecha_com_a_linha_de_fim_do_cli() {
+    let dir = temp();
+    let url = dir.path().join("t.jsonl");
+    let end =
+        r#"{"type":"system","subtype":"stop_hook_summary","timestamp":"2026-08-25T17:01:06Z"}"#;
+    write(
+        &url,
+        &[
+            user_line("um", "u1", "2026-08-25T17:00:00Z"),
+            assistant_line("r1", "2026-08-25T17:00:05Z"),
+            end.to_owned(),
+            user_line("dois", "u2", "2026-08-25T17:01:00Z"),
+            assistant_line("r2", "2026-08-25T17:01:05Z"),
+        ]
+        .join("\n"),
+    );
+    let read = || transcript::last_turn(&url, None, 1 << 20, &ctx()).expect("turno");
+    assert!(!read().1, "o fim do turno anterior não fecha este");
+    let mut file = fs::OpenOptions::new()
+        .append(true)
+        .open(&url)
+        .expect("abre");
+    writeln!(file, "\n{end}").expect("grava");
+    let (turn, ended) = read();
+    assert_eq!(turn.id, "u2");
+    assert!(ended);
+}
+
+/// A cauda corta onde cair: no meio de um "ç", o turno ainda é lido.
+#[test]
+fn cauda_que_parte_um_caractere_ainda_le_o_turno() {
+    let dir = temp();
+    let url = dir.path().join("t.jsonl");
+    let lines = [
+        user_line("ação", "u1", "2026-08-25T17:00:00Z"),
+        user_line("dois", "u2", "2026-08-25T17:01:00Z"),
+        assistant_line("r2", "2026-08-25T17:01:05Z"),
+    ]
+    .join("\n");
+    write(&url, &lines);
+    let after = &lines[lines.find('ç').expect("tem ç")..];
+    // Um byte a mais que o resto: o corte cai no segundo byte do "ç".
+    let tail = after.len() as u64 - 1;
+    let (turn, _) = transcript::last_turn(&url, None, tail, &ctx()).expect("turno");
+    assert_eq!(turn.id, "u2");
 }
 
 /// A cauda cortou a linha do prompt atual: o parse da cauda devolve o turno
@@ -376,11 +456,11 @@ fn cauda_que_perde_o_prompt_volta_ao_arquivo_inteiro() {
     );
     let started = parse_iso("2026-08-25T17:00:50Z");
     assert_eq!(
-        transcript::last_turn(&url, started, 200, &ctx()).map(|t| t.id),
+        transcript::last_turn(&url, started, 200, &ctx()).map(|(t, _)| t.id),
         Some("u2".to_owned())
     );
     assert_eq!(
-        transcript::last_turn(&url, None, 200, &ctx()).map(|t| t.id),
+        transcript::last_turn(&url, None, 200, &ctx()).map(|(t, _)| t.id),
         Some("u2".to_owned())
     );
 }
@@ -858,6 +938,7 @@ fn pending(text: &str, target: &str, sent: SystemTime, known: &[&str]) -> Pendin
         target: target.to_owned(),
         sent_at: sent,
         known_turn_ids: known.iter().map(|s| (*s).to_owned()).collect(),
+        private: false,
     }
 }
 
@@ -1196,8 +1277,11 @@ fn build_blocks(
         expanded,
         groups,
         prices: &PRICES,
+        private: &NO_PRIVATE,
     })
 }
+
+static NO_PRIVATE: LazyLock<BTreeSet<String>> = LazyLock::new(BTreeSet::new);
 
 fn plain(messages: &[ChatMessage]) -> Vec<ChatBlock> {
     build_blocks(
@@ -1224,76 +1308,116 @@ fn uma_linha_por_bloco_com_id_estavel() {
     assert_eq!(
         ids(&rows),
         [
-            "p|u1", "h|u1", "b|u1|0", "b|u1|1", "b|u1|2", "b|u1|3", "b|u1|4", "b|u1|5"
+            "p|u1", "h|u1", "b|u1|0", "b|u1|1", "b|u1|2", "g|u1|3", "b|u1|5"
         ]
     );
     let keys: Vec<&str> = rows.iter().map(|b| b.message_key.as_str()).collect();
     assert_eq!(
         keys,
-        [
-            "p|u1", "r|u1", "r|u1", "r|u1", "r|u1", "r|u1", "r|u1", "r|u1"
-        ]
+        ["p|u1", "r|u1", "r|u1", "r|u1", "r|u1", "r|u1", "r|u1"]
+    );
+    // Depois de trabalhar, o agente volta a falar num balão novo (decisão 70):
+    // a capa do comando e a prosa seguinte são a segunda mensagem do turno.
+    assert_eq!(
+        rows.iter().map(|b| b.bubble).collect::<Vec<_>>(),
+        [0, 0, 0, 0, 0, 1, 1]
     );
     assert_eq!(
         rows.iter().map(|b| b.first).collect::<Vec<_>>(),
-        [true, true, false, false, false, false, false, false]
+        [true, true, false, false, false, true, false]
     );
     assert_eq!(
         rows.iter().map(|b| b.last).collect::<Vec<_>>(),
-        [true, false, false, false, false, false, false, true]
+        [true, false, false, false, true, false, true]
     );
-    // Prosa, código, prosa, passo, diff, prosa — na ordem da cadeia.
+    // Prosa, código, prosa, a capa do comando e da edição, prosa — na ordem da
+    // cadeia.
     assert!(matches!(rows[2].kind, BlockKind::Prose { .. }));
     assert!(
         matches!(&rows[3].kind, BlockKind::Code { language: Some(l), code, .. } if l == "swift" && code == "let a = 1")
     );
     assert!(matches!(rows[4].kind, BlockKind::Prose { .. }));
-    assert!(matches!(
-        rows[5].kind,
-        BlockKind::Step {
-            expanded: false,
-            ..
-        }
-    ));
-    assert!(matches!(&rows[6].kind, BlockKind::Diff { file, .. } if file == "a.swift"));
-    assert!(matches!(rows[7].kind, BlockKind::Prose { .. }));
+    assert!(
+        matches!(&rows[5].kind, BlockKind::Group { count: 2, summary, level: ChatGroupLevel::Summary, .. } if summary == "Executou 1 comando e editou 1 arquivo")
+    );
+    assert!(matches!(rows[6].kind, BlockKind::Prose { .. }));
     assert!(rows[0].aligns_right());
     assert!(!rows[1].aligns_right());
 }
 
-/// Passo de comando nasce só no título e abre por id. Passo sem nada além do
-/// título é sempre inteiro, e o de edição nunca recolhe: o diff é justamente o
-/// que se quer ver.
+/// Todo passo — comando, edição, até um só — nasce recolhido na capa, como no
+/// Claude desktop. Aberta a capa, cada passo abre por id; a edição aberta é o
+/// diff dela.
 #[test]
-fn passos_recolhem_ate_abrir_por_id_mas_o_diff_nunca() {
+fn passos_e_diff_recolhem_na_capa_e_abrem_por_id() {
     let front = agent("front", Activity::Working);
     let mut turn = block_turn();
     turn.parts
         .push(ChatPart::Step(ChatStep::new("→", "só título")));
     let messages = vec![ChatMessage::reply(&front, turn)];
     let closed = plain(&messages);
-    assert!(
-        matches!(&closed[4].kind, BlockKind::Step { step, expanded: false, .. } if step.text == "Roda")
+    assert_eq!(
+        ids(&closed),
+        [
+            "h|u1", "b|u1|0", "b|u1|1", "b|u1|2", "g|u1|3", "b|u1|5", "g|u1|6"
+        ],
+        "um passo sozinho também ganha capa"
     );
-    assert!(matches!(&closed[5].kind, BlockKind::Diff { file, .. } if file == "a.swift"));
-    assert!(matches!(
-        closed[7].kind,
-        BlockKind::Step { expanded: true, .. }
-    ));
+
+    let cover = BTreeMap::from([("g|u1|3".to_owned(), ChatGroupLevel::Titles)]);
+    let titles = build_blocks(&messages, &BTreeMap::new(), &[], &BTreeSet::new(), &cover);
+    assert!(
+        matches!(&titles[5].kind, BlockKind::Step { step, expanded: false, .. } if step.text == "Roda")
+    );
+    assert!(
+        matches!(&titles[6].kind, BlockKind::Step { step, expanded: false, .. } if step.text == "a.swift" && step.has_diff()),
+        "a edição fechada é só o título"
+    );
 
     let open = build_blocks(
         &messages,
         &BTreeMap::new(),
         &[],
-        &BTreeSet::from(["b|u1|3".to_owned()]),
-        &BTreeMap::new(),
+        &BTreeSet::from(["b|u1|3".to_owned(), "b|u1|4".to_owned()]),
+        &cover,
     );
     assert!(matches!(
-        open[4].kind,
+        open[5].kind,
         BlockKind::Step { expanded: true, .. }
     ));
-    assert!(matches!(&open[5].kind, BlockKind::Diff { file, .. } if file == "a.swift"));
-    assert_eq!(ids(&open), ids(&closed), "abrir não muda o id");
+    assert!(matches!(&open[6].kind, BlockKind::Diff { file, .. } if file == "a.swift"));
+    assert_eq!(ids(&open), ids(&titles), "abrir não muda o id");
+    assert_eq!(open[6].depth, 1);
+}
+
+/// O resumo diz o que o trecho fez, por tipo, na ordem em que apareceu; arquivo
+/// conta uma vez.
+#[test]
+fn a_capa_resume_o_trecho_por_tipo() {
+    let step = |glyph: &str, text: &str| ChatStep::new(glyph, text);
+    let steps = [
+        step(ChatStep::THINKING, "Pensou"),
+        step("$", "ls"),
+        step("$", "cargo test"),
+        step("±", "a.rs"),
+        step("±", "a.rs"),
+        step("±", "b.rs"),
+        step("→", "read c.rs"),
+        step("→", "WebSearch"),
+        step("⇄", "egeon send deck/b"),
+        step("→", "TodoWrite"),
+    ];
+    let all: Vec<&ChatStep> = steps.iter().collect();
+    assert_eq!(
+        blocks::summary(&all),
+        "Pensou, executou 2 comandos, editou 2 arquivos, leu 1 arquivo, pesquisou na web, \
+         enviou 1 mensagem e usou 1 ferramenta"
+    );
+    assert_eq!(blocks::summary(&all[..1]), "Pensou");
+    assert_eq!(
+        blocks::summary(&[&steps[1], &steps[3]]),
+        "Executou 1 comando e editou 1 arquivo"
+    );
 }
 
 fn group_turn() -> ChatTurn {
@@ -1314,9 +1438,9 @@ fn group_turn() -> ChatTurn {
     turn
 }
 
-/// Passos seguidos viram uma CAPA — "3 passos · três" — e o clique nela aprofunda:
-/// capa, títulos, tudo aberto, capa de novo. Um passo sozinho não ganha capa, e
-/// prosa, diff ou código cortam a sequência.
+/// Passos seguidos viram uma CAPA — "Executou 3 comandos" — e o clique nela
+/// aprofunda: capa, títulos, tudo aberto, capa de novo. Prosa ou código cortam a
+/// sequência; o passo que sobra sozinho ganha a sua capa.
 #[test]
 fn passos_seguidos_viram_uma_capa() {
     let front = agent("front", Activity::Working);
@@ -1325,13 +1449,13 @@ fn passos_seguidos_viram_uma_capa() {
     let summary = plain(&messages);
     assert_eq!(
         ids(&summary),
-        ["h|u1", "g|u1|0", "b|u1|3", "b|u1|4", "b|u1|5"]
+        ["h|u1", "g|u1|0", "b|u1|3", "b|u1|4", "g|u1|5"]
     );
     assert!(
         matches!(&summary[1].kind, BlockKind::Group { count: 3, last, level: ChatGroupLevel::Summary, .. } if last == "três")
     );
     assert!(
-        matches!(&summary[4].kind, BlockKind::Step { step, expanded: false, .. } if step.text == "quatro")
+        matches!(&summary[4].kind, BlockKind::Group { count: 1, last, .. } if last == "quatro")
     );
 
     // Um clique: a capa e os três títulos, tudo numa caixa só.
@@ -1345,7 +1469,7 @@ fn passos_seguidos_viram_uma_capa() {
     assert_eq!(
         ids(&titles),
         [
-            "h|u1", "g|u1|0", "b|u1|0", "b|u1|1", "b|u1|2", "b|u1|3", "b|u1|4", "b|u1|5"
+            "h|u1", "g|u1|0", "b|u1|0", "b|u1|1", "b|u1|2", "b|u1|3", "b|u1|4", "g|u1|5"
         ]
     );
     // A capa fica na raiz; os passos dela entram um tab, cada um na sua caixinha.
@@ -1386,22 +1510,14 @@ fn passos_seguidos_viram_uma_capa() {
             .iter()
             .all(|b| matches!(b.kind, BlockKind::Step { expanded: true, .. }))
     );
-    assert_eq!(ChatGroupLevel::Summary.next(false), ChatGroupLevel::Titles);
-    assert_eq!(ChatGroupLevel::Titles.next(false), ChatGroupLevel::Details);
-    assert_eq!(
-        ChatGroupLevel::Titles.next(true),
-        ChatGroupLevel::Summary,
-        "com passo aberto à mão, a capa fecha em vez de aprofundar"
-    );
-    assert_eq!(
-        ChatGroupLevel::Details.next(true),
-        ChatGroupLevel::Summary,
-        "o ciclo volta ao começo"
-    );
+    // Decisão 71: a capa abre ou fecha, sem nível do meio para atravessar.
+    assert_eq!(ChatGroupLevel::Summary.next(), ChatGroupLevel::Titles);
+    assert_eq!(ChatGroupLevel::Titles.next(), ChatGroupLevel::Summary);
+    assert_eq!(ChatGroupLevel::Details.next(), ChatGroupLevel::Summary);
 }
 
 #[test]
-fn turno_ao_vivo_ganha_linha_de_status_e_nao_tem_hora() {
+fn turno_ao_vivo_nao_tem_hora_nem_linha_de_status() {
     let front = agent("front", Activity::Working);
     let messages = vec![ChatMessage::reply(&front, block_turn())];
     let live = BTreeMap::from([(
@@ -1413,20 +1529,15 @@ fn turno_ao_vivo_ganha_linha_de_status_e_nao_tem_hora() {
     )]);
     let rows = build_blocks(&messages, &live, &[], &BTreeSet::new(), &BTreeMap::new());
     let last = rows.last().expect("linha");
-    assert_eq!(last.id, "s|u1");
-    assert!(matches!(
-        &last.kind,
-        BlockKind::Status {
-            live: ChatLive::Thinking,
-            ..
-        }
-    ));
+    assert_eq!(
+        last.id, "b|u1|5",
+        "sem linha de status: o que ele faz é o digitando"
+    );
     assert!(
         matches!(&rows[0].kind, BlockKind::Header { at: None, .. }),
         "ao vivo é 'agora'"
     );
     assert!(last.last);
-    assert!(!rows[rows.len() - 2].last);
 
     // Outro turno ao vivo do mesmo agente não pinga aqui.
     let other = BTreeMap::from([(
@@ -1673,8 +1784,8 @@ fn formato_da_linha_e_o_do_swift() {
 fn o_mesmo_turno_nao_e_gravado_duas_vezes() {
     let root = temp();
     let mut history = ChatHistory::new(root.path().to_path_buf(), utc);
-    history.append(&simple("a", "u1"), "w");
-    history.append(&record("a", "u1", "oi", "outra", 3.5), "w");
+    assert!(history.append(&simple("a", "u1"), "w"));
+    assert!(!history.append(&simple("a", "u1"), "w"), "igual: não grava");
     history.append(&simple("b", "u1"), "w"); // outro nó, mesmo uuid: vale
     assert_eq!(
         history
@@ -1684,6 +1795,8 @@ fn o_mesmo_turno_nao_e_gravado_duas_vezes() {
             .collect::<Vec<_>>(),
         ["a", "b"]
     );
+    let lines = fs::read_to_string(history.current("w")).expect("lê");
+    assert_eq!(lines.lines().count(), 2);
 
     // Um processo novo não sabe do anterior: aprende do arquivo.
     let mut again = ChatHistory::new(root.path().to_path_buf(), utc);
@@ -1697,6 +1810,31 @@ fn o_mesmo_turno_nao_e_gravado_duas_vezes() {
             .collect::<Vec<_>>(),
         ["u1", "u1", "u2"]
     );
+}
+
+/// O `Stop` chega antes de a última fala estar no transcript: a releitura
+/// traz o turno maior, e ele vale no lugar do primeiro, mesmo depois de reabrir.
+#[test]
+fn o_turno_relido_com_mais_fala_substitui_o_gravado() {
+    let root = temp();
+    let mut history = ChatHistory::new(root.path().to_path_buf(), utc);
+    history.append(&record("a", "u1", "oi", "lendo", 3.5), "w");
+    history.append(&simple("b", "u2"), "w");
+    assert!(history.append(&record("a", "u1", "oi", "lendo\n\npronto", 9.0), "w"));
+    let replies = |h: &ChatHistory| {
+        h.load("w", None)
+            .iter()
+            .map(|r| (r.node.clone(), r.turn.reply_text.clone()))
+            .collect::<Vec<_>>()
+    };
+    let want = vec![
+        ("a".to_owned(), "lendo\n\npronto".to_owned()),
+        ("b".to_owned(), "olá".to_owned()),
+    ];
+    assert_eq!(replies(&history), want);
+    let mut again = ChatHistory::new(root.path().to_path_buf(), utc);
+    assert!(!again.append(&record("a", "u1", "oi", "lendo\n\npronto", 9.0), "w"));
+    assert_eq!(replies(&again), want);
 }
 
 fn name_matches_period(name: &str) -> bool {
@@ -1801,9 +1939,10 @@ fn linha_ruim_e_pulada_e_arquivo_invalido_e_vazio() {
     let history = ChatHistory::new(root.path().to_path_buf(), utc);
     let file = history.current("w");
     let good = serde_json::to_string(&simple("a", "u1")).expect("grava");
+    let other = serde_json::to_string(&simple("a", "u2")).expect("grava");
     write(
         &file,
-        &format!("{good}\nisto não é json\n{{\"node\":\"x\"}}\n{good}\n"),
+        &format!("{good}\nisto não é json\n{{\"node\":\"x\"}}\n{other}\n"),
     );
     assert_eq!(read_history(&file).len(), 2, "só as linhas que decodificam");
     fs::write(&file, [0xff, 0xfe, b'\n']).expect("grava");
@@ -1851,6 +1990,95 @@ fn rebuild(
 ) -> Option<super::view::ChatUpdate> {
     let live = BTreeMap::new();
     view.rebuild(&view_input(participants, records, &live))
+}
+
+/// O canal do turno: o que veio de outro agente é da Geral; o que bate com um
+/// envio seu pelo chat segue o canal dele; o digitado no terminal é da Geral
+/// (decisão 68).
+#[test]
+fn o_canal_do_turno_sai_de_quem_mandou() {
+    use super::model::ChatSendMark;
+    let mark = |text: &str, private: bool| ChatSendMark {
+        text: text.into(),
+        private,
+    };
+    let sends = [mark("oi", false), mark("só nós", true), mark("oi", true)];
+    let turn = |prompt: &str, from: Option<&str>| {
+        ChatTurn::new("t", prompt, at(0.0), from.map(str::to_owned))
+    };
+    assert!(turn("só nós", None).private_by(&sends));
+    assert!(
+        turn(" oi ", None).private_by(&sends),
+        "o envio mais recente vence"
+    );
+    assert!(!turn("oi", None).private_by(&sends[..1]));
+    assert!(
+        !turn("digitei no terminal", None).private_by(&sends),
+        "do terminal: Geral"
+    );
+    assert!(
+        !turn("só nós", Some("deck/back")).private_by(&sends),
+        "de agente: Geral"
+    );
+}
+
+/// A conversa privada leva a marca em toda linha: o eco do envio, o prompt e a
+/// resposta. O histórico antigo, sem a marca, fica na Geral; e o canal vai e
+/// volta pelo `chat.jsonl`.
+#[test]
+fn a_conversa_privada_marca_as_linhas_e_vai_ao_disco() {
+    let participants = vec![ready("front")];
+    let mut view = ChatView::new("w");
+    view.sent(
+        "só nós",
+        "front",
+        at(1_787_679_000.0),
+        BTreeSet::new(),
+        true,
+    );
+    let mut old = turn_record("front", 0);
+    old.turn.private = false;
+    rebuild(&mut view, &participants, &[old.clone()]);
+    let echo = view
+        .blocks()
+        .iter()
+        .find(|b| b.message_key.starts_with("e|"))
+        .expect("eco");
+    assert!(echo.private, "o eco do envio privado já nasce privado");
+    assert!(
+        view.blocks()
+            .iter()
+            .filter(|b| b.message_key.ends_with("|u0"))
+            .all(|b| !b.private)
+    );
+
+    let mut private = turn_record("front", 1);
+    private.turn.private = true;
+    rebuild(&mut view, &participants, &[old, private.clone()]);
+    let marked: Vec<&str> = view
+        .blocks()
+        .iter()
+        .filter(|b| b.private)
+        .map(|b| b.id.as_str())
+        .collect();
+    assert!(marked.contains(&"p|u1") && marked.contains(&"h|u1"));
+    let json = serde_json::to_value(
+        view.blocks()
+            .iter()
+            .find(|b| b.id == "p|u1")
+            .expect("prompt"),
+    )
+    .expect("json");
+    assert_eq!(json["private"], true);
+
+    let line = serde_json::to_string(&private).expect("grava");
+    assert!(line.contains("\"private\":true"));
+    let back: ChatRecord = serde_json::from_str(&line).expect("lê");
+    assert!(back.turn.private);
+    let legacy: ChatRecord =
+        serde_json::from_str(&serde_json::to_string(&turn_record("front", 2)).expect("grava"))
+            .expect("lê");
+    assert!(!legacy.turn.private, "sem a marca: Geral");
 }
 
 fn turn_record(node: &str, i: usize) -> ChatRecord {
@@ -1908,6 +2136,7 @@ fn limpar_o_historico_leva_o_eco_junto() {
         "front",
         at(1_787_678_000.0),
         BTreeSet::new(),
+        false,
     );
     assert!(rebuild(&mut view, &participants, &[]).is_some());
     assert_eq!(view.pending_count(), 1, "o envio precisa aparecer na hora");
@@ -1939,9 +2168,11 @@ fn limpar_zera_o_estado_da_thread() {
     let participants = vec![agent("a", Activity::Waiting)];
     let step = vec![step_record()];
     rebuild(&mut view, &participants, &step);
+    view.toggle_step("g|u1|0");
+    rebuild(&mut view, &participants, &step);
     view.toggle_step("b|u1|0");
     assert!(!view.expanded_steps().is_empty());
-    let records: Vec<ChatRecord> = (0..100).map(|i| turn_record("a", i)).collect();
+    let records: Vec<ChatRecord> = (100..200).map(|i| turn_record("a", i)).collect();
     rebuild(&mut view, &participants, &records);
     assert!(view.load_more(true, false));
     assert_eq!(view.loaded_messages(), 2 * WINDOW_STEP);
@@ -1949,6 +2180,24 @@ fn limpar_zera_o_estado_da_thread() {
     assert!(view.expanded_steps().is_empty());
     assert!(view.group_levels().is_empty());
     assert_eq!(view.loaded_messages(), WINDOW_STEP);
+}
+
+/// Mensagem que chega não empurra a janela: a primeira carregada continua lá.
+#[test]
+fn mensagem_nova_alarga_a_janela_em_vez_de_empurrar() {
+    let participants = vec![ready("front")];
+    let mut records: Vec<ChatRecord> = (0..100).map(|i| turn_record("front", i)).collect();
+    let mut view = ChatView::new("w");
+    rebuild(&mut view, &participants, &records);
+    let top = view.blocks()[0].id.clone();
+    records.push(turn_record("front", 100));
+    rebuild(&mut view, &participants, &records);
+    assert_eq!(
+        view.blocks()[0].id,
+        top,
+        "o topo do que está carregado fica"
+    );
+    assert!(view.blocks().iter().any(|b| b.id == "p|u100"));
 }
 
 /// A thread é preguiçosa: o histórico entra em janelas — o fim primeiro, o resto
@@ -2049,58 +2298,48 @@ fn is_step(block: &ChatBlock, expanded: bool) -> bool {
 }
 
 #[test]
-fn alternar_abre_o_passo_e_o_diff_continua_aberto() {
+fn a_capa_abre_e_cada_passo_abre_o_seu_detalhe() {
     let participants = vec![agent("a", Activity::Waiting)];
     let records = vec![step_record()];
     let mut view = ChatView::new("w");
     rebuild(&mut view, &participants, &records);
-
-    let step = view
-        .blocks()
-        .iter()
-        .find(|b| b.id == "b|u1|0")
-        .expect("passo")
-        .clone();
-    assert!(is_step(&step, false));
+    let find = |view: &ChatView, id: &str| view.blocks().iter().find(|b| b.id == id).cloned();
     assert!(
-        matches!(&view.blocks().iter().find(|b| b.id == "b|u1|1").expect("diff").kind,
-        BlockKind::Diff { file, .. } if file == "a.swift"),
-        "o diff nasce aberto"
+        find(&view, "b|u1|0").is_none(),
+        "o passo nasce dentro da capa"
     );
+    assert!(find(&view, "b|u1|1").is_none(), "o diff também");
 
-    view.toggle_step("b|u1|0");
-    let update = rebuild(&mut view, &participants, &records).expect("o passo abriu");
-    assert!(matches!(update.ops.as_slice(), [BlockOp::Update { block }] if block.id == "b|u1|0"));
-    assert_eq!(
-        view.expanded_steps(),
-        &BTreeSet::from(["b|u1|0".to_owned()])
-    );
-    assert!(is_step(
-        view.blocks()
-            .iter()
-            .find(|b| b.id == "b|u1|0")
-            .expect("passo"),
-        true
+    view.toggle_step("g|u1|0");
+    rebuild(&mut view, &participants, &records).expect("a capa abriu");
+    assert!(is_step(&find(&view, "b|u1|0").expect("passo"), false));
+    assert!(is_step(&find(&view, "b|u1|1").expect("edição"), false));
+
+    view.toggle_step("b|u1|1");
+    let update = rebuild(&mut view, &participants, &records).expect("a edição abriu");
+    assert!(matches!(update.ops.as_slice(), [BlockOp::Update { block }] if block.id == "b|u1|1"));
+    assert!(matches!(
+        &find(&view, "b|u1|1").expect("diff").kind,
+        BlockKind::Diff { file, .. } if file == "a.swift"
     ));
-    assert!(
-        matches!(
-            &view
-                .blocks()
-                .iter()
-                .find(|b| b.id == "b|u1|1")
-                .expect("diff")
-                .kind,
-            BlockKind::Diff { .. }
-        ),
-        "o diff continua aberto"
-    );
-
     view.toggle_step("b|u1|0");
     rebuild(&mut view, &participants, &records);
-    assert!(view.expanded_steps().is_empty());
-    view.toggle_step("não existe");
+    assert!(is_step(&find(&view, "b|u1|0").expect("passo"), true));
+    assert_eq!(
+        view.expanded_steps(),
+        &BTreeSet::from(["b|u1|0".to_owned(), "b|u1|1".to_owned()])
+    );
+
+    view.toggle_step("b|u1|1");
+    rebuild(&mut view, &participants, &records);
     assert!(
-        view.expanded_steps().is_empty(),
+        is_step(&find(&view, "b|u1|1").expect("edição"), false),
+        "fecha de novo"
+    );
+    view.toggle_step("não existe");
+    assert_eq!(
+        view.expanded_steps(),
+        &BTreeSet::from(["b|u1|0".to_owned()]),
         "id desconhecido não abre nada"
     );
 }
@@ -2135,10 +2374,10 @@ fn open_steps(view: &ChatView) -> Vec<String> {
         .collect()
 }
 
-/// O clique na capa avança o nível, e voltar ao resumo esquece o que estava
-/// aberto lá dentro.
+/// O clique na capa abre ou fecha, e fechar esquece o que estava aberto lá
+/// dentro.
 #[test]
-fn clicar_na_capa_cicla_os_niveis() {
+fn clicar_na_capa_abre_e_fecha() {
     let participants = vec![agent("a", Activity::Waiting)];
     let records = vec![group_record()];
     let mut view = ChatView::new("w");
@@ -2161,23 +2400,11 @@ fn clicar_na_capa_cicla_os_niveis() {
 
     // Sem nada aberto à mão, o clique aprofunda — e detalhar é abrir os passos de
     // verdade, não sobrescrevê-los.
-    view.toggle_step("g|u1|0");
-    rebuild(&mut view, &participants, &records);
-    assert_eq!(level(&view), Some(ChatGroupLevel::Details));
-    assert_eq!(open_steps(&view).len(), 2);
-    assert_eq!(
-        view.expanded_steps(),
-        &BTreeSet::from(["b|u1|0".to_owned(), "b|u1|1".to_owned()])
-    );
-
-    // E cada um continua seu: clicar num passo aberto pela capa o fecha.
+    // Um passo aberto à mão, e o segundo clique na capa fecha tudo: não há
+    // nível do meio para atravessar (decisão 71).
     view.toggle_step("b|u1|0");
     rebuild(&mut view, &participants, &records);
-    assert_eq!(
-        open_steps(&view),
-        ["b|u1|1"],
-        "o passo aberto pela capa fecha no clique"
-    );
+    assert_eq!(open_steps(&view), ["b|u1|0"]);
 
     view.toggle_step("g|u1|0");
     rebuild(&mut view, &participants, &records);
@@ -2239,11 +2466,10 @@ fn bolha_ao_vivo_ate_o_historico_gravar() {
     let mut view = ChatView::new("w");
     view.rebuild(&view_input(&participants, &[], &live))
         .expect("monta ao vivo");
-    let last = view.blocks().last().expect("linha");
-    assert_eq!(last.id, "s|u1");
-    assert!(
-        matches!(&last.kind, BlockKind::Status { live: ChatLive::Step { step }, .. } if step.text == "Roda")
-    );
+    // Ao vivo, o comando em curso não entra no balão nem ganha linha de status:
+    // ele é o "digitando" da UI; o balão tem só o que já foi dito (decisão 70).
+    let ids: Vec<&str> = view.blocks().iter().map(|b| b.id.as_str()).collect();
+    assert_eq!(ids, ["p|u1", "h|u1", "b|u1|0"]);
     assert!(
         !view.blocks().iter().any(|b| b.id.starts_with("t|")),
         "com turno ao vivo não há 'digitando'"
@@ -2255,17 +2481,11 @@ fn bolha_ao_vivo_ate_o_historico_gravar() {
         .expect("troca");
     assert!(!view.blocks().iter().any(|b| b.id == "s|u1"));
 
-    // Pedido de permissão: laranja, sem spinner.
+    // Pedido de permissão: também sem linha de status no balão.
     let asking = vec![agent("a", Activity::Asking)];
     let mut again = ChatView::new("w");
     again.rebuild(&view_input(&asking, &[], &live));
-    assert!(matches!(
-        &again.blocks().last().expect("linha").kind,
-        BlockKind::Status {
-            live: ChatLive::Asking,
-            ..
-        }
-    ));
+    assert!(!again.blocks().iter().any(|b| b.id == "s|u1"));
 
     // Trabalhando e ainda sem nada gravado: bolha só de status.
     let mut quiet = ChatView::new("w");
@@ -2284,7 +2504,7 @@ fn bolha_ao_vivo_ate_o_historico_gravar() {
 fn estado_da_rota_de_conferencia() {
     let participants = vec![agent("a", Activity::Waiting)];
     let mut view = ChatView::new("w");
-    view.sent("pendente", "a", at(1_787_678_999.0), BTreeSet::new());
+    view.sent("pendente", "a", at(1_787_678_999.0), BTreeSet::new(), false);
     rebuild(&mut view, &participants, &[step_record()]);
     let state = view.route_snapshot();
     assert_eq!(state["pending"], 1);
@@ -2292,7 +2512,7 @@ fn estado_da_rota_de_conferencia() {
     assert!(
         blocks
             .iter()
-            .any(|b| b["id"] == "b|u1|0" && b["kind"] == "step" && b["expanded"] == false)
+            .any(|b| b["id"] == "g|u1|0" && b["kind"] == "group:0" && b["expanded"] == false)
     );
     let messages = state["messages"].as_array().expect("mensagens");
     let reply = messages
@@ -2360,8 +2580,9 @@ fn sample_blocks() -> Vec<ChatBlock> {
         &messages,
         &live,
         &[ready("back")],
-        &BTreeSet::from(["b|u1|3".to_owned()]),
-        &BTreeMap::new(),
+        &BTreeSet::from(["b|u1|3".to_owned(), "b|u1|4".to_owned()]),
+        // A capa aberta: o passo e o diff entram, um tab para dentro.
+        &BTreeMap::from([("g|u1|3".to_owned(), ChatGroupLevel::Titles)]),
     );
     let group = group_turn();
     rows.extend(build_blocks(
@@ -2371,7 +2592,189 @@ fn sample_blocks() -> Vec<ChatBlock> {
         &BTreeSet::new(),
         &BTreeMap::new(),
     ));
+    // Uma mensagem sua pelo chat privado do front: a linha leva a marca.
+    let quiet = ChatMessage::prompt(&front, "s1", "só nós", at(1_050.0));
+    rows.extend(blocks::build(&BuildInput {
+        messages: &[quiet],
+        live: &BTreeMap::new(),
+        typing: &[],
+        expanded: &BTreeSet::new(),
+        groups: &BTreeMap::new(),
+        prices: &PRICES,
+        private: &BTreeSet::from(["p|s1".to_owned()]),
+    }));
+    // O back trabalhando para o front: a linha recolhida, ao vivo.
+    let back = agent("back", Activity::Working);
+    let mut asked = ChatTurn::new("k1", "revisa", at(1_040.0), Some("deck/front".into()));
+    asked.parts = vec![ChatPart::Text("Lendo o diff.".into())];
+    asked.reply_text = "Lendo o diff.".into();
+    asked.reply_at = Some(at(1_041.0));
+    rows.extend(build_blocks(
+        &[ChatMessage::reply(&back, asked)],
+        &BTreeMap::from([(
+            "back".to_owned(),
+            LiveStatus {
+                turn_id: "k1".into(),
+                status: ChatLive::Thinking,
+            },
+        )]),
+        &[],
+        &BTreeSet::new(),
+        &BTreeMap::new(),
+    ));
     rows
+}
+
+/// Duas conversas em paralelo com o mesmo revisor: cada troca fica logo
+/// abaixo da bolha de quem a acionou, em vez de intercalada pelo relógio.
+#[test]
+fn trocas_em_paralelo_ficam_cada_uma_na_sua_bolha() {
+    let (a, b, rev) = (
+        agent("a", Activity::Working),
+        agent("b", Activity::Working),
+        agent("rev", Activity::Working),
+    );
+    let asking = |id: &str, at_secs: f64| {
+        let mut turn = ChatTurn::new(id, "pede", at(at_secs), None);
+        let mut send = ChatStep::new("⇄", "egeon send deck/rev");
+        send.send_to = Some("deck/rev".into());
+        turn.steps = vec![send.clone()];
+        turn.parts = vec![ChatPart::Step(send)];
+        turn.reply_at = Some(at(at_secs + 1.0));
+        turn
+    };
+    let work = |id: &str, from: &str, at_secs: f64| {
+        let mut turn = ChatTurn::new(id, "faz", at(at_secs), Some(from.into()));
+        turn.reply_text = "feito".into();
+        turn.parts = vec![ChatPart::Text("feito".into())];
+        turn.reply_at = Some(at(at_secs + 1.0));
+        turn
+    };
+    let messages = vec![
+        ChatMessage::reply(&a, asking("a1", 1_000.0)),
+        ChatMessage::reply(&b, asking("b1", 1_001.0)),
+        ChatMessage::reply(&rev, work("r1", "deck/a", 1_003.0)),
+        ChatMessage::reply(&rev, work("r2", "deck/b", 1_005.0)),
+    ];
+    let rows = plain(&messages);
+    let order: Vec<&str> = rows.iter().map(|b| b.id.as_str()).collect();
+    assert_eq!(
+        order,
+        ["h|a1", "g|a1|0", "x|r1", "h|b1", "g|b1|0", "x|r2"],
+        "a troca do a fica com o a, mesmo com o b no meio"
+    );
+    assert_eq!(rows[2].message_key, "r|a1");
+    assert_eq!(rows[5].message_key, "r|b1");
+}
+
+/// O turno que um agente fez para outro vira uma linha recolhida — ao vivo,
+/// com o que ele faz agora. A volta, quando o agente recebe a resposta do que
+/// ele mesmo pediu, é dele: bolha inteira (decisão 61).
+#[test]
+fn trabalho_para_outro_agente_vira_uma_linha_e_a_volta_e_bolha() {
+    let (front, back) = (
+        agent("front", Activity::Working),
+        agent("back", Activity::Working),
+    );
+    let mut ask = ChatTurn::new("f1", "revisa com o back", at(1_000.0), None);
+    let mut send = ChatStep::new("⇄", "egeon send deck/back");
+    send.send_to = Some("deck/back".into());
+    ask.steps = vec![send.clone()];
+    ask.parts = vec![ChatPart::Step(send)];
+    ask.reply_at = Some(at(1_001.0));
+    let mut review = ChatTurn::new("b1", "revisa", at(1_002.0), Some("deck/front".into()));
+    review.parts = vec![ChatPart::Text("Achei dois problemas.\n\nDetalhes.".into())];
+    review.reply_text = "Achei dois problemas.\n\nDetalhes.".into();
+    review.reply_at = Some(at(1_003.0));
+    let mut back_turn = ChatTurn::new(
+        "f2",
+        "dois problemas",
+        at(1_004.0),
+        Some("deck/back".into()),
+    );
+    back_turn.parts = vec![ChatPart::Text("Corrigi os dois.".into())];
+    back_turn.reply_text = "Corrigi os dois.".into();
+    back_turn.reply_at = Some(at(1_005.0));
+    let messages = vec![
+        ChatMessage::prompt(&front, "f1", "revisa com o back", at(1_000.0)),
+        ChatMessage::reply(&front, ask),
+        ChatMessage::reply(&back, review),
+        ChatMessage::reply(&front, back_turn),
+    ];
+    let rows = plain(&messages);
+    let exchange = rows.iter().find(|b| b.id == "x|b1").expect("linha do back");
+    assert!(
+        matches!(&exchange.kind, BlockKind::Exchange { to, text, live: None, open: false, .. } if to == "front" && text == "Achei dois problemas.")
+    );
+    assert!(
+        !rows.iter().any(|b| b.id == "h|b1"),
+        "recolhida: sem a bolha"
+    );
+    assert_eq!(
+        (exchange.message_key.as_str(), exchange.depth),
+        ("r|f1", 1),
+        "entra na bolha do front, que acionou, um degrau para dentro"
+    );
+    let bubble: Vec<&str> = rows
+        .iter()
+        .filter(|b| b.message_key == "r|f1")
+        .map(|b| b.id.as_str())
+        .collect();
+    assert_eq!(bubble.first(), Some(&"h|f1"));
+    assert_eq!(bubble.last(), Some(&"x|b1"));
+    assert!(
+        rows.iter().any(|b| b.id == "h|f2"),
+        "a volta ao front é bolha"
+    );
+    assert!(!rows.iter().any(|b| b.id == "x|f2"));
+
+    let open = build_blocks(
+        &messages,
+        &BTreeMap::new(),
+        &[],
+        &BTreeSet::from(["x|b1".to_owned()]),
+        &BTreeMap::new(),
+    );
+    assert!(
+        open.iter().any(|b| b.id == "h|b1"),
+        "aberta, a resposta inteira"
+    );
+
+    // Segunda rodada: a resposta do back (um `egeon send` ao front) não conta
+    // como pedido dele — o próximo pedido do front ainda é trabalho para o front.
+    let reply_send = || {
+        let mut send = ChatStep::new("⇄", "egeon send front");
+        send.send_to = Some("front".into());
+        send
+    };
+    let mut review = ChatTurn::new("b1", "revisa", at(1_002.0), Some("deck/front".into()));
+    review.steps = vec![reply_send()];
+    review.parts = vec![ChatPart::Step(reply_send())];
+    review.reply_at = Some(at(1_003.0));
+    let mut again = ChatTurn::new("f3", "de novo", at(1_006.0), None);
+    let mut send = ChatStep::new("⇄", "egeon send deck/back");
+    send.send_to = Some("deck/back".into());
+    again.steps = vec![send.clone()];
+    again.parts = vec![ChatPart::Step(send)];
+    again.reply_at = Some(at(1_007.0));
+    let mut second = ChatTurn::new(
+        "b2",
+        "revisa de novo",
+        at(1_008.0),
+        Some("deck/front".into()),
+    );
+    second.reply_text = "ok".into();
+    second.parts = vec![ChatPart::Text("ok".into())];
+    second.reply_at = Some(at(1_009.0));
+    let rows = plain(&[
+        ChatMessage::reply(&back, review),
+        ChatMessage::reply(&front, again),
+        ChatMessage::reply(&back, second),
+    ]);
+    assert!(
+        rows.iter().any(|b| b.id == "x|b2"),
+        "trabalho para o front de novo"
+    );
 }
 
 #[test]
@@ -2382,7 +2785,7 @@ fn o_json_de_um_bloco_e_o_contrato() {
     assert_eq!(
         value,
         json!({
-            "id": "b|u1|3", "messageKey": "r|u1", "kind": "step", "first": false, "last": false, "depth": 0,
+            "id": "b|u1|3", "messageKey": "r|u1", "kind": "step", "first": false, "last": false, "depth": 1, "bubble": 1,
             "from": {"id": "front", "address": "deck/front", "isAgent": true, "role": null},
             "step": {"glyph": "$", "text": "Roda", "detail": "swift test", "isError": false},
             "expanded": true
@@ -2401,9 +2804,6 @@ fn o_json_de_um_bloco_e_o_contrato() {
     let prose =
         serde_json::to_value(rows.iter().find(|b| b.id == "b|u1|0").expect("prosa")).expect("json");
     assert_eq!(prose["blocks"][0]["kind"], "paragraph");
-    let status =
-        serde_json::to_value(rows.iter().find(|b| b.id == "s|u1").expect("status")).expect("json");
-    assert_eq!(status["live"], json!({"state": "thinking"}));
     // Todo bloco volta do JSON igual.
     for block in &rows {
         let back: ChatBlock =
@@ -2721,18 +3121,19 @@ fn comandos_do_canal_chegam_aos_handlers() {
         "back".to_owned(),
         "nao-existe".to_owned(),
     ];
-    let sends = routes.send("w1", &to, "  olha isso  ");
+    let sends = routes.send("w1", &to, "  olha isso  ", false);
     assert_eq!(
         sends,
         [ChatEffect::Send {
             workbench: "w1".into(),
             target: "front".into(),
-            text: "olha isso".into()
+            text: "olha isso".into(),
+            private: false,
         }]
     );
-    assert!(routes.send("w1", &to, "   ").is_empty());
+    assert!(routes.send("w1", &to, "   ", false).is_empty());
     assert!(
-        routes.send("w9", &to, "oi").is_empty(),
+        routes.send("w9", &to, "oi", false).is_empty(),
         "bancada desconhecida"
     );
 
@@ -2747,7 +3148,7 @@ fn comandos_do_canal_chegam_aos_handlers() {
             .rebuild(&view_input(&participants, &records, &live));
     }
     assert_eq!(
-        routes.step("w1", "b|u1|0"),
+        routes.step("w1", "g|u1|0"),
         [ChatEffect::Rebuild {
             workbench: "w1".into()
         }]
@@ -2812,4 +3213,77 @@ fn o_relogio_do_nome_usa_o_fuso_de_cada_data() {
     assert_eq!(format_clock(summer, new_york(summer)), "20260715-130000");
     assert_eq!(parse_clock("20260115-120000", new_york), Some(winter));
     assert_eq!(parse_clock("20260715-130000", new_york), Some(summer));
+}
+
+#[test]
+fn o_que_ele_faz_agora_no_gerundio() {
+    let step = |glyph: &str, text: &str| ChatLive::Step {
+        step: ChatStep::new(glyph, text),
+    };
+    let mut send = ChatStep::new("⇄", "egeon send deck/revisor");
+    send.send_to = Some("deck/revisor".into());
+    assert_eq!(ChatLive::Thinking.doing(), "pensando…");
+    assert_eq!(ChatLive::Working.doing(), "trabalhando…");
+    assert_eq!(step(ChatStep::THINKING, "Pensou").doing(), "pensando…");
+    assert_eq!(
+        ChatLive::Step { step: send }.doing(),
+        "consultando o revisor…"
+    );
+    assert_eq!(step("$", "cargo test").doing(), "executando cargo test…");
+    assert_eq!(step("±", "src/a.rs").doing(), "editando src/a.rs…");
+    assert_eq!(step("→", "read src/a.rs").doing(), "lendo src/a.rs…");
+    assert_eq!(step("→", "Grep").doing(), "procurando no código…");
+    assert_eq!(step("→", "WebSearch").doing(), "pesquisando na web…");
+}
+
+/// Decisão 72: responder a uma mensagem manda a citação no texto e a thread a
+/// mostra como cartão, apontando para a mensagem citada.
+#[test]
+fn responder_cita_a_mensagem_escolhida() {
+    use super::thread::quoted_text;
+    let front = agent("front", Activity::Waiting);
+    let mut turn = ChatTurn::new("u1", "faz", at(1_000.0), None);
+    turn.reply_text = "Pronto, rodei os testes.".into();
+    turn.parts = vec![ChatPart::Text(turn.reply_text.clone())];
+    turn.reply_at = Some(at(1_001.0));
+    let before = vec![
+        ChatMessage::prompt(&front, "u1", "faz", at(1_000.0)),
+        ChatMessage::reply(&front, turn.clone()),
+    ];
+    let text = quoted_text(&before, Some("r|u1"), "e o lint?");
+    assert_eq!(text, "> front: Pronto, rodei os testes.\n\ne o lint?");
+    assert_eq!(quoted_text(&before, None, "oi"), "oi");
+    assert_eq!(quoted_text(&before, Some("r|nada"), "oi"), "oi");
+
+    let mut sorted = before;
+    sorted.push(ChatMessage::prompt(&front, "u2", &text, at(1_002.0)));
+    let out = ChatMessage::quoting(&sorted);
+    let ChatMessage::Prompt { text, quote, .. } = &out[2] else {
+        panic!("prompt");
+    };
+    assert_eq!(text, "e o lint?", "o texto sem a citação");
+    let quote = quote.as_ref().expect("cartão");
+    assert_eq!(quote.target_key, "r|u1");
+    assert_eq!(quote.author_id.as_deref(), Some("front"));
+    assert_eq!(quote.text, "Pronto, rodei os testes.");
+}
+
+/// O eco some quando o transcript confirma, mesmo com a citação já tirada do
+/// texto confirmado e com quebras de linha mexidas: antes ficavam os dois.
+#[test]
+fn eco_casa_com_o_transcript_sem_a_citacao_e_com_espacos_mexidos() {
+    use super::thread::still_pending;
+    let front = agent("front", Activity::Working);
+    let sent = at(1_000.0);
+    let item = pending("> front: Oi!\n\nalo", "front", sent, &[]);
+    let confirmed = vec![ChatMessage::prompt(&front, "u2", "alo", at(1_001.0))];
+    assert!(still_pending(&[item], &confirmed).is_empty(), "citação");
+    let item = pending("linha um\n\nlinha  dois", "front", sent, &[]);
+    let confirmed = vec![ChatMessage::prompt(
+        &front,
+        "u3",
+        "linha um\nlinha dois",
+        at(1_001.0),
+    )];
+    assert!(still_pending(&[item], &confirmed).is_empty(), "espaços");
 }

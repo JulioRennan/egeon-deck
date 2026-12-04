@@ -5,7 +5,7 @@ import 'package:egeon_deck/features/chat/domain/entities/chat_participant.dart';
 import 'package:egeon_deck/features/chat/presentation/widgets/chat_block_view.dart';
 import 'package:egeon_deck/features/chat/presentation/widgets/chat_palette.dart';
 import 'package:egeon_deck/features/chat/presentation/widgets/md_text.dart';
-import 'package:egeon_deck/features/chat/presentation/widgets/participants_column.dart';
+import 'package:egeon_deck/features/chat/presentation/widgets/chat_rooms.dart';
 import 'package:egeon_deck/commons/widgets/eg/tooltip.dart';
 import 'package:egeon_deck/features/chat/domain/entities/permission_request.dart';
 import 'package:egeon_deck/features/chat/presentation/widgets/permission_tray.dart';
@@ -61,7 +61,7 @@ void main() {
     },
   );
 
-  testWidgets('passo da capa aberta mora na caixa do grupo e sem glifo tofu', (
+  testWidgets('passo da capa aberta é o título, sem glifo tofu nem comando', (
     tester,
   ) async {
     ChatBlock step(String glyph, String text, {String? detail}) =>
@@ -103,34 +103,50 @@ void main() {
     expect(find.textContaining('⇄', findRichText: true), findsNothing);
     expect(
       find.textContaining('59 arquivos', findRichText: true),
-      findsOneWidget,
+      findsNothing,
+      reason: 'o comando fica para quando abre',
     );
     expect(find.textContaining('aresta', findRichText: true), findsOneWidget);
+    expect(find.text('ls x'), findsOneWidget);
   });
 
-  testWidgets('participante concluído é um ✓ verde, não um ponto', (
+  testWidgets('a conversa diz o estado com os sinais do card da bancada', (
     tester,
   ) async {
+    ChatParticipantInfo agent(String id, String activity) =>
+        ChatParticipantInfo(
+          id: id,
+          address: 'd/$id',
+          isAgent: true,
+          activity: activity,
+          tone: activity == 'waiting' ? ActivityTone.green : null,
+        );
     await tester.pumpWidget(
       egHost(
-        ParticipantsColumn(
-          participants: const [
-            ChatParticipantInfo(
-              id: 'testes',
-              address: 'd/testes',
-              isAgent: true,
-              activity: 'done',
-              tone: ActivityTone.green,
-            ),
+        ChatRooms(
+          participants: [
+            agent('pronto', 'waiting'),
+            agent('duvida', 'asking'),
+            agent('fazendo', 'working'),
+            agent('fundo', 'background'),
           ],
-          focused: null,
-          onPick: (_) {},
+          blocks: const [],
+          room: null,
+          onOpen: (_) {},
         ),
       ),
     );
-    final icons = tester.widgetList<EgIcon>(find.byType(EgIcon));
-    expect(icons.map((i) => i.icon), contains(EgIcons.check));
-    expect(icons.firstWhere((i) => i.icon == EgIcons.check).color, _c.success);
+    Color? tone(String text) =>
+        tester.widget<Text>(find.text(text)).style?.color;
+    expect(tone('terminou'), _c.success, reason: 'verde, como no card');
+    expect(tone('precisa de você'), _c.attention, reason: 'laranja');
+    expect(find.text('trabalhando…'), findsOneWidget);
+    expect(find.text('em segundo plano'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate((w) => w is EgIcon && w.icon == EgIcons.check),
+      findsNothing,
+      reason: 'sem o ✓ no canto do avatar',
+    );
   });
 
   testWidgets(

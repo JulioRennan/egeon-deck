@@ -87,6 +87,7 @@ class _BenchDrawerState extends State<BenchDrawer>
         return IgnorePointer(
           ignoring: !widget.open,
           child: ClipRect(
+            clipper: const _LeftEdge(),
             child: FractionalTranslation(
               translation: Offset(-(1 - t), 0),
               child: DrawerHoverRegion(hover: widget.hover, child: body!),
@@ -121,4 +122,20 @@ class _Body extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Recorta só a borda esquerda, de onde a gaveta sai: a sombra do vidro passa
+/// do lado e embaixo, e a gaveta parece solta sobre o canvas, não colada nele.
+class _LeftEdge extends CustomClipper<Rect> {
+  const _LeftEdge();
+
+  /// Mais que o desfoque e o deslocamento da sombra do vidro.
+  static const _room = 64.0;
+
+  @override
+  Rect getClip(Size size) =>
+      Rect.fromLTRB(0, -_room, size.width + _room, size.height + _room);
+
+  @override
+  bool shouldReclip(_LeftEdge oldClipper) => false;
 }

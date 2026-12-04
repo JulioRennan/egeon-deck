@@ -14,6 +14,7 @@ import 'package:flutter/foundation.dart'
 import 'package:egeon_deck/commons/widgets/eg/diff_view.dart';
 import 'package:egeon_deck/commons/widgets/shell_layers.dart';
 import 'package:egeon_deck/features/chat/presentation/widgets/chat_composer.dart';
+import 'package:egeon_deck/features/chat/presentation/widgets/chat_header.dart';
 import 'package:egeon_deck/commons/widgets/eg/status_dot.dart';
 import 'package:egeon_deck/theme/egeon_colors.dart';
 import 'package:flutter/services.dart';
@@ -28,6 +29,8 @@ import '../../support/hand_cursor.dart';
 import '../../support/inject_fakes.dart';
 import '../../support/overlay_host.dart';
 
+import 'package:egeon_deck/features/chat/domain/entities/chat_room.dart';
+
 Map<String, Object?> blockMap(Map<String, Object?> extra) => {
   'messageKey': 'r|u1',
   'first': false,
@@ -40,6 +43,7 @@ Map<String, Object?> blockMap(Map<String, Object?> extra) => {
 Future<FakeChatRepository> mount(
   WidgetTester tester, {
   Size size = const Size(800, 500),
+  String? colorName,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -51,7 +55,10 @@ Future<FakeChatRepository> mount(
     agent: (_) => FakeAgentRepository(),
   );
   await tester.pumpWidget(
-    overlayHost(const ChatPage(workbenchId: 'b1'), size: size),
+    overlayHost(
+      ChatPage(workbenchId: 'b1', colorName: colorName),
+      size: size,
+    ),
   );
   return repository;
 }
@@ -82,6 +89,9 @@ ScrollController controllerOf(WidgetTester tester) => tester
     .controller;
 
 void main() {
+  // O privado está guardado na tela (decisão 68); os testes dele seguem.
+  setUp(() => privateRooms = true);
+  tearDown(() => privateRooms = false);
   testWidgets('o composer flutua embaixo e a última mensagem fica acima dele', (
     tester,
   ) async {
@@ -94,8 +104,12 @@ void main() {
       find.textContaining('Resposta 7 com texto', findRichText: true),
     );
     expect(last.bottom, lessThanOrEqualTo(composer.top));
-    // A lista ocupa a altura toda por baixo do cartão de vidro.
-    expect(tester.getSize(find.byType(ChatThreadView)).height, 500);
+    // A lista ocupa a altura toda por baixo do cartão de vidro, abaixo do
+    // cabeçalho da conversa.
+    expect(
+      tester.getSize(find.byType(ChatThreadView)).height,
+      500 - ChatHeader.height,
+    );
   });
 
   testWidgets('sem mensagem nenhuma, o convite em display', (tester) async {
@@ -237,7 +251,7 @@ void main() {
     expect(repository.steps, isEmpty);
   });
 
-  testWidgets('a capa diz quantos passos e o último; o clique avança o nível', (
+  testWidgets('a capa resume o trecho numa linha; o clique avança o nível', (
     tester,
   ) async {
     final repository = await mount(tester);
@@ -246,14 +260,14 @@ void main() {
         'id': 'g|u1|0',
         'kind': 'group',
         'count': 3,
+        'summary': 'Pensou e executou 2 comandos',
         'lastStep': 'três',
         'level': 'summary',
       }),
     );
     await deliver(tester, repository, 1, [header(1), group]);
-    expect(find.text('3 passos'), findsOneWidget);
-    expect(find.text('· três'), findsOneWidget);
-    await tester.tap(find.text('3 passos'));
+    expect(find.text('Pensou e executou 2 comandos'), findsOneWidget);
+    await tester.tap(find.text('Pensou e executou 2 comandos'));
     await tester.pump();
     expect(repository.groups, ['g|u1|0']);
   });
@@ -397,6 +411,13 @@ void main() {
   });
 
   group('rolagem', () {
+    // A lista é invertida: o fim é o zero e o começo do que está carregado é o
+    // deslocamento máximo.
+    void toTop(WidgetTester tester) {
+      final controller = controllerOf(tester);
+      controller.jumpTo(controller.position.maxScrollExtent);
+    }
+
     testWidgets('a conversa nasce no fim', (tester) async {
       final repository = await mount(tester);
       await deliver(tester, repository, 1, conversation(20));
@@ -441,18 +462,31 @@ void main() {
     testWidgets('subiu para ler: a mensagem nova não puxa de volta', (
       tester,
     ) async {
-      final repository = await mount(tester);
+      // A thread com os mesmos 500 de antes do cabeçalho da conversa.
+      final repository = await mount(
+        tester,
+        size: const Size(800, 500 + ChatHeader.height),
+      );
       await deliver(tester, repository, 1, conversation(20));
-      final controller = controllerOf(tester);
-      controller.jumpTo(0);
+      toTop(tester);
       await tester.pump();
+      // A primeira pergunta montada perto do topo é a que se está lendo.
+      final reading = List.generate(
+        20,
+        (i) => find.text('pergunta $i'),
+      ).firstWhere((f) => f.evaluate().isNotEmpty);
+      final before = tester.getTopLeft(reading).dy;
       repository.push(
         ChatUpdate(workbench: 'b1', rev: 2, ops: [InsertOp(60, prompt(99))]),
       );
       await tester.pump();
       await tester.pump();
       await tester.pump();
-      expect(controller.offset, 0);
+      expect(
+        tester.getTopLeft(reading).dy,
+        closeTo(before, 2),
+        reason: 'o que se lia fica no mesmo ponto da tela',
+      );
     });
 
     testWidgets('descida animada em curso conta como "no fim"', (tester) async {
@@ -461,7 +495,7 @@ void main() {
       final scroll = tester
           .state<ChatThreadViewState>(find.byType(ChatThreadView))
           .scroll;
-      scroll.controller.jumpTo(0);
+      toTop(tester);
       await tester.pump();
       expect(scroll.isAtBottom, isFalse);
 
@@ -491,7 +525,7 @@ void main() {
       final scroll = tester
           .state<ChatThreadViewState>(find.byType(ChatThreadView))
           .scroll;
-      scroll.controller.jumpTo(0);
+      toTop(tester);
       await tester.pump();
       scroll.scrollToBottom(animated: true);
       await tester.pump(const Duration(milliseconds: 50));
@@ -514,7 +548,7 @@ void main() {
         participants: const [frontInfo],
       );
       final controller = controllerOf(tester);
-      controller.jumpTo(0);
+      toTop(tester);
       await tester.pump();
 
       await tester.enterText(find.byType(EditableText), 'e agora?');
@@ -525,10 +559,7 @@ void main() {
         await tester.pump();
       }
       expect(repository.sent.single.text, 'e agora?');
-      expect(
-        controller.position.pixels,
-        greaterThanOrEqualTo(controller.position.maxScrollExtent - 1),
-      );
+      expect(controller.position.pixels, lessThanOrEqualTo(1));
     });
 
     testWidgets('puxar o topo várias vezes pede o histórico uma vez só', (
@@ -538,7 +569,7 @@ void main() {
       try {
         final repository = await mount(tester);
         await deliver(tester, repository, 1, conversation(20));
-        controllerOf(tester).jumpTo(0);
+        toTop(tester);
         await tester.pump();
         // Com a física do macOS o topo rebate: cada movimento é um evento de
         // rolagem, e cada carga traria mais 60 mensagens.
@@ -562,11 +593,11 @@ void main() {
         repository.failMore = true;
         await deliver(tester, repository, 1, conversation(20));
         final controller = controllerOf(tester);
-        controller.jumpTo(0);
+        toTop(tester);
         await tester.pump();
         await tester.pump();
         expect(repository.more, 1);
-        controller.jumpTo(50);
+        controller.jumpTo(controller.position.maxScrollExtent - 50);
         await tester.pump();
         await tester.pump();
         expect(repository.more, 2, reason: 'a falha liberou o pedido');
@@ -578,12 +609,12 @@ void main() {
     ) async {
       final repository = await mount(tester);
       await deliver(tester, repository, 1, conversation(20, start: 10));
-      controllerOf(tester).jumpTo(0);
+      toTop(tester);
       await tester.pump();
       expect(repository.more, 1);
 
       await deliver(tester, repository, 2, conversation(30, start: 0));
-      controllerOf(tester).jumpTo(0);
+      toTop(tester);
       await tester.pump();
       expect(repository.more, 2);
     });
@@ -595,7 +626,7 @@ void main() {
       controller.jumpTo(controller.position.maxScrollExtent / 2);
       await tester.pump();
       expect(repository.more, 0);
-      controller.jumpTo(250);
+      controller.jumpTo(controller.position.maxScrollExtent - 250);
       await tester.pump();
       expect(repository.more, 1);
     });
@@ -606,8 +637,8 @@ void main() {
       final repository = await mount(tester);
       await deliver(tester, repository, 1, conversation(30, start: 10));
       final controller = controllerOf(tester);
-      // Lendo a pergunta 12, no meio.
-      controller.jumpTo(300);
+      // Lendo a pergunta 12, perto do começo do que está carregado.
+      controller.jumpTo(controller.position.maxScrollExtent - 300);
       await tester.pump();
       final before = tester.getTopLeft(find.text('pergunta 12')).dy;
 
@@ -647,7 +678,7 @@ void main() {
       await tester.tap(arrow);
       await tester.pumpAndSettle();
       final position = controllerOf(tester).position;
-      expect(position.pixels, closeTo(position.maxScrollExtent, 1));
+      expect(position.pixels, closeTo(0, 1));
       expect(arrow, findsNothing);
     });
 
@@ -692,7 +723,7 @@ void main() {
     testWidgets('chegar ao começo pede mais histórico', (tester) async {
       final repository = await mount(tester);
       await deliver(tester, repository, 1, conversation(20));
-      controllerOf(tester).jumpTo(0);
+      toTop(tester);
       await tester.pump();
       expect(repository.more, greaterThan(0));
     });
@@ -927,7 +958,11 @@ void main() {
           ],
         );
         expect(find.text('falhou — problema de cobrança'), findsOneWidget);
-        expect(find.text('terminal fechado'), findsNothing);
+        expect(
+          find.text('terminal fechado'),
+          findsOneWidget,
+          reason: 'a prévia diz o que acontece: o terminal fechou',
+        );
         await tester.tap(find.byKey(const ValueKey('participant-sh1')));
         await tester.pump();
         expect(find.byType(TerminalBody), findsNothing);
@@ -1177,25 +1212,30 @@ void main() {
   });
 
   group('participantes', () {
-    testWidgets('a coluna separa agentes e terminais e mostra o que fazem', (
-      tester,
-    ) async {
-      final repository = await mount(tester);
-      await deliver(
-        tester,
-        repository,
-        1,
-        conversation(1),
-        participants: const [frontInfo, backInfo, shellInfo],
-      );
-      expect(find.text('Participantes'), findsOneWidget);
-      expect(
-        find.text('revisor'),
-        findsNothing,
-        reason: 'sem a linha do papel',
-      );
-      expect(find.byKey(const ValueKey('activity-working')), findsOneWidget);
-    });
+    testWidgets(
+      'a lista tem a Geral, os agentes e os terminais, e o que fazem',
+      (tester) async {
+        final repository = await mount(tester);
+        await deliver(
+          tester,
+          repository,
+          1,
+          conversation(1),
+          participants: const [frontInfo, backInfo, shellInfo],
+        );
+        expect(
+          find.byKey(const ValueKey('room-geral')),
+          findsOneWidget,
+          reason: 'a conversa da bancada no topo',
+        );
+        expect(
+          find.text('revisor'),
+          findsNothing,
+          reason: 'sem a linha do papel',
+        );
+        expect(find.byKey(const ValueKey('activity-working')), findsOneWidget);
+      },
+    );
 
     testWidgets('sem participantes a coluna não aparece', (tester) async {
       final repository = await mount(tester);
@@ -1409,7 +1449,11 @@ void main() {
     testWidgets(
       'várias perguntas juntam as escolhas e só enviam com "Responder"',
       (tester) async {
-        final repository = await mount(tester);
+        // As perguntas e o cabeçalho da conversa não cabem em 500 de altura.
+        final repository = await mount(
+          tester,
+          size: const Size(800, 500 + ChatHeader.height),
+        );
         await deliver(
           tester,
           repository,

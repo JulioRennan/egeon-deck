@@ -54,10 +54,21 @@ pub struct Scan {
     /// Byte (relativo ao início dos dados) da linha do prompt de cada turno, na
     /// ordem de `turns`.
     pub prompt_offsets: Vec<usize>,
+    /// O CLI já fechou o último turno: gravou o resumo dos ganchos do `Stop` ou a
+    /// duração do turno. O gancho `Stop` chega ANTES de a última fala estar no
+    /// arquivo; quem grava o turno espera por isto para não perdê-la.
+    pub ended: bool,
 }
 
 const USER_MARK: &[u8] = b"\"type\":\"user\"";
 const ASSISTANT_MARK: &[u8] = b"\"type\":\"assistant\"";
+const SYSTEM_MARK: &[u8] = b"\"type\":\"system\"";
+const TURN_END_MARKS: [&[u8]; 2] = [b"\"stop_hook_summary\"", b"\"turn_duration\""];
+
+/// Teto do pensamento guardado: é raciocínio, e um turno longo pensa dezenas de
+/// KB que o histórico não precisa carregar inteiros.
+const MAX_THINKING_LINES: usize = 200;
+const MAX_THINKING_BYTES: usize = 8192;
 
 pub fn parse(jsonl: &str, ctx: &Context) -> Vec<ChatTurn> {
     scan(jsonl.as_bytes(), ctx).turns
@@ -89,6 +100,12 @@ pub fn scan(data: &[u8], ctx: &Context) -> Scan {
         // um transcript de dezenas de MB ser lido em tempo útil. A linha
         // inteira, e não só o começo: `type` vem depois de parentUuid, cwd,
         // sessionId e afins.
+        if has(line, SYSTEM_MARK) && TURN_END_MARKS.iter().any(|m| has(line, m)) {
+            if is_turn_end(line) {
+                out.ended = !turns.is_empty();
+            }
+            continue;
+        }
         if line.is_empty() || !(has(line, USER_MARK) || has(line, ASSISTANT_MARK)) {
             continue;
         }
@@ -133,6 +150,17 @@ pub fn scan(data: &[u8], ctx: &Context) -> Scan {
                 if entry.get("isMeta").and_then(Value::as_bool) == Some(true) {
                     continue;
                 }
+                // Aviso de tarefa em segundo plano e resumo de compactação chegam
+                // como `user`, mas ninguém falou: o agente retoma o turno em que
+                // estava. Como turno próprio, a resposta ia para um prompt que não
+                // bate com envio nenhum — caía no privado e sumia da Geral.
+                if is_automatic(&entry, &raw) {
+                    if !turns.is_empty() {
+                        out.ended = false;
+                        last = None;
+                    }
+                    continue;
+                }
                 let id = str_of(&entry, "uuid")
                     .map(str::to_owned)
                     .unwrap_or_else(|| format!("t-{}-{}", swift_double(unix_f64(at)), turns.len()));
@@ -143,12 +171,16 @@ pub fn scan(data: &[u8], ctx: &Context) -> Scan {
                 };
                 turns.push(ChatTurn::new(&id, &prompt, at, from));
                 out.prompt_offsets.push(line_offset);
+                out.ended = false;
                 last = None;
             }
             "assistant" => {
                 let Some(turn) = turns.last_mut() else {
                     continue;
                 };
+                // Fala depois do fim gravado (mensagem de outro agente, gancho
+                // `Stop` que pediu para seguir): o turno reabriu.
+                out.ended = false;
                 // Uma linha por bloco, o mesmo uso em todas: conta o id uma vez.
                 if let Some(usage) = entry_from_message(message)
                     && counted.insert(usage.id.clone())
@@ -180,7 +212,12 @@ pub fn scan(data: &[u8], ctx: &Context) -> Scan {
                             turn.reply_at = Some(at);
                             last = Some(LastBlock::Tool);
                         }
-                        Some("thinking") => last = Some(LastBlock::Thinking),
+                        Some("thinking") => {
+                            let step = thinking(str_of(block, "thinking").unwrap_or(""));
+                            turn.steps.push(step.clone());
+                            turn.parts.push(ChatPart::Step(step));
+                            last = Some(LastBlock::Thinking);
+                        }
                         _ => {}
                     }
                 }
@@ -191,6 +228,18 @@ pub fn scan(data: &[u8], ctx: &Context) -> Scan {
     out.turns = turns;
     out.last = last;
     out
+}
+
+/// A linha `system` que o CLI grava depois de fechar o turno. Confere no JSON: o
+/// filtro de bytes acharia as mesmas palavras citadas dentro de outra linha.
+fn is_turn_end(line: &[u8]) -> bool {
+    serde_json::from_slice::<Value>(line).is_ok_and(|entry| {
+        str_of(&entry, "type") == Some("system")
+            && matches!(
+                str_of(&entry, "subtype"),
+                Some("stop_hook_summary" | "turn_duration")
+            )
+    })
 }
 
 /// `as? [[String: Any]]`: uma lista cujos elementos são todos objetos.
@@ -220,11 +269,55 @@ fn prompt_text(content: Option<&Value>) -> Option<String> {
         }
         parts.join("\n")
     };
-    let text = text.trim();
-    if text.is_empty() || text.starts_with("<command-") || text.starts_with("<local-command") {
+    let text = unwrap_pasted(text.trim());
+    // `<bash-…>` é o modo `!` (comando de shell seu, que o modelo não responde)
+    // e `[Request interrupted…` é a marca do Esc: nenhum é fala com o agente.
+    let not_prompt = [
+        "<command-",
+        "<local-command",
+        "<bash-input>",
+        "<bash-stdout>",
+        "<bash-stderr>",
+        "[Request interrupted by user",
+    ];
+    if text.is_empty() || not_prompt.iter().any(|p| text.starts_with(p)) {
         return None;
     }
     Some(text.to_owned())
+}
+
+/// Linha `user` que o próprio CLI escreve: o aviso de tarefa em segundo plano
+/// (`origin.kind`, e a etiqueta para o CLI que ainda não grava a origem) e o
+/// resumo que abre a conversa depois de compactar.
+fn is_automatic(entry: &Value, text: &str) -> bool {
+    entry.get("isCompactSummary").and_then(Value::as_bool) == Some(true)
+        || entry
+            .get("origin")
+            .and_then(|o| str_of(o, "kind"))
+            .is_some_and(|kind| kind == "task-notification")
+        || text.starts_with("<task-notification>")
+}
+
+/// O texto colado inteiro chega embrulhado (`<pasted_content id="…">…
+/// </pasted_content>`): é assim que a mensagem longa de outro agente entra, e
+/// com o embrulho o envelope `[ED] mensagem de` não estava mais no começo — a
+/// mensagem do agente aparecia como se fosse sua.
+fn unwrap_pasted(text: &str) -> &str {
+    let Some(rest) = text.strip_prefix("<pasted_content") else {
+        return text;
+    };
+    let Some(inner) = rest
+        .find('>')
+        .map(|at| &rest[at + 1..])
+        .and_then(|body| body.strip_suffix("</pasted_content>"))
+    else {
+        return text;
+    };
+    // Dois embrulhos lado a lado não são um: o fim do primeiro está no meio.
+    if inner.contains("</pasted_content>") {
+        return text;
+    }
+    inner.trim()
 }
 
 /// O envelope que o Dispatcher põe em mensagem de outro agente: primeira linha
@@ -250,6 +343,18 @@ pub fn agent_envelope(prompt: &str) -> Option<(String, String)> {
 /// O passo como o terminal o mostra: a linha, o comando por extenso, e — para
 /// edição — o diff já na hora do `tool_use`, antes de o resultado voltar: é o que
 /// se quer acompanhar ao vivo.
+/// O pensamento do agente como passo: recolhido na bolha como os outros, e o
+/// texto (com teto) é o que ele abre. Pensamento sem texto — o CLI pode gravá-lo
+/// só assinado — fica só no título.
+fn thinking(text: &str) -> ChatStep {
+    let mut step = ChatStep::new(ChatStep::THINKING, "Pensou");
+    let capped = ChatStep::capped_with(text, MAX_THINKING_LINES, MAX_THINKING_BYTES);
+    if !capped.is_empty() {
+        step.output = Some(capped);
+    }
+    step
+}
+
 fn step(block: &Value) -> ChatStep {
     let name = str_of(block, "name").unwrap_or("?");
     let empty = Value::Object(serde_json::Map::new());
@@ -513,7 +618,10 @@ fn attach(block: &Value, structured: Option<&Value>, turn: &mut ChatTurn) {
     }
 }
 
-static SEND_TARGET: LazyLock<Regex> = LazyLock::new(|| regex(r"egeon[ \t]+send[ \t]+([^\s<]+)"));
+/// O endereço pode vir entre aspas — a bancada tem espaço no nome
+/// (`egeon send "bot afiliados/rev"`).
+static SEND_TARGET: LazyLock<Regex> =
+    LazyLock::new(|| regex(r#"egeon[ \t]+send[ \t]+(?:"([^"\n]+)"|'([^'\n]+)'|([^\s<]+))"#));
 
 /// O endereço num `egeon send <bancada/id>`, se o comando for um. Só espaço e tab
 /// entre as palavras, e o alvo sem `<`: num heredoc torto, `send\nMB` e
@@ -521,7 +629,7 @@ static SEND_TARGET: LazyLock<Regex> = LazyLock::new(|| regex(r"egeon[ \t]+send[ 
 pub fn send_target(command: &str) -> Option<String> {
     SEND_TARGET
         .captures(command)
-        .and_then(|c| c.get(1))
+        .and_then(|c| c.get(1).or_else(|| c.get(2)).or_else(|| c.get(3)))
         .map(|m| m.as_str().to_owned())
 }
 
@@ -546,9 +654,10 @@ fn tail(path: &Path, bytes: u64) -> Option<String> {
     file.seek(SeekFrom::Start(start)).ok()?;
     let mut data = Vec::new();
     file.read_to_end(&mut data).ok()?;
-    // Como `String(data:encoding:.utf8)`: cauda que corta um caractere ao meio
-    // não é texto — defeito do legado, portado como está.
-    String::from_utf8(data).ok()
+    // A cauda corta onde cair, às vezes no meio de um caractere: a linha partida
+    // do começo não decodifica e é pulada, o resto vale. Recusar o texto inteiro
+    // perdia o turno do histórico.
+    Some(String::from_utf8_lossy(&data).into_owned())
 }
 
 /// Cauda lida para o último turno: maior que a do marcador, porque um turno com
@@ -556,7 +665,7 @@ fn tail(path: &Path, bytes: u64) -> Option<String> {
 pub const LAST_TURN_TAIL_BYTES: u64 = 2 * 1024 * 1024;
 
 /// O último turno inteiro — prompt, passos, resposta — para o histórico do chat
-/// (ADR-037).
+/// (ADR-037), e se o CLI já o fechou ([`Scan::ended`]).
 ///
 /// A cauda pode cortar justamente a linha do prompt — aí o parse devolve o turno
 /// ANTERIOR inteiro, que parece certo. `not_before` é o instante do `prompt`
@@ -566,15 +675,39 @@ pub fn last_turn(
     not_before: Option<SystemTime>,
     tail_bytes: u64,
     ctx: &Context,
-) -> Option<ChatTurn> {
+) -> Option<(ChatTurn, bool)> {
+    let (mut turns, ended) = turns_since(path, not_before, None, tail_bytes, ctx)?;
+    turns.pop().map(|turn| (turn, ended))
+}
+
+/// Os turnos do `since` (inclusive) até o último, e se o CLI fechou o último.
+/// Turno sem `Stop` próprio — interrompido com Esc, ou prompt digitado enquanto
+/// o agente trabalhava — só entra no histórico assim, no `Stop` do seguinte. O
+/// `since` volta junto porque pode ter crescido: o agente retoma o turno depois
+/// de um aviso de tarefa. Sem `since`, ou com um que a cauda não tem (conversa
+/// nova, histórico limpo), só o último — reler o arquivo inteiro atrás dele
+/// pesaria, e depois de limpar traria de volta o que foi limpo.
+pub fn turns_since(
+    path: &Path,
+    not_before: Option<SystemTime>,
+    since: Option<&str>,
+    tail_bytes: u64,
+    ctx: &Context,
+) -> Option<(Vec<ChatTurn>, bool)> {
     let text = tail(path, tail_bytes)?;
-    if let Some(turn) = parse(&text, ctx).pop()
-        && not_before.is_none_or(|limit| turn.prompt_at >= limit)
-    {
-        return Some(turn);
+    let mut scanned = scan(text.as_bytes(), ctx);
+    let fresh = scanned
+        .turns
+        .last()
+        .is_some_and(|turn| not_before.is_none_or(|limit| turn.prompt_at >= limit));
+    if !fresh {
+        scanned = scan(&std::fs::read(path).ok()?, ctx);
     }
-    let whole = std::fs::read_to_string(path).ok()?;
-    parse(&whole, ctx).pop()
+    let last = scanned.turns.len().checked_sub(1)?;
+    let start = since
+        .and_then(|id| scanned.turns.iter().position(|turn| turn.id == id))
+        .unwrap_or(last);
+    Some((scanned.turns.split_off(start), scanned.ended))
 }
 
 /// O turno EM CURSO, para a bolha ao vivo (ADR-039): a cadeia até onde o CLI já

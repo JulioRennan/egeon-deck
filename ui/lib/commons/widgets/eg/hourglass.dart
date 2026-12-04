@@ -57,19 +57,21 @@ class _HourglassState extends State<Hourglass> {
   }
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    width: widget.size,
-    height: widget.size,
-    // O estado já tem nome em quem a usa (o StatusDot): o emoji não fala de novo.
-    child: ExcludeSemantics(
-      child: Center(
-        child: Text(
-          _glyph,
-          textScaler: TextScaler.noScaling,
-          style: TextStyle(
-            fontSize: widget.size * 0.85,
-            height: 1,
-            decoration: TextDecoration.none,
+  Widget build(BuildContext context) => RepaintBoundary(
+    child: SizedBox(
+      width: widget.size,
+      height: widget.size,
+      // O estado já tem nome em quem a usa (o StatusDot): o emoji não fala de novo.
+      child: ExcludeSemantics(
+        child: Center(
+          child: Text(
+            _glyph,
+            textScaler: TextScaler.noScaling,
+            style: TextStyle(
+              fontSize: widget.size * 0.85,
+              height: 1,
+              decoration: TextDecoration.none,
+            ),
           ),
         ),
       ),

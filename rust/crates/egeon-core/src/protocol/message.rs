@@ -233,6 +233,9 @@ pub enum CommandKind {
     /// Arquiva a conversa (`chat.jsonl` → `chat-archive/`); não é o limpar
     /// dos agentes.
     ChatClear(ChatRef),
+    /// Um clique no chat: o "terminou" dos agentes da bancada fica por visto,
+    /// como ao abrir a bancada (decisão 70).
+    ChatSeen(ChatRef),
     ChatSend(ChatSend),
     ChatComplete(ChatComplete),
     // O nó por dentro (decisão 31): os payloads estão em `protocol::node`.

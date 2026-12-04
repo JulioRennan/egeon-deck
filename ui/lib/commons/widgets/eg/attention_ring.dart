@@ -52,25 +52,30 @@ class AttentionRing extends StatelessWidget {
         ? EgeonMotion.attention * 2
         : EgeonMotion.attention;
     final cycle = MotionClock.cycle(period);
-    return AnimatedBuilder(
-      animation: cycle,
-      child: child,
-      builder: (context, child) {
-        final tint = color;
-        final halo = haloAt(cycle.value, tint ?? c.attention);
-        return DecoratedBox(
-          decoration: BoxDecoration(
-            shape: round ? BoxShape.circle : BoxShape.rectangle,
-            borderRadius: round ? null : BorderRadius.circular(radius),
-            boxShadow: [
-              BoxShadow(color: halo.color, spreadRadius: halo.spread),
-              if (ring)
-                BoxShadow(color: tint ?? c.attention, spreadRadius: 1.5),
-            ],
-          ),
-          child: child,
-        );
-      },
+    // Camada própria: sem ela cada quadro do pulso repintava tudo até o
+    // RepaintBoundary de cima — a janela inteira, quando o ponto está na barra
+    // de bancadas. O halo passa da borda do filho; a camada cresce junto.
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: cycle,
+        child: child,
+        builder: (context, child) {
+          final tint = color;
+          final halo = haloAt(cycle.value, tint ?? c.attention);
+          return DecoratedBox(
+            decoration: BoxDecoration(
+              shape: round ? BoxShape.circle : BoxShape.rectangle,
+              borderRadius: round ? null : BorderRadius.circular(radius),
+              boxShadow: [
+                BoxShadow(color: halo.color, spreadRadius: halo.spread),
+                if (ring)
+                  BoxShadow(color: tint ?? c.attention, spreadRadius: 1.5),
+              ],
+            ),
+            child: child,
+          );
+        },
+      ),
     );
   }
 }

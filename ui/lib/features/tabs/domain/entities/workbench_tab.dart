@@ -20,8 +20,8 @@ class WorkbenchTab {
   final String? color;
   final ActivitySummary summary;
 
-  /// As teclas do trilho: as bancadas ativas, na ordem da aba Ativas da barra
-  /// lateral (as das últimas 24 horas, depois as de pé há mais tempo). O trilho
+  /// As teclas do trilho: as bancadas da aba Recentes da barra lateral, na
+  /// ordem dela (as das últimas 24 horas, depois as dos últimos 7 dias). O trilho
   /// é um reflexo dela, não das abas abertas.
   static List<WorkbenchTab> listOf(Organization org) => [
     for (final a in org.active)

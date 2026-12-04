@@ -54,6 +54,8 @@ impl ChatStep {
     pub const MAX_OUTPUT_LINES: usize = 40;
     pub const MAX_OUTPUT_BYTES: usize = 2048;
     pub const MAX_DIFF_LINES: usize = 200;
+    /// O glifo do pensamento: um passo como os outros, recolhido na bolha.
+    pub const THINKING: &'static str = "✻";
 
     pub fn new(glyph: &str, text: &str) -> Self {
         ChatStep {
@@ -68,11 +70,14 @@ impl ChatStep {
         }
     }
 
-    /// Tem mais que o título: comando ou saída. Na bolha o passo nasce recolhido
-    /// — só o título — e é isto que decide se há o que abrir. Diff não conta:
-    /// ele nunca recolhe.
+    /// Tem mais que o título: comando, saída ou diff. Na bolha o passo nasce
+    /// recolhido — só o título — e é isto que decide se há o que abrir.
     pub fn is_expandable(&self) -> bool {
-        self.detail.is_some() || self.output.is_some()
+        self.detail.is_some() || self.output.is_some() || self.has_diff()
+    }
+
+    pub fn has_diff(&self) -> bool {
+        self.diff.as_ref().is_some_and(|d| !d.is_empty())
     }
 
     /// `+a −b` do diff, para o cabeçalho do grupo.
@@ -212,9 +217,37 @@ pub struct ChatTurn {
     /// O que o turno gastou, por tarifa (ADR-085) — o custo no cabeçalho da
     /// bolha. Vazio em turno gravado antes do registro de consumo.
     pub usage: UsageByPrice,
+    /// Conversa privada com o agente, mandada pelo chat privado dele, fora da
+    /// Geral. Turno gravado antes disso é da Geral (decisões 63 e 68).
+    pub private: bool,
+}
+
+/// Um envio seu pelo chat a um agente: o texto e o canal. É por ele que o turno
+/// que o transcript mostra depois sabe de onde veio.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ChatSendMark {
+    pub text: String,
+    pub private: bool,
 }
 
 impl ChatTurn {
+    /// O canal do turno: o que veio de outro agente é da Geral; o que bate com
+    /// um envio seu pelo chat segue o canal dele (o mais recente, se o mesmo
+    /// texto foi mandado duas vezes); o que você digitou no terminal, sem envio
+    /// pelo chat, é da Geral — o privado só existe quando nasce no chat
+    /// (decisão 68).
+    pub fn private_by(&self, sends: &[ChatSendMark]) -> bool {
+        if self.from.is_some() {
+            return false;
+        }
+        let prompt = self.prompt.trim();
+        sends
+            .iter()
+            .rev()
+            .find(|s| s.text.trim() == prompt)
+            .is_some_and(|s| s.private)
+    }
+
     pub fn new(id: &str, prompt: &str, prompt_at: SystemTime, from: Option<String>) -> Self {
         ChatTurn {
             id: id.to_owned(),
@@ -226,6 +259,7 @@ impl ChatTurn {
             reply_at: None,
             parts: Vec::new(),
             usage: UsageByPrice::new(),
+            private: false,
         }
     }
 
@@ -276,6 +310,8 @@ struct TurnOut<'a> {
     parts: &'a [ChatPart],
     #[serde(skip_serializing_if = "UsageByPrice::is_empty")]
     usage: &'a UsageByPrice,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    private: bool,
 }
 
 impl Serialize for ChatTurn {
@@ -290,6 +326,7 @@ impl Serialize for ChatTurn {
             reply_at: self.reply_at,
             parts: &self.parts,
             usage: &self.usage,
+            private: self.private,
         }
         .serialize(s)
     }
@@ -314,6 +351,8 @@ struct TurnIn {
     parts: Vec<ChatPart>,
     #[serde(default)]
     usage: UsageByPrice,
+    #[serde(default)]
+    private: bool,
 }
 
 impl<'de> Deserialize<'de> for ChatTurn {
@@ -338,6 +377,7 @@ impl<'de> Deserialize<'de> for ChatTurn {
                 .filter(|p| !matches!(p, ChatPart::Text(t) if t.is_empty()))
                 .collect(),
             usage: raw.usage,
+            private: raw.private,
         })
     }
 }

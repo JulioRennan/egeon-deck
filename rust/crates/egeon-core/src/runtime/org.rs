@@ -363,9 +363,8 @@ impl Org {
         let live: Vec<usize> = (0..self.state.workbenches.len())
             .filter(|&i| self.live.contains(&self.state.workbenches[i].id))
             .collect();
-        let last_active: HashMap<usize, SystemTime> = live
-            .iter()
-            .filter_map(|&i| Some((i, live_of(&self.state.workbenches[i]).1?.last_active?)))
+        let last_active: HashMap<usize, SystemTime> = (0..self.state.workbenches.len())
+            .filter_map(|i| Some((i, live_of(&self.state.workbenches[i]).1?.last_active?)))
             .collect();
         let active = ActiveWorkbenches::new(&live, &last_active, now);
         let entries = |indices: &[usize], state| {

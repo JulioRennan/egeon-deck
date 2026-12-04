@@ -93,7 +93,8 @@ class SidebarTree {
   /// Bancadas sem projeto que as receba.
   final List<SidebarBench> orphans;
 
-  /// Aba Ativas: rodaram nas últimas 24 horas / estão de pé há mais que isso.
+  /// Aba Recentes: rodaram nas últimas 24 horas / nos últimos 7 dias (ou estão
+  /// de pé) (decisão 69).
   final List<SidebarBench> recent;
   final List<SidebarBench> stale;
 

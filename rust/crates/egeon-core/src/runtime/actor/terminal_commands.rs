@@ -571,4 +571,36 @@ mod tests {
         b.output("");
         assert!(b.writes().is_empty(), "uma resposta por aparição");
     }
+
+    /// O Enter que chega antes de o Claude ler o teclado se perde e o diálogo
+    /// fica: passado um instante, o core responde de novo, poucas vezes; com
+    /// o diálogo fechado, não manda nada.
+    #[tokio::test]
+    async fn dialogo_que_fica_na_tela_e_respondido_de_novo() {
+        let mut b = Bench::new();
+        let t1 = NodeId::new("t1").unwrap();
+        if let Some(n) = b.actor.nodes.get_mut(&t1) {
+            n.trust = Some(TrustDialog::Idle);
+        }
+        b.output(&trust_dialog("  No, exit\n❯ Yes, I trust this folder"));
+        assert_eq!(b.writes(), b"\r");
+        let generation = b.actor.nodes[&t1].generation;
+        for _ in 0..5 {
+            b.actor.retry_trust(&t1, generation);
+            assert_eq!(b.writes(), b"\r", "o diálogo ficou: responde de novo");
+        }
+        b.actor.retry_trust(&t1, generation);
+        assert!(b.writes().is_empty(), "para depois de cinco tentativas");
+
+        let mut c = Bench::new();
+        if let Some(n) = c.actor.nodes.get_mut(&t1) {
+            n.trust = Some(TrustDialog::Idle);
+        }
+        c.output(&trust_dialog("  No, exit\n❯ Yes, I trust this folder"));
+        assert_eq!(c.writes(), b"\r");
+        c.output(&format!("{}> pronto\n", "\n".repeat(30)));
+        let generation = c.actor.nodes[&t1].generation;
+        c.actor.retry_trust(&t1, generation);
+        assert!(c.writes().is_empty(), "diálogo fechado: nada a reenviar");
+    }
 }

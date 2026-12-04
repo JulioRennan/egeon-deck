@@ -4,9 +4,17 @@
 //! a pasta da bancada sumida o agente sobe na raiz, e o Claude Code pergunta
 //! mesmo com `projects["/"]` aceito. Então o core lê a tela e escolhe o "sim".
 
-const DOWN: &[u8] = b"\x1b[B";
-const UP: &[u8] = b"\x1b[A";
 const CURSOR: char = '❯';
+
+/// Uma tecla da resposta. Quem escreve no terminal a codifica no modo em que
+/// a tela está: o Claude Code liga o protocolo de teclado do kitty, e aí o
+/// `\r` cru é ignorado e a seta crua vira Esc — que cancela o diálogo.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TrustKey {
+    Up,
+    Down,
+    Enter,
+}
 
 /// Onde o terminal está com o diálogo. Responder é em dois passos — mover e,
 /// já com o "sim" marcado na tela, confirmar — porque seta e Enter no mesmo
@@ -24,7 +32,7 @@ pub enum TrustDialog {
 }
 
 /// As teclas que levam ao "sim" e confirmam, ou `None` sem o diálogo na tela.
-pub fn dialog_keys(rows: &[String]) -> Option<Vec<u8>> {
+pub fn dialog_keys(rows: &[String]) -> Option<Vec<TrustKey>> {
     let confirm = rows.iter().rposition(|r| r.contains("Enter to confirm"))?;
     let asks = rows[..confirm].iter().any(|r| {
         let lower = r.to_lowercase();
@@ -65,21 +73,21 @@ pub fn dialog_keys(rows: &[String]) -> Option<Vec<u8>> {
         return None;
     }
     let (arrow, steps) = if yes >= selected {
-        (DOWN, yes - selected)
+        (TrustKey::Down, yes - selected)
     } else {
-        (UP, selected - yes)
+        (TrustKey::Up, selected - yes)
     };
-    let mut keys = arrow.repeat(steps);
-    keys.push(b'\r');
+    let mut keys = vec![arrow; steps];
+    keys.push(TrustKey::Enter);
     Some(keys)
 }
 
 /// O próximo estado e o que escrever no terminal, dada a tela de agora.
-pub fn step(state: TrustDialog, rows: &[String]) -> (TrustDialog, Option<Vec<u8>>) {
+pub fn step(state: TrustDialog, rows: &[String]) -> (TrustDialog, Option<Vec<TrustKey>>) {
     let Some(keys) = dialog_keys(rows) else {
         return (TrustDialog::Idle, None);
     };
-    if keys == b"\r" {
+    if keys == [TrustKey::Enter] {
         return match state {
             TrustDialog::Answered => (state, None),
             _ => (TrustDialog::Answered, Some(keys)),
@@ -87,7 +95,10 @@ pub fn step(state: TrustDialog, rows: &[String]) -> (TrustDialog, Option<Vec<u8>
     }
     match state {
         TrustDialog::Idle => {
-            let arrows = keys.strip_suffix(b"\r").unwrap_or(&keys).to_vec();
+            let arrows = keys
+                .strip_suffix(&[TrustKey::Enter])
+                .unwrap_or(&keys)
+                .to_vec();
             (TrustDialog::Moved, Some(arrows))
         }
         _ => (state, None),
@@ -96,6 +107,7 @@ pub fn step(state: TrustDialog, rows: &[String]) -> (TrustDialog, Option<Vec<u8>
 
 #[cfg(test)]
 mod tests {
+    use super::TrustKey::{Down, Enter, Up};
     use super::*;
 
     fn screen(options: &[&str]) -> Vec<String> {
@@ -120,7 +132,7 @@ mod tests {
     #[test]
     fn no_primeiro_desce_ate_o_sim() {
         let rows = screen(&["❯ No, exit", "  Yes, I trust this folder"]);
-        assert_eq!(dialog_keys(&rows), Some(b"\x1b[B\r".to_vec()));
+        assert_eq!(dialog_keys(&rows), Some(vec![Down, Enter]));
     }
 
     #[test]
@@ -130,7 +142,7 @@ mod tests {
             "  1. Yes, proceed",
             "❯ 2. No, exit",
         ]);
-        assert_eq!(dialog_keys(&rows), Some(b"\x1b[A\r".to_vec()));
+        assert_eq!(dialog_keys(&rows), Some(vec![Up, Enter]));
     }
 
     #[test]
@@ -140,7 +152,7 @@ mod tests {
             "❯ 1. Yes, proceed",
             "  2. No, exit",
         ]);
-        assert_eq!(dialog_keys(&rows), Some(b"\r".to_vec()));
+        assert_eq!(dialog_keys(&rows), Some(vec![Enter]));
     }
 
     #[test]
@@ -163,13 +175,10 @@ mod tests {
         let before = screen(&["❯ No, exit", "  Yes, I trust this folder"]);
         let after = screen(&["  No, exit", "❯ Yes, I trust this folder"]);
         let (state, keys) = step(TrustDialog::Idle, &before);
-        assert_eq!(
-            (state, keys),
-            (TrustDialog::Moved, Some(b"\x1b[B".to_vec()))
-        );
+        assert_eq!((state, keys), (TrustDialog::Moved, Some(vec![Down])));
         assert_eq!(step(state, &before), (TrustDialog::Moved, None));
         let (state, keys) = step(state, &after);
-        assert_eq!((state, keys), (TrustDialog::Answered, Some(b"\r".to_vec())));
+        assert_eq!((state, keys), (TrustDialog::Answered, Some(vec![Enter])));
         assert_eq!(step(state, &after), (TrustDialog::Answered, None));
     }
 }

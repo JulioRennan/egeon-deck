@@ -1,14 +1,17 @@
-//! A aba "Ativas" da barra lateral (ADR-082): as bancadas de pé, da que rodou
-//! por último para a que rodou há mais tempo, separadas em quem rodou nas
-//! últimas 24 horas e quem está parada há mais que isso. Porte do
-//! `ActiveWorkbenches`.
+//! A aba "Recentes" da barra lateral (ADR-082, decisão 69): as bancadas que
+//! rodaram nos últimos 7 dias, de pé ou não, e as de pé, da que rodou por
+//! último para a que rodou há mais tempo, separadas em quem rodou nas últimas
+//! 24 horas e o resto. Usar outra bancada empurra as demais para baixo.
 
 use std::cmp::Ordering;
 use std::collections::HashMap;
 use std::time::{Duration, SystemTime};
 
-/// A janela do "recente".
+/// A janela das "últimas 24 horas".
 pub const WINDOW: Duration = Duration::from_secs(24 * 3600);
+
+/// Até quando uma bancada fechada continua na lista: fechar não é esquecer.
+pub const KEEP: Duration = Duration::from_secs(7 * 24 * 3600);
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ActiveWorkbenches {
@@ -17,13 +20,25 @@ pub struct ActiveWorkbenches {
 }
 
 impl ActiveWorkbenches {
-    /// `last_active` é o último instante com alguma fase do cronômetro andando.
-    /// Bancada que nunca rodou vai para o fim das paradas — está de pé, mas não
-    /// há o que ordenar nela. Empate pela posição na lista, para a ordem não
+    /// `last_active` é o último instante com alguma fase do cronômetro andando,
+    /// de qualquer bancada, de pé ou não. Bancada de pé que nunca rodou (a
+    /// recém-criada) é atual, no fim delas — não está parada há 24 horas, só
+    /// não há o que ordenar nela. Empate pela posição na lista, para a ordem não
     /// pular entre um quadro e outro. `now` é parâmetro para o teste andar o
     /// relógio.
     pub fn new(live: &[usize], last_active: &HashMap<usize, SystemTime>, now: SystemTime) -> Self {
+        let within = |date: &SystemTime, window: Duration| {
+            // Instante no futuro (relógio mexido) conta como agora.
+            now.duration_since(*date)
+                .map_or(true, |elapsed| elapsed < window)
+        };
         let mut sorted: Vec<usize> = live.to_vec();
+        sorted.extend(
+            last_active
+                .iter()
+                .filter(|(_, date)| within(date, KEEP))
+                .map(|(index, _)| *index),
+        );
         sorted.sort_unstable();
         sorted.dedup();
         sorted.sort_by(|a, b| match (last_active.get(a), last_active.get(b)) {
@@ -34,11 +49,9 @@ impl ActiveWorkbenches {
         });
         let mut out = ActiveWorkbenches::default();
         for index in sorted {
-            // Instante no futuro (relógio mexido) conta como agora.
-            let recent = last_active.get(&index).is_some_and(|date| {
-                now.duration_since(*date)
-                    .map_or(true, |elapsed| elapsed < WINDOW)
-            });
+            let recent = last_active
+                .get(&index)
+                .is_none_or(|date| within(date, WINDOW));
             if recent {
                 out.recent.push(index);
             } else {

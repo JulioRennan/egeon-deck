@@ -29,8 +29,13 @@ class AgentStrip extends StatelessWidget {
     required this.onEffortSettle,
     required this.onUltracode,
     required this.onClear,
+    this.compact = false,
     super.key,
   });
+
+  /// No composer do chat: só modelo, esforço e contexto, lado a lado, sem o
+  /// ultracode e sem o limpar (que segue no painel do contexto).
+  final bool compact;
 
   final AgentStatus status;
   final String agentName;
@@ -73,7 +78,7 @@ class AgentStrip extends StatelessWidget {
               : null,
         ),
       ],
-      if (ultra != null && status.offersEffort)
+      if (ultra != null && status.offersEffort && !compact)
         _SwitchChip(
           key: const ValueKey('ultracode'),
           label: 'ultracode',
@@ -97,7 +102,7 @@ class AgentStrip extends StatelessWidget {
           clearable: status.clearable,
           onClear: onClear,
         ),
-      if (status.clearable)
+      if (status.clearable && !compact)
         Padding(
           padding: const EdgeInsets.only(left: 2),
           child: Tooltip(
@@ -127,6 +132,20 @@ class AgentStrip extends StatelessWidget {
           ),
         ),
     ];
+    if (compact) {
+      return FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerRight,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ...groups,
+            if (right.isNotEmpty) const _Divider(),
+            ...right,
+          ],
+        ),
+      );
+    }
     // Num card estreito a linha encolhe em vez de estourar.
     return Row(
       children: [

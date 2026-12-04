@@ -1,3 +1,5 @@
+import 'package:egeon_deck/features/sidebar/presentation/widgets/chat_bench_row.dart';
+import 'package:egeon_deck/commons/widgets/eg/status_dot.dart';
 import 'package:egeon_deck/commons/widgets/eg/spinner.dart';
 import 'package:egeon_deck/core/adapters/injector.dart';
 import 'package:egeon_deck/core/domain/entities/activity_summary.dart';
@@ -128,7 +130,7 @@ void main() {
   testWidgets('o cabeçalho conta as bancadas das duas visões', (tester) async {
     await mount(tester, repository, calls);
     expect(find.text('Todas'), findsOneWidget);
-    expect(find.text('Ativas'), findsOneWidget);
+    expect(find.text('Recentes'), findsOneWidget);
     // sampleTree: 4 bancadas (3 em projeto e 1 órfã); 2 de pé.
     final header = find.byType(SidebarHeader);
     expect(
@@ -467,18 +469,12 @@ void main() {
   group('visão Ativas', () {
     testWidgets('separa as últimas 24 horas das paradas', (tester) async {
       await mount(tester, repository, calls);
-      expect(
-        find.textContaining('Últimas 24 horas', findRichText: true),
-        findsNothing,
-      );
+      expect(find.textContaining('Atuais', findRichText: true), findsNothing);
 
-      await tester.tap(find.text('Ativas'));
+      await tester.tap(find.text('Recentes'));
       await tester.pump();
 
-      expect(
-        find.textContaining('Últimas 24 horas', findRichText: true),
-        findsOneWidget,
-      );
+      expect(find.textContaining('Atuais', findRichText: true), findsOneWidget);
       expect(
         find.textContaining('Paradas há mais de 24 horas', findRichText: true),
         findsOneWidget,
@@ -495,7 +491,7 @@ void main() {
         calls,
         tree: SidebarTree(orphans: [bench('a')]),
       );
-      await tester.tap(find.text('Ativas'));
+      await tester.tap(find.text('Recentes'));
       await tester.pump();
       expect(find.textContaining('Nenhuma bancada de pé'), findsOneWidget);
     });
@@ -511,7 +507,7 @@ void main() {
         ],
       );
       await mount(tester, repository, calls, tree: tree);
-      await tester.tap(find.text('Ativas'));
+      await tester.tap(find.text('Recentes'));
       await tester.pump();
       expect(find.text('egeon'), findsOneWidget, reason: 'o projeto');
       expect(
@@ -527,6 +523,38 @@ void main() {
       );
     });
 
+    testWidgets('no chat, o card também diz de onde a bancada vem', (
+      tester,
+    ) async {
+      injectFakes(sidebar: repository);
+      await tester.pumpWidget(
+        egHost(
+          SizedBox(
+            width: 300,
+            child: ChatBenchRow(
+              bench: bench(
+                'deck',
+                owner: const BenchOwner(id: 'w1', name: 'Duck'),
+                project: 'egeon',
+              ),
+              showOrigin: true,
+              onPressed: () {},
+              onMenu: (_) {},
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.text('egeon'), findsOneWidget, reason: 'o projeto');
+      expect(
+        tester
+            .widget<Text>(find.byKey(const ValueKey('bench-origin-initial')))
+            .data,
+        'D',
+        reason: 'a inicial do workspace, como no canvas',
+      );
+    });
+
     testWidgets('o menu da Ativas não oferece worktree no projeto', (
       tester,
     ) async {
@@ -536,7 +564,7 @@ void main() {
         calls,
         tree: SidebarTree(recent: [bench('deck')]),
       );
-      await tester.tap(find.text('Ativas'));
+      await tester.tap(find.text('Recentes'));
       await tester.pump();
       await rightClick(tester, find.text('deck'));
       expect(find.text('Renomear…'), findsOneWidget);
@@ -575,6 +603,36 @@ void main() {
         const SidebarWorkspace(id: 'w2', name: 'Casa'),
       ],
     );
+
+    testWidgets('o ponto de atenção nas abas não escreve texto por cima', (
+      tester,
+    ) async {
+      await mount(
+        tester,
+        repository,
+        calls,
+        tree: SidebarTree(
+          workspaces: [
+            SidebarWorkspace(
+              id: 'w1',
+              name: 'Duck',
+              activity: const ActivitySummary(attention: 1),
+              projects: [
+                SidebarProject(id: 'p1', name: 'egeon', benches: [bench('a')]),
+              ],
+            ),
+          ],
+        ),
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('tab-active')),
+          matching: find.byType(StatusDot),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Alguma precisa de você'), findsNothing);
+    });
 
     testWidgets('o painel traz Mostrar, Agrupar por e Workspace', (
       tester,
@@ -643,10 +701,7 @@ void main() {
       await tester.tap(find.text('Última atividade'));
       await tester.pump();
       await tester.pump();
-      expect(
-        find.textContaining('Últimas 24 horas', findRichText: true),
-        findsOneWidget,
-      );
+      expect(find.textContaining('Atuais', findRichText: true), findsOneWidget);
     });
   });
 
@@ -956,7 +1011,7 @@ void main() {
   ) async {
     await mount(tester, repository, calls, tree: sampleTree(storedOpen: true));
     expectHandOnEveryClickable(tester);
-    await tester.tap(find.text('Ativas'));
+    await tester.tap(find.text('Recentes'));
     await tester.pump();
     expectHandOnEveryClickable(tester);
   });

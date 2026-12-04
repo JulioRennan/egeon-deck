@@ -24,7 +24,17 @@ import 'usage_panel.dart';
 /// (martelo e mão) e o custo; o clique abre o painel embaixo, e o chip fica
 /// marcado enquanto ele está aberto. Sem painel do core, não abre.
 class UsageChip extends StatefulWidget {
-  const UsageChip({this.clock, this.onReset, this.identity, super.key});
+  const UsageChip({
+    this.clock,
+    this.onReset,
+    this.identity,
+    this.flat = false,
+    super.key,
+  });
+
+  /// Na faixa de cima (modo chat): sem o vidro em volta, só os valores e as
+  /// divisórias entre eles.
+  final bool flat;
 
   /// A identidade (cor) da bancada, no nome do painel.
   final Identity? identity;
@@ -108,63 +118,67 @@ class _UsageChipState extends State<UsageChip> {
       final c = context.eg;
       final open = _layer?.isOpen ?? false;
       final clock = widget.clock;
-      return GlassSurface(
-        key: _glass,
-        radius: EgeonRadius.xl,
-        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 5),
-        child: Tooltip(
-          message: view.pill.tooltip ?? 'Consumo da bancada',
-          child: Pressable(
-            key: _box,
-            onPressed: view.panel == null ? null : () => _toggle(view),
-            semanticLabel: 'Consumo da bancada',
-            builder: (context, s) => DecoratedBox(
-              decoration: BoxDecoration(
-                color: open
-                    ? c.accentSoft
-                    : s.hovered
-                    ? EgeonColors.overlay4
-                    : null,
-                borderRadius: BorderRadius.circular(EgeonRadius.md),
-              ),
-              child: SizedBox(
-                height: 36,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (clock != null) ...[
-                        _LiveClock(clock),
-                        const SizedBox(width: 10),
-                        SizedBox(
-                          width: 1,
-                          height: 14,
-                          child: ColoredBox(color: EgeonColors.overlay10),
-                        ),
-                        const SizedBox(width: 10),
-                      ],
-                      RollingText(
-                        view.pill.text,
-                        key: const ValueKey('usage-pill-text'),
-                        style: EgeonType.monoMeta.copyWith(
-                          color: c.textPrimary,
-                          decoration: TextDecoration.none,
-                        ),
+      final Widget content = Tooltip(
+        message: view.pill.tooltip ?? 'Consumo da bancada',
+        child: Pressable(
+          key: _box,
+          onPressed: view.panel == null ? null : () => _toggle(view),
+          semanticLabel: 'Consumo da bancada',
+          builder: (context, s) => DecoratedBox(
+            decoration: BoxDecoration(
+              color: open
+                  ? c.accentSoft
+                  : s.hovered
+                  ? EgeonColors.overlay4
+                  : null,
+              borderRadius: BorderRadius.circular(EgeonRadius.md),
+            ),
+            child: SizedBox(
+              height: 36,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (clock != null) ...[
+                      _LiveClock(clock),
+                      const SizedBox(width: 10),
+                      SizedBox(
+                        width: 1,
+                        height: 14,
+                        child: ColoredBox(color: EgeonColors.overlay10),
                       ),
                       const SizedBox(width: 10),
-                      EgIcon(
-                        EgIcons.chevronDown,
-                        size: 12,
-                        color: c.textSecondary,
-                      ),
                     ],
-                  ),
+                    RollingText(
+                      view.pill.text,
+                      key: const ValueKey('usage-pill-text'),
+                      style: EgeonType.monoMeta.copyWith(
+                        color: c.textPrimary,
+                        decoration: TextDecoration.none,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    EgIcon(
+                      EgIcons.chevronDown,
+                      size: 12,
+                      color: c.textSecondary,
+                    ),
+                  ],
                 ),
               ),
             ),
           ),
         ),
+      );
+      if (widget.flat) {
+        return KeyedSubtree(key: _glass, child: content);
+      }
+      return GlassSurface(
+        key: _glass,
+        radius: EgeonRadius.xl,
+        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 5),
+        child: content,
       );
     },
   );

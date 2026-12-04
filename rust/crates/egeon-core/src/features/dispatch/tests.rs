@@ -757,6 +757,85 @@ fn handoff_awaits_the_peer_and_reply_does_not_reopen() {
     );
 }
 
+/// Quem trabalha para outro agente muda de estado como todos, mas não te
+/// notifica — nem ao terminar, nem ao perguntar. A volta chega a quem começou
+/// a cadeia, e o fim dele avisa (decisão 61).
+#[test]
+fn work_for_another_agent_changes_state_without_calling_you() {
+    let mut d = bench(&["a", "b"]);
+    let w = World {
+        edges: both("a", "b", Some(4)),
+        ..World::default()
+    };
+    boot(&mut d, &w, "deck/a");
+    boot(&mut d, &w, "deck/b");
+    let turn = |d: &mut Dispatcher, address: &str, start: u64, last: &str| {
+        hook(
+            d,
+            address,
+            HookEvent::Prompt,
+            None,
+            StopReport::default(),
+            None,
+            at(start),
+            &w,
+        );
+        hook(
+            d,
+            address,
+            HookEvent::Stop,
+            None,
+            stop_with(last),
+            None,
+            at(start + 500),
+            &w,
+        )
+        .unwrap_or_default()
+    };
+    let deliver = |d: &mut Dispatcher, from: u64| {
+        for step in 0..40 {
+            d.tick(at(from + step * 250), &w);
+        }
+    };
+
+    d.dispatch(&to("deck/b", "revisa"), Some("deck/a"), &w)
+        .unwrap();
+    deliver(&mut d, 6_000);
+    assert_eq!(
+        d.target("deck/b")
+            .unwrap()
+            .chain
+            .first()
+            .map(String::as_str),
+        Some("deck/a")
+    );
+    let fx = turn(&mut d, "deck/b", 20_000, "feito\n[[ED:ok]]");
+    assert!(announced(&fx).is_empty(), "trabalhava para o a: sem aviso");
+    assert_eq!(
+        *d.target("deck/b").unwrap().activity(),
+        Activity::Waiting,
+        "o card diz terminou"
+    );
+    let fx = turn(&mut d, "deck/b", 21_000, "qual arquivo?\n[[ED:ask]]");
+    assert!(announced(&fx).is_empty(), "nem a pergunta chama");
+    assert_eq!(*d.target("deck/b").unwrap().activity(), Activity::Asking);
+
+    // A volta chega ao a, que começou a cadeia: o fim dele avisa.
+    d.dispatch(&to("deck/a", "aprovado"), Some("deck/b"), &w)
+        .unwrap();
+    deliver(&mut d, 22_000);
+    assert_eq!(
+        d.target("deck/a")
+            .unwrap()
+            .chain
+            .first()
+            .map(String::as_str),
+        Some("deck/a")
+    );
+    let fx = turn(&mut d, "deck/a", 40_000, "pronto\n[[ED:ok]]");
+    assert_eq!(announced(&fx), [("deck/a".to_owned(), Activity::Waiting)]);
+}
+
 /// O vizinho encerrou sem responder: quem esperava vira "terminou".
 #[test]
 fn peer_that_settles_without_reply_releases_the_waiter() {

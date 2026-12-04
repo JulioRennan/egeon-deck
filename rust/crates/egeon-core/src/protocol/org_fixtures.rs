@@ -883,6 +883,7 @@ pub fn chat_commands() -> Vec<(&'static str, Command)> {
         ),
         ("chat_more", c(203, CommandKind::ChatMore(here()))),
         ("chat_clear", c(204, CommandKind::ChatClear(here()))),
+        ("chat_seen", c(213, CommandKind::ChatSeen(here()))),
         (
             "chat_send",
             c(
@@ -892,6 +893,7 @@ pub fn chat_commands() -> Vec<(&'static str, Command)> {
                     to: vec![node("claude"), node("rev")],
                     text: "revisa o delta da US-105".into(),
                     quote: Some("r|u1".into()),
+                    private: false,
                 }),
             ),
         ),

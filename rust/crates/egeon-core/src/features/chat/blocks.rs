@@ -41,10 +41,39 @@ impl ChatLive {
             ChatLive::Asking => "precisa de você".to_owned(),
         }
     }
+
+    /// O que ele faz agora, no gerúndio, para a linha de "digitando" do fim da
+    /// conversa: "pensando…", "executando cargo test…", "consultando o rev…".
+    pub fn doing(&self) -> String {
+        let ChatLive::Step { step } = self else {
+            return self.label();
+        };
+        let text = step.text.trim();
+        let tail = |prefix: &str| text.strip_prefix(prefix).unwrap_or(text).trim().to_owned();
+        match step.glyph.as_str() {
+            ChatStep::THINKING => "pensando…".to_owned(),
+            "⇄" => {
+                let to = step.send_to.as_deref().unwrap_or(text);
+                format!("consultando o {}…", to.rsplit('/').next().unwrap_or(to))
+            }
+            "$" if text.is_empty() || text == "bash" => "executando um comando…".to_owned(),
+            "$" => format!("executando {text}…"),
+            "±" => format!("editando {text}…"),
+            _ if text.starts_with("read ") => format!("lendo {}…", tail("read ")),
+            _ => match text {
+                "Grep" | "Glob" | "LS" => "procurando no código…".to_owned(),
+                "WebFetch" | "WebSearch" => "pesquisando na web…".to_owned(),
+                "Task" | "Agent" => "delegando a um subagente…".to_owned(),
+                "TodoWrite" => "organizando as tarefas…".to_owned(),
+                "" => "trabalhando…".to_owned(),
+                name => format!("usando {name}…"),
+            },
+        }
+    }
 }
 
-/// Quanto de uma sequência de passos está à vista. O clique na capa avança um
-/// nível e volta ao começo depois do último (ADR-049).
+/// Quanto de uma sequência de passos está à vista. O clique na capa abre os
+/// títulos ou fecha (decisão 71, no lugar do ciclo de três do ADR-049).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum ChatGroupLevel {
@@ -65,15 +94,13 @@ impl ChatGroupLevel {
         }
     }
 
-    /// Para onde o clique na capa leva. `opened` é "o usuário já abriu algum passo
-    /// desta capa à mão": aí o clique FECHA, em vez de aprofundar — a capa nunca
-    /// desfaz o que ele acabou de abrir (ADR-053).
-    pub fn next(self, opened: bool) -> ChatGroupLevel {
+    /// Para onde o clique na capa leva: abre os títulos ou fecha. Aprofundar até
+    /// os detalhes pela capa obrigava a abrir tudo para conseguir fechar
+    /// (decisão 71); cada passo abre no clique dele.
+    pub fn next(self) -> ChatGroupLevel {
         match self {
             ChatGroupLevel::Summary => ChatGroupLevel::Titles,
-            ChatGroupLevel::Titles if opened => ChatGroupLevel::Summary,
-            ChatGroupLevel::Titles => ChatGroupLevel::Details,
-            ChatGroupLevel::Details => ChatGroupLevel::Summary,
+            ChatGroupLevel::Titles | ChatGroupLevel::Details => ChatGroupLevel::Summary,
         }
     }
 
@@ -118,6 +145,10 @@ pub enum BlockKind {
         quote: Option<ChatQuote>,
         pending: bool,
         mention: bool,
+        /// A mensagem de um agente para outro, aberta: o texto inteiro embaixo
+        /// da linha. Fechada é só a linha.
+        #[serde(default)]
+        open: bool,
     },
     /// Cabeçalho da resposta: nome, endereço, hora (`None` é "agora"), a citação e
     /// o custo do turno (ADR-085).
@@ -149,11 +180,14 @@ pub enum BlockKind {
         step: ChatStep,
         expanded: bool,
     },
-    /// A capa de uma sequência de passos: "3 passos · echo três". O clique
-    /// aprofunda — resumo, títulos, tudo aberto (ADR-049).
+    /// A capa de uma sequência de passos, recolhida numa linha como no Claude
+    /// desktop: "Pensou e executou 3 comandos". O clique aprofunda — resumo,
+    /// títulos, tudo aberto (ADR-049).
     Group {
         from: Who,
         count: usize,
+        /// O que o trecho fez, por tipo de passo ([`summary`]).
+        summary: String,
         /// Título do último passo. No JSON é `lastStep`: o `last` do bloco (a
         /// última linha da bolha) mora no mesmo objeto e os dois colidiam.
         #[serde(rename = "lastStep")]
@@ -164,6 +198,17 @@ pub enum BlockKind {
         from: Who,
         file: String,
         diff: Vec<String>,
+    },
+    /// O turno de um agente que trabalhava para outro, recolhido numa linha:
+    /// "rev → claude-2 · Enviei o review". Ao vivo, diz o que ele faz agora.
+    /// Aberto, a resposta inteira vem embaixo (decisão 61).
+    Exchange {
+        from: Who,
+        /// Para quem ele trabalhava: o id do agente (ou o endereço cru).
+        to: String,
+        text: String,
+        live: Option<ChatLive>,
+        open: bool,
     },
     /// A linha de status no fim da bolha ao vivo.
     Status { from: Who, live: ChatLive },
@@ -183,6 +228,19 @@ pub struct ChatBlock {
     /// Um degrau de recuo por nível: o passo que pertence a uma capa entra um tab,
     /// e cada um fica na SUA caixinha, separadas por um respiro (ADR-050).
     pub depth: u8,
+    /// Da conversa privada com o agente, fora da Geral (decisão 63).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub private: bool,
+    /// Qual balão do turno: cada vez que o agente volta a falar depois de
+    /// trabalhar, a fala chega como mensagem nova, não como mais um pedaço do
+    /// mesmo balão (decisão 70). O 0 leva o cabeçalho; os outros, não.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub bubble: u16,
+}
+
+#[allow(clippy::trivially_copy_pass_by_ref)]
+fn is_zero(n: &u16) -> bool {
+    *n == 0
 }
 
 impl ChatBlock {
@@ -194,6 +252,8 @@ impl ChatBlock {
             first: true,
             last: true,
             depth,
+            private: false,
+            bubble: 0,
         }
     }
 
@@ -206,6 +266,7 @@ impl ChatBlock {
             | BlockKind::Step { from, .. }
             | BlockKind::Group { from, .. }
             | BlockKind::Diff { from, .. }
+            | BlockKind::Exchange { from, .. }
             | BlockKind::Status { from, .. }
             | BlockKind::Typing { from } => from,
         }
@@ -237,11 +298,151 @@ pub struct BuildInput<'a> {
     pub expanded: &'a BTreeSet<String>,
     pub groups: &'a BTreeMap<String, ChatGroupLevel>,
     pub prices: &'a PriceTable,
+    /// As `message_key` da conversa privada com algum agente (decisão 63).
+    pub private: &'a BTreeSet<String>,
+}
+
+/// O id do participante num endereço `bancada/id`, ou o que veio.
+fn id_of(address: &str) -> &str {
+    address.rsplit('/').next().unwrap_or(address)
+}
+
+/// As respostas que foram trabalho para outro agente: a de um turno que veio de
+/// outro agente e não é a volta de um pedido de quem respondeu. A volta — o
+/// agente mandou para B e B respondeu — é dele: é o fim do que você pediu.
+fn on_behalf(messages: &[ChatMessage]) -> BTreeSet<String> {
+    let mut asked: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    let mut out = BTreeSet::new();
+    for message in messages {
+        let ChatMessage::Reply { from, turn, .. } = message else {
+            continue;
+        };
+        let mine = asked.entry(from.id.clone()).or_default();
+        if let Some(sender) = turn.from.as_deref().map(id_of)
+            && !mine.remove(sender)
+        {
+            // O envio de quem trabalhava para outro é a resposta, não um pedido
+            // dele: não abre volta.
+            out.insert(message.key());
+            continue;
+        }
+        for step in &turn.steps {
+            if let Some(to) = &step.send_to {
+                mine.insert(id_of(to).to_owned());
+            }
+        }
+    }
+    out
+}
+
+/// A bolha que acolhe cada troca entre agentes: a resposta de quem acionou. A
+/// mensagem dele ao vizinho, o trabalho do vizinho e a volta entram nela como
+/// passos, em vez de soltos na linha do tempo. Por `message_key` da troca, a
+/// chave da bolha de quem acionou.
+fn exchange_hosts(messages: &[ChatMessage], behalf: &BTreeSet<String>) -> BTreeMap<String, String> {
+    let mut asker: BTreeMap<(String, String), String> = BTreeMap::new();
+    let mut out = BTreeMap::new();
+    let pair = |a: &str, b: &str| (a.to_owned(), b.to_owned());
+    for message in messages {
+        let key = message.key();
+        match message {
+            ChatMessage::Reply { from, turn, .. } if behalf.contains(&key) => {
+                if let Some(host) = turn
+                    .from
+                    .as_deref()
+                    .and_then(|asked_by| asker.get(&pair(id_of(asked_by), &from.id)))
+                {
+                    out.insert(key, host.clone());
+                }
+            }
+            ChatMessage::Reply { from, turn, .. } => {
+                for to in turn.steps.iter().filter_map(|s| s.send_to.as_deref()) {
+                    asker.insert(pair(&from.id, id_of(to)), key.clone());
+                }
+            }
+            ChatMessage::Prompt {
+                to,
+                from: Some(sender),
+                ..
+            } => {
+                let sender = id_of(sender);
+                if let Some(host) = asker
+                    .get(&pair(sender, &to.id))
+                    .or_else(|| asker.get(&pair(&to.id, sender)))
+                {
+                    out.insert(key, host.clone());
+                }
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+/// A troca entra na bolha de quem acionou, um degrau para dentro, e logo depois
+/// dela: com duas conversas em paralelo, a ordem do relógio intercalaria as duas
+/// trocas e cada uma viraria um pedaço de trilho solto, longe da sua bolha.
+/// Bolha fora da janela carregada: a troca fica onde estava, como linha solta.
+fn nest_exchanges(blocks: Vec<ChatBlock>, hosts: &BTreeMap<String, String>) -> Vec<ChatBlock> {
+    let present: BTreeSet<&str> = blocks
+        .iter()
+        .filter(|b| !hosts.contains_key(&b.message_key))
+        .map(|b| b.message_key.as_str())
+        .collect();
+    let host_of = |block: &ChatBlock| {
+        hosts
+            .get(&block.message_key)
+            .filter(|h| present.contains(h.as_str()))
+            .cloned()
+    };
+    let mut children: BTreeMap<String, Vec<ChatBlock>> = BTreeMap::new();
+    let mut base: Vec<ChatBlock> = Vec::new();
+    for mut block in blocks.iter().cloned() {
+        match host_of(&block) {
+            Some(host) => {
+                block.message_key.clone_from(&host);
+                block.depth = block.depth.max(1);
+                children.entry(host).or_default().push(block);
+            }
+            None => base.push(block),
+        }
+    }
+    let mut out = Vec::with_capacity(blocks.len());
+    for (index, block) in base.iter().enumerate() {
+        out.push(block.clone());
+        let ends_run = base
+            .get(index + 1)
+            .is_none_or(|next| next.message_key != block.message_key);
+        if ends_run && let Some(mine) = children.remove(&block.message_key) {
+            // A linha de status fecha a bolha ao vivo: a troca entra antes dela.
+            let status = out.pop_if(|b| matches!(b.kind, BlockKind::Status { .. }));
+            let bubble = block.bubble;
+            out.extend(mine.into_iter().map(|mut child| {
+                child.bubble = bubble;
+                child
+            }));
+            out.extend(status);
+        }
+    }
+    out
+}
+
+/// A linha de quem trabalhou para outro agente: a última frase dele, ou o que
+/// os passos fizeram.
+fn exchange_text(turn: &super::model::ChatTurn) -> String {
+    if let Some(text) = turn.last_text()
+        && let Some(line) = text.lines().map(str::trim).find(|l| !l.is_empty())
+    {
+        return line.chars().take(160).collect();
+    }
+    let steps: Vec<&ChatStep> = turn.steps.iter().collect();
+    summary(&steps)
 }
 
 /// A thread inteira em linhas.
 pub fn build(input: &BuildInput) -> Vec<ChatBlock> {
     let mut out: Vec<ChatBlock> = Vec::new();
+    let behalf = on_behalf(input.messages);
     for (index, message) in input.messages.iter().enumerate() {
         let key = message.key();
         // Contínua é a que vem logo depois de uma fala do mesmo destinatário (ou é
@@ -267,6 +468,7 @@ pub fn build(input: &BuildInput) -> Vec<ChatBlock> {
                     quote: quote.clone(),
                     pending: false,
                     mention,
+                    open: from.is_some() && input.expanded.contains(&key),
                 },
                 0,
             )),
@@ -286,14 +488,40 @@ pub fn build(input: &BuildInput) -> Vec<ChatBlock> {
                     quote: quote.clone(),
                     pending: true,
                     mention,
+                    open: false,
                 },
                 0,
             )),
+            ChatMessage::Reply { from, turn, quote } if behalf.contains(&key) => {
+                let id = format!("x|{}", turn.id);
+                let open = input.expanded.contains(&id);
+                let live = input
+                    .live
+                    .get(&from.id)
+                    .filter(|live| live.turn_id == turn.id)
+                    .map(|live| live.status.clone());
+                out.push(ChatBlock::new(
+                    id,
+                    &key,
+                    BlockKind::Exchange {
+                        from: from.who(),
+                        to: turn.from.as_deref().map(id_of).unwrap_or("").to_owned(),
+                        text: exchange_text(turn),
+                        live,
+                        open,
+                    },
+                    0,
+                ));
+                if open {
+                    reply_rows(&mut out, input, &key, from, turn, quote.clone());
+                }
+            }
             ChatMessage::Reply { from, turn, quote } => {
                 reply_rows(&mut out, input, &key, from, turn, quote.clone());
             }
         }
     }
+    let mut out = nest_exchanges(out, &exchange_hosts(input.messages, &behalf));
     for agent in input.typing {
         let key = format!("t|{}", agent.id);
         out.push(ChatBlock::new(
@@ -302,6 +530,11 @@ pub fn build(input: &BuildInput) -> Vec<ChatBlock> {
             BlockKind::Typing { from: agent.who() },
             0,
         ));
+    }
+    // A troca que mora numa bolha privada é privada com ela: o canal vai pela
+    // chave da bolha, depois de a troca entrar nela.
+    for block in &mut out {
+        block.private = input.private.contains(&block.message_key);
     }
     positioned(&mut out);
     out
@@ -316,32 +549,29 @@ struct Rows<'a> {
     turn_id: &'a str,
     agent: Who,
     run: Vec<(ChatStep, String)>,
+    bubble: u16,
+    /// O balão de agora já tem fala: o próximo trabalho abre outro.
+    spoke: bool,
 }
 
 impl Rows<'_> {
     fn add(&mut self, kind: BlockKind, id: Option<String>, depth: u8) {
         let fresh = id.is_none();
         let id = id.unwrap_or_else(|| format!("b|{}|{}", self.turn_id, self.index));
-        self.rows.push(ChatBlock::new(id, self.key, kind, depth));
+        let mut block = ChatBlock::new(id, self.key, kind, depth);
+        block.bubble = self.bubble;
+        self.rows.push(block);
         if fresh {
             self.index += 1;
         }
     }
 
+    /// Todo trecho de passos — comando, leitura, edição, pensamento — vira uma
+    /// capa recolhida, mesmo de um passo só: a bolha mostra o que o agente disse,
+    /// e o que ele fez fica a um clique.
     fn flush_run(&mut self, input: &BuildInput) {
         let run = std::mem::take(&mut self.run);
         if run.is_empty() {
-            return;
-        }
-        let step_kind = |step: &ChatStep, id: &str, agent: &Who| BlockKind::Step {
-            from: agent.clone(),
-            step: step.clone(),
-            expanded: !step.is_expandable() || input.expanded.contains(id),
-        };
-        if run.len() == 1 {
-            let (step, id) = &run[0];
-            let kind = step_kind(step, id, &self.agent);
-            self.add(kind, Some(id.clone()), 0);
             return;
         }
         let group_id = format!("g|{}", &run[0].1[2..]);
@@ -351,10 +581,12 @@ impl Rows<'_> {
             .copied()
             .unwrap_or(ChatGroupLevel::Summary);
         let last = run.last().map(|(s, _)| s.text.clone()).unwrap_or_default();
+        let steps: Vec<&ChatStep> = run.iter().map(|(s, _)| s).collect();
         self.add(
             BlockKind::Group {
                 from: self.agent.clone(),
                 count: run.len(),
+                summary: summary(&steps),
                 last,
                 level,
             },
@@ -368,7 +600,20 @@ impl Rows<'_> {
         // ABRE os passos (o `view` põe os ids lá) e sai da frente, senão fechar um
         // deles não teria efeito nenhum (ADR-053).
         for (step, id) in &run {
-            let kind = step_kind(step, id, &self.agent);
+            let open = input.expanded.contains(id);
+            let kind = match &step.diff {
+                // A edição aberta é o diff dela, na caixa do diff.
+                Some(diff) if open && !diff.is_empty() => BlockKind::Diff {
+                    from: self.agent.clone(),
+                    file: step.text.clone(),
+                    diff: diff.clone(),
+                },
+                _ => BlockKind::Step {
+                    from: self.agent.clone(),
+                    step: step.clone(),
+                    expanded: !step.is_expandable() || open,
+                },
+            };
             self.add(kind, Some(id.clone()), 1);
         }
     }
@@ -410,6 +655,8 @@ fn reply_rows(
         turn_id: &turn.id,
         agent: agent.clone(),
         run: Vec::new(),
+        bubble: 0,
+        spoke: false,
     };
     for part in turn.chain() {
         match part {
@@ -418,44 +665,109 @@ fn reply_rows(
                 for kind in split(&text, &agent) {
                     rows.add(kind, None, 0);
                 }
+                rows.spoke = true;
             }
             ChatPart::Step(step) => {
-                // Diff nunca recolhe: ver o que mudou no arquivo é o que sempre
-                // interessa — é o passo de comando, com o seu despejo de saída, que
-                // nasce só no título.
-                if let Some(diff) = step.diff.as_ref().filter(|d| !d.is_empty()) {
-                    rows.flush_run(input);
-                    rows.add(
-                        BlockKind::Diff {
-                            from: agent.clone(),
-                            file: step.text.clone(),
-                            diff: diff.clone(),
-                        },
-                        None,
-                        0,
-                    );
-                } else {
-                    let id = format!("b|{}|{}", turn.id, rows.index);
-                    rows.run.push((step, id));
-                    rows.index += 1;
+                if rows.spoke {
+                    rows.bubble += 1;
+                    rows.spoke = false;
                 }
+                let id = format!("b|{}|{}", turn.id, rows.index);
+                rows.run.push((step, id));
+                rows.index += 1;
             }
         }
     }
-    rows.flush_run(input);
-    let mut collected = rows.rows;
-    if let Some(status) = status {
-        collected.push(ChatBlock::new(
-            format!("s|{}", turn.id),
-            key,
-            BlockKind::Status {
-                from: agent,
-                live: status,
-            },
-            0,
-        ));
+    // Ao vivo, o que ele está fazendo é o "digitando" do fim da conversa: o
+    // trabalho depois da última fala só entra no balão junto com a fala
+    // seguinte, e um turno sem fala ainda não tem balão (decisão 70).
+    if status.is_some() {
+        if !rows.spoke && rows.bubble == 0 {
+            return;
+        }
+        out.extend(rows.rows);
+        return;
     }
-    out.extend(collected);
+    rows.flush_run(input);
+    out.extend(rows.rows);
+}
+
+/// O que um trecho de passos fez, por tipo, na ordem em que cada tipo apareceu:
+/// "Pensou, executou 3 comandos e editou 2 arquivos". Arquivo conta uma vez, por
+/// mais que seja lido ou editado de novo.
+pub fn summary(steps: &[&ChatStep]) -> String {
+    #[derive(PartialEq, Eq, Clone, Copy)]
+    enum Kind {
+        Think,
+        Command,
+        Edit,
+        Read,
+        Send,
+        Search,
+        Web,
+        Agent,
+        Other,
+    }
+    let kind_of = |step: &ChatStep| match step.glyph.as_str() {
+        ChatStep::THINKING => Kind::Think,
+        "$" => Kind::Command,
+        "±" => Kind::Edit,
+        "⇄" => Kind::Send,
+        _ if step.text.starts_with("read ") => Kind::Read,
+        _ => match step.text.as_str() {
+            "Grep" | "Glob" | "LS" => Kind::Search,
+            "WebSearch" | "WebFetch" => Kind::Web,
+            "Task" | "Agent" => Kind::Agent,
+            _ => Kind::Other,
+        },
+    };
+    let mut order: Vec<Kind> = Vec::new();
+    let mut counts: BTreeMap<u8, BTreeSet<String>> = BTreeMap::new();
+    for (index, step) in steps.iter().enumerate() {
+        let kind = kind_of(step);
+        if !order.contains(&kind) {
+            order.push(kind);
+        }
+        // Arquivo pelo nome; o resto, um por passo.
+        let item = match kind {
+            Kind::Edit | Kind::Read => step.text.clone(),
+            _ => index.to_string(),
+        };
+        counts.entry(kind as u8).or_default().insert(item);
+    }
+    let plural = |n: usize, one: &str, many: &str| {
+        if n == 1 {
+            format!("1 {one}")
+        } else {
+            format!("{n} {many}")
+        }
+    };
+    let phrases: Vec<String> = order
+        .iter()
+        .map(|kind| {
+            let n = counts.get(&(*kind as u8)).map_or(0, BTreeSet::len);
+            match kind {
+                Kind::Think => "pensou".to_owned(),
+                Kind::Command => format!("executou {}", plural(n, "comando", "comandos")),
+                Kind::Edit => format!("editou {}", plural(n, "arquivo", "arquivos")),
+                Kind::Read => format!("leu {}", plural(n, "arquivo", "arquivos")),
+                Kind::Send => format!("enviou {}", plural(n, "mensagem", "mensagens")),
+                Kind::Search => "buscou no código".to_owned(),
+                Kind::Web => "pesquisou na web".to_owned(),
+                Kind::Agent => format!("chamou {}", plural(n, "agente", "agentes")),
+                Kind::Other => format!("usou {}", plural(n, "ferramenta", "ferramentas")),
+            }
+        })
+        .collect();
+    let mut text = match phrases.as_slice() {
+        [] => String::new(),
+        [only] => only.clone(),
+        [init @ .., last] => format!("{} e {last}", init.join(", ")),
+    };
+    if let Some(first) = text.chars().next() {
+        text.replace_range(..first.len_utf8(), &first.to_uppercase().to_string());
+    }
+    text
 }
 
 /// A prosa em linhas: parágrafos, títulos e listas seguidos numa linha só; cada
@@ -500,9 +812,13 @@ pub fn code_spans(language: Option<&str>, code: &str) -> Vec<Vec<Token>> {
         .collect()
 }
 
-/// Marca a primeira e a última linha de cada bolha.
+/// Marca a primeira e a última linha de cada balão: mesma mensagem e mesmo
+/// [`ChatBlock::bubble`].
 pub fn positioned(blocks: &mut [ChatBlock]) {
-    let keys: Vec<String> = blocks.iter().map(|b| b.message_key.clone()).collect();
+    let keys: Vec<(String, u16)> = blocks
+        .iter()
+        .map(|b| (b.message_key.clone(), b.bubble))
+        .collect();
     for i in 0..blocks.len() {
         blocks[i].first = i == 0 || keys[i - 1] != keys[i];
         blocks[i].last = i == blocks.len() - 1 || keys[i + 1] != keys[i];

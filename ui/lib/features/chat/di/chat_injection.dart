@@ -1,25 +1,21 @@
 import '../../../core/adapters/injector.dart';
+import '../../../core/adapters/png_file.dart';
 import '../domain/repository/chat_repository.dart';
 import '../domain/repository/socket_chat_repository.dart';
 import '../domain/usecase/chat_actions.dart';
 import '../domain/usecase/watch_chat.dart';
 import '../domain/entities/chat_thread.dart';
+import '../presentation/cubit/chat_attachments_cubit.dart';
 import '../presentation/cubit/chat_composer_cubit.dart';
 import '../presentation/cubit/chat_conversation_cubit.dart';
-import '../presentation/cubit/chat_queue_panel_cubit.dart';
-import '../presentation/cubit/queue_panel_width.dart';
+import '../presentation/cubit/chat_queue_cubit.dart';
+import '../presentation/cubit/chat_send_mode_cubit.dart';
 
 void registerChatRepositories() {
   Injector.factory<ChatRepository>(() => SocketChatRepository(inject()));
 }
 
-/// Única: a largura do painel da fila, uma só para todas as bancadas.
 void registerChatDomain() {
-  Injector.lazySingleton(
-    QueuePanelWidth.new,
-    dispose: (width) => width.dispose(),
-  );
-
   Injector.factory(() => WatchChat(inject()));
   Injector.factory(() => ChatActions(inject()));
   Injector.factoryParam<ChatConversationCubit, String>(
@@ -29,7 +25,7 @@ void registerChatDomain() {
       actions: inject(),
     ),
   );
-  // O composer e o painel seguem a thread da conversa da mesma bancada.
+  // O composer segue a thread da conversa da mesma bancada.
   Injector.factoryParam<ChatComposerCubit, ChatFeed>(
     (feed) => ChatComposerCubit(
       workbenchId: feed.workbenchId,
@@ -37,13 +33,18 @@ void registerChatDomain() {
       actions: inject(),
     ),
   );
-  Injector.factoryParam<ChatQueuePanelCubit, ChatFeed>(
-    (feed) => ChatQueuePanelCubit(
+  // A fila da bancada segue a mesma thread; os usecases são os da fila.
+  Injector.factoryParam<ChatQueueCubit, ChatFeed>(
+    (feed) => ChatQueueCubit(
       workbenchId: feed.workbenchId,
       threads: feed.threads,
+      watch: inject(feed.workbenchId),
+      edit: inject(feed.workbenchId),
       actions: inject(),
     ),
   );
+  Injector.factory(ChatSendModeCubit.new);
+  Injector.factory(() => ChatAttachmentsCubit(savePng: saveDroppedPng));
 }
 
 /// A thread de uma bancada para quem a segue sem assiná-la de novo.

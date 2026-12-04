@@ -249,10 +249,27 @@ impl Actor {
                 self.chat_out(out);
                 None
             }
+            CommandKind::ChatSeen(r) => {
+                let id = r.workbench.to_string();
+                let name = self
+                    .org
+                    .state
+                    .workbenches
+                    .iter()
+                    .find(|w| w.id == id)
+                    .map(|w| w.name.clone());
+                if let Some(name) = name {
+                    self.dispatch_workbench_opened(&name);
+                }
+                Some(Reply::ok(re))
+            }
             CommandKind::ChatSend(s) => {
                 let id = s.workbench.to_string();
                 let to: Vec<String> = s.to.iter().map(ToString::to_string).collect();
-                let out = self.chat_with(|rt, _| rt.send(&id, &to, &s.text));
+                let out = self.chat_with(|rt, _| {
+                    let text = rt.quoted(&id, s.quote.as_deref(), &s.text);
+                    rt.send(&id, &to, &text, s.private)
+                });
                 self.chat_out(out);
                 Some(Reply::ok(re))
             }
@@ -419,6 +436,7 @@ impl Actor {
                             &delivery.workbench,
                             &delivery.node,
                             &delivery.text,
+                            delivery.private,
                             now,
                         )
                     });

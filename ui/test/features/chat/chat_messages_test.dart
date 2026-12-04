@@ -5,6 +5,8 @@ import 'package:egeon_deck/features/chat/presentation/widgets/chat_palette.dart'
 import 'package:egeon_deck/features/chat/presentation/widgets/diff_rows.dart';
 import 'package:egeon_deck/features/chat/presentation/widgets/message_frame.dart';
 import 'package:egeon_deck/theme/egeon_colors.dart';
+import 'package:egeon_deck/commons/widgets/eg/spinner.dart';
+import 'package:egeon_deck/commons/widgets/eg/eg_icon.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -98,7 +100,7 @@ void main() {
   });
 
   testWidgets(
-    'a mensagem do usuário é a bolha carbon, canto de baixo apertado',
+    'a sua mensagem é o balão azul do Telegram, com o bico curvo em cima',
     (tester) async {
       await show(tester, {
         'kind': 'prompt',
@@ -111,10 +113,11 @@ void main() {
       final bubble = tester
           .widgetList<DecoratedBox>(find.byType(DecoratedBox))
           .map((d) => d.decoration as BoxDecoration)
-          .firstWhere((d) => d.color == EgeonColors.dark.carbon);
+          .firstWhere((d) => d.color == EgeonColors.outgoing);
       final r = bubble.borderRadius! as BorderRadius;
-      expect(r.bottomRight, const Radius.circular(4));
+      expect(r.topRight, Radius.zero, reason: 'o canto do bico é reto');
       expect(r.topLeft, const Radius.circular(12));
+      expect(find.byKey(const ValueKey('bubble-tail')), findsOneWidget);
       expect(find.text('Monte o time'), findsOneWidget);
       expect(find.textContaining('você · '), findsOneWidget);
       expect(
@@ -124,7 +127,7 @@ void main() {
     },
   );
 
-  testWidgets('o prompt de um agente para outro é uma linha com seta', (
+  testWidgets('o prompt de um agente para outro é uma linha: quem para quem', (
     tester,
   ) async {
     await show(tester, {
@@ -136,11 +139,27 @@ void main() {
       'pending': false,
       'mention': false,
     });
-    expect(find.text('maestro'), findsOneWidget);
-    expect(find.text('front'), findsOneWidget);
+    expect(
+      find.textContaining('maestro para front', findRichText: true),
+      findsOneWidget,
+    );
     expect(find.text('Revisar o diff'), findsOneWidget);
-    final name = tester.widget<Text>(find.text('maestro'));
-    expect(name.style!.color, ChatPalette.ofId(EgeonColors.dark, 'maestro'));
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is EgIcon && w.icon == EgIcons.arrowRight,
+      ),
+      findsNothing,
+      reason: 'sem seta',
+    );
+    final pair = tester.widget<RichText>(
+      find.textContaining('maestro para front', findRichText: true),
+    );
+    TextSpan? name;
+    pair.text.visitChildren((span) {
+      if (span is TextSpan && span.text == 'maestro') name = span;
+      return name == null;
+    });
+    expect(name!.style!.color, ChatPalette.ofId(EgeonColors.dark, 'maestro'));
   });
 
   testWidgets('o cabeçalho da resposta: nome na cor, hora e custo em mono', (
@@ -161,9 +180,161 @@ void main() {
     expect(find.textContaining('US\$ 1,12'), findsOneWidget);
   });
 
-  testWidgets('a capa de passos tem o fundo de 2,5% e o resumo em muted', (
+  testWidgets('a capa é uma linha só, sem caixa, com o resumo no cinza claro', (
     tester,
   ) async {
+    await show(tester, {
+      'kind': 'group',
+      'from': _who,
+      'count': 3,
+      'summary': 'Pensou e executou 2 comandos',
+      'lastStep': 'ligou a fila',
+      'level': 'summary',
+    });
+    expect(
+      tester
+          .widget<Text>(find.text('Pensou e executou 2 comandos'))
+          .style!
+          .color,
+      EgeonColors.dark.textSecondary,
+    );
+    expect(find.text('ligou a fila'), findsNothing);
+  });
+
+  testWidgets('o pensamento aberto é texto corrido, não a caixa de comando', (
+    tester,
+  ) async {
+    await show(tester, {
+      'kind': 'step',
+      'from': _who,
+      'depth': 1,
+      'expanded': true,
+      'step': {'glyph': '✻', 'text': 'Pensou', 'output': 'conferir a rota'},
+    });
+    expect(find.text('Pensou'), findsOneWidget);
+    final body = tester.widget<Text>(find.text('conferir a rota'));
+    expect(body.style!.fontFamily, isNot(contains('Mono')));
+  });
+
+  testWidgets('a edição aberta na capa mostra o título que fecha e o diff', (
+    tester,
+  ) async {
+    await show(tester, {
+      'kind': 'diff',
+      'from': _who,
+      'depth': 1,
+      'file': 'lib/a.dart',
+      'diff': ['@@ -1 +1 @@', '-a', '+b'],
+    });
+    expect(find.byKey(const ValueKey('step-title')), findsOneWidget);
+    expect(find.byType(DiffView), findsOneWidget);
+  });
+
+  testWidgets('o trabalho para outro agente é uma linha; ao vivo, o spinner', (
+    tester,
+  ) async {
+    await show(tester, {
+      'kind': 'exchange',
+      'from': _who,
+      'to': 'claude-2',
+      'text': 'Achei dois problemas.',
+      'live': {
+        'state': 'step',
+        'step': {'glyph': r'$', 'text': 'Lista'},
+      },
+      'open': false,
+    });
+    expect(find.byKey(const ValueKey('exchange-line')), findsOneWidget);
+    expect(
+      find.textContaining('para claude-2', findRichText: true),
+      findsOneWidget,
+      reason: 'os nomes ligados por "para", sem seta',
+    );
+    expect(
+      find.textContaining('Lista'),
+      findsOneWidget,
+      reason: 'o que faz agora',
+    );
+    expect(find.byType(Spinner), findsOneWidget);
+    await show(tester, {
+      'kind': 'exchange',
+      'from': _who,
+      'to': 'claude-2',
+      'text': 'Achei dois problemas.',
+      'open': false,
+    });
+    expect(find.text('Achei dois problemas.'), findsOneWidget);
+    expect(find.byType(Spinner), findsNothing);
+  });
+
+  testWidgets('a resposta do agente é um balão: avatar com a inicial e nome', (
+    tester,
+  ) async {
+    await show(tester, {
+      'kind': 'header',
+      'from': _who,
+      'at': '2026-11-19T23:08:00',
+      'first': true,
+      'last': false,
+    });
+    expect(find.byKey(const ValueKey('chat-avatar')), findsOneWidget);
+    expect(find.byKey(const ValueKey('bubble-tail')), findsOneWidget);
+    expect(find.text('F'), findsOneWidget, reason: 'a inicial do front');
+    expect(find.text('front'), findsOneWidget);
+  });
+
+  testWidgets('a fala depois do trabalho é outro balão, encostado e sem '
+      'avatar (decisão 70)', (tester) async {
+    await show(tester, {
+      'kind': 'prose',
+      'from': _who,
+      'bubble': 1,
+      'blocks': [
+        {
+          'kind': 'paragraph',
+          'spans': [
+            {'kind': 'text', 'text': 'pronto'},
+          ],
+        },
+      ],
+    });
+    expect(find.text('pronto'), findsOneWidget);
+    expect(find.byKey(const ValueKey('chat-avatar')), findsNothing);
+    expect(find.byKey(const ValueKey('bubble-tail')), findsNothing);
+  });
+
+  testWidgets('a resposta que não segue a pergunta leva o quadradinho da '
+      'citação em cima', (tester) async {
+    await show(tester, {
+      'kind': 'header',
+      'from': _who,
+      'at': '2026-11-19T23:08:00',
+      'first': true,
+      'last': false,
+      'quote': {
+        'authorId': null,
+        'text': 'faz a coluna',
+        'at': '2026-11-19T23:07:00',
+        'targetKey': 'p|f1',
+      },
+    });
+    expect(find.byKey(const ValueKey('quote-box')), findsOneWidget);
+    expect(find.text('faz a coluna'), findsOneWidget);
+  });
+
+  testWidgets('a mensagem sua não ganha avatar', (tester) async {
+    await show(tester, {
+      'kind': 'prompt',
+      'to': _who,
+      'text': 'oi',
+      'at': '2026-11-19T23:31:00',
+      'pending': false,
+      'mention': false,
+    });
+    expect(find.byKey(const ValueKey('chat-avatar')), findsNothing);
+  });
+
+  testWidgets('sem resumo do core, a capa conta os passos', (tester) async {
     await show(tester, {
       'kind': 'group',
       'from': _who,
@@ -172,10 +343,6 @@ void main() {
       'level': 'summary',
     });
     expect(find.text('3 passos'), findsOneWidget);
-    expect(
-      tester.widget<Text>(find.text('· ligou a fila')).style!.color,
-      EgeonColors.dark.textMuted,
-    );
   });
 
   test('a coluna da conversa: 760 com 32 de respiro, 28 e 10 de vão', () {
@@ -196,43 +363,52 @@ void main() {
     expect([v.added, v.removed], [1, 1]);
   });
 
-  testWidgets('a citação é um botão steel de uma linha, sem o fio colorido', (
-    tester,
-  ) async {
-    var taps = 0;
-    await tester.pumpWidget(
-      egHost(
-        SizedBox(
-          width: 900,
-          child: QuoteView(
-            quote: ChatQuote(
-              authorId: 'maestro',
-              text: 'um texto bem comprido ' * 20,
-              at: DateTime(2026, 11, 19, 23, 31),
-              targetKey: 'p|1',
+  testWidgets(
+    'a citação é um tom abaixo do balão, com o fio na cor do citado',
+    (tester) async {
+      var taps = 0;
+      await tester.pumpWidget(
+        egHost(
+          SizedBox(
+            width: 900,
+            child: QuoteView(
+              quote: ChatQuote(
+                authorId: 'maestro',
+                text: 'um texto bem comprido ' * 20,
+                at: DateTime(2026, 11, 19, 23, 31),
+                targetKey: 'p|1',
+              ),
+              onTap: () => taps++,
             ),
-            onTap: () => taps++,
           ),
+          size: const Size(1000, 600),
         ),
-        size: const Size(1000, 600),
-      ),
-    );
-    final box = tester
-        .widgetList<DecoratedBox>(find.byType(DecoratedBox))
-        .map((d) => d.decoration as BoxDecoration)
-        .firstWhere((d) => d.color == EgeonColors.dark.steel);
-    expect(box.border, isNull);
-    expect(box.borderRadius, BorderRadius.circular(8));
-    expect(
-      tester.getSize(find.byType(QuoteView)).width,
-      lessThanOrEqualTo(900),
-    );
-    final text = tester.widget<Text>(find.textContaining('um texto bem'));
-    expect(text.maxLines, 1);
-    expect(text.overflow, TextOverflow.ellipsis);
-    await tester.tap(find.byType(QuoteView));
-    expect(taps, 1);
-  });
+      );
+      final box =
+          tester
+                  .widget<DecoratedBox>(find.byKey(const ValueKey('quote-box')))
+                  .decoration
+              as BoxDecoration;
+      expect(
+        box.color,
+        EgeonColors.dark.graphite,
+        reason: 'mais escura que o balão',
+      );
+      expect(
+        (box.border! as Border).left.color,
+        ChatPalette.ofId(EgeonColors.dark, 'maestro'),
+      );
+      expect(
+        tester.getSize(find.byType(QuoteView)).width,
+        lessThanOrEqualTo(900),
+      );
+      final text = tester.widget<Text>(find.textContaining('um texto bem'));
+      expect(text.maxLines, 1);
+      expect(text.overflow, TextOverflow.ellipsis);
+      await tester.tap(find.byType(QuoteView));
+      expect(taps, 1);
+    },
+  );
 
   testWidgets('o cabeçalho põe a hora e o custo colados ao nome, sempre', (
     tester,

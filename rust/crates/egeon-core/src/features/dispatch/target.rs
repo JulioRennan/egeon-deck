@@ -987,6 +987,14 @@ impl Target {
         self.transition(next, out);
     }
 
+    /// O turno veio de outro agente: a cadeia da mensagem entregue começou em
+    /// outro terminal. A volta a quem começou tem a cadeia começando nele.
+    fn works_for_another(&self) -> bool {
+        self.chain
+            .first()
+            .is_some_and(|origin| *origin != self.address)
+    }
+
     /// Entra em atenção e anuncia — uma vez por PARADA, não por transição.
     fn attend(&mut self, next: Activity, via: &str, stop: String, out: &mut Out) {
         // Terminou sem fila por drenar: quem esperava por este terminal não
@@ -1021,6 +1029,18 @@ impl Target {
             Activity::Failed(why) => format!("falhou ({why})"),
             _ => "terminou".to_owned(),
         };
+        // Quem trabalha para outro agente muda de estado no card como todos,
+        // mas não te notifica: o "terminou" e o "precisa de você" que chamam são
+        // os de quem você aciona — a volta chega a ele, e é ele que avisa
+        // (decisão 61). Falha continua avisando.
+        if self.works_for_another() && matches!(next, Activity::Waiting | Activity::Asking) {
+            log!(
+                "atenção[{}]: {said} — por {via}, sem aviso: trabalhava para {}",
+                self.address,
+                self.chain.first().map_or("?", String::as_str)
+            );
+            return;
+        }
         let sound = if next.needs_attention() {
             self.attention.sound.clone()
         } else {

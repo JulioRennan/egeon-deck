@@ -51,7 +51,8 @@ class ChatStep {
     this.isError = false,
   });
 
-  /// `$` comando · `±` edição · `→` outra ferramenta · `⇄` egeon send.
+  /// `$` comando · `±` edição · `→` outra ferramenta · `⇄` egeon send ·
+  /// `✻` pensamento.
   final String glyph;
   final String text;
   final String? sendTo;
@@ -60,8 +61,14 @@ class ChatStep {
   final String? output;
   final bool isError;
 
-  /// Tem mais que o título: comando ou saída. Diff não conta, ele nunca recolhe.
-  bool get isExpandable => detail != null || output != null;
+  static const thinking = '✻';
+
+  bool get isThinking => glyph == thinking;
+
+  bool get hasDiff => diff?.isNotEmpty ?? false;
+
+  /// Tem mais que o título: comando, saída ou diff.
+  bool get isExpandable => detail != null || output != null || hasDiff;
 
   factory ChatStep.fromMap(Map<String, Object?> map) => ChatStep(
     glyph: map['glyph'] as String? ?? '→',
@@ -190,6 +197,13 @@ sealed class ChatBlock {
   /// ele que se sabe se mudou.
   final Map<String, Object?> raw;
 
+  /// Da conversa privada com o agente: fica fora da Geral (decisão 63).
+  bool get private => raw['private'] == true;
+
+  /// Qual balão do turno: depois de trabalhar, o agente volta a falar numa
+  /// mensagem nova (decisão 70). Do segundo em diante, sem avatar nem bico.
+  int get bubble => raw['bubble'] as int? ?? 0;
+
   factory ChatBlock.fromMap(Map<String, Object?> map) {
     final id = map['id']! as String;
     final key = map['messageKey']! as String;
@@ -218,6 +232,7 @@ sealed class ChatBlock {
           quote: quote,
           pending: map['pending'] as bool? ?? false,
           mention: map['mention'] as bool? ?? false,
+          open: map['open'] as bool? ?? false,
         );
       case 'header':
         return HeaderBlock(
@@ -285,6 +300,7 @@ sealed class ChatBlock {
           raw: map,
           from: who('from')!,
           count: map['count']! as int,
+          summary: map['summary'] as String? ?? '',
           lastStep: map['lastStep'] as String? ?? '',
           level: GroupLevel.fromWire(map['level']),
         );
@@ -299,6 +315,22 @@ sealed class ChatBlock {
           from: who('from')!,
           file: map['file']! as String,
           lines: [for (final l in map['diff']! as List<Object?>) l! as String],
+        );
+      case 'exchange':
+        return ExchangeBlock(
+          id: id,
+          messageKey: key,
+          first: first,
+          last: last,
+          depth: depth,
+          raw: map,
+          from: who('from')!,
+          to: map['to'] as String? ?? '',
+          text: map['text'] as String? ?? '',
+          live: map['live'] == null
+              ? null
+              : ChatLive.fromMap(map['live']! as Map<String, Object?>),
+          open: map['open'] as bool? ?? false,
         );
       case 'status':
         return StatusBlock(
@@ -340,9 +372,14 @@ class PromptBlock extends ChatBlock {
     required this.at,
     required this.pending,
     required this.mention,
+    this.open = false,
     this.fromText,
     this.quote,
   });
+
+  /// A mensagem de um agente para outro, aberta: o texto inteiro embaixo da
+  /// linha.
+  final bool open;
 
   final ChatWho to;
 
@@ -437,7 +474,8 @@ class StepBlock extends ChatBlock {
   final bool expanded;
 }
 
-/// A capa de uma sequência de passos: "3 passos · echo três".
+/// A capa de uma sequência de passos, recolhida numa linha: "Pensou e executou
+/// 3 comandos".
 class GroupBlock extends ChatBlock {
   const GroupBlock({
     required super.id,
@@ -448,12 +486,16 @@ class GroupBlock extends ChatBlock {
     required super.raw,
     required this.from,
     required this.count,
+    required this.summary,
     required this.lastStep,
     required this.level,
   });
 
   final ChatWho from;
   final int count;
+
+  /// O que o trecho fez, por tipo, pronto do core.
+  final String summary;
   final String lastStep;
   final GroupLevel level;
 }
@@ -474,6 +516,32 @@ class DiffBlock extends ChatBlock {
   final ChatWho from;
   final String file;
   final List<String> lines;
+}
+
+/// O turno de um agente que trabalhava para outro, recolhido numa linha; ao
+/// vivo, [live] diz o que ele faz agora.
+class ExchangeBlock extends ChatBlock {
+  const ExchangeBlock({
+    required super.id,
+    required super.messageKey,
+    required super.first,
+    required super.last,
+    required super.depth,
+    required super.raw,
+    required this.from,
+    required this.to,
+    required this.text,
+    required this.open,
+    this.live,
+  });
+
+  final ChatWho from;
+
+  /// Para quem ele trabalhava: o id do agente.
+  final String to;
+  final String text;
+  final ChatLive? live;
+  final bool open;
 }
 
 /// A linha de status no fim da bolha ao vivo.

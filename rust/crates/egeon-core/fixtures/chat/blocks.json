@@ -10,6 +10,7 @@
       "last": true,
       "mention": false,
       "messageKey": "p|u1",
+      "open": false,
       "pending": false,
       "quote": null,
       "text": "faz",
@@ -119,11 +120,31 @@
       },
       "id": "b|u1|2",
       "kind": "prose",
-      "last": false,
+      "last": true,
       "messageKey": "r|u1"
     },
     {
+      "bubble": 1,
+      "count": 2,
       "depth": 0,
+      "first": true,
+      "from": {
+        "address": "deck/front",
+        "id": "front",
+        "isAgent": true,
+        "role": null
+      },
+      "id": "g|u1|3",
+      "kind": "group",
+      "last": false,
+      "lastStep": "a.swift",
+      "level": "titles",
+      "messageKey": "r|u1",
+      "summary": "Executou 1 comando e editou 1 arquivo"
+    },
+    {
+      "bubble": 1,
+      "depth": 1,
       "expanded": true,
       "first": false,
       "from": {
@@ -144,7 +165,8 @@
       }
     },
     {
-      "depth": 0,
+      "bubble": 1,
+      "depth": 1,
       "diff": [
         "@@ -1 +1 @@",
         "-a",
@@ -175,6 +197,7 @@
           ]
         }
       ],
+      "bubble": 1,
       "depth": 0,
       "first": false,
       "from": {
@@ -185,24 +208,7 @@
       },
       "id": "b|u1|5",
       "kind": "prose",
-      "last": false,
-      "messageKey": "r|u1"
-    },
-    {
-      "depth": 0,
-      "first": false,
-      "from": {
-        "address": "deck/front",
-        "id": "front",
-        "isAgent": true,
-        "role": null
-      },
-      "id": "s|u1",
-      "kind": "status",
       "last": true,
-      "live": {
-        "state": "thinking"
-      },
       "messageKey": "r|u1"
     },
     {
@@ -215,6 +221,7 @@
       "last": true,
       "mention": false,
       "messageKey": "p|f2",
+      "open": false,
       "pending": false,
       "quote": null,
       "text": "cita a anterior",
@@ -235,6 +242,7 @@
       "last": true,
       "mention": false,
       "messageKey": "e|front|1030.0",
+      "open": false,
       "pending": true,
       "quote": null,
       "text": "eco",
@@ -291,7 +299,8 @@
       "last": false,
       "lastStep": "três",
       "level": "summary",
-      "messageKey": "r|u1"
+      "messageKey": "r|u1",
+      "summary": "Executou 3 comandos"
     },
     {
       "blocks": [
@@ -331,7 +340,7 @@
       "id": "b|u1|4",
       "kind": "code",
       "language": "swift",
-      "last": false,
+      "last": true,
       "messageKey": "r|u1",
       "spans": [
         [
@@ -351,25 +360,65 @@
       ]
     },
     {
+      "bubble": 1,
+      "count": 1,
       "depth": 0,
-      "expanded": false,
-      "first": false,
+      "first": true,
       "from": {
         "address": "deck/front",
         "id": "front",
         "isAgent": true,
         "role": null
       },
-      "id": "b|u1|5",
-      "kind": "step",
+      "id": "g|u1|5",
+      "kind": "group",
       "last": true,
+      "lastStep": "quatro",
+      "level": "summary",
       "messageKey": "r|u1",
-      "step": {
-        "detail": "d",
-        "glyph": "$",
-        "isError": false,
-        "text": "quatro"
+      "summary": "Executou 1 comando"
+    },
+    {
+      "at": "1970-01-01T00:17:30.000Z",
+      "depth": 0,
+      "first": true,
+      "from": null,
+      "id": "p|s1",
+      "kind": "prompt",
+      "last": true,
+      "mention": false,
+      "messageKey": "p|s1",
+      "open": false,
+      "pending": false,
+      "private": true,
+      "quote": null,
+      "text": "só nós",
+      "to": {
+        "address": "deck/front",
+        "id": "front",
+        "isAgent": true,
+        "role": null
       }
+    },
+    {
+      "depth": 0,
+      "first": true,
+      "from": {
+        "address": "deck/back",
+        "id": "back",
+        "isAgent": true,
+        "role": null
+      },
+      "id": "x|k1",
+      "kind": "exchange",
+      "last": true,
+      "live": {
+        "state": "thinking"
+      },
+      "messageKey": "r|k1",
+      "open": false,
+      "text": "Lendo o diff.",
+      "to": "front"
     }
   ]
 }
