@@ -1,4 +1,5 @@
 import '../entities/bench_template.dart';
+import '../entities/project_choice.dart';
 import '../entities/removal_plan.dart';
 import '../entities/template_plan.dart';
 import '../entities/worktree_info.dart';
@@ -33,13 +34,16 @@ abstract interface class WorkbenchRepository {
 
   Future<void> remove(String id, {bool deleteWorktrees = false});
 
-  /// Os templates que o seletor de bancada nova oferece.
+  /// Os templates de bancada que se oferecem ao criar uma.
   Future<List<BenchTemplate>> templates();
 
-  /// Cria a bancada em [path]; devolve o id. [name] vazio deixa o core nomear.
+  /// Os projetos de cada workspace, na ordem da barra lateral.
+  Future<List<ProjectGroup>> projectGroups();
+
+  /// Cria a bancada em [path], abre-a e devolve o id. Vai sem nome: quem a
+  /// nomeia é o core.
   Future<String> create({
     required String path,
-    String? name,
     String? project,
     String? template,
   });

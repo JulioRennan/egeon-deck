@@ -34,6 +34,10 @@ use crate::pyjson::Json;
 /// Teto de cada aviso ao app.
 const POST_LIMIT: Duration = Duration::from_secs(1);
 
+/// Quanto do prompt vai ao app: o core usa os primeiros 1500 caracteres para
+/// dar nome à bancada.
+const PROMPT_BODY_CHARS: usize = 2000;
+
 /// Prazo de cada operação da conversa do gancho de permissão.
 const PERMISSION_OP_LIMIT: Duration = Duration::from_secs(3);
 
@@ -134,7 +138,25 @@ pub fn run(event: &[u8], payload: &[u8], setup: &Setup, out: &mut dyn Write) {
         b"prompt" => {
             let query = prompt_query(trimmed);
             if !query.is_empty() {
-                post(sock, &format!("/conversation?{query}"));
+                // O texto vai no corpo: é o que dá nome à bancada sem
+                // adivinhar pelas teclas, e o core que não o lê o ignora.
+                // Só o começo: o nome sai dele, e um colado de megabytes não
+                // pode gastar o segundo do gancho nem atrasar o registro da
+                // conversa.
+                let prompt: String = parse_object(trimmed)
+                    .and_then(|d| {
+                        d.get("prompt")
+                            .and_then(Value::as_str)
+                            .map(|p| p.chars().take(PROMPT_BODY_CHARS).collect())
+                    })
+                    .unwrap_or_default();
+                let _ = http::request(
+                    sock,
+                    "POST",
+                    format!("/conversation?{query}").as_bytes(),
+                    (!prompt.is_empty()).then_some(prompt.as_bytes()),
+                    Limit::Total(POST_LIMIT),
+                );
             }
         }
         b"stop" => post(

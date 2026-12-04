@@ -318,6 +318,14 @@ pub struct WorkbenchConfig {
         skip_serializing_if = "Option::is_none"
     )]
     pub color: Option<WorkbenchColor>,
+    /// O nome é provisório (o da pasta): a bancada nasceu sem nome escolhido e
+    /// ganha um pelo primeiro prompt de um agente dela. Renomear à mão desliga.
+    #[serde(
+        default,
+        rename = "autoName",
+        skip_serializing_if = "std::ops::Not::not"
+    )]
+    pub auto_name: bool,
 }
 
 /// Onde o processo de um nó é lançado, e o aviso quando o `cwd` pedido não
@@ -348,6 +356,7 @@ impl WorkbenchConfig {
             tab_order: None,
             tab_active: None,
             color: None,
+            auto_name: false,
         }
     }
 

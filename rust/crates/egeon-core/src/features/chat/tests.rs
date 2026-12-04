@@ -16,6 +16,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use serde_json::{Value, json};
 
 use super::blocks::{self, BlockKind, BuildInput, ChatBlock, ChatGroupLevel, ChatLive, LiveStatus};
+use super::image_cache::{ImageCache, ImageError, MAX_IMAGE_BYTES};
 use super::layout;
 use super::model::{ChatPart, ChatRecord, ChatStep, ChatTurn};
 use super::store::{ChatHistory, read as read_history};
@@ -46,6 +47,8 @@ fn ctx() -> Context<'static> {
     Context {
         now: at(1_000.0),
         prices: &PRICES,
+        images: None,
+        known: None,
     }
 }
 
@@ -57,6 +60,7 @@ fn agent(id: &str, activity: Activity) -> ChatParticipant {
         role: None,
         activity,
         screen: Some(format!("w1.{id}")),
+        voice: false,
     }
 }
 
@@ -857,6 +861,7 @@ fn thread_intercala_por_tempo() {
         role: None,
         activity: Activity::Ready,
         screen: None,
+        voice: false,
     };
     // Shell não tem transcript: mesmo que a fechadura devolva algo, fica fora.
     let thread = build(&[front.clone(), back.clone(), shell], |p| {
@@ -1183,6 +1188,7 @@ fn participante_leva_o_tom_e_a_atencao_do_estado() {
             role: None,
             activity: activity.clone(),
             screen: None,
+            voice: false,
         };
         let info = p.info();
         assert_eq!(info.tone.as_deref(), tone, "{activity:?}");
@@ -2561,9 +2567,10 @@ fn sample_blocks() -> Vec<ChatBlock> {
         ChatMessage::prompt(&front, "u1", "faz", at(1_000.0)),
         ChatMessage::reply(&front, turn),
         asked,
+        // Com a captura colada: na fixture da UI, o prompt com `images`.
         ChatMessage::Pending {
             to: front.clone(),
-            text: "eco".into(),
+            text: "eco\n\n'/tmp/Captura de Tela às 15.04.53.png'".into(),
             at: at(1_030.0),
             quote: None,
         },
@@ -2948,7 +2955,11 @@ fn fixtures_do_contrato_do_dart() {
     let mut envelope = ChatView::new("w1");
     let bar = envelope
         .set_participants(vec![
-            agent("front", Activity::Working).info(),
+            ChatParticipant {
+                voice: true,
+                ..agent("front", Activity::Working)
+            }
+            .info(),
             agent("back", Activity::Waiting).info(),
         ])
         .expect("barra");
@@ -3286,4 +3297,324 @@ fn eco_casa_com_o_transcript_sem_a_citacao_e_com_espacos_mexidos() {
         at(1_001.0),
     )];
     assert!(still_pending(&[item], &confirmed).is_empty(), "espaços");
+}
+
+/// O caso do bug: o chat mandou o texto e a captura colada entre aspas (com
+/// espaço e acento no nome); o Claude gravou `[Image #4]` na frente do texto.
+/// O eco casa com o transcript, e a bolha confirmada não mostra o token: o
+/// texto limpo e a contagem para o chip.
+#[test]
+fn eco_com_imagem_casa_com_o_image_n_do_transcript() {
+    let front = agent("front", Activity::Working);
+    let sent = at(1_000.0);
+    let text = "beleza agora estruture as urls pensando nesse dominio por favor";
+    let echo = format!(
+        "{text}\n\n'/var/folders/x1/T/TemporaryItems/NSIRD_screencaptureui_Ab12/\
+         Captura de Tela 2026-12-04 às 15.04.53.png'"
+    );
+    let item = pending(&echo, "front", sent, &["u1"]);
+    let confirmed = vec![ChatMessage::prompt(
+        &front,
+        "u2",
+        &format!("[Image #4]{text}"),
+        at(1_002.0),
+    )];
+    assert!(still_pending(std::slice::from_ref(&item), &confirmed).is_empty());
+
+    let bubble = |message: ChatMessage| {
+        plain(&[message])
+            .into_iter()
+            .find_map(|b| match b.kind {
+                BlockKind::Prompt { text, images, .. } => Some((text, images)),
+                _ => None,
+            })
+            .expect("bolha")
+    };
+    assert_eq!(bubble(confirmed[0].clone()), (text.to_owned(), 1));
+    // O contrato com a UI (`ChatBlock.fromMap`): `kind` "prompt", `images`
+    // número, e sem a chave quando não há imagem.
+    let wire = serde_json::to_value(&plain(std::slice::from_ref(&confirmed[0]))[0]).unwrap();
+    assert_eq!(wire["kind"], "prompt");
+    assert_eq!(wire["images"], 1);
+    assert_eq!(wire["text"], text);
+    let none = ChatMessage::prompt(&front, "u3", "oi", at(1_003.0));
+    let wire = serde_json::to_value(&plain(&[none])[0]).unwrap();
+    assert!(wire.get("images").is_none(), "{wire}");
+    let echoed = ChatMessage::Pending {
+        to: front.clone(),
+        text: echo,
+        at: sent,
+        quote: None,
+    };
+    assert_eq!(
+        bubble(echoed.clone()),
+        (text.to_owned(), 1),
+        "a pendente também"
+    );
+    // A prévia da pendente é o próprio arquivo colado.
+    let wire = serde_json::to_value(&plain(&[echoed])[0]).unwrap();
+    assert_eq!(
+        wire["attachments"],
+        serde_json::json!([{
+            "path": "/var/folders/x1/T/TemporaryItems/NSIRD_screencaptureui_Ab12/\
+                     Captura de Tela 2026-12-04 às 15.04.53.png",
+            "kind": "image",
+        }])
+    );
+}
+
+/// Duas imagens: dois caminhos colados contra dois tokens.
+#[test]
+fn eco_com_duas_imagens_casa() {
+    let front = agent("front", Activity::Working);
+    let item = pending(
+        "compara as duas\n\n'/Users/j/Desktop/Antes de tudo.png' /Users/j/Desktop/Depois.jpg",
+        "front",
+        at(1_000.0),
+        &[],
+    );
+    let confirmed = vec![ChatMessage::prompt(
+        &front,
+        "u2",
+        "[Image #1][Image #2]compara as duas",
+        at(1_001.0),
+    )];
+    assert!(still_pending(&[item], &confirmed).is_empty());
+}
+
+/// Só imagem, duas seguidas: texto vazio dos dois lados, e cada turno novo
+/// dá baixa num eco, na ordem — nenhuma pendente fica órfã.
+#[test]
+fn so_imagem_casa_por_ordem() {
+    let front = agent("front", Activity::Working);
+    let echoes = [
+        pending("'/tmp/um.png'", "front", at(1_000.0), &["u1"]),
+        pending("'/tmp/dois.png'", "front", at(1_001.0), &["u1"]),
+    ];
+    let first = vec![ChatMessage::prompt(&front, "u2", "[Image #1]", at(1_002.0))];
+    let left = still_pending(&echoes, &first);
+    assert_eq!(left.len(), 1);
+    assert_eq!(left[0].text, "'/tmp/dois.png'", "o mais antigo saiu");
+    let mut both = first;
+    both.push(ChatMessage::prompt(&front, "u3", "[Image #2]", at(1_003.0)));
+    assert!(still_pending(&left, &both).is_empty());
+}
+
+/// O prompt só com o bloco de imagem (sem texto) ainda é turno, com o token
+/// que o chat conta; o texto que já traz o token não ganha outro.
+#[test]
+fn prompt_so_com_imagem_e_turno() {
+    let jsonl = r#"{"type":"user","uuid":"u1","timestamp":"2026-12-04T15:05:00.000Z","message":{"content":[{"type":"image","source":{"type":"base64","media_type":"image/png","data":"AAAA"}}]}}
+{"type":"user","uuid":"u2","timestamp":"2026-12-04T15:06:00.000Z","message":{"content":[{"type":"text","text":"[Image #2]olha isso"},{"type":"image","source":{"type":"base64","media_type":"image/png","data":"AAAA"}}]}}"#;
+    let turns = transcript::parse(jsonl, &ctx());
+    assert_eq!(turns.len(), 2);
+    assert_eq!(turns[0].prompt, "[Image #1]");
+    assert_eq!(turns[1].prompt, "[Image #2]olha isso");
+}
+
+fn image_line(uuid: &str, data: &[&str]) -> String {
+    let mut content = vec![serde_json::json!({"type": "text", "text": "olha"})];
+    content.extend(data.iter().map(|data| {
+        serde_json::json!({"type": "image",
+            "source": {"type": "base64", "media_type": "image/png", "data": data}})
+    }));
+    serde_json::json!({"type": "user", "uuid": uuid,
+        "timestamp": "2026-12-04T15:05:00.000Z", "message": {"content": content}})
+    .to_string()
+}
+
+fn files_in(dir: &std::path::Path) -> usize {
+    std::fs::read_dir(dir).map_or(0, |d| d.count())
+}
+
+/// A confirmada: o bloco base64 do transcript vira arquivo no cache, a mesma
+/// imagem (no mesmo turno ou em outro) é um arquivo só, e a bolha e o
+/// `chat.jsonl` levam o caminho dele.
+#[test]
+fn imagem_do_transcript_vira_um_arquivo_no_cache() {
+    let dir = tempfile::tempdir().unwrap();
+    let folder = dir.path().join("chat-images");
+    let cache = ImageCache::new(folder.clone());
+    let ctx = Context {
+        images: Some(&cache),
+        ..ctx()
+    };
+    let url = dir.path().join("t.jsonl");
+    // "AQID" e "BAUG": os bytes 1,2,3 e 4,5,6.
+    let lines = [
+        image_line("u1", &["AQID", "AQID"]),
+        image_line("u2", &["AQID", "BAUG"]),
+    ];
+    std::fs::write(&url, lines.join("\n")).unwrap();
+    let (turns, _) =
+        transcript::turns_since(&url, None, Some("u1"), 1 << 20, &ctx).expect("turnos");
+    assert_eq!(files_in(&folder), 2);
+    assert_eq!(turns[0].attachments.len(), 2);
+    assert_eq!(turns[0].attachments[0], turns[0].attachments[1]);
+    assert_eq!(turns[1].attachments[0], turns[0].attachments[0]);
+    assert!(turns[1].attachments[1].ends_with(".png"));
+    assert_eq!(std::fs::read(&turns[1].attachments[1]).unwrap(), [4, 5, 6]);
+
+    let live = transcript::live_turn(&url, None, 0, 1 << 20, &ctx).expect("ao vivo");
+    assert_eq!(live.turn.attachments, turns[1].attachments);
+    assert_eq!(files_in(&folder), 2, "reler não grava de novo");
+
+    let files = ["/ja/resolvido.png".to_owned()];
+    let again = Context {
+        known: Some(("u2", &files)),
+        ..ctx
+    };
+    let live = transcript::live_turn(&url, None, 0, 1 << 20, &again).expect("ao vivo");
+    assert_eq!(
+        live.turn.attachments, files,
+        "turno conhecido não decodifica"
+    );
+
+    let record = ChatRecord::new("front", turns[1].clone());
+    let back: ChatRecord = serde_json::from_str(&serde_json::to_string(&record).unwrap()).unwrap();
+    assert_eq!(back.turn.attachments, turns[1].attachments);
+
+    let front = agent("front", Activity::Waiting);
+    let thread = ChatMessage::thread(std::slice::from_ref(&front), Vec::new(), |_| {
+        vec![turns[1].clone()]
+    });
+    let wire = serde_json::to_value(&plain(&thread)[0]).unwrap();
+    assert_eq!(wire["images"], 2);
+    assert_eq!(
+        wire["attachments"],
+        serde_json::json!([
+            {"path": turns[1].attachments[0], "kind": "image"},
+            {"path": turns[1].attachments[1], "kind": "image"},
+        ])
+    );
+}
+
+/// Grande demais, formato estranho ou fonte que aponta para fora não viram
+/// arquivo; a contagem para a pastilha continua. A cauda que não tem o prompt
+/// cai no arquivo inteiro, e o offset da imagem é o dele.
+#[test]
+fn imagem_recusada_fica_sem_previa() {
+    let dir = tempfile::tempdir().unwrap();
+    let folder = dir.path().join("chat-images");
+    let cache = ImageCache::new(folder.clone());
+    let huge = "A".repeat(MAX_IMAGE_BYTES / 3 * 4 + 8);
+    assert!(matches!(
+        cache.store(
+            &serde_json::json!({"source":
+                {"type": "base64", "media_type": "image/png", "data": huge}}),
+            at(0.0)
+        ),
+        Err(ImageError::TooBig)
+    ));
+    for source in [
+        serde_json::json!({"type": "file", "path": "/etc/hosts"}),
+        serde_json::json!({"type": "base64", "media_type": "text/plain", "data": "AQID"}),
+        serde_json::json!({"type": "base64", "media_type": "image/png", "data": "!!"}),
+    ] {
+        assert!(
+            cache
+                .store(&serde_json::json!({ "source": source }), at(0.0))
+                .is_err()
+        );
+    }
+    assert_eq!(files_in(&folder), 0);
+
+    let ctx = Context {
+        images: Some(&cache),
+        ..ctx()
+    };
+    let url = dir.path().join("t.jsonl");
+    let reply = serde_json::json!({"type": "assistant", "uuid": "a1",
+        "timestamp": "2026-12-04T15:05:01.000Z",
+        "message": {"content": [{"type": "text", "text": "ã".repeat(400)}]}});
+    std::fs::write(&url, format!("{}\n{reply}\n", image_line("u1", &["AQID"]))).unwrap();
+    let (turn, _) = transcript::last_turn(&url, None, 201, &ctx).expect("turno");
+    assert_eq!(turn.attachments.len(), 1);
+}
+
+/// A data do arquivo é a do último uso: o parado há mais de 30 dias sai no
+/// arranque; o regravado ou o tocado fica.
+#[test]
+fn varredura_do_cache_conta_o_ultimo_uso() {
+    let dir = tempfile::tempdir().unwrap();
+    let folder = dir.path().join("chat-images");
+    let cache = ImageCache::new(folder.clone());
+    let day = 24.0 * 60.0 * 60.0;
+    let now = at(100.0 * day);
+    let block = |data: &str| {
+        serde_json::json!({"source":
+            {"type": "base64", "media_type": "image/png", "data": data}})
+    };
+    let aged = |data: &str, days: f64| {
+        let path = cache.store(&block(data), now).unwrap();
+        std::fs::File::options()
+            .write(true)
+            .open(&path)
+            .and_then(|f| f.set_modified(at((100.0 - days) * day)))
+            .unwrap();
+        path
+    };
+    let old = aged("AQID", 31.0);
+    let recent = aged("BAUG", 29.0);
+    let stored = aged("BwgJ", 90.0);
+    let touched = aged("CgsM", 90.0);
+    cache.store(&block("BwgJ"), now).unwrap();
+    cache.touch(&touched, now);
+    // Fora da pasta nada é tocado nem apagado.
+    let outside = dir.path().join("fora.png");
+    std::fs::write(&outside, [1]).unwrap();
+    let before = std::fs::metadata(&outside).unwrap().modified().unwrap();
+    cache.touch(&outside, now);
+    assert_eq!(
+        std::fs::metadata(&outside).unwrap().modified().unwrap(),
+        before
+    );
+
+    assert_eq!(cache.sweep(now), 1);
+    assert!(!old.exists());
+    assert!(recent.exists() && stored.exists() && touched.exists() && outside.exists());
+    assert_eq!(ImageCache::new(dir.path().join("nada")).sweep(now), 0);
+}
+
+/// Citar o seu prompt com imagem leva o texto sem o caminho (citado com ele,
+/// o Claude anexaria a imagem de novo), e o cartão ainda acha a mensagem.
+/// Só imagem é citada como "imagem".
+#[test]
+fn citar_prompt_com_imagem_nao_leva_o_caminho() {
+    use super::thread::quoted_text;
+    let front = agent("front", Activity::Waiting);
+    let before = vec![
+        ChatMessage::prompt(&front, "u1", "[Image #4]olha a tela", at(1_000.0)),
+        ChatMessage::prompt(&front, "u2", "[Image #5]", at(1_001.0)),
+    ];
+    let text = quoted_text(&before, Some("p|u1"), "e agora?");
+    assert_eq!(text, "> você: olha a tela\n\ne agora?");
+    assert_eq!(
+        quoted_text(&before, Some("p|u2"), "e esta?"),
+        "> você: imagem\n\ne esta?"
+    );
+
+    let mut sorted = before;
+    sorted.push(ChatMessage::prompt(&front, "u3", &text, at(1_002.0)));
+    let out = ChatMessage::quoting(&sorted);
+    let ChatMessage::Prompt { quote, .. } = &out[2] else {
+        panic!("prompt");
+    };
+    let quote = quote.as_ref().expect("cartão");
+    assert_eq!(quote.target_key, "p|u1");
+    assert_eq!(quote.text, "olha a tela");
+
+    // Citação gravada antes, com o token no trecho: o cartão ainda acha.
+    let mut old = sorted[..2].to_vec();
+    old.push(ChatMessage::prompt(
+        &front,
+        "u4",
+        "> você: [Image #4]olha a tela\n\ne antes?",
+        at(1_003.0),
+    ));
+    let out = ChatMessage::quoting(&old);
+    let ChatMessage::Prompt { quote, .. } = &out[2] else {
+        panic!("prompt");
+    };
+    assert_eq!(quote.as_ref().expect("cartão").target_key, "p|u1");
 }

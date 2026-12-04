@@ -979,6 +979,28 @@ pub fn chat_commands() -> Vec<(&'static str, Command)> {
                 }),
             ),
         ),
+        (
+            "voice_hold",
+            c(
+                240,
+                CommandKind::VoiceHold(VoiceTarget {
+                    workbench: wb(),
+                    to: node("claude"),
+                    private: false,
+                }),
+            ),
+        ),
+        (
+            "voice_release",
+            c(
+                241,
+                CommandKind::VoiceRelease(VoiceTarget {
+                    workbench: wb(),
+                    to: node("claude"),
+                    private: true,
+                }),
+            ),
+        ),
     ]
 }
 
@@ -1250,11 +1272,13 @@ fn bench(id: &str, name: &str, tab_order: Option<u32>, tab_active: bool) -> Work
         access: None,
         busy: None,
         banner: None,
+        auto_name: false,
     }
 }
 
 pub fn events() -> Vec<(&'static str, Event)> {
     let orphan = WorkbenchView {
+        auto_name: true,
         busy: Some("Removendo a bancada…".into()),
         banner: Some(
             "Copiando o que o git não versiona em nexus-backend (.env, node_modules, build…)"
@@ -1457,6 +1481,38 @@ pub fn events() -> Vec<(&'static str, Event)> {
                         },
                     ],
                 }),
+            },
+        ),
+        (
+            "chat_voice_sent",
+            Event {
+                topic: Topic::Chat(wb()),
+                body: EventBody::Voice {
+                    voice: super::chat::VoiceNotice {
+                        node: node("claude"),
+                        event: super::chat::VoiceEvent {
+                            state: super::chat::VoiceState::Sent,
+                            text: Some("abre o arquivo de rotas".into()),
+                            message: None,
+                        },
+                    },
+                },
+            },
+        ),
+        (
+            "chat_voice_error",
+            Event {
+                topic: Topic::Chat(wb()),
+                body: EventBody::Voice {
+                    voice: super::chat::VoiceNotice {
+                        node: node("claude"),
+                        event: super::chat::VoiceEvent {
+                            state: super::chat::VoiceState::Error,
+                            text: None,
+                            message: Some("No speech detected.".into()),
+                        },
+                    },
+                },
             },
         ),
     ]

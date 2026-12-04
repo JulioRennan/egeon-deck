@@ -123,6 +123,10 @@ pub struct WorkbenchView {
     /// versiona numa worktree nova.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub banner: Option<String>,
+    /// O nome ainda é o provisório: a bancada nasceu sem nome e ganha um pelo
+    /// primeiro prompt de um agente dela.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub auto_name: bool,
 }
 
 /// Por que a bancada está travada: a pasta protegida do macOS, quando é uma

@@ -65,6 +65,7 @@ impl Actor {
             .and_then(|address| self.node_facts(address));
         let workbenches = self.config.paths.workbenches_dir();
         let user_home = std::path::PathBuf::from(&self.org.home);
+        let inbox = self.inbox.clone();
         tokio::spawn(async move {
             let done = tokio::task::spawn_blocking(move || {
                 // A hora local de CADA data, com o horário de verão dela, como o
@@ -83,7 +84,13 @@ impl Actor {
             })
             .await;
             let answer = done.unwrap_or_else(|_| RouteReply::err(500, "a trilha não terminou"));
+            let recorded = answer.status == 200;
+            // A resposta sai antes: o `egeon trace` não espera a fila do ator.
             let _ = reply.send(answer);
+            if recorded {
+                let job = |actor: &mut Actor| actor.reindex();
+                let _ = inbox.send(super::Msg::Run(Box::new(job))).await;
+            }
         });
     }
 
@@ -96,7 +103,11 @@ impl Actor {
             self.config.paths.workbenches_dir(),
             Arc::new(local_offset_secs),
         );
-        log.archive(workbench_id, now)
+        let archived = log.archive(workbench_id, now);
+        if archived.is_some() {
+            self.reindex();
+        }
+        archived
     }
 
     /// A bancada e o nó de `bancada/nó`, como o `nodeIdentity` do Swift: pelo

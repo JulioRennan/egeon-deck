@@ -13,7 +13,7 @@ lib/
 ├─ features/    um módulo por coisa da tela
 │  ├─ home/ · sidebar/ · tabs/ · workspace/ · workbench/ · canvas/ · chat/
 │  ├─ node/     grupo: card/ · terminal/ · agent/ · web/ · queue/
-│  └─ usage/ · processes/ · update/
+│  └─ goto/ · usage/ · processes/ · update/
 ├─ core/        adapters/ · domain/ · cubits/
 ├─ commons/     widgets/ · utils/ · forms/
 └─ theme/

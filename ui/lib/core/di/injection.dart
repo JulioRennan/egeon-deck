@@ -2,6 +2,7 @@ import '../adapters/app_windows.dart';
 import '../domain/usecase/join_core.dart';
 import '../../features/canvas/di/canvas_injection.dart';
 import '../../features/chat/di/chat_injection.dart';
+import '../../features/goto/di/goto_injection.dart';
 import '../../features/home/di/home_injection.dart';
 import '../../features/node/agent/di/agent_injection.dart';
 import '../../features/node/queue/di/queue_injection.dart';
@@ -59,6 +60,7 @@ void registerInfrastructure(Map<String, String> environment) {
   Injector.factory<CurrentWindow>(ChannelCurrentWindow.new);
 
   registerHomeRepositories();
+  registerGotoRepositories();
   registerTabsRepositories();
   registerSidebarRepositories();
   registerWorkbenchRepositories();
@@ -95,6 +97,7 @@ void registerDomain() {
   );
 
   registerHomeDomain();
+  registerGotoDomain();
   registerTabsDomain();
   registerSidebarDomain();
   registerWorkbenchDomain();

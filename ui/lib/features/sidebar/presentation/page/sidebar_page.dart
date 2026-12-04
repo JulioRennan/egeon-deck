@@ -45,8 +45,6 @@ class SidebarPage extends StatelessWidget {
             SidebarActive() => SidebarTab.active,
           },
           onTab: cubit.showTab,
-          findRequests: cubit.findRequests,
-          takeFindPending: cubit.takeFindPending,
           commands: commands,
           onCollapse: onCollapse,
           onAppMenu: onAppMenu,

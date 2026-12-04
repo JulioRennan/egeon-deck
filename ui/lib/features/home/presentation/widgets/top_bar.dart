@@ -16,7 +16,7 @@ import '../../../../commons/utils/app_shortcut.dart';
 
 /// A faixa de cima da janela (44, o `size.titlebar`): voltar e avançar
 /// (⌘[ ⌘]), Canvas | Chat só ícones (⌥⌘1 ⌥⌘2) e a trilha `projeto / bancada` com o nome
-/// da bancada na cor dela; clicar na trilha troca de bancada. Arrasta a janela
+/// da bancada na cor dela; clicar na trilha abre o "Ir para…". Arrasta a janela
 /// pela parte vazia e maximiza com duplo clique. No macOS deixa o recuo dos
 /// semáforos à esquerda; o runner centra os semáforos nesta mesma altura
 /// (`MainFlutterWindow.titlebarHeight`, 44).
@@ -44,7 +44,7 @@ class TopBar extends StatelessWidget {
   final VoidCallback onForward;
   final ValueChanged<ViewMode> onSelectView;
 
-  /// Clicar na trilha: abre a escolha de bancada.
+  /// Clicar na trilha: abre a paleta "Ir para…".
   final VoidCallback onPickBench;
 
   /// O canto direito (a pastilha de consumo).
@@ -181,7 +181,7 @@ class Breadcrumb extends StatelessWidget {
     return Pressable(
       onPressed: onPressed,
       semanticLabel:
-          'Projeto ${projectName ?? 'sem projeto'}, bancada $benchName. Trocar bancada',
+          'Projeto ${projectName ?? 'sem projeto'}, bancada $benchName. Ir para outra bancada',
       builder: (context, s) => DecoratedBox(
         decoration: BoxDecoration(
           color: s.pressed

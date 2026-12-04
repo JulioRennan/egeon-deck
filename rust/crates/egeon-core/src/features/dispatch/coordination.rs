@@ -145,10 +145,11 @@ impl Coordination {
     pub fn user_typed(
         &mut self,
         address: &str,
+        key: super::Keystroke,
         now: SystemTime,
         world: &dyn World,
     ) -> Vec<Outward> {
-        let effects = self.dispatcher.user_typed(address, now);
+        let effects = self.dispatcher.user_typed(address, key, now);
         self.absorb(effects, now, world)
     }
 

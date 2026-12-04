@@ -1,4 +1,5 @@
 import 'package:egeon_deck/commons/widgets/eg/diff_view.dart';
+import 'package:egeon_deck/commons/widgets/eg/info_pill.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_block.dart';
 import 'package:egeon_deck/features/chat/presentation/widgets/chat_block_view.dart';
 import 'package:egeon_deck/features/chat/presentation/widgets/chat_palette.dart';
@@ -126,6 +127,59 @@ void main() {
       );
     },
   );
+
+  group('prompt com imagem', () {
+    Map<String, Object?> mine(String text, {int? images}) => {
+      'kind': 'prompt',
+      'to': _who,
+      'text': text,
+      'images': ?images,
+      'at': '2026-11-19T22:40:00',
+      'pending': false,
+      'mention': false,
+    };
+
+    /// Os textos soltos vazios: um balão com linha em branco.
+    Finder blank() => find.byWidgetPredicate(
+      (w) => w is RichText && w.text.toPlainText().isEmpty,
+    );
+
+    testWidgets('sem imagem, não há pastilha', (tester) async {
+      await show(tester, mine('Monte o time'));
+      expect(find.byType(InfoPill), findsNothing);
+    });
+
+    testWidgets('com texto, a pastilha fica em cima dele', (tester) async {
+      await show(tester, mine('Veja isto', images: 2));
+      expect(find.text('2 imagens'), findsOneWidget);
+      expect(
+        tester.getBottomLeft(find.byType(InfoPill)).dy,
+        lessThan(tester.getTopLeft(find.text('Veja isto')).dy),
+      );
+    });
+
+    testWidgets('só imagem: a pastilha, sem linha de texto vazia', (
+      tester,
+    ) async {
+      await show(tester, mine('', images: 1));
+      expect(find.text('imagem'), findsOneWidget);
+      expect(blank(), findsNothing);
+      expect(find.textContaining('você · '), findsOneWidget);
+    });
+
+    testWidgets('entre agentes, a linha e o corpo aberto dizem a imagem', (
+      tester,
+    ) async {
+      await show(tester, {
+        ...mine('', images: 1),
+        'from': 'maestro',
+        'open': true,
+      });
+      expect(find.text('imagem'), findsNWidgets(2));
+      expect(find.byType(InfoPill), findsOneWidget);
+      expect(blank(), findsNothing);
+    });
+  });
 
   testWidgets('o prompt de um agente para outro é uma linha: quem para quem', (
     tester,

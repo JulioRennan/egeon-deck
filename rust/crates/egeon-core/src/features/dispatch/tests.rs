@@ -10,7 +10,7 @@ use super::marker::{HookEvent, LastMarker, Marker, MarkerConfig};
 use super::profile::TargetProfile;
 use super::request::DispatchRequest;
 use super::stop::StopReport;
-use super::{DispatchError, Dispatcher, Effect, Hook, Surface, Topology};
+use super::{DispatchError, Dispatcher, Effect, Hook, Keystroke, Surface, Topology};
 use crate::features::activity::model::Activity;
 use crate::features::edge::model::EdgeConfig as Edge;
 
@@ -927,7 +927,7 @@ fn typing_resets_the_chain() {
     d.tick(at(5_000), &w);
     d.dispatch(&to("deck/a", "2"), Some("deck/b"), &w).unwrap();
     d.tick(at(6_000), &w);
-    let fx = d.user_typed("deck/a", at(6_100));
+    let fx = d.user_typed("deck/a", Keystroke::Typing, at(6_100));
     assert!(fx.iter().any(|e| matches!(
         e,
         Effect::DropPermissions {
@@ -1052,7 +1052,7 @@ fn without_hooks_the_screen_marker_decides() {
     );
 
     // Só entrada nova solta o aviso segurado: você pede, o agente trabalha.
-    d.user_typed("deck/x", at(5_050));
+    d.user_typed("deck/x", Keystroke::Submit, at(5_050));
     for ms in (5_100..8_000).step_by(100) {
         d.output("deck/x", at(ms), &w);
     }
@@ -1273,3 +1273,6 @@ fn agent_may_peek_only_its_peers() {
 fn agent_may_always_peek_itself() {
     assert!(Dispatcher::may_peek("deck/front", Some("deck/front"), &[]));
 }
+
+#[path = "tests_question.rs"]
+mod question;

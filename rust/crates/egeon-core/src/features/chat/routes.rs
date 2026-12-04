@@ -529,6 +529,7 @@ mod tests {
             role: Some("front-end".into()),
             activity,
             screen: None,
+            voice: false,
         }
     }
 

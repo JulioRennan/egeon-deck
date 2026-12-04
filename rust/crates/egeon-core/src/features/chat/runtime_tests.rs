@@ -87,7 +87,12 @@ impl ChatHost for Fake {
 
 fn runtime(dir: &std::path::Path) -> ChatRuntime {
     let usage = UsageStore::new(dir.to_path_buf(), dir.to_path_buf());
-    ChatRuntime::new(dir.join("workbenches"), utc, usage)
+    ChatRuntime::new(
+        dir.join("workbenches"),
+        dir.join("cache/chat-images"),
+        utc,
+        usage,
+    )
 }
 
 fn at(secs: u64) -> std::time::SystemTime {
@@ -810,6 +815,7 @@ fn toda_fala_do_terminal_entra_no_historico_do_chat_na_ordem() {
         role: None,
         activity: Activity::Ready,
         screen: None,
+        voice: false,
     };
     let thread = build(&[front], |p| super::runtime::turns_of(&records, &p.id));
     let shown: Vec<(bool, String)> = thread

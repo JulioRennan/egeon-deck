@@ -629,3 +629,29 @@ impl crate::ports::folder_access::FolderPermissions for FakeFolders {
         Some("x-apple.systempreferences:privacidade".to_owned())
     }
 }
+
+/// O CLI de brinquedo da nomeação: guarda o que pediram para rodar e responde
+/// o que o teste deixou em `answer`. Sem resposta, falha como um binário que
+/// não existe — nenhum teste chama um CLI de verdade.
+#[derive(Default)]
+pub struct FakeRunner {
+    pub ran: Mutex<Vec<crate::ports::runner::OneShot>>,
+    pub answer: Mutex<Option<String>>,
+}
+
+impl crate::ports::runner::CommandRunner for FakeRunner {
+    fn run(
+        &self,
+        command: &crate::ports::runner::OneShot,
+    ) -> Result<String, crate::ports::runner::RunError> {
+        if let Ok(mut ran) = self.ran.lock() {
+            ran.push(command.clone());
+        }
+        match self.answer.lock().ok().and_then(|a| a.clone()) {
+            Some(text) => Ok(text),
+            None => Err(crate::ports::runner::RunError::Spawn(
+                std::io::ErrorKind::NotFound.into(),
+            )),
+        }
+    }
+}

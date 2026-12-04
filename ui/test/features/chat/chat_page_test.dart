@@ -4,6 +4,8 @@ import 'package:egeon_deck/features/chat/domain/entities/chat_block.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_completion.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_participant.dart';
 import 'package:egeon_deck/features/chat/domain/entities/permission_request.dart';
+import 'package:egeon_deck/features/chat/domain/repository/conversation_requests.dart';
+import 'package:egeon_deck/core/adapters/injector.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_thread.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_update.dart';
 import 'package:egeon_deck/features/chat/presentation/page/chat_page.dart';
@@ -1004,6 +1006,33 @@ void main() {
         await tester.tap(find.byKey(const ValueKey('participant-back')));
         await tester.pump();
         expect(field().focusNode.hasFocus, isTrue, reason: 'ao escolher');
+      },
+    );
+
+    testWidgets(
+      'conversa pedida de fora: o teclado vai ao composer, para o agente',
+      (tester) async {
+        privateRooms = false;
+        final repository = await ready(
+          tester,
+          participants: const [frontInfo, backInfo],
+        );
+        await tester.pump();
+        EditableText field() =>
+            tester.widget<EditableText>(find.byType(EditableText));
+        field().focusNode.unfocus();
+        await tester.pump();
+        inject<ConversationRequests>().ask(
+          const ConversationRequest('b1', agent: 'back'),
+        );
+        await tester.pump();
+        await tester.pump();
+        expect(field().focusNode.hasFocus, isTrue);
+        await tester.enterText(find.byType(EditableText), 'oi');
+        await tester.pump();
+        await tester.tap(find.byKey(const ValueKey('composer-send')));
+        await tester.pump();
+        expect(repository.sent.last.to, ['back']);
       },
     );
 

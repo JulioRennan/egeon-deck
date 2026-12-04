@@ -254,6 +254,7 @@ impl Actor {
     ) {
         use FeatureRoute::*;
         let now = SystemTime::now();
+        let prompted = self.naming_route(route, &request);
         let handled = match route {
             Targets => self.with_coordination(|c, w| dispatch::targets(c, &request, now, w)),
             Conversation => {
@@ -277,8 +278,12 @@ impl Actor {
             other => return not_ported(other, reply),
         };
         let (answer, out) = handled;
+        let delivered = answer.json["ok"] != false;
         let _ = reply.send(answer);
         self.dispatch_apply(out);
+        if let Some(prompted) = prompted.filter(|_| delivered) {
+            self.naming_delivered(prompted);
+        }
     }
 
     /// O laço de 250 ms. Antes de tudo, os terminais de nó que nasceram ou
@@ -387,6 +392,7 @@ impl Actor {
     /// recriava o alvo do zero.
     pub(super) fn dispatch_rename(&mut self, old: &str, new: &str) {
         self.dispatch.coordination.rekey(old, new);
+        self.voice_rename(old, new);
         for node in self.nodes.values_mut() {
             if node.address.as_deref() == Some(old) {
                 node.address = Some(new.to_owned());
@@ -487,13 +493,17 @@ impl Actor {
     /// a injeção. Qual tecla chega ao pty (o ⌘ dos atalhos não chega) a UI
     /// decide (`reachesPty`); aqui a tecla que chegou fecha o pedido de
     /// permissão, cancela a nova tentativa e zera a cadeia (`userTyped`).
-    pub(super) fn dispatch_user_typed(&mut self, node: &NodeId) {
+    pub(super) fn dispatch_user_typed(
+        &mut self,
+        node: &NodeId,
+        key: crate::features::dispatch::Keystroke,
+    ) {
         let Some((address, _)) = self.dispatch.registered.get(node).cloned() else {
             return;
         };
         let now = SystemTime::now();
         let out = self
-            .with_coordination(|c, w| ((), c.user_typed(&address, now, w)))
+            .with_coordination(|c, w| ((), c.user_typed(&address, key, now, w)))
             .1;
         self.dispatch_apply(out);
     }
@@ -662,6 +672,7 @@ impl Actor {
         let workbench_id = workbench.id.clone();
         let dir = self.config.paths.workbenches_dir();
         let home = std::path::PathBuf::from(&self.org.home);
+        let inbox = self.inbox.clone();
         tokio::task::spawn_blocking(move || {
             let identity = NodeIdentity {
                 workbench_id,
@@ -678,7 +689,10 @@ impl Actor {
             };
             if routes.record(&address, &text, SystemTime::now()).is_none() {
                 log!("trilha[{address}]: não gravou — {text}");
+                return;
             }
+            let job = |actor: &mut Actor| actor.reindex();
+            let _ = inbox.blocking_send(super::Msg::Run(Box::new(job)));
         });
     }
 
@@ -783,6 +797,18 @@ impl Actor {
         node: &str,
         text: &str,
     ) -> Result<(), String> {
+        self.dispatch_send(workbench_id, node, text, true)
+    }
+
+    /// `live` é o que você manda agora e passa por pergunta aberta; o resto
+    /// (a limpeza da bancada) espera a resposta.
+    pub(super) fn dispatch_send(
+        &mut self,
+        workbench_id: &str,
+        node: &str,
+        text: &str,
+        live: bool,
+    ) -> Result<(), String> {
         let Some(name) = self
             .org
             .state
@@ -796,7 +822,11 @@ impl Actor {
         let mut request = DispatchRequest::new(format!("{name}/{node}"));
         request.text = Some(text.to_owned());
         self.with_coordination(|c, w| {
-            let sent = c.dispatcher.dispatch(&request, None, &Links(w));
+            let sent = if live {
+                c.dispatcher.dispatch(&request, None, &Links(w))
+            } else {
+                c.dispatcher.dispatch_queued(&request, &Links(w))
+            };
             (sent.map(|_| ()).map_err(|e| e.to_string()), Vec::new())
         })
         .0
@@ -1577,8 +1607,10 @@ mod tests {
             .desk
             .open_ask("deck/a", &serde_json::json!({"tool_name": "Bash"}), now)
             .unwrap();
-        rig.actor
-            .dispatch_user_typed(&screen_id(&bench, "a").unwrap());
+        rig.actor.dispatch_user_typed(
+            &screen_id(&bench, "a").unwrap(),
+            crate::features::dispatch::Keystroke::Typing,
+        );
         assert!(rig.actor.dispatch.coordination.desk.open(now).is_empty());
     }
 
@@ -1782,8 +1814,10 @@ mod tests {
 
         rig.actor.app_active = true;
         rig.actor.focused = Some("deck/a".into());
-        rig.actor
-            .dispatch_user_typed(&screen_id(&rig.actor.org.state.workbenches[0].id, "a").unwrap());
+        rig.actor.dispatch_user_typed(
+            &screen_id(&rig.actor.org.state.workbenches[0].id, "a").unwrap(),
+            crate::features::dispatch::Keystroke::Typing,
+        );
         rig.actor.org.state.active_id = Some(rig.actor.org.state.workbenches[0].id.clone());
         assert!(!notified(&ask(&mut rig)), "na frente, só a borda");
         let focus = |rig: &mut Rig| {

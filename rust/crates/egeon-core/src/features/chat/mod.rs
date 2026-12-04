@@ -4,6 +4,8 @@
 
 pub mod blocks;
 pub mod diff_hunk;
+pub mod image_cache;
+pub mod images;
 pub mod layout;
 pub mod markdown;
 pub mod model;

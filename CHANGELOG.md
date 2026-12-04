@@ -9,6 +9,28 @@ citados entre parênteses.
 
 ## [Unreleased]
 
+### Adicionado
+
+- Paleta "Ir para…" para buscar bancadas e conversas: ⌘K no macOS; no Linux e no Windows, Ctrl+K fora do terminal e Ctrl+Shift+K dentro dele (decisão 79).
+- "Nova bancada de template…" no menu + da barra lateral (decisão 78).
+- A pasta `workbenches/` ganha um índice (`INDEX.md` e `index.json`) que diz qual pasta é de qual bancada, com um resumo de cada uma (decisão 76).
+- Os balões do chat mostram a prévia das imagens que você mandou; clicar abre a imagem grande (decisão 82).
+- No chat, o botão de microfone usa a voz do próprio Claude: segure, fale e solte (decisão 81).
+
+### Alterado
+
+- Criar bancada pede só o projeto: o + abre a lista de projetos agrupada por workspace, sem nome nem template (decisão 78).
+- A bancada se nomeia sozinha pelo primeiro prompt, resumido pelo CLI do terminal; renomear à mão continua valendo (decisão 77).
+- ⌘K e o clique na trilha abrem a paleta "Ir para…" em vez da gaveta, e "Buscar bancada…" virou "Ir para…" (decisão 79).
+- O maestro monta time, revisão e trabalho em paralelo com os terminais do Egeon, não com subagentes ou plugins do CLI.
+- O modo chat ou canvas vale para o app inteiro: trocar numa bancada troca em todas, e abrir outra bancada mantém o modo em que você está (decisão 74).
+- O terminal de agente novo já nasce maestro: o interruptor vem ligado no formulário, e o agente desenhado no canvas também (decisão 75).
+
+### Corrigido
+
+- Mensagem de outro agente não responde mais a pergunta que está esperando você: ela fica na fila até você responder (decisão 80).
+- A mensagem com imagem não aparece mais duas vezes no chat, e a imagem vira uma pastilha "imagem" no balão em vez de "[Image #N]" no texto.
+
 ## [2.0.0-alpha.5] - 2026-12-04
 
 ### Adicionado

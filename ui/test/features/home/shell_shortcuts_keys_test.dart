@@ -17,7 +17,7 @@ void main() {
     final shortcuts = ShellShortcuts(
       actions: ShellShortcutActions(
         toggleSidebar: nothing,
-        findBench: nothing,
+        goTo: nothing,
         showView: (_) {},
         nextTab: nothing,
         previousTab: nothing,
@@ -63,7 +63,7 @@ void main() {
           child: ShellShortcuts(
             actions: ShellShortcutActions(
               toggleSidebar: nothing,
-              findBench: () => calls.add('busca'),
+              goTo: () => calls.add('busca'),
               showView: (_) {},
               nextTab: nothing,
               previousTab: nothing,
@@ -111,7 +111,7 @@ void main() {
         child: ShellShortcuts(
           actions: ShellShortcutActions(
             toggleSidebar: nothing,
-            findBench: nothing,
+            goTo: nothing,
             showView: (_) {},
             nextTab: nothing,
             previousTab: nothing,

@@ -11,6 +11,7 @@ use std::time::SystemTime;
 
 use serde::{Deserialize, Serialize};
 
+use super::images::{self, Attachment};
 use super::markdown::{self, Block as MdBlock};
 use super::model::{ChatPart, ChatStep};
 use super::syntax::{Language, Token, tokens};
@@ -149,6 +150,15 @@ pub enum BlockKind {
         /// da linha. Fechada é só a linha.
         #[serde(default)]
         open: bool,
+        /// Quantas imagens o prompt levava. O `text` vem sem elas — sem o
+        /// caminho colado e sem o `[Image #N]` do Claude —, e a bolha mostra o
+        /// chip.
+        #[serde(default, skip_serializing_if = "is_zero_count")]
+        images: usize,
+        /// As imagens com arquivo para a prévia, na ordem. Pode ter menos que
+        /// `images`: a grande demais, ou de turno antigo, não tem arquivo.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        attachments: Vec<Attachment>,
     },
     /// Cabeçalho da resposta: nome, endereço, hora (`None` é "agora"), a citação e
     /// o custo do turno (ADR-085).
@@ -240,6 +250,11 @@ pub struct ChatBlock {
 
 #[allow(clippy::trivially_copy_pass_by_ref)]
 fn is_zero(n: &u16) -> bool {
+    *n == 0
+}
+
+#[allow(clippy::trivially_copy_pass_by_ref)]
+fn is_zero_count(n: &usize) -> bool {
     *n == 0
 }
 
@@ -456,42 +471,55 @@ pub fn build(input: &BuildInput) -> Vec<ChatBlock> {
                 at,
                 quote,
                 from,
+                attachments: cached,
                 ..
-            } => out.push(ChatBlock::new(
-                key.clone(),
-                &key,
-                BlockKind::Prompt {
-                    to: to.who(),
-                    from: from.clone(),
-                    text: text.clone(),
-                    at: *at,
-                    quote: quote.clone(),
-                    pending: false,
-                    mention,
-                    open: from.is_some() && input.expanded.contains(&key),
-                },
-                0,
-            )),
+            } => {
+                let attachments = images::attachments(text, cached);
+                let (text, images) = images::split(text);
+                out.push(ChatBlock::new(
+                    key.clone(),
+                    &key,
+                    BlockKind::Prompt {
+                        to: to.who(),
+                        from: from.clone(),
+                        text,
+                        at: *at,
+                        quote: quote.clone(),
+                        pending: false,
+                        mention,
+                        open: from.is_some() && input.expanded.contains(&key),
+                        images: images.max(attachments.len()),
+                        attachments,
+                    },
+                    0,
+                ));
+            }
             ChatMessage::Pending {
                 to,
                 text,
                 at,
                 quote,
-            } => out.push(ChatBlock::new(
-                key.clone(),
-                &key,
-                BlockKind::Prompt {
-                    to: to.who(),
-                    from: None,
-                    text: text.clone(),
-                    at: *at,
-                    quote: quote.clone(),
-                    pending: true,
-                    mention,
-                    open: false,
-                },
-                0,
-            )),
+            } => {
+                let attachments = images::attachments(text, &[]);
+                let (text, images) = images::split(text);
+                out.push(ChatBlock::new(
+                    key.clone(),
+                    &key,
+                    BlockKind::Prompt {
+                        to: to.who(),
+                        from: None,
+                        text,
+                        at: *at,
+                        quote: quote.clone(),
+                        pending: true,
+                        mention,
+                        open: false,
+                        images,
+                        attachments,
+                    },
+                    0,
+                ));
+            }
             ChatMessage::Reply { from, turn, quote } if behalf.contains(&key) => {
                 let id = format!("x|{}", turn.id);
                 let open = input.expanded.contains(&id);

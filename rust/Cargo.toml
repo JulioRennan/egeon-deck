@@ -37,7 +37,8 @@ windows-sys = "0.61"
 # Info.plist do app baixado, na troca do app.
 plist = "1"
 tempfile = "3"
-# Só o build do egeon-terminal: conferir e abrir o libghostty-vt baixado.
+# O build do egeon-terminal confere e abre o libghostty-vt baixado; no core, o
+# sha2 nomeia o cache das imagens do chat pelo conteúdo.
 sha2 = "0.11"
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 thiserror = "2"

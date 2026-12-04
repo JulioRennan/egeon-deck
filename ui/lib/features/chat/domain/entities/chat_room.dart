@@ -108,8 +108,8 @@ ChatPreview? lastPreview(List<ChatBlock> blocks) {
   for (final block in blocks.reversed) {
     final at = when[block.messageKey];
     switch (block) {
-      case PromptBlock(:final text, :final fromText):
-        return ChatPreview(author: fromText, text: _line(text), at: at);
+      case PromptBlock(:final summary, :final fromText):
+        return ChatPreview(author: fromText, text: _line(summary), at: at);
       case ProseBlock(:final from, blocks: final md):
         final text = _line(md.map(_plain).join(' '));
         if (text.isNotEmpty) {

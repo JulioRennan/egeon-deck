@@ -13,6 +13,7 @@ use std::time::SystemTime;
 use serde_json::Value;
 
 use super::{Actor, ClientId, Replier};
+use crate::features::dispatch::Target;
 use crate::features::node::model::NodeKind;
 use crate::features::workbench::cleaner::{
     Archived, CleanAgent, CleanResult, CleanerHost, Phase, WorkbenchCleaner, is_busy,
@@ -48,9 +49,23 @@ impl CleanerHost for Host<'_> {
         let Some(command) = agent.command.as_deref() else {
             return false;
         };
+        // Com pergunta aberta, pula: digitado agora o `clear` cairia no
+        // diálogo, e enfileirado sairia depois da sua resposta, no meio do
+        // turno que ela retomou, apagando esse trabalho.
+        let open = self
+            .actor
+            .dispatch
+            .coordination
+            .dispatcher
+            .target(&agent.address)
+            .is_some_and(Target::question_open);
+        if open {
+            crate::log!("limpar[{}]: pergunta aberta, pulado", agent.address);
+            return false;
+        }
         match self
             .actor
-            .dispatch_chat_send(&self.bench_id, &agent.id, command)
+            .dispatch_send(&self.bench_id, &agent.id, command, false)
         {
             Ok(()) => true,
             Err(error) => {
@@ -67,7 +82,9 @@ impl CleanerHost for Host<'_> {
             .coordination
             .dispatcher
             .target(&agent.address);
-        target.is_some_and(|t| is_busy(t.activity(), t.pending()))
+        // A pergunta aberta prende a fila, como o `Asking`: esperar por ela é
+        // esperar o teto.
+        target.is_some_and(|t| !t.question_open() && is_busy(t.activity(), t.pending()))
     }
 
     fn archive(&mut self) -> Archived {

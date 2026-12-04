@@ -25,7 +25,7 @@ class AppMenuActions {
     required this.showCanvas,
     required this.showChat,
     required this.toggleSidebar,
-    required this.findBench,
+    required this.goTo,
     required this.nextTab,
     required this.previousTab,
     required this.back,
@@ -42,8 +42,8 @@ class AppMenuActions {
   final VoidCallback showChat;
   final VoidCallback toggleSidebar;
 
-  /// ⌘K: abre a gaveta de bancadas para escolher.
-  final VoidCallback findBench;
+  /// ⌘K: a paleta "Ir para…".
+  final VoidCallback goTo;
   final VoidCallback nextTab;
   final VoidCallback previousTab;
   final VoidCallback back;
@@ -301,9 +301,9 @@ class AppMenu extends StatelessWidget {
                 onSelected: actions.toggleSidebar,
               ),
               PlatformMenuItem(
-                label: 'Buscar bancada…',
+                label: 'Ir para…',
                 shortcut: _meta(LogicalKeyboardKey.keyK),
-                onSelected: actions.findBench,
+                onSelected: actions.goTo,
               ),
             ],
           ),

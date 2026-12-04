@@ -59,7 +59,14 @@ void main() {
     expect(prompt.at.toUtc().millisecondsSinceEpoch, 1000 * 1000);
     expect(prompt.pending, isFalse);
     expect(prompt.quote, isNull);
-    expect(blocks.whereType<PromptBlock>().any((p) => p.pending), isTrue);
+    final pending = blocks.whereType<PromptBlock>().singleWhere(
+      (p) => p.id == 'e|front|1030.0',
+    );
+    expect(pending.pending, isTrue);
+    expect(pending.text, 'eco');
+    expect(pending.images, 1);
+    expect(pending.imagesLabel, 'imagem');
+    expect(prompt.images, 0, reason: 'sem o campo, não há anexo');
     expect(
       blocks.whereType<PromptBlock>().any((p) => p.fromText == 'back'),
       isTrue,

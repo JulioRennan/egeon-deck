@@ -14,6 +14,7 @@ import 'chat_palette.dart';
 import 'diff_rows.dart';
 import 'md_text.dart';
 import 'message_frame.dart';
+import 'message_images.dart';
 
 /// O que uma linha da thread pede à tela que a hospeda.
 class ChatRowActions {
@@ -266,21 +267,28 @@ class ChatBlockView extends StatelessWidget {
                             quote: b.quote!,
                             onTap: () => actions.onQuote(b.quote!.targetKey),
                           ),
-                        Text.rich(
-                          TextSpan(
-                            children: [
-                              if (mention.isNotEmpty)
-                                TextSpan(
-                                  text: mention,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              TextSpan(text: b.text),
-                            ],
+                        if (b.imageCount > 0)
+                          MessageImages(
+                            paths: b.imagePaths,
+                            count: b.imageCount,
+                            below: mention.isNotEmpty || b.text.isNotEmpty,
                           ),
-                          style: mdBase(c).copyWith(color: c.onPrimary),
-                        ),
+                        if (mention.isNotEmpty || b.text.isNotEmpty)
+                          Text.rich(
+                            TextSpan(
+                              children: [
+                                if (mention.isNotEmpty)
+                                  TextSpan(
+                                    text: mention,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                TextSpan(text: b.text),
+                              ],
+                            ),
+                            style: mdBase(c).copyWith(color: c.onPrimary),
+                          ),
                         if (block.last)
                           Padding(
                             padding: const EdgeInsets.only(top: 4),
@@ -327,7 +335,7 @@ class ChatBlockView extends StatelessWidget {
               _gap,
               Flexible(
                 child: Text(
-                  b.text.split('\n').first,
+                  b.summary.split('\n').first,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: EgeonType.small.copyWith(
@@ -346,12 +354,26 @@ class ChatBlockView extends StatelessWidget {
             Padding(
               key: const ValueKey('relay-body'),
               padding: const EdgeInsets.only(top: 6),
-              child: Text(
-                b.text,
-                style: EgeonType.small.copyWith(
-                  color: c.textSecondary,
-                  decoration: TextDecoration.none,
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Entre agentes, só a pastilha: a linha toda é um clique.
+                  if (b.imageCount > 0)
+                    MessageImages(
+                      paths: const [],
+                      count: b.imageCount,
+                      below: b.text.isNotEmpty,
+                    ),
+                  if (b.text.isNotEmpty)
+                    Text(
+                      b.text,
+                      style: EgeonType.small.copyWith(
+                        color: c.textSecondary,
+                        decoration: TextDecoration.none,
+                      ),
+                    ),
+                ],
               ),
             ),
         ],

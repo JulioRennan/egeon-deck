@@ -10,7 +10,7 @@ import '../../../../core/domain/entities/view_mode.dart';
 class ShellShortcutActions {
   const ShellShortcutActions({
     required this.toggleSidebar,
-    required this.findBench,
+    required this.goTo,
     required this.showView,
     required this.nextTab,
     required this.previousTab,
@@ -27,8 +27,8 @@ class ShellShortcutActions {
 
   final VoidCallback toggleSidebar;
 
-  /// ⌘K: abre a gaveta de bancadas.
-  final VoidCallback findBench;
+  /// ⌘K (Ctrl+K fora do macOS): a paleta "Ir para…".
+  final VoidCallback goTo;
   final ValueChanged<ViewMode> showView;
   final VoidCallback nextTab;
   final VoidCallback previousTab;
@@ -58,7 +58,9 @@ class ShellShortcutActions {
 /// o evento sobe até aqui. Fora do macOS o modificador é Ctrl+Shift no lugar
 /// do ⌘ (`app_shortcut.dart`, decisão 55).
 ///
-/// - ⌘/ abre e fecha a gaveta de bancadas · ⌘K abre para buscar
+/// - ⌘/ abre e fecha a gaveta de bancadas
+/// - ⌘K abre a paleta "Ir para…"; fora do macOS é Ctrl+K, que dentro de um
+///   terminal fica com o programa — lá é Ctrl+Shift+K (`gotoActivator`)
 /// - ⌥⌘1 canvas · ⌥⌘2 chat
 /// - ⌘→ aba da direita · ⌘← aba da esquerda · ⌘W fecha a aba
 /// - ⌘[ volta · ⌘] avança (as bancadas por onde se passou)
@@ -165,7 +167,9 @@ class ShellShortcuts extends StatelessWidget {
   @visibleForTesting
   Map<ShortcutActivator, VoidCallback> get bindings => {
     appActivator(LogicalKeyboardKey.slash): actions.toggleSidebar,
-    appActivator(LogicalKeyboardKey.keyK): actions.findBench,
+    appActivator(LogicalKeyboardKey.keyK, repeats: false): actions.goTo,
+    // O terminal focado consome o Ctrl+K antes de ele subir até aqui.
+    if (!usesCommandKey) gotoActivator: actions.goTo,
     // ⌥⌘1 e ⌥⌘2 só no macOS: fora dele Ctrl+Shift+1…9 são as abas, e o
     // canvas e o chat ficam no botão da barra de cima e no menu ☰.
     if (usesCommandKey) ...{

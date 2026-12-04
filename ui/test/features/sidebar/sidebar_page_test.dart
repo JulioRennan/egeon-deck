@@ -32,6 +32,7 @@ class Calls {
   SidebarCommands get commands => SidebarCommands(
     onCreateWorkspace: () => log.add('novo-workspace'),
     onCreateBench: () => log.add('nova-bancada'),
+    onCreateBenchFromTemplate: () => log.add('nova-template'),
     onCreateBenchFromWorktree: () => log.add('nova-worktree'),
     onCreateBenchIn: (p) => log.add('nova-em:${p.id}'),
     onCreateBenchFromWorktreeIn: (p) => log.add('worktree-em:${p.id}'),
@@ -378,7 +379,7 @@ void main() {
       await chooseMenu(tester, 'Editar nome e foto…');
 
       await rightClick(tester, find.text('egeon'));
-      expect(find.text('Nova bancada…'), findsOneWidget);
+      expect(find.text('Nova bancada'), findsOneWidget);
       expect(find.text('Abrir no Finder'), findsNothing);
       await chooseMenu(tester, 'Copiar caminho');
       await rightClick(tester, find.text('egeon'));
@@ -463,6 +464,11 @@ void main() {
       expect(find.text('Novo workspace…'), findsOneWidget);
       await chooseMenu(tester, 'Nova bancada a partir de worktree…');
       expect(calls.log, ['nova-worktree']);
+
+      await tester.tap(find.bySemanticsLabel('Novo'));
+      await tester.pump(const Duration(milliseconds: 300));
+      await chooseMenu(tester, 'Nova bancada de template…');
+      expect(calls.log, ['nova-worktree', 'nova-template']);
     });
   });
 
@@ -760,42 +766,6 @@ void main() {
       await tester.pump();
       expect(find.text('deck'), findsOneWidget);
       expect(find.text('Buscar bancada ou projeto'), findsNothing);
-    });
-
-    testWidgets('⌘K (o pedido do cubit) abre a busca com o foco nela', (
-      tester,
-    ) async {
-      final cubit = await mount(tester, repository, calls);
-      cubit.requestFind();
-      await tester.pump();
-      await tester.pump();
-      expect(find.text('Buscar bancada ou projeto'), findsOneWidget);
-      tester.testTextInput.enterText('nex');
-      await tester.pump();
-      expect(find.text('deck'), findsNothing);
-    });
-
-    testWidgets('um ⌘K de antes da barra existir é atendido ao nascer', (
-      tester,
-    ) async {
-      injectFakes(sidebar: repository);
-      final cubit = inject<SidebarCubit>();
-      addTearDown(cubit.close);
-      cubit.requestFind();
-      await tester.pumpWidget(
-        egHost(
-          fill: true,
-          size: const Size(340, 900),
-          BlocProvider.value(
-            value: cubit,
-            child: SidebarPage(commands: calls.commands),
-          ),
-        ),
-      );
-      repository.push(sampleTree());
-      await tester.pump();
-      await tester.pump();
-      expect(find.text('Buscar bancada ou projeto'), findsOneWidget);
     });
   });
 

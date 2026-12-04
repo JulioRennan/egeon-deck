@@ -18,6 +18,7 @@ use super::profile::{AttentionConfig, InjectConfig, TargetProfile, shell_inject}
 use super::stop::{PeerWait, StopOutcome, StopReport};
 use crate::features::activity::model::Activity;
 use crate::log;
+use crate::protocol::screen::{Key, KeyPress, NamedKey};
 
 /// O que o Dispatcher precisa ler do mundo para decidir, por endereço.
 pub trait Surface {
@@ -115,6 +116,9 @@ pub(super) struct Queued {
     /// remetente — comando e aviso são um envio só.
     pub notice: bool,
     pub images: Vec<String>,
+    /// Você mandou agora — o chat, um `curl` seu. Passa pela pergunta aberta:
+    /// pode ser a própria resposta.
+    pub from_user: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -146,6 +150,68 @@ enum Outcome {
 struct Verdict {
     outcome: Outcome,
     via: &'static str,
+}
+
+/// O tipo da pergunta aberta: diz o que a responde.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Question {
+    /// O `[[ED:ask]]` escrito: o prompt está livre e a resposta é um prompt.
+    Written,
+    /// O diálogo de um passo do CLI (permissão, menu): Enter ou Esc o fecham.
+    Dialog,
+    /// O AskUserQuestion: o Enter pode só passar à próxima pergunta; o Esc
+    /// fecha.
+    Choices,
+}
+
+/// A tecla que você mandou ao terminal, pelo que ela faz com uma pergunta.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Keystroke {
+    Typing,
+    /// O Enter que envia.
+    Submit,
+    /// Esc ou Ctrl+C: fecha o diálogo e, no Claude, interrompe o turno sem
+    /// `Stop` nem `prompt`.
+    Cancel,
+    /// Um dígito sozinho: o menu de permissão do Claude escolhe a opção sem
+    /// Enter.
+    Choice,
+}
+
+impl Keystroke {
+    pub fn of_text(text: &str) -> Self {
+        if text == "\u{1b}" || text.contains('\u{3}') {
+            Self::Cancel
+        } else if text.contains(['\r', '\n']) {
+            Self::Submit
+        } else if text.len() == 1 && text.bytes().all(|b| b.is_ascii_digit()) {
+            Self::Choice
+        } else {
+            Self::Typing
+        }
+    }
+
+    pub fn of_key(press: &KeyPress) -> Self {
+        let m = press.mods;
+        let plain = !(m.shift || m.ctrl || m.alt || m.meta);
+        match &press.key {
+            Key::Named(NamedKey::Enter) if plain => Self::Submit,
+            Key::Named(NamedKey::Escape) if plain => Self::Cancel,
+            Key::Char(c) if m.ctrl && c.eq_ignore_ascii_case("c") => Self::Cancel,
+            Key::Char(c) if plain && c.len() == 1 && c.bytes().all(|b| b.is_ascii_digit()) => {
+                Self::Choice
+            }
+            _ => Self::Typing,
+        }
+    }
+}
+
+impl Verdict {
+    /// Pergunta achada pelo padrão de atenção: é o diálogo do CLI na tela,
+    /// não um `[[ED:ask]]` escrito.
+    fn dialog(&self) -> bool {
+        self.outcome == Outcome::Asked && self.via == "padrão"
+    }
 }
 
 const UNKNOWN: Verdict = Verdict {
@@ -245,6 +311,16 @@ pub struct Target {
     /// Quem pediu algo a este terminal e ainda não teve a volta (ADR-058).
     pub(super) owed_replies: PeerWait,
     awaiting_latched: bool,
+    /// Pergunta aberta a você — o diálogo de permissão ou do AskUserQuestion
+    /// na tela, o `[[ED:ask]]` —: a fila espera a resposta, senão a primeira
+    /// mensagem digitada vira a resposta. Só o agente seguir em frente solta.
+    question: Option<Question>,
+    /// O `[[ED:ask]]` já visto na tela (o do arranque, o que você respondeu):
+    /// só outro abre pergunta.
+    question_signature: Option<String>,
+    /// O botão de voz do chat está com este terminal: a fila espera, senão o
+    /// texto injetado se mistura com a transcrição no prompt.
+    voice: bool,
     settles: Vec<PendingSettle>,
 
     activity: Activity,
@@ -315,6 +391,9 @@ impl Target {
             awaiting_peers: PeerWait::default(),
             owed_replies: PeerWait::default(),
             awaiting_latched: false,
+            question: None,
+            question_signature: None,
+            voice: false,
             settles: Vec::new(),
             activity: Activity::Starting,
             attention,
@@ -333,6 +412,110 @@ impl Target {
 
     pub fn pending(&self) -> usize {
         self.queue.len()
+    }
+
+    /// Há pergunta aberta a você segurando a fila.
+    pub fn question_open(&self) -> bool {
+        self.question.is_some()
+    }
+
+    /// O botão de voz está com este terminal, e a fila espera.
+    pub fn voice_held(&self) -> bool {
+        self.voice
+    }
+
+    /// O botão de voz pegou ou largou este terminal.
+    pub fn set_voice(&mut self, busy: bool) {
+        if self.voice != busy {
+            crate::log!(
+                "dispatch[{}]: {}",
+                self.address,
+                if busy {
+                    "voz no prompt, fila espera"
+                } else {
+                    "voz acabou, fila liberada"
+                }
+            );
+        }
+        self.voice = busy;
+    }
+
+    /// A pergunta aberta é um diálogo do CLI (permissão, menu, AskUserQuestion):
+    /// ali a tecla escolhe opção em vez de escrever no prompt.
+    pub fn dialog_open(&self) -> bool {
+        matches!(self.question, Some(Question::Dialog | Question::Choices))
+    }
+
+    /// A próxima da fila que pode sair: com pergunta aberta, só o que você
+    /// mandou; o resto espera na ordem.
+    fn next_deliverable(&self) -> Option<usize> {
+        if self.voice {
+            return None;
+        }
+        if self.question.is_some() {
+            self.queue.iter().position(|q| q.from_user)
+        } else {
+            (!self.queue.is_empty()).then_some(0)
+        }
+    }
+
+    /// Pergunta nova na tela. O diálogo (permissão, AskUserQuestion, menu do
+    /// CLI) prende sempre: o que for digitado cai nele. O `[[ED:ask]]` de quem
+    /// trabalha para outro agente é pergunta a ELE (decisão 61): você nem é
+    /// avisado, e é a volta dele que responde.
+    fn question_asked(&mut self, kind: Question) {
+        if kind == Question::Written && self.works_for_another() {
+            return;
+        }
+        if self.question.is_none() {
+            log!("dispatch[{}]: pergunta aberta, fila segura", self.address);
+        }
+        // O `Notification` que vem junto do AskUserQuestion não o rebaixa.
+        if self.question != Some(Question::Choices) || kind != Question::Dialog {
+            self.question = Some(kind);
+        }
+    }
+
+    /// O diálogo de permissão (`choices` falso) ou do AskUserQuestion abriu
+    /// (`PermissionRequest`).
+    pub(super) fn dialog_opened(&mut self, choices: bool) {
+        self.question_asked(if choices {
+            Question::Choices
+        } else {
+            Question::Dialog
+        });
+    }
+
+    fn question_closed(&mut self) {
+        if self.question.is_some() {
+            log!(
+                "dispatch[{}]: pergunta respondida, fila liberada",
+                self.address
+            );
+        }
+        self.question = None;
+    }
+
+    /// Sem gancho, a tela é a única notícia da pergunta: abre e fecha por
+    /// ela. O diálogo prende enquanto estiver na tela — a segunda pergunta
+    /// depois do seu Enter também —; o `[[ED:ask]]`, só se for outro que não o
+    /// já visto.
+    fn question_on_screen(&mut self, surface: &dyn Surface) {
+        let lines = self.screen(surface);
+        let verdict = self.verdict(&lines);
+        if verdict.outcome != Outcome::Asked {
+            self.question_closed();
+            return;
+        }
+        if verdict.dialog() {
+            self.question_asked(Question::Dialog);
+            return;
+        }
+        let signature = self.marker_signature(&lines);
+        if signature.is_some() && signature != self.question_signature {
+            self.question_signature = signature;
+            self.question_asked(Question::Written);
+        }
     }
 
     pub fn profile(&self) -> Option<&TargetProfile> {
@@ -398,6 +581,7 @@ impl Target {
         chain: Vec<String>,
         notice: bool,
         images: Vec<String>,
+        from_user: bool,
     ) {
         self.queue.push_back(Queued {
             prompt,
@@ -405,9 +589,15 @@ impl Target {
             chain,
             notice,
             images,
+            from_user,
         });
+        let held = if self.question.is_some() && !from_user {
+            ", esperando a pergunta aberta"
+        } else {
+            ""
+        };
         log!(
-            "dispatch[{}]: enfileirado ({} na fila)",
+            "dispatch[{}]: enfileirado ({} na fila{held})",
             self.address,
             self.queue.len()
         );
@@ -486,6 +676,7 @@ impl Target {
                 // anunciado o que já estava ali impede o arranque de tocar.
                 let lines = surface.peek(&self.address, SCREEN_LINES);
                 self.announced = self.marker_signature(&lines);
+                self.question_signature = self.announced.clone();
             } else {
                 self.last_burst = since(self.last_output, start);
             }
@@ -514,8 +705,11 @@ impl Target {
         }
 
         // Fila por drenar, entrega sem confirmação ou Enter por sair: está
-        // esperando a gente, não você.
-        if !self.queue.is_empty() || self.unconfirmed.is_some() || self.pending_submit.is_some() {
+        // esperando a gente, não você. A fila presa na pergunta não conta.
+        if self.next_deliverable().is_some()
+            || self.unconfirmed.is_some()
+            || self.pending_submit.is_some()
+        {
             self.transition(Activity::Working, out);
             return;
         }
@@ -545,6 +739,12 @@ impl Target {
             };
             self.transition(next, out);
             return;
+        }
+
+        // Antes do foco, que pula a leitura da tela: com você olhando, a
+        // mensagem do vizinho cairia no diálogo na sua frente.
+        if !self.speaks_hooks && !working {
+            self.question_on_screen(surface);
         }
 
         // O silêncio de quem está olhando é você lendo; marcar como visto aqui
@@ -618,8 +818,24 @@ impl Target {
         self.awaiting_latched = false;
     }
 
-    /// Você digitou aqui: resolve o aviso e encerra a cadeia.
-    pub(super) fn user_typed(&mut self, out: &mut Out) {
+    /// Você digitou aqui: resolve o aviso e encerra a cadeia. O Enter
+    /// responde o `[[ED:ask]]` escrito. Sem gancho, o diálogo só fecha pela
+    /// tela: a tecla pode ter só andado no menu, e a entrega do tique vem
+    /// antes da leitura. Com gancho, quem diz é o CLI (o `prompt`, o `stop`),
+    /// menos onde ele cala: o Esc que fecha o diálogo e interrompe o turno, e
+    /// o Enter da permissão de um passo — no AskUserQuestion o Enter pode só
+    /// passar à próxima pergunta.
+    pub(super) fn user_typed(&mut self, key: Keystroke, out: &mut Out) {
+        let answered = match (key, self.question) {
+            (Keystroke::Typing, _) | (_, None) => false,
+            (_, Some(Question::Written)) => key == Keystroke::Submit,
+            _ if !self.speaks_hooks => false,
+            (Keystroke::Cancel, Some(_)) => true,
+            (Keystroke::Submit | Keystroke::Choice, Some(kind)) => kind == Question::Dialog,
+        };
+        if answered {
+            self.question_closed();
+        }
         // Tecla com o diálogo de permissão aberto é a resposta dada no terminal
         // (ADR-068).
         out.effects.push(Effect::DropPermissions {
@@ -634,6 +850,7 @@ impl Target {
 
     /// O pedido de permissão foi respondido pelo chat (ADR-068).
     pub(super) fn permission_answered(&mut self, out: &mut Out) {
+        self.question_closed();
         self.attention_held = false;
         self.acknowledged = true;
         if self.turn_in_flight {
@@ -695,6 +912,7 @@ impl Target {
         match event {
             HookEvent::Failure => {
                 self.turn_in_flight = false;
+                self.question_closed();
                 self.failed(
                     failure.unwrap_or_else(|| ApiFailure::new("unknown")),
                     now,
@@ -715,6 +933,9 @@ impl Target {
             }
             HookEvent::Start => self.session_up = true,
             HookEvent::Prompt => {
+                // O CLI aceitou um prompt: a pergunta foi respondida (ou
+                // abandonada por você).
+                self.question_closed();
                 self.session_up = true;
                 self.turn_in_flight = true;
                 self.turn_started_at = Some(now);
@@ -741,6 +962,7 @@ impl Target {
                 }
                 self.in_background = false;
                 self.awaiting_latched = false;
+                self.question_asked(Question::Dialog);
                 let stop = hook_token(event.as_str(), now);
                 self.attend(Activity::Asking, "gancho Notification", stop, out);
             }
@@ -805,7 +1027,14 @@ impl Target {
         self.retry_in_flight = true;
         self.attention_held = false;
         let chain = self.chain.clone();
-        self.enqueue(failure.retry_prompt(), None, chain, false, Vec::new());
+        self.enqueue(
+            failure.retry_prompt(),
+            None,
+            chain,
+            false,
+            Vec::new(),
+            false,
+        );
         self.last_failure = None;
     }
 
@@ -880,6 +1109,7 @@ impl Target {
         let name = |m: Option<Marker>| m.map_or("sem marcador", Marker::as_str);
         let closing: Option<Marker>;
         let mut via: String;
+        let mut kind = Question::Written;
         if let Some(last) = &report.last_message {
             closing = self.marker.as_ref().and_then(|m| m.latest(last));
             via = format!("gancho Stop, {} no payload", name(closing));
@@ -892,6 +1122,9 @@ impl Target {
         } else {
             let lines = self.screen(surface);
             let verdict = self.verdict(&lines);
+            if verdict.dialog() {
+                kind = Question::Dialog;
+            }
             closing = match verdict.outcome {
                 Outcome::Asked => Some(Marker::Ask),
                 Outcome::Background => Some(Marker::Wait),
@@ -924,6 +1157,9 @@ impl Target {
         });
         self.in_background = outcome == StopOutcome::Background;
         self.awaiting_latched = outcome == StopOutcome::Awaiting;
+        if outcome != StopOutcome::Asked {
+            self.question_closed();
+        }
         // O `Stop` é a parada nova: a permissão pedida no meio do turno já foi
         // respondida, senão o turno não teria fechado.
         self.attention_held = false;
@@ -940,7 +1176,7 @@ impl Target {
                 self.transition(Activity::Background, out);
                 log!("atenção[{}]: em segundo plano — por {via}", self.address);
             }
-            StopOutcome::Asked => self.attend(Activity::Asking, &via, token, out),
+            StopOutcome::Asked => self.ask(kind, &via, token, out),
             StopOutcome::Finished => self.attend(Activity::Waiting, &via, token, out),
         }
     }
@@ -972,7 +1208,13 @@ impl Target {
             return;
         };
         match self.verdict(&lines).outcome {
-            Outcome::Asked => self.attend(Activity::Asking, "marcador ao vivo", signature, out),
+            Outcome::Asked => {
+                if self.question_signature.as_ref() != Some(&signature) {
+                    self.question_signature = Some(signature.clone());
+                    self.question_asked(Question::Written);
+                }
+                self.attend(Activity::Asking, "marcador ao vivo", signature, out);
+            }
             Outcome::Finished => self.attend(Activity::Waiting, "marcador ao vivo", signature, out),
             Outcome::Background => self.hold(Activity::Background, out),
             Outcome::Unknown => self.hold(Activity::Working, out),
@@ -995,8 +1237,23 @@ impl Target {
             .is_some_and(|origin| *origin != self.address)
     }
 
+    /// O `Stop` fechou perguntando. Só parada NOVA prende a fila: a releitura
+    /// da mesma parada já foi contada.
+    fn ask(&mut self, kind: Question, via: &str, stop: String, out: &mut Out) {
+        let fresh = !self.attention_held && self.announced.as_deref() != Some(&stop);
+        self.attend(Activity::Asking, via, stop, out);
+        if fresh {
+            self.question_asked(kind);
+        }
+    }
+
     /// Entra em atenção e anuncia — uma vez por PARADA, não por transição.
     fn attend(&mut self, next: Activity, via: &str, stop: String, out: &mut Out) {
+        // Terminou ou falhou: o agente seguiu, a pergunta não está mais na
+        // tela.
+        if next != Activity::Asking {
+            self.question_closed();
+        }
         // Terminou sem fila por drenar: quem esperava por este terminal não
         // espera mais (ADR-067). Antes do `handed_off`, que só cala o aviso.
         if next == Activity::Waiting && self.queue.is_empty() && self.unconfirmed.is_none() {
@@ -1062,6 +1319,7 @@ impl Target {
     fn transition(&mut self, next: Activity, out: &mut Out) {
         if next == Activity::Dead && self.activity != Activity::Dead {
             out.settled.push(self.address.clone());
+            self.question_closed();
         }
         if next == Activity::Working && self.activity != Activity::Working {
             out.effects.push(Effect::Withdraw {
@@ -1142,10 +1400,10 @@ impl Target {
         self.flush_submit(now, out);
         self.confirm_delivery(now, out);
         // Uma entrega por vez.
-        if self.unconfirmed.is_some() || self.queue.is_empty() || !self.is_idle(now) {
+        if self.unconfirmed.is_some() || !self.is_idle(now) {
             return;
         }
-        let Some(item) = self.queue.pop_front() else {
+        let Some(item) = self.next_deliverable().and_then(|i| self.queue.remove(i)) else {
             return;
         };
         self.input_arrived();

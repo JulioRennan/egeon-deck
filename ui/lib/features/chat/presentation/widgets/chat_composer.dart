@@ -18,9 +18,11 @@ import '../../domain/entities/chat_completion.dart';
 import '../../domain/entities/chat_participant.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../cubit/chat_send_mode_cubit.dart';
+import '../cubit/chat_voice_cubit.dart';
 import 'attachment_previews.dart';
 import 'chat_palette.dart';
 import 'completion_menu.dart';
+import 'voice_button.dart';
 
 /// A caixa de mensagem: para quem vai (os agentes da conversa), o texto e,
 /// se houver, a linha que está sendo citada. Enter manda; Shift+Enter quebra
@@ -50,8 +52,16 @@ class ChatComposer extends StatefulWidget {
     this.attachments = const [],
     this.onRemoveAttachment,
     this.onTyped,
+    this.voice = const VoiceHidden(),
+    this.onVoiceHold,
+    this.onVoiceRelease,
     super.key,
   });
+
+  /// O botão de falar ao lado do enviar; escondido, não há botão.
+  final ComposerVoice voice;
+  final ValueChanged<String>? onVoiceHold;
+  final VoidCallback? onVoiceRelease;
 
   /// Uma tecla que mudou o texto: quem digita já viu o "terminou" (decisão 70).
   final VoidCallback? onTyped;
@@ -350,6 +360,11 @@ class _ChatComposerState extends State<ChatComposer> {
                     targetName: target?.id,
                     onPick: (item) => setState(() => _insert(item)),
                   ),
+                if (VoiceStatusLine.shows(widget.voice))
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: EgeonSpace.s2),
+                    child: VoiceStatusLine(state: widget.voice),
+                  ),
                 if (widget.quote != null) _quote(widget.quote!),
                 if (widget.attachments.isNotEmpty)
                   AttachmentPreviews(
@@ -418,6 +433,15 @@ class _ChatComposerState extends State<ChatComposer> {
                               SegmentOption(false, 'Agora'),
                               SegmentOption(true, 'Fila', icon: EgIcons.queue),
                             ],
+                          ),
+                        if (widget.voice is! VoiceHidden)
+                          VoiceButton(
+                            state: widget.voice,
+                            // O que se fala vai direto ao agente: não há como
+                            // enfileirar nem salvar num item.
+                            blocked: mode == null || mode is SendNow ? null : 'A voz vai direto ao agente: volte para Agora',
+                            onHold: (agent) => widget.onVoiceHold?.call(agent),
+                            onRelease: () => widget.onVoiceRelease?.call(),
                           ),
                         ListenableBuilder(
                           listenable: _text,

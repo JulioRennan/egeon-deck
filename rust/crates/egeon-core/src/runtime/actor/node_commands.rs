@@ -26,6 +26,7 @@ use crate::features::path_text::{abbreviate_tilde, last_component, normalize};
 use crate::features::workbench::clock::WorkbenchClocks;
 use crate::features::workbench::frames;
 use crate::features::workbench::model::WorkbenchConfig;
+use crate::features::workbench::naming;
 use crate::features::workbench::removal::{Removal, RemovalTarget, purge, sweep};
 use crate::features::workbench::service::colored_among;
 use crate::features::workbench::store as bench_store;
@@ -234,17 +235,24 @@ impl Actor {
                 }
                 node
             }
-            None => edit::new_node(
-                config_kind(c.kind),
-                NewNode {
-                    agent: c.agent,
-                    cwd: c.cwd,
-                    cmd: c.cmd,
-                    url: c.url,
-                    frame,
-                },
-                bench,
-            ),
+            None => {
+                let mut node = edit::new_node(
+                    config_kind(c.kind),
+                    NewNode {
+                        agent: c.agent,
+                        cwd: c.cwd,
+                        cmd: c.cmd,
+                        url: c.url,
+                        frame,
+                    },
+                    bench,
+                );
+                // Agente novo já vem maestro (decisão 75), como no formulário.
+                if node.kind == ConfigKind::Agent {
+                    node.maestro = Some(true);
+                }
+                node
+            }
         };
         let profile = self.profile_of(&node);
         edit::prepare_conversation(&mut node, profile.as_ref());
@@ -688,12 +696,14 @@ impl Actor {
             },
             None => None,
         };
-        let suggestion = c
-            .name
-            .as_deref()
-            .map(str::trim)
-            .filter(|n| !n.is_empty())
-            .map_or_else(|| last_component(&folder), str::to_owned);
+        let chosen = c.name.as_deref().map(str::trim).filter(|n| !n.is_empty());
+        // Sem nome escolhido, o da pasta (ou do projeto) é provisório: o
+        // primeiro prompt de um agente da bancada dá o nome de verdade.
+        let suggestion = match (chosen, &project) {
+            (Some(name), _) => name.to_owned(),
+            (None, Some(p)) if !p.name.trim().is_empty() => naming::provisional(&p.name),
+            (None, _) => naming::provisional(&last_component(&folder)),
+        };
         let taken: Vec<&str> = self
             .org
             .state
@@ -709,6 +719,7 @@ impl Actor {
         );
         config.template = c.template.clone();
         config.project = c.project.as_ref().map(ToString::to_string);
+        config.auto_name = chosen.is_none();
         // O modo vem do preset: um template desenhado em chat abre em chat.
         config.view = preset.and_then(|p| p.view);
         for node in &mut config.nodes {
@@ -728,15 +739,22 @@ impl Actor {
         let git = self.user_git();
         let root_of = folder.clone();
         let needs_root = config.project.is_none();
+        let shown = config.path.clone();
         self.blocking(
             move || {
-                needs_root
+                // A bancada numa pasta que sumiu abriria terminais caindo em
+                // lugar nenhum: o projeto com a pasta apagada é recusado aqui,
+                // e não só na tela de quem pede.
+                if !std::path::Path::new(&root_of).is_dir() {
+                    return Err(format!("a pasta {shown} não existe"));
+                }
+                Ok(needs_root
                     .then(|| worktree_service::main_repo(&git, &root_of))
-                    .flatten()
+                    .flatten())
             },
             Box::new(
-                move |actor: &mut Actor, root: Result<Option<String>, String>| {
-                    let root = match root {
+                move |actor: &mut Actor, root: Result<Result<Option<String>, String>, String>| {
+                    let root = match root.and_then(|r| r) {
                         Ok(root) => root,
                         Err(error) => {
                             actor.send_reply(client, &Reply::err(re, error));
@@ -1003,6 +1021,7 @@ impl Actor {
             }
         }
         self.org.state.workbenches.remove(index);
+        self.naming_forget(id);
         self.org.state.open_tabs.retain(|t| t != id);
         self.org.live.remove(id);
         if self.org.state.active_id.as_deref() == Some(id) {

@@ -1,10 +1,11 @@
 import '../entities/bench_template.dart';
+import '../entities/project_choice.dart';
 import '../entities/worktree_info.dart';
 import '../entities/worktree_plan.dart';
 import '../entities/worktree_source.dart';
 import '../repository/workbench_repository.dart';
 
-/// Os templates que o formulário de bancada nova oferece.
+/// Os templates de bancada que se oferecem ao criar uma.
 class ListTemplates {
   const ListTemplates(this._repository);
 
@@ -13,7 +14,16 @@ class ListTemplates {
   Future<List<BenchTemplate>> call() => _repository.templates();
 }
 
-/// Cria a bancada na pasta; o core nomeia se o nome vier vazio.
+/// Os projetos que a janela da bancada nova oferece, por workspace.
+class ListProjectGroups {
+  const ListProjectGroups(this._repository);
+
+  final WorkbenchRepository _repository;
+
+  Future<List<ProjectGroup>> call() => _repository.projectGroups();
+}
+
+/// Cria a bancada na pasta; o nome é o core que dá.
 class CreateWorkbench {
   const CreateWorkbench(this._repository);
 
@@ -21,15 +31,9 @@ class CreateWorkbench {
 
   Future<String> call({
     required String path,
-    String? name,
     String? project,
     String? template,
-  }) => _repository.create(
-    path: path,
-    name: name,
-    project: project,
-    template: template,
-  );
+  }) => _repository.create(path: path, project: project, template: template);
 }
 
 /// As três perguntas e o gesto do formulário de worktree, com ou sem bancada

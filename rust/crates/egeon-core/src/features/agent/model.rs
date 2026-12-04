@@ -172,6 +172,11 @@ pub struct AgentProfile {
     /// se dilui depois de vinte mensagens.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub system_prompt: Option<Vec<String>>,
+    /// Como rodar o CLI sem TUI para uma resposta só, com `{prompt}`
+    /// substituído (`claude -p`, `codex exec`). É o que dá nome à bancada pelo
+    /// primeiro pedido; sem ele, a bancada fica com o nome do primeiro terminal.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub one_shot: Option<Vec<String>>,
     /// O comando de barra que zera a conversa dentro da TUI (`/clear`); `None`
     /// quando o CLI não tem um — aí o terminal é pulado, não morto.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -212,6 +217,11 @@ pub struct AgentProfile {
     /// `~/.claude*` acha `.claude`, `.claude-trabalho`. Não é glob de verdade.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub config_glob: Option<String>,
+    /// Como este CLI grava a voz, para o botão de áudio do chat. Hoje só
+    /// `hold-space`: o Claude Code grava enquanto o Espaço se repete e
+    /// transcreve no prompt ao soltar (`/voice hold`). `None`: CLI sem voz.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub voice: Option<String>,
 }
 
 /// Milissegundos como o `Int` do Swift os guarda — um negativo editado à mão
@@ -390,6 +400,18 @@ impl AgentProfile {
         non_empty(&self.system_prompt).map(|t| substitute(t, "{prompt}", prompt))
     }
 
+    /// A linha inteira de uma resposta só: o comando do perfil e os argumentos
+    /// de `one_shot`. `None` quando o perfil não declara como.
+    pub fn one_shot_line(&self, prompt: &str) -> Option<Vec<String>> {
+        let arguments = non_empty(&self.one_shot).map(|t| substitute(t, "{prompt}", prompt))?;
+        let mut line = self.command.clone();
+        if line.is_empty() {
+            return None;
+        }
+        line.extend(arguments);
+        Some(line)
+    }
+
     /// Argumentos da conversa prontos para a linha de comando, com `{sessionId}`
     /// substituído. `None` quando o perfil não declara a forma pedida.
     pub fn conversation_arguments(template: &Option<Vec<String>>, id: &str) -> Option<Vec<String>> {
@@ -463,13 +485,9 @@ impl AgentProfile {
         }
     }
 
-    /// O que "padrão" significa para este CLI nesta configuração: o `model` do
-    /// `settings.json` da pasta de config em uso. `None` quando não há arquivo ou
-    /// ele não fixa modelo — aí só o transcript, depois do primeiro turno, sabe.
-    ///
-    /// A pasta é a do nó (`config`), senão a do ambiente do perfil, senão a
-    /// padrão do CLI.
-    pub fn default_model_name(&self, config: Option<&str>, home: &Path) -> Option<String> {
+    /// O `settings.json` da pasta de config em uso: a do nó (`config`), senão a
+    /// do ambiente do perfil, senão a padrão do CLI.
+    pub fn settings_file(&self, config: Option<&str>, home: &Path) -> Option<PathBuf> {
         let directory: String = config
             .map(str::to_owned)
             .or_else(|| {
@@ -481,7 +499,17 @@ impl AgentProfile {
         if directory.is_empty() {
             return None;
         }
-        let path = expand_tilde(&directory, home).join("settings.json");
+        Some(expand_tilde(&directory, home).join("settings.json"))
+    }
+
+    /// O que "padrão" significa para este CLI nesta configuração: o `model` do
+    /// `settings.json` da pasta de config em uso. `None` quando não há arquivo ou
+    /// ele não fixa modelo — aí só o transcript, depois do primeiro turno, sabe.
+    ///
+    /// A pasta é a do nó (`config`), senão a do ambiente do perfil, senão a
+    /// padrão do CLI.
+    pub fn default_model_name(&self, config: Option<&str>, home: &Path) -> Option<String> {
+        let path = self.settings_file(config, home)?;
         let value: serde_json::Value = serde_json::from_slice(&std::fs::read(path).ok()?).ok()?;
         let model = value.get("model")?.as_str()?;
         (!model.is_empty()).then(|| model.to_owned())

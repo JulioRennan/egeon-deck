@@ -4,8 +4,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/adapters/injector.dart';
 import '../cubit/chat_composer_cubit.dart';
 import '../cubit/chat_conversation_cubit.dart';
+import '../cubit/chat_voice_cubit.dart';
 import 'chat_composer.dart';
 import 'permission_trays.dart';
+import 'voice_button.dart';
 
 /// O composer embaixo do canvas (v3 "composer com rascunho"): o mesmo do chat,
 /// com os mesmos cubits e as faixas de permissão acima do campo, sem a
@@ -29,6 +31,12 @@ class ChatDock extends StatelessWidget {
           threads: context.read<ChatConversationCubit>().threads,
         )),
       ),
+      BlocProvider(
+        create: (context) => inject<ChatVoiceCubit>((
+          workbenchId: workbenchId,
+          events: context.read<ChatConversationCubit>().voiceEvents,
+        )),
+      ),
     ],
     child: _Dock(traitsFor: traitsFor),
   );
@@ -43,6 +51,7 @@ class _Dock extends StatelessWidget {
   Widget build(BuildContext context) {
     final conversation = context.read<ChatConversationCubit>();
     final composer = context.watch<ChatComposerCubit>();
+    final voice = context.watch<ChatVoiceCubit>();
     return BlocBuilder<ChatConversationCubit, ChatConversationState>(
       builder: (context, state) => ChatComposer(
         autofocus: false,
@@ -55,6 +64,11 @@ class _Dock extends StatelessWidget {
         onNextTarget: composer.focusNext,
         onComplete: composer.complete,
         onSend: composer.send,
+        toAll: composer.state is ComposerToAll,
+        voice: composerVoice(composer.state, voice.state),
+        onVoiceHold: (agent) =>
+            voice.hold(agent, private: composer.state.room != null),
+        onVoiceRelease: voice.release,
         traits: composer.state.target?.isAgent == true
             ? traitsFor?.call(composer.state.target!.id)
             : null,

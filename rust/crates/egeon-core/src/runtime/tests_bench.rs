@@ -368,3 +368,53 @@ async fn copiar_alvos_devolve_um_endereco_por_linha() {
     assert_eq!(lines, sorted, "em ordem, como o `sorted()` do Swift");
     h.stop().await.unwrap();
 }
+
+async fn index_eventually(h: &Harness, check: impl Fn(&str) -> bool) -> String {
+    let path = h._home.0.join("data/workbenches/INDEX.md");
+    let mut last = String::new();
+    for _ in 0..500 {
+        last = std::fs::read_to_string(&path).unwrap_or_default();
+        if check(&last) {
+            return last;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(4)).await;
+    }
+    panic!("o índice esperado não chegou ao disco:\n{last}");
+}
+
+#[tokio::test]
+async fn indice_das_bancadas_acompanha_partida_nome_e_remocao() {
+    let dir = TempHome::new();
+    let h = Harness::start_with_files(&super::two_benches(&dir.0)).await;
+    let first = index_eventually(&h, |t| t.contains("`5e6f7a8b`")).await;
+    assert!(first.contains("terminais: sh, claude"), "{first}");
+
+    // Trilha nova regrava o resumo sem nada mudar nas bancadas; arquivada, o
+    // resumo volta aos terminais. O par do socket (4242) é filho do primeiro
+    // shell (1000), o `sh` da bancada da frente.
+    *h.procs.table.lock().unwrap() = vec![
+        crate::runtime::fakes::process(1000, 1, 4),
+        crate::runtime::fakes::process(4242, 1000, 5),
+    ];
+    let (status, body) = h.post("/trace", "pedido: x\nentrega: y").await;
+    assert_eq!(status, 200, "{body}");
+    index_eventually(&h, |t| t.contains("| pedido: x entrega: y |")).await;
+    let (status, body) = h.post("/workbench/clear?target=deck", "").await;
+    assert_eq!(status, 200, "{body}");
+    index_eventually(&h, |t| t.contains("terminais: sh, claude")).await;
+
+    let mut ui = h.ui().await;
+    ui.send(json!({"id": 1, "cmd": "set_workbench", "workbench": "5e6f7a8b", "name": "nova"}))
+        .await;
+    assert_eq!(ui.reply(1).await["ok"], true);
+    index_eventually(&h, |t| t.contains("| `5e6f7a8b` | nova |")).await;
+
+    ui.send(json!({"id": 2, "cmd": "remove_workbench", "workbench": "5e6f7a8b"}))
+        .await;
+    assert_eq!(ui.reply(2).await["ok"], true);
+    let last = index_eventually(&h, |t| !t.contains("5e6f7a8b")).await;
+    assert!(last.contains("`1a2b3c4d`"), "{last}");
+    let json = data_json(&h, "workbenches/index.json");
+    assert_eq!(json["workbenches"].as_array().map(Vec::len), Some(1));
+    h.stop().await.unwrap();
+}
