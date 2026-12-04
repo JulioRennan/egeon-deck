@@ -5,6 +5,14 @@ Levantamento de 2026-12-04, branch `feature/gemini-to-antigravity`, `agy` 1.5.24
 ao Egeon quanto o Claude Code. Este documento só mapeia; a implementação no
 core é do terminal rust, e o que vira decisão passa por `3-proposta.html`.
 
+> **Decisões do usuário (2026-12-04), depois da 1ª versão deste documento:**
+> o nó de agente `agy` fala **`agy acp`** e aparece como **chat do Egeon**, sem
+> a TUI do agy (opção B do ponto 3c). O **plugin `egeon`** em
+> `~/.gemini/config/plugins/egeon/` foi aprovado como caminho; quem grava é o
+> core. A matriz abaixo descreve as duas vias (TUI + ganchos e ACP). O que vale
+> para a implementação está em [Resultados dos testes](#resultados-dos-testes)
+> e em [Desenho com ACP](#desenho-com-acp), no fim.
+
 **Fontes de evidência**, citadas na matriz pela sigla:
 
 | Sigla | O quê |
@@ -109,7 +117,7 @@ equivalente.
 | 8b | **Plugin do Egeon** (pacote) | Não há (são arquivos soltos) | Plugin nativo = `plugin.json` + `hooks.json` na raiz + `skills/` + `rules/AGENTS.md` + `agents/` (`doc-custom` plugins.md). Liga e desliga com `agy plugin enable/disable` ou `config.json.plugins`. É o lugar natural para os ganchos (2) | ✅ | M |
 | 8c | **Comandos de barra** no composer | `slash_catalog.rs`: disco + plugins + `skill_listing` do transcript + embutidos lidos do binário | Embutidos: a lista está na `reference.md` (`/clear`, `/compact`, `/model`, `/effort`, `/resume`, `/fork`, `/rewind`, `/plan`, `/goal`, `/permissions`, `/hooks`, `/skills`, `/usage`…). Skills: `.agents/skills` subindo até o repo, `~/.gemini/config/skills`, plugins e `builtin/skills` (`doc-custom`). O ACP manda `available_commands_update` (`bin`) | ✅ (lista estática + varredura) | M |
 | 9 | **Pasta de config alternativa** (`config_env`/`config_glob`, contas no `egeon models`) | `CLAUDE_CONFIG_DIR` + `~/.claude*` | ❌ não há variável nem flag no CLI interativo: `--gemini-dir` e `--app-data-dir` existem **só no `agy acp`**; no `agy` normal saem *"flags provided but not defined"* (`teste`). Só um `HOME` trocado muda tudo: com `HOME` temporário, `agy models` funcionou e criou `.gemini/{config,antigravity-cli}` lá (`teste`), mas isso muda o HOME de git, ssh e do resto. Para preferências por nó, o `--settings` (JSON por sessão) cobre modelo, modo, permissões e `notifications` | ❌ como "conta"; ✅ como "ajustes por nó" via `--settings` | P (perfil sem `config_env`; `config_glob` fixo) |
-| 10 | **ACP como atalho** | — (o Claude é dirigido por TUI + ganchos) | `agy acp` (stdio JSON-RPC). Cobre 2 (`session/load`/`resume`/`fork`/`list`), 3c/3d (`session/request_permission`, a forma certa), 4 (`session/set_model`, `set_config_option`), 5 (`agent_message_chunk`, `tool_call`), 6 (`usage_update`) e 8c (`available_commands_update`). Também aceita `--gemini-dir`/`--app-data-dir`, o que resolveria o 9 (`help`, `bin`). **Mas** o nó deixa de ser um terminal: sem TUI, o Egeon desenha a conversa sozinho, e o injetar-por-pty, o silêncio e o `egeon peek` mudam de natureza. Não resolve o 1 (system prompt só como 1ª mensagem ou `--agent`) | 🟡 ótimo para um **modo chat** do nó; ruim como substituto do terminal | G (ADR) |
+| 10 | **ACP como atalho** | — (o Claude é dirigido por TUI + ganchos) | `agy acp` (stdio JSON-RPC). Cobre 2 (`session/load`/`resume`/`fork`/`list`), 3c/3d (`session/request_permission`, a forma certa), 4 (`session/set_model`, `set_config_option`), 5 (`agent_message_chunk`, `tool_call`), 6 (`usage_update`) e 8c (`available_commands_update`). Também aceita `--gemini-dir`/`--app-data-dir`, o que resolveria o 9 (`help`, `bin`). **Mas** o nó deixa de ser um terminal: sem TUI, o Egeon desenha a conversa sozinho, e o injetar-por-pty, o silêncio e o `egeon peek` mudam de natureza. ~~Não resolve o 1~~ **Resolve o 1:** `session/new` aceita `_meta.antigravity.systemPrompt.append`, e o papel persiste ao retomar (ver os resultados) | ✅ **escolhido** (decisão do usuário) | G (ADR) |
 | 11 | Ambiente do filho | Tira `CLAUDE_CODE*`/`CLAUDECODE` (`terminal/environment.rs`) | Um `agy` aberto de dentro de outro herda `ANTIGRAVITY_CONVERSATION_ID`, `ANTIGRAVITY_LS_ADDRESS` e `ANTIGRAVITY_CSRF_TOKEN` (`bin`). Pelo mesmo motivo, filtrar `ANTIGRAVITY_*` | ✅ | P |
 | 12 | Processos órfãos poupados | `ReapPolicy::is_spared` poupa `claude … daemon run` | `agy remote-control` tem daemon de fundo (`help`). Também precisa ser poupado | ✅ | P |
 | 13 | Maestro: CLI padrão | `planner.rs` cai em `"claude"` | Só dado: o `antigravity` entra como opção. Nada a espelhar | ✅ | — |
@@ -118,80 +126,269 @@ equivalente.
 
 ---
 
-## O que é bloqueante
+## Resultados dos testes
 
-- **3c, permissão pelo chat.** É o que deixa o maestro aprovar ou negar. Por
-  gancho dá, mas com política duplicada e sem o diálogo da TUI na tela enquanto
-  espera; o caminho limpo é o ACP. **Decisão de produto antes de código.**
-- **2 + 1, os ganchos dependem de escrever na config global do usuário**
-  (`~/.gemini/config/plugins/egeon/`), como a skill do Claude. Sem isso não há
-  id de conversa, fim de turno nem papel sem gastar turno. Pede uma linha no
-  `3-proposta.html`, extensão do ADR-054.
-- **2a, sem id escolhido por nós.** O core assume `new_session` para manter a
-  conversa (`keeps_conversation`). Com o `agy`, o id é aprendido pelo gancho:
-  muda um contrato do core.
+Rodados em 2026-12-04 com autorização do usuário (via maestro), `agy` 1.5.24,
+com `HOME=/tmp/agytest/home`, workspace `/tmp/agytest/ws` (repo git vazio) e
+ganchos de teste em `/tmp/agytest/ws/.agents/hooks.json`. Cada gancho grava o
+payload e as variáveis `EGEON*`/`ANTIGRAVITY*` e responde `{}`; o `SessionStart`
+injeta um papel de teste. Nada foi gravado em `~/.gemini` (conferido com
+`find -newer`), e nenhum processo `agy` ficou aberto. Foram 6 turnos curtos ao
+todo, cada um com cerca de 9–19 mil tokens (a maior parte é o prompt de sistema
+do próprio agy).
 
-## Proposta de fases
+### Login e onboarding num `HOME` vazio
 
-**Fase 1, perfil básico** (em curso no terminal rust). `command ["agy"]`,
-`model ["--model","{model}"]`, mais o que é só dado e não precisa de teste:
-`resume ["--conversation","{sessionId}"]`, `clear "/clear"`,
-`effort ["--effort","{effort}"]` com `efforts` low…max. Filtrar `ANTIGRAVITY_*`
-do ambiente (11) e poupar o `remote-control` (12). Papel continua indo como
-1ª mensagem.
+- O agy **entra sozinho**, sem copiar nada de `~/.gemini`: a TUI mostra
+  *"You are currently not signed in. Signing in..."* e segue. O login fica
+  fora da pasta (chaveiro do sistema, provavelmente).
+- Mas a **TUI** pede o onboarding de novo: esquema de cor e Termos de Serviço,
+  com a caixa *"Yes, I agree to help improve Antigravity CLI by allowing Google
+  to collect and use my Interactions data"*. Pela doc, telemetria *"is saved
+  with the account"*: marcar ou desmarcar ali pode mudar a preferência da
+  conta. **Não confirmei** (saí sem `[Done]`), e a pergunta ao usuário ficou
+  sem resposta. Por isso os testes de TUI (1 pela flag, 3, 5 e 6 com a TUI na
+  tela) **não rodaram**.
+- O **`agy acp` não passa por onboarding** nenhum: `initialize` e
+  `session/new` responderam em 1,6 s no `HOME` vazio. Com a decisão pelo ACP,
+  todos os testes seguiram por ele.
 
-**Fase 2, catálogo** (4a, 4c, 8a). Um `agent/antigravity/catalog.rs` que roda
-`agy models` em 2º plano com cache, agrupa por sufixo e traduz o rótulo do
-`settings.json`. A skill `egeon` e o manual do maestro passam a ser escritos
-também em `~/.gemini/config/skills/`.
+### Teste a teste
 
-**Fase 3, plugin `egeon` com ganchos** (1a, 2c, 3a, 3b, 3f, 5, 6a). O
-`install` escreve `~/.gemini/config/plugins/egeon/{plugin.json,hooks.json,skills/}`.
-O `egeon hook` ganha leitura camelCase (`--cli agy` ou detecção pelo
-`hookEventName`):
+| # | Pergunta | Resultado | Muda o quê |
+|---|---|---|---|
+| 1 | Criar conversa com id nosso | **ACP:** `session/new` devolve o `sessionId` do agy (UUID), e não há parâmetro para escolher um. `session/load` com UUID inexistente → `{"code":-32002,"message":"Session not found: …"}`. A flag `--conversation <uuid-novo>` da TUI não foi testada | 2a: o core guarda o id que o agy devolve. Não há `new_session`; o `||` de "retomar, senão criar" vira "`session/load`; se `-32002`, `session/new`" |
+| 2 | Ganchos: herdam o ambiente? `SessionStart` no resume? papel obedecido? stdout `{}` aceito? | Herdam **todo o ambiente do agy**: `EGEON_TARGET`, `EGEON_HOME`, `EGEON_NODE`, `EGEON_DECK`, mais `ANTIGRAVITY_CONVERSATION_ID`. Os ganchos do `.agents/` **disparam também no ACP**. `SessionStart` dispara **no 1º prompt** de uma conversa nova (não no `session/new`) e **não** no `session/load`/`resume`. O `systemMessage` injetado foi obedecido (resposta *"MORANGO ok"*) e aparece no transcript como `SYSTEM_MESSAGE` *"injected by a SessionStart hook"*. `{}` e `{"decision":"allow"}` foram aceitos. Ordem num turno com ferramenta: `PreInvocation(0)` → `PreToolUse` → `PostToolUse` → `PostInvocation(0)` → `PreInvocation(1)` → `PostInvocation(1)` → `Stop(NO_TOOL_CALL, fullyIdle=true)` | 1a via gancho comprovada, mas com o ACP **nem é preciso** (ver 2b). 2c, 3a e 3f comprovados. O plugin pode ter ganchos sem medo: fora do Egeon o `egeon hook` cala |
+| 2b | System prompt pelo ACP | `initialize` anuncia `agentCapabilities._meta.antigravity.systemPrompt.append: true`. **`session/new` com `_meta: {"antigravity": {"systemPrompt": {"append": "…"}}}` funciona** (*"KIWI ok"*), e **persiste ao retomar** num processo novo com `session/resume`, sem reenviar (*"KIWI ok"* de novo). A forma `_meta.systemPrompt.append` (a do adaptador do Claude) é **ignorada** | 1a/1b/1c resolvidos sem gancho e sem gastar turno. É `_meta` de fornecedor, sem documentação: o `SessionStart` fica como plano B |
+| 3 | `trustedWorkspaces` evita o diálogo de confiança? | **TUI não testada** (onboarding). No **ACP não há diálogo**: as sessões rodaram num workspace nunca confiado, e o `settings.json` nem foi criado | 7 deixa de existir no caminho ACP |
+| 4 | Esforço × id com sufixo | **ACP:** o modelo é escolhido em dois eixos, `configOptions` `model` (família: `gemini-4-neon`, `claude-opus-5-5`…) e `thought_level` (`low`/`medium`/`high`/`xhigh`). `session/set_config_option {configId:"thought_level", value:"low"}` virou `modelName: "gemini-4-neon-low"` nos ganchos e `model: "gemini-4-neon-low"` no transcript. Também há `models.availableModels` com os ids sufixados (`session/set_model`). A flag `--effort` da TUI não foi testada | 4a/4b: o catálogo vem pronto no `session/new` (família + níveis por família), sem rodar `agy models`. O seletor de esforço do cabeçalho mapeia em `thought_level`. `max` não existe para nenhum modelo |
+| 5 | Bracketed paste na TUI | **Não testado** (onboarding) | No caminho ACP não há injeção por pty |
+| 6 | Permissão segurada | **ACP:** `run_command` em modo `default` gera `session/request_permission` com `toolCall` (`name`, `args.CommandLine`, `kind:"execute"`, `title`, `toolCallId`) e **só duas opções**: `{"optionId":"allow","kind":"allow_once"}` e `{"optionId":"deny","kind":"reject_once"}`. O cliente segurou **15 s** e o agy esperou calado; com `allow`, o comando rodou e veio `tool_call_update` `completed` com `rawOutput.output` e `exit_code`. O `PreToolUse` com `allow` delegou normalmente | 3c resolvido do jeito certo: só pergunta o que o agy perguntaria. **Não há "sempre permitir"** pelo ACP |
+| 6b | `ask_question` (AskUserQuestion) | **Não é pedido do protocolo.** Chega como `tool_call` `name:"ask_question"`, `args.questions[{question, options[], is_multi_select}]`, que fica `pending`, mais um `agent_message_chunk` com a pergunta em texto (*"- [1] Maçã - [2] Pera"*), e o `session/prompt` **termina** com `end_turn`. A resposta é o próximo prompt | 3d: o Egeon detecta `ask_question` pendente no fim do turno, desenha os botões e manda a escolha como prompt |
 
-- `SessionStart` → relata a conversa e devolve `injectSteps` com o papel,
-  pedido ao core pelo socket;
-- `PreInvocation` → relata a conversa;
-- `Stop` → fim de turno ou falha, com `fullyIdle` como trabalho de fundo.
+### Outros fatos medidos no ACP
 
-Entram também leitores de transcript e de consumo em `agent/antigravity/`, e o
-`chat/runtime.rs` passa a escolher o leitor pelo perfil. Com isso o `agy` fica
-igual ao Claude em papel, conversa, chat e consumo.
+- **`initialize`:** `loadSession: true`; `sessionCapabilities` com `resume`,
+  `close`, `load`, `list`, `fork` e `additionalDirectories`;
+  `promptCapabilities` com `image: true`, `audio: false`,
+  `embeddedContext: true`; `authMethods` `oauth-personal`, `oauth-business`,
+  `gemini-api-key` e `agent-platform`.
+- **`session/new`:** devolve `sessionId`, `models{availableModels,
+  currentModelId}`, `modes` (`default`, `accept-edits`, `plan`; não há `auto`)
+  e `configOptions` (`model`, `thought_level`, `mode`). Logo depois chegam
+  `available_commands_update` (13 comandos, só `name` e `description`: `goal`,
+  `compact`, `schedule`, `browser`, `plan`, `grill-me`, `teamwork`, `learn`,
+  `boost`, `agy-customizations`, `antigravity-guide`, `run-workflow`, `swarm`)
+  e `usage_update {used: 0, size: 1048576}`.
+- **Durante o turno:**
+  - `session_info_update {title}`: o título que o agy dá à conversa;
+  - `config_option_update`;
+  - `tool_call` e `tool_call_update` (`in_progress` → `pending` → `in_progress`
+    → `completed`);
+  - `agent_message_chunk`: chegou **inteiro, um chunk por mensagem**, sem
+    streaming de tokens nos testes;
+  - `usage_update {used, size}`: contexto usado e janela (1 048 576);
+  - fim: `{"stopReason":"end_turn","usage":{"inputTokens","outputTokens",
+    "cachedReadTokens","cachedWriteTokens","thoughtTokens","totalTokens"}}`.
+- **`session/list {cwd}`:** `sessions[{sessionId, cwd, title, updatedAt}]`.
+- **`session/load`:** **reenvia o histórico** como `user_message_chunk` e
+  `agent_message_chunk` antes de responder. `session/resume` não reenvia.
+- **Disco:** cada sessão ACP grava o mesmo `brain/<id>/…/transcript.jsonl` e
+  `conversations/<id>.db` da TUI, na pasta de dados do agy.
 
-**Fase 4, confiança e atenção** (7, 3e, 6b, 6c). `trustedWorkspaces` por
-`--settings` (ou semeado), `notifications: true` + BEL como sinal de "pedindo",
-painel de cota do `agy usage --json` no lugar de $.
+## Desenho com ACP
 
-**Fase 5, permissão pelo chat** (3c, 3d). Pede decisão:
+Base para o ADR. Nada aqui é código; os nomes de arquivo são sugestão para o
+terminal rust conferir com a skill `padrao-rust`.
 
-- **(A) por gancho:** `PreToolUse` nas ferramentas que pedem, com o core
-  aplicando `permissions.allow/deny` e `agentMode` antes de abrir o pedido.
-  Devolve `auto_approve`/`deny`; esgotado o prazo, `ask`.
-- **(B) por ACP:** um modo "chat" do nó que fala `agy acp` e recebe
-  `session/request_permission` de verdade. Resolve 3c, 3d, 8c e 9 de uma vez,
-  mas é um tipo de nó novo (ADR).
+### 1. O protocolo na prática
 
-Recomendo começar por (A), limitado a `run_command`, e avaliar (B) como
-evolução.
+```
+cliente (core)                                agy acp (stdio, JSON por linha)
+initialize {protocolVersion:1,
+  clientCapabilities:{fs:{…false}, terminal:false}}   →  capacidades, authMethods
+session/new {cwd, mcpServers:[],
+  _meta:{antigravity:{systemPrompt:{append: PAPEL}}}} →  sessionId, models, modes, configOptions
+                                                  ←  session/update available_commands_update, usage_update
+session/set_config_option {configId, value}        →  configOptions (model | thought_level | mode)
+session/prompt {sessionId, prompt:[{type:"text"…}]}
+                                                  ←  session/update tool_call / tool_call_update /
+                                                     agent_message_chunk / usage_update / session_info_update
+                                                  ←  session/request_permission {toolCall, options}  (pedido!)
+  resposta {outcome:{outcome:"selected", optionId}} →
+                                                  ←  resposta do prompt {stopReason, usage}
+session/load | session/resume {sessionId, cwd, mcpServers}
+session/cancel {sessionId}   (notificação; não testado)
+```
 
-## Testes que gastam conta (pedir antes)
+Com `fs` e `terminal` desligados, o agy usa os próprios arquivos e o próprio
+shell. Assim o cliente não precisa implementar `fs/*` nem `terminal/*`.
 
-Cada um abre uma sessão interativa do `agy`. Dá para fazer com uma frase
-trivial, mas sobe a TUI logada:
+### 2. Ponto a ponto
 
-1. `--conversation <uuid-novo>`: cria com aquele id, recusa, ou abre outra? (2a)
-2. Um `hooks.json` de teste num `.agents/` temporário: o processo do gancho
-   herda `EGEON_TARGET`? `SessionStart` roda no resume? O `systemMessage`
-   injetado é obedecido como papel? Stdout vazio é aceito? (1a, 3f, 3a)
-3. `--settings '{"trustedWorkspaces":[…]}'` evita o diálogo numa pasta nova?
-   Qual é o texto do diálogo? (7)
-4. `--effort` junto com um id já sufixado: quem vence? (4b)
-5. Bracketed paste + Enter na TUI do `agy`. (15)
-6. `PreToolUse` segurando 60 s: a TUI espera calada? `auto_approve` pula o
-   diálogo? (3c)
+**Passa a vir pelo ACP**
 
-Os testes 1–5 cabem numa sessão só, de um turno, num `HOME` temporário. Com
-`HOME` vazio o `agy models` já respondeu sem copiar nada de `~/.gemini` (o
-login parece ficar fora dessa pasta). Uma sessão de verdade nesse `HOME` ainda
-não foi testada.
+| Ponto | Como |
+|---|---|
+| 1a/1b/1c papel, regras, marcador | `_meta.antigravity.systemPrompt.append` no `session/new`; o texto é o mesmo `system_prompt_text`. A linha do AskUserQuestion cita `ask_question` |
+| 2a/2b/2c conversa | `sessionId` do `session/new`, guardado no nó. Reabrir = `session/load`; se der `-32002`, `session/new`. `/clear` = novo `session/new`. Troca de conversa dentro do agy não existe sem TUI |
+| 3a/3b fim de turno, falha | A resposta do `session/prompt` (`stopReason`: `end_turn`, `cancelled`…) ou um erro JSON-RPC. Não há gancho nem silêncio |
+| 3c permissão | `session/request_permission` → `PermissionAsk` → bandeja do chat → resposta JSON-RPC. Sem prazo de gancho: o pedido vive até a resposta ou o cancelamento |
+| 3d pergunta | `tool_call` `ask_question` pendente no `end_turn` → botões → a escolha vai como próximo prompt |
+| 3e atenção | Pedido de permissão aberto, ou fim de turno com marcador `[[ED:ask]]`/`ask_question`. Determinístico, sem BEL nem regex de tela |
+| 4a/4b/4c modelo e esforço | `configOptions` do `session/new` viram o `ModelCatalog` (família → níveis de `thought_level`). Trocar = `session/set_config_option`, **sem reiniciar processo** (no Claude, trocar mata e sobe o CLI) |
+| 5 chat | `session/update` vira turnos e blocos, ao vivo; `session/load` repõe o histórico. O `transcript.jsonl` fica como fonte alternativa ou de reconciliação |
+| 6a/6c consumo e contexto | `usage` no fim de cada prompt (`inputTokens`, `outputTokens`, `cachedReadTokens`, `thoughtTokens`) e `usage_update {used, size}` para o medidor; a janela vem pronta |
+| 8c comandos de barra | `available_commands_update`. Faltam os da TUI (`/model`, `/clear`…), que no Egeon viram controles do cabeçalho |
+| 9 pasta alternativa | `agy acp --gemini-dir`/`--app-data-dir` existem (`help`); ainda falta medir se o login segue junto |
+| título | `session_info_update.title`, como nome sugerido do nó ou da conversa |
+
+**Ainda precisa do plugin `egeon`** em `~/.gemini/config/plugins/egeon/`:
+
+- **A skill `egeon` e o manual do maestro** (`skills/<nome>/SKILL.md`). O ACP
+  não entrega skill; o papel no system prompt não basta (o motivo é o do
+  ADR-054).
+- **Nenhum gancho é necessário na 1ª entrega.** Tudo o que os ganchos davam
+  vem pelo protocolo. Ficam documentados como plano B do papel (`SessionStart`
+  → `injectSteps`), caso o `_meta` de fornecedor mude.
+- **`egeon send`/`peek`/`trace` de dentro do agy:** o comando roda como filho
+  do `agy acp` e herda `EGEON_*` (medido nos ganchos). A identidade sai do pid
+  (ADR-040, `terminal/peer.rs::owner` sobe pelos pais): basta o core registrar
+  o pid do `agy acp` como dono do nó. **Falta medir** se o `run_command` é
+  descendente direto do `agy acp`, e não de um servidor de linguagem à parte.
+- **Marcadores `[[ED:…]]`:** continuam pelo system prompt. Leitura no texto
+  final do turno (o último `agent_message_chunk`), não na tela.
+
+**Deixa de fazer sentido** no nó ACP:
+
+- injeção por pty, bracketed paste e `submitDelay`;
+- ociosidade por silêncio e `warmup`;
+- `attention.patterns` sobre a tela;
+- diálogo de confiança (`trust_seeder`/`trust_dialog`);
+- reiniciar o processo para trocar modelo ou esforço;
+- ler o binário para catálogo e comandos;
+- `--settings` e `--append-system-prompt`.
+
+### 3. Onde cada peça mora (sem código)
+
+- **Driver: processo com pipes.** O `ports/pty.rs` só abre processo atrás de
+  terminal, e JSON-RPC por pty quebra (eco, `\r\n`, limite de linha do modo
+  canônico). Proposta: uma porta nova em `ports/`, "processo com stdin/stdout
+  e encerramento da árvore", com eventos por canal limitado como o
+  `PtyChild::events`. A implementação fica no `egeon-driver` (Unix e Windows),
+  porque lançar e matar árvore de processo é driver pela regra da casa.
+- **Core: cliente ACP genérico.** Uma feature `acp` com:
+  - `model.rs`: os tipos do protocolo, com serde e leitura tolerante, porque o
+    agy manda chaves duplicadas (`loadSession` e `load_session`) e `_meta`;
+  - `service.rs`: ids de pedido, pendências, roteamento de notificações e o
+    estado da sessão (ocupada, pedidos abertos, comandos, opções de config).
+
+  Genérica porque o ACP é padrão: outros CLIs têm adaptador, e a mesma peça
+  serve a eles. O que é só do agy (`_meta.antigravity`, o nome `thought_level`,
+  `ask_question`) fica em `features/agent/antigravity/`, como o Claude tem o
+  submódulo `claude/`.
+- **Core: perfil.** `AgentProfile` ganha um campo de transporte (ex.:
+  `"transport": "acp"` com `command: ["agy","acp"]`). Continua sendo "trocar de
+  agente é editar JSON" (ADR-009), e o migrador do `store.rs` converte o
+  `antigravity` de fábrica.
+- **Core: ator.** O nó ACP guarda, no lugar do `PtyChild`, o filho com pipes
+  e a sessão ACP. O leitor de stdout só manda linhas ao ator (regras 3 e 5 da
+  skill).
+- **O que já existe e só ganha outra entrada:**
+  - **`features/chat`:** `Turn` e blocos montados de `session/update` em vez
+    do transcript; `chat.jsonl` e o diff de blocos para a UI ficam como estão.
+  - **`features/permission`:** um `PermissionAsk::from_acp` e um "resolvedor"
+    que responde JSON-RPC em vez de esperar o `GET /permission` do gancho. A
+    rota da UI para responder é a mesma; "Sempre" some quando não há opção
+    `allow_always`.
+  - **`features/usage`:** `absorb` com o `usage` do prompt.
+  - **`agent/model_catalog`:** construído de `configOptions`.
+  - **`dispatch`/`queue`:** entregar = `session/prompt` quando a sessão está
+    livre, e fila quando ocupada. Igual ao de hoje, só que o "livre" vem do
+    protocolo.
+- **Socket:** nenhuma rota nova é obrigatória na 1ª entrega. A vista do nó
+  ganha o transporte (para a UI saber que não há terminal). O `egeon peek` de
+  um nó ACP devolve as últimas linhas do chat em texto, e o `egeon send`
+  entra pela fila.
+- **UI:** reaproveitar `ui/lib/features/chat`:
+  - `chat_thread_view` e `chat_block_view` para os turnos;
+  - `chat_composer` e `completion_menu` (comandos do `available_commands_update`);
+  - `permission_tray` para os pedidos;
+  - `chat_header` para modelo e esforço;
+  - `chat_activity_bubble` para "trabalhando".
+
+  O card e a coluna do nó mostram a `ChatPage` no lugar do terminal, que é o
+  que o `home_page.dart` já escolhe por coluna. Para o `tool_call` do agy
+  (`run_command` com `CommandLine`, `write_file`, `edit_file`), os blocos
+  precisam de um mapeamento de ferramenta (o `chat/blocks.rs` hoje conhece as
+  do Claude).
+
+### 4. Riscos e o que fica de fora
+
+**Riscos**
+
+- **`_meta.antigravity.systemPrompt` é extensão sem doc.** Pode mudar numa
+  versão. Mitigação: conferir a capacidade no `initialize` e, sem ela, cair no
+  `SessionStart` do plugin (testado).
+- **Sem "sempre permitir" no ACP.** O usuário aprova o mesmo comando várias
+  vezes. Mitigação: o modo `accept-edits` por nó e as regras `permissions` do
+  agy (globais; não há `--settings` no `acp`, a medir).
+- **`ask_question` termina o turno.** Se o usuário não responder, o agente
+  fica parado sem pedido aberto. O Egeon precisa tratar como "precisa de você".
+- **Login.** Sem login válido, o ACP pede `authenticate`. O Egeon precisa de
+  um caminho para isso: abrir um terminal com `agy` ou `agy acp --login`.
+  Nesta máquina o login vem do sistema, mas o onboarding da TUI ainda pede o
+  aceite dos termos num `HOME` novo.
+- **Perde-se a TUI:** `/rewind`, `/fork` visual, painel de swarm, `/btw`,
+  imagens coladas no terminal. Quem quiser isso abre um terminal comum com
+  `agy`.
+- **Streaming:** nos testes veio um chunk por mensagem. O chat "ao vivo" mostra
+  ferramentas e mensagens inteiras, não token a token.
+- **Um processo por nó:** cada `agy acp` tem ~290 MB de binário mapeado (só o
+  que é tocado vai para a memória). Existe `--process-per-session` e o
+  multi-sessão num processo só, mas fica para depois.
+- **Identidade pelo pid** do `egeon` chamado dentro do agy: falta medir (ver
+  acima).
+
+**Fora da 1ª entrega**
+
+- `session/fork`, `session/list` na UI (escolher conversa antiga), imagens no
+  prompt, `mcpServers` do Egeon no `session/new` (uma via futura para dar
+  ferramentas `egeon` nativas ao agente);
+- processo compartilhado entre nós;
+- painel de cota (`agy usage --json`) e `--gemini-dir` por nó;
+- os ganchos do plugin (só a skill vai);
+- o caminho TUI + ganchos para quem prefere terminal: o perfil `agy` simples
+  da fase 1 continua existindo, sem integração.
+
+## Proposta de fases (revista para o ACP)
+
+1. **Perfil básico** (feito/em curso no terminal rust): `agy` como terminal
+   simples. Corrigir o comentário "não há flag de esforço" (há `--effort`),
+   filtrar `ANTIGRAVITY_*` do ambiente e poupar o daemon `remote-control`.
+2. **ADR + porta de processo com pipes** (driver) **+ feature `acp`** (core),
+   testada contra um agente ACP falso em teste: handshake, prompt, update,
+   pedido de permissão e cancelamento.
+3. **Nó ACP do agy:** perfil com transporte `acp`, papel via `_meta`, conversa
+   por `sessionId` (load → new), fim de turno, marcador, fila e `egeon send`,
+   e o chat com turnos e blocos (mapeamento das ferramentas do agy).
+4. **Permissão e pergunta:** `session/request_permission` na bandeja do chat;
+   `ask_question` como botões.
+5. **Cabeçalho e consumo:** modelo e esforço por `configOptions`, uso e
+   medidor de contexto, comandos de barra.
+6. **Plugin `egeon`:** a skill dos vizinhos e o manual do maestro em
+   `~/.gemini/config/plugins/egeon/skills/`. Ganchos só se o `_meta` falhar.
+
+O que precisa de decisão no `3-proposta.html`: o nó sem terminal (ADR novo), a
+porta de processo com pipes e a extensão do ADR-054 ao plugin do agy (já
+aprovada pelo usuário; falta registrar).
+
+## Ainda em aberto (precisa de teste)
+
+- A identidade de `egeon send` chamado de dentro do agy: o `run_command` é
+  descendente do `agy acp`?
+- `session/cancel` no meio de um turno e o `stopReason` que volta.
+- Comando de barra mandado como texto no `session/prompt` (`/compact`).
+- `agy acp --gemini-dir`: o login acompanha?
+- O onboarding da TUI num `HOME` novo, que depende da resposta do usuário
+  sobre a caixa de coleta de dados.
