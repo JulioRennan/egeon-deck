@@ -199,6 +199,10 @@ impl Actor {
                 }
                 continue;
             };
+            let probe = self
+                .nodes
+                .get_mut(&id)
+                .map(|n| voice::screen::Probe::of(&n.screen.full_frame()));
             let effects = match self.voice.sessions.get_mut(&id) {
                 // Um diálogo que o gancho marcou: Espaço e Enter escolheriam
                 // opção nele.
@@ -212,7 +216,12 @@ impl Actor {
                 {
                     live.session.abort(voice::session::DIALOG)
                 }
-                Some(live) => live.session.tick(now, &rows),
+                Some(live) => {
+                    if let Some(probe) = probe {
+                        live.session.observe(probe);
+                    }
+                    live.session.tick(now, &rows)
+                }
                 None => continue,
             };
             self.voice_apply(&id, effects);

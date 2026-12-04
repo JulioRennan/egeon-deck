@@ -2,7 +2,7 @@
 
 use std::time::{Duration, SystemTime};
 
-use super::screen::{self, VoiceScreen};
+use super::screen::{self, Probe, VoiceScreen};
 use super::settings::VoiceSetting;
 
 /// Entre dois Espaços: a repetição de tecla do macOS fica entre 30 e 80 ms, e
@@ -148,6 +148,8 @@ pub struct Session {
     /// A caixa do prompt estava na tela ao apertar. Sem ela, Espaço e Enter
     /// cairiam num diálogo ou menu.
     boxed: bool,
+    /// A tela com estilo do último pulso; `None` enquanto o ator não mediu.
+    probe: Option<Probe>,
 }
 
 impl Session {
@@ -159,7 +161,21 @@ impl Session {
             boxed: seen.prompt.is_some(),
             before: seen.prompt.unwrap_or_default(),
             stale: seen.error,
+            probe: None,
         }
+    }
+
+    /// O ator mediu a tela com estilo: vale para o próximo `tick`.
+    pub fn observe(&mut self, probe: Probe) {
+        self.probe = Some(probe);
+    }
+
+    /// O texto do prompt mudou desde o apertar: a transcrição parcial do CLI,
+    /// que só aparece gravando (os Espaços o `trim` da leitura já tira).
+    fn moved(&self, seen: &VoiceScreen) -> bool {
+        seen.prompt
+            .as_deref()
+            .is_some_and(|p| !p.is_empty() && p != self.before)
     }
 
     /// O erro na tela, se não é o que já estava lá ao apertar.
@@ -343,8 +359,12 @@ impl Session {
         if seen.prompt.is_none() {
             return self.abort(DIALOG);
         }
-        hold.warmed |= seen.warming;
-        if seen.recording && !hold.recording {
+        // Do quinto Espaço em diante, sem voz eles iriam todos para o prompt;
+        // gravando, o CLI engole e só os dois do aquecimento chegam a ficar.
+        let swallowed =
+            hold.sent >= WARM_COUNT + 2 && self.probe.is_some_and(|p| p.typed <= TYPED_IN_WARMUP);
+        hold.warmed |= seen.warming || swallowed;
+        if (seen.recording || swallowed || self.moved(&seen)) && !hold.recording {
             hold.recording = true;
             out.push(Effect::Emit(VoiceEvent::state(VoiceState::Recording)));
         }
@@ -382,7 +402,10 @@ impl Session {
         if elapsed(wait.since, now) > TRANSCRIBE_TIMEOUT {
             return self.finish(VoiceEvent::error(NOTHING));
         }
-        if seen.recording || seen.transcribing || seen.warming {
+        // A parcial vem esmaecida até a final chegar: Enter nela mandaria o
+        // texto pela metade.
+        let partial = self.probe.is_some_and(|p| p.dim) && self.moved(&seen);
+        if seen.recording || seen.transcribing || seen.warming || partial {
             wait.busy = now;
             wait.stable = None;
             self.phase = Phase::Transcribing(wait);

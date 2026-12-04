@@ -2,6 +2,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde_json::json;
 
+use super::screen::Probe;
 use super::session::REPEAT;
 use super::{Effect, Session, VoiceEvent, VoiceScreen, VoiceSetting, VoiceState};
 
@@ -305,6 +306,86 @@ fn sem_gravacao_na_tela_desiste_e_apaga() {
     assert_eq!(writes(&out), vec![vec![0x7f; sent]]);
 }
 
+/// O REPL do 2.1.337 grava sem escrever `listening…` no rodapé: o que diz que
+/// ele está gravando é engolir os Espaços (só os dois do aquecimento ficam).
+#[test]
+fn grava_sem_aviso_no_rodape_quando_engole_os_espacos() {
+    let mut session = Session::new(&idle());
+    session.settings(VoiceSetting::Hold, at(0), &idle());
+    let mut ms = 0;
+    let mut all = Vec::new();
+    while ms < 5_000 {
+        ms += 40;
+        session.observe(Probe {
+            typed: 2,
+            dim: false,
+        });
+        all.extend(session.tick(at(ms), &idle()));
+    }
+    assert!(!session.is_done(), "segue segurando: {:?}", states(&all));
+    assert_eq!(states(&all), vec![VoiceState::Recording]);
+    let out = session.release(at(ms));
+    assert_eq!(states(&out), vec![VoiceState::Transcribing]);
+}
+
+/// Sem voz, os Espaços se acumulam no prompt: aí sim desiste.
+#[test]
+fn espacos_acumulando_no_prompt_desiste() {
+    let mut session = Session::new(&idle());
+    session.settings(VoiceSetting::Hold, at(0), &idle());
+    let (mut ms, mut sent) = (0, 1u32);
+    let mut out = Vec::new();
+    while !session.is_done() && ms < 5_000 {
+        ms += 40;
+        session.observe(Probe {
+            typed: sent,
+            dim: false,
+        });
+        out = session.tick(at(ms), &idle());
+        sent += writes(&out).iter().filter(|w| w.as_slice() == b" ").count() as u32;
+    }
+    assert_eq!(states(&out), vec![VoiceState::Error]);
+}
+
+/// A parcial no prompt também diz que está gravando.
+#[test]
+fn texto_parcial_no_prompt_e_gravacao() {
+    let mut session = Session::new(&idle());
+    session.settings(VoiceSetting::Hold, at(0), &idle());
+    let out = session.tick(at(40), &screen(&[], "abre", "? for shortcuts"));
+    assert_eq!(states(&out), vec![VoiceState::Recording]);
+}
+
+/// Depois de soltar, a parcial esmaecida não leva Enter; a final, sim.
+#[test]
+fn parcial_esmaecida_espera_a_final() {
+    let mut session = Session::new(&idle());
+    let ms = recording(&mut session);
+    session.release(at(ms));
+    let partial = screen(&[], "abre o", "? for shortcuts");
+    for step in 1..=30 {
+        session.observe(Probe {
+            typed: 0,
+            dim: true,
+        });
+        let out = session.tick(at(ms + step * 40), &partial);
+        assert!(writes(&out).is_empty(), "parcial ainda: sem Enter");
+    }
+    let done = screen(&[], "abre o arquivo", "? for shortcuts");
+    let mut out = Vec::new();
+    for step in 31..=50 {
+        session.observe(Probe {
+            typed: 0,
+            dim: false,
+        });
+        out = session.tick(at(ms + step * 40), &done);
+        if session.is_done() {
+            break;
+        }
+    }
+    assert_eq!(writes(&out), vec![b"\r".to_vec()]);
+}
+
 #[test]
 fn a_caixa_do_prompt_e_o_rodape() {
     let rows: Vec<String> = [
@@ -452,7 +533,7 @@ fn abort_para_sem_escrever() {
 }
 
 mod typed {
-    use crate::features::voice::screen::typed_spaces;
+    use crate::features::voice::screen::{Probe, typed_spaces};
     use crate::protocol::screen::{Cursor, CursorShape, Frame, FrameKind, Line, Span, Style};
 
     fn span(col: u16, text: &str, inverse: bool) -> Span {
@@ -503,5 +584,15 @@ mod typed {
             0,
             "sem cursor, na dúvida não apaga"
         );
+    }
+
+    #[test]
+    fn texto_esmaecido_no_prompt() {
+        let mut partial = span(2, "abre o", false);
+        partial.style.dim = true;
+        let dim = frame(vec![span(0, "❯ ", false), partial, span(8, " ", true)]);
+        assert!(Probe::of(&dim).dim);
+        let plain = frame(vec![span(0, "❯ abre o", false), span(8, " ", true)]);
+        assert!(!Probe::of(&plain).dim);
     }
 }

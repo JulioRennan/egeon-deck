@@ -116,16 +116,47 @@ pub fn count_lines(rows: &[String], needles: &[&str]) -> usize {
         .count()
 }
 
+/// O que só a tela com estilo diz: os avisos do rodapé não aparecem em todo
+/// layout do REPL (no 2.1.337 o `listening…` só sai em alguns), e o que o CLI
+/// faz no prompt aparece em todos.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Probe {
+    /// Espaços entre o texto e o cursor (`typed_spaces`).
+    pub typed: u32,
+    /// Texto esmaecido na linha do prompt: a transcrição parcial, que o CLI
+    /// ainda vai trocar pela final (ou o placeholder da caixa vazia).
+    pub dim: bool,
+}
+
+impl Probe {
+    pub fn of(frame: &Frame) -> Self {
+        let dim = prompt_line(frame).is_some_and(|line| {
+            line.spans.iter().any(|s| {
+                let text = s.text.trim().trim_start_matches('❯').trim();
+                s.style.dim && !s.style.inverse && !text.is_empty()
+            })
+        });
+        Self {
+            typed: typed_spaces(frame),
+            dim,
+        }
+    }
+}
+
+fn prompt_line(frame: &Frame) -> Option<&crate::protocol::screen::Line> {
+    frame.lines.iter().rev().find(|l| {
+        l.spans
+            .first()
+            .is_some_and(|s| s.text.trim_start().starts_with('❯'))
+    })
+}
+
 /// Quantos Espaços há entre o texto do prompt e o cursor que o Claude desenha
 /// (a célula em vídeo inverso: o cursor do terminal ele estaciona em outro
 /// lugar). É o tanto que um apagar pode tirar sem comer texto. Sem caixa ou
 /// sem cursor, zero: na dúvida não se apaga.
 pub fn typed_spaces(frame: &Frame) -> u32 {
-    let Some(line) = frame.lines.iter().rev().find(|l| {
-        l.spans
-            .first()
-            .is_some_and(|s| s.text.trim_start().starts_with('❯'))
-    }) else {
+    let Some(line) = prompt_line(frame) else {
         return 0;
     };
     let Some(cursor) = line.spans.iter().find(|s| s.style.inverse) else {
