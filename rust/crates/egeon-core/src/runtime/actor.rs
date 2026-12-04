@@ -202,6 +202,7 @@ pub struct Actor {
     node: node_commands::NodeState,
     saver: Option<watch::Sender<Option<Arc<Snapshot>>>>,
     saves: u64,
+    trace_changes: u64,
     dispatch: dispatch_commands::DispatchState,
     chat: chat_commands::ChatState,
     ui_requests: ui_requests::UiRequests,
@@ -244,6 +245,7 @@ impl Actor {
             node: node_commands::NodeState::default(),
             saver: None,
             saves: 0,
+            trace_changes: 0,
             dispatch: dispatch_commands::DispatchState::default(),
             chat: chat_commands::ChatState::default(),
             ui_requests: ui_requests::UiRequests::default(),
@@ -271,10 +273,21 @@ impl Actor {
     /// mais novo.
     fn persist(&mut self) {
         self.org.record_tab_order();
-        let Some(saver) = &self.saver else { return };
         self.saves += 1;
+        self.send_snapshot();
+    }
+
+    /// Uma trilha mudou: o índice das bancadas é regravado.
+    pub(super) fn reindex(&mut self) {
+        self.trace_changes += 1;
+        self.send_snapshot();
+    }
+
+    fn send_snapshot(&self) {
+        let Some(saver) = &self.saver else { return };
         saver.send_replace(Some(Arc::new(Snapshot {
             seq: self.saves,
+            traces: self.trace_changes,
             workspaces: self.org.state.workspaces.clone(),
             workbenches: self.org.state.workbenches.clone(),
         })));

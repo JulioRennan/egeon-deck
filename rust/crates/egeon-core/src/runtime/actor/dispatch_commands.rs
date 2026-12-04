@@ -667,6 +667,7 @@ impl Actor {
         let workbench_id = workbench.id.clone();
         let dir = self.config.paths.workbenches_dir();
         let home = std::path::PathBuf::from(&self.org.home);
+        let inbox = self.inbox.clone();
         tokio::task::spawn_blocking(move || {
             let identity = NodeIdentity {
                 workbench_id,
@@ -683,7 +684,10 @@ impl Actor {
             };
             if routes.record(&address, &text, SystemTime::now()).is_none() {
                 log!("trilha[{address}]: não gravou — {text}");
+                return;
             }
+            let job = |actor: &mut Actor| actor.reindex();
+            let _ = inbox.blocking_send(super::Msg::Run(Box::new(job)));
         });
     }
 

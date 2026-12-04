@@ -7,6 +7,7 @@ pub mod cleaner;
 pub mod clock;
 pub mod folders;
 pub mod frames;
+pub mod index;
 pub mod model;
 pub mod naming;
 pub mod removal;

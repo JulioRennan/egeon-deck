@@ -30,6 +30,7 @@ use tokio::sync::{mpsc, watch};
 use crate::commons::paths::{Flavor, Paths};
 use crate::features::agent::store as agent_store;
 use crate::features::node::launch::install_shell_hook;
+use crate::features::workbench::index as bench_index;
 use crate::features::workbench::model::WorkbenchConfig;
 use crate::features::workspace::model::WorkspaceConfig;
 use crate::features::worktree::git::Git;
@@ -145,7 +146,8 @@ pub async fn serve(
 
     let org = load_org(&config, &drivers).await;
     let (save_tx, save_rx) = watch::channel(None);
-    let saving = tokio::spawn(saver(config.paths.clone(), save_rx));
+    let rows = bench_index::rows(&org.state.workspaces, &org.state.workbenches);
+    let saving = tokio::spawn(saver(config.paths.clone(), rows, save_rx));
     let (tx, rx) = mpsc::channel(INBOX);
     let state = actor::Actor::new(config, drivers.clone(), tx.clone())
         .with_org(org)
@@ -190,28 +192,66 @@ async fn forward_clicks(
 /// vezes.
 pub struct Snapshot {
     pub seq: u64,
+    /// Sobe quando uma trilha muda: o resumo do índice sai dela, e as
+    /// bancadas não precisam voltar ao disco por isso.
+    pub traces: u64,
     pub workspaces: Vec<WorkspaceConfig>,
     pub workbenches: Vec<WorkbenchConfig>,
 }
 
-/// O único que escreve `workspaces.json` e `workbenches.json`. Fica só com o
-/// retrato mais novo: mudanças que chegam enquanto ele grava viram uma
-/// gravação só, e uma gravação velha nunca passa por cima de uma nova.
-async fn saver(paths: Paths, mut rx: watch::Receiver<Option<Arc<Snapshot>>>) {
+/// O único que escreve `workspaces.json`, `workbenches.json` e o índice das
+/// bancadas. Fica só com o retrato mais novo: mudanças que chegam enquanto ele
+/// grava viram uma gravação só, e uma gravação velha nunca passa por cima de
+/// uma nova.
+async fn saver(
+    paths: Paths,
+    startup: Vec<bench_index::Row>,
+    mut rx: watch::Receiver<Option<Arc<Snapshot>>>,
+) {
     let mut saved = 0;
+    let mut traces = 0;
+    let first = paths.clone();
+    let mut indexed =
+        tokio::task::spawn_blocking(move || match org::save_index(&first, &startup) {
+            Some(error) => {
+                crate::log!("bancadas: {error}");
+                None
+            }
+            None => Some(startup),
+        })
+        .await
+        .unwrap_or_default();
     loop {
         let open = rx.changed().await.is_ok();
         let snapshot = rx.borrow_and_update().clone();
         if let Some(snapshot) = snapshot
-            && snapshot.seq != saved
+            && (snapshot.seq != saved || snapshot.traces != traces)
         {
+            let changed = snapshot.seq != saved;
+            // Trilha nova muda o resumo sem mudar linha nenhuma.
+            let previous = indexed.take().filter(|_| snapshot.traces == traces);
             saved = snapshot.seq;
+            traces = snapshot.traces;
             let paths = paths.clone();
-            let errors = tokio::task::spawn_blocking(move || {
-                org::save(&paths, &snapshot.workspaces, &snapshot.workbenches)
+            let (errors, rows) = tokio::task::spawn_blocking(move || {
+                let mut errors = if changed {
+                    org::save(&paths, &snapshot.workspaces, &snapshot.workbenches)
+                } else {
+                    Vec::new()
+                };
+                let rows = bench_index::rows(&snapshot.workspaces, &snapshot.workbenches);
+                if previous.as_ref() != Some(&rows)
+                    && let Some(error) = org::save_index(&paths, &rows)
+                {
+                    errors.push(error);
+                    // Sem lembrar do que falhou: a próxima gravação tenta de novo.
+                    return (errors, None);
+                }
+                (errors, Some(rows))
             })
             .await
             .unwrap_or_default();
+            indexed = rows;
             for error in errors {
                 crate::log!("bancadas: {error}");
             }
