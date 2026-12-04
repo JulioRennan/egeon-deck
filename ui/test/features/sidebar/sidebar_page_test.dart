@@ -767,42 +767,6 @@ void main() {
       expect(find.text('deck'), findsOneWidget);
       expect(find.text('Buscar bancada ou projeto'), findsNothing);
     });
-
-    testWidgets('⌘K (o pedido do cubit) abre a busca com o foco nela', (
-      tester,
-    ) async {
-      final cubit = await mount(tester, repository, calls);
-      cubit.requestFind();
-      await tester.pump();
-      await tester.pump();
-      expect(find.text('Buscar bancada ou projeto'), findsOneWidget);
-      tester.testTextInput.enterText('nex');
-      await tester.pump();
-      expect(find.text('deck'), findsNothing);
-    });
-
-    testWidgets('um ⌘K de antes da barra existir é atendido ao nascer', (
-      tester,
-    ) async {
-      injectFakes(sidebar: repository);
-      final cubit = inject<SidebarCubit>();
-      addTearDown(cubit.close);
-      cubit.requestFind();
-      await tester.pumpWidget(
-        egHost(
-          fill: true,
-          size: const Size(340, 900),
-          BlocProvider.value(
-            value: cubit,
-            child: SidebarPage(commands: calls.commands),
-          ),
-        ),
-      );
-      repository.push(sampleTree());
-      await tester.pump();
-      await tester.pump();
-      expect(find.text('Buscar bancada ou projeto'), findsOneWidget);
-    });
   });
 
   group('arrastar', () {

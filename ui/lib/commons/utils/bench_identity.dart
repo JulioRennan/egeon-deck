@@ -1,3 +1,5 @@
+import 'package:flutter/widgets.dart';
+
 import '../widgets/eg/identity.dart';
 
 /// A cor da bancada, entre os dois mundos: o core grava um de 24 nomes antigos
@@ -62,4 +64,12 @@ abstract final class BenchIdentity {
 
   /// Os 24 nomes antigos que o mapa lê.
   static Iterable<String> get oldNames => _fromName.keys;
+}
+
+/// As iniciais da bancada: a primeira letra em maiúscula e a segunda como
+/// está.
+String benchInitials(String name) {
+  final letters = name.trim().characters.take(2).toList();
+  if (letters.isEmpty) return '?';
+  return [letters.first.toUpperCase(), ...letters.skip(1)].join();
 }

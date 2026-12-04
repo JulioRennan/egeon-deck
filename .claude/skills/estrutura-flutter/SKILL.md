@@ -62,6 +62,7 @@ features/
 │  ├─ agent/      modelo, esforço, contexto, formulário do agente
 │  ├─ web/        nó web
 │  └─ queue/      fila de prompts
+├─ goto/        a paleta "Ir para…" (⌘K): buscar bancadas e conversas
 ├─ usage/       consumo e custo
 ├─ processes/   janela Processos
 └─ update/      aviso e menu de atualização
