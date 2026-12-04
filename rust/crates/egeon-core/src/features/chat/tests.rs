@@ -3415,4 +3415,18 @@ fn citar_prompt_com_imagem_nao_leva_o_caminho() {
     let quote = quote.as_ref().expect("cartão");
     assert_eq!(quote.target_key, "p|u1");
     assert_eq!(quote.text, "olha a tela");
+
+    // Citação gravada antes, com o token no trecho: o cartão ainda acha.
+    let mut old = sorted[..2].to_vec();
+    old.push(ChatMessage::prompt(
+        &front,
+        "u4",
+        "> você: [Image #4]olha a tela\n\ne antes?",
+        at(1_003.0),
+    ));
+    let out = ChatMessage::quoting(&old);
+    let ChatMessage::Prompt { quote, .. } = &out[2] else {
+        panic!("prompt");
+    };
+    assert_eq!(quote.as_ref().expect("cartão").target_key, "p|u1");
 }

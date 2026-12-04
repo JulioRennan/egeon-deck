@@ -491,8 +491,12 @@ impl ChatMessage {
                     // "Responder" escolhido por você: a citação vai no próprio
                     // texto, em `> ` (decisão 72), e vira o cartão aqui.
                     if let Some((author, quoted, rest)) = explicit_quote(message.said()) {
+                        // O trecho de antes do `quotable` (já nos transcripts)
+                        // trazia o caminho ou o `[Image #N]`: casa com o dito cru.
+                        let excerpt = quoted.trim_end_matches('…');
                         let target = sorted[..index].iter().rev().find(|m| {
-                            one_line(&m.quotable()).starts_with(quoted.trim_end_matches('…'))
+                            one_line(&m.quotable()).starts_with(excerpt)
+                                || one_line(m.said()).starts_with(excerpt)
                         });
                         out.push(
                             message
