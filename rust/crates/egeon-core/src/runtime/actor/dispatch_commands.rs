@@ -254,6 +254,7 @@ impl Actor {
     ) {
         use FeatureRoute::*;
         let now = SystemTime::now();
+        let prompted = self.naming_route(route, &request);
         let handled = match route {
             Targets => self.with_coordination(|c, w| dispatch::targets(c, &request, now, w)),
             Conversation => {
@@ -277,8 +278,12 @@ impl Actor {
             other => return not_ported(other, reply),
         };
         let (answer, out) = handled;
+        let delivered = answer.json["ok"] != false;
         let _ = reply.send(answer);
         self.dispatch_apply(out);
+        if let Some(prompted) = prompted.filter(|_| delivered) {
+            self.naming_delivered(prompted);
+        }
     }
 
     /// O laço de 250 ms. Antes de tudo, os terminais de nó que nasceram ou

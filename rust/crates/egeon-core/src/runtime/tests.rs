@@ -10,7 +10,7 @@ use tokio::sync::{mpsc, oneshot};
 use super::actor::{Actor, Msg};
 use super::fakes::{
     FakeApps, FakeCloner, FakeFolders, FakeLinks, FakeLocal, FakeNotifier, FakeOpener, FakeProcs,
-    FakePty, FakeScreens, fake_executable, process,
+    FakePty, FakeRunner, FakeScreens, fake_executable, process,
 };
 use super::{Config, Drivers, RuntimeError, serve};
 use crate::commons::paths::{Flavor, Paths};
@@ -26,6 +26,7 @@ struct Harness {
     procs: Arc<FakeProcs>,
     local: Arc<FakeLocal>,
     opener: Arc<FakeOpener>,
+    runner: Arc<FakeRunner>,
     stop: Option<oneshot::Sender<()>>,
     task: tokio::task::JoinHandle<Result<(), RuntimeError>>,
     _home: TempHome,
@@ -136,6 +137,7 @@ impl Harness {
         let pty = Arc::new(FakePty::default());
         let procs = Arc::new(FakeProcs::sharing(pty.journal.clone()));
         let opener = Arc::new(FakeOpener::default());
+        let runner = Arc::new(FakeRunner::default());
         let drivers = Drivers {
             pty: pty.clone(),
             screens: Arc::new(FakeScreens),
@@ -149,6 +151,7 @@ impl Harness {
             links: Arc::new(FakeLinks),
             is_executable: fake_executable,
             folders: Arc::new(FakeFolders::default()),
+            runner: runner.clone(),
         };
         let (stop, stopped) = oneshot::channel::<()>();
         let config = Config {
@@ -164,6 +167,7 @@ impl Harness {
             procs,
             local,
             opener,
+            runner,
             stop: Some(stop),
             task,
             _home: home,
@@ -807,6 +811,7 @@ async fn cliente_lento_perde_deltas_e_recebe_a_tela_inteira() {
         links: Arc::new(FakeLinks),
         is_executable: fake_executable,
         folders: Arc::new(FakeFolders::default()),
+        runner: Arc::new(FakeRunner::default()),
     };
     let (inbox, _rx) = mpsc::channel(64);
     let mut actor = Actor::new(config(&home), drivers, inbox);
@@ -3818,6 +3823,9 @@ async fn criar_e_aplicar_pelo_formulario() {
 
 #[path = "tests_bench.rs"]
 mod bench;
+
+#[path = "tests_naming.rs"]
+mod naming;
 
 /// Fechar uma roda de três nós ou mais avisa na faixa da bancada (o mesmo
 /// aviso do `/edge`, a faixa do `WorkbenchShell`); o par conversando, não

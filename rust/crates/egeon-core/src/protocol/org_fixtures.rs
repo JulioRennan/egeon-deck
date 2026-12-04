@@ -1250,11 +1250,13 @@ fn bench(id: &str, name: &str, tab_order: Option<u32>, tab_active: bool) -> Work
         access: None,
         busy: None,
         banner: None,
+        auto_name: false,
     }
 }
 
 pub fn events() -> Vec<(&'static str, Event)> {
     let orphan = WorkbenchView {
+        auto_name: true,
         busy: Some("Removendo a bancada…".into()),
         banner: Some(
             "Copiando o que o git não versiona em nexus-backend (.env, node_modules, build…)"

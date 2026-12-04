@@ -9,6 +9,7 @@ class SidebarCommands {
   const SidebarCommands({
     required this.onCreateWorkspace,
     required this.onCreateBench,
+    required this.onCreateBenchFromTemplate,
     required this.onCreateBenchFromWorktree,
     required this.onCreateBenchIn,
     required this.onCreateBenchFromWorktreeIn,
@@ -28,6 +29,7 @@ class SidebarCommands {
 
   final VoidCallback onCreateWorkspace;
   final VoidCallback onCreateBench;
+  final VoidCallback onCreateBenchFromTemplate;
   final VoidCallback onCreateBenchFromWorktree;
   final void Function(SidebarProject project) onCreateBenchIn;
   final void Function(SidebarProject project) onCreateBenchFromWorktreeIn;

@@ -1,6 +1,7 @@
 import '../../../../core/adapters/organization_feed.dart';
 import '../../../../core/domain/entities/organization.dart';
 import '../entities/bench_template.dart';
+import '../entities/project_choice.dart';
 import '../entities/removal_plan.dart';
 import '../entities/template_plan.dart';
 import '../entities/worktree_info.dart';
@@ -91,15 +92,19 @@ class SocketWorkbenchRepository implements WorkbenchRepository {
   }
 
   @override
+  Future<List<ProjectGroup>> projectGroups() async => [
+    for (final w in _feed.last?.workspaces ?? const <OrgWorkspace>[])
+      ProjectGroup.fromOrg(w),
+  ];
+
+  @override
   Future<String> create({
     required String path,
-    String? name,
     String? project,
     String? template,
   }) async {
     final reply = await _command('create_workbench', {
       'path': path,
-      if (name != null && name.isNotEmpty) 'name': name,
       'project': ?project,
       'template': ?template,
     });

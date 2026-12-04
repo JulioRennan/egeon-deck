@@ -172,6 +172,11 @@ pub struct AgentProfile {
     /// se dilui depois de vinte mensagens.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub system_prompt: Option<Vec<String>>,
+    /// Como rodar o CLI sem TUI para uma resposta só, com `{prompt}`
+    /// substituído (`claude -p`, `codex exec`). É o que dá nome à bancada pelo
+    /// primeiro pedido; sem ele, a bancada fica com o nome do primeiro terminal.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub one_shot: Option<Vec<String>>,
     /// O comando de barra que zera a conversa dentro da TUI (`/clear`); `None`
     /// quando o CLI não tem um — aí o terminal é pulado, não morto.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -388,6 +393,18 @@ impl AgentProfile {
     /// quando o CLI não sabe recebê-lo no arranque — aí o texto vira mensagem.
     pub fn system_prompt_arguments(&self, prompt: &str) -> Option<Vec<String>> {
         non_empty(&self.system_prompt).map(|t| substitute(t, "{prompt}", prompt))
+    }
+
+    /// A linha inteira de uma resposta só: o comando do perfil e os argumentos
+    /// de `one_shot`. `None` quando o perfil não declara como.
+    pub fn one_shot_line(&self, prompt: &str) -> Option<Vec<String>> {
+        let arguments = non_empty(&self.one_shot).map(|t| substitute(t, "{prompt}", prompt))?;
+        let mut line = self.command.clone();
+        if line.is_empty() {
+            return None;
+        }
+        line.extend(arguments);
+        Some(line)
     }
 
     /// Argumentos da conversa prontos para a linha de comando, com `{sessionId}`

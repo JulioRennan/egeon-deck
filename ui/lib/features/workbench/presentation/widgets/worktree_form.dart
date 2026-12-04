@@ -41,6 +41,7 @@ Future<WorktreeInput?> showWorktreeForm(
   required String title,
   WorktreeInfo? info,
   List<BenchTemplate> templates = const [],
+  String? initialTemplate,
 }) => showFormDialog<WorktreeInput>(
   context,
   width: 460,
@@ -60,6 +61,7 @@ Future<WorktreeInput?> showWorktreeForm(
       title: title,
       offersMove: source.hasOrigin,
       templates: source.hasOrigin ? null : templates,
+      initialTemplate: initialTemplate,
       close: close,
     ),
   ),
@@ -70,6 +72,7 @@ class _Body extends StatefulWidget {
     required this.title,
     required this.offersMove,
     required this.templates,
+    required this.initialTemplate,
     required this.close,
   });
 
@@ -81,6 +84,7 @@ class _Body extends StatefulWidget {
   /// Sem bancada de origem, o seletor de template; duplicando, os nós vêm da
   /// bancada e não há o que escolher.
   final List<BenchTemplate>? templates;
+  final String? initialTemplate;
   final void Function([WorktreeInput? result]) close;
 
   @override
@@ -92,7 +96,7 @@ class _BodyState extends State<_Body> {
     text: context.read<WorktreeBranchCubit>().branch,
   );
   final _rows = <String, TextEditingController>{};
-  String? _template;
+  late String? _template = widget.initialTemplate;
 
   @override
   void dispose() {

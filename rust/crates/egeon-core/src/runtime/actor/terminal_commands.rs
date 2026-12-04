@@ -240,7 +240,7 @@ mod tests {
     use crate::protocol::message::{Command, NodeId};
     use crate::runtime::fakes::{
         ChildLog, FakeApps, FakeCloner, FakeFolders, FakeLinks, FakeLocal, FakeNotifier,
-        FakeOpener, FakeProcs, FakePty, FakeScreens, fake_executable,
+        FakeOpener, FakeProcs, FakePty, FakeRunner, FakeScreens, fake_executable,
     };
     use crate::runtime::{Config, Drivers};
 
@@ -274,6 +274,7 @@ mod tests {
                 links: Arc::new(FakeLinks),
                 is_executable: fake_executable,
                 folders: Arc::new(FakeFolders::default()),
+                runner: Arc::new(FakeRunner::default()),
             };
             let config = Config {
                 paths: Paths::new(dir.path().join("data")),

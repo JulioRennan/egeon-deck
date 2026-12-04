@@ -134,7 +134,18 @@ pub fn run(event: &[u8], payload: &[u8], setup: &Setup, out: &mut dyn Write) {
         b"prompt" => {
             let query = prompt_query(trimmed);
             if !query.is_empty() {
-                post(sock, &format!("/conversation?{query}"));
+                // O texto vai no corpo: é o que dá nome à bancada sem
+                // adivinhar pelas teclas, e o core que não o lê o ignora.
+                let prompt = parse_object(trimmed)
+                    .and_then(|d| d.get("prompt").and_then(Value::as_str).map(str::to_owned))
+                    .unwrap_or_default();
+                let _ = http::request(
+                    sock,
+                    "POST",
+                    format!("/conversation?{query}").as_bytes(),
+                    (!prompt.is_empty()).then_some(prompt.as_bytes()),
+                    Limit::Total(POST_LIMIT),
+                );
             }
         }
         b"stop" => post(

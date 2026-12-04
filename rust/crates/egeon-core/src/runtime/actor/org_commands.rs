@@ -163,6 +163,13 @@ impl Actor {
                     });
                 }
                 if let Some(typed) = s.name {
+                    // O nome dado à mão vale sempre, mesmo igual ao provisório:
+                    // a nomeação automática não passa por cima dele.
+                    if WorkbenchName::new(&typed).is_ok() {
+                        self.org.state.workbenches[index].auto_name = false;
+                        let id = self.org.state.workbenches[index].id.clone();
+                        self.naming_forget(&id);
+                    }
                     self.rename(index, &typed);
                 }
                 self.apply_org(vec![OrgEffect::PersistWorkbenches]);

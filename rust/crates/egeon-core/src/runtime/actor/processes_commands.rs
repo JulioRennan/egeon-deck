@@ -372,7 +372,7 @@ pub(super) mod support {
     use crate::protocol::routes::FeatureRoute;
     use crate::runtime::fakes::{
         FakeApps, FakeCloner, FakeFolders, FakeLinks, FakeLocal, FakeNotifier, FakeOpener,
-        FakeProcs, FakePty, FakeScreens, fake_executable,
+        FakeProcs, FakePty, FakeRunner, FakeScreens, fake_executable,
     };
     use crate::runtime::{Config, Drivers};
 
@@ -429,6 +429,7 @@ pub(super) mod support {
                 links: Arc::new(FakeLinks),
                 is_executable: fake_executable,
                 folders: Arc::new(FakeFolders::default()),
+                runner: Arc::new(FakeRunner::default()),
             };
             let config = Config {
                 paths: Paths::new(data.clone()),

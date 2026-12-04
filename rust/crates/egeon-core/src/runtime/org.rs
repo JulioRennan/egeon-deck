@@ -429,6 +429,7 @@ impl Org {
                     .then(|| "Removendo a bancada…".to_owned())
             }),
             banner: self.banners.get(&bench.id).cloned(),
+            auto_name: bench.auto_name,
         })
     }
 

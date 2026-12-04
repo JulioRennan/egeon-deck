@@ -348,6 +348,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
   ) => SidebarCommands(
     onCreateWorkspace: () => onForm(const NewWorkspace()),
     onCreateBench: () => onForm(const NewBench()),
+    onCreateBenchFromTemplate: () => onForm(const NewBenchFromTemplate()),
     onCreateBenchFromWorktree: () => onForm(const NewBench(fromWorktree: true)),
     onCreateBenchIn: (p) => onForm(NewBench(projectId: p.id, path: p.path)),
     onCreateBenchFromWorktreeIn: (p) =>

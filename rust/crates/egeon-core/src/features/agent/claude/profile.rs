@@ -20,6 +20,18 @@ pub fn claude_code() -> AgentProfile {
         new_session: args(&["--session-id", "{sessionId}"]),
         report_session: args(&["--settings", "{file}"]),
         system_prompt: args(&["--append-system-prompt", "{prompt}"]),
+        // Sem ferramenta nenhuma: com `--dangerously-skip-permissions` no
+        // comando ou um modo que libera tudo na config, o pedido rodaria de
+        // verdade na pasta. E sem sessão gravada, para não aparecer no
+        // `--resume`; sem os MCP da config, que só atrasariam.
+        one_shot: args(&[
+            "-p",
+            "--tools",
+            "",
+            "--no-session-persistence",
+            "--strict-mcp-config",
+            "{prompt}",
+        ]),
         clear: Some("/clear".to_owned()),
         // Apelidos que o CLI resolve para a versão corrente de cada família.
         // Também vale nome completo (`claude-fable-5`) e sufixo `[1m]`: é só

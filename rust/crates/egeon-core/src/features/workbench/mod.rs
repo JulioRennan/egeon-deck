@@ -8,6 +8,7 @@ pub mod clock;
 pub mod folders;
 pub mod frames;
 pub mod model;
+pub mod naming;
 pub mod removal;
 pub mod service;
 pub mod store;

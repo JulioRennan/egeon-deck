@@ -9,6 +9,7 @@ mod access;
 mod activity_watch;
 mod app_commands;
 mod bench_forms;
+mod bench_naming;
 mod bench_removal;
 mod chat_commands;
 mod chat_queue;
@@ -207,6 +208,7 @@ pub struct Actor {
     detail: node_detail::DetailState,
     exists: exists::ExistsState,
     activity_watch: activity_watch::ActivityWatch,
+    naming: crate::features::workbench::naming::Naming,
     /// O app está na frente (decisão 33); sem a UI dizer, não está.
     pub(super) app_active: bool,
     /// O terminal com o foco, como `bancada/nó`.
@@ -248,6 +250,7 @@ impl Actor {
             detail: node_detail::DetailState::default(),
             exists: exists::ExistsState::default(),
             activity_watch: activity_watch::ActivityWatch::default(),
+            naming: crate::features::workbench::naming::Naming::default(),
             app_active: false,
             focused: None,
             window: None,
@@ -521,11 +524,13 @@ impl Actor {
             CommandKind::Input { node, text } => {
                 // Digitado na UI, não injetado: o dispatch conta como você.
                 self.dispatch_user_typed(&node);
+                self.naming_typed(&node, bench_naming::Typed::Text(&text));
                 let outcome = self.write(&node, text.as_bytes());
                 self.result(re, outcome)
             }
             CommandKind::Paste { node, text } => {
                 self.dispatch_user_typed(&node);
+                self.naming_typed(&node, bench_naming::Typed::Paste(&text));
                 let bytes = match self.nodes.get(&node) {
                     Some(n) => paste_bytes(&text, n.screen.bracketed_paste()),
                     None => Vec::new(),
@@ -535,6 +540,7 @@ impl Actor {
             }
             CommandKind::Key { node, press } => {
                 self.dispatch_user_typed(&node);
+                self.naming_typed(&node, bench_naming::Typed::Key(&press));
                 let bytes = match self.nodes.get_mut(&node) {
                     Some(n) => n.screen.encode_key(&press),
                     None => Vec::new(),

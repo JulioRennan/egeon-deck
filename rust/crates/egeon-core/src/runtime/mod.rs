@@ -80,6 +80,9 @@ pub struct Drivers {
     pub is_executable: fn(&std::path::Path) -> bool,
     /// O TCC das pastas protegidas: zerar a recusa e o painel do Ajustes.
     pub folders: Arc<dyn crate::ports::folder_access::FolderPermissions>,
+    /// O CLI de um agente rodado sem TUI, para uma resposta só: é o que dá
+    /// nome à bancada pelo primeiro pedido.
+    pub runner: Arc<dyn crate::ports::runner::CommandRunner>,
 }
 
 #[derive(Debug, Clone)]

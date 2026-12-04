@@ -22,6 +22,7 @@ pub mod notifier;
 pub mod opener;
 pub mod procs;
 pub mod pty;
+pub mod runner;
 pub mod signals;
 
 pub use apps::SystemApps;
@@ -35,3 +36,4 @@ pub use notifier::SystemNotifier;
 pub use opener::SystemOpener;
 pub use procs::SystemProcs;
 pub use pty::SystemPty;
+pub use runner::SystemRunner;

@@ -673,6 +673,7 @@
           "working": 1
         },
         "agents": 2,
+        "auto_name": true,
         "banner": "Copiando o que o git não versiona em nexus-backend (.env, node_modules, build…)",
         "busy": "Removendo a bancada…",
         "clock": {

@@ -429,6 +429,16 @@ impl Actor {
             // thread até o transcript confirmar.
             match self.dispatch_chat_send(&delivery.workbench, &delivery.node, &delivery.text) {
                 Ok(()) => {
+                    let address = self
+                        .org
+                        .state
+                        .workbenches
+                        .iter()
+                        .find(|b| b.id == delivery.workbench)
+                        .map(|b| format!("{}/{}", b.name, delivery.node));
+                    if let Some(address) = address {
+                        self.bench_prompted(&address, Some(&delivery.text));
+                    }
                     let now = SystemTime::now();
                     let echo = self.chat_with(|rt, host| {
                         rt.sent(
