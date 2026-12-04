@@ -1785,6 +1785,46 @@ async fn mover_na_arvore_e_planejar_sem_mexer() {
 
 /// Erro quer dizer que nada mudou: a cor recusada não deixa o modo entrar, e
 /// nome em branco é ignorado sem erro, como o `renameWorkbench` do Swift.
+/// Decisão 74: o modo chat/canvas é do app. Trocar numa bancada troca em
+/// todas, e a bancada que entra na frente abre no modo de quem estava.
+#[tokio::test]
+async fn modo_chat_ou_canvas_vale_para_todas_as_bancadas() {
+    let dir = TempHome::new();
+    let h = Harness::start_with_files(&two_benches(&dir.0)).await;
+    let mut ui = h.ui().await;
+    ui.send(json!({"id": 1, "cmd": "set_workbench", "workbench": "1a2b3c4d", "view": "chat"}))
+        .await;
+    assert_eq!(ui.reply(1).await["ok"], true);
+    let saved = saved_eventually(&h, |v| v[0]["view"] == "chat").await;
+    assert_eq!(saved[1]["view"], "chat", "a outra também: {saved}");
+
+    ui.send(json!({"id": 2, "cmd": "set_workbench", "workbench": "1a2b3c4d", "view": "canvas"}))
+        .await;
+    assert_eq!(ui.reply(2).await["ok"], true);
+    saved_eventually(&h, |v| v[0]["view"] == "canvas" && v[1]["view"] == "canvas").await;
+    h.stop().await.unwrap();
+
+    // A bancada que ficou de outra época, em canvas, abre no modo da que
+    // estava na frente.
+    let dir = TempHome::new();
+    let mut files = two_benches(&dir.0);
+    files[0].1 = files[0]
+        .1
+        .replace(r#""tabActive":true"#, r#""tabActive":true,"view":"chat""#);
+    let h = Harness::start_with_files(&files).await;
+    let mut ui = h.ui().await;
+    ui.send(json!({"id": 1, "cmd": "subscribe", "topic": "workspaces"}))
+        .await;
+    ui.until(|v| v["topic"] == "workspaces").await;
+    ui.send(json!({"id": 2, "cmd": "open_workbench", "workbench": "5e6f7a8b"}))
+        .await;
+    let tree = ui
+        .until(|v| v["topic"] == "workspaces" && bench(v, "5e6f7a8b")["tab_active"] == true)
+        .await;
+    assert_eq!(bench(&tree, "5e6f7a8b")["view"], "chat", "{tree}");
+    h.stop().await.unwrap();
+}
+
 #[tokio::test]
 async fn set_workbench_valida_tudo_antes_de_mexer() {
     let dir = TempHome::new();
