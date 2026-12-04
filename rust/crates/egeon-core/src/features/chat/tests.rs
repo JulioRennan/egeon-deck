@@ -3287,3 +3287,131 @@ fn eco_casa_com_o_transcript_sem_a_citacao_e_com_espacos_mexidos() {
     )];
     assert!(still_pending(&[item], &confirmed).is_empty(), "espaços");
 }
+
+/// O caso do bug: o chat mandou o texto e a captura colada entre aspas (com
+/// espaço e acento no nome); o Claude gravou `[Image #4]` na frente do texto.
+/// O eco casa com o transcript, e a bolha confirmada não mostra o token: o
+/// texto limpo e a contagem para o chip.
+#[test]
+fn eco_com_imagem_casa_com_o_image_n_do_transcript() {
+    let front = agent("front", Activity::Working);
+    let sent = at(1_000.0);
+    let text = "beleza agora estruture as urls pensando nesse dominio por favor";
+    let echo = format!(
+        "{text}\n\n'/var/folders/x1/T/TemporaryItems/NSIRD_screencaptureui_Ab12/\
+         Captura de Tela 2026-12-04 às 15.04.53.png'"
+    );
+    let item = pending(&echo, "front", sent, &["u1"]);
+    let confirmed = vec![ChatMessage::prompt(
+        &front,
+        "u2",
+        &format!("[Image #4]{text}"),
+        at(1_002.0),
+    )];
+    assert!(still_pending(std::slice::from_ref(&item), &confirmed).is_empty());
+
+    let bubble = |message: ChatMessage| {
+        plain(&[message])
+            .into_iter()
+            .find_map(|b| match b.kind {
+                BlockKind::Prompt { text, images, .. } => Some((text, images)),
+                _ => None,
+            })
+            .expect("bolha")
+    };
+    assert_eq!(bubble(confirmed[0].clone()), (text.to_owned(), 1));
+    // O contrato com a UI (`ChatBlock.fromMap`): `kind` "prompt", `images`
+    // número, e sem a chave quando não há imagem.
+    let wire = serde_json::to_value(&plain(std::slice::from_ref(&confirmed[0]))[0]).unwrap();
+    assert_eq!(wire["kind"], "prompt");
+    assert_eq!(wire["images"], 1);
+    assert_eq!(wire["text"], text);
+    let none = ChatMessage::prompt(&front, "u3", "oi", at(1_003.0));
+    let wire = serde_json::to_value(&plain(&[none])[0]).unwrap();
+    assert!(wire.get("images").is_none(), "{wire}");
+    let echoed = ChatMessage::Pending {
+        to: front.clone(),
+        text: echo,
+        at: sent,
+        quote: None,
+    };
+    assert_eq!(bubble(echoed), (text.to_owned(), 1), "a pendente também");
+}
+
+/// Duas imagens: dois caminhos colados contra dois tokens.
+#[test]
+fn eco_com_duas_imagens_casa() {
+    let front = agent("front", Activity::Working);
+    let item = pending(
+        "compara as duas\n\n'/Users/j/Desktop/Antes de tudo.png' /Users/j/Desktop/Depois.jpg",
+        "front",
+        at(1_000.0),
+        &[],
+    );
+    let confirmed = vec![ChatMessage::prompt(
+        &front,
+        "u2",
+        "[Image #1][Image #2]compara as duas",
+        at(1_001.0),
+    )];
+    assert!(still_pending(&[item], &confirmed).is_empty());
+}
+
+/// Só imagem, duas seguidas: texto vazio dos dois lados, e cada turno novo
+/// dá baixa num eco, na ordem — nenhuma pendente fica órfã.
+#[test]
+fn so_imagem_casa_por_ordem() {
+    let front = agent("front", Activity::Working);
+    let echoes = [
+        pending("'/tmp/um.png'", "front", at(1_000.0), &["u1"]),
+        pending("'/tmp/dois.png'", "front", at(1_001.0), &["u1"]),
+    ];
+    let first = vec![ChatMessage::prompt(&front, "u2", "[Image #1]", at(1_002.0))];
+    let left = still_pending(&echoes, &first);
+    assert_eq!(left.len(), 1);
+    assert_eq!(left[0].text, "'/tmp/dois.png'", "o mais antigo saiu");
+    let mut both = first;
+    both.push(ChatMessage::prompt(&front, "u3", "[Image #2]", at(1_003.0)));
+    assert!(still_pending(&left, &both).is_empty());
+}
+
+/// O prompt só com o bloco de imagem (sem texto) ainda é turno, com o token
+/// que o chat conta; o texto que já traz o token não ganha outro.
+#[test]
+fn prompt_so_com_imagem_e_turno() {
+    let jsonl = r#"{"type":"user","uuid":"u1","timestamp":"2026-12-04T15:05:00.000Z","message":{"content":[{"type":"image","source":{"type":"base64","media_type":"image/png","data":"AAAA"}}]}}
+{"type":"user","uuid":"u2","timestamp":"2026-12-04T15:06:00.000Z","message":{"content":[{"type":"text","text":"[Image #2]olha isso"},{"type":"image","source":{"type":"base64","media_type":"image/png","data":"AAAA"}}]}}"#;
+    let turns = transcript::parse(jsonl, &ctx());
+    assert_eq!(turns.len(), 2);
+    assert_eq!(turns[0].prompt, "[Image #1]");
+    assert_eq!(turns[1].prompt, "[Image #2]olha isso");
+}
+
+/// Citar o seu prompt com imagem leva o texto sem o caminho (citado com ele,
+/// o Claude anexaria a imagem de novo), e o cartão ainda acha a mensagem.
+/// Só imagem é citada como "imagem".
+#[test]
+fn citar_prompt_com_imagem_nao_leva_o_caminho() {
+    use super::thread::quoted_text;
+    let front = agent("front", Activity::Waiting);
+    let before = vec![
+        ChatMessage::prompt(&front, "u1", "[Image #4]olha a tela", at(1_000.0)),
+        ChatMessage::prompt(&front, "u2", "[Image #5]", at(1_001.0)),
+    ];
+    let text = quoted_text(&before, Some("p|u1"), "e agora?");
+    assert_eq!(text, "> você: olha a tela\n\ne agora?");
+    assert_eq!(
+        quoted_text(&before, Some("p|u2"), "e esta?"),
+        "> você: imagem\n\ne esta?"
+    );
+
+    let mut sorted = before;
+    sorted.push(ChatMessage::prompt(&front, "u3", &text, at(1_002.0)));
+    let out = ChatMessage::quoting(&sorted);
+    let ChatMessage::Prompt { quote, .. } = &out[2] else {
+        panic!("prompt");
+    };
+    let quote = quote.as_ref().expect("cartão");
+    assert_eq!(quote.target_key, "p|u1");
+    assert_eq!(quote.text, "olha a tela");
+}

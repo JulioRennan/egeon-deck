@@ -368,6 +368,16 @@ impl ChatMessage {
         }
     }
 
+    /// O que vai numa citação dela. Do prompt, sem as imagens — citado com o
+    /// caminho, o Claude anexaria a imagem de novo — e, só com imagem,
+    /// "imagem"; a resposta, como foi dita.
+    pub fn quotable(&self) -> String {
+        match self {
+            ChatMessage::Reply { .. } => self.said().to_owned(),
+            _ => super::images::quoted(self.said()),
+        }
+    }
+
     /// O que foi dito nela: o prompt ou a resposta.
     pub fn said(&self) -> &str {
         match self {
@@ -471,7 +481,7 @@ impl ChatMessage {
                             .map(str::to_owned);
                         out.push(message.with_quote(Some(ChatQuote {
                             author_id: sender,
-                            text: turn.prompt.clone(),
+                            text: super::images::quoted(&turn.prompt),
                             at: turn.prompt_at,
                             target_key: format!("p|{}", turn.id),
                         })));
@@ -481,15 +491,14 @@ impl ChatMessage {
                     // "Responder" escolhido por você: a citação vai no próprio
                     // texto, em `> ` (decisão 72), e vira o cartão aqui.
                     if let Some((author, quoted, rest)) = explicit_quote(message.said()) {
-                        let target = sorted[..index]
-                            .iter()
-                            .rev()
-                            .find(|m| one_line(m.said()).starts_with(quoted.trim_end_matches('…')));
+                        let target = sorted[..index].iter().rev().find(|m| {
+                            one_line(&m.quotable()).starts_with(quoted.trim_end_matches('…'))
+                        });
                         out.push(
                             message
                                 .with_quote(Some(ChatQuote {
                                     author_id: target.map_or(author, ChatMessage::author),
-                                    text: target.map_or(quoted.clone(), |m| m.said().to_owned()),
+                                    text: target.map_or(quoted.clone(), ChatMessage::quotable),
                                     at: target.map_or_else(|| message.at(), ChatMessage::at),
                                     target_key: target.map(ChatMessage::key).unwrap_or_default(),
                                 }))
@@ -544,7 +553,7 @@ pub fn quoted_text(messages: &[ChatMessage], key: Option<&str>, text: &str) -> S
     else {
         return text.to_owned();
     };
-    let said = one_line(target.said());
+    let said = one_line(&target.quotable());
     if said.is_empty() {
         return text.to_owned();
     }
@@ -556,11 +565,13 @@ pub fn quoted_text(messages: &[ChatMessage], key: Option<&str>, text: &str) -> S
     format!("> {author}: {excerpt}\n\n{text}")
 }
 
-/// O que foi dito, para casar o eco com o transcript: sem a citação em `> ` e
-/// com os espaços normalizados.
+/// O que foi dito, para casar o eco com o transcript: sem a citação em `> `,
+/// sem as imagens (o caminho colado no eco, o `[Image #N]` no transcript) e
+/// com os espaços normalizados. Só imagem dos dois lados é texto vazio, e o
+/// turno novo mais antigo dá baixa no eco mais antigo, como dois "oi".
 fn spoken(text: &str) -> String {
     let rest = explicit_quote(text).map_or_else(|| text.to_owned(), |(_, _, rest)| rest);
-    one_line(&rest)
+    one_line(&super::images::split(&rest).0)
 }
 
 /// O inverso de [`quoted_text`]: `(autor, trecho, resto)`. `None` é "você".

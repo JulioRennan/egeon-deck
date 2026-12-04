@@ -492,13 +492,17 @@ impl Actor {
     /// a injeção. Qual tecla chega ao pty (o ⌘ dos atalhos não chega) a UI
     /// decide (`reachesPty`); aqui a tecla que chegou fecha o pedido de
     /// permissão, cancela a nova tentativa e zera a cadeia (`userTyped`).
-    pub(super) fn dispatch_user_typed(&mut self, node: &NodeId) {
+    pub(super) fn dispatch_user_typed(
+        &mut self,
+        node: &NodeId,
+        key: crate::features::dispatch::Keystroke,
+    ) {
         let Some((address, _)) = self.dispatch.registered.get(node).cloned() else {
             return;
         };
         let now = SystemTime::now();
         let out = self
-            .with_coordination(|c, w| ((), c.user_typed(&address, now, w)))
+            .with_coordination(|c, w| ((), c.user_typed(&address, key, now, w)))
             .1;
         self.dispatch_apply(out);
     }
@@ -792,6 +796,18 @@ impl Actor {
         node: &str,
         text: &str,
     ) -> Result<(), String> {
+        self.dispatch_send(workbench_id, node, text, true)
+    }
+
+    /// `live` é o que você manda agora e passa por pergunta aberta; o resto
+    /// (a limpeza da bancada) espera a resposta.
+    pub(super) fn dispatch_send(
+        &mut self,
+        workbench_id: &str,
+        node: &str,
+        text: &str,
+        live: bool,
+    ) -> Result<(), String> {
         let Some(name) = self
             .org
             .state
@@ -805,7 +821,11 @@ impl Actor {
         let mut request = DispatchRequest::new(format!("{name}/{node}"));
         request.text = Some(text.to_owned());
         self.with_coordination(|c, w| {
-            let sent = c.dispatcher.dispatch(&request, None, &Links(w));
+            let sent = if live {
+                c.dispatcher.dispatch(&request, None, &Links(w))
+            } else {
+                c.dispatcher.dispatch_queued(&request, &Links(w))
+            };
             (sent.map(|_| ()).map_err(|e| e.to_string()), Vec::new())
         })
         .0
@@ -1586,8 +1606,10 @@ mod tests {
             .desk
             .open_ask("deck/a", &serde_json::json!({"tool_name": "Bash"}), now)
             .unwrap();
-        rig.actor
-            .dispatch_user_typed(&screen_id(&bench, "a").unwrap());
+        rig.actor.dispatch_user_typed(
+            &screen_id(&bench, "a").unwrap(),
+            crate::features::dispatch::Keystroke::Typing,
+        );
         assert!(rig.actor.dispatch.coordination.desk.open(now).is_empty());
     }
 
@@ -1791,8 +1813,10 @@ mod tests {
 
         rig.actor.app_active = true;
         rig.actor.focused = Some("deck/a".into());
-        rig.actor
-            .dispatch_user_typed(&screen_id(&rig.actor.org.state.workbenches[0].id, "a").unwrap());
+        rig.actor.dispatch_user_typed(
+            &screen_id(&rig.actor.org.state.workbenches[0].id, "a").unwrap(),
+            crate::features::dispatch::Keystroke::Typing,
+        );
         rig.actor.org.state.active_id = Some(rig.actor.org.state.workbenches[0].id.clone());
         assert!(!notified(&ask(&mut rig)), "na frente, só a borda");
         let focus = |rig: &mut Rig| {

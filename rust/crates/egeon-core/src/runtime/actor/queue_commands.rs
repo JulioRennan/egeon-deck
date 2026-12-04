@@ -162,6 +162,15 @@ impl QueueHost for ActorHost<'_> {
             ..DispatchRequest::default()
         };
         self.dispatcher
+            .dispatch_queued(&request, &NoTopology)
+            .map(|_| ())
+            .map_err(|error| error.to_string())
+    }
+
+    fn answer(&mut self, node: &str, text: &str) -> Result<(), String> {
+        let mut request = DispatchRequest::new(format!("{}/{node}", self.bench_name));
+        request.text = Some(text.to_owned());
+        self.dispatcher
             .dispatch(&request, None, &NoTopology)
             .map(|_| ())
             .map_err(|error| error.to_string())
@@ -721,6 +730,66 @@ mod tests {
     use crate::features::node::model::{NodeConfig, NodeKind};
     use crate::features::workbench::model::WorkbenchConfig;
     use crate::protocol::routes::FeatureRoute;
+
+    /// Com pergunta aberta no agente, o item da fila espera e a sua resposta
+    /// pela thread (`reply`) passa: pode ser a resposta da pergunta sobre a
+    /// própria tarefa.
+    #[test]
+    fn a_resposta_pela_fila_passa_pela_pergunta_e_o_item_espera() {
+        use std::path::Path;
+        use std::time::Duration;
+
+        use super::{ActorHost, QueueHost};
+        use crate::features::dispatch::marker::{LastMarker, MarkerConfig};
+        use crate::features::dispatch::profile::TargetProfile;
+        use crate::features::dispatch::{Dispatcher, Effect, Surface};
+
+        struct Quiet;
+        impl Surface for Quiet {
+            fn running(&self, _: &str) -> bool {
+                true
+            }
+            fn focused(&self, _: &str) -> bool {
+                false
+            }
+            fn peek(&self, _: &str, _: usize) -> Vec<String> {
+                Vec::new()
+            }
+            fn last_marker(&self, _: &Path, _: &MarkerConfig) -> Option<LastMarker> {
+                None
+            }
+        }
+
+        let t0 = SystemTime::UNIX_EPOCH + Duration::from_secs(1_800_000_000);
+        let at = |ms: u64| t0 + Duration::from_millis(ms);
+        let mut dispatcher = Dispatcher::new();
+        dispatcher.register(
+            "deck/dev",
+            Some(TargetProfile::new("Claude Code")),
+            true,
+            t0,
+        );
+        dispatcher.output("deck/dev", at(100), &Quiet);
+        dispatcher.dialog_opened("deck/dev", true);
+        let mut host = ActorHost {
+            bench_name: "deck".into(),
+            linked: Vec::new(),
+            dispatcher: &mut dispatcher,
+        };
+        host.dispatch("dev", "próxima tarefa", &[]).unwrap();
+        host.answer("dev", "a resposta").unwrap();
+
+        let sent: String = (5_000..9_000)
+            .step_by(250)
+            .flat_map(|ms| dispatcher.tick(at(ms), &Quiet))
+            .filter_map(|e| match e {
+                Effect::Write { bytes, .. } => Some(String::from_utf8_lossy(&bytes).into_owned()),
+                _ => None,
+            })
+            .collect();
+        assert!(sent.contains("a resposta"), "{sent}");
+        assert!(!sent.contains("próxima tarefa"), "{sent}");
+    }
 
     /// A bancada "deck": a fila "fila" ligada ao agente "dev", que está de pé
     /// no Dispatcher.

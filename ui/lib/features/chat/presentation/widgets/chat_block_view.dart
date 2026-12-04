@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../../../commons/widgets/eg/diff_view.dart';
 import '../../../../commons/widgets/eg/eg_icon.dart';
+import '../../../../commons/widgets/eg/info_pill.dart';
 import '../../../../commons/widgets/eg/pressable.dart';
 import '../../../../commons/widgets/eg/spinner.dart';
 import '../../../../commons/widgets/eg/status.dart';
@@ -266,21 +267,27 @@ class ChatBlockView extends StatelessWidget {
                             quote: b.quote!,
                             onTap: () => actions.onQuote(b.quote!.targetKey),
                           ),
-                        Text.rich(
-                          TextSpan(
-                            children: [
-                              if (mention.isNotEmpty)
-                                TextSpan(
-                                  text: mention,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              TextSpan(text: b.text),
-                            ],
+                        if (b.imagesLabel case final label?)
+                          _ImagesChip(
+                            label,
+                            below: mention.isNotEmpty || b.text.isNotEmpty,
                           ),
-                          style: mdBase(c).copyWith(color: c.onPrimary),
-                        ),
+                        if (mention.isNotEmpty || b.text.isNotEmpty)
+                          Text.rich(
+                            TextSpan(
+                              children: [
+                                if (mention.isNotEmpty)
+                                  TextSpan(
+                                    text: mention,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                TextSpan(text: b.text),
+                              ],
+                            ),
+                            style: mdBase(c).copyWith(color: c.onPrimary),
+                          ),
                         if (block.last)
                           Padding(
                             padding: const EdgeInsets.only(top: 4),
@@ -327,7 +334,7 @@ class ChatBlockView extends StatelessWidget {
               _gap,
               Flexible(
                 child: Text(
-                  b.text.split('\n').first,
+                  b.summary.split('\n').first,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: EgeonType.small.copyWith(
@@ -346,12 +353,21 @@ class ChatBlockView extends StatelessWidget {
             Padding(
               key: const ValueKey('relay-body'),
               padding: const EdgeInsets.only(top: 6),
-              child: Text(
-                b.text,
-                style: EgeonType.small.copyWith(
-                  color: c.textSecondary,
-                  decoration: TextDecoration.none,
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (b.imagesLabel case final label?)
+                    _ImagesChip(label, below: b.text.isNotEmpty),
+                  if (b.text.isNotEmpty)
+                    Text(
+                      b.text,
+                      style: EgeonType.small.copyWith(
+                        color: c.textSecondary,
+                        decoration: TextDecoration.none,
+                      ),
+                    ),
+                ],
               ),
             ),
         ],
@@ -410,6 +426,25 @@ class ChatBlockView extends StatelessWidget {
       ),
     );
   }
+}
+
+/// As imagens anexadas a uma mensagem, numa pastilha: o chat não as mostra.
+class _ImagesChip extends StatelessWidget {
+  const _ImagesChip(this.label, {required this.below});
+
+  final String label;
+
+  /// Há texto embaixo dela.
+  final bool below;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.only(bottom: below ? EgeonSpace.s2 : 0),
+    child: Align(
+      alignment: Alignment.centerLeft,
+      child: InfoPill(label, icon: EgIcons.paperclip),
+    ),
+  );
 }
 
 /// A mensagem que uma resposta cita, como no mensageiro: um tom abaixo do

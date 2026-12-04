@@ -55,6 +55,16 @@ fn prompt_leva_o_texto_no_corpo() {
     assert_eq!(seen.len(), 1);
     assert_eq!(seen[0].target, "/conversation?id=abc&transcript=/t");
     assert_eq!(seen[0].body, b"conserta o login");
+
+    let long = format!("{}fim", "ç".repeat(3000));
+    let payload = serde_json::json!({"session_id": "abc", "transcript_path": "/t", "prompt": long});
+    hook(&server.sock, "prompt", &payload.to_string(), true, WAIT);
+    let body = server.seen()[0].body_text();
+    assert_eq!(
+        body.chars().count(),
+        2000,
+        "cortado em fronteira de caractere"
+    );
 }
 
 #[test]

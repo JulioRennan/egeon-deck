@@ -612,3 +612,62 @@ fn question_by_choice_and_answer_withdraws_with_the_turn_in_flight() {
         json!({"Qual?": "B"})
     );
 }
+
+/// O AskUserQuestion aberto pelo gancho `PermissionRequest` segura o `egeon
+/// send` do vizinho na fila; respondido pelo chat, a fila drena.
+#[test]
+fn open_question_holds_the_message_until_answered() {
+    let (mut s, w) = (state(), world());
+    s.output("deck/b", t(100), &w);
+    routes::activity(
+        &mut s,
+        &req("POST", "/activity?event=prompt", b"", Some("deck/b")),
+        t(5_000),
+        &w,
+    );
+    let payload = br#"{"tool_name":"AskUserQuestion","tool_input":{"questions":[{"question":"Qual?","options":[{"label":"A"},{"label":"B"}]}]}}"#;
+    let id = permission::open(
+        &mut s,
+        &req("POST", "/permission", payload, Some("deck/b")),
+        t(5_100),
+        &w,
+    )
+    .0
+    .json["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let sent = routes::message(
+        &mut s,
+        &req("POST", "/message?target=b", b"revisei", Some("deck/a")),
+        t(5_200),
+        &w,
+    )
+    .0;
+    assert_eq!(
+        sent.json["detail"],
+        "enfileirado para deck/b; 1 na fila; envio 1/2; esperando a pergunta aberta"
+    );
+    for ms in (6_000..10_000).step_by(250) {
+        s.tick(t(ms), &w);
+    }
+    let b = s.dispatcher.target("deck/b").unwrap();
+    assert!(b.question_open());
+    assert_eq!(b.pending(), 1, "ninguém digitou na pergunta");
+
+    permission::answer(
+        &mut s,
+        &req(
+            "POST",
+            &format!("/permission/answer?id={id}&choice=B"),
+            b"",
+            None,
+        ),
+        t(10_100),
+        &w,
+    );
+    s.tick(t(10_250), &w);
+    let b = s.dispatcher.target("deck/b").unwrap();
+    assert!(!b.question_open());
+    assert_eq!(b.pending(), 0, "entregue depois da resposta");
+}

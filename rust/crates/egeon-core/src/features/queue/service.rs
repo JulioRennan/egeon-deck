@@ -48,6 +48,12 @@ pub trait QueueHost {
     /// Manda texto e imagens (caminho absoluto) ao nó. O erro é o texto que o
     /// usuário lê.
     fn dispatch(&mut self, node: &str, text: &str, images: &[String]) -> Result<(), String>;
+    /// A sua resposta, agora, a uma tarefa já enviada: pode ser a resposta da
+    /// pergunta que o agente fez sobre ela, e não espera a pergunta como o
+    /// item da fila.
+    fn answer(&mut self, node: &str, text: &str) -> Result<(), String> {
+        self.dispatch(node, text, &[])
+    }
 }
 
 pub struct QueueController {
@@ -522,8 +528,7 @@ impl QueueController {
                 item.headline(),
                 self.name
             );
-            host.dispatch(agent, &prompt, &[])
-                .map_err(QueueError::Dispatch)?;
+            host.answer(agent, &prompt).map_err(QueueError::Dispatch)?;
             self.queue.items[index].status = Status::Sent;
             self.queue.items[index].done_at = None;
             self.saw_work = false;

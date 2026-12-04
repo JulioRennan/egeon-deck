@@ -252,7 +252,9 @@ fn str_of<'a>(value: &'a Value, key: &str) -> Option<&'a str> {
 }
 
 /// Prompt do usuário: string, ou blocos de texto. `tool_result` não é prompt, e
-/// `<command-…>` é comando de barra que a TUI registra como mensagem.
+/// `<command-…>` é comando de barra que a TUI registra como mensagem. O bloco
+/// de imagem sem o seu `[Image #N]` no texto ganha um, na frente, como o
+/// Claude faz: só imagem também é prompt, e o chat conta as imagens por ele.
 fn prompt_text(content: Option<&Value>) -> Option<String> {
     let content = content?;
     let text = if let Some(string) = content.as_str() {
@@ -264,10 +266,19 @@ fn prompt_text(content: Option<&Value>) -> Option<String> {
             .filter(|b| str_of(b, "type") == Some("text"))
             .filter_map(|b| str_of(b, "text"))
             .collect();
-        if parts.is_empty() {
+        let pictures = blocks
+            .iter()
+            .filter(|b| str_of(b, "type") == Some("image"))
+            .count();
+        let joined = parts.join("\n");
+        let named = joined.matches("[Image #").count();
+        let missing: String = (named + 1..=pictures)
+            .map(|n| format!("[Image #{n}]"))
+            .collect();
+        if parts.is_empty() && missing.is_empty() {
             return None;
         }
-        parts.join("\n")
+        format!("{missing}{joined}")
     };
     let text = unwrap_pasted(text.trim());
     // `<bash-…>` é o modo `!` (comando de shell seu, que o modelo não responde)

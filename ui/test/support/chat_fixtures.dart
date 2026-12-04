@@ -8,6 +8,9 @@ const front = {
   'role': null,
 };
 
+ChatBlock imagePrompt(int i, {int images = 1, String text = ''}) =>
+    ChatBlock.fromMap({...prompt(i).raw, 'text': text, 'images': images});
+
 ChatBlock prompt(int i, {bool pending = false}) => ChatBlock.fromMap({
   'id': 'p|u$i',
   'messageKey': 'p|u$i',

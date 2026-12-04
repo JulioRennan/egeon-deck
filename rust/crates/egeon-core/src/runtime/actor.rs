@@ -61,6 +61,7 @@ use super::org::Org;
 use super::{Config, Drivers, Snapshot};
 use crate::commons::ids::WorkbenchId;
 use crate::features::chat::runtime::Complete;
+use crate::features::dispatch::Keystroke;
 use crate::features::processes::{mark, tree};
 use crate::features::terminal::model::{TERM, paste_bytes};
 use crate::features::terminal::peer::owner;
@@ -536,13 +537,13 @@ impl Actor {
             },
             CommandKind::Input { node, text } => {
                 // Digitado na UI, não injetado: o dispatch conta como você.
-                self.dispatch_user_typed(&node);
+                self.dispatch_user_typed(&node, Keystroke::of_text(&text));
                 self.naming_typed(&node, bench_naming::Typed::Text(&text));
                 let outcome = self.write(&node, text.as_bytes());
                 self.result(re, outcome)
             }
             CommandKind::Paste { node, text } => {
-                self.dispatch_user_typed(&node);
+                self.dispatch_user_typed(&node, Keystroke::Typing);
                 self.naming_typed(&node, bench_naming::Typed::Paste(&text));
                 let bytes = match self.nodes.get(&node) {
                     Some(n) => paste_bytes(&text, n.screen.bracketed_paste()),
@@ -552,7 +553,7 @@ impl Actor {
                 self.result(re, outcome)
             }
             CommandKind::Key { node, press } => {
-                self.dispatch_user_typed(&node);
+                self.dispatch_user_typed(&node, Keystroke::of_key(&press));
                 self.naming_typed(&node, bench_naming::Typed::Key(&press));
                 let bytes = match self.nodes.get_mut(&node) {
                     Some(n) => n.screen.encode_key(&press),

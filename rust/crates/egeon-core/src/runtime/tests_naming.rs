@@ -284,3 +284,31 @@ async fn criar_bancada_em_pasta_que_nao_existe_e_recusado() {
     assert!(!file.contains("sumiu"), "{file}");
     h.stop().await.unwrap();
 }
+
+/// Com pergunta aberta, o "Limpar bancada" pula o agente em vez de enfileirar
+/// o `clear`: enfileirado, ele sairia depois da sua resposta, no meio do turno
+/// que ela retomou, e apagaria esse trabalho.
+#[tokio::test]
+async fn limpar_pula_o_agente_com_pergunta_aberta() {
+    let dir = TempHome::new();
+    let benches = json!([{
+        "id": "1a2b3c4d", "name": "deck", "path": dir.0.to_string_lossy(),
+        "nodes": [{"type": "agent", "id": "a", "agent": "limpo"}],
+        "tabOrder": 0, "tabActive": true
+    }]);
+    let agents =
+        json!({"limpo": {"displayName": "Limpo", "command": ["limpo-cli"], "clear": "/clear"}});
+    let h = Harness::start_with_files(&[
+        ("workbenches.json", benches.to_string()),
+        ("agents.json", agents.to_string()),
+    ])
+    .await;
+    let question = r#"{"tool_name":"AskUserQuestion","tool_input":{"questions":[{"question":"Qual?","options":[{"label":"A"},{"label":"B"}]}]}}"#;
+    post_until_ok(&h, "/permission?target=deck/a", question).await;
+
+    let (status, body) = h.post("/workbench/clear?target=deck", "").await;
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(body["cleared"], json!([]), "{body}");
+    assert_eq!(body["skipped"], json!(["a"]), "{body}");
+    h.stop().await.unwrap();
+}

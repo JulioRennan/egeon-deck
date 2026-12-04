@@ -233,6 +233,7 @@ sealed class ChatBlock {
           pending: map['pending'] as bool? ?? false,
           mention: map['mention'] as bool? ?? false,
           open: map['open'] as bool? ?? false,
+          images: map['images'] as int? ?? 0,
         );
       case 'header':
         return HeaderBlock(
@@ -375,6 +376,7 @@ class PromptBlock extends ChatBlock {
     this.open = false,
     this.fromText,
     this.quote,
+    this.images = 0,
   });
 
   /// A mensagem de um agente para outro, aberta: o texto inteiro embaixo da
@@ -394,6 +396,20 @@ class PromptBlock extends ChatBlock {
 
   /// Mostra `@destinatário` no começo: só quando a mensagem não é contínua.
   final bool mention;
+
+  /// Quantas imagens foram anexadas. O [text] vem sem elas, e vazio quando a
+  /// mensagem é só imagem.
+  final int images;
+
+  /// "imagem" ou "3 imagens"; `null` sem anexo.
+  String? get imagesLabel => switch (images) {
+    0 => null,
+    1 => 'imagem',
+    _ => '$images imagens',
+  };
+
+  /// O que a mensagem diz onde só cabe texto: sem ele, as imagens.
+  String get summary => text.isEmpty ? imagesLabel ?? '' : text;
 }
 
 /// Cabeçalho da resposta: nome, endereço, hora (`null` é "agora"), a citação e

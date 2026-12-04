@@ -118,6 +118,11 @@ pub fn open(
     let Some(ask) = state.desk.open_ask(&address, &payload, now) else {
         return plain(RouteReply::err(400, "payload sem tool_name"));
     };
+    // O diálogo está na tela do terminal: mensagem injetada agora viraria a
+    // resposta dele.
+    state
+        .dispatcher
+        .dialog_opened(&address, ask.tool == "AskUserQuestion");
     if let Some(bench) = world.workbench(workbench_of(&ask.address))
         && let Some(approver) = maestro::approver(&ask, &bench)
     {
