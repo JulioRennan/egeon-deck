@@ -11,12 +11,12 @@
 //! de um dono só.
 
 use std::fs;
-use std::io::Write;
+use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::SystemTime;
 
-use super::model::{TraceEntry, header};
+use super::model::{TraceEntry, header, last_entry_text};
 use crate::features::chat::time::format_clock;
 
 pub const CURRENT_NAME: &str = "trace.md";
@@ -29,6 +29,22 @@ const SUFFIX: &str = ".md";
 /// verão, a data de criação do arquivo morto, de meses atrás, pode ter outro
 /// deslocamento que a de agora. Quem sabe é o sistema; o core recebe a função.
 pub type OffsetAt = Arc<dyn Fn(SystemTime) -> i64 + Send + Sync>;
+
+/// Quanto do fim da trilha se lê para achar a última entrada: sobra para o
+/// teto de [`super::model::TEXT_LIMIT`], e a trilha antiga não custa nada.
+const TAIL: u64 = 64 * 1024;
+
+/// O texto da última entrada da trilha, numa linha só. `workbenches` é a
+/// pasta que guarda as bancadas.
+pub fn last_text(workbenches: &Path, workbench_id: &str) -> Option<String> {
+    let mut file = fs::File::open(workbenches.join(workbench_id).join(CURRENT_NAME)).ok()?;
+    let length = file.metadata().ok()?.len();
+    file.seek(SeekFrom::Start(length.saturating_sub(TAIL)))
+        .ok()?;
+    let mut bytes = Vec::new();
+    file.take(TAIL).read_to_end(&mut bytes).ok()?;
+    last_entry_text(&String::from_utf8_lossy(&bytes))
+}
 
 pub struct TraceLog {
     workbenches: PathBuf,
