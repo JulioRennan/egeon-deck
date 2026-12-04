@@ -27,6 +27,7 @@ citados entre parênteses.
 - ⌘K e o clique na trilha abrem a paleta "Ir para…" em vez da gaveta, e "Buscar bancada…" virou "Ir para…" (decisão 79).
 - O maestro monta time, revisão e trabalho em paralelo com os terminais do Egeon, não com subagentes ou plugins do CLI.
 - O modo chat ou canvas vale para o app inteiro: trocar numa bancada troca em todas, e abrir outra bancada mantém o modo em que você está (decisão 74).
+- O terminal de agente novo já nasce maestro: o interruptor vem ligado no formulário, e o agente desenhado no canvas também (decisão 75).
 
 ## [2.0.0-alpha.5] - 2026-12-04
 
