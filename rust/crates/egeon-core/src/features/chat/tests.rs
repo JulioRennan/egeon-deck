@@ -2561,9 +2561,10 @@ fn sample_blocks() -> Vec<ChatBlock> {
         ChatMessage::prompt(&front, "u1", "faz", at(1_000.0)),
         ChatMessage::reply(&front, turn),
         asked,
+        // Com a captura colada: na fixture da UI, o prompt com `images`.
         ChatMessage::Pending {
             to: front.clone(),
-            text: "eco".into(),
+            text: "eco\n\n'/tmp/Captura de Tela às 15.04.53.png'".into(),
             at: at(1_030.0),
             quote: None,
         },
