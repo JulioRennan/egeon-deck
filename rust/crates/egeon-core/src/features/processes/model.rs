@@ -314,13 +314,25 @@ impl Default for ReapPolicy {
     }
 }
 
+/// O programa da linha de comando é o `agy`: o primeiro termo, pelo nome do
+/// arquivo. Um `contains` casaria com "legacy" ou "strategy".
+fn is_agy(command: &str) -> bool {
+    command
+        .split_whitespace()
+        .next()
+        .and_then(|program| program.rsplit('/').next())
+        .is_some_and(|name| name == "agy")
+}
+
 impl ReapPolicy {
-    /// O daemon do Claude Code é órfão de propósito: segura as sessões em
-    /// segundo plano dele, e encerrá-lo por relógio levaria uma delas no meio.
+    /// Os daemons do Claude Code e do `agy remote-control` são órfãos de
+    /// propósito: seguram sessões em segundo plano, e encerrá-los por relógio
+    /// levaria uma delas no meio.
     pub fn is_spared(command: &str) -> bool {
         command.contains("bg-pty-host")
             || command.contains("bg-spare")
             || (command.contains("claude") && command.contains(" daemon run"))
+            || (is_agy(command) && command.contains("remote-control"))
     }
 
     pub fn victims(&self, processes: &[EgeonProcess], now: SystemTime) -> Vec<EgeonProcess> {
@@ -620,6 +632,14 @@ mod tests {
             p(4, 3, "claude bg-pty-host --bg-pty-host /tmp/s", 7200, true),
             p(5, 4, "npm exec @playwright/mcp@latest", 7200, true), // debaixo do daemon
             p(6, 99, "claude --resume abc", 7200, false),
+            p(7, 1, "/home/a/.local/bin/agy --remote-control", 7200, true),
+            p(
+                8,
+                1,
+                "/home/a/.local/bin/agy remote-control start",
+                7200,
+                true,
+            ),
         ];
         let victims = |policy: &ReapPolicy| -> Vec<u32> {
             policy.victims(&list, now).iter().map(|p| p.pid).collect()
@@ -630,6 +650,10 @@ mod tests {
             ..ReapPolicy::default()
         };
         assert_eq!(victims(&policy), [1, 2]);
+        // O programa é que precisa ser o `agy`, não um pedaço da linha.
+        assert!(ReapPolicy::is_spared("agy --remote-control"));
+        assert!(!ReapPolicy::is_spared("python legacy.py --remote-control"));
+        assert!(!ReapPolicy::is_spared("/opt/strategy remote-control"));
     }
 
     #[test]

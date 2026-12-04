@@ -55,8 +55,9 @@ pub fn default_profiles() -> Profiles {
     opencode.inject = Some(InjectConfig::default());
     opencode.attention = Some(AttentionConfig::default());
 
-    // O binário é `agy`; `antigravity` é o launcher do IDE. Os ids de modelo do
-    // `agy models` já embutem o esforço, então não há flag de esforço aqui.
+    // O binário é `agy`; `antigravity` é o launcher do IDE. O `--effort` existe,
+    // mas fica de fora até se medir como ele se soma ao esforço que os ids de
+    // `agy models` já trazem no sufixo (`gemini-4-neon-high`).
     let mut antigravity = AgentProfile::new("Antigravity CLI", &["agy"]);
     antigravity.idle = Some(IdleConfig::default());
     antigravity.inject = Some(InjectConfig::default());
