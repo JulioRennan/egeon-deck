@@ -131,9 +131,62 @@ Future<int?> _corePid() async {
       (await Process.run('ps', ['-axo', 'pid=,command='])).stdout as String;
   for (final line in out.split('\n')) {
     final l = line.trim();
-    if (l.contains(bin)) return int.tryParse(l.split(' ').first);
+    // Começa pelo binário: o roteiro que nos lançou também o cita nos argumentos.
+    final at = l.indexOf(' ');
+    if (at > 0 && l.substring(at + 1).startsWith(bin)) {
+      return int.tryParse(l.substring(0, at));
+    }
   }
   return null;
+}
+
+/// CPU por thread (nome → % de um núcleo) e total, lido de /proc: o `top` do
+/// macOS não existe aqui, e o que interessa no Linux é qual thread gasta.
+Future<Map<String, Object>> _cpuLinux(Duration window, int pid) async {
+  Map<int, (String, int)> sample() {
+    final out = <int, (String, int)>{};
+    final tasks = Directory('/proc/$pid/task');
+    if (!tasks.existsSync()) return out;
+    for (final t in tasks.listSync()) {
+      try {
+        final stat = File('${t.path}/stat').readAsStringSync();
+        final close = stat.lastIndexOf(')');
+        final name = stat.substring(stat.indexOf('(') + 1, close);
+        final f = stat.substring(close + 2).split(' ');
+        // utime e stime: campos 14 e 15, que aqui começam em 11 e 12.
+        out[int.parse(t.path.split('/').last)] = (
+          name,
+          int.parse(f[11]) + int.parse(f[12]),
+        );
+      } on Object {
+        // a thread acabou entre o list e o read
+      }
+    }
+    return out;
+  }
+
+  final ticks = int.parse(
+    ((await Process.run('getconf', ['CLK_TCK'])).stdout as String).trim(),
+  );
+  final before = sample();
+  final t0 = DateTime.now();
+  await Future<void>.delayed(window);
+  final after = sample();
+  final secs = DateTime.now().difference(t0).inMicroseconds / 1e6;
+  final byName = <String, double>{};
+  var total = 0.0;
+  after.forEach((tid, v) {
+    final delta = v.$2 - (before[tid]?.$2 ?? 0);
+    final pct = delta / ticks / secs * 100;
+    total += pct;
+    byName[v.$1] = (byName[v.$1] ?? 0) + pct;
+  });
+  final top = byName.entries.where((e) => e.value >= 0.5).toList()
+    ..sort((a, b) => b.value.compareTo(a.value));
+  return {
+    'total': total,
+    'threads': {for (final e in top.take(8)) e.key: e.value},
+  };
 }
 
 /// CPU de um processo pelo `top`, a cada 2 s (o `ps` dá a média da vida dele).
@@ -164,6 +217,14 @@ double _mb(String value, String unit) => switch (unit) {
 
 /// Memória gráfica e total da UI, pelo `footprint`, em MB.
 Future<Map<String, double>> _memory() async {
+  if (Platform.isLinux) {
+    final status = File('/proc/$pid/status').readAsStringSync();
+    final rss = RegExp(r'VmRSS:\s*(\d+)').firstMatch(status);
+    return {
+      'graficaMB': -1,
+      'totalMB': rss == null ? 0 : int.parse(rss.group(1)!) / 1024,
+    };
+  }
   final out = (await Process.run('footprint', ['$pid'])).stdout as String;
   var graphics = 0.0;
   for (final line in out.split('\n')) {
@@ -182,6 +243,7 @@ Future<Map<String, double>> _memory() async {
 
 /// Uso da GPU do sistema inteiro: o macOS não separa por processo sem sudo.
 Future<double?> _gpu() async {
+  if (Platform.isLinux) return null;
   final out =
       (await Process.run('ioreg', [
             '-r',
@@ -199,9 +261,15 @@ Future<Map<String, Object>> _measure() async {
   final timings = <FrameTiming>[];
   void collect(List<FrameTiming> list) => timings.addAll(list);
   SchedulerBinding.instance.addTimingsCallback(collect);
-  final cpu = _cpu(_window, pid);
+  final linux = Platform.isLinux;
+  final cpuLinux = linux ? _cpuLinux(_window, pid) : null;
+  final cpu = linux ? Future.value(0.0) : _cpu(_window, pid);
   final core = await _corePid();
-  final coreCpu = core == null ? Future.value(-1.0) : _cpu(_window, core);
+  final coreCpu = core == null
+      ? Future.value(-1.0)
+      : linux
+      ? _cpuLinux(_window, core).then((m) => m['total']! as double)
+      : _cpu(_window, core);
   final gpu = <double>[];
   final end = DateTime.now().add(_window);
   while (DateTime.now().isBefore(end)) {
@@ -210,6 +278,7 @@ Future<Map<String, Object>> _measure() async {
     await Future<void>.delayed(const Duration(milliseconds: 500));
   }
   final cpuAvg = await cpu;
+  final perThread = await cpuLinux;
   // Os tempos chegam em lote: espera o último.
   await Future<void>.delayed(const Duration(milliseconds: 300));
   SchedulerBinding.instance.removeTimingsCallback(collect);
@@ -222,10 +291,16 @@ Future<Map<String, Object>> _measure() async {
     // Janela coberta ou fora da tela: o macOS para de pedir quadros e a cena
     // não mede nada. Fica marcado para não virar número.
     'janela': WidgetsBinding.instance.lifecycleState?.name ?? '?',
+    'view': () {
+      final v = PlatformDispatcher.instance.views.first;
+      return '${v.physicalSize.width.round()}x${v.physicalSize.height.round()}'
+          '@${v.devicePixelRatio}';
+    }(),
     'quadrosPorSegundo': timings.length / _window.inSeconds,
     'buildMsMedio': avg(timings.map((t) => t.buildDuration)),
     'rasterMsMedio': avg(timings.map((t) => t.rasterDuration)),
-    'cpuUiPct': cpuAvg,
+    'cpuUiPct': perThread?['total'] ?? cpuAvg,
+    if (perThread != null) 'cpuUiThreads': perThread['threads']!,
     'cpuCorePct': await coreCpu,
     'gpuSistemaPct': gpu.isEmpty
         ? -1

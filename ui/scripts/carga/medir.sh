@@ -42,8 +42,15 @@ json.dump([{"id": f"c4a9a00{b}", "name": "carga" if b == 0 else f"carga{b+1}",
 PY
 
 cd "$ui"
-fvm flutter build macos --profile -t integration_test/load_main.dart >"$home/build.log" 2>&1
-app=$(ls -d build/macos/Build/Products/Profile/*.app | head -1)
+if [ "$(uname)" = Linux ]; then
+  fvm flutter build linux --profile -t integration_test/load_main.dart >"$home/build.log" 2>&1
+  bin=$(ls build/linux/*/profile/bundle/egeon_deck 2>/dev/null | head -1 || true)
+  [ -n "$bin" ] || { echo "executável do bundle não achado (veja $home/build.log)" >&2; exit 1; }
+else
+  fvm flutter build macos --profile -t integration_test/load_main.dart >"$home/build.log" 2>&1
+  app=$(ls -d build/macos/Build/Products/Profile/*.app | head -1)
+  bin="$app/Contents/MacOS/$(basename "$app" .app)"
+fi
 EGEON_HOME="$home" EGEON_APP_BIN="$core" EGEON_CARGA_ROTULO="$label" EGEON_CARGA_TIPO="$kind" EGEON_CARGA_BANCADAS="$benches" EGEON_CARGA_N="$((count * benches))" \
-  "$app/Contents/MacOS/$(basename "$app" .app)" >"$home/app.log" 2>&1 || true
+  "$bin" >"$home/app.log" 2>&1 || true
 cat "$home/carga-$label.json"
