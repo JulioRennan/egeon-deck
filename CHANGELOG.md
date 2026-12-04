@@ -9,6 +9,8 @@ citados entre parênteses.
 
 ## [Unreleased]
 
+## [2.0.0-alpha.5] - 2026-12-04
+
 ### Adicionado
 
 - No chat, a setinha ⌄ no canto do balão abre o menu da mensagem com "Responder": ela vai citada no composer e chega ao agente junto com o que você escreveu, com o cartão da citação na thread (decisão 72).
