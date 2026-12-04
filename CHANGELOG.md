@@ -11,7 +11,7 @@ citados entre parênteses.
 
 ### Adicionado
 
-- No chat, "Responder" no hover de uma mensagem: ela vai citada no composer e chega ao agente junto com o que você escreveu, com o cartão da citação na thread (decisão 72).
+- No chat, a setinha ⌄ no canto do balão abre o menu da mensagem com "Responder": ela vai citada no composer e chega ao agente junto com o que você escreveu, com o cartão da citação na thread (decisão 72).
 - No chat, arraste imagens e arquivos para qualquer ponto da conversa: um aviso "Solte para anexar" cobre a conversa e, ao soltar, as prévias aparecem no composer (miniatura para imagem, nome para os demais, com ✕ para tirar); enviar manda o texto com os anexos, em Agora ou em Fila (decisão 67).
 
 ### Alterado
@@ -31,6 +31,7 @@ citados entre parênteses.
 
 ### Corrigido
 
+- No chat, a mensagem enviada não aparece mais duas vezes (o eco e a confirmada) quando o transcript devolve o texto com outra quebra de linha ou com a citação (decisão 72).
 - O balão do agente no chat não mostra mais linhas finas entre as partes da mensagem.
 - O "você confia nesta pasta?" do Claude Code numa pasta nova não aparece mais: o Egeon via um pai aceito (como `Documents`) e não gravava a pasta, mas o Claude só olha a própria pasta; e, quando o diálogo aparece, a resposta vai codificada como as suas teclas, em vez de a seta virar Esc e fechar o Claude (ADR-071).
 - O aviso "Alguma precisa de você" não aparece mais escrito por cima das abas da barra lateral: era o rótulo do ponto laranja, que só o leitor de tela deve ler.

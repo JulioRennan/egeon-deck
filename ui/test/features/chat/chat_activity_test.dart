@@ -145,39 +145,44 @@ void main() {
     expect(repository.seens, greaterThan(1), reason: 'digitar no composer');
   });
 
-  testWidgets('responder (decisão 72): no hover a setinha cita a mensagem no '
-      'composer, e ela vai junto no envio', (tester) async {
-    final repository = await mount(tester, size: const Size(1100, 700));
-    await deliver(
-      tester,
-      repository,
-      1,
-      conversation(2),
-      participants: const [frontInfo],
-    );
-    final row = find.byKey(const ValueKey('b|u1|0'));
-    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-    await mouse.addPointer(location: tester.getCenter(row));
-    await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('chat-reply')));
-    await tester.pump();
-    expect(find.byKey(const ValueKey('quote-clear')), findsOneWidget);
-    expect(
-      find.descendant(
-        of: find.byType(ChatComposer),
-        matching: find.textContaining('Resposta 1 com texto'),
-      ),
-      findsOneWidget,
-      reason: 'a citação no composer',
-    );
+  testWidgets(
+    'responder (decisão 72): no hover, a setinha do balão abre o menu; '
+    '"Responder" cita a mensagem no composer e ela vai junto no envio',
+    (tester) async {
+      final repository = await mount(tester, size: const Size(1100, 700));
+      await deliver(
+        tester,
+        repository,
+        1,
+        conversation(2),
+        participants: const [frontInfo],
+      );
+      final row = find.byKey(const ValueKey('b|u1|0'));
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: tester.getCenter(row));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('chat-reply')));
+      await tester.pump();
+      await tester.tap(find.text('Responder'));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('quote-clear')), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(ChatComposer),
+          matching: find.textContaining('Resposta 1 com texto'),
+        ),
+        findsOneWidget,
+        reason: 'a citação no composer',
+      );
 
-    await tester.enterText(find.byType(EditableText), 'e o lint?');
-    await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('composer-send')));
-    await tester.pump();
-    expect(repository.sent.single.quote, 'r|u1');
-    await mouse.removePointer();
-  });
+      await tester.enterText(find.byType(EditableText), 'e o lint?');
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('composer-send')));
+      await tester.pump();
+      expect(repository.sent.single.quote, 'r|u1');
+      await mouse.removePointer();
+    },
+  );
 
   testWidgets('clicar na linha não pula para a mensagem de origem', (
     tester,

@@ -3267,3 +3267,23 @@ fn responder_cita_a_mensagem_escolhida() {
     assert_eq!(quote.author_id.as_deref(), Some("front"));
     assert_eq!(quote.text, "Pronto, rodei os testes.");
 }
+
+/// O eco some quando o transcript confirma, mesmo com a citação já tirada do
+/// texto confirmado e com quebras de linha mexidas: antes ficavam os dois.
+#[test]
+fn eco_casa_com_o_transcript_sem_a_citacao_e_com_espacos_mexidos() {
+    use super::thread::still_pending;
+    let front = agent("front", Activity::Working);
+    let sent = at(1_000.0);
+    let item = pending("> front: Oi!\n\nalo", "front", sent, &[]);
+    let confirmed = vec![ChatMessage::prompt(&front, "u2", "alo", at(1_001.0))];
+    assert!(still_pending(&[item], &confirmed).is_empty(), "citação");
+    let item = pending("linha um\n\nlinha  dois", "front", sent, &[]);
+    let confirmed = vec![ChatMessage::prompt(
+        &front,
+        "u3",
+        "linha um\nlinha dois",
+        at(1_001.0),
+    )];
+    assert!(still_pending(&[item], &confirmed).is_empty(), "espaços");
+}

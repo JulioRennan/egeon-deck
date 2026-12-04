@@ -3,7 +3,8 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 
 import '../../../../commons/widgets/eg/eg_icon.dart';
-import '../../../../commons/widgets/eg/icon_button.dart' as eg;
+import '../../../../commons/widgets/eg/menu.dart';
+import '../../../../commons/widgets/eg/popover.dart';
 import '../../../../commons/widgets/eg/pressable.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
@@ -224,8 +225,31 @@ class ChatThreadViewState extends State<ChatThreadView> {
 
   /// O clique numa linha: o prompt leva ao que ele cita; a resposta, ao
   /// prompt que ela responde, como no WhatsApp.
+  /// O balão sob o mouse: a setinha ⌄ fica na primeira linha dele, por mais
+  /// que o mouse esteja numa linha de baixo.
+  final _hoveredBubble = ValueNotifier<String?>(null);
+
+  static String _bubbleOf(ChatBlock b) => '${b.messageKey}#${b.bubble}';
+
+  bool _startsBubble(int index) =>
+      index == 0 ||
+      _bubbleOf(widget.blocks[index - 1]) != _bubbleOf(widget.blocks[index]);
+
+  /// O que o "Responder" do balão que começa em [index] cita: a primeira linha
+  /// dele com texto.
+  ChatBlock? _quotableIn(int index) {
+    final id = _bubbleOf(widget.blocks[index]);
+    for (var i = index; i < widget.blocks.length; i++) {
+      final b = widget.blocks[i];
+      if (_bubbleOf(b) != id) break;
+      if (quotableText(b) != null) return b;
+    }
+    return null;
+  }
+
   @override
   void dispose() {
+    _hoveredBubble.dispose();
     _flashTimer?.cancel();
     _flash.dispose();
     _away.dispose();
@@ -310,11 +334,16 @@ class ChatThreadViewState extends State<ChatThreadView> {
                     child: child,
                   ),
                   child: _ReplyHover(
+                    bubble: _bubbleOf(block),
+                    hovered: _hoveredBubble,
                     onReply: switch ((
+                      _startsBubble(index),
                       widget.actions.onReply,
-                      quotableText(block),
+                      _quotableIn(index),
                     )) {
-                      (final reply?, _?) => () => reply(block),
+                      (true, final reply?, final target?) => () => reply(
+                        target,
+                      ),
                       _ => null,
                     },
                     child: ChatBlockView(
@@ -508,11 +537,19 @@ class _ToBottom extends StatelessWidget {
   }
 }
 
-/// "Responder", como no mensageiro: no hover da mensagem, a setinha na beira
-/// da coluna; o clique a põe citada no composer.
+/// "Responder", como no mensageiro: no hover do balão, a setinha ⌄ no canto
+/// de cima dele; o clique abre o menu da mensagem. Toda linha avisa o balão
+/// sob o mouse; só a primeira dele ([onReply] não nulo) desenha a setinha.
 class _ReplyHover extends StatefulWidget {
-  const _ReplyHover({required this.onReply, required this.child});
+  const _ReplyHover({
+    required this.bubble,
+    required this.hovered,
+    required this.onReply,
+    required this.child,
+  });
 
+  final String bubble;
+  final ValueNotifier<String?> hovered;
   final VoidCallback? onReply;
   final Widget child;
 
@@ -521,44 +558,93 @@ class _ReplyHover extends StatefulWidget {
 }
 
 class _ReplyHoverState extends State<_ReplyHover> {
-  var _hovered = false;
+  var _open = false;
+  final _arrow = GlobalKey();
+
+  void _menu(VoidCallback reply) {
+    final box = _arrow.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null) return;
+    final anchor = box.localToGlobal(Offset.zero) & box.size;
+    setState(() => _open = true);
+    showMenu(
+      context,
+      anchor: anchor,
+      placement: PopoverPlacement.bottomEnd,
+      width: 200,
+      items: [MenuItem('Responder', icon: EgIcons.reply, onSelected: reply)],
+      onClosed: () {
+        if (mounted) setState(() => _open = false);
+      },
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final reply = widget.onReply;
-    if (reply == null) return widget.child;
+    final c = context.eg;
+    final hovered = widget.hovered;
     return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: Stack(
-        children: [
-          widget.child,
-          if (_hovered)
-            Positioned.fill(
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    maxWidth: MessageFrame.maxWidth,
-                  ),
-                  child: Align(
-                    alignment: Alignment.topRight,
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: 4, right: 4),
-                      child: eg.IconButton(
-                        key: const ValueKey('chat-reply'),
-                        icon: EgIcons.reply,
-                        tooltip: 'Responder',
-                        compact: true,
-                        onPressed: reply,
+      onEnter: (_) => hovered.value = widget.bubble,
+      onExit: (_) {
+        if (hovered.value == widget.bubble) hovered.value = null;
+      },
+      child: reply == null
+          ? widget.child
+          : ValueListenableBuilder<String?>(
+              valueListenable: hovered,
+              child: widget.child,
+              builder: (context, over, child) => Stack(
+                children: [
+                  child!,
+                  if (over == widget.bubble || _open)
+                    Positioned.fill(
+                      child: Align(
+                        alignment: Alignment.topCenter,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            maxWidth: MessageFrame.maxWidth,
+                          ),
+                          child: Align(
+                            alignment: Alignment.topRight,
+                            child: Padding(
+                              // Dentro do balão, no canto de cima: a coluna tem o
+                              // respiro lateral, e o balão começa nela.
+                              padding: const EdgeInsets.only(
+                                top: 6,
+                                right: MessageFrame.side + 6,
+                              ),
+                              child: Pressable(
+                                key: const ValueKey('chat-reply'),
+                                onPressed: () => _menu(reply),
+                                semanticLabel: 'Mais opções da mensagem',
+                                builder: (context, s) => Container(
+                                  key: _arrow,
+                                  width: 22,
+                                  height: 22,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: s.hovered || _open
+                                        ? EgeonColors.overlay8
+                                        : EgeonColors.overlay4,
+                                    borderRadius: BorderRadius.circular(
+                                      EgeonRadius.sm,
+                                    ),
+                                  ),
+                                  child: EgIcon(
+                                    EgIcons.chevronDown,
+                                    size: 12,
+                                    color: c.textSecondary,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
                     ),
-                  ),
-                ),
+                ],
               ),
             ),
-        ],
-      ),
     );
   }
 }

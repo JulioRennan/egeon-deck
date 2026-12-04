@@ -556,6 +556,13 @@ pub fn quoted_text(messages: &[ChatMessage], key: Option<&str>, text: &str) -> S
     format!("> {author}: {excerpt}\n\n{text}")
 }
 
+/// O que foi dito, para casar o eco com o transcript: sem a citação em `> ` e
+/// com os espaços normalizados.
+fn spoken(text: &str) -> String {
+    let rest = explicit_quote(text).map_or_else(|| text.to_owned(), |(_, _, rest)| rest);
+    one_line(&rest)
+}
+
 /// O inverso de [`quoted_text`]: `(autor, trecho, resto)`. `None` é "você".
 fn explicit_quote(text: &str) -> Option<(Option<String>, String, String)> {
     let first = text.strip_prefix("> ")?;
@@ -631,9 +638,14 @@ pub fn still_pending(pending: &[Pending], messages: &[ChatMessage]) -> Vec<Pendi
         let ChatMessage::Prompt { to, turn_id, .. } = message else {
             continue;
         };
+        // Compara o que foi dito, não os bytes: o transcript devolve o texto com
+        // espaço e quebra de linha mexidos, e a thread já tirou dele a citação
+        // em `> ` (decisão 72). Comparar exato deixava o eco e a mensagem
+        // confirmada lado a lado — o "mandou duas vezes" que vinha do Swift.
+        let said = message.prompt_text().map(spoken);
         if let Some(at) = remaining.iter().position(|p| {
             p.target == to.id
-                && Some(p.text.as_str()) == message.prompt_text()
+                && said.as_deref() == Some(spoken(&p.text).as_str())
                 && !p.known_turn_ids.contains(turn_id)
         }) {
             remaining.remove(at);
