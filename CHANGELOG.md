@@ -32,6 +32,7 @@ citados entre parênteses.
 
 ### Corrigido
 
+- No Linux, a limpeza automática de órfãos não encerra mais a sessão do sistema: ela enviava o sinal ao `systemd --user`, que adota os processos soltos, e você era deslogado de hora em hora (ADR-083).
 - No macOS, o app não fecha mais sozinho ao acordar o Mac depois de um tempo parado: ele parava no primeiro quadro desenhado com a tela ainda acordando; agora não desenha com a tela dormindo e espera 2 s depois de ela ligar (decisão 73).
 - No chat, a mensagem enviada não aparece mais duas vezes (o eco e a confirmada) quando o transcript devolve o texto com outra quebra de linha ou com a citação (decisão 72).
 - O balão do agente no chat não mostra mais linhas finas entre as partes da mensagem.

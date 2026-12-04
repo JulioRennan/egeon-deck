@@ -4,7 +4,7 @@
 use std::collections::HashSet;
 
 use super::model::{EgeonProcess, classify};
-use crate::ports::procs::{ProcessDetail, ProcessDriver, ProcessSignal, RawProcess};
+use crate::ports::procs::{ProcessDetail, ProcessDriver, ProcessSignal, RawProcess, ancestors};
 
 /// Quem somos, para a leitura saber o que é nosso: o pid do app e o rótulo do
 /// flavor (`EGEON_DECK`).
@@ -27,8 +27,17 @@ impl<'a> ProcessScanner<'a> {
     /// Bloqueia: chamar fora do ator. Tabela ilegível é lista vazia, como no
     /// Swift.
     pub fn scan(&self) -> Vec<EgeonProcess> {
+        self.scan_all().0
+    }
+
+    /// A leitura e a tabela de onde ela saiu, para quem precisa das duas sem
+    /// ler o kernel de novo.
+    fn scan_all(&self) -> (Vec<EgeonProcess>, Vec<RawProcess>) {
         let all = self.driver.list(ProcessDetail::Full).unwrap_or_default();
-        classify(&all, self.context.app_pid, &self.context.deck)
+        (
+            classify(&all, self.context.app_pid, &self.context.deck),
+            all,
+        )
     }
 
     /// A árvore sem linha de comando nem ambiente: barata o bastante para rodar
@@ -39,11 +48,16 @@ impl<'a> ProcessScanner<'a> {
 
     /// Encerra só o que a leitura de agora diz ser do Egeon — um pid que veio
     /// de fora não basta, ele pode já ter sido reaproveitado por outro
-    /// processo. Sem `pids`, os órfãos todos.
+    /// processo. Sem `pids`, os órfãos todos. Nunca sinaliza o init, o próprio
+    /// app nem quem o sustenta (o `systemd --user` e a sessão no Linux), mesmo
+    /// que a classificação o aponte: derrubá-los encerra a sessão do usuário.
     pub fn terminate(&self, pids: Option<&HashSet<u32>>) -> Vec<EgeonProcess> {
-        let targets: Vec<EgeonProcess> = self
-            .scan()
+        let (found, all) = self.scan_all();
+        let mut untouchable = ancestors(self.context.app_pid, &all);
+        untouchable.insert(self.context.app_pid);
+        let targets: Vec<EgeonProcess> = found
             .into_iter()
+            .filter(|p| p.pid > 1 && !untouchable.contains(&p.pid))
             .filter(|p| pids.map_or(p.orphan, |set| set.contains(&p.pid)))
             .collect();
         for process in &targets {

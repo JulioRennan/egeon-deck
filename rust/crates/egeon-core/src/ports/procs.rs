@@ -155,6 +155,22 @@ pub fn descendants(root: u32, all: &[RawProcess]) -> Vec<RawProcess> {
     result
 }
 
+/// Pai, avô e assim por diante de `pid`, sem ele, até a raiz da tabela. Quem
+/// sobe daqui é o que sustenta o app (no Linux, o `systemd --user` e a sessão
+/// gráfica): encerrar um deles derruba o próprio app e o resto da sessão.
+pub fn ancestors(pid: u32, all: &[RawProcess]) -> HashSet<u32> {
+    let parents: HashMap<u32, u32> = all.iter().map(|p| (p.pid, p.ppid)).collect();
+    let mut result = HashSet::new();
+    let mut current = pid;
+    while let Some(&parent) = parents.get(&current) {
+        if parent == current || !result.insert(parent) {
+            break;
+        }
+        current = parent;
+    }
+    result
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -201,6 +217,23 @@ mod tests {
         };
         assert_eq!(links.connected(&set(&[10, 30]), &set(&[20])), set(&[10]));
         assert_eq!(links.connected(&set(&[30]), &set(&[20])), set(&[]));
+    }
+
+    #[test]
+    fn ancestrais_sobem_ate_a_raiz_sem_prender_em_ciclo() {
+        let all = [
+            process(1, 0),
+            process(10, 1),
+            process(11, 10),
+            process(12, 11),
+            process(20, 1),
+        ];
+        let mut pids: Vec<u32> = ancestors(12, &all).into_iter().collect();
+        pids.sort_unstable();
+        assert_eq!(pids, [0, 1, 10, 11]);
+        assert!(ancestors(99, &all).is_empty());
+        let cycle = [process(10, 11), process(11, 10)];
+        assert_eq!(ancestors(10, &cycle).len(), 2);
     }
 
     #[test]

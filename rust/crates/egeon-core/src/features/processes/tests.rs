@@ -403,6 +403,64 @@ fn o_reaper_leva_orfao_velho_poupa_o_daemon_e_o_dry_so_conta() {
     assert_eq!(reaper.last(), Some((now, 0)));
 }
 
+/// A árvore do Linux: pid1 → `systemd --user` (subreaper, sem marca, com a
+/// sessão toda e o próprio app) → órfão marcado. Só o órfão leva sinal.
+fn linux_session(extra: Vec<RawProcess>) -> Vec<RawProcess> {
+    let mut all = vec![
+        raw(1, 0, "systemd", 0, &[]),
+        raw(623_457, 1, "systemd", 0, &[]),
+        raw(623_500, 623_457, "gnome-shell", 0, &[]),
+        raw(623_501, 623_457, "pipewire", 0, &[]),
+        raw(100, 623_457, "egeon-app", 0, &[]),
+        raw(
+            101,
+            100,
+            "zsh",
+            1,
+            &[(mark::NODE, "bancada/dev"), (mark::DECK, DECK)],
+        ),
+    ];
+    all.extend(extra);
+    all
+}
+
+#[test]
+fn a_limpeza_no_linux_leva_o_orfao_e_nunca_o_systemd_do_usuario() {
+    let mut dev = orphan(300, 0, "node dev-server");
+    dev.ppid = 623_457;
+    let procs = FakeProcs::with(linux_session(vec![dev]));
+    let ctx = context();
+    let scanner = ProcessScanner::new(procs.as_ref(), &ctx);
+    let dir = tempfile::tempdir().unwrap();
+    let mut reaper = OrphanReaper::new(dir.path().join("processes.json"));
+    let killed = reaper.reap_now(&scanner, at(2 * 3600), false);
+    assert_eq!(killed.iter().map(|p| p.pid).collect::<Vec<_>>(), [300]);
+    assert_eq!(procs.signaled(), [300]);
+}
+
+#[test]
+fn terminate_nunca_sinaliza_init_app_nem_ancestral_do_app() {
+    // Tabela com uma classificação "errada" de propósito: o subreaper e o app
+    // marcados como órfãos. A guarda do terminate é independente do classify.
+    let m = [(mark::NODE, "bancada/dev"), (mark::DECK, DECK)];
+    let procs = FakeProcs::with(vec![
+        raw(1, 0, "systemd", 0, &m),
+        raw(623_457, 1, "systemd", 0, &m),
+        raw(100, 623_457, "egeon-app", 0, &[]),
+        raw(300, 1, "node", 0, &m),
+    ]);
+    let ctx = context();
+    let scanner = ProcessScanner::new(procs.as_ref(), &ctx);
+    let all: HashSet<u32> = HashSet::from([1, 623_457, 100, 300]);
+    scanner.terminate(Some(&all));
+    scanner.terminate(None);
+    assert!(
+        procs.signaled().iter().all(|pid| *pid == 300),
+        "sinalizou {:?}",
+        procs.signaled()
+    );
+}
+
 #[test]
 fn a_politica_do_arquivo_liga_desliga_e_define_a_batida() {
     let dir = tempfile::tempdir().unwrap();

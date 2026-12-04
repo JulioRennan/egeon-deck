@@ -27,6 +27,10 @@ pub fn terminate_tree(
     grace: Duration,
     reason: &str,
 ) -> Vec<RawProcess> {
+    // Raiz 0 ou 1 é o init: os descendentes dele são a máquina inteira.
+    if root <= 1 {
+        return Vec::new();
+    }
     let Ok(all) = driver.list(ProcessDetail::Tree) else {
         return Vec::new();
     };
@@ -170,6 +174,14 @@ mod tests {
                 (12, ProcessSignal::Terminate)
             ]
         );
+    }
+
+    #[test]
+    fn raiz_init_nao_leva_a_maquina_inteira() {
+        let table = Arc::new(Table::new(tree()));
+        assert!(terminate_tree(table.clone(), 1, Duration::ZERO, "teste").is_empty());
+        assert!(terminate_tree(table.clone(), 0, Duration::ZERO, "teste").is_empty());
+        assert!(table.sent().is_empty());
     }
 
     #[test]
