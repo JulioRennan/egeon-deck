@@ -14,6 +14,7 @@ citados entre parênteses.
 - Paleta "Ir para…" para buscar bancadas e conversas: ⌘K no macOS; no Linux e no Windows, Ctrl+K fora do terminal e Ctrl+Shift+K dentro dele (decisão 79).
 - "Nova bancada de template…" no menu + da barra lateral (decisão 78).
 - A pasta `workbenches/` ganha um índice (`INDEX.md` e `index.json`) que diz qual pasta é de qual bancada, com um resumo de cada uma (decisão 76).
+- Os balões do chat mostram a prévia das imagens que você mandou; clicar abre a imagem grande (decisão 82).
 
 ### Alterado
 
