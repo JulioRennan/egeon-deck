@@ -16,6 +16,7 @@ citados entre parênteses.
 - A pasta `workbenches/` ganha um índice (`INDEX.md` e `index.json`) que diz qual pasta é de qual bancada, com um resumo de cada uma (decisão 76).
 - Os balões do chat mostram a prévia das imagens que você mandou; clicar abre a imagem grande (decisão 82).
 - No chat, o botão de microfone usa a voz do próprio Claude: segure, fale e solte (decisão 81).
+- No chat, a conversa entre agentes fica recolhida num bloco, como o pensamento: à vista só a entrega de cada um; aberto, todas as mensagens com "ver mais" (decisão 83).
 
 ### Alterado
 

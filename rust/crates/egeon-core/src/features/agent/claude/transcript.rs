@@ -25,7 +25,7 @@ use crate::features::chat::diff_hunk::DiffHunk;
 use crate::features::chat::image_cache::ImageCache;
 use crate::features::chat::model::{ChatPart, ChatStep, ChatTurn};
 use crate::features::chat::time::{parse_iso, swift_double, unix_f64};
-use crate::features::dispatch::marker::stripping_markers;
+use crate::features::dispatch::marker::{marker_in, stripping_markers};
 use crate::features::dispatch::request::TAG;
 use crate::features::usage::{PriceTable, add_entry};
 
@@ -201,7 +201,11 @@ pub fn scan(data: &[u8], ctx: &Context) -> Scan {
                 for block in blocks {
                     match str_of(block, "type") {
                         Some("text") => {
-                            let text = stripping_markers(str_of(block, "text").unwrap_or(""));
+                            let raw = str_of(block, "text").unwrap_or("");
+                            // A última fala decide: o `[[ED:wait]]` de antes não
+                            // vale para o turno que voltou e fechou com `ok`.
+                            turn.end = marker_in(raw);
+                            let text = stripping_markers(raw);
                             if text.is_empty() {
                                 continue;
                             }

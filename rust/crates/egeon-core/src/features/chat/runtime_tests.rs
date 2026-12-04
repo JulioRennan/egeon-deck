@@ -16,6 +16,7 @@ use super::store::ChatHistory;
 use super::thread::{ChatMessage, ChatParticipant, build};
 use super::time::utc;
 use crate::features::activity::model::Activity;
+use crate::features::dispatch::marker::Marker;
 use crate::features::node::model::NodeConfig;
 use crate::features::queue::chat::ChatQueue;
 use crate::features::usage::PriceTable;
@@ -386,6 +387,11 @@ fn o_stop_grava_o_turno_e_o_consumo_e_o_historico_e_relido() {
     let written = ChatHistory::new(dir.path().join("workbenches"), utc).load("w1", None);
     assert_eq!(written.len(), 1);
     assert_eq!(written[0].turn.reply_text, "Pronto.");
+    assert_eq!(
+        written[0].turn.end,
+        Some(Marker::Ok),
+        "o marcador antes de sair do texto"
+    );
     // …e o job de leitura que o `Record` pede traz o turno para a thread.
     let _ = after;
     let again = rt.tick(&host, at(501));
@@ -435,6 +441,13 @@ fn o_turno_e_relido_ate_o_cli_fechar_e_a_ultima_fala_entra() {
             .map(|r| r.turn.reply_text.clone())
             .collect::<Vec<_>>()
     };
+    let ends = || {
+        ChatHistory::new(dir.path().join("workbenches"), utc)
+            .load("w1", None)
+            .iter()
+            .map(|r| r.turn.end)
+            .collect::<Vec<_>>()
+    };
 
     let out = rt.turn_ended(&host, "deck/front", ms(0));
     for (token, job) in out.jobs {
@@ -442,6 +455,7 @@ fn o_turno_e_relido_ate_o_cli_fechar_e_a_ultima_fala_entra() {
         rt.done(&host, token, done, ms(0));
     }
     assert_eq!(replies(), ["Lendo."], "o que havia no Stop");
+    assert_eq!(ends(), [None], "a fala do meio não fechou com marcador");
     assert_eq!(records_planned(&rt.tick(&host, ms(300))), 0, "cedo demais");
 
     std::fs::write(&transcript, format!("{prompt}\n{first}\n{last}\n{end}\n")).expect("grava");
@@ -452,6 +466,11 @@ fn o_turno_e_relido_ate_o_cli_fechar_e_a_ultima_fala_entra() {
         rt.done(&host, token, done, ms(600));
     }
     assert_eq!(replies(), ["Lendo.\n\nPronto."], "a última fala entrou");
+    assert_eq!(
+        ends(),
+        [Some(Marker::Ok)],
+        "a última fala decide o marcador"
+    );
     assert_eq!(
         records_planned(&rt.tick(&host, ms(5_000))),
         0,

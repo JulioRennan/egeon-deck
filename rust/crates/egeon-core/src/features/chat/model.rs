@@ -8,6 +8,7 @@ use std::time::SystemTime;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use super::time::{iso, iso_opt};
+use crate::features::dispatch::marker::Marker;
 use crate::features::usage::{PriceTable, UsageByPrice, settled};
 
 /// Um passo que o agente deu para responder: comando, edição, leitura, envio —
@@ -223,6 +224,10 @@ pub struct ChatTurn {
     /// Os arquivos das imagens do prompt no cache do core, na ordem do
     /// transcript. Vazio sem imagem, e em turno gravado antes do cache.
     pub attachments: Vec<String>,
+    /// O marcador com que a última fala do turno fechou (`[[ED:ok]]`…). É ele
+    /// que separa a entrega de quem trabalhava para outro agente das idas e
+    /// vindas da troca (decisão 83). `None` em turno gravado antes disso.
+    pub end: Option<Marker>,
 }
 
 /// Um envio seu pelo chat a um agente: o texto e o canal. É por ele que o turno
@@ -264,6 +269,7 @@ impl ChatTurn {
             usage: UsageByPrice::new(),
             private: false,
             attachments: Vec::new(),
+            end: None,
         }
     }
 
@@ -318,6 +324,8 @@ struct TurnOut<'a> {
     private: bool,
     #[serde(skip_serializing_if = "<[String]>::is_empty")]
     attachments: &'a [String],
+    #[serde(skip_serializing_if = "Option::is_none")]
+    end: Option<&'static str>,
 }
 
 impl Serialize for ChatTurn {
@@ -334,6 +342,7 @@ impl Serialize for ChatTurn {
             usage: &self.usage,
             private: self.private,
             attachments: &self.attachments,
+            end: self.end.map(Marker::as_str),
         }
         .serialize(s)
     }
@@ -362,6 +371,8 @@ struct TurnIn {
     private: bool,
     #[serde(default)]
     attachments: Vec<String>,
+    #[serde(default)]
+    end: Option<String>,
 }
 
 impl<'de> Deserialize<'de> for ChatTurn {
@@ -388,6 +399,8 @@ impl<'de> Deserialize<'de> for ChatTurn {
             usage: raw.usage,
             private: raw.private,
             attachments: raw.attachments,
+            // Nome desconhecido não derruba a linha: vira turno sem marcador.
+            end: raw.end.as_deref().and_then(Marker::named),
         })
     }
 }

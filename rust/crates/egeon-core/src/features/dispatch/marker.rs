@@ -28,6 +28,16 @@ impl Marker {
             Marker::Wait => "wait",
         }
     }
+
+    /// O inverso de [`Marker::as_str`]; o desconhecido é `None`.
+    pub fn named(name: &str) -> Option<Marker> {
+        match name {
+            "ok" => Some(Marker::Ok),
+            "ask" => Some(Marker::Ask),
+            "wait" => Some(Marker::Wait),
+            _ => None,
+        }
+    }
 }
 
 /// O que o gancho do CLI relata pelo socket — o contrato de `/activity` e
@@ -258,6 +268,12 @@ pub fn last_marker(jsonl: &str, marker: &MarkerConfig) -> Option<LastMarker> {
         });
     }
     None
+}
+
+/// O marcador de um trecho de resposta, com os tokens de [`stripping_markers`]:
+/// o chat lê o fim do turno antes de tirar os marcadores do texto.
+pub fn marker_in(text: &str) -> Option<Marker> {
+    MarkerConfig::default().latest(text)
 }
 
 /// Os marcadores são para o app, não para você ler na bolha.

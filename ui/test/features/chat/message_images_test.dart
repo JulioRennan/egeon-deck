@@ -173,15 +173,6 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testEg('entre agentes fica só a pastilha', (tester) async {
-    await show(
-      tester,
-      prompt([file('a.png')], extra: {'from': 'maestro', 'open': true}),
-    );
-    expect(thumb(0), findsNothing);
-    expect(find.byType(InfoPill), findsOneWidget);
-  });
-
   group('visualizador', () {
     Future<void> open(WidgetTester tester, {List<int>? bytes}) async {
       await show(tester, prompt([file('a.png'), file('b.png', bytes)]));

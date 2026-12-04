@@ -3,21 +3,21 @@ import 'chat_markdown.dart';
 import 'chat_participant.dart';
 
 /// De quem é cada mensagem da thread: a sua é do agente a quem você mandou; a
-/// resposta, de quem respondeu; a mensagem de um agente a outro, dos dois. É o
-/// que separa a conversa de um agente da conversa da bancada inteira.
+/// resposta, de quem respondeu; a conversa entre agentes solta, de todos nela.
+/// É o que separa a conversa de um agente da conversa da bancada inteira.
 Map<String, Set<String>> ownersByMessage(List<ChatBlock> blocks) {
   final owners = <String, Set<String>>{};
   for (final block in blocks) {
     if (owners.containsKey(block.messageKey)) continue;
     owners[block.messageKey] = switch (block) {
-      PromptBlock(:final to, :final fromText) => {to.id, ?fromText},
+      PromptBlock(:final to) => {to.id},
+      ConversationBlock(:final from, :final peers) => {from.id, ...peers},
       HeaderBlock(:final from) ||
       ProseBlock(:final from) ||
       CodeBlock(:final from) ||
       StepBlock(:final from) ||
       GroupBlock(:final from) ||
       DiffBlock(:final from) ||
-      ExchangeBlock(:final from) ||
       StatusBlock(:final from) ||
       TypingBlock(:final from) => {from.id},
     };
@@ -108,15 +108,13 @@ ChatPreview? lastPreview(List<ChatBlock> blocks) {
   for (final block in blocks.reversed) {
     final at = when[block.messageKey];
     switch (block) {
-      case PromptBlock(:final summary, :final fromText):
-        return ChatPreview(author: fromText, text: _line(summary), at: at);
+      case PromptBlock(:final summary):
+        return ChatPreview(text: _line(summary), at: at);
       case ProseBlock(:final from, blocks: final md):
         final text = _line(md.map(_plain).join(' '));
         if (text.isNotEmpty) {
           return ChatPreview(author: from.id, text: text, at: at);
         }
-      case ExchangeBlock(:final from, :final text):
-        return ChatPreview(author: from.id, text: _line(text), at: at);
       default:
         break;
     }
@@ -130,7 +128,6 @@ String? quotableText(ChatBlock block) {
   final text = switch (block) {
     PromptBlock(:final text) => text,
     ProseBlock(blocks: final md) => md.map(_plain).join(' '),
-    ExchangeBlock(:final text) => text,
     CodeBlock(:final code) => code,
     _ => '',
   };

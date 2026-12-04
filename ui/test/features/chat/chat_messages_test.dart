@@ -6,8 +6,6 @@ import 'package:egeon_deck/features/chat/presentation/widgets/chat_palette.dart'
 import 'package:egeon_deck/features/chat/presentation/widgets/diff_rows.dart';
 import 'package:egeon_deck/features/chat/presentation/widgets/message_frame.dart';
 import 'package:egeon_deck/theme/egeon_colors.dart';
-import 'package:egeon_deck/commons/widgets/eg/spinner.dart';
-import 'package:egeon_deck/commons/widgets/eg/eg_icon.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -166,54 +164,6 @@ void main() {
       expect(blank(), findsNothing);
       expect(find.textContaining('você · '), findsOneWidget);
     });
-
-    testWidgets('entre agentes, a linha e o corpo aberto dizem a imagem', (
-      tester,
-    ) async {
-      await show(tester, {
-        ...mine('', images: 1),
-        'from': 'maestro',
-        'open': true,
-      });
-      expect(find.text('imagem'), findsNWidgets(2));
-      expect(find.byType(InfoPill), findsOneWidget);
-      expect(blank(), findsNothing);
-    });
-  });
-
-  testWidgets('o prompt de um agente para outro é uma linha: quem para quem', (
-    tester,
-  ) async {
-    await show(tester, {
-      'kind': 'prompt',
-      'from': 'maestro',
-      'to': _who,
-      'text': 'Revisar o diff',
-      'at': '2026-11-19T23:31:00',
-      'pending': false,
-      'mention': false,
-    });
-    expect(
-      find.textContaining('maestro para front', findRichText: true),
-      findsOneWidget,
-    );
-    expect(find.text('Revisar o diff'), findsOneWidget);
-    expect(
-      find.byWidgetPredicate(
-        (w) => w is EgIcon && w.icon == EgIcons.arrowRight,
-      ),
-      findsNothing,
-      reason: 'sem seta',
-    );
-    final pair = tester.widget<RichText>(
-      find.textContaining('maestro para front', findRichText: true),
-    );
-    TextSpan? name;
-    pair.text.visitChildren((span) {
-      if (span is TextSpan && span.text == 'maestro') name = span;
-      return name == null;
-    });
-    expect(name!.style!.color, ChatPalette.ofId(EgeonColors.dark, 'maestro'));
   });
 
   testWidgets('o cabeçalho da resposta: nome na cor, hora e custo em mono', (
@@ -282,43 +232,6 @@ void main() {
     });
     expect(find.byKey(const ValueKey('step-title')), findsOneWidget);
     expect(find.byType(DiffView), findsOneWidget);
-  });
-
-  testWidgets('o trabalho para outro agente é uma linha; ao vivo, o spinner', (
-    tester,
-  ) async {
-    await show(tester, {
-      'kind': 'exchange',
-      'from': _who,
-      'to': 'claude-2',
-      'text': 'Achei dois problemas.',
-      'live': {
-        'state': 'step',
-        'step': {'glyph': r'$', 'text': 'Lista'},
-      },
-      'open': false,
-    });
-    expect(find.byKey(const ValueKey('exchange-line')), findsOneWidget);
-    expect(
-      find.textContaining('para claude-2', findRichText: true),
-      findsOneWidget,
-      reason: 'os nomes ligados por "para", sem seta',
-    );
-    expect(
-      find.textContaining('Lista'),
-      findsOneWidget,
-      reason: 'o que faz agora',
-    );
-    expect(find.byType(Spinner), findsOneWidget);
-    await show(tester, {
-      'kind': 'exchange',
-      'from': _who,
-      'to': 'claude-2',
-      'text': 'Achei dois problemas.',
-      'open': false,
-    });
-    expect(find.text('Achei dois problemas.'), findsOneWidget);
-    expect(find.byType(Spinner), findsNothing);
   });
 
   testWidgets('a resposta do agente é um balão: avatar com a inicial e nome', (
