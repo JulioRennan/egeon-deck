@@ -1,6 +1,5 @@
 import 'dart:async';
 
-
 import 'package:flutter/widgets.dart';
 
 import '../../../../commons/widgets/eg/button.dart';

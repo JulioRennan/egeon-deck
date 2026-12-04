@@ -117,6 +117,7 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
     FlutterMultiWindowPlugin.setOnWindowCreatedCallback { controller in
       RegisterGeneratedPlugins(registry: controller)
       SecondaryWindowChannel.attach(to: controller)
+      ScreenSleepRelay.attach(to: controller.engine.binaryMessenger)
     }
     // O nó web: WKWebView com perfil isolado e captura, atrás do canal egeon/web.
     EgeonWebPlugin.register(
@@ -160,6 +161,8 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
         "screenHeight": screenHeight,
       ])
     }
+
+    ScreenSleepRelay.attach(to: flutterViewController.engine.binaryMessenger)
 
     // O menu Editar do Flutter não tem os itens do sistema; a página web copia e
     // cola pela cadeia de responders, então o item manda a ação para ela.
@@ -225,3 +228,25 @@ enum SecondaryWindowChannel {
     }
   }
 }
+
+/// Avisa o Flutter quando a tela dorme e acorda (canal `egeon/screen`), para
+/// ele parar de desenhar no escuro e esperar a tela ficar pronta: o Impeller
+/// caía no primeiro quadro depois do sono profundo, sem superfície.
+enum ScreenSleepRelay {
+  static func attach(to messenger: FlutterBinaryMessenger) {
+    let channel = FlutterMethodChannel(name: "egeon/screen", binaryMessenger: messenger)
+    let center = NSWorkspace.shared.notificationCenter
+    let events: [(Notification.Name, String)] = [
+      (NSWorkspace.screensDidSleepNotification, "sleep"),
+      (NSWorkspace.willSleepNotification, "sleep"),
+      (NSWorkspace.screensDidWakeNotification, "wake"),
+      (NSWorkspace.didWakeNotification, "wake"),
+    ]
+    for (name, method) in events {
+      center.addObserver(forName: name, object: nil, queue: .main) { _ in
+        channel.invokeMethod(method, arguments: nil)
+      }
+    }
+  }
+}
+

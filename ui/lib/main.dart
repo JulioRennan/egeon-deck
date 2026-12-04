@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart' show Theme;
 import 'core/adapters/app_windows.dart';
 import 'core/adapters/egeon_paths.dart';
 import 'core/adapters/injector.dart';
+import 'core/adapters/screen_sleep.dart';
 import 'core/cubits/connection_cubit.dart';
 import 'features/home/presentation/page/home_page.dart';
 import 'core/di/injection.dart';
@@ -20,6 +21,7 @@ import 'theme/egeon_theme.dart';
 import 'theme/egeon_type.dart';
 
 void main(List<String> args) {
+  ScreenSleep.listen(EgeonBinding.ensureInitialized());
   final window = WindowArguments.fromEntrypoint(args);
   runApp(
     window == null
