@@ -15,6 +15,7 @@ citados entre parênteses.
 - "Nova bancada de template…" no menu + da barra lateral (decisão 78).
 - A pasta `workbenches/` ganha um índice (`INDEX.md` e `index.json`) que diz qual pasta é de qual bancada, com um resumo de cada uma (decisão 76).
 - Os balões do chat mostram a prévia das imagens que você mandou; clicar abre a imagem grande (decisão 82).
+- No chat, o botão de microfone usa a voz do próprio Claude: segure, fale e solte (decisão 81).
 
 ### Alterado
 
