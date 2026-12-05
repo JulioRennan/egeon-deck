@@ -133,8 +133,8 @@ pub fn models(
     catalog: &dyn Fn(&AgentProfile) -> Option<ModelCatalog>,
     home: &str,
 ) -> Value {
-    let clis: Vec<Value> = profiles
-        .iter()
+    let clis: Vec<Value> = crate::features::agent::store::ordered(profiles)
+        .into_iter()
         .map(|(key, profile)| {
             let mut out = Map::new();
             out.insert("cli".into(), json!(key));

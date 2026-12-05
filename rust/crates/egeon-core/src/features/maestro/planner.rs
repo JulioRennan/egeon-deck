@@ -517,12 +517,12 @@ fn create(patch: &PlanNode, context: &MaestroContext) -> (Option<NodeConfig>, Ve
     if kind == NodeKind::Agent {
         let cli = match &patch.cli {
             PlanField::Set(value) => Some(value.clone()),
+            // O primeiro da lista que o maestro vê no `egeon models`: o Claude
+            // Code quando existe.
             PlanField::Keep | PlanField::Clear => {
-                if context.profiles.contains_key("claude") {
-                    Some("claude".to_owned())
-                } else {
-                    context.profiles.keys().next().cloned()
-                }
+                crate::features::agent::store::ordered(&context.profiles)
+                    .first()
+                    .map(|(key, _)| (*key).clone())
             }
         };
         node.config = cli.as_deref().and_then(|c| (context.suggested_config)(c));

@@ -36,6 +36,25 @@ pub fn save(home: &Path, profiles: &Profiles) {
     }
 }
 
+/// A ordem em que os CLIs aparecem nas listas (formulário do nó e `egeon
+/// models`): os de fábrica primeiro, nesta ordem, e os criados pelo usuário
+/// depois, por chave. O mapa é por ordem alfabética, o que punha o Claude Code
+/// atrás do Antigravity.
+pub const FACTORY_ORDER: [&str; 4] = ["claude", "antigravity", "codex", "opencode"];
+
+pub fn ordered(profiles: &Profiles) -> Vec<(&String, &AgentProfile)> {
+    let rank = |key: &str| {
+        FACTORY_ORDER
+            .iter()
+            .position(|k| *k == key)
+            .unwrap_or(FACTORY_ORDER.len())
+    };
+    let mut list: Vec<(&String, &AgentProfile)> = profiles.iter().collect();
+    // Estável: dentro do mesmo posto (os do usuário) fica a ordem do mapa.
+    list.sort_by_key(|(key, _)| rank(key));
+    list
+}
+
 pub fn default_profiles() -> Profiles {
     let mut codex = AgentProfile::new("Codex CLI", &["codex"]);
     codex.idle = Some(IdleConfig::default());

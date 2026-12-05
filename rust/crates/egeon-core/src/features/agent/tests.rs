@@ -2211,3 +2211,29 @@ fn linha_da_pergunta_so_para_perfil_com_gancho() {
         .expect("texto");
     assert!(!text.contains("AskUserQuestion"));
 }
+
+/// O formulário do nó e o `egeon models` listam os CLIs na mesma ordem: os de
+/// fábrica primeiro (Claude Code à frente), os do usuário depois, por chave.
+#[test]
+fn clis_de_fabrica_primeiro_e_os_do_usuario_em_ordem_alfabetica() {
+    let mut profiles = store::default_profiles();
+    profiles.insert("zed".into(), AgentProfile::new("Zed", &["zed"]));
+    profiles.insert("aider".into(), AgentProfile::new("Aider", &["aider"]));
+    let keys: Vec<&str> = store::ordered(&profiles)
+        .into_iter()
+        .map(|(key, _)| key.as_str())
+        .collect();
+    assert_eq!(
+        keys,
+        ["claude", "antigravity", "codex", "opencode", "aider", "zed"]
+    );
+
+    let listed = crate::features::maestro::snapshot::models(&profiles, &|_| None, "/tmp");
+    let clis: Vec<&str> = listed["clis"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|c| c["cli"].as_str())
+        .collect();
+    assert_eq!(clis, keys);
+}

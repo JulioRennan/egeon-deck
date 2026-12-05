@@ -11,6 +11,7 @@ citados entre parênteses.
 
 ### Alterado
 
+- A lista de CLIs do formulário do nó e do `egeon models` começa pelo Claude Code, seguido de Antigravity, Codex e OpenCode; os CLIs que você criou vêm depois, em ordem alfabética.
 - O Gemini CLI sai e entra o Antigravity CLI (`agy`) na lista de CLIs de agente: o `agents.json` que você já tinha ganha o Antigravity e perde o Gemini, e os nós salvos com Gemini passam a abrir como terminal comum (pergunta 74 da proposta da migração).
 - O Antigravity CLI abre como chat do Egeon, sem a TUI dele: conversa pelo protocolo ACP (`agy acp`), pede permissão na bandeja de sempre (e ao maestro que aprova pelo time), e as perguntas dele viram botões com as opções (pergunta 75 da proposta da migração).
 - No nó do Antigravity CLI, o cabeçalho do chat mostra os modelos e os níveis de esforço que o `agy` oferece e o medidor de contexto dele. Trocar o modelo ou o esforço vale na mesma conversa, sem reiniciar o agente, e a escolha fica gravada no nó (pergunta 75 da proposta da migração).

@@ -1633,3 +1633,19 @@ fn the_route_dispatches_by_suffix_and_answers_wake_the_asker() {
             .any(|o| matches!(o, Outward::Maestro(MaestroEffect::Trace { .. })))
     );
 }
+
+/// Sem o Claude Code, o nó sem `cli` fica com o primeiro da lista do `egeon
+/// models` (o de fábrica), e não com o primeiro em ordem alfabética.
+#[test]
+fn without_claude_the_default_cli_is_the_first_listed() {
+    let mut c = context(&[], &[], &[]);
+    c.profiles = BTreeMap::from([
+        ("aider".to_owned(), AgentProfile::new("Aider", &["aider"])),
+        ("antigravity".to_owned(), agy()),
+    ]);
+    let out = run_on(r#"{"nodes":[{"id":"novo"}]}"#, &bench(), &c);
+    assert_eq!(
+        find(&out, "novo").and_then(|n| n.agent.as_deref()),
+        Some("antigravity")
+    );
+}
