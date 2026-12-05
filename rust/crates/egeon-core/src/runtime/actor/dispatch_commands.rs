@@ -237,8 +237,15 @@ impl MaestroWiring for View<'_> {
     }
 }
 
-/// O catálogo de modelos do Claude Code, do cache que a feature `agent` grava.
+/// O catálogo de modelos do Claude Code, do cache que a feature `agent` grava;
+/// o de um CLI que fala ACP, da última conversa que um nó dele abriu.
 fn catalog(data: &Path, profile: &AgentProfile) -> Option<ModelCatalog> {
+    if profile.speaks_acp() {
+        let key = crate::features::acp::catalog::cache_key(&profile.command)?;
+        return crate::features::acp::catalog::load_cache(
+            &crate::features::acp::catalog::cache_file(data, &key),
+        );
+    }
     if !claude_catalog::applies_to(profile) {
         return None;
     }
@@ -667,10 +674,28 @@ impl Actor {
                 self.maestro_close(&bench, &node);
                 self.maestro_open(&bench);
             }
+            MaestroEffect::Reconfigure { bench, node } => self.maestro_reconfigure(&bench, &node),
             MaestroEffect::Dispose { bench, node } => self.maestro_close(&bench, &node),
             MaestroEffect::RedrawEdges { .. } | MaestroEffect::Arrange { .. } => self.publish_org(),
             MaestroEffect::PermissionAnswered { .. } => {}
         }
+    }
+
+    /// A bancada gravada já tem o modelo e o esforço novos (`Commit` vem antes);
+    /// a conversa aberta é levada até eles. Fora do ar, o arranque os pede.
+    fn maestro_reconfigure(&mut self, bench: &str, node: &str) {
+        let Some((id, config)) = self
+            .org
+            .state
+            .workbenches
+            .iter()
+            .find(|b| b.name == bench)
+            .and_then(|b| Some((b.id.clone(), b.nodes.iter().find(|n| n.id == node)?.clone())))
+        else {
+            return;
+        };
+        let mut wanted = config.clone();
+        self.acp_reconfigure(&id, &config, &mut wanted);
     }
 
     /// A linha do maestro na trilha da bancada, carimbada como ele, como o

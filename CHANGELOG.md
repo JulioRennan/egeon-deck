@@ -16,7 +16,8 @@ citados entre parênteses.
 - No nó do Antigravity CLI, o cabeçalho do chat mostra os modelos e os níveis de esforço que o `agy` oferece e o medidor de contexto dele. Trocar o modelo ou o esforço vale na mesma conversa, sem reiniciar o agente, e a escolha fica gravada no nó (pergunta 75 da proposta da migração).
 - No nó do Antigravity CLI, o `/` do composer lista os comandos do próprio `agy`, e o `/compact` aparece no chat como "Conversa compactada". O consumo dele entra no painel de consumo da bancada (pergunta 75 da proposta da migração).
 - O Antigravity CLI recebe a skill dos vizinhos e o manual do maestro por um plugin `egeon`, que o app grava em `~/.gemini/config/plugins/egeon/` a cada arranque (pergunta 77 da proposta da migração).
-- O Antigravity CLI não pede mais permissão para `egeon peers`, `status`, `peek`, `send` e `trace`, o canal da bancada. Qualquer outro comando, ou um desses com algo a mais na linha, continua indo para a bandeja (pergunta 78 da proposta da migração).
+- O maestro escolhe modelo e esforço de um nó do Antigravity CLI como faz com o Claude Code: o `egeon models` lista os modelos e níveis que o `agy` informou na última conversa aberta (ou avisa que ainda não os conhece), e o `egeon apply` troca o modelo ou o esforço de um nó no ar na mesma conversa, sem reiniciar (pergunta 75 da proposta da migração).
+- O Antigravity CLI não pede mais permissão para `egeon peers`, `status`, `peek`, `send` e `trace`, o canal da bancada. Vários deles seguidos, um por linha, também passam. Qualquer outro comando, ou um desses com algo a mais na linha, continua indo para a bandeja (pergunta 78 da proposta da migração).
 
 ### Corrigido
 

@@ -441,6 +441,16 @@ impl AgentProfile {
         non_empty(&self.effort).is_some()
     }
 
+    /// O maestro pode escolher o modelo: pela flag, ou na conversa, quando o
+    /// CLI fala ACP.
+    pub fn chooses_model(&self) -> bool {
+        self.offers_models() || self.speaks_acp()
+    }
+
+    pub fn chooses_effort(&self) -> bool {
+        self.offers_efforts() || self.speaks_acp()
+    }
+
     /// Há modelo para escolher no cabeçalho: a flag sozinha não basta — com a
     /// lista vazia (Codex e Antigravity de fábrica) o menu teria só "padrão do CLI".
     /// Modelo escrito à mão no nó ainda conta: esconder seria esconder o que

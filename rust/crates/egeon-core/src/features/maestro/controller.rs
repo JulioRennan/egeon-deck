@@ -52,6 +52,11 @@ pub enum MaestroEffect {
         bench: String,
         node: String,
     },
+    /// Nó ACP no ar leva a conversa ao modelo e ao esforço gravados nele.
+    Reconfigure {
+        bench: String,
+        node: String,
+    },
     Spawn {
         bench: String,
         node: String,
@@ -341,6 +346,9 @@ pub fn apply(wiring: &dyn MaestroWiring, body: &[u8], caller: Option<&str>, dry:
     effects.extend(each(&outcome.restarted, |bench, node| {
         MaestroEffect::Restart { bench, node }
     }));
+    effects.extend(each(&outcome.reconfigured, |bench, node| {
+        MaestroEffect::Reconfigure { bench, node }
+    }));
     effects.extend(each(&outcome.created, |bench, node| MaestroEffect::Spawn {
         bench,
         node,
@@ -378,6 +386,12 @@ pub fn apply(wiring: &dyn MaestroWiring, body: &[u8], caller: Option<&str>, dry:
         notes.push(format!(
             "{} reiniciaram com a mesma conversa",
             kept.join(", ")
+        ));
+    }
+    if !outcome.reconfigured.is_empty() {
+        notes.push(format!(
+            "{} trocaram modelo ou esforço na mesma conversa, sem reiniciar",
+            outcome.reconfigured.join(", ")
         ));
     }
     if !outcome.fresh_conversation.is_empty() {

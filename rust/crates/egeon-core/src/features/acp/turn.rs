@@ -15,6 +15,7 @@ use super::model::{Content, PromptResponse, SessionUpdate, StopReason, ToolCall}
 use crate::features::agent::claude::transcript::{diff, heredoc_body, send_target, short_path};
 use crate::features::chat::model::{ChatPart, ChatStep, ChatTurn};
 use crate::features::dispatch::marker::stripping_markers;
+use crate::features::permission::egeon_command;
 
 /// O passo de um comando de barra que o agente executa sem responder (o
 /// `/compact` do `agy` fecha o turno sem uma palavra).
@@ -251,7 +252,8 @@ fn text_of<'a>(value: Option<&'a Value>, keys: &[&str]) -> Option<&'a str> {
 
 /// O comando de uma ferramenta que roda shell: `command` do padrão, ou o
 /// `CommandLine` do `agy`.
-fn command_of(call: &ToolCall) -> Option<String> {
+/// A linha de comando inteira que a ferramenta roda, quando é uma.
+pub fn command_of(call: &ToolCall) -> Option<String> {
     let input = call.raw_input.as_ref().or(call.args.as_ref());
     if let Some(text) = text_of(input, &["command", "CommandLine", "cmd"]) {
         return Some(text.to_owned());
@@ -338,7 +340,12 @@ fn output_of(call: &ToolCall) -> Option<String> {
 pub fn step_of(call: &ToolCall) -> ChatStep {
     let title = call.title.clone().unwrap_or_default();
     let mut step = if let Some(command) = command_of(call) {
-        if let Some(target) = send_target(&command) {
+        // Só é envio o pedido que é o `send` (mais o `trace` do fim do turno):
+        // um `apply` antes ou depois dele apareceria como mensagem.
+        let only_send = egeon_command::egeon_subcommands(&command).is_some_and(|all| {
+            all.first().map(String::as_str) == Some("send") && all[1..].iter().all(|s| s == "trace")
+        });
+        if let Some(target) = send_target(&command).filter(|_| only_send) {
             let mut step = ChatStep::new("⇄", &format!("egeon send {target}"));
             step.send_to = Some(target);
             step.detail = heredoc_body(&command);
@@ -432,6 +439,20 @@ mod tests {
         assert_eq!(step.glyph, "⇄");
         assert_eq!(step.send_to.as_deref(), Some("ui"));
         assert_eq!(step.detail.as_deref(), Some("olá"));
+
+        // O `send` depois de um `apply` não faz do pedido uma mensagem.
+        let both = call(json!({"toolCallId": "c3", "kind": "execute",
+            "rawInput": {"CommandLine": "egeon apply <<'JSON'\n{}\nJSON\negeon send ui <<'MB'\nx\nMB"}}));
+        let step = step_of(&both);
+        assert_eq!(step.glyph, "$");
+        assert!(step.text.starts_with("egeon apply"), "{}", step.text);
+        assert_eq!(step.send_to, None);
+        let after = call(json!({"toolCallId": "c4", "kind": "execute",
+            "rawInput": {"CommandLine": "egeon send ui <<'MB'\nx\nMB\negeon apply <<'JSON'\n{}\nJSON"}}));
+        assert_eq!(step_of(&after).glyph, "$");
+        let traced = call(json!({"toolCallId": "c5", "kind": "execute",
+            "rawInput": {"CommandLine": "egeon send ui <<'MB'\nx\nMB\negeon trace <<'MB'\nt\nMB"}}));
+        assert_eq!(step_of(&traced).glyph, "⇄");
     }
 
     #[test]

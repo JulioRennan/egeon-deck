@@ -170,6 +170,11 @@ void main() {
       reason:
           'o turno novo ainda não tem fala: a marca não fica na bolha velha',
     );
+    expect(
+      find.byType(ChatActivityBubble),
+      findsOneWidget,
+      reason: 'foi para o fim da conversa, não sumiu',
+    );
   });
 
   testWidgets(

@@ -25,9 +25,10 @@ use crate::features::acp::model::{
     AuthMethod, PermissionKind, PermissionOption, RequestId, RpcError, SessionUpdate, StopReason,
 };
 use crate::features::acp::service::{AcpClient, AcpEvent, ContextUsage, OpenSession};
-use crate::features::acp::turn::{TurnBuilder, step_of};
+use crate::features::acp::turn::{TurnBuilder, command_of, step_of};
 use crate::features::agent::antigravity::{self, ASK_QUESTION};
 use crate::features::agent::claude::transcript::agent_envelope;
+use crate::features::agent::model_catalog::ModelCatalog;
 use crate::features::agent::slash::{SlashCommand, SlashSource};
 use crate::features::chat::model::{ChatPart, ChatTurn};
 use crate::features::dispatch::failure::ApiFailure;
@@ -121,6 +122,10 @@ pub(super) struct AcpNode {
     configuring: bool,
     /// Os níveis de esforço já vistos, na ordem do agente.
     levels: Vec<String>,
+    /// Onde o catálogo do binário fica guardado para o maestro, e o último
+    /// gravado: só o que muda vai ao disco.
+    catalog_file: Option<PathBuf>,
+    saved: Option<ModelCatalog>,
     turn: Option<TurnBuilder>,
     permissions: Vec<OpenPermission>,
     /// A pergunta da `ask_question` aberta na mesa, pelo id dela.
@@ -393,6 +398,8 @@ impl Actor {
             child.events,
             self.inbox.clone(),
         ));
+        let catalog_file = catalog::cache_key(&launch.command)
+            .map(|key| catalog::cache_file(self.config.paths.home(), &key));
         let mut client = AcpClient::new();
         let hello = client.initialize(CLIENT_NAME, &self.config.version);
         let acp = AcpNode {
@@ -413,6 +420,8 @@ impl Actor {
             asked: Vec::new(),
             configuring: false,
             levels: Vec::new(),
+            catalog_file,
+            saved: None,
             turn: None,
             permissions: Vec::new(),
             question: None,
@@ -574,9 +583,11 @@ impl Actor {
                     .and_then(Value::as_object)
                     .cloned()
                     .unwrap_or_default();
-                let ask = PermissionAsk::from_protocol(
-                    "", &address, &tool, &step.text, detail, input, now,
-                );
+                // Na bandeja vai o comando inteiro, não o passo do chat: quem
+                // aprova tem de ver tudo o que vai rodar.
+                let summary = command_of(call).unwrap_or_else(|| step.text.clone());
+                let ask =
+                    PermissionAsk::from_protocol("", &address, &tool, &summary, detail, input, now);
                 let ask = self.dispatch.coordination.desk.open_prepared(ask, now);
                 self.dispatch_notify_approver(&ask);
                 if let Some(acp) = self.acp_mut(id) {
@@ -986,12 +997,33 @@ impl Actor {
     /// O retrato do nó (o cabeçalho do chat) a quem o assina: o catálogo, o
     /// esforço ou o contexto mudaram.
     fn acp_publish_node(&mut self, id: &NodeId) {
+        self.acp_keep_catalog(id);
         let Some(acp) = self.nodes.get(id).and_then(|n| n.acp.as_deref()) else {
             return;
         };
         if let (Ok(bench), Ok(node)) = (WorkbenchId::new(&acp.bench), NodeId::new(&acp.node)) {
             self.publish_node(&bench, &node);
         }
+    }
+
+    /// Guarda o catálogo da conversa para o maestro (proposta 75), quando mudou.
+    fn acp_keep_catalog(&mut self, id: &NodeId) {
+        let Some(acp) = self.acp_mut(id) else { return };
+        let Some(file) = acp.catalog_file.clone() else {
+            return;
+        };
+        let Some(models) = acp.catalog().map(|c| c.models()) else {
+            return;
+        };
+        if models.models.is_empty() || acp.saved.as_ref() == Some(&models) {
+            return;
+        }
+        acp.saved = Some(models.clone());
+        tokio::task::spawn_blocking(move || {
+            if let Err(error) = catalog::save_cache(&file, &models) {
+                log!("acp: catálogo não gravado em {} — {error}", file.display());
+            }
+        });
     }
 
     /// Proposta 78: o `run_command` que é só um `egeon` de vizinho

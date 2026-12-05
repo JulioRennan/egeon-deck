@@ -7,8 +7,17 @@
 //! saem da lista de modelos do `session/new`, em que o `agy` dá um id por par
 //! família-nível (`gemini-4-neon-high`); família sem par nenhum, mas com id
 //! próprio (`gemini-pro-orchestrator`), não tem esforço.
+//!
+//! O catálogo só existe com a conversa aberta; o maestro precisa dele antes,
+//! para escolher o modelo de um nó que ainda vai subir. Por isso o último fica
+//! guardado no flavor, um arquivo por binário (como o do Claude Code vale para
+//! o `claude`).
+
+use std::fs;
+use std::path::{Path, PathBuf};
 
 use super::model::{ConfigOption, SessionModels};
+use crate::features::agent::model_catalog::{CatalogModel, ModelCatalog};
 
 /// A categoria do seletor de modelo (a família).
 pub const MODEL: &str = "model";
@@ -51,6 +60,64 @@ impl AcpCatalog {
     pub fn offers_effort(&self) -> bool {
         self.families.iter().any(|f| !f.efforts.is_empty())
     }
+
+    /// As famílias no formato do catálogo do maestro: o id é o valor do
+    /// seletor, que é o que o `set_config_option` recebe.
+    pub fn models(&self) -> ModelCatalog {
+        let models = self
+            .families
+            .iter()
+            .map(|f| {
+                let mut model = CatalogModel::new(&f.value, &f.value, &f.name);
+                model.efforts.clone_from(&f.efforts);
+                model
+            })
+            .collect();
+        ModelCatalog::new(models, None)
+    }
+}
+
+/// O binário do perfil (`agy`, mesmo vindo por caminho): a chave do catálogo
+/// guardado.
+pub fn cache_key(command: &[String]) -> Option<String> {
+    let name = Path::new(command.first()?).file_name()?.to_str()?;
+    let safe = !name.is_empty()
+        && name
+            .chars()
+            .all(|c| c.is_alphanumeric() || "-_.".contains(c));
+    (safe && !name.starts_with('.')).then(|| name.to_owned())
+}
+
+pub fn cache_file(home: &Path, key: &str) -> PathBuf {
+    home.join("acp-models").join(format!("{key}.json"))
+}
+
+pub fn load_cache(file: &Path) -> Option<ModelCatalog> {
+    crate::features::json_file::parse(&fs::read(file).ok()?).ok()
+}
+
+/// Grava o catálogo. Um arquivo por binário: nenhum nó apaga o de outro CLI.
+/// Cada gravação tem o seu `.tmp`: dois nós do mesmo CLI abrindo juntos não
+/// intercalam bytes no mesmo arquivo, e o último a renomear vale.
+pub fn save_cache(file: &Path, catalog: &ModelCatalog) -> std::io::Result<()> {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    if let Some(dir) = file.parent() {
+        fs::create_dir_all(dir)?;
+    }
+    let text = serde_json::to_string_pretty(catalog).map_err(std::io::Error::other)?;
+    let mut partial = file.as_os_str().to_owned();
+    partial.push(format!(
+        ".{}.{}.tmp",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
+    let partial = PathBuf::from(partial);
+    let written = fs::write(&partial, text).and_then(|()| fs::rename(&partial, file));
+    if written.is_err() {
+        let _ = fs::remove_file(&partial);
+    }
+    written
 }
 
 /// O seletor da categoria, ou, para agente que não a declara, o de id igual.
@@ -224,6 +291,32 @@ mod tests {
         let catalog = catalog(&setup.config_options, None, &seen);
         assert_eq!(catalog.efforts_of(None).len(), 4);
         assert_eq!(catalog.efforts_of(Some("claude-opus-5-5")).len(), 4);
+    }
+
+    #[test]
+    fn o_catalogo_guardado_volta_igual_e_a_chave_e_o_binario() {
+        let setup = setup();
+        let mut seen = Vec::new();
+        remember_levels(&mut seen, &setup.config_options);
+        let models = catalog(&setup.config_options, setup.models.as_ref(), &seen).models();
+        let neon = models.model_for(Some("gemini-4-neon")).expect("família");
+        assert_eq!(neon.label, "Gemini 4 Neon");
+        assert_eq!(neon.efforts, ["low", "high", "xhigh"]);
+        assert!(
+            models
+                .model_for(Some("gemini-pro-orchestrator"))
+                .is_some_and(|m| m.efforts.is_empty())
+        );
+
+        let home = tempfile::tempdir().expect("pasta");
+        let key = cache_key(&["/opt/bin/agy".to_owned(), "acp".to_owned()]).expect("chave");
+        assert_eq!(key, "agy");
+        let file = cache_file(home.path(), &key);
+        assert_eq!(load_cache(&file), None);
+        save_cache(&file, &models).expect("grava");
+        assert_eq!(load_cache(&file), Some(models));
+        assert_eq!(cache_key(&[]), None);
+        assert_eq!(cache_key(&["..".to_owned()]), None);
     }
 
     #[test]

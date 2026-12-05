@@ -101,6 +101,15 @@ pub fn node(node: &NodeConfig, caller: &str, activity: Option<&Activity>) -> Val
     Value::Object(out)
 }
 
+/// Os modelos de um CLI ACP vêm da conversa: sem nenhuma aberta ainda, não há
+/// o que listar nem como validar.
+pub fn unknown_catalog(profile: &AgentProfile) -> String {
+    format!(
+        "modelos ainda desconhecidos: o {} os informa na conversa, e nenhum nó dele abriu uma ainda — suba um nó dele sem model/effort e consulte de novo",
+        profile.display_name
+    )
+}
+
 /// Estado em palavra fixa, não o rótulo da tela: é o que o maestro compara.
 pub fn state(activity: &Activity) -> &'static str {
     match activity {
@@ -130,10 +139,14 @@ pub fn models(
             let mut out = Map::new();
             out.insert("cli".into(), json!(key));
             out.insert("name".into(), json!(profile.display_name));
-            out.insert("acceptsModel".into(), json!(profile.offers_models()));
-            out.insert("acceptsEffort".into(), json!(profile.offers_efforts()));
+            out.insert("acceptsModel".into(), json!(profile.chooses_model()));
+            out.insert("acceptsEffort".into(), json!(profile.chooses_effort()));
             out.insert("ultracode".into(), json!(profile.ultracode.is_some()));
-            if let Some(catalog) = catalog(profile).filter(|c| !c.models.is_empty()) {
+            let known = catalog(profile).filter(|c| !c.models.is_empty());
+            if profile.speaks_acp() && known.is_none() {
+                out.insert("catalog".into(), json!(unknown_catalog(profile)));
+            }
+            if let Some(catalog) = known {
                 let models: Vec<Value> = catalog
                     .featured()
                     .into_iter()

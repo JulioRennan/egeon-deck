@@ -648,6 +648,48 @@ async fn a_escolha_gravada_vale_ao_retomar() {
     h.stop().await.unwrap();
 }
 
+/// Proposta 75: a conversa aberta deixa o catálogo do binário guardado no
+/// flavor, para o maestro escolher modelo e esforço de um nó que ainda vai subir.
+#[tokio::test]
+async fn a_conversa_guarda_o_catalogo_para_o_maestro() {
+    let project = TempHome::new();
+    let h = start(&project).await;
+    opened_with(&h, session_setup()).await;
+    let found = || {
+        walk(&h._home.0)
+            .into_iter()
+            .find(|p| p.ends_with("acp-models/agy.json"))
+    };
+    eventually(|| {
+        let hit = found().is_some();
+        async move { hit }
+    })
+    .await;
+    let file = found().unwrap();
+    let saved: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+    let ids: Vec<&str> = saved["models"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|m| m["id"].as_str())
+        .collect();
+    assert!(ids.contains(&"gemini-4-neon"), "{saved}");
+    h.stop().await.unwrap();
+}
+
+fn walk(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
+    let mut out = Vec::new();
+    for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            out.extend(walk(&path));
+        } else {
+            out.push(path);
+        }
+    }
+    out
+}
+
 /// O fim do prompt traz o consumo, que entra no registro da bancada; os
 /// comandos anunciados viram a lista do `/` do composer; o `/compact`, que
 /// não responde, fica no chat como "Conversa compactada".
@@ -763,5 +805,23 @@ async fn egeon_de_vizinho_aprova_sozinho_e_o_resto_vai_para_a_bandeja() {
     }
     assert_eq!(open.as_array().map(Vec::len), Some(1), "{open}");
     assert_eq!(h.pipes.lines(0).len(), 4, "a bandeja ainda não respondeu");
+
+    // Na bandeja vai o comando inteiro: o `apply` não se esconde atrás do
+    // `send` que vem depois dele.
+    let both = "egeon apply <<'JSON'\n{}\nJSON\negeon send deck/b <<'MB'\noi\nMB";
+    agent_says(&h, ask("3", both)).await;
+    let mut summary = Value::Null;
+    for _ in 0..200 {
+        let (_, body) = h.get("/permissions").await;
+        if let Some(found) = body["open"].as_array().and_then(|a| {
+            a.iter()
+                .find(|p| p["summary"].as_str() != open[0]["summary"].as_str())
+        }) {
+            summary = found["summary"].clone();
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert_eq!(summary, both, "{summary}");
     h.stop().await.unwrap();
 }

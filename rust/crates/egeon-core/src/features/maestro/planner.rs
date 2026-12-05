@@ -7,8 +7,8 @@
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::Path;
 
-use super::layout;
 use super::plan::{MaestroPlan, PlanField, PlanNode};
+use super::{layout, snapshot};
 use crate::commons::ids::NodeId;
 use crate::features::agent::model::AgentProfile;
 use crate::features::agent::model_catalog::{CatalogModel, ModelCatalog};
@@ -84,6 +84,9 @@ pub struct MaestroOutcome {
     pub created: Vec<String>,
     /// Mudam e precisam de processo novo.
     pub restarted: Vec<String>,
+    /// Nós ACP que só trocam modelo ou esforço: a conversa aberta troca, sem
+    /// processo novo.
+    pub reconfigured: Vec<String>,
     pub removed: Vec<String>,
     /// Dos reiniciados, os que mudaram de pasta, configuração ou CLI: a
     /// conversa é zerada de propósito.
@@ -100,6 +103,7 @@ impl MaestroOutcome {
             next,
             created: Vec::new(),
             restarted: Vec::new(),
+            reconfigured: Vec::new(),
             removed: Vec::new(),
             fresh_conversation: Vec::new(),
             edges_changed: false,
@@ -111,6 +115,7 @@ impl MaestroOutcome {
     pub fn changed(&self) -> bool {
         !self.created.is_empty()
             || !self.restarted.is_empty()
+            || !self.reconfigured.is_empty()
             || !self.removed.is_empty()
             || self.edges_changed
             || self.rules_changed
@@ -125,6 +130,7 @@ impl MaestroOutcome {
             .iter()
             .map(|id| format!("+{id}"))
             .chain(self.restarted.iter().map(|id| format!("~{id}")))
+            .chain(self.reconfigured.iter().map(|id| format!("≈{id}")))
             .chain(self.removed.iter().map(|id| format!("−{id}")))
             .collect();
         if !nodes.is_empty() {
@@ -224,8 +230,21 @@ pub fn plan(
             let (updated, problems) = apply(patch, &current, context, false);
             errors.extend(problems);
             errors.extend(validate(&updated, Some(&current), bench, context));
-            if needs_restart(&current, &updated) {
+            let acp = current.agent == updated.agent
+                && updated
+                    .agent
+                    .as_ref()
+                    .and_then(|k| context.profiles.get(k))
+                    .is_some_and(AgentProfile::speaks_acp);
+            let mut rest = updated.clone();
+            if acp {
+                rest.model.clone_from(&current.model);
+                rest.effort.clone_from(&current.effort);
+            }
+            if needs_restart(&current, &rest) {
                 out.restarted.push(patch.id.clone());
+            } else if rest != updated {
+                out.reconfigured.push(patch.id.clone());
             }
             if updated.conversation_id.is_none() && current.conversation_id.is_some() {
                 out.fresh_conversation.push(patch.id.clone());
@@ -429,6 +448,7 @@ pub fn plan(
                 && !out.created.contains(&node.id)
                 && !out.restarted.contains(&node.id)
             {
+                out.reconfigured.retain(|id| id != &node.id);
                 out.restarted.push(node.id.clone());
             }
         }
@@ -675,12 +695,27 @@ fn validate(
         }
     }
 
+    if node.ultracode == Some(true) && profile.ultracode.is_none() {
+        problems.push(format!(
+            "{label}: {} não tem ultracode",
+            profile.display_name
+        ));
+    }
+
     let catalog = (context.catalog)(profile);
+    let blind = profile.speaks_acp() && catalog.as_ref().is_none_or(|c| c.models.is_empty());
     let mut chosen: Option<CatalogModel> = None;
+    if blind
+        && ((node.model.is_some() && (model_changed || !same_cli))
+            || (node.effort.is_some() && (effort_changed || model_changed || !same_cli)))
+    {
+        problems.push(format!("{label}: {}", snapshot::unknown_catalog(profile)));
+        return problems;
+    }
     if let Some(model) = &node.model
         && (model_changed || !same_cli)
     {
-        if !profile.offers_models() {
+        if !profile.chooses_model() {
             problems.push(format!(
                 "{label}: {} não aceita escolher modelo",
                 profile.display_name
@@ -705,7 +740,7 @@ fn validate(
     if let Some(effort) = &node.effort
         && (effort_changed || model_changed || !same_cli)
     {
-        if !profile.offers_efforts() {
+        if !profile.chooses_effort() {
             problems.push(format!(
                 "{label}: {} não aceita escolher esforço",
                 profile.display_name
@@ -740,12 +775,6 @@ fn validate(
                 ));
             }
         }
-    }
-    if node.ultracode == Some(true) && profile.ultracode.is_none() {
-        problems.push(format!(
-            "{label}: {} não tem ultracode",
-            profile.display_name
-        ));
     }
     problems
 }

@@ -7,8 +7,9 @@
 //! Só passa a forma exata: o programa `egeon`, um dos subcomandos da lista e
 //! argumentos sem nada que o shell interprete. A única exceção é o heredoc do
 //! `send` e do `trace`, com o marcador entre aspas (o corpo é literal: nem `$(`
-//! nem crase expandem) e fechado na última linha. Qualquer outra forma vai
-//! para a bandeja.
+//! nem crase expandem). Vários desses seguidos, um por linha, também passam:
+//! cada linha depois do corpo é conferida como comando. Qualquer outra forma
+//! vai para a bandeja.
 
 /// Os subcomandos que só leem a bancada ou falam com um vizinho. `apply`,
 /// `allow`, `deny` e o resto mudam a bancada ou decidem por alguém.
@@ -16,38 +17,77 @@ const NEIGHBOR: [&str; 5] = ["peers", "status", "peek", "send", "trace"];
 /// Os que recebem o texto pelo stdin.
 const WITH_BODY: [&str; 2] = ["send", "trace"];
 
-/// O comando que o agente quer rodar pode ser aprovado sem perguntar.
+/// O comando que o agente quer rodar pode ser aprovado sem perguntar. Vale
+/// também uma sequência, um comando por linha (o `agy` junta o `send` e o
+/// `trace` do fim do turno num pedido só), desde que cada um passe sozinho.
 pub fn approves_itself(command: &str) -> bool {
-    let command = command.strip_suffix('\n').unwrap_or(command);
-    let mut lines = command.split('\n');
-    let Some(head) = lines.next() else {
-        return false;
-    };
-    let body: Vec<&str> = lines.collect();
-    let mut words: Vec<&str> = head.split_whitespace().collect();
-    let tag = match body.last() {
-        None => None,
-        Some(last) => {
-            let Some(tag) = heredoc_tag(&mut words) else {
-                return false;
-            };
-            // O marcador fecha na última linha, e só nela: uma linha igual
-            // antes dela fecharia o heredoc ali, e o que vem depois seria
-            // comando.
-            let closes = |line: &&str| line.trim_end_matches('\r') == tag;
-            if !closes(last) || body[..body.len() - 1].iter().any(closes) {
-                return false;
+    statements(command).is_some_and(|all| {
+        !all.is_empty()
+            && all.iter().all(|s| {
+                let [program, subcommand, arguments @ ..] = s.words.as_slice() else {
+                    return false;
+                };
+                *program == "egeon"
+                    && NEIGHBOR.contains(subcommand)
+                    && (!s.body || WITH_BODY.contains(subcommand))
+                    && arguments.iter().all(|a| plain(a))
+            })
+    })
+}
+
+/// Os subcomandos `egeon` do pedido, na ordem (`["send", "trace"]`). `None`
+/// quando há algo além de comandos `egeon` que o shell rode como estão.
+pub fn egeon_subcommands(command: &str) -> Option<Vec<String>> {
+    statements(command)?
+        .iter()
+        .map(|s| match s.words.as_slice() {
+            ["egeon", subcommand, arguments @ ..] if arguments.iter().all(|a| plain(a)) => {
+                Some((*subcommand).to_owned())
             }
-            Some(tag)
+            _ => None,
+        })
+        .collect()
+}
+
+/// Uma linha de comando da sequência: as palavras, sem o `<<'TAG'`, e se
+/// abria um corpo.
+struct Statement<'a> {
+    words: Vec<&'a str>,
+    body: bool,
+}
+
+/// O pedido partido como o shell o lê: cada linha é um comando, e o heredoc
+/// leva as linhas do corpo até o marcador. `None` quando o shell poderia ler
+/// diferente (heredoc torto ou sem fechar, `\r`).
+fn statements(command: &str) -> Option<Vec<Statement<'_>>> {
+    // O bash só fecha o heredoc na linha idêntica ao marcador: com `\r` no
+    // meio, "MB\r" fecharia aqui e não lá, e o que o bash roda como comando
+    // passaria por corpo.
+    if command.contains('\r') {
+        return None;
+    }
+    let command = command.strip_suffix('\n').unwrap_or(command);
+    let lines: Vec<&str> = command.split('\n').collect();
+    let mut at = 0;
+    let mut out = Vec::new();
+    while let Some(line) = lines.get(at) {
+        at += 1;
+        if line.trim().is_empty() {
+            continue;
         }
-    };
-    let [program, subcommand, arguments @ ..] = words.as_slice() else {
-        return false;
-    };
-    *program == "egeon"
-        && NEIGHBOR.contains(subcommand)
-        && (tag.is_none() || WITH_BODY.contains(subcommand))
-        && arguments.iter().all(|a| plain(a))
+        let mut words: Vec<&str> = line.split_whitespace().collect();
+        let opens = words.last().is_some_and(|w| w.starts_with("<<"))
+            || words.len() >= 2 && words[words.len() - 2] == "<<";
+        if opens {
+            let tag = heredoc_tag(&mut words)?;
+            // O corpo vai até a primeira linha que é só o marcador: é ali que o
+            // shell fecha, e o que vem depois é comando, conferido como tal.
+            let close = lines[at..].iter().position(|l| *l == tag)?;
+            at += close + 1;
+        }
+        out.push(Statement { words, body: opens });
+    }
+    Some(out)
 }
 
 /// Tira do fim da linha o `<<'TAG'` (ou `<< "TAG"`) e devolve o marcador.
@@ -92,9 +132,18 @@ mod tests {
             "egeon trace <<'MB'\npedido: x — entrega: `echo a > prova.txt` e $(nada)\nMB",
             "egeon trace << \"FIM\"\nlinha\nFIM\n",
             "egeon send deck/b",
+            // O fim de turno do agy: o send e o trace num pedido só.
+            "egeon send e2e/m <<'MB'\n5\nMB\negeon trace <<'MB'\npedido: x — entrega: y\nMB",
+            "egeon peers\n\negeon status",
         ] {
             assert!(approves_itself(command), "{command}");
         }
+        assert_eq!(
+            super::egeon_subcommands("egeon send m <<'MB'\noi\nMB\negeon trace <<'MB'\nx\nMB"),
+            Some(vec!["send".to_owned(), "trace".to_owned()])
+        );
+        assert_eq!(super::egeon_subcommands("egeon send m\nrm -rf ~"), None);
+        assert_eq!(super::egeon_subcommands("egeon send x; rm -rf ~"), None);
     }
 
     #[test]
@@ -127,6 +176,16 @@ mod tests {
             "egeon trace <<'MB' ; rm -rf ~\nx\nMB",
             "egeon trace <<'M B'\nx\nM B",
             "egeon trace <<''\nx\n",
+            "",
+            "\n",
+            // Na sequência, basta um que não passe.
+            "egeon allow p4\negeon trace <<'MB'\nok\nMB",
+            "egeon send m <<'MB'\n5\nMB\negeon apply <<'JSON'\n{}\nJSON",
+            "egeon trace <<'MB'\nok\nMB\negeon send m <<'MB'\nx",
+            "egeon peers\negeon peek a | sh",
+            // O `\r` faria o parser e o bash discordarem de onde o corpo acaba.
+            "egeon send a <<'MB'\nMB\r\negeon trace <<'XX'\nMB\nrm -rf ~\nXX\n",
+            "egeon trace <<'MB'\nok\r\nMB",
         ] {
             assert!(!approves_itself(command), "{command}");
         }
