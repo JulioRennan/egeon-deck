@@ -1,5 +1,9 @@
 import 'package:egeon_deck/features/canvas/domain/entities/canvas_card.dart';
+import 'package:egeon_deck/commons/widgets/eg/tooltip.dart' as eg;
 import 'package:egeon_deck/features/node/agent/domain/entities/acp_status.dart';
+import 'package:egeon_deck/features/node/agent/domain/entities/agent_status.dart';
+import 'package:egeon_deck/features/node/agent/domain/entities/effort_dial_view.dart';
+import 'package:egeon_deck/features/node/agent/presentation/widgets/agent_accessory.dart';
 import 'package:egeon_deck/features/node/agent/domain/errors/agent_error.dart';
 import 'package:egeon_deck/features/node/agent/presentation/widgets/acp_body.dart';
 import 'package:flutter/widgets.dart';
@@ -36,6 +40,7 @@ Future<FakeAgentRepository> pumpBody(
 }
 
 void main() {
+  hintTests();
   test('o card lê transport e acp do nó', () {
     final card = CanvasCard.fromNode({
       'id': 'agy',
@@ -154,5 +159,96 @@ void main() {
     await tester.pump();
     expect(find.textContaining('Instance of'), findsNothing);
     expect(find.byKey(const ValueKey('acp-login-m')), findsOneWidget);
+  });
+}
+
+void hintTests() {
+  testWidgets('dica do core (nó ACP) vale no lugar do "reinicia"', (
+    tester,
+  ) async {
+    final repo = FakeAgentRepository(
+      status: const AgentStatus(
+        modelTitle: 'Gemini 4 Neon',
+        offersModel: true,
+        modelHint: 'Modelo em uso: Gemini 4 Neon — vale já, na mesma conversa',
+        offersEffort: true,
+        effortHint: 'Esforço — vale já, na mesma conversa',
+        dial: EffortDialView(
+          levels: ['low', 'high'],
+          markIndex: 0,
+          label: 'low',
+        ),
+      ),
+    );
+    injectFakes(agent: (_) => repo);
+    await tester.pumpWidget(
+      egHost(
+        size: const Size(900, 200),
+        const SizedBox(
+          width: 800,
+          height: 36,
+          child: AgentAccessory(workbenchId: 'b', nodeId: 'agy'),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is eg.Tooltip && w.message.contains('vale já, na mesma'),
+      ),
+      findsWidgets,
+    );
+    expect(
+      find.byWidgetPredicate(
+        (w) =>
+            w is eg.Tooltip &&
+            w.message == 'Esforço — vale já, na mesma conversa',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('sem effort_hint, o esforço diz que reinicia (Claude)', (
+    tester,
+  ) async {
+    final repo = FakeAgentRepository(
+      status: const AgentStatus(
+        modelTitle: 'Opus 5.5',
+        offersModel: true,
+        modelHint:
+            'Modelo em uso: Opus 5.5 — escolher outro reinicia o terminal',
+        dial: EffortDialView(
+          levels: ['low', 'high'],
+          markIndex: 0,
+          label: 'low',
+        ),
+      ),
+    );
+    injectFakes(agent: (_) => repo);
+    await tester.pumpWidget(
+      egHost(
+        size: const Size(900, 200),
+        const SizedBox(
+          width: 800,
+          height: 36,
+          child: AgentAccessory(workbenchId: 'b', nodeId: 'c'),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is eg.Tooltip && w.message.contains('reinicia o terminal'),
+      ),
+      findsWidgets,
+    );
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is eg.Tooltip && w.message.contains('vale já'),
+      ),
+      findsNothing,
+    );
   });
 }

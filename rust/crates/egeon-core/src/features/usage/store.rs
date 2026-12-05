@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use super::ledger::{Cursor, UsageLedger};
-use super::model::ModelPrice;
+use super::model::{ModelPrice, UsageEntry};
 use super::prices::{Origin, PriceTable, file_overrides};
 use super::trace::parse_conversations;
 use crate::features::agent::claude::usage as claude_usage;
@@ -165,6 +165,30 @@ impl UsageStore {
         }
         for (workbench, ledger) in &changed {
             self.ledgers.insert(workbench.clone(), ledger.clone());
+        }
+        changed
+    }
+
+    /// O consumo que chega pronto, sem transcript para ler: o fim de turno de
+    /// um agente ACP. `direct` é, por bancada, o nó e o gasto.
+    pub fn absorb(
+        &mut self,
+        direct: &BTreeMap<String, Vec<(String, UsageEntry)>>,
+        prices: &PriceTable,
+    ) -> BTreeMap<String, UsageLedger> {
+        let mut changed = BTreeMap::new();
+        for (workbench, entries) in direct.iter().filter(|(_, e)| !e.is_empty()) {
+            let mut ledger = match self.working.get(workbench) {
+                Some(ledger) => ledger.clone(),
+                None => self.load(workbench, &[], prices),
+            };
+            for (node, entry) in entries {
+                ledger.absorb(std::slice::from_ref(entry), node, prices);
+            }
+            self.working.insert(workbench.clone(), ledger.clone());
+            self.save(&ledger, workbench);
+            self.ledgers.insert(workbench.clone(), ledger.clone());
+            changed.insert(workbench.clone(), ledger);
         }
         changed
     }

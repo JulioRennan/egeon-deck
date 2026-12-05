@@ -13,6 +13,10 @@ citados entre parênteses.
 
 - O Gemini CLI sai e entra o Antigravity CLI (`agy`) na lista de CLIs de agente: o `agents.json` que você já tinha ganha o Antigravity e perde o Gemini, e os nós salvos com Gemini passam a abrir como terminal comum (pergunta 74 da proposta da migração).
 - O Antigravity CLI abre como chat do Egeon, sem a TUI dele: conversa pelo protocolo ACP (`agy acp`), pede permissão na bandeja de sempre (e ao maestro que aprova pelo time), e as perguntas dele viram botões com as opções (pergunta 75 da proposta da migração).
+- No nó do Antigravity CLI, o cabeçalho do chat mostra os modelos e os níveis de esforço que o `agy` oferece e o medidor de contexto dele. Trocar o modelo ou o esforço vale na mesma conversa, sem reiniciar o agente, e a escolha fica gravada no nó (pergunta 75 da proposta da migração).
+- No nó do Antigravity CLI, o `/` do composer lista os comandos do próprio `agy`, e o `/compact` aparece no chat como "Conversa compactada". O consumo dele entra no painel de consumo da bancada (pergunta 75 da proposta da migração).
+- O Antigravity CLI recebe a skill dos vizinhos e o manual do maestro por um plugin `egeon`, que o app grava em `~/.gemini/config/plugins/egeon/` a cada arranque (pergunta 77 da proposta da migração).
+- O Antigravity CLI não pede mais permissão para `egeon peers`, `status`, `peek`, `send` e `trace`, o canal da bancada. Qualquer outro comando, ou um desses com algo a mais na linha, continua indo para a bandeja (pergunta 78 da proposta da migração).
 
 ### Corrigido
 

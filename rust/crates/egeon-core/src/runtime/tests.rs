@@ -3000,6 +3000,12 @@ async fn no_de_agente_por_dentro_e_o_dial_que_assenta() {
     assert_eq!(state["kind"], "agent");
     let agent = &state["agent"];
     assert_eq!(agent["model_title"], "opus");
+    assert!(
+        agent["effort_hint"]
+            .as_str()
+            .is_some_and(|h| h.contains("reinicia o terminal")),
+        "{agent}"
+    );
     let labels: Vec<&Value> = agent["models"]
         .as_array()
         .unwrap()

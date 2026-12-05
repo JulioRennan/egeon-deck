@@ -10,7 +10,7 @@
 //! dele (o `run_command` é filho direto), e remover, encerrar o app e contar os
 //! vivos seguem o caminho de sempre.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::SystemTime;
@@ -19,21 +19,26 @@ use serde_json::Value;
 use tokio::sync::mpsc;
 
 use super::{Actor, DEFAULT_SIZE, Msg, Node};
-use crate::commons::ids::NodeId;
+use crate::commons::ids::{NodeId, WorkbenchId};
+use crate::features::acp::catalog::{self, AcpCatalog};
 use crate::features::acp::model::{
     AuthMethod, PermissionKind, PermissionOption, RequestId, RpcError, SessionUpdate, StopReason,
 };
-use crate::features::acp::service::{AcpClient, AcpEvent, OpenSession};
+use crate::features::acp::service::{AcpClient, AcpEvent, ContextUsage, OpenSession};
 use crate::features::acp::turn::{TurnBuilder, step_of};
 use crate::features::agent::antigravity::{self, ASK_QUESTION};
 use crate::features::agent::claude::transcript::agent_envelope;
+use crate::features::agent::slash::{SlashCommand, SlashSource};
 use crate::features::chat::model::{ChatPart, ChatTurn};
 use crate::features::dispatch::failure::ApiFailure;
 use crate::features::dispatch::marker::HookEvent;
 use crate::features::dispatch::stop::StopReport;
 use crate::features::dispatch::target::Hook;
+use crate::features::node::model::NodeConfig;
+use crate::features::permission::egeon_command;
 use crate::features::permission::model::{PermissionAnswer, PermissionAsk};
 use crate::features::permission::service::PermissionState;
+use crate::features::usage::UsageEntry;
 use crate::log;
 use crate::ports::pipe::{PipeError, PipeEvent, PipeExit, PipeProcess, PipeSpec};
 use crate::ports::procs::ProcessSignal;
@@ -62,6 +67,7 @@ pub(super) struct AcpLaunch {
     /// A conversa de antes (`conversationId` do nó), que o agente tenta retomar.
     pub previous: Option<String>,
     pub model: Option<String>,
+    pub effort: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -104,7 +110,17 @@ pub(super) struct AcpNode {
     /// O papel ainda por entregar: vai no `_meta` do `session/new` quando o
     /// agente aceita; senão, como primeira mensagem, depois de aberta.
     role: Option<String>,
-    model: Option<String>,
+    /// O modelo e o esforço que o nó pediu (os gravados nele): a conversa é
+    /// levada até eles por `session/set_config_option`, sem reiniciar.
+    wanted: (Option<String>, Option<String>),
+    /// Os pares seletor-valor já pedidos: o que o agente recusou ou ignorou
+    /// não é pedido de novo a cada resposta dele.
+    asked: Vec<(String, String)>,
+    /// Um `set_config_option` sem resposta: um de cada vez, porque o esforço
+    /// que vale depende da família que acabou de entrar.
+    configuring: bool,
+    /// Os níveis de esforço já vistos, na ordem do agente.
+    levels: Vec<String>,
     turn: Option<TurnBuilder>,
     permissions: Vec<OpenPermission>,
     /// A pergunta da `ask_question` aberta na mesa, pelo id dela.
@@ -143,6 +159,65 @@ impl AcpNode {
                 );
             }
         }
+    }
+
+    /// O catálogo da conversa aberta: famílias, níveis e o que está em uso.
+    pub(super) fn catalog(&self) -> Option<AcpCatalog> {
+        let session = self.client.session()?;
+        Some(catalog::catalog(
+            &session.config,
+            session.models.as_ref(),
+            &self.levels,
+        ))
+    }
+
+    /// O contexto em uso e a janela, do último `usage_update`.
+    pub(super) fn context(&self) -> Option<ContextUsage> {
+        self.client.session()?.usage
+    }
+
+    /// O que o nó pede agora. Pedido novo zera as recusas de antes.
+    fn want(&mut self, model: Option<String>, effort: Option<String>) {
+        let wanted = (
+            model.filter(|m| !m.is_empty()),
+            effort.filter(|e| !e.is_empty()),
+        );
+        if wanted != self.wanted {
+            self.wanted = wanted;
+            self.asked.clear();
+        }
+    }
+
+    /// O próximo `set_config_option` que falta para a conversa chegar ao que o
+    /// nó pediu: a família primeiro, o esforço depois que ela respondeu.
+    fn reconcile(&mut self, address: &str) -> Option<String> {
+        if self.configuring {
+            return None;
+        }
+        let catalog = self.catalog()?;
+        let steps = [
+            (catalog.model_config, self.wanted.0.clone(), catalog.model),
+            (catalog.effort_config, self.wanted.1.clone(), catalog.effort),
+        ];
+        for (config, wanted, current) in steps {
+            let (Some(config), Some(wanted)) = (config, wanted) else {
+                continue;
+            };
+            let pair = (config.clone(), wanted.clone());
+            if current.as_deref() == Some(wanted.as_str()) || self.asked.contains(&pair) {
+                continue;
+            }
+            self.asked.push(pair);
+            match self.client.set_config(&config, &wanted) {
+                Ok(line) => {
+                    log!("acp[{address}]: {config} → {wanted}");
+                    self.configuring = true;
+                    return Some(line);
+                }
+                Err(error) => log!("acp[{address}]: {config} {wanted} não aplicado — {error}"),
+            }
+        }
+        None
     }
 
     fn last_stderr(&self) -> Option<String> {
@@ -334,7 +409,10 @@ impl Actor {
                 meta: None,
             },
             role: launch.system_prompt.filter(|p| !p.is_empty()),
-            model: launch.model,
+            wanted: (launch.model, launch.effort),
+            asked: Vec::new(),
+            configuring: false,
+            levels: Vec::new(),
             turn: None,
             permissions: Vec::new(),
             question: None,
@@ -456,6 +534,16 @@ impl Actor {
                 if replay {
                     return;
                 }
+                match &update {
+                    SessionUpdate::ConfigOptions(options) => {
+                        if let Some(acp) = self.acp_mut(id) {
+                            catalog::remember_levels(&mut acp.levels, options);
+                        }
+                        self.acp_publish_node(id);
+                    }
+                    SessionUpdate::Usage { .. } => self.acp_publish_node(id),
+                    _ => {}
+                }
                 self.acp_update(id, &update, now);
             }
             AcpEvent::PermissionAsked {
@@ -463,6 +551,10 @@ impl Actor {
                 request: asked,
             } => {
                 let call = &asked.tool_call;
+                if self.acp_allow_neighbor(id, &address, &request, &asked.options, call) {
+                    self.acp_update(id, &SessionUpdate::ToolCallUpdate(call.clone()), now);
+                    return;
+                }
                 let step = step_of(call);
                 let tool = call
                     .name
@@ -512,7 +604,22 @@ impl Actor {
                 if response.stop_reason == StopReason::Cancelled {
                     log!("acp[{address}]: turno interrompido");
                 }
+                let spent = response.usage.map(|usage| UsageEntry {
+                    id: turn.id().to_owned(),
+                    model: acp
+                        .catalog()
+                        .and_then(|c| c.model)
+                        .unwrap_or_else(|| "desconhecido".to_owned()),
+                    fast: false,
+                    usage: usage.tokens(),
+                });
+                let (bench, node) = (acp.bench.clone(), acp.node.clone());
                 self.acp_close_turn(id, turn.turn().clone(), now);
+                if let Some(entry) = spent {
+                    let out = self
+                        .chat_with(|rt, host| rt.usage_reported(host, &bench, &node, entry, now));
+                    self.chat_out(out);
+                }
                 let report = StopReport {
                     last_message: last,
                     asked: question.is_some(),
@@ -546,7 +653,16 @@ impl Actor {
                     }
                 }
             }
-            AcpEvent::ConfigChanged(_) => self.publish_org(),
+            AcpEvent::ConfigChanged(options) => {
+                if let Some(acp) = self.acp_mut(id) {
+                    acp.configuring = false;
+                    catalog::remember_levels(&mut acp.levels, &options);
+                    let line = acp.reconcile(&address);
+                    acp.send(line);
+                }
+                self.acp_publish_node(id);
+                self.publish_org();
+            }
             AcpEvent::Failed { method, error } => self.acp_failed(id, &address, &method, &error),
             AcpEvent::Garbled { reason, excerpt } => {
                 log!("acp[{address}]: linha ignorada ({reason}) {excerpt}");
@@ -572,24 +688,20 @@ impl Actor {
         // Sem `_meta`, o papel entra como primeira mensagem — só na conversa
         // nova: a retomada já o recebeu na estreia.
         let role = acp.role.take().filter(|_| !reopened);
-        if let Some(model) = acp.model.clone() {
-            let current = acp
-                .client
-                .session()
-                .and_then(|s| s.config.iter().find(|o| o.id == "model"))
-                .and_then(|o| o.current_value.clone());
-            if current.as_deref() != Some(model.as_str()) {
-                match acp.client.set_config("model", &model) {
-                    Ok(line) => acp.send([line]),
-                    Err(error) => log!("acp[{address}]: modelo {model} não aplicado — {error}"),
-                }
-            }
+        // Conversa nova (ou o `/clear`): o que foi pedido vale de novo.
+        acp.configuring = false;
+        acp.asked.clear();
+        if let Some(config) = acp.client.session().map(|s| s.config.clone()) {
+            catalog::remember_levels(&mut acp.levels, &config);
         }
+        let line = acp.reconcile(address);
+        acp.send(line);
         self.record_conversation(address, session_id, None);
         self.acp_hook(address, Hook::new(HookEvent::Start));
         if let Some(role) = role {
             self.dispatch_enqueue_role(address, role);
         }
+        self.acp_publish_node(id);
         self.publish_org();
     }
 
@@ -652,6 +764,13 @@ impl Actor {
                 }
                 acp.detail = Some(error.message.clone()).filter(|m| !m.is_empty());
                 self.publish_org();
+            }
+            "session/set_config_option" => {
+                let Some(acp) = self.acp_mut(id) else { return };
+                acp.configuring = false;
+                let line = acp.reconcile(address);
+                acp.send(line);
+                self.acp_publish_node(id);
             }
             _ => {}
         }
@@ -862,6 +981,123 @@ impl Actor {
         acp.detail = None;
         self.publish_org();
         Ok(())
+    }
+
+    /// O retrato do nó (o cabeçalho do chat) a quem o assina: o catálogo, o
+    /// esforço ou o contexto mudaram.
+    fn acp_publish_node(&mut self, id: &NodeId) {
+        let Some(acp) = self.nodes.get(id).and_then(|n| n.acp.as_deref()) else {
+            return;
+        };
+        if let (Ok(bench), Ok(node)) = (WorkbenchId::new(&acp.bench), NodeId::new(&acp.node)) {
+            self.publish_node(&bench, &node);
+        }
+    }
+
+    /// Proposta 78: o `run_command` que é só um `egeon` de vizinho
+    /// ([`egeon_command::approves_itself`]) é aprovado aqui, sem bandeja.
+    /// `true` quando respondeu.
+    fn acp_allow_neighbor(
+        &mut self,
+        id: &NodeId,
+        address: &str,
+        request: &RequestId,
+        options: &[PermissionOption],
+        call: &crate::features::acp::model::ToolCall,
+    ) -> bool {
+        let Some(command) = antigravity::command_line(call) else {
+            return false;
+        };
+        if !egeon_command::approves_itself(command) {
+            return false;
+        }
+        let Some(option) = pick(options, PermissionAnswer::Allow) else {
+            return false;
+        };
+        let Some(acp) = self.acp_mut(id) else {
+            return false;
+        };
+        match acp.client.answer_permission(request, &option) {
+            Ok(line) => {
+                acp.send([line]);
+                let first = command.lines().next().unwrap_or_default();
+                log!("acp[{address}]: aprovado sem perguntar (proposta 78) — {first}");
+                true
+            }
+            Err(error) => {
+                log!("acp[{address}]: aprovação automática perdida — {error}");
+                false
+            }
+        }
+    }
+
+    /// Os comandos de barra que cada nó ACP anunciou, para o composer.
+    pub(super) fn acp_commands(&self) -> HashMap<(String, String), Vec<SlashCommand>> {
+        self.nodes
+            .values()
+            .filter_map(|n| n.acp.as_deref())
+            .filter_map(|acp| {
+                let session = acp.client.session()?;
+                let commands = session
+                    .commands
+                    .iter()
+                    .map(|c| SlashCommand::new(&c.name, &c.description, SlashSource::Builtin))
+                    .collect();
+                Some(((acp.bench.clone(), acp.node.clone()), commands))
+            })
+            .collect()
+    }
+
+    /// O catálogo e o contexto do nó ACP de `bench`/`node`, para o cabeçalho.
+    pub(super) fn acp_header(
+        &self,
+        bench: &str,
+        node: &str,
+    ) -> Option<(AcpCatalog, Option<ContextUsage>)> {
+        let id = crate::runtime::org::screen_id(bench, node)?;
+        let acp = self.nodes.get(&id)?.acp.as_deref()?;
+        Some((acp.catalog()?, acp.context()))
+    }
+
+    /// Modelo e esforço de um nó ACP no ar trocam na conversa aberta, sem
+    /// reiniciar (no Claude, a flag só vale no arranque). `false` quando o nó
+    /// não está no ar ou a mudança pede outro processo: aí reinicia como
+    /// sempre. O esforço que a família nova não tem volta ao auto.
+    pub(super) fn acp_reconfigure(
+        &mut self,
+        bench: &str,
+        current: &NodeConfig,
+        updated: &mut NodeConfig,
+    ) -> bool {
+        let mut rest = updated.clone();
+        rest.model.clone_from(&current.model);
+        rest.effort.clone_from(&current.effort);
+        if crate::features::node::edit::restarts(current, &rest) {
+            return false;
+        }
+        let Some(id) = crate::runtime::org::screen_id(bench, &current.id) else {
+            return false;
+        };
+        let Some(node) = self.nodes.get_mut(&id) else {
+            return false;
+        };
+        let address = node.address.clone().unwrap_or_default();
+        let Some(acp) = node.acp.as_deref_mut().filter(|a| a.phase != Phase::Exited) else {
+            return false;
+        };
+        if updated.model != current.model
+            && let (Some(effort), Some(catalog)) = (updated.effort.clone(), acp.catalog())
+            && !catalog
+                .efforts_of(updated.model.as_deref())
+                .contains(&effort)
+        {
+            log!("acp[{address}]: a família nova não tem esforço {effort}; volta ao auto");
+            updated.effort = None;
+        }
+        acp.want(updated.model.clone(), updated.effort.clone());
+        let line = acp.reconcile(&address);
+        acp.send(line);
+        true
     }
 
     /// O estado da conexão do nó ACP `terminal`, para a vista.

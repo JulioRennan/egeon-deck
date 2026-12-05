@@ -26,6 +26,7 @@ class NodeConversation extends StatelessWidget {
     required this.workbenchId,
     required this.nodeId,
     this.onStop,
+    this.traits,
     super.key,
   });
 
@@ -34,6 +35,10 @@ class NodeConversation extends StatelessWidget {
 
   /// O botão parar, quando o agente está com um turno em andamento.
   final VoidCallback? onStop;
+
+  /// O "modelo · esforço · contexto" do agente ao lado do enviar: quem junta o
+  /// chat ao estado do agente é quem monta o card.
+  final Widget? traits;
 
   @override
   Widget build(BuildContext context) => MultiBlocProvider(
@@ -47,15 +52,16 @@ class NodeConversation extends StatelessWidget {
       ),
       BlocProvider(create: (_) => inject<ChatAttachmentsCubit>()),
     ],
-    child: _Conversation(nodeId: nodeId, onStop: onStop),
+    child: _Conversation(nodeId: nodeId, onStop: onStop, traits: traits),
   );
 }
 
 class _Conversation extends StatefulWidget {
-  const _Conversation({required this.nodeId, this.onStop});
+  const _Conversation({required this.nodeId, this.onStop, this.traits});
 
   final String nodeId;
   final VoidCallback? onStop;
+  final Widget? traits;
 
   @override
   State<_Conversation> createState() => _ConversationState();
@@ -157,6 +163,7 @@ class _ConversationState extends State<_Conversation> {
                       final text = attachments.take(typed);
                       if (text.isNotEmpty) composer.send(text);
                     },
+                    traits: widget.traits,
                     attachments: attached,
                     onRemoveAttachment: attachments.remove,
                     above: [

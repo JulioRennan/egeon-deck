@@ -468,12 +468,23 @@ impl AcpClient {
                 }
             }
             Pending::SetConfig => {
-                let options: ConfigOptions = serde_json::from_value(result).unwrap_or_default();
-                if let Some(session) = self.session.as_mut() {
-                    session.config = options.config_options.clone();
-                }
-                out.events
-                    .push(AcpEvent::ConfigChanged(options.config_options));
+                // Resposta sem a lista (nula, `{}`) não apaga os seletores: o
+                // cabeçalho perderia as famílias e o próximo pedido não sairia.
+                let given = result
+                    .get("configOptions")
+                    .is_some_and(Value::is_array)
+                    .then(|| serde_json::from_value::<ConfigOptions>(result).ok())
+                    .flatten();
+                let session = self.session.as_mut();
+                let options = match (given, session) {
+                    (Some(given), Some(session)) => {
+                        session.config.clone_from(&given.config_options);
+                        given.config_options
+                    }
+                    (Some(given), None) => given.config_options,
+                    (None, session) => session.map(|s| s.config.clone()).unwrap_or_default(),
+                };
+                out.events.push(AcpEvent::ConfigChanged(options));
             }
             Pending::Authenticate => out.events.push(AcpEvent::Authenticated),
         }

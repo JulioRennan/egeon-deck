@@ -3,12 +3,12 @@
 //! A linha, o ambiente e o gancho do shell são do `features::node::launch`
 //! (porte do `launchPlan` e do ambiente do `TerminalNode`); aqui só se lança.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use super::Actor;
 use super::acp_node::AcpLaunch;
 use crate::commons::ids::NodeId;
-use crate::features::agent::antigravity;
+use crate::features::agent::antigravity::{self, plugin};
 use crate::features::agent::claude::catalog::applies_to;
 use crate::features::agent::claude::trust_dialog::TrustDialog;
 use crate::features::agent::model::AgentProfile;
@@ -21,6 +21,7 @@ use crate::features::terminal::shell::{BASH_DIR, Role};
 use crate::features::workbench::frames::apply_default_frames;
 use crate::features::workbench::model::WorkbenchConfig;
 use crate::features::workspace::routes::OrgEffect;
+use crate::runtime::install::agy_plugin_files;
 use crate::runtime::org::screen_id;
 
 /// O arquivo de ganchos do Claude que o `--settings` aponta.
@@ -186,6 +187,18 @@ impl Actor {
             let config = antigravity::config_arguments(&command, folder.as_deref());
             if let Some(dir) = config.get(1) {
                 crate::log!("terminal[{address}]: --gemini-dir {dir}");
+                // Com a pasta própria o `agy` não lê a config do HOME: o
+                // plugin vai junto (proposta 77). Antes do processo subir, que
+                // é quando ele lê; são poucos KB e só grava o que mudou.
+                let folder = plugin::folder(&plugin::node_root(Path::new(dir)));
+                match plugin::install(&folder, &agy_plugin_files(shell.syntax())) {
+                    Ok(true) => crate::log!("agy: plugin egeon gravado em {}", folder.display()),
+                    Ok(false) => {}
+                    Err(error) => crate::log!(
+                        "agy: não consegui gravar o plugin em {} — {error}",
+                        folder.display()
+                    ),
+                }
             }
             command.extend(config);
             let launch = AcpLaunch {
@@ -199,7 +212,8 @@ impl Actor {
                 env,
                 system_prompt,
                 previous: node.conversation_id.clone(),
-                model: node.model.clone().filter(|m| !m.is_empty()),
+                model: node.model.clone(),
+                effort: node.effort.clone(),
             };
             self.launch_acp(launch);
             return;

@@ -79,12 +79,20 @@ impl TurnBuilder {
             self.turn
                 .parts
                 .push(ChatPart::Step(ChatStep::new("→", "Interrompido")));
-        } else if self.turn.parts.is_empty() && self.turn.prompt.trim_start().starts_with('/') {
+        } else if self.turn.parts.is_empty()
+            && let Some(command) = self.turn.prompt.trim_start().strip_prefix('/')
+        {
             // Comando de barra que só age (`/compact`): sem isto o chat mostraria
             // um turno vazio, como se o agente não tivesse feito nada.
+            let name = command.split_whitespace().next().unwrap_or_default();
+            let text = if name == "compact" {
+                COMPACTED.to_owned()
+            } else {
+                format!("/{name} executado")
+            };
             self.turn
                 .parts
-                .push(ChatPart::Step(ChatStep::new("→", COMPACTED)));
+                .push(ChatPart::Step(ChatStep::new("→", &text)));
         }
         self.sync();
     }
@@ -471,5 +479,9 @@ mod tests {
         turn.finish(&response, SystemTime::UNIX_EPOCH);
         assert_eq!(turn.turn().steps[0].text, COMPACTED);
         assert!(turn.turn().reply_at.is_some());
+
+        let mut other = builder("/plan agora");
+        other.finish(&response, SystemTime::UNIX_EPOCH);
+        assert_eq!(other.turn().steps[0].text, "/plan executado");
     }
 }

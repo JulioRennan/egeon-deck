@@ -11,6 +11,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Map, Value, json};
 
 use crate::features::json_file;
+use crate::features::usage::TokenUsage;
 
 /// A versão do protocolo que este cliente fala.
 pub const PROTOCOL_VERSION: u64 = 1;
@@ -391,6 +392,22 @@ pub struct PromptUsage {
     pub cached_write_tokens: u64,
     pub thought_tokens: u64,
     pub total_tokens: u64,
+}
+
+impl PromptUsage {
+    /// Nas tarifas do registro de consumo. Medido no `agy`: entrada, cache e
+    /// saída somam o total, com o pensamento dentro da saída e a leitura do
+    /// cache fora da entrada, como no Claude.
+    pub fn tokens(&self) -> TokenUsage {
+        let int = |n: u64| i64::try_from(n).unwrap_or(i64::MAX);
+        TokenUsage {
+            input: int(self.input_tokens),
+            output: int(self.output_tokens),
+            cache_write5m: int(self.cached_write_tokens),
+            cache_write1h: 0,
+            cache_read: int(self.cached_read_tokens),
+        }
+    }
 }
 
 // ── session/update ─────────────────────────────────────────────────────────

@@ -2,6 +2,8 @@
 //! `_meta` do `session/new` e a pergunta da `ask_question`. O cliente do
 //! protocolo é genérico ([`crate::features::acp`]); aqui fica a extensão.
 
+pub mod plugin;
+
 use std::collections::BTreeMap;
 
 use serde_json::{Map, Value, json};
@@ -48,6 +50,21 @@ pub fn config_arguments(command: &[String], config: Option<&str>) -> Vec<String>
         return Vec::new();
     }
     vec![FLAG.to_owned(), config.to_owned()]
+}
+
+/// A ferramenta de shell do `agy`.
+pub const RUN_COMMAND: &str = "run_command";
+
+/// A linha que o `run_command` quer rodar (`CommandLine`), como o agente a
+/// mandou: na entrada crua ou nos argumentos.
+pub fn command_line(call: &ToolCall) -> Option<&str> {
+    if call.name.as_deref() != Some(RUN_COMMAND) {
+        return None;
+    }
+    [call.raw_input.as_ref(), call.args.as_ref()]
+        .into_iter()
+        .flatten()
+        .find_map(|input| input.get("CommandLine")?.as_str())
 }
 
 /// A `ask_question` que o turno deixou sem resposta: o id da ferramenta e a

@@ -58,8 +58,9 @@ class AgentStrip extends StatelessWidget {
           caption: 'modelo',
           value: status.modelTitle,
           tooltip:
+              status.modelHint ??
               'Modelo em uso: ${status.modelTitle} — escolher outro reinicia '
-              'o terminal, a conversa continua',
+                  'o terminal, a conversa continua',
           open: (anchor, onClosed) => _modelMenu(context, anchor, onClosed),
         ),
       if (status.offersEffort) ...[
@@ -70,8 +71,9 @@ class AgentStrip extends StatelessWidget {
           value: dial.label.isEmpty ? '—' : effortName(dial.label),
           valueKey: const ValueKey('effort-label'),
           tooltip: dial.usable
-              ? 'Esforço de raciocínio — escolher outro reinicia o terminal, '
-                    'a conversa continua'
+              ? status.effortHint ??
+                    'Esforço de raciocínio — escolher outro reinicia o '
+                        'terminal, a conversa continua'
               : 'Este modelo não tem esforço',
           open: dial.usable
               ? (anchor, onClosed) => _effortPopover(context, anchor, onClosed)

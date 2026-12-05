@@ -33,6 +33,10 @@ pub struct NodeDetail {
 pub struct AgentDetail {
     pub model_title: String,
     pub model_hint: String,
+    /// O tooltip do esforço, pronto: diz se trocar reinicia o terminal (Claude)
+    /// ou vale na mesma conversa (ACP). A UI usa como vem.
+    #[serde(default)]
+    pub effort_hint: String,
     /// O seletor de modelo aparece (`offersModelChoice` do Swift): o perfil
     /// oferece e há apelido, catálogo ou modelo escolhido. Falso, `models`
     /// não se mostra.

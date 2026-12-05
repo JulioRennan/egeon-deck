@@ -597,6 +597,27 @@ fn trocar_o_esforco_confere_o_valor_e_atualiza_os_seletores() {
     );
 }
 
+/// A resposta do `set_config_option` sem a lista não apaga os seletores.
+#[test]
+fn resposta_sem_seletores_mantem_os_de_antes() {
+    let mut wire = Wire::opened(FakeAgent::new());
+    let before = wire.client.session().unwrap().config.clone();
+    assert!(!before.is_empty());
+    for result in [serde_json::json!({}), serde_json::Value::Null] {
+        let line = wire.client.set_config("thought_level", "low").unwrap();
+        let id = serde_json::from_str::<serde_json::Value>(&line).unwrap()["id"].clone();
+        let reply = format!(
+            "{}\n",
+            serde_json::json!({"jsonrpc": "2.0", "id": id, "result": result})
+        );
+        let received = wire.client.receive(reply.as_bytes());
+        assert!(
+            matches!(received.events.as_slice(), [AcpEvent::ConfigChanged(options)] if *options == before)
+        );
+        assert_eq!(wire.client.session().unwrap().config, before);
+    }
+}
+
 #[test]
 fn abrir_de_novo_durante_um_turno_ou_uma_abertura_e_recusado() {
     let mut wire = Wire::opened(FakeAgent::new());

@@ -21,6 +21,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::commons::paths::Paths;
+use crate::features::agent::antigravity::plugin;
 use crate::features::agent::claude::{hooks, skill, write_atomic};
 use crate::features::agent::model::{AgentProfile, expand_tilde};
 use crate::features::agent::store::Profiles;
@@ -67,6 +68,7 @@ pub fn install(plan: &Installation<'_>) -> Vec<String> {
     install_cli(plan, &egeon, &mut problems);
     install_hooks(plan, &egeon, &mut problems);
     install_skills(plan, &mut problems);
+    install_agy_plugin(plan, &mut problems);
     problems
 }
 
@@ -209,6 +211,43 @@ fn install_skills(plan: &Installation<'_>, problems: &mut Vec<String>) {
     }
 }
 
+/// As skills no formato do plugin `egeon` do `agy`, prontas para gravar.
+pub fn agy_plugin_files(syntax: ShellSyntax) -> Vec<(PathBuf, String)> {
+    let maestro = skill::PublishedSkill {
+        name: guide::SKILL_NAME.to_owned(),
+        body: guide::skill(syntax),
+    };
+    plugin::files(
+        &skill::published(&maestro, syntax),
+        env!("CARGO_PKG_VERSION"),
+    )
+}
+
+/// O plugin `egeon` na config global do `agy` (proposta 77), quando um perfil
+/// sobe o `agy` e ele já foi usado nesta máquina: sem `~/.gemini`, o app não
+/// cria a config de um CLI que ninguém abriu. A pasta de um nó com
+/// `--gemini-dir` é gravada na subida dele.
+fn install_agy_plugin(plan: &Installation<'_>, problems: &mut Vec<String>) {
+    let used = plan.profiles.values().any(|p| {
+        p.command
+            .first()
+            .is_some_and(|program| Path::new(program).file_name().is_some_and(|n| n == "agy"))
+    });
+    let root = plugin::global_root(plan.user_home);
+    if !used || !plan.user_home.join(".gemini").is_dir() {
+        return;
+    }
+    let folder = plugin::folder(&root);
+    match plugin::install(&folder, &agy_plugin_files(plan.syntax)) {
+        Ok(true) => crate::log!("agy: plugin egeon gravado em {}", folder.display()),
+        Ok(false) => {}
+        Err(error) => problems.push(format!(
+            "agy: não consegui gravar o plugin em {} — {error}",
+            folder.display()
+        )),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::io;
@@ -318,6 +357,33 @@ mod tests {
     fn env_of(named: &Path) -> impl Fn(&str) -> Option<String> {
         let named = named.to_string_lossy().into_owned();
         move |key: &str| (key == "CLAUDE_CONFIG_DIR").then(|| named.clone())
+    }
+
+    #[test]
+    fn o_plugin_do_agy_vai_para_a_config_global_so_de_quem_usa_o_agy() {
+        let mut w = World::new();
+        let folder = w.home.join(".gemini/config/plugins/egeon");
+        // Sem perfil do `agy`: nada.
+        fs::create_dir_all(w.home.join(".gemini")).unwrap();
+        assert_eq!(w.run(), Vec::<String>::new());
+        assert!(!folder.exists());
+
+        w.profiles = crate::features::agent::store::default_profiles();
+        assert_eq!(w.run(), Vec::<String>::new());
+        assert!(folder.join("plugin.json").is_file());
+        let skill = fs::read_to_string(folder.join("skills/egeon/SKILL.md")).unwrap();
+        assert!(skill.starts_with("---\nname: egeon\ndescription: >-\n"));
+        assert!(folder.join("skills/egeon-maestro/SKILL.md").is_file());
+        // O `config.json` do usuário não é criado: o plugin da pasta já vale.
+        assert!(!w.home.join(".gemini/config/config.json").exists());
+    }
+
+    #[test]
+    fn sem_gemini_no_home_o_plugin_nao_cria_a_config_do_agy() {
+        let mut w = World::new();
+        w.profiles = crate::features::agent::store::default_profiles();
+        assert_eq!(w.run(), Vec::<String>::new());
+        assert!(!w.home.join(".gemini").exists());
     }
 
     #[test]

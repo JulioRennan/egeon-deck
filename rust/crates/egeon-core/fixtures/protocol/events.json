@@ -91,6 +91,7 @@
         ],
         "pending": false
       },
+      "effort_hint": "Esforço de raciocínio — escolher outro reinicia o terminal, a conversa continua",
       "model_hint": "padrão do CLI",
       "model_title": "Opus 5.5",
       "models": [
@@ -143,6 +144,7 @@
         ],
         "pending": false
       },
+      "effort_hint": "Esforço de raciocínio — escolher outro reinicia o terminal, a conversa continua",
       "model_hint": "padrão do CLI",
       "model_title": "padrão",
       "models": [

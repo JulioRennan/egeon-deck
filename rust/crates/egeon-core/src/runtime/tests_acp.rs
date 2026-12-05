@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
-use super::{Harness, TempHome, eventually};
+use super::{Harness, TempHome, eventually, saved_eventually};
 use crate::ports::pipe::{PipeEvent, PipeExit};
 
 const BENCH: &str = "1a2b3c4d";
@@ -50,6 +50,11 @@ fn update(update: Value) -> Value {
 
 /// Sobe o nó e abre a conversa: o `initialize` e o `session/new` com o papel.
 async fn opened(h: &Harness) -> Vec<Value> {
+    opened_with(h, json!({"sessionId": "s1"})).await
+}
+
+/// Como [`opened`], com a resposta do `session/new` que o teste quer.
+async fn opened_with(h: &Harness, setup: Value) -> Vec<Value> {
     let pipes = h.pipes.clone();
     eventually(|| {
         let pipes = pipes.clone();
@@ -72,7 +77,7 @@ async fn opened(h: &Harness) -> Vec<Value> {
     assert_eq!(lines[1]["method"], "session/new");
     agent_says(
         h,
-        json!({"jsonrpc": "2.0", "id": lines[1]["id"], "result": {"sessionId": "s1"}}),
+        json!({"jsonrpc": "2.0", "id": lines[1]["id"], "result": setup}),
     )
     .await;
     lines
@@ -457,5 +462,306 @@ async fn agente_morto_nao_recebe_a_fila() {
         "{:?}",
         h.pipes.lines(0)
     );
+    h.stop().await.unwrap();
+}
+
+/// Os seletores como o `agy` 1.5.24 os manda, com a família e o nível pedidos.
+fn selectors(model: &str, effort: &str) -> Value {
+    json!([
+        {"id": "model", "name": "Model", "category": "model", "type": "select",
+         "currentValue": model, "options": [
+            {"value": "gemini-4-neon", "name": "Gemini 4 Neon"},
+            {"value": "gemini-pro-orchestrator", "name": "Orchestrator (Carbon)"},
+            {"value": "claude-opus-5-5", "name": "Claude Opus 5.5"}]},
+        {"id": "thought_level", "name": "Thinking Level", "category": "thought_level",
+         "type": "select", "currentValue": effort, "options": [
+            {"value": "low", "name": "Low"}, {"value": "medium", "name": "Medium"},
+            {"value": "high", "name": "High"}, {"value": "xhigh", "name": "Extra"}]}
+    ])
+}
+
+fn session_setup() -> Value {
+    json!({"sessionId": "s1",
+        "models": {"currentModelId": "gemini-4-neon-high", "availableModels": [
+            {"modelId": "gemini-4-neon-low", "name": "Gemini 4 Neon (Low)"},
+            {"modelId": "gemini-4-neon-medium", "name": "Gemini 4 Neon (Medium)"},
+            {"modelId": "gemini-4-neon-high", "name": "Gemini 4 Neon (High)"},
+            {"modelId": "gemini-4-neon-xhigh", "name": "Gemini 4 Neon (XHigh)"},
+            {"modelId": "gemini-pro-orchestrator", "name": "Orchestrator (Carbon)"},
+            {"modelId": "claude-opus-5-5-low", "name": "Claude Opus 5.5 (Low)"},
+            {"modelId": "claude-opus-5-5-medium", "name": "Claude Opus 5.5 (Medium)"},
+            {"modelId": "claude-opus-5-5-high", "name": "Claude Opus 5.5 (High)"}]},
+        "configOptions": selectors("gemini-4-neon", "high")})
+}
+
+/// O cabeçalho do nó ACP: o menu são as famílias do agente, o dial os níveis
+/// da escolhida e o medidor o `usage_update`. Trocar modelo e esforço vira
+/// `session/set_config_option` na conversa aberta, sem outro processo, e a
+/// escolha fica gravada no nó.
+#[tokio::test]
+async fn modelo_e_esforco_trocam_na_conversa_sem_reiniciar() {
+    let project = TempHome::new();
+    let h = start(&project).await;
+    let mut ui = h.ui().await;
+    let topic = format!("node/{BENCH}/agy");
+    ui.send(json!({"id": 1, "cmd": "subscribe", "topic": topic}))
+        .await;
+    opened_with(&h, session_setup()).await;
+    agent_says(
+        &h,
+        update(json!({"sessionUpdate": "usage_update", "used": 9204, "size": 1_048_576})),
+    )
+    .await;
+    let state = ui
+        .until(|v| v["topic"] == topic && v["agent"]["context"]["used"] == 9204)
+        .await;
+    let agent = &state["agent"];
+    assert_eq!(agent["context"]["window"], 1_048_576, "{agent}");
+    assert_eq!(agent["model_title"], "Gemini 4 Neon", "{agent}");
+    assert!(
+        agent["effort_hint"]
+            .as_str()
+            .is_some_and(|h| h.contains("vale já, na mesma conversa")),
+        "{agent}"
+    );
+    let models: Vec<&Value> = agent["models"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|m| &m["value"])
+        .collect();
+    assert_eq!(
+        models,
+        [
+            &json!("gemini-4-neon"),
+            &json!("gemini-pro-orchestrator"),
+            &json!("claude-opus-5-5")
+        ]
+    );
+    assert_eq!(agent["models"][0]["selected"], true, "{agent}");
+    assert_eq!(agent["offers_effort"], true, "{agent}");
+    assert_eq!(
+        agent["dial"]["levels"],
+        json!(["low", "medium", "high", "xhigh"])
+    );
+    // Em auto, a barra mostra o nível que o agente diz usar.
+    assert_eq!(agent["dial"]["auto"], true, "{agent}");
+    assert_eq!(agent["dial"]["index"], 2, "{agent}");
+
+    let before = h.pipes.lines(0).len();
+    ui.send(
+        json!({"id": 2, "cmd": "set_node", "workbench": BENCH, "node": "agy",
+                   "model": "claude-opus-5-5"}),
+    )
+    .await;
+    assert_eq!(ui.reply(2).await["ok"], true);
+    let lines = written(&h, before + 1).await;
+    let set = &lines[before];
+    assert_eq!(set["method"], "session/set_config_option", "{set}");
+    assert_eq!(set["params"]["configId"], "model");
+    assert_eq!(set["params"]["value"], "claude-opus-5-5");
+    agent_says(
+        &h,
+        json!({"jsonrpc": "2.0", "id": set["id"],
+               "result": {"configOptions": selectors("claude-opus-5-5", "high")}}),
+    )
+    .await;
+    let state = ui
+        .until(|v| v["topic"] == topic && v["agent"]["model_title"] == "Claude Opus 5.5")
+        .await;
+    assert_eq!(
+        state["agent"]["dial"]["levels"],
+        json!(["low", "medium", "high"])
+    );
+    saved_eventually(&h, |v| v[0]["nodes"][0]["model"] == "claude-opus-5-5").await;
+
+    ui.send(json!({"id": 3, "cmd": "effort_move", "workbench": BENCH, "node": "agy", "index": 0}))
+        .await;
+    assert_eq!(ui.reply(3).await["ok"], true);
+    ui.send(json!({"id": 4, "cmd": "effort_settle", "workbench": BENCH, "node": "agy"}))
+        .await;
+    assert_eq!(ui.reply(4).await["ok"], true);
+    let lines = written(&h, before + 2).await;
+    let set = &lines[before + 1];
+    assert_eq!(set["params"]["configId"], "thought_level", "{set}");
+    assert_eq!(set["params"]["value"], "low");
+    agent_says(
+        &h,
+        json!({"jsonrpc": "2.0", "id": set["id"],
+               "result": {"configOptions": selectors("claude-opus-5-5", "low")}}),
+    )
+    .await;
+    saved_eventually(&h, |v| v[0]["nodes"][0]["effort"] == "low").await;
+    let state = ui
+        .until(|v| {
+            v["topic"] == topic
+                && v["agent"]["dial"]["label"] != Value::Null
+                && v["agent"]["dial"]["auto"] == false
+                && v["agent"]["dial"]["pending"] == false
+        })
+        .await;
+    assert_eq!(state["agent"]["dial"]["index"], 0, "{state}");
+
+    // Nenhum processo novo: a conversa é a mesma.
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_eq!(h.pipes.count(), 1);
+    assert_eq!(h.pipes.lines(0).len(), before + 2, "{:?}", h.pipes.lines(0));
+    h.stop().await.unwrap();
+}
+
+/// Nó que sobe com modelo e esforço gravados leva a conversa até eles, um
+/// seletor de cada vez; o esforço que o agente recusa não é pedido de novo.
+#[tokio::test]
+async fn a_escolha_gravada_vale_ao_retomar() {
+    let project = TempHome::new();
+    let benches = json!([{
+        "id": BENCH, "name": "deck", "path": project.0.to_string_lossy(),
+        "nodes": [{"type": "agent", "id": "agy", "agent": "antigravity",
+                   "model": "claude-opus-5-5", "effort": "medium"}],
+        "tabOrder": 0, "tabActive": true
+    }]);
+    let h = Harness::start_with_files(&[("workbenches.json", benches.to_string())]).await;
+    opened_with(&h, session_setup()).await;
+    let lines = written(&h, 3).await;
+    assert_eq!(lines[2]["params"]["configId"], "model", "{}", lines[2]);
+    assert_eq!(lines[2]["params"]["value"], "claude-opus-5-5");
+    // O esforço espera a família responder.
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert_eq!(h.pipes.lines(0).len(), 3);
+    agent_says(
+        &h,
+        json!({"jsonrpc": "2.0", "id": lines[2]["id"],
+               "result": {"configOptions": selectors("claude-opus-5-5", "high")}}),
+    )
+    .await;
+    let lines = written(&h, 4).await;
+    assert_eq!(lines[3]["params"]["configId"], "thought_level");
+    assert_eq!(lines[3]["params"]["value"], "medium");
+    agent_says(
+        &h,
+        json!({"jsonrpc": "2.0", "id": lines[3]["id"],
+               "error": {"code": -32602, "message": "nível inválido"}}),
+    )
+    .await;
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_eq!(h.pipes.lines(0).len(), 4, "{:?}", h.pipes.lines(0));
+    h.stop().await.unwrap();
+}
+
+/// O fim do prompt traz o consumo, que entra no registro da bancada; os
+/// comandos anunciados viram a lista do `/` do composer; o `/compact`, que
+/// não responde, fica no chat como "Conversa compactada".
+#[tokio::test]
+async fn consumo_comandos_e_compactacao() {
+    let project = TempHome::new();
+    let h = start(&project).await;
+    opened_with(&h, session_setup()).await;
+    agent_says(
+        &h,
+        update(
+            json!({"sessionUpdate": "available_commands_update", "availableCommands": [
+            {"name": "goal", "description": "Run until the goal is done."},
+            {"name": "compact", "description": "Compact the conversation now."}]}),
+        ),
+    )
+    .await;
+    let mut ui = h.ui().await;
+    let mut items = Value::Null;
+    for id in 1..200 {
+        ui.send(json!({"id": id, "cmd": "chat_complete", "workbench": BENCH,
+                       "text": "/co", "caret": 3, "to": "agy"}))
+            .await;
+        let reply = ui.reply(id).await;
+        if reply["items"].as_array().is_some_and(|a| !a.is_empty()) {
+            items = reply["items"].clone();
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert_eq!(items[0]["insert"], "/compact ", "{items}");
+    assert_eq!(items[0]["detail"], "Compact the conversation now.");
+    assert_eq!(items.as_array().unwrap().len(), 1, "{items}");
+
+    prompt(&h, "/compact").await;
+    let lines = written(&h, 3).await;
+    assert_eq!(lines[2]["params"]["prompt"][0]["text"], "/compact");
+    agent_says(
+        &h,
+        update(json!({"sessionUpdate": "usage_update", "used": 0, "size": 1_048_576})),
+    )
+    .await;
+    agent_says(
+        &h,
+        json!({"jsonrpc": "2.0", "id": lines[2]["id"], "result": {"stopReason": "end_turn",
+            "usage": {"inputTokens": 11594, "outputTokens": 106, "cachedReadTokens": 7381,
+                      "cachedWriteTokens": 0, "thoughtTokens": 53, "totalTokens": 19081}}}),
+    )
+    .await;
+
+    let data = h._home.0.join("data").join("workbenches").join(BENCH);
+    let chat = data.join("chat.jsonl");
+    eventually(|| {
+        let chat = chat.clone();
+        async move { std::fs::read_to_string(&chat).is_ok_and(|t| t.contains("Conversa compactada")) }
+    })
+    .await;
+    let usage = data.join("usage.json");
+    eventually(|| {
+        let usage = usage.clone();
+        async move { std::fs::read_to_string(&usage).is_ok_and(|t| t.contains("\"agy\"")) }
+    })
+    .await;
+    let ledger: Value = serde_json::from_str(&std::fs::read_to_string(&usage).unwrap()).unwrap();
+    let spent = ledger["byNode"]["agy"].to_string();
+    for tokens in ["11594", "106", "7381"] {
+        assert!(spent.contains(tokens), "{spent}");
+    }
+    h.stop().await.unwrap();
+}
+
+/// Proposta 78: o `egeon` de vizinho é aprovado sem bandeja, e o que tenta
+/// escapar dele vai para a bandeja como qualquer comando.
+#[tokio::test]
+async fn egeon_de_vizinho_aprova_sozinho_e_o_resto_vai_para_a_bandeja() {
+    let project = TempHome::new();
+    let h = start(&project).await;
+    opened(&h).await;
+    prompt(&h, "registra").await;
+    written(&h, 3).await;
+    let ask = |id: &str, command: &str| {
+        json!({"jsonrpc": "2.0", "id": id, "method": "session/request_permission",
+            "params": {"sessionId": "s1",
+                "toolCall": {"toolCallId": format!("c{id}"), "name": "run_command",
+                    "kind": "execute", "status": "pending",
+                    "rawInput": {"CommandLine": command}},
+                "options": [{"optionId": "allow", "name": "Allow", "kind": "allow_once"},
+                            {"optionId": "deny", "name": "Deny", "kind": "reject_once"}]}})
+    };
+    agent_says(
+        &h,
+        ask(
+            "1",
+            "egeon trace <<'MB'\npedido: x — entrega: `echo a > prova.txt`\nMB",
+        ),
+    )
+    .await;
+    let lines = written(&h, 4).await;
+    assert_eq!(lines[3]["id"], "1", "{}", lines[3]);
+    assert_eq!(lines[3]["result"]["outcome"]["optionId"], "allow");
+    let (_, body) = h.get("/permissions").await;
+    assert_eq!(body["open"], json!([]), "{body}");
+
+    agent_says(&h, ask("2", "egeon send deck/b; rm -rf ~")).await;
+    let mut open = Value::Null;
+    for _ in 0..200 {
+        let (_, body) = h.get("/permissions").await;
+        if body["open"].as_array().is_some_and(|a| !a.is_empty()) {
+            open = body["open"].clone();
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert_eq!(open.as_array().map(Vec::len), Some(1), "{open}");
+    assert_eq!(h.pipes.lines(0).len(), 4, "a bandeja ainda não respondeu");
     h.stop().await.unwrap();
 }
