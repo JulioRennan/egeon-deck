@@ -37,9 +37,9 @@ class AcpBody extends StatelessWidget {
           nodeId: nodeId,
           onStop: () => context.read<AcpCubit>().cancelTurn(),
         ),
-        AcpPhase.starting => const _Notice(
-          key: ValueKey('acp-starting'),
-          text: 'Subindo o agente…',
+        AcpPhase.starting => _Notice(
+          key: const ValueKey('acp-starting'),
+          text: status.detail ?? 'Subindo o agente…',
           busy: true,
         ),
         AcpPhase.login => _Login(status: status),

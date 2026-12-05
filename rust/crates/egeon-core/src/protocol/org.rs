@@ -291,6 +291,36 @@ pub struct NodeView {
     /// não tem porta (web) e em quem já ligou com todos.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub linkable: Vec<NodeId>,
+    /// Como o app fala com o agente: ausente é o terminal de sempre (há
+    /// `screen`); `acp` é o agente por protocolo, sem tela — o card mostra o
+    /// chat dele.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transport: Option<String>,
+    /// O estado da conexão do nó `acp`. Ausente nos outros.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub acp: Option<AcpView>,
+}
+
+/// A conexão de um nó que fala ACP.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AcpView {
+    /// `starting` (subindo ou abrindo a conversa), `ready`, `login` (o agente
+    /// pede login: `methods` diz como) ou `exited`.
+    pub state: String,
+    /// O porquê, em `login` e `exited`: a mensagem do agente ou o fim do log.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detail: Option<String>,
+    /// Em `login`: os jeitos de entrar, para o `node_login`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub methods: Vec<AcpLoginMethod>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AcpLoginMethod {
+    pub id: String,
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
 }
 
 /// A atividade de um terminal (`Activity` do Swift), já com a regra de

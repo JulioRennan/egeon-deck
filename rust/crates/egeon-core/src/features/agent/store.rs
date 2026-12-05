@@ -6,7 +6,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use super::claude::profile::claude_code;
-use super::model::{AgentProfile, AttentionConfig, IdleConfig, InjectConfig};
+use super::model::{AgentProfile, AttentionConfig, IdleConfig, InjectConfig, TRANSPORT_ACP};
 use crate::features::json_file::write_pretty;
 
 pub type Profiles = BTreeMap<String, AgentProfile>;
@@ -55,13 +55,11 @@ pub fn default_profiles() -> Profiles {
     opencode.inject = Some(InjectConfig::default());
     opencode.attention = Some(AttentionConfig::default());
 
-    // O binário é `agy`; `antigravity` é o launcher do IDE. O `--effort` existe,
-    // mas fica de fora até se medir como ele se soma ao esforço que os ids de
-    // `agy models` já trazem no sufixo (`gemini-4-neon-high`).
-    let mut antigravity = AgentProfile::new("Antigravity CLI", &["agy"]);
-    antigravity.idle = Some(IdleConfig::default());
-    antigravity.inject = Some(InjectConfig::default());
-    antigravity.model = Some(vec!["--model".into(), "{model}".into()]);
+    // Pelo ACP, e não pela TUI: é a única via em que a permissão chega ao chat
+    // com fidelidade (proposta 75). Modelo e esforço trocam pela sessão, sem
+    // flag na linha de comando.
+    let mut antigravity = AgentProfile::new("Antigravity CLI", &["agy", "acp"]);
+    antigravity.transport = Some(TRANSPORT_ACP.into());
     antigravity.models = Some(Vec::new());
     antigravity.attention = Some(AttentionConfig::default());
 
@@ -93,6 +91,17 @@ macro_rules! fill {
     };
 }
 
+/// O perfil de fábrica do `agy` antes do ACP, para a migração reconhecê-lo.
+fn antigravity_terminal() -> AgentProfile {
+    let mut profile = AgentProfile::new("Antigravity CLI", &["agy"]);
+    profile.idle = Some(IdleConfig::default());
+    profile.inject = Some(InjectConfig::default());
+    profile.model = Some(vec!["--model".into(), "{model}".into()]);
+    profile.models = Some(Vec::new());
+    profile.attention = Some(AttentionConfig::default());
+    profile
+}
+
 fn migrated(home: &Path, mut map: Profiles) -> Profiles {
     let defaults = default_profiles();
     let mut changed: Vec<String> = Vec::new();
@@ -109,6 +118,15 @@ fn migrated(home: &Path, mut map: Profiles) -> Profiles {
             map.insert("antigravity".to_owned(), profile.clone());
             changed.push("antigravity".to_owned());
         }
+    }
+    // O `antigravity` de fábrica da primeira versão subia a TUI do `agy` num
+    // terminal; quem ainda o tem intocado passa ao ACP. Editado, fica como está:
+    // quem quiser a TUI continua com ela.
+    if map.get("antigravity") == Some(&antigravity_terminal())
+        && let Some(profile) = defaults.get("antigravity")
+    {
+        map.insert("antigravity".to_owned(), profile.clone());
+        changed.push("antigravity.transport".to_owned());
     }
     let mut updated = map.clone();
 

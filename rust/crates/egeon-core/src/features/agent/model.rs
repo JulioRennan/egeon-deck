@@ -212,7 +212,15 @@ pub struct AgentProfile {
     /// `~/.claude*` acha `.claude`, `.claude-trabalho`. Não é glob de verdade.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub config_glob: Option<String>,
+    /// Como o app fala com o agente: ausente é o terminal de sempre (pty,
+    /// injeção, ganchos); `"acp"` é o Agent Client Protocol pelo stdio, sem
+    /// terminal — o `command` é o que sobe o servidor (`agy acp`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub transport: Option<String>,
 }
+
+/// O valor de [`AgentProfile::transport`] do Agent Client Protocol.
+pub const TRANSPORT_ACP: &str = "acp";
 
 /// Milissegundos como o `Int` do Swift os guarda — um negativo editado à mão
 /// abre o arquivo — e como `Duration` precisa: negativo vira zero.
@@ -348,6 +356,14 @@ impl AgentProfile {
     /// A pergunta por ferramenta, e não por texto solto: assim ela chega ao chat
     /// com as opções como botões, e o usuário responde de lá (ADR-068).
     pub const QUESTION_TOOL_LINE: &'static str = "Para perguntar algo ao usuário — escolha entre opções, confirmação —, prefira a ferramenta AskUserQuestion: no Egeon ela aparece no chat com as opções como botões, e ele responde dali.";
+    /// A mesma linha para quem fala ACP: no `agy` a ferramenta é a
+    /// `ask_question`, e a resposta volta como a mensagem seguinte.
+    pub const QUESTION_TOOL_LINE_ACP: &'static str = "Para perguntar algo ao usuário — escolha entre opções, confirmação —, prefira a ferramenta ask_question: no Egeon ela aparece no chat com as opções como botões, e a escolha dele chega como a mensagem seguinte.";
+
+    /// Fala o Agent Client Protocol em vez de rodar num terminal.
+    pub fn speaks_acp(&self) -> bool {
+        self.transport.as_deref() == Some(TRANSPORT_ACP)
+    }
 
     /// O que entra no system prompt do agente, nesta ordem: protocolo de
     /// marcador, catálogo de vizinhos, papel deste terminal e as regras. `None`
@@ -370,7 +386,10 @@ impl AgentProfile {
             // chega ao chat. Outro CLI não tem a ferramenta (ADR-068).
             let asks_by_tool = self.report_session.as_ref().is_some_and(|r| !r.is_empty());
             let mut text = marker.resolved_instruction();
-            if asks_by_tool {
+            if self.speaks_acp() {
+                text.push('\n');
+                text.push_str(Self::QUESTION_TOOL_LINE_ACP);
+            } else if asks_by_tool {
                 text.push('\n');
                 text.push_str(Self::QUESTION_TOOL_LINE);
             }

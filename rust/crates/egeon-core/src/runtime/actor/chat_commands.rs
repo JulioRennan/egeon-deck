@@ -354,7 +354,10 @@ impl Actor {
         self.chat_with(f)
     }
 
-    fn chat_with<R>(&mut self, f: impl FnOnce(&mut ChatRuntime, &dyn ChatHost) -> R) -> R {
+    pub(super) fn chat_with<R>(
+        &mut self,
+        f: impl FnOnce(&mut ChatRuntime, &dyn ChatHost) -> R,
+    ) -> R {
         // As filas pedem `&mut self` (sincronizam os controladores): lidas antes
         // de emprestar o runtime e a organização ao host.
         let ids: Vec<String> = self
@@ -400,7 +403,7 @@ impl Actor {
     }
 
     /// Faz o que o runtime pediu: responde, publica no canal e dispara os jobs.
-    fn chat_out(&mut self, out: Out) {
+    pub(super) fn chat_out(&mut self, out: Out) {
         for (token, answer) in out.replies {
             self.chat_reply(token, answer);
         }

@@ -74,6 +74,8 @@ pub enum AcpEvent {
         id: RequestId,
         request: Box<PermissionRequest>,
     },
+    /// O `authenticate` deu certo: a conversa pode ser aberta.
+    Authenticated,
     /// O turno acabou: a resposta do `session/prompt`.
     TurnEnded(PromptResponse),
     /// Os seletores mudaram por pedido nosso.
@@ -147,6 +149,7 @@ enum Pending {
     },
     Prompt,
     SetConfig,
+    Authenticate,
 }
 
 impl Pending {
@@ -157,6 +160,7 @@ impl Pending {
             Self::Reopen { how, .. } => how.method(),
             Self::Prompt => "session/prompt",
             Self::SetConfig => "session/set_config_option",
+            Self::Authenticate => "authenticate",
         }
     }
 }
@@ -294,6 +298,33 @@ impl AcpClient {
         }
         session.permissions.remove(index);
         Ok(encode_result(id, permission_outcome(Some(option_id))))
+    }
+
+    /// Responde o pedido sem escolher opção (`cancelled`): a resposta que a
+    /// mesa recebeu não tem par entre as opções, ou o pedido saiu da mesa. O
+    /// agente não fica esperando um pedido que ninguém mais vai responder.
+    pub fn decline_permission(&mut self, id: &RequestId) -> Result<String, AcpError> {
+        let session = self.session.as_mut().ok_or(AcpError::NoSession)?;
+        let index = session
+            .permissions
+            .iter()
+            .position(|(open, _)| open == id)
+            .ok_or(AcpError::UnknownPermission)?;
+        session.permissions.remove(index);
+        Ok(encode_result(id, permission_outcome(None)))
+    }
+
+    /// Entra por um dos `authMethods` do `initialize`. O agente pode abrir o
+    /// navegador; a resposta só volta quando o login acabar.
+    pub fn authenticate(&mut self, method_id: &str) -> Result<String, AcpError> {
+        if self.capabilities.is_none() {
+            return Err(AcpError::NotReady);
+        }
+        Ok(self.request(
+            Pending::Authenticate,
+            "authenticate",
+            serde_json::json!({ "methodId": method_id }),
+        ))
     }
 
     /// Troca um seletor (modelo, esforço, modo) sem reiniciar o agente.
@@ -444,6 +475,7 @@ impl AcpClient {
                 out.events
                     .push(AcpEvent::ConfigChanged(options.config_options));
             }
+            Pending::Authenticate => out.events.push(AcpEvent::Authenticated),
         }
     }
 

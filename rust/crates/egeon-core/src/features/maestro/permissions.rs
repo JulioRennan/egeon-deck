@@ -10,7 +10,7 @@ use crate::features::workbench::model::WorkbenchConfig;
 /// Só permissão de ferramenta: a pergunta do `AskUserQuestion` é a VOCÊ que o
 /// agente faz.
 pub fn delegable(ask: &PermissionAsk) -> bool {
-    ask.tool != "AskUserQuestion"
+    !ask.is_question()
 }
 
 /// O maestro da bancada que aprova pelo time, quando há um e o pedido não é

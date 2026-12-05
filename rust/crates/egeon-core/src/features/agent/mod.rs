@@ -5,6 +5,7 @@
 //! Nada aqui conhece "Claude Code" fora de `claude/`: trocar de agente é
 //! editar o `agents.json` do flavor (ADR-009).
 
+pub mod antigravity;
 pub mod claude;
 pub mod effort_dial;
 pub mod gauge;

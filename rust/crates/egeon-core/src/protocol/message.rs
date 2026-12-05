@@ -19,10 +19,10 @@ use super::ProtocolError;
 use super::app::{AppEffect, AppState, OpenUrl, ReaperEnabled, UpdateAnswer, UpdateAuto};
 use super::chat::{ChatComplete, ChatNewQueue, ChatRef, ChatSend, ChatStep, PermissionAnswer};
 use super::node::{
-    ClipboardReply, Drop, EffortMove, LinkHover, NodeDetail, NodeEffect, NodeTarget, PointerAt,
-    ProcessesKill, ProcessesReap, QueueAdd, QueueAttach, QueueDetach, QueueItemRef, QueueItemText,
-    QueueMove, QueueSend, QueueSet, RetryNode, ScreenRef, ScrollTo, UiFocus, UiReply, UsageState,
-    WebNavigate, WebNavigated, WebSetProfile,
+    ClipboardReply, Drop, EffortMove, LinkHover, NodeDetail, NodeEffect, NodeLogin, NodeTarget,
+    PointerAt, ProcessesKill, ProcessesReap, QueueAdd, QueueAttach, QueueDetach, QueueItemRef,
+    QueueItemText, QueueMove, QueueSend, QueueSet, RetryNode, ScreenRef, ScrollTo, UiFocus,
+    UiReply, UsageState, WebNavigate, WebNavigated, WebSetProfile,
 };
 use super::org::{
     AddProject, ApplyNode, CreateNode, CreateProject, CreateWorkbench, CreateWorkspace, Link, Move,
@@ -248,6 +248,12 @@ pub enum CommandKind {
     /// "Tentar agora" / "Cancelar tentativa": `{ok}`, ou erro sem tentativa
     /// agendada nesse nó.
     Retry(RetryNode),
+    /// Interrompe o turno do nó que fala ACP (`session/cancel`), sem matar o
+    /// processo: `{ok}`; erro em nó sem ACP ou sem turno.
+    NodeCancel(NodeTarget),
+    /// Entra no agente ACP que pediu login, por um dos `methods` da vista:
+    /// `{ok}` quando o pedido saiu; o estado volta pelo tópico `workbench/<id>/nodes`.
+    NodeLogin(NodeLogin),
     /// O ⌘-clique no subtítulo do card: a pasta em que o terminal abriu, no
     /// Finder. Só shell e agente têm pasta.
     OpenNodeFolder(NodeTarget),

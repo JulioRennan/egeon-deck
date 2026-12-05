@@ -1154,6 +1154,7 @@ fn ask(id: &str, from: &str, tool: &str) -> PermissionAsk {
         suggestions: Vec::new(),
         input: serde_json::Map::new(),
         opened_at: SystemTime::UNIX_EPOCH,
+        lasting: false,
     }
 }
 

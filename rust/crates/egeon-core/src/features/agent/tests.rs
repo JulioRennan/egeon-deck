@@ -13,6 +13,7 @@ use super::claude::profile::claude_code;
 use super::claude::slash_catalog::{self, Frontmatter};
 use super::claude::{hooks, model_registry, skill, trust, trust_seeder};
 use super::*;
+use crate::features::dispatch::marker::MarkerConfig;
 use crate::features::terminal::shell::ShellSyntax;
 
 fn fresh_dir(name: &str) -> tempfile::TempDir {
@@ -372,8 +373,35 @@ fn migracao_troca_o_gemini_pelo_antigravity() {
         profiles.keys().collect::<Vec<_>>(),
         ["antigravity", "claude"]
     );
-    assert_eq!(profiles["antigravity"].command, strings(&["agy"]));
+    assert_eq!(profiles["antigravity"].command, strings(&["agy", "acp"]));
+    assert!(profiles["antigravity"].speaks_acp());
     assert_eq!(profiles["antigravity"].display_name, "Antigravity CLI");
+    assert_eq!(store::load(home.path()), profiles, "foi gravado");
+}
+
+/// O `antigravity` de fábrica que subia a TUI passa ao ACP; o editado fica.
+#[test]
+fn antigravity_de_fabrica_vira_acp_e_o_editado_fica() {
+    let home = fresh_dir("agents-");
+    let old = r#"{"displayName":"Antigravity CLI","command":["agy"],
+        "idle":{"strategy":"silence","ms":1500,"warmupMs":4000},
+        "inject":{"mode":"bracketed-paste","submit":"\r","submitDelayMs":150},
+        "model":["--model","{model}"],"models":[],
+        "attention":{"sound":"Tink","volume":0.3,"minWorkMs":2000,
+          "marker":%MARKER%,"patterns":[]}}"#;
+    let marker = serde_json::to_string(&MarkerConfig::default()).unwrap();
+    let old = old.replace("%MARKER%", &marker);
+    write(
+        &store::config_path(home.path()),
+        &format!(r#"{{"antigravity": {old}, "meu-agy": {old}}}"#),
+    );
+    let profiles = store::load(home.path());
+    assert!(profiles["antigravity"].speaks_acp());
+    assert_eq!(profiles["antigravity"].command, strings(&["agy", "acp"]));
+    assert!(
+        !profiles["meu-agy"].speaks_acp(),
+        "outra chave não é a de fábrica"
+    );
     assert_eq!(store::load(home.path()), profiles, "foi gravado");
 }
 

@@ -42,6 +42,13 @@ pub trait Surface {
 pub enum Effect {
     /// Bytes para o pty do terminal.
     Write { address: String, bytes: Vec<u8> },
+    /// O prompt para o agente que fala por protocolo. O turno já conta como
+    /// aberto: se o envio falhar, o ator relata a falha como a de um gancho.
+    Prompt {
+        address: String,
+        text: String,
+        images: Vec<String>,
+    },
     /// Parada nova: a notificação do sistema (para `Asking`, `Waiting` e
     /// `Failed`, com o detalhe da permissão aberta quando houver) e, se `sound`
     /// vier, o som — quando a notificação não for tocar o dela.
@@ -370,6 +377,9 @@ impl Target {
     /// silêncio pelo tempo do perfil (ADR-008). Silêncio sozinho mente: uma
     /// pausa no boot da TUI parece ociosidade.
     pub fn is_idle(&self, now: SystemTime) -> bool {
+        if self.protocol() {
+            return self.session_up && !self.turn_in_flight;
+        }
         self.saw_output
             && since(now, self.started_at) >= self.warmup_window()
             && since(now, self.last_output) >= self.idle_window()
@@ -411,6 +421,10 @@ impl Target {
             self.address,
             self.queue.len()
         );
+    }
+
+    fn protocol(&self) -> bool {
+        self.profile.as_ref().is_some_and(|p| p.protocol)
     }
 
     /// Só terminal com IA chama o usuário: um `npm run dev` fica quieto entre
@@ -492,7 +506,13 @@ impl Target {
             self.burst_start = None;
         }
 
-        if !self.saw_output || since(now, self.started_at) < self.warmup_window() {
+        // Por protocolo, subiu é a sessão aberta: não há saída nem aquecimento.
+        let booting = if self.protocol() {
+            !self.session_up
+        } else {
+            !self.saw_output || since(now, self.started_at) < self.warmup_window()
+        };
+        if booting {
             self.transition(Activity::Starting, out);
             return;
         }
@@ -714,19 +734,7 @@ impl Target {
                 self.settle_stop(now, settle, surface, out);
             }
             HookEvent::Start => self.session_up = true,
-            HookEvent::Prompt => {
-                self.session_up = true;
-                self.turn_in_flight = true;
-                self.turn_started_at = Some(now);
-                self.in_background = false;
-                if self.retry_in_flight {
-                    self.retry_in_flight = false;
-                } else {
-                    self.cancel_retry(true);
-                }
-                // O CLI recebeu o prompt: é a confirmação da entrega (ADR-072).
-                self.unconfirmed = None;
-            }
+            HookEvent::Prompt => self.begin_turn(now),
             HookEvent::Ask => {
                 // `Notification` é o pedido de permissão e o "você sumiu há
                 // 60s"; o que separa os dois é o turno, não o relógio. Só recusa
@@ -745,6 +753,28 @@ impl Target {
                 self.attend(Activity::Asking, "gancho Notification", stop, out);
             }
         }
+    }
+
+    /// A conversa do alvo de protocolo acabou com o processo: o turno em voo
+    /// não vai mais ter resposta, e o próximo `drain` não pode entregar.
+    pub(super) fn session_ended(&mut self) {
+        self.session_up = false;
+        self.turn_in_flight = false;
+    }
+
+    /// O agente recebeu um prompt: o turno abriu.
+    fn begin_turn(&mut self, now: SystemTime) {
+        self.session_up = true;
+        self.turn_in_flight = true;
+        self.turn_started_at = Some(now);
+        self.in_background = false;
+        if self.retry_in_flight {
+            self.retry_in_flight = false;
+        } else {
+            self.cancel_retry(true);
+        }
+        // O CLI recebeu o prompt: é a confirmação da entrega (ADR-072).
+        self.unconfirmed = None;
     }
 
     /// Erro passageiro ou limite de uso: agenda a tentativa, sem som. Sem
@@ -880,7 +910,10 @@ impl Target {
         let name = |m: Option<Marker>| m.map_or("sem marcador", Marker::as_str);
         let closing: Option<Marker>;
         let mut via: String;
-        if let Some(last) = &report.last_message {
+        if report.asked {
+            closing = Some(Marker::Ask);
+            via = "pergunta aberta no fim do turno".to_owned();
+        } else if let Some(last) = &report.last_message {
             closing = self.marker.as_ref().and_then(|m| m.latest(last));
             via = format!("gancho Stop, {} no payload", name(closing));
         } else if let Some(read) = read.as_ref().filter(|_| !stale) {
@@ -1156,6 +1189,21 @@ impl Target {
         }
         // A cadeia da mensagem entregue passa a ser a deste terminal.
         self.chain = item.chain;
+        if self.protocol() {
+            // O protocolo confirma pela resposta: não há o que reenviar.
+            self.begin_turn(now);
+            out.effects.push(Effect::Prompt {
+                address: self.address.clone(),
+                text: item.prompt,
+                images: item.images,
+            });
+            log!(
+                "dispatch[{}]: prompt enviado ({} restando)",
+                self.address,
+                self.queue.len()
+            );
+            return;
+        }
         self.inject(&item.prompt, item.mode.as_deref(), &item.images, now, out);
         self.unconfirmed = Some(Unconfirmed {
             prompt: item.prompt,

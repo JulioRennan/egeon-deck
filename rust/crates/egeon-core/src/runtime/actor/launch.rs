@@ -6,7 +6,9 @@
 use std::path::PathBuf;
 
 use super::Actor;
+use super::acp_node::AcpLaunch;
 use crate::commons::ids::NodeId;
+use crate::features::agent::antigravity;
 use crate::features::agent::claude::catalog::applies_to;
 use crate::features::agent::claude::trust_dialog::TrustDialog;
 use crate::features::agent::model::AgentProfile;
@@ -165,6 +167,43 @@ impl Actor {
         };
         let (env, notes) = node_environment(node, profile.as_ref(), &ctx);
         let directory = bench.directory(node, &home_text);
+        // Agente por protocolo: sem terminal, sem linha de shell; o papel vai
+        // no `session/new` (proposta 75).
+        if let Some(profile) = profile.as_ref().filter(|p| p.speaks_acp()) {
+            for line in notes.iter().chain(&directory.warning) {
+                crate::log!("{line}");
+            }
+            let system_prompt = profile.system_prompt_text(
+                node.effective_prompt(),
+                catalog(node, shell.syntax()).as_deref(),
+                rules_for(node, bench.rules.as_deref()).as_deref(),
+            );
+            let mut command = profile.command.clone();
+            let folder = node
+                .config
+                .as_deref()
+                .map(|c| crate::features::path_text::expand_tilde(c, &home_text));
+            let config = antigravity::config_arguments(&command, folder.as_deref());
+            if let Some(dir) = config.get(1) {
+                crate::log!("terminal[{address}]: --gemini-dir {dir}");
+            }
+            command.extend(config);
+            let launch = AcpLaunch {
+                terminal,
+                bench: bench.id.clone(),
+                node: node.id.clone(),
+                resolved: bench.resolved_directory(node, &home_text),
+                address,
+                cwd: PathBuf::from(&directory.path),
+                command,
+                env,
+                system_prompt,
+                previous: node.conversation_id.clone(),
+                model: node.model.clone().filter(|m| !m.is_empty()),
+            };
+            self.launch_acp(launch);
+            return;
+        }
         for line in plan.notes.iter().chain(&notes).chain(&directory.warning) {
             crate::log!("{line}");
         }
@@ -273,23 +312,27 @@ impl Actor {
     /// (a bancada movida para outra worktree fecha e reabre): o lançamento
     /// velho não sobe um terminal fantasma nem toma o lugar do novo.
     fn launch_gone(&self, launch: &Launch) -> Option<&'static str> {
-        let Some(bench) = self
-            .org
-            .state
-            .workbenches
-            .iter()
-            .find(|w| w.id == launch.bench)
-        else {
+        self.launch_gone_at(&launch.bench, &launch.node, &launch.resolved)
+    }
+
+    pub(super) fn launch_gone_at(
+        &self,
+        bench: &str,
+        node: &str,
+        resolved: &str,
+    ) -> Option<&'static str> {
+        let (bench_id, node_id) = (bench, node);
+        let Some(bench) = self.org.state.workbenches.iter().find(|w| w.id == bench_id) else {
             return Some("a bancada foi removida");
         };
         if !self.org.live.contains(&bench.id) {
             return Some("a bancada foi fechada");
         }
-        let Some(node) = bench.nodes.iter().find(|n| n.id == launch.node) else {
+        let Some(node) = bench.nodes.iter().find(|n| n.id == node_id) else {
             return Some("o nó foi removido");
         };
         let home = self.config.default_cwd.to_string_lossy();
-        if bench.resolved_directory(node, &home) != launch.resolved {
+        if bench.resolved_directory(node, &home) != resolved {
             return Some("a pasta mudou");
         }
         None

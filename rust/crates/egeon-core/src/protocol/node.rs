@@ -219,6 +219,14 @@ pub struct RetryNode {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NodeLogin {
+    pub workbench: WorkbenchId,
+    pub node: NodeId,
+    /// O `id` de um dos `acp.methods` da vista do nó.
+    pub method: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NodeTarget {
     pub workbench: WorkbenchId,
     pub node: NodeId,

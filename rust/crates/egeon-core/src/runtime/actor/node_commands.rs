@@ -92,6 +92,20 @@ impl Actor {
                     Err(error) => Reply::err(re, error),
                 },
             },
+            CommandKind::NodeCancel(n) => match self.org.name_of(&n.workbench) {
+                None => unknown_bench(re, &n.workbench),
+                Some(bench) => match self.acp_cancel(&format!("{bench}/{}", n.node)) {
+                    Ok(()) => Reply::ok(re),
+                    Err(error) => Reply::err(re, error),
+                },
+            },
+            CommandKind::NodeLogin(n) => match self.org.name_of(&n.workbench) {
+                None => unknown_bench(re, &n.workbench),
+                Some(bench) => match self.acp_login(&format!("{bench}/{}", n.node), &n.method) {
+                    Ok(()) => Reply::ok(re),
+                    Err(error) => Reply::err(re, error),
+                },
+            },
             CommandKind::OpenNodeFolder(n) => self.open_node_folder(re, &n),
             CommandKind::ResetClock(r) => {
                 if self.org.index_of(&r.workbench).is_none() {

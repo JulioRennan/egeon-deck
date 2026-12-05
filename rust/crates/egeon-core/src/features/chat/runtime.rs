@@ -362,6 +362,23 @@ impl RecordJob {
     }
 }
 
+/// O turno de um agente que fala por protocolo, já pronto: não há transcript a
+/// reler, só a linha a acrescentar ao histórico.
+#[derive(Debug)]
+pub struct AppendJob {
+    workbench: String,
+    workbenches_dir: PathBuf,
+    clock_offset: Offset,
+    record: ChatRecord,
+}
+
+impl AppendJob {
+    fn run(self) -> bool {
+        ChatHistory::new(self.workbenches_dir, self.clock_offset)
+            .append(&self.record, &self.workbench)
+    }
+}
+
 #[derive(Debug)]
 pub struct ArchiveJob {
     workbench: String,
@@ -390,6 +407,7 @@ pub struct CompleteJob {
 pub enum ChatJob {
     Refresh(RefreshJob),
     Record(RecordJob),
+    Append(AppendJob),
     Archive(ArchiveJob),
     Usage(UsageJob),
     Complete(Box<CompleteJob>),
@@ -446,7 +464,7 @@ impl ChatJob {
             ChatJob::Refresh(job) => JobKind::Refresh {
                 workbench: job.workbench.clone(),
             },
-            ChatJob::Record(_) => JobKind::Record,
+            ChatJob::Record(_) | ChatJob::Append(_) => JobKind::Record,
             ChatJob::Archive(_) => JobKind::Archive,
             ChatJob::Usage(_) => JobKind::Usage,
             ChatJob::Complete(_) => JobKind::Complete,
@@ -470,6 +488,17 @@ impl ChatJob {
                     wrote,
                     ended,
                     attempt,
+                }
+            }
+            ChatJob::Append(job) => {
+                let workbench = job.workbench.clone();
+                let node = job.record.node.clone();
+                ChatDone::Record {
+                    workbench,
+                    node,
+                    wrote: job.run(),
+                    ended: true,
+                    attempt: 0,
                 }
             }
             ChatJob::Archive(job) => {
@@ -898,6 +927,72 @@ impl ChatRuntime {
         // Um `Stop` novo recomeça a contagem de quem ainda relia o turno anterior.
         self.rerecords.remove(&(bench.id.clone(), node.to_owned()));
         self.plan_record(host, &bench.id, node, now, 0, &mut out);
+        self.plan_usage(host, now, true, &mut out);
+        out
+    }
+
+    /// O turno em curso de um agente que fala por protocolo, montado pelo ator
+    /// a cada atualização: entra no lugar da cauda do transcript que os outros
+    /// têm. `workbench` é o id da bancada.
+    pub fn live_turn(
+        &mut self,
+        host: &dyn ChatHost,
+        workbench: &str,
+        node: &str,
+        turn: ChatTurn,
+        now: SystemTime,
+    ) -> Out {
+        let mut out = Out::default();
+        self.lives.insert(
+            (workbench.to_owned(), node.to_owned()),
+            LiveEntry {
+                stamp: None,
+                live: Some(LiveTurn {
+                    turn,
+                    last: None,
+                    prompt_offset: 0,
+                }),
+                read_at: now,
+            },
+        );
+        self.dirty.insert(workbench.to_owned());
+        self.settle(host, now, &mut out);
+        out
+    }
+
+    /// O turno fechado de um agente que fala por protocolo vai para o
+    /// histórico (em job: é disco) e o consumo é relido.
+    pub fn record_turn(
+        &mut self,
+        host: &dyn ChatHost,
+        workbench: &str,
+        node: &str,
+        mut turn: ChatTurn,
+        now: SystemTime,
+    ) -> Out {
+        let mut out = Out::default();
+        let sends = self
+            .routes
+            .view(workbench)
+            .map(|v| v.sends_to(node))
+            .unwrap_or_default();
+        turn.private = turn.private_by(&sends);
+        let identity = host.identity(workbench, node);
+        out.jobs.push((
+            0,
+            ChatJob::Append(AppendJob {
+                workbench: workbench.to_owned(),
+                workbenches_dir: self.workbenches_dir.clone(),
+                clock_offset: self.clock_offset,
+                record: ChatRecord {
+                    node: node.to_owned(),
+                    conversation: identity.conversation,
+                    cli: identity.cli,
+                    model: identity.model,
+                    turn,
+                },
+            }),
+        ));
         self.plan_usage(host, now, true, &mut out);
         out
     }
