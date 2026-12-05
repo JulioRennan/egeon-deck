@@ -145,6 +145,33 @@ void main() {
     expect(repository.seens, greaterThan(1), reason: 'digitar no composer');
   });
 
+  testWidgets('um prompt novo sem resposta tira a marca da bolha antiga', (
+    tester,
+  ) async {
+    final repository = await mount(tester, size: const Size(1100, 700));
+    await deliver(
+      tester,
+      repository,
+      1,
+      [...conversation(2), prompt(3)],
+      participants: const [
+        ChatParticipantInfo(
+          id: 'front',
+          address: 'deck/front',
+          isAgent: true,
+          status: 'terminou',
+        ),
+      ],
+    );
+    final mark = find.byKey(const ValueKey('chat-waiting-waiting'));
+    expect(
+      find.descendant(of: find.byType(BubbleSlice), matching: mark),
+      findsNothing,
+      reason:
+          'o turno novo ainda não tem fala: a marca não fica na bolha velha',
+    );
+  });
+
   testWidgets(
     'responder (decisão 72): no hover, a setinha do balão abre o menu; '
     '"Responder" cita a mensagem no composer e ela vai junto no envio',

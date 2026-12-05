@@ -14,10 +14,11 @@ use serde_json::Value;
 use super::model::{Content, PromptResponse, SessionUpdate, StopReason, ToolCall};
 use crate::features::agent::claude::transcript::{diff, heredoc_body, send_target, short_path};
 use crate::features::chat::model::{ChatPart, ChatStep, ChatTurn};
+use crate::features::dispatch::marker::stripping_markers;
 
 /// O passo de um comando de barra que o agente executa sem responder (o
 /// `/compact` do `agy` fecha o turno sem uma palavra).
-pub const COMPACTED: &str = "Conversa compactada";
+pub const COMPACTED: &str = ChatStep::COMPACTED;
 
 /// Um turno em curso. O id é o de quem o abriu (o ator), estável do primeiro
 /// pedaço ao registro no histórico.
@@ -29,6 +30,11 @@ pub struct TurnBuilder {
     /// As ferramentas como chegaram por último: a `ask_question` pendente no
     /// fim do turno é lida daqui.
     calls: Vec<ToolCall>,
+    /// A fala em curso como o agente a mandou, com o marcador `[[ED:…]]`: a
+    /// bolha mostra sem ele, como a do Claude, e o fim do turno o lê daqui.
+    speech: String,
+    /// Onde a fala em curso mora (ou vai morar) em `turn.parts`.
+    speech_at: Option<usize>,
 }
 
 impl TurnBuilder {
@@ -37,6 +43,8 @@ impl TurnBuilder {
             turn: ChatTurn::new(id, prompt, at, from),
             tools: HashMap::new(),
             calls: Vec::new(),
+            speech: String::new(),
+            speech_at: None,
         }
     }
 
@@ -109,16 +117,32 @@ impl TurnBuilder {
 
     /// O texto final do turno: é nele que o marcador `[[ED:…]]` é lido.
     pub fn last_text(&self) -> Option<String> {
-        self.turn.last_text()
+        Some(self.speech.clone()).filter(|s| !s.trim().is_empty())
     }
 
     fn push_text(&mut self, text: &str) {
         if text.is_empty() {
             return;
         }
-        match self.turn.parts.last_mut() {
-            Some(ChatPart::Text(current)) => current.push_str(text),
-            _ => self.turn.parts.push(ChatPart::Text(text.to_owned())),
+        let len = self.turn.parts.len();
+        let going = match self.speech_at {
+            Some(at) if at == len => true,
+            Some(at) => at + 1 == len && matches!(self.turn.parts[at], ChatPart::Text(_)),
+            None => false,
+        };
+        if !going {
+            self.speech.clear();
+            self.speech_at = Some(len);
+        }
+        self.speech.push_str(text);
+        let shown = visible(&self.speech);
+        match self.speech_at {
+            // A fala que já aparecia virou só marcador ("[" e depois "[ED:ok]]"):
+            // sai a bolha, e a fala segue invisível no mesmo lugar.
+            Some(at) if at < len && shown.is_empty() => self.turn.parts.truncate(at),
+            Some(at) if at < len => self.turn.parts[at] = ChatPart::Text(shown),
+            _ if !shown.is_empty() => self.turn.parts.push(ChatPart::Text(shown)),
+            _ => {}
         }
         self.sync();
     }
@@ -186,6 +210,22 @@ impl TurnBuilder {
             .collect();
         self.turn.reply_text = self.turn.last_text().unwrap_or_default();
     }
+}
+
+/// A fala sem os marcadores, e sem o começo de um que ainda está chegando
+/// (`[[ED:o` no fim de um pedaço): ele piscaria na bolha até o resto vir.
+fn visible(raw: &str) -> String {
+    let mut text = stripping_markers(raw);
+    for marker in ["[[ED:ok]]", "[[ED:ask]]", "[[ED:wait]]"] {
+        if let Some(k) = (2..marker.len())
+            .rev()
+            .find(|k| text.ends_with(&marker[..*k]))
+        {
+            text.truncate(text.len() - k);
+            return text.trim_end().to_owned();
+        }
+    }
+    text
 }
 
 /// A atualização traz só o que mudou; o que ela não diz continua valendo.
@@ -469,6 +509,41 @@ mod tests {
             done.reply_text
         );
         assert!(done.reply_at.is_some());
+    }
+
+    #[test]
+    fn o_marcador_sai_da_bolha_e_fica_para_o_fim_do_turno() {
+        let mut turn = builder("quanto é?");
+        for chunk in ["51", "\n[[ED", ":o", "k]]"] {
+            turn.apply(&SessionUpdate::AgentMessageChunk(Content::Text(
+                chunk.to_owned(),
+            )));
+            let shown = turn.turn().last_text().unwrap_or_default();
+            assert!(!shown.contains("[["), "{shown:?}");
+        }
+        assert_eq!(turn.turn().parts.len(), 1);
+        assert_eq!(turn.turn().reply_text, "51");
+        assert_eq!(turn.last_text().as_deref(), Some("51\n[[ED:ok]]"));
+
+        // A fala que é só o marcador não vira bolha vazia.
+        let mut only = builder("e aí?");
+        only.apply(&SessionUpdate::AgentMessageChunk(Content::Text(
+            "[[ED:ok]]".to_owned(),
+        )));
+        assert!(only.turn().parts.is_empty());
+        assert_eq!(only.last_text().as_deref(), Some("[[ED:ok]]"));
+
+        // Um "[" que aparecia e depois virou marcador some da bolha.
+        let mut late = builder("e agora?");
+        late.apply(&SessionUpdate::AgentMessageChunk(Content::Text(
+            "[".to_owned(),
+        )));
+        assert_eq!(late.turn().parts.len(), 1);
+        late.apply(&SessionUpdate::AgentMessageChunk(Content::Text(
+            "[ED:ok]]".to_owned(),
+        )));
+        assert!(late.turn().parts.is_empty(), "{:?}", late.turn().parts);
+        assert_eq!(late.last_text().as_deref(), Some("[[ED:ok]]"));
     }
 
     #[test]

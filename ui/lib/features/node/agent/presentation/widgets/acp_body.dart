@@ -10,7 +10,6 @@ import '../../../../../theme/egeon_type.dart';
 import '../../../../chat/presentation/widgets/node_conversation.dart';
 import '../../domain/entities/acp_status.dart';
 import '../cubit/acp_cubit.dart';
-import 'agent_traits.dart';
 
 /// O corpo do card de um nó sem terminal (ACP): a conversa dele, ou o que
 /// impede a conversa — subindo, pedindo login, ou o processo que saiu.
@@ -37,7 +36,6 @@ class AcpBody extends StatelessWidget {
           workbenchId: workbenchId,
           nodeId: nodeId,
           onStop: () => context.read<AcpCubit>().cancelTurn(),
-          traits: AgentTraits(workbenchId: workbenchId, nodeId: nodeId),
         ),
         AcpPhase.starting => _Notice(
           key: const ValueKey('acp-starting'),

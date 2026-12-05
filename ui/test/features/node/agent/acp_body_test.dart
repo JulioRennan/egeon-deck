@@ -6,6 +6,7 @@ import 'package:egeon_deck/features/node/agent/domain/entities/effort_dial_view.
 import 'package:egeon_deck/features/node/agent/presentation/widgets/agent_accessory.dart';
 import 'package:egeon_deck/features/node/agent/domain/errors/agent_error.dart';
 import 'package:egeon_deck/features/node/agent/presentation/widgets/acp_body.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -124,6 +125,12 @@ void main() {
     );
     await tester.pump();
     await tester.pump();
+    // O composer do card abriu a sala antes de os participantes chegarem: a
+    // mensagem sai privada, e é ela que a thread do card mostra.
+    await tester.enterText(find.byType(EditableText).first, 'oi');
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(chat.privateSends, ['oi']);
     expect(find.byKey(const ValueKey('permission-tray')), findsOneWidget);
     expect(find.text('Permitir'), findsOneWidget);
     expect(find.byKey(const ValueKey('permission-always')), findsNothing);
