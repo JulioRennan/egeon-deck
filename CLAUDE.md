@@ -32,6 +32,7 @@ histórico do git).
 | Conceitos e funcionalidades do produto (era o `CLAUDE.md` do Swift) | `docs/produto.md` |
 | Por que cada decisão antiga foi tomada | `docs/01-decisoes.md` |
 | A marca e o manual do design system | `design/README.md` |
+| O que está pensado para depois (não decidido) | `ROADMAP.md` |
 
 ## Os componentes do app novo
 

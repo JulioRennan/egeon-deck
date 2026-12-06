@@ -241,6 +241,7 @@ O dev usa `~/.egeon-dev/`, socket próprio e log próprio.
 `docs/01-decisoes.md` registra o que foi decidido e **por quê**, incluindo o que foi
 descartado — vale ler antes de propor rota diferente para editor, portal de janela,
 tmux ou detecção de ociosidade: essas já custaram protótipo.
+`ROADMAP.md` mostra o que está pensado para as próximas versões.
 
 ## Licença
 
