@@ -28,6 +28,8 @@ pub struct ChatParticipant {
     /// O terminal que a UI assina em `screen/<id>`: o chat mostra o shell em
     /// foco no lugar da thread.
     pub screen: Option<String>,
+    /// O CLI grava a voz (`features::voice`): o composer mostra o botão.
+    pub voice: bool,
 }
 
 /// O participante como a linha o mostra. Sem `activity`: ela muda a cada turno de
@@ -72,6 +74,9 @@ pub struct ParticipantInfo {
     /// do agente) trabalhando; ausente, o cinza de sempre.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub status_tone: Option<String>,
+    /// Só vem, `true`, de quem tem voz: o composer esconde o botão dos outros.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub voice: bool,
 }
 
 /// O `"\(p.activity)"` do Swift: o nome do caso em minúsculas, sem os valores
@@ -170,6 +175,7 @@ impl ChatParticipant {
             screen: self.screen.clone(),
             status: status_text(&self.activity, self.role.as_deref()),
             status_tone: status_tone(&self.activity).map(str::to_owned),
+            voice: self.voice,
         }
     }
 
@@ -219,6 +225,7 @@ impl ChatParticipant {
                     address,
                     is_agent,
                     role,
+                    voice: false,
                 }
             })
             .collect()
@@ -284,6 +291,8 @@ pub enum ChatMessage {
         at: SystemTime,
         quote: Option<ChatQuote>,
         from: Option<String>,
+        /// [`ChatTurn::attachments`].
+        attachments: Vec<String>,
     },
     Reply {
         from: ChatParticipant,
@@ -309,6 +318,7 @@ impl ChatMessage {
             at,
             quote: None,
             from: None,
+            attachments: Vec::new(),
         }
     }
 
@@ -365,6 +375,16 @@ impl ChatMessage {
             ChatMessage::Prompt { quote, .. }
             | ChatMessage::Reply { quote, .. }
             | ChatMessage::Pending { quote, .. } => quote.as_ref(),
+        }
+    }
+
+    /// O que vai numa citação dela. Do prompt, sem as imagens — citado com o
+    /// caminho, o Claude anexaria a imagem de novo — e, só com imagem,
+    /// "imagem"; a resposta, como foi dita.
+    pub fn quotable(&self) -> String {
+        match self {
+            ChatMessage::Reply { .. } => self.said().to_owned(),
+            _ => super::images::quoted(self.said()),
         }
     }
 
@@ -435,6 +455,7 @@ impl ChatMessage {
                     at: turn.prompt_at,
                     quote: None,
                     from,
+                    attachments: turn.attachments.clone(),
                 });
                 if turn.has_reply() {
                     messages.push(ChatMessage::reply(agent, turn));
@@ -471,7 +492,7 @@ impl ChatMessage {
                             .map(str::to_owned);
                         out.push(message.with_quote(Some(ChatQuote {
                             author_id: sender,
-                            text: turn.prompt.clone(),
+                            text: super::images::quoted(&turn.prompt),
                             at: turn.prompt_at,
                             target_key: format!("p|{}", turn.id),
                         })));
@@ -481,15 +502,18 @@ impl ChatMessage {
                     // "Responder" escolhido por você: a citação vai no próprio
                     // texto, em `> ` (decisão 72), e vira o cartão aqui.
                     if let Some((author, quoted, rest)) = explicit_quote(message.said()) {
-                        let target = sorted[..index]
-                            .iter()
-                            .rev()
-                            .find(|m| one_line(m.said()).starts_with(quoted.trim_end_matches('…')));
+                        // O trecho de antes do `quotable` (já nos transcripts)
+                        // trazia o caminho ou o `[Image #N]`: casa com o dito cru.
+                        let excerpt = quoted.trim_end_matches('…');
+                        let target = sorted[..index].iter().rev().find(|m| {
+                            one_line(&m.quotable()).starts_with(excerpt)
+                                || one_line(m.said()).starts_with(excerpt)
+                        });
                         out.push(
                             message
                                 .with_quote(Some(ChatQuote {
                                     author_id: target.map_or(author, ChatMessage::author),
-                                    text: target.map_or(quoted.clone(), |m| m.said().to_owned()),
+                                    text: target.map_or(quoted.clone(), ChatMessage::quotable),
                                     at: target.map_or_else(|| message.at(), ChatMessage::at),
                                     target_key: target.map(ChatMessage::key).unwrap_or_default(),
                                 }))
@@ -544,7 +568,7 @@ pub fn quoted_text(messages: &[ChatMessage], key: Option<&str>, text: &str) -> S
     else {
         return text.to_owned();
     };
-    let said = one_line(target.said());
+    let said = one_line(&target.quotable());
     if said.is_empty() {
         return text.to_owned();
     }
@@ -556,11 +580,13 @@ pub fn quoted_text(messages: &[ChatMessage], key: Option<&str>, text: &str) -> S
     format!("> {author}: {excerpt}\n\n{text}")
 }
 
-/// O que foi dito, para casar o eco com o transcript: sem a citação em `> ` e
-/// com os espaços normalizados.
+/// O que foi dito, para casar o eco com o transcript: sem a citação em `> `,
+/// sem as imagens (o caminho colado no eco, o `[Image #N]` no transcript) e
+/// com os espaços normalizados. Só imagem dos dois lados é texto vazio, e o
+/// turno novo mais antigo dá baixa no eco mais antigo, como dois "oi".
 fn spoken(text: &str) -> String {
     let rest = explicit_quote(text).map_or_else(|| text.to_owned(), |(_, _, rest)| rest);
-    one_line(&rest)
+    one_line(&super::images::split(&rest).0)
 }
 
 /// O inverso de [`quoted_text`]: `(autor, trecho, resto)`. `None` é "você".

@@ -62,6 +62,14 @@ abstract interface class ChatRepository {
     bool private = false,
   });
 
+  /// Começa a gravar pela voz do CLI de [to] (o id do participante): é segurar
+  /// a tecla dele. O que acontece depois chega por evento, no tópico do chat.
+  Future<void> holdVoice(String workbenchId, String to);
+
+  /// Solta: o CLI transcreve e o core manda o texto ao agente; com [private],
+  /// pelo chat privado dele, como no [send].
+  Future<void> releaseVoice(String workbenchId, String to, {bool private});
+
   /// Cria uma fila na bancada, já ligada a [agent] (sem ele, o core escolhe o
   /// agente), e devolve o id do nó.
   Future<String> newQueue(String workbenchId, {String? agent});

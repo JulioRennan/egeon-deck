@@ -66,6 +66,22 @@
       "version": "1.7.0"
     }
   },
+  "chat_voice_error": {
+    "topic": "chat/1a2b3c4d",
+    "voice": {
+      "message": "No speech detected.",
+      "node": "claude",
+      "state": "error"
+    }
+  },
+  "chat_voice_sent": {
+    "topic": "chat/1a2b3c4d",
+    "voice": {
+      "node": "claude",
+      "state": "sent",
+      "text": "abre o arquivo de rotas"
+    }
+  },
   "node_agent": {
     "agent": {
       "clear_hint": "Conversa nova — a de agora fica no histórico",
@@ -675,6 +691,7 @@
           "working": 1
         },
         "agents": 2,
+        "auto_name": true,
         "banner": "Copiando o que o git não versiona em nexus-backend (.env, node_modules, build…)",
         "busy": "Removendo a bancada…",
         "clock": {

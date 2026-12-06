@@ -4,6 +4,8 @@
 
 pub mod blocks;
 pub mod diff_hunk;
+pub mod image_cache;
+pub mod images;
 pub mod layout;
 pub mod markdown;
 pub mod model;
@@ -12,6 +14,7 @@ pub mod routes;
 pub mod runtime;
 pub mod store;
 pub mod syntax;
+pub mod talk;
 pub mod thread;
 pub mod time;
 pub mod view;

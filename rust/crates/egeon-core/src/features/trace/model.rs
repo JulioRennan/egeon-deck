@@ -146,6 +146,38 @@ fn minute(at: SystemTime, utc_offset_secs: i64) -> String {
     )
 }
 
+/// O texto da última entrada, numa linha só. Entrada começa no carimbo
+/// `## yyyy-MM-dd HH:mm · nó` depois de uma linha em branco, e o texto, depois
+/// da primeira em branco: um `## ` solto no que o agente escreveu não passa por
+/// entrada.
+pub fn last_entry_text(trace: &str) -> Option<String> {
+    let lines: Vec<&str> = trace.lines().collect();
+    let start = (0..lines.len())
+        .rev()
+        .find(|&i| is_entry_heading(lines[i]) && (i == 0 || lines[i - 1].is_empty()))?;
+    let text: Vec<&str> = lines[start + 1..]
+        .iter()
+        .skip_while(|line| !line.is_empty())
+        .map(|line| line.trim())
+        .filter(|line| !line.is_empty() && *line != "—")
+        .collect();
+    (!text.is_empty()).then(|| text.join(" "))
+}
+
+fn is_entry_heading(line: &str) -> bool {
+    const SHAPE: &str = "## 0000-00-00 00:00 · ";
+    let mut chars = line.chars();
+    SHAPE.chars().all(|shape| {
+        chars.next().is_some_and(|c| {
+            if shape == '0' {
+                c.is_ascii_digit()
+            } else {
+                c == shape
+            }
+        })
+    })
+}
+
 /// O cabeçalho do arquivo: o nome da bancada no momento em que a trilha
 /// nasceu, e o id que a identifica de verdade — é ele que nomeia a pasta.
 pub fn header(workbench: &str, id: &str) -> String {

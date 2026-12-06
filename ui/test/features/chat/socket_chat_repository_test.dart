@@ -5,6 +5,7 @@ import 'package:egeon_deck/core/adapters/egeon_socket_client.dart';
 import 'package:egeon_deck/core/adapters/event_parsing.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_thread.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_update.dart';
+import 'package:egeon_deck/features/chat/domain/entities/chat_voice.dart';
 import 'package:egeon_deck/features/chat/domain/repository/socket_chat_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -149,6 +150,10 @@ void main() {
     expect(thread.rev, greaterThan(0));
     expect(thread.blocks, isEmpty);
     expect(thread.participants.map((p) => p.id), ['front', 'back']);
+    expect(thread.participants.map((p) => p.voice), [
+      true,
+      false,
+    ], reason: 'só quem tem voz traz o campo');
     expect(thread.permissions, isEmpty);
   });
 
@@ -289,4 +294,37 @@ void main() {
       );
     },
   );
+
+  test('a voz: apertar e soltar, com o privado só quando é', () async {
+    expect(
+      await answered(repository.holdVoice(wb, 'claude')),
+      fixture('voice_hold'),
+    );
+    expect(
+      await answered(repository.releaseVoice(wb, 'claude', private: true)),
+      fixture('voice_release'),
+    );
+    expect(
+      await answered(repository.releaseVoice(wb, 'claude')),
+      fixture('voice_release')..remove('private'),
+    );
+  });
+
+  test('o evento de voz vem no tópico do chat, fora do diff', () async {
+    final events = loadProtocolFixture('events');
+    final updates = <ChatUpdate>[];
+    final watching = repository.watch(wb).listen(updates.add);
+    addTearDown(watching.cancel);
+    await pump();
+    connection
+      ..say(events['chat_voice_error']!)
+      ..say(events['chat_voice_sent']!);
+    await pump();
+    expect(updates.map((u) => u.unreadable), [false, false]);
+    expect(updates.map((u) => u.workbench), [wb, wb]);
+    expect(updates.map((u) => u.voice!.node), ['claude', 'claude']);
+    expect(updates.first.voice!.phase, VoicePhase.error);
+    expect(updates.first.voice!.message, 'No speech detected.');
+    expect(updates.last.voice!.phase, VoicePhase.sent);
+  });
 }

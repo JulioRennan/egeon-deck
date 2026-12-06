@@ -40,17 +40,21 @@ pub fn read_bytes(path: &Path) -> Option<Vec<u8>> {
 /// Atômico (arquivo temporário e `rename`), ao contrário do Swift: quem lê no
 /// meio da gravação, ou o app morto no meio dela, nunca vê meio arquivo.
 pub fn write_pretty<T: Serialize>(path: &Path, value: &T) -> Result<(), PersistError> {
-    let io = |source| PersistError::Io {
-        path: path.to_owned(),
-        source,
-    };
     let encode = |source| PersistError::Encode {
         path: path.to_owned(),
         source,
     };
     let tree = serde_json::to_value(value).map_err(encode)?;
     let bytes = serde_json::to_vec_pretty(&canonical(tree)).map_err(encode)?;
+    write_atomic(path, &bytes)
+}
 
+/// Arquivo temporário e `rename`, criando a pasta se faltar.
+pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), PersistError> {
+    let io = |source| PersistError::Io {
+        path: path.to_owned(),
+        source,
+    };
     if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
         std::fs::create_dir_all(dir).map_err(io)?;
     }
@@ -66,7 +70,7 @@ pub fn write_pretty<T: Serialize>(path: &Path, value: &T) -> Result<(), PersistE
     let tmp = PathBuf::from(tmp);
     let written = (|| {
         let mut file = std::fs::File::create(&tmp)?;
-        file.write_all(&bytes)?;
+        file.write_all(bytes)?;
         file.sync_all()?;
         std::fs::rename(&tmp, path)
     })();

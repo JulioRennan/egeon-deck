@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../../../../commons/utils/wire.dart';
 import 'chat_markdown.dart';
 
@@ -81,6 +83,74 @@ class ChatStep {
     output: map['output'] as String?,
     isError: map['isError'] as bool? ?? false,
   );
+}
+
+/// Um anexo de um prompt, com o arquivo no disco desta máquina.
+class ChatAttachment {
+  const ChatAttachment({required this.path, required this.kind});
+
+  final String path;
+
+  /// `image`; o que a tela não conhece ela ignora.
+  final String kind;
+
+  static const image = 'image';
+
+  factory ChatAttachment.fromMap(Map<String, Object?> map) => ChatAttachment(
+    path: map['path'] as String? ?? '',
+    kind: map['kind'] as String? ?? '',
+  );
+}
+
+/// Uma mensagem entre agentes, dentro de um [ConversationBlock] aberto.
+class ConversationMessage {
+  const ConversationMessage({
+    required this.id,
+    required this.key,
+    required this.from,
+    required this.to,
+    required this.at,
+    required this.text,
+    required this.full,
+    this.images = 0,
+    this.live,
+  });
+
+  /// O alvo do "ver mais" no core.
+  final String id;
+
+  /// A `messageKey` que ela teria sozinha: é por ela que uma citação a acha.
+  final String key;
+
+  /// O id de quem mandou e o de quem recebeu.
+  final String from;
+  final String to;
+  final DateTime at;
+
+  /// Inteiro; o corte é da tela. Ao vivo, pode vir vazio ou pela metade.
+  final String text;
+
+  /// Aberta no "ver mais".
+  final bool full;
+  final int images;
+
+  /// O que quem a escreve faz agora; `null` com a mensagem fechada.
+  final ChatLive? live;
+
+  factory ConversationMessage.fromMap(Map<String, Object?> map) =>
+      ConversationMessage(
+        id: map['id']! as String,
+        key: map['key']! as String,
+        from: map['from']! as String,
+        to: map['to']! as String,
+        at: DateTime.parse(map['at']! as String),
+        text: map['text'] as String? ?? '',
+        full: map['full'] as bool? ?? false,
+        images: map['images'] as int? ?? 0,
+        live: map['live'] == null
+            ? null
+            : ChatLive.fromMap(map['live']! as Map<String, Object?>),
+      );
 }
 
 /// A mensagem citada por uma resposta.
@@ -226,13 +296,13 @@ sealed class ChatBlock {
           depth: depth,
           raw: map,
           to: who('to')!,
-          fromText: map['from'] as String?,
           text: map['text']! as String,
           at: DateTime.parse(map['at']! as String),
           quote: quote,
           pending: map['pending'] as bool? ?? false,
           mention: map['mention'] as bool? ?? false,
-          open: map['open'] as bool? ?? false,
+          images: map['images'] as int? ?? 0,
+          attachments: mapList(map['attachments'], ChatAttachment.fromMap),
         );
       case 'header':
         return HeaderBlock(
@@ -245,6 +315,7 @@ sealed class ChatBlock {
           from: who('from')!,
           at: map['at'] == null ? null : DateTime.parse(map['at']! as String),
           quote: quote,
+          to: map['to'] as String?,
           cost: map['cost'] == null
               ? null
               : ChatCost.fromMap(map['cost']! as Map<String, Object?>),
@@ -316,8 +387,8 @@ sealed class ChatBlock {
           file: map['file']! as String,
           lines: [for (final l in map['diff']! as List<Object?>) l! as String],
         );
-      case 'exchange':
-        return ExchangeBlock(
+      case 'conversation':
+        return ConversationBlock(
           id: id,
           messageKey: key,
           first: first,
@@ -325,12 +396,17 @@ sealed class ChatBlock {
           depth: depth,
           raw: map,
           from: who('from')!,
-          to: map['to'] as String? ?? '',
-          text: map['text'] as String? ?? '',
+          peers: [for (final p in map['peers'] as List<Object?>? ?? []) '$p'],
+          count: map['count'] as int? ?? 0,
+          summary: map['summary'] as String? ?? '',
+          ongoing: map['ongoing'] as bool? ?? false,
           live: map['live'] == null
               ? null
               : ChatLive.fromMap(map['live']! as Map<String, Object?>),
+          liveBy: map['liveBy'] as String?,
+          keys: {for (final k in map['keys'] as List<Object?>? ?? []) '$k'},
           open: map['open'] as bool? ?? false,
+          messages: mapList(map['messages'], ConversationMessage.fromMap),
         );
       case 'status':
         return StatusBlock(
@@ -358,7 +434,7 @@ sealed class ChatBlock {
   }
 }
 
-/// Prompt do usuário (ou de outro agente, com [fromText]).
+/// Prompt seu. O que um agente manda a outro vem num [ConversationBlock].
 class PromptBlock extends ChatBlock {
   const PromptBlock({
     required super.id,
@@ -372,19 +448,12 @@ class PromptBlock extends ChatBlock {
     required this.at,
     required this.pending,
     required this.mention,
-    this.open = false,
-    this.fromText,
     this.quote,
+    this.images = 0,
+    this.attachments = const [],
   });
 
-  /// A mensagem de um agente para outro, aberta: o texto inteiro embaixo da
-  /// linha.
-  final bool open;
-
   final ChatWho to;
-
-  /// Quem mandou, quando não foi o usuário: o id do agente ou o endereço cru.
-  final String? fromText;
   final String text;
   final DateTime at;
   final ChatQuote? quote;
@@ -394,6 +463,33 @@ class PromptBlock extends ChatBlock {
 
   /// Mostra `@destinatário` no começo: só quando a mensagem não é contínua.
   final bool mention;
+
+  /// Quantas imagens foram anexadas. O [text] vem sem elas, e vazio quando a
+  /// mensagem é só imagem.
+  final int images;
+
+  /// Os anexos de que o core sabe o caminho.
+  final List<ChatAttachment> attachments;
+
+  List<String> get imagePaths => [
+    for (final a in attachments)
+      if (a.kind == ChatAttachment.image && a.path.isNotEmpty) a.path,
+  ];
+
+  /// Todas as imagens, com ou sem caminho.
+  int get imageCount => math.max(images, imagePaths.length);
+
+  /// "imagem" ou "3 imagens"; `null` sem nenhuma.
+  static String? labelOfImages(int count) => switch (count) {
+    0 => null,
+    1 => 'imagem',
+    _ => '$count imagens',
+  };
+
+  String? get imagesLabel => labelOfImages(imageCount);
+
+  /// O que a mensagem diz onde só cabe texto: sem ele, as imagens.
+  String get summary => text.isEmpty ? imagesLabel ?? '' : text;
 }
 
 /// Cabeçalho da resposta: nome, endereço, hora (`null` é "agora"), a citação e
@@ -410,9 +506,13 @@ class HeaderBlock extends ChatBlock {
     this.at,
     this.quote,
     this.cost,
+    this.to,
   });
 
   final ChatWho from;
+
+  /// A entrega de quem trabalhou para outro agente: o id de quem a recebe.
+  final String? to;
   final DateTime? at;
   final ChatQuote? quote;
   final ChatCost? cost;
@@ -518,10 +618,12 @@ class DiffBlock extends ChatBlock {
   final List<String> lines;
 }
 
-/// O turno de um agente que trabalhava para outro, recolhido numa linha; ao
-/// vivo, [live] diz o que ele faz agora.
-class ExchangeBlock extends ChatBlock {
-  const ExchangeBlock({
+/// A conversa entre agentes, recolhida numa linha como um trecho de passos:
+/// "conversa com revisor · 7 mensagens". Aberta, traz as [messages]. Mora no
+/// balão de quem a puxou ou, sem ele na thread, num balão próprio
+/// ([ownBubble]).
+class ConversationBlock extends ChatBlock {
+  const ConversationBlock({
     required super.id,
     required super.messageKey,
     required super.first,
@@ -529,19 +631,42 @@ class ExchangeBlock extends ChatBlock {
     required super.depth,
     required super.raw,
     required this.from,
-    required this.to,
-    required this.text,
+    required this.peers,
+    required this.count,
+    required this.summary,
+    required this.ongoing,
     required this.open,
+    required this.keys,
+    required this.messages,
     this.live,
+    this.liveBy,
   });
 
+  /// Quem puxou a conversa.
   final ChatWho from;
 
-  /// Para quem ele trabalhava: o id do agente.
-  final String to;
-  final String text;
+  /// Os ids dos outros, na ordem em que entraram.
+  final List<String> peers;
+  final int count;
+
+  /// A linha fechada, pronta do core.
+  final String summary;
+
+  /// Alguém da troca ainda não entregou.
+  final bool ongoing;
+
+  /// O que o agente ao vivo da troca faz agora, e o id dele.
   final ChatLive? live;
+  final String? liveBy;
+
+  /// As `messageKey` das mensagens de dentro, abertas ou não.
+  final Set<String> keys;
   final bool open;
+
+  /// Vazio com a conversa fechada.
+  final List<ConversationMessage> messages;
+
+  bool get ownBubble => messageKey == id;
 }
 
 /// A linha de status no fim da bolha ao vivo.

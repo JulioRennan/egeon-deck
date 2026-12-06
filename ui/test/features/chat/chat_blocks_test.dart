@@ -29,7 +29,7 @@ void main() {
       'StepBlock',
       'GroupBlock',
       'DiffBlock',
-      'ExchangeBlock',
+      'ConversationBlock',
       'TypingBlock',
     });
   });
@@ -40,14 +40,33 @@ void main() {
     expect(blocks.where((b) => b.private).length, 1);
   });
 
-  test('o trabalho para outro agente traz para quem, o texto e o ao vivo', () {
-    final exchange = blocks.whereType<ExchangeBlock>().single;
-    expect(exchange.id, 'x|k1');
-    expect(exchange.from.id, 'back');
-    expect(exchange.to, 'front');
-    expect(exchange.text, 'Lendo o diff.');
-    expect(exchange.live, isA<LiveThinking>());
-    expect(exchange.open, isFalse);
+  test('a conversa entre agentes traz o resumo, as chaves e as mensagens', () {
+    final talk = blocks.whereType<ConversationBlock>().single;
+    expect(talk.id, 'c|r|f9');
+    expect(talk.messageKey, 'r|f9', reason: 'mora no balão de quem puxou');
+    expect(talk.ownBubble, isFalse);
+    expect(talk.from.id, 'front');
+    expect(talk.peers, ['back']);
+    expect(talk.count, 3);
+    expect(talk.summary, 'conversa com back · 3 mensagens');
+    expect(talk.ongoing, isFalse);
+    expect(talk.live, isNull);
+    expect(talk.keys, {'p|b8', 'r|b8', 'p|b9'});
+    expect(talk.open, isTrue);
+    final answer = talk.messages[1];
+    expect(talk.messages.map((m) => m.id), ['cm|p|b8', 'cm|r|b8', 'cm|p|b9']);
+    expect(answer.key, 'r|b8');
+    expect((answer.from, answer.to), ('back', 'front'));
+    expect(answer.text, 'Lendo o diff.\nVolto já.');
+    expect(answer.full, isTrue);
+    expect(talk.messages.first.full, isFalse);
+    expect(answer.at.toUtc().millisecondsSinceEpoch, 1063 * 1000);
+  });
+
+  test('só a entrega diz para quem foi', () {
+    final headers = blocks.whereType<HeaderBlock>();
+    expect(headers.singleWhere((h) => h.to != null).id, 'h|b9');
+    expect(headers.singleWhere((h) => h.id == 'h|b9').to, 'front');
   });
 
   test('o prompt traz destinatário, hora, eco pendente e citação', () {
@@ -59,12 +78,14 @@ void main() {
     expect(prompt.at.toUtc().millisecondsSinceEpoch, 1000 * 1000);
     expect(prompt.pending, isFalse);
     expect(prompt.quote, isNull);
-    expect(blocks.whereType<PromptBlock>().any((p) => p.pending), isTrue);
-    expect(
-      blocks.whereType<PromptBlock>().any((p) => p.fromText == 'back'),
-      isTrue,
-      reason: 'prompt de outro agente traz de quem veio',
+    final pending = blocks.whereType<PromptBlock>().singleWhere(
+      (p) => p.id == 'e|front|1030.0',
     );
+    expect(pending.pending, isTrue);
+    expect(pending.text, 'eco');
+    expect(pending.images, 1);
+    expect(pending.imagesLabel, 'imagem');
+    expect(prompt.images, 0, reason: 'sem o campo, não há anexo');
   });
 
   test('o cabeçalho tem custo; "agora" é hora ausente', () {

@@ -64,6 +64,15 @@ pub fn default_profiles() -> Profiles {
     codex.attention = Some(AttentionConfig::default());
     codex.config_env = Some("CODEX_HOME".into());
     codex.config_glob = Some("~/.codex*".into());
+    // Fora de repositório git o `exec` recusa rodar sem a flag; só leitura
+    // para o pedido não ser executado em vez de resumido.
+    codex.one_shot = Some(vec![
+        "exec".into(),
+        "--skip-git-repo-check".into(),
+        "--sandbox".into(),
+        "read-only".into(),
+        "{prompt}".into(),
+    ]);
 
     let mut opencode = AgentProfile::new("OpenCode", &["opencode"]);
     opencode.idle = Some(IdleConfig {
@@ -73,9 +82,16 @@ pub fn default_profiles() -> Profiles {
     });
     opencode.inject = Some(InjectConfig::default());
     opencode.attention = Some(AttentionConfig::default());
+    // O `run` libera as ferramentas por padrão; o agente `plan` não edita.
+    opencode.one_shot = Some(vec![
+        "run".into(),
+        "--agent".into(),
+        "plan".into(),
+        "{prompt}".into(),
+    ]);
 
     // Pelo ACP, e não pela TUI: é a única via em que a permissão chega ao chat
-    // com fidelidade (proposta 75). Modelo e esforço trocam pela sessão, sem
+    // com fidelidade (decisão 85). Modelo e esforço trocam pela sessão, sem
     // flag na linha de comando.
     let mut antigravity = AgentProfile::new("Antigravity CLI", &["agy", "acp"]);
     antigravity.transport = Some(TRANSPORT_ACP.into());
@@ -154,6 +170,7 @@ fn migrated(home: &Path, mut map: Profiles) -> Profiles {
     // conversa com id próprio — só retomar, que na estreia não existe.
     fill!(map, updated, defaults, changed, new_session, []);
     fill!(map, updated, defaults, changed, report_session, []);
+    fill!(map, updated, defaults, changed, one_shot, []);
     // `config_env` e `config_glob` descrevem a configuração DAQUELE CLI.
     fill!(map, updated, defaults, changed, config_env, []);
     fill!(map, updated, defaults, changed, config_glob, []);
@@ -183,6 +200,8 @@ fn migrated(home: &Path, mut map: Profiles) -> Profiles {
     fill!(map, updated, defaults, changed, ultracode, [effort_env]);
     // `clear` é comando de barra DAQUELE CLI: mesma trava de comando.
     fill!(map, updated, defaults, changed, clear, []);
+    // A voz também é DAQUELE CLI: a tecla e o `/voice` são do Claude.
+    fill!(map, updated, defaults, changed, voice, []);
 
     // `attention` não depende de qual binário roda: som, limiar de silêncio e
     // marcador valem para qualquer CLI. Por isso aqui não vale a trava de

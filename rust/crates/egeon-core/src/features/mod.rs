@@ -23,6 +23,7 @@ pub mod terminal;
 pub mod trace;
 pub mod update;
 pub mod usage;
+pub mod voice;
 pub mod workbench;
 pub mod workspace;
 pub mod worktree;

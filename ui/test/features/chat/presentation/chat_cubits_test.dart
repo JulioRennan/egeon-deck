@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:egeon_deck/features/chat/domain/entities/chat_participant.dart';
+import 'package:egeon_deck/features/chat/domain/entities/chat_room.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_thread.dart';
+import 'package:egeon_deck/features/chat/domain/repository/conversation_requests.dart';
 import 'package:egeon_deck/features/chat/domain/usecase/chat_actions.dart';
 import 'package:egeon_deck/features/chat/domain/usecase/watch_chat.dart';
 import 'package:egeon_deck/features/chat/presentation/cubit/chat_composer_cubit.dart';
@@ -39,10 +41,12 @@ void main() {
 
   late FakeChatRepository repository;
   late StreamController<ChatThread> threads;
+  late ConversationRequests requests;
 
   setUp(() {
     repository = FakeChatRepository();
     threads = StreamController<ChatThread>.broadcast();
+    requests = ConversationRequests();
   });
   tearDown(() => threads.close());
 
@@ -51,6 +55,7 @@ void main() {
       workbenchId: 'wb',
       threads: threads.stream,
       actions: ChatActions(repository),
+      requests: requests,
     );
     addTearDown(cubit.close);
     return cubit;
@@ -138,5 +143,61 @@ void main() {
     expect(conversation.state, isA<ChatOpening>());
     final first = await conversation.threads.first;
     expect(first.blocks, isEmpty);
+  });
+
+  group('conversa pedida de fora', () {
+    test('com o privado guardado, o agente vai ao Para da Geral', () async {
+      final cubit = composer();
+      await people([front, back]);
+      var arrivals = 0;
+      final heard = cubit.arrivals.listen((_) => arrivals++);
+      addTearDown(heard.cancel);
+      requests.ask(const ConversationRequest('wb', agent: 'back'));
+      await pump();
+      expect(arrivals, 1);
+      expect(cubit.state.room, isNull);
+      expect(cubit.state.target?.id, 'back');
+    });
+
+    test('pedida antes do chat nascer, vale quando a thread chega', () async {
+      requests.ask(const ConversationRequest('wb', agent: 'back'));
+      final cubit = composer();
+      expect(cubit.takeArrival(), isTrue);
+      expect(cubit.takeArrival(), isFalse);
+      await people([front, back]);
+      expect(cubit.state.target?.id, 'back');
+    });
+
+    test('a de outra bancada não é deste chat', () async {
+      final cubit = composer();
+      requests.ask(const ConversationRequest('outra', agent: 'back'));
+      await pump();
+      expect(cubit.takeArrival(), isFalse);
+      expect(requests.take('outra')?.agent, 'back', reason: 'segue esperando');
+    });
+
+    test('a conversa fecha quando saem todos, não antes de chegarem', () async {
+      privateRooms = true;
+      addTearDown(() => privateRooms = false);
+      requests.ask(const ConversationRequest('wb', agent: 'back'));
+      final cubit = composer();
+      await people([]);
+      expect(cubit.state.room, 'back', reason: 'a thread ainda não chegou');
+      await people([front, back]);
+      await people([]);
+      expect(cubit.state.room, isNull);
+    });
+
+    test('com o privado na tela, abre a conversa do agente', () async {
+      privateRooms = true;
+      addTearDown(() => privateRooms = false);
+      requests.ask(const ConversationRequest('wb', agent: 'back'));
+      final cubit = composer();
+      await people([front, back]);
+      expect(cubit.state.room, 'back');
+      requests.ask(const ConversationRequest('wb'));
+      await pump();
+      expect(cubit.state.room, isNull);
+    });
   });
 }

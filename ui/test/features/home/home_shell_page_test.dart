@@ -27,6 +27,7 @@ import 'package:egeon_deck/features/usage/presentation/widgets/rolling_text.dart
 import 'package:egeon_deck/features/usage/domain/usecase/watch_usage.dart';
 import 'package:egeon_deck/features/usage/presentation/cubit/usage_cubit.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:egeon_deck/features/goto/presentation/widgets/goto_palette.dart';
 import 'package:egeon_deck/features/home/domain/entities/shell_snapshot.dart';
 import 'package:egeon_deck/features/home/domain/entities/ui_request.dart';
 import 'package:egeon_deck/features/home/presentation/forms/form_request.dart';
@@ -578,14 +579,85 @@ void main() {
         reason: 'sem atalho de zoom fora do macOS',
       );
     });
+  });
 
-    testWidgets('⌘K abre a gaveta', (tester) async {
-      await mount(tester, null, false);
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
-      await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+  group('o Ir para… na casca', () {
+    Future<void> press(
+      WidgetTester tester,
+      LogicalKeyboardKey modifier,
+      LogicalKeyboardKey key,
+    ) async {
+      await tester.sendKeyDownEvent(modifier);
+      await tester.sendKeyEvent(key);
+      await tester.sendKeyUpEvent(modifier);
       await settleDrawer(tester);
-      expect(find.byType(SidebarPanel), findsOneWidget);
+    }
+
+    for (final mode in ViewMode.values) {
+      testWidgets('⌘K abre no ${mode.wire}, e o ⌘K de novo fecha', (
+        tester,
+      ) async {
+        await mount(
+          tester,
+          ShellSnapshot(
+            bench: Workbench(id: 'b', name: 'd', path: '~', view: mode),
+          ),
+          false,
+        );
+        await press(
+          tester,
+          LogicalKeyboardKey.metaLeft,
+          LogicalKeyboardKey.keyK,
+        );
+        expect(find.byType(GotoPalette), findsOneWidget);
+        expect(
+          find.byType(SidebarPanel),
+          mode == ViewMode.chat ? findsOneWidget : findsNothing,
+          reason: 'não abre a gaveta; a coluna do chat segue',
+        );
+        await press(
+          tester,
+          LogicalKeyboardKey.metaLeft,
+          LogicalKeyboardKey.keyK,
+        );
+        expect(find.byType(GotoPalette), findsNothing);
+      });
+    }
+
+    testWidgets('Esc devolve o teclado a quem o tinha', (tester) async {
+      await mount(tester, null, false);
+      final before = FocusManager.instance.primaryFocus;
+      await press(tester, LogicalKeyboardKey.metaLeft, LogicalKeyboardKey.keyK);
+      expect(FocusManager.instance.primaryFocus, isNot(before));
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await settleDrawer(tester);
+      expect(find.byType(GotoPalette), findsNothing);
+      expect(FocusManager.instance.primaryFocus, before);
+    });
+
+    testWidgets('a trilha e o item do menu abrem uma só', (tester) async {
+      await mount(tester, null, false);
+      await chooseMenu(tester, 'Ir para…');
+      await chooseMenu(tester, 'Ir para…');
+      expect(find.byType(GotoPalette), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await settleDrawer(tester);
+      await tester.tap(find.byType(Breadcrumb));
+      await settleDrawer(tester);
+      expect(find.byType(GotoPalette), findsOneWidget);
+      expect(find.byType(SidebarPanel), findsNothing, reason: 'sem gaveta');
+    });
+
+    testWidgets('fora do macOS é o Ctrl+K', (tester) async {
+      debugUsesCommandKey = false;
+      addTearDown(() => debugUsesCommandKey = true);
+      await mount(tester, null, false);
+      await press(
+        tester,
+        LogicalKeyboardKey.controlLeft,
+        LogicalKeyboardKey.keyK,
+      );
+      expect(find.byType(GotoPalette), findsOneWidget);
     });
   });
 
@@ -1026,7 +1098,7 @@ void main() {
             LogicalKeyboardKey.slash,
             meta,
           ),
-          ('Buscar bancada…', LogicalKeyboardKey.keyK, meta),
+          ('Ir para…', LogicalKeyboardKey.keyK, meta),
           ('Aproximar', LogicalKeyboardKey.equal, meta),
           ('Afastar', LogicalKeyboardKey.minus, meta),
           ('Zoom 100%', LogicalKeyboardKey.digit0, meta),

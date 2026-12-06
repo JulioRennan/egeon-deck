@@ -404,7 +404,16 @@ impl ChatView {
     /// Devolve `false` quando não há linha com esse id (nada muda).
     pub fn toggle_step(&mut self, id: &str) -> bool {
         let Some(at) = self.blocks.iter().position(|b| b.id == id) else {
-            return false;
+            // O "ver mais" de uma mensagem da troca não é linha: mora no bloco
+            // aberto da conversa (decisão 83).
+            let inside = self.blocks.iter().any(|b| {
+                matches!(&b.kind, BlockKind::Conversation { messages, .. }
+                    if messages.iter().any(|m| m.id == id))
+            });
+            if inside && !self.expanded.remove(id) {
+                self.expanded.insert(id.to_owned());
+            }
+            return inside;
         };
         if let BlockKind::Group { level, .. } = &self.blocks[at].kind {
             let inside = self.steps_under(at);
@@ -550,7 +559,7 @@ impl ChatView {
                     BlockKind::Status { .. } => ("status".to_owned(), true),
                     BlockKind::Typing { .. } => ("typing".to_owned(), true),
                     BlockKind::Diff { .. } => ("diff".to_owned(), true),
-                    BlockKind::Exchange { open, .. } => ("exchange".to_owned(), *open),
+                    BlockKind::Conversation { open, .. } => ("conversation".to_owned(), *open),
                     BlockKind::Step { step, expanded, .. } => {
                         ("step".to_owned(), *expanded || !step.is_expandable())
                     }

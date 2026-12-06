@@ -27,17 +27,24 @@ class MultiWorktreeInput {
 }
 
 /// Branch da bancada e de cada repositório de um multi-projeto (ADR-065).
-/// [templates] nulo é duplicar uma bancada: os nós vêm dela.
+/// [templates] nulo é duplicar uma bancada: os nós vêm dela. [initialTemplate]
+/// já vem marcado.
 Future<MultiWorktreeInput?> showMultiWorktreeForm(
   BuildContext context, {
   required MultiWorktree multi,
   List<BenchTemplate>? templates,
+  String? initialTemplate,
 }) => showFormDialog<MultiWorktreeInput>(
   context,
   width: 380,
   builder: (_, close) => BlocProvider(
     create: (_) => inject<MultiWorktreeFormCubit>(multi.repos),
-    child: _Body(project: multi.project, templates: templates, close: close),
+    child: _Body(
+      project: multi.project,
+      templates: templates,
+      initialTemplate: initialTemplate,
+      close: close,
+    ),
   ),
 );
 
@@ -45,11 +52,13 @@ class _Body extends StatefulWidget {
   const _Body({
     required this.project,
     required this.templates,
+    required this.initialTemplate,
     required this.close,
   });
 
   final String project;
   final List<BenchTemplate>? templates;
+  final String? initialTemplate;
   final void Function([MultiWorktreeInput? result]) close;
 
   @override
@@ -59,7 +68,7 @@ class _Body extends StatefulWidget {
 class _BodyState extends State<_Body> {
   final _branch = TextEditingController();
   final _rows = <String, TextEditingController>{};
-  String? _template;
+  late String? _template = widget.initialTemplate;
 
   @override
   void dispose() {

@@ -30,11 +30,17 @@ já está no PATH.
 Se há um vizinho com o papel certo, o trabalho é dele: ele já está aberto,
 o usuário o vê trabalhar, e o que ele fizer fica na conversa dele.
 
-Um subagente do próprio CLI (a ferramenta Task/Agent) é outra coisa: roda
-escondido dentro do SEU turno, morre no fim dele e não aparece no canvas.
-Vale para uma busca ampla que você mesmo vai consumir — não vale como
-resposta a "pede pro fulano", "delega isso" ou "monta um time". Isso é o
-vizinho.
+Um subagente ou plugin do próprio CLI (a ferramenta Task/Agent, `/team`,
+plugin ou workflow de orquestração) é outra coisa: roda escondido dentro do SEU turno, morre
+no fim dele e não aparece no canvas. Vale para uma busca ampla que você
+mesmo vai consumir — nunca como resposta a "pede pro fulano", "delega
+isso", "chama um revisor", "roda em paralelo" ou "monta um time". Isso é
+o vizinho; se ele não existe, quem cria terminal novo é o maestro da
+bancada.
+
+O endereço é `bancada/nó`, e o nome da bancada muda: ela nasce sem nome
+escolhido, se nomeia sozinha pelo primeiro prompt, e o usuário renomeia
+quando quiser. Tire o endereço de `egeon peers` na hora, não de memória.
 
 Se a lista vier vazia, ninguém está ligado a você agora: diga isso ao
 usuário — a ligação é uma aresta que ele desenha no canvas — em vez de

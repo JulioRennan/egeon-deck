@@ -182,11 +182,19 @@ class ChatThreadViewState extends State<ChatThreadView> {
   /// instante. A linha pode não estar montada (longe, fora da tela): salta
   /// pela altura média e afina nos quadros seguintes, até ela aparecer.
   void revealMessage(String messageKey) {
-    final at = widget.blocks.indexWhere((b) => b.messageKey == messageKey);
+    var at = widget.blocks.indexWhere((b) => b.messageKey == messageKey);
+    // Dentro de uma conversa entre agentes: acende só a linha dela, não o
+    // balão inteiro que a acolhe.
+    final inside = at < 0;
+    if (inside) {
+      at = widget.blocks.indexWhere(
+        (b) => b is ConversationBlock && b.keys.contains(messageKey),
+      );
+    }
     if (at < 0) return;
     final id = widget.blocks[at].id;
     _flashTimer?.cancel();
-    _flash.value = messageKey;
+    _flash.value = inside ? id : messageKey;
     _flashTimer = Timer(const Duration(milliseconds: 900), () {
       _flash.value = null;
     });
@@ -334,7 +342,7 @@ class ChatThreadViewState extends State<ChatThreadView> {
                   builder: (context, flash, child) => AnimatedContainer(
                     key: _key(block.id),
                     duration: const Duration(milliseconds: 200),
-                    color: flash == block.messageKey
+                    color: flash == block.messageKey || flash == block.id
                         ? context.eg.accentSoft
                         : EgeonColors.clear,
                     child: child,
@@ -398,12 +406,12 @@ class ChatThreadViewState extends State<ChatThreadView> {
 
 const _busyKey = '__busy';
 
-/// O bloco seguinte ainda está no trilho (o recuo diz): passo da capa aberta ou
-/// troca com outro agente.
+/// O bloco seguinte ainda está no trilho dos passos (o recuo diz). A conversa
+/// entre agentes mora no balão, mas fora do trilho.
 bool _continuesGroup(List<ChatBlock> blocks, int index) {
   if (index + 1 >= blocks.length) return false;
   final next = blocks[index + 1];
-  return next.depth > 0;
+  return next is! ConversationBlock && next.depth > 0;
 }
 
 /// O instante do bloco no relógio da máquina: o core manda UTC, e o dia que

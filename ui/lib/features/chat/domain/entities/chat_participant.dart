@@ -14,6 +14,7 @@ class ChatParticipantInfo {
     this.screen,
     this.status = '',
     this.statusTone,
+    this.voice = false,
   });
 
   final String id;
@@ -43,6 +44,9 @@ class ChatParticipantInfo {
   /// A cor dessa linha; sem ela, o cinza de sempre.
   final StatusTone? statusTone;
 
+  /// O CLI dele tem voz: é quem ganha o botão de falar.
+  final bool voice;
+
   bool get isWorking => activity == 'working' || activity == 'starting';
 
   /// Terminal fechado: fica na coluna, mas não recebe nem entra no Tab.
@@ -60,6 +64,7 @@ class ChatParticipantInfo {
         screen: map['screen'] as String?,
         status: map['status'] as String? ?? '',
         statusTone: StatusTone.parse(map['statusTone']),
+        voice: map['voice'] as bool? ?? false,
       );
 }
 

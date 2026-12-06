@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../commons/widgets/eg/layer.dart';
 import '../../../../commons/widgets/screen_captures.dart';
 import '../../../../core/adapters/injector.dart';
 import '../../../../core/adapters/png_file.dart' as png_file;
@@ -13,6 +14,7 @@ import '../../../../core/domain/entities/view_mode.dart';
 import '../../../../core/domain/entities/workbench.dart';
 import '../../../canvas/domain/entities/canvas_probe.dart';
 import '../../../canvas/presentation/cubit/canvas_commands.dart';
+import '../../../goto/presentation/page/goto_page.dart';
 import '../../../sidebar/domain/usecase/copy_project_path.dart';
 import '../../../sidebar/presentation/cubit/sidebar_cubit.dart';
 import '../../../sidebar/presentation/page/sidebar_page.dart';
@@ -103,6 +105,10 @@ class _HomeShellPageState extends State<HomeShellPage> {
   );
   BuildContext? _shellContext;
 
+  /// A paleta "Ir para…" aberta: o atalho repetido (ou o item do menu) não
+  /// empilha uma segunda.
+  Layer? _goto;
+
   @override
   void didUpdateWidget(HomeShellPage old) {
     super.didUpdateWidget(old);
@@ -111,6 +117,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
 
   @override
   void dispose() {
+    _goto?.close();
     _drawerHover.dispose();
     _entry.remove();
     super.dispose();
@@ -143,10 +150,10 @@ class _HomeShellPageState extends State<HomeShellPage> {
     child: Overlay(initialEntries: [_entry]),
   );
 
-  /// ⌘K: abre a gaveta e pede à barra que abra a busca.
-  void _findBench(ShellCubit shell, SidebarCubit sidebar) {
-    shell.setCollapsed(false);
-    sidebar.requestFind();
+  /// ⌘K, a trilha e o menu: a paleta "Ir para…".
+  void _openGoto(BuildContext context) {
+    if (_goto?.isOpen ?? false) return;
+    _goto = showGotoPalette(context, onClosed: () => _goto = null);
   }
 
   /// Roda abaixo do `Overlay`: é este `context` que as janelas usam.
@@ -155,12 +162,12 @@ class _HomeShellPageState extends State<HomeShellPage> {
     final shell = overlayContext.read<ShellCubit>();
     final tabs = overlayContext.read<TabsCubit>();
     final navigation = overlayContext.read<NavigationCubit>();
-    final sidebar = overlayContext.read<SidebarCubit>();
+    void goTo() => _openGoto(overlayContext);
     final menuActions = AppMenuActions(
       showCanvas: () => shell.setView(ViewMode.canvas),
       showChat: () => shell.setView(ViewMode.chat),
       toggleSidebar: shell.toggleCollapsed,
-      findBench: () => _findBench(shell, sidebar),
+      goTo: goTo,
       nextTab: tabs.next,
       previousTab: tabs.previous,
       back: navigation.back,
@@ -265,7 +272,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
                     onBack: navigation.back,
                     onForward: navigation.forward,
                     onSelectView: shell.setView,
-                    onPickBench: shell.toggleCollapsed,
+                    onPickBench: goTo,
                     // No chat o consumo sobe para a faixa: em cima da conversa
                     // ele cobria o cabeçalho dela.
                     trailing: bench != null && mode == ViewMode.chat
@@ -316,7 +323,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
             return ShellShortcuts(
               actions: ShellShortcutActions(
                 toggleSidebar: shell.toggleCollapsed,
-                findBench: () => _findBench(shell, sidebar),
+                goTo: goTo,
                 showView: shell.setView,
                 nextTab: tabs.next,
                 previousTab: tabs.previous,
@@ -348,6 +355,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
   ) => SidebarCommands(
     onCreateWorkspace: () => onForm(const NewWorkspace()),
     onCreateBench: () => onForm(const NewBench()),
+    onCreateBenchFromTemplate: () => onForm(const NewBenchFromTemplate()),
     onCreateBenchFromWorktree: () => onForm(const NewBench(fromWorktree: true)),
     onCreateBenchIn: (p) => onForm(NewBench(projectId: p.id, path: p.path)),
     onCreateBenchFromWorktreeIn: (p) =>

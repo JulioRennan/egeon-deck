@@ -10,6 +10,7 @@ mod acp_node;
 mod activity_watch;
 mod app_commands;
 mod bench_forms;
+mod bench_naming;
 mod bench_removal;
 mod chat_commands;
 mod chat_queue;
@@ -33,6 +34,7 @@ mod trace_commands;
 mod trust_commands;
 mod ui_requests;
 mod update_commands;
+mod voice_commands;
 mod worktree_copy;
 
 /// Onde a resposta de uma rota HTTP vai: quem bloqueia a leva para fora do
@@ -61,6 +63,7 @@ use super::org::Org;
 use super::{Config, Drivers, Snapshot};
 use crate::commons::ids::WorkbenchId;
 use crate::features::chat::runtime::Complete;
+use crate::features::dispatch::Keystroke;
 use crate::features::processes::{mark, tree};
 use crate::features::terminal::model::{TERM, paste_bytes};
 use crate::features::terminal::peer::owner;
@@ -211,12 +214,15 @@ pub struct Actor {
     node: node_commands::NodeState,
     saver: Option<watch::Sender<Option<Arc<Snapshot>>>>,
     saves: u64,
+    trace_changes: u64,
     dispatch: dispatch_commands::DispatchState,
     chat: chat_commands::ChatState,
     ui_requests: ui_requests::UiRequests,
     detail: node_detail::DetailState,
     exists: exists::ExistsState,
     activity_watch: activity_watch::ActivityWatch,
+    naming: crate::features::workbench::naming::Naming,
+    voice: voice_commands::VoiceDesk,
     /// O app está na frente (decisão 33); sem a UI dizer, não está.
     pub(super) app_active: bool,
     /// O terminal com o foco, como `bancada/nó`.
@@ -252,12 +258,15 @@ impl Actor {
             node: node_commands::NodeState::default(),
             saver: None,
             saves: 0,
+            trace_changes: 0,
             dispatch: dispatch_commands::DispatchState::default(),
             chat: chat_commands::ChatState::default(),
             ui_requests: ui_requests::UiRequests::default(),
             detail: node_detail::DetailState::default(),
             exists: exists::ExistsState::default(),
             activity_watch: activity_watch::ActivityWatch::default(),
+            naming: crate::features::workbench::naming::Naming::default(),
+            voice: voice_commands::VoiceDesk::default(),
             app_active: false,
             focused: None,
             window: None,
@@ -278,10 +287,21 @@ impl Actor {
     /// mais novo.
     fn persist(&mut self) {
         self.org.record_tab_order();
-        let Some(saver) = &self.saver else { return };
         self.saves += 1;
+        self.send_snapshot();
+    }
+
+    /// Uma trilha mudou: o índice das bancadas é regravado.
+    pub(super) fn reindex(&mut self) {
+        self.trace_changes += 1;
+        self.send_snapshot();
+    }
+
+    fn send_snapshot(&self) {
+        let Some(saver) = &self.saver else { return };
         saver.send_replace(Some(Arc::new(Snapshot {
             seq: self.saves,
+            traces: self.trace_changes,
             workspaces: self.org.state.workspaces.clone(),
             workbenches: self.org.state.workbenches.clone(),
         })));
@@ -456,6 +476,7 @@ impl Actor {
             Msg::UiReply { client, reply } => self.send_reply(client, &reply),
             Msg::UiClose { client } => {
                 self.clients.remove(&client);
+                self.voice_client_gone(client, SystemTime::now());
             }
             Msg::Pty {
                 node,
@@ -536,12 +557,14 @@ impl Actor {
             },
             CommandKind::Input { node, text } => {
                 // Digitado na UI, não injetado: o dispatch conta como você.
-                self.dispatch_user_typed(&node);
+                self.dispatch_user_typed(&node, Keystroke::of_text(&text));
+                self.naming_typed(&node, bench_naming::Typed::Text(&text));
                 let outcome = self.write(&node, text.as_bytes());
                 self.result(re, outcome)
             }
             CommandKind::Paste { node, text } => {
-                self.dispatch_user_typed(&node);
+                self.dispatch_user_typed(&node, Keystroke::Typing);
+                self.naming_typed(&node, bench_naming::Typed::Paste(&text));
                 let bytes = match self.nodes.get(&node) {
                     Some(n) => paste_bytes(&text, n.screen.bracketed_paste()),
                     None => Vec::new(),
@@ -550,7 +573,8 @@ impl Actor {
                 self.result(re, outcome)
             }
             CommandKind::Key { node, press } => {
-                self.dispatch_user_typed(&node);
+                self.dispatch_user_typed(&node, Keystroke::of_key(&press));
+                self.naming_typed(&node, bench_naming::Typed::Key(&press));
                 let bytes = match self.nodes.get_mut(&node) {
                     Some(n) => n.screen.encode_key(&press),
                     None => Vec::new(),
@@ -693,6 +717,9 @@ impl Actor {
             | CommandKind::ReaperEnabled(_)) => self.app_command(re, kind),
             CommandKind::CopyTargets => self.copy_targets(re),
             CommandKind::OpenUrl(open) => self.open_url(re, open),
+            kind @ (CommandKind::VoiceHold(_) | CommandKind::VoiceRelease(_)) => {
+                self.voice_command(client, re, kind)
+            }
             other => self.org_command(re, other),
         };
         self.send_reply(client, &reply);

@@ -1,15 +1,18 @@
 import '../../../core/adapters/injector.dart';
 import '../../../core/adapters/png_file.dart';
 import '../domain/repository/chat_repository.dart';
+import '../domain/repository/conversation_requests.dart';
 import '../domain/repository/socket_chat_repository.dart';
 import '../domain/usecase/chat_actions.dart';
 import '../domain/usecase/watch_chat.dart';
 import '../domain/entities/chat_thread.dart';
+import '../domain/entities/chat_voice.dart';
 import '../presentation/cubit/chat_attachments_cubit.dart';
 import '../presentation/cubit/chat_composer_cubit.dart';
 import '../presentation/cubit/chat_conversation_cubit.dart';
 import '../presentation/cubit/chat_queue_cubit.dart';
 import '../presentation/cubit/chat_send_mode_cubit.dart';
+import '../presentation/cubit/chat_voice_cubit.dart';
 
 void registerChatRepositories() {
   Injector.factory<ChatRepository>(() => SocketChatRepository(inject()));
@@ -18,6 +21,8 @@ void registerChatRepositories() {
 void registerChatDomain() {
   Injector.factory(() => WatchChat(inject()));
   Injector.factory(() => ChatActions(inject()));
+  // Única: quem pede a conversa e o chat que a atende são telas diferentes.
+  Injector.lazySingleton(ConversationRequests.new);
   Injector.factoryParam<ChatConversationCubit, String>(
     (workbenchId) => ChatConversationCubit(
       workbenchId: workbenchId,
@@ -30,6 +35,15 @@ void registerChatDomain() {
     (feed) => ChatComposerCubit(
       workbenchId: feed.workbenchId,
       threads: feed.threads,
+      actions: inject(),
+      requests: inject(),
+    ),
+  );
+  // A voz ouve os eventos que a conversa da mesma bancada recebe.
+  Injector.factoryParam<ChatVoiceCubit, ChatVoiceFeed>(
+    (feed) => ChatVoiceCubit(
+      workbenchId: feed.workbenchId,
+      events: feed.events,
       actions: inject(),
     ),
   );
@@ -49,3 +63,6 @@ void registerChatDomain() {
 
 /// A thread de uma bancada para quem a segue sem assiná-la de novo.
 typedef ChatFeed = ({String workbenchId, Stream<ChatThread> threads});
+
+/// Os eventos de voz de uma bancada.
+typedef ChatVoiceFeed = ({String workbenchId, Stream<VoiceEvent> events});

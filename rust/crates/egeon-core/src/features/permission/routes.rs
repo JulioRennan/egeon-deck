@@ -118,6 +118,11 @@ pub fn open(
     let Some(ask) = state.desk.open_ask(&address, &payload, now) else {
         return plain(RouteReply::err(400, "payload sem tool_name"));
     };
+    // O diálogo está na tela do terminal: mensagem injetada agora viraria a
+    // resposta dele.
+    state
+        .dispatcher
+        .dialog_opened(&address, ask.tool == "AskUserQuestion");
     notify_approver(state, &ask, world);
     plain(RouteReply::ok(json!({"ok": true, "id": ask.id})))
 }

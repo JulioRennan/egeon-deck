@@ -1,4 +1,4 @@
-//! O comando `egeon` que o nó ACP aprova sozinho (proposta 78): ler a bancada
+//! O comando `egeon` que o nó ACP aprova sozinho (decisão 88): ler a bancada
 //! e conversar com os vizinhos é o canal do próprio Egeon, e o protocolo pede
 //! um `egeon trace` por turno. Pedir permissão a cada um pararia todo turno do
 //! agente à espera de alguém. O resto da cadeia (aresta, `maxSends`, fila)

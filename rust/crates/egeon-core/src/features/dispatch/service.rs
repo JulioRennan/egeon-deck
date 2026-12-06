@@ -14,7 +14,7 @@ use thiserror::Error;
 use super::profile::TargetProfile;
 use super::request::{DispatchRequest, sender_backlog};
 use super::stop::PeerWait;
-use super::target::{Effect, Hook, Out, Surface, Target};
+use super::target::{Effect, Hook, Keystroke, Out, Surface, Target};
 use crate::features::activity::model::ActivitySummary;
 use crate::features::edge::model::EdgeConfig;
 use crate::log;
@@ -203,6 +203,26 @@ impl Dispatcher {
         origin: Option<&str>,
         topology: &dyn Topology,
     ) -> Result<String, DispatchError> {
+        self.deliver(request, origin, topology, true)
+    }
+
+    /// O item da fila de prompts: é seu, mas anotado antes — não é a resposta
+    /// da pergunta aberta agora, e espera por ela como mensagem de agente.
+    pub fn dispatch_queued(
+        &mut self,
+        request: &DispatchRequest,
+        topology: &dyn Topology,
+    ) -> Result<String, DispatchError> {
+        self.deliver(request, None, topology, false)
+    }
+
+    fn deliver(
+        &mut self,
+        request: &DispatchRequest,
+        origin: Option<&str>,
+        topology: &dyn Topology,
+        live: bool,
+    ) -> Result<String, DispatchError> {
         let address = origin
             .and_then(|o| self.resolve(&request.target, o))
             .unwrap_or_else(|| request.target.clone());
@@ -220,9 +240,17 @@ impl Dispatcher {
                 .or_else(|| (!images.is_empty()).then(String::new))
                 .ok_or(DispatchError::EmptyPrompt)?;
             let destination = self.target_mut(&address)?;
-            destination.enqueue(prompt, request.inject.clone(), Vec::new(), false, images);
+            destination.enqueue(
+                prompt,
+                request.inject.clone(),
+                Vec::new(),
+                false,
+                images,
+                live,
+            );
+            let held = held(destination, live);
             return Ok(format!(
-                "enfileirado para {address}; {} na fila",
+                "enfileirado para {address}; {} na fila{held}",
                 destination.pending()
             ));
         };
@@ -302,6 +330,7 @@ impl Dispatcher {
                     chain.clone(),
                     true,
                     Vec::new(),
+                    false,
                 );
             }
             destination.enqueue(
@@ -310,6 +339,7 @@ impl Dispatcher {
                 chain.clone(),
                 false,
                 Vec::new(),
+                false,
             );
         }
         // Passou o bastão: o fim de turno DELE não te chama mais. Para shell
@@ -334,9 +364,12 @@ impl Dispatcher {
             "cadeia[{sender} → {address}]: {budget} — {}",
             chain.join(" → ")
         );
-        let pending = self.targets.get(&address).map_or(0, Target::pending);
+        let (pending, held) = self
+            .targets
+            .get(&address)
+            .map_or((0, ""), |t| (t.pending(), held(t, false)));
         Ok(format!(
-            "enfileirado para {address}; {pending} na fila; {budget}"
+            "enfileirado para {address}; {pending} na fila; {budget}{held}"
         ))
     }
 
@@ -356,8 +389,24 @@ impl Dispatcher {
         let Some(target) = self.targets.get_mut(address) else {
             return false;
         };
-        target.enqueue(prompt, None, Vec::new(), false, Vec::new());
+        target.enqueue(prompt, None, Vec::new(), false, Vec::new(), false);
         true
+    }
+
+    /// O botão de voz pegou (`true`) ou largou o terminal: com ele, a fila
+    /// espera.
+    pub fn voice_busy(&mut self, address: &str, busy: bool) {
+        if let Some(target) = self.targets.get_mut(address) {
+            target.set_voice(busy);
+        }
+    }
+
+    /// O CLI abriu o diálogo de permissão ou do AskUserQuestion: a fila deste
+    /// terminal espera a resposta.
+    pub fn dialog_opened(&mut self, address: &str, choices: bool) {
+        if let Some(target) = self.targets.get_mut(address) {
+            target.dialog_opened(choices);
+        }
     }
 
     /// O processo de um alvo de protocolo saiu: sem conversa, a fila espera o
@@ -419,10 +468,10 @@ impl Dispatcher {
 
     /// Você digitou dentro deste terminal — não a injeção, que não passa por
     /// aqui. Atalho do app (⌘ fora o colar) não conta.
-    pub fn user_typed(&mut self, address: &str, now: SystemTime) -> Vec<Effect> {
+    pub fn user_typed(&mut self, address: &str, key: Keystroke, now: SystemTime) -> Vec<Effect> {
         let mut out = Out::default();
         if let Some(target) = self.targets.get_mut(address) {
-            target.user_typed(&mut out);
+            target.user_typed(key, &mut out);
         }
         self.spread(out, now)
     }
@@ -485,6 +534,16 @@ impl Dispatcher {
             target.update_activity(now, surface, &mut out);
         }
         self.spread(out, now)
+    }
+}
+
+/// Quem mandou fica sabendo que a mensagem espera a resposta da pergunta,
+/// e não um terminal ocupado.
+fn held(target: &Target, live: bool) -> &'static str {
+    if target.question_open() && !live {
+        "; esperando a pergunta aberta"
+    } else {
+        ""
     }
 }
 

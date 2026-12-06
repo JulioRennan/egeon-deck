@@ -2,6 +2,7 @@ import '../../../../commons/utils/wire.dart';
 import 'chat_block.dart';
 import 'chat_participant.dart';
 import 'chat_queue.dart';
+import 'chat_voice.dart';
 import 'permission_request.dart';
 
 /// Uma operação sobre a lista de linhas, como o core manda.
@@ -88,7 +89,7 @@ class ChatUpdate {
     required this.rev,
     required this.ops,
     this.unreadable = false,
-  });
+  }) : voice = null;
 
   /// Um evento que a UI não conseguiu ler: o diff se perdeu, e quem aplica
   /// diffs precisa pedir a thread inteira em vez de seguir em cima de uma
@@ -96,7 +97,16 @@ class ChatUpdate {
   const ChatUpdate.unreadable(this.workbench)
     : rev = -1,
       ops = const [],
-      unreadable = true;
+      unreadable = true,
+      voice = null;
+
+  /// Um evento de voz: não é diff, não tem revisão.
+  const ChatUpdate.heard(this.workbench, VoiceEvent this.voice)
+    : rev = -1,
+      ops = const [],
+      unreadable = false;
+
+  final VoiceEvent? voice;
 
   final bool unreadable;
 
@@ -106,11 +116,19 @@ class ChatUpdate {
   final int rev;
   final List<BlockOp> ops;
 
-  factory ChatUpdate.fromMap(Map<String, Object?> map) => ChatUpdate(
-    workbench: map['workbench']! as String,
-    rev: map['rev']! as int,
-    ops: mapList(map['ops'], BlockOp.fromMap),
-  );
+  factory ChatUpdate.fromMap(Map<String, Object?> map) {
+    if (map['voice'] case final Map<String, Object?> voice) {
+      return ChatUpdate.heard(
+        (map['topic']! as String).split('/').last,
+        VoiceEvent.fromMap(voice),
+      );
+    }
+    return ChatUpdate(
+      workbench: map['workbench']! as String,
+      rev: map['rev']! as int,
+      ops: mapList(map['ops'], BlockOp.fromMap),
+    );
+  }
 }
 
 /// Aplica as operações a uma lista de linhas: `reset` troca tudo; `remove` por

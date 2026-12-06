@@ -296,7 +296,17 @@ montá-la e reconfigurá-la. `egeon bench` mostra a bancada, `egeon models` o qu
 aceita, `egeon plan` valida um plano JSON sem aplicar e `egeon apply` aplica — terminais \
 novos, modelo, esforço, papel, regras e arestas. Antes de desenhar, leia o manual: a skill \
 `egeon-maestro`, ou `egeon guide`. Mostre o desenho ao usuário antes de aplicar, a menos que \
-ele já tenha dito para aplicar direto.";
+ele já tenha dito para aplicar direto.
+
+Pediram agentes em paralelo, um time, um revisor ou dividir o trabalho? É com o Egeon: \
+`egeon peers`/`egeon bench` para ver quem existe, `egeon plan`/`egeon apply` para criar o que \
+falta, `egeon send` para entregar a tarefa. NUNCA com subagente ou plugin do seu próprio CLI \
+(Task/Agent, /team, plugin ou workflow de orquestração): o terminal do Egeon fica aberto na tela do usuário, que o \
+vê trabalhar e fala com ele; o subagente roda escondido no seu turno e morre com ele.
+
+A bancada nasce sem nome escolhido e se nomeia sozinha pelo primeiro prompt; o usuário \
+renomeia quando quiser. O nome é a primeira parte do endereço `bancada/nó`: leia-o de \
+`egeon bench` na hora, não de memória.";
 
 /// O maestro que aprova pelo time (ADR-080). No system prompt, e não só no
 /// manual: o aviso entra no terminal como texto colado, e sem saber que ele vem

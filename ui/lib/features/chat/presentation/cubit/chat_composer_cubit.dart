@@ -5,8 +5,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../domain/entities/chat_block.dart';
 import '../../domain/entities/chat_completion.dart';
 import '../../domain/entities/chat_participant.dart';
+import '../../domain/entities/chat_room.dart';
 import '../../domain/entities/chat_thread.dart';
 import '../../domain/errors/chat_error.dart';
+import '../../domain/repository/conversation_requests.dart';
 import '../../domain/usecase/chat_actions.dart';
 
 part 'chat_composer_state.dart';
@@ -19,18 +21,25 @@ class ChatComposerCubit extends Cubit<ChatComposerState> {
     required this.workbenchId,
     required Stream<ChatThread> threads,
     required this._actions,
+    required this._requests,
   }) : super(const ComposerNobody()) {
     _subscription = threads.listen((thread) {
       _participants = thread.participants;
       _known |= thread.participants.isNotEmpty;
       _derive();
     });
+    _asking = _requests.asked.listen((_) => _arrive());
+    _arrive();
   }
 
   final String workbenchId;
   final ChatActions _actions;
+  final ConversationRequests _requests;
   StreamSubscription<ChatThread>? _subscription;
+  StreamSubscription<void>? _asking;
   final _sent = StreamController<void>.broadcast();
+  final _arrivals = StreamController<void>.broadcast();
+  var _arrived = false;
 
   var _participants = const <ChatParticipantInfo>[];
 
@@ -51,6 +60,36 @@ class ChatComposerCubit extends Cubit<ChatComposerState> {
   /// Cada mensagem que o usuário mandou: a thread desce até o fim, mesmo
   /// vindo de um ponto acima dele.
   Stream<void> get sent => _sent.stream;
+
+  /// Cada conversa aberta a pedido de fora: o teclado vai ao composer e a
+  /// thread ao fim.
+  Stream<void> get arrivals => _arrivals.stream;
+
+  /// O chat que acabou de nascer busca a chegada de antes de ele ouvir
+  /// [arrivals]: devolve se havia uma e a dá por atendida.
+  bool takeArrival() {
+    final arrived = _arrived;
+    _arrived = false;
+    return arrived;
+  }
+
+  /// Sem o privado na tela (decisão 68), falar com um agente é pô-lo no Para
+  /// da Geral.
+  void _arrive() {
+    final request = _requests.take(workbenchId);
+    if (request == null) return;
+    final agent = request.agent;
+    if (agent == null) {
+      openRoom(null);
+    } else if (privateRooms) {
+      openRoom(agent);
+    } else {
+      _room = null;
+      focusOn(agent);
+    }
+    _arrived = true;
+    _arrivals.add(null);
+  }
 
   /// Quem ainda roda: terminal fechado continua na coluna, mas não recebe.
   Iterable<ChatParticipantInfo> get _alive =>
@@ -181,7 +220,9 @@ class ChatComposerCubit extends Cubit<ChatComposerState> {
   @override
   Future<void> close() async {
     await _subscription?.cancel();
+    await _asking?.cancel();
     await _sent.close();
+    await _arrivals.close();
     return super.close();
   }
 }

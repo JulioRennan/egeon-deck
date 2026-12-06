@@ -386,7 +386,7 @@ shell. Assim o cliente não precisa implementar `fs/*` nem `terminal/*`.
 O que precisa de decisão no `3-proposta.html`: o nó sem terminal (ADR novo), a
 porta de processo com pipes e a extensão do ADR-054 ao plugin do agy (já
 aprovada pelo usuário). As três entradas foram redigidas como perguntas
-abertas #75–77, no formato do `3-proposta.html`, para o maestro registrar:
+abertas #85–87, no formato do `3-proposta.html`, para o maestro registrar:
 este terminal só edita este documento.
 
 ## Itens em aberto, medidos

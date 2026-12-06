@@ -23,6 +23,7 @@ void registerWorkbenchRepositories() {
 
 void registerWorkbenchDomain() {
   Injector.factory(() => ListTemplates(inject()));
+  Injector.factory(() => ListProjectGroups(inject()));
   Injector.factory(() => CreateWorkbench(inject()));
   Injector.factory(() => WorktreeActions(inject()));
   Injector.factory(() => ChangeBenchColor(inject()));

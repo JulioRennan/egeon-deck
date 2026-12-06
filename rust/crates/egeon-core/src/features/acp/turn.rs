@@ -14,7 +14,7 @@ use serde_json::Value;
 use super::model::{Content, PromptResponse, SessionUpdate, StopReason, ToolCall};
 use crate::features::agent::claude::transcript::{diff, heredoc_body, send_target, short_path};
 use crate::features::chat::model::{ChatPart, ChatStep, ChatTurn};
-use crate::features::dispatch::marker::stripping_markers;
+use crate::features::dispatch::marker::{MarkerConfig, stripping_markers};
 use crate::features::permission::egeon_command;
 
 /// O passo de um comando de barra que o agente executa sem responder (o
@@ -210,6 +210,9 @@ impl TurnBuilder {
             })
             .collect();
         self.turn.reply_text = self.turn.last_text().unwrap_or_default();
+        // A bolha perde o marcador, mas o chat precisa dele para separar a
+        // entrega das idas e vindas entre agentes (decisão 83).
+        self.turn.end = MarkerConfig::default().latest(&self.speech);
     }
 }
 
@@ -389,6 +392,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::features::dispatch::marker::Marker;
 
     fn call(raw: Value) -> ToolCall {
         serde_json::from_value(raw).expect("tool_call")
@@ -545,6 +549,11 @@ mod tests {
         assert_eq!(turn.turn().parts.len(), 1);
         assert_eq!(turn.turn().reply_text, "51");
         assert_eq!(turn.last_text().as_deref(), Some("51\n[[ED:ok]]"));
+        assert_eq!(
+            turn.turn().end,
+            Some(Marker::Ok),
+            "o fim do turno guarda o marcador"
+        );
 
         // A fala que é só o marcador não vira bolha vazia.
         let mut only = builder("e aí?");

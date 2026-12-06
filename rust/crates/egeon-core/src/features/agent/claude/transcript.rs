@@ -22,9 +22,10 @@ use serde_json::Value;
 use super::usage::entry_from_message;
 use super::{find, regex};
 use crate::features::chat::diff_hunk::DiffHunk;
+use crate::features::chat::image_cache::ImageCache;
 use crate::features::chat::model::{ChatPart, ChatStep, ChatTurn};
 use crate::features::chat::time::{parse_iso, swift_double, unix_f64};
-use crate::features::dispatch::marker::stripping_markers;
+use crate::features::dispatch::marker::{marker_in, stripping_markers};
 use crate::features::dispatch::request::TAG;
 use crate::features::usage::{PriceTable, add_entry};
 
@@ -43,6 +44,12 @@ pub enum LastBlock {
 pub struct Context<'a> {
     pub now: SystemTime,
     pub prices: &'a PriceTable,
+    /// Onde as imagens dos prompts viram arquivo. Só nas leituras de disco
+    /// ([`turns_since`] e [`live_turn`]), e só para os turnos que elas devolvem:
+    /// a cauda inteira decodificaria megabytes de base64 de turnos velhos.
+    pub images: Option<&'a ImageCache>,
+    /// Um turno cujas imagens já estão no cache, por id, e os arquivos.
+    pub known: Option<(&'a str, &'a [String])>,
 }
 
 /// A varredura com onde cada turno começa no arquivo — a leitura ao vivo parte
@@ -60,6 +67,7 @@ pub struct Scan {
     pub ended: bool,
 }
 
+const IMAGE_MARK: &[u8] = b"\"image\"";
 const USER_MARK: &[u8] = b"\"type\":\"user\"";
 const ASSISTANT_MARK: &[u8] = b"\"type\":\"assistant\"";
 const SYSTEM_MARK: &[u8] = b"\"type\":\"system\"";
@@ -193,7 +201,11 @@ pub fn scan(data: &[u8], ctx: &Context) -> Scan {
                 for block in blocks {
                     match str_of(block, "type") {
                         Some("text") => {
-                            let text = stripping_markers(str_of(block, "text").unwrap_or(""));
+                            let raw = str_of(block, "text").unwrap_or("");
+                            // A última fala decide: o `[[ED:wait]]` de antes não
+                            // vale para o turno que voltou e fechou com `ok`.
+                            turn.end = marker_in(raw);
+                            let text = stripping_markers(raw);
                             if text.is_empty() {
                                 continue;
                             }
@@ -252,7 +264,9 @@ fn str_of<'a>(value: &'a Value, key: &str) -> Option<&'a str> {
 }
 
 /// Prompt do usuário: string, ou blocos de texto. `tool_result` não é prompt, e
-/// `<command-…>` é comando de barra que a TUI registra como mensagem.
+/// `<command-…>` é comando de barra que a TUI registra como mensagem. O bloco
+/// de imagem sem o seu `[Image #N]` no texto ganha um, na frente, como o
+/// Claude faz: só imagem também é prompt, e o chat conta as imagens por ele.
 fn prompt_text(content: Option<&Value>) -> Option<String> {
     let content = content?;
     let text = if let Some(string) = content.as_str() {
@@ -264,10 +278,19 @@ fn prompt_text(content: Option<&Value>) -> Option<String> {
             .filter(|b| str_of(b, "type") == Some("text"))
             .filter_map(|b| str_of(b, "text"))
             .collect();
-        if parts.is_empty() {
+        let pictures = blocks
+            .iter()
+            .filter(|b| str_of(b, "type") == Some("image"))
+            .count();
+        let joined = parts.join("\n");
+        let named = joined.matches("[Image #").count();
+        let missing: String = (named + 1..=pictures)
+            .map(|n| format!("[Image #{n}]"))
+            .collect();
+        if parts.is_empty() && missing.is_empty() {
             return None;
         }
-        parts.join("\n")
+        format!("{missing}{joined}")
     };
     let text = unwrap_pasted(text.trim());
     // `<bash-…>` é o modo `!` (comando de shell seu, que o modelo não responde)
@@ -696,18 +719,28 @@ pub fn turns_since(
 ) -> Option<(Vec<ChatTurn>, bool)> {
     let text = tail(path, tail_bytes)?;
     let mut scanned = scan(text.as_bytes(), ctx);
+    let mut whole = None;
     let fresh = scanned
         .turns
         .last()
         .is_some_and(|turn| not_before.is_none_or(|limit| turn.prompt_at >= limit));
     if !fresh {
-        scanned = scan(&std::fs::read(path).ok()?, ctx);
+        let data = std::fs::read(path).ok()?;
+        scanned = scan(&data, ctx);
+        whole = Some(data);
     }
     let last = scanned.turns.len().checked_sub(1)?;
     let start = since
         .and_then(|id| scanned.turns.iter().position(|turn| turn.id == id))
         .unwrap_or(last);
-    Some((scanned.turns.split_off(start), scanned.ended))
+    let mut turns = scanned.turns.split_off(start);
+    let data = whole.as_deref().unwrap_or(text.as_bytes());
+    // Os offsets são dos bytes que foram varridos: com um caractere partido no
+    // começo, o texto da cauda não tem o mesmo tamanho do trecho do arquivo.
+    for (turn, offset) in turns.iter_mut().zip(&scanned.prompt_offsets[start..]) {
+        cache_images(data, *offset, turn, ctx, true);
+    }
+    Some((turns, scanned.ended))
 }
 
 /// O turno EM CURSO, para a bolha ao vivo (ADR-039): a cadeia até onde o CLI já
@@ -737,6 +770,7 @@ pub fn live_turn(
     ctx: &Context,
 ) -> Option<LiveTurn> {
     let (data, base) = read_from(path, from, tail_bytes)?;
+    let mut data = data;
     let mut scanned = scan(&data, ctx);
     let mut base = base;
     // Offset de uma conversa que já não existe (arquivo trocado ou encolhido):
@@ -747,8 +781,9 @@ pub fn live_turn(
     {
         scanned = scan(&again, ctx);
         base = again_base;
+        data = again;
     }
-    let turn = scanned.turns.pop()?;
+    let mut turn = scanned.turns.pop()?;
     let prompt_offset = *scanned.prompt_offsets.last()?;
     // Folga porque o gancho `prompt` e a linha do prompt nascem no mesmo segundo,
     // em ordem que não se controla.
@@ -757,6 +792,9 @@ pub fn live_turn(
     {
         return None;
     }
+    // Sem log: isto roda a cada mudança do transcript; quem avisa é a leitura
+    // do `Stop`.
+    cache_images(&data, prompt_offset, &mut turn, ctx, false);
     Some(LiveTurn {
         turn,
         last: scanned.last,
@@ -779,6 +817,48 @@ fn read_from(path: &Path, from: u64, tail_bytes: u64) -> Option<(Vec<u8>, u64)> 
     let mut data = Vec::new();
     file.read_to_end(&mut data).ok()?;
     Some((data, start))
+}
+
+/// Grava no cache os blocos de imagem da linha do prompt que começa em
+/// `offset` e anota os arquivos no turno.
+fn cache_images(data: &[u8], offset: usize, turn: &mut ChatTurn, ctx: &Context, report: bool) {
+    let Some(cache) = ctx.images else {
+        return;
+    };
+    if let Some((id, files)) = ctx.known
+        && id == turn.id
+    {
+        turn.attachments = files.to_vec();
+        return;
+    }
+    let Some(line) = data
+        .get(offset..)
+        .and_then(|d| d.split(|b| *b == b'\n').next())
+    else {
+        return;
+    };
+    if !has(line, IMAGE_MARK) {
+        return;
+    }
+    let Ok(entry) = serde_json::from_slice::<Value>(line) else {
+        return;
+    };
+    let Some(blocks) = entry
+        .get("message")
+        .and_then(|m| m.get("content"))
+        .and_then(object_array)
+    else {
+        return;
+    };
+    for block in blocks.iter().filter(|b| str_of(b, "type") == Some("image")) {
+        match cache.store(block, ctx.now) {
+            Ok(path) => turn.attachments.push(path.to_string_lossy().into_owned()),
+            Err(error) if report => {
+                crate::log!("chat: imagem do turno {} sem prévia — {error}", turn.id);
+            }
+            Err(_) => {}
+        }
+    }
 }
 
 // ---- modelo e contexto ------------------------------------------------------

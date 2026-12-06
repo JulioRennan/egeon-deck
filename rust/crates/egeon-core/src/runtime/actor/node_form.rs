@@ -223,6 +223,9 @@ impl Actor {
             None => {
                 let mut template = NodeTemplate::new("", ConfigKind::Agent);
                 template.agent = Some("claude".to_owned());
+                // Terminal novo já vem maestro (decisão 75); o interruptor do
+                // formulário desliga.
+                template.maestro = Some(true);
                 template
             }
         };

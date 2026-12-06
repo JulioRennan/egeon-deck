@@ -103,6 +103,16 @@ void main() {
     expect(bench, ['p|u0', 'h|u0', 'b|u0|0', 'p|u1', 'h|u1', 'b|u1|0']);
   });
 
+  test('só imagem: a prévia diz a imagem, e não há o que citar', () {
+    final only = imagePrompt(1);
+    expect(lastPreview([only])!.text, 'imagem');
+    expect(quotableText(only), isNull);
+    expect(
+      lastPreview([imagePrompt(2, images: 3, text: 'olha')])!.text,
+      'olha',
+    );
+  });
+
   test('a prévia é a última fala, numa linha, com quem falou e quando', () {
     final last = lastPreview(thread)!;
     expect(last.author, 'back');

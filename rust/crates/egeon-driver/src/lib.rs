@@ -23,6 +23,7 @@ pub mod opener;
 pub mod pipe;
 pub mod procs;
 pub mod pty;
+pub mod runner;
 pub mod signals;
 
 pub use apps::SystemApps;
@@ -37,3 +38,4 @@ pub use opener::SystemOpener;
 pub use pipe::SystemPipes;
 pub use procs::SystemProcs;
 pub use pty::SystemPty;
+pub use runner::SystemRunner;

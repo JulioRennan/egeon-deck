@@ -10,7 +10,7 @@ use tokio::sync::{mpsc, oneshot};
 use super::actor::{Actor, Msg};
 use super::fakes::{
     FakeApps, FakeCloner, FakeFolders, FakeLinks, FakeLocal, FakeNotifier, FakeOpener, FakeProcs,
-    FakePty, FakeScreens, fake_executable, process,
+    FakePty, FakeRunner, FakeScreens, fake_executable, process,
 };
 use super::{Config, Drivers, RuntimeError, serve};
 use crate::commons::paths::{Flavor, Paths};
@@ -27,6 +27,7 @@ struct Harness {
     procs: Arc<FakeProcs>,
     local: Arc<FakeLocal>,
     opener: Arc<FakeOpener>,
+    runner: Arc<FakeRunner>,
     stop: Option<oneshot::Sender<()>>,
     task: tokio::task::JoinHandle<Result<(), RuntimeError>>,
     _home: TempHome,
@@ -138,6 +139,7 @@ impl Harness {
         let pipes = Arc::new(crate::runtime::fakes::FakePipes::default());
         let procs = Arc::new(FakeProcs::sharing(pty.journal.clone()));
         let opener = Arc::new(FakeOpener::default());
+        let runner = Arc::new(FakeRunner::default());
         let drivers = Drivers {
             pty: pty.clone(),
             pipes: pipes.clone(),
@@ -152,6 +154,7 @@ impl Harness {
             links: Arc::new(FakeLinks),
             is_executable: fake_executable,
             folders: Arc::new(FakeFolders::default()),
+            runner: runner.clone(),
         };
         let (stop, stopped) = oneshot::channel::<()>();
         let config = Config {
@@ -168,6 +171,7 @@ impl Harness {
             procs,
             local,
             opener,
+            runner,
             stop: Some(stop),
             task,
             _home: home,
@@ -812,6 +816,7 @@ async fn cliente_lento_perde_deltas_e_recebe_a_tela_inteira() {
         links: Arc::new(FakeLinks),
         is_executable: fake_executable,
         folders: Arc::new(FakeFolders::default()),
+        runner: Arc::new(FakeRunner::default()),
     };
     let (inbox, _rx) = mpsc::channel(64);
     let mut actor = Actor::new(config(&home), drivers, inbox);
@@ -1785,6 +1790,46 @@ async fn mover_na_arvore_e_planejar_sem_mexer() {
 
 /// Erro quer dizer que nada mudou: a cor recusada não deixa o modo entrar, e
 /// nome em branco é ignorado sem erro, como o `renameWorkbench` do Swift.
+/// Decisão 74: o modo chat/canvas é do app. Trocar numa bancada troca em
+/// todas, e a bancada que entra na frente abre no modo de quem estava.
+#[tokio::test]
+async fn modo_chat_ou_canvas_vale_para_todas_as_bancadas() {
+    let dir = TempHome::new();
+    let h = Harness::start_with_files(&two_benches(&dir.0)).await;
+    let mut ui = h.ui().await;
+    ui.send(json!({"id": 1, "cmd": "set_workbench", "workbench": "1a2b3c4d", "view": "chat"}))
+        .await;
+    assert_eq!(ui.reply(1).await["ok"], true);
+    let saved = saved_eventually(&h, |v| v[0]["view"] == "chat").await;
+    assert_eq!(saved[1]["view"], "chat", "a outra também: {saved}");
+
+    ui.send(json!({"id": 2, "cmd": "set_workbench", "workbench": "1a2b3c4d", "view": "canvas"}))
+        .await;
+    assert_eq!(ui.reply(2).await["ok"], true);
+    saved_eventually(&h, |v| v[0]["view"] == "canvas" && v[1]["view"] == "canvas").await;
+    h.stop().await.unwrap();
+
+    // A bancada que ficou de outra época, em canvas, abre no modo da que
+    // estava na frente.
+    let dir = TempHome::new();
+    let mut files = two_benches(&dir.0);
+    files[0].1 = files[0]
+        .1
+        .replace(r#""tabActive":true"#, r#""tabActive":true,"view":"chat""#);
+    let h = Harness::start_with_files(&files).await;
+    let mut ui = h.ui().await;
+    ui.send(json!({"id": 1, "cmd": "subscribe", "topic": "workspaces"}))
+        .await;
+    ui.until(|v| v["topic"] == "workspaces").await;
+    ui.send(json!({"id": 2, "cmd": "open_workbench", "workbench": "5e6f7a8b"}))
+        .await;
+    let tree = ui
+        .until(|v| v["topic"] == "workspaces" && bench(v, "5e6f7a8b")["tab_active"] == true)
+        .await;
+    assert_eq!(bench(&tree, "5e6f7a8b")["view"], "chat", "{tree}");
+    h.stop().await.unwrap();
+}
+
 #[tokio::test]
 async fn set_workbench_valida_tudo_antes_de_mexer() {
     let dir = TempHome::new();
@@ -3705,6 +3750,10 @@ async fn formulario_de_terminal_novo_abre_com_o_claude_e_as_pastas() {
     let form = ui.reply(1).await;
     assert_eq!(form["template"]["kind"], "agent");
     assert_eq!(form["template"]["agent"], "claude");
+    assert_eq!(
+        form["template"]["maestro"], true,
+        "terminal novo vem maestro (decisão 75)"
+    );
     assert_eq!(form["cli"], "claude");
     assert!(
         form["clis"]
@@ -3723,7 +3772,12 @@ async fn formulario_de_terminal_novo_abre_com_o_claude_e_as_pastas() {
     // Do nó: o que ele tem, com o nome dele.
     ui.send(json!({"id": 2, "cmd": "node_form", "workbench": "1a2b3c4d", "node": "claude"}))
         .await;
-    assert_eq!(ui.reply(2).await["template"]["name"], "claude");
+    let node = ui.reply(2).await;
+    assert_eq!(node["template"]["name"], "claude");
+    assert_ne!(
+        node["template"]["maestro"], true,
+        "o nó que existe fica como está"
+    );
     ui.send(json!({"id": 3, "cmd": "node_form", "workbench": "1a2b3c4d", "node": "nada"}))
         .await;
     assert_eq!(ui.reply(3).await["error"], "nó desconhecido 'nada'");
@@ -3771,6 +3825,36 @@ async fn trocar_de_cli_guarda_a_tela_e_a_pasta_grava_relativa() {
     h.stop().await.unwrap();
 }
 
+/// Decisão 75: o agente desenhado no canvas, sem formulário, já nasce
+/// maestro; o shell, não.
+#[tokio::test]
+async fn agente_novo_nasce_maestro() {
+    let dir = TempHome::new();
+    let h = Harness::start_with_files(&two_benches(&dir.0)).await;
+    let mut ui = h.ui().await;
+    ui.send(
+        json!({"id": 1, "cmd": "create_node", "workbench": "1a2b3c4d", "type": "agent",
+        "frame": {"x": 10.0, "y": 20.0, "w": 600.0, "h": 400.0}}),
+    )
+    .await;
+    assert_eq!(ui.reply(1).await["ok"], true);
+    ui.send(
+        json!({"id": 2, "cmd": "create_node", "workbench": "1a2b3c4d", "type": "shell",
+        "frame": {"x": 700.0, "y": 20.0, "w": 600.0, "h": 400.0}}),
+    )
+    .await;
+    assert_eq!(ui.reply(2).await["ok"], true);
+    let saved = saved_eventually(&h, |v| {
+        v[0]["nodes"].as_array().is_some_and(|n| n.len() == 4)
+    })
+    .await;
+    let nodes = saved[0]["nodes"].as_array().unwrap();
+    assert_eq!(nodes[2]["type"], "agent");
+    assert_eq!(nodes[2]["maestro"], true, "{saved}");
+    assert_ne!(nodes[3]["maestro"], true, "shell não é maestro");
+    h.stop().await.unwrap();
+}
+
 /// Criar pelo formulário: o id vem do nome, salvar como componente grava o
 /// `components.json`; aplicar renomeia e mantém o lugar.
 #[tokio::test]
@@ -3797,6 +3881,10 @@ async fn criar_e_aplicar_pelo_formulario() {
     .await;
     let node = &saved[0]["nodes"][2];
     assert_eq!(node["model"], "opus");
+    assert_ne!(
+        node["maestro"], true,
+        "o interruptor desligado no formulário vale"
+    );
     assert_eq!(node["prompt"], "revisa o core");
     assert_eq!(node["x"], 10.0);
     let components =
@@ -3832,6 +3920,8 @@ mod bench;
 
 #[path = "tests_acp.rs"]
 mod acp;
+#[path = "tests_naming.rs"]
+mod naming;
 
 /// Fechar uma roda de três nós ou mais avisa na faixa da bancada (o mesmo
 /// aviso do `/edge`, a faixa do `WorkbenchShell`); o par conversando, não

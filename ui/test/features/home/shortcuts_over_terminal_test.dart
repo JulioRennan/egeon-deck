@@ -36,7 +36,7 @@ void main() {
         child: ShellShortcuts(
           actions: ShellShortcutActions(
             toggleSidebar: () => calls.add('barra'),
-            findBench: () => calls.add('busca'),
+            goTo: () => calls.add('busca'),
             showView: (mode) => calls.add('modo:${mode.wire}'),
             nextTab: () => calls.add('próxima'),
             previousTab: () => calls.add('anterior'),
@@ -71,6 +71,16 @@ void main() {
     expect(repository.keys, isEmpty);
     expect(repository.texts, isEmpty);
     expect(repository.pastes, isEmpty);
+  });
+
+  testWidgets('⌘K abre o Ir para… com o terminal focado, sem ir ao pty', (
+    tester,
+  ) async {
+    await mount(tester);
+    await command(tester, LogicalKeyboardKey.keyK);
+    expect(calls, ['busca']);
+    expect(repository.keys, isEmpty);
+    expect(repository.texts, isEmpty);
   });
 
   testWidgets('tecla comum e ⌃C chegam ao pty', (tester) async {
@@ -192,6 +202,25 @@ void main() {
       await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
       await tester.pump();
     }
+
+    testWidgets('Ctrl+K é do programa: não abre o Ir para… por cima dele', (
+      tester,
+    ) async {
+      await mount(tester);
+      await ctrl(tester, LogicalKeyboardKey.keyK);
+      expect(calls, isEmpty);
+      expect(repository.keys.single.key, 'k');
+      expect(repository.keys.single.ctrl, isTrue);
+    });
+
+    testWidgets('Ctrl+Shift+K abre o Ir para… de dentro do terminal', (
+      tester,
+    ) async {
+      await mount(tester);
+      await ctrlShift(tester, LogicalKeyboardKey.keyK);
+      expect(calls, ['busca']);
+      expect(repository.keys, isEmpty);
+    });
 
     testWidgets('Ctrl+Tab, Ctrl+Shift+Tab e Ctrl+PgDn/PgUp trocam de aba', (
       tester,

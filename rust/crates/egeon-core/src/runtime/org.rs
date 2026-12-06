@@ -21,6 +21,7 @@ use crate::features::node::model::{NodeConfig, NodeKind as ConfigKind};
 use crate::features::path_text::abbreviate_tilde;
 use crate::features::workbench::active::ActiveWorkbenches;
 use crate::features::workbench::clock::{ClockPhase, WorkbenchClock as BenchClock};
+use crate::features::workbench::index as bench_index;
 use crate::features::workbench::model::WorkbenchConfig;
 use crate::features::workbench::service::assign_missing_colors;
 use crate::features::workbench::store as bench_store;
@@ -178,6 +179,13 @@ pub fn save(
         errors.push(err.to_string());
     }
     errors
+}
+
+/// Regrava o índice de `workbenches/`. Bloqueia: chamar de `spawn_blocking`.
+pub fn save_index(paths: &Paths, rows: &[bench_index::Row]) -> Option<String> {
+    bench_index::write(&paths.workbenches_dir(), rows)
+        .err()
+        .map(|err| err.to_string())
 }
 
 /// O id do terminal de um nó, que a UI assina em `screen/<id>`: único entre
@@ -430,6 +438,7 @@ impl Org {
                     .then(|| "Removendo a bancada…".to_owned())
             }),
             banner: self.banners.get(&bench.id).cloned(),
+            auto_name: bench.auto_name,
         })
     }
 

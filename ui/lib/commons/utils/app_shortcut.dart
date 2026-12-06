@@ -60,6 +60,27 @@ String? appShortcutLabel(
   return macOnly ? null : 'Ctrl+Shift+$key';
 }
 
+/// A paleta "Ir para…" abre com ⌘K no macOS e **Ctrl+K** nos outros. Com o
+/// foco num terminal, Ctrl+K é do programa (o apagar até o fim da linha do
+/// shell e do agente, decisão 55): quem o consome é o próprio terminal, e lá a
+/// paleta abre pelo Ctrl+Shift+K, o modificador do app.
+SingleActivator get gotoActivator => SingleActivator(
+  LogicalKeyboardKey.keyK,
+  meta: usesCommandKey,
+  control: !usesCommandKey,
+  includeRepeats: false,
+);
+
+/// O atalho da paleta como a UI o escreve.
+String get gotoShortcutLabel => usesCommandKey ? '⌘K' : 'Ctrl+K';
+
+/// A tecla apertada é o atalho da paleta, com ou sem o Shift que só o
+/// terminal pede?
+bool isGotoShortcutPressed(HardwareKeyboard keyboard, LogicalKeyboardKey key) =>
+    key == LogicalKeyboardKey.keyK &&
+    !keyboard.isAltPressed &&
+    (usesCommandKey ? keyboard.isMetaPressed : keyboard.isControlPressed);
+
 /// A tecla de [key] é parte do modificador do app? Serve para o evento do
 /// próprio modificador (apertar ou soltar), que não é atalho.
 bool isAppModifierKey(LogicalKeyboardKey key) => usesCommandKey

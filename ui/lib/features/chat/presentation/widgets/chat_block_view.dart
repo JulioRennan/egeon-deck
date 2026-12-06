@@ -3,17 +3,19 @@ import 'package:flutter/widgets.dart';
 import '../../../../commons/widgets/eg/diff_view.dart';
 import '../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../commons/widgets/eg/pressable.dart';
-import '../../../../commons/widgets/eg/spinner.dart';
-import '../../../../commons/widgets/eg/status.dart';
-import '../../../../commons/widgets/eg/status_dot.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
 import '../../domain/entities/chat_block.dart';
+import 'chat_meta.dart';
 import 'chat_palette.dart';
+import 'conversation_view.dart';
 import 'diff_rows.dart';
 import 'md_text.dart';
 import 'message_frame.dart';
+import 'message_images.dart';
+import 'status_line.dart';
+import 'step_rail.dart';
 
 /// O que uma linha da thread pede à tela que a hospeda.
 class ChatRowActions {
@@ -36,24 +38,9 @@ class ChatRowActions {
   final ValueChanged<String>? onLink;
 }
 
-TextStyle _mono(EgeonColors c, {double size = 12, Color? color}) =>
-    EgeonType.monoMeta.copyWith(
-      fontSize: size,
-      height: size >= 13 ? 20 / 13 : 18 / 12,
-      // Dentro do balão `carbon` o `textMuted` some: a meta sobe um degrau.
-      color: color ?? c.textSecondary,
-      decoration: TextDecoration.none,
-    );
-
-String _clock(DateTime at) {
-  final local = at.toLocal();
-  String two(int n) => n.toString().padLeft(2, '0');
-  return '${two(local.hour)}:${two(local.minute)}';
-}
-
 /// Uma linha da thread, pelo tipo: a mensagem do usuário numa bolha, a do
 /// agente corrida (nome, "hora · custo" e as peças: texto, passos, código,
-/// diff), a citação entre agentes numa linha.
+/// diff), a conversa entre agentes recolhida numa linha.
 class ChatBlockView extends StatelessWidget {
   const ChatBlockView({
     required this.block,
@@ -81,12 +68,8 @@ class ChatBlockView extends StatelessWidget {
   Widget build(BuildContext context) {
     final row = _row(context);
     // A resposta de um agente é um balão, como num grupo de mensageiro: toda
-    // linha dela (e a troca com outro agente que ela acolhe) é uma fatia.
-    final inBubble = switch (block) {
-      PromptBlock(:final depth) || ExchangeBlock(:final depth) => depth > 0,
-      _ => true,
-    };
-    if (!inBubble) return row;
+    // linha dela (e a conversa com outros agentes que ela acolhe) é uma fatia.
+    if (block is PromptBlock) return row;
     final who = speakerOf(block);
     final c = context.eg;
     final color = who == null ? c.textMuted : ChatPalette.of(c, who);
@@ -152,17 +135,11 @@ class ChatBlockView extends StatelessWidget {
         ),
       ),
       DiffBlock() => _piece(DiffBox(block: block as DiffBlock)),
-      // Dentro da bolha de quem acionou, a troca anda no trilho dos passos.
-      ExchangeBlock(depth: > 0) => _inGroup(
-        context,
-        ExchangeLine(
-          block: block as ExchangeBlock,
-          onToggle: actions.onToggleStep,
-        ),
-      ),
-      ExchangeBlock() => _piece(
-        ExchangeLine(
-          block: block as ExchangeBlock,
+      // Fora do trilho dos passos: a conversa tem o dela, quando aberta.
+      ConversationBlock() => MessageFrame(
+        first: block.first,
+        child: ConversationView(
+          block: block as ConversationBlock,
           onToggle: actions.onToggleStep,
         ),
       ),
@@ -173,8 +150,8 @@ class ChatBlockView extends StatelessWidget {
     };
   }
 
-  /// Quem fala na linha: é o avatar da primeira fatia do balão.
-  /// Quem fala na linha; `null` é você.
+  /// Quem fala na linha: é o avatar da primeira fatia do balão. `null` é
+  /// você.
   static ChatWho? speakerOf(ChatBlock block) => switch (block) {
     HeaderBlock(:final from) ||
     ProseBlock(:final from) ||
@@ -182,7 +159,7 @@ class ChatBlockView extends StatelessWidget {
     StepBlock(:final from) ||
     GroupBlock(:final from) ||
     DiffBlock(:final from) ||
-    ExchangeBlock(:final from) ||
+    ConversationBlock(:final from) ||
     StatusBlock(:final from) ||
     TypingBlock(:final from) => from,
     PromptBlock() => null,
@@ -206,23 +183,11 @@ class ChatBlockView extends StatelessWidget {
   Widget _inGroup(BuildContext context, Widget child) => MessageFrame(
     first: false,
     top: 0,
-    child: Padding(
-      padding: const EdgeInsets.only(left: 6),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          border: Border(left: BorderSide(color: context.eg.line)),
-        ),
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(14, 2, 0, groupTail ? 6 : 2),
-          child: child,
-        ),
-      ),
-    ),
+    child: StepRail(bottom: groupTail ? 6 : 2, child: child),
   );
 
   Widget _prompt(BuildContext context, PromptBlock b) {
     final c = context.eg;
-    if (b.fromText != null) return _relay(context, b);
     final mention = b.mention ? '@${b.to.id} ' : '';
     // A sua mensagem no azul do Telegram ([EgeonColors.outgoing]); a dos
     // agentes fica no `carbon`: de relance se sabe de quem é cada balão.
@@ -266,28 +231,35 @@ class ChatBlockView extends StatelessWidget {
                             quote: b.quote!,
                             onTap: () => actions.onQuote(b.quote!.targetKey),
                           ),
-                        Text.rich(
-                          TextSpan(
-                            children: [
-                              if (mention.isNotEmpty)
-                                TextSpan(
-                                  text: mention,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              TextSpan(text: b.text),
-                            ],
+                        if (b.imageCount > 0)
+                          MessageImages(
+                            paths: b.imagePaths,
+                            count: b.imageCount,
+                            below: mention.isNotEmpty || b.text.isNotEmpty,
                           ),
-                          style: mdBase(c).copyWith(color: c.onPrimary),
-                        ),
+                        if (mention.isNotEmpty || b.text.isNotEmpty)
+                          Text.rich(
+                            TextSpan(
+                              children: [
+                                if (mention.isNotEmpty)
+                                  TextSpan(
+                                    text: mention,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                TextSpan(text: b.text),
+                              ],
+                            ),
+                            style: mdBase(c).copyWith(color: c.onPrimary),
+                          ),
                         if (block.last)
                           Padding(
                             padding: const EdgeInsets.only(top: 4),
                             child: Text(
-                              'você · ${_clock(b.at)}',
+                              'você · ${clockOf(b.at)}',
                               textAlign: TextAlign.end,
-                              style: _mono(
+                              style: metaMono(
                                 c,
                                 color: c.onPrimary.withValues(alpha: 0.72),
                               ),
@@ -305,67 +277,14 @@ class ChatBlockView extends StatelessWidget {
     );
   }
 
-  /// O prompt de um agente para outro: "maestro → revisor  texto  hora".
-  /// A mensagem de um agente para outro: uma linha — quem, para quem, o começo
-  /// do texto e a hora. O clique abre o texto inteiro embaixo.
-  Widget _relay(BuildContext context, PromptBlock b) {
-    final c = context.eg;
-    final line = Pressable(
-      onPressed: () => actions.onToggleStep(b.id),
-      semanticLabel: 'Mensagem de ${b.fromText} para ${b.to.id}',
-      builder: (context, s) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              AgentPair(
-                from: b.fromText!,
-                fromColor: ChatPalette.ofId(c, b.fromText!),
-                to: b.to.id,
-                toColor: ChatPalette.of(c, b.to),
-              ),
-              _gap,
-              Flexible(
-                child: Text(
-                  b.text.split('\n').first,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: EgeonType.small.copyWith(
-                    color: s.hovered ? c.textPrimary : c.textSecondary,
-                    decoration: TextDecoration.none,
-                  ),
-                ),
-              ),
-              _gap,
-              _Chevron(open: b.open, hovered: s.hovered),
-              _gap,
-              Text(_clock(b.at), style: _mono(c)),
-            ],
-          ),
-          if (b.open)
-            Padding(
-              key: const ValueKey('relay-body'),
-              padding: const EdgeInsets.only(top: 6),
-              child: Text(
-                b.text,
-                style: EgeonType.small.copyWith(
-                  color: c.textSecondary,
-                  decoration: TextDecoration.none,
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-    // Dentro da bolha de quem acionou, no trilho dos passos.
-    if (b.depth > 0) return _inGroup(context, line);
-    return MessageFrame(first: block.first, child: line);
-  }
-
   Widget _header(BuildContext context, HeaderBlock b) {
     final c = context.eg;
-    final time = b.at == null ? 'agora' : _clock(b.at!);
-    final meta = b.cost == null ? time : '$time · ${b.cost!.text}';
+    final time = b.at == null ? 'agora' : clockOf(b.at!);
+    final meta = [
+      if (b.to != null) 'para ${b.to}',
+      time,
+      if (b.cost != null) b.cost!.text,
+    ].join(' · ');
     return MessageFrame(
       first: block.first,
       child: Column(
@@ -375,15 +294,7 @@ class ChatBlockView extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
             children: [
-              Text(
-                b.from.id,
-                style: EgeonType.label.copyWith(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: ChatPalette.of(c, b.from),
-                  decoration: TextDecoration.none,
-                ),
-              ),
+              Text(b.from.id, style: speakerStyle(ChatPalette.of(c, b.from))),
               const SizedBox(width: 10),
               // A v3 põe a hora e o custo colados ao nome, sempre à vista; o
               // modelo da resposta entra aqui quando o bloco o trouxer.
@@ -393,7 +304,7 @@ class ChatBlockView extends StatelessWidget {
                   key: const ValueKey('message-meta'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: _mono(c),
+                  style: metaMono(c),
                 ),
               ),
             ],
@@ -606,14 +517,14 @@ class StepTile extends StatelessWidget {
                     if (step.detail != null)
                       Text(
                         step.detail!,
-                        style: _mono(c, color: c.textSecondary),
+                        style: metaMono(c, color: c.textSecondary),
                       ),
                     if (step.output != null)
                       Padding(
                         padding: EdgeInsets.only(
                           top: step.detail != null ? 8 : 0,
                         ),
-                        child: Text(step.output!, style: _mono(c)),
+                        child: Text(step.output!, style: metaMono(c)),
                       ),
                   ],
                 ),
@@ -676,109 +587,6 @@ class GroupCover extends StatelessWidget {
   }
 }
 
-/// "front para back": os dois nomes na cor de cada um, ligados por uma
-/// palavra em vez de seta.
-class AgentPair extends StatelessWidget {
-  const AgentPair({
-    required this.from,
-    required this.fromColor,
-    required this.to,
-    required this.toColor,
-    super.key,
-  });
-
-  final String from;
-  final Color fromColor;
-  final String to;
-  final Color toColor;
-
-  @override
-  Widget build(BuildContext context) {
-    TextStyle name(Color color) =>
-        TextStyle(color: color, fontWeight: FontWeight.w600);
-    return Text.rich(
-      TextSpan(
-        children: [
-          TextSpan(text: from, style: name(fromColor)),
-          TextSpan(
-            text: ' para ',
-            style: TextStyle(color: context.eg.textSecondary),
-          ),
-          TextSpan(text: to, style: name(toColor)),
-        ],
-      ),
-      style: EgeonType.small.copyWith(decoration: TextDecoration.none),
-    );
-  }
-}
-
-/// O vão entre as peças de uma linha entre agentes: nomes, texto, seta e hora.
-const _gap = SizedBox(width: 8);
-
-class _Chevron extends StatelessWidget {
-  const _Chevron({required this.open, required this.hovered});
-
-  final bool open;
-  final bool hovered;
-
-  @override
-  Widget build(BuildContext context) => AnimatedRotation(
-    turns: open ? 0.25 : 0,
-    duration: const Duration(milliseconds: 140),
-    child: EgIcon(
-      EgIcons.chevronRight,
-      size: 12,
-      color: hovered ? context.eg.textPrimary : context.eg.textSecondary,
-    ),
-  );
-}
-
-/// O turno de um agente que trabalhava para outro, numa linha: "rev → claude-2
-/// · Achei dois problemas ›". Ao vivo, o spinner e o que ele faz agora; o
-/// clique abre a resposta inteira embaixo.
-class ExchangeLine extends StatelessWidget {
-  const ExchangeLine({required this.block, required this.onToggle, super.key});
-
-  final ExchangeBlock block;
-  final ValueChanged<String> onToggle;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.eg;
-    final live = block.live;
-    return Pressable(
-      onPressed: () => onToggle(block.id),
-      semanticLabel: '${block.from.id} trabalhando para ${block.to}',
-      builder: (context, s) => Row(
-        key: const ValueKey('exchange-line'),
-        children: [
-          if (live != null) ...[const Spinner(size: 12), _gap],
-          AgentPair(
-            from: block.from.id,
-            fromColor: ChatPalette.of(c, block.from),
-            to: block.to,
-            toColor: ChatPalette.ofId(c, block.to),
-          ),
-          _gap,
-          Flexible(
-            child: Text(
-              live?.label ?? block.text,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: EgeonType.small.copyWith(
-                color: s.hovered ? c.textPrimary : c.textSecondary,
-                decoration: TextDecoration.none,
-              ),
-            ),
-          ),
-          _gap,
-          _Chevron(open: block.open, hovered: s.hovered),
-        ],
-      ),
-    );
-  }
-}
-
 /// Um diff (`DiffView` do DS): o arquivo com `+n −n`, lado a lado, com número
 /// de linha e o fundo `diff-*`.
 class DiffBox extends StatelessWidget {
@@ -794,61 +602,6 @@ class DiffBox extends StatelessWidget {
       rows: parsed.rows,
       added: parsed.added,
       removed: parsed.removed,
-    );
-  }
-}
-
-/// A linha de status da resposta ao vivo: o spinner e o que o agente faz agora;
-/// o ponto laranja que pulsa, e sem spinner, quando é ele quem espera por você.
-class StatusLine extends StatelessWidget {
-  const StatusLine({required this.live, this.name, super.key});
-
-  final ChatLive live;
-
-  /// Na resposta de "digitando" o agente ainda não tem cabeçalho.
-  final ChatWho? name;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.eg;
-    final asking = live is LiveAsking;
-    final line = Row(
-      children: [
-        if (asking)
-          const StatusDot(Status.attention, animated: true)
-        else
-          const Spinner(size: 12),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            live.label,
-            key: const ValueKey('chat-status'),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: EgeonType.small.copyWith(
-              color: asking ? c.attention : c.textSecondary,
-              decoration: TextDecoration.none,
-            ),
-          ),
-        ),
-      ],
-    );
-    if (name == null) return line;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          name!.id,
-          style: EgeonType.label.copyWith(
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-            color: ChatPalette.of(c, name!),
-            decoration: TextDecoration.none,
-          ),
-        ),
-        const SizedBox(height: 6),
-        line,
-      ],
     );
   }
 }

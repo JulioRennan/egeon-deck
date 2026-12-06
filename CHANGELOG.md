@@ -9,19 +9,36 @@ citados entre parênteses.
 
 ## [Unreleased]
 
+### Adicionado
+
+- Paleta "Ir para…" para buscar bancadas e conversas: ⌘K no macOS; no Linux e no Windows, Ctrl+K fora do terminal e Ctrl+Shift+K dentro dele (decisão 79).
+- "Nova bancada de template…" no menu + da barra lateral (decisão 78).
+- A pasta `workbenches/` ganha um índice (`INDEX.md` e `index.json`) que diz qual pasta é de qual bancada, com um resumo de cada uma (decisão 76).
+- Os balões do chat mostram a prévia das imagens que você mandou; clicar abre a imagem grande (decisão 82).
+- No chat, o botão de microfone usa a voz do próprio Claude: segure, fale e solte (decisão 81).
+- No chat, a conversa entre agentes fica recolhida num bloco, como o pensamento: à vista só a entrega de cada um; aberto, todas as mensagens com "ver mais" (decisão 83).
+
 ### Alterado
 
+- Criar bancada pede só o projeto: o + abre a lista de projetos agrupada por workspace, sem nome nem template (decisão 78).
+- A bancada se nomeia sozinha pelo primeiro prompt, resumido pelo CLI do terminal; renomear à mão continua valendo (decisão 77).
+- ⌘K e o clique na trilha abrem a paleta "Ir para…" em vez da gaveta, e "Buscar bancada…" virou "Ir para…" (decisão 79).
+- O maestro monta time, revisão e trabalho em paralelo com os terminais do Egeon, não com subagentes ou plugins do CLI.
+- O modo chat ou canvas vale para o app inteiro: trocar numa bancada troca em todas, e abrir outra bancada mantém o modo em que você está (decisão 74).
+- O terminal de agente novo já nasce maestro: o interruptor vem ligado no formulário, e o agente desenhado no canvas também (decisão 75).
 - A lista de CLIs do formulário do nó e do `egeon models` começa pelo Claude Code, seguido de Antigravity, Codex e OpenCode; os CLIs que você criou vêm depois, em ordem alfabética.
-- O Gemini CLI sai e entra o Antigravity CLI (`agy`) na lista de CLIs de agente: o `agents.json` que você já tinha ganha o Antigravity e perde o Gemini, e os nós salvos com Gemini passam a abrir como terminal comum (pergunta 74 da proposta da migração).
-- O Antigravity CLI abre como chat do Egeon, sem a TUI dele: conversa pelo protocolo ACP (`agy acp`), pede permissão na bandeja de sempre (e ao maestro que aprova pelo time), e as perguntas dele viram botões com as opções (pergunta 75 da proposta da migração).
-- No nó do Antigravity CLI, o cabeçalho do chat mostra os modelos e os níveis de esforço que o `agy` oferece e o medidor de contexto dele. Trocar o modelo ou o esforço vale na mesma conversa, sem reiniciar o agente, e a escolha fica gravada no nó (pergunta 75 da proposta da migração).
-- No nó do Antigravity CLI, o `/` do composer lista os comandos do próprio `agy`, e o `/compact` aparece no chat como "Conversa compactada". O consumo dele entra no painel de consumo da bancada (pergunta 75 da proposta da migração).
-- O Antigravity CLI recebe a skill dos vizinhos e o manual do maestro por um plugin `egeon`, que o app grava em `~/.gemini/config/plugins/egeon/` a cada arranque (pergunta 77 da proposta da migração).
-- O maestro escolhe modelo e esforço de um nó do Antigravity CLI como faz com o Claude Code: o `egeon models` lista os modelos e níveis que o `agy` informou na última conversa aberta (ou avisa que ainda não os conhece), e o `egeon apply` troca o modelo ou o esforço de um nó no ar na mesma conversa, sem reiniciar (pergunta 75 da proposta da migração).
-- O Antigravity CLI não pede mais permissão para `egeon peers`, `status`, `peek`, `send` e `trace`, o canal da bancada. Vários deles seguidos, um por linha, também passam. Qualquer outro comando, ou um desses com algo a mais na linha, continua indo para a bandeja (pergunta 78 da proposta da migração).
+- O Gemini CLI sai e entra o Antigravity CLI (`agy`) na lista de CLIs de agente: o `agents.json` que você já tinha ganha o Antigravity e perde o Gemini, e os nós salvos com Gemini passam a abrir como terminal comum (decisão 84).
+- O Antigravity CLI abre como chat do Egeon, sem a TUI dele: conversa pelo protocolo ACP (`agy acp`), pede permissão na bandeja de sempre (e ao maestro que aprova pelo time), e as perguntas dele viram botões com as opções (decisão 85).
+- No nó do Antigravity CLI, o cabeçalho do chat mostra os modelos e os níveis de esforço que o `agy` oferece e o medidor de contexto dele. Trocar o modelo ou o esforço vale na mesma conversa, sem reiniciar o agente, e a escolha fica gravada no nó (decisão 85).
+- No nó do Antigravity CLI, o `/` do composer lista os comandos do próprio `agy`, e o `/compact` aparece no chat como "Conversa compactada". O consumo dele entra no painel de consumo da bancada (decisão 85).
+- O Antigravity CLI recebe a skill dos vizinhos e o manual do maestro por um plugin `egeon`, que o app grava em `~/.gemini/config/plugins/egeon/` a cada arranque (decisão 87).
+- O maestro escolhe modelo e esforço de um nó do Antigravity CLI como faz com o Claude Code: o `egeon models` lista os modelos e níveis que o `agy` informou na última conversa aberta (ou avisa que ainda não os conhece), e o `egeon apply` troca o modelo ou o esforço de um nó no ar na mesma conversa, sem reiniciar (decisão 85).
+- O Antigravity CLI não pede mais permissão para `egeon peers`, `status`, `peek`, `send` e `trace`, o canal da bancada. Vários deles seguidos, um por linha, também passam. Qualquer outro comando, ou um desses com algo a mais na linha, continua indo para a bandeja (decisão 88).
 
 ### Corrigido
 
+- Mensagem de outro agente não responde mais a pergunta que está esperando você: ela fica na fila até você responder (decisão 80).
+- A mensagem com imagem não aparece mais duas vezes no chat, e a imagem vira uma pastilha "imagem" no balão em vez de "[Image #N]" no texto.
 - A limpeza automática de órfãos poupa o daemon do `agy remote-control`, como já poupava o do Claude Code, e um `agy` aberto num terminal do Egeon não se liga mais à conversa do `agy` que abriu o app (ADR-083).
 
 ## [2.0.0-alpha.5] - 2026-12-04

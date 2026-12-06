@@ -7,6 +7,8 @@ import 'package:egeon_deck/features/chat/domain/entities/chat_queue.dart';
 import 'package:egeon_deck/features/chat/domain/entities/permission_request.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_thread.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_update.dart';
+import 'package:egeon_deck/features/chat/domain/entities/chat_voice.dart';
+import 'package:egeon_deck/features/chat/domain/errors/chat_error.dart';
 import 'package:egeon_deck/features/chat/domain/repository/chat_repository.dart';
 
 /// O chat falso: o teste empurra eventos e lê os gestos da UI.
@@ -145,6 +147,33 @@ class FakeChatRepository implements ChatRepository {
 
   /// Os textos mandados pelo chat privado de um agente.
   final privateSends = <String>[];
+
+  /// Os gestos da voz, na ordem: `hold:<agente>` e `release:<agente>`
+  /// (`:privado` quando é).
+  final voice = <String>[];
+
+  /// A recusa do "core" ao pedir para gravar.
+  ChatError? refuseVoice;
+
+  /// Segura a resposta ao apertar até o teste a dar.
+  Completer<void>? answerVoice;
+
+  /// O core conta um passo da voz.
+  void say(VoiceEvent event) => push(ChatUpdate.heard('b1', event));
+
+  @override
+  Future<void> holdVoice(String workbenchId, String to) async {
+    voice.add('hold:$to');
+    await answerVoice?.future;
+    if (refuseVoice case final error?) throw error;
+  }
+
+  @override
+  Future<void> releaseVoice(
+    String workbenchId,
+    String to, {
+    bool private = false,
+  }) async => voice.add('release:$to${private ? ':privado' : ''}');
 
   /// As filas criadas pelo chat: o agente a que cada uma nasceu ligada.
   final newQueues = <String?>[];

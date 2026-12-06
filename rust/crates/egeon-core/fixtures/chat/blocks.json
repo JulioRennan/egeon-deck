@@ -10,7 +10,6 @@
       "last": true,
       "mention": false,
       "messageKey": "p|u1",
-      "open": false,
       "pending": false,
       "quote": null,
       "text": "faz",
@@ -212,37 +211,22 @@
       "messageKey": "r|u1"
     },
     {
-      "at": "1970-01-01T00:17:00.000Z",
-      "depth": 0,
-      "first": true,
-      "from": "back",
-      "id": "p|f2",
-      "kind": "prompt",
-      "last": true,
-      "mention": false,
-      "messageKey": "p|f2",
-      "open": false,
-      "pending": false,
-      "quote": null,
-      "text": "cita a anterior",
-      "to": {
-        "address": "deck/front",
-        "id": "front",
-        "isAgent": true,
-        "role": null
-      }
-    },
-    {
       "at": "1970-01-01T00:17:10.000Z",
+      "attachments": [
+        {
+          "kind": "image",
+          "path": "/tmp/Captura de Tela às 15.04.53.png"
+        }
+      ],
       "depth": 0,
       "first": true,
       "from": null,
       "id": "e|front|1030.0",
+      "images": 1,
       "kind": "prompt",
       "last": true,
       "mention": false,
       "messageKey": "e|front|1030.0",
-      "open": false,
       "pending": true,
       "quote": null,
       "text": "eco",
@@ -388,7 +372,6 @@
       "last": true,
       "mention": false,
       "messageKey": "p|s1",
-      "open": false,
       "pending": false,
       "private": true,
       "quote": null,
@@ -401,6 +384,148 @@
       }
     },
     {
+      "at": "1970-01-01T00:17:40.000Z",
+      "depth": 0,
+      "first": true,
+      "from": null,
+      "id": "p|f9",
+      "kind": "prompt",
+      "last": true,
+      "mention": false,
+      "messageKey": "p|f9",
+      "pending": false,
+      "quote": null,
+      "text": "pedido f9",
+      "to": {
+        "address": "deck/front",
+        "id": "front",
+        "isAgent": true,
+        "role": null
+      }
+    },
+    {
+      "at": "1970-01-01T00:17:41.000Z",
+      "cost": null,
+      "depth": 0,
+      "first": true,
+      "from": {
+        "address": "deck/front",
+        "id": "front",
+        "isAgent": true,
+        "role": null
+      },
+      "id": "h|f9",
+      "kind": "header",
+      "last": false,
+      "messageKey": "r|f9",
+      "quote": null
+    },
+    {
+      "count": 1,
+      "depth": 0,
+      "first": false,
+      "from": {
+        "address": "deck/front",
+        "id": "front",
+        "isAgent": true,
+        "role": null
+      },
+      "id": "g|f9|0",
+      "kind": "group",
+      "last": false,
+      "lastStep": "egeon send deck/back",
+      "level": "summary",
+      "messageKey": "r|f9",
+      "summary": "Enviou 1 mensagem"
+    },
+    {
+      "blocks": [
+        {
+          "kind": "paragraph",
+          "spans": [
+            {
+              "kind": "text",
+              "text": "Pedi ao back."
+            }
+          ]
+        }
+      ],
+      "depth": 0,
+      "first": false,
+      "from": {
+        "address": "deck/front",
+        "id": "front",
+        "isAgent": true,
+        "role": null
+      },
+      "id": "b|f9|1",
+      "kind": "prose",
+      "last": false,
+      "messageKey": "r|f9"
+    },
+    {
+      "count": 3,
+      "depth": 1,
+      "first": false,
+      "from": {
+        "address": "deck/front",
+        "id": "front",
+        "isAgent": true,
+        "role": null
+      },
+      "id": "c|r|f9",
+      "keys": [
+        "p|b8",
+        "r|b8",
+        "p|b9"
+      ],
+      "kind": "conversation",
+      "last": true,
+      "live": null,
+      "liveBy": null,
+      "messageKey": "r|f9",
+      "messages": [
+        {
+          "at": "1970-01-01T00:17:42.000Z",
+          "from": "front",
+          "full": false,
+          "id": "cm|p|b8",
+          "key": "p|b8",
+          "live": null,
+          "text": "pedido b8",
+          "to": "back"
+        },
+        {
+          "at": "1970-01-01T00:17:43.000Z",
+          "from": "back",
+          "full": true,
+          "id": "cm|r|b8",
+          "key": "r|b8",
+          "live": null,
+          "text": "Lendo o diff.\nVolto já.",
+          "to": "front"
+        },
+        {
+          "at": "1970-01-01T00:17:44.000Z",
+          "from": "front",
+          "full": false,
+          "id": "cm|p|b9",
+          "key": "p|b9",
+          "live": null,
+          "text": "pedido b9",
+          "to": "back"
+        }
+      ],
+      "ongoing": false,
+      "open": true,
+      "peers": [
+        "back"
+      ],
+      "summary": "conversa com back · 3 mensagens"
+    },
+    {
+      "at": "1970-01-01T00:17:45.000Z",
+      "cost": null,
       "depth": 0,
       "first": true,
       "from": {
@@ -409,16 +534,37 @@
         "isAgent": true,
         "role": null
       },
-      "id": "x|k1",
-      "kind": "exchange",
-      "last": true,
-      "live": {
-        "state": "thinking"
-      },
-      "messageKey": "r|k1",
-      "open": false,
-      "text": "Lendo o diff.",
+      "id": "h|b9",
+      "kind": "header",
+      "last": false,
+      "messageKey": "r|b9",
+      "quote": null,
       "to": "front"
+    },
+    {
+      "blocks": [
+        {
+          "kind": "paragraph",
+          "spans": [
+            {
+              "kind": "text",
+              "text": "Revisado."
+            }
+          ]
+        }
+      ],
+      "depth": 0,
+      "first": false,
+      "from": {
+        "address": "deck/back",
+        "id": "back",
+        "isAgent": true,
+        "role": null
+      },
+      "id": "b|b9|0",
+      "kind": "prose",
+      "last": true,
+      "messageKey": "r|b9"
     }
   ]
 }

@@ -1,4 +1,4 @@
-//! O plugin `egeon` do `agy` (proposta 77): a skill dos vizinhos e o manual
+//! O plugin `egeon` do `agy` (decisão 87): a skill dos vizinhos e o manual
 //! do maestro, as mesmas que o Claude Code recebe. O `agy` não aceita skill por
 //! flag nem pelo ACP, e sem ela o agente cai no subagente do próprio CLI em vez
 //! de falar com o terminal ao lado, o motivo do ADR-054.

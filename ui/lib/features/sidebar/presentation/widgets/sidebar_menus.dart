@@ -90,7 +90,7 @@ List<MenuElement> projectMenu({
   MenuHeader(project.name),
   if (!project.isMulti)
     MenuItem(
-      'Nova bancada…',
+      'Nova bancada',
       icon: EgIcons.plus,
       onSelected: () => actions.onCreateBench(project),
     ),

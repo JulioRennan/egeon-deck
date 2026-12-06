@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:egeon_deck/features/workbench/domain/errors/workbench_error.dart';
 import 'package:egeon_deck/features/workbench/domain/entities/bench_template.dart';
+import 'package:egeon_deck/features/workbench/domain/entities/project_choice.dart';
 import 'package:egeon_deck/features/workbench/domain/entities/removal_plan.dart';
 import 'package:egeon_deck/features/workbench/domain/entities/template_plan.dart';
 import 'package:egeon_deck/features/workbench/domain/entities/worktree_source.dart';
@@ -75,16 +76,17 @@ class FakeWorkbenchRepository implements WorkbenchRepository {
   @override
   Future<List<BenchTemplate>> templates() => _run('templates', templateList);
 
+  var groups = <ProjectGroup>[];
+
+  @override
+  Future<List<ProjectGroup>> projectGroups() async => groups;
+
   @override
   Future<String> create({
     required String path,
-    String? name,
     String? project,
     String? template,
-  }) => _run(
-    'criar:$path:${name ?? ''}:${project ?? ''}:${template ?? ''}',
-    'nova',
-  );
+  }) => _run('criar:$path:${project ?? ''}:${template ?? ''}', 'nova');
 
   /// Como a origem aparece no registro: o id da bancada, ou `pasta=`/`projeto=`.
   static String _of(WorktreeSource source) =>

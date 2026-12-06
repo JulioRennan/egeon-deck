@@ -13,7 +13,8 @@
               "role": null,
               "screen": "w1.front",
               "status": "trabalhando…",
-              "statusTone": "agent"
+              "statusTone": "agent",
+              "voice": true
             },
             {
               "activity": "waiting",
@@ -133,7 +134,8 @@
             "role": null,
             "screen": "w1.front",
             "status": "trabalhando…",
-            "statusTone": "agent"
+            "statusTone": "agent",
+            "voice": true
           },
           {
             "activity": "waiting",

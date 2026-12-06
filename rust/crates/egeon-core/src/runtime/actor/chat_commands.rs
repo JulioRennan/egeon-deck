@@ -93,6 +93,21 @@ impl ChatHost for OrgHost<'_> {
         self.dispatch.activity(address)
     }
 
+    fn voice(&self, address: &str) -> bool {
+        let Some((bench, node)) = address.split_once('/') else {
+            return false;
+        };
+        self.org
+            .state
+            .workbenches
+            .iter()
+            .find(|b| b.name == bench)
+            .and_then(|b| b.nodes.iter().find(|n| n.id == node))
+            .and_then(|n| n.agent.as_ref())
+            .and_then(|agent| self.org.profiles.get(agent))
+            .is_some_and(|p| p.voice.as_deref() == Some(crate::features::voice::HOLD_SPACE))
+    }
+
     /// O transcript que o gancho `/conversation` relatou, e o início do turno.
     fn source(&self, workbench: &str, node: &str) -> Option<Source> {
         self.dispatch.source(self.bench(workbench)?, node)
@@ -384,10 +399,12 @@ impl Actor {
         let announced = self.acp_commands();
         // O runtime e a organização são campos distintos: um empresta o outro.
         let home = self.config.paths.home().to_path_buf();
+        let images = self.config.paths.chat_images_dir();
         let user_home = std::path::PathBuf::from(&self.org.home);
         let runtime = self.chat.runtime.get_or_insert_with(|| {
             ChatRuntime::new(
                 home.join("workbenches"),
+                images,
                 crate::commons::clock::local_offset_secs,
                 UsageStore::new(home.clone(), user_home),
             )
@@ -409,6 +426,15 @@ impl Actor {
             now: SystemTime::now(),
         };
         f(runtime, &host)
+    }
+
+    /// O que você mandou sem passar pelo dispatch (a voz, que o próprio CLI
+    /// escreve no prompt): o eco entra na thread até o transcript confirmar, no
+    /// canal certo.
+    pub(super) fn chat_echo(&mut self, workbench: &str, node: &str, text: &str, private: bool) {
+        let now = SystemTime::now();
+        let echo = self.chat_with(|rt, host| rt.sent(host, workbench, node, text, private, now));
+        self.chat_out(echo);
     }
 
     /// Faz o que o runtime pediu: responde, publica no canal e dispara os jobs.
@@ -441,6 +467,16 @@ impl Actor {
             // thread até o transcript confirmar.
             match self.dispatch_chat_send(&delivery.workbench, &delivery.node, &delivery.text) {
                 Ok(()) => {
+                    let address = self
+                        .org
+                        .state
+                        .workbenches
+                        .iter()
+                        .find(|b| b.id == delivery.workbench)
+                        .map(|b| format!("{}/{}", b.name, delivery.node));
+                    if let Some(address) = address {
+                        self.bench_prompted(&address, Some(&delivery.text));
+                    }
                     let now = SystemTime::now();
                     let echo = self.chat_with(|rt, host| {
                         rt.sent(

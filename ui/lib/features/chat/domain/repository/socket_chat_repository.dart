@@ -125,6 +125,21 @@ class SocketChatRepository implements ChatRepository {
   });
 
   @override
+  Future<void> holdVoice(String workbenchId, String to) =>
+      _request('voice_hold', {'workbench': workbenchId, 'to': to});
+
+  @override
+  Future<void> releaseVoice(
+    String workbenchId,
+    String to, {
+    bool private = false,
+  }) => _request('voice_release', {
+    'workbench': workbenchId,
+    'to': to,
+    if (private) 'private': true,
+  });
+
+  @override
   Future<String> newQueue(String workbenchId, {String? agent}) async {
     final reply = await _request('chat_new_queue', {
       'workbench': workbenchId,

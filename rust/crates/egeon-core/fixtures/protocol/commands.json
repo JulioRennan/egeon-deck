@@ -1008,6 +1008,19 @@
     "cmd": "update_menu",
     "id": 401
   },
+  "voice_hold": {
+    "cmd": "voice_hold",
+    "id": 240,
+    "to": "claude",
+    "workbench": "1a2b3c4d"
+  },
+  "voice_release": {
+    "cmd": "voice_release",
+    "id": 241,
+    "private": true,
+    "to": "claude",
+    "workbench": "1a2b3c4d"
+  },
   "web_navigate": {
     "cmd": "web_navigate",
     "id": 317,

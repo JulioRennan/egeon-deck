@@ -11,9 +11,11 @@ use std::time::SystemTime;
 
 use serde::{Deserialize, Serialize};
 
+use super::images::{self, Attachment};
 use super::markdown::{self, Block as MdBlock};
 use super::model::{ChatPart, ChatStep};
 use super::syntax::{Language, Token, tokens};
+use super::talk::{self, TalkMessage, Talks};
 use super::thread::{ChatMessage, ChatParticipant, ChatQuote, Who};
 use super::time::{iso, iso_opt};
 use crate::features::usage::{PriceTable, UsageByPrice, text as usage_text, total_usage};
@@ -131,8 +133,9 @@ impl ChatCost {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum BlockKind {
-    /// Prompt do usuário (ou o de outro agente, com `from`) — bolha de uma linha.
-    /// `mention` é a marca `@destinatário` no começo do texto: só quando a
+    /// Prompt do usuário — bolha de uma linha. A mensagem de outro agente não
+    /// chega solta: vai para o bloco da troca (decisão 83), e `from` aqui é
+    /// sempre `None`. `mention` é a marca `@destinatário` no começo do texto: só quando a
     /// mensagem não é contínua — consecutivo é limpo, intercalado é marcado, como
     /// no WhatsApp.
     #[serde(rename_all = "camelCase")]
@@ -145,10 +148,15 @@ pub enum BlockKind {
         quote: Option<ChatQuote>,
         pending: bool,
         mention: bool,
-        /// A mensagem de um agente para outro, aberta: o texto inteiro embaixo
-        /// da linha. Fechada é só a linha.
-        #[serde(default)]
-        open: bool,
+        /// Quantas imagens o prompt levava. O `text` vem sem elas — sem o
+        /// caminho colado e sem o `[Image #N]` do Claude —, e a bolha mostra o
+        /// chip.
+        #[serde(default, skip_serializing_if = "is_zero_count")]
+        images: usize,
+        /// As imagens com arquivo para a prévia, na ordem. Pode ter menos que
+        /// `images`: a grande demais, ou de turno antigo, não tem arquivo.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        attachments: Vec<Attachment>,
     },
     /// Cabeçalho da resposta: nome, endereço, hora (`None` é "agora"), a citação e
     /// o custo do turno (ADR-085).
@@ -159,6 +167,10 @@ pub enum BlockKind {
         at: Option<SystemTime>,
         quote: Option<ChatQuote>,
         cost: Option<ChatCost>,
+        /// A entrega de quem trabalhava para outro agente: o id de para quem
+        /// (decisão 83).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        to: Option<String>,
     },
     /// Um trecho de prosa: parágrafos, títulos e listas seguidos.
     Prose { from: Who, blocks: Vec<MdBlock> },
@@ -199,16 +211,28 @@ pub enum BlockKind {
         file: String,
         diff: Vec<String>,
     },
-    /// O turno de um agente que trabalhava para outro, recolhido numa linha:
-    /// "rev → claude-2 · Enviei o review". Ao vivo, diz o que ele faz agora.
-    /// Aberto, a resposta inteira vem embaixo (decisão 61).
-    Exchange {
+    /// A conversa entre agentes recolhida na bolha de quem acionou, como o
+    /// pensamento: "conversa com revisor, chat-ui · 7 mensagens". Aberta, todas
+    /// as mensagens em ordem; a entrega de cada um fica fora, na linha do tempo
+    /// (decisão 83).
+    #[serde(rename_all = "camelCase")]
+    Conversation {
+        /// Quem acionou.
         from: Who,
-        /// Para quem ele trabalhava: o id do agente (ou o endereço cru).
-        to: String,
-        text: String,
+        /// Os outros da troca, na ordem em que entraram.
+        peers: Vec<String>,
+        count: usize,
+        summary: String,
+        /// Alguém da troca ainda não entregou.
+        ongoing: bool,
         live: Option<ChatLive>,
+        /// O id de quem faz o `live`.
+        live_by: Option<String>,
+        /// As `message_key` de dentro: a citação acha o bloco por elas.
+        keys: Vec<String>,
         open: bool,
+        /// Vazio fechado.
+        messages: Vec<TalkMessage>,
     },
     /// A linha de status no fim da bolha ao vivo.
     Status { from: Who, live: ChatLive },
@@ -243,6 +267,11 @@ fn is_zero(n: &u16) -> bool {
     *n == 0
 }
 
+#[allow(clippy::trivially_copy_pass_by_ref)]
+fn is_zero_count(n: &usize) -> bool {
+    *n == 0
+}
+
 impl ChatBlock {
     fn new(id: String, message_key: &str, kind: BlockKind, depth: u8) -> ChatBlock {
         ChatBlock {
@@ -266,7 +295,7 @@ impl ChatBlock {
             | BlockKind::Step { from, .. }
             | BlockKind::Group { from, .. }
             | BlockKind::Diff { from, .. }
-            | BlockKind::Exchange { from, .. }
+            | BlockKind::Conversation { from, .. }
             | BlockKind::Status { from, .. }
             | BlockKind::Typing { from } => from,
         }
@@ -300,83 +329,6 @@ pub struct BuildInput<'a> {
     pub prices: &'a PriceTable,
     /// As `message_key` da conversa privada com algum agente (decisão 63).
     pub private: &'a BTreeSet<String>,
-}
-
-/// O id do participante num endereço `bancada/id`, ou o que veio.
-fn id_of(address: &str) -> &str {
-    address.rsplit('/').next().unwrap_or(address)
-}
-
-/// As respostas que foram trabalho para outro agente: a de um turno que veio de
-/// outro agente e não é a volta de um pedido de quem respondeu. A volta — o
-/// agente mandou para B e B respondeu — é dele: é o fim do que você pediu.
-fn on_behalf(messages: &[ChatMessage]) -> BTreeSet<String> {
-    let mut asked: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-    let mut out = BTreeSet::new();
-    for message in messages {
-        let ChatMessage::Reply { from, turn, .. } = message else {
-            continue;
-        };
-        let mine = asked.entry(from.id.clone()).or_default();
-        if let Some(sender) = turn.from.as_deref().map(id_of)
-            && !mine.remove(sender)
-        {
-            // O envio de quem trabalhava para outro é a resposta, não um pedido
-            // dele: não abre volta.
-            out.insert(message.key());
-            continue;
-        }
-        for step in &turn.steps {
-            if let Some(to) = &step.send_to {
-                mine.insert(id_of(to).to_owned());
-            }
-        }
-    }
-    out
-}
-
-/// A bolha que acolhe cada troca entre agentes: a resposta de quem acionou. A
-/// mensagem dele ao vizinho, o trabalho do vizinho e a volta entram nela como
-/// passos, em vez de soltos na linha do tempo. Por `message_key` da troca, a
-/// chave da bolha de quem acionou.
-fn exchange_hosts(messages: &[ChatMessage], behalf: &BTreeSet<String>) -> BTreeMap<String, String> {
-    let mut asker: BTreeMap<(String, String), String> = BTreeMap::new();
-    let mut out = BTreeMap::new();
-    let pair = |a: &str, b: &str| (a.to_owned(), b.to_owned());
-    for message in messages {
-        let key = message.key();
-        match message {
-            ChatMessage::Reply { from, turn, .. } if behalf.contains(&key) => {
-                if let Some(host) = turn
-                    .from
-                    .as_deref()
-                    .and_then(|asked_by| asker.get(&pair(id_of(asked_by), &from.id)))
-                {
-                    out.insert(key, host.clone());
-                }
-            }
-            ChatMessage::Reply { from, turn, .. } => {
-                for to in turn.steps.iter().filter_map(|s| s.send_to.as_deref()) {
-                    asker.insert(pair(&from.id, id_of(to)), key.clone());
-                }
-            }
-            ChatMessage::Prompt {
-                to,
-                from: Some(sender),
-                ..
-            } => {
-                let sender = id_of(sender);
-                if let Some(host) = asker
-                    .get(&pair(sender, &to.id))
-                    .or_else(|| asker.get(&pair(&to.id, sender)))
-                {
-                    out.insert(key, host.clone());
-                }
-            }
-            _ => {}
-        }
-    }
-    out
 }
 
 /// A troca entra na bolha de quem acionou, um degrau para dentro, e logo depois
@@ -427,23 +379,80 @@ fn nest_exchanges(blocks: Vec<ChatBlock>, hosts: &BTreeMap<String, String>) -> V
     out
 }
 
-/// A linha de quem trabalhou para outro agente: a última frase dele, ou o que
-/// os passos fizeram.
-fn exchange_text(turn: &super::model::ChatTurn) -> String {
-    if let Some(text) = turn.last_text()
-        && let Some(line) = text.lines().map(str::trim).find(|l| !l.is_empty())
-    {
-        return line.chars().take(160).collect();
+/// O bloco de uma troca, no lugar da primeira mensagem dela; o
+/// [`nest_exchanges`] o leva para a bolha de quem acionou.
+fn talk_block(input: &BuildInput, talks: &Talks, at: usize) -> ChatBlock {
+    let talk = &talks.talks[at];
+    let open = input.expanded.contains(&talk.id);
+    let members: Vec<&ChatMessage> = talk.members.iter().map(|&i| &input.messages[i]).collect();
+    let mut peers: Vec<String> = Vec::new();
+    for message in &members {
+        let ids = match message {
+            ChatMessage::Prompt { to, from, .. } => {
+                vec![
+                    to.id.clone(),
+                    from.as_deref()
+                        .map(talk::id_of)
+                        .unwrap_or_default()
+                        .to_owned(),
+                ]
+            }
+            ChatMessage::Reply { from, turn, .. } => vec![
+                from.id.clone(),
+                turn.from
+                    .as_deref()
+                    .map(talk::id_of)
+                    .unwrap_or_default()
+                    .to_owned(),
+            ],
+            ChatMessage::Pending { .. } => Vec::new(),
+        };
+        for id in ids {
+            if !id.is_empty() && id != talk.from.id && !peers.contains(&id) {
+                peers.push(id);
+            }
+        }
     }
-    let steps: Vec<&ChatStep> = turn.steps.iter().collect();
-    summary(&steps)
+    let messages = if open {
+        members
+            .iter()
+            .filter_map(|m| talk::message(m, input.live, |id| input.expanded.contains(id)))
+            .collect()
+    } else {
+        Vec::new()
+    };
+    ChatBlock::new(
+        talk.id.clone(),
+        &talk.id,
+        BlockKind::Conversation {
+            from: talk.from.clone(),
+            summary: talk::line(&peers, members.len()),
+            peers,
+            count: members.len(),
+            ongoing: talk.ongoing,
+            live: talk.live.clone(),
+            live_by: talk.live_by.clone(),
+            keys: members.iter().map(|m| m.key()).collect(),
+            open,
+            messages,
+        },
+        // Solto (ninguém da janela acionou) é item próprio; na bolha de quem
+        // acionou, o `nest_exchanges` põe o degrau.
+        0,
+    )
 }
 
 /// A thread inteira em linhas.
 pub fn build(input: &BuildInput) -> Vec<ChatBlock> {
     let mut out: Vec<ChatBlock> = Vec::new();
-    let behalf = on_behalf(input.messages);
+    let talks = talk::talks(input.messages, input.live);
     for (index, message) in input.messages.iter().enumerate() {
+        if let Some(&at) = talks.member_of.get(&index) {
+            if talks.talks[at].members.first() == Some(&index) {
+                out.push(talk_block(input, &talks, at));
+            }
+            continue;
+        }
         let key = message.key();
         // Contínua é a que vem logo depois de uma fala do mesmo destinatário (ou é
         // a primeira): não precisa de marca.
@@ -456,72 +465,65 @@ pub fn build(input: &BuildInput) -> Vec<ChatBlock> {
                 at,
                 quote,
                 from,
+                attachments: cached,
                 ..
-            } => out.push(ChatBlock::new(
-                key.clone(),
-                &key,
-                BlockKind::Prompt {
-                    to: to.who(),
-                    from: from.clone(),
-                    text: text.clone(),
-                    at: *at,
-                    quote: quote.clone(),
-                    pending: false,
-                    mention,
-                    open: from.is_some() && input.expanded.contains(&key),
-                },
-                0,
-            )),
+            } => {
+                let attachments = images::attachments(text, cached);
+                let (text, images) = images::split(text);
+                out.push(ChatBlock::new(
+                    key.clone(),
+                    &key,
+                    BlockKind::Prompt {
+                        to: to.who(),
+                        from: from.clone(),
+                        text,
+                        at: *at,
+                        quote: quote.clone(),
+                        pending: false,
+                        mention,
+                        images: images.max(attachments.len()),
+                        attachments,
+                    },
+                    0,
+                ));
+            }
             ChatMessage::Pending {
                 to,
                 text,
                 at,
                 quote,
-            } => out.push(ChatBlock::new(
-                key.clone(),
-                &key,
-                BlockKind::Prompt {
-                    to: to.who(),
-                    from: None,
-                    text: text.clone(),
-                    at: *at,
-                    quote: quote.clone(),
-                    pending: true,
-                    mention,
-                    open: false,
-                },
-                0,
-            )),
-            ChatMessage::Reply { from, turn, quote } if behalf.contains(&key) => {
-                let id = format!("x|{}", turn.id);
-                let open = input.expanded.contains(&id);
-                let live = input
-                    .live
-                    .get(&from.id)
-                    .filter(|live| live.turn_id == turn.id)
-                    .map(|live| live.status.clone());
+            } => {
+                let attachments = images::attachments(text, &[]);
+                let (text, images) = images::split(text);
                 out.push(ChatBlock::new(
-                    id,
+                    key.clone(),
                     &key,
-                    BlockKind::Exchange {
-                        from: from.who(),
-                        to: turn.from.as_deref().map(id_of).unwrap_or("").to_owned(),
-                        text: exchange_text(turn),
-                        live,
-                        open,
+                    BlockKind::Prompt {
+                        to: to.who(),
+                        from: None,
+                        text,
+                        at: *at,
+                        quote: quote.clone(),
+                        pending: true,
+                        mention,
+                        images,
+                        attachments,
                     },
                     0,
                 ));
-                if open {
-                    reply_rows(&mut out, input, &key, from, turn, quote.clone());
-                }
             }
             ChatMessage::Reply { from, turn, quote } => {
-                reply_rows(&mut out, input, &key, from, turn, quote.clone());
+                let to = talks.delivered.get(&key).cloned();
+                reply_rows(&mut out, input, &key, from, turn, quote.clone(), to);
             }
         }
     }
-    let mut out = nest_exchanges(out, &exchange_hosts(input.messages, &behalf));
+    let hosts: BTreeMap<String, String> = talks
+        .talks
+        .iter()
+        .filter_map(|t| t.host.clone().map(|host| (t.id.clone(), host)))
+        .collect();
+    let mut out = nest_exchanges(out, &hosts);
     for agent in input.typing {
         let key = format!("t|{}", agent.id);
         out.push(ChatBlock::new(
@@ -626,6 +628,7 @@ fn reply_rows(
     from: &ChatParticipant,
     turn: &super::model::ChatTurn,
     quote: Option<ChatQuote>,
+    to: Option<String>,
 ) {
     let agent = from.who();
     let status = input
@@ -645,6 +648,7 @@ fn reply_rows(
             },
             quote,
             cost: ChatCost::new(&turn.usage, input.prices),
+            to,
         },
         0,
     );

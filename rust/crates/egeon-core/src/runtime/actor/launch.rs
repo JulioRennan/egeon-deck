@@ -169,7 +169,7 @@ impl Actor {
         let (env, notes) = node_environment(node, profile.as_ref(), &ctx);
         let directory = bench.directory(node, &home_text);
         // Agente por protocolo: sem terminal, sem linha de shell; o papel vai
-        // no `session/new` (proposta 75).
+        // no `session/new` (decisão 85).
         if let Some(profile) = profile.as_ref().filter(|p| p.speaks_acp()) {
             for line in notes.iter().chain(&directory.warning) {
                 crate::log!("{line}");
@@ -188,7 +188,7 @@ impl Actor {
             if let Some(dir) = config.get(1) {
                 crate::log!("terminal[{address}]: --gemini-dir {dir}");
                 // Com a pasta própria o `agy` não lê a config do HOME: o
-                // plugin vai junto (proposta 77). Antes do processo subir, que
+                // plugin vai junto (decisão 87). Antes do processo subir, que
                 // é quando ele lê; são poucos KB e só grava o que mudou.
                 let folder = plugin::folder(&plugin::node_root(Path::new(dir)));
                 match plugin::install(&folder, &agy_plugin_files(shell.syntax())) {
