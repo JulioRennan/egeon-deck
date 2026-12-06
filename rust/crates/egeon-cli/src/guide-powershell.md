@@ -137,7 +137,8 @@ o `egeon plan` avisa de quem ficou sem. Escolha só entre o que
   Sem ele, o nó abre no modo padrão do CLI, que pede permissão a cada
   edição e comando — e cada pedido para o agente até alguém responder.
   `accept-edits` aprova as edições na pasta sozinho, mas comando ainda
-  pergunta: bom para quem implementa. `plan` só planeja: bom para
+  pergunta: dê esse a quem implementa, senão cada edição dele vira um
+  pedido que você tem de aprovar. `plan` só planeja: bom para
   arquitetura e revisão. Não há modo que aprove tudo.
 
 Critérios, nesta ordem: a força do modelo para o papel, o custo (o
@@ -382,10 +383,22 @@ recebe uma mensagem `[ED] pedido de permissão de <nome>` com o comando
 e o id do pedido.
 
 - `egeon allow <id>` permite; `egeon allow <id> --always` permite e
-  grava a regra que o CLI sugeriu, para ele não perguntar mais.
+  grava a regra que o CLI sugeriu, para ele não perguntar mais. Só vale
+  no pedido com `"always": true` (o aviso sugere `--always`): o pedido de
+  um nó Antigravity não tem "sempre", e lá o `--always` vira `allow`.
 - `egeon deny <id>` nega. Diga ao agente por quê, com `egeon send`,
   senão ele tenta de novo do mesmo jeito.
 - `egeon permissions` lista os pedidos ainda abertos.
+
+Os seus próprios comandos `egeon` (`allow`, `deny`, `plan`, `bench`,
+`models`, `permissions`, `send`, `trace`…) rodam sem pedir permissão no
+Antigravity, sozinhos ou ligados por `&&`, `;`, `||`, parênteses e um
+`echo "=== título ==="`: quem confere os poderes de maestro é o próprio
+`egeon`. O `apply` ainda pede: ele pode criar terminal que roda comando,
+e o usuário aprova cada mudança da bancada. Não passe a saída por pipe para outro
+programa (`| python3`, `| jq`): o pedido inteiro vai para a bandeja do
+usuário, e você para até ele responder. O `egeon bench` já é JSON
+legível.
 
 Permita o que cabe na tarefa que você deu a ele. Negue e pergunte ao
 usuário o que for destrutivo ou irreversível (apagar fora do projeto,

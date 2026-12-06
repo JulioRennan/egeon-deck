@@ -230,6 +230,16 @@ impl PermissionAsk {
         !self.suggestions.is_empty()
     }
 
+    /// O "sempre" de um pedido que não tem regra para guardar vale como
+    /// "permitir": o `agy` pelo ACP só oferece permitir e negar, e o gancho sem
+    /// sugestão permitiria do mesmo jeito. Assim o registro diz o que houve.
+    pub fn effective(&self, answer: PermissionAnswer) -> PermissionAnswer {
+        match answer {
+            PermissionAnswer::Always if !self.can_always_allow() => PermissionAnswer::Allow,
+            other => other,
+        }
+    }
+
     /// A saída que responde as perguntas: a ferramenta permitida, com o
     /// `tool_input` original e as escolhas em `answers`. Mais de uma escolha
     /// vai separada por vírgula, como o CLI grava.

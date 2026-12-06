@@ -149,6 +149,7 @@ impl PermissionDesk {
             return false;
         };
         let ask = self.asks.remove(index);
+        let answer = ask.effective(answer);
         self.answers.insert(
             id.to_owned(),
             (answer, answer.hook_output(&ask.suggestions), now),

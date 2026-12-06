@@ -207,6 +207,7 @@ pub fn answer_permission(
     if !permissions::delegable(&ask) {
         return Reply::refuse(403, "pergunta ao usuário não é sua para responder");
     }
+    let answer = ask.effective(answer);
     if !desk.answer(id, answer, &answered_by(&me.id), now) {
         return Reply::refuse(404, &format!("pedido {id} já acabou"));
     }

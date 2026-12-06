@@ -935,3 +935,60 @@ async fn egeon_de_vizinho_aprova_sozinho_e_o_resto_vai_para_a_bandeja() {
     assert_eq!(summary, both, "{summary}");
     h.stop().await.unwrap();
 }
+
+#[tokio::test]
+async fn o_maestro_acp_aprova_sozinho_os_comandos_de_maestro() {
+    let project = TempHome::new();
+    let benches = json!([{
+        "id": BENCH, "name": "deck", "path": project.0.to_string_lossy(),
+        "nodes": [{"type": "agent", "id": "agy", "agent": "antigravity", "maestro": true}],
+        "tabOrder": 0, "tabActive": true
+    }]);
+    let h = Harness::start_with_files(&[("workbenches.json", benches.to_string())]).await;
+    opened(&h).await;
+    prompt(&h, "aprova o time").await;
+    written(&h, 3).await;
+    let ask = |id: &str, command: &str| {
+        json!({"jsonrpc": "2.0", "id": id, "method": "session/request_permission",
+            "params": {"sessionId": "s1",
+                "toolCall": {"toolCallId": format!("c{id}"), "name": "run_command",
+                    "kind": "execute", "status": "pending",
+                    "rawInput": {"CommandLine": command}},
+                "options": [{"optionId": "allow", "name": "Allow", "kind": "allow_once"},
+                            {"optionId": "deny", "name": "Deny", "kind": "reject_once"}]}})
+    };
+    // As formas do log real: aprovar o time e conferir a bandeja num pedido só.
+    agent_says(
+        &h,
+        ask(
+            "1",
+            "(egeon allow p3-1 --always || true) && echo \"=== BENCH ===\" && egeon bench",
+        ),
+    )
+    .await;
+    let lines = written(&h, 4).await;
+    assert_eq!(lines[3]["id"], "1", "{}", lines[3]);
+    assert_eq!(lines[3]["result"]["outcome"]["optionId"], "allow");
+    agent_says(&h, ask("2", "egeon plan <<'JSON'\n{\"nodes\": []}\nJSON")).await;
+    let lines = written(&h, 5).await;
+    assert_eq!(lines[4]["id"], "2", "{}", lines[4]);
+    let (_, body) = h.get("/permissions").await;
+    assert_eq!(body["open"], json!([]), "{body}");
+
+    // O `apply` (que cria shell com `cmd` livre) e o pipe para outro
+    // programa continuam indo para a bandeja.
+    agent_says(&h, ask("3", "egeon apply <<'JSON'\n{}\nJSON")).await;
+    agent_says(&h, ask("4", "egeon bench | python3 -c 'print(1)'")).await;
+    let mut open = Value::Null;
+    for _ in 0..200 {
+        let (_, body) = h.get("/permissions").await;
+        if body["open"].as_array().is_some_and(|a| a.len() == 2) {
+            open = body["open"].clone();
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert_eq!(open.as_array().map(Vec::len), Some(2), "{open}");
+    assert_eq!(h.pipes.lines(0).len(), 5, "a bandeja ainda não respondeu");
+    h.stop().await.unwrap();
+}

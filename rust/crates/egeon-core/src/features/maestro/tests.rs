@@ -1505,6 +1505,68 @@ fn answer_goes_through_and_is_traced() {
 }
 
 #[test]
+fn always_without_a_rule_to_keep_is_allow() {
+    use crate::features::permission::service::PermissionState;
+    let w = World {
+        bench: RefCell::new(perm_bench()),
+    };
+    let mut desk = PermissionDesk::new();
+    // O pedido do `agy` pelo ACP: só permitir e negar, nada para guardar.
+    let acp = desk.open_prepared(
+        PermissionAsk::from_protocol(
+            "",
+            "deck/revisor",
+            "run_command",
+            "ls",
+            None,
+            serde_json::Map::new(),
+            t(),
+        ),
+        t(),
+    );
+    let reply = controller::answer_permission(
+        &w,
+        &acp.id,
+        PermissionAnswer::Always,
+        Some("deck/maestro"),
+        &mut desk,
+        t(),
+    );
+    assert_eq!(reply.status, 200);
+    assert_eq!(reply.json["answer"], "allow");
+    assert_eq!(
+        names(&reply.effects)[1],
+        "trace deck/maestro: maestro permitiu run_command de revisor: ls"
+    );
+    assert_eq!(
+        desk.state(&acp.id, t()),
+        PermissionState::Answered(PermissionAnswer::Allow)
+    );
+    // O gancho do Claude com sugestão guarda a regra: aí "sempre" continua.
+    let hook = desk.open_prepared(
+        PermissionAsk {
+            suggestions: vec![json!({"type": "addRules"})],
+            opened_at: t(),
+            ..ask("", "deck/revisor", "Bash")
+        },
+        t(),
+    );
+    let reply = controller::answer_permission(
+        &w,
+        &hook.id,
+        PermissionAnswer::Always,
+        Some("deck/maestro"),
+        &mut desk,
+        t(),
+    );
+    assert_eq!(reply.json["answer"], "always");
+    assert_eq!(
+        desk.state(&hook.id, t()),
+        PermissionState::Answered(PermissionAnswer::Always)
+    );
+}
+
+#[test]
 fn only_the_user_grants_it() {
     use crate::features::node::service::{capture, instantiate};
     // O plano do maestro não dá o poder a ninguém, nem a si mesmo.

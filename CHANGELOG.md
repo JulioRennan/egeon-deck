@@ -36,6 +36,7 @@ citados entre parênteses.
 - O Antigravity CLI recebe a skill dos vizinhos e o manual do maestro por um plugin `egeon`, que o app grava em `~/.gemini/config/plugins/egeon/` a cada arranque (decisão 87).
 - O maestro escolhe modelo e esforço de um nó do Antigravity CLI como faz com o Claude Code: o `egeon models` lista os modelos e níveis que o `agy` informou na última conversa aberta (ou avisa que ainda não os conhece), e o `egeon apply` troca o modelo ou o esforço de um nó no ar na mesma conversa, sem reiniciar (decisão 85).
 - O Antigravity CLI não pede mais permissão para `egeon peers`, `status`, `peek`, `send` e `trace`, o canal da bancada. Vários deles seguidos, um por linha, também passam. Qualquer outro comando, ou um desses com algo a mais na linha, continua indo para a bandeja (decisão 88).
+- O Antigravity CLI como maestro não pede mais permissão para os próprios comandos `egeon` (aprovar e negar pedidos do time, `plan`, `bench`, `models`, `permissions`; o `apply` ainda pede), nem quando vêm ligados por `&&`, `;`, `||`, parênteses ou com um `echo "=== título ==="` no meio; pipe para outro programa continua indo para a bandeja. Qualquer nó do Antigravity também marca, pergunta e comenta a tarefa da fila (`egeon task`) sem pedir permissão. Num nó do Antigravity, o `egeon allow --always` vale como permitir, já que o `agy` não guarda "sempre" (pergunta 91 da proposta da migração).
 
 ### Corrigido
 

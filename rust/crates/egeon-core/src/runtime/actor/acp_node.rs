@@ -36,7 +36,7 @@ use crate::features::dispatch::marker::HookEvent;
 use crate::features::dispatch::stop::StopReport;
 use crate::features::dispatch::target::Hook;
 use crate::features::node::model::NodeConfig;
-use crate::features::permission::egeon_command;
+use crate::features::permission::egeon_command::{self, Caller};
 use crate::features::permission::model::{PermissionAnswer, PermissionAsk};
 use crate::features::permission::service::PermissionState;
 use crate::features::usage::UsageEntry;
@@ -1056,9 +1056,10 @@ impl Actor {
         });
     }
 
-    /// Proposta 78: o `run_command` que é só um `egeon` de vizinho
-    /// ([`egeon_command::approves_itself`]) é aprovado aqui, sem bandeja.
-    /// `true` quando respondeu.
+    /// Decisão 88 e pergunta 91: o `run_command` que é só comando `egeon`
+    /// ([`egeon_command::approves_itself`]) é aprovado aqui, sem bandeja; o
+    /// maestro da bancada passa também os subcomandos de maestro. `true` quando
+    /// respondeu.
     fn acp_allow_neighbor(
         &mut self,
         id: &NodeId,
@@ -1070,7 +1071,20 @@ impl Actor {
         let Some(command) = antigravity::command_line(call) else {
             return false;
         };
-        if !egeon_command::approves_itself(command) {
+        let maestro = self
+            .nodes
+            .get(id)
+            .and_then(|n| n.acp.as_deref())
+            .and_then(|acp| {
+                let bench = WorkbenchId::new(&acp.bench).ok()?;
+                let node = NodeId::new(&acp.node).ok()?;
+                Some((bench, node))
+            });
+        let caller = match maestro.and_then(|(bench, node)| self.config_of(&bench, &node)) {
+            Some((_, config)) if config.is_maestro() => Caller::Maestro,
+            _ => Caller::Neighbor,
+        };
+        if !egeon_command::approves_itself(command, caller) {
             return false;
         }
         let Some(option) = pick(options, PermissionAnswer::Allow) else {
@@ -1083,7 +1097,12 @@ impl Actor {
             Ok(line) => {
                 acp.send([line]);
                 let first = command.lines().next().unwrap_or_default();
-                log!("acp[{address}]: aprovado sem perguntar (decisão 88) — {first}");
+                let who = if caller == Caller::Maestro {
+                    ", maestro"
+                } else {
+                    ""
+                };
+                log!("acp[{address}]: aprovado sem perguntar (decisão 88{who}) — {first}");
                 true
             }
             Err(error) => {
