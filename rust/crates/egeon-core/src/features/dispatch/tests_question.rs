@@ -143,6 +143,41 @@ fn ask_while_working_for_a_peer_takes_the_peer_reply() {
     assert!(ticks(&mut d, &w, "deck/b", 9_000, 12_000).contains("o target.rs"));
 }
 
+/// A `ask_question` do agy (`asked` no Stop) é sua, como o AskUserQuestion:
+/// segura a fila mesmo com ele trabalhando para outro agente.
+#[test]
+fn agy_question_holds_even_while_working_for_a_peer() {
+    let mut d = bench(&["a", "b"]);
+    let w = linked();
+    boot(&mut d, &w, "deck/a");
+    boot(&mut d, &w, "deck/b");
+    d.dispatch(&to("deck/b", "revisa"), Some("deck/a"), &w)
+        .unwrap();
+    assert!(ticks(&mut d, &w, "deck/b", 5_000, 8_000).contains("revisa"));
+    turn_starts(&mut d, &w, "deck/b", 8_100);
+    hook(
+        &mut d,
+        "deck/b",
+        HookEvent::Stop,
+        None,
+        StopReport {
+            asked: true,
+            ..StopReport::default()
+        },
+        None,
+        at(8_500),
+        &w,
+    );
+    assert!(d.target("deck/b").unwrap().question_open());
+    d.dispatch(&to("deck/b", "e aí?"), Some("deck/a"), &w)
+        .unwrap();
+    assert_eq!(ticks(&mut d, &w, "deck/b", 9_000, 12_000), "");
+
+    // O agy caiu com a pergunta aberta: ela some junto com o pedido.
+    d.session_ended("deck/b");
+    assert!(!d.target("deck/b").unwrap().question_open());
+}
+
 /// O diálogo de permissão (`PermissionRequest`) prende até quem trabalha
 /// para outro agente — o que se digita cai nele —, e o item da fila de
 /// prompts espera como o de agente: foi anotado antes, não é a resposta.

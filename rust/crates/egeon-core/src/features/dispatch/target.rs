@@ -984,6 +984,8 @@ impl Target {
     pub(super) fn session_ended(&mut self) {
         self.session_up = false;
         self.turn_in_flight = false;
+        // O pedido some da bandeja com o processo: a pergunta morreu junto.
+        self.question_closed();
     }
 
     /// O agente recebeu um prompt: o turno abriu.
@@ -1143,6 +1145,9 @@ impl Target {
         let mut via: String;
         let mut kind = Question::Written;
         if report.asked {
+            // A `ask_question` do agy: botões na bandeja que só você responde,
+            // como o AskUserQuestion, mesmo quando ele trabalha para outro.
+            kind = Question::Choices;
             closing = Some(Marker::Ask);
             via = "pergunta aberta no fim do turno".to_owned();
         } else if let Some(last) = &report.last_message {
