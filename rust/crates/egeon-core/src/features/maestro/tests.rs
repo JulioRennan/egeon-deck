@@ -344,6 +344,20 @@ fn agy() -> AgentProfile {
 }
 
 fn agy_catalog() -> ModelCatalog {
+    let mut c = agy_catalog_without_modes();
+    c.modes = ["default", "accept-edits", "plan", "auto"]
+        .iter()
+        .map(|id| crate::features::agent::model_catalog::CatalogMode {
+            id: (*id).to_owned(),
+            label: (*id).to_owned(),
+            description: None,
+        })
+        .collect();
+    c
+}
+
+/// O catálogo gravado antes de o core guardar os modos.
+fn agy_catalog_without_modes() -> ModelCatalog {
     ModelCatalog::new(
         vec![
             model(
@@ -1104,6 +1118,9 @@ impl MaestroWiring for World {
     fn catalog(&self, _: &AgentProfile) -> Option<ModelCatalog> {
         None
     }
+    fn installed(&self, _: &AgentProfile) -> bool {
+        true
+    }
     fn home(&self) -> String {
         HOME.to_owned()
     }
@@ -1182,7 +1199,7 @@ fn models_list_the_clis() {
 #[test]
 fn models_of_an_acp_cli_come_from_the_saved_catalog_or_say_unknown() {
     let profiles = BTreeMap::from([("antigravity".to_owned(), agy())]);
-    let blind = super::snapshot::models(&profiles, &|_| None, HOME);
+    let blind = super::snapshot::models(&profiles, &|_| None, &|_| true, HOME, None);
     let cli = &blind["clis"][0];
     assert_eq!(cli["acceptsModel"], true);
     assert_eq!(cli["acceptsEffort"], true);
@@ -1195,7 +1212,7 @@ fn models_of_an_acp_cli_come_from_the_saved_catalog_or_say_unknown() {
         "{cli}"
     );
 
-    let known = super::snapshot::models(&profiles, &|_| Some(agy_catalog()), HOME);
+    let known = super::snapshot::models(&profiles, &|_| Some(agy_catalog()), &|_| true, HOME, None);
     let cli = &known["clis"][0];
     assert!(cli.get("catalog").is_none(), "{cli}");
     let ids: Vec<&str> = cli["models"]
@@ -1648,4 +1665,340 @@ fn without_claude_the_default_cli_is_the_first_listed() {
         find(&out, "novo").and_then(|n| n.agent.as_deref()),
         Some("antigravity")
     );
+}
+
+/// O time sai no CLI do maestro: maestro Antigravity monta nós Antigravity,
+/// no modelo e esforço padrão do próprio CLI (nada herdado do maestro); `cli`
+/// no plano ainda vence.
+#[test]
+fn new_nodes_take_the_maestro_cli_and_its_own_defaults() {
+    let c = agy_context(true);
+    let mut on_agy = bench();
+    let maestro = on_agy.nodes.iter_mut().find(|n| n.id == "maestro").unwrap();
+    maestro.agent = Some("antigravity".into());
+    maestro.model = Some("claude-opus-5-5".into());
+    maestro.effort = Some("high".into());
+
+    let out = run_on(r#"{"nodes":[{"id":"novo"}]}"#, &on_agy, &c);
+    assert_eq!(out.errors, Vec::<String>::new());
+    let novo = find(&out, "novo").unwrap();
+    assert_eq!(novo.agent.as_deref(), Some("antigravity"));
+    assert_eq!(
+        (novo.model.as_deref(), novo.effort.as_deref()),
+        (None, None)
+    );
+
+    let explicit = run_on(r#"{"nodes":[{"id":"novo","cli":"claude"}]}"#, &on_agy, &c);
+    assert_eq!(
+        find(&explicit, "novo").and_then(|n| n.agent.as_deref()),
+        Some("claude")
+    );
+
+    // Maestro Claude: o time sai Claude, como antes.
+    let out = run_on(r#"{"nodes":[{"id":"novo"}]}"#, &bench(), &c);
+    assert_eq!(
+        find(&out, "novo").and_then(|n| n.agent.as_deref()),
+        Some("claude")
+    );
+
+    // O `egeon models` marca o mesmo CLI como o padrão.
+    assert_eq!(
+        planner::default_cli(&on_agy, "maestro", &c.profiles).as_deref(),
+        Some("antigravity")
+    );
+    let listed =
+        super::snapshot::models(&c.profiles, &|_| None, &|_| true, HOME, Some("antigravity"));
+    let marked: Vec<&str> = listed["clis"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|c| c["default"] == true)
+        .filter_map(|c| c["cli"].as_str())
+        .collect();
+    assert_eq!(marked, ["antigravity"]);
+}
+
+/// CLI que não está na máquina não entra no plano; o `egeon models` diz quem
+/// está instalado.
+#[test]
+fn cli_not_installed_is_refused_and_models_says_so() {
+    let mut c = agy_context(true);
+    c.installed = Box::new(|p| p.command.first().map(String::as_str) != Some("agy"));
+    let out = run_on(
+        r#"{"nodes":[{"id":"x","cli":"antigravity","model":"gemini-4-neon","effort":"low"}]}"#,
+        &bench(),
+        &c,
+    );
+    assert!(
+        has(&out, "Antigravity CLI não está instalado"),
+        "{:?}",
+        out.errors
+    );
+    // O que já roda nele não é recusado por um campo que não mexe no CLI.
+    let kept = run_on(
+        r#"{"nodes":[{"id":"gem","role":"Outro."}]}"#,
+        &agy_bench(),
+        &c,
+    );
+    assert!(!has(&kept, "instalado"), "{:?}", kept.errors);
+
+    let listed = super::snapshot::models(
+        &c.profiles,
+        &|_| None,
+        &|p| p.command.first().map(String::as_str) != Some("agy"),
+        HOME,
+        None,
+    );
+    let installed: Vec<(&str, bool)> = listed["clis"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| (c["cli"].as_str().unwrap(), c["installed"] == true))
+        .collect();
+    assert!(installed.contains(&("antigravity", false)), "{installed:?}");
+    assert!(installed.contains(&("claude", true)), "{installed:?}");
+}
+
+/// Todo agente novo leva CLI, modelo e esforço escolhidos: o que falta vira
+/// aviso (não erro), para o maestro corrigir antes de aplicar.
+#[test]
+fn missing_cli_model_or_effort_is_a_warning() {
+    let c = agy_context(true);
+    let bare = run_on(r#"{"nodes":[{"id":"novo"}]}"#, &bench(), &c);
+    assert_eq!(bare.errors, Vec::<String>::new());
+    let joined = bare.warnings.join(" | ");
+    for missing in ["sem 'cli'", "sem 'model'", "sem 'effort'"] {
+        assert!(joined.contains(missing), "{joined}");
+    }
+
+    let full = run_on(
+        r#"{"nodes":[{"id":"novo","cli":"antigravity","model":"gemini-4-neon","effort":"low"}]}"#,
+        &bench(),
+        &c,
+    );
+    assert_eq!(full.warnings, Vec::<String>::new());
+    // Modelo sem níveis de esforço não pede esforço.
+    let flat = run_on(
+        r#"{"nodes":[{"id":"novo","cli":"antigravity","model":"gemini-pro-orchestrator"}]}"#,
+        &bench(),
+        &c,
+    );
+    assert_eq!(flat.warnings, Vec::<String>::new());
+    // Sem catálogo (agy que nunca abriu conversa), não há o que escolher.
+    let blind = run_on(
+        r#"{"nodes":[{"id":"novo","cli":"antigravity"}]}"#,
+        &bench(),
+        &agy_context(false),
+    );
+    assert_eq!(blind.warnings, Vec::<String>::new());
+}
+
+/// O modo é de CLI ACP: entra no plano entre os que o catálogo guardado traz,
+/// e trocar o de um nó no ar vale na mesma conversa.
+#[test]
+fn mode_comes_from_the_acp_catalog_and_switches_without_restart() {
+    let c = agy_context(true);
+    let new = run_on(
+        r#"{"nodes":[{"id":"x","cli":"antigravity","model":"gemini-4-neon","effort":"low","mode":"accept-edits"}]}"#,
+        &bench(),
+        &c,
+    );
+    assert_eq!(new.errors, Vec::<String>::new());
+    assert_eq!(
+        find(&new, "x").and_then(|n| n.mode.as_deref()),
+        Some("accept-edits")
+    );
+
+    // Pergunta 90: o modo que o agente anuncia e aprova comandos sozinho fica
+    // com o usuário, mesmo listado pelo agente.
+    let auto = run_on(
+        r#"{"nodes":[{"id":"x","cli":"antigravity","mode":"auto"}]}"#,
+        &bench(),
+        &c,
+    );
+    assert!(
+        has(
+            &auto,
+            "o modo 'auto' é o usuário quem liga, no seletor do nó — o maestro escolhe entre \
+             default, accept-edits, plan"
+        ),
+        "{:?}",
+        auto.errors
+    );
+    let mut without_plan = agy_context(true);
+    without_plan.catalog = Box::new(|p| {
+        p.speaks_acp().then(|| {
+            let mut c = agy_catalog();
+            c.modes.retain(|m| m.id != "plan");
+            c
+        })
+    });
+    let missing = run_on(
+        r#"{"nodes":[{"id":"x","cli":"antigravity","mode":"plan"}]}"#,
+        &bench(),
+        &without_plan,
+    );
+    assert!(
+        has(
+            &missing,
+            "modo 'plan' não existe no Antigravity CLI — aceitos: default, accept-edits"
+        ),
+        "{:?}",
+        missing.errors
+    );
+    let claude = run_on(
+        r#"{"nodes":[{"id":"x","cli":"claude","mode":"plan"}]}"#,
+        &bench(),
+        &c,
+    );
+    assert!(has(&claude, "não tem modo"), "{:?}", claude.errors);
+
+    let mut old = agy_context(true);
+    old.catalog = Box::new(|p| p.speaks_acp().then(agy_catalog_without_modes));
+    let blind = run_on(
+        r#"{"nodes":[{"id":"x","cli":"antigravity","mode":"plan"}]}"#,
+        &bench(),
+        &old,
+    );
+    assert!(has(&blind, "os modos vêm junto"), "{:?}", blind.errors);
+
+    let live = run_on(
+        r#"{"nodes":[{"id":"gem","mode":"plan"}]}"#,
+        &agy_bench(),
+        &c,
+    );
+    assert_eq!(live.errors, Vec::<String>::new());
+    assert!(live.restarted.is_empty(), "{:?}", live.restarted);
+    assert_eq!(live.reconfigured, ["gem"]);
+
+    let listed = super::snapshot::models(&c.profiles, &|p| (c.catalog)(p), &|_| true, HOME, None);
+    let agy = listed["clis"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["cli"] == "antigravity")
+        .unwrap();
+    assert_eq!(agy["acceptsMode"], true, "{agy}");
+    assert_eq!(agy["modes"][2]["id"], "plan", "{agy}");
+    // O `auto` do agente não aparece ao maestro.
+    assert_eq!(agy["modes"].as_array().map(Vec::len), Some(3), "{agy}");
+    let claude = listed["clis"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["cli"] == "claude")
+        .unwrap();
+    assert_eq!(claude["acceptsMode"], false, "{claude}");
+}
+
+/// Pergunta 89: cada CLI com os modelos do próprio fornecedor. O `agy` também
+/// roda Claude, mas o maestro não o escolhe lá: o erro aponta o CLI dono do
+/// modelo, e o `egeon models` só lista os nativos. Perfil sem `nativeModels`
+/// não filtra.
+#[test]
+fn each_cli_takes_only_its_own_vendor_models() {
+    let vendor = || {
+        let mut p = agy();
+        p.native_models = Some(vec!["gemini-".to_owned()]);
+        p
+    };
+    let with_claude = || {
+        let mut c = agy_catalog();
+        c.models.push(model(
+            "claude-opus-5-5",
+            "claude-opus-5-5",
+            "Claude Opus 5.5",
+            &["low", "high"],
+            None,
+        ));
+        c
+    };
+    let mut c = agy_context(true);
+    c.profiles.insert("antigravity".into(), vendor());
+    c.catalog = Box::new(move |p| {
+        if p.speaks_acp() {
+            Some(with_claude())
+        } else {
+            (p.command.first().map(String::as_str) == Some("claude")).then(catalog)
+        }
+    });
+    let foreign = run_on(
+        r#"{"nodes":[{"id":"x","cli":"antigravity","model":"claude-opus-5-5","effort":"high"}]}"#,
+        &bench(),
+        &c,
+    );
+    assert!(
+        has(
+            &foreign,
+            "modelo 'claude-opus-5-5' não é do Antigravity CLI (o maestro escolhe só os dele: \
+             gemini-*) — é do Claude Code: use cli claude"
+        ),
+        "{:?}",
+        foreign.errors
+    );
+    let native = run_on(
+        r#"{"nodes":[{"id":"x","cli":"antigravity","model":"gemini-4-neon","effort":"high"}]}"#,
+        &bench(),
+        &c,
+    );
+    assert_eq!(native.errors, Vec::<String>::new());
+    let claude = run_on(
+        r#"{"nodes":[{"id":"x","cli":"claude","model":"opus","effort":"high"}]}"#,
+        &bench(),
+        &c,
+    );
+    assert_eq!(claude.errors, Vec::<String>::new());
+
+    let listed = super::snapshot::models(&c.profiles, &|p| (c.catalog)(p), &|_| true, HOME, None);
+    let agy_models: Vec<&str> = listed["clis"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["cli"] == "antigravity")
+        .unwrap()["models"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|m| m["id"].as_str())
+        .collect();
+    assert!(!agy_models.contains(&"claude-opus-5-5"), "{agy_models:?}");
+    assert!(agy_models.contains(&"gemini-4-neon"), "{agy_models:?}");
+
+    // Perfil do usuário, sem o campo: nada filtrado.
+    let mut free = agy_context(true);
+    free.catalog = Box::new(move |p| p.speaks_acp().then(with_claude));
+    let open = run_on(
+        r#"{"nodes":[{"id":"x","cli":"antigravity","model":"claude-opus-5-5","effort":"high"}]}"#,
+        &bench(),
+        &free,
+    );
+    assert_eq!(open.errors, Vec::<String>::new());
+}
+
+/// O OpenCode roda modelo de qualquer fornecedor: o perfil de fábrica não
+/// declara `nativeModels`, e nenhum modelo dele é recusado por fornecedor.
+#[test]
+fn opencode_takes_any_vendor_model() {
+    let factory = crate::features::agent::store::default_profiles();
+    assert_eq!(factory["opencode"].native_models, None);
+    assert!(factory["antigravity"].native_models.is_some());
+
+    // A flag de fábrica aceita `provider/model`, de qualquer fornecedor.
+    assert!(factory["opencode"].chooses_model());
+    let mut c = agy_context(true);
+    c.profiles
+        .insert("opencode".into(), factory["opencode"].clone());
+    let mut vendor = agy();
+    vendor.native_models = Some(vec!["gemini-".to_owned()]);
+    c.profiles.insert("antigravity".into(), vendor);
+    for model in [
+        "anthropic/claude-opus-5-5",
+        "google/gemini-4-neon",
+        "openai/gpt-5",
+        "ollama/qwen3",
+    ] {
+        let plan = format!(r#"{{"nodes":[{{"id":"x","cli":"opencode","model":"{model}"}}]}}"#);
+        let out = run_on(&plan, &bench(), &c);
+        assert_eq!(out.errors, Vec::<String>::new(), "{model}");
+    }
 }

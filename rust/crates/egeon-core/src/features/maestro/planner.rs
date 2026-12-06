@@ -43,6 +43,8 @@ pub struct MaestroContext<'a> {
     pub directory_exists: Box<dyn Fn(&str) -> bool + 'a>,
     /// A configuração do CLI que o workspace usa por último.
     pub suggested_config: Suggest<'a>,
+    /// O binário do CLI está na máquina (no `PATH` dos terminais).
+    pub installed: Box<dyn Fn(&AgentProfile) -> bool + 'a>,
     /// As configurações que o maestro pode escolher: as que existem no padrão
     /// do CLI. Pasta arbitrária não — seria um settings com permissões abertas.
     pub known_configs: Configs<'a>,
@@ -65,6 +67,7 @@ impl<'a> MaestroContext<'a> {
             background: HashSet::new(),
             directory_exists: Box::new(|path| Path::new(path).is_dir()),
             suggested_config: Box::new(|_| None),
+            installed: Box::new(|_| true),
             known_configs: Box::new(move |profile| {
                 profile
                     .discovered_configs(Path::new(&configs_home))
@@ -80,6 +83,9 @@ impl<'a> MaestroContext<'a> {
 #[derive(Debug, Clone)]
 pub struct MaestroOutcome {
     pub errors: Vec<String>,
+    /// O que vale corrigir antes de aplicar, sem impedir: agente sem CLI,
+    /// modelo ou esforço escolhido quando o CLI aceita.
+    pub warnings: Vec<String>,
     pub next: WorkbenchConfig,
     pub created: Vec<String>,
     /// Mudam e precisam de processo novo.
@@ -100,6 +106,7 @@ impl MaestroOutcome {
     pub fn new(next: WorkbenchConfig) -> Self {
         Self {
             errors: Vec::new(),
+            warnings: Vec::new(),
             next,
             created: Vec::new(),
             restarted: Vec::new(),
@@ -169,6 +176,7 @@ pub fn plan(
 ) -> MaestroOutcome {
     let mut out = MaestroOutcome::new(bench.clone());
     let mut errors: Vec<String> = Vec::new();
+    let caller_cli = default_cli(bench, &context.caller, &context.profiles);
 
     let mut seen: HashSet<&str> = HashSet::new();
     for node in &plan.nodes {
@@ -240,6 +248,7 @@ pub fn plan(
             if acp {
                 rest.model.clone_from(&current.model);
                 rest.effort.clone_from(&current.effort);
+                rest.mode.clone_from(&current.mode);
             }
             if needs_restart(&current, &rest) {
                 out.restarted.push(patch.id.clone());
@@ -251,9 +260,10 @@ pub fn plan(
             }
             next.nodes[position] = updated;
         } else {
-            let (created, problems) = create(patch, context);
+            let (created, problems) = create(patch, context, caller_cli.as_deref());
             errors.extend(problems);
             if let Some(created) = created {
+                out.warnings.extend(unchosen(patch, &created, context));
                 errors.extend(validate(&created, None, bench, context));
                 next.nodes.push(created);
                 out.created.push(patch.id.clone());
@@ -501,7 +511,109 @@ fn standardized(mut f: Frame) -> Frame {
     f
 }
 
-fn create(patch: &PlanNode, context: &MaestroContext) -> (Option<NodeConfig>, Vec<String>) {
+/// O modelo de outro fornecedor no CLI escolhido: o maestro usa cada CLI com
+/// os modelos dele (pergunta 89), e a dica aponta o CLI dono do modelo.
+fn foreign_model(
+    label: &str,
+    model: &str,
+    id: &str,
+    family: &str,
+    profile: &AgentProfile,
+    context: &MaestroContext,
+) -> String {
+    let prefixes = profile.native_models.clone().unwrap_or_default();
+    let own = prefixes
+        .iter()
+        .map(|p| format!("{p}*"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let owner = crate::features::agent::store::ordered(&context.profiles)
+        .into_iter()
+        .find(|(_, p)| p.claims_model(id, family));
+    let hint = owner.map_or_else(
+        || "escolha um CLI do fornecedor dele em `egeon models`".to_owned(),
+        |(key, p)| format!("é do {}: use cli {key}", p.display_name),
+    );
+    format!(
+        "{label}: modelo '{model}' não é do {} (o maestro escolhe só os dele: {own}) — {hint}",
+        profile.display_name
+    )
+}
+
+/// Os modos que o maestro pode pedir (pergunta 90). A lista do seletor vem do
+/// agente: um modo novo que aprove comandos sozinho (o `auto` do `agy`)
+/// apareceria nela sem mudança no Egeon, e ligá-lo é do usuário.
+pub const MAESTRO_MODES: [&str; 3] = ["default", "accept-edits", "plan"];
+
+/// Os avisos de um agente novo que deixou de escolher o que o CLI dele aceita:
+/// CLI, modelo e esforço vão explícitos, pelo papel. Sem catálogo (um CLI ACP
+/// que nunca abriu conversa, um CLI sem lista) não há o que escolher.
+fn unchosen(patch: &PlanNode, node: &NodeConfig, context: &MaestroContext) -> Vec<String> {
+    let mut out = Vec::new();
+    if node.kind != NodeKind::Agent {
+        return out;
+    }
+    let label = format!("nó '{}'", node.id);
+    let Some(profile) = node.agent.as_ref().and_then(|k| context.profiles.get(k)) else {
+        return out;
+    };
+    if matches!(patch.cli, PlanField::Keep | PlanField::Clear) {
+        out.push(format!(
+            "{label}: sem 'cli' — ficou no {}; escolha o CLI pelo papel entre os instalados em \
+             `egeon models`",
+            profile.display_name
+        ));
+    }
+    let catalog = (context.catalog)(profile).filter(|c| !c.models.is_empty());
+    let listed = profile.models.as_ref().is_some_and(|m| !m.is_empty());
+    if node.model.is_none() && profile.chooses_model() && (catalog.is_some() || listed) {
+        out.push(format!(
+            "{label}: sem 'model' — escolha pelo papel entre os modelos do {} em `egeon models`",
+            profile.display_name
+        ));
+    }
+    let levels = match (&catalog, &node.model) {
+        (Some(c), Some(model)) => c
+            .model_for(Some(model))
+            .is_some_and(|m| !m.efforts.is_empty()),
+        (Some(c), None) => c.models.iter().any(|m| !m.efforts.is_empty()),
+        (None, _) => profile.efforts.as_ref().is_some_and(|e| !e.is_empty()),
+    };
+    if node.effort.is_none() && profile.chooses_effort() && levels {
+        out.push(format!(
+            "{label}: sem 'effort' — escolha pelo risco do papel entre os `efforts` do modelo em \
+             `egeon models`"
+        ));
+    }
+    out
+}
+
+/// O CLI de um nó novo sem `cli` no plano: o do maestro que aplica, para o
+/// time sair no mesmo CLI dele (maestro Antigravity monta time Antigravity).
+/// Sem maestro identificável, o primeiro da lista do `egeon models`.
+pub fn default_cli(
+    bench: &WorkbenchConfig,
+    caller: &str,
+    profiles: &BTreeMap<String, AgentProfile>,
+) -> Option<String> {
+    bench
+        .nodes
+        .iter()
+        .find(|n| n.id == caller)
+        .and_then(|n| n.agent.clone())
+        .filter(|cli| profiles.contains_key(cli))
+        .or_else(|| {
+            crate::features::agent::store::ordered(profiles)
+                .first()
+                .map(|(key, _)| (*key).clone())
+        })
+}
+
+fn create(
+    patch: &PlanNode,
+    context: &MaestroContext,
+    default_cli: Option<&str>,
+) -> (Option<NodeConfig>, Vec<String>) {
     let kind = patch.kind.unwrap_or(NodeKind::Agent);
     if !matches!(kind, NodeKind::Agent | NodeKind::Shell) {
         return (
@@ -517,13 +629,7 @@ fn create(patch: &PlanNode, context: &MaestroContext) -> (Option<NodeConfig>, Ve
     if kind == NodeKind::Agent {
         let cli = match &patch.cli {
             PlanField::Set(value) => Some(value.clone()),
-            // O primeiro da lista que o maestro vê no `egeon models`: o Claude
-            // Code quando existe.
-            PlanField::Keep | PlanField::Clear => {
-                crate::features::agent::store::ordered(&context.profiles)
-                    .first()
-                    .map(|(key, _)| (*key).clone())
-            }
+            PlanField::Keep | PlanField::Clear => default_cli.map(str::to_owned),
         };
         node.config = cli.as_deref().and_then(|c| (context.suggested_config)(c));
         node.agent = cli;
@@ -570,6 +676,7 @@ fn apply(
                 node.cmd = None;
                 node.model = None;
                 node.effort = None;
+                node.mode = None;
                 node.ultracode = None;
                 node.config = (context.suggested_config)(cli);
             }
@@ -581,6 +688,7 @@ fn apply(
             ("cli", patch.cli.is_keep()),
             ("model", patch.model.is_keep()),
             ("effort", patch.effort.is_keep()),
+            ("mode", patch.mode.is_keep()),
             ("role", patch.role.is_keep()),
             ("rules", patch.rules.is_keep()),
             ("config", patch.config.is_keep()),
@@ -596,6 +704,7 @@ fn apply(
 
     node.model = clean(patch.model.applied(node.model.clone()));
     node.effort = clean(patch.effort.applied(node.effort.clone()));
+    node.mode = clean(patch.mode.applied(node.mode.clone()));
     node.ultracode = (patch.ultracode.applied(node.ultracode) == Some(true)).then_some(true);
     node.cwd = clean(patch.cwd.applied(node.cwd.clone()));
     node.config = clean(patch.config.applied(node.config.clone()));
@@ -652,6 +761,7 @@ fn validate(
     let config_changed = changed(|n| n.config.as_ref());
     let model_changed = changed(|n| n.model.as_ref());
     let effort_changed = changed(|n| n.effort.as_ref());
+    let mode_changed = changed(|n| n.mode.as_ref());
 
     if let Some(cwd) = &node.cwd
         && cwd_changed
@@ -680,6 +790,15 @@ fn validate(
         ));
         return problems;
     };
+    if !same_cli && !(context.installed)(profile) {
+        problems.push(format!(
+            "{label}: {} não está instalado nesta máquina (`{}` fora do PATH) — use um CLI \
+             com installed true em `egeon models`",
+            profile.display_name,
+            profile.command.first().map_or("", String::as_str)
+        ));
+        return problems;
+    }
     if let Some(config) = &node.config
         && (config_changed || !same_cli)
     {
@@ -705,6 +824,43 @@ fn validate(
     let catalog = (context.catalog)(profile);
     let blind = profile.speaks_acp() && catalog.as_ref().is_none_or(|c| c.models.is_empty());
     let mut chosen: Option<CatalogModel> = None;
+    if let Some(mode) = &node.mode
+        && (mode_changed || !same_cli)
+    {
+        let modes = catalog
+            .as_ref()
+            .map(|c| c.modes.as_slice())
+            .unwrap_or_default();
+        if !profile.speaks_acp() {
+            problems.push(format!(
+                "{label}: {} não tem modo — 'mode' é de CLI que conversa por ACP",
+                profile.display_name
+            ));
+        } else if blind || modes.is_empty() {
+            problems.push(format!(
+                "{label}: {} — os modos vêm junto",
+                snapshot::unknown_catalog(profile)
+            ));
+            return problems;
+        } else if !MAESTRO_MODES.contains(&mode.as_str()) {
+            problems.push(format!(
+                "{label}: o modo '{mode}' é o usuário quem liga, no seletor do nó — o maestro \
+                 escolhe entre {}",
+                MAESTRO_MODES.join(", ")
+            ));
+        } else if !modes.iter().any(|m| &m.id == mode) {
+            let ids: Vec<&str> = modes
+                .iter()
+                .map(|m| m.id.as_str())
+                .filter(|id| MAESTRO_MODES.contains(id))
+                .collect();
+            problems.push(format!(
+                "{label}: modo '{mode}' não existe no {} — aceitos: {}",
+                profile.display_name,
+                ids.join(", ")
+            ));
+        }
+    }
     if blind
         && ((node.model.is_some() && (model_changed || !same_cli))
             || (node.effort.is_some() && (effort_changed || model_changed || !same_cli)))
@@ -722,12 +878,20 @@ fn validate(
             ));
         } else if let Some(catalog) = catalog.as_ref().filter(|c| !c.models.is_empty()) {
             chosen = catalog.model_for(Some(model)).cloned();
-            if chosen.is_none() {
-                problems.push(format!(
+            match &chosen {
+                None => problems.push(format!(
                     "{label}: modelo '{model}' não existe no {} — veja `egeon models`",
                     profile.display_name
-                ));
+                )),
+                Some(c) if !profile.is_native_model(&c.id, &c.family) => {
+                    problems.push(foreign_model(
+                        &label, model, &c.id, &c.family, profile, context,
+                    ));
+                }
+                Some(_) => {}
             }
+        } else if !profile.is_native_model(model, model) {
+            problems.push(foreign_model(&label, model, model, model, profile, context));
         } else if let Some(listed) = profile.models.as_ref().filter(|l| !l.is_empty())
             && !listed.contains(model)
         {

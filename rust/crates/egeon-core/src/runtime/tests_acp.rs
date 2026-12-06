@@ -648,6 +648,116 @@ async fn a_escolha_gravada_vale_ao_retomar() {
     h.stop().await.unwrap();
 }
 
+/// Os seletores com o de modo, como o `agy` 1.5.24 o manda.
+fn with_mode(mode: &str) -> Value {
+    let mut all = selectors("gemini-4-neon", "high");
+    if let Some(list) = all.as_array_mut() {
+        list.push(
+            json!({"id": "mode", "name": "Mode", "category": "mode", "type": "select",
+            "currentValue": mode, "options": [
+                {"value": "default", "name": "Default",
+                 "description": "Ask before edits and commands, per your permission settings."},
+                {"value": "accept-edits", "name": "Accept edits",
+                 "description": "Approve file edits in the workspace without asking."},
+                {"value": "plan", "name": "Plan",
+                 "description": "Plan carefully before executing a task."}]}),
+        );
+    }
+    all
+}
+
+/// O modo do nó ACP: o gravado vale ao abrir, o seletor do cabeçalho lista os
+/// modos do agente com a descrição de cada um, e trocar vira
+/// `set_config_option` na mesma conversa. O modo que o agente troca sozinho
+/// aparece no seletor.
+#[tokio::test]
+async fn o_modo_vale_ao_abrir_e_troca_na_mesma_conversa() {
+    let project = TempHome::new();
+    let benches = json!([{
+        "id": BENCH, "name": "deck", "path": project.0.to_string_lossy(),
+        "nodes": [{"type": "agent", "id": "agy", "agent": "antigravity",
+                   "mode": "accept-edits"}],
+        "tabOrder": 0, "tabActive": true
+    }]);
+    let h = Harness::start_with_files(&[("workbenches.json", benches.to_string())]).await;
+    let mut ui = h.ui().await;
+    let topic = format!("node/{BENCH}/agy");
+    ui.send(json!({"id": 1, "cmd": "subscribe", "topic": topic}))
+        .await;
+    let mut setup = session_setup();
+    setup["configOptions"] = with_mode("default");
+    opened_with(&h, setup).await;
+    let lines = written(&h, 3).await;
+    assert_eq!(
+        lines[2]["method"], "session/set_config_option",
+        "{}",
+        lines[2]
+    );
+    assert_eq!(lines[2]["params"]["configId"], "mode");
+    assert_eq!(lines[2]["params"]["value"], "accept-edits");
+    agent_says(
+        &h,
+        json!({"jsonrpc": "2.0", "id": lines[2]["id"],
+               "result": {"configOptions": with_mode("accept-edits")}}),
+    )
+    .await;
+    let state = ui
+        .until(|v| v["topic"] == topic && v["agent"]["modes"][1]["selected"] == true)
+        .await;
+    let agent = &state["agent"];
+    let modes: Vec<&str> = agent["modes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|m| m["value"].as_str())
+        .collect();
+    assert_eq!(modes, ["default", "accept-edits", "plan"], "{agent}");
+    assert_eq!(agent["modes"][1]["label"], "Accept edits");
+    assert!(
+        agent["modes"][0]["description"]
+            .as_str()
+            .is_some_and(|d| d.contains("Ask before")),
+        "{agent}"
+    );
+    assert!(
+        agent["mode_hint"]
+            .as_str()
+            .is_some_and(|h| h.contains("Accept edits") && h.contains("mesma conversa")),
+        "{agent}"
+    );
+
+    ui.send(
+        json!({"id": 2, "cmd": "set_node", "workbench": BENCH, "node": "agy",
+                   "mode": "plan"}),
+    )
+    .await;
+    assert_eq!(ui.reply(2).await["ok"], true);
+    let lines = written(&h, 4).await;
+    assert_eq!(lines[3]["params"]["configId"], "mode", "{}", lines[3]);
+    assert_eq!(lines[3]["params"]["value"], "plan");
+    agent_says(
+        &h,
+        json!({"jsonrpc": "2.0", "id": lines[3]["id"],
+               "result": {"configOptions": with_mode("plan")}}),
+    )
+    .await;
+    saved_eventually(&h, |v| v[0]["nodes"][0]["mode"] == "plan").await;
+
+    // O agente sai do plano sozinho: o seletor acompanha.
+    agent_says(
+        &h,
+        update(json!({"sessionUpdate": "current_mode_update", "currentModeId": "default"})),
+    )
+    .await;
+    ui.until(|v| v["topic"] == topic && v["agent"]["modes"][0]["selected"] == true)
+        .await;
+
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_eq!(h.pipes.count(), 1, "trocar o modo não reinicia");
+    assert_eq!(h.pipes.lines(0).len(), 4, "{:?}", h.pipes.lines(0));
+    h.stop().await.unwrap();
+}
+
 /// Proposta 75: a conversa aberta deixa o catálogo do binário guardado no
 /// flavor, para o maestro escolher modelo e esforço de um nó que ainda vai subir.
 #[tokio::test]

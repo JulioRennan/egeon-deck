@@ -127,6 +127,28 @@ struct View<'a> {
     home: &'a str,
     data: &'a Path,
     activities: HashMap<String, Activity>,
+    /// O `PATH` dos terminais, para dizer se um CLI está na máquina. Montado
+    /// só quando o maestro pergunta: a vista nasce a cada tique.
+    path: std::cell::OnceCell<String>,
+    pty: &'a dyn crate::ports::pty::PtyDriver,
+    cli_dir: std::path::PathBuf,
+    is_executable: crate::features::agent::claude::catalog::Executable,
+}
+
+impl View<'_> {
+    fn path(&self) -> &str {
+        self.path.get_or_init(|| {
+            crate::features::terminal::environment::for_child(
+                self.pty,
+                &self.cli_dir,
+                &crate::features::processes::mark::inherited(),
+            )
+            .into_iter()
+            .find(|(k, _)| k == "PATH")
+            .map(|(_, v)| v)
+            .unwrap_or_default()
+        })
+    }
 }
 
 impl Surface for View<'_> {
@@ -184,6 +206,8 @@ impl MaestroWiring for View<'_> {
         let mut context = MaestroContext::new(caller, self.profiles.clone(), self.home);
         let data = self.data.to_path_buf();
         context.catalog = Box::new(move |profile| catalog(&data, profile));
+        context.installed =
+            Box::new(|profile| profile.is_installed(self.path(), self.home, self.is_executable));
         let state = |id: &str| self.activities.get(&format!("{}/{id}", bench.name));
         let shells: HashSet<&str> = bench
             .nodes
@@ -230,6 +254,10 @@ impl MaestroWiring for View<'_> {
 
     fn catalog(&self, profile: &AgentProfile) -> Option<ModelCatalog> {
         catalog(self.data, profile)
+    }
+
+    fn installed(&self, profile: &AgentProfile) -> bool {
+        profile.is_installed(self.path(), self.home, self.is_executable)
     }
 
     fn home(&self) -> String {
@@ -407,6 +435,10 @@ impl Actor {
             home: &self.org.home,
             data: self.config.paths.home(),
             activities,
+            path: std::cell::OnceCell::new(),
+            pty: &*self.drivers.pty,
+            cli_dir: self.config.paths.cli_dir(),
+            is_executable: self.drivers.is_executable,
         };
         let result = run(&mut coordination, &view);
         self.dispatch.coordination = coordination;

@@ -313,6 +313,7 @@ impl Actor {
         let patch = NodePatch {
             model: s.model,
             effort: s.effort,
+            mode: s.mode,
             ultracode: s.ultracode,
             role: s.role,
             rules: s.rules,
@@ -323,7 +324,13 @@ impl Actor {
         let current = self.org.state.workbenches[index].nodes[position].clone();
         let (mut updated, restart) = edit::apply_patch(&current, &patch);
         let bench_id = self.org.state.workbenches[index].id.clone();
-        let restart = restart && !self.acp_reconfigure(&bench_id, &current, &mut updated);
+        // O modo não reinicia ninguém: só vale para o agente ACP, que o troca na
+        // conversa aberta.
+        let restart = if restart || updated.mode != current.mode {
+            !self.acp_reconfigure(&bench_id, &current, &mut updated) && restart
+        } else {
+            false
+        };
         self.org.state.workbenches[index].nodes[position] = updated.clone();
 
         if restart {

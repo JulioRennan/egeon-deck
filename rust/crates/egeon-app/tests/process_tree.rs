@@ -91,6 +91,9 @@ impl Drop for Reaper {
 fn launch(home: &TempHome) -> Child {
     Command::new(env!("CARGO_BIN_EXE_egeon-app"))
         .env("EGEON_HOME", &home.0)
+        // A pasta pessoal também é a do teste: o app grava nela a config dos
+        // CLIs (o plugin do `agy` em `~/.gemini`) e lê o histórico do Claude.
+        .env("HOME", &home.0)
         // Sem herdar a config do Claude do shell que roda o teste: o app
         // isolado não tem por que escrever nela.
         .env_remove("CLAUDE_CONFIG_DIR")

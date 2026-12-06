@@ -53,6 +53,23 @@ pub struct AgentDetail {
     pub clear_hint: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub conversation: Option<Conversation>,
+    /// O seletor de modo de um agente ACP (no `agy`: `default`,
+    /// `accept-edits`, `plan`), ao lado do esforço. Vazio: sem seletor. A
+    /// escolha volta por `set_node {mode}` e vale na mesma conversa.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub modes: Vec<ModeChoice>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub mode_hint: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ModeChoice {
+    pub value: String,
+    pub label: String,
+    /// O que o modo faz, nas palavras do agente: o tooltip da opção.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    pub selected: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

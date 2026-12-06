@@ -52,6 +52,8 @@ pub struct PlanNode {
     pub cli: PlanField<String>,
     pub model: PlanField<String>,
     pub effort: PlanField<String>,
+    /// O modo da conversa de um CLI ACP (`default`, `accept-edits`, `plan`).
+    pub mode: PlanField<String>,
     pub ultracode: PlanField<bool>,
     pub role: PlanField<String>,
     pub rules: PlanField<String>,
@@ -307,12 +309,13 @@ fn list<T>(
 const PLAN_KEYS: [&str; 7] = [
     "rules", "nodes", "remove", "edges", "unlink", "force", "layout",
 ];
-const NODE_KEYS: [&str; 12] = [
+const NODE_KEYS: [&str; 13] = [
     "id",
     "kind",
     "cli",
     "model",
     "effort",
+    "mode",
     "ultracode",
     "role",
     "rules",
@@ -391,6 +394,7 @@ fn node(value: &Value, path: &[Step]) -> Result<PlanNode, Failure> {
     let cli = field(map, "cli", path)?;
     let model = field(map, "model", path)?;
     let effort = field(map, "effort", path)?;
+    let mode = field(map, "mode", path)?;
     let ultracode = field(map, "ultracode", path)?;
     let role = field(map, "role", path)?;
     let rules = field(map, "rules", path)?;
@@ -417,6 +421,7 @@ fn node(value: &Value, path: &[Step]) -> Result<PlanNode, Failure> {
         cli,
         model,
         effort,
+        mode,
         ultracode,
         role,
         rules,

@@ -665,6 +665,7 @@ pub fn commands() -> Vec<(&'static str, Command)> {
                     node: node("claude"),
                     model: Some(Some("sonnet".into())),
                     effort: Some(None),
+                    mode: None,
                     ultracode: None,
                     role: Some(Some("revisor do lado Rust".into())),
                     rules: None,

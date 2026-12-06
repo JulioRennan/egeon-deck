@@ -214,6 +214,7 @@ impl Actor {
                 previous: node.conversation_id.clone(),
                 model: node.model.clone(),
                 effort: node.effort.clone(),
+                mode: node.mode.clone(),
             };
             self.launch_acp(launch);
             return;

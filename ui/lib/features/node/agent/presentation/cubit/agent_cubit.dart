@@ -44,6 +44,8 @@ class AgentCubit extends Cubit<AgentState> {
 
   void chooseModel(String? model) => _fire(_choose(nodeId, ModelPick(model)));
 
+  void chooseMode(String? mode) => _fire(_choose(nodeId, ModePick(mode)));
+
   void moveEffort(int index) => _fire(_choose(nodeId, EffortMove(index)));
 
   void toggleEffortAuto() => _fire(_choose(nodeId, const EffortToggleAuto()));

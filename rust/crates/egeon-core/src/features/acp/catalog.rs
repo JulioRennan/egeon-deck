@@ -17,12 +17,14 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use super::model::{ConfigOption, SessionModels};
-use crate::features::agent::model_catalog::{CatalogModel, ModelCatalog};
+use crate::features::agent::model_catalog::{CatalogMode, CatalogModel, ModelCatalog};
 
 /// A categoria do seletor de modelo (a família).
 pub const MODEL: &str = "model";
 /// A categoria do seletor de esforço.
 pub const THOUGHT_LEVEL: &str = "thought_level";
+/// A categoria do seletor de modo (quanto o agente pergunta antes de agir).
+pub const MODE: &str = "mode";
 
 /// Uma família que o seletor oferece e os níveis de esforço dela, do menor para
 /// o maior. Vazio: a família não tem esforço.
@@ -42,6 +44,10 @@ pub struct AcpCatalog {
     pub effort: Option<String>,
     pub model_config: Option<String>,
     pub effort_config: Option<String>,
+    /// Os modos que o seletor oferece, o em uso e o id do seletor.
+    pub modes: Vec<CatalogMode>,
+    pub mode: Option<String>,
+    pub mode_config: Option<String>,
 }
 
 impl AcpCatalog {
@@ -73,7 +79,16 @@ impl AcpCatalog {
                 model
             })
             .collect();
-        ModelCatalog::new(models, None)
+        let mut catalog = ModelCatalog::new(models, None);
+        catalog.modes.clone_from(&self.modes);
+        catalog
+    }
+
+    pub fn mode_label(&self, value: &str) -> String {
+        self.modes
+            .iter()
+            .find(|m| m.id == value)
+            .map_or_else(|| value.to_owned(), |m| m.label.clone())
     }
 }
 
@@ -151,6 +166,7 @@ pub fn catalog(
 ) -> AcpCatalog {
     let model = selector(config, MODEL);
     let effort = selector(config, THOUGHT_LEVEL);
+    let mode = selector(config, MODE);
     let current = model.and_then(|o| o.current_value.clone());
     let selector_levels: Vec<String> = effort
         .map(|o| o.options.iter().map(|c| c.value.clone()).collect())
@@ -180,6 +196,24 @@ pub fn catalog(
         effort: effort.and_then(|o| o.current_value.clone()),
         model_config: model.map(|o| o.id.clone()),
         effort_config: effort.map(|o| o.id.clone()),
+        modes: mode
+            .map(|o| {
+                o.options
+                    .iter()
+                    .map(|c| CatalogMode {
+                        id: c.value.clone(),
+                        label: if c.name.is_empty() {
+                            c.value.clone()
+                        } else {
+                            c.name.clone()
+                        },
+                        description: c.description.clone().filter(|d| !d.is_empty()),
+                    })
+                    .collect()
+            })
+            .unwrap_or_default(),
+        mode: mode.and_then(|o| o.current_value.clone()),
+        mode_config: mode.map(|o| o.id.clone()),
     }
 }
 
@@ -242,7 +276,10 @@ mod tests {
                 ]},
                 {"id": "thought_level", "category": "thought_level", "currentValue": "high",
                  "options": [{"value": "low"}, {"value": "medium"}, {"value": "high"}, {"value": "xhigh"}]},
-                {"id": "mode", "category": "mode", "currentValue": "default", "options": []}
+                {"id": "mode", "category": "mode", "currentValue": "default", "options": [
+                    {"value": "default", "name": "Default", "description": "Ask before edits."},
+                    {"value": "plan", "name": "Plan"}
+                ]}
             ]
         }))
         .expect("sessão")
@@ -276,6 +313,14 @@ mod tests {
             ]
         );
         assert_eq!(catalog.efforts_of(None), ["low", "high", "xhigh"]);
+        assert_eq!(catalog.mode.as_deref(), Some("default"));
+        assert_eq!(catalog.mode_config.as_deref(), Some("mode"));
+        assert_eq!(catalog.mode_label("plan"), "Plan");
+        assert_eq!(
+            catalog.modes[0].description.as_deref(),
+            Some("Ask before edits.")
+        );
+        assert_eq!(catalog.models().modes, catalog.modes);
         assert!(
             catalog
                 .efforts_of(Some("gemini-pro-orchestrator"))

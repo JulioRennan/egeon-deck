@@ -55,12 +55,14 @@ E os de sempre: `egeon peers`, `egeon send`, `egeon peek`,
 2. **Leia o terreno.** `egeon bench` (o que já existe — não recrie o que
    está lá) e `egeon models` (o que se pode pedir HOJE: os modelos e os
    níveis vêm do binário instalado, não da sua memória).
-3. **Desenhe** — seções abaixo: quantos, quais papéis, que modelo e
-   esforço, que regras, que arestas.
+3. **Desenhe** — seções abaixo: quantos, quais papéis, que CLI, modelo
+   e esforço, que regras, que arestas.
 4. **Prévia.** `egeon plan` com o plano. Corrija até voltar `ok: true`.
 5. **Mostre ao usuário** o desenho numa tabela curta (id · CLI ·
-   modelo/esforço · papel em uma linha) e as arestas, e pare para ele
-   confirmar — a menos que ele já tenha dito para aplicar direto.
+   modelo · esforço · motivo da escolha, em uma linha cada) e as
+   arestas, e pare para ele confirmar — a menos que ele já tenha dito
+   para aplicar direto. A coluna do motivo é obrigatória em TODO nó,
+   não só no que teve empate: é o que o usuário confere.
 6. **Aplique.** `egeon apply` com o MESMO plano.
 7. **Dê o trabalho.** Os terminais novos sobem em alguns segundos;
    `egeon send` já enfileira e entrega quando estiverem prontos. Uma
@@ -104,29 +106,59 @@ resolvem quase tudo; passar de seis raramente compensa.
 Aresta no plano é só entre os OUTROS — quando eles precisam conversar
 sem você no meio. Aresta a mais é conversa a mais.
 
-## Modelo e esforço por papel
+## Escolher CLI, modelo e esforço
 
-Use os ids e apelidos que `egeon models` devolver. Prefira o apelido da
-família (`opus`, `sonnet`, `haiku`, `fable`) — ele acompanha a versão
-nova do CLI; fixe o id inteiro só quando o usuário pedir uma versão.
+Cada agente leva `cli`, `model` e `effort` escolhidos para o papel dele —
+o `egeon plan` avisa de quem ficou sem. Escolha só entre o que
+`egeon models` mostra HOJE:
+
+- **CLI**: só os com `installed: true`. Não há preferência fixa por
+  fornecedor nem pelo seu próprio CLI: escolha, para cada papel, o CLI
+  cujo modelo faz melhor aquele trabalho. A bancada pode misturar CLIs.
+- **Modelo**: um id da lista daquele CLI (no Claude Code, prefira o
+  apelido da família — `opus`, `sonnet`, `haiku`, `fable` —, que
+  acompanha a versão nova; fixe o id só quando o usuário pedir).
+- **Esforço**: um dos `efforts` do modelo escolhido; modelo com `efforts`
+  vazio não leva `effort`.
+- **Cada CLI com os modelos do próprio fornecedor**: Claude no `claude`,
+  Gemini no `antigravity`, GPT no `codex`. Quem quer Claude escolhe o CLI
+  do Claude; o `egeon models` lista só os nativos e o `plan` recusa o resto.
+  O OpenCode fica de fora: roda modelo de qualquer fornecedor, à sua
+  escolha, no formato `provider/model` (`anthropic/claude-sonnet-5-5`,
+  `google/gemini-…`, `ollama/…`).
+- **Modo** (só CLI com `acceptsMode`, como o Antigravity): um dos `modes`.
+  Sem ele, o nó abre no modo padrão do CLI, que pede permissão a cada
+  edição e comando — e cada pedido para o agente até alguém responder.
+  `accept-edits` aprova as edições na pasta sozinho, mas comando ainda
+  pergunta: bom para quem implementa. `plan` só planeja: bom para
+  arquitetura e revisão. Não há modo que aprove tudo.
+
+Critérios, nesta ordem: a força do modelo para o papel, o custo (o
+modelo forte e o esforço alto custam em TODO turno), a janela de
+contexto que o trabalho pede, e o esforço pelo risco do erro — suba
+onde o erro custa caro, não por precaução.
 
 | papel | modelo | esforço |
 |---|---|---|
-| arquitetura, decisão difícil, depurar o que ninguém entende | o mais forte (opus/fable) | high; xhigh/max só para o que é realmente duro |
-| revisar mudança arriscada (segurança, dados, concorrência) | o mais forte | high |
-| implementar tarefa bem especificada | sonnet | medium |
-| escrever e rodar testes, corrigir lint, migração mecânica | sonnet ou haiku | low/medium |
-| buscar no código, resumir log, levantar inventário | haiku | sem esforço / low |
+| arquitetura, decisão difícil, depurar o que ninguém entende | o mais forte do catálogo | alto; o máximo só para o que é realmente duro |
+| revisar mudança arriscada (segurança, dados, concorrência) | o mais forte | alto |
+| implementar tarefa bem especificada | o intermediário | médio |
+| escrever e rodar testes, corrigir lint, migração mecânica | o intermediário ou o mais leve | baixo/médio |
+| buscar no código, resumir log, levantar inventário | o mais leve | sem esforço / baixo |
 
-- O nível tem de estar em `efforts` do modelo escolhido (`egeon models`);
-  modelo com `efforts` vazio não aceita `effort`.
-- Esforço alto deixa o terminal mais lento e mais caro em TODO turno;
-  suba onde o erro custa caro, não por precaução.
+O forte, o intermediário e o leve são os do catálogo de cada CLI: no
+Claude Code, `opus`/`fable`, `sonnet` e `haiku`; no Antigravity, os
+modelos e níveis (`low`…`xhigh`) que o `egeon models` lista para ele.
+
+- **Empate ou dúvida** — dois CLIs igualmente bons para o papel (um dev
+  Java, digamos), ou um CLI que você não conhece bem: pergunte ao
+  usuário antes de aplicar, mostrando as opções com o motivo de cada.
+- CLI com `acceptsModel`/`acceptsEffort` false, ou sem catálogo ainda
+  (o campo `catalog` explica), não leva o que não aceita: diga isso na
+  prévia, para o usuário saber que aquele fica no padrão do CLI.
 - `ultracode` (quando o CLI tem) liga um modo que dispara fluxos com
   vários subagentes em toda tarefa: caro. Só com pedido do usuário ou
   para uma tarefa grande e autônoma.
-- Sem `model`/`effort` o terminal fica no padrão do CLI — escolha
-  legítima quando você não tem motivo para outra.
 
 ## Terminais normais (`shell`)
 
@@ -242,9 +274,10 @@ exemplos, `maestro` é o SEU id — use o que `egeon status` mostrar.
 |---|---|
 | `id` | minúsculo, letras/números/`-`/`_`; vira o endereço `bancada/id` |
 | `kind` | `agent` (padrão) ou `shell`; não muda depois de criado |
-| `cli` | chave de `egeon models` (`claude`, `codex`…); padrão `claude`. Trocar de CLI zera a conversa |
+| `cli` | chave de `egeon models` (`claude`, `antigravity`, `codex`…), só dos instalados; escolha pelo papel. Omitido, cai no seu (o marcado `default`). Trocar de CLI zera a conversa |
 | `model` | id ou apelido do catálogo daquele CLI |
 | `effort` | um dos `efforts` do modelo |
+| `mode` | um dos `modes` do CLI (só onde `acceptsMode`); troca na conversa aberta, sem reiniciar |
 | `ultracode` | `true`/`false`, se o CLI tiver |
 | `cwd` | pasta onde o terminal abre, relativa à raiz da bancada (ou absoluta); tem de existir |
 | `config` | uma das `configs` daquele CLI em `egeon models`; padrão: a que o workspace usa |
@@ -255,7 +288,8 @@ exemplos, `maestro` é o SEU id — use o que `egeon status` mostrar.
 
 Num nó que já existe: **campo ausente fica como está; `null` volta ao
 padrão.** Mudar `model`, `effort`, `ultracode`, `role` ou `rules`
-reinicia o terminal com a MESMA conversa. Mudar `cwd`, `config` ou
+reinicia o terminal com a MESMA conversa (no Antigravity, `model` e
+`effort` trocam na conversa aberta, sem reiniciar). Mudar `cwd`, `config` ou
 `cli` reinicia com conversa NOVA — o CLI guarda a conversa por pasta e
 por configuração. Mudar o `cmd` de um shell o reinicia (o processo
 antigo morre).
@@ -358,18 +392,19 @@ faz ao usuário (opções para escolher) não chegam a você.
 ## Exemplo
 
 Pedido: "monta a bancada para adicionar login com Google — front em
-`web/`, back em `api/`".
+`web/`, back em `api/`". Aqui os três saem no Claude Code; com outro CLI
+instalado que sirva melhor a um papel, ele entra no lugar.
 
 ```bash
 egeon plan <<'JSON'
 {
   "rules": "Peça ao usuário antes de commitar ou instalar dependência.\nRode os testes da sua pasta antes de dizer que terminou.",
   "nodes": [
-    { "id": "back", "cwd": "api", "model": "sonnet", "effort": "medium",
+    { "id": "back", "cwd": "api", "cli": "claude", "model": "sonnet", "effort": "medium",
       "role": "Você é o dono do backend em api/: rotas, sessão e integração OAuth.\nAo terminar, responda ao maestro com egeon send maestro: o que mudou, onde, e o contrato da API (rotas, payloads).\nO front é do terminal web." },
-    { "id": "web", "cwd": "web", "model": "sonnet", "effort": "medium",
+    { "id": "web", "cwd": "web", "cli": "claude", "model": "sonnet", "effort": "medium",
       "role": "Você é o dono do front em web/: tela de login e estado de sessão.\nUse o contrato que o maestro passar; não invente rota.\nAo terminar, responda ao maestro com egeon send maestro." },
-    { "id": "revisor", "model": "opus", "effort": "high",
+    { "id": "revisor", "cli": "claude", "model": "opus", "effort": "high",
       "role": "Você revisa mudanças de autenticação: segurança, sessão, tratamento de erro.\nSó lê; aponte problema com arquivo:linha e a correção sugerida.\nResponda a quem pediu a revisão.",
       "rules": "Não edite arquivos." }
   ],

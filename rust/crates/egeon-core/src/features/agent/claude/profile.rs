@@ -38,6 +38,7 @@ pub fn claude_code() -> AgentProfile {
         // escrever no agents.json.
         model: args(&["--model", "{model}"]),
         models: args(&["fable", "opus", "sonnet", "haiku", "opusplan"]),
+        native_models: args(&["claude-", "fable", "opus", "sonnet", "haiku", "mythos"]),
         // Os níveis do `claude --help` — o teto. Quais valem para cada modelo vem
         // do catálogo lido do binário.
         effort: args(&["--effort", "{effort}"]),

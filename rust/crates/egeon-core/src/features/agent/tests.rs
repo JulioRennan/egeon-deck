@@ -339,6 +339,14 @@ fn migracao_preenche_campos_novos_com_a_trava_de_comando() {
     assert_eq!(claude.clear.as_deref(), Some("/clear"));
     assert_eq!(claude.config_env.as_deref(), Some("CLAUDE_CONFIG_DIR"));
     assert!(claude.attention.is_some());
+    assert!(
+        claude
+            .native_models
+            .as_ref()
+            .is_some_and(|p| p.contains(&"claude-".to_owned())),
+        "{:?}",
+        claude.native_models
+    );
     // A primeira lista de fábrica é trocada pela atual.
     assert_eq!(
         claude.models,
@@ -346,6 +354,7 @@ fn migracao_preenche_campos_novos_com_a_trava_de_comando() {
     );
     // Comando trocado pode ser outro binário: não ganha flag nenhuma.
     let outro = &profiles["outro"];
+    assert_eq!(outro.native_models, None);
     assert_eq!(outro.new_session, None);
     assert_eq!(outro.system_prompt, None);
     assert_eq!(outro.clear, None);
@@ -354,6 +363,34 @@ fn migracao_preenche_campos_novos_com_a_trava_de_comando() {
     // E foi gravado.
     let again = store::load(home.path());
     assert_eq!(again, profiles);
+}
+
+/// O OpenCode de fábrica ganha a flag de modelo (`provider/model`, texto
+/// livre); o de comando trocado, não.
+#[test]
+fn migracao_da_flag_de_modelo_ao_opencode_de_fabrica() {
+    let home = fresh_dir("agents-");
+    write(
+        &store::config_path(home.path()),
+        r#"{"opencode": {"displayName":"OpenCode","command":["opencode"]}}"#,
+    );
+    let profiles = store::load(home.path());
+    assert_eq!(
+        profiles["opencode"].model,
+        Some(strings(&["--model", "{model}"]))
+    );
+    assert_eq!(profiles["opencode"].models, Some(Vec::new()));
+    assert_eq!(profiles["opencode"].native_models, None);
+
+    // A mesma chave com o comando trocado pode ser outro binário: nada muda.
+    let edited = fresh_dir("agents-");
+    write(
+        &store::config_path(edited.path()),
+        r#"{"opencode": {"displayName":"OpenCode","command":["opencode","--port","9"]}}"#,
+    );
+    let profiles = store::load(edited.path());
+    assert_eq!(profiles["opencode"].model, None);
+    assert_eq!(profiles["opencode"].models, None);
 }
 
 /// O Antigravity CLI tomou o lugar do Gemini CLI: o arquivo antigo ganha o
@@ -2167,6 +2204,38 @@ fn resolve_acha_o_binario_com_o_sufixo_de_executavel_do_sistema() {
     );
 }
 
+/// No Windows o CLI instalado pelo npm é um `codex.cmd`: as extensões do
+/// `PATHEXT` entram como candidatas, e o perfil conta como instalado.
+#[test]
+fn resolve_acha_o_binario_com_as_extensoes_do_pathext() {
+    let dir = fresh_dir("cmd-");
+    write(&dir.path().join("codex.CMD"), "x");
+    let path = dir.path().to_string_lossy().into_owned();
+    let only_cmd: super::claude::catalog::Executable =
+        |p| p.is_file() && p.extension().is_some_and(|e| e == "CMD");
+    let extensions = [".COM".to_owned(), ".EXE".to_owned(), ".CMD".to_owned()];
+    let found = super::claude::catalog::resolve_with("codex", &path, only_cmd, &extensions);
+    assert_eq!(
+        found.as_deref().and_then(Path::file_name),
+        Some(std::ffi::OsStr::new("codex.CMD"))
+    );
+    assert!(super::claude::catalog::resolve_with("codex", &path, only_cmd, &[]).is_none());
+}
+
+/// Comando com caminho vale como está, com o `~` expandido como o shell faz.
+#[test]
+fn perfil_instalado_pelo_caminho_com_til() {
+    let home = fresh_dir("home-");
+    std::fs::create_dir_all(home.path().join("bin")).expect("bin");
+    write(&home.path().join("bin/agy"), "x");
+    let any_file: super::claude::catalog::Executable = |p| p.is_file();
+    let mut profile = AgentProfile::new("Antigravity CLI", &["~/bin/agy", "acp"]);
+    let home_text = home.path().to_string_lossy().into_owned();
+    assert!(profile.is_installed("", &home_text, any_file));
+    profile.command = vec!["~/bin/nada".to_owned()];
+    assert!(!profile.is_installed("", &home_text, any_file));
+}
+
 /// O manual do maestro passa pela mesma régua de YAML da skill dos vizinhos, e diz
 /// logo de cara que só vale para quem é maestro (ADR-066). O texto é do dono do
 /// maestro (`maestro::guide`); aqui só a régua que a publicação exige.
@@ -2228,7 +2297,8 @@ fn clis_de_fabrica_primeiro_e_os_do_usuario_em_ordem_alfabetica() {
         ["claude", "antigravity", "codex", "opencode", "aider", "zed"]
     );
 
-    let listed = crate::features::maestro::snapshot::models(&profiles, &|_| None, "/tmp");
+    let listed =
+        crate::features::maestro::snapshot::models(&profiles, &|_| None, &|_| true, "/tmp", None);
     let clis: Vec<&str> = listed["clis"]
         .as_array()
         .unwrap()

@@ -11,6 +11,7 @@ citados entre parênteses.
 
 ### Adicionado
 
+- No nó do Antigravity CLI, o cabeçalho do chat ganha o seletor de modo (padrão, aceitar edições, planejar), ao lado do esforço: trocar vale na mesma conversa, e o nó volta no modo escolhido. O maestro também escolhe o modo de cada nó Antigravity, só entre padrão, aceitar edições e planejar (pergunta 90 da proposta da migração).
 - Paleta "Ir para…" para buscar bancadas e conversas: ⌘K no macOS; no Linux e no Windows, Ctrl+K fora do terminal e Ctrl+Shift+K dentro dele (decisão 79).
 - "Nova bancada de template…" no menu + da barra lateral (decisão 78).
 - A pasta `workbenches/` ganha um índice (`INDEX.md` e `index.json`) que diz qual pasta é de qual bancada, com um resumo de cada uma (decisão 76).
@@ -20,6 +21,7 @@ citados entre parênteses.
 
 ### Alterado
 
+- O maestro monta bancada mista: escolhe CLI, modelo e esforço de cada agente pelo papel, só entre os CLIs instalados, e pergunta quando dois servem igual. O `egeon models` diz quais CLIs estão instalados, o `egeon plan` recusa CLI ausente e avisa de agente sem CLI, modelo ou esforço escolhido. Cada CLI entra só com os modelos do próprio fornecedor (Claude no Claude Code, Gemini no Antigravity, GPT no Codex; o OpenCode, que roda qualquer modelo, fica livre e passa a aceitar modelo no formato `provider/model`); no cabeçalho do nó, a lista do Antigravity continua completa (pergunta 89 da proposta da migração).
 - Criar bancada pede só o projeto: o + abre a lista de projetos agrupada por workspace, sem nome nem template (decisão 78).
 - A bancada se nomeia sozinha pelo primeiro prompt, resumido pelo CLI do terminal; renomear à mão continua valendo (decisão 77).
 - ⌘K e o clique na trilha abrem a paleta "Ir para…" em vez da gaveta, e "Buscar bancada…" virou "Ir para…" (decisão 79).

@@ -227,6 +227,12 @@ pub struct AgentProfile {
     /// terminal — o `command` é o que sobe o servidor (`agy acp`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub transport: Option<String>,
+    /// Os prefixos dos ids de modelo do próprio fornecedor (`gemini-` no
+    /// `agy`, que também roda Claude): o maestro só escolhe entre eles, e
+    /// quem quer Claude escolhe o CLI do Claude (pergunta 89). Ausente:
+    /// qualquer modelo. O cabeçalho do nó, escolha do usuário, lista todos.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub native_models: Option<Vec<String>>,
 }
 
 /// O valor de [`AgentProfile::transport`] do Agent Client Protocol.
@@ -471,6 +477,43 @@ impl AgentProfile {
 
     pub fn chooses_effort(&self) -> bool {
         self.offers_efforts() || self.speaks_acp()
+    }
+
+    /// O modelo (pelo id ou pela família) é do fornecedor do CLI. Sem
+    /// `nativeModels`, todos são.
+    pub fn is_native_model(&self, id: &str, family: &str) -> bool {
+        self.native_models.as_ref().is_none_or(|prefixes| {
+            prefixes.iter().any(|p| {
+                !p.is_empty() && (id.starts_with(p.as_str()) || family.starts_with(p.as_str()))
+            })
+        })
+    }
+
+    /// Só os CLIs que declaram fornecedor: o que serve de dica ao maestro.
+    pub fn claims_model(&self, id: &str, family: &str) -> bool {
+        self.native_models.is_some() && self.is_native_model(id, family)
+    }
+
+    /// O binário do perfil está na máquina: o `command[0]` achado no `PATH`
+    /// dos terminais, ou o próprio caminho quando o comando traz um (com o `~`
+    /// expandido, como o shell do terminal faz).
+    pub fn is_installed(
+        &self,
+        path: &str,
+        home: &str,
+        is_executable: crate::features::agent::claude::catalog::Executable,
+    ) -> bool {
+        let Some(program) = self.command.first().filter(|p| !p.is_empty()) else {
+            return false;
+        };
+        if program
+            .chars()
+            .any(crate::features::path_text::is_separator)
+        {
+            let program = crate::features::path_text::expand_tilde(program, home);
+            return is_executable(std::path::Path::new(&program));
+        }
+        crate::features::agent::claude::catalog::resolve(program, path, is_executable).is_some()
     }
 
     /// Há modelo para escolher no cabeçalho: a flag sozinha não basta — com a

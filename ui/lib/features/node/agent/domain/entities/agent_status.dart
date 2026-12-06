@@ -52,6 +52,36 @@ class ModelEntry {
   };
 }
 
+/// Um modo de permissão do agente (default, accept-edits, plan), como o core o
+/// manda; [selected] é o que está em uso na conversa e pode mudar sozinho.
+class ModeEntry {
+  const ModeEntry({
+    required this.value,
+    required this.label,
+    this.description,
+    this.selected = false,
+  });
+
+  final String value;
+  final String label;
+  final String? description;
+  final bool selected;
+
+  factory ModeEntry.fromMap(Map<String, Object?> map) => ModeEntry(
+    value: map['value']! as String,
+    label: map['label'] as String? ?? map['value']! as String,
+    description: map['description'] as String?,
+    selected: map['selected'] as bool? ?? false,
+  );
+
+  Map<String, Object?> toMap() => {
+    'value': value,
+    'label': label,
+    'description': description,
+    'selected': selected,
+  };
+}
+
 /// O ultracode de um agente: existe só em modelo com esforço.
 class Ultracode {
   const Ultracode({required this.on, required this.available});
@@ -83,6 +113,8 @@ class AgentStatus {
     this.clearable = true,
     this.modelHint,
     this.effortHint,
+    this.modes = const [],
+    this.modeHint,
   });
 
   /// Quem respondeu, com o pedido entre parênteses quando é outro
@@ -110,6 +142,10 @@ class AgentStatus {
   final String? modelHint;
   final String? effortHint;
 
+  /// Os modos de permissão; vazio, o agente não tem seletor (Claude Code).
+  final List<ModeEntry> modes;
+  final String? modeHint;
+
   factory AgentStatus.fromMap(Map<String, Object?> map) {
     final context = map['context'] as Map<String, Object?>?;
     final ultracode = map['ultracode'] as Map<String, Object?>?;
@@ -129,6 +165,13 @@ class AgentStatus {
       clearable: map['clearable'] as bool? ?? true,
       modelHint: map['model_hint'] as String?,
       effortHint: map['effort_hint'] as String?,
+      modes: [
+        for (final m in (map['modes'] as List<Object?>? ?? const []))
+          ModeEntry.fromMap(m! as Map<String, Object?>),
+      ],
+      modeHint: (map['mode_hint'] as String?)?.isEmpty ?? true
+          ? null
+          : map['mode_hint'] as String?,
     );
   }
 
@@ -143,5 +186,7 @@ class AgentStatus {
     'clearable': clearable,
     'model_hint': modelHint,
     'effort_hint': effortHint,
+    'modes': [for (final m in modes) m.toMap()],
+    'mode_hint': modeHint,
   };
 }

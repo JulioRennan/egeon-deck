@@ -69,6 +69,27 @@ pub(super) struct AcpLaunch {
     pub previous: Option<String>,
     pub model: Option<String>,
     pub effort: Option<String>,
+    pub mode: Option<String>,
+}
+
+/// O que o nó pede à conversa: os gravados nele. Vazio é "o que o agente
+/// estiver usando".
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+struct Wanted {
+    model: Option<String>,
+    effort: Option<String>,
+    mode: Option<String>,
+}
+
+impl Wanted {
+    fn new(model: Option<String>, effort: Option<String>, mode: Option<String>) -> Self {
+        let some = |v: Option<String>| v.filter(|v| !v.is_empty());
+        Wanted {
+            model: some(model),
+            effort: some(effort),
+            mode: some(mode),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -111,9 +132,10 @@ pub(super) struct AcpNode {
     /// O papel ainda por entregar: vai no `_meta` do `session/new` quando o
     /// agente aceita; senão, como primeira mensagem, depois de aberta.
     role: Option<String>,
-    /// O modelo e o esforço que o nó pediu (os gravados nele): a conversa é
-    /// levada até eles por `session/set_config_option`, sem reiniciar.
-    wanted: (Option<String>, Option<String>),
+    /// O modelo, o esforço e o modo que o nó pediu (os gravados nele): a
+    /// conversa é levada até eles por `session/set_config_option`, sem
+    /// reiniciar.
+    wanted: Wanted,
     /// Os pares seletor-valor já pedidos: o que o agente recusou ou ignorou
     /// não é pedido de novo a cada resposta dele.
     asked: Vec<(String, String)>,
@@ -182,11 +204,7 @@ impl AcpNode {
     }
 
     /// O que o nó pede agora. Pedido novo zera as recusas de antes.
-    fn want(&mut self, model: Option<String>, effort: Option<String>) {
-        let wanted = (
-            model.filter(|m| !m.is_empty()),
-            effort.filter(|e| !e.is_empty()),
-        );
+    fn want(&mut self, wanted: Wanted) {
         if wanted != self.wanted {
             self.wanted = wanted;
             self.asked.clear();
@@ -194,15 +212,25 @@ impl AcpNode {
     }
 
     /// O próximo `set_config_option` que falta para a conversa chegar ao que o
-    /// nó pediu: a família primeiro, o esforço depois que ela respondeu.
+    /// nó pediu: a família primeiro, o esforço depois que ela respondeu, e o
+    /// modo por último.
     fn reconcile(&mut self, address: &str) -> Option<String> {
         if self.configuring {
             return None;
         }
         let catalog = self.catalog()?;
         let steps = [
-            (catalog.model_config, self.wanted.0.clone(), catalog.model),
-            (catalog.effort_config, self.wanted.1.clone(), catalog.effort),
+            (
+                catalog.model_config,
+                self.wanted.model.clone(),
+                catalog.model,
+            ),
+            (
+                catalog.effort_config,
+                self.wanted.effort.clone(),
+                catalog.effort,
+            ),
+            (catalog.mode_config, self.wanted.mode.clone(), catalog.mode),
         ];
         for (config, wanted, current) in steps {
             let (Some(config), Some(wanted)) = (config, wanted) else {
@@ -416,7 +444,7 @@ impl Actor {
                 meta: None,
             },
             role: launch.system_prompt.filter(|p| !p.is_empty()),
-            wanted: (launch.model, launch.effort),
+            wanted: Wanted::new(launch.model, launch.effort, launch.mode),
             asked: Vec::new(),
             configuring: false,
             levels: Vec::new(),
@@ -550,7 +578,9 @@ impl Actor {
                         }
                         self.acp_publish_node(id);
                     }
-                    SessionUpdate::Usage { .. } => self.acp_publish_node(id),
+                    SessionUpdate::Usage { .. } | SessionUpdate::CurrentMode(_) => {
+                        self.acp_publish_node(id);
+                    }
                     _ => {}
                 }
                 self.acp_update(id, &update, now);
@@ -1091,9 +1121,9 @@ impl Actor {
         Some((acp.catalog()?, acp.context()))
     }
 
-    /// Modelo e esforço de um nó ACP no ar trocam na conversa aberta, sem
-    /// reiniciar (no Claude, a flag só vale no arranque). `false` quando o nó
-    /// não está no ar ou a mudança pede outro processo: aí reinicia como
+    /// Modelo, esforço e modo de um nó ACP no ar trocam na conversa aberta,
+    /// sem reiniciar (no Claude, a flag só vale no arranque). `false` quando o
+    /// nó não está no ar ou a mudança pede outro processo: aí reinicia como
     /// sempre. O esforço que a família nova não tem volta ao auto.
     pub(super) fn acp_reconfigure(
         &mut self,
@@ -1104,6 +1134,7 @@ impl Actor {
         let mut rest = updated.clone();
         rest.model.clone_from(&current.model);
         rest.effort.clone_from(&current.effort);
+        rest.mode.clone_from(&current.mode);
         if crate::features::node::edit::restarts(current, &rest) {
             return false;
         }
@@ -1126,7 +1157,11 @@ impl Actor {
             log!("acp[{address}]: a família nova não tem esforço {effort}; volta ao auto");
             updated.effort = None;
         }
-        acp.want(updated.model.clone(), updated.effort.clone());
+        acp.want(Wanted::new(
+            updated.model.clone(),
+            updated.effort.clone(),
+            updated.mode.clone(),
+        ));
         let line = acp.reconcile(&address);
         acp.send(line);
         true
