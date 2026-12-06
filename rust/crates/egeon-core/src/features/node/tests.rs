@@ -450,17 +450,17 @@ fn reabrir_nao_promove_o_texto_de_um_cli_a_geral() {
         Some("claude"),
         screen(None, None, None, Some("teste claude"), None),
     );
-    let mut com_gemini = claude.remembering(
-        Some("gemini"),
-        screen(None, None, None, Some("teste gemini"), None),
+    let mut com_antigravity = claude.remembering(
+        Some("antigravity"),
+        screen(None, None, None, Some("teste antigravity"), None),
     );
-    com_gemini.agent = some("gemini");
+    com_antigravity.agent = some("antigravity");
 
-    let n = service::instantiate(&com_gemini, "cleber");
+    let n = service::instantiate(&com_antigravity, "cleber");
     assert_eq!(
         n.effective_prompt(),
-        Some("teste gemini"),
-        "é o que sobe no Gemini"
+        Some("teste antigravity"),
+        "é o que sobe no Antigravity"
     );
     assert_eq!(
         n.prompt.as_deref(),
@@ -472,11 +472,11 @@ fn reabrir_nao_promove_o_texto_de_um_cli_a_geral() {
     assert_eq!(
         reaberto.resolved(Some("claude")).prompt.as_deref(),
         Some("teste claude"),
-        "abrir com o Claude Code na tela não pode mostrar o do Gemini"
+        "abrir com o Claude Code na tela não pode mostrar o do Antigravity"
     );
     assert_eq!(
-        reaberto.resolved(Some("gemini")).prompt.as_deref(),
-        Some("teste gemini")
+        reaberto.resolved(Some("antigravity")).prompt.as_deref(),
+        Some("teste antigravity")
     );
     assert_eq!(
         reaberto.resolved(Some("codex")).prompt.as_deref(),

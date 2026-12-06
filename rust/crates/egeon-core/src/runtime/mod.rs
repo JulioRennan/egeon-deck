@@ -40,6 +40,7 @@ use crate::ports::links::FileLinks;
 use crate::ports::local_conn::{LocalConnDriver, LocalConnError, LocalListener, Probe};
 use crate::ports::notifier::Notifier;
 use crate::ports::opener::Opener;
+use crate::ports::pipe::PipeDriver;
 use crate::ports::procs::{AppDriver, ProcessDriver};
 use crate::ports::pty::PtyDriver;
 use crate::ports::screen::ScreenFactory;
@@ -58,6 +59,8 @@ pub const WATCH_EVERY: Duration = Duration::from_secs(10);
 #[derive(Clone)]
 pub struct Drivers {
     pub pty: Arc<dyn PtyDriver>,
+    /// Processo com canos, sem terminal: o agente que fala ACP.
+    pub pipes: Arc<dyn PipeDriver>,
     pub screens: Arc<dyn ScreenFactory>,
     pub local: Arc<dyn LocalConnDriver>,
     pub procs: Arc<dyn ProcessDriver>,

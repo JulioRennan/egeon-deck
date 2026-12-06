@@ -16,6 +16,10 @@ pub struct TargetProfile {
     pub warmup: Duration,
     pub inject: InjectConfig,
     pub attention: AttentionConfig,
+    /// Fala por protocolo (ACP): pronto é a sessão aberta e livre, entregar é
+    /// mandar o prompt, e o fim do turno é a resposta dele — sem silêncio,
+    /// colagem nem Enter.
+    pub protocol: bool,
 }
 
 impl TargetProfile {
@@ -27,6 +31,7 @@ impl TargetProfile {
             warmup: Duration::from_millis(4000),
             inject: InjectConfig::default(),
             attention: AttentionConfig::default(),
+            protocol: false,
         }
     }
 
@@ -37,6 +42,7 @@ impl TargetProfile {
             warmup: profile.warmup_interval(),
             inject: profile.inject_config(),
             attention: profile.attention_config(),
+            protocol: profile.speaks_acp(),
         }
     }
 }

@@ -6,6 +6,8 @@ use std::time::SystemTime;
 
 use serde_json::{Map, Value, json};
 
+use crate::features::agent::antigravity::ASK_QUESTION;
+
 /// Uma pergunta do `AskUserQuestion`: passa pelo mesmo gancho que a
 /// permissão, e respondê-la é permitir a ferramenta com as respostas dentro.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -35,6 +37,10 @@ pub struct PermissionAsk {
     /// O `tool_input` cru: a resposta de uma pergunta volta nele.
     pub input: Map<String, Value>,
     pub opened_at: SystemTime,
+    /// Veio por protocolo (o `session/request_permission` do ACP, a pergunta
+    /// que fechou o turno): não há gancho esperando com prazo, e o pedido vive
+    /// até a resposta ou o fim do turno.
+    pub lasting: bool,
 }
 
 /// Igualdade como a do Swift: as sugestões contam só pela quantidade.
@@ -105,13 +111,49 @@ impl PermissionAsk {
             suggestions,
             input,
             opened_at,
+            lasting: false,
         })
+    }
+
+    /// Um pedido que chegou por protocolo, já resumido por quem o recebeu.
+    /// Sem sugestões: o ACP não tem "sempre permitir" que volte como regra.
+    pub fn from_protocol(
+        id: impl Into<String>,
+        address: impl Into<String>,
+        tool: &str,
+        summary: &str,
+        detail: Option<String>,
+        input: Map<String, Value>,
+        opened_at: SystemTime,
+    ) -> Self {
+        let summary = if summary.trim().is_empty() {
+            Self::summary(tool, &input)
+        } else {
+            clip(summary, 600)
+        };
+        Self {
+            id: id.into(),
+            address: address.into(),
+            tool: tool.to_owned(),
+            summary,
+            detail: detail.filter(|d| !d.is_empty()),
+            suggestions: Vec::new(),
+            input,
+            opened_at,
+            lasting: true,
+        }
+    }
+
+    /// É pergunta ao usuário, e não permissão de ferramenta: a do Claude e a
+    /// `ask_question` do `agy`.
+    pub fn is_question(&self) -> bool {
+        self.tool == "AskUserQuestion" || self.tool == ASK_QUESTION
     }
 
     /// O campo que diz o que se aprova, por ferramenta; o resto vai como JSON
     /// compacto de chaves ordenadas, cortado.
     pub fn summary(tool: &str, input: &Map<String, Value>) -> String {
-        if tool == "AskUserQuestion"
+        if (tool == "AskUserQuestion" || tool == ASK_QUESTION)
             && let Some(first) = objects(input.get("questions"))
                 .and_then(|qs| qs.first().copied())
                 .and_then(|q| q.get("question"))
@@ -150,7 +192,7 @@ impl PermissionAsk {
     }
 
     pub fn questions(&self) -> Vec<Question> {
-        if self.tool != "AskUserQuestion" {
+        if !self.is_question() {
             return Vec::new();
         }
         objects(self.input.get("questions"))
@@ -158,10 +200,17 @@ impl PermissionAsk {
             .into_iter()
             .filter_map(|raw| {
                 let question = raw.get("question")?.as_str()?.to_owned();
-                let options = objects(raw.get("options"))
-                    .unwrap_or_default()
+                // O Claude manda `{label}`; o `agy`, o texto solto.
+                let options = raw
+                    .get("options")
+                    .and_then(Value::as_array)
                     .into_iter()
-                    .filter_map(|o| o.get("label").and_then(Value::as_str).map(str::to_owned))
+                    .flatten()
+                    .filter_map(|o| {
+                        o.as_str()
+                            .or_else(|| o.get("label").and_then(Value::as_str))
+                            .map(str::to_owned)
+                    })
                     .collect();
                 Some(Question {
                     question,
@@ -169,6 +218,7 @@ impl PermissionAsk {
                     options,
                     multi_select: raw
                         .get("multiSelect")
+                        .or_else(|| raw.get("is_multi_select"))
                         .and_then(Value::as_bool)
                         .unwrap_or(false),
                 })

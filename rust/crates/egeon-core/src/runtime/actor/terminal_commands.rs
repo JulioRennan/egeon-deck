@@ -263,6 +263,7 @@ mod tests {
             let opener = Arc::new(FakeOpener::default());
             let drivers = Drivers {
                 pty: pty.clone(),
+                pipes: Arc::new(crate::runtime::fakes::FakePipes::default()),
                 screens: Arc::new(FakeScreens),
                 local: Arc::new(FakeLocal::default()),
                 procs: Arc::new(FakeProcs::default()),

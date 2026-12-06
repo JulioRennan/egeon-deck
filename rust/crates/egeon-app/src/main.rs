@@ -89,6 +89,7 @@ fn real_main() -> ExitCode {
     };
     let drivers = Drivers {
         pty: Arc::new(egeon_driver::SystemPty),
+        pipes: Arc::new(egeon_driver::SystemPipes),
         screens: Arc::new(egeon_terminal::GhosttyScreens),
         local: Arc::new(egeon_driver::SystemLocalConn),
         procs: Arc::new(egeon_driver::SystemProcs),

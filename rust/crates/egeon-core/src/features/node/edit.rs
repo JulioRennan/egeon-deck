@@ -139,7 +139,14 @@ pub fn apply_patch(current: &NodeConfig, patch: &NodePatch) -> (NodeConfig, bool
     apply_text(&mut updated, &patch.role, false);
     apply_text(&mut updated, &patch.rules, true);
 
-    let same_process = updated.kind == current.kind
+    let restart = restarts(current, &updated);
+    (updated, restart)
+}
+
+/// A mudança de `current` para `updated` pede outro processo: o que o CLI só lê
+/// no arranque mudou.
+pub fn restarts(current: &NodeConfig, updated: &NodeConfig) -> bool {
+    !(updated.kind == current.kind
         && updated.agent == current.agent
         && updated.model == current.model
         && updated.effort == current.effort
@@ -152,8 +159,7 @@ pub fn apply_patch(current: &NodeConfig, patch: &NodePatch) -> (NodeConfig, bool
         && updated.effective_rules() == current.effective_rules()
         // O maestro tem uma seção própria no system prompt (ADR-066).
         && updated.is_maestro() == current.is_maestro()
-        && updated.approves_team_permissions() == current.approves_team_permissions();
-    (updated, !same_process)
+        && updated.approves_team_permissions() == current.approves_team_permissions())
 }
 
 /// O que tirar um nó leva junto da bancada.

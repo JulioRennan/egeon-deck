@@ -22,6 +22,7 @@ class ChatComposerCubit extends Cubit<ChatComposerState> {
   }) : super(const ComposerNobody()) {
     _subscription = threads.listen((thread) {
       _participants = thread.participants;
+      _known |= thread.participants.isNotEmpty;
       _derive();
     });
   }
@@ -32,6 +33,11 @@ class ChatComposerCubit extends Cubit<ChatComposerState> {
   final _sent = StreamController<void>.broadcast();
 
   var _participants = const <ChatParticipantInfo>[];
+
+  /// Já chegou uma thread com gente: antes dela não se sabe quem vive, e a
+  /// thread vazia que abre a assinatura não pode matar a sala aberta ao nascer
+  /// (o card do nó ACP). Depois, a lista vazia é "todos saíram".
+  var _known = false;
   String? _focus;
 
   /// "todos" no Para da Geral: a mensagem vai a cada agente vivo.
@@ -67,7 +73,7 @@ class ChatComposerCubit extends Cubit<ChatComposerState> {
   void _derive() {
     if (isClosed) return;
     // A conversa de quem saiu da bancada fecha: volta a Geral.
-    if (_room != null && !_participants.any((p) => p.id == _room)) {
+    if (_room != null && _known && !_participants.any((p) => p.id == _room)) {
       _room = null;
     }
     final agents = _cycleable;

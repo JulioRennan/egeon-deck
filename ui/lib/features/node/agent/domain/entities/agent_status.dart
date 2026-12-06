@@ -81,6 +81,8 @@ class AgentStatus {
     this.ultracode,
     this.context,
     this.clearable = true,
+    this.modelHint,
+    this.effortHint,
   });
 
   /// Quem respondeu, com o pedido entre parênteses quando é outro
@@ -102,6 +104,12 @@ class AgentStatus {
   final ContextReading? context;
   final bool clearable;
 
+  /// As dicas dos seletores, prontas, como o core as manda: o texto de trocar
+  /// reiniciando (Claude) ou na mesma conversa (ACP) é dele. Ausentes, a UI
+  /// cai no texto de reinício.
+  final String? modelHint;
+  final String? effortHint;
+
   factory AgentStatus.fromMap(Map<String, Object?> map) {
     final context = map['context'] as Map<String, Object?>?;
     final ultracode = map['ultracode'] as Map<String, Object?>?;
@@ -119,6 +127,8 @@ class AgentStatus {
       ultracode: ultracode == null ? null : Ultracode.fromMap(ultracode),
       context: context == null ? null : ContextReading.tryFromMap(context),
       clearable: map['clearable'] as bool? ?? true,
+      modelHint: map['model_hint'] as String?,
+      effortHint: map['effort_hint'] as String?,
     );
   }
 
@@ -131,5 +141,7 @@ class AgentStatus {
     'ultracode': ultracode?.toMap(),
     'context': context?.toMap(),
     'clearable': clearable,
+    'model_hint': modelHint,
+    'effort_hint': effortHint,
   };
 }

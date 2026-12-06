@@ -13,6 +13,7 @@ use super::claude::profile::claude_code;
 use super::claude::slash_catalog::{self, Frontmatter};
 use super::claude::{hooks, model_registry, skill, trust, trust_seeder};
 use super::*;
+use crate::features::dispatch::marker::MarkerConfig;
 use crate::features::terminal::shell::ShellSyntax;
 
 fn fresh_dir(name: &str) -> tempfile::TempDir {
@@ -305,7 +306,7 @@ fn sem_arquivo_grava_os_padroes() {
     let profiles = store::load(home.path());
     assert_eq!(
         profiles.keys().collect::<Vec<_>>(),
-        ["claude", "codex", "gemini", "opencode"]
+        ["antigravity", "claude", "codex", "opencode"]
     );
     assert!(store::config_path(home.path()).exists());
     assert_eq!(
@@ -353,6 +354,83 @@ fn migracao_preenche_campos_novos_com_a_trava_de_comando() {
     // E foi gravado.
     let again = store::load(home.path());
     assert_eq!(again, profiles);
+}
+
+/// O Antigravity CLI tomou o lugar do Gemini CLI: o arquivo antigo ganha o
+/// `antigravity` e perde o `gemini`, editado ou não.
+#[test]
+fn migracao_troca_o_gemini_pelo_antigravity() {
+    let home = fresh_dir("agents-");
+    write(
+        &store::config_path(home.path()),
+        r#"{
+          "claude": {"displayName":"Claude Code","command":["claude"]},
+          "gemini": {"displayName":"Meu Gemini","command":["gemini","--yolo"]}
+        }"#,
+    );
+    let profiles = store::load(home.path());
+    assert_eq!(
+        profiles.keys().collect::<Vec<_>>(),
+        ["antigravity", "claude"]
+    );
+    assert_eq!(profiles["antigravity"].command, strings(&["agy", "acp"]));
+    assert!(profiles["antigravity"].speaks_acp());
+    assert_eq!(profiles["antigravity"].display_name, "Antigravity CLI");
+    assert_eq!(store::load(home.path()), profiles, "foi gravado");
+}
+
+/// O `antigravity` de fábrica que subia a TUI passa ao ACP; o editado fica.
+#[test]
+fn antigravity_de_fabrica_vira_acp_e_o_editado_fica() {
+    let home = fresh_dir("agents-");
+    let old = r#"{"displayName":"Antigravity CLI","command":["agy"],
+        "idle":{"strategy":"silence","ms":1500,"warmupMs":4000},
+        "inject":{"mode":"bracketed-paste","submit":"\r","submitDelayMs":150},
+        "model":["--model","{model}"],"models":[],
+        "attention":{"sound":"Tink","volume":0.3,"minWorkMs":2000,
+          "marker":%MARKER%,"patterns":[]}}"#;
+    let marker = serde_json::to_string(&MarkerConfig::default()).unwrap();
+    let old = old.replace("%MARKER%", &marker);
+    write(
+        &store::config_path(home.path()),
+        &format!(r#"{{"antigravity": {old}, "meu-agy": {old}}}"#),
+    );
+    let profiles = store::load(home.path());
+    assert!(profiles["antigravity"].speaks_acp());
+    assert_eq!(profiles["antigravity"].command, strings(&["agy", "acp"]));
+    assert!(
+        !profiles["meu-agy"].speaks_acp(),
+        "outra chave não é a de fábrica"
+    );
+    assert_eq!(store::load(home.path()), profiles, "foi gravado");
+}
+
+/// Sem `gemini` para trocar, a migração já rodou: o `antigravity` que o
+/// usuário apagou não volta.
+#[test]
+fn antigravity_apagado_nao_volta() {
+    let home = fresh_dir("agents-");
+    write(
+        &store::config_path(home.path()),
+        r#"{"claude": {"displayName":"Claude Code","command":["claude"]}}"#,
+    );
+    let profiles = store::load(home.path());
+    assert_eq!(profiles.keys().collect::<Vec<_>>(), ["claude"]);
+}
+
+#[test]
+fn migracao_nao_pisa_no_antigravity_que_o_arquivo_ja_tem() {
+    let home = fresh_dir("agents-");
+    write(
+        &store::config_path(home.path()),
+        r#"{"antigravity": {"displayName":"Meu agy","command":["agy","--mode","x"]}}"#,
+    );
+    let profiles = store::load(home.path());
+    assert_eq!(profiles["antigravity"].display_name, "Meu agy");
+    assert_eq!(
+        profiles["antigravity"].command,
+        strings(&["agy", "--mode", "x"])
+    );
 }
 
 #[test]
@@ -1963,7 +2041,7 @@ fn perfil_sem_nome_ou_comando_descarta_o_arquivo_como_no_swift() {
     let profiles = store::load(home.path());
     assert_eq!(
         profiles.keys().collect::<Vec<_>>(),
-        ["claude", "codex", "gemini", "opencode"]
+        ["antigravity", "claude", "codex", "opencode"]
     );
 }
 
@@ -2132,4 +2210,30 @@ fn linha_da_pergunta_so_para_perfil_com_gancho() {
         .system_prompt_text(Some("papel"), None, None)
         .expect("texto");
     assert!(!text.contains("AskUserQuestion"));
+}
+
+/// O formulário do nó e o `egeon models` listam os CLIs na mesma ordem: os de
+/// fábrica primeiro (Claude Code à frente), os do usuário depois, por chave.
+#[test]
+fn clis_de_fabrica_primeiro_e_os_do_usuario_em_ordem_alfabetica() {
+    let mut profiles = store::default_profiles();
+    profiles.insert("zed".into(), AgentProfile::new("Zed", &["zed"]));
+    profiles.insert("aider".into(), AgentProfile::new("Aider", &["aider"]));
+    let keys: Vec<&str> = store::ordered(&profiles)
+        .into_iter()
+        .map(|(key, _)| key.as_str())
+        .collect();
+    assert_eq!(
+        keys,
+        ["claude", "antigravity", "codex", "opencode", "aider", "zed"]
+    );
+
+    let listed = crate::features::maestro::snapshot::models(&profiles, &|_| None, "/tmp");
+    let clis: Vec<&str> = listed["clis"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|c| c["cli"].as_str())
+        .collect();
+    assert_eq!(clis, keys);
 }

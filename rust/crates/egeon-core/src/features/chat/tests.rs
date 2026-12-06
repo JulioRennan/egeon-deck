@@ -1414,6 +1414,11 @@ fn a_capa_resume_o_trecho_por_tipo() {
          enviou 1 mensagem e usou 1 ferramenta"
     );
     assert_eq!(blocks::summary(&all[..1]), "Pensou");
+    // O comando de barra do agente ACP não é ferramenta.
+    let compact = step("→", "Conversa compactada");
+    assert_eq!(blocks::summary(&[&compact]), "Compactou a conversa");
+    let plan = step("→", "/plan executado");
+    assert_eq!(blocks::summary(&[&plan]), "Rodou 1 comando de barra");
     assert_eq!(
         blocks::summary(&[&steps[1], &steps[3]]),
         "Executou 1 comando e editou 1 arquivo"

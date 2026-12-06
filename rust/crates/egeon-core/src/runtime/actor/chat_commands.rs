@@ -22,6 +22,7 @@ use super::{Actor, ClientId, Replier, WireLine, not_ported};
 use crate::commons::ids::WorkbenchId;
 use crate::features::activity::model::Activity;
 use crate::features::agent::claude::command_registry::CommandRegistry;
+use crate::features::agent::slash::SlashCommand;
 use crate::features::chat::routes::{chat_compose, chat_get};
 use crate::features::chat::runtime::{
     Answer, BenchInfo, ChatDone, ChatHost, ChatJob, ChatRuntime, Complete, Identity, JobKind, Out,
@@ -61,6 +62,8 @@ struct OrgHost<'a> {
     commands: Option<&'a CommandRegistry>,
     /// As filas de cada bancada, já lidas do ator: o host só empresta `&self`.
     queues: BTreeMap<String, Vec<ChatQueue>>,
+    /// Os comandos que cada nó ACP anunciou, por `(bancada, nó)`.
+    announced: HashMap<(String, String), Vec<SlashCommand>>,
     prices: PriceTable,
     now: SystemTime,
 }
@@ -138,6 +141,10 @@ impl ChatHost for OrgHost<'_> {
             transcript: config.transcript.as_ref().map(PathBuf::from),
             binary: self.commands.cloned(),
             home: PathBuf::from(&self.org.home),
+            announced: self
+                .announced
+                .get(&(workbench.to_owned(), node.to_owned()))
+                .cloned(),
         })
     }
 
@@ -354,7 +361,10 @@ impl Actor {
         self.chat_with(f)
     }
 
-    fn chat_with<R>(&mut self, f: impl FnOnce(&mut ChatRuntime, &dyn ChatHost) -> R) -> R {
+    pub(super) fn chat_with<R>(
+        &mut self,
+        f: impl FnOnce(&mut ChatRuntime, &dyn ChatHost) -> R,
+    ) -> R {
         // As filas pedem `&mut self` (sincronizam os controladores): lidas antes
         // de emprestar o runtime e a organização ao host.
         let ids: Vec<String> = self
@@ -371,6 +381,7 @@ impl Actor {
                 (id, list)
             })
             .collect();
+        let announced = self.acp_commands();
         // O runtime e a organização são campos distintos: um empresta o outro.
         let home = self.config.paths.home().to_path_buf();
         let user_home = std::path::PathBuf::from(&self.org.home);
@@ -393,6 +404,7 @@ impl Actor {
             dispatch: &self.dispatch,
             commands: self.detail.commands(),
             queues,
+            announced,
             prices,
             now: SystemTime::now(),
         };
@@ -400,7 +412,7 @@ impl Actor {
     }
 
     /// Faz o que o runtime pediu: responde, publica no canal e dispara os jobs.
-    fn chat_out(&mut self, out: Out) {
+    pub(super) fn chat_out(&mut self, out: Out) {
         for (token, answer) in out.replies {
             self.chat_reply(token, answer);
         }

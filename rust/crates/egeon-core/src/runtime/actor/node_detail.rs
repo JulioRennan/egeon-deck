@@ -18,8 +18,8 @@ use crate::protocol::message::{CommandKind, Event, EventBody, Reply, Topic};
 use crate::protocol::node::NodeDetail;
 use crate::protocol::org::{NodeKind as WireKind, SetNode};
 use crate::runtime::node_view::{
-    DEFAULT_WEB_PROFILE, Reading, agent_detail, dial_for, effective_model, normalize_url,
-    web_detail,
+    DEFAULT_WEB_PROFILE, Reading, acp_detail, acp_dial, acp_dial_key, agent_detail, dial_for,
+    effective_model, normalize_url, web_detail,
 };
 
 /// O que o ator guarda do nó por dentro.
@@ -83,6 +83,22 @@ impl Actor {
         let (kind, agent, web) = match config.kind {
             NodeKind::Agent => {
                 let profile = self.org.profiles.get(config.agent.as_ref()?)?.clone();
+                if let Some((catalog, context)) = self.acp_header(bench.as_str(), node.as_str()) {
+                    let key = Some(acp_dial_key(&catalog, &config));
+                    if self
+                        .detail
+                        .dials
+                        .get(&address)
+                        .is_none_or(|(built, _)| *built != key)
+                    {
+                        let fresh = acp_dial(&catalog, &config);
+                        self.detail.dials.insert(address.clone(), (key, fresh));
+                    }
+                    let dial = &self.detail.dials.get(&address)?.1;
+                    let context = context.map(|c| (c.used, c.size));
+                    let detail = acp_detail(&profile, &config, dial, &catalog, context);
+                    return Some(node_detail_event(bench, node, Some(detail)));
+                }
                 let reading = self
                     .detail
                     .readings
@@ -410,6 +426,25 @@ impl Actor {
         if let Some(event) = self.node_event(bench, node) {
             self.publish(&event);
         }
+    }
+}
+
+/// O retrato de um nó de agente.
+fn node_detail_event(
+    bench: &WorkbenchId,
+    node: &NodeId,
+    agent: Option<crate::protocol::node::AgentDetail>,
+) -> Event {
+    Event {
+        topic: Topic::Node(bench.clone(), node.clone()),
+        body: EventBody::Node(Box::new(NodeDetail {
+            workbench: bench.clone(),
+            node: node.clone(),
+            kind: WireKind::Agent,
+            agent,
+            queue: None,
+            web: None,
+        })),
     }
 }
 

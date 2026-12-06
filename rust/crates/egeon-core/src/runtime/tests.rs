@@ -22,6 +22,7 @@ use crate::protocol::message::{Command, CommandKind, NodeId, Topic};
 
 struct Harness {
     pty: Arc<FakePty>,
+    pipes: Arc<crate::runtime::fakes::FakePipes>,
     notifier: Arc<FakeNotifier>,
     procs: Arc<FakeProcs>,
     local: Arc<FakeLocal>,
@@ -134,10 +135,12 @@ impl Harness {
         }
         let notifier = Arc::new(FakeNotifier::default());
         let pty = Arc::new(FakePty::default());
+        let pipes = Arc::new(crate::runtime::fakes::FakePipes::default());
         let procs = Arc::new(FakeProcs::sharing(pty.journal.clone()));
         let opener = Arc::new(FakeOpener::default());
         let drivers = Drivers {
             pty: pty.clone(),
+            pipes: pipes.clone(),
             screens: Arc::new(FakeScreens),
             local: local.clone(),
             procs: procs.clone(),
@@ -160,6 +163,7 @@ impl Harness {
         }));
         Self {
             pty,
+            pipes,
             notifier,
             procs,
             local,
@@ -796,6 +800,7 @@ async fn cliente_lento_perde_deltas_e_recebe_a_tela_inteira() {
     let home = TempHome::new();
     let drivers = Drivers {
         pty: Arc::new(FakePty::default()),
+        pipes: Arc::new(crate::runtime::fakes::FakePipes::default()),
         screens: Arc::new(FakeScreens),
         local: Arc::new(FakeLocal::default()),
         procs: Arc::new(FakeProcs::default()),
@@ -2995,6 +3000,12 @@ async fn no_de_agente_por_dentro_e_o_dial_que_assenta() {
     assert_eq!(state["kind"], "agent");
     let agent = &state["agent"];
     assert_eq!(agent["model_title"], "opus");
+    assert!(
+        agent["effort_hint"]
+            .as_str()
+            .is_some_and(|h| h.contains("reinicia o terminal")),
+        "{agent}"
+    );
     let labels: Vec<&Value> = agent["models"]
         .as_array()
         .unwrap()
@@ -3818,6 +3829,9 @@ async fn criar_e_aplicar_pelo_formulario() {
 
 #[path = "tests_bench.rs"]
 mod bench;
+
+#[path = "tests_acp.rs"]
+mod acp;
 
 /// Fechar uma roda de três nós ou mais avisa na faixa da bancada (o mesmo
 /// aviso do `/edge`, a faixa do `WorkbenchShell`); o par conversando, não
