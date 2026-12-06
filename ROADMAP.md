@@ -118,3 +118,63 @@ O texto da skill é um só para todos; muda apenas para onde ele vai.
 2. A regra geral, por perfil de CLI.
 3. Codex e OpenCode no mesmo molde.
 4. Claude Code passa da pasta própria de hoje para a cópia da sua config.
+
+---
+
+## Codex e OpenCode tão integrados quanto o Claude Code
+
+**Estado:** ideia
+
+Hoje o Codex e o OpenCode sobem num terminal do Egeon com o básico: o Egeon
+injeta o prompt, percebe quando o agente ficou parado e avisa quando ele precisa
+de você. O Claude Code vai muito além, e a meta é levar os dois para o mesmo
+nível:
+
+| | Claude Code | Codex e OpenCode hoje |
+|---|---|---|
+| Papel e regras do nó desde o início | ✅ | entram como primeira mensagem |
+| Skill dos vizinhos e do maestro | ✅ | — (ver o item anterior) |
+| Conversa retomada ao reabrir a bancada | ✅ | — |
+| Pedido de permissão na bandeja do Egeon, e o maestro aprovando pelo time | ✅ | — |
+| Modelo e esforço no cabeçalho, trocados sem sair da conversa | ✅ | — |
+| Medidor de contexto e consumo no painel | ✅ | — |
+| Comandos de barra no composer | ✅ | — |
+| Chat do Egeon no lugar da TUI | ✅ | — |
+
+O caminho muda por CLI e precisa ser medido, como foi feito com o Antigravity
+([PR #15](https://github.com/JulioRennan/egeon-deck/pull/15)), que fala com o
+Egeon pelo ACP (Agent Client Protocol). Avaliar o ACP também para o OpenCode e
+para o Codex é o primeiro passo.
+
+### Passos
+
+1. Matriz de paridade de cada CLI com o Claude Code: o que dá, por qual via e o
+   que falta.
+2. A skill do Egeon entregue na subida (item anterior).
+3. As integrações, uma por CLI.
+
+---
+
+## App mobile do Egeon
+
+**Estado:** ideia (o protocolo e a interface já foram pensados para ele)
+
+Acompanhar e dirigir a sua bancada pelo celular: ver quem está trabalhando,
+quem parou e precisa de você, responder um pedido de permissão, mandar um prompt
+para um agente, ler o que ele fez. O Egeon continua rodando no seu computador; o
+celular é mais uma tela para ele.
+
+A base já está posta. A interface do Egeon é só mais um cliente do core,
+conversando pelas mesmas mensagens que o comando `egeon` usa, e a estrutura da
+interface foi desenhada para que o app mobile reaproveite o código e troque só a
+conexão.
+
+### Em aberto
+
+- **Como o celular alcança o Egeon.** Hoje o core escuta num socket local, que
+  só funciona na mesma máquina. Pela rede é preciso outro transporte e, fora de
+  casa, um caminho até o computador (relay ou VPN).
+- **Autenticação e pareamento.** Hoje o Egeon sabe quem fala com ele pelo
+  processo que conecta; pela rede, o aparelho precisa ser pareado e autenticado.
+- **Com a janela fechada.** Se o Egeon deve responder ao celular sem o app de
+  desktop aberto.
