@@ -91,7 +91,7 @@ pub fn default_profiles() -> Profiles {
     ]);
 
     // Pelo ACP, e não pela TUI: é a única via em que a permissão chega ao chat
-    // com fidelidade (proposta 85). Modelo e esforço trocam pela sessão, sem
+    // com fidelidade (decisão 85). Modelo e esforço trocam pela sessão, sem
     // flag na linha de comando.
     let mut antigravity = AgentProfile::new("Antigravity CLI", &["agy", "acp"]);
     antigravity.transport = Some(TRANSPORT_ACP.into());

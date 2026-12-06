@@ -223,7 +223,7 @@ pub fn agy_plugin_files(syntax: ShellSyntax) -> Vec<(PathBuf, String)> {
     )
 }
 
-/// O plugin `egeon` na config global do `agy` (proposta 87), quando um perfil
+/// O plugin `egeon` na config global do `agy` (decisão 87), quando um perfil
 /// sobe o `agy` e ele já foi usado nesta máquina: sem `~/.gemini`, o app não
 /// cria a config de um CLI que ninguém abriu. A pasta de um nó com
 /// `--gemini-dir` é gravada na subida dele.

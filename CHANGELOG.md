@@ -27,13 +27,13 @@ citados entre parênteses.
 - O modo chat ou canvas vale para o app inteiro: trocar numa bancada troca em todas, e abrir outra bancada mantém o modo em que você está (decisão 74).
 - O terminal de agente novo já nasce maestro: o interruptor vem ligado no formulário, e o agente desenhado no canvas também (decisão 75).
 - A lista de CLIs do formulário do nó e do `egeon models` começa pelo Claude Code, seguido de Antigravity, Codex e OpenCode; os CLIs que você criou vêm depois, em ordem alfabética.
-- O Gemini CLI sai e entra o Antigravity CLI (`agy`) na lista de CLIs de agente: o `agents.json` que você já tinha ganha o Antigravity e perde o Gemini, e os nós salvos com Gemini passam a abrir como terminal comum (pergunta 84 da proposta da migração).
-- O Antigravity CLI abre como chat do Egeon, sem a TUI dele: conversa pelo protocolo ACP (`agy acp`), pede permissão na bandeja de sempre (e ao maestro que aprova pelo time), e as perguntas dele viram botões com as opções (pergunta 85 da proposta da migração).
-- No nó do Antigravity CLI, o cabeçalho do chat mostra os modelos e os níveis de esforço que o `agy` oferece e o medidor de contexto dele. Trocar o modelo ou o esforço vale na mesma conversa, sem reiniciar o agente, e a escolha fica gravada no nó (pergunta 85 da proposta da migração).
-- No nó do Antigravity CLI, o `/` do composer lista os comandos do próprio `agy`, e o `/compact` aparece no chat como "Conversa compactada". O consumo dele entra no painel de consumo da bancada (pergunta 85 da proposta da migração).
-- O Antigravity CLI recebe a skill dos vizinhos e o manual do maestro por um plugin `egeon`, que o app grava em `~/.gemini/config/plugins/egeon/` a cada arranque (pergunta 87 da proposta da migração).
-- O maestro escolhe modelo e esforço de um nó do Antigravity CLI como faz com o Claude Code: o `egeon models` lista os modelos e níveis que o `agy` informou na última conversa aberta (ou avisa que ainda não os conhece), e o `egeon apply` troca o modelo ou o esforço de um nó no ar na mesma conversa, sem reiniciar (pergunta 85 da proposta da migração).
-- O Antigravity CLI não pede mais permissão para `egeon peers`, `status`, `peek`, `send` e `trace`, o canal da bancada. Vários deles seguidos, um por linha, também passam. Qualquer outro comando, ou um desses com algo a mais na linha, continua indo para a bandeja (pergunta 88 da proposta da migração).
+- O Gemini CLI sai e entra o Antigravity CLI (`agy`) na lista de CLIs de agente: o `agents.json` que você já tinha ganha o Antigravity e perde o Gemini, e os nós salvos com Gemini passam a abrir como terminal comum (decisão 84).
+- O Antigravity CLI abre como chat do Egeon, sem a TUI dele: conversa pelo protocolo ACP (`agy acp`), pede permissão na bandeja de sempre (e ao maestro que aprova pelo time), e as perguntas dele viram botões com as opções (decisão 85).
+- No nó do Antigravity CLI, o cabeçalho do chat mostra os modelos e os níveis de esforço que o `agy` oferece e o medidor de contexto dele. Trocar o modelo ou o esforço vale na mesma conversa, sem reiniciar o agente, e a escolha fica gravada no nó (decisão 85).
+- No nó do Antigravity CLI, o `/` do composer lista os comandos do próprio `agy`, e o `/compact` aparece no chat como "Conversa compactada". O consumo dele entra no painel de consumo da bancada (decisão 85).
+- O Antigravity CLI recebe a skill dos vizinhos e o manual do maestro por um plugin `egeon`, que o app grava em `~/.gemini/config/plugins/egeon/` a cada arranque (decisão 87).
+- O maestro escolhe modelo e esforço de um nó do Antigravity CLI como faz com o Claude Code: o `egeon models` lista os modelos e níveis que o `agy` informou na última conversa aberta (ou avisa que ainda não os conhece), e o `egeon apply` troca o modelo ou o esforço de um nó no ar na mesma conversa, sem reiniciar (decisão 85).
+- O Antigravity CLI não pede mais permissão para `egeon peers`, `status`, `peek`, `send` e `trace`, o canal da bancada. Vários deles seguidos, um por linha, também passam. Qualquer outro comando, ou um desses com algo a mais na linha, continua indo para a bandeja (decisão 88).
 
 ### Corrigido
 

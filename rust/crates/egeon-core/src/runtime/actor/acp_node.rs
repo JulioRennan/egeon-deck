@@ -1,4 +1,4 @@
-//! Dono: o nó de agente que fala ACP (proposta 85). O processo sobe pelo
+//! Dono: o nó de agente que fala ACP (decisão 85). O processo sobe pelo
 //! [`PipeDriver`](crate::ports::pipe::PipeDriver), sem terminal, e o
 //! [`AcpClient`] guarda os pedidos e a conversa; aqui só se passam bytes entre
 //! os dois e se traduz o que o agente disse para o que as features já
@@ -1006,7 +1006,7 @@ impl Actor {
         }
     }
 
-    /// Guarda o catálogo da conversa para o maestro (proposta 85), quando mudou.
+    /// Guarda o catálogo da conversa para o maestro (decisão 85), quando mudou.
     fn acp_keep_catalog(&mut self, id: &NodeId) {
         let Some(acp) = self.acp_mut(id) else { return };
         let Some(file) = acp.catalog_file.clone() else {
@@ -1053,7 +1053,7 @@ impl Actor {
             Ok(line) => {
                 acp.send([line]);
                 let first = command.lines().next().unwrap_or_default();
-                log!("acp[{address}]: aprovado sem perguntar (proposta 88) — {first}");
+                log!("acp[{address}]: aprovado sem perguntar (decisão 88) — {first}");
                 true
             }
             Err(error) => {
