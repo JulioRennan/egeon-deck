@@ -57,6 +57,9 @@ impl ChatStep {
     pub const MAX_DIFF_LINES: usize = 200;
     /// O glifo do pensamento: um passo como os outros, recolhido na bolha.
     pub const THINKING: &'static str = "✻";
+    /// O passo de quando o agente ACP compactou a conversa (o `/compact` do
+    /// `agy` fecha o turno sem uma palavra).
+    pub const COMPACTED: &'static str = "Conversa compactada";
 
     pub fn new(glyph: &str, text: &str) -> Self {
         ChatStep {

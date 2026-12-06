@@ -1,0 +1,1 @@
+{"node": {"type": "agent", "id": "a", "agent": "antigravity", "prompt": "aspas 'simples' \"duplas\" $HOME `id` $(whoami) \\barra\nlinha2\ttab ; && | > < * ? [x] ! # ~ 🦆 ação", "model": "gemini-4-neon-high"}, "profile": "antigravity"}

@@ -53,4 +53,11 @@ class SocketAgentRepository implements AgentRepository {
   @override
   Future<void> retry(String nodeId, {required bool now}) =>
       _send('retry', nodeId, {'now': now});
+
+  @override
+  Future<void> cancelTurn(String nodeId) => _send('node_cancel', nodeId);
+
+  @override
+  Future<void> login(String nodeId, String method) =>
+      _send('node_login', nodeId, {'method': method});
 }

@@ -424,7 +424,9 @@ mod tests {
         let profiles = crate::features::agent::store::default_profiles();
         let lines: Vec<(String, Vec<String>)> = profiles
             .iter()
-            .map(|(key, p)| (key.clone(), p.one_shot_line("P").unwrap_or_default()))
+            // O Antigravity fala ACP e não tem prompt avulso: a bancada dele se
+            // nomeia pelo primeiro terminal.
+            .filter_map(|(key, p)| Some((key.clone(), p.one_shot_line("P")?)))
             .collect();
         let expected = |cmd: &[&str]| cmd.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>();
         assert_eq!(
@@ -452,10 +454,6 @@ mod tests {
                         "read-only",
                         "P"
                     ])
-                ),
-                (
-                    "gemini".to_owned(),
-                    expected(&["gemini", "--approval-mode", "default", "-p", "P"])
                 ),
                 (
                     "opencode".to_owned(),

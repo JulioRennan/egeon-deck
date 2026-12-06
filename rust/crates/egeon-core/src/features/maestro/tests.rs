@@ -336,6 +336,118 @@ fn effort_must_belong_to_the_chosen_model() {
     ));
 }
 
+/// O `agy` por ACP: sem flag de modelo, mas a conversa troca.
+fn agy() -> AgentProfile {
+    let mut p = AgentProfile::new("Antigravity CLI", &["agy", "acp"]);
+    p.transport = Some(crate::features::agent::model::TRANSPORT_ACP.into());
+    p
+}
+
+fn agy_catalog() -> ModelCatalog {
+    ModelCatalog::new(
+        vec![
+            model(
+                "gemini-4-neon",
+                "gemini-4-neon",
+                "Gemini 4 Neon",
+                &["low", "high"],
+                None,
+            ),
+            model(
+                "gemini-pro-orchestrator",
+                "gemini-pro-orchestrator",
+                "Orchestrator",
+                &[],
+                None,
+            ),
+        ],
+        None,
+    )
+}
+
+fn agy_context(known: bool) -> MaestroContext<'static> {
+    let mut c = context(&[], &[], &[]);
+    c.profiles.insert("antigravity".into(), agy());
+    c.catalog = Box::new(move |p| {
+        if p.speaks_acp() {
+            known.then(agy_catalog)
+        } else {
+            (p.command.first().map(String::as_str) == Some("claude")).then(catalog)
+        }
+    });
+    c
+}
+
+fn agy_bench() -> WorkbenchConfig {
+    let mut b = bench();
+    let mut node = NodeConfig::new(NodeKind::Agent, "gem");
+    node.agent = Some("antigravity".into());
+    node.conversation_id = Some("s1".into());
+    b.nodes.push(node);
+    b
+}
+
+#[test]
+fn acp_cli_takes_model_and_effort_from_the_saved_catalog() {
+    let plan =
+        r#"{"nodes":[{"id":"x","cli":"antigravity","model":"gemini-4-neon","effort":"high"}]}"#;
+    let blind = run_on(plan, &bench(), &agy_context(false));
+    assert!(
+        has(&blind, "modelos ainda desconhecidos"),
+        "{:?}",
+        blind.errors
+    );
+    let bare = run_on(
+        r#"{"nodes":[{"id":"x","cli":"antigravity"}]}"#,
+        &bench(),
+        &agy_context(false),
+    );
+    assert_eq!(bare.errors, Vec::<String>::new());
+
+    let known = run_on(plan, &bench(), &agy_context(true));
+    assert_eq!(known.errors, Vec::<String>::new());
+    let wrong = run_on(
+        r#"{"nodes":[{"id":"x","cli":"antigravity","model":"gemini-4-neon","effort":"xhigh"}]}"#,
+        &bench(),
+        &agy_context(true),
+    );
+    assert!(has(&wrong, "não tem esforço 'xhigh'"), "{:?}", wrong.errors);
+    let none = run_on(
+        r#"{"nodes":[{"id":"x","cli":"antigravity","model":"gemini-pro-orchestrator","effort":"low"}]}"#,
+        &bench(),
+        &agy_context(true),
+    );
+    assert!(has(&none, "não tem nível de esforço"), "{:?}", none.errors);
+}
+
+/// Trocar modelo ou esforço de um nó ACP não reinicia: a conversa aberta troca.
+/// Outra mudança (o papel) ainda pede processo novo.
+#[test]
+fn acp_node_switches_model_without_restart() {
+    let c = agy_context(true);
+    let out = run_on(
+        r#"{"nodes":[{"id":"gem","model":"gemini-4-neon","effort":"low"}]}"#,
+        &agy_bench(),
+        &c,
+    );
+    assert_eq!(out.errors, Vec::<String>::new());
+    assert!(out.restarted.is_empty(), "{:?}", out.restarted);
+    assert_eq!(out.reconfigured, ["gem"]);
+    assert_eq!(
+        find(&out, "gem").and_then(|n| n.conversation_id.as_deref()),
+        Some("s1")
+    );
+    assert!(out.summary().contains("≈gem"), "{}", out.summary());
+
+    let role = run_on(
+        r#"{"nodes":[{"id":"gem","model":"gemini-4-neon","role":"Revise."}]}"#,
+        &agy_bench(),
+        &c,
+    );
+    assert_eq!(role.restarted, ["gem"]);
+    assert!(role.reconfigured.is_empty());
+}
+
 #[test]
 fn cli_that_does_not_take_model_says_so() {
     let out = run(r#"{"nodes":[{"id":"x","cli":"opencode","model":"opus"}]}"#);
@@ -1016,6 +1128,7 @@ fn names(effects: &[MaestroEffect]) -> Vec<String> {
             MaestroEffect::Commit(_) => "commit".to_owned(),
             MaestroEffect::Spawn { node, .. } => format!("spawn {node}"),
             MaestroEffect::Restart { node, .. } => format!("restart {node}"),
+            MaestroEffect::Reconfigure { node, .. } => format!("reconfigure {node}"),
             MaestroEffect::Dispose { node, .. } => format!("dispose {node}"),
             MaestroEffect::RedrawEdges { .. } => "edges".to_owned(),
             MaestroEffect::Arrange { .. } => "arrange".to_owned(),
@@ -1062,6 +1175,37 @@ fn models_list_the_clis() {
     let reply = controller::models(&world(), Some("deck/maestro"));
     assert_eq!(reply.json["clis"][0]["cli"], "claude");
     assert_eq!(reply.json["clis"][0]["acceptsModel"], true);
+}
+
+/// O CLI ACP aceita modelo e esforço; sem catálogo guardado, diz que não sabe
+/// em vez de listar nada como se fosse tudo.
+#[test]
+fn models_of_an_acp_cli_come_from_the_saved_catalog_or_say_unknown() {
+    let profiles = BTreeMap::from([("antigravity".to_owned(), agy())]);
+    let blind = super::snapshot::models(&profiles, &|_| None, HOME);
+    let cli = &blind["clis"][0];
+    assert_eq!(cli["acceptsModel"], true);
+    assert_eq!(cli["acceptsEffort"], true);
+    assert!(cli.get("models").is_none(), "{cli}");
+    assert!(
+        cli["catalog"].as_str().is_some_and(|c| c
+            == "modelos ainda desconhecidos: o Antigravity CLI os informa na \
+                                   conversa, e nenhum nó dele abriu uma ainda — suba um nó dele \
+                                   sem model/effort e consulte de novo"),
+        "{cli}"
+    );
+
+    let known = super::snapshot::models(&profiles, &|_| Some(agy_catalog()), HOME);
+    let cli = &known["clis"][0];
+    assert!(cli.get("catalog").is_none(), "{cli}");
+    let ids: Vec<&str> = cli["models"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|m| m["id"].as_str())
+        .collect();
+    assert_eq!(ids, ["gemini-4-neon", "gemini-pro-orchestrator"]);
+    assert_eq!(cli["models"][0]["efforts"], json!(["low", "high"]));
 }
 
 #[test]
@@ -1154,6 +1298,7 @@ fn ask(id: &str, from: &str, tool: &str) -> PermissionAsk {
         suggestions: Vec::new(),
         input: serde_json::Map::new(),
         opened_at: SystemTime::UNIX_EPOCH,
+        lasting: false,
     }
 }
 
@@ -1486,5 +1631,21 @@ fn the_route_dispatches_by_suffix_and_answers_wake_the_asker() {
     assert!(
         out.iter()
             .any(|o| matches!(o, Outward::Maestro(MaestroEffect::Trace { .. })))
+    );
+}
+
+/// Sem o Claude Code, o nó sem `cli` fica com o primeiro da lista do `egeon
+/// models` (o de fábrica), e não com o primeiro em ordem alfabética.
+#[test]
+fn without_claude_the_default_cli_is_the_first_listed() {
+    let mut c = context(&[], &[], &[]);
+    c.profiles = BTreeMap::from([
+        ("aider".to_owned(), AgentProfile::new("Aider", &["aider"])),
+        ("antigravity".to_owned(), agy()),
+    ]);
+    let out = run_on(r#"{"nodes":[{"id":"novo"}]}"#, &bench(), &c);
+    assert_eq!(
+        find(&out, "novo").and_then(|n| n.agent.as_deref()),
+        Some("antigravity")
     );
 }

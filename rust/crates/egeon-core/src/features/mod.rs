@@ -5,6 +5,7 @@
 //! - `store.rs` — persistência em disco;
 //! - `service.rs` — regras e casos de uso.
 
+pub mod acp;
 pub mod activity;
 pub mod agent;
 pub mod canvas;

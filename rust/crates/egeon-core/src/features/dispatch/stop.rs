@@ -19,6 +19,9 @@ pub struct StopReport {
     pub last_message: Option<String>,
     /// O que é cada tarefa de fundo, só para o log.
     pub tasks: Vec<String>,
+    /// O turno fechou com uma pergunta ao usuário aberta (a `ask_question` do
+    /// `agy`): é "precisa de você", com ou sem marcador.
+    pub asked: bool,
 }
 
 impl StopReport {
@@ -46,6 +49,7 @@ impl StopReport {
                         .collect()
                 })
                 .unwrap_or_default(),
+            asked: false,
         }
     }
 }

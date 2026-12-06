@@ -67,6 +67,19 @@ void main() {
   }
 
   group('o composer', () {
+    test(
+      'a sala aberta ao nascer espera a gente; sumir todo mundo a fecha',
+      () async {
+        final cubit = composer()..openRoom('front');
+        await people(const []);
+        expect(cubit.state.room, 'front');
+        await people(const [front]);
+        expect(cubit.state.room, 'front');
+        await people(const []);
+        expect(cubit.state.room, isNull);
+      },
+    );
+
     test('sem ninguém vivo não manda para ninguém', () async {
       final cubit = composer();
       await people(const [deadBack]);

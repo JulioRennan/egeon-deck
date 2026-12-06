@@ -710,10 +710,16 @@ pub fn summary(steps: &[&ChatStep]) -> String {
         Search,
         Web,
         Agent,
+        Compact,
+        Slash,
         Other,
     }
     let kind_of = |step: &ChatStep| match step.glyph.as_str() {
         ChatStep::THINKING => Kind::Think,
+        // O comando de barra que o agente ACP roda sem responder: não é
+        // ferramenta, e "usou 1 ferramenta" esconderia o que aconteceu.
+        "→" if step.text == ChatStep::COMPACTED => Kind::Compact,
+        "→" if step.text.starts_with('/') && step.text.ends_with(" executado") => Kind::Slash,
         "$" => Kind::Command,
         "±" => Kind::Edit,
         "⇄" => Kind::Send,
@@ -759,6 +765,11 @@ pub fn summary(steps: &[&ChatStep]) -> String {
                 Kind::Search => "buscou no código".to_owned(),
                 Kind::Web => "pesquisou na web".to_owned(),
                 Kind::Agent => format!("chamou {}", plural(n, "agente", "agentes")),
+                Kind::Compact => "compactou a conversa".to_owned(),
+                Kind::Slash => format!(
+                    "rodou {}",
+                    plural(n, "comando de barra", "comandos de barra")
+                ),
                 Kind::Other => format!("usou {}", plural(n, "ferramenta", "ferramentas")),
             }
         })

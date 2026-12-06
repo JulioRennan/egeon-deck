@@ -6,6 +6,7 @@
 //! outros terminais.
 
 mod access;
+mod acp_node;
 mod activity_watch;
 mod app_commands;
 mod bench_forms;
@@ -149,6 +150,12 @@ pub enum Msg {
         generation: u64,
         event: PtyEvent,
     },
+    /// O processo com canos de um nó que fala ACP.
+    Pipe {
+        node: NodeId,
+        generation: u64,
+        event: crate::ports::pipe::PipeEvent,
+    },
     Shutdown {
         done: oneshot::Sender<()>,
     },
@@ -179,6 +186,9 @@ struct Node {
     screen: Box<dyn Screen>,
     /// Mudou desde o último quadro mandado.
     dirty: bool,
+    /// O agente que fala ACP: o cliente do protocolo e a conversa. `None` nos
+    /// terminais.
+    acp: Option<Box<acp_node::AcpNode>>,
 }
 
 struct Client {
@@ -404,6 +414,7 @@ impl Actor {
     /// injeta primeiro, a fila depois.
     fn tick(&mut self, now: SystemTime) {
         self.dispatch_tick(now);
+        self.acp_settle();
         self.queue_tick(now);
         self.processes_tick(now);
         self.update_tick(now);
@@ -477,6 +488,11 @@ impl Actor {
                 generation,
                 event: PtyEvent::Exited(exit),
             } => self.exited(node, generation, exit),
+            Msg::Pipe {
+                node,
+                generation,
+                event,
+            } => self.pipe_event(node, generation, event),
             Msg::Shutdown { done } => {
                 // O `applicationWillTerminate` da atualização: a troca do app
                 // agendada sai antes de os terminais caírem.
@@ -655,6 +671,8 @@ impl Actor {
             | CommandKind::Link(_)
             | CommandKind::NodeClear(_)
             | CommandKind::Retry(_)
+            | CommandKind::NodeCancel(_)
+            | CommandKind::NodeLogin(_)
             | CommandKind::OpenNodeFolder(_)
             | CommandKind::CreateWorkspace(_)
             | CommandKind::RemoveWorkspace(_)
@@ -902,8 +920,15 @@ impl Actor {
             },
             crate::commons::clock::local_offset_secs(SystemTime::now()),
         )?;
-        // O subtítulo do card da fila é o resumo dela, que só o ator sabe.
+        // O subtítulo do card da fila é o resumo dela, e a conexão do nó ACP,
+        // que só o ator sabe.
         for node in &mut state.nodes {
+            if node.transport.is_some()
+                && let Some(terminal) =
+                    crate::runtime::org::screen_id(state.workbench.as_str(), node.id.as_str())
+            {
+                node.acp = self.acp_view(&terminal);
+            }
             if node.kind == crate::protocol::org::NodeKind::Queue {
                 node.subtitle = self
                     .queue
@@ -1160,6 +1185,7 @@ impl Actor {
                 session: Some(child.session),
                 screen,
                 dirty: false,
+                acp: None,
             },
         );
         self.publish_terminals();

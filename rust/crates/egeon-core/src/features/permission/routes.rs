@@ -123,21 +123,34 @@ pub fn open(
     state
         .dispatcher
         .dialog_opened(&address, ask.tool == "AskUserQuestion");
-    if let Some(bench) = world.workbench(workbench_of(&ask.address))
-        && let Some(approver) = maestro::approver(&ask, &bench)
-    {
-        let to = format!("{}/{}", bench.name, approver.id);
-        // Fila, e não interrupção: com o maestro no meio de um turno, o aviso
-        // entra quando ele parar.
-        if state.dispatcher.enqueue(&to, maestro::notice(&ask)) {
-            log!(
-                "permissão[{}]: avisada ao maestro {to} — {}",
-                ask.address,
-                ask.id
-            );
-        }
-    }
+    notify_approver(state, &ask, world);
     plain(RouteReply::ok(json!({"ok": true, "id": ask.id})))
+}
+
+/// Com um maestro que aprova pelo time, o aviso do pedido entra na fila dele
+/// (`AppControl.permissionOpened`, ADR-080). Vale para o pedido do gancho e
+/// para o que chega por protocolo.
+pub fn notify_approver(
+    state: &mut Coordination,
+    ask: &super::model::PermissionAsk,
+    world: &dyn World,
+) {
+    let Some(bench) = world.workbench(workbench_of(&ask.address)) else {
+        return;
+    };
+    let Some(approver) = maestro::approver(ask, &bench) else {
+        return;
+    };
+    let to = format!("{}/{}", bench.name, approver.id);
+    // Fila, e não interrupção: com o maestro no meio de um turno, o aviso
+    // entra quando ele parar.
+    if state.dispatcher.enqueue(&to, maestro::notice(ask)) {
+        log!(
+            "permissão[{}]: avisada ao maestro {to} — {}",
+            ask.address,
+            ask.id
+        );
+    }
 }
 
 /// `GET …/permission?id=` — `ControlSocket.swift:319`: o gancho perguntando se

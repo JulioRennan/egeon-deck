@@ -484,7 +484,7 @@ fn capped_diff(mut lines: Vec<String>) -> Option<Vec<String>> {
 }
 
 /// O texto de um `egeon send … <<'MB' … MB`: o que foi dito, sem a moldura.
-fn heredoc_body(command: &str) -> Option<String> {
+pub fn heredoc_body(command: &str) -> Option<String> {
     let lines: Vec<&str> = command.split('\n').collect();
     (lines.len() > 2).then(|| lines[1..lines.len() - 1].join("\n"))
 }
@@ -656,7 +656,7 @@ pub fn send_target(command: &str) -> Option<String> {
         .map(|m| m.as_str().to_owned())
 }
 
-fn short_path(path: Option<&str>) -> String {
+pub fn short_path(path: Option<&str>) -> String {
     let Some(path) = path else {
         return String::new();
     };

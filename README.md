@@ -16,7 +16,7 @@ Uso pessoal, um usuário, macOS. Não há multiusuário, telemetria, nem servido
 |---|---|
 | macOS 14+ | as barras usam vidro (`NSGlassEffectView`) no 26+; abaixo disso caem sozinhas num fundo semiopaco |
 | Xcode ou Command Line Tools | só se for compilar. Há zip pronto nas [releases](https://github.com/JulioRennan/egeon-deck/releases), mas o app é Swift/SPM e quem clona compila |
-| um CLI de agente | o que você já usa. Vêm configurados `claude`, `codex`, `opencode` e `gemini`; qualquer outro entra em `~/.egeon/agents.json` |
+| um CLI de agente | o que você já usa. Vêm configurados `claude`, `codex`, `opencode` e `agy` (Antigravity CLI); qualquer outro entra em `~/.egeon/agents.json` |
 
 O CLI não é verificado no arranque: sem ele o nó de agente não sobe e o resto
 funciona igual.
@@ -193,7 +193,7 @@ Alternativa: responder "Yes, and don't ask again" no primeiro pedido. O Claude C
 grava `Bash(egeon trace *)` em `.claude/settings.local.json` **da pasta da bancada**,
 que é local e não entra no git — mas aí é uma regra por subcomando e por projeto.
 
-Codex, Gemini e OpenCode têm o equivalente nas próprias configs de aprovação; o
+Codex, Antigravity e OpenCode têm o equivalente nas próprias configs de aprovação; o
 Egeon não escreve em nenhuma delas.
 
 ## Dirigir de fora
@@ -241,6 +241,7 @@ O dev usa `~/.egeon-dev/`, socket próprio e log próprio.
 `docs/01-decisoes.md` registra o que foi decidido e **por quê**, incluindo o que foi
 descartado — vale ler antes de propor rota diferente para editor, portal de janela,
 tmux ou detecção de ociosidade: essas já custaram protótipo.
+`ROADMAP.md` mostra o que está pensado para as próximas versões.
 
 ## Licença
 

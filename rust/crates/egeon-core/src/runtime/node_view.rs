@@ -4,6 +4,7 @@
 
 use std::collections::BTreeMap;
 
+use crate::features::acp::catalog::AcpCatalog;
 use crate::features::agent::effort_dial::EffortDialState;
 use crate::features::agent::gauge::ContextGauge;
 use crate::features::agent::model::AgentProfile;
@@ -187,6 +188,9 @@ pub fn agent_detail(
             "Modelo em uso: {} — escolher outro reinicia o terminal, a conversa continua",
             literal.or(chosen).unwrap_or("padrão do CLI")
         ),
+        effort_hint:
+            "Esforço de raciocínio — escolher outro reinicia o terminal, a conversa continua"
+                .to_owned(),
         offers_model: profile.offers_model_choice(catalog, chosen),
         models: model_choices(catalog, profile, chosen),
         offers_effort,
@@ -203,6 +207,104 @@ pub fn agent_detail(
             available: effective.is_none_or(|m| !m.efforts.is_empty()),
         }),
         context,
+        clearable: profile.clear.is_some(),
+        clear_hint: format!(
+            "Limpa a conversa deste agente com o {} do CLI. Pede confirmação",
+            profile.clear.as_deref().unwrap_or("")
+        ),
+        conversation: node.conversation_id.as_ref().map(|id| Conversation {
+            id: id.clone(),
+            started: node.has_started_conversation(),
+        }),
+    }
+}
+
+/// O dial de um nó ACP: os níveis da família pedida (senão a em uso) e, no
+/// auto, o nível que o agente diz estar usando.
+pub fn acp_dial(catalog: &AcpCatalog, node: &NodeConfig) -> EffortDialState {
+    let family = node.model.as_deref().filter(|m| !m.is_empty());
+    let in_use = family.is_none_or(|f| catalog.model.as_deref() == Some(f));
+    EffortDialState::new(
+        catalog.efforts_of(family),
+        node.effort.as_deref(),
+        catalog.effort.as_deref().filter(|_| in_use),
+    )
+}
+
+/// A chave do dial de um nó ACP: muda quando os níveis ou o nível em uso mudam,
+/// e o dial é montado de novo.
+pub fn acp_dial_key(catalog: &AcpCatalog, node: &NodeConfig) -> String {
+    let family = node
+        .model
+        .as_deref()
+        .filter(|m| !m.is_empty())
+        .or(catalog.model.as_deref())
+        .unwrap_or_default();
+    format!(
+        "acp:{family}:{}:{}",
+        catalog.efforts_of(Some(family)).join(","),
+        catalog.effort.as_deref().unwrap_or_default()
+    )
+}
+
+/// O cabeçalho de um nó ACP, na forma do Claude: o menu são as famílias que o
+/// agente oferece, o dial os níveis da escolhida e o medidor o
+/// `usage_update`. Sem "padrão do CLI": a conversa já roda num modelo, e
+/// trocar vale na hora, sem reiniciar.
+pub fn acp_detail(
+    profile: &AgentProfile,
+    node: &NodeConfig,
+    dial: &EffortDialState,
+    catalog: &AcpCatalog,
+    context: Option<(u64, u64)>,
+) -> AgentDetail {
+    let chosen = node.model.as_deref().filter(|m| !m.is_empty());
+    let shown = chosen.or(catalog.model.as_deref());
+    let name = |value: &str| {
+        catalog
+            .family(value)
+            .map_or_else(|| value.to_owned(), |f| f.name.clone())
+    };
+    let in_use = catalog.model.as_deref().map(name);
+    let model_title = match (in_use.clone(), chosen) {
+        (Some(in_use), Some(chosen)) if catalog.model.as_deref() != Some(chosen) => {
+            format!("{in_use} ({})", name(chosen))
+        }
+        (Some(in_use), _) => in_use,
+        (None, Some(chosen)) => name(chosen),
+        (None, None) => "padrão".to_owned(),
+    };
+    AgentDetail {
+        model_title,
+        model_hint: format!(
+            "Modelo em uso: {} — escolher outro vale já, na mesma conversa",
+            in_use.as_deref().unwrap_or("o do agente")
+        ),
+        effort_hint: "Esforço de raciocínio — escolher outro vale já, na mesma conversa".to_owned(),
+        offers_model: !catalog.families.is_empty(),
+        models: catalog
+            .families
+            .iter()
+            .map(|f| ModelChoice {
+                label: f.name.clone(),
+                value: Some(f.value.clone()),
+                group: ModelGroup::Featured,
+                selected: shown == Some(f.value.as_str()),
+            })
+            .collect(),
+        offers_effort: catalog.offers_effort(),
+        dial: Dial {
+            levels: dial.levels().to_vec(),
+            index: dial.slider_index(),
+            auto: dial.is_auto(),
+            pending: dial.is_pending(),
+            label: dial.label(),
+        },
+        ultracode: None,
+        context: context.map(|(used, size)| ContextUse {
+            used: Some(used),
+            window: (size > 0).then_some(size),
+        }),
         clearable: profile.clear.is_some(),
         clear_hint: format!(
             "Limpa a conversa deste agente com o {} do CLI. Pede confirmação",

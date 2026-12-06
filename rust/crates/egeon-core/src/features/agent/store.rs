@@ -6,7 +6,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use super::claude::profile::claude_code;
-use super::model::{AgentProfile, AttentionConfig, IdleConfig, InjectConfig};
+use super::model::{AgentProfile, AttentionConfig, IdleConfig, InjectConfig, TRANSPORT_ACP};
 use crate::features::json_file::write_pretty;
 
 pub type Profiles = BTreeMap<String, AgentProfile>;
@@ -34,6 +34,25 @@ pub fn save(home: &Path, profiles: &Profiles) {
     if let Err(error) = write_pretty(&config_path(home), profiles) {
         crate::log!("agents.json: {error}");
     }
+}
+
+/// A ordem em que os CLIs aparecem nas listas (formulário do nó e `egeon
+/// models`): os de fábrica primeiro, nesta ordem, e os criados pelo usuário
+/// depois, por chave. O mapa é por ordem alfabética, o que punha o Claude Code
+/// atrás do Antigravity.
+pub const FACTORY_ORDER: [&str; 4] = ["claude", "antigravity", "codex", "opencode"];
+
+pub fn ordered(profiles: &Profiles) -> Vec<(&String, &AgentProfile)> {
+    let rank = |key: &str| {
+        FACTORY_ORDER
+            .iter()
+            .position(|k| *k == key)
+            .unwrap_or(FACTORY_ORDER.len())
+    };
+    let mut list: Vec<(&String, &AgentProfile)> = profiles.iter().collect();
+    // Estável: dentro do mesmo posto (os do usuário) fica a ordem do mapa.
+    list.sort_by_key(|(key, _)| rank(key));
+    list
 }
 
 pub fn default_profiles() -> Profiles {
@@ -71,27 +90,20 @@ pub fn default_profiles() -> Profiles {
         "{prompt}".into(),
     ]);
 
-    let mut gemini = AgentProfile::new("Gemini CLI", &["gemini"]);
-    gemini.idle = Some(IdleConfig::default());
-    gemini.inject = Some(InjectConfig::default());
-    gemini.model = Some(vec!["--model".into(), "{model}".into()]);
-    gemini.models = Some(Vec::new());
-    gemini.attention = Some(AttentionConfig::default());
-    // Aprovação padrão mesmo com `yolo` na config: sem ninguém para aprovar,
-    // a ferramenta é recusada em vez de rodar.
-    gemini.one_shot = Some(vec![
-        "--approval-mode".into(),
-        "default".into(),
-        "-p".into(),
-        "{prompt}".into(),
-    ]);
+    // Pelo ACP, e não pela TUI: é a única via em que a permissão chega ao chat
+    // com fidelidade (proposta 85). Modelo e esforço trocam pela sessão, sem
+    // flag na linha de comando.
+    let mut antigravity = AgentProfile::new("Antigravity CLI", &["agy", "acp"]);
+    antigravity.transport = Some(TRANSPORT_ACP.into());
+    antigravity.models = Some(Vec::new());
+    antigravity.attention = Some(AttentionConfig::default());
 
     BTreeMap::from([
         // O que é do Claude mora no submódulo `claude`; aqui só a chave.
         ("claude".to_owned(), claude_code()),
         ("codex".to_owned(), codex),
         ("opencode".to_owned(), opencode),
-        ("gemini".to_owned(), gemini),
+        ("antigravity".to_owned(), antigravity),
     ])
 }
 
@@ -114,10 +126,44 @@ macro_rules! fill {
     };
 }
 
-fn migrated(home: &Path, map: Profiles) -> Profiles {
+/// O perfil de fábrica do `agy` antes do ACP, para a migração reconhecê-lo.
+fn antigravity_terminal() -> AgentProfile {
+    let mut profile = AgentProfile::new("Antigravity CLI", &["agy"]);
+    profile.idle = Some(IdleConfig::default());
+    profile.inject = Some(InjectConfig::default());
+    profile.model = Some(vec!["--model".into(), "{model}".into()]);
+    profile.models = Some(Vec::new());
+    profile.attention = Some(AttentionConfig::default());
+    profile
+}
+
+fn migrated(home: &Path, mut map: Profiles) -> Profiles {
     let defaults = default_profiles();
-    let mut updated = map.clone();
     let mut changed: Vec<String> = Vec::new();
+
+    // O Antigravity CLI tomou o lugar do Gemini CLI: quem já tinha um
+    // `agents.json` passa a ver o `agy`, e o `gemini` deixa de existir. A troca
+    // vai presa à saída do `gemini` para valer uma vez só: quem apagar o
+    // `antigravity` depois não o vê voltar a cada abertura.
+    if map.remove("gemini").is_some() {
+        changed.push("gemini (removido)".to_owned());
+        if !map.contains_key("antigravity")
+            && let Some(profile) = defaults.get("antigravity")
+        {
+            map.insert("antigravity".to_owned(), profile.clone());
+            changed.push("antigravity".to_owned());
+        }
+    }
+    // O `antigravity` de fábrica da primeira versão subia a TUI do `agy` num
+    // terminal; quem ainda o tem intocado passa ao ACP. Editado, fica como está:
+    // quem quiser a TUI continua com ela.
+    if map.get("antigravity") == Some(&antigravity_terminal())
+        && let Some(profile) = defaults.get("antigravity")
+    {
+        map.insert("antigravity".to_owned(), profile.clone());
+        changed.push("antigravity.transport".to_owned());
+    }
+    let mut updated = map.clone();
 
     fill!(map, updated, defaults, changed, system_prompt, []);
     // `new_session` é o par de `resume`, e sem ele o app não sabe CRIAR uma

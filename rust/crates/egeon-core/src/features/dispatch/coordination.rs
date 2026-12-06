@@ -61,6 +61,12 @@ impl Topology for Links<'_> {
 pub enum Outward {
     /// Bytes para o pty do terminal.
     Write { address: String, bytes: Vec<u8> },
+    /// O prompt para o agente que fala por protocolo.
+    Prompt {
+        address: String,
+        text: String,
+        images: Vec<String>,
+    },
     /// Para a central de notificações (`ports::notifier`, mesmos campos).
     Notify(SystemNotice),
     /// O som de atenção.
@@ -210,6 +216,15 @@ impl Coordination {
         for effect in effects {
             match effect {
                 Effect::Write { address, bytes } => out.push(Outward::Write { address, bytes }),
+                Effect::Prompt {
+                    address,
+                    text,
+                    images,
+                } => out.push(Outward::Prompt {
+                    address,
+                    text,
+                    images,
+                }),
                 Effect::DropPermissions { address, why } => self.desk.drop(&address, Some(why)),
                 Effect::Withdraw { address } => out.push(Outward::Withdraw {
                     identifier: identifier(&address),

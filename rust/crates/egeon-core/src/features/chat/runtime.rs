@@ -47,7 +47,7 @@ use crate::features::node::model::NodeConfig;
 use crate::features::queue::chat::ChatQueue;
 use crate::features::usage::ledger::UsageLedger;
 use crate::features::usage::store::{Source as UsageSource, UsageStore};
-use crate::features::usage::{PriceTable, routes::UsageRoutes};
+use crate::features::usage::{PriceTable, UsageEntry, routes::UsageRoutes};
 
 /// De quanto em quanto tempo a cauda ao vivo é relida, no máximo.
 pub const LIVE_EVERY: Duration = Duration::from_millis(300);
@@ -101,6 +101,9 @@ pub struct SlashInputs {
     pub transcript: Option<PathBuf>,
     pub binary: Option<CommandRegistry>,
     pub home: PathBuf,
+    /// Os comandos que o agente ACP anunciou na conversa aberta
+    /// (`available_commands_update`): valem no lugar da varredura do Claude.
+    pub announced: Option<Vec<SlashCommand>>,
 }
 
 /// O que o ator entrega ao chat. Só leituras de memória — nada de disco.
@@ -386,6 +389,23 @@ impl RecordJob {
     }
 }
 
+/// O turno de um agente que fala por protocolo, já pronto: não há transcript a
+/// reler, só a linha a acrescentar ao histórico.
+#[derive(Debug)]
+pub struct AppendJob {
+    workbench: String,
+    workbenches_dir: PathBuf,
+    clock_offset: Offset,
+    record: ChatRecord,
+}
+
+impl AppendJob {
+    fn run(self) -> bool {
+        ChatHistory::new(self.workbenches_dir, self.clock_offset)
+            .append(&self.record, &self.workbench)
+    }
+}
+
 #[derive(Debug)]
 pub struct ArchiveJob {
     workbench: String,
@@ -399,6 +419,8 @@ pub struct ArchiveJob {
 pub struct UsageJob {
     store: UsageStore,
     sources: BTreeMap<String, Vec<UsageSource>>,
+    /// O gasto que chegou pronto (fim de turno ACP), por bancada e nó.
+    direct: BTreeMap<String, Vec<(String, UsageEntry)>>,
     prices: PriceTable,
 }
 
@@ -414,6 +436,7 @@ pub struct CompleteJob {
 pub enum ChatJob {
     Refresh(RefreshJob),
     Record(RecordJob),
+    Append(AppendJob),
     Archive(ArchiveJob),
     Usage(UsageJob),
     Complete(Box<CompleteJob>),
@@ -470,7 +493,7 @@ impl ChatJob {
             ChatJob::Refresh(job) => JobKind::Refresh {
                 workbench: job.workbench.clone(),
             },
-            ChatJob::Record(_) => JobKind::Record,
+            ChatJob::Record(_) | ChatJob::Append(_) => JobKind::Record,
             ChatJob::Archive(_) => JobKind::Archive,
             ChatJob::Usage(_) => JobKind::Usage,
             ChatJob::Complete(_) => JobKind::Complete,
@@ -496,6 +519,17 @@ impl ChatJob {
                     attempt,
                 }
             }
+            ChatJob::Append(job) => {
+                let workbench = job.workbench.clone();
+                let node = job.record.node.clone();
+                ChatDone::Record {
+                    workbench,
+                    node,
+                    wrote: job.run(),
+                    ended: true,
+                    attempt: 0,
+                }
+            }
             ChatJob::Archive(job) => {
                 let mut history = ChatHistory::new(job.workbenches_dir, job.clock_offset);
                 let archived = history.archive(&job.workbench, job.now);
@@ -506,7 +540,8 @@ impl ChatJob {
                 }
             }
             ChatJob::Usage(mut job) => {
-                let changed = job.store.refresh(&job.sources, &job.prices);
+                let mut changed = job.store.refresh(&job.sources, &job.prices);
+                changed.extend(job.store.absorb(&job.direct, &job.prices));
                 ChatDone::Usage {
                     store: job.store,
                     changed,
@@ -515,15 +550,18 @@ impl ChatJob {
             #[cfg(test)]
             ChatJob::Boom => panic!("job de mentira"),
             ChatJob::Complete(job) => {
-                let all = slash_catalog::commands_for_profile(
-                    &job.inputs.profile,
-                    job.inputs.node_config.as_deref(),
-                    &job.inputs.cwd,
-                    job.inputs.transcript.as_deref(),
-                    job.inputs.binary.as_ref(),
-                    &job.inputs.home,
-                )
-                .unwrap_or_default();
+                let all = match job.inputs.announced {
+                    Some(announced) => announced,
+                    None => slash_catalog::commands_for_profile(
+                        &job.inputs.profile,
+                        job.inputs.node_config.as_deref(),
+                        &job.inputs.cwd,
+                        job.inputs.transcript.as_deref(),
+                        job.inputs.binary.as_ref(),
+                        &job.inputs.home,
+                    )
+                    .unwrap_or_default(),
+                };
                 let found =
                     SlashCommand::searching(&SlashCommand::matching(&all, &job.query), &job.search);
                 ChatDone::Complete {
@@ -586,6 +624,8 @@ pub struct ChatRuntime {
     usage_routes: UsageRoutes,
     usage_flying: bool,
     usage_at: Option<SystemTime>,
+    /// O gasto relatado pelo agente, à espera da próxima leitura do consumo.
+    usage_pending: BTreeMap<String, Vec<(String, UsageEntry)>>,
     workbenches_dir: PathBuf,
     clock_offset: Offset,
     histories: BTreeMap<String, HistoryCache>,
@@ -620,6 +660,7 @@ impl ChatRuntime {
             usage_flying: false,
             usage_at: None,
             images: ImageCache::new(images_dir),
+            usage_pending: BTreeMap::new(),
             workbenches_dir,
             clock_offset,
             histories: BTreeMap::new(),
@@ -937,6 +978,72 @@ impl ChatRuntime {
         out
     }
 
+    /// O turno em curso de um agente que fala por protocolo, montado pelo ator
+    /// a cada atualização: entra no lugar da cauda do transcript que os outros
+    /// têm. `workbench` é o id da bancada.
+    pub fn live_turn(
+        &mut self,
+        host: &dyn ChatHost,
+        workbench: &str,
+        node: &str,
+        turn: ChatTurn,
+        now: SystemTime,
+    ) -> Out {
+        let mut out = Out::default();
+        self.lives.insert(
+            (workbench.to_owned(), node.to_owned()),
+            LiveEntry {
+                stamp: None,
+                live: Some(LiveTurn {
+                    turn,
+                    last: None,
+                    prompt_offset: 0,
+                }),
+                read_at: now,
+            },
+        );
+        self.dirty.insert(workbench.to_owned());
+        self.settle(host, now, &mut out);
+        out
+    }
+
+    /// O turno fechado de um agente que fala por protocolo vai para o
+    /// histórico (em job: é disco) e o consumo é relido.
+    pub fn record_turn(
+        &mut self,
+        host: &dyn ChatHost,
+        workbench: &str,
+        node: &str,
+        mut turn: ChatTurn,
+        now: SystemTime,
+    ) -> Out {
+        let mut out = Out::default();
+        let sends = self
+            .routes
+            .view(workbench)
+            .map(|v| v.sends_to(node))
+            .unwrap_or_default();
+        turn.private = turn.private_by(&sends);
+        let identity = host.identity(workbench, node);
+        out.jobs.push((
+            0,
+            ChatJob::Append(AppendJob {
+                workbench: workbench.to_owned(),
+                workbenches_dir: self.workbenches_dir.clone(),
+                clock_offset: self.clock_offset,
+                record: ChatRecord {
+                    node: node.to_owned(),
+                    conversation: identity.conversation,
+                    cli: identity.cli,
+                    model: identity.model,
+                    turn,
+                },
+            }),
+        ));
+        self.plan_usage(host, now, true, &mut out);
+        out
+    }
+
     fn plan_record(
         &self,
         host: &dyn ChatHost,
@@ -1158,6 +1265,11 @@ impl ChatRuntime {
                     out.usage.push(id.clone());
                 }
                 self.usage = Some(store);
+                // O gasto relatado enquanto a leitura andava não espera o
+                // relógio dela.
+                if !self.usage_pending.is_empty() {
+                    self.plan_usage(host, now, true, &mut out);
+                }
             }
             ChatDone::Complete { items, range } => {
                 let list: Vec<Value> = items.iter().map(slash_item).collect();
@@ -1358,6 +1470,25 @@ impl ChatRuntime {
         self.settle(host, now, out);
     }
 
+    /// O gasto de um turno que o agente relatou pronto (o fim do prompt ACP):
+    /// entra na leitura do consumo, pedida já.
+    pub fn usage_reported(
+        &mut self,
+        host: &dyn ChatHost,
+        workbench: &str,
+        node: &str,
+        entry: UsageEntry,
+        now: SystemTime,
+    ) -> Out {
+        self.usage_pending
+            .entry(workbench.to_owned())
+            .or_default()
+            .push((node.to_owned(), entry));
+        let mut out = Out::default();
+        self.plan_usage(host, now, true, &mut out);
+        out
+    }
+
     fn plan_usage(&mut self, host: &dyn ChatHost, now: SystemTime, force: bool, out: &mut Out) {
         if self.usage_flying {
             return;
@@ -1396,6 +1527,7 @@ impl ChatRuntime {
             ChatJob::Usage(UsageJob {
                 store,
                 sources,
+                direct: std::mem::take(&mut self.usage_pending),
                 prices: host.prices(),
             }),
         ));

@@ -409,6 +409,14 @@ impl Dispatcher {
         }
     }
 
+    /// O processo de um alvo de protocolo saiu: sem conversa, a fila espera o
+    /// próximo `Start` em vez de entregar a um agente morto.
+    pub fn session_ended(&mut self, address: &str) {
+        if let Some(target) = self.targets.get_mut(address) {
+            target.session_ended();
+        }
+    }
+
     /// Quem este terminal pode acionar agora — perguntado na hora, porque o
     /// catálogo do arranque congelava a topologia.
     pub fn peers(&self, address: &str, topology: &dyn Topology) -> Vec<Peer> {

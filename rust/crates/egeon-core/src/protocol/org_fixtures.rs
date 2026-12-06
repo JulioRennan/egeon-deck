@@ -1344,6 +1344,8 @@ pub fn events() -> Vec<(&'static str, Event)> {
         exists: false,
         port: true,
         linkable: vec![node("claude")],
+        transport: None,
+        acp: None,
     };
     let agent = NodeView {
         id: node("claude"),
@@ -1375,6 +1377,8 @@ pub fn events() -> Vec<(&'static str, Event)> {
         exists: true,
         port: true,
         linkable: vec![node("sh")],
+        transport: None,
+        acp: None,
         ..shell.clone()
     };
     let web = NodeView {
@@ -1389,6 +1393,8 @@ pub fn events() -> Vec<(&'static str, Event)> {
         exists: true,
         port: false,
         linkable: vec![],
+        transport: None,
+        acp: None,
         frame: Some(rect()),
         ..shell.clone()
     };

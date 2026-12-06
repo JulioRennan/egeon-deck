@@ -229,7 +229,10 @@ impl Actor {
                 template
             }
         };
-        let keys: Vec<&String> = self.org.profiles.keys().collect();
+        let keys: Vec<&String> = crate::features::agent::store::ordered(&self.org.profiles)
+            .into_iter()
+            .map(|(key, _)| key)
+            .collect();
         let cli = template
             .agent
             .as_ref()
@@ -259,10 +262,8 @@ impl Actor {
         let view = NodeFormView {
             template: template_out(&template),
             cli,
-            clis: self
-                .org
-                .profiles
-                .iter()
+            clis: crate::features::agent::store::ordered(&self.org.profiles)
+                .into_iter()
                 .map(|(key, p)| CliChoice {
                     key: key.clone(),
                     name: p.display_name.clone(),

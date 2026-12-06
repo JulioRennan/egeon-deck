@@ -12,6 +12,7 @@ use std::time::SystemTime;
 use crate::commons::ids::{NodeId, ProjectId, WorkbenchId, WorkspaceId};
 use crate::commons::paths::Paths;
 use crate::features::activity::model::{Activity, ActivitySummary};
+use crate::features::agent::model::{AgentProfile, TRANSPORT_ACP};
 use crate::features::agent::store::Profiles;
 use crate::features::canvas::edges::{has_port, linkable_from};
 use crate::features::dispatch::failure::MAX_ATTEMPTS;
@@ -489,6 +490,11 @@ impl Org {
             ConfigKind::Web | ConfigKind::Queue => None,
         };
         let up = screen.as_ref().is_some_and(alive);
+        let profile = match node.kind {
+            ConfigKind::Agent => node.agent.as_ref().and_then(|name| self.profiles.get(name)),
+            ConfigKind::Shell | ConfigKind::Web | ConfigKind::Queue => None,
+        };
+        let protocol = profile.is_some_and(AgentProfile::speaks_acp);
         Some(NodeView {
             id: NodeId::new(node.id.clone()).ok()?,
             kind: match node.kind {
@@ -499,14 +505,7 @@ impl Org {
             },
             address: bench.address_of(node),
             agent: node.agent.clone(),
-            cli_name: match node.kind {
-                ConfigKind::Agent => node
-                    .agent
-                    .as_ref()
-                    .and_then(|name| self.profiles.get(name))
-                    .map(|p| p.display_name.clone()),
-                ConfigKind::Shell | ConfigKind::Web | ConfigKind::Queue => None,
-            },
+            cli_name: profile.map(|p| p.display_name.clone()),
             cwd: node.cwd.clone(),
             dir: abbreviate_tilde(&directory, &self.home),
             subtitle: None,
@@ -525,7 +524,8 @@ impl Org {
                 w: f.w,
                 h: f.h,
             }),
-            screen: screen.filter(|_| up),
+            // Nó por protocolo não tem tela a assinar.
+            screen: screen.filter(|_| up && !protocol),
             alive: up,
             activity: activity(&bench.address_of(node))
                 .map(|(a, pending)| activity_view(&a, pending, offset)),
@@ -535,6 +535,8 @@ impl Org {
                 .into_iter()
                 .filter_map(|id| NodeId::new(id).ok())
                 .collect(),
+            transport: protocol.then(|| TRANSPORT_ACP.to_owned()),
+            acp: None,
         })
     }
 }

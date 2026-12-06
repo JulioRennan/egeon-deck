@@ -10,6 +10,7 @@ pub mod links;
 pub mod local_conn;
 pub mod notifier;
 pub mod opener;
+pub mod pipe;
 pub mod procs;
 pub mod pty;
 pub mod runner;

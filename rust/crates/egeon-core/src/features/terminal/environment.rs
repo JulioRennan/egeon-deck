@@ -45,10 +45,17 @@ fn in_test_from_real_config(key: &str) -> bool {
     cfg!(test) && key == "CLAUDE_CONFIG_DIR"
 }
 
+/// O estado que um CLI de agente deixa no ambiente dos comandos que ele roda.
+fn inherited_agent_state(key: &str) -> bool {
+    key.starts_with("CLAUDE_CODE") || key == "CLAUDECODE" || key.starts_with("ANTIGRAVITY_")
+}
+
 /// Ambiente completo para um processo filho, a partir de `parent`.
 ///
 /// As `CLAUDE_CODE*` saem porque, herdadas, fazem um agente aberto aqui se julgar
-/// bancada filha de outro — e desligar transcript, entre outras esquisitices. A
+/// bancada filha de outro — e desligar transcript, entre outras esquisitices. As
+/// `ANTIGRAVITY_*` (conversa, servidor de linguagem e token do `agy` que abriu o
+/// terminal) saem pelo mesmo motivo: o `agy` daqui se ligaria à sessão dele. A
 /// procedência herdada (`strip`) sai pelo mesmo motivo: quem marca é o
 /// terminal que vai lançar.
 pub fn compose(
@@ -60,7 +67,7 @@ pub fn compose(
 ) -> Vec<(String, String)> {
     let mut environment: BTreeMap<String, String> = parent
         .into_iter()
-        .filter(|(key, _)| !key.starts_with("CLAUDE_CODE") && key != "CLAUDECODE")
+        .filter(|(key, _)| !inherited_agent_state(key))
         .filter(|(key, _)| !strip.contains(key))
         .collect();
 
@@ -203,6 +210,25 @@ mod tests {
         // O que não começa com CLAUDE_CODE fica: é o perfil do usuário.
         assert_eq!(get(&result, "CLAUDE_CONFIG_DIR"), Some("/perfil"));
         assert_eq!(get(&result, "HOME"), Some("/Users/x"));
+    }
+
+    #[test]
+    fn filho_nao_herda_a_sessao_do_agy_que_o_abriu() {
+        let result = build(
+            &[
+                ("ANTIGRAVITY_CONVERSATION_ID", "6c1f195e"),
+                ("ANTIGRAVITY_LS_ADDRESS", "127.0.0.1:1"),
+                ("ANTIGRAVITY_CSRF_TOKEN", "x"),
+                ("GEMINI_API_KEY", "fica"),
+                ("PATH", "/usr/bin"),
+            ],
+            &[],
+            |_| false,
+        );
+        assert_eq!(get(&result, "ANTIGRAVITY_CONVERSATION_ID"), None);
+        assert_eq!(get(&result, "ANTIGRAVITY_LS_ADDRESS"), None);
+        assert_eq!(get(&result, "ANTIGRAVITY_CSRF_TOKEN"), None);
+        assert_eq!(get(&result, "GEMINI_API_KEY"), Some("fica"));
     }
 
     #[test]

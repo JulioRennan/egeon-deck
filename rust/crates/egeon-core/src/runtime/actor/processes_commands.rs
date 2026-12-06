@@ -419,6 +419,7 @@ pub(super) mod support {
             };
             let drivers = Drivers {
                 pty: pty.clone(),
+                pipes: Arc::new(crate::runtime::fakes::FakePipes::default()),
                 screens: Arc::new(FakeScreens),
                 local: Arc::new(FakeLocal::default()),
                 procs: procs.clone(),

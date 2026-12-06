@@ -43,7 +43,7 @@ impl PermissionDesk {
         let Some(limit) = now.checked_sub(LIFETIME) else {
             return;
         };
-        self.asks.retain(|a| a.opened_at >= limit);
+        self.asks.retain(|a| a.lasting || a.opened_at >= limit);
         self.answers.retain(|_, (_, _, at)| *at >= limit);
     }
 
@@ -75,6 +75,35 @@ impl PermissionDesk {
         );
         self.asks.push(ask.clone());
         Some(ask)
+    }
+
+    /// Abre um pedido já montado por quem o recebeu por protocolo. O id é dado
+    /// aqui, no mesmo formato dos outros.
+    pub fn open_prepared(&mut self, mut ask: PermissionAsk, now: SystemTime) -> PermissionAsk {
+        self.counter += 1;
+        let ms = now
+            .duration_since(SystemTime::UNIX_EPOCH)
+            .map(|d| d.as_secs_f64() * 1000.0)
+            .unwrap_or(0.0);
+        ask.id = format!("p{}-{ms:.0}", self.counter);
+        let summary: String = ask.summary.chars().take(120).collect();
+        log!(
+            "permissão[{}]: aberta {} — {}: {summary}",
+            ask.address,
+            ask.id,
+            ask.tool
+        );
+        self.asks.push(ask.clone());
+        ask
+    }
+
+    /// Fecha um pedido pelo id, sem resposta: o agente desistiu dele.
+    pub fn withdraw(&mut self, id: &str, why: &str) {
+        let before = self.asks.len();
+        self.asks.retain(|a| a.id != id);
+        if self.asks.len() != before {
+            log!("permissão: {id} fechada — {why}");
+        }
     }
 
     pub fn state(&mut self, id: &str, now: SystemTime) -> PermissionState {
@@ -203,7 +232,7 @@ impl PermissionDesk {
         self.asks
             .iter()
             .filter(|a| a.address.starts_with(&prefix))
-            .filter(|a| limit.is_none_or(|l| a.opened_at >= l))
+            .filter(|a| a.lasting || limit.is_none_or(|l| a.opened_at >= l))
             .collect()
     }
 

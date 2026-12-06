@@ -282,7 +282,13 @@ class ChatThreadViewState extends State<ChatThreadView> {
       final at = widget.blocks.lastIndexWhere(
         (b) => b.last && ChatBlockView.speakerOf(b)?.id == p.id,
       );
-      if (at >= 0) marks[at] = p;
+      // Um prompt seu para ele depois da última fala: o turno novo ainda não
+      // tem resposta, e a marca (ex.: pedindo permissão) vai ao fim da
+      // conversa, não para dentro da bolha antiga.
+      final answered = !widget.blocks
+          .skip(at + 1)
+          .any((b) => b is PromptBlock && b.to.id == p.id);
+      if (at >= 0 && answered) marks[at] = p;
     }
     final busy = [
       for (final p in widget.busy)

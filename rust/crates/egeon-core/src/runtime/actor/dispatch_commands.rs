@@ -33,7 +33,7 @@ use crate::features::dispatch::marker::{
 use crate::features::dispatch::profile::TargetProfile;
 use crate::features::dispatch::request::DispatchRequest;
 use crate::features::dispatch::routes as dispatch;
-use crate::features::dispatch::{Dispatcher, Surface};
+use crate::features::dispatch::{Dispatcher, Hook, Surface};
 use crate::features::maestro::controller::{MaestroEffect, MaestroWiring};
 use crate::features::maestro::planner::MaestroContext;
 use crate::features::maestro::routes as maestro;
@@ -237,8 +237,15 @@ impl MaestroWiring for View<'_> {
     }
 }
 
-/// O catálogo de modelos do Claude Code, do cache que a feature `agent` grava.
+/// O catálogo de modelos do Claude Code, do cache que a feature `agent` grava;
+/// o de um CLI que fala ACP, da última conversa que um nó dele abriu.
 fn catalog(data: &Path, profile: &AgentProfile) -> Option<ModelCatalog> {
+    if profile.speaks_acp() {
+        let key = crate::features::acp::catalog::cache_key(&profile.command)?;
+        return crate::features::acp::catalog::load_cache(
+            &crate::features::acp::catalog::cache_file(data, &key),
+        );
+    }
     if !claude_catalog::applies_to(profile) {
         return None;
     }
@@ -326,6 +333,27 @@ impl Actor {
         });
     }
 
+    /// O que um nó que fala por protocolo relata, como se fosse o gancho do
+    /// CLI: o turno abriu, fechou, falhou, pediu permissão.
+    pub(super) fn dispatch_hook(&mut self, address: &str, hook: Hook) {
+        let now = SystemTime::now();
+        let out = self
+            .with_coordination(|c, w| ((), c.hook(address, hook, now, w).unwrap_or_default()))
+            .1;
+        self.dispatch_apply(out);
+    }
+
+    /// O pedido aberto por protocolo também vai ao maestro que aprova pelo time.
+    pub(super) fn dispatch_notify_approver(
+        &mut self,
+        ask: &crate::features::permission::model::PermissionAsk,
+    ) {
+        self.with_coordination(|c, w| {
+            permission::notify_approver(c, ask, w);
+            ((), Vec::new())
+        });
+    }
+
     /// Tira o Coordination do ator enquanto a feature roda, para o mundo
     /// poder emprestar o resto do estado.
     fn with_coordination<T>(
@@ -363,7 +391,7 @@ impl Actor {
                 running.insert(address.clone());
             }
             if only.is_none_or(|o| o == address) {
-                screens.insert(address, node.screen.rows_text());
+                screens.insert(address, node.text_rows());
             }
         }
         let view = View {
@@ -442,7 +470,7 @@ impl Actor {
 
     /// Põe no Dispatcher o terminal de nó `id`. Fala por gancho quem subiu com
     /// os argumentos de relato (`LaunchPlan.hooked`, `main.swift:2763`).
-    fn dispatch_register(&mut self, id: &NodeId, now: SystemTime) {
+    pub(super) fn dispatch_register(&mut self, id: &NodeId, now: SystemTime) {
         let Some((address, generation, hooked)) = self
             .nodes
             .get(id)
@@ -535,7 +563,7 @@ impl Actor {
     }
 
     /// O terminal de nó com este endereço.
-    fn node_at(&self, address: &str) -> Option<(&NodeId, &Node)> {
+    pub(super) fn node_at(&self, address: &str) -> Option<(&NodeId, &Node)> {
         self.nodes
             .iter()
             .find(|(_, n)| n.address.as_deref() == Some(address))
@@ -553,6 +581,11 @@ impl Actor {
                         log!("dispatch[{address}]: escrita falhou — {error}");
                     }
                 }
+                Outward::Prompt {
+                    address,
+                    text,
+                    images,
+                } => self.acp_prompt(&address, &text, &images),
                 Outward::Conversation {
                     address,
                     id,
@@ -586,7 +619,12 @@ impl Actor {
     /// `AppControl.recordConversation`: o transcript é conferido mesmo com a
     /// conversa igual — depois de um rebuild o id volta do arquivo e o
     /// caminho não.
-    fn record_conversation(&mut self, address: &str, id: &str, transcript: Option<&str>) {
+    pub(super) fn record_conversation(
+        &mut self,
+        address: &str,
+        id: &str,
+        transcript: Option<&str>,
+    ) {
         let Some((bench, node)) = address.split_once('/') else {
             return;
         };
@@ -646,10 +684,28 @@ impl Actor {
                 self.maestro_close(&bench, &node);
                 self.maestro_open(&bench);
             }
+            MaestroEffect::Reconfigure { bench, node } => self.maestro_reconfigure(&bench, &node),
             MaestroEffect::Dispose { bench, node } => self.maestro_close(&bench, &node),
             MaestroEffect::RedrawEdges { .. } | MaestroEffect::Arrange { .. } => self.publish_org(),
             MaestroEffect::PermissionAnswered { .. } => {}
         }
+    }
+
+    /// A bancada gravada já tem o modelo e o esforço novos (`Commit` vem antes);
+    /// a conversa aberta é levada até eles. Fora do ar, o arranque os pede.
+    fn maestro_reconfigure(&mut self, bench: &str, node: &str) {
+        let Some((id, config)) = self
+            .org
+            .state
+            .workbenches
+            .iter()
+            .find(|b| b.name == bench)
+            .and_then(|b| Some((b.id.clone(), b.nodes.iter().find(|n| n.id == node)?.clone())))
+        else {
+            return;
+        };
+        let mut wanted = config.clone();
+        self.acp_reconfigure(&id, &config, &mut wanted);
     }
 
     /// A linha do maestro na trilha da bancada, carimbada como ele, como o
@@ -962,7 +1018,7 @@ impl Actor {
         let Some(node) = node else {
             return RouteReply::err(404, format!("alvo desconhecido '{target}'"));
         };
-        let lines = peek_lines(node.screen.rows_text(), count);
+        let lines = peek_lines(node.text_rows(), count);
         RouteReply::ok(json!({"target": target, "lines": lines}))
     }
 

@@ -93,6 +93,20 @@ impl Actor {
                     Err(error) => Reply::err(re, error),
                 },
             },
+            CommandKind::NodeCancel(n) => match self.org.name_of(&n.workbench) {
+                None => unknown_bench(re, &n.workbench),
+                Some(bench) => match self.acp_cancel(&format!("{bench}/{}", n.node)) {
+                    Ok(()) => Reply::ok(re),
+                    Err(error) => Reply::err(re, error),
+                },
+            },
+            CommandKind::NodeLogin(n) => match self.org.name_of(&n.workbench) {
+                None => unknown_bench(re, &n.workbench),
+                Some(bench) => match self.acp_login(&format!("{bench}/{}", n.node), &n.method) {
+                    Ok(()) => Reply::ok(re),
+                    Err(error) => Reply::err(re, error),
+                },
+            },
             CommandKind::OpenNodeFolder(n) => self.open_node_folder(re, &n),
             CommandKind::ResetClock(r) => {
                 if self.org.index_of(&r.workbench).is_none() {
@@ -307,7 +321,9 @@ impl Actor {
             maestro: s.maestro,
         };
         let current = self.org.state.workbenches[index].nodes[position].clone();
-        let (updated, restart) = edit::apply_patch(&current, &patch);
+        let (mut updated, restart) = edit::apply_patch(&current, &patch);
+        let bench_id = self.org.state.workbenches[index].id.clone();
+        let restart = restart && !self.acp_reconfigure(&bench_id, &current, &mut updated);
         self.org.state.workbenches[index].nodes[position] = updated.clone();
 
         if restart {
@@ -408,11 +424,13 @@ impl Actor {
         let (true, Some(profile)) = (current.kind == ConfigKind::Agent, profile) else {
             return Some(format!("'{target}' não é um agente"));
         };
+        // O agente ACP oferece modelo e esforço pela sessão, não por flag.
+        let acp = profile.speaks_acp();
         match choice {
-            ModelChoice::Model(_) if !profile.offers_models() => {
+            ModelChoice::Model(_) if !profile.offers_models() && !acp => {
                 return Some(format!("'{target}' não é um agente que aceite modelo"));
             }
-            ModelChoice::Effort(_) if !profile.offers_efforts() => {
+            ModelChoice::Effort(_) if !profile.offers_efforts() && !acp => {
                 return Some(format!("'{target}' não é um agente que aceite esforço"));
             }
             ModelChoice::Ultracode(_) if profile.ultracode.is_none() => {
@@ -463,12 +481,22 @@ impl Actor {
                 format!("ultracode {}", if *on { "ligado" } else { "desligado" })
             }
         };
-        crate::log!(
-            "bancada {}: nó \"{}\" reiniciado com {what}",
-            self.org.state.workbenches[index].name,
-            current.id
-        );
-        self.restart_node(index, position, updated);
+        let bench_id = self.org.state.workbenches[index].id.clone();
+        if self.acp_reconfigure(&bench_id, &current, &mut updated) {
+            crate::log!(
+                "bancada {}: nó \"{}\" com {what}, na mesma conversa",
+                self.org.state.workbenches[index].name,
+                current.id
+            );
+            self.org.state.workbenches[index].nodes[position] = updated;
+        } else {
+            crate::log!(
+                "bancada {}: nó \"{}\" reiniciado com {what}",
+                self.org.state.workbenches[index].name,
+                current.id
+            );
+            self.restart_node(index, position, updated);
+        }
         self.apply_org(vec![OrgEffect::PersistWorkbenches]);
         None
     }

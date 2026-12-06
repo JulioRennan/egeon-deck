@@ -18,6 +18,7 @@ use crate::ports::local_conn::{
 };
 use crate::ports::notifier::{Notice, NoticeClick, Notifier, SoundError};
 use crate::ports::opener::{OpenTarget, Opener};
+use crate::ports::pipe::{PipeChild, PipeDriver, PipeError, PipeEvent, PipeProcess, PipeSpec};
 use crate::ports::procs::{
     AppDriver, ProcessDetail, ProcessDriver, ProcessError, ProcessSignal, RawProcess, RunningApp,
     SocketLinks,
@@ -123,6 +124,85 @@ impl PtyDriver for FakePty {
         self.shell
             .clone()
             .unwrap_or_else(|| PathBuf::from(crate::features::terminal::model::LAUNCH_SHELL))
+    }
+}
+
+/// Um filho com canos lançado: o que o core pediu, o que ele escreveu no
+/// stdin e o lado do teste do canal de eventos — o teste faz o papel do agente.
+pub struct PipeSpawned {
+    pub spec: PipeSpec,
+    pub stdin: Arc<Mutex<Vec<u8>>>,
+    pub signals: Arc<Mutex<Vec<ProcessSignal>>>,
+    pub events: mpsc::Sender<PipeEvent>,
+}
+
+#[derive(Default)]
+pub struct FakePipes {
+    pub spawned: Mutex<Vec<PipeSpawned>>,
+    next_pid: AtomicU32,
+}
+
+impl FakePipes {
+    /// As linhas que o core escreveu no stdin do filho `index` até agora.
+    pub fn lines(&self, index: usize) -> Vec<serde_json::Value> {
+        let spawned = self.spawned.lock().unwrap();
+        let bytes = spawned[index].stdin.lock().unwrap().clone();
+        String::from_utf8_lossy(&bytes)
+            .lines()
+            .filter_map(|l| serde_json::from_str(l).ok())
+            .collect()
+    }
+
+    pub fn events(&self, index: usize) -> mpsc::Sender<PipeEvent> {
+        self.spawned.lock().unwrap()[index].events.clone()
+    }
+
+    pub fn count(&self) -> usize {
+        self.spawned.lock().unwrap().len()
+    }
+}
+
+struct FakePipeProcess {
+    pid: u32,
+    stdin: Arc<Mutex<Vec<u8>>>,
+    signals: Arc<Mutex<Vec<ProcessSignal>>>,
+}
+
+impl PipeProcess for FakePipeProcess {
+    fn pid(&self) -> u32 {
+        self.pid
+    }
+    fn write(&self, data: &[u8]) -> Result<(), PipeError> {
+        self.stdin.lock().unwrap().extend_from_slice(data);
+        Ok(())
+    }
+    fn close_input(&self) {}
+    fn signal(&self, signal: ProcessSignal) -> Result<(), PipeError> {
+        self.signals.lock().unwrap().push(signal);
+        Ok(())
+    }
+}
+
+impl PipeDriver for FakePipes {
+    fn spawn(&self, spec: PipeSpec) -> Result<PipeChild, PipeError> {
+        let (tx, rx) = mpsc::channel(64);
+        let stdin = Arc::new(Mutex::new(Vec::new()));
+        let signals = Arc::new(Mutex::new(Vec::new()));
+        let pid = 5000 + self.next_pid.fetch_add(1, Ordering::SeqCst);
+        self.spawned.lock().unwrap().push(PipeSpawned {
+            spec,
+            stdin: stdin.clone(),
+            signals: signals.clone(),
+            events: tx,
+        });
+        Ok(PipeChild {
+            process: Box::new(FakePipeProcess {
+                pid,
+                stdin,
+                signals,
+            }),
+            events: rx,
+        })
     }
 }
 

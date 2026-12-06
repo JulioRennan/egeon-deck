@@ -550,6 +550,7 @@ pub fn events() -> Vec<(&'static str, Event)> {
                     agent: Some(AgentDetail {
                         model_title: "Opus 5.5".into(),
                         model_hint: "padrão do CLI".into(),
+                        effort_hint: "Esforço de raciocínio — escolher outro reinicia o terminal, a conversa continua".into(),
                         offers_model: true,
                         models: vec![
                             ModelChoice {
@@ -619,6 +620,7 @@ pub fn events() -> Vec<(&'static str, Event)> {
                     agent: Some(AgentDetail {
                         model_title: "padrão".into(),
                         model_hint: "padrão do CLI".into(),
+                        effort_hint: "Esforço de raciocínio — escolher outro reinicia o terminal, a conversa continua".into(),
                         offers_model: true,
                         models: vec![ModelChoice {
                             label: "Opus 5.5".into(),
