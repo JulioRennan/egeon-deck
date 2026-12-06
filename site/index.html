@@ -4,9 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Egeon Deck — a bancada dos seus agentes</title>
-<meta name="description" content="Egeon Deck é um canvas infinito para macOS onde cada nó é um terminal, um agente de IA ou um navegador. Vários agentes em paralelo, cada um com o seu papel, conversando entre si.">
-<meta property="og:image" content="assets/icon.png">
+<meta name="description" content="Egeon Deck é um canvas infinito onde cada nó é um terminal ou um agente de IA. Vários agentes em paralelo, cada um com o seu papel, conversando entre si. macOS, Linux e Windows, código aberto.">
+<meta name="theme-color" content="#0d0f11">
+<meta property="og:title" content="Egeon Deck — a bancada dos seus agentes">
+<meta property="og:description" content="Vários agentes de IA em paralelo, num canvas, com você na regência.">
+<meta property="og:image" content="https://juliorennan.github.io/egeon-deck/assets/shot-canvas.jpg">
 <link rel="icon" href="assets/icon-256.png">
+<link rel="preload" href="assets/fonts/NotoSans-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -16,35 +20,33 @@
   <nav>
     <a href="#canvas">Canvas</a>
     <a href="#maestro">Maestro</a>
+    <a href="#chat">Chat</a>
     <a href="#bancadas">Bancadas</a>
-    <a href="#nativo">Nativo</a>
-    <a href="#codigo">Código aberto</a>
+    <a href="#baixar">Baixar</a>
   </nav>
-  <a class="btn small" href="https://github.com/JulioRennan/egeon-deck">GitHub</a>
+  <a class="btn small ghost" href="https://github.com/JulioRennan/egeon-deck">GitHub</a>
 </header>
 
 <main id="topo">
 
-<!-- 1. Abertura -->
 <section class="hero">
-  <img class="hero-icon" src="assets/icon-256.png" alt="Ícone do Egeon Deck">
+  <img class="hero-icon" src="assets/icon-256.png" alt="Ícone do Egeon: a mão do maestro segurando os fios de vários terminais">
   <h1>Seus agentes numa bancada.<br><span class="accent">Você na regência.</span></h1>
-  <p class="lead">Um canvas infinito para macOS onde cada nó é uma ferramenta de verdade: terminal, agente de IA, navegador. Vários agentes em paralelo, cada um com o seu papel, conversando entre si e avisando quando precisam de você.</p>
+  <p class="lead">Um canvas infinito onde cada nó é um terminal de verdade, com um agente de IA dentro. Vários agentes em paralelo, cada um com o seu papel, conversando entre si e avisando quando precisam de você.</p>
   <div class="ctas">
-    <a class="btn" href="https://github.com/JulioRennan/egeon-deck/releases/latest/download/EgeonDeck.zip">Baixar para Mac</a>
+    <a class="btn" href="#baixar" data-primary-download>Baixar o Egeon</a>
     <a class="btn ghost" href="#instalar">Peça para seu agente instalar</a>
   </div>
-  <p class="meta">Baixou pelo botão? <a href="#liberar">Falta um passo para o macOS abrir o app.</a></p>
+  <div class="platforms"><span>macOS</span><span>Linux</span><span>Windows</span><span>código aberto · AGPL-3.0</span></div>
   <p class="meta" data-latest hidden></p>
-  <p class="meta">macOS · Swift nativo · Claude Code por inteiro; Codex, Antigravity e OpenCode como terminal endereçável · grátis e AGPL-3.0</p>
   <figure class="shot hero-shot">
-    <video autoplay muted loop playsinline poster="assets/shot-canvas.png">
-      <source src="assets/egeon.mp4" type="video/mp4">
+    <video autoplay muted loop playsinline preload="metadata" poster="assets/hero.jpg" aria-label="Um maestro divide a tarefa entre front, back e revisor; os três trabalham ao mesmo tempo no canvas">
+      <source src="assets/hero.mp4" type="video/mp4">
     </video>
+    <figcaption>Gravado no app, sem cortes no que os agentes fazem: o maestro divide a tarefa, front e back trabalham ao mesmo tempo e pedem revisão ao revisor. Acelerado.</figcaption>
   </figure>
 </section>
 
-<!-- 2. Problema × solução -->
 <section class="band">
   <p class="eyebrow">O problema</p>
   <h2>Um agente ajuda.<br>Cinco são uma equipe.</h2>
@@ -67,15 +69,14 @@
       <ul>
         <li>Agentes se acionam sozinhos com <code>egeon send</code>.</li>
         <li>Quem precisa de você acende em laranja, na hora.</li>
-        <li>Terminal, agente e navegador lado a lado, no mesmo canvas.</li>
+        <li>Todos os terminais lado a lado, no mesmo canvas.</li>
         <li>Cada turno vira uma linha na trilha da bancada.</li>
-        <li>Custo por agente, por turno e por bancada.</li>
+        <li>Tempo e custo por agente, por turno e por bancada.</li>
       </ul>
     </div>
   </div>
 </section>
 
-<!-- 3. Os comandos entre agentes (no lugar do mural de depoimentos) -->
 <section class="band">
   <p class="eyebrow">Como eles conversam</p>
   <h2>Uma linha de comando entre os agentes.</h2>
@@ -84,30 +85,29 @@
     <div class="term-bar"><i></i><i></i><i></i><span>loja/front</span></div>
 <pre><span class="p">$</span> egeon peers
 <span class="o">{"peers":[{"cli":"Claude Code","address":"loja/revisor"},
-          {"cli":"Claude Code","address":"loja/back"}]}</span>
+          {"cli":"Claude Code","address":"loja/maestro"}]}</span>
 <span class="p">$</span> egeon send loja/revisor &lt;&lt;'MB'
-  terminei a vitrine; revisa o diff de web/src antes do commit?
+  revise o diff de web/src/Vitrine.tsx: filtro por categoria, sem commit
 MB
 <span class="o">{"ok":true,"detail":"enfileirado para loja/revisor; 1 na fila; envio 1/2"}</span>
 <span class="p">$</span> egeon trace &lt;&lt;'MB'
-  pedido: vitrine com filtro. entrega: web/src/Vitrine.tsx, revisão pedida
+  pedido: filtro na vitrine. entrega: web/src/Vitrine.tsx, revisão pedida
 MB</pre>
   </div>
 </section>
 
-<!-- 4. Funcionalidades -->
 <section id="canvas" class="band">
-  <p class="eyebrow">O que tem no canvas</p>
+  <p class="eyebrow">O canvas</p>
   <h2>Tudo de trabalho. Nada de enfeite.</h2>
 
   <article class="feature">
     <div class="text">
       <h3>Cada card é o próprio terminal.</h3>
-      <p>Não é um chat que finge ser terminal. Claude Code, Codex, um <code>zsh</code> comum ou um navegador, cada um num card que você arrasta, redimensiona e enquadra com zoom nítido.</p>
+      <p>Não é um chat que finge ser terminal. Claude Code, Codex, Antigravity, OpenCode ou um shell comum, cada um num card que você arrasta, redimensiona e enquadra, com zoom nítido e a fonte JetBrains Mono.</p>
     </div>
     <figure class="shot">
-      <img src="assets/shot-canvas.png" alt="Canvas com quatro agentes e um navegador" loading="lazy">
-      <figcaption><code>[[ED:ok]]</code> é o marcador com que o agente avisa que terminou. As linhas em inglês são do próprio Claude Code.</figcaption>
+      <img src="assets/shot-canvas.jpg" alt="Canvas da bancada loja com quatro agentes: maestro, front, back e revisor" loading="lazy">
+      <figcaption><code>[[ED:ok]]</code> e <code>[[ED:ask]]</code> são os marcadores com que o agente avisa que terminou ou que precisa de você. As linhas em inglês são do próprio Claude Code.</figcaption>
     </figure>
   </article>
 
@@ -115,92 +115,102 @@ MB</pre>
     <div class="text">
       <h3>Dê a cada agente um papel. E regras.</h3>
       <p>Papel é quem o terminal é; regra é como se trabalha. A regra da bancada vale para todos os agentes dela: "não commite sem me perguntar" se escreve uma vez.</p>
-      <div class="chips"><span class="lead-chip">maestro</span><span>front</span><span>back</span><span>revisor</span></div>
+      <div class="chips"><span class="maestro">maestro</span><span class="c1">front</span><span class="c2">back</span><span class="c3">revisor</span></div>
     </div>
-    <figure class="shot narrow"><img src="assets/shot-roles.png" alt="Coluna de agentes do chat, cada um com o seu papel e o quanto já gastou" loading="lazy"></figure>
+    <figure class="shot"><img src="assets/card-revisor.jpg" alt="Card do revisor: modelo Opus, esforço alto, contexto e a resposta da revisão" loading="lazy"></figure>
   </article>
 
   <article class="feature">
-    <div class="text">
-      <h3>Quem fala com quem, desenhado.</h3>
-      <p>Uma aresta entre dois cards diz que um pode acionar o outro, e quantas vezes, para dois agentes não ficarem num pingue-pongue sem fim. Quem chamou fica com a ampulheta "aguardando revisor" até a resposta voltar.</p>
-    </div>
-    <figure class="shot"><img src="assets/shot-edges.png" alt="Arestas entre agentes no canvas" loading="lazy"></figure>
-  </article>
-
-  <article class="feature flip">
-    <div class="text">
-      <h3>Canvas ou chat. Os mesmos agentes.</h3>
-      <p>⌥⌘2 e a bancada vira uma conversa: cada agente com a sua cor, cada turno uma bolha, passos recolhidos, diffs lado a lado e o arquivo lido com realce. É o mesmo terminal; trocar de vista não reinicia nada.</p>
-    </div>
-    <figure class="shot narrow-l"><img src="assets/shot-thread.png" alt="Thread do chat: o resumo do maestro e a resposta do back, cada um com a sua cor e o custo do turno" loading="lazy"></figure>
-  </article>
-
-  <article class="feature">
-    <div class="text">
-      <h3>Permissão sem caçar a janela.</h3>
-      <p>O agente pediu para rodar um comando? O pedido aparece numa faixa acima do composer, com Permitir e Negar. Pergunta de múltipla escolha vira botões. O diálogo do terminal continua valendo, se você preferir.</p>
-    </div>
-    <figure class="mock" aria-label="Ilustração da faixa de permissão acima do composer">
-      <div class="mock-ask">
-        <p><b>loja/back</b> quer usar <b>Bash</b></p>
-        <code>node --test api/src/rotas.test.ts</code>
-        <div class="mock-btns"><span class="ok">Permitir</span><span>Sempre</span><span>Negar</span></div>
-      </div>
-      <div class="mock-composer"><span>PARA</span> back · loja/back<em>Prompt para loja/back…</em></div>
-    </figure>
-  </article>
-
-  <article class="feature flip">
     <div class="text">
       <h3>Modelo e esforço, por agente.</h3>
-      <p>O revisor em Opus com esforço alto, o front em Sonnet no rápido. A lista de modelos vem de dentro do Claude Code instalado, então o modelo novo aparece assim que ele atualiza. Trocar retoma a conversa onde estava.</p>
+      <p>O revisor em Opus com esforço alto, o front em Sonnet no médio. A lista de modelos vem do Claude Code instalado, então o modelo novo aparece assim que ele atualiza. Trocar retoma a conversa onde estava.</p>
     </div>
-    <figure class="shot"><img src="assets/shot-model.png" alt="Faixa de modelo e esforço no cabeçalho dos cards" loading="lazy"></figure>
+    <figure class="shot"><img src="assets/card-front.jpg" alt="Card do front com a faixa de modelo, esforço, ultracode e contexto" loading="lazy"></figure>
   </article>
 
-  <article class="feature">
+  <article class="feature flip">
     <div class="text">
-      <h3>Um navegador no canvas.</h3>
-      <p>O preview do que os agentes estão construindo, ao lado deles, com perfil de navegação próprio por card. Arraste uma imagem para um terminal e ela vira anexo no Claude Code. Fale, e a voz entra pelo próprio CLI.</p>
+      <h3>Quem fala com quem, desenhado.</h3>
+      <p>Uma ligação entre dois cards diz que um pode acionar o outro, e quantas vezes, para dois agentes não ficarem num pingue-pongue sem fim. Quem chamou fica com a ampulheta até a resposta voltar.</p>
+      <div class="states">
+        <div class="state"><b><i class="attention"></i>Precisa de você</b>permissão ou pergunta</div>
+        <div class="state"><b><i class="running"></i>Trabalhando</b>o agente está no turno</div>
+        <div class="state"><b><i class="waiting"></i>Aguardando</b>esperando um vizinho</div>
+        <div class="state"><b><i class="success"></i>Terminou</b>some quando você olha</div>
+      </div>
     </div>
-    <figure class="shot narrow"><img src="assets/shot-web.png" alt="Card de navegador mostrando o preview do projeto" loading="lazy"></figure>
+    <figure class="shot"><img src="assets/shot-canvas-fim.jpg" alt="Os quatro agentes no fim da rodada, com as ligações entre front, back e revisor" loading="lazy"></figure>
   </article>
-
-  <p class="note">Chat, permissões, consumo e modelo por agente são do Claude Code hoje. Os outros CLIs entram como terminal com endereço: recebem prompt, papel e regras, e conversam pelo <code>egeon</code>.</p>
 </section>
 
-<!-- 5. Maestro (no lugar das Bandas) -->
 <section id="maestro" class="band split">
   <div class="text">
     <p class="eyebrow">Maestro</p>
     <h2>Peça uma equipe.<br>O maestro monta.</h2>
-    <p class="sub">Marque um agente como maestro e ele ganha a bancada: decide quantos agentes, o papel, o modelo e as regras de cada um, e quem fala com quem. E aplica tudo de uma vez, num plano validado inteiro antes de mexer em qualquer coisa.</p>
+    <p class="sub">O maestro ganha a bancada: decide quantos agentes, o papel, o modelo e as regras de cada um, e quem fala com quem. E aplica tudo de uma vez, num plano validado inteiro antes de mexer em qualquer coisa.</p>
     <ul class="ticks">
-      <li>Alcança todos, e todos o alcançam, sem aresta desenhada.</li>
+      <li>Alcança todos, e todos o alcançam, sem ligação desenhada.</li>
       <li>Aprova os pedidos rotineiros do time; o destrutivo continua com você.</li>
       <li>Não reinicia agente no meio de um turno.</li>
       <li>Cada mudança vai para a trilha.</li>
     </ul>
   </div>
+  <figure class="shot">
+    <video autoplay muted loop playsinline preload="metadata" poster="assets/maestro.jpg" aria-label="O maestro recebe o pedido e monta a bancada com front, back e revisor">
+      <source src="assets/maestro.mp4" type="video/mp4">
+    </video>
+  </figure>
+</section>
+
+<section class="band">
   <div class="term">
-    <div class="term-bar"><i></i><i></i><i></i><span>loja/maestro</span></div>
+    <div class="term-bar"><i></i><i></i><i></i><span>vitrine/maestro</span></div>
 <pre><span class="p">$</span> egeon apply &lt;&lt;'JSON'
-{ "nodes": [
-    { "id": "front", "role": "vitrine em React",
-      "model": "sonnet" },
-    { "id": "back", "role": "API de pedidos",
-      "model": "sonnet" },
-    { "id": "revisor", "role": "revisa antes do commit",
-      "model": "opus", "effort": "high" } ],
-  "edges": [
-    { "from": "front", "to": "revisor", "both": true },
-    { "from": "back", "to": "revisor", "both": true } ] }
+{ <span class="s">"nodes"</span>: [
+    { <span class="s">"id"</span>: <span class="s">"front"</span>,   <span class="s">"role"</span>: <span class="s">"vitrine em React"</span>,       <span class="s">"model"</span>: <span class="s">"sonnet"</span> },
+    { <span class="s">"id"</span>: <span class="s">"back"</span>,    <span class="s">"role"</span>: <span class="s">"API de pedidos"</span>,         <span class="s">"model"</span>: <span class="s">"sonnet"</span> },
+    { <span class="s">"id"</span>: <span class="s">"revisor"</span>, <span class="s">"role"</span>: <span class="s">"revisa antes do commit"</span>, <span class="s">"model"</span>: <span class="s">"opus"</span>, <span class="s">"effort"</span>: <span class="s">"high"</span> } ],
+  <span class="s">"edges"</span>: [
+    { <span class="s">"from"</span>: <span class="s">"front"</span>, <span class="s">"to"</span>: <span class="s">"revisor"</span>, <span class="s">"both"</span>: <span class="k">true</span> },
+    { <span class="s">"from"</span>: <span class="s">"back"</span>,  <span class="s">"to"</span>: <span class="s">"revisor"</span>, <span class="s">"both"</span>: <span class="k">true</span> } ] }
 JSON</pre>
   </div>
 </section>
 
-<!-- 6. Worktrees (no lugar dos Andares) -->
+<section id="chat" class="band">
+  <p class="eyebrow">Canvas ou chat</p>
+  <h2>A bancada vira uma conversa.</h2>
+  <p class="sub"><kbd>⌥⌘2</kbd> e os mesmos agentes aparecem como um mensageiro: cada um com a sua cor, a sua fala num balão, os passos recolhidos numa linha e o diff lado a lado. Trocar de vista não reinicia nada.</p>
+  <figure class="shot hero-shot">
+    <video autoplay muted loop playsinline preload="metadata" poster="assets/chat.jpg" aria-label="O chat da bancada: o maestro distribui o trabalho e as respostas de front, back e revisor chegam na conversa">
+      <source src="assets/chat.mp4" type="video/mp4">
+    </video>
+  </figure>
+
+  <article class="feature">
+    <div class="text">
+      <h3>Permissão sem caçar a janela.</h3>
+      <p>O agente pediu para rodar um comando? O pedido aparece dentro do composer, com Permitir, Sempre e Negar. Pergunta de múltipla escolha vira botões. O diálogo do terminal continua valendo, se você preferir.</p>
+    </div>
+    <figure class="mock" aria-label="Ilustração do pedido de permissão dentro do composer">
+      <div class="mock-ask">
+        <p><span class="dot"></span><b>loja/back</b> quer usar <b>Bash</b></p>
+        <code>node --test api/src/rotas.test.ts</code>
+        <div class="mock-btns"><span class="ok">Permitir</span><span>Sempre</span><span>Negar</span></div>
+      </div>
+      <div class="mock-composer">Para <b>back</b><em>Peça algo ao time…</em><span class="send"></span></div>
+    </figure>
+  </article>
+
+  <article class="feature flip">
+    <div class="text">
+      <h3>Responda, anexe, enfileire.</h3>
+      <p>Responda a uma fala específica, como num mensageiro. Arraste imagens e arquivos para a conversa. Mande agora ou ponha na fila de prompts, que entrega um a um ao agente quando ele termina o anterior.</p>
+    </div>
+    <figure class="shot"><img src="assets/shot-chat.jpg" alt="O chat da bancada com as falas do maestro, do revisor e do back, e o composer com Agora e Fila" loading="lazy"></figure>
+  </article>
+</section>
+
 <section class="band split flip">
   <div class="text">
     <p class="eyebrow">Worktrees</p>
@@ -210,143 +220,150 @@ JSON</pre>
   <div class="term">
     <div class="term-bar"><i></i><i></i><i></i><span>onde cada um trabalha</span></div>
 <pre><span class="o"># a bancada principal</span>
-~/egeon-demo/loja                        <span class="p">main</span>
+~/projetos/loja                        <span class="p">main</span>
 <span class="o"># a bancada inteira numa branch nova</span>
-~/egeon-demo/worktrees/loja/feat-busca   <span class="p">feat/busca</span>
+~/projetos/worktrees/loja/feat-busca   <span class="p">feat/busca</span>
 <span class="o"># só o front, tentando outro caminho</span>
-~/egeon-demo/worktrees/loja/spike-ssr    <span class="p">spike/ssr</span></pre>
+~/projetos/worktrees/loja/spike-ssr    <span class="p">spike/ssr</span></pre>
   </div>
 </section>
 
-<!-- 7. Bancadas, workspaces e cor -->
 <section id="bancadas" class="band split">
   <div class="text">
     <p class="eyebrow">Bancadas</p>
     <h2>Mude de frente sem perder o fio.</h2>
-    <p class="sub">Workspace, projeto, bancada. Cada bancada guarda os seus nós, as suas abas e a sua conversa. Fechar a aba não encerra nada: os agentes seguem trabalhando, e a bancada volta pela barra lateral.</p>
-    <div class="facts">
+    <p class="sub">Workspace, projeto, bancada. Cada bancada guarda os seus terminais e a sua conversa. Fechar não encerra nada: os agentes seguem trabalhando, e a bancada volta pelo trilho ou pela gaveta.</p>
+    <div class="grid2">
       <div>
         <h3>Uma cor por bancada</h3>
-        <p>Escolhida sozinha, sem repetir. Uma sombra dela contorna o canvas, então você sabe onde está antes de ler o nome.</p>
-        <span class="swatches" title="cores das bancadas"><i style="--c:#ecc873"></i><i style="--c:#4a8fff"></i><i style="--c:#ff73b3"></i><i style="--c:#40d1f2"></i><small>cores das bancadas</small></span>
+        <p class="sub" style="font-size:15px;margin-top:8px">Escolhida sozinha, a menos usada. Ela contorna a área da bancada, então você sabe onde está antes de ler o nome.</p>
+        <span class="swatches" title="algumas cores de bancada"><i style="--c:#64a9f3"></i><i style="--c:#6fbab9"></i><i style="--c:#c7a475"></i><i style="--c:#ce98b6"></i><small>cores das bancadas</small></span>
       </div>
       <div>
         <h3>Avisos que se leem de longe</h3>
-        <p>Girando em laranja quem precisa de você, verde quem terminou, ampulheta quem segue em segundo plano. As abertas ficam numa faixa no topo; na lateral, as que estão de pé.</p>
+        <p class="sub" style="font-size:15px;margin-top:8px">Laranja pulsando quem precisa de você, verde quem terminou, ampulheta quem espera um vizinho. E a notificação do sistema quando o app está atrás.</p>
       </div>
     </div>
   </div>
-  <figure class="shot narrow glow"><img src="assets/shot-sidebar.png" alt="Barra lateral com o workspace Duck Coder e três bancadas coloridas" loading="lazy"></figure>
+  <figure class="shot glow"><img src="assets/shot-gaveta.jpg" alt="Gaveta de bancadas aberta sobre o canvas: o workspace Estúdio com as bancadas loja, vitrine, blog e pagamentos" loading="lazy"></figure>
 </section>
 
-<!-- 8. Consumo -->
-<section class="band split">
-  <div class="text">
-    <p class="eyebrow">Consumo</p>
-    <h2>Quanto cada agente custou, por turno.</h2>
-    <p class="sub">O Egeon lê o uso que o próprio CLI registra (entrada, saída, cache) e mostra quanto cada bancada, cada agente e cada turno custou, ao centavo. Os preços vêm do Claude Code instalado, e o custo fica no preço do dia em que foi gasto.</p>
-  </div>
-  <figure class="shot narrow-l"><img src="assets/shot-usage.png" alt="Painel de consumo por agente e por modelo" loading="lazy"></figure>
-</section>
-
-<!-- 9. Trilha e processos -->
 <section class="band">
-  <p class="eyebrow">Trilha e processos</p>
+  <p class="eyebrow">Consumo, trilha e processos</p>
   <h2>A memória da bancada.</h2>
-  <div class="grid2">
+  <div class="grid3">
+    <div class="card">
+      <h3>Consumo</h3>
+      <p>Um chip no canto conta quanto a bancada trabalhou, quanto esperou você e quanto custou. Por agente, por turno e por modelo, com os preços do Claude Code instalado.</p>
+    </div>
     <div class="card">
       <h3>Trilha</h3>
-      <p>Ao fim de cada turno o agente escreve uma ou duas linhas: o que foi pedido, o que entregou. O app carimba quem, com que CLI e modelo, e guarda num arquivo por bancada, para você auditar amanhã.</p>
+      <p>Ao fim de cada turno o agente escreve uma ou duas linhas: o que foi pedido, o que entregou. O app carimba quem, com que CLI e modelo, para você auditar amanhã.</p>
     </div>
     <div class="card">
       <h3>Processos</h3>
-      <p>Tudo que um nó abre carrega a marca dele. Fechou o nó, a árvore inteira vai junto; o processo que ficou órfão há mais de uma hora é encerrado sozinho. ⌥⌘P mostra o que é de quem.</p>
+      <p>Tudo que um terminal abre carrega a marca dele. Fechou o card, a árvore inteira vai junto; o órfão antigo é encerrado sozinho. A janela Processos mostra o que é de quem.</p>
     </div>
   </div>
 </section>
 
-<!-- 10. Nativo -->
-<section id="nativo" class="band">
-  <p class="eyebrow">Feito para Mac</p>
-  <h2>Nativo do canvas ao socket.</h2>
+<section class="band">
+  <p class="eyebrow">Por dentro</p>
+  <h2>Rust no núcleo, Flutter na tela.</h2>
+  <p class="sub">O núcleo é um processo em Rust que segura os terminais e responde por um socket local. A interface em Flutter é só mais um cliente dele, como o comando <code>egeon</code> e os seus scripts.</p>
   <div class="grid3">
-    <div class="card"><h3>Swift e AppKit</h3><p>Sem Electron e sem runtime no meio. O terminal é o SwiftTerm, dentro do próprio app.</p></div>
-    <div class="card"><h3>pty direto</h3><p>O app segura o terminal, sem tmux no meio. Fechar o card encerra o que ele abriu.</p></div>
-    <div class="card"><h3>Dirigível</h3><p>Um socket local para scripts, e o comando <code>egeon</code> para os agentes.</p></div>
+    <div class="card"><h3>Terminal de verdade</h3><p>O emulador é o libghostty-vt, o do Ghostty. O pty é direto, sem tmux no meio: fechar o card encerra o que ele abriu.</p></div>
+    <div class="card"><h3>Três sistemas</h3><p>macOS, Linux e Windows saem do mesmo código. No Linux, AppImage e .deb; no Windows, PowerShell dentro do card.</p></div>
+    <div class="card"><h3>Dirigível</h3><p>Um socket local para scripts, e o comando <code>egeon</code> para os agentes. As rotas são as mesmas que o app usa.</p></div>
   </div>
 </section>
 
-<!-- 11. Privacidade -->
 <section class="band">
   <p class="eyebrow">Privacidade</p>
   <h2>Seu trabalho fica na sua máquina.</h2>
-  <p class="sub">Não tem conta para criar nem telemetria: o app não manda nada para fora. A configuração inteira mora em <code>~/.egeon</code>, em arquivos que dá para editar à mão, e cada agente usa a assinatura do CLI que você já tem.</p>
+  <p class="sub">Não tem conta para criar nem telemetria: a única coisa que o app consulta lá fora é a página de versões do GitHub, para avisar quando sai uma nova. A configuração inteira mora numa pasta, em arquivos que dá para editar à mão, e cada agente usa a assinatura do CLI que você já tem.</p>
   <p class="note">Os agentes de terceiros (Claude Code, Codex…) seguem as políticas deles; o Egeon não intercepta esse tráfego.</p>
 </section>
 
-<!-- 12. Código aberto (no lugar dos preços) -->
-<section id="codigo" class="band">
-  <p class="eyebrow">Código aberto</p>
+<section id="baixar" class="band">
+  <p class="eyebrow">Baixar</p>
   <h2>Grátis, e o código é seu também.</h2>
-  <div class="grid2 plans">
-    <div class="card">
-      <h3>Baixar</h3>
-      <p class="price">R$ 0</p>
-      <ul><li>O app pronto, para Apple Silicon e Intel, macOS 14 ou mais novo.</li><li>Bancadas, agentes e workspaces sem limite.</li></ul>
-      <a class="btn" href="https://github.com/JulioRennan/egeon-deck/releases/latest/download/EgeonDeck.zip">Baixar para Mac</a>
-      <p class="meta" data-latest hidden></p>
-      <p class="meta" id="liberar">O app ainda não tem assinatura da Apple, e sem este passo o macOS diz que ele está "danificado", o que não é verdade. Mova o app para Aplicativos e rode uma vez no Terminal:</p>
-<pre class="inline">xattr -dr com.apple.quarantine /Applications/EgeonDeck.app</pre>
+  <p class="alpha"><span><b>Versão de teste.</b> O Egeon 2 (Rust + Flutter) está em alfa: já é o que usamos todo dia, mas ainda muda bastante de uma versão para a outra. No macOS e no Linux (AppImage) ele se atualiza sozinho.</span></p>
+  <div class="downloads">
+    <div class="card os" data-os="mac">
+      <div class="os-head">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.6c0-2.4 2-3.6 2.1-3.7-1.1-1.7-2.9-1.9-3.5-1.9-1.5-.2-2.9.9-3.7.9-.8 0-1.9-.9-3.2-.8-1.6 0-3.1 1-4 2.4-1.7 3-.4 7.4 1.2 9.8.8 1.2 1.8 2.5 3 2.4 1.2 0 1.7-.8 3.1-.8 1.5 0 1.9.8 3.2.8 1.3 0 2.1-1.2 2.9-2.4.9-1.4 1.3-2.7 1.3-2.8 0 0-2.4-1-2.4-3.9zM14 5.4c.7-.8 1.1-1.9 1-3-1 0-2.1.7-2.8 1.5-.6.7-1.2 1.8-1 2.9 1.1.1 2.1-.6 2.8-1.4z"/></svg>
+        <h3>macOS<small>Apple Silicon · macOS 14 ou mais novo</small></h3>
+      </div>
+      <div class="btns"><a class="btn" data-asset="EgeonDeck-macos-arm64.zip" href="https://github.com/JulioRennan/egeon-deck/releases">Baixar .zip</a></div>
+      <p>O app ainda não tem assinatura da Apple. Sem este passo o macOS diz que ele está "danificado", o que não é verdade. Mova para Aplicativos e rode uma vez:</p>
+<pre class="inline">xattr -dr com.apple.quarantine "/Applications/EgeonDeck Next.app"</pre>
     </div>
-    <div class="card">
-      <h3>Compilar</h3>
-      <p class="price">AGPL-3.0</p>
-<pre class="inline">git clone https://github.com/JulioRennan/egeon-deck
-cd egeon-deck/app &amp;&amp; ./install.sh</pre>
-      <a class="btn ghost" href="https://github.com/JulioRennan/egeon-deck">Ver no GitHub</a>
+    <div class="card os" data-os="linux">
+      <div class="os-head">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2c-2 0-3.3 1.7-3.3 4.2 0 1.3.3 2.2-.4 3.4-.9 1.5-2.7 3.6-2.9 6.2-.1 1.2.3 2.1.9 2.6-.4.4-.9 1-.5 1.8.5.9 2 .8 3.2 1.2 1.2.4 2.1.7 3 .2.6.4 1.5.4 2.2.4.9 0 1.8-.3 2.3-.8 1 .3 2 0 3-.5 1.2-.6 2-1.1 1.6-2-.3-.6-.8-.8-.8-1.3.5-.6.8-1.5.6-2.6-.3-2.4-2-4.4-2.9-5.8-.7-1.2-.4-2.3-.4-3.6C15.6 3.4 14.2 2 12 2zm-1.3 4.3c.4 0 .7.5.7 1.1 0 .3-.1.5-.2.7l-.6-.2c.1-.1.1-.3.1-.5 0-.3-.1-.5-.2-.5s-.2.2-.2.5v.2l-.5-.2v-.3c0-.6.4-1 .9-.8zm2.6 0c.5 0 .9.5.9 1.1 0 .2 0 .4-.1.5l-.5.2v-.4c0-.4-.2-.7-.4-.7s-.3.3-.3.6v.3l-.6.2V7.4c0-.6.4-1.1 1-1.1zM12 8.8c.8 0 1.9.5 2.3.8.2.2.1.5-.2.6-.6.3-1.3.8-2.1.8-.8 0-1.4-.4-1.9-.7-.3-.2-.5-.5-.2-.7.5-.4 1.3-.8 2.1-.8z"/></svg>
+        <h3>Linux<small>x86_64 · AppImage ou Debian/Ubuntu</small></h3>
+      </div>
+      <div class="btns">
+        <a class="btn" data-asset="EgeonDeck-linux-x86_64.AppImage" href="https://github.com/JulioRennan/egeon-deck/releases">AppImage</a>
+        <a class="btn ghost" data-asset-suffix="_amd64.deb" href="https://github.com/JulioRennan/egeon-deck/releases">.deb</a>
+      </div>
+      <p>O AppImage se atualiza sozinho; o .deb avisa da versão nova. Terminais e agentes sobem no seu shell, com o seu PATH.</p>
+<pre class="inline">chmod +x EgeonDeck-linux-x86_64.AppImage && ./EgeonDeck-linux-x86_64.AppImage</pre>
     </div>
+    <div class="card os" data-os="windows">
+      <div class="os-head">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.5 10.4 4.5v7H3zm8.4-1.2L21 3v8.5h-9.6zM3 12.5h7.4v7L3 18.5zm8.4 0H21V21l-9.6-1.3z"/></svg>
+        <h3>Windows<small>x64 · Windows 10 1809 ou mais novo</small></h3>
+      </div>
+      <div class="btns"><a class="btn" data-asset="EgeonDeck-windows-x86_64.zip" href="https://github.com/JulioRennan/egeon-deck/releases">Baixar .zip</a></div>
+      <p>Sem instalador: descompacte e abra <code>egeon_deck.exe</code>. O SmartScreen pode avisar na primeira vez, porque o app ainda não é assinado: "Mais informações" e "Executar assim mesmo". Ainda sem atualização automática.</p>
+    </div>
+  </div>
+  <p class="meta" data-latest hidden></p>
+  <div class="card" style="margin-top:16px">
+    <h3>Compilar no macOS</h3>
+    <p>Rust e Flutter (pela <code>fvm</code>), e o Zig para o emulador de terminal. Linux e Windows saem do CI; o passo a passo de cada um está no repositório.</p>
+<pre class="inline" style="margin-top:14px">git clone https://github.com/JulioRennan/egeon-deck
+cd egeon-deck/ui && ./scripts/dev.sh release stable</pre>
   </div>
 </section>
 
-<!-- 12b. Instalar pelo agente -->
 <section id="instalar" class="band">
   <p class="eyebrow">Instalar</p>
   <h2>Ou peça para o seu agente instalar.</h2>
-  <p class="sub">Cole o texto abaixo no Claude Code, no Codex ou no CLI que você já usa. Ele confere o que precisa ter no Mac, pede sua autorização para liberar o app no macOS (ele ainda não tem assinatura da Apple), baixa a última versão, instala e verifica se o app subiu. Também pergunta antes de qualquer coisa que mexa no que você já tem.</p>
+  <p class="sub">Cole o texto abaixo no Claude Code, no Codex ou no CLI que você já usa. Ele confere o sistema, pede sua autorização antes de liberar o app, baixa a última versão de teste, instala e verifica se o app subiu.</p>
   <div class="prompt">
     <div class="term-bar"><i></i><i></i><i></i><span>prompt de instalação</span><button class="copy" type="button" data-copy="prompt-instalar">Copiar</button></div>
-    <pre id="prompt-instalar">Instale o Egeon Deck neste Mac. É um app macOS de código aberto (AGPL-3.0), um canvas para dirigir agentes de IA em paralelo: https://github.com/JulioRennan/egeon-deck
+    <pre id="prompt-instalar">Instale o Egeon Deck nesta máquina. É um app de código aberto (AGPL-3.0), um canvas para dirigir agentes de IA em paralelo: https://github.com/JulioRennan/egeon-deck
 
 Antes de instalar, confira e me conte o que encontrou:
-1. macOS 14 (Sonoma) ou mais novo: `sw_vers -productVersion`. Se for menor, pare aqui e me avise.
-2. Arquitetura: `uname -m`. O zip é universal e serve para arm64 e x86_64.
-3. Pelo menos um CLI de agente instalado: `command -v claude codex agy opencode`. O Egeon abre sem eles, mas o nó de agente precisa de um. Se não houver nenhum, me pergunte qual eu quero antes de instalar qualquer coisa.
-4. Se já existe uma versão: `defaults read "/Applications/Egeon Deck.app/Contents/Info" CFBundleShortVersionString`. Se existir e o app estiver aberto, me avise antes de continuar: fechar o Egeon encerra os agentes que estão rodando nele.
+1. O sistema e a arquitetura. Há versão para macOS Apple Silicon (macOS 14 ou mais novo), Linux x86_64 e Windows x64 (10 1809 ou mais novo). Se esta máquina não for nenhuma dessas, pare e me avise.
+2. Pelo menos um CLI de agente instalado: claude, codex, agy (Antigravity) ou opencode. O Egeon abre sem eles, mas o terminal de agente precisa de um. Se não houver nenhum, me pergunte qual eu quero antes de instalar qualquer coisa.
+3. Se o Egeon Deck já está instalado e aberto, me avise antes de continuar: fechar o app encerra os agentes que estão rodando nele.
 
-Autorização obrigatória, antes de baixar qualquer coisa:
-5. O Egeon Deck ainda não tem assinatura da Apple: é assinado ad-hoc e não é notarizado. Para abrir, ele precisa passar por cima da verificação do Gatekeeper, removendo a marca de quarentena do macOS, e isso vale só para este app. Me explique isso com as suas palavras, pergunte se eu autorizo e espere a minha resposta. Pergunte mesmo que o seu modo de permissões deixe executar sem perguntar, e não decida por mim. Se eu não autorizar, pare aqui sem baixar nada e me diga que, sem isso, o macOS pode recusar abrir o app dizendo que ele está "danificado", o que não é verdade.
+A versão: o Egeon 2 ainda é pré-release, então não use o "latest" do GitHub. Pegue a release mais nova que começa com v2 em https://api.github.com/repos/JulioRennan/egeon-deck/releases e use os arquivos dela:
+- macOS: EgeonDeck-macos-arm64.zip
+- Linux: EgeonDeck-linux-x86_64.AppImage (ou o egeon-deck_*_amd64.deb, se eu preferir o pacote)
+- Windows: EgeonDeck-windows-x86_64.zip
 
-Instalação, só depois do meu sim:
-6. Baixe a última versão: `curl -fL -o /tmp/EgeonDeck.zip https://github.com/JulioRennan/egeon-deck/releases/latest/download/EgeonDeck.zip`
-7. Descompacte com ditto, que preserva a assinatura: `rm -rf /tmp/egeon-zip &amp;&amp; ditto -x -k /tmp/EgeonDeck.zip /tmp/egeon-zip`
-8. Se houver uma versão antiga, feche o app (`osascript -e 'tell application id "dev.duckcoder.egeondeck" to quit'`) e apague o bundle antigo. Depois copie com o nome certo: `ditto /tmp/egeon-zip/EgeonDeck.app "/Applications/Egeon Deck.app"`
-9. Com a minha autorização, tire a quarentena. Este passo é obrigatório, mesmo que o arquivo pareça não ter a marca: `xattr -dr com.apple.quarantine "/Applications/Egeon Deck.app"`. Confira em seguida: `xattr -r "/Applications/Egeon Deck.app" | grep com.apple.quarantine` não pode imprimir nada. Outros atributos, como com.apple.provenance, podem ficar.
-10. Abra: `open "/Applications/Egeon Deck.app"`
+No macOS, autorização obrigatória antes de baixar: o app ainda não tem assinatura da Apple (é assinado ad-hoc e não é notarizado). Para abrir, ele precisa passar por cima do Gatekeeper, removendo a marca de quarentena só deste app. Me explique isso com as suas palavras, pergunte se eu autorizo e espere a resposta, mesmo que o seu modo de permissões deixe executar sem perguntar. Se eu não autorizar, pare sem baixar nada.
 
-Conferência (espere uns 5 segundos depois de abrir):
-11. O app responde no socket local: `curl -s --unix-socket ~/.egeon/sock http://eg/targets` devolve um JSON.
-12. O comando dos agentes existe: `ls ~/.egeon/bin/egeon`
-13. Me diga a versão instalada (passo 4 de novo) e qualquer aviso que o macOS mostrar.
+Instalação:
+- macOS: descompacte com ditto (preserva a assinatura), copie "EgeonDeck Next.app" para /Applications e, com a minha autorização, rode xattr -dr com.apple.quarantine "/Applications/EgeonDeck Next.app". Depois abra o app.
+- Linux (AppImage): salve em ~/Applications (crie se não existir), dê chmod +x e abra. Com .deb: sudo apt install ./arquivo.deb, e só depois de me perguntar, porque usa sudo.
+- Windows: descompacte numa pasta minha (por exemplo %LOCALAPPDATA%\EgeonDeck) e abra egeon_deck.exe. Avise que o SmartScreen pode pedir "Executar assim mesmo".
 
-Não use sudo sem me perguntar. Não apague nem edite ~/.egeon: se a pasta já existe, é a minha configuração.</pre>
+Conferência: espere uns 5 segundos depois de abrir e me diga a versão instalada e qualquer aviso que o sistema mostrar.
+
+Não use sudo sem me perguntar. Não apague nem edite a pasta de configuração do Egeon se ela já existir: é a minha configuração.</pre>
   </div>
 </section>
 
-<!-- 13. Fechamento -->
 <section class="band final">
   <img class="hero-icon" src="assets/icon-256.png" alt="">
   <h2>Monte a bancada.<br><span class="accent">Solte os agentes.</span></h2>
-  <a class="btn" href="https://github.com/JulioRennan/egeon-deck/releases/latest/download/EgeonDeck.zip">Baixar para Mac</a>
+  <div class="ctas"><a class="btn" href="#baixar" data-primary-download>Baixar o Egeon</a><a class="btn ghost" href="apresentacao/pitch.html">Ver a apresentação</a></div>
 </section>
 
 </main>
@@ -355,30 +372,65 @@ Não use sudo sem me perguntar. Não apague nem edite ~/.egeon: se a pasta já e
   <div class="brand"><img src="assets/icon-256.png" alt=""><span>Egeon Deck</span></div>
   <p>Um canvas infinito para dirigir agentes de IA em paralelo.</p>
   <nav>
+    <a href="apresentacao/pitch.html">Apresentação</a>
+    <a href="apresentacao/tour.html">Tour</a>
     <a href="https://github.com/JulioRennan/egeon-deck">GitHub</a>
     <a href="https://github.com/JulioRennan/egeon-deck/blob/main/CHANGELOG.md">Changelog</a>
-    <a href="https://github.com/JulioRennan/egeon-deck/blob/main/docs/01-decisoes.md">Decisões</a>
     <a href="https://github.com/JulioRennan/egeon-deck/blob/main/LICENSE">Licença</a>
   </nav>
 </footer>
 
 <script>
-  // A versão vem da release publicada, a mesma que o botão baixa: número escrito
-  // aqui ficaria velho a cada release. Se a API falhar (o limite é por IP), a
-  // linha só não aparece — o download não depende dela.
-  fetch("https://api.github.com/repos/JulioRennan/egeon-deck/releases/latest")
+  // Quem pede menos movimento recebe o vídeo parado no poster, com controles;
+  // para os demais, um clique pausa e retoma.
+  document.querySelectorAll("video").forEach(function (video) {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      video.removeAttribute("autoplay");
+      video.pause();
+      video.controls = true;
+      return;
+    }
+    video.style.cursor = "pointer";
+    video.addEventListener("click", function () { video.paused ? video.play() : video.pause(); });
+  });
+</script>
+<script>
+  // O Egeon 2 sai como pré-release, e o "latest" do GitHub só aponta para
+  // estável (ainda a 1.8, do app antigo): os links vêm da release 2.x mais nova.
+  // Sem a API (o limite é por IP), os botões levam à página de releases.
+  fetch("https://api.github.com/repos/JulioRennan/egeon-deck/releases?per_page=20")
     .then(function (response) { return response.ok ? response.json() : Promise.reject(); })
-    .then(function (release) {
+    .then(function (releases) {
+      var release = releases.find(function (r) {
+        return !r.draft && /^v2\./.test(r.tag_name) && r.assets.some(function (a) { return a.name === "EgeonDeck-macos-arm64.zip"; });
+      });
+      if (!release) return;
+      document.querySelectorAll("[data-asset], [data-asset-suffix]").forEach(function (link) {
+        var asset = release.assets.find(function (a) {
+          return link.dataset.asset ? a.name === link.dataset.asset : a.name.endsWith(link.dataset.assetSuffix);
+        });
+        if (asset) link.href = asset.browser_download_url;
+      });
       var date = new Date(release.published_at).toLocaleDateString("pt-BR");
       document.querySelectorAll("[data-latest]").forEach(function (line) {
-        var link = document.createElement("a");
-        link.href = release.html_url;
-        link.textContent = "o que há de novo";
-        line.append("Última versão: " + release.tag_name + ", de " + date + " · ", link);
+        var notes = document.createElement("a");
+        notes.href = release.html_url;
+        notes.textContent = "o que há de novo";
+        line.append("Última versão: " + release.tag_name + ", de " + date + " · ", notes);
         line.hidden = false;
       });
     })
     .catch(function () {});
+
+  // O cartão do sistema de quem visita fica em destaque.
+  var ua = navigator.userAgent;
+  var os = /Windows/.test(ua) ? "windows" : /Mac/.test(ua) ? "mac" : /Linux|X11/.test(ua) ? "linux" : null;
+  if (os) {
+    var card = document.querySelector('[data-os="' + os + '"]');
+    if (card) card.classList.add("here");
+    var label = { mac: "Baixar para macOS", linux: "Baixar para Linux", windows: "Baixar para Windows" }[os];
+    document.querySelectorAll("[data-primary-download]").forEach(function (b) { b.textContent = label; });
+  }
 
   // Copiar o prompt: o texto vem do <pre>, que é o que a pessoa leu.
   document.querySelectorAll("[data-copy]").forEach(function (button) {

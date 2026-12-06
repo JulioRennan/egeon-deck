@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Egeon Deck — apresentação</title>
+<link rel="icon" href="../assets/icon-256.png">
+<link rel="stylesheet" href="deck.css">
+</head>
+<body>
+<div class="deck">
+
+<section class="slide cover">
+  <img class="icon" src="../assets/icon-256.png" alt="">
+  <h1>Seus agentes numa bancada.<br><span class="accent">Você na regência.</span></h1>
+  <p class="lead">Egeon Deck: um canvas onde cada nó é um terminal de verdade, com um agente de IA dentro.</p>
+  <p class="meta">macOS · Linux · Windows · código aberto (AGPL-3.0)</p>
+</section>
+
+<section class="slide">
+  <p class="kicker">O momento</p>
+  <h2>Os agentes já escrevem código.<br>O gargalo virou <span class="accent">você</span>.</h2>
+  <p class="lead">Um Claude Code sozinho dá conta de uma tarefa. Quando a frente cresce, a gente abre mais um, e mais um. Daí em diante o trabalho não é mais programar: é coordenar.</p>
+</section>
+
+<section class="slide">
+  <p class="kicker">O problema</p>
+  <h2>Cinco terminais soltos.<br>Você vira o carteiro.</h2>
+  <div class="cards two compact">
+    <div class="card">
+      <h3 class="dim">Hoje</h3>
+      <ul class="points x" style="margin-top:12px">
+        <li>Copia a resposta de um e cola no outro.</li>
+        <li>Descobre que alguém parou só quando vai olhar.</li>
+        <li>Cada janela numa pasta, num canto da tela.</li>
+        <li>A conta chega no fim do mês, sem dizer de quem.</li>
+      </ul>
+    </div>
+    <div class="card lit">
+      <h3>Com o Egeon</h3>
+      <ul class="points" style="margin-top:12px">
+        <li>Os agentes se acionam sozinhos.</li>
+        <li>Quem precisa de você acende em laranja.</li>
+        <li>Todos lado a lado, numa bancada por frente.</li>
+        <li>Tempo e custo por agente e por turno.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <p class="kicker">A ideia</p>
+  <h2>Uma bancada por frente de trabalho.</h2>
+  <div class="media"><div class="frame"><img src="../assets/shot-canvas.jpg" alt="A bancada loja com maestro, front, back e revisor"></div></div>
+</section>
+
+<section class="slide">
+  <p class="kicker">Como eles conversam</p>
+  <div class="row">
+    <div class="col">
+      <h2>Cada terminal tem um endereço.</h2>
+      <p class="lead" style="font-size:23px">O agente vê quem pode acionar, manda o pedido e espera a volta. Quem falou vem do processo, nunca do texto: um agente não se passa por outro.</p>
+    </div>
+    <div class="col">
+      <div class="term"><div class="bar">loja/front</div>
+<pre><span class="p">$</span> egeon peers
+<span class="o">loja/revisor · loja/maestro</span>
+<span class="p">$</span> egeon send loja/revisor &lt;&lt;'MB'
+revise o diff da vitrine, sem commit
+MB
+<span class="o">enfileirado para loja/revisor; envio 1/2</span></pre></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <p class="kicker">Maestro</p>
+  <div class="row">
+    <div class="col">
+      <h2>Peça uma equipe.<br>O maestro monta.</h2>
+      <p class="lead" style="font-size:23px">Quantos agentes, o papel, o modelo, as regras e quem fala com quem, aplicados de uma vez num plano validado.</p>
+    </div>
+    <div class="col wide"><div class="frame"><video muted loop playsinline preload="metadata" poster="../assets/maestro.jpg"><source src="../assets/maestro.mp4" type="video/mp4"></video></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <p class="kicker">Atenção</p>
+  <div class="row">
+    <div class="col">
+      <h2>Você só entra quando precisam de você.</h2>
+      <p class="lead" style="font-size:23px">Cada estado tem cor e forma. Permissão e pergunta chegam como botões, sem caçar a janela.</p>
+    </div>
+    <div class="col">
+      <div class="states">
+        <div class="state"><b><i class="attention"></i>Precisa de você</b>permissão ou pergunta</div>
+        <div class="state"><b><i class="running"></i>Trabalhando</b>no meio do turno</div>
+        <div class="state"><b><i class="waiting"></i>Aguardando</b>esperando um vizinho</div>
+        <div class="state"><b><i class="success"></i>Terminou</b>some quando você olha</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <p class="kicker">Canvas ou chat</p>
+  <h2>A mesma bancada, como conversa.</h2>
+  <div class="media"><div class="frame"><img src="../assets/shot-chat.jpg" alt="O chat da bancada com as falas do maestro, do revisor e do back"></div></div>
+</section>
+
+<section class="slide">
+  <p class="kicker">Por dentro</p>
+  <div class="row">
+    <div class="col">
+      <h2>Local, aberto,<br>em três sistemas.</h2>
+      <p class="lead" style="font-size:23px">Sem conta e sem telemetria: só consulta o GitHub para avisar de versão nova. Cada agente usa a assinatura do CLI que você já tem.</p>
+    </div>
+    <div class="col">
+      <div class="stack">
+        <div>Interface <span>Flutter</span></div>
+        <div>Núcleo e socket <span>Rust</span></div>
+        <div>Emulador de terminal <span>libghostty-vt</span></div>
+        <div>Agentes <span>Claude Code · Codex · Antigravity · OpenCode</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <p class="kicker">Para quem</p>
+  <h2>Quem já trabalha com agentes<br>e quer mais de um ao mesmo tempo.</h2>
+  <div class="cards">
+    <div class="card"><h3>Uma pessoa, várias frentes</h3><p>Uma bancada por projeto, todas de pé, e você vê de longe qual precisa de você.</p></div>
+    <div class="card"><h3>Um time de agentes</h3><p>Front, back e revisor numa bancada, com o maestro dividindo o trabalho.</p></div>
+    <div class="card"><h3>Quem automatiza</h3><p>Tudo passa por um socket local: scripts mandam prompt e leem a tela como os agentes.</p></div>
+  </div>
+</section>
+
+<section class="slide cover">
+  <img class="icon" src="../assets/icon-256.png" alt="">
+  <h2>Monte a bancada.<br><span class="accent">Solte os agentes.</span></h2>
+  <p class="lead">Egeon 2 em alfa, grátis, para macOS, Linux e Windows.</p>
+  <p class="meta">juliorennan.github.io/egeon-deck · github.com/JulioRennan/egeon-deck</p>
+</section>
+
+</div>
+<div class="progress"></div>
+<div class="hint">← → para navegar · F tela cheia</div>
+<script src="deck.js"></script>
+</body>
+</html>

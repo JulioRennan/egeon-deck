@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tour do Egeon Deck — funcionalidades</title>
+<link rel="icon" href="../assets/icon-256.png">
+<link rel="stylesheet" href="deck.css">
+</head>
+<body>
+<div class="deck">
+
+<section class="slide cover">
+  <img class="icon" src="../assets/icon-256.png" alt="">
+  <h1>Tour do Egeon Deck</h1>
+  <p class="lead">Uma bancada de verdade, do pedido ao veredito do revisor: tudo gravado no app, com agentes Claude Code trabalhando.</p>
+  <p class="meta">Egeon 2 · Rust + Flutter · macOS, Linux e Windows</p>
+</section>
+
+<section class="slide">
+  <p class="kicker">Em um minuto</p>
+  <h2>Um pedido, três agentes, uma revisão.</h2>
+  <div class="media"><div class="frame"><video muted loop playsinline preload="metadata" poster="../assets/hero.jpg"><source src="../assets/hero.mp4" type="video/mp4"></video></div></div>
+</section>
+
+<section class="slide">
+  <p class="kicker">A bancada</p>
+  <div class="row">
+    <div class="col">
+      <h2>Cada card é o próprio terminal.</h2>
+      <ul class="points" style="margin-top:24px">
+        <li>Claude Code, Codex, Antigravity, OpenCode ou shell.</li>
+        <li>Arraste, redimensione, enquadre, zoom nítido.</li>
+        <li>Fechar o card encerra o que ele abriu.</li>
+      </ul>
+    </div>
+    <div class="col wide"><div class="frame"><img src="../assets/shot-canvas.jpg" alt="Canvas com quatro agentes"></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <p class="kicker">Papéis e regras</p>
+  <div class="row">
+    <div class="col">
+      <h2>Quem é cada um, e como se trabalha aqui.</h2>
+      <p class="lead" style="font-size:22px">O papel vai para o agente quando ele sobe. A regra da bancada vale para todos: "não commite sem me perguntar" se escreve uma vez.</p>
+      <div class="chips"><span class="m">maestro</span><span class="c1">front</span><span class="c2">back</span><span class="c3">revisor</span></div>
+    </div>
+    <div class="col"><div class="frame cut"><img src="../assets/card-revisor.jpg" alt="Card do revisor"></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <p class="kicker">Modelo e esforço</p>
+  <div class="row">
+    <div class="col">
+      <h2>Por agente, sem reiniciar a conversa.</h2>
+      <p class="lead" style="font-size:22px">O revisor em Opus com esforço alto, o front em Sonnet. A lista vem do Claude Code instalado; o contexto usado fica à vista, com o ↻ para limpar.</p>
+    </div>
+    <div class="col"><div class="frame"><img src="../assets/card-front.jpg" alt="Card do front com modelo, esforço e contexto"></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <p class="kicker">Ligações e estados</p>
+  <div class="row">
+    <div class="col">
+      <h2>Quem aciona quem, e quantas vezes.</h2>
+      <div class="states" style="margin-top:28px">
+        <div class="state"><b><i class="attention"></i>Precisa de você</b>laranja, pulsando</div>
+        <div class="state"><b><i class="running"></i>Trabalhando</b>spinner</div>
+        <div class="state"><b><i class="waiting"></i>Aguardando</b>ampulheta</div>
+        <div class="state"><b><i class="success"></i>Terminou</b>ponto verde</div>
+      </div>
+    </div>
+    <div class="col wide"><div class="frame"><img src="../assets/shot-canvas-fim.jpg" alt="Agentes no fim da rodada"></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <p class="kicker">Maestro</p>
+  <div class="row">
+    <div class="col">
+      <h2>O maestro monta a bancada.</h2>
+      <p class="lead" style="font-size:22px">Um pedido em português vira um plano: terminais, papéis, modelos e ligações. O plano é validado inteiro antes de mexer em qualquer coisa.</p>
+    </div>
+    <div class="col wide"><div class="frame"><video muted loop playsinline preload="metadata" poster="../assets/maestro.jpg"><source src="../assets/maestro.mp4" type="video/mp4"></video></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <p class="kicker">Chat</p>
+  <h2><code>⌥⌘2</code> e a bancada vira conversa.</h2>
+  <div class="media"><div class="frame"><video muted loop playsinline preload="metadata" poster="../assets/chat.jpg"><source src="../assets/chat.mp4" type="video/mp4"></video></div></div>
+</section>
+
+<section class="slide">
+  <p class="kicker">No chat</p>
+  <div class="row">
+    <div class="col">
+      <h2>Responda, anexe, enfileire.</h2>
+      <ul class="points" style="margin-top:24px">
+        <li>Permissão dentro do composer: <b>Permitir · Sempre · Negar</b>.</li>
+        <li>Responder a uma fala, como num mensageiro.</li>
+        <li>Arrastar imagens e arquivos para a conversa.</li>
+        <li><b>Agora</b> ou <b>Fila</b>: prompts entregues um a um.</li>
+      </ul>
+    </div>
+    <div class="col wide"><div class="frame"><img src="../assets/shot-chat.jpg" alt="O chat da bancada"></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <p class="kicker">Bancadas</p>
+  <div class="row">
+    <div class="col">
+      <h2>Workspace, projeto, bancada.</h2>
+      <p class="lead" style="font-size:22px">Uma cor por bancada, o estado de cada uma de longe, e nada para quando você troca de frente. A gaveta abre pelo trilho ou pelo ⌘K.</p>
+    </div>
+    <div class="col wide"><div class="frame"><img src="../assets/shot-gaveta.jpg" alt="Gaveta de bancadas"></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <p class="kicker">A memória da bancada</p>
+  <h2>Consumo, trilha e processos.</h2>
+  <div class="cards">
+    <div class="card"><h3>Consumo</h3><p>Tempo trabalhando, tempo esperando você e custo, por agente, turno e modelo.</p></div>
+    <div class="card"><h3>Trilha</h3><p>Uma ou duas linhas por turno: o pedido e a entrega, com quem, CLI e modelo.</p></div>
+    <div class="card"><h3>Processos</h3><p>Tudo que um card abre carrega a marca dele; órfão antigo é encerrado sozinho.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <p class="kicker">Worktrees</p>
+  <div class="row">
+    <div class="col">
+      <h2>Cada frente na sua branch.</h2>
+      <p class="lead" style="font-size:22px">A bancada inteira numa worktree nova, ou só o agente que vai tentar um caminho arriscado. <code>.env</code> e <code>node_modules</code> vão junto.</p>
+    </div>
+    <div class="col">
+      <div class="term"><div class="bar">onde cada um trabalha</div>
+<pre><span class="o"># a bancada principal</span>
+~/projetos/loja              <span class="p">main</span>
+<span class="o"># a bancada numa branch nova</span>
+~/projetos/worktrees/loja/feat-busca
+<span class="o"># só o front, noutro caminho</span>
+~/projetos/worktrees/loja/spike-ssr</pre></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide cover">
+  <img class="icon" src="../assets/icon-256.png" alt="">
+  <h2>Baixe e monte a sua.</h2>
+  <ul class="points" style="margin-top:28px">
+    <li><b>macOS</b> Apple Silicon · <b>Linux</b> AppImage e .deb · <b>Windows</b> x64</li>
+    <li>Grátis e de código aberto (AGPL-3.0)</li>
+    <li>Ou cole o prompt de instalação no seu agente</li>
+  </ul>
+  <p class="meta">juliorennan.github.io/egeon-deck</p>
+</section>
+
+</div>
+<div class="progress"></div>
+<div class="hint">← → para navegar · F tela cheia</div>
+<script src="deck.js"></script>
+</body>
+</html>
