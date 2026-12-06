@@ -251,6 +251,25 @@ fn mensagem_de_agente_colada_ainda_e_do_agente() {
     );
 }
 
+/// O Claude Code mais novo fecha o embrulho repetindo o id: sem reconhecer esse
+/// fim, o pedido aparecia no chat com as marcas cruas.
+#[test]
+fn embrulho_que_fecha_com_id_tambem_sai() {
+    let jsonl = r#"{"type":"user","uuid":"u1","timestamp":"2026-12-05T23:13:27.000Z","message":{"content":"<pasted_content id=\"5d2e\">\nQuero filtro por categoria.\n</pasted_content id=\"5d2e\">"}}"#;
+    let turns = transcript::parse(jsonl, &ctx());
+    assert_eq!(turns[0].prompt, "Quero filtro por categoria.");
+    let agent = r#"{"type":"user","uuid":"u2","timestamp":"2026-12-05T23:13:27.000Z","message":{"content":"<pasted_content id=\"e0f1\">\n[ED] mensagem de deck/rev\n\nAprovado.\n</pasted_content id=\"e0f1\">"}}"#;
+    let turns = transcript::parse(agent, &ctx());
+    assert_eq!(turns[0].from.as_deref(), Some("deck/rev"));
+    assert_eq!(turns[0].prompt, "Aprovado.");
+    let two = r#"{"type":"user","uuid":"u3","timestamp":"2026-12-05T23:13:27.000Z","message":{"content":"<pasted_content id=\"a\">um</pasted_content id=\"a\"> e <pasted_content id=\"b\">dois</pasted_content id=\"b\">"}}"#;
+    let turns = transcript::parse(two, &ctx());
+    assert!(
+        turns[0].prompt.starts_with("<pasted_content"),
+        "dois embrulhos ficam"
+    );
+}
+
 #[test]
 fn passo_de_envio_leva_o_destino() {
     assert_eq!(

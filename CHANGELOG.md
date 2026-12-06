@@ -40,6 +40,7 @@ citados entre parênteses.
 - Mensagem de outro agente não responde mais a pergunta que está esperando você: ela fica na fila até você responder (decisão 80).
 - A mensagem com imagem não aparece mais duas vezes no chat, e a imagem vira uma pastilha "imagem" no balão em vez de "[Image #N]" no texto.
 - A limpeza automática de órfãos poupa o daemon do `agy remote-control`, como já poupava o do Claude Code, e um `agy` aberto num terminal do Egeon não se liga mais à conversa do `agy` que abriu o app (ADR-083).
+- No chat, mensagem longa enviada a um agente aparecia com as marcas `<pasted_content id=…>` cruas no balão, porque o Claude Code novo repete o id ao fechar o texto colado; agora o balão mostra só o texto.
 
 ## [2.0.0-alpha.5] - 2026-12-04
 

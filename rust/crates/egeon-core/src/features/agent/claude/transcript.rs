@@ -324,20 +324,26 @@ fn is_automatic(entry: &Value, text: &str) -> bool {
 /// O texto colado inteiro chega embrulhado (`<pasted_content id="…">…
 /// </pasted_content>`): é assim que a mensagem longa de outro agente entra, e
 /// com o embrulho o envelope `[ED] mensagem de` não estava mais no começo — a
-/// mensagem do agente aparecia como se fosse sua.
+/// mensagem do agente aparecia como se fosse sua. O Claude Code mais novo repete
+/// o id no fechamento (`</pasted_content id="…">`); o antigo fecha sem nada.
 fn unwrap_pasted(text: &str) -> &str {
+    const CLOSE: &str = "</pasted_content";
     let Some(rest) = text.strip_prefix("<pasted_content") else {
         return text;
     };
-    let Some(inner) = rest
-        .find('>')
-        .map(|at| &rest[at + 1..])
-        .and_then(|body| body.strip_suffix("</pasted_content>"))
-    else {
+    let Some(body) = rest.find('>').map(|at| &rest[at + 1..]) else {
         return text;
     };
+    let Some(end) = body.rfind(CLOSE) else {
+        return text;
+    };
+    let tail = &body[end + CLOSE.len()..];
+    if !tail.ends_with('>') || tail[..tail.len() - 1].contains('>') {
+        return text;
+    }
+    let inner = &body[..end];
     // Dois embrulhos lado a lado não são um: o fim do primeiro está no meio.
-    if inner.contains("</pasted_content>") {
+    if inner.contains(CLOSE) {
         return text;
     }
     inner.trim()
