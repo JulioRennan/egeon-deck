@@ -28,6 +28,7 @@ use crate::features::acp::service::{AcpClient, AcpEvent, ContextUsage, OpenSessi
 use crate::features::acp::turn::{TurnBuilder, command_of, step_of};
 use crate::features::agent::antigravity::{self, ASK_QUESTION};
 use crate::features::agent::claude::transcript::agent_envelope;
+use crate::features::agent::model::AgentProfile;
 use crate::features::agent::model_catalog::ModelCatalog;
 use crate::features::agent::slash::{SlashCommand, SlashSource};
 use crate::features::chat::model::{ChatPart, ChatTurn};
@@ -142,6 +143,9 @@ pub(super) struct AcpNode {
     /// Um `set_config_option` sem resposta: um de cada vez, porque o esforço
     /// que vale depende da família que acabou de entrar.
     configuring: bool,
+    /// A conversa retomada guardou o papel da estreia: o lembrete de como
+    /// rodar o `egeon` vai junto da primeira mensagem, sem abrir um turno.
+    remind: bool,
     /// Os níveis de esforço já vistos, na ordem do agente.
     levels: Vec<String>,
     /// Onde o catálogo do binário fica guardado para o maestro, e o último
@@ -447,6 +451,7 @@ impl Actor {
             wanted: Wanted::new(launch.model, launch.effort, launch.mode),
             asked: Vec::new(),
             configuring: false,
+            remind: false,
             levels: Vec::new(),
             catalog_file,
             saved: None,
@@ -729,6 +734,7 @@ impl Actor {
         // Sem `_meta`, o papel entra como primeira mensagem — só na conversa
         // nova: a retomada já o recebeu na estreia.
         let role = acp.role.take().filter(|_| !reopened);
+        acp.remind = reopened;
         // Conversa nova (ou o `/clear`): o que foi pedido vale de novo.
         acp.configuring = false;
         acp.asked.clear();
@@ -872,7 +878,13 @@ impl Actor {
             format!("{text}\n\n{}", images.join("\n"))
         };
         let Some(acp) = self.acp_mut(&id) else { return };
-        match acp.client.prompt(&text) {
+        let reminded = std::mem::take(&mut acp.remind);
+        let sent = if reminded {
+            format!("{text}\n\n[Egeon] {}", AgentProfile::EGEON_LINE_ACP)
+        } else {
+            text.clone()
+        };
+        match acp.client.prompt(&sent) {
             Ok(line) => {
                 let ms = now
                     .duration_since(SystemTime::UNIX_EPOCH)
@@ -891,6 +903,7 @@ impl Actor {
                 }
             }
             Err(error) => {
+                acp.remind = reminded;
                 log!("dispatch[{address}]: prompt recusado — {error}");
                 let mut hook = Hook::new(HookEvent::Failure);
                 hook.failure = Some(ApiFailure {

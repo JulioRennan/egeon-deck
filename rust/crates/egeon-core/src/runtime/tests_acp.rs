@@ -992,3 +992,65 @@ async fn o_maestro_acp_aprova_sozinho_os_comandos_de_maestro() {
     assert_eq!(h.pipes.lines(0).len(), 5, "a bandeja ainda não respondeu");
     h.stop().await.unwrap();
 }
+
+/// A conversa retomada não recebe o papel de novo: o lembrete de rodar o
+/// `egeon` sem pipe vai junto da primeira mensagem, uma vez, sem turno a
+/// mais, e o chat mostra só o que o usuário escreveu.
+#[tokio::test]
+async fn retomada_leva_o_lembrete_do_egeon_na_primeira_mensagem() {
+    let project = TempHome::new();
+    let benches = json!([{
+        "id": BENCH, "name": "deck", "path": project.0.to_string_lossy(),
+        "nodes": [{"type": "agent", "id": "agy", "agent": "antigravity",
+                   "prompt": "você revisa o core", "conversationId": "s1"}],
+        "tabOrder": 0, "tabActive": true
+    }]);
+    let h = Harness::start_with_files(&[("workbenches.json", benches.to_string())]).await;
+    let pipes = h.pipes.clone();
+    eventually(|| {
+        let pipes = pipes.clone();
+        async move { pipes.count() == 1 }
+    })
+    .await;
+    let lines = written(&h, 1).await;
+    agent_says(
+        &h,
+        json!({"jsonrpc": "2.0", "id": lines[0]["id"], "result": {
+            "protocolVersion": 1,
+            "agentCapabilities": {"loadSession": true,
+                "sessionCapabilities": {"resume": {}},
+                "_meta": {"antigravity": {"systemPrompt": {"append": true}}}},
+            "authMethods": []}}),
+    )
+    .await;
+    let lines = written(&h, 2).await;
+    assert_eq!(lines[1]["method"], "session/resume", "{}", lines[1]);
+    assert!(lines[1]["params"].get("_meta").is_none(), "{}", lines[1]);
+    agent_says(
+        &h,
+        json!({"jsonrpc": "2.0", "id": lines[1]["id"], "result": {}}),
+    )
+    .await;
+
+    prompt(&h, "olha o core").await;
+    let lines = written(&h, 3).await;
+    let sent = lines[2]["params"]["prompt"][0]["text"]
+        .as_str()
+        .unwrap_or("");
+    assert_eq!(lines[2]["method"], "session/prompt");
+    assert!(sent.starts_with("olha o core"), "{sent}");
+    assert!(sent.contains("sem pipe nem python"), "{sent}");
+    agent_says(
+        &h,
+        json!({"jsonrpc": "2.0", "id": lines[2]["id"], "result": {"stopReason": "end_turn"}}),
+    )
+    .await;
+
+    prompt(&h, "e agora o driver").await;
+    let lines = written(&h, 4).await;
+    assert_eq!(
+        lines[3]["params"]["prompt"][0]["text"], "e agora o driver",
+        "o lembrete vai uma vez só"
+    );
+    h.stop().await.unwrap();
+}

@@ -375,6 +375,9 @@ impl AgentProfile {
     /// A mesma linha para quem fala ACP: no `agy` a ferramenta é a
     /// `ask_question`, e a resposta volta como a mensagem seguinte.
     pub const QUESTION_TOOL_LINE_ACP: &'static str = "Para perguntar algo ao usuário — escolha entre opções, confirmação —, prefira a ferramenta ask_question: no Egeon ela aparece no chat com as opções como botões, e a escolha dele chega como a mensagem seguinte.";
+    /// O `agy` pede permissão a cada comando; só o `egeon` que vai como está
+    /// passa sem o usuário (decisão 88, pergunta 91). Com pipe, o agente para.
+    pub const EGEON_LINE_ACP: &'static str = "Rode cada comando egeon como está, sem pipe nem python (o `egeon bench` já traz o id e o state de cada nó): assim ele passa sem pedir ao usuário (só o egeon apply ainda pede); com pipe, o usuário tem de aprovar e você fica parado esperando.";
 
     /// Fala o Agent Client Protocol em vez de rodar num terminal.
     pub fn speaks_acp(&self) -> bool {
@@ -405,6 +408,8 @@ impl AgentProfile {
             if self.speaks_acp() {
                 text.push('\n');
                 text.push_str(Self::QUESTION_TOOL_LINE_ACP);
+                text.push('\n');
+                text.push_str(Self::EGEON_LINE_ACP);
             } else if asks_by_tool {
                 text.push('\n');
                 text.push_str(Self::QUESTION_TOOL_LINE);

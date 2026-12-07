@@ -2307,3 +2307,19 @@ fn clis_de_fabrica_primeiro_e_os_do_usuario_em_ordem_alfabetica() {
         .collect();
     assert_eq!(clis, keys);
 }
+
+/// O nó ACP aprende a rodar o `egeon` sem pipe: com pipe o pedido vai ao
+/// usuário e o agente fica parado (pergunta 91). O terminal não leva a linha.
+#[test]
+fn protocolo_acp_pede_egeon_sem_pipe_e_o_do_terminal_nao() {
+    let profiles = store::default_profiles();
+    let acp = profiles["antigravity"]
+        .system_prompt_text(None, None, None)
+        .unwrap_or_default();
+    assert!(acp.contains(AgentProfile::EGEON_LINE_ACP), "{acp}");
+    assert!(acp.contains("ask_question"));
+    let claude = profiles["claude"]
+        .system_prompt_text(None, None, None)
+        .unwrap_or_default();
+    assert!(!claude.contains(AgentProfile::EGEON_LINE_ACP));
+}

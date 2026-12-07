@@ -21,6 +21,7 @@ citados entre parênteses.
 
 ### Alterado
 
+- O nó do Antigravity CLI aprende a rodar o `egeon` sem pipe nem python, o que passa sem pedir a você; a conversa retomada recebe o lembrete junto da primeira mensagem, sem turno a mais (pergunta 91 da proposta da migração).
 - O maestro monta bancada mista: escolhe CLI, modelo e esforço de cada agente pelo papel, só entre os CLIs instalados, e pergunta quando dois servem igual. O `egeon models` diz quais CLIs estão instalados, o `egeon plan` recusa CLI ausente e avisa de agente sem CLI, modelo ou esforço escolhido. Cada CLI entra só com os modelos do próprio fornecedor (Claude no Claude Code, Gemini no Antigravity, GPT no Codex; o OpenCode, que roda qualquer modelo, fica livre e passa a aceitar modelo no formato `provider/model`); no cabeçalho do nó, a lista do Antigravity continua completa (pergunta 89 da proposta da migração).
 - Criar bancada pede só o projeto: o + abre a lista de projetos agrupada por workspace, sem nome nem template (decisão 78).
 - A bancada se nomeia sozinha pelo primeiro prompt, resumido pelo CLI do terminal; renomear à mão continua valendo (decisão 77).
