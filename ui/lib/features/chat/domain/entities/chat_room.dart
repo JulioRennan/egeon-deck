@@ -140,6 +140,8 @@ String _plain(MdBlock block) => switch (block) {
   MdHeading(:final spans) ||
   MdBullet(:final spans) ||
   MdNumbered(:final spans) => spans.map((s) => s.plain).join(),
+  MdTable(:final header) =>
+    header.map((cell) => cell.map((s) => s.plain).join()).join(' · '),
   _ => '',
 };
 

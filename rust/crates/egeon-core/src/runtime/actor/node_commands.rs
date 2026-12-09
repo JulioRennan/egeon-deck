@@ -108,6 +108,8 @@ impl Actor {
                 },
             },
             CommandKind::OpenNodeFolder(n) => self.open_node_folder(re, &n),
+            CommandKind::OpenNodeInEditor(n) => self.open_node_in_editor(re, &n),
+            CommandKind::OpenWorkbenchInEditor(r) => self.open_workbench_in_editor(re, &r),
             CommandKind::ResetClock(r) => {
                 if self.org.index_of(&r.workbench).is_none() {
                     return Some(unknown_bench(re, &r.workbench));
@@ -571,6 +573,46 @@ impl Actor {
             .opener
             .open(&crate::ports::opener::OpenTarget::File(path.into()));
         Reply::ok(re)
+    }
+
+    /// O botão de VS Code no card (decisão 89): a mesma pasta do ⌘-clique no
+    /// subtítulo, no editor. Sem VS Code instalado o link não tem quem o
+    /// abra, e o erro volta para a UI avisar.
+    fn open_node_in_editor(&mut self, re: u64, n: &crate::protocol::node::NodeTarget) -> Reply {
+        let Some(index) = self.org.index_of(&n.workbench) else {
+            return unknown_bench(re, &n.workbench);
+        };
+        match self.org.node_directory(index, n.node.as_str()) {
+            Ok(path) => self.open_in_editor(re, &path),
+            Err(error) => Reply::err(re, error),
+        }
+    }
+
+    /// O botão de VS Code na barra do canvas (decisão 89): a raiz da bancada.
+    fn open_workbench_in_editor(
+        &mut self,
+        re: u64,
+        r: &crate::protocol::org::WorkbenchRef,
+    ) -> Reply {
+        let Some(index) = self.org.index_of(&r.workbench) else {
+            return unknown_bench(re, &r.workbench);
+        };
+        let path = self.org.bench_directory(index);
+        self.open_in_editor(re, &path)
+    }
+
+    fn open_in_editor(&mut self, re: u64, path: &str) -> Reply {
+        crate::log!("vscode: abre {path}");
+        let url = crate::features::node::editor::vscode_url(path);
+        if self
+            .drivers
+            .opener
+            .open(&crate::ports::opener::OpenTarget::Url(url))
+        {
+            Reply::ok(re)
+        } else {
+            Reply::err(re, "o VS Code não abriu — ele está instalado?")
+        }
     }
 
     /// Tira o nó: derruba o terminal, solta o app que o Egeon abriu para ele

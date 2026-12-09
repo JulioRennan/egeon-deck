@@ -14,7 +14,9 @@ import '../../../workbench/domain/entities/worktree_info.dart';
 import '../../../workbench/domain/entities/worktree_source.dart';
 import '../../../workbench/domain/usecase/bench_creation.dart';
 import '../../../workbench/presentation/widgets/node_worktree_form.dart';
+import '../../../canvas/domain/usecase/open_in_editor.dart';
 import '../../../canvas/domain/usecase/open_node_folder.dart';
+import '../../../../commons/widgets/eg/toast.dart';
 import '../../../node/agent/domain/errors/agent_error.dart';
 import '../../../node/agent/domain/usecase/retry_agent.dart';
 import '../../../../core/domain/entities/workbench_node.dart';
@@ -148,6 +150,8 @@ class WorkbenchCanvas extends StatelessWidget {
         card.id,
       ).catchError((_) {}, test: (e) => e is CanvasError),
     ),
+    onOpenInEditor: (card) =>
+        unawaited(_openInEditor(context, nodeId: card.id)),
     onRetry: (card, {required now}) => unawaited(
       inject<RetryAgent>(bench.id)(
         card.id,
@@ -163,8 +167,27 @@ class WorkbenchCanvas extends StatelessWidget {
       ),
       onNewWorktree: () =>
           unawaited(handleForm(context, DuplicateBench(bench.id, bench.name))),
+      onOpenInEditor: () => unawaited(_openInEditor(context)),
     ),
   );
+
+  /// Sem VS Code instalado o core recusa, e o aviso diz por quê: o clique não
+  /// pode sumir calado.
+  Future<void> _openInEditor(BuildContext context, {String? nodeId}) async {
+    try {
+      await inject<OpenInEditor>()(bench.id, nodeId: nodeId);
+    } on CanvasRefused catch (refused) {
+      if (!context.mounted) return;
+      showToast(
+        context,
+        title: 'Não deu para abrir no VS Code',
+        description: refused.message,
+        tone: ToastTone.danger,
+      );
+    } on CanvasOffline {
+      return;
+    }
+  }
 }
 
 /// Pergunta antes, como a limpeza da bancada: o botão fica colado aos

@@ -57,6 +57,11 @@ impl ChatStep {
     pub const MAX_DIFF_LINES: usize = 200;
     /// O glifo do pensamento: um passo como os outros, recolhido na bolha.
     pub const THINKING: &'static str = "✻";
+
+    /// "Pensou" sem o texto do pensamento: não há o que mostrar.
+    pub fn blank_thinking(&self) -> bool {
+        self.glyph == Self::THINKING && self.output.as_deref().is_none_or(|o| o.trim().is_empty())
+    }
     /// O passo de quando o agente ACP compactou a conversa (o `/compact` do
     /// `agy` fecha o turno sem uma palavra).
     pub const COMPACTED: &'static str = "Conversa compactada";
@@ -386,18 +391,34 @@ impl<'de> Deserialize<'de> for ChatTurn {
     /// ([`ChatTurn::settle`]): o decode não conhece a tabela.
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         let raw = TurnIn::deserialize(d)?;
+        let (prompt, from) = match raw.from {
+            Some(from) => (raw.prompt, Some(from)),
+            None => match crate::features::agent::claude::transcript::wrapped_envelope(&raw.prompt)
+            {
+                Some((from, text)) => (text, Some(from)),
+                None => (raw.prompt, None),
+            },
+        };
         Ok(ChatTurn {
             id: raw.id,
-            prompt: raw.prompt,
+            prompt,
             prompt_at: raw.prompt_at,
-            from: raw.from,
-            steps: raw.steps,
+            from,
+            // O pensamento gravado vazio sai daqui, como sai da leitura.
+            steps: raw
+                .steps
+                .into_iter()
+                .filter(|s| !s.blank_thinking())
+                .collect(),
             reply_text: raw.reply_text,
             reply_at: raw.reply_at,
             parts: raw
                 .parts
                 .into_iter()
-                .filter(|p| !matches!(p, ChatPart::Text(t) if t.is_empty()))
+                .filter(|p| match p {
+                    ChatPart::Text(t) => !t.is_empty(),
+                    ChatPart::Step(s) => !s.blank_thinking(),
+                })
                 .collect(),
             usage: raw.usage,
             private: raw.private,

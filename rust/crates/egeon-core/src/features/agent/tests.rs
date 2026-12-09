@@ -1670,11 +1670,11 @@ fn ganchos_gravam_settings_que_chamam_o_egeon() {
         command("ask", "Notification"),
         "\"/Users/eu com espaço/bin/egeon\" hook ask"
     );
-    // Mesmos tempos do Swift: 5 s, e o de permissão 600 s.
+    // 5 s, e o de permissão o maior que o timer do Node aceita: sem limite na prática.
     assert_eq!(settings["hooks"]["Stop"][0]["hooks"][0]["timeout"], 5);
     assert_eq!(
         settings["hooks"]["PermissionRequest"][0]["hooks"][0]["timeout"],
-        600
+        2_000_000
     );
     assert_eq!(
         settings["hooks"]["Notification"][0]["matcher"],

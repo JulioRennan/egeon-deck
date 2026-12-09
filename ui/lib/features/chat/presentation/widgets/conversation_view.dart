@@ -9,8 +9,10 @@ import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
 import '../../domain/entities/chat_block.dart';
+import 'chat_block_view.dart' show StepTitle;
 import 'chat_meta.dart';
 import 'chat_palette.dart';
+import 'md_text.dart';
 import 'message_images.dart';
 import 'status_line.dart';
 import 'step_rail.dart';
@@ -21,13 +23,32 @@ class ConversationView extends StatelessWidget {
   const ConversationView({
     required this.block,
     required this.onToggle,
+    this.mentions = const {},
     super.key,
   });
 
   final ConversationBlock block;
 
+  /// Os agentes da conversa, pintados na cor de cada um na capa.
+  final Set<String> mentions;
+
   /// O id da conversa abre e fecha; o de uma mensagem, o "ver mais" dela.
   final ValueChanged<String> onToggle;
+
+  Set<String> get _names => {
+    ...mentions,
+    ...block.peers,
+    block.from.id,
+    ?block.liveBy,
+  };
+
+  /// Quem da troca trabalha agora e o quê: fica à vista com a conversa
+  /// fechada, como a linha de status da bolha.
+  (String, ChatLive)? get _working {
+    final (by, live) = (block.liveBy, block.live);
+    if (!block.ongoing || by == null || live == null) return null;
+    return (by, live);
+  }
 
   @override
   Widget build(BuildContext context) => Column(
@@ -43,7 +64,17 @@ class ConversationView extends StatelessWidget {
             style: speakerStyle(ChatPalette.of(context.eg, block.from)),
           ),
         ),
-      _Cover(block: block, onToggle: onToggle),
+      _Cover(block: block, onToggle: onToggle, mentions: _names),
+      if (_working case (final by, final live))
+        Padding(
+          padding: const EdgeInsets.only(top: EgeonSpace.s05),
+          child: _Working(
+            by: by,
+            client: block.from.id,
+            live: live,
+            mentions: _names,
+          ),
+        ),
       if (block.open)
         Padding(
           padding: const EdgeInsets.only(top: EgeonSpace.s05),
@@ -67,25 +98,31 @@ class ConversationView extends StatelessWidget {
 }
 
 class _Cover extends StatelessWidget {
-  const _Cover({required this.block, required this.onToggle});
+  const _Cover({
+    required this.block,
+    required this.onToggle,
+    required this.mentions,
+  });
 
   final ConversationBlock block;
   final ValueChanged<String> onToggle;
+  final Set<String> mentions;
 
   /// O que a linha diz enquanto alguém da troca ainda não entregou.
   String? get _ongoing {
     if (!block.ongoing) return null;
     final live = block.live;
     if (live == null) return 'em andamento';
-    final by = block.liveBy;
-    return by == null ? live.label : '$by: ${live.label}';
+    // Quem faz o quê vai na linha de baixo ([_Working]).
+    return block.liveBy == null ? live.label : null;
   }
 
   @override
   Widget build(BuildContext context) {
     final c = context.eg;
     final ongoing = _ongoing;
-    final asking = block.ongoing && block.live is LiveAsking;
+    final asking =
+        block.ongoing && block.live is LiveAsking && block.liveBy == null;
     return Pressable(
       onPressed: () => onToggle(block.id),
       semanticLabel: [block.summary, ?ongoing].join(', '),
@@ -99,7 +136,9 @@ class _Cover extends StatelessWidget {
               if (asking) ...[
                 const StatusDot(Status.attention, animated: true),
                 const SizedBox(width: EgeonSpace.s2),
-              ] else if (block.ongoing && block.live != null) ...[
+              ] else if (block.ongoing &&
+                  block.live != null &&
+                  block.liveBy == null) ...[
                 const Spinner(size: 12),
                 const SizedBox(width: EgeonSpace.s2),
               ],
@@ -107,11 +146,26 @@ class _Cover extends StatelessWidget {
                 child: Text.rich(
                   TextSpan(
                     children: [
-                      TextSpan(text: block.summary),
+                      ...mentionSpans(
+                        block.summary,
+                        const TextStyle(),
+                        c,
+                        mentions,
+                        weight: FontWeight.w600,
+                      ),
                       if (ongoing != null)
                         TextSpan(
-                          text: ' · $ongoing',
                           style: TextStyle(color: asking ? c.attention : null),
+                          children: [
+                            const TextSpan(text: ' · '),
+                            ...mentionSpans(
+                              ongoing,
+                              const TextStyle(),
+                              c,
+                              mentions,
+                              weight: FontWeight.w600,
+                            ),
+                          ],
                         ),
                     ],
                   ),
@@ -176,6 +230,11 @@ class _Message extends StatelessWidget {
               full: message.full,
               onToggle: () => onToggle(message.id),
             ),
+          if (message.track case final track?)
+            Padding(
+              padding: const EdgeInsets.only(top: EgeonSpace.s05),
+              child: _Track(track: track, onToggle: onToggle),
+            ),
           if (live != null)
             Padding(
               padding: const EdgeInsets.only(top: EgeonSpace.s1),
@@ -183,6 +242,137 @@ class _Message extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// "papo está trabalhando para claude · executando cargo test…": quem da troca
+/// trabalha, para quem e o que faz agora, com os nomes na cor de cada um.
+class _Working extends StatelessWidget {
+  const _Working({
+    required this.by,
+    required this.client,
+    required this.live,
+    required this.mentions,
+  });
+
+  final String by;
+  final String client;
+  final ChatLive live;
+  final Set<String> mentions;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.eg;
+    final asking = live is LiveAsking;
+    TextSpan name(String id) => TextSpan(
+      text: id,
+      style: TextStyle(
+        color: ChatPalette.ofId(c, id),
+        fontWeight: FontWeight.w600,
+      ),
+    );
+    return Row(
+      key: const ValueKey('conversation-working'),
+      children: [
+        if (asking)
+          const StatusDot(Status.attention, animated: true)
+        else
+          const Spinner(size: 12),
+        const SizedBox(width: EgeonSpace.s2),
+        Flexible(
+          child: Text.rich(
+            TextSpan(
+              children: [
+                name(by),
+                if (asking)
+                  const TextSpan(text: ' precisa de você')
+                else ...[
+                  const TextSpan(text: ' está trabalhando para '),
+                  name(client),
+                  const TextSpan(text: ' · '),
+                  ...mentionSpans(
+                    live.label,
+                    const TextStyle(),
+                    c,
+                    mentions,
+                    weight: FontWeight.w600,
+                  ),
+                ],
+              ],
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: EgeonType.small.copyWith(
+              color: asking ? c.attention : c.textSecondary,
+              decoration: TextDecoration.none,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// O que o agente fez para responder: a linha recolhida ("Pensou e executou 3
+/// comandos ›") e, aberta, cada passo no trilho, como os passos da bolha.
+class _Track extends StatelessWidget {
+  const _Track({required this.track, required this.onToggle});
+
+  final ConversationTrack track;
+  final ValueChanged<String> onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.eg;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Pressable(
+          key: ValueKey('track-${track.id}'),
+          onPressed: () => onToggle(track.id),
+          semanticLabel: track.summary,
+          builder: (context, s) {
+            final color = s.hovered ? c.textPrimary : c.textMuted;
+            return Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    track.summary,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: EgeonType.small.copyWith(
+                      color: color,
+                      decoration: TextDecoration.none,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: EgeonSpace.s1),
+                AnimatedRotation(
+                  turns: track.open ? 0.25 : 0,
+                  duration: EgeonMotion.fast,
+                  child: EgIcon(EgIcons.chevronRight, size: 12, color: color),
+                ),
+              ],
+            );
+          },
+        ),
+        if (track.open)
+          Padding(
+            padding: const EdgeInsets.only(top: EgeonSpace.s05),
+            child: StepRail(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final step in track.steps)
+                    StepTitle(text: step.text, open: false, error: step.error),
+                ],
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

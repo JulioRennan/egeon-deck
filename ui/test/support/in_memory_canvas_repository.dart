@@ -189,6 +189,13 @@ class InMemoryCanvasRepository implements CanvasRepository {
   Future<void> openFolder(String workbenchId, String nodeId) async =>
       openedFolders.add(nodeId);
 
+  /// O que foi aberto no VS Code: o id do nó, ou o da bancada pela barra.
+  final openedInEditor = <String>[];
+
+  @override
+  Future<void> openInEditor(String workbenchId, {String? nodeId}) async =>
+      openedInEditor.add(nodeId ?? workbenchId);
+
   @override
   Future<void> removeNode(String workbenchId, String nodeId) async {
     _cards.removeWhere((card) => card.id == nodeId);

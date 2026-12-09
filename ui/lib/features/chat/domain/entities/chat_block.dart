@@ -114,6 +114,7 @@ class ConversationMessage {
     required this.full,
     this.images = 0,
     this.live,
+    this.track,
   });
 
   /// O alvo do "ver mais" no core.
@@ -137,6 +138,10 @@ class ConversationMessage {
   /// O que quem a escreve faz agora; `null` com a mensagem fechada.
   final ChatLive? live;
 
+  /// O que o agente fez para responder; `null` em prompt e em resposta sem
+  /// passo.
+  final ConversationTrack? track;
+
   factory ConversationMessage.fromMap(Map<String, Object?> map) =>
       ConversationMessage(
         id: map['id']! as String,
@@ -150,6 +155,55 @@ class ConversationMessage {
         live: map['live'] == null
             ? null
             : ChatLive.fromMap(map['live']! as Map<String, Object?>),
+        track: map['track'] == null
+            ? null
+            : ConversationTrack.fromMap(map['track']! as Map<String, Object?>),
+      );
+}
+
+/// O rastro de uma resposta da troca: "Pensou e executou 3 comandos" e, aberto
+/// (o clique vai ao core por [id]), cada passo.
+class ConversationTrack {
+  const ConversationTrack({
+    required this.id,
+    required this.summary,
+    required this.open,
+    this.steps = const [],
+  });
+
+  final String id;
+  final String summary;
+  final bool open;
+  final List<ConversationStep> steps;
+
+  factory ConversationTrack.fromMap(Map<String, Object?> map) =>
+      ConversationTrack(
+        id: map['id']! as String,
+        summary: map['summary'] as String? ?? '',
+        open: map['open'] as bool? ?? false,
+        steps: [
+          for (final s in map['steps'] as List<Object?>? ?? const [])
+            ConversationStep.fromMap(s! as Map<String, Object?>),
+        ],
+      );
+}
+
+class ConversationStep {
+  const ConversationStep({
+    required this.glyph,
+    required this.text,
+    this.error = false,
+  });
+
+  final String glyph;
+  final String text;
+  final bool error;
+
+  factory ConversationStep.fromMap(Map<String, Object?> map) =>
+      ConversationStep(
+        glyph: map['glyph'] as String? ?? '',
+        text: map['text'] as String? ?? '',
+        error: map['error'] as bool? ?? false,
       );
 }
 

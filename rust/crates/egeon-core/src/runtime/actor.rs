@@ -674,6 +674,8 @@ impl Actor {
             | CommandKind::NodeCancel(_)
             | CommandKind::NodeLogin(_)
             | CommandKind::OpenNodeFolder(_)
+            | CommandKind::OpenNodeInEditor(_)
+            | CommandKind::OpenWorkbenchInEditor(_)
             | CommandKind::CreateWorkspace(_)
             | CommandKind::RemoveWorkspace(_)
             | CommandKind::SaveWorkspace(_)

@@ -27,7 +27,8 @@ use super::time::{format_clock, format_iso, parse_clock, parse_iso, utc};
 use super::view::{BlockOp, ChatView, ThreadInput, WINDOW_STEP, apply_ops, diff_blocks};
 use crate::features::activity::model::Activity;
 use crate::features::agent::claude::transcript::{
-    self, Context, LastBlock, LiveTurn, agent_envelope, context_tokens, last_model, send_target,
+    self, Context, LastBlock, LiveTurn, agent_envelope, context_tokens, heredoc_body, last_model,
+    send_target,
 };
 use crate::features::dispatch::marker::Marker;
 use crate::features::queue::chat::ChatQueue;
@@ -211,6 +212,32 @@ fn turno_ao_vivo_diz_o_que_acontece_agora() {
     );
     let thinking = transcript::live_turn(&url, None, 0, 4 << 20, &ctx()).map(|l| l.last);
     assert_eq!(thinking, Some(Some(LastBlock::Thinking)));
+
+    // Pensamento só com a assinatura: segue "pensando…" ao vivo, sem passo.
+    write(
+        &url,
+        &format!(
+            "{jsonl}\n{}",
+            r#"{"type":"assistant","timestamp":"2026-08-25T17:00:03.000Z","message":{"content":[{"type":"thinking","thinking":"","signature":"abc"}]}}"#
+        ),
+    );
+    let blank = transcript::live_turn(&url, None, 0, 4 << 20, &ctx()).expect("ao vivo");
+    assert_eq!(blank.last, Some(LastBlock::Thinking));
+    assert!(
+        blank
+            .turn
+            .steps
+            .iter()
+            .all(|s| s.glyph != ChatStep::THINKING)
+    );
+}
+
+#[test]
+fn historico_com_pensamento_vazio_nao_mostra_o_passo() {
+    let line = r#"{"id":"t","prompt":"p","promptAt":"2026-08-25T17:00:00Z","steps":[{"glyph":"✻","text":"Pensou"},{"glyph":"$","text":"ls"}],"parts":[{"kind":"step","step":{"glyph":"✻","text":"Pensou"}},{"kind":"step","step":{"glyph":"$","text":"ls"}}],"replyText":""}"#;
+    let turn: ChatTurn = serde_json::from_str(line).expect("turno");
+    assert_eq!(turn.steps.len(), 1);
+    assert_eq!(turn.parts.len(), 1);
 }
 
 /// Mensagem de outro agente chega envelopada pelo Dispatcher: sai o remetente e
@@ -233,6 +260,26 @@ fn marca_antiga_ainda_e_desembrulhada() {
         .expect("envelope");
     assert_eq!(envelope.0, "deck/front");
     assert_eq!(envelope.1, "e a mensagem de ontem?");
+}
+
+/// O histórico gravado antes de o embrulho com id no fechamento ser reconhecido
+/// guardou o prompt cru e sem remetente: ao ler, o turno recupera quem mandou, e
+/// a troca entre agentes volta a ser troca, não fala sua (decisão 83).
+#[test]
+fn historico_com_embrulho_cru_recupera_o_remetente() {
+    let line = json!({"node": "claude-2", "turn": {
+        "id": "u1", "promptAt": "2026-12-09T18:10:27.463Z",
+        "prompt": "<pasted_content id=\"75bf\">\n[ED] mensagem de lote-4/revisor\n\naprovado\n</pasted_content id=\"75bf\">",
+        "parts": [], "steps": [], "replyText": ""}});
+    let record: super::model::ChatRecord = serde_json::from_value(line).unwrap();
+    assert_eq!(record.turn.from.as_deref(), Some("lote-4/revisor"));
+    assert_eq!(record.turn.prompt, "aprovado");
+    let mine = json!({"node": "claude", "turn": {
+        "id": "u2", "promptAt": "2026-12-09T18:10:27.463Z",
+        "prompt": "<pasted_content id=\"1\">\ncolei isto\n</pasted_content id=\"1\">",
+        "parts": [], "steps": [], "replyText": ""}});
+    let record: super::model::ChatRecord = serde_json::from_value(mine).unwrap();
+    assert_eq!(record.turn.from, None);
 }
 
 /// A mensagem longa de outro agente chega embrulhada em `<pasted_content>`: o
@@ -305,6 +352,24 @@ fn alvo_do_envio_ignora_ruido_de_heredoc() {
         Some("back")
     );
     assert_eq!(send_target("egeon send <<'MB'\nsend\nMB"), None);
+    // Citado numa frase (o corpo de um `egeon trace`, um JSON) não é envio;
+    // depois de `&&` ou `;`, é.
+    assert_eq!(send_target("rode `egeon send claude`, depois"), None);
+    assert_eq!(
+        send_target("egeon trace <<'MB'\nentrega: via egeon send claude.\nMB"),
+        None
+    );
+    assert_eq!(
+        send_target("cd x && egeon send papo, <<'MB'\noi\nMB").as_deref(),
+        Some("papo")
+    );
+    assert_eq!(
+        heredoc_body(
+            "egeon send papo <<'MB'\noi\ntudo bem?\nMB\negeon trace <<'MB'\npedido: x\nMB"
+        )
+        .as_deref(),
+        Some("oi\ntudo bem?")
+    );
     assert_eq!(send_target("egeon send\ndeck/b"), None);
 }
 
@@ -2641,17 +2706,20 @@ fn sample_blocks() -> Vec<ChatBlock> {
                 Some(Marker::Wait),
             ),
         ),
-        (
-            "back",
-            talk_turn(
+        ("back", {
+            let mut b8 = talk_turn(
                 "b8",
                 Some("front"),
                 1_062.0,
-                &[],
+                &["front"],
                 "Lendo o diff.\nVolto já.",
                 Some(Marker::Wait),
-            ),
-        ),
+            );
+            let run = ChatStep::new("$", "cargo test");
+            b8.steps.insert(0, run.clone());
+            b8.parts.insert(0, ChatPart::Step(run));
+            b8
+        }),
         (
             "back",
             talk_turn(
@@ -2668,7 +2736,24 @@ fn sample_blocks() -> Vec<ChatBlock> {
         &talk,
         &BTreeMap::new(),
         &[],
-        &BTreeSet::from(["c|r|f9".to_owned(), "cm|r|b8".to_owned()]),
+        &BTreeSet::from([
+            "c|r|f9".to_owned(),
+            "cm|r|b8".to_owned(),
+            "ct|r|b8".to_owned(),
+        ]),
+        &BTreeMap::new(),
+    ));
+    // Entrega de quem trabalhou para um agente fora da janela: sem bolha que
+    // acolha a troca, ela é bolha, com o `to`.
+    let loose = talk_thread(vec![(
+        "qa",
+        talk_turn("q1", Some("ops"), 1_070.0, &[], "Feito.", Some(Marker::Ok)),
+    )]);
+    rows.extend(build_blocks(
+        &loose,
+        &BTreeMap::new(),
+        &[],
+        &BTreeSet::new(),
         &BTreeMap::new(),
     ));
     rows
@@ -2749,7 +2834,8 @@ fn conversation(
 /// Cada mensagem da thread aparece uma vez só: como linha (prompt, ou o
 /// cabeçalho da resposta) ou dentro de uma conversa.
 fn assert_each_once(rows: &[ChatBlock], messages: &[ChatMessage]) {
-    for message in messages {
+    let hidden = super::talk::talks(messages, &BTreeMap::new()).hidden;
+    for (index, message) in messages.iter().enumerate() {
         let key = message.key();
         let as_row = rows
             .iter()
@@ -2769,15 +2855,17 @@ fn assert_each_once(rows: &[ChatBlock], messages: &[ChatMessage]) {
             .count();
         assert_eq!(
             as_row + inside,
-            1,
+            usize::from(!hidden.contains(&index)),
             "{key}: {as_row} linha(s), {inside} conversa(s)"
         );
     }
 }
 
 /// O front pede ao back; o back manda um recibo, o front responde, o back
-/// entrega. Na linha do tempo ficam o que o front disse e a entrega do back;
-/// a troca vira um bloco recolhido na bolha do front, na ordem (decisão 83).
+/// entrega. Na linha do tempo fica só o que o front diz a você — o pedido e o
+/// fim —; a troca, entrega do back inclusive, vira um bloco recolhido na bolha
+/// do front, na ordem, e a volta do front que só mandou a rodada seguinte sai
+/// (decisão 83).
 #[test]
 fn entrega_fica_visivel_e_a_troca_recolhe() {
     let messages = talk_thread(vec![
@@ -2843,7 +2931,7 @@ fn entrega_fica_visivel_e_a_troca_recolhe() {
     let (keys, ongoing, listed) = conversation(&rows, "c|r|f1");
     assert_eq!(
         keys,
-        ["p|b1", "r|b1", "p|f2", "p|b2", "p|f3"],
+        ["p|b1", "r|b1", "p|f2", "p|b2", "r|b2", "p|f3"],
         "todas, na ordem da thread"
     );
     assert!(!ongoing, "o back entregou");
@@ -2852,7 +2940,7 @@ fn entrega_fica_visivel_e_a_troca_recolhe() {
     assert_eq!((block.message_key.as_str(), block.depth), ("r|f1", 1));
     assert!(
         matches!(&block.kind, BlockKind::Conversation { summary, peers, .. }
-            if summary == "conversa com back · 5 mensagens" && peers == &["back"])
+            if summary == "conversa com back · 6 mensagens" && peers == &["back"])
     );
     let bubble: Vec<&str> = rows
         .iter()
@@ -2866,19 +2954,10 @@ fn entrega_fica_visivel_e_a_troca_recolhe() {
         "a troca fecha a bolha de quem acionou"
     );
 
-    let delivery = rows
-        .iter()
-        .find(|b| b.id == "h|b2")
-        .expect("a entrega é bolha");
-    assert!(matches!(&delivery.kind, BlockKind::Header { to: Some(to), .. } if to == "front"));
-    assert!(
-        !rows.iter().any(|b| b.id == "h|b1"),
-        "o turno do meio recolhe"
-    );
-    for visible in ["h|f2", "h|f3"] {
+    for gone in ["h|b1", "h|b2", "h|f2"] {
         assert!(
-            rows.iter().any(|b| b.id == visible),
-            "{visible}: o front fala com você"
+            !rows.iter().any(|b| b.id == gone),
+            "{gone}: entre agentes, fora da linha do tempo"
         );
     }
     let tops: Vec<&str> = rows
@@ -2886,11 +2965,7 @@ fn entrega_fica_visivel_e_a_troca_recolhe() {
         .filter(|b| matches!(b.kind, BlockKind::Header { .. }))
         .map(|b| b.id.as_str())
         .collect();
-    assert_eq!(
-        tops,
-        ["h|f1", "h|f2", "h|b2", "h|f3"],
-        "a linha do tempo na ordem"
-    );
+    assert_eq!(tops, ["h|f1", "h|f3"], "a linha do tempo na ordem");
 }
 
 /// Aberta, a conversa lista todas as mensagens, de quem para quem, com o texto
@@ -2943,6 +3018,7 @@ fn conversa_aberta_lista_tudo_e_o_ver_mais_e_por_mensagem() {
             ("p|b1", "front", "back", false),
             ("r|b1", "back", "front", true),
             ("p|b2", "front", "back", false),
+            ("r|b2", "back", "front", false),
         ]
     );
     assert_eq!(
@@ -3055,7 +3131,7 @@ fn troca_sem_entrega_fica_em_andamento() {
 }
 
 /// Histórico gravado antes do marcador: o último turno de cada agente na troca
-/// é a entrega, para nada do passado ficar só recolhido.
+/// é a entrega — e, entre agentes, ela fica na troca, que fecha.
 #[test]
 fn turno_sem_marcador_o_ultimo_da_troca_e_a_entrega() {
     let messages = talk_thread(vec![
@@ -3074,16 +3150,15 @@ fn turno_sem_marcador_o_ultimo_da_troca_e_a_entrega() {
     ]);
     let rows = plain(&messages);
     let (keys, ongoing, _) = conversation(&rows, "c|r|f1");
-    assert_eq!(keys, ["p|b1", "r|b1", "p|b2"]);
+    assert_eq!(keys, ["p|b1", "r|b1", "p|b2", "r|b2"]);
     assert!(!ongoing);
-    assert!(rows.iter().any(|b| b.id == "h|b2"));
+    assert!(!rows.iter().any(|b| b.id == "h|b2"));
     assert_each_once(&rows, &messages);
 }
 
 /// A sub-conversa (o back pede ao rev no meio do trabalho para o front) entra
-/// no mesmo bloco, na bolha do front; a entrega do rev ao back é bolha, e a do
-/// back vai para o front, que pediu — não para o rev, que respondeu por último. Duas
-/// delegações em paralelo ficam cada uma na sua bolha.
+/// no mesmo bloco, na bolha do front, com as entregas do rev ao back e do back
+/// ao front. Duas delegações em paralelo ficam cada uma na sua bolha.
 #[test]
 fn sub_conversa_e_paralelo_ficam_na_bolha_de_quem_acionou() {
     let messages = talk_thread(vec![
@@ -3157,12 +3232,12 @@ fn sub_conversa_e_paralelo_ficam_na_bolha_de_quem_acionou() {
     let rows = plain(&messages);
     assert_each_once(&rows, &messages);
     let (keys, ongoing, _) = conversation(&rows, "c|r|f1");
-    assert_eq!(keys, ["p|b1", "r|b1", "p|r2", "p|b2"]);
+    assert_eq!(keys, ["p|b1", "r|b1", "p|r2", "r|r2", "p|b2", "r|b2"]);
     assert!(!ongoing);
     assert!(rows.iter().any(|b| b.id == "c|r|f1"
         && matches!(&b.kind, BlockKind::Conversation { peers, .. } if peers == &["back", "rev"])));
     let (keys, _, _) = conversation(&rows, "c|r|o1");
-    assert_eq!(keys, ["p|r1"]);
+    assert_eq!(keys, ["p|r1", "r|r1"]);
     let host = |id: &str| {
         rows.iter()
             .find(|b| b.id == id)
@@ -3170,11 +3245,10 @@ fn sub_conversa_e_paralelo_ficam_na_bolha_de_quem_acionou() {
     };
     assert_eq!(host("c|r|f1").as_deref(), Some("r|f1"));
     assert_eq!(host("c|r|o1").as_deref(), Some("r|o1"));
-    for (header, to) in [("h|r1", "other"), ("h|r2", "back"), ("h|b2", "front")] {
+    for header in ["h|r1", "h|r2", "h|b2"] {
         assert!(
-            rows.iter().any(|b| b.id == header
-                && matches!(&b.kind, BlockKind::Header { to: Some(t), .. } if t == to)),
-            "{header}: entrega para {to}"
+            !rows.iter().any(|b| b.id == header),
+            "{header}: a entrega entre agentes fica na troca"
         );
     }
 }
@@ -3320,22 +3394,26 @@ fn o_json_de_um_bloco_e_o_contrato() {
         talk,
         json!({
             "id": "c|r|f9", "messageKey": "r|f9", "kind": "conversation", "first": false, "last": true, "depth": 1,
-            "from": from, "peers": ["back"], "count": 3,
-            "summary": "conversa com back · 3 mensagens", "ongoing": false, "live": null, "liveBy": null,
-            "keys": ["p|b8", "r|b8", "p|b9"], "open": true,
+            "from": from, "peers": ["back"], "count": 4,
+            "summary": "conversa com back · 4 mensagens", "ongoing": false, "live": null, "liveBy": null,
+            "keys": ["p|b8", "r|b8", "p|b9", "r|b9"], "open": true,
             "messages": [
                 {"id": "cm|p|b8", "key": "p|b8", "from": "front", "to": "back", "at": "1970-01-01T00:17:42.000Z",
                  "text": "pedido b8", "live": null, "full": false},
                 {"id": "cm|r|b8", "key": "r|b8", "from": "back", "to": "front", "at": "1970-01-01T00:17:43.000Z",
-                 "text": "Lendo o diff.\nVolto já.", "live": null, "full": true},
+                 "text": "Lendo o diff.\nVolto já.", "live": null, "full": true,
+                 "track": {"id": "ct|r|b8", "summary": "Executou 1 comando", "open": true,
+                           "steps": [{"glyph": "$", "text": "cargo test"}]}},
                 {"id": "cm|p|b9", "key": "p|b9", "from": "front", "to": "back", "at": "1970-01-01T00:17:44.000Z",
-                 "text": "pedido b9", "live": null, "full": false}
+                 "text": "pedido b9", "live": null, "full": false},
+                {"id": "cm|r|b9", "key": "r|b9", "from": "back", "to": "front", "at": "1970-01-01T00:17:45.000Z",
+                 "text": "Revisado.", "live": null, "full": false}
             ]
         })
     );
     let delivery =
-        serde_json::to_value(rows.iter().find(|b| b.id == "h|b9").expect("entrega")).expect("json");
-    assert_eq!(delivery["to"], "front");
+        serde_json::to_value(rows.iter().find(|b| b.id == "h|q1").expect("entrega")).expect("json");
+    assert_eq!(delivery["to"], "ops");
     assert!(header.get("to").is_none(), "fora da entrega, sem o campo");
     let prose =
         serde_json::to_value(rows.iter().find(|b| b.id == "b|u1|0").expect("prosa")).expect("json");
@@ -4146,4 +4224,88 @@ fn citar_prompt_com_imagem_nao_leva_o_caminho() {
         panic!("prompt");
     };
     assert_eq!(quote.as_ref().expect("cartão").target_key, "p|u1");
+}
+
+#[test]
+fn envio_aberto_mostra_a_mensagem_sem_o_trace_nem_o_recibo() {
+    let turn = ChatTurn::new("t1", "pedido", at(1_000.0), Some("deck/papo".into()));
+    let mut send = ChatStep::new("⇄", "egeon send papo");
+    send.send_to = Some("deck/papo".into());
+    send.detail = Some("Boa, papo!\nMB\negeon trace <<'MB'\npedido: x".into());
+    send.output = Some(r#"{"ok":true}"#.into());
+    let titled = super::blocks::send_titled(send.clone(), &turn);
+    assert_eq!(titled.text, "Respondeu ao papo");
+    assert_eq!(titled.detail.as_deref(), Some("Boa, papo!"));
+    assert_eq!(
+        titled.output, None,
+        "o recibo de um envio que deu certo sai"
+    );
+
+    send.is_error = true;
+    send.output = Some("alvo desconhecido".into());
+    let failed = super::blocks::send_titled(send, &ChatTurn::new("t2", "x", at(1.0), None));
+    assert_eq!(failed.text, "Pediu ao papo");
+    assert_eq!(failed.output.as_deref(), Some("alvo desconhecido"));
+}
+
+/// A entrega que fala com o usuário ("Respondi e registrei") enquanto o que ela
+/// mandou já está na troca como a mensagem que o outro recebeu: a troca mostra
+/// a mensagem, sem o texto de fecho repetido; o fim de quem acionou é bolha.
+#[test]
+fn entrega_cujo_envio_ja_esta_na_troca_nao_se_repete() {
+    let detailed = |mut turn: ChatTurn, detail: &str| {
+        for step in &mut turn.steps {
+            step.detail = Some(detail.to_owned());
+        }
+        for part in &mut turn.parts {
+            if let ChatPart::Step(step) = part {
+                step.detail = Some(detail.to_owned());
+            }
+        }
+        turn
+    };
+    let messages = talk_thread(vec![
+        (
+            "front",
+            detailed(
+                talk_turn("f1", None, 1_000.0, &["back"], "Pedi.", Some(Marker::Wait)),
+                "pedido b1",
+            ),
+        ),
+        (
+            "back",
+            detailed(
+                talk_turn(
+                    "b1",
+                    Some("front"),
+                    1_002.0,
+                    &["front"],
+                    "Respondi e registrei.",
+                    Some(Marker::Ok),
+                ),
+                "pedido f2",
+            ),
+        ),
+        (
+            "front",
+            talk_turn(
+                "f2",
+                Some("back"),
+                1_004.0,
+                &[],
+                "Pronto.",
+                Some(Marker::Ok),
+            ),
+        ),
+    ]);
+    let rows = plain(&messages);
+    assert_each_once(&rows, &messages);
+    let (keys, ongoing, _) = conversation(&rows, "c|r|f1");
+    assert_eq!(keys, ["p|b1", "p|f2"]);
+    assert!(!ongoing);
+    assert!(!rows.iter().any(|b| b.id == "h|b1"));
+    assert!(
+        rows.iter().any(|b| b.id == "h|f2"),
+        "o fim do front é bolha"
+    );
 }

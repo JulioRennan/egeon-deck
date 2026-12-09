@@ -3,12 +3,15 @@ import 'package:egeon_deck/features/chat/domain/entities/chat_participant.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_room.dart';
 import 'package:egeon_deck/features/chat/presentation/widgets/chat_activity_bubble.dart';
 import 'package:egeon_deck/features/chat/presentation/widgets/chat_composer.dart';
+import 'package:egeon_deck/features/chat/presentation/widgets/chat_palette.dart';
+import 'package:egeon_deck/theme/egeon_colors.dart';
 import 'package:egeon_deck/features/chat/presentation/widgets/message_frame.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/chat_fixtures.dart';
+import '../../support/eg_host.dart';
 import 'chat_page_test.dart' show deliver, mount;
 
 const _waiting = ChatParticipantInfo(
@@ -245,5 +248,44 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('b|u19|0')));
     await tester.pump(const Duration(milliseconds: 500));
     expect(list.controller!.position.pixels, before);
+  });
+
+  testWidgets('o agente citado no que ele faz agora fica na cor dele', (
+    tester,
+  ) async {
+    const claude = ChatParticipantInfo(
+      id: 'claude',
+      address: 'deck/claude',
+      isAgent: true,
+      activity: 'working',
+      status: 'consultando o papo…',
+    );
+    late EgeonColors colors;
+    await tester.pumpWidget(
+      egHost(
+        Builder(
+          builder: (context) {
+            colors = context.eg;
+            return const ChatActivityBubble(
+              participant: claude,
+              mentions: {'claude', 'papo'},
+            );
+          },
+        ),
+      ),
+    );
+    final rich = tester.widget<RichText>(
+      find.descendant(
+        of: find.byKey(const ValueKey('chat-activity-working')),
+        matching: find.byType(RichText),
+      ),
+    );
+    TextSpan? papo;
+    rich.text.visitChildren((span) {
+      if (span is TextSpan && span.text == 'papo') papo = span;
+      return true;
+    });
+    expect(papo, isNotNull);
+    expect(papo!.style!.color, ChatPalette.ofId(colors, 'papo'));
   });
 }

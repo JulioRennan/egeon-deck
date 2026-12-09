@@ -140,6 +140,15 @@ class SocketCanvasRepository implements CanvasRepository {
   Future<void> openFolder(String workbenchId, String nodeId) =>
       _request('open_node_folder', {'workbench': workbenchId, 'node': nodeId});
 
+  @override
+  Future<void> openInEditor(String workbenchId, {String? nodeId}) =>
+      nodeId == null
+      ? _request('open_workbench_in_editor', {'workbench': workbenchId})
+      : _request('open_node_in_editor', {
+          'workbench': workbenchId,
+          'node': nodeId,
+        });
+
   /// `ui_focus`: o nó só vai quando há (o app em segundo plano não tem foco de
   /// teclado em nenhum).
   @override

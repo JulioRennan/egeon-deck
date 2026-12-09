@@ -2,6 +2,7 @@
 //! e as regras de capturar e instanciar.
 
 pub mod edit;
+pub mod editor;
 pub mod form;
 pub mod launch;
 pub mod model;

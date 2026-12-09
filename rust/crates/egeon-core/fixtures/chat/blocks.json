@@ -433,7 +433,7 @@
       "id": "g|f9|0",
       "kind": "group",
       "last": false,
-      "lastStep": "egeon send deck/back",
+      "lastStep": "Pediu ao back",
       "level": "summary",
       "messageKey": "r|f9",
       "summary": "Enviou 1 mensagem"
@@ -464,7 +464,7 @@
       "messageKey": "r|f9"
     },
     {
-      "count": 3,
+      "count": 4,
       "depth": 1,
       "first": false,
       "from": {
@@ -477,7 +477,8 @@
       "keys": [
         "p|b8",
         "r|b8",
-        "p|b9"
+        "p|b9",
+        "r|b9"
       ],
       "kind": "conversation",
       "last": true,
@@ -503,7 +504,18 @@
           "key": "r|b8",
           "live": null,
           "text": "Lendo o diff.\nVolto já.",
-          "to": "front"
+          "to": "front",
+          "track": {
+            "id": "ct|r|b8",
+            "open": true,
+            "steps": [
+              {
+                "glyph": "$",
+                "text": "cargo test"
+              }
+            ],
+            "summary": "Executou 1 comando"
+          }
         },
         {
           "at": "1970-01-01T00:17:44.000Z",
@@ -514,6 +526,16 @@
           "live": null,
           "text": "pedido b9",
           "to": "back"
+        },
+        {
+          "at": "1970-01-01T00:17:45.000Z",
+          "from": "back",
+          "full": false,
+          "id": "cm|r|b9",
+          "key": "r|b9",
+          "live": null,
+          "text": "Revisado.",
+          "to": "front"
         }
       ],
       "ongoing": false,
@@ -521,25 +543,52 @@
       "peers": [
         "back"
       ],
-      "summary": "conversa com back · 3 mensagens"
+      "summary": "conversa com back · 4 mensagens"
     },
     {
-      "at": "1970-01-01T00:17:45.000Z",
+      "count": 1,
+      "depth": 0,
+      "first": true,
+      "from": {
+        "address": "deck/qa",
+        "id": "qa",
+        "isAgent": true,
+        "role": null
+      },
+      "id": "c|p|q1",
+      "keys": [
+        "p|q1"
+      ],
+      "kind": "conversation",
+      "last": true,
+      "live": null,
+      "liveBy": null,
+      "messageKey": "c|p|q1",
+      "messages": [],
+      "ongoing": false,
+      "open": false,
+      "peers": [
+        "ops"
+      ],
+      "summary": "conversa com ops · 1 mensagem"
+    },
+    {
+      "at": "1970-01-01T00:17:51.000Z",
       "cost": null,
       "depth": 0,
       "first": true,
       "from": {
-        "address": "deck/back",
-        "id": "back",
+        "address": "deck/qa",
+        "id": "qa",
         "isAgent": true,
         "role": null
       },
-      "id": "h|b9",
+      "id": "h|q1",
       "kind": "header",
       "last": false,
-      "messageKey": "r|b9",
+      "messageKey": "r|q1",
       "quote": null,
-      "to": "front"
+      "to": "ops"
     },
     {
       "blocks": [
@@ -548,7 +597,7 @@
           "spans": [
             {
               "kind": "text",
-              "text": "Revisado."
+              "text": "Feito."
             }
           ]
         }
@@ -556,15 +605,15 @@
       "depth": 0,
       "first": false,
       "from": {
-        "address": "deck/back",
-        "id": "back",
+        "address": "deck/qa",
+        "id": "qa",
         "isAgent": true,
         "role": null
       },
-      "id": "b|b9|0",
+      "id": "b|q1|0",
       "kind": "prose",
       "last": true,
-      "messageKey": "r|b9"
+      "messageKey": "r|q1"
     }
   ]
 }

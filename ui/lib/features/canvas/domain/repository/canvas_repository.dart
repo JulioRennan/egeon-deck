@@ -44,6 +44,10 @@ abstract interface class CanvasRepository {
   /// O ⌘-clique no subtítulo: a pasta do terminal no Finder.
   Future<void> openFolder(String workbenchId, String nodeId);
 
+  /// A pasta no VS Code (decisão 89): a do terminal [nodeId] ou, sem ele, a
+  /// raiz da bancada.
+  Future<void> openInEditor(String workbenchId, {String? nodeId});
+
   /// O foco da interface, para o core decidir notificação e o que é tecla do
   /// usuário: o app ganhou ou perdeu o foco, e qual nó tem o foco de teclado
   /// (clique no card ou no terminal). Sem nó, o app está em segundo plano.

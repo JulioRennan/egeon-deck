@@ -260,6 +260,11 @@ pub enum CommandKind {
     /// O ⌘-clique no subtítulo do card: a pasta em que o terminal abriu, no
     /// Finder. Só shell e agente têm pasta.
     OpenNodeFolder(NodeTarget),
+    /// A pasta do terminal no VS Code (decisão 89): `{ok}`. Só shell e agente
+    /// têm pasta.
+    OpenNodeInEditor(NodeTarget),
+    /// A pasta raiz da bancada no VS Code (decisão 89): `{ok}`.
+    OpenWorkbenchInEditor(WorkbenchRef),
     QueueAdd(QueueAdd),
     QueueUpdate(QueueItemText),
     QueueRemove(QueueItemRef),

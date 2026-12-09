@@ -66,10 +66,17 @@ sealed class MdBlock {
         map['language'] as String?,
         map['text'] as String? ?? '',
       ),
+      'table' => MdTable(_cells(map['header']), [
+        for (final row in map['rows'] as List? ?? const []) _cells(row),
+      ]),
       _ => MdParagraph(spans()),
     };
   }
 }
+
+List<List<MdSpan>> _cells(Object? row) => [
+  for (final cell in row as List? ?? const []) mapList(cell, MdSpan.fromMap),
+];
 
 class MdParagraph extends MdBlock {
   const MdParagraph(this.spans);
@@ -101,4 +108,13 @@ class MdCodeBlock extends MdBlock {
 
   final String? language;
   final String text;
+}
+
+/// Tabela (decisão 90): o cabeçalho e as linhas, cada célula em trechos. O core
+/// já entrega toda linha com as colunas do cabeçalho.
+class MdTable extends MdBlock {
+  const MdTable(this.header, this.rows);
+
+  final List<List<MdSpan>> header;
+  final List<List<List<MdSpan>>> rows;
 }

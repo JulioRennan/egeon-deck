@@ -209,7 +209,13 @@ void main() {
         },
       ),
     );
-    expect(pair('$_summary · revisor: pensando…'), findsOneWidget);
+    // A capa fica só com o resumo; quem trabalha, para quem e o quê vão na
+    // linha de baixo, com a conversa fechada.
+    expect(pair(_summary), findsOneWidget);
+    expect(
+      find.textContaining('revisor está trabalhando para front · pensando…'),
+      findsOneWidget,
+    );
     expect(find.byType(Spinner), findsOneWidget);
 
     await show(tester, conversationMap(extra: {'ongoing': true}));
@@ -230,7 +236,7 @@ void main() {
         },
       ),
     );
-    expect(pair('revisor: precisa de você'), findsOneWidget);
+    expect(find.textContaining('revisor precisa de você'), findsOneWidget);
     expect(find.byType(StatusDot), findsOneWidget);
     expect(find.byType(Spinner), findsNothing);
     await tester.pumpWidget(const SizedBox());
@@ -319,5 +325,68 @@ void main() {
     await tester.pumpAndSettle(const Duration(milliseconds: 100));
     expect(pair(_summary), findsOneWidget);
     await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('a resposta do agente traz o que ele fez: o clique abre o rastro '
+      'e cada passo aparece', (tester) async {
+    Map<String, Object?> reply({required bool open}) => message(
+      'r|k1',
+      from: 'revisor',
+      to: 'front',
+      text: 'Revisado.',
+      extra: {
+        'track': {
+          'id': 'ct|r|k1',
+          'summary': 'Pensou e executou 1 comando',
+          'open': open,
+          'steps': open
+              ? [
+                  {'glyph': '✻', 'text': 'Pensou'},
+                  {'glyph': r'$', 'text': 'cargo test', 'error': true},
+                  {'glyph': '⇄', 'text': 'Respondeu ao front'},
+                ]
+              : <Object?>[],
+        },
+      },
+    );
+    await show(
+      tester,
+      conversationMap(open: true, messages: [reply(open: false)]),
+    );
+    expect(pair('Pensou e executou 1 comando'), findsOneWidget);
+    expect(pair('Respondeu ao front'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('track-ct|r|k1')));
+    expect(toggled, ['ct|r|k1']);
+
+    await show(
+      tester,
+      conversationMap(open: true, messages: [reply(open: true)]),
+    );
+    expect(pair('cargo test'), findsOneWidget);
+    expect(pair('Respondeu ao front'), findsOneWidget);
+  });
+
+  testWidgets('o envio aberto na bolha é a mensagem, não o comando', (
+    tester,
+  ) async {
+    await show(tester, {
+      'kind': 'step',
+      'id': 'b|u1|0',
+      'messageKey': 'r|u1',
+      'first': false,
+      'last': false,
+      'depth': 1,
+      'from': front,
+      'expanded': true,
+      'step': {
+        'glyph': '⇄',
+        'text': 'Pediu ao revisor',
+        'sendTo': 'deck/revisor',
+        'detail': 'Revisa o diff, por favor.',
+      },
+    });
+    expect(find.byType(SentMessage), findsOneWidget);
+    expect(pair('front para revisor'), findsOneWidget);
+    expect(pair('Revisa o diff, por favor.'), findsOneWidget);
   });
 }

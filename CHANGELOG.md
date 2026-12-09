@@ -17,6 +17,10 @@ citados entre parênteses.
 - Os balões do chat mostram a prévia das imagens que você mandou; clicar abre a imagem grande (decisão 82).
 - No chat, o botão de microfone usa a voz do próprio Claude: segure, fale e solte (decisão 81).
 - No chat, a conversa entre agentes fica recolhida num bloco, como o pensamento: à vista só a entrega de cada um; aberto, todas as mensagens com "ver mais" (decisão 83).
+- Botão "Abrir no VS Code" na barra do canvas, para a pasta da bancada, e no cabeçalho de cada terminal, para a pasta dele (decisão 89).
+- No chat, a tabela que o agente escreve em markdown aparece como tabela, em vez das barras cruas (decisão 90).
+- No chat, o agente citado no status ("consultando o papo…") e na capa da conversa entre agentes aparece na cor dele, como o nome no título.
+- No chat, a conversa entre agentes mostra quem trabalha para quem: com ela fechada, uma linha ao vivo ("papo está trabalhando para claude · executando…"); aberta, cada mensagem traz o resumo do que o agente fez ("Pensou e enviou 1 mensagem"), e o clique abre todos os passos (decisão 83).
 
 ### Alterado
 
@@ -38,6 +42,12 @@ citados entre parênteses.
 ### Corrigido
 
 - Mensagem de outro agente não responde mais a pergunta que está esperando você: ela fica na fila até você responder (decisão 80).
+- No chat, a conversa de várias rodadas entre agentes fica toda recolhida na bolha de quem acionou: a resposta do agente consultado e a rodada seguinte não viram mais bolhas soltas, e à vista fica só o que o agente fala com você (decisão 83).
+- No chat, o envio a outro agente aparece como "Pediu ao papo" ou "Respondeu ao claude" nos passos, em vez do comando `egeon send` cru; aberto, mostra a mensagem numa bolha mínima ("claude para papo" e o texto corrido), sem o heredoc nem o recibo JSON. Um `egeon send` citado em texto ou no `egeon trace` não conta mais como envio (decisão 83).
+- Pergunta ou pedido de permissão do agente não some mais do chat depois de 10 minutos: ela fica até você responder, e o que você digita no chat não cai mais no diálogo como resposta (decisão 91).
+- No chat, some o passo "Pensou" vazio: o Claude Code novo não grava o texto do pensamento, e o passo aparecia sem nada para abrir. O "pensando…" ao vivo continua.
+- No chat, a URL solta na resposta do agente (inclusive entre crases) vira link e abre no clique (decisão 90).
+- A conversa entre agentes gravada no histórico com o embrulho `<pasted_content id=…>` volta a ser conversa recolhida, com quem mandou, em vez de aparecer como prompt seu (decisão 83).
 - A mensagem com imagem não aparece mais duas vezes no chat, e a imagem vira uma pastilha "imagem" no balão em vez de "[Image #N]" no texto.
 - A limpeza automática de órfãos poupa o daemon do `agy remote-control`, como já poupava o do Claude Code, e um `agy` aberto num terminal do Egeon não se liga mais à conversa do `agy` que abriu o app (ADR-083).
 - No chat, mensagem longa enviada a um agente aparecia com as marcas `<pasted_content id=…>` cruas no balão, porque o Claude Code novo repete o id ao fechar o texto colado; agora o balão mostra só o texto.
