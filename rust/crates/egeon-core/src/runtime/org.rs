@@ -263,6 +263,11 @@ impl Org {
         }
     }
 
+    /// A pasta raiz da bancada [index], a que o botão de VS Code da barra abre.
+    pub fn bench_directory(&self, index: usize) -> String {
+        self.state.workbenches[index].url_path(&self.home)
+    }
+
     fn directory_of(&self, bench: &WorkbenchConfig, node: &NodeConfig) -> (String, bool) {
         let root = bench.url_path(&self.home);
         if node.cwd.is_none() {

@@ -169,6 +169,13 @@ class CanvasToolbar extends StatelessWidget {
                 tooltip: 'Nova bancada numa worktree desta',
                 onPressed: actions.onNewWorktree,
               ),
+            if (actions?.onOpenInEditor case final open?)
+              ToolButton(
+                key: const ValueKey('open-in-editor'),
+                icon: EgIcons.code,
+                tooltip: 'Abrir a bancada no VS Code',
+                onPressed: open,
+              ),
           ],
           const _Separator(),
           ToolButton(

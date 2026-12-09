@@ -70,6 +70,17 @@ pub fn commands() -> Vec<(&'static str, Command)> {
             c(331, CommandKind::OpenNodeFolder(at("claude"))),
         ),
         (
+            "open_node_in_editor",
+            c(332, CommandKind::OpenNodeInEditor(at("claude"))),
+        ),
+        (
+            "open_workbench_in_editor",
+            c(
+                333,
+                CommandKind::OpenWorkbenchInEditor(super::org::WorkbenchRef { workbench: wb() }),
+            ),
+        ),
+        (
             "retry",
             c(
                 330,

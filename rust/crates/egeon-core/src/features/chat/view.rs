@@ -408,7 +408,8 @@ impl ChatView {
             // aberto da conversa (decisão 83).
             let inside = self.blocks.iter().any(|b| {
                 matches!(&b.kind, BlockKind::Conversation { messages, .. }
-                    if messages.iter().any(|m| m.id == id))
+                    if messages.iter().any(|m| m.id == id
+                        || m.track.as_ref().is_some_and(|t| t.id == id)))
             });
             if inside && !self.expanded.remove(id) {
                 self.expanded.insert(id.to_owned());

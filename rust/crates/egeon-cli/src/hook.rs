@@ -41,10 +41,10 @@ const PROMPT_BODY_CHARS: usize = 2000;
 /// Prazo de cada operação da conversa do gancho de permissão.
 const PERMISSION_OP_LIMIT: Duration = Duration::from_secs(3);
 
-/// Quanto o gancho de permissão espera a resposta do chat. Esgotado, sai
-/// calado e o diálogo do terminal segue sozinho — é o teto de um processo
-/// parado, não um prazo para o usuário.
-pub const PERMISSION_WAIT: Duration = Duration::from_secs(580);
+/// Quanto o gancho de permissão espera a resposta do chat: sem prazo. Quem o
+/// encerra é o app (`gone`, quando a pergunta fecha em outro lugar) ou o
+/// timeout do CLI (`hooks::PERMISSION_WAIT` no core).
+pub const PERMISSION_WAIT: Duration = Duration::MAX;
 
 /// De quanto em quanto o gancho de permissão pergunta se o chat respondeu.
 pub const PERMISSION_POLL: Duration = Duration::from_millis(400);
@@ -412,8 +412,8 @@ fn permission(payload: &[u8], setup: &Setup) -> Option<String> {
     // texto estourava na concatenação e o gancho saía calado.
     let id = id.as_str()?;
 
-    let end = setup.clock.now() + setup.permission_wait;
-    while setup.clock.now() < end {
+    let end = setup.clock.now().checked_add(setup.permission_wait);
+    while end.is_none_or(|end| setup.clock.now() < end) {
         setup.clock.sleep(PERMISSION_POLL);
         let reply = call("GET", &format!("/permission?id={id}"), &[])?;
         match reply.get("state").and_then(Json::as_str) {

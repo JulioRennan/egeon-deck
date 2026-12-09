@@ -108,4 +108,23 @@ void main() {
     await tester.pump();
     expect(opened, isEmpty);
   });
+
+  testWidgets('o botão de VS Code do card abre a pasta do terminal; o web não '
+      'tem o botão (decisão 89)', (tester) async {
+    final repo = InMemoryCanvasRepository(cards: const [shell, web]);
+    final opened = <String>[];
+    await pumpCanvas(
+      tester,
+      repo,
+      onOpenInEditor: (card) => opened.add(card.id),
+    );
+    Finder button(String id) => find.descendant(
+      of: find.byKey(ValueKey('card-$id')),
+      matching: find.byKey(const ValueKey('card-open-in-editor')),
+    );
+    expect(button('w'), findsNothing);
+    await tester.tap(button('sh'));
+    await tester.pump();
+    expect(opened, ['sh']);
+  });
 }

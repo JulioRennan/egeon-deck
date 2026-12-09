@@ -197,6 +197,36 @@ void main() {
     });
   });
 
+  testWidgets('o botão de VS Code abre a bancada (decisão 89)', (tester) async {
+    final log = <String>[];
+    await pumpCanvas(
+      tester,
+      InMemoryCanvasRepository(),
+      benchActions: CanvasBenchActions(
+        onSaveTemplate: () => log.add('salvar'),
+        onNewWorktree: () => log.add('worktree'),
+        onOpenInEditor: () => log.add('vscode'),
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('open-in-editor')));
+    await tester.pump();
+    expect(log, ['vscode']);
+  });
+
+  testWidgets('sem quem abra, a barra não mostra o botão de VS Code', (
+    tester,
+  ) async {
+    await pumpCanvas(
+      tester,
+      InMemoryCanvasRepository(),
+      benchActions: CanvasBenchActions(
+        onSaveTemplate: () {},
+        onNewWorktree: () {},
+      ),
+    );
+    expect(find.byKey(const ValueKey('open-in-editor')), findsNothing);
+  });
+
   group('cor da bancada', () {
     testWidgets('a grade tem as 12 cores e a escolhida leva o anel', (
       tester,

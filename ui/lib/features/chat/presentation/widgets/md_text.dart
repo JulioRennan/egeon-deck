@@ -28,7 +28,7 @@ List<InlineSpan> mdSpans(
   for (final span in spans)
     switch (span) {
       MdText(:final text) when mentions.isNotEmpty => TextSpan(
-        children: _mentioned(text, base, colors, mentions),
+        children: mentionSpans(text, base, colors, mentions),
       ),
       MdText(:final text) => TextSpan(text: text, style: base),
       MdBold(:final text) => TextSpan(
@@ -60,13 +60,16 @@ List<InlineSpan> mdSpans(
 ];
 
 /// O texto com os nomes dos agentes da conversa na cor de cada um (a v3 pinta
-/// "revisor" e "testes" no meio da frase). Só a palavra inteira conta.
-List<InlineSpan> _mentioned(
+/// "revisor" e "testes" no meio da frase). Só a palavra inteira conta. Vale
+/// para a prosa e para as linhas de status ("consultando o papo…").
+List<InlineSpan> mentionSpans(
   String text,
   TextStyle base,
   EgeonColors colors,
-  Set<String> ids,
-) {
+  Set<String> ids, {
+  FontWeight weight = FontWeight.w500,
+}) {
+  if (ids.isEmpty) return [TextSpan(text: text, style: base)];
   final names = ids.toList()..sort((a, b) => b.length.compareTo(a.length));
   final pattern = RegExp(
     '(?<![\\w-])(${names.map(RegExp.escape).join('|')})(?![\\w-])',
@@ -82,7 +85,7 @@ List<InlineSpan> _mentioned(
         text: m.group(0),
         style: base.copyWith(
           color: ChatPalette.ofId(colors, m.group(1)!),
-          fontWeight: FontWeight.w500,
+          fontWeight: weight,
         ),
       ),
     );
@@ -146,6 +149,14 @@ class MdColumn extends StatelessWidget {
       MdBullet(:final spans) => item('•', spans),
       MdNumbered(:final spans) => text(spans),
       MdCodeBlock(:final text) => CodeBox(code: text),
+      MdTable(:final header, :final rows) => MdTableView(
+        header: header,
+        rows: rows,
+        cell: (spans, {required bool head}) => text(
+          spans,
+          style: head ? base.copyWith(fontWeight: FontWeight.w600) : null,
+        ),
+      ),
     };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -157,6 +168,57 @@ class MdColumn extends StatelessWidget {
             child: block(b),
           ),
       ],
+    );
+  }
+}
+
+/// A tabela da resposta: fio de 6% em volta e entre as linhas, cabeçalho em
+/// `steel` e negrito. As colunas dividem a largura da bolha pelo conteúdo, e o
+/// texto longo quebra na célula em vez de empurrar a bolha.
+class MdTableView extends StatelessWidget {
+  const MdTableView({
+    required this.header,
+    required this.rows,
+    required this.cell,
+    super.key,
+  });
+
+  final List<List<MdSpan>> header;
+  final List<List<List<MdSpan>>> rows;
+  final Widget Function(List<MdSpan> spans, {required bool head}) cell;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.eg;
+    Widget pad(Widget child) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      child: child,
+    );
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: Table(
+        key: const ValueKey('md-table'),
+        defaultColumnWidth: const IntrinsicColumnWidth(flex: 1),
+        border: TableBorder(
+          top: BorderSide(color: c.lineSubtle),
+          bottom: BorderSide(color: c.lineSubtle),
+          left: BorderSide(color: c.lineSubtle),
+          right: BorderSide(color: c.lineSubtle),
+          horizontalInside: BorderSide(color: c.lineSubtle),
+          verticalInside: BorderSide(color: c.lineSubtle),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        children: [
+          TableRow(
+            decoration: BoxDecoration(color: c.steel),
+            children: [for (final h in header) pad(cell(h, head: true))],
+          ),
+          for (final row in rows)
+            TableRow(
+              children: [for (final r in row) pad(cell(r, head: false))],
+            ),
+        ],
+      ),
     );
   }
 }

@@ -416,7 +416,11 @@ fn talk_block(input: &BuildInput, talks: &Talks, at: usize) -> ChatBlock {
     let messages = if open {
         members
             .iter()
-            .filter_map(|m| talk::message(m, input.live, |id| input.expanded.contains(id)))
+            .filter_map(|m| {
+                talk::message(m, input.messages, input.live, |id| {
+                    input.expanded.contains(id)
+                })
+            })
             .collect()
     } else {
         Vec::new()
@@ -447,6 +451,9 @@ pub fn build(input: &BuildInput) -> Vec<ChatBlock> {
     let mut out: Vec<ChatBlock> = Vec::new();
     let talks = talk::talks(input.messages, input.live);
     for (index, message) in input.messages.iter().enumerate() {
+        if talks.hidden.contains(&index) {
+            continue;
+        }
         if let Some(&at) = talks.member_of.get(&index) {
             if talks.talks[at].members.first() == Some(&index) {
                 out.push(talk_block(input, &talks, at));
@@ -672,6 +679,7 @@ fn reply_rows(
                 rows.spoke = true;
             }
             ChatPart::Step(step) => {
+                let step = send_titled(step, turn);
                 if rows.spoke {
                     rows.bubble += 1;
                     rows.spoke = false;
@@ -694,6 +702,40 @@ fn reply_rows(
     }
     rows.flush_run(input);
     out.extend(rows.rows);
+}
+
+/// O `egeon send` na bolha diz o que foi na conversa (decisão 83): "Pediu ao
+/// papo", ou "Respondeu ao claude" quando vai para quem mandou o turno. O
+/// comando cru fica no detalhe.
+pub(super) fn send_titled(mut step: ChatStep, turn: &super::model::ChatTurn) -> ChatStep {
+    let Some(to) = step.send_to.as_deref() else {
+        return step;
+    };
+    // Alvo com crase é o `egeon send` citado num texto, gravado como envio
+    // antes de a leitura do comando aprender a recusá-lo.
+    if to.contains('`') {
+        step.send_to = None;
+        return step;
+    }
+    let id = talk::id_of(to).to_owned();
+    let back = turn.from.as_deref().map(talk::id_of) == Some(id.as_str());
+    step.text = if back {
+        format!("Respondeu ao {id}")
+    } else {
+        format!("Pediu ao {id}")
+    };
+    // O que se mostra aberto é a mensagem: o detalhe gravado antes da correção
+    // do heredoc traz o `egeon trace` depois da marca, e a saída de um envio
+    // que deu certo é só o recibo JSON.
+    if let Some(detail) = step.detail.as_mut()
+        && let Some(cut) = detail.split('\n').position(|l| l.trim() == "MB")
+    {
+        *detail = detail.split('\n').take(cut).collect::<Vec<_>>().join("\n");
+    }
+    if !step.is_error {
+        step.output = None;
+    }
+    step
 }
 
 /// O que um trecho de passos fez, por tipo, na ordem em que cada tipo apareceu:
