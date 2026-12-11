@@ -50,4 +50,10 @@ class FakeShellRepository implements ShellRepository {
 
   @override
   Future<void> askAccessAgain() async => askedAgain++;
+
+  /// Cada número que foi ao ícone, na ordem.
+  final badges = <int>[];
+
+  @override
+  Future<void> showBadge(int count) async => badges.add(count);
 }

@@ -1455,6 +1455,7 @@ pub fn events() -> Vec<(&'static str, Event)> {
                         bench("5e6f7a8b", "deck-2", Some(1), false),
                         orphan,
                     ],
+                    badge: 2,
                     active: vec![
                         ActiveEntry {
                             workbench: wb(),

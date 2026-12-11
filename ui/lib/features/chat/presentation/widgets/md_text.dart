@@ -17,7 +17,7 @@ TextStyle mdBase(EgeonColors c) => EgeonType.body.copyWith(
 
 /// Os trechos de um bloco de prosa como texto com estilo. O link mostra o
 /// rótulo e leva a URL no clique, que quem usa decide ([onLink]). O código
-/// inline (`.ic`) é mono em `steel`.
+/// inline (`.ic`) é mono sobre um véu claro.
 List<InlineSpan> mdSpans(
   List<MdSpan> spans, {
   required TextStyle base,
@@ -41,7 +41,9 @@ List<InlineSpan> mdSpans(
           fontFamily: EgeonType.mono,
           fontFamilyFallback: EgeonType.monoFallback,
           fontSize: 13,
-          backgroundColor: colors.steel,
+          // O fundo do trecho é pintado por cima do realce da seleção: sólido,
+          // ele o esconde. Translúcido, o realce aparece por baixo.
+          backgroundColor: EgeonColors.overlay6,
         ),
       ),
       MdLink(:final label, :final url) => TextSpan(

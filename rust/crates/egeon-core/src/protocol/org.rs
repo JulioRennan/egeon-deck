@@ -36,6 +36,9 @@ pub struct WorkspacesState {
     pub workbenches: Vec<WorkbenchView>,
     /// A lista "Ativas" da barra lateral.
     pub active: Vec<ActiveEntry>,
+    /// O número do ícone do app (decisão 92); zero, sem número.
+    #[serde(default)]
+    pub badge: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

@@ -8,6 +8,7 @@ import '../../domain/errors/home_error.dart';
 import '../../domain/usecase/copy_dispatch_targets.dart';
 import '../../domain/usecase/resolve_access_lock.dart';
 import '../../domain/usecase/set_view_mode.dart';
+import '../../domain/usecase/show_badge.dart';
 import '../../domain/usecase/watch_shell.dart';
 
 part 'shell_state.dart';
@@ -19,11 +20,22 @@ class ShellCubit extends Cubit<ShellState> {
     required this._setView,
     required this._access,
     required this._copyTargets,
+    required this._showBadge,
   }) : super(const ShellCollapsed()) {
-    _subscription = watch().listen((snapshot) => emit(_withSnapshot(snapshot)));
+    _subscription = watch().listen((snapshot) {
+      // O número do ícone só vai ao Dock quando muda: a árvore chega a cada
+      // mudança de qualquer bancada.
+      if (snapshot.badge != _badge) {
+        _badge = snapshot.badge;
+        unawaited(_showBadge(snapshot.badge));
+      }
+      emit(_withSnapshot(snapshot));
+    });
   }
 
   final SetViewMode _setView;
+  final ShowBadge _showBadge;
+  int _badge = 0;
   final ResolveAccessLock _access;
   final CopyDispatchTargets _copyTargets;
   StreamSubscription<ShellSnapshot>? _subscription;

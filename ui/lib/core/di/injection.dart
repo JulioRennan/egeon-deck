@@ -1,3 +1,4 @@
+import '../adapters/dock_badge.dart';
 import '../adapters/app_windows.dart';
 import '../domain/usecase/join_core.dart';
 import '../../features/canvas/di/canvas_injection.dart';
@@ -58,6 +59,7 @@ void registerInfrastructure(Map<String, String> environment) {
   Injector.factory<ClipboardWriter>(SystemClipboard.new);
   Injector.factory<AppWindows>(MultiWindowAppWindows.new);
   Injector.factory<CurrentWindow>(ChannelCurrentWindow.new);
+  Injector.factory<DockBadge>(ChannelDockBadge.new);
 
   registerHomeRepositories();
   registerGotoRepositories();

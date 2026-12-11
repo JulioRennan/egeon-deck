@@ -225,9 +225,14 @@ class Organization {
     this.orphans = const [],
     this.workbenches = const [],
     this.active = const [],
+    this.badge = 0,
   });
 
   final List<OrgWorkspace> workspaces;
+
+  /// O número do ícone do app (decisão 92): o que espera você e o que
+  /// terminou sem você ver, de todas as bancadas.
+  final int badge;
 
   /// Ids das bancadas sem projeto que as receba.
   final List<String> orphans;
@@ -293,5 +298,6 @@ class Organization {
           ActiveState.fromWire((a as Map<String, Object?>)['state']),
         ),
     ],
+    badge: (map['badge'] as num?)?.toInt() ?? 0,
   );
 }

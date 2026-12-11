@@ -645,6 +645,15 @@ impl Actor {
                 None => return,
             },
             CommandKind::UiFocus(f) => {
+                // Sair do app com uma bancada na tela é sair dela: o "terminou"
+                // que você estava vendo não volta como número no ícone
+                // (decisão 92), como trocar de bancada.
+                if self.app_active
+                    && !f.app_active
+                    && let Some(name) = self.bench_in_view()
+                {
+                    self.dispatch_workbench_opened(&name);
+                }
                 self.app_active = f.app_active;
                 if let Some(size) = f.window {
                     self.window = Some((size.w, size.h));
@@ -653,6 +662,7 @@ impl Actor {
                     let name = self.org.name_of(&n.workbench)?;
                     Some(format!("{name}/{}", n.node))
                 });
+                self.activity_tick();
                 Reply::ok(re)
             }
             kind @ (CommandKind::CreateWorkbench(_)
@@ -915,12 +925,32 @@ impl Actor {
                 (id, clock)
             })
             .collect();
-        self.org.workspaces_state(SystemTime::now(), |bench| {
+        let mut state = self.org.workspaces_state(SystemTime::now(), |bench| {
             (
                 summaries.get(&bench.name).copied(),
                 clocks.get(&bench.id).cloned(),
             )
-        })
+        });
+        state.badge = self.badge_of(summaries);
+        state
+    }
+
+    /// A bancada que você está vendo: a da aba ativa, com o app na frente.
+    pub(super) fn bench_in_view(&self) -> Option<String> {
+        if !self.app_active {
+            return None;
+        }
+        let active = self.org.state.active_id.as_deref()?;
+        self.org
+            .state
+            .workbenches
+            .iter()
+            .find(|w| w.id == active)
+            .map(|w| w.name.clone())
+    }
+
+    pub(super) fn badge_of(&self, summaries: &BTreeMap<String, ActivitySummary>) -> u32 {
+        crate::features::activity::model::badge(summaries, self.bench_in_view().as_deref())
     }
 
     /// Os nós da bancada. As filas têm de estar criadas (`queue_sync`): quem
@@ -974,6 +1004,7 @@ impl Actor {
                     // árvore nova.
                     let summaries = self.dispatch.coordination.dispatcher.activity_summary();
                     self.activity_watch.published = summaries.clone();
+                    self.activity_watch.badge = self.badge_of(&summaries);
                     EventBody::Workspaces(self.workspaces_state_with(&summaries))
                 }
                 Topic::Nodes(id) => {

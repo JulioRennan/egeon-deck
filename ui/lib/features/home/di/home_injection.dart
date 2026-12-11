@@ -12,6 +12,7 @@ import '../domain/usecase/go_to_bench.dart';
 import '../domain/usecase/reply_ui_request.dart';
 import '../domain/usecase/resolve_access_lock.dart';
 import '../domain/usecase/set_view_mode.dart';
+import '../domain/usecase/show_badge.dart';
 import '../domain/usecase/watch_shell.dart';
 import '../domain/usecase/watch_ui_requests.dart';
 import '../presentation/cubit/navigation_cubit.dart';
@@ -27,7 +28,9 @@ typedef UiRequestHost = ({
 
 /// A casca falando com o core Rust: a vista da bancada e os pedidos de tela.
 void registerHomeRepositories() {
-  Injector.factory<ShellRepository>(() => SocketShellRepository(inject()));
+  Injector.factory<ShellRepository>(
+    () => SocketShellRepository(inject(), inject()),
+  );
   Injector.factory<MenuRepository>(() => SocketMenuRepository(inject()));
   Injector.factory<UiRequestRepository>(
     () => SocketUiRequestRepository(inject()),
@@ -39,12 +42,14 @@ void registerHomeDomain() {
   Injector.factory(() => CopyDispatchTargets(inject(), inject()));
   Injector.factory(() => SetViewMode(inject()));
   Injector.factory(() => ResolveAccessLock(inject()));
+  Injector.factory(() => ShowBadge(inject()));
   Injector.factory(
     () => ShellCubit(
       watch: inject(),
       setView: inject(),
       access: inject(),
       copyTargets: inject(),
+      showBadge: inject(),
     ),
   );
 

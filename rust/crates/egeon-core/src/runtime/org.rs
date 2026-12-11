@@ -401,6 +401,7 @@ impl Org {
                 .filter_map(|bench| self.workbench_view(bench, live_of(bench)))
                 .collect(),
             active: active_list,
+            badge: 0,
         }
     }
 

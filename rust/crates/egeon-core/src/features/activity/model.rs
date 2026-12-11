@@ -84,6 +84,26 @@ impl ActivitySummary {
     }
 }
 
+/// O número do ícone do app (decisão 92): o laranja e o verde de todas as
+/// bancadas. O "terminou" de `in_view` — a bancada na tela, com o app na
+/// frente — não conta: você está olhando para ele.
+pub fn badge<'a>(
+    summaries: impl IntoIterator<Item = (&'a String, &'a ActivitySummary)>,
+    in_view: Option<&str>,
+) -> u32 {
+    summaries
+        .into_iter()
+        .map(|(name, s)| {
+            let done = if in_view == Some(name.as_str()) {
+                0
+            } else {
+                s.done
+            };
+            s.attention + done
+        })
+        .sum()
+}
+
 /// O tom da borda da bancada que parou: laranja vence verde.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RingTone {

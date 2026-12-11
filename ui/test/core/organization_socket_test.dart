@@ -16,6 +16,7 @@ import 'package:egeon_deck/features/workspace/domain/entities/workspace_draft.da
 import 'package:egeon_deck/features/workspace/domain/repository/socket_workspace_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/fake_dock_badge.dart';
 import '../support/fake_transport.dart';
 import '../support/protocol_fixtures.dart';
 import '../support/pump.dart';
@@ -115,7 +116,7 @@ void main() {
   test('os três assinantes dividem uma assinatura só, e o atrasado recebe o último', () async {
     final sidebar = SocketSidebarRepository(feed);
     final tabs = SocketTabsRepository(feed);
-    final shell = SocketShellRepository(feed);
+    final shell = SocketShellRepository(feed, FakeDockBadge());
 
     final first = sidebar.watch().listen((_) {});
     await publish();
@@ -179,7 +180,7 @@ void main() {
   });
 
   test('a casca mostra a bancada da aba ativa, no modo dela', () async {
-    final state = SocketShellRepository(feed).watch().first;
+    final state = SocketShellRepository(feed, FakeDockBadge()).watch().first;
     await publish();
     final s = await state;
     expect(s.bench!.id, deck);
@@ -272,7 +273,7 @@ void main() {
   });
 
   test('trocar o modo vale para a bancada da aba ativa', () async {
-    final shell = SocketShellRepository(feed);
+    final shell = SocketShellRepository(feed, FakeDockBadge());
     final sub = shell.watch().listen((_) {});
     await publish();
     expectSubsetOf(

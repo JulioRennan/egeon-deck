@@ -53,6 +53,9 @@ fi
 
 SKIP_BUILD=1 "$UI_DIR/scripts/make.sh" "$CONFIG" "$FLAVOR"
 
-open -a "$APP"
+# Rodado de um terminal do Egeon, o ambiente traz o EGEON_HOME do app em uso, e
+# o `open` o repassa ao app: o dev subia na pasta do estável, ligado ao core e
+# aos agentes de verdade. Cada flavor acha a sua pasta sozinho.
+env -u EGEON_HOME -u EGEON_NODE -u EGEON_TARGET -u EGEON_DECK open -a "$APP"
 echo "subiu: $APP"
 echo "log:   tail -f $HOME_DIR/egeon.log"

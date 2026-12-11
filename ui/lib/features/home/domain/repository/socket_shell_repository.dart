@@ -1,3 +1,4 @@
+import '../../../../core/adapters/dock_badge.dart';
 import '../../../../core/adapters/organization_feed.dart';
 import '../../../../core/domain/entities/view_mode.dart';
 import '../entities/shell_snapshot.dart';
@@ -7,9 +8,10 @@ import '../errors/home_error.dart';
 
 /// A casca falando com o core Rust: a bancada na tela é a da aba ativa.
 class SocketShellRepository implements ShellRepository {
-  const SocketShellRepository(this._feed);
+  const SocketShellRepository(this._feed, this._dock);
 
   final OrganizationFeed _feed;
+  final DockBadge _dock;
 
   /// Recusa e queda do socket viram [HomeError].
   Future<EgeonMessage> _command(String cmd, [EgeonMessage args = const {}]) =>
@@ -35,6 +37,9 @@ class SocketShellRepository implements ShellRepository {
   /// Os dois botões da cortina "sem acesso" valem para a bancada na tela. O
   /// resultado chega pela releitura do estado: a cortina some quando a pasta
   /// abre.
+  @override
+  Future<void> showBadge(int count) => _dock.show(count);
+
   @override
   Future<void> openSettings() => _access('access_open_settings');
 

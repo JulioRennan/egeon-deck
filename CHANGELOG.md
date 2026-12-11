@@ -12,6 +12,7 @@ citados entre parênteses.
 ### Adicionado
 
 - No nó do Antigravity CLI, o cabeçalho do chat ganha o seletor de modo (padrão, aceitar edições, planejar), ao lado do esforço: trocar vale na mesma conversa, e o nó volta no modo escolhido. O maestro também escolhe o modo de cada nó Antigravity, só entre padrão, aceitar edições e planejar (pergunta 93 da proposta da migração).
+- O ícone do Egeon no Dock do macOS, e no dock do Linux que mostra contador (Ubuntu, Dash to Dock, KDE Plasma, Plank), mostra quantos terminais esperam você ou terminaram sem você ver, como o do Slack (decisão 92).
 
 ### Alterado
 
@@ -23,6 +24,8 @@ citados entre parênteses.
 
 - O card de um agente do Antigravity CLI mostra a conversa dele inteira, como o terminal do Claude: as mensagens que recebeu de outro agente, o pensamento e os passos de cada turno, ao vivo e no histórico (pergunta 95 da proposta da migração).
 - Numa bancada com o Antigravity CLI, a conversa entre agentes aparece como com o Claude: quando o maestro manda tarefas a vários agentes de uma vez, cada envio aparece na bolha dele e a troca abre com o pedido, o pensamento e os passos de cada um, ao vivo e no histórico, inclusive o que já estava gravado (decisão 83).
+- No chat, o endereço do servidor local sem `http://` (`localhost:3000`, `127.0.0.1:8080`) e a URL em negrito também viram link clicável (decisão 90).
+- O trecho em `código` no chat mostra o realce quando é selecionado; antes o fundo dele cobria a seleção (decisão 90).
 
 ## [2.0.0-alpha.6] - 2026-12-09
 

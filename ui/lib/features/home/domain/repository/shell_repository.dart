@@ -14,4 +14,7 @@ abstract interface class ShellRepository {
   Future<void> openSettings();
 
   Future<void> askAccessAgain();
+
+  /// O número no ícone do app; zero tira (decisão 92).
+  Future<void> showBadge(int count);
 }

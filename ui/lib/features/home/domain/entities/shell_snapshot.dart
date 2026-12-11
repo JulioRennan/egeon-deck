@@ -22,6 +22,7 @@ class ShellSnapshot {
     this.clock,
     this.projectName,
     this.openBenchIds = const {},
+    this.badge = 0,
   });
 
   final Workbench? bench;
@@ -42,6 +43,9 @@ class ShellSnapshot {
 
   /// As bancadas com aba aberta: para onde o voltar e o avançar ainda podem ir.
   final Set<String> openBenchIds;
+
+  /// O número do ícone do app, contado pelo core (decisão 92).
+  final int badge;
 
   /// A bancada na tela é a da aba ativa. As cortinas e a faixa vêm do core,
   /// com o texto pronto.
@@ -64,6 +68,7 @@ class ShellSnapshot {
       banner: b?.banner,
       clock: b?.clock,
       lock: b?.access == null ? null : AccessLock(text: b!.access!.message),
+      badge: org.badge,
     );
   }
 }

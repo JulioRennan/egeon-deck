@@ -12,6 +12,7 @@ import 'package:egeon_deck/features/sidebar/domain/repository/socket_sidebar_rep
 import 'package:egeon_deck/features/workspace/domain/repository/socket_workspace_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/fake_dock_badge.dart';
 import '../support/fake_transport.dart';
 import '../support/protocol_fixtures.dart';
 import '../support/pump.dart';
@@ -218,10 +219,11 @@ void main() {
         isNull,
         reason: 'sem o campo, sem cortina',
       );
+      expect(org.badge, 2, reason: 'o número do ícone (decisão 92)');
 
       // Os comandos valem para a bancada na tela (a da aba ativa).
       final feed = OrganizationFeed(client);
-      final shell = SocketShellRepository(feed);
+      final shell = SocketShellRepository(feed, FakeDockBadge());
       final watching = shell.watch().listen((_) {});
       addTearDown(watching.cancel);
       await pump();

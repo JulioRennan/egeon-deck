@@ -1550,6 +1550,51 @@ mod tests {
         assert!(published(&mut lines).is_empty());
     }
 
+    /// O número do ícone (decisão 92): o "terminou" conta fora da sua vista,
+    /// some com a bancada na tela e o app na frente, e sair do app com ela na
+    /// tela a dá por vista.
+    #[tokio::test]
+    async fn o_numero_do_icone_conta_o_terminou_que_voce_nao_viu() {
+        use crate::protocol::message::{Command, CommandKind};
+        use crate::protocol::node::UiFocus;
+        let (mut rig, bench) = deck();
+        let focus = |rig: &mut Rig, app_active: bool| {
+            rig.actor.command(
+                1,
+                Command {
+                    id: 1,
+                    kind: CommandKind::UiFocus(UiFocus {
+                        app_active,
+                        node: None,
+                        window: None,
+                    }),
+                },
+            );
+        };
+        let badge = |rig: &mut Rig| rig.actor.workspaces_state().badge;
+
+        hook(&mut rig, "deck/b", "event=prompt").await;
+        hook(&mut rig, "deck/b", "event=stop&last=[[ED:ok]]").await;
+        // App fora da frente: o "terminou" conta.
+        assert_eq!(badge(&mut rig), 1);
+        // A bancada na tela, mas o app atrás: ainda conta.
+        rig.actor.org.state.active_id = Some(bench.clone());
+        assert_eq!(badge(&mut rig), 1);
+        // O app na frente com ela na tela: você está olhando.
+        focus(&mut rig, true);
+        assert_eq!(badge(&mut rig), 0);
+        // Sair do app com ela na tela é dar por visto: não volta como número.
+        focus(&mut rig, false);
+        assert_eq!(badge(&mut rig), 0);
+        let summary = rig
+            .actor
+            .dispatch
+            .coordination
+            .dispatcher
+            .activity_summary();
+        assert_eq!(summary.get("deck").map(|s| s.done), Some(0));
+    }
+
     /// O retrato de quem acabou de assinar vai só para ele: não pode dar o
     /// resumo novo como "já publicado", ou quem já assinava ficaria com a
     /// árvore velha até a próxima mudança.
