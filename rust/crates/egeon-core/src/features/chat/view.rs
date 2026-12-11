@@ -648,6 +648,7 @@ fn turns_of(agent: &ChatParticipant, input: &ThreadInput, sends: &[ChatSendMark]
     }
     for turn in &mut turns {
         turn.settle(input.prices);
+        turn.split_sends();
     }
     turns
 }

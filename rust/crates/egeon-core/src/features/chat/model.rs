@@ -238,6 +238,29 @@ pub struct ChatTurn {
     pub end: Option<Marker>,
 }
 
+/// Os envios de um passo de comando que é só `egeon send` e `egeon trace`, um
+/// passo `⇄` por vizinho; `None` no resto.
+fn sent(step: &ChatStep) -> Option<Vec<ChatStep>> {
+    if step.glyph != "$" || step.send_to.is_some() {
+        return None;
+    }
+    let command = step.detail.as_deref().unwrap_or(&step.text);
+    let sends = crate::features::permission::egeon_command::sends(command)?;
+    Some(
+        sends
+            .into_iter()
+            .map(|send| {
+                let mut out = ChatStep::new("⇄", &format!("egeon send {}", send.target));
+                out.send_to = Some(send.target);
+                out.detail = send.body;
+                out.tool_id.clone_from(&step.tool_id);
+                out.is_error = step.is_error;
+                out
+            })
+            .collect(),
+    )
+}
+
 /// Um envio seu pelo chat a um agente: o texto e o canal. É por ele que o turno
 /// que o transcript mostra depois sabe de onde veio.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -284,6 +307,47 @@ impl ChatTurn {
     /// Congela o consumo que entrou sem preço, se a tabela já o tiver.
     pub fn settle(&mut self, prices: &PriceTable) {
         self.usage = settled(&self.usage, prices);
+    }
+
+    /// O comando que manda a vários vizinhos de uma vez (o `agy` junta os
+    /// `egeon send` e o `trace` do fim do turno num pedido só) vira um envio
+    /// por vizinho, como o Claude grava: é pelo envio que a resposta de cada
+    /// um encontra a bolha de quem pediu (decisão 83). Vale para o histórico
+    /// já gravado, que guardou o pedido como comando.
+    pub fn split_sends(&mut self) {
+        let split = |steps: &[ChatStep]| -> Option<Vec<ChatStep>> {
+            let mut changed = false;
+            let mut out = Vec::with_capacity(steps.len());
+            for step in steps {
+                match sent(step) {
+                    Some(sends) => {
+                        changed = true;
+                        out.extend(sends);
+                    }
+                    None => out.push(step.clone()),
+                }
+            }
+            changed.then_some(out)
+        };
+        if let Some(steps) = split(&self.steps) {
+            self.steps = steps;
+        }
+        if self
+            .parts
+            .iter()
+            .any(|p| matches!(p, ChatPart::Step(s) if sent(s).is_some()))
+        {
+            self.parts = std::mem::take(&mut self.parts)
+                .into_iter()
+                .flat_map(|part| match part {
+                    ChatPart::Step(step) => match sent(&step) {
+                        Some(sends) => sends.into_iter().map(ChatPart::Step).collect(),
+                        None => vec![ChatPart::Step(step)],
+                    },
+                    text @ ChatPart::Text(_) => vec![text],
+                })
+                .collect();
+        }
     }
 
     pub fn has_reply(&self) -> bool {

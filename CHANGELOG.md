@@ -19,6 +19,10 @@ citados entre parênteses.
 - O maestro monta bancada mista: escolhe CLI, modelo e esforço de cada agente pelo papel, só entre os CLIs instalados, e pergunta quando dois servem igual. O `egeon models` diz quais CLIs estão instalados, o `egeon plan` recusa CLI ausente e avisa de agente sem CLI, modelo ou esforço escolhido. Cada CLI entra só com os modelos do próprio fornecedor (Claude no Claude Code, Gemini no Antigravity, GPT no Codex; o OpenCode, que roda qualquer modelo, fica livre e passa a aceitar modelo no formato `provider/model`); no cabeçalho do nó, a lista do Antigravity continua completa (pergunta 92 da proposta da migração).
 - O Antigravity CLI como maestro não pede mais permissão para os próprios comandos `egeon` (aprovar e negar pedidos do time, `plan`, `bench`, `models`, `permissions`; o `apply` ainda pede), nem quando vêm ligados por `&&`, `;`, `||`, parênteses ou com um `echo "=== título ==="` no meio; pipe para outro programa continua indo para a bandeja. Qualquer nó do Antigravity também marca, pergunta e comenta a tarefa da fila (`egeon task`) sem pedir permissão. Num nó do Antigravity, o `egeon allow --always` vale como permitir, já que o `agy` não guarda "sempre" (pergunta 94 da proposta da migração).
 
+### Corrigido
+
+- Numa bancada com o Antigravity CLI, a conversa entre agentes aparece como com o Claude: quando o maestro manda tarefas a vários agentes de uma vez, cada envio aparece na bolha dele e a troca abre com o pedido, o pensamento e os passos de cada um, ao vivo e no histórico, inclusive o que já estava gravado (decisão 83).
+
 ## [2.0.0-alpha.6] - 2026-12-09
 
 ### Adicionado

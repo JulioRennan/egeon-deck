@@ -4309,3 +4309,110 @@ fn entrega_cujo_envio_ja_esta_na_troca_nao_se_repete() {
         "o fim do front é bolha"
     );
 }
+
+/// O turno do `agy` que manda a dois vizinhos e registra num comando só,
+/// gravado como passo `$` (o envio múltiplo não tinha `sendTo`).
+fn acp_multi_send(id: &str, from: Option<&str>, end: Option<Marker>) -> ChatTurn {
+    let mut turn = ChatTurn::new(
+        id,
+        &format!("pedido {id}"),
+        at(1_000.0),
+        from.map(|f| format!("deck/{f}")),
+    );
+    let command = "egeon send dev <<'MB'\ncrie ola.txt\nMB\n\negeon send qa <<'MB'\nconte as linhas\nMB\negeon trace <<'MB'\npedido: x — entrega: y\nMB";
+    let step = ChatStep::new("$", command);
+    turn.steps.push(step.clone());
+    turn.parts.push(ChatPart::Step(step));
+    turn.reply_text = "Mandei ao dev e ao qa.".into();
+    turn.parts.push(ChatPart::Text(turn.reply_text.clone()));
+    turn.reply_at = Some(at(1_001.0));
+    turn.end = end;
+    turn
+}
+
+/// Com o maestro `agy`, a troca abre na bolha dele como no Claude: o envio
+/// múltiplo vira um envio por vizinho, a troca reúne o pedido e o trabalho de
+/// cada consultado (ACP, com o pensamento e os passos), ao vivo e fechada.
+#[test]
+fn envio_multiplo_do_agy_abre_a_troca_na_bolha_do_maestro() {
+    let consulted = |id: &str, who: &str, at_secs: f64, end| {
+        let mut turn = talk_turn(id, Some("m"), at_secs, &["m"], "Feito.", end);
+        let mut thought = ChatStep::new(ChatStep::THINKING, "Pensou");
+        thought.output = Some(format!("o {who} pensa"));
+        turn.parts.insert(0, ChatPart::Step(thought.clone()));
+        turn.steps.insert(0, thought);
+        turn.prompt = format!(
+            "[ED] mensagem de deck/m\n\n{}",
+            if who == "dev" {
+                "crie ola.txt"
+            } else {
+                "conte as linhas"
+            }
+        );
+        turn
+    };
+    let records = vec![
+        ChatRecord::new("m", acp_multi_send("m1", None, Some(Marker::Wait))),
+        ChatRecord::new("dev", consulted("d1", "dev", 1_002.0, Some(Marker::Ok))),
+    ];
+    // O qa ainda trabalha: o turno dele está ao vivo.
+    let mut live_turn = consulted("q1", "qa", 1_003.0, None);
+    live_turn.reply_at = None;
+    let live = BTreeMap::from([(
+        "qa".to_owned(),
+        LiveTurn {
+            turn: live_turn,
+            last: Some(LastBlock::Thinking),
+            prompt_offset: 0,
+        },
+    )]);
+    let participants = vec![ready("m"), ready("dev"), agent("qa", Activity::Working)];
+    let mut view = ChatView::new("w");
+    view.rebuild(&view_input(&participants, &records, &live));
+    let rows = view.blocks().to_vec();
+
+    let sends: Vec<String> = rows
+        .iter()
+        .filter(|b| b.message_key == "r|m1")
+        .filter_map(|b| match &b.kind {
+            BlockKind::Group { summary, .. } => Some(summary.clone()),
+            _ => None,
+        })
+        .collect();
+    assert!(
+        sends.iter().any(|s| s.contains("2 mensagens")),
+        "os dois envios na bolha do maestro: {sends:?}"
+    );
+    let (keys, ongoing, _) = conversation(&rows, "c|r|m1");
+    assert_eq!(keys, ["p|d1", "r|d1", "p|q1", "r|q1"], "{:?}", ids(&rows));
+    assert!(ongoing, "o qa ainda não entregou");
+    let block = rows.iter().find(|b| b.id == "c|r|m1").expect("bloco");
+    assert_eq!((block.message_key.as_str(), block.depth), ("r|m1", 1));
+    assert!(
+        matches!(&block.kind, BlockKind::Conversation { live: Some(_), live_by: Some(by), .. } if by == "qa"),
+        "ao vivo, o que o qa faz: {:?}",
+        block.kind
+    );
+    for gone in ["h|d1", "h|q1"] {
+        assert!(
+            !rows.iter().any(|b| b.id == gone),
+            "{gone}: dentro da troca"
+        );
+    }
+
+    // Fechado, a troca continua na bolha do maestro, entregue.
+    let mut records = records;
+    records.push(ChatRecord::new(
+        "qa",
+        consulted("q1", "qa", 1_003.0, Some(Marker::Ok)),
+    ));
+    let mut view = ChatView::new("w");
+    rebuild(
+        &mut view,
+        &[ready("m"), ready("dev"), ready("qa")],
+        &records,
+    );
+    let (keys, ongoing, _) = conversation(view.blocks(), "c|r|m1");
+    assert_eq!(keys, ["p|d1", "r|d1", "p|q1", "r|q1"]);
+    assert!(!ongoing, "os dois entregaram");
+}

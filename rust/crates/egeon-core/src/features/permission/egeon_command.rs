@@ -110,6 +110,35 @@ pub fn egeon_subcommands(command: &str) -> Option<Vec<String>> {
         .collect()
 }
 
+/// Um `egeon send` de um pedido: o alvo e o texto que vai pelo stdin.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Send {
+    pub target: String,
+    pub body: Option<String>,
+}
+
+/// Os envios de um pedido que é só `egeon send` e `egeon trace` (o fim de turno
+/// do `agy`, que manda a vários vizinhos e registra num comando só). `None`
+/// quando há outro comando ou nenhum envio: aí o pedido não é só conversa.
+pub fn sends(command: &str) -> Option<Vec<Send>> {
+    let mut out = Vec::new();
+    for c in commands(command)? {
+        match c.words.as_slice() {
+            [
+                Word::Plain("egeon"),
+                Word::Plain("send"),
+                Word::Plain(target),
+            ] => out.push(Send {
+                target: (*target).to_owned(),
+                body: c.text,
+            }),
+            [Word::Plain("egeon"), Word::Plain("trace")] => {}
+            _ => return None,
+        }
+    }
+    (!out.is_empty()).then_some(out)
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Word<'a> {
     /// Uma palavra que o shell passa como está: endereço, número, flag.
@@ -124,6 +153,8 @@ enum Word<'a> {
 struct Command<'a> {
     words: Vec<Word<'a>>,
     body: bool,
+    /// As linhas do corpo, sem o marcador.
+    text: Option<String>,
 }
 
 /// O pedido partido nos comandos simples que o bash rodaria. `None` quando o
@@ -143,16 +174,14 @@ fn commands(text: &str) -> Option<Vec<Command<'_>>> {
     while let Some(line) = lines.get(at) {
         at += 1;
         let mut rest = *line;
-        let mut tag = None;
+        // Os heredocs da linha, na ordem: o bash lê os corpos um depois do
+        // outro, a partir da linha seguinte. O número é o lugar do comando dono
+        // em `out` (o comando com heredoc nunca está vazio, então entra ali).
+        let mut tags: Vec<(&str, usize)> = Vec::new();
         loop {
             rest = rest.trim_start_matches([' ', '\t']);
             if rest.is_empty() {
                 break;
-            }
-            // O heredoc fecha a linha: depois dele o bash ainda leria comando
-            // na mesma linha, e o corpo começaria só na seguinte.
-            if tag.is_some() {
-                return None;
             }
             if let Some(after) = ["&&", "||", ";"]
                 .iter()
@@ -173,11 +202,11 @@ fn commands(text: &str) -> Option<Vec<Command<'_>>> {
                 depth = depth.checked_sub(1)?;
                 rest = after;
             } else if let Some(after) = rest.strip_prefix("<<") {
-                if current.words.is_empty() {
+                if current.words.is_empty() || current.body {
                     return None;
                 }
                 let (found, after) = heredoc_tag(after)?;
-                tag = Some(found);
+                tags.push((found, out.len()));
                 current.body = true;
                 rest = after;
             } else {
@@ -186,13 +215,14 @@ fn commands(text: &str) -> Option<Vec<Command<'_>>> {
                 rest = after;
             }
         }
-        if let Some(tag) = tag {
+        close(&mut current, &mut out);
+        for (tag, owner) in tags {
             // O corpo vai até a primeira linha que é só o marcador: é ali que o
             // shell fecha, e o que vem depois é comando, conferido como tal.
-            let end = lines[at..].iter().position(|l| *l == tag)?;
+            let end = lines.get(at..)?.iter().position(|l| *l == tag)?;
+            out.get_mut(owner)?.text = Some(lines[at..at + end].join("\n"));
             at += end + 1;
         }
-        close(&mut current, &mut out);
     }
     (depth == 0).then_some(out)
 }
@@ -277,6 +307,10 @@ mod tests {
             "egeon guide",
             "egeon peers && egeon status; egeon peek a 20 || true",
             "echo \"=== BENCH ===\" && egeon bench",
+            "egeon trace <<'MB' && egeon peers\nx\nMB",
+            // O `agy` também põe os dois envios numa linha, um corpo depois do
+            // outro, como o bash lê.
+            "egeon send e2e/dev <<'MB' && egeon send e2e/qa <<'MB2'\ncrie ola.txt\nMB\nconte\nMB2",
             // O protocolo da fila de prompts.
             "egeon tasks",
             "egeon task done 3",
@@ -294,6 +328,54 @@ mod tests {
         assert_eq!(egeon_subcommands("egeon send m\nrm -rf ~"), None);
         assert_eq!(egeon_subcommands("egeon send x; rm -rf ~"), None);
         assert_eq!(egeon_subcommands("echo oi && egeon send x"), None);
+    }
+
+    #[test]
+    fn os_envios_de_um_pedido_so_de_conversa() {
+        use super::{Send, sends};
+        let many = "egeon send techlead <<'MB'\ncontrato `x` e $(nada)\nMB\n\negeon send dev-front <<'MB'\ntela\nde login\nMB\negeon send deck/dev-back\negeon trace <<'MB'\npedido: a — entrega: b\nMB";
+        assert_eq!(
+            sends(many),
+            Some(vec![
+                Send {
+                    target: "techlead".to_owned(),
+                    body: Some("contrato `x` e $(nada)".to_owned())
+                },
+                Send {
+                    target: "dev-front".to_owned(),
+                    body: Some("tela\nde login".to_owned())
+                },
+                Send {
+                    target: "deck/dev-back".to_owned(),
+                    body: None
+                },
+            ])
+        );
+        assert_eq!(
+            sends(
+                "egeon send e2e/dev <<'MB' && egeon send e2e/qa <<'MB2'\ncrie\nMB\nconte\nas linhas\nMB2"
+            ),
+            Some(vec![
+                Send {
+                    target: "e2e/dev".to_owned(),
+                    body: Some("crie".to_owned())
+                },
+                Send {
+                    target: "e2e/qa".to_owned(),
+                    body: Some("conte\nas linhas".to_owned())
+                },
+            ])
+        );
+        for other in [
+            "egeon trace <<'MB'\nx\nMB",
+            "egeon send a <<'MB'\nx\nMB\negeon apply <<'JSON'\n{}\nJSON",
+            "egeon send a b <<'MB'\nx\nMB",
+            "egeon send a <<'MB'\nx\nMB\nrm -rf ~",
+            "egeon peers",
+            "",
+        ] {
+            assert_eq!(sends(other), None, "{other}");
+        }
     }
 
     #[test]
@@ -388,7 +470,12 @@ mod tests {
             "egeon peek a <<'MB'\nx\nMB",
             "echo <<'MB'\nx\nMB\negeon peers",
             "egeon trace <<'MB' ; rm -rf ~\nx\nMB",
-            "egeon trace <<'MB' && egeon peers\nx\nMB",
+            // Dois corpos na mesma linha: o segundo nunca fecha, ou o que
+            // sobra depois dele é comando.
+            "egeon send a <<'A' && egeon send b <<'B'\nx\nA\nrm -rf ~",
+            "egeon send a <<'A' && egeon send b <<'B'\nx\nA\ny\nB\nrm -rf ~",
+            "egeon send a <<'A' <<'B'\nx\nA\ny\nB",
+            "egeon send a <<'A' && rm -rf ~ <<'B'\nx\nA\ny\nB",
             "egeon trace <<'M B'\nx\nM B",
             "egeon trace <<''\nx\n",
             "egeon trace <<'MB'\nnunca fecha",
