@@ -58,5 +58,6 @@ class AgentAccessory extends StatelessWidget {
     onClear: () => onRequestClear != null
         ? onRequestClear!(cubit.clearConversation)
         : cubit.clearConversation(),
+    onRestart: cubit.restartTerminal,
   );
 }

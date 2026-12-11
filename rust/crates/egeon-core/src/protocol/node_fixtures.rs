@@ -66,6 +66,10 @@ pub fn commands() -> Vec<(&'static str, Command)> {
         ),
         ("node_clear", c(304, CommandKind::NodeClear(at("claude")))),
         (
+            "node_restart",
+            c(305, CommandKind::NodeRestart(at("claude"))),
+        ),
+        (
             "open_node_folder",
             c(331, CommandKind::OpenNodeFolder(at("claude"))),
         ),

@@ -277,19 +277,35 @@ void main() {
 
     testWidgets('limpar a conversa do agente pergunta antes', (tester) async {
       await mountCanvas(tester, bench);
-      await tester.tap(find.byKey(const ValueKey('agent-clear')));
-      await tester.pump();
+      Future<void> askClear() async {
+        await tester.tap(find.byKey(const ValueKey('context-chip')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('context-clear')));
+        await tester.pumpAndSettle();
+      }
+
+      await askClear();
       expect(find.text('Limpar o contexto de claude?'), findsOneWidget);
       await tester.tap(find.text('Cancelar'));
       await tester.pump();
       expect(agents.single.cleared, 0, reason: 'cancelar não limpa');
 
-      await tester.tap(find.byKey(const ValueKey('agent-clear')));
-      await tester.pump();
+      await askClear();
       await tester.tap(find.text('Limpar'));
       await tester.pump();
       await tester.pump();
       expect(agents.single.cleared, 1);
+    });
+
+    testWidgets('o ↻ do agente reinicia o terminal sem perguntar', (
+      tester,
+    ) async {
+      await mountCanvas(tester, bench);
+      await tester.tap(find.byKey(const ValueKey('agent-restart')));
+      await tester.pump();
+      expect(find.text('Limpar o contexto de claude?'), findsNothing);
+      expect(agents.single.restarted, 1);
+      expect(agents.single.cleared, 0);
     });
 
     testWidgets('worktree de um terminal: o formulário dele reaponta só ele', (

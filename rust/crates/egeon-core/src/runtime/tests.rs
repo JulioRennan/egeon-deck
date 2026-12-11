@@ -2122,6 +2122,26 @@ async fn configurar_o_no_aplica_o_formulario_e_remover_leva_as_ligacoes() {
     h.stop().await.unwrap();
 }
 
+#[tokio::test]
+async fn o_refresh_do_card_reinicia_o_terminal_sem_mexer_na_configuracao() {
+    let dir = TempHome::new();
+    let h = Harness::start_with_files(&two_benches(&dir.0)).await;
+    let mut ui = h.ui().await;
+    ui.send(json!({"id": 1, "cmd": "node_restart", "workbench": "1a2b3c4d", "node": "claude"}))
+        .await;
+    assert_eq!(ui.reply(1).await["ok"], true);
+    ui.send(json!({"id": 2, "cmd": "node_restart", "workbench": "1a2b3c4d", "node": "nada"}))
+        .await;
+    assert_eq!(ui.reply(2).await["error"], "terminal desconhecido 'nada'");
+    ui.send(json!({"id": 3, "cmd": "node_restart", "workbench": "ffffffff", "node": "claude"}))
+        .await;
+    assert_eq!(
+        ui.reply(3).await["error"],
+        "bancada desconhecida 'ffffffff'"
+    );
+    h.stop().await.unwrap();
+}
+
 // ── Criar e remover bancada (org, `node_commands.rs`) ──────────────────────
 
 #[tokio::test]

@@ -24,6 +24,7 @@ citados entre parênteses.
 
 - O card de um agente do Antigravity CLI mostra a conversa dele inteira, como o terminal do Claude: as mensagens que recebeu de outro agente, o pensamento e os passos de cada turno, ao vivo e no histórico (pergunta 95 da proposta da migração).
 - Numa bancada com o Antigravity CLI, a conversa entre agentes aparece como com o Claude: quando o maestro manda tarefas a vários agentes de uma vez, cada envio aparece na bolha dele e a troca abre com o pedido, o pensamento e os passos de cada um, ao vivo e no histórico, inclusive o que já estava gravado (decisão 83).
+- O ↻ do card do agente reinicia o terminal, mantendo a conversa, em vez de limpar o contexto — que segue no painel do contexto (decisão 31).
 - No chat, o endereço do servidor local sem `http://` (`localhost:3000`, `127.0.0.1:8080`) e a URL em negrito também viram link clicável (decisão 90).
 - O trecho em `código` no chat mostra o realce quando é selecionado; antes o fundo dele cobria a seleção (decisão 90).
 

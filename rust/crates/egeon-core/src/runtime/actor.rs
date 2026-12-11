@@ -682,6 +682,7 @@ impl Actor {
             | CommandKind::Components
             | CommandKind::Link(_)
             | CommandKind::NodeClear(_)
+            | CommandKind::NodeRestart(_)
             | CommandKind::Retry(_)
             | CommandKind::NodeCancel(_)
             | CommandKind::NodeLogin(_)

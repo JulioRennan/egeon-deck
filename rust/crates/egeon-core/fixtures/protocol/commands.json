@@ -496,6 +496,12 @@
     },
     "workbench": "1a2b3c4d"
   },
+  "node_restart": {
+    "cmd": "node_restart",
+    "id": 305,
+    "node": "claude",
+    "workbench": "1a2b3c4d"
+  },
   "open_node_folder": {
     "cmd": "open_node_folder",
     "id": 331,

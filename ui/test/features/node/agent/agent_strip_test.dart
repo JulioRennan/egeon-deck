@@ -68,19 +68,20 @@ AgentStatus withDial(EffortDialView dial, {ContextReading? context}) =>
 const levels = ['low', 'medium', 'high', 'xhigh', 'max'];
 
 void main() {
-  testWidgets('mostra modelo, esforço como o core mandou, contexto e limpar', (
-    tester,
-  ) async {
-    await pumpStrip(tester);
-    expect(find.text('modelo'), findsOneWidget);
-    expect(find.text('Opus 5.5'), findsOneWidget);
-    expect(find.text('esforço'), findsOneWidget);
-    expect(effortLabel(tester), 'médio');
-    expect(find.text('contexto'), findsOneWidget);
-    expect(find.text('18%'), findsOneWidget);
-    expect(find.text('ultracode'), findsOneWidget);
-    expect(find.byKey(const ValueKey('agent-clear')), findsOneWidget);
-  });
+  testWidgets(
+    'mostra modelo, esforço como o core mandou, contexto e reiniciar',
+    (tester) async {
+      await pumpStrip(tester);
+      expect(find.text('modelo'), findsOneWidget);
+      expect(find.text('Opus 5.5'), findsOneWidget);
+      expect(find.text('esforço'), findsOneWidget);
+      expect(effortLabel(tester), 'médio');
+      expect(find.text('contexto'), findsOneWidget);
+      expect(find.text('18%'), findsOneWidget);
+      expect(find.text('ultracode'), findsOneWidget);
+      expect(find.byKey(const ValueKey('agent-restart')), findsOneWidget);
+    },
+  );
 
   testWidgets('a linha tem 36 de altura e o contexto fica na ponta direita', (
     tester,
@@ -270,14 +271,16 @@ void main() {
       expect(repo.cleared, 1);
     });
 
-    testWidgets('a vassoura também limpa, com confirmação', (tester) async {
+    testWidgets('o ↻ reinicia o terminal e não limpa a conversa', (
+      tester,
+    ) async {
       VoidCallback? confirm;
       final repo = await pumpStrip(tester, onRequestClear: (c) => confirm = c);
-      await tester.tap(find.byKey(const ValueKey('agent-clear')));
+      await tester.tap(find.byKey(const ValueKey('agent-restart')));
       await tester.pump();
+      expect(repo.restarted, 1);
       expect(repo.cleared, 0);
-      confirm!();
-      expect(repo.cleared, 1);
+      expect(confirm, isNull, reason: 'reiniciar não pede confirmação');
     });
 
     testWidgets('sem leitura: travessão e "sem resposta"', (tester) async {
@@ -308,7 +311,7 @@ void main() {
       'effort-picker',
       'ultracode',
       'context-chip',
-      'agent-clear',
+      'agent-restart',
     ]) {
       await mouse.moveTo(tester.getCenter(find.byKey(ValueKey(key))));
       await tester.pump();
@@ -339,11 +342,6 @@ void main() {
       final repo = FakeAgentRepository()..failure = const AgentOffline();
       await pumpStrip(tester, repository: repo);
       expect(find.text('esforço'), findsOneWidget);
-      expect(
-        find.byKey(const ValueKey('agent-clear')),
-        findsNothing,
-        reason: 'limpar espera o core dizer que dá',
-      );
 
       // O estado bom que vier depois substitui o provisório.
       repo

@@ -371,7 +371,7 @@ void main() {
       expect(find.byKey(const ValueKey('effort-picker')), findsOneWidget);
       expect(find.byKey(const ValueKey('context-chip')), findsOneWidget);
       expect(find.byKey(const ValueKey('ultracode')), findsNothing);
-      expect(find.byKey(const ValueKey('agent-clear')), findsNothing);
+      expect(find.byKey(const ValueKey('agent-restart')), findsNothing);
     });
 
     testWidgets('trocar o modelo pelo chip vai ao agente', (tester) async {

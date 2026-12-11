@@ -256,6 +256,9 @@ pub enum CommandKind {
     EffortSettle(NodeTarget),
     /// O `/node/clear` do Swift: conversa nova no agente.
     NodeClear(NodeTarget),
+    /// O ↻ do card: o processo do terminal morre e sobe de novo, e o agente
+    /// retoma a MESMA conversa. Só reabre se a bancada está de pé.
+    NodeRestart(NodeTarget),
     /// "Tentar agora" / "Cancelar tentativa": `{ok}`, ou erro sem tentativa
     /// agendada nesse nó.
     Retry(RetryNode),

@@ -30,12 +30,13 @@ class AgentStrip extends StatelessWidget {
     required this.onEffortSettle,
     required this.onUltracode,
     required this.onClear,
+    required this.onRestart,
     this.compact = false,
     super.key,
   });
 
   /// No composer do chat: só modelo, esforço e contexto, lado a lado, sem o
-  /// ultracode e sem o limpar (que segue no painel do contexto).
+  /// ultracode e sem o reiniciar.
   final bool compact;
 
   final AgentStatus status;
@@ -47,6 +48,10 @@ class AgentStrip extends StatelessWidget {
   final VoidCallback onEffortSettle;
   final ValueChanged<bool> onUltracode;
   final VoidCallback onClear;
+
+  /// O ↻: o terminal cai e sobe de novo na MESMA conversa. Limpar o contexto
+  /// é outra coisa e mora no painel do contexto.
+  final VoidCallback onRestart;
 
   @override
   Widget build(BuildContext context) {
@@ -122,15 +127,15 @@ class AgentStrip extends StatelessWidget {
           clearable: status.clearable,
           onClear: onClear,
         ),
-      if (status.clearable && !compact)
+      if (!compact)
         Padding(
           padding: const EdgeInsets.only(left: 2),
           child: Tooltip(
-            message: 'Limpar contexto',
+            message: 'Reiniciar o terminal (a conversa continua)',
             child: Pressable(
-              key: const ValueKey('agent-clear'),
-              onPressed: onClear,
-              semanticLabel: 'Limpar contexto',
+              key: const ValueKey('agent-restart'),
+              onPressed: onRestart,
+              semanticLabel: 'Reiniciar o terminal',
               builder: (context, s) => DecoratedBox(
                 decoration: BoxDecoration(
                   color: s.hovered ? c.steel : null,
