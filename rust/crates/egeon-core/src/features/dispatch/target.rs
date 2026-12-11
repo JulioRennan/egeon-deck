@@ -1299,6 +1299,18 @@ impl Target {
         if next == Activity::Waiting && self.queue.is_empty() && self.unconfirmed.is_none() {
             out.settled.push(self.address.clone());
         }
+        // Com mensagem ainda por entregar, o "terminou" não é parada: o próximo
+        // turno sai em seguida. Avisar a cada um apita a cada item da fila; o
+        // aviso fica para o turno que a esvazia.
+        if next == Activity::Waiting && self.next_deliverable().is_some() {
+            log!(
+                "atenção[{}]: terminou — por {via}, sem aviso: {} na fila",
+                self.address,
+                self.queue.len()
+            );
+            self.hold(Activity::Ready, out);
+            return;
+        }
         // Fim de turno de quem acionou um vizinho não te chama. Pergunta é o
         // contrário: permissão não se delega (ADR-024).
         if next == Activity::Waiting && (self.handed_off || self.done_seen) {

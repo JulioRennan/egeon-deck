@@ -430,6 +430,61 @@ fn stop_with_ok_finishes_and_ask_calls_you() {
 }
 
 #[test]
+fn finished_with_queue_left_waits_for_the_last_turn_to_call_you() {
+    let mut d = bench(&["b"]);
+    let w = World::default();
+    boot(&mut d, &w, "deck/b");
+    d.tick(at(5_000), &w);
+    let prompt = |d: &mut Dispatcher, ms| {
+        hook(
+            d,
+            "deck/b",
+            HookEvent::Prompt,
+            None,
+            StopReport::default(),
+            None,
+            at(ms),
+            &w,
+        );
+    };
+    prompt(&mut d, 5_100);
+    d.tick(at(5_200), &w);
+    d.dispatch(&to("deck/b", "mais um"), None, &w).unwrap();
+
+    let fx = hook(
+        &mut d,
+        "deck/b",
+        HookEvent::Stop,
+        None,
+        stop_with("feito\n[[ED:ok]]"),
+        None,
+        at(6_000),
+        &w,
+    )
+    .unwrap();
+    assert!(announced(&fx).is_empty(), "a fila ainda tem o que entregar");
+    assert_ne!(*d.target("deck/b").unwrap().activity(), Activity::Waiting);
+
+    // A fila anda: o turno que a esvazia avisa.
+    let fx = d.tick(at(7_000), &w);
+    assert!(!writes(&fx, "deck/b").is_empty(), "o próximo item saiu");
+    prompt(&mut d, 7_600);
+    assert_eq!(d.target("deck/b").unwrap().pending(), 0);
+    let fx = hook(
+        &mut d,
+        "deck/b",
+        HookEvent::Stop,
+        None,
+        stop_with("pronto\n[[ED:ok]]"),
+        None,
+        at(9_000),
+        &w,
+    )
+    .unwrap();
+    assert_eq!(announced(&fx), [("deck/b".to_owned(), Activity::Waiting)]);
+}
+
+#[test]
 fn deadlines_are_exposed_for_the_actor() {
     let mut d = bench(&["b"]);
     let mut w = World::default();
