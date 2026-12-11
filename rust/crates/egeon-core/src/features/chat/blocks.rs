@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 
 use super::images::{self, Attachment};
 use super::markdown::{self, Block as MdBlock};
-use super::model::{ChatPart, ChatStep};
+use super::model::{ChatAnswer, ChatPart, ChatStep};
 use super::syntax::{Language, Token, tokens};
 use super::talk::{self, TalkMessage, Talks};
 use super::thread::{ChatMessage, ChatParticipant, ChatQuote, Who};
@@ -234,6 +234,16 @@ pub enum BlockKind {
         /// Vazio fechado.
         messages: Vec<TalkMessage>,
     },
+    /// O que você respondeu a uma pergunta do agente: bolha sua, à direita,
+    /// no meio do turno dele. `to` é o agente que perguntou.
+    #[serde(rename_all = "camelCase")]
+    Answer {
+        to: Who,
+        #[serde(with = "iso")]
+        at: SystemTime,
+        refused: bool,
+        items: Vec<ChatAnswer>,
+    },
     /// A linha de status no fim da bolha ao vivo.
     Status { from: Who, live: ChatLive },
     /// O agente trabalha e ainda não gravou nada: bolha só de status.
@@ -288,7 +298,7 @@ impl ChatBlock {
 
     pub fn participant(&self) -> &Who {
         match &self.kind {
-            BlockKind::Prompt { to, .. } => to,
+            BlockKind::Prompt { to, .. } | BlockKind::Answer { to, .. } => to,
             BlockKind::Header { from, .. }
             | BlockKind::Prose { from, .. }
             | BlockKind::Code { from, .. }
@@ -303,7 +313,10 @@ impl ChatBlock {
 
     /// Bolha do usuário fica à direita; a de qualquer agente, à esquerda.
     pub fn aligns_right(&self) -> bool {
-        matches!(&self.kind, BlockKind::Prompt { from: None, .. })
+        matches!(
+            &self.kind,
+            BlockKind::Prompt { from: None, .. } | BlockKind::Answer { .. }
+        )
     }
 }
 
@@ -686,6 +699,28 @@ fn reply_rows(
                 }
                 rows.spoke = true;
             }
+            // A sua resposta corta a bolha dele: ela entra como balão seu, e o
+            // que ele disser depois abre outro.
+            ChatPart::Answer(answers) => {
+                rows.flush_run(input);
+                // A pergunta é fala dele; a resposta, sua.
+                for kind in split(&asked(&answers.items), &agent) {
+                    rows.add(kind, None, 0);
+                }
+                rows.bubble += 1;
+                rows.add(
+                    BlockKind::Answer {
+                        to: agent.clone(),
+                        at: answers.at,
+                        refused: answers.refused,
+                        items: answers.items,
+                    },
+                    None,
+                    0,
+                );
+                rows.bubble += 1;
+                rows.spoke = false;
+            }
             ChatPart::Step(step) => {
                 let step = send_titled(step, turn);
                 if rows.spoke {
@@ -710,6 +745,32 @@ fn reply_rows(
     }
     rows.flush_run(input);
     out.extend(rows.rows);
+}
+
+/// As perguntas, como o agente as fez: uma linha cada, com o tipo da escolha.
+fn asked(items: &[ChatAnswer]) -> String {
+    let lines: Vec<String> = items
+        .iter()
+        .map(|item| {
+            let header = item
+                .header
+                .as_deref()
+                .map(|h| format!("**{h}** · "))
+                .unwrap_or_default();
+            let kind = if item.multi {
+                "escolha uma ou mais"
+            } else {
+                "escolha uma"
+            };
+            format!("- {header}{} ({kind})", item.question)
+        })
+        .collect();
+    let lead = if items.len() == 1 {
+        "Perguntou:"
+    } else {
+        "Fez estas perguntas:"
+    };
+    format!("{lead}\n\n{}", lines.join("\n"))
 }
 
 /// O `egeon send` na bolha diz o que foi na conversa (decisão 83): "Pediu ao

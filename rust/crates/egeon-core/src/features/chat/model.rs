@@ -144,6 +144,35 @@ impl ChatStep {
 pub enum ChatPart {
     Text(String),
     Step(ChatStep),
+    /// O que você respondeu a uma pergunta do agente (AskUserQuestion): é fala
+    /// sua, e o chat a mostra como tal, no meio do turno dele.
+    Answer(ChatAnswers),
+}
+
+/// As respostas de uma pergunta do agente, na ordem das perguntas.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChatAnswers {
+    #[serde(with = "iso")]
+    pub at: SystemTime,
+    /// Você recusou: o agente seguiu sem resposta.
+    #[serde(default)]
+    pub refused: bool,
+    pub items: Vec<ChatAnswer>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChatAnswer {
+    pub question: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub header: Option<String>,
+    /// Múltipla escolha: o CLI junta as opções numa linha, separadas por vírgula.
+    #[serde(default)]
+    pub multi: bool,
+    /// `None` é sem resposta.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub answer: Option<String>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -158,6 +187,8 @@ struct PartWire {
     glyph: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     send_to: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    answer: Option<ChatAnswers>,
 }
 
 impl Serialize for ChatPart {
@@ -169,6 +200,7 @@ impl Serialize for ChatPart {
                 step: None,
                 glyph: None,
                 send_to: None,
+                answer: None,
             },
             ChatPart::Step(step) => PartWire {
                 kind: "step".into(),
@@ -176,6 +208,15 @@ impl Serialize for ChatPart {
                 step: Some(step.clone()),
                 glyph: None,
                 send_to: None,
+                answer: None,
+            },
+            ChatPart::Answer(answer) => PartWire {
+                kind: "answer".into(),
+                text: None,
+                step: None,
+                glyph: None,
+                send_to: None,
+                answer: Some(answer.clone()),
             },
         };
         wire.serialize(s)
@@ -197,6 +238,10 @@ impl<'de> Deserialize<'de> for ChatPart {
                     step.send_to = wire.send_to;
                     ChatPart::Step(step)
                 }
+            },
+            "answer" => match wire.answer {
+                Some(answer) => ChatPart::Answer(answer),
+                None => ChatPart::Text(text),
             },
             _ => ChatPart::Text(text),
         })
@@ -344,7 +389,7 @@ impl ChatTurn {
                         Some(sends) => sends.into_iter().map(ChatPart::Step).collect(),
                         None => vec![ChatPart::Step(step)],
                     },
-                    text @ ChatPart::Text(_) => vec![text],
+                    other => vec![other],
                 })
                 .collect();
         }
@@ -371,7 +416,7 @@ impl ChatTurn {
     pub fn last_text(&self) -> Option<String> {
         self.chain().into_iter().rev().find_map(|part| match part {
             ChatPart::Text(text) => Some(text),
-            ChatPart::Step(_) => None,
+            ChatPart::Step(_) | ChatPart::Answer(_) => None,
         })
     }
 }
@@ -482,6 +527,7 @@ impl<'de> Deserialize<'de> for ChatTurn {
                 .filter(|p| match p {
                     ChatPart::Text(t) => !t.is_empty(),
                     ChatPart::Step(s) => !s.blank_thinking(),
+                    ChatPart::Answer(_) => true,
                 })
                 .collect(),
             usage: raw.usage,

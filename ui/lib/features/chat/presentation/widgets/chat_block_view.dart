@@ -73,7 +73,7 @@ class ChatBlockView extends StatelessWidget {
     final row = _row(context);
     // A resposta de um agente é um balão, como num grupo de mensageiro: toda
     // linha dela (e a conversa com outros agentes que ela acolhe) é uma fatia.
-    if (block is PromptBlock) return row;
+    if (block is PromptBlock || block is AnswerBlock) return row;
     final who = speakerOf(block);
     final c = context.eg;
     final color = who == null ? c.textMuted : ChatPalette.of(c, who);
@@ -107,6 +107,7 @@ class ChatBlockView extends StatelessWidget {
   Widget _row(BuildContext context) {
     return switch (block) {
       PromptBlock() => _prompt(context, block as PromptBlock),
+      AnswerBlock() => _answer(context, block as AnswerBlock),
       HeaderBlock() => _header(context, block as HeaderBlock),
       ProseBlock(:final blocks) => _piece(
         MdColumn(blocks: blocks, onLink: actions.onLink, mentions: mentions),
@@ -169,7 +170,7 @@ class ChatBlockView extends StatelessWidget {
     ConversationBlock(:final from) ||
     StatusBlock(:final from) ||
     TypingBlock(:final from) => from,
-    PromptBlock() => null,
+    PromptBlock() || AnswerBlock() => null,
   };
 
   /// Uma peça da resposta, colada ao cabeçalho com 8 e às outras com 10; o
@@ -256,8 +257,91 @@ class ChatBlockView extends StatelessWidget {
     if (from != null) return _incoming(context, b, from);
     final c = context.eg;
     final mention = b.mention ? '@${b.to.id} ' : '';
-    // A sua mensagem no azul do Telegram ([EgeonColors.outgoing]); a dos
-    // agentes fica no `carbon`: de relance se sabe de quem é cada balão.
+    return _outgoing(
+      context,
+      at: b.at,
+      pending: b.pending,
+      children: [
+        if (b.quote != null)
+          QuoteView(
+            quote: b.quote!,
+            onTap: () => actions.onQuote(b.quote!.targetKey),
+          ),
+        if (b.imageCount > 0)
+          MessageImages(
+            paths: b.imagePaths,
+            count: b.imageCount,
+            below: mention.isNotEmpty || b.text.isNotEmpty,
+          ),
+        if (mention.isNotEmpty || b.text.isNotEmpty)
+          Text.rich(
+            TextSpan(
+              children: [
+                if (mention.isNotEmpty)
+                  TextSpan(
+                    text: mention,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                TextSpan(text: b.text),
+              ],
+            ),
+            style: mdBase(c).copyWith(color: c.onPrimary),
+          ),
+      ],
+    );
+  }
+
+  /// A sua resposta a uma pergunta: cada pergunta em letra menor e, embaixo,
+  /// o que você escolheu.
+  Widget _answer(BuildContext context, AnswerBlock b) {
+    final c = context.eg;
+    final base = mdBase(c).copyWith(color: c.onPrimary);
+    final muted = base.copyWith(
+      fontSize: (base.fontSize ?? 14) - 1.5,
+      color: c.onPrimary.withValues(alpha: 0.72),
+    );
+    return _outgoing(
+      context,
+      at: b.at,
+      children: [
+        for (final (index, item) in b.items.indexed)
+          Padding(
+            key: ValueKey('answer-item-$index'),
+            padding: EdgeInsets.only(top: index == 0 ? 0 : 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  item.header == null
+                      ? item.question
+                      : '${item.header} · ${item.question}',
+                  style: muted,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  item.answer ??
+                      (b.refused ? 'Recusei responder' : 'Sem resposta'),
+                  style: item.answer == null
+                      ? base.copyWith(fontStyle: FontStyle.italic)
+                      : base.copyWith(fontWeight: FontWeight.w600),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// O balão seu, à direita: o azul do Telegram ([EgeonColors.outgoing]); o dos
+  /// agentes fica no `carbon`, e de relance se sabe de quem é cada um.
+  Widget _outgoing(
+    BuildContext context, {
+    required DateTime at,
+    required List<Widget> children,
+    bool pending = false,
+  }) {
+    final c = context.eg;
     const blue = EgeonColors.outgoing;
     return MessageFrame(
       first: block.first,
@@ -266,7 +350,7 @@ class ChatBlockView extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: _bubbleMaxWidth),
           child: Opacity(
-            opacity: b.pending ? 0.6 : 1,
+            opacity: pending ? 0.6 : 1,
             child: BubbleTail(
               show: true,
               right: true,
@@ -276,9 +360,9 @@ class ChatBlockView extends StatelessWidget {
                 blue,
                 true,
                 DecoratedBox(
-                  decoration: BoxDecoration(
+                  decoration: const BoxDecoration(
                     color: blue,
-                    borderRadius: const BorderRadius.only(
+                    borderRadius: BorderRadius.only(
                       topLeft: Radius.circular(12),
                       bottomLeft: Radius.circular(12),
                       bottomRight: Radius.circular(12),
@@ -290,38 +374,12 @@ class ChatBlockView extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        if (b.quote != null)
-                          QuoteView(
-                            quote: b.quote!,
-                            onTap: () => actions.onQuote(b.quote!.targetKey),
-                          ),
-                        if (b.imageCount > 0)
-                          MessageImages(
-                            paths: b.imagePaths,
-                            count: b.imageCount,
-                            below: mention.isNotEmpty || b.text.isNotEmpty,
-                          ),
-                        if (mention.isNotEmpty || b.text.isNotEmpty)
-                          Text.rich(
-                            TextSpan(
-                              children: [
-                                if (mention.isNotEmpty)
-                                  TextSpan(
-                                    text: mention,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                TextSpan(text: b.text),
-                              ],
-                            ),
-                            style: mdBase(c).copyWith(color: c.onPrimary),
-                          ),
+                        ...children,
                         if (block.last)
                           Padding(
                             padding: const EdgeInsets.only(top: EgeonSpace.s1),
                             child: Text(
-                              'você · ${clockOf(b.at)}',
+                              'você · ${clockOf(at)}',
                               textAlign: TextAlign.end,
                               style: metaMono(
                                 c,

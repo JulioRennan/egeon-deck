@@ -590,6 +590,7 @@ impl ChatView {
             .map(|block| {
                 let (kind, expanded) = match &block.kind {
                     BlockKind::Prompt { .. } => ("prompt".to_owned(), true),
+                    BlockKind::Answer { .. } => ("answer".to_owned(), true),
                     BlockKind::Header { .. } => ("header".to_owned(), true),
                     BlockKind::Prose { .. } => ("prose".to_owned(), true),
                     BlockKind::Code { .. } => ("code".to_owned(), true),
@@ -648,6 +649,15 @@ impl ChatView {
 fn chain_line(part: &ChatPart) -> String {
     match part {
         ChatPart::Text(text) => format!("¶ {text}"),
+        ChatPart::Answer(answers) => format!(
+            "↩ {}",
+            answers
+                .items
+                .iter()
+                .map(|a| format!("{} = {}", a.question, a.answer.as_deref().unwrap_or("—")))
+                .collect::<Vec<_>>()
+                .join("; ")
+        ),
         ChatPart::Step(step) => {
             let mut line = format!("{} {}", step.glyph, step.text);
             if let Some((added, removed)) = step.diff_counts() {
@@ -701,7 +711,7 @@ pub fn live_status(live: &LiveTurn) -> ChatLive {
             .rev()
             .find_map(|part| match part {
                 ChatPart::Step(step) => Some(ChatLive::Step { step }),
-                ChatPart::Text(_) => None,
+                ChatPart::Text(_) | ChatPart::Answer(_) => None,
             })
             .unwrap_or(ChatLive::Working),
         _ => ChatLive::Working,

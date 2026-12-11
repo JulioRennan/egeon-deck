@@ -10,7 +10,7 @@ Map<String, Set<String>> ownersByMessage(List<ChatBlock> blocks) {
   for (final block in blocks) {
     if (owners.containsKey(block.messageKey)) continue;
     owners[block.messageKey] = switch (block) {
-      PromptBlock(:final to) => {to.id},
+      PromptBlock(:final to) || AnswerBlock(:final to) => {to.id},
       ConversationBlock(:final from, :final peers) => {from.id, ...peers},
       HeaderBlock(:final from) ||
       ProseBlock(:final from) ||

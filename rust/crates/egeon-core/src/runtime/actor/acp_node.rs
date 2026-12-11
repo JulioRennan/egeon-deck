@@ -305,6 +305,7 @@ fn peek_of(turn: &ChatTurn) -> Vec<String> {
         match part {
             ChatPart::Text(text) => lines.extend(text.lines().map(str::to_owned)),
             ChatPart::Step(step) => lines.push(format!("{} {}", step.glyph, step.text)),
+            ChatPart::Answer(_) => {}
         }
     }
     let skip = lines.len().saturating_sub(PEEK_LINES);

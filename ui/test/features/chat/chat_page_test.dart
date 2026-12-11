@@ -16,6 +16,7 @@ import 'package:flutter/foundation.dart'
 import 'package:egeon_deck/commons/widgets/eg/diff_view.dart';
 import 'package:egeon_deck/commons/widgets/shell_layers.dart';
 import 'package:egeon_deck/features/chat/presentation/widgets/chat_composer.dart';
+import 'package:egeon_deck/features/chat/presentation/widgets/permission_tray.dart';
 import 'package:egeon_deck/features/chat/presentation/widgets/chat_header.dart';
 import 'package:egeon_deck/commons/widgets/eg/status_dot.dart';
 import 'package:egeon_deck/theme/egeon_colors.dart';
@@ -1422,34 +1423,41 @@ void main() {
       expect(find.byKey(const ValueKey('permission-tray')), findsNothing);
     });
 
-    testWidgets('uma pergunta de uma só escolha responde na hora', (
-      tester,
-    ) async {
-      final repository = await mount(tester);
-      await deliver(
-        tester,
-        repository,
-        1,
-        conversation(1),
-        permission: const PermissionRequest(
-          id: 'p8',
-          tool: 'AskUserQuestion',
-          questions: [
-            PermissionQuestion(
-              question: 'Qual cor?',
-              header: 'Cor',
-              options: ['azul', 'verde'],
-            ),
-          ],
-        ),
-      );
-      expect(find.text('Cor · Qual cor?'), findsOneWidget);
-      await tester.tap(find.text('verde'));
-      await tester.pump();
-      expect(repository.answers, [
-        {'request': 'p8', 'choice': 'verde'},
-      ]);
-    });
+    testWidgets(
+      'uma pergunta de uma só escolha: círculo, e envia no "Responder"',
+      (tester) async {
+        final repository = await mount(tester);
+        await deliver(
+          tester,
+          repository,
+          1,
+          conversation(1),
+          permission: const PermissionRequest(
+            id: 'p8',
+            tool: 'AskUserQuestion',
+            questions: [
+              PermissionQuestion(
+                question: 'Qual cor?',
+                header: 'Cor',
+                options: ['azul', 'verde'],
+              ),
+            ],
+          ),
+        );
+        expect(find.text('Cor · Qual cor?'), findsOneWidget);
+        expect(find.text('escolha uma'), findsOneWidget);
+        expect(chips(multi: false), findsNWidgets(2));
+        await tester.tap(find.text('azul'));
+        await tester.tap(find.text('verde'));
+        await tester.pump();
+        expect(repository.answers, isEmpty, reason: 'escolher não envia');
+        await tester.tap(find.text('Responder'));
+        await tester.pump();
+        expect(repository.answers, [
+          {'request': 'p8', 'choice': 'verde'},
+        ]);
+      },
+    );
 
     testWidgets('"Recusar" nega a pergunta: o agente segue sem a resposta', (
       tester,
@@ -1509,6 +1517,17 @@ void main() {
           findsOneWidget,
           reason: 'junto do "Responder"',
         );
+        expect(
+          find.text('1 de 2 · escolha uma'),
+          findsOneWidget,
+          reason: 'cada pergunta diz qual é e de que tipo',
+        );
+        expect(
+          find.text('2 de 2 · escolha uma ou mais'),
+          findsOneWidget,
+        );
+        expect(chips(multi: false), findsNWidgets(2));
+        expect(chips(multi: true), findsNWidgets(3));
         await tester.tap(find.text('Responder'));
         await tester.pump();
         expect(repository.answers, isEmpty, reason: 'falta responder tudo');
@@ -1530,6 +1549,10 @@ void main() {
     );
   });
 }
+
+/// As opções da bandeja: círculo (uma escolha) ou quadrado (várias).
+Finder chips({required bool multi}) =>
+    find.byWidgetPredicate((w) => w is OptionChip && w.multi == multi);
 
 const liveShell = ChatParticipantInfo(
   id: 'sh1',

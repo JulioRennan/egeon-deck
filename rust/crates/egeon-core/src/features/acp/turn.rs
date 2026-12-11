@@ -206,7 +206,7 @@ impl TurnBuilder {
             .iter()
             .filter_map(|p| match p {
                 ChatPart::Step(step) => Some(step.clone()),
-                ChatPart::Text(_) => None,
+                ChatPart::Text(_) | ChatPart::Answer(_) => None,
             })
             .collect();
         self.turn.reply_text = self.turn.last_text().unwrap_or_default();

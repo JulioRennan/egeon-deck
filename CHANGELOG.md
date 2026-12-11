@@ -12,6 +12,7 @@ citados entre parênteses.
 ### Adicionado
 
 - No nó do Antigravity CLI, o cabeçalho do chat ganha o seletor de modo (padrão, aceitar edições, planejar), ao lado do esforço: trocar vale na mesma conversa, e o nó volta no modo escolhido. O maestro também escolhe o modo de cada nó Antigravity, só entre padrão, aceitar edições e planejar (pergunta 93 da proposta da migração).
+- A resposta que você dá a uma pergunta do agente fica no chat: a bolha dele lista as perguntas, e a sua resposta entra como balão seu, com cada pergunta e o que você escolheu, ou que recusou (decisão 91).
 - O ícone do Egeon no Dock do macOS, e no dock do Linux que mostra contador (Ubuntu, Dash to Dock, KDE Plasma, Plank), mostra quantos terminais esperam você ou terminaram sem você ver, como o do Slack (decisão 92).
 
 ### Alterado
@@ -19,6 +20,7 @@ citados entre parênteses.
 - O nó do Antigravity CLI aprende a rodar o `egeon` sem pipe nem python, o que passa sem pedir a você; a conversa retomada recebe o lembrete junto da primeira mensagem, sem turno a mais (pergunta 94 da proposta da migração).
 - O maestro monta bancada mista: escolhe CLI, modelo e esforço de cada agente pelo papel, só entre os CLIs instalados, e pergunta quando dois servem igual. O `egeon models` diz quais CLIs estão instalados, o `egeon plan` recusa CLI ausente e avisa de agente sem CLI, modelo ou esforço escolhido. Cada CLI entra só com os modelos do próprio fornecedor (Claude no Claude Code, Gemini no Antigravity, GPT no Codex; o OpenCode, que roda qualquer modelo, fica livre e passa a aceitar modelo no formato `provider/model`); no cabeçalho do nó, a lista do Antigravity continua completa (pergunta 92 da proposta da migração).
 - O Antigravity CLI como maestro não pede mais permissão para os próprios comandos `egeon` (aprovar e negar pedidos do time, `plan`, `bench`, `models`, `permissions`; o `apply` ainda pede), nem quando vêm ligados por `&&`, `;`, `||`, parênteses ou com um `echo "=== título ==="` no meio; pipe para outro programa continua indo para a bandeja. Qualquer nó do Antigravity também marca, pergunta e comenta a tarefa da fila (`egeon task`) sem pedir permissão. Num nó do Antigravity, o `egeon allow --always` vale como permitir, já que o `agy` não guarda "sempre" (pergunta 94 da proposta da migração).
+- Nas perguntas do agente, cada pergunta vem no seu bloco ("Pergunta 1 de 2") e diz se é de uma escolha ou de várias: círculos (rádio) para uma, quadrados (caixa) para várias. Escolher não envia mais na hora: as respostas vão juntas, com "Responder" (decisão 91).
 
 ### Corrigido
 

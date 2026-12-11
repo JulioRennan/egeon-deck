@@ -18,7 +18,7 @@ use serde_json::{Value, json};
 use super::blocks::{self, BlockKind, BuildInput, ChatBlock, ChatGroupLevel, ChatLive, LiveStatus};
 use super::image_cache::{ImageCache, ImageError, MAX_IMAGE_BYTES};
 use super::layout;
-use super::model::{ChatPart, ChatRecord, ChatStep, ChatTurn};
+use super::model::{ChatAnswer, ChatAnswers, ChatPart, ChatRecord, ChatStep, ChatTurn};
 use super::store::{ChatHistory, read as read_history};
 use super::thread::{
     ChatMessage, ChatParticipant, Pending, build, build_with_pending, still_pending,
@@ -296,6 +296,113 @@ fn mensagem_de_agente_colada_ainda_e_do_agente() {
         turns[0].prompt.starts_with("<pasted_content"),
         "dois embrulhos ficam"
     );
+}
+
+/// A pergunta do AskUserQuestion respondida aparece na bolha com o que você
+/// escolheu, e não como um passo recolhido.
+#[test]
+fn pergunta_respondida_fica_a_vista_com_a_resposta() {
+    let jsonl = [
+        r#"{"type":"user","uuid":"u1","timestamp":"2026-12-11T10:00:00.000Z","message":{"content":"monta"}}"#,
+        r#"{"type":"assistant","timestamp":"2026-12-11T10:00:01.000Z","message":{"id":"m1","content":[{"type":"tool_use","id":"q1","name":"AskUserQuestion","input":{"questions":[{"question":"Qual banco?","options":[{"label":"Postgres"},{"label":"SQLite"}]},{"question":"Quais telas?","multiSelect":true,"options":[{"label":"Login"},{"label":"Home"}]}]}}]}}"#,
+        r#"{"type":"user","timestamp":"2026-12-11T10:00:09.000Z","message":{"content":[{"type":"tool_result","tool_use_id":"q1","content":"User has answered your questions"}]},"toolUseResult":{"questions":[{"question":"Qual banco?","multiSelect":false},{"question":"Quais telas?","multiSelect":true}],"answers":{"Qual banco?":"SQLite","Quais telas?":"Login, Home"}}}"#,
+        r#"{"type":"assistant","timestamp":"2026-12-11T10:00:10.000Z","message":{"id":"m2","content":[{"type":"text","text":"Fechado."}]}}"#,
+    ]
+    .join("\n");
+    let turns = transcript::parse(&jsonl, &ctx());
+    let turn = &turns[0];
+    assert!(turn.steps.is_empty(), "não conta como ferramenta");
+    let ChatPart::Answer(answered) = &turn.parts[0] else {
+        panic!("a pergunta virou resposta: {:?}", turn.parts[0]);
+    };
+    assert!(!answered.refused);
+    let got: Vec<(&str, bool, Option<&str>)> = answered
+        .items
+        .iter()
+        .map(|a| (a.question.as_str(), a.multi, a.answer.as_deref()))
+        .collect();
+    assert_eq!(
+        got,
+        [
+            ("Qual banco?", false, Some("SQLite")),
+            ("Quais telas?", true, Some("Login, Home")),
+        ]
+    );
+    assert_eq!(
+        turn.reply_text, "Fechado.",
+        "a fala do agente fica só a dele"
+    );
+
+    let refused = jsonl.replace(
+        r#""content":"User has answered your questions"}]},"toolUseResult":{"questions":[{"question":"Qual banco?","multiSelect":false},{"question":"Quais telas?","multiSelect":true}],"answers":{"Qual banco?":"SQLite","Quais telas?":"Login, Home"}}"#,
+        r#""content":"The user doesn't want to proceed","is_error":true}]}"#,
+    );
+    let turns = transcript::parse(&refused, &ctx());
+    let ChatPart::Answer(answered) = &turns[0].parts[0] else {
+        panic!("recusada também é resposta");
+    };
+    assert!(answered.refused);
+    let questions: Vec<&str> = answered.items.iter().map(|a| a.question.as_str()).collect();
+    assert_eq!(
+        questions,
+        ["Qual banco?", "Quais telas?"],
+        "do próprio passo"
+    );
+    assert!(answered.items.iter().all(|a| a.answer.is_none()));
+}
+
+/// A resposta é balão seu no meio do turno dele: a pergunta fica na bolha do
+/// agente, a resposta à direita, e o que ele diz depois abre outra bolha.
+#[test]
+fn resposta_a_pergunta_e_balao_seu_entre_as_falas_do_agente() {
+    let front = agent("front", Activity::Ready);
+    let mut turn = ChatTurn::new("u1", "monta", at(1_000.0), None);
+    turn.parts = vec![
+        ChatPart::Answer(ChatAnswers {
+            at: at(1_005.0),
+            refused: false,
+            items: vec![ChatAnswer {
+                question: "Qual banco?".into(),
+                header: Some("Banco".into()),
+                multi: false,
+                answer: Some("SQLite".into()),
+            }],
+        }),
+        ChatPart::Text("Fechado.".into()),
+    ];
+    turn.reply_at = Some(at(1_009.0));
+    let messages = vec![
+        ChatMessage::prompt(&front, "u1", "monta", at(1_000.0)),
+        ChatMessage::reply(&front, turn),
+    ];
+    let rows = plain(&messages);
+    let kinds: Vec<(&str, u16, bool)> = rows
+        .iter()
+        .map(|b| {
+            let kind = match &b.kind {
+                BlockKind::Prompt { .. } => "prompt",
+                BlockKind::Header { .. } => "header",
+                BlockKind::Prose { .. } => "prose",
+                BlockKind::Answer { .. } => "answer",
+                _ => "outro",
+            };
+            (kind, b.bubble, b.aligns_right())
+        })
+        .collect();
+    assert_eq!(
+        kinds,
+        [
+            ("prompt", 0, true),
+            ("header", 0, false),
+            ("prose", 0, false),
+            ("answer", 1, true),
+            ("prose", 2, false),
+        ]
+    );
+    let BlockKind::Prose { blocks: asked, .. } = &rows[2].kind else {
+        unreachable!()
+    };
+    assert_eq!(asked.len(), 2, "a abertura e a pergunta: {asked:?}");
 }
 
 /// O Claude Code mais novo fecha o embrulho repetindo o id: sem reconhecer esse
@@ -3560,7 +3667,38 @@ fn fixtures_do_contrato_do_dart() {
         scenario("ordem trocada recarrega", &rows, &reordered),
         scenario("limpar a conversa", &rows, &[]),
     ]});
-    let blocks = json!({"blocks": rows});
+    // A resposta a uma pergunta só existe num turno com AskUserQuestion: entra
+    // no fim da lista para a UI ler o kind, sem mexer nos diffs.
+    let mut with_answer = rows.clone();
+    with_answer.push(ChatBlock {
+        id: "b|u9|1".into(),
+        message_key: "r|u9".into(),
+        kind: BlockKind::Answer {
+            to: agent("front", Activity::Ready).who(),
+            at: at(1_040.0),
+            refused: false,
+            items: vec![
+                ChatAnswer {
+                    question: "Qual banco?".into(),
+                    header: Some("Banco".into()),
+                    multi: false,
+                    answer: Some("SQLite".into()),
+                },
+                ChatAnswer {
+                    question: "Quais telas?".into(),
+                    header: None,
+                    multi: true,
+                    answer: None,
+                },
+            ],
+        },
+        first: true,
+        last: true,
+        depth: 0,
+        private: false,
+        bubble: 1,
+    });
+    let blocks = json!({"blocks": with_answer});
     let mut envelope = ChatView::new("w1");
     let bar = envelope
         .set_participants(vec![

@@ -31,7 +31,19 @@ void main() {
       'DiffBlock',
       'ConversationBlock',
       'TypingBlock',
+      'AnswerBlock',
     });
+  });
+
+  test('a resposta a uma pergunta vem com quem perguntou e cada escolha', () {
+    final answer = blocks.whereType<AnswerBlock>().single;
+    expect(answer.to.id, 'front');
+    expect(answer.refused, isFalse);
+    expect(answer.bubble, 1, reason: 'corta a bolha do agente');
+    expect(answer.items.map((i) => (i.header, i.question, i.multi, i.answer)), [
+      ('Banco', 'Qual banco?', false, 'SQLite'),
+      (null, 'Quais telas?', true, null),
+    ]);
   });
 
   test('a linha da conversa privada vem marcada; as outras não', () {

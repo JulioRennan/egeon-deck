@@ -474,6 +474,22 @@ sealed class ChatBlock {
           from: who('from')!,
           live: ChatLive.fromMap(map['live']! as Map<String, Object?>),
         );
+      case 'answer':
+        return AnswerBlock(
+          id: id,
+          messageKey: key,
+          first: first,
+          last: last,
+          depth: depth,
+          raw: map,
+          to: who('to')!,
+          at: DateTime.parse(map['at']! as String),
+          refused: map['refused'] as bool? ?? false,
+          items: [
+            for (final item in (map['items'] as List<Object?>? ?? const []))
+              ChatAnswerItem.fromMap(item! as Map<String, Object?>),
+          ],
+        );
       case 'typing':
         return TypingBlock(
           id: id,
@@ -487,6 +503,52 @@ sealed class ChatBlock {
     }
     throw FormatException('bloco de chat desconhecido: ${map['kind']}');
   }
+}
+
+/// Uma pergunta do agente e o que você escolheu (`null`: sem resposta).
+class ChatAnswerItem {
+  const ChatAnswerItem({
+    required this.question,
+    this.header,
+    this.multi = false,
+    this.answer,
+  });
+
+  final String question;
+  final String? header;
+  final bool multi;
+  final String? answer;
+
+  factory ChatAnswerItem.fromMap(Map<String, Object?> map) => ChatAnswerItem(
+    question: map['question']! as String,
+    header: map['header'] as String?,
+    multi: map['multi'] as bool? ?? false,
+    answer: map['answer'] as String?,
+  );
+}
+
+/// O que você respondeu a uma pergunta do agente: balão seu, no meio do turno
+/// dele. [to] é quem perguntou.
+class AnswerBlock extends ChatBlock {
+  const AnswerBlock({
+    required super.id,
+    required super.messageKey,
+    required super.first,
+    required super.last,
+    required super.depth,
+    required super.raw,
+    required this.to,
+    required this.at,
+    required this.refused,
+    required this.items,
+  });
+
+  final ChatWho to;
+  final DateTime at;
+
+  /// Você recusou: o agente seguiu sem resposta.
+  final bool refused;
+  final List<ChatAnswerItem> items;
 }
 
 /// Prompt seu. O que um agente manda a outro vem num [ConversationBlock].
