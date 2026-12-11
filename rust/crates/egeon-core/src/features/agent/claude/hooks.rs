@@ -36,10 +36,14 @@ pub const FLAVOR_VARIABLE: &str = "EGEON_FLAVOR";
 /// e os ganchos acharem o app.
 pub const CHILD_ENVIRONMENT: [&str; 3] = [TARGET_VARIABLE, HOME_VARIABLE, FLAVOR_VARIABLE];
 
-/// Quanto o gancho de permissão espera a resposta do chat. Esgotado, sai calado
-/// e o diálogo do terminal segue sozinho — não é prazo para o usuário, é o teto
-/// de um processo parado.
-pub const PERMISSION_WAIT: u32 = 580;
+/// Quanto o pedido de permissão vale: a pergunta fica no chat enquanto estiver
+/// aberta. Era 580 s, e a que esperou mais que isso sumia do chat e ficava só
+/// no terminal — o que se digitava no chat caía no diálogo como resposta. O
+/// gancho vivo não pendura nada: a tecla no terminal, o prompt e o stop fecham
+/// o pedido e ele sai. Não há "sem limite" no `claude-hooks.json`: o CLI mede o
+/// timeout com o timer do Node, que estoura em 2³¹ ms (~24,8 dias) e aí dispara
+/// na hora. Este é o maior teto seguro, uns 23 dias.
+pub const PERMISSION_WAIT: u32 = 2_000_000 - 20;
 
 pub fn settings_file(directory: &Path) -> PathBuf {
     directory.join("claude-hooks.json")

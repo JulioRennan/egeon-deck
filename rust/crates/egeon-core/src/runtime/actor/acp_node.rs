@@ -1069,7 +1069,7 @@ impl Actor {
         });
     }
 
-    /// Decisão 88 e pergunta 91: o `run_command` que é só comando `egeon`
+    /// Decisão 88 e pergunta 94: o `run_command` que é só comando `egeon`
     /// ([`egeon_command::approves_itself`]) é aprovado aqui, sem bandeja; o
     /// maestro da bancada passa também os subcomandos de maestro. `true` quando
     /// respondeu.

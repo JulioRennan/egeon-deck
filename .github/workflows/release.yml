@@ -104,6 +104,10 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v4
+      # O setup.sh do flutter-action abre o SDK com `unzip`, que a imagem do
+      # windows-2022 deixou de trazer (dez/2026).
+      - name: unzip
+        run: command -v unzip || choco install unzip -y --no-progress
       - name: Flutter
         uses: subosito/flutter-action@v2
         with:

@@ -11,18 +11,31 @@ citados entre parênteses.
 
 ### Adicionado
 
-- No nó do Antigravity CLI, o cabeçalho do chat ganha o seletor de modo (padrão, aceitar edições, planejar), ao lado do esforço: trocar vale na mesma conversa, e o nó volta no modo escolhido. O maestro também escolhe o modo de cada nó Antigravity, só entre padrão, aceitar edições e planejar (pergunta 90 da proposta da migração).
+- No nó do Antigravity CLI, o cabeçalho do chat ganha o seletor de modo (padrão, aceitar edições, planejar), ao lado do esforço: trocar vale na mesma conversa, e o nó volta no modo escolhido. O maestro também escolhe o modo de cada nó Antigravity, só entre padrão, aceitar edições e planejar (pergunta 93 da proposta da migração).
+
+### Alterado
+
+- O nó do Antigravity CLI aprende a rodar o `egeon` sem pipe nem python, o que passa sem pedir a você; a conversa retomada recebe o lembrete junto da primeira mensagem, sem turno a mais (pergunta 94 da proposta da migração).
+- O maestro monta bancada mista: escolhe CLI, modelo e esforço de cada agente pelo papel, só entre os CLIs instalados, e pergunta quando dois servem igual. O `egeon models` diz quais CLIs estão instalados, o `egeon plan` recusa CLI ausente e avisa de agente sem CLI, modelo ou esforço escolhido. Cada CLI entra só com os modelos do próprio fornecedor (Claude no Claude Code, Gemini no Antigravity, GPT no Codex; o OpenCode, que roda qualquer modelo, fica livre e passa a aceitar modelo no formato `provider/model`); no cabeçalho do nó, a lista do Antigravity continua completa (pergunta 92 da proposta da migração).
+- O Antigravity CLI como maestro não pede mais permissão para os próprios comandos `egeon` (aprovar e negar pedidos do time, `plan`, `bench`, `models`, `permissions`; o `apply` ainda pede), nem quando vêm ligados por `&&`, `;`, `||`, parênteses ou com um `echo "=== título ==="` no meio; pipe para outro programa continua indo para a bandeja. Qualquer nó do Antigravity também marca, pergunta e comenta a tarefa da fila (`egeon task`) sem pedir permissão. Num nó do Antigravity, o `egeon allow --always` vale como permitir, já que o `agy` não guarda "sempre" (pergunta 94 da proposta da migração).
+
+## [2.0.0-alpha.6] - 2026-12-09
+
+### Adicionado
+
 - Paleta "Ir para…" para buscar bancadas e conversas: ⌘K no macOS; no Linux e no Windows, Ctrl+K fora do terminal e Ctrl+Shift+K dentro dele (decisão 79).
 - "Nova bancada de template…" no menu + da barra lateral (decisão 78).
 - A pasta `workbenches/` ganha um índice (`INDEX.md` e `index.json`) que diz qual pasta é de qual bancada, com um resumo de cada uma (decisão 76).
 - Os balões do chat mostram a prévia das imagens que você mandou; clicar abre a imagem grande (decisão 82).
 - No chat, o botão de microfone usa a voz do próprio Claude: segure, fale e solte (decisão 81).
 - No chat, a conversa entre agentes fica recolhida num bloco, como o pensamento: à vista só a entrega de cada um; aberto, todas as mensagens com "ver mais" (decisão 83).
+- Botão "Abrir no VS Code" na barra do canvas, para a pasta da bancada, e no cabeçalho de cada terminal, para a pasta dele (decisão 89).
+- No chat, a tabela que o agente escreve em markdown aparece como tabela, em vez das barras cruas (decisão 90).
+- No chat, o agente citado no status ("consultando o papo…") e na capa da conversa entre agentes aparece na cor dele, como o nome no título.
+- No chat, a conversa entre agentes mostra quem trabalha para quem: com ela fechada, uma linha ao vivo ("papo está trabalhando para claude · executando…"); aberta, cada mensagem traz o resumo do que o agente fez ("Pensou e enviou 1 mensagem"), e o clique abre todos os passos (decisão 83).
 
 ### Alterado
 
-- O nó do Antigravity CLI aprende a rodar o `egeon` sem pipe nem python, o que passa sem pedir a você; a conversa retomada recebe o lembrete junto da primeira mensagem, sem turno a mais (pergunta 91 da proposta da migração).
-- O maestro monta bancada mista: escolhe CLI, modelo e esforço de cada agente pelo papel, só entre os CLIs instalados, e pergunta quando dois servem igual. O `egeon models` diz quais CLIs estão instalados, o `egeon plan` recusa CLI ausente e avisa de agente sem CLI, modelo ou esforço escolhido. Cada CLI entra só com os modelos do próprio fornecedor (Claude no Claude Code, Gemini no Antigravity, GPT no Codex; o OpenCode, que roda qualquer modelo, fica livre e passa a aceitar modelo no formato `provider/model`); no cabeçalho do nó, a lista do Antigravity continua completa (pergunta 89 da proposta da migração).
 - Criar bancada pede só o projeto: o + abre a lista de projetos agrupada por workspace, sem nome nem template (decisão 78).
 - A bancada se nomeia sozinha pelo primeiro prompt, resumido pelo CLI do terminal; renomear à mão continua valendo (decisão 77).
 - ⌘K e o clique na trilha abrem a paleta "Ir para…" em vez da gaveta, e "Buscar bancada…" virou "Ir para…" (decisão 79).
@@ -37,11 +50,16 @@ citados entre parênteses.
 - O Antigravity CLI recebe a skill dos vizinhos e o manual do maestro por um plugin `egeon`, que o app grava em `~/.gemini/config/plugins/egeon/` a cada arranque (decisão 87).
 - O maestro escolhe modelo e esforço de um nó do Antigravity CLI como faz com o Claude Code: o `egeon models` lista os modelos e níveis que o `agy` informou na última conversa aberta (ou avisa que ainda não os conhece), e o `egeon apply` troca o modelo ou o esforço de um nó no ar na mesma conversa, sem reiniciar (decisão 85).
 - O Antigravity CLI não pede mais permissão para `egeon peers`, `status`, `peek`, `send` e `trace`, o canal da bancada. Vários deles seguidos, um por linha, também passam. Qualquer outro comando, ou um desses com algo a mais na linha, continua indo para a bandeja (decisão 88).
-- O Antigravity CLI como maestro não pede mais permissão para os próprios comandos `egeon` (aprovar e negar pedidos do time, `plan`, `bench`, `models`, `permissions`; o `apply` ainda pede), nem quando vêm ligados por `&&`, `;`, `||`, parênteses ou com um `echo "=== título ==="` no meio; pipe para outro programa continua indo para a bandeja. Qualquer nó do Antigravity também marca, pergunta e comenta a tarefa da fila (`egeon task`) sem pedir permissão. Num nó do Antigravity, o `egeon allow --always` vale como permitir, já que o `agy` não guarda "sempre" (pergunta 91 da proposta da migração).
 
 ### Corrigido
 
 - Mensagem de outro agente não responde mais a pergunta que está esperando você: ela fica na fila até você responder (decisão 80).
+- No chat, a conversa de várias rodadas entre agentes fica toda recolhida na bolha de quem acionou: a resposta do agente consultado e a rodada seguinte não viram mais bolhas soltas, e à vista fica só o que o agente fala com você (decisão 83).
+- No chat, o envio a outro agente aparece como "Pediu ao papo" ou "Respondeu ao claude" nos passos, em vez do comando `egeon send` cru; aberto, mostra a mensagem numa bolha mínima ("claude para papo" e o texto corrido), sem o heredoc nem o recibo JSON. Um `egeon send` citado em texto ou no `egeon trace` não conta mais como envio (decisão 83).
+- Pergunta ou pedido de permissão do agente não some mais do chat depois de 10 minutos: ela fica até você responder, e o que você digita no chat não cai mais no diálogo como resposta (decisão 91).
+- No chat, some o passo "Pensou" vazio: o Claude Code novo não grava o texto do pensamento, e o passo aparecia sem nada para abrir. O "pensando…" ao vivo continua.
+- No chat, a URL solta na resposta do agente (inclusive entre crases) vira link e abre no clique (decisão 90).
+- A conversa entre agentes gravada no histórico com o embrulho `<pasted_content id=…>` volta a ser conversa recolhida, com quem mandou, em vez de aparecer como prompt seu (decisão 83).
 - A mensagem com imagem não aparece mais duas vezes no chat, e a imagem vira uma pastilha "imagem" no balão em vez de "[Image #N]" no texto.
 - A limpeza automática de órfãos poupa o daemon do `agy remote-control`, como já poupava o do Claude Code, e um `agy` aberto num terminal do Egeon não se liga mais à conversa do `agy` que abriu o app (ADR-083).
 - No chat, mensagem longa enviada a um agente aparecia com as marcas `<pasted_content id=…>` cruas no balão, porque o Claude Code novo repete o id ao fechar o texto colado; agora o balão mostra só o texto.

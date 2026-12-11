@@ -4,12 +4,12 @@
 //! recibos, os turnos que pararam no meio) vai para um bloco recolhido na bolha
 //! de quem acionou.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::time::SystemTime;
 
 use serde::{Deserialize, Serialize};
 
-use super::blocks::{ChatLive, LiveStatus, summary};
+use super::blocks::{ChatLive, LiveStatus, send_titled, summary};
 use super::images;
 use super::model::{ChatStep, ChatTurn};
 use super::thread::{ChatMessage, ChatParticipant, Who};
@@ -36,6 +36,32 @@ pub struct TalkMessage {
     /// só de imagem ficaria vazia.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub images: usize,
+    /// A resposta com passos: o que o agente fez, recolhido numa linha ("Pensou
+    /// e executou 3 comandos") que abre o rastro inteiro.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub track: Option<TalkTrack>,
+}
+
+/// O rastro de uma resposta da troca: a linha recolhida e, aberto, os passos.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TalkTrack {
+    /// O alvo do clique: `ct|` + a chave da mensagem.
+    pub id: String,
+    pub summary: String,
+    pub open: bool,
+    /// Vazio fechado.
+    pub steps: Vec<TalkStep>,
+}
+
+/// Um passo do rastro, como a linha do passo na bolha.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TalkStep {
+    pub glyph: String,
+    pub text: String,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub error: bool,
 }
 
 #[allow(clippy::trivially_copy_pass_by_ref)]
@@ -72,6 +98,10 @@ pub struct Talks {
     pub member_of: BTreeMap<usize, usize>,
     /// As entregas: chave da resposta → para quem foi.
     pub delivered: BTreeMap<String, String>,
+    /// O que sai da linha do tempo sem entrar na troca: a volta de quem acionou
+    /// que só mandou a rodada seguinte, e a resposta cujo `egeon send` já está
+    /// na troca como a mensagem que o outro recebeu.
+    pub hidden: BTreeSet<usize>,
 }
 
 /// O id do participante num endereço `bancada/id`, ou o que veio.
@@ -101,6 +131,7 @@ struct Builder<'a> {
     work: Vec<Work>,
     /// As mensagens do turno que não é trabalho (a volta), já na troca.
     loose: Vec<(usize, usize)>,
+    hidden: BTreeSet<usize>,
 }
 
 impl Builder<'_> {
@@ -212,8 +243,18 @@ impl Builder<'_> {
             if let Some(p) = prompt {
                 self.loose.push((p, talk));
             }
-            if let Some((_, turn)) = reply_turn {
+            if let Some((r, turn)) = reply_turn {
                 self.sends(&to.id, turn, talk);
+                // Quem acionou e só mandou a próxima rodada (`[[ED:wait]]`)
+                // não fala com você: o que ele mandou já está na troca, com o
+                // rastro. Bolha continua o fim (`ok`), a pergunta (`ask`) e o
+                // histórico sem marcador.
+                if self.talks[talk].host.is_some()
+                    && turn.end == Some(Marker::Wait)
+                    && !self.live.get(&to.id).is_some_and(|l| l.turn_id == turn.id)
+                {
+                    self.hidden.insert(r);
+                }
             }
             return;
         }
@@ -298,12 +339,25 @@ impl Builder<'_> {
             if let Some(p) = work.prompt {
                 self.talks[work.talk].members.push(p);
             }
+            let hosted = self.talks[work.talk].host.is_some();
             match (work.reply, delivers) {
+                // Entrega a outro agente, numa troca que tem bolha: é mensagem
+                // da troca, não fala com você.
+                (Some(r), true) if hosted => {
+                    if self.echoed(r) {
+                        self.hidden.insert(r);
+                    } else {
+                        self.talks[work.talk].members.push(r);
+                    }
+                }
                 (Some(r), true) => {
                     let to = client
                         .get(&(work.talk, work.agent.as_str()))
                         .map_or_else(|| work.to.clone(), |c| (*c).to_owned());
                     out.delivered.insert(self.messages[r].key(), to);
+                }
+                (Some(r), false) if work.live.is_none() && self.echoed(r) => {
+                    self.hidden.insert(r);
                 }
                 (Some(r), false) => self.talks[work.talk].members.push(r),
                 (None, _) => {}
@@ -337,7 +391,33 @@ impl Builder<'_> {
             talks.push(talk);
         }
         out.talks = talks;
+        out.hidden = self.hidden;
         out
+    }
+
+    /// A resposta cujo `egeon send` está na janela como a mensagem que o outro
+    /// recebeu: na troca, ela só repetiria o que ele mandou, com o texto de
+    /// fecho para você no lugar.
+    fn echoed(&self, reply: usize) -> bool {
+        let ChatMessage::Reply { from, turn, .. } = &self.messages[reply] else {
+            return false;
+        };
+        let Some(to) = turn.from.as_deref().map(id_of) else {
+            return false;
+        };
+        self.messages.iter().any(|m| match m {
+            ChatMessage::Prompt {
+                to: p,
+                from: f,
+                text,
+                ..
+            } if p.id == to && f.as_deref().map(id_of) == Some(from.id.as_str()) => {
+                let (text, _) = images::split(text);
+                source_turn(self.messages, &from.id, to, &text)
+                    .is_some_and(|t| std::ptr::eq(t, turn.as_ref()))
+            }
+            _ => false,
+        })
     }
 }
 
@@ -367,6 +447,7 @@ pub fn talks(messages: &[ChatMessage], live: &BTreeMap<String, LiveStatus>) -> T
         seq: 0,
         work: Vec::new(),
         loose: Vec::new(),
+        hidden: BTreeSet::new(),
     };
     for (index, message) in messages.iter().enumerate() {
         match message {
@@ -385,11 +466,14 @@ pub fn talks(messages: &[ChatMessage], live: &BTreeMap<String, LiveStatus>) -> T
 /// A mensagem recolhida como o bloco aberto a mostra.
 pub fn message(
     message: &ChatMessage,
+    thread: &[ChatMessage],
     live: &BTreeMap<String, LiveStatus>,
     full: impl Fn(&str) -> bool,
 ) -> Option<TalkMessage> {
     let key = message.key();
     let id = format!("cm|{key}");
+    let track_id = format!("ct|{key}");
+    let track_open = full(&track_id);
     let full = full(&id);
     match message {
         ChatMessage::Prompt {
@@ -401,6 +485,9 @@ pub fn message(
             ..
         } => {
             let (text, count) = images::split(text);
+            let sender = from.as_deref().map(id_of).unwrap_or_default();
+            let track = source_turn(thread, sender, &to.id, &text)
+                .and_then(|turn| track_of(turn, &to.id, track_id, track_open));
             Some(TalkMessage {
                 id,
                 key,
@@ -411,15 +498,13 @@ pub fn message(
                 live: None,
                 full,
                 images: count.max(attachments.len()),
+                track,
             })
         }
         ChatMessage::Reply { from, turn, .. } => {
-            let text = if turn.reply_text.is_empty() {
-                let steps: Vec<&ChatStep> = turn.steps.iter().collect();
-                summary(&steps)
-            } else {
-                turn.reply_text.clone()
-            };
+            let to = turn.from.as_deref().map(id_of).unwrap_or_default();
+            let track = track_of(turn, to, track_id, track_open);
+            let text = turn.reply_text.clone();
             Some(TalkMessage {
                 id,
                 key,
@@ -438,10 +523,74 @@ pub fn message(
                     .map(|l| l.status.clone()),
                 full,
                 images: 0,
+                track,
             })
         }
         ChatMessage::Pending { .. } => None,
     }
+}
+
+/// O turno em que [sender] escreveu a mensagem a [to]: o dele com um `egeon
+/// send` para ele e o mesmo texto. É de lá que vem o que ele fez até mandar.
+fn source_turn<'a>(
+    thread: &'a [ChatMessage],
+    sender: &str,
+    to: &str,
+    text: &str,
+) -> Option<&'a ChatTurn> {
+    if sender.is_empty() {
+        return None;
+    }
+    let text = text.trim();
+    thread.iter().rev().find_map(|m| match m {
+        ChatMessage::Reply { from, turn, .. } if from.id == sender => turn
+            .steps
+            .iter()
+            .any(|s| {
+                // O detalhe gravado antes da correção do heredoc traz o
+                // `egeon trace` colado depois do texto.
+                s.send_to.as_deref().map(id_of) == Some(to)
+                    && s.detail.as_deref().map(str::trim).is_some_and(|d| {
+                        d == text || d.strip_prefix(text).is_some_and(|r| r.starts_with('\n'))
+                    })
+            })
+            .then_some(&**turn),
+        _ => None,
+    })
+}
+
+/// O rastro de um turno: o resumo dos passos e, aberto, cada um.
+fn track_of(turn: &ChatTurn, to: &str, id: String, open: bool) -> Option<TalkTrack> {
+    // O envio a quem a mensagem se dirige é a própria mensagem: no rastro,
+    // só repetiria o que está escrito logo acima.
+    let steps: Vec<&ChatStep> = turn
+        .steps
+        .iter()
+        .filter(|s| s.send_to.as_deref().map(id_of) != Some(to))
+        .collect();
+    if steps.is_empty() {
+        return None;
+    }
+    Some(TalkTrack {
+        id,
+        summary: summary(&steps),
+        open,
+        steps: if open {
+            steps
+                .iter()
+                .map(|s| {
+                    let s = send_titled((*s).clone(), turn);
+                    TalkStep {
+                        glyph: s.glyph,
+                        text: s.text,
+                        error: s.is_error,
+                    }
+                })
+                .collect()
+        } else {
+            Vec::new()
+        },
+    })
 }
 
 /// A linha do bloco fechado: "conversa com revisor, chat-ui · 7 mensagens".

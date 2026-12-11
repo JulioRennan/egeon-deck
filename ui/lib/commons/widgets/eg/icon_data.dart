@@ -284,6 +284,13 @@ abstract final class EgIcons {
     EgRect(2, 2.5, 12, 11, 1.5),
     EgPath('M2 6.25h12M6.75 6.25v7.25'),
   ]);
+
+  /// `</>`: abrir no editor de código (decisão 89). Fora do DS publicado.
+  static const code = EgIconData('code', [
+    EgPath(
+      'M5.25 4.5L1.75 8l3.5 3.5M10.75 4.5L14.25 8l-3.5 3.5M9.25 2.75l-2.5 10.5',
+    ),
+  ]);
   static const worktree = EgIconData('worktree', [
     EgCircle(4.5, 3.5, 1.5),
     EgCircle(4.5, 12.5, 1.5),
@@ -397,6 +404,7 @@ abstract final class EgIcons {
     link,
     template,
     worktree,
+    code,
     component,
     arrowRight,
   ];

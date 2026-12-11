@@ -46,6 +46,7 @@ class CardFrame extends StatefulWidget {
     required this.onPortCancel,
     this.titleTooltip,
     this.onOpenFolder,
+    this.onOpenInEditor,
     this.activity = CardActivity.none,
     this.onRetry,
     this.identity,
@@ -66,6 +67,9 @@ class CardFrame extends StatefulWidget {
 
   /// O ⌘-clique no subtítulo abre a pasta; nulo onde o subtítulo não é pasta.
   final VoidCallback? onOpenFolder;
+
+  /// A pasta do terminal no VS Code (decisão 89); nulo onde não há pasta.
+  final VoidCallback? onOpenInEditor;
   final String subtitle;
 
   /// Altura do card no documento: a porta fica no meio dela.
@@ -362,6 +366,13 @@ class _CardFrameState extends State<CardFrame> {
             child: Row(
               children: [
                 Expanded(child: _titles(c, id)),
+                if (widget.onOpenInEditor != null)
+                  _HeaderButton(
+                    key: const ValueKey('card-open-in-editor'),
+                    icon: EgIcons.code,
+                    tooltip: 'Abrir a pasta no VS Code',
+                    onTap: widget.onOpenInEditor!,
+                  ),
                 if (widget.onWorktree != null)
                   _HeaderButton(
                     key: const ValueKey('card-worktree'),

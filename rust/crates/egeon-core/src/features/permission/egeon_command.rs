@@ -1,5 +1,5 @@
 //! O comando `egeon` que o nó ACP aprova sozinho (decisão 88, ajustada pela
-//! pergunta 91): ler a bancada e conversar com os vizinhos é o canal do próprio
+//! pergunta 94): ler a bancada e conversar com os vizinhos é o canal do próprio
 //! Egeon, e o protocolo pede um `egeon trace` por turno. Pedir permissão a cada
 //! um pararia todo turno do agente à espera de alguém. O resto da cadeia
 //! (aresta, `maxSends`, fila, os poderes de maestro) continua valendo, porque
@@ -36,7 +36,7 @@ const TASK: [&str; 3] = ["done", "ask", "note"];
 const TASK_BODY: [&str; 2] = ["ask", "note"];
 /// O maestro também decide pelo time e confere um plano: quem confere se ele
 /// pode é a rota do `egeon`. O `apply` fica de fora: cria terminal shell com
-/// `cmd` livre, que rodaria sem ninguém ver (pergunta 91, até o Julio decidir).
+/// `cmd` livre, que rodaria sem ninguém ver (pergunta 94, até o Julio decidir).
 const MAESTRO: [&str; 3] = ["allow", "deny", "plan"];
 /// Os que recebem o texto pelo stdin.
 const WITH_BODY: [&str; 3] = ["send", "trace", "plan"];

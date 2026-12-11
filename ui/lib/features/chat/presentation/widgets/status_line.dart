@@ -9,13 +9,22 @@ import '../../../../theme/egeon_type.dart';
 import '../../domain/entities/chat_block.dart';
 import 'chat_meta.dart';
 import 'chat_palette.dart';
+import 'md_text.dart';
 
 /// A linha de status da resposta ao vivo: o spinner e o que o agente faz agora;
 /// o ponto laranja que pulsa, e sem spinner, quando é ele quem espera por você.
 class StatusLine extends StatelessWidget {
-  const StatusLine({required this.live, this.name, super.key});
+  const StatusLine({
+    required this.live,
+    this.name,
+    this.mentions = const {},
+    super.key,
+  });
 
   final ChatLive live;
+
+  /// Os agentes da conversa: "consultando o rev…" pinta o rev na cor dele.
+  final Set<String> mentions;
 
   /// Na resposta de "digitando" o agente ainda não tem cabeçalho.
   final ChatWho? name;
@@ -32,8 +41,16 @@ class StatusLine extends StatelessWidget {
           const Spinner(size: 12),
         const SizedBox(width: EgeonSpace.s2),
         Expanded(
-          child: Text(
-            live.label,
+          child: Text.rich(
+            TextSpan(
+              children: mentionSpans(
+                live.label,
+                const TextStyle(),
+                c,
+                mentions,
+                weight: FontWeight.w600,
+              ),
+            ),
             key: const ValueKey('chat-status'),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,

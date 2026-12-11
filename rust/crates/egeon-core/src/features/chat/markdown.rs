@@ -2,9 +2,10 @@
 //!
 //! O agente escreve Markdown, e a TUI renderiza; a bolha mostrava os
 //! asteriscos. Isto cobre o que aparece em resposta de agente — negrito, código
-//! inline, título, lista, bloco de código e link — e nada mais: tabela e imagem
-//! ficam como texto. Não é um parser de Markdown; é o suficiente para a bolha
-//! ler como o terminal (ADR-039).
+//! inline, título, lista, bloco de código, link e tabela — e nada mais: imagem
+//! fica como texto. Não é um parser de Markdown; é o suficiente para a bolha
+//! ler como o terminal (ADR-039). A tabela entrou depois (decisão 90): o agente
+//! resume em tabela com frequência, e as barras cruas quebravam a bolha.
 //!
 //! O Swift devolvia `NSAttributedString` (fonte, cor, tamanho do título). Aqui
 //! a saída é o dado — [`Block`] e [`Span`], serializáveis — e a UI Flutter
@@ -64,6 +65,12 @@ pub enum Block {
         language: Option<String>,
         text: String,
     },
+    /// Tabela do GFM: o cabeçalho e as linhas, cada célula em trechos. Toda
+    /// linha tem as colunas do cabeçalho: a curta é completada, a longa cortada.
+    Table {
+        header: Vec<Vec<Span>>,
+        rows: Vec<Vec<Vec<Span>>>,
+    },
 }
 
 /// Um trecho do texto exibido, em unidades UTF-16.
@@ -109,7 +116,32 @@ pub fn blocks(text: &str) -> Vec<Block> {
         paragraph.clear();
     }
 
-    for line in text.split('\n') {
+    let lines: Vec<&str> = text.split('\n').collect();
+    let mut index = 0;
+    while index < lines.len() {
+        let line = lines[index];
+        index += 1;
+        if fence.is_none()
+            && let Some(header) = table_row(line)
+            && lines.get(index).is_some_and(|next| is_separator(next))
+        {
+            flush(&mut out, &mut paragraph);
+            index += 1;
+            let width = header.len();
+            let mut rows = Vec::new();
+            while let Some(row) = lines.get(index).and_then(|l| table_row(l)) {
+                rows.push(fit(row, width));
+                index += 1;
+            }
+            out.push(Block::Table {
+                header: header.iter().map(|c| spans(c)).collect(),
+                rows: rows
+                    .iter()
+                    .map(|r| r.iter().map(|c| spans(c)).collect())
+                    .collect(),
+            });
+            continue;
+        }
         if let Some(open) = fence.as_mut() {
             if trim_blank(line).starts_with("```") {
                 out.push(Block::Code {
@@ -148,6 +180,47 @@ pub fn blocks(text: &str) -> Vec<Block> {
     }
     flush(&mut out, &mut paragraph);
     out
+}
+
+/// As células de uma linha de tabela (`| a | b |`), sem as bordas. Linha sem
+/// `|` não é tabela; `\|` é a barra escrita, não divisa.
+fn table_row(line: &str) -> Option<Vec<String>> {
+    let trimmed = trim_blank(line);
+    if !trimmed.contains('|') {
+        return None;
+    }
+    let inner = trimmed.strip_prefix('|').unwrap_or(trimmed);
+    let inner = inner.strip_suffix('|').unwrap_or(inner);
+    let mut cells = Vec::new();
+    let mut cell = String::new();
+    let mut chars = inner.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            '\\' if chars.peek() == Some(&'|') => {
+                cell.push('|');
+                chars.next();
+            }
+            '|' => cells.push(std::mem::take(&mut cell)),
+            _ => cell.push(c),
+        }
+    }
+    cells.push(cell);
+    Some(cells.iter().map(|c| trim_blank(c).to_owned()).collect())
+}
+
+/// `|---|:--:|`: a linha que diz que a de cima é cabeçalho.
+fn is_separator(line: &str) -> bool {
+    table_row(line).is_some_and(|cells| {
+        cells.iter().all(|c| {
+            let dashes = c.trim_start_matches(':').trim_end_matches(':');
+            !dashes.is_empty() && dashes.chars().all(|d| d == '-')
+        })
+    })
+}
+
+fn fit(mut row: Vec<String>, width: usize) -> Vec<String> {
+    row.resize(width, String::new());
+    row
 }
 
 fn heading(line: &str) -> Option<Block> {
@@ -247,7 +320,7 @@ pub fn spans(text: &str) -> Vec<Span> {
 
     fn flush(out: &mut Vec<Span>, plain: &mut String) {
         if !plain.is_empty() {
-            out.push(Span::text(plain));
+            out.extend(linked(plain));
             plain.clear();
         }
     }
@@ -261,8 +334,17 @@ pub fn spans(text: &str) -> Vec<Span> {
             && let Some(close) = rest.find('`')
         {
             flush(&mut out, &mut plain);
-            out.push(Span::Code {
-                text: rest[..close].to_owned(),
+            let code = &rest[..close];
+            // O agente escreve a URL entre crases com frequência: ela inteira
+            // ainda é link, para não ter de copiar e colar.
+            out.push(match linked(code).as_slice() {
+                [Span::Link { label, url }] if label == code => Span::Link {
+                    label: label.clone(),
+                    url: url.clone(),
+                },
+                _ => Span::Code {
+                    text: code.to_owned(),
+                },
             });
             index += 1 + close + 1;
         } else if c == '['
@@ -289,6 +371,45 @@ pub fn spans(text: &str) -> Vec<Span> {
         }
     }
     flush(&mut out, &mut plain);
+    out
+}
+
+/// O texto com a URL solta virada link (decisão 90): o agente quase nunca
+/// escreve `[rótulo](url)`, e a bolha mostrava a URL sem clique.
+fn linked(text: &str) -> Vec<Span> {
+    let found = linkify(text, &[]);
+    if found.is_empty() {
+        return vec![Span::text(text)];
+    }
+    // Do offset UTF-16 que o `linkify` devolve ao índice de byte do texto.
+    let mut byte_at = std::collections::BTreeMap::new();
+    let mut units = 0;
+    for (byte, c) in text.char_indices() {
+        byte_at.insert(units, byte);
+        units += c.len_utf16();
+    }
+    byte_at.insert(units, text.len());
+    let mut out = Vec::new();
+    let mut at = 0;
+    for link in found {
+        let (Some(&start), Some(&end)) = (
+            byte_at.get(&link.range.location),
+            byte_at.get(&(link.range.location + link.range.length)),
+        ) else {
+            continue;
+        };
+        if start > at {
+            out.push(Span::text(&text[at..start]));
+        }
+        out.push(Span::Link {
+            label: text[start..end].to_owned(),
+            url: link.url,
+        });
+        at = end;
+    }
+    if at < text.len() {
+        out.push(Span::text(&text[at..]));
+    }
     out
 }
 
@@ -338,6 +459,32 @@ fn layout(blocks: &[Block]) -> (String, Vec<LinkRange>) {
             }
             Block::Code { text, .. } => {
                 push(&mut out, &mut offset, text);
+                continue;
+            }
+            Block::Table { header, rows } => {
+                for (r, row) in std::iter::once(header).chain(rows).enumerate() {
+                    if r > 0 {
+                        push(&mut out, &mut offset, "\n");
+                    }
+                    for (c, cell) in row.iter().enumerate() {
+                        if c > 0 {
+                            push(&mut out, &mut offset, "\t");
+                        }
+                        for span in cell {
+                            let text = span_text(span);
+                            if let Span::Link { url, .. } = span {
+                                links.push(LinkRange {
+                                    range: Utf16Range {
+                                        location: offset,
+                                        length: utf16_len(text),
+                                    },
+                                    url: url.clone(),
+                                });
+                            }
+                            push(&mut out, &mut offset, text);
+                        }
+                    }
+                }
                 continue;
             }
         };
@@ -661,6 +808,85 @@ mod tests {
         assert_eq!(
             value,
             serde_json::json!([{"kind": "text", "text": "a "}, {"kind": "bold", "text": "b"}])
+        );
+    }
+
+    /// A tabela que o agente escreve vira bloco de tabela: cabeçalho, linhas
+    /// com as colunas dele e o markdown de dentro das células (decisão 90).
+    #[test]
+    fn tabela_vira_bloco_com_celulas() {
+        let md = "Aplicado:\n| parte | Figma |\n|---|:--:|\n| **Título** | 16 |\n| Lista | `40` | sobra |\n| Entre\n\nfim";
+        let got = blocks(md);
+        assert_eq!(got.len(), 3);
+        assert_eq!(
+            got[0],
+            Block::Paragraph {
+                spans: vec![text("Aplicado:")]
+            }
+        );
+        assert_eq!(
+            got[1],
+            Block::Table {
+                header: vec![vec![text("parte")], vec![text("Figma")]],
+                rows: vec![
+                    vec![vec![bold("Título")], vec![text("16")]],
+                    vec![vec![text("Lista")], vec![code("40")]],
+                    vec![vec![text("Entre")], vec![]],
+                ],
+            }
+        );
+        assert_eq!(
+            plain_text(&got[1..2]),
+            "parte\tFigma\nTítulo\t16\nLista\t40\nEntre\t"
+        );
+    }
+
+    /// Barra solta numa frase, ou linha de tabela sem a linha de `---`, não é
+    /// tabela; `\|` é a barra escrita.
+    #[test]
+    fn barra_sem_separador_nao_e_tabela() {
+        assert_eq!(
+            blocks("a | b\nc"),
+            vec![Block::Paragraph {
+                spans: vec![text("a | b\nc")]
+            }]
+        );
+        assert_eq!(
+            blocks("| a\\|b |\n|-|"),
+            vec![Block::Table {
+                header: vec![vec![text("a|b")]],
+                rows: vec![]
+            }]
+        );
+        assert_eq!(
+            blocks("título\n---"),
+            vec![Block::Paragraph {
+                spans: vec![text("título\n---")]
+            }]
+        );
+    }
+
+    /// URL solta e URL entre crases viram link; o resto do texto fica como
+    /// estava (decisão 90).
+    #[test]
+    fn url_solta_e_entre_crases_vira_link() {
+        assert_eq!(
+            spans("abre https://egeon.dev/a. e `http://localhost:3000` ou `cargo test`"),
+            vec![
+                text("abre "),
+                link_span("https://egeon.dev/a", "https://egeon.dev/a"),
+                text(". e "),
+                link_span("http://localhost:3000", "http://localhost:3000"),
+                text(" ou "),
+                code("cargo test"),
+            ]
+        );
+        assert_eq!(
+            spans("ação → www.egeon.dev"),
+            vec![
+                text("ação → "),
+                link_span("www.egeon.dev", "http://www.egeon.dev")
+            ]
         );
     }
 }

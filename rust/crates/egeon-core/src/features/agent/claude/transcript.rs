@@ -225,9 +225,15 @@ pub fn scan(data: &[u8], ctx: &Context) -> Scan {
                             last = Some(LastBlock::Tool);
                         }
                         Some("thinking") => {
-                            let step = thinking(str_of(block, "thinking").unwrap_or(""));
-                            turn.steps.push(step.clone());
-                            turn.parts.push(ChatPart::Step(step));
+                            // O Claude Code novo grava só a assinatura do
+                            // pensamento, com o texto vazio: o passo seria um
+                            // "Pensou" sem nada para abrir.
+                            let text = str_of(block, "thinking").unwrap_or("");
+                            if !text.trim().is_empty() {
+                                let step = thinking(text);
+                                turn.steps.push(step.clone());
+                                turn.parts.push(ChatPart::Step(step));
+                            }
                             last = Some(LastBlock::Thinking);
                         }
                         _ => {}
@@ -347,6 +353,17 @@ fn unwrap_pasted(text: &str) -> &str {
         return text;
     }
     inner.trim()
+}
+
+/// O remetente e o texto de um prompt ainda embrulhado, como o histórico do
+/// chat o guardou antes de o embrulho com id no fechamento ser reconhecido: a
+/// troca entre agentes daquela época caía como fala sua (decisão 83).
+pub fn wrapped_envelope(prompt: &str) -> Option<(String, String)> {
+    let inner = unwrap_pasted(prompt.trim());
+    if inner.len() == prompt.trim().len() {
+        return None;
+    }
+    agent_envelope(inner)
 }
 
 /// O envelope que o Dispatcher põe em mensagem de outro agente: primeira linha
@@ -490,9 +507,34 @@ fn capped_diff(mut lines: Vec<String>) -> Option<Vec<String>> {
 }
 
 /// O texto de um `egeon send … <<'MB' … MB`: o que foi dito, sem a moldura.
+/// Vai do `<<` do `send` até a linha que fecha a marca: o agente junta o `send`
+/// e o `egeon trace` num comando só, e o corpo engolia o trace inteiro.
 pub fn heredoc_body(command: &str) -> Option<String> {
     let lines: Vec<&str> = command.split('\n').collect();
+    let opened = lines
+        .iter()
+        .position(|l| SEND_TARGET.is_match(l) && l.contains("<<"));
+    if let Some(at) = opened
+        && let Some(tag) = heredoc_tag(lines[at])
+        && let Some(len) = lines[at + 1..].iter().position(|l| l.trim() == tag)
+    {
+        return Some(lines[at + 1..at + 1 + len].join("\n"));
+    }
     (lines.len() > 2).then(|| lines[1..lines.len() - 1].join("\n"))
+}
+
+/// A marca de um `<<'MB'`, `<<"MB"`, `<<MB` ou `<<-MB`.
+fn heredoc_tag(line: &str) -> Option<&str> {
+    let rest = line
+        .split_once("<<")?
+        .1
+        .trim_start_matches('-')
+        .trim_start();
+    let tag = rest
+        .trim_start_matches(['\'', '"'])
+        .split(|c: char| c == '\'' || c == '"' || c.is_whitespace())
+        .next()?;
+    (!tag.is_empty()).then_some(tag)
 }
 
 /// Entrada de ferramenta genérica em uma linha por chave, sem afogar:
@@ -649,8 +691,9 @@ fn attach(block: &Value, structured: Option<&Value>, turn: &mut ChatTurn) {
 
 /// O endereço pode vir entre aspas — a bancada tem espaço no nome
 /// (`egeon send "bot afiliados/rev"`).
-static SEND_TARGET: LazyLock<Regex> =
-    LazyLock::new(|| regex(r#"egeon[ \t]+send[ \t]+(?:"([^"\n]+)"|'([^'\n]+)'|([^\s<]+))"#));
+static SEND_TARGET: LazyLock<Regex> = LazyLock::new(|| {
+    regex(r#"(?m)(?:^|[;&|(])[ \t]*egeon[ \t]+send[ \t]+(?:"([^"\n]+)"|'([^'\n]+)'|([^\s<`]+))"#)
+});
 
 /// O endereço num `egeon send <bancada/id>`, se o comando for um. Só espaço e tab
 /// entre as palavras, e o alvo sem `<`: num heredoc torto, `send\nMB` e
@@ -659,7 +702,10 @@ pub fn send_target(command: &str) -> Option<String> {
     SEND_TARGET
         .captures(command)
         .and_then(|c| c.get(1).or_else(|| c.get(2)).or_else(|| c.get(3)))
-        .map(|m| m.as_str().to_owned())
+        // O comando citado numa frase ("rode `egeon send claude`,") traz a
+        // pontuação colada ao alvo.
+        .map(|m| m.as_str().trim_end_matches([',', '.', ';', ':']).to_owned())
+        .filter(|t| !t.is_empty())
 }
 
 pub fn short_path(path: Option<&str>) -> String {

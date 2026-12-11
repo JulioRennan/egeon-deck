@@ -1871,7 +1871,7 @@ fn mode_comes_from_the_acp_catalog_and_switches_without_restart() {
         Some("accept-edits")
     );
 
-    // Pergunta 90: o modo que o agente anuncia e aprova comandos sozinho fica
+    // Pergunta 93: o modo que o agente anuncia e aprova comandos sozinho fica
     // com o usuário, mesmo listado pelo agente.
     let auto = run_on(
         r#"{"nodes":[{"id":"x","cli":"antigravity","mode":"auto"}]}"#,
@@ -1953,7 +1953,7 @@ fn mode_comes_from_the_acp_catalog_and_switches_without_restart() {
     assert_eq!(claude["acceptsMode"], false, "{claude}");
 }
 
-/// Pergunta 89: cada CLI com os modelos do próprio fornecedor. O `agy` também
+/// Pergunta 92: cada CLI com os modelos do próprio fornecedor. O `agy` também
 /// roda Claude, mas o maestro não o escolhe lá: o erro aponta o CLI dono do
 /// modelo, e o `egeon models` só lista os nativos. Perfil sem `nativeModels`
 /// não filtra.

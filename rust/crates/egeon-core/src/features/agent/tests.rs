@@ -1707,11 +1707,11 @@ fn ganchos_gravam_settings_que_chamam_o_egeon() {
         command("ask", "Notification"),
         "\"/Users/eu com espaço/bin/egeon\" hook ask"
     );
-    // Mesmos tempos do Swift: 5 s, e o de permissão 600 s.
+    // 5 s, e o de permissão o maior que o timer do Node aceita: sem limite na prática.
     assert_eq!(settings["hooks"]["Stop"][0]["hooks"][0]["timeout"], 5);
     assert_eq!(
         settings["hooks"]["PermissionRequest"][0]["hooks"][0]["timeout"],
-        600
+        2_000_000
     );
     assert_eq!(
         settings["hooks"]["Notification"][0]["matcher"],
@@ -2309,7 +2309,7 @@ fn clis_de_fabrica_primeiro_e_os_do_usuario_em_ordem_alfabetica() {
 }
 
 /// O nó ACP aprende a rodar o `egeon` sem pipe: com pipe o pedido vai ao
-/// usuário e o agente fica parado (pergunta 91). O terminal não leva a linha.
+/// usuário e o agente fica parado (pergunta 94). O terminal não leva a linha.
 #[test]
 fn protocolo_acp_pede_egeon_sem_pipe_e_o_do_terminal_nao() {
     let profiles = store::default_profiles();

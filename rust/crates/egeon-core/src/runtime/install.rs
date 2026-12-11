@@ -408,7 +408,7 @@ mod tests {
         );
         assert_eq!(
             value["hooks"]["PermissionRequest"][0]["hooks"][0]["timeout"],
-            600
+            2_000_000
         );
 
         // As duas skills, na pasta que o app criou, e só nela (decisão 36).

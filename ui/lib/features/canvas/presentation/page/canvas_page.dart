@@ -39,6 +39,7 @@ class CanvasPage extends StatelessWidget {
     this.onRequestClose,
     this.onRetry,
     this.onOpenFolder,
+    this.onOpenInEditor,
     this.onRequestWorktree,
     this.probes,
     this.nativeCapture,
@@ -83,6 +84,7 @@ class CanvasPage extends StatelessWidget {
 
   /// O ⌘-clique no subtítulo de um terminal: a pasta dele no Finder.
   final ValueChanged<CanvasCard>? onOpenFolder;
+  final ValueChanged<CanvasCard>? onOpenInEditor;
 
   /// "Nova worktree para este terminal…" de um shell ou agente.
   final ValueChanged<CanvasCard>? onRequestWorktree;
@@ -130,6 +132,7 @@ class CanvasPage extends StatelessWidget {
         onRequestClose: onRequestClose,
         onRetry: onRetry,
         onOpenFolder: onOpenFolder,
+        onOpenInEditor: onOpenInEditor,
         onRequestWorktree: onRequestWorktree,
         probes: probes,
         commands: commands,

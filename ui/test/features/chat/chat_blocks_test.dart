@@ -41,20 +41,27 @@ void main() {
   });
 
   test('a conversa entre agentes traz o resumo, as chaves e as mensagens', () {
-    final talk = blocks.whereType<ConversationBlock>().single;
+    final talk = blocks.whereType<ConversationBlock>().singleWhere(
+      (c) => c.id == 'c|r|f9',
+    );
     expect(talk.id, 'c|r|f9');
     expect(talk.messageKey, 'r|f9', reason: 'mora no balão de quem puxou');
     expect(talk.ownBubble, isFalse);
     expect(talk.from.id, 'front');
     expect(talk.peers, ['back']);
-    expect(talk.count, 3);
-    expect(talk.summary, 'conversa com back · 3 mensagens');
+    expect(talk.count, 4);
+    expect(talk.summary, 'conversa com back · 4 mensagens');
     expect(talk.ongoing, isFalse);
     expect(talk.live, isNull);
-    expect(talk.keys, {'p|b8', 'r|b8', 'p|b9'});
+    expect(talk.keys, {'p|b8', 'r|b8', 'p|b9', 'r|b9'});
     expect(talk.open, isTrue);
     final answer = talk.messages[1];
-    expect(talk.messages.map((m) => m.id), ['cm|p|b8', 'cm|r|b8', 'cm|p|b9']);
+    expect(talk.messages.map((m) => m.id), [
+      'cm|p|b8',
+      'cm|r|b8',
+      'cm|p|b9',
+      'cm|r|b9',
+    ]);
     expect(answer.key, 'r|b8');
     expect((answer.from, answer.to), ('back', 'front'));
     expect(answer.text, 'Lendo o diff.\nVolto já.');
@@ -63,10 +70,10 @@ void main() {
     expect(answer.at.toUtc().millisecondsSinceEpoch, 1063 * 1000);
   });
 
-  test('só a entrega diz para quem foi', () {
+  test('só a entrega que fica de fora da troca diz para quem foi', () {
     final headers = blocks.whereType<HeaderBlock>();
-    expect(headers.singleWhere((h) => h.to != null).id, 'h|b9');
-    expect(headers.singleWhere((h) => h.id == 'h|b9').to, 'front');
+    expect(headers.singleWhere((h) => h.to != null).id, 'h|q1');
+    expect(headers.singleWhere((h) => h.id == 'h|q1').to, 'ops');
   });
 
   test('o prompt traz destinatário, hora, eco pendente e citação', () {

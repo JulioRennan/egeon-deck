@@ -3,6 +3,7 @@ import '../domain/entities/canvas_probe.dart';
 import '../domain/repository/canvas_repository.dart';
 import '../domain/repository/socket_canvas_repository.dart';
 import '../domain/usecase/edit_links.dart';
+import '../domain/usecase/open_in_editor.dart';
 import '../domain/usecase/open_node_folder.dart';
 import '../domain/usecase/place_node.dart';
 import '../domain/usecase/remove_node.dart';
@@ -38,6 +39,7 @@ void registerCanvasDomain() {
   Injector.factory(() => EditLinks(inject()));
   Injector.factory(() => RemoveNode(inject()));
   Injector.factory(() => OpenNodeFolder(inject()));
+  Injector.factory(() => OpenInEditor(inject()));
   Injector.factory(() => SetUiFocus(inject()));
   Injector.factoryParam<CanvasCubit, String>(
     (workbenchId) => CanvasCubit(

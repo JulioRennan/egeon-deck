@@ -35,6 +35,7 @@ Future<void> pumpCanvas(
   ValueChanged<CanvasCard>? onRequestConfigure,
   void Function(CanvasCard card, {required bool now})? onRetry,
   ValueChanged<CanvasCard>? onOpenFolder,
+  ValueChanged<CanvasCard>? onOpenInEditor,
   ValueChanged<CanvasCard>? onRequestWorktree,
 }) async {
   tester.view
@@ -64,6 +65,7 @@ Future<void> pumpCanvas(
         onRequestConfigure: onRequestConfigure,
         onRetry: onRetry,
         onOpenFolder: onOpenFolder,
+        onOpenInEditor: onOpenInEditor,
         onRequestWorktree: onRequestWorktree,
         bodyBuilder: (context, card) => ColoredBox(
           key: ValueKey('body-${card.id}'),

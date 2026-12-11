@@ -74,6 +74,7 @@ class CanvasSurface extends StatefulWidget {
     this.onRequestClose,
     this.onRetry,
     this.onOpenFolder,
+    this.onOpenInEditor,
     this.onRequestWorktree,
     this.probes,
     this.nativeCapture,
@@ -122,6 +123,9 @@ class CanvasSurface extends StatefulWidget {
 
   /// O ⌘-clique no subtítulo de um terminal: a pasta dele no Finder.
   final ValueChanged<CanvasCard>? onOpenFolder;
+
+  /// O botão de VS Code no cabeçalho do card (decisão 89).
+  final ValueChanged<CanvasCard>? onOpenInEditor;
 
   /// "Nova worktree para este terminal…" de um shell ou agente.
   final ValueChanged<CanvasCard>? onRequestWorktree;
@@ -557,6 +561,13 @@ class _CanvasSurfaceState extends State<CanvasSurface> {
               _ => null,
             },
             onOpenFolder: switch (widget.onOpenFolder) {
+              final open?
+                  when card.kind == NodeKind.shell ||
+                      card.kind == NodeKind.agent =>
+                () => open(card),
+              _ => null,
+            },
+            onOpenInEditor: switch (widget.onOpenInEditor) {
               final open?
                   when card.kind == NodeKind.shell ||
                       card.kind == NodeKind.agent =>

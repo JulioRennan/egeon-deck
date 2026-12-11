@@ -502,6 +502,12 @@
     "node": "claude",
     "workbench": "1a2b3c4d"
   },
+  "open_node_in_editor": {
+    "cmd": "open_node_in_editor",
+    "id": 332,
+    "node": "claude",
+    "workbench": "1a2b3c4d"
+  },
   "open_url": {
     "cmd": "open_url",
     "id": 450,
@@ -510,6 +516,11 @@
   "open_workbench": {
     "cmd": "open_workbench",
     "id": 102,
+    "workbench": "1a2b3c4d"
+  },
+  "open_workbench_in_editor": {
+    "cmd": "open_workbench_in_editor",
+    "id": 333,
     "workbench": "1a2b3c4d"
   },
   "paste": {

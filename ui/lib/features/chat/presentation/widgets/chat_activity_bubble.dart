@@ -7,6 +7,7 @@ import '../../domain/entities/chat_block.dart';
 import '../../domain/entities/chat_participant.dart';
 import 'chat_palette.dart';
 import 'chat_rooms.dart';
+import 'md_text.dart';
 import 'message_frame.dart';
 
 /// O agente ocupado ou esperando você, no fim da conversa, onde viria a resposta: uma linha só,
@@ -14,9 +15,16 @@ import 'message_frame.dart';
 /// ponto de quem terminou ou pergunta), "claude está trabalhando" ou "claude
 /// está esperando você" e, depois de um ponto, o que ele faz agora.
 class ChatActivityBubble extends StatelessWidget {
-  const ChatActivityBubble({required this.participant, super.key});
+  const ChatActivityBubble({
+    required this.participant,
+    this.mentions = const {},
+    super.key,
+  });
 
   final ChatParticipantInfo participant;
+
+  /// Os agentes da conversa: o que ele faz agora cita um deles na cor dele.
+  final Set<String> mentions;
 
   static const _avatar = 22.0;
 
@@ -97,7 +105,16 @@ class ChatActivityBubble extends StatelessWidget {
                     style: TextStyle(color: color, fontWeight: FontWeight.w600),
                   ),
                   TextSpan(text: ' $_doing'),
-                  if (extra.isNotEmpty) TextSpan(text: ' · $extra'),
+                  if (extra.isNotEmpty) ...[
+                    const TextSpan(text: ' · '),
+                    ...mentionSpans(
+                      extra,
+                      const TextStyle(),
+                      c,
+                      mentions,
+                      weight: FontWeight.w600,
+                    ),
+                  ],
                 ],
               ),
               maxLines: 1,

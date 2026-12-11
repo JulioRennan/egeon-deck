@@ -141,11 +141,14 @@ class ChatBlockView extends StatelessWidget {
         child: ConversationView(
           block: block as ConversationBlock,
           onToggle: actions.onToggleStep,
+          mentions: mentions,
         ),
       ),
-      StatusBlock(:final live) => _piece(StatusLine(live: live)),
+      StatusBlock(:final live) => _piece(
+        StatusLine(live: live, mentions: mentions),
+      ),
       TypingBlock(:final from) => _piece(
-        StatusLine(live: const LiveWorking(), name: from),
+        StatusLine(live: const LiveWorking(), name: from, mentions: mentions),
       ),
     };
   }
@@ -484,7 +487,13 @@ class StepTile extends StatelessWidget {
           error: step.isError,
           onTap: step.isExpandable ? () => onToggle(block.id) : null,
         ),
-        if (open && step.isThinking && step.output != null)
+        if (open && step.sendTo != null)
+          Padding(
+            key: const ValueKey('step-body'),
+            padding: const EdgeInsets.only(top: 4, bottom: 6),
+            child: SentMessage(from: block.from.id, step: step),
+          )
+        else if (open && step.isThinking && step.output != null)
           Padding(
             key: const ValueKey('step-body'),
             padding: const EdgeInsets.only(top: 2, bottom: 6),
@@ -602,6 +611,64 @@ class DiffBox extends StatelessWidget {
       rows: parsed.rows,
       added: parsed.added,
       removed: parsed.removed,
+    );
+  }
+}
+
+/// O `egeon send` aberto: a mensagem como ela chegou ao outro agente, numa
+/// bolha mínima com quem para quem e o texto corrido. Só o envio que falhou
+/// mostra a saída, que diz por quê.
+class SentMessage extends StatelessWidget {
+  const SentMessage({required this.from, required this.step, super.key});
+
+  final String from;
+  final ChatStep step;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.eg;
+    final to = step.sendTo!.split('/').last;
+    final text = step.detail?.trim() ?? '';
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: c.graphite,
+        borderRadius: BorderRadius.circular(EgeonRadius.md),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: EgeonSpace.s3,
+          vertical: EgeonSpace.s2,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AgentPair(from: from, to: to),
+            if (text.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: EgeonSpace.s05),
+                child: Text(
+                  text,
+                  style: EgeonType.small.copyWith(
+                    color: c.textSecondary,
+                    decoration: TextDecoration.none,
+                  ),
+                ),
+              ),
+            if (step.isError && step.output != null)
+              Padding(
+                padding: const EdgeInsets.only(top: EgeonSpace.s1),
+                child: Text(
+                  step.output!,
+                  style: EgeonType.small.copyWith(
+                    color: c.danger,
+                    decoration: TextDecoration.none,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }

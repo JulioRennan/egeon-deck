@@ -512,7 +512,7 @@ fn standardized(mut f: Frame) -> Frame {
 }
 
 /// O modelo de outro fornecedor no CLI escolhido: o maestro usa cada CLI com
-/// os modelos dele (pergunta 89), e a dica aponta o CLI dono do modelo.
+/// os modelos dele (pergunta 92), e a dica aponta o CLI dono do modelo.
 fn foreign_model(
     label: &str,
     model: &str,
@@ -540,7 +540,7 @@ fn foreign_model(
     )
 }
 
-/// Os modos que o maestro pode pedir (pergunta 90). A lista do seletor vem do
+/// Os modos que o maestro pode pedir (pergunta 93). A lista do seletor vem do
 /// agente: um modo novo que aprove comandos sozinho (o `auto` do `agy`)
 /// apareceria nela sem mudança no Egeon, e ligá-lo é do usuário.
 pub const MAESTRO_MODES: [&str; 3] = ["default", "accept-edits", "plan"];

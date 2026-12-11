@@ -4069,6 +4069,43 @@ async fn abrir_a_pasta_do_no_vai_ao_opener() {
     h.stop().await.unwrap();
 }
 
+/// O botão de VS Code (decisão 89): a raiz da bancada pela barra e a pasta do
+/// terminal pelo card, as duas pelo link `vscode://file/…` no opener.
+#[tokio::test]
+async fn abrir_no_vscode_manda_o_link_da_pasta_ao_opener() {
+    let dir = TempHome::new();
+    let sub = dir.0.join("api");
+    std::fs::create_dir_all(&sub).unwrap();
+    let benches = json!([{"id": "1a2b3c4d", "name": "deck", "path": dir.0.to_string_lossy(),
+        "nodes": [{"type": "shell", "id": "sh", "cwd": "api"},
+                  {"type": "web", "id": "w", "url": "https://docs.rs"}]}]);
+    let h = Harness::start_with_files(&[("workbenches.json", benches.to_string())]).await;
+    let mut ui = h.ui().await;
+    ui.send(json!({"id": 1, "cmd": "open_workbench_in_editor", "workbench": "1a2b3c4d"}))
+        .await;
+    assert_eq!(ui.reply(1).await["ok"], true);
+    ui.send(json!({"id": 2, "cmd": "open_node_in_editor", "workbench": "1a2b3c4d", "node": "sh"}))
+        .await;
+    assert_eq!(ui.reply(2).await["ok"], true);
+    let url = |p: &std::path::Path| {
+        crate::ports::opener::OpenTarget::Url(crate::features::node::editor::vscode_url(
+            &p.to_string_lossy(),
+        ))
+    };
+    let opened = h.opener.opened.lock().unwrap().clone();
+    assert_eq!(opened, vec![url(&dir.0), url(&sub)]);
+    ui.send(json!({"id": 3, "cmd": "open_node_in_editor", "workbench": "1a2b3c4d", "node": "w"}))
+        .await;
+    assert_eq!(ui.reply(3).await["error"], "'w' não abre numa pasta");
+    ui.send(json!({"id": 4, "cmd": "open_workbench_in_editor", "workbench": "ffffffff"}))
+        .await;
+    assert_eq!(
+        ui.reply(4).await["error"],
+        "bancada desconhecida 'ffffffff'"
+    );
+    h.stop().await.unwrap();
+}
+
 /// A worktree de um terminal só (`NodeWorktreePlanner` do Swift): o formulário
 /// lê o repositório da pasta do nó, e criar reaponta só aquele nó.
 #[tokio::test]

@@ -158,7 +158,7 @@ pub fn models(
                 out.insert("catalog".into(), json!(unknown_catalog(profile)));
             }
             if let Some(catalog) = known {
-                // Só os do fornecedor do CLI (pergunta 89): o `agy` também roda
+                // Só os do fornecedor do CLI (pergunta 92): o `agy` também roda
                 // Claude, mas quem quer Claude escolhe o CLI do Claude.
                 let models: Vec<Value> = catalog
                     .featured()

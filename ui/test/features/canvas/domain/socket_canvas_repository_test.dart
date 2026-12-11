@@ -307,6 +307,14 @@ void main() {
         await sentAfter(() => repository.openFolder(wb, 'claude')),
         withoutId(commands['open_node_folder']!),
       );
+      expect(
+        await sentAfter(() => repository.openInEditor(wb, nodeId: 'claude')),
+        withoutId(commands['open_node_in_editor']!),
+      );
+      expect(
+        await sentAfter(() => repository.openInEditor(wb)),
+        withoutId(commands['open_workbench_in_editor']!),
+      );
     });
   });
 }

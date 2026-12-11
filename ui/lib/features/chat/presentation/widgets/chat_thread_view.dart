@@ -325,6 +325,7 @@ class ChatThreadViewState extends State<ChatThreadView> {
                       ChatActivityBubble(
                         key: ValueKey('busy-${p.id}'),
                         participant: p,
+                        mentions: widget.mentions,
                       ),
                   ],
                 );

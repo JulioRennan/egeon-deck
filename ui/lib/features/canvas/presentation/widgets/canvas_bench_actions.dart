@@ -9,6 +9,7 @@ class CanvasBenchActions {
     required this.onNewWorktree,
     this.originTemplate,
     this.onUpdateTemplate,
+    this.onOpenInEditor,
   });
 
   final VoidCallback onSaveTemplate;
@@ -18,4 +19,7 @@ class CanvasBenchActions {
   /// "atualizar" sem alvo não tem o que fazer.
   final String? originTemplate;
   final VoidCallback? onUpdateTemplate;
+
+  /// A raiz da bancada no VS Code (decisão 89).
+  final VoidCallback? onOpenInEditor;
 }

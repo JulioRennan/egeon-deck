@@ -229,7 +229,7 @@ pub struct AgentProfile {
     pub transport: Option<String>,
     /// Os prefixos dos ids de modelo do próprio fornecedor (`gemini-` no
     /// `agy`, que também roda Claude): o maestro só escolhe entre eles, e
-    /// quem quer Claude escolhe o CLI do Claude (pergunta 89). Ausente:
+    /// quem quer Claude escolhe o CLI do Claude (pergunta 92). Ausente:
     /// qualquer modelo. O cabeçalho do nó, escolha do usuário, lista todos.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub native_models: Option<Vec<String>>,
@@ -376,7 +376,7 @@ impl AgentProfile {
     /// `ask_question`, e a resposta volta como a mensagem seguinte.
     pub const QUESTION_TOOL_LINE_ACP: &'static str = "Para perguntar algo ao usuário — escolha entre opções, confirmação —, prefira a ferramenta ask_question: no Egeon ela aparece no chat com as opções como botões, e a escolha dele chega como a mensagem seguinte.";
     /// O `agy` pede permissão a cada comando; só o `egeon` que vai como está
-    /// passa sem o usuário (decisão 88, pergunta 91). Com pipe, o agente para.
+    /// passa sem o usuário (decisão 88, pergunta 94). Com pipe, o agente para.
     pub const EGEON_LINE_ACP: &'static str = "Rode cada comando egeon como está, sem pipe nem python (o `egeon bench` já traz o id e o state de cada nó): assim ele passa sem pedir ao usuário (só o egeon apply ainda pede); com pipe, o usuário tem de aprovar e você fica parado esperando.";
 
     /// Fala o Agent Client Protocol em vez de rodar num terminal.
