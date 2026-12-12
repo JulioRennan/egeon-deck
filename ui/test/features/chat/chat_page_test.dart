@@ -1522,10 +1522,7 @@ void main() {
           findsOneWidget,
           reason: 'cada pergunta diz qual é e de que tipo',
         );
-        expect(
-          find.text('2 de 2 · escolha uma ou mais'),
-          findsOneWidget,
-        );
+        expect(find.text('2 de 2 · escolha uma ou mais'), findsOneWidget);
         expect(chips(multi: false), findsNWidgets(2));
         expect(chips(multi: true), findsNWidgets(3));
         await tester.tap(find.text('Responder'));
@@ -1552,7 +1549,7 @@ void main() {
 
 /// As opções da bandeja: círculo (uma escolha) ou quadrado (várias).
 Finder chips({required bool multi}) =>
-    find.byWidgetPredicate((w) => w is OptionChip && w.multi == multi);
+    find.byWidgetPredicate((w) => w is OptionTile && w.multi == multi);
 
 const liveShell = ChatParticipantInfo(
   id: 'sh1',

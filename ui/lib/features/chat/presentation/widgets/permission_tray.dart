@@ -96,9 +96,13 @@ class _PermissionTrayState extends State<PermissionTray> {
     return DecoratedBox(
       key: const ValueKey('permission-tray'),
       decoration: BoxDecoration(
-        color: c.attention.withValues(alpha: 0.08),
+        // A pergunta fica neutra: os cards dela já chamam o olho, e o laranja
+        // de fundo brigava com eles. O pedido de ferramenta mantém o tom.
+        color: _ask.isQuestion ? c.carbon : c.attention.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: c.attention.withValues(alpha: 0.2)),
+        border: Border.all(
+          color: _ask.isQuestion ? c.line : c.attention.withValues(alpha: 0.2),
+        ),
       ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
@@ -225,18 +229,17 @@ class _PermissionTrayState extends State<PermissionTray> {
     final many = _ask.questions.length > 1;
     return [
       for (final (index, q) in _ask.questions.indexed)
-        // Com duas ou mais, a linha entre elas diz onde uma acaba e a outra
-        // começa.
+        // Um card por pergunta: com duas ou mais, cada uma é um bloco
+        // separado, com o tipo de escolha escrito no topo.
         Container(
           key: ValueKey('question-$index'),
-          padding: EdgeInsets.only(top: index == 0 ? 0 : 8, bottom: 8),
-          decoration: index == 0
-              ? null
-              : BoxDecoration(
-                  border: Border(
-                    top: BorderSide(color: c.attention.withValues(alpha: 0.2)),
-                  ),
-                ),
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.fromLTRB(10, 8, 6, 6),
+          decoration: BoxDecoration(
+            color: c.graphite,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: c.lineSubtle),
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -249,41 +252,40 @@ class _PermissionTrayState extends State<PermissionTray> {
                       '${q.header == null ? '' : '${q.header} · '}${q.question}',
                       style: EgeonType.small.copyWith(
                         color: c.textPrimary,
+                        fontWeight: FontWeight.w600,
                         decoration: TextDecoration.none,
                       ),
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Text(
-                    [
-                      if (many) '${index + 1} de ${_ask.questions.length}',
-                      q.multiSelect ? 'escolha uma ou mais' : 'escolha uma',
-                    ].join(' · '),
-                    key: ValueKey('question-kind-$index'),
-                    style: EgeonType.caption.copyWith(
-                      color: c.textMuted,
-                      decoration: TextDecoration.none,
+                  Padding(
+                    padding: const EdgeInsets.only(right: 4),
+                    child: Text(
+                      [
+                        if (many) '${index + 1} de ${_ask.questions.length}',
+                        q.multiSelect ? 'escolha uma ou mais' : 'escolha uma',
+                      ].join(' · '),
+                      key: ValueKey('question-kind-$index'),
+                      style: EgeonType.caption.copyWith(
+                        color: c.textMuted,
+                        decoration: TextDecoration.none,
+                      ),
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 6),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  for (final option in q.options)
-                    OptionChip(
-                      key: ValueKey('option-$index-$option'),
-                      label: option,
-                      multi: q.multiSelect,
-                      checked: (_picked[q.question] ?? const []).contains(
-                        option,
-                      ),
-                      onPressed: () => _toggle(q, option),
-                    ),
-                ],
-              ),
+              for (final option in q.options)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: OptionTile(
+                    key: ValueKey('option-$index-$option'),
+                    label: option,
+                    multi: q.multiSelect,
+                    checked: (_picked[q.question] ?? const []).contains(option),
+                    onPressed: () => _toggle(q, option),
+                  ),
+                ),
             ],
           ),
         ),
@@ -306,11 +308,10 @@ class _PermissionTrayState extends State<PermissionTray> {
   }
 }
 
-/// A opção de uma pergunta: a pílula do botão pequeno do DS, com o círculo
-/// (uma escolha) ou o quadrado (várias) dentro. Marcada, o tom de seleção do
-/// botão.
-class OptionChip extends StatelessWidget {
-  const OptionChip({
+/// A opção de uma pergunta: uma linha da largura do card, com o círculo
+/// (uma escolha) ou o quadrado (várias) à esquerda. Marcada, o tom de seleção.
+class OptionTile extends StatelessWidget {
+  const OptionTile({
     required this.label,
     required this.multi,
     required this.checked,
@@ -326,59 +327,51 @@ class OptionChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.eg;
-    const size = ButtonSize.sm;
     return Semantics(
       checked: checked,
       inMutuallyExclusiveGroup: !multi,
       child: Pressable(
         onPressed: onPressed,
         semanticLabel: label,
-        builder: (context, s) {
-          var paint = buttonPaint(c, ButtonKind.secondary, s);
-          if (checked && !s.hovered && !s.pressed) {
-            paint = ButtonPaint(
-              background: c.accentSoft,
-              border: paint.border,
-              foreground: c.accent,
-            );
-          }
-          return Container(
-            height: size.height,
-            padding: EdgeInsets.only(left: 7, right: size.padding),
-            decoration: BoxDecoration(
-              color: paint.background,
-              borderRadius: BorderRadius.circular(size.radius),
-              border: Border.all(color: paint.border),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ControlBox(
-                  on: checked,
-                  state: s,
-                  shape: multi ? BoxShape.rectangle : BoxShape.circle,
-                  child: multi && checked
-                      ? EgIcon(
-                          EgIcons.check,
-                          size: 12,
-                          strokeWidth: 2,
-                          color: c.onAccent,
-                        )
-                      : null,
-                ),
-                const SizedBox(width: 7),
-                Text(
+        builder: (context, s) => Container(
+          constraints: const BoxConstraints(minHeight: 30),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+          decoration: BoxDecoration(
+            color: checked
+                ? c.accentSoft
+                : s.hovered || s.pressed
+                ? c.steel
+                : null,
+            borderRadius: BorderRadius.circular(6),
+          ),
+          child: Row(
+            children: [
+              ControlBox(
+                on: checked,
+                state: s,
+                shape: multi ? BoxShape.rectangle : BoxShape.circle,
+                child: multi && checked
+                    ? EgIcon(
+                        EgIcons.check,
+                        size: 12,
+                        strokeWidth: 2,
+                        color: c.onAccent,
+                      )
+                    : null,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
                   label,
-                  style: TextStyle(
-                    color: paint.foreground,
-                    fontSize: size.fontSize,
+                  style: EgeonType.small.copyWith(
+                    color: checked ? c.textPrimary : c.textSecondary,
                     decoration: TextDecoration.none,
                   ),
                 ),
-              ],
-            ),
-          );
-        },
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
