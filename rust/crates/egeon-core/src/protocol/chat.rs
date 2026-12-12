@@ -15,6 +15,10 @@ use crate::commons::ids::{NodeId, WorkbenchId};
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ChatRef {
     pub workbench: WorkbenchId,
+    /// A conversa de um nó (`chat/<wb>/<nó>`), em vez da bancada. O
+    /// `chat_clear` limpa a bancada inteira e o ignora.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub node: Option<NodeId>,
 }
 
 /// "+ Nova fila" (ADR-088): cria o nó de fila já ligado a `agent` (o
@@ -33,6 +37,9 @@ pub struct ChatNewQueue {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ChatStep {
     pub workbench: WorkbenchId,
+    /// O passo da conversa de um nó, como em [`ChatRef::node`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub node: Option<NodeId>,
     pub block: String,
 }
 

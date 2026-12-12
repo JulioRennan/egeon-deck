@@ -49,14 +49,36 @@ class FakeChatRepository implements ChatRepository {
     ),
   );
 
+  /// As conversas de nó (`chat/<bancada>/<nó>`), cada uma com o seu fluxo.
+  final _nodeUpdates = <String, StreamController<ChatUpdate>>{};
+
+  /// Os nós cujo tópico foi assinado, na ordem.
+  final nodesWatched = <String>[];
+
+  /// Os gestos feitos na conversa de um nó: `nó/bloco` e `nó` do histórico.
+  final nodeSteps = <String>[];
+  final nodeMore = <String>[];
+
+  void pushNode(String node, ChatUpdate update) => (_nodeUpdates.putIfAbsent(
+    node,
+    StreamController<ChatUpdate>.broadcast,
+  )).add(update);
+
   @override
-  Stream<ChatUpdate> watch(String workbenchId) {
+  Stream<ChatUpdate> watch(String workbenchId, {String? node}) {
     late StreamController<ChatUpdate> controller;
     StreamSubscription<ChatUpdate>? inner;
+    final source = node == null
+        ? _updates
+        : _nodeUpdates.putIfAbsent(
+            node,
+            StreamController<ChatUpdate>.broadcast,
+          );
     controller = StreamController<ChatUpdate>(
       onListen: () {
+        if (node != null) nodesWatched.add(node);
         watchers++;
-        inner = _updates.stream.listen(controller.add);
+        inner = source.stream.listen(controller.add);
       },
       onCancel: () {
         watchers--;
@@ -67,21 +89,29 @@ class FakeChatRepository implements ChatRepository {
   }
 
   @override
-  Future<ChatThread> snapshot(String workbenchId) async {
+  Future<ChatThread> snapshot(String workbenchId, {String? node}) async {
     snapshots++;
     return thread;
   }
 
   @override
-  Future<void> toggleStep(String workbenchId, String blockId) async =>
-      steps.add(blockId);
+  Future<void> toggleStep(
+    String workbenchId,
+    String blockId, {
+    String? node,
+  }) async =>
+      node == null ? steps.add(blockId) : nodeSteps.add('$node/$blockId');
 
   @override
-  Future<void> cycleGroup(String workbenchId, String blockId) async =>
-      groups.add(blockId);
+  Future<void> cycleGroup(
+    String workbenchId,
+    String blockId, {
+    String? node,
+  }) async => groups.add(blockId);
 
   @override
-  Future<void> loadMore(String workbenchId) async {
+  Future<void> loadMore(String workbenchId, {String? node}) async {
+    if (node != null) nodeMore.add(node);
     more++;
     if (failMore) throw StateError('falhou');
   }

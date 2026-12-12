@@ -1489,9 +1489,14 @@ mod tests {
         assert_eq!(activity(&rig), Some(Activity::Waiting));
         let id = rig.actor.org.state.workbenches[0].id.clone();
         let workbench = crate::commons::ids::WorkbenchId::new(&id).expect("id");
-        let reply = rig
-            .actor
-            .chat_command(1, 7, CommandKind::ChatSeen(ChatRef { workbench }));
+        let reply = rig.actor.chat_command(
+            1,
+            7,
+            CommandKind::ChatSeen(ChatRef {
+                workbench,
+                node: None,
+            }),
+        );
         assert!(reply.is_some(), "responde na hora");
         assert_eq!(activity(&rig), Some(Activity::Ready));
     }

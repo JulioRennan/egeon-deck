@@ -39,6 +39,12 @@ class NodeConversation extends StatelessWidget {
   Widget build(BuildContext context) => MultiBlocProvider(
     providers: [
       BlocProvider(create: (_) => inject<ChatConversationCubit>(workbenchId)),
+      // Os turnos do nó, todos: o filtro da Geral não traz o que outro agente
+      // pediu a ele.
+      BlocProvider(
+        create: (_) =>
+            inject<NodeChatCubit>((workbenchId: workbenchId, nodeId: nodeId)),
+      ),
       BlocProvider(
         create: (context) => inject<ChatComposerCubit>((
           workbenchId: workbenchId,
@@ -91,6 +97,8 @@ class _ConversationState extends State<_Conversation> {
     final composer = context.watch<ChatComposerCubit>();
     final attachments = context.read<ChatAttachmentsCubit>();
     final attached = context.watch<ChatAttachmentsCubit>().state.paths;
+    final node = context.read<NodeChatCubit>();
+    final nodeState = context.watch<NodeChatCubit>().state;
     return BlocBuilder<ChatConversationCubit, ChatConversationState>(
       builder: (context, state) {
         final me = state.participants
@@ -119,14 +127,14 @@ class _ConversationState extends State<_Conversation> {
                   valueListenable: _composerHeight,
                   builder: (context, height, _) => ChatThreadView(
                     key: _thread,
-                    blocks: roomBlocks(state.blocks, widget.nodeId),
+                    blocks: nodeState.blocks,
                     busy: busyAgents(state.participants, widget.nodeId),
                     bottomInset: height,
                     mentions: const {},
-                    onTop: cubit.loadMore,
+                    onTop: node.loadMore,
                     actions: ChatRowActions(
-                      onToggleStep: cubit.toggleStep,
-                      onCycleGroup: cubit.cycleGroup,
+                      onToggleStep: node.toggleStep,
+                      onCycleGroup: node.cycleGroup,
                       onQuote: (key) =>
                           _thread.currentState?.revealMessage(key),
                       onLink: cubit.openLink,

@@ -736,20 +736,27 @@ impl ChatRuntime {
         }
     }
 
-    /// A UI assinou `chat/<id>`: o `reset` com tudo, e uma leitura para trazer o
-    /// histórico se ainda não está na memória. `None` é bancada desconhecida.
+    /// A UI assinou `chat/<id>` (ou `chat/<id>/<nó>`, o card do nó): o `reset`
+    /// com tudo, e uma leitura para trazer o histórico se ainda não está na
+    /// memória. `None` é bancada desconhecida.
     pub fn subscribe(
         &mut self,
         host: &dyn ChatHost,
         workbench: &str,
+        node: Option<&str>,
         now: SystemTime,
     ) -> Option<Out> {
         let mut out = Out::default();
         self.sync(host, &mut out);
         self.routes.view(workbench)?;
+        if let Some(node) = node
+            && !self.routes.open_node(workbench, node)
+        {
+            return None;
+        }
         self.dirty.insert(workbench.to_owned());
         self.settle(host, now, &mut out);
-        let update = self.routes.reset_update(workbench)?;
+        let update = self.routes.reset_update(workbench, node)?;
         // O assinante recebe só o reset, não os eventos de sync acima — que eram
         // para quem já assinava.
         out.publish.retain(|(topic, _)| *topic != update.topic);
@@ -758,9 +765,14 @@ impl ChatRuntime {
         Some(out)
     }
 
+    /// Ninguém mais assina `chat/<id>/<nó>`.
+    pub fn close_node(&mut self, workbench: &str, node: &str) {
+        self.routes.close_node(workbench, node);
+    }
+
     /// `chat_snapshot`.
-    pub fn snapshot(&self, workbench: &str) -> Option<Value> {
-        self.routes.snapshot_of(workbench)
+    pub fn snapshot(&self, workbench: &str, node: Option<&str>) -> Option<Value> {
+        self.routes.snapshot_of(workbench, node)
     }
 
     /// `chat_step`.
@@ -768,19 +780,26 @@ impl ChatRuntime {
         &mut self,
         host: &dyn ChatHost,
         workbench: &str,
+        node: Option<&str>,
         block: &str,
         now: SystemTime,
     ) -> Out {
         let mut out = Out::default();
-        let effects = self.routes.step(workbench, block);
+        let effects = self.routes.step(workbench, node, block);
         self.apply_effects(host, effects, now, &mut out);
         out
     }
 
     /// `chat_more`: o usuário rolou até o topo.
-    pub fn more(&mut self, host: &dyn ChatHost, workbench: &str, now: SystemTime) -> Out {
+    pub fn more(
+        &mut self,
+        host: &dyn ChatHost,
+        workbench: &str,
+        node: Option<&str>,
+        now: SystemTime,
+    ) -> Out {
         let mut out = Out::default();
-        let effects = self.routes.more(workbench);
+        let effects = self.routes.more(workbench, node);
         self.apply_effects(host, effects, now, &mut out);
         out
     }
@@ -1359,15 +1378,21 @@ impl ChatRuntime {
             for key in stale {
                 self.lives.remove(&key);
             }
+            let input = ThreadInput {
+                participants: &participants,
+                records: &records,
+                live: &live,
+                prices: &prices,
+            };
             if let Some(view) = self.routes.view_mut(&workbench)
-                && let Some(update) = view.rebuild(&ThreadInput {
-                    participants: &participants,
-                    records: &records,
-                    live: &live,
-                    prices: &prices,
-                })
+                && let Some(update) = view.rebuild(&input)
             {
                 out.publish_update(&update);
+            }
+            for view in self.routes.node_views_mut(&workbench) {
+                if let Some(update) = view.rebuild(&input) {
+                    out.publish_update(&update);
+                }
             }
         }
     }

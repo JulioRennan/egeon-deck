@@ -28,21 +28,29 @@ class SocketChatRepository implements ChatRepository {
           .failingAs(refused: ChatRefused.new, offline: ChatOffline.new);
 
   @override
-  Stream<ChatUpdate> watch(String workbenchId) => _client
-      .subscribe('chat/$workbenchId')
-      .parsed(
-        'chat/$workbenchId',
-        ChatUpdate.fromMap,
-        fallback: (_) => ChatUpdate.unreadable(workbenchId),
-        fallbackAfterFirst: true,
-      );
+  Stream<ChatUpdate> watch(String workbenchId, {String? node}) {
+    final topic = node == null
+        ? 'chat/$workbenchId'
+        : 'chat/$workbenchId/$node';
+    return _client
+        .subscribe(topic)
+        .parsed(
+          topic,
+          ChatUpdate.fromMap,
+          fallback: (_) => ChatUpdate.unreadable(workbenchId),
+          fallbackAfterFirst: true,
+        );
+  }
 
   /// A thread inteira: linhas, coluna, filas e bandeja. Sem as três últimas,
   /// a recuperação de um `rev` perdido esvaziaria a coluna e travaria o envio
   /// até o próximo evento.
   @override
-  Future<ChatThread> snapshot(String workbenchId) async {
-    final reply = await _request('chat_snapshot', {'workbench': workbenchId});
+  Future<ChatThread> snapshot(String workbenchId, {String? node}) async {
+    final reply = await _request('chat_snapshot', {
+      'workbench': workbenchId,
+      'node': ?node,
+    });
     return ChatThread(
       rev: reply['rev']! as int,
       blocks: mapList(reply['blocks'], ChatBlock.fromMap),
@@ -55,16 +63,20 @@ class SocketChatRepository implements ChatRepository {
   /// Passo e capa são o mesmo comando: o core sabe o que cada linha faz ao
   /// clique.
   @override
-  Future<void> toggleStep(String workbenchId, String blockId) => _client
-      .request('chat_step', {'workbench': workbenchId, 'block': blockId});
+  Future<void> toggleStep(String workbenchId, String blockId, {String? node}) =>
+      _client.request('chat_step', {
+        'workbench': workbenchId,
+        'node': ?node,
+        'block': blockId,
+      });
 
   @override
-  Future<void> cycleGroup(String workbenchId, String blockId) =>
-      toggleStep(workbenchId, blockId);
+  Future<void> cycleGroup(String workbenchId, String blockId, {String? node}) =>
+      toggleStep(workbenchId, blockId, node: node);
 
   @override
-  Future<void> loadMore(String workbenchId) =>
-      _request('chat_more', {'workbench': workbenchId});
+  Future<void> loadMore(String workbenchId, {String? node}) =>
+      _request('chat_more', {'workbench': workbenchId, 'node': ?node});
 
   @override
   Future<ChatCompletion> complete(

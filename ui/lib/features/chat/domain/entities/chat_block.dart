@@ -350,6 +350,7 @@ sealed class ChatBlock {
           depth: depth,
           raw: map,
           to: who('to')!,
+          from: map['from'] is String ? map['from']! as String : null,
           text: map['text']! as String,
           at: DateTime.parse(map['at']! as String),
           quote: quote,
@@ -502,12 +503,17 @@ class PromptBlock extends ChatBlock {
     required this.at,
     required this.pending,
     required this.mention,
+    this.from,
     this.quote,
     this.images = 0,
     this.attachments = const [],
   });
 
   final ChatWho to;
+
+  /// O endereço (`bancada/quem`) de quem pediu, quando foi outro agente; nulo é
+  /// você. Só chega na conversa de um nó.
+  final String? from;
   final String text;
   final DateTime at;
   final ChatQuote? quote;
@@ -541,6 +547,13 @@ class PromptBlock extends ChatBlock {
   };
 
   String? get imagesLabel => labelOfImages(imageCount);
+
+  /// O nome de quem pediu (o que vem depois da última `/`), ou nulo.
+  String? get fromName {
+    final value = from;
+    if (value == null || value.isEmpty) return null;
+    return value.substring(value.lastIndexOf('/') + 1);
+  }
 
   /// O que a mensagem diz onde só cabe texto: sem ele, as imagens.
   String get summary => text.isEmpty ? imagesLabel ?? '' : text;

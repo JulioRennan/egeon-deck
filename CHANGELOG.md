@@ -21,6 +21,7 @@ citados entre parênteses.
 
 ### Corrigido
 
+- O card de um agente do Antigravity CLI mostra a conversa dele inteira, como o terminal do Claude: as mensagens que recebeu de outro agente, o pensamento e os passos de cada turno, ao vivo e no histórico (pergunta 95 da proposta da migração).
 - Numa bancada com o Antigravity CLI, a conversa entre agentes aparece como com o Claude: quando o maestro manda tarefas a vários agentes de uma vez, cada envio aparece na bolha dele e a troca abre com o pedido, o pensamento e os passos de cada um, ao vivo e no histórico, inclusive o que já estava gravado (decisão 83).
 
 ## [2.0.0-alpha.6] - 2026-12-09

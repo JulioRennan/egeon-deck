@@ -1054,3 +1054,84 @@ async fn retomada_leva_o_lembrete_do_egeon_na_primeira_mensagem() {
     );
     h.stop().await.unwrap();
 }
+
+/// O card do nó ACP assina `chat/<bancada>/<nó>`: o `reset` traz a conversa do
+/// nó, e o turno ao vivo chega ali também; nó desconhecido é recusado.
+#[tokio::test]
+async fn o_card_do_no_assina_a_conversa_dele() {
+    let project = TempHome::new();
+    let h = start(&project).await;
+    opened(&h).await;
+    prompt(&h, "olha o core").await;
+    let lines = written(&h, 3).await;
+    agent_says(
+        &h,
+        update(json!({"sessionUpdate": "agent_message_chunk",
+            "content": {"type": "text", "text": "tudo certo\n[[ED:ok]]"}})),
+    )
+    .await;
+    agent_says(
+        &h,
+        json!({"jsonrpc": "2.0", "id": lines[2]["id"], "result": {"stopReason": "end_turn"}}),
+    )
+    .await;
+    let chat = h
+        ._home
+        .0
+        .join("data")
+        .join("workbenches")
+        .join(BENCH)
+        .join("chat.jsonl");
+    eventually(|| {
+        let chat = chat.clone();
+        async move { std::fs::read_to_string(&chat).is_ok_and(|t| t.contains("tudo certo")) }
+    })
+    .await;
+
+    let topic = format!("chat/{BENCH}/agy");
+    let mut ui = h.ui().await;
+    ui.send(json!({"id": 1, "cmd": "subscribe", "topic": "chat/1a2b3c4d/ninguem"}))
+        .await;
+    assert!(
+        ui.reply(1).await["error"]
+            .as_str()
+            .is_some_and(|e| e.contains("nó desconhecido")),
+    );
+    ui.send(json!({"id": 2, "cmd": "subscribe", "topic": topic}))
+        .await;
+    let reset = ui
+        .until(|v| v["topic"] == topic && v["ops"][0]["op"] == "reset")
+        .await;
+    let blocks = reset["ops"][0]["blocks"].to_string();
+    assert!(
+        blocks.contains("olha o core") && blocks.contains("tudo certo"),
+        "{blocks}"
+    );
+
+    // O turno seguinte, ao vivo, chega ao card.
+    prompt(&h, "e o driver?").await;
+    written(&h, 4).await;
+    agent_says(
+        &h,
+        update(json!({"sessionUpdate": "agent_message_chunk",
+            "content": {"type": "text", "text": "olhando o driver"}})),
+    )
+    .await;
+    ui.until(|v| v["topic"] == topic && v.to_string().contains("olhando o driver"))
+        .await;
+
+    // A conversa do nó vive enquanto alguém a assina.
+    let snapshot = json!({"id": 3, "cmd": "chat_snapshot", "workbench": BENCH, "node": "agy"});
+    ui.send(snapshot).await;
+    assert!(ui.reply(3).await["error"].is_null());
+    ui.send(json!({"id": 4, "cmd": "unsubscribe", "topic": topic}))
+        .await;
+    ui.reply(4).await;
+    ui.send(json!({"id": 5, "cmd": "chat_snapshot", "workbench": BENCH, "node": "agy"}))
+        .await;
+    assert!(
+        ui.reply(5).await["error"].is_string(),
+        "fechado o card, a conversa sai"
+    );
+    h.stop().await.unwrap();
+}

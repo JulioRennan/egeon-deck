@@ -475,7 +475,8 @@ impl Actor {
             Msg::UiCommand { client, command } => self.command(client, command),
             Msg::UiReply { client, reply } => self.send_reply(client, &reply),
             Msg::UiClose { client } => {
-                self.clients.remove(&client);
+                let gone = self.clients.remove(&client).map(|c| c.topics);
+                self.chat_release(gone.into_iter().flatten());
                 self.voice_client_gone(client, SystemTime::now());
             }
             Msg::Pty {
@@ -549,6 +550,7 @@ impl Actor {
                 if let Some(c) = self.clients.get_mut(&client) {
                     c.topics.remove(&topic);
                 }
+                self.chat_release([topic]);
                 Reply::ok(re)
             }
             CommandKind::CreateTerminal(spec) => match self.create(spec) {
@@ -765,20 +767,32 @@ impl Actor {
             },
             // O `reset` do chat sai para quem assina, e o cliente novo tem de
             // estar na lista antes: a resposta vai primeiro, o estado depois.
-            Topic::Chat(id) => {
+            Topic::Chat(_) | Topic::NodeChat(..) => {
+                let (id, node) = match &topic {
+                    Topic::NodeChat(id, node) => (id.clone(), Some(node.clone())),
+                    Topic::Chat(id) => (id.clone(), None),
+                    _ => return,
+                };
+                let (id, node) = (&id, node.as_ref());
                 if let Some(c) = self.clients.get_mut(&client) {
                     c.topics.insert(topic.clone());
                 }
-                if self.org.index_of(id).is_none() {
+                let unknown = match (self.org.index_of(id), node) {
+                    (None, _) => Some(format!("bancada desconhecida '{id}'")),
+                    (Some(_), Some(node)) if self.config_of(id, node).is_none() => {
+                        Some(format!("nó desconhecido '{id}/{node}'"))
+                    }
+                    _ => None,
+                };
+                if let Some(error) = unknown {
                     if let Some(c) = self.clients.get_mut(&client) {
                         c.topics.remove(&topic);
                     }
-                    let reply = Reply::err(re, format!("bancada desconhecida '{id}'"));
-                    self.send_reply(client, &reply);
+                    self.send_reply(client, &Reply::err(re, error));
                     return;
                 }
                 self.send_reply(client, &Reply::ok(re));
-                if !self.chat_subscribe(id) {
+                if !self.chat_subscribe(id, node) {
                     crate::log!("chat[{id}]: assinatura sem estado");
                 }
                 return;
@@ -859,7 +873,8 @@ impl Actor {
             Err(mpsc::error::TrySendError::Full(_)) if droppable => false,
             Err(_) => {
                 crate::log!("ui: cliente {client} não lê a fila; desligado");
-                self.clients.remove(&client);
+                let gone = self.clients.remove(&client).map(|c| c.topics);
+                self.chat_release(gone.into_iter().flatten());
                 false
             }
         }
