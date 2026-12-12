@@ -50,6 +50,7 @@ class AgentAccessory extends StatelessWidget {
     status: status,
     agentName: nodeId,
     onModel: cubit.chooseModel,
+    onMode: cubit.chooseMode,
     onEffortMove: cubit.moveEffort,
     onEffortAuto: cubit.toggleEffortAuto,
     onEffortSettle: cubit.settleEffort,

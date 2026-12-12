@@ -24,6 +24,7 @@ class AgentStrip extends StatelessWidget {
     required this.status,
     required this.agentName,
     required this.onModel,
+    required this.onMode,
     required this.onEffortMove,
     required this.onEffortAuto,
     required this.onEffortSettle,
@@ -40,6 +41,7 @@ class AgentStrip extends StatelessWidget {
   final AgentStatus status;
   final String agentName;
   final ValueChanged<String?> onModel;
+  final ValueChanged<String?> onMode;
   final ValueChanged<int> onEffortMove;
   final VoidCallback onEffortAuto;
   final VoidCallback onEffortSettle;
@@ -78,6 +80,22 @@ class AgentStrip extends StatelessWidget {
           open: dial.usable
               ? (anchor, onClosed) => _effortPopover(context, anchor, onClosed)
               : null,
+        ),
+      ],
+      if (status.modes.isNotEmpty) ...[
+        if (status.offersModel || status.offersEffort) const _Divider(),
+        _MenuChip(
+          key: const ValueKey('mode-picker'),
+          caption: 'modo',
+          value:
+              status.modes
+                  .where((m) => m.selected)
+                  .map((m) => m.label)
+                  .firstOrNull ??
+              '—',
+          valueKey: const ValueKey('mode-label'),
+          tooltip: status.modeHint ?? 'Modo de permissão do agente',
+          open: (anchor, onClosed) => _modeMenu(context, anchor, onClosed),
         ),
       ],
       if (ultra != null && status.offersEffort && !compact)
@@ -176,6 +194,25 @@ class AgentStrip extends StatelessWidget {
       ],
     );
   }
+
+  /// Os modos de permissão, cada um com o que faz (a `description` do agente).
+  Layer _modeMenu(BuildContext context, Rect anchor, VoidCallback onClosed) =>
+      showMenu(
+        context,
+        anchor: anchor,
+        width: 300,
+        onClosed: onClosed,
+        items: [
+          const MenuHeader('Modo'),
+          for (final mode in status.modes)
+            MenuItem(
+              mode.label,
+              tooltip: mode.description,
+              checked: mode.selected,
+              onSelected: () => onMode(mode.value),
+            ),
+        ],
+      );
 
   /// O menu: o mais novo de cada família com o nome de gente, as versões
   /// anteriores, os apelidos ("sempre o mais recente") e o padrão — em blocos,

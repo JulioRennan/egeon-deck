@@ -648,6 +648,116 @@ async fn a_escolha_gravada_vale_ao_retomar() {
     h.stop().await.unwrap();
 }
 
+/// Os seletores com o de modo, como o `agy` 1.5.24 o manda.
+fn with_mode(mode: &str) -> Value {
+    let mut all = selectors("gemini-4-neon", "high");
+    if let Some(list) = all.as_array_mut() {
+        list.push(
+            json!({"id": "mode", "name": "Mode", "category": "mode", "type": "select",
+            "currentValue": mode, "options": [
+                {"value": "default", "name": "Default",
+                 "description": "Ask before edits and commands, per your permission settings."},
+                {"value": "accept-edits", "name": "Accept edits",
+                 "description": "Approve file edits in the workspace without asking."},
+                {"value": "plan", "name": "Plan",
+                 "description": "Plan carefully before executing a task."}]}),
+        );
+    }
+    all
+}
+
+/// O modo do nó ACP: o gravado vale ao abrir, o seletor do cabeçalho lista os
+/// modos do agente com a descrição de cada um, e trocar vira
+/// `set_config_option` na mesma conversa. O modo que o agente troca sozinho
+/// aparece no seletor.
+#[tokio::test]
+async fn o_modo_vale_ao_abrir_e_troca_na_mesma_conversa() {
+    let project = TempHome::new();
+    let benches = json!([{
+        "id": BENCH, "name": "deck", "path": project.0.to_string_lossy(),
+        "nodes": [{"type": "agent", "id": "agy", "agent": "antigravity",
+                   "mode": "accept-edits"}],
+        "tabOrder": 0, "tabActive": true
+    }]);
+    let h = Harness::start_with_files(&[("workbenches.json", benches.to_string())]).await;
+    let mut ui = h.ui().await;
+    let topic = format!("node/{BENCH}/agy");
+    ui.send(json!({"id": 1, "cmd": "subscribe", "topic": topic}))
+        .await;
+    let mut setup = session_setup();
+    setup["configOptions"] = with_mode("default");
+    opened_with(&h, setup).await;
+    let lines = written(&h, 3).await;
+    assert_eq!(
+        lines[2]["method"], "session/set_config_option",
+        "{}",
+        lines[2]
+    );
+    assert_eq!(lines[2]["params"]["configId"], "mode");
+    assert_eq!(lines[2]["params"]["value"], "accept-edits");
+    agent_says(
+        &h,
+        json!({"jsonrpc": "2.0", "id": lines[2]["id"],
+               "result": {"configOptions": with_mode("accept-edits")}}),
+    )
+    .await;
+    let state = ui
+        .until(|v| v["topic"] == topic && v["agent"]["modes"][1]["selected"] == true)
+        .await;
+    let agent = &state["agent"];
+    let modes: Vec<&str> = agent["modes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|m| m["value"].as_str())
+        .collect();
+    assert_eq!(modes, ["default", "accept-edits", "plan"], "{agent}");
+    assert_eq!(agent["modes"][1]["label"], "Accept edits");
+    assert!(
+        agent["modes"][0]["description"]
+            .as_str()
+            .is_some_and(|d| d.contains("Ask before")),
+        "{agent}"
+    );
+    assert!(
+        agent["mode_hint"]
+            .as_str()
+            .is_some_and(|h| h.contains("Accept edits") && h.contains("mesma conversa")),
+        "{agent}"
+    );
+
+    ui.send(
+        json!({"id": 2, "cmd": "set_node", "workbench": BENCH, "node": "agy",
+                   "mode": "plan"}),
+    )
+    .await;
+    assert_eq!(ui.reply(2).await["ok"], true);
+    let lines = written(&h, 4).await;
+    assert_eq!(lines[3]["params"]["configId"], "mode", "{}", lines[3]);
+    assert_eq!(lines[3]["params"]["value"], "plan");
+    agent_says(
+        &h,
+        json!({"jsonrpc": "2.0", "id": lines[3]["id"],
+               "result": {"configOptions": with_mode("plan")}}),
+    )
+    .await;
+    saved_eventually(&h, |v| v[0]["nodes"][0]["mode"] == "plan").await;
+
+    // O agente sai do plano sozinho: o seletor acompanha.
+    agent_says(
+        &h,
+        update(json!({"sessionUpdate": "current_mode_update", "currentModeId": "default"})),
+    )
+    .await;
+    ui.until(|v| v["topic"] == topic && v["agent"]["modes"][0]["selected"] == true)
+        .await;
+
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_eq!(h.pipes.count(), 1, "trocar o modo não reinicia");
+    assert_eq!(h.pipes.lines(0).len(), 4, "{:?}", h.pipes.lines(0));
+    h.stop().await.unwrap();
+}
+
 /// Proposta 75: a conversa aberta deixa o catálogo do binário guardado no
 /// flavor, para o maestro escolher modelo e esforço de um nó que ainda vai subir.
 #[tokio::test]
@@ -823,5 +933,205 @@ async fn egeon_de_vizinho_aprova_sozinho_e_o_resto_vai_para_a_bandeja() {
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
     assert_eq!(summary, both, "{summary}");
+    h.stop().await.unwrap();
+}
+
+#[tokio::test]
+async fn o_maestro_acp_aprova_sozinho_os_comandos_de_maestro() {
+    let project = TempHome::new();
+    let benches = json!([{
+        "id": BENCH, "name": "deck", "path": project.0.to_string_lossy(),
+        "nodes": [{"type": "agent", "id": "agy", "agent": "antigravity", "maestro": true}],
+        "tabOrder": 0, "tabActive": true
+    }]);
+    let h = Harness::start_with_files(&[("workbenches.json", benches.to_string())]).await;
+    opened(&h).await;
+    prompt(&h, "aprova o time").await;
+    written(&h, 3).await;
+    let ask = |id: &str, command: &str| {
+        json!({"jsonrpc": "2.0", "id": id, "method": "session/request_permission",
+            "params": {"sessionId": "s1",
+                "toolCall": {"toolCallId": format!("c{id}"), "name": "run_command",
+                    "kind": "execute", "status": "pending",
+                    "rawInput": {"CommandLine": command}},
+                "options": [{"optionId": "allow", "name": "Allow", "kind": "allow_once"},
+                            {"optionId": "deny", "name": "Deny", "kind": "reject_once"}]}})
+    };
+    // As formas do log real: aprovar o time e conferir a bandeja num pedido só.
+    agent_says(
+        &h,
+        ask(
+            "1",
+            "(egeon allow p3-1 --always || true) && echo \"=== BENCH ===\" && egeon bench",
+        ),
+    )
+    .await;
+    let lines = written(&h, 4).await;
+    assert_eq!(lines[3]["id"], "1", "{}", lines[3]);
+    assert_eq!(lines[3]["result"]["outcome"]["optionId"], "allow");
+    agent_says(&h, ask("2", "egeon plan <<'JSON'\n{\"nodes\": []}\nJSON")).await;
+    let lines = written(&h, 5).await;
+    assert_eq!(lines[4]["id"], "2", "{}", lines[4]);
+    let (_, body) = h.get("/permissions").await;
+    assert_eq!(body["open"], json!([]), "{body}");
+
+    // O `apply` (que cria shell com `cmd` livre) e o pipe para outro
+    // programa continuam indo para a bandeja.
+    agent_says(&h, ask("3", "egeon apply <<'JSON'\n{}\nJSON")).await;
+    agent_says(&h, ask("4", "egeon bench | python3 -c 'print(1)'")).await;
+    let mut open = Value::Null;
+    for _ in 0..200 {
+        let (_, body) = h.get("/permissions").await;
+        if body["open"].as_array().is_some_and(|a| a.len() == 2) {
+            open = body["open"].clone();
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert_eq!(open.as_array().map(Vec::len), Some(2), "{open}");
+    assert_eq!(h.pipes.lines(0).len(), 5, "a bandeja ainda não respondeu");
+    h.stop().await.unwrap();
+}
+
+/// A conversa retomada não recebe o papel de novo: o lembrete de rodar o
+/// `egeon` sem pipe vai junto da primeira mensagem, uma vez, sem turno a
+/// mais, e o chat mostra só o que o usuário escreveu.
+#[tokio::test]
+async fn retomada_leva_o_lembrete_do_egeon_na_primeira_mensagem() {
+    let project = TempHome::new();
+    let benches = json!([{
+        "id": BENCH, "name": "deck", "path": project.0.to_string_lossy(),
+        "nodes": [{"type": "agent", "id": "agy", "agent": "antigravity",
+                   "prompt": "você revisa o core", "conversationId": "s1"}],
+        "tabOrder": 0, "tabActive": true
+    }]);
+    let h = Harness::start_with_files(&[("workbenches.json", benches.to_string())]).await;
+    let pipes = h.pipes.clone();
+    eventually(|| {
+        let pipes = pipes.clone();
+        async move { pipes.count() == 1 }
+    })
+    .await;
+    let lines = written(&h, 1).await;
+    agent_says(
+        &h,
+        json!({"jsonrpc": "2.0", "id": lines[0]["id"], "result": {
+            "protocolVersion": 1,
+            "agentCapabilities": {"loadSession": true,
+                "sessionCapabilities": {"resume": {}},
+                "_meta": {"antigravity": {"systemPrompt": {"append": true}}}},
+            "authMethods": []}}),
+    )
+    .await;
+    let lines = written(&h, 2).await;
+    assert_eq!(lines[1]["method"], "session/resume", "{}", lines[1]);
+    assert!(lines[1]["params"].get("_meta").is_none(), "{}", lines[1]);
+    agent_says(
+        &h,
+        json!({"jsonrpc": "2.0", "id": lines[1]["id"], "result": {}}),
+    )
+    .await;
+
+    prompt(&h, "olha o core").await;
+    let lines = written(&h, 3).await;
+    let sent = lines[2]["params"]["prompt"][0]["text"]
+        .as_str()
+        .unwrap_or("");
+    assert_eq!(lines[2]["method"], "session/prompt");
+    assert!(sent.starts_with("olha o core"), "{sent}");
+    assert!(sent.contains("sem pipe nem python"), "{sent}");
+    agent_says(
+        &h,
+        json!({"jsonrpc": "2.0", "id": lines[2]["id"], "result": {"stopReason": "end_turn"}}),
+    )
+    .await;
+
+    prompt(&h, "e agora o driver").await;
+    let lines = written(&h, 4).await;
+    assert_eq!(
+        lines[3]["params"]["prompt"][0]["text"], "e agora o driver",
+        "o lembrete vai uma vez só"
+    );
+    h.stop().await.unwrap();
+}
+
+/// O card do nó ACP assina `chat/<bancada>/<nó>`: o `reset` traz a conversa do
+/// nó, e o turno ao vivo chega ali também; nó desconhecido é recusado.
+#[tokio::test]
+async fn o_card_do_no_assina_a_conversa_dele() {
+    let project = TempHome::new();
+    let h = start(&project).await;
+    opened(&h).await;
+    prompt(&h, "olha o core").await;
+    let lines = written(&h, 3).await;
+    agent_says(
+        &h,
+        update(json!({"sessionUpdate": "agent_message_chunk",
+            "content": {"type": "text", "text": "tudo certo\n[[ED:ok]]"}})),
+    )
+    .await;
+    agent_says(
+        &h,
+        json!({"jsonrpc": "2.0", "id": lines[2]["id"], "result": {"stopReason": "end_turn"}}),
+    )
+    .await;
+    let chat = h
+        ._home
+        .0
+        .join("data")
+        .join("workbenches")
+        .join(BENCH)
+        .join("chat.jsonl");
+    eventually(|| {
+        let chat = chat.clone();
+        async move { std::fs::read_to_string(&chat).is_ok_and(|t| t.contains("tudo certo")) }
+    })
+    .await;
+
+    let topic = format!("chat/{BENCH}/agy");
+    let mut ui = h.ui().await;
+    ui.send(json!({"id": 1, "cmd": "subscribe", "topic": "chat/1a2b3c4d/ninguem"}))
+        .await;
+    assert!(
+        ui.reply(1).await["error"]
+            .as_str()
+            .is_some_and(|e| e.contains("nó desconhecido")),
+    );
+    ui.send(json!({"id": 2, "cmd": "subscribe", "topic": topic}))
+        .await;
+    let reset = ui
+        .until(|v| v["topic"] == topic && v["ops"][0]["op"] == "reset")
+        .await;
+    let blocks = reset["ops"][0]["blocks"].to_string();
+    assert!(
+        blocks.contains("olha o core") && blocks.contains("tudo certo"),
+        "{blocks}"
+    );
+
+    // O turno seguinte, ao vivo, chega ao card.
+    prompt(&h, "e o driver?").await;
+    written(&h, 4).await;
+    agent_says(
+        &h,
+        update(json!({"sessionUpdate": "agent_message_chunk",
+            "content": {"type": "text", "text": "olhando o driver"}})),
+    )
+    .await;
+    ui.until(|v| v["topic"] == topic && v.to_string().contains("olhando o driver"))
+        .await;
+
+    // A conversa do nó vive enquanto alguém a assina.
+    let snapshot = json!({"id": 3, "cmd": "chat_snapshot", "workbench": BENCH, "node": "agy"});
+    ui.send(snapshot).await;
+    assert!(ui.reply(3).await["error"].is_null());
+    ui.send(json!({"id": 4, "cmd": "unsubscribe", "topic": topic}))
+        .await;
+    ui.reply(4).await;
+    ui.send(json!({"id": 5, "cmd": "chat_snapshot", "workbench": BENCH, "node": "agy"}))
+        .await;
+    assert!(
+        ui.reply(5).await["error"].is_string(),
+        "fechado o card, a conversa sai"
+    );
     h.stop().await.unwrap();
 }

@@ -62,6 +62,14 @@ inventar um substituto.
 papel, não pela ordem. O endereço é `bancada/id`; entre irmãos da mesma
 bancada o `id` sozinho basta.
 
+**Rode o `egeon` como está.** No CLI que pede permissão para cada
+comando (o Antigravity pede), o app aprova sozinho os comandos `egeon`,
+sozinhos ou ligados por `&&`, `;`, `||` e parênteses, com um
+`echo "=== título ==="` entre eles se quiser. Pipe para outro programa
+(`| python3`, `| jq`), redirecionamento ou `$(…)` mandam o pedido para a
+bandeja, e você fica parado até alguém responder. A saída do `egeon` já
+é legível: não precisa filtrar.
+
 ## Mandar trabalho
 
 `egeon send` **entrega e volta na hora**: ele enfileira a mensagem, não

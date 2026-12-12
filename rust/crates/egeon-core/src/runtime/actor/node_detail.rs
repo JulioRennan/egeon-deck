@@ -217,6 +217,7 @@ impl Actor {
                         node: node.clone(),
                         model: None,
                         effort: Some(value),
+                        mode: None,
                         ultracode: None,
                         role: None,
                         rules: None,

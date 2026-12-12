@@ -19,7 +19,7 @@ use serde_json::Value;
 use super::super::org::Org;
 use super::dispatch_commands::DispatchState;
 use super::{Actor, ClientId, Replier, WireLine, not_ported};
-use crate::commons::ids::WorkbenchId;
+use crate::commons::ids::{NodeId, WorkbenchId};
 use crate::features::activity::model::Activity;
 use crate::features::agent::claude::command_registry::CommandRegistry;
 use crate::features::agent::slash::SlashCommand;
@@ -217,16 +217,36 @@ impl Actor {
     /// A UI assinou `chat/<id>`. `false` é bancada desconhecida. O `reset` sai
     /// para quem assina o tópico, o novo cliente inclusive — por isso o tópico
     /// já tem de estar na lista dele.
-    pub(super) fn chat_subscribe(&mut self, workbench: &WorkbenchId) -> bool {
+    pub(super) fn chat_subscribe(
+        &mut self,
+        workbench: &WorkbenchId,
+        node: Option<&NodeId>,
+    ) -> bool {
         let now = SystemTime::now();
         let id = workbench.to_string();
-        let out = self.chat_with(|rt, host| rt.subscribe(host, &id, now));
+        let node = node.map(NodeId::to_string);
+        let out = self.chat_with(|rt, host| rt.subscribe(host, &id, node.as_deref(), now));
         match out {
             Some(out) => {
                 self.chat_out(out);
                 true
             }
             None => false,
+        }
+    }
+
+    /// Um cliente largou estes tópicos (deixou de assinar ou caiu): a conversa
+    /// de nó que ficou sem assinante sai, para não ser remontada à toa.
+    pub(super) fn chat_release(&mut self, topics: impl IntoIterator<Item = Topic>) {
+        for topic in topics {
+            let Topic::NodeChat(bench, node) = &topic else {
+                continue;
+            };
+            if self.clients.values().any(|c| c.topics.contains(&topic)) {
+                continue;
+            }
+            let (bench, node) = (bench.to_string(), node.to_string());
+            self.chat_with(|rt, _| rt.close_node(&bench, &node));
         }
     }
 
@@ -243,10 +263,11 @@ impl Actor {
         match kind {
             CommandKind::ChatSnapshot(r) => {
                 let id = r.workbench.to_string();
+                let node = r.node.as_ref().map(NodeId::to_string);
                 self.chat_with(|rt, host| {
                     let mut sink = Out::default();
                     rt.sync(host, &mut sink);
-                    Some(match rt.snapshot(&id) {
+                    Some(match rt.snapshot(&id, node.as_deref()) {
                         Some(snapshot) => Reply::with(re, &snapshot),
                         None => Reply::err(re, format!("bancada desconhecida '{id}'")),
                     })
@@ -254,13 +275,16 @@ impl Actor {
             }
             CommandKind::ChatStep(s) => {
                 let id = s.workbench.to_string();
-                let out = self.chat_with(|rt, host| rt.step(host, &id, &s.block, now));
+                let node = s.node.as_ref().map(NodeId::to_string);
+                let out =
+                    self.chat_with(|rt, host| rt.step(host, &id, node.as_deref(), &s.block, now));
                 self.chat_out(out);
                 Some(Reply::ok(re))
             }
             CommandKind::ChatMore(r) => {
                 let id = r.workbench.to_string();
-                let out = self.chat_with(|rt, host| rt.more(host, &id, now));
+                let node = r.node.as_ref().map(NodeId::to_string);
+                let out = self.chat_with(|rt, host| rt.more(host, &id, node.as_deref(), now));
                 self.chat_out(out);
                 Some(Reply::ok(re))
             }
@@ -443,13 +467,9 @@ impl Actor {
             self.chat_reply(token, answer);
         }
         for (topic, line) in out.publish {
-            let Some(id) = topic.strip_prefix("chat/") else {
+            let Ok(wanted @ (Topic::Chat(_) | Topic::NodeChat(..))) = Topic::parse(&topic) else {
                 continue;
             };
-            let Ok(id) = WorkbenchId::new(id) else {
-                continue;
-            };
-            let wanted = Topic::Chat(id);
             let line: WireLine = line.into_bytes().into();
             let targets: Vec<ClientId> = self
                 .clients

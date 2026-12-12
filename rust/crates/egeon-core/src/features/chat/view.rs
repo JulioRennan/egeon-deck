@@ -108,6 +108,10 @@ pub struct ThreadInput<'a> {
 
 pub struct ChatView {
     workbench: String,
+    /// A conversa de um nó só (o card do agente sem terminal): os turnos dele,
+    /// de quem quer que tenha pedido, sem recolher a troca entre agentes. O
+    /// tópico é `chat/<bancada>/<nó>`.
+    solo: Option<String>,
     rev: u64,
     loaded_messages: usize,
     loading_more: bool,
@@ -132,6 +136,7 @@ impl ChatView {
     pub fn new(workbench: &str) -> ChatView {
         ChatView {
             workbench: workbench.to_owned(),
+            solo: None,
             rev: 0,
             loaded_messages: WINDOW_STEP,
             loading_more: false,
@@ -149,9 +154,20 @@ impl ChatView {
         }
     }
 
-    /// O tópico do canal desta bancada.
+    /// A conversa do nó `node`, para o card dele.
+    pub fn for_node(workbench: &str, node: &str) -> ChatView {
+        ChatView {
+            solo: Some(node.to_owned()),
+            ..ChatView::new(workbench)
+        }
+    }
+
+    /// O tópico do canal desta bancada, ou do nó.
     pub fn topic(&self) -> String {
-        format!("chat/{}", self.workbench)
+        match &self.solo {
+            Some(node) => format!("chat/{}/{node}", self.workbench),
+            None => format!("chat/{}", self.workbench),
+        }
     }
 
     fn update(&mut self, ops: Vec<BlockOp>) -> ChatUpdate {
@@ -259,6 +275,25 @@ impl ChatView {
     /// desde a última vez; `None` quando nada mudou — o tique de 1 s sem mudança
     /// não monta nem manda nada.
     pub fn rebuild(&mut self, input: &ThreadInput) -> Option<ChatUpdate> {
+        // Só a lista de participantes é cortada: registros e turnos ao vivo
+        // são lidos por agente, e cloná-los a cada remontagem pesaria com o
+        // histórico longo.
+        if let Some(node) = &self.solo {
+            let participants: Vec<ChatParticipant> = input
+                .participants
+                .iter()
+                .filter(|p| &p.id == node)
+                .cloned()
+                .collect();
+            return self.assemble(&ThreadInput {
+                participants: &participants,
+                ..*input
+            });
+        }
+        self.assemble(input)
+    }
+
+    fn assemble(&mut self, input: &ThreadInput) -> Option<ChatUpdate> {
         let recorded: BTreeSet<String> = input.records.iter().map(ChatRecord::key).collect();
         let sends = &self.sends;
         let turns = |agent: &ChatParticipant| {
@@ -348,6 +383,7 @@ impl ChatView {
             groups: &self.groups,
             prices: input.prices,
             private: &private,
+            talks: self.solo.is_none(),
         });
         self.messages = messages;
         self.pending = pending;
@@ -648,6 +684,7 @@ fn turns_of(agent: &ChatParticipant, input: &ThreadInput, sends: &[ChatSendMark]
     }
     for turn in &mut turns {
         turn.settle(input.prices);
+        turn.split_sends();
     }
     turns
 }

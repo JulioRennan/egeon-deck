@@ -30,6 +30,14 @@ void registerChatDomain() {
       actions: inject(),
     ),
   );
+  Injector.factoryParam<NodeChatCubit, ({String workbenchId, String nodeId})>(
+    (node) => NodeChatCubit(
+      workbenchId: node.workbenchId,
+      node: node.nodeId,
+      watch: inject(),
+      actions: inject(),
+    ),
+  );
   // O composer segue a thread da conversa da mesma bancada.
   Injector.factoryParam<ChatComposerCubit, ChatFeed>(
     (feed) => ChatComposerCubit(

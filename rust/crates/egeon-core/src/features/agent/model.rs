@@ -227,6 +227,12 @@ pub struct AgentProfile {
     /// terminal — o `command` é o que sobe o servidor (`agy acp`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub transport: Option<String>,
+    /// Os prefixos dos ids de modelo do próprio fornecedor (`gemini-` no
+    /// `agy`, que também roda Claude): o maestro só escolhe entre eles, e
+    /// quem quer Claude escolhe o CLI do Claude (pergunta 92). Ausente:
+    /// qualquer modelo. O cabeçalho do nó, escolha do usuário, lista todos.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub native_models: Option<Vec<String>>,
 }
 
 /// O valor de [`AgentProfile::transport`] do Agent Client Protocol.
@@ -369,6 +375,9 @@ impl AgentProfile {
     /// A mesma linha para quem fala ACP: no `agy` a ferramenta é a
     /// `ask_question`, e a resposta volta como a mensagem seguinte.
     pub const QUESTION_TOOL_LINE_ACP: &'static str = "Para perguntar algo ao usuário — escolha entre opções, confirmação —, prefira a ferramenta ask_question: no Egeon ela aparece no chat com as opções como botões, e a escolha dele chega como a mensagem seguinte.";
+    /// O `agy` pede permissão a cada comando; só o `egeon` que vai como está
+    /// passa sem o usuário (decisão 88, pergunta 94). Com pipe, o agente para.
+    pub const EGEON_LINE_ACP: &'static str = "Rode cada comando egeon como está, sem pipe nem python (o `egeon bench` já traz o id e o state de cada nó): assim ele passa sem pedir ao usuário (só o egeon apply ainda pede); com pipe, o usuário tem de aprovar e você fica parado esperando.";
 
     /// Fala o Agent Client Protocol em vez de rodar num terminal.
     pub fn speaks_acp(&self) -> bool {
@@ -399,6 +408,8 @@ impl AgentProfile {
             if self.speaks_acp() {
                 text.push('\n');
                 text.push_str(Self::QUESTION_TOOL_LINE_ACP);
+                text.push('\n');
+                text.push_str(Self::EGEON_LINE_ACP);
             } else if asks_by_tool {
                 text.push('\n');
                 text.push_str(Self::QUESTION_TOOL_LINE);
@@ -471,6 +482,43 @@ impl AgentProfile {
 
     pub fn chooses_effort(&self) -> bool {
         self.offers_efforts() || self.speaks_acp()
+    }
+
+    /// O modelo (pelo id ou pela família) é do fornecedor do CLI. Sem
+    /// `nativeModels`, todos são.
+    pub fn is_native_model(&self, id: &str, family: &str) -> bool {
+        self.native_models.as_ref().is_none_or(|prefixes| {
+            prefixes.iter().any(|p| {
+                !p.is_empty() && (id.starts_with(p.as_str()) || family.starts_with(p.as_str()))
+            })
+        })
+    }
+
+    /// Só os CLIs que declaram fornecedor: o que serve de dica ao maestro.
+    pub fn claims_model(&self, id: &str, family: &str) -> bool {
+        self.native_models.is_some() && self.is_native_model(id, family)
+    }
+
+    /// O binário do perfil está na máquina: o `command[0]` achado no `PATH`
+    /// dos terminais, ou o próprio caminho quando o comando traz um (com o `~`
+    /// expandido, como o shell do terminal faz).
+    pub fn is_installed(
+        &self,
+        path: &str,
+        home: &str,
+        is_executable: crate::features::agent::claude::catalog::Executable,
+    ) -> bool {
+        let Some(program) = self.command.first().filter(|p| !p.is_empty()) else {
+            return false;
+        };
+        if program
+            .chars()
+            .any(crate::features::path_text::is_separator)
+        {
+            let program = crate::features::path_text::expand_tilde(program, home);
+            return is_executable(std::path::Path::new(&program));
+        }
+        crate::features::agent::claude::catalog::resolve(program, path, is_executable).is_some()
     }
 
     /// Há modelo para escolher no cabeçalho: a flag sozinha não basta — com a

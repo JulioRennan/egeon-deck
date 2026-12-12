@@ -665,6 +665,7 @@ pub fn commands() -> Vec<(&'static str, Command)> {
                     node: node("claude"),
                     model: Some(Some("sonnet".into())),
                     effort: Some(None),
+                    mode: None,
                     ultracode: None,
                     role: Some(Some("revisor do lado Rust".into())),
                     rules: None,
@@ -859,7 +860,10 @@ pub fn commands() -> Vec<(&'static str, Command)> {
 pub fn chat_commands() -> Vec<(&'static str, Command)> {
     use super::chat::*;
     let c = |id, kind| Command { id, kind };
-    let here = || ChatRef { workbench: wb() };
+    let here = || ChatRef {
+        workbench: wb(),
+        node: None,
+    };
     vec![
         (
             "subscribe_chat",
@@ -877,6 +881,7 @@ pub fn chat_commands() -> Vec<(&'static str, Command)> {
                 202,
                 CommandKind::ChatStep(ChatStep {
                     workbench: wb(),
+                    node: None,
                     block: "b|u1|2".into(),
                 }),
             ),
@@ -1526,7 +1531,12 @@ pub fn events() -> Vec<(&'static str, Event)> {
 
 #[test]
 fn topicos_de_organizacao_vao_e_voltam_pelo_texto() {
-    for raw in ["workspaces", "workbench/1a2b3c4d/nodes"] {
+    for raw in [
+        "workspaces",
+        "workbench/1a2b3c4d/nodes",
+        "chat/1a2b3c4d",
+        "chat/1a2b3c4d/dev",
+    ] {
         assert_eq!(String::from(Topic::parse(raw).unwrap()), raw);
     }
     assert_eq!(

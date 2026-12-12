@@ -5,20 +5,22 @@ import '../entities/chat_update.dart';
 /// O chat de uma bancada. As linhas, o que está aberto e o histórico carregado
 /// são do core Rust; aqui se escuta o diff e se manda o gesto.
 abstract interface class ChatRepository {
-  /// O que mudou a cada evento; a primeira entrega traz tudo num `reset`.
-  Stream<ChatUpdate> watch(String workbenchId);
+  /// O que mudou a cada evento; a primeira entrega traz tudo num `reset`. Com
+  /// [node], a conversa só daquele nó (`chat/<bancada>/<nó>`): todos os turnos
+  /// dele, inclusive os pedidos por outro agente.
+  Stream<ChatUpdate> watch(String workbenchId, {String? node});
 
   /// A thread inteira, para quem perdeu uma revisão.
-  Future<ChatThread> snapshot(String workbenchId);
+  Future<ChatThread> snapshot(String workbenchId, {String? node});
 
   /// Abre ou fecha um passo (o clique no título dele).
-  Future<void> toggleStep(String workbenchId, String blockId);
+  Future<void> toggleStep(String workbenchId, String blockId, {String? node});
 
   /// Avança o nível da capa de uma sequência de passos.
-  Future<void> cycleGroup(String workbenchId, String blockId);
+  Future<void> cycleGroup(String workbenchId, String blockId, {String? node});
 
   /// Carrega mais histórico (a janela cresce).
-  Future<void> loadMore(String workbenchId);
+  Future<void> loadMore(String workbenchId, {String? node});
 
   /// As sugestões do menu do composer (@menção e /slash) para o [text] e o
   /// [caret] (em UTF-16). Sem gatilho antes do cursor, a lista vem vazia.

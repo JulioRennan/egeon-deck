@@ -17,6 +17,10 @@ import 'message_images.dart';
 import 'status_line.dart';
 import 'step_rail.dart';
 
+/// O tamanho das duas bolhas de pedido (a sua e a de outro agente).
+const _bubbleMaxWidth = 520.0;
+const _bubblePadding = EdgeInsets.symmetric(horizontal: 14, vertical: 10);
+
 /// O que uma linha da thread pede à tela que a hospeda.
 class ChatRowActions {
   const ChatRowActions({
@@ -189,7 +193,67 @@ class ChatBlockView extends StatelessWidget {
     child: StepRail(bottom: groupTail ? 6 : 2, child: child),
   );
 
+  /// O pedido de outro agente a este nó (na conversa do card): do lado dele, no
+  /// `carbon`, com "mensagem de" e o nome de quem pediu no alto.
+  Widget _incoming(BuildContext context, PromptBlock b, String who) {
+    final c = context.eg;
+    return MessageFrame(
+      first: block.first,
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: _bubbleMaxWidth),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: c.carbon,
+              borderRadius: BorderRadius.circular(EgeonRadius.lg),
+            ),
+            child: Padding(
+              padding: _bubblePadding,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(text: '[ED] mensagem de ', style: metaMono(c)),
+                        TextSpan(
+                          text: who,
+                          style: speakerStyle(ChatPalette.ofId(c, who)),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (b.text.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: EgeonSpace.s1),
+                      child: Text(
+                        b.text,
+                        style: mdBase(c).copyWith(color: c.textPrimary),
+                      ),
+                    ),
+                  if (block.last)
+                    Padding(
+                      padding: const EdgeInsets.only(top: EgeonSpace.s1),
+                      child: Text(
+                        '$who · ${clockOf(b.at)}',
+                        textAlign: TextAlign.end,
+                        style: metaMono(c),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _prompt(BuildContext context, PromptBlock b) {
+    final from = b.fromName;
+    if (from != null) return _incoming(context, b, from);
     final c = context.eg;
     final mention = b.mention ? '@${b.to.id} ' : '';
     // A sua mensagem no azul do Telegram ([EgeonColors.outgoing]); a dos
@@ -200,7 +264,7 @@ class ChatBlockView extends StatelessWidget {
       child: Align(
         alignment: Alignment.centerRight,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 520),
+          constraints: const BoxConstraints(maxWidth: _bubbleMaxWidth),
           child: Opacity(
             opacity: b.pending ? 0.6 : 1,
             child: BubbleTail(
@@ -221,10 +285,7 @@ class ChatBlockView extends StatelessWidget {
                     ),
                   ),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 10,
-                    ),
+                    padding: _bubblePadding,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       mainAxisSize: MainAxisSize.min,
@@ -258,7 +319,7 @@ class ChatBlockView extends StatelessWidget {
                           ),
                         if (block.last)
                           Padding(
-                            padding: const EdgeInsets.only(top: 4),
+                            padding: const EdgeInsets.only(top: EgeonSpace.s1),
                             child: Text(
                               'você · ${clockOf(b.at)}',
                               textAlign: TextAlign.end,

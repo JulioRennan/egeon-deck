@@ -22,11 +22,16 @@ class ChatConversationCubit extends Cubit<ChatConversationState> {
     required this.workbenchId,
     required WatchChat watch,
     required this._actions,
+    this.node,
   }) : super(const ChatOpening()) {
-    _subscription = watch(workbenchId).listen(_onThread);
+    _subscription = watch(workbenchId, node: node).listen(_onThread);
   }
 
   final String workbenchId;
+
+  /// Preso a um nó: a conversa dele inteira, e os gestos de passo e histórico
+  /// valem nela.
+  final String? node;
   final ChatActions _actions;
   StreamSubscription<ChatThread>? _subscription;
   var _thread = const ChatThread();
@@ -82,15 +87,15 @@ class ChatConversationCubit extends Cubit<ChatConversationState> {
 
   /// Abre ou fecha um passo: o clique no título dele.
   void toggleStep(String blockId) =>
-      _fire(_actions.toggleStep(workbenchId, blockId));
+      _fire(_actions.toggleStep(workbenchId, blockId, node: node));
 
   /// Avança o nível da capa de uma sequência de passos.
   void cycleGroup(String blockId) =>
-      _fire(_actions.cycleGroup(workbenchId, blockId));
+      _fire(_actions.cycleGroup(workbenchId, blockId, node: node));
 
   /// A janela de histórico cresce quando se rola até o começo. Devolve o
   /// futuro para quem rola saber se o pedido falhou e poder repetir.
-  Future<void> loadMore() => _actions.loadMore(workbenchId);
+  Future<void> loadMore() => _actions.loadMore(workbenchId, node: node);
 
   /// Arquiva a conversa; quem chama já confirmou.
   void clear() => _fire(_actions.clear(workbenchId));
@@ -116,4 +121,16 @@ class ChatConversationCubit extends Cubit<ChatConversationState> {
     await _voice.close();
     return super.close();
   }
+}
+
+/// A conversa de um nó sem terminal (`chat/<bancada>/<nó>`): todos os turnos
+/// dele, inclusive os que outro agente pediu. Tipo próprio para o card ter as
+/// duas conversas (a dele e a da bancada, dona das permissões) lado a lado.
+class NodeChatCubit extends ChatConversationCubit {
+  NodeChatCubit({
+    required super.workbenchId,
+    required String super.node,
+    required super.watch,
+    required super.actions,
+  });
 }

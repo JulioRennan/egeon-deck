@@ -1026,6 +1026,14 @@ pub struct SetNode {
         skip_serializing_if = "Option::is_none"
     )]
     pub effort: Patch<String>,
+    /// O modo da conversa de um agente ACP (`AgentDetail.modes`); `null`
+    /// deixa o agente no modo em que está.
+    #[serde(
+        default,
+        deserialize_with = "patch",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub mode: Patch<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ultracode: Option<bool>,
     #[serde(

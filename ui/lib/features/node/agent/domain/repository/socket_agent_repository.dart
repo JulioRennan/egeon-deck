@@ -40,6 +40,7 @@ class SocketAgentRepository implements AgentRepository {
   /// seletor, cuja regra é do core.
   @override
   Future<void> choose(String nodeId, ModelChoice choice) => switch (choice) {
+    ModePick(:final mode) => _send('set_node', nodeId, {'mode': mode}),
     ModelPick(:final model) => _send('set_node', nodeId, {'model': model}),
     UltracodePick(:final on) => _send('set_node', nodeId, {'ultracode': on}),
     EffortMove(:final index) => _send('effort_move', nodeId, {'index': index}),

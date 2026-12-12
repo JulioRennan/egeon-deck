@@ -67,7 +67,8 @@ class _Chats extends FakeChatRepository {
       );
 
   @override
-  Stream<ChatUpdate> watch(String workbenchId) => _of(workbenchId).stream;
+  Stream<ChatUpdate> watch(String workbenchId, {String? node}) =>
+      _of(workbenchId).stream;
 
   void fail(String id, Object error) => _of(id).addError(error);
 

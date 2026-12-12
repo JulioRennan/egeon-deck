@@ -177,6 +177,55 @@ void main() {
     expect(_alive(before!), isTrue);
     ok('3 trocar o esforço sem reiniciar (pid $before)');
 
+    // 3b) o seletor de modo: troca sem reiniciar, e a descrição vem do agy.
+    String mode() => tester
+        .widget<Text>(find.byKey(const ValueKey('mode-label')).first)
+        .data!;
+    await _until(
+      tester,
+      () => find.byKey(const ValueKey('mode-picker')).evaluate().isNotEmpty,
+      reason: 'seletor de modo no card',
+      seconds: 30,
+    );
+    final modeWas = mode();
+    await tester.tap(find.byKey(const ValueKey('mode-picker')).first);
+    await tester.pump(const Duration(milliseconds: 400));
+    await _shot(tester, '3c-menu-de-modo');
+    final modeLabels = [
+      for (final t in tester.widgetList<Text>(
+        find.descendant(of: find.byType(Overlay), matching: find.byType(Text)),
+      ))
+        t.data ?? '',
+    ];
+    report.writeln('menu de modo: $modeLabels (em uso: $modeWas)');
+    final nextMode = [
+      'Plan',
+      'Accept edits',
+      'Default',
+    ].where((l) => modeLabels.contains(l) && l != modeWas).first;
+    await tester.tap(find.text(nextMode).last);
+    await tester.pump(const Duration(milliseconds: 400));
+    await _until(
+      tester,
+      () => mode() == nextMode,
+      reason: 'modo $nextMode confirmado pelo agy',
+      seconds: 30,
+    );
+    await _shot(tester, '3d-modo-trocado');
+    expect(_agyPid(), before, reason: 'trocar o modo não reinicia o agy');
+    ok('3b trocar o modo $modeWas → $nextMode sem reiniciar');
+    // Volta ao modo padrão: os passos 6 e 7 esperam o pedido de permissão.
+    await tester.tap(find.byKey(const ValueKey('mode-picker')).first);
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.text(modeWas).last);
+    await tester.pump(const Duration(milliseconds: 400));
+    await _until(
+      tester,
+      () => mode() == modeWas,
+      reason: 'volta ao modo $modeWas',
+      seconds: 30,
+    );
+
     // 4) medidor de contexto com número > 0.
     await _until(tester, () {
       final t = tester.widgetList<Text>(

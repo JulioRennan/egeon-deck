@@ -10,9 +10,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:egeon_deck/features/chat/domain/entities/chat_block.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_participant.dart';
+import 'package:egeon_deck/features/chat/domain/entities/chat_update.dart';
 import 'package:egeon_deck/features/chat/domain/entities/permission_request.dart';
 
+import '../../../support/chat_fixtures.dart';
 import '../../../support/eg_host.dart';
 import '../../../support/fake_chat_repository.dart';
 import '../../../support/fake_agent_repository.dart';
@@ -138,6 +141,45 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('acp-stop')));
     await tester.pump();
     expect(repo.cancelled, 1);
+  });
+
+  testWidgets('a conversa é a do tópico do nó, com o pedido de outro agente', (
+    tester,
+  ) async {
+    final chat = FakeChatRepository();
+    await pumpBody(tester, const AcpStatus(phase: AcpPhase.ready), chat: chat);
+    expect(chat.nodesWatched, ['agy']);
+    // O filtro da Geral não traz o que o maestro pediu ao agy: só o tópico do
+    // nó traz, e é ele que a tela mostra.
+    chat.reset(1, [prompt(9)]);
+    chat.pushNode(
+      'agy',
+      ChatUpdate(
+        workbench: 'b',
+        rev: 1,
+        ops: [
+          ResetOp([
+            ChatBlock.fromMap({
+              ...prompt(1).raw,
+              'from': 'b/maestro',
+              'text': 'pedido do maestro',
+            }),
+            header(1),
+            prose(1),
+          ]),
+        ],
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(find.textContaining('pedido do maestro'), findsOneWidget);
+    expect(
+      find.textContaining('[ED] mensagem de', findRichText: true),
+      findsOneWidget,
+    );
+    expect(find.textContaining('maestro', findRichText: true), findsWidgets);
+    expect(find.textContaining('Resposta 1'), findsOneWidget);
+    expect(find.textContaining('pergunta 9'), findsNothing);
   });
 
   const loginStatus = AcpStatus(

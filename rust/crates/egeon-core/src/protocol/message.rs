@@ -51,6 +51,10 @@ pub enum Topic {
     Nodes(WorkbenchId),
     /// `chat/<wb id>`: o chat de uma bancada (decisão 29).
     Chat(WorkbenchId),
+    /// `chat/<wb id>/<node id>`: a conversa de um nó só, para o card do agente
+    /// sem terminal — os turnos dele, de quem quer que tenha pedido, sem
+    /// recolher a troca entre agentes (pergunta 95).
+    NodeChat(WorkbenchId, NodeId),
     /// `node/<wb id>/<node id>`: o nó por dentro (decisão 31).
     Node(WorkbenchId, NodeId),
     /// `workbench/<wb id>/usage`: o consumo da bancada (decisão 37).
@@ -70,8 +74,11 @@ impl Topic {
         if let Some(id) = raw.strip_prefix("screen/") {
             return Ok(Self::Screen(NodeId::new(id)?));
         }
-        if let Some(id) = raw.strip_prefix("chat/") {
-            return Ok(Self::Chat(WorkbenchId::new(id)?));
+        if let Some(rest) = raw.strip_prefix("chat/") {
+            return Ok(match rest.split_once('/') {
+                Some((bench, node)) => Self::NodeChat(WorkbenchId::new(bench)?, NodeId::new(node)?),
+                None => Self::Chat(WorkbenchId::new(rest)?),
+            });
         }
         if let Some((bench, node)) = raw.strip_prefix("node/").and_then(|r| r.split_once('/')) {
             return Ok(Self::Node(WorkbenchId::new(bench)?, NodeId::new(node)?));
@@ -102,6 +109,7 @@ impl From<Topic> for String {
             Topic::Workspaces => "workspaces".to_owned(),
             Topic::Nodes(id) => format!("workbench/{id}/nodes"),
             Topic::Chat(id) => format!("chat/{id}"),
+            Topic::NodeChat(bench, node) => format!("chat/{bench}/{node}"),
             Topic::Node(bench, node) => format!("node/{bench}/{node}"),
             Topic::Usage(id) => format!("workbench/{id}/usage"),
             Topic::App => "app".to_owned(),

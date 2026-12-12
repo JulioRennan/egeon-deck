@@ -135,9 +135,9 @@ fn assinar_bancada_desconhecida_e_none_e_a_conhecida_recebe_o_reset() {
     let dir = tempfile::tempdir().expect("pasta");
     let mut rt = runtime(dir.path());
     let host = Fake::new("chat");
-    assert!(rt.subscribe(&host, "nao-existe", at(10)).is_none());
+    assert!(rt.subscribe(&host, "nao-existe", None, at(10)).is_none());
 
-    let out = rt.subscribe(&host, "w1", at(10)).expect("bancada");
+    let out = rt.subscribe(&host, "w1", None, at(10)).expect("bancada");
     let lines: Vec<&(String, String)> =
         out.publish.iter().filter(|(t, _)| t == "chat/w1").collect();
     assert_eq!(lines.len(), 1, "um reset, sem os eventos de sincronização");
@@ -159,11 +159,11 @@ fn o_historico_do_disco_entra_pelo_job_de_leitura() {
     history.append(&record("front", "u1"), "w1");
     let mut rt = runtime(dir.path());
     let host = Fake::new("chat");
-    let out = rt.subscribe(&host, "w1", at(2_000)).expect("bancada");
+    let out = rt.subscribe(&host, "w1", None, at(2_000)).expect("bancada");
     let after = run_jobs(&mut rt, &host, out, 2_000);
     let last: Value = serde_json::from_str(&after.publish.last().expect("evento").1).expect("json");
     assert_eq!(last["topic"], "chat/w1");
-    let snapshot = rt.snapshot("w1").expect("retrato");
+    let snapshot = rt.snapshot("w1", None).expect("retrato");
     let ids: Vec<&str> = snapshot["blocks"]
         .as_array()
         .expect("blocos")
@@ -180,7 +180,7 @@ fn limpar_arquiva_e_responde_so_quando_o_job_termina() {
     history.append(&record("front", "u1"), "w1");
     let mut rt = runtime(dir.path());
     let host = Fake::new("chat");
-    let out = rt.subscribe(&host, "w1", at(2_000)).expect("bancada");
+    let out = rt.subscribe(&host, "w1", None, at(2_000)).expect("bancada");
     run_jobs(&mut rt, &host, out, 2_000);
 
     let out = rt.clear(7, true, "deck", at(3_000));
@@ -198,7 +198,7 @@ fn limpar_arquiva_e_responde_so_quando_o_job_termina() {
             .is_some_and(|p| p.contains("chat-archive"))
     );
     assert!(
-        rt.snapshot("w1").expect("retrato")["blocks"]
+        rt.snapshot("w1", None).expect("retrato")["blocks"]
             .as_array()
             .is_some_and(Vec::is_empty)
     );
@@ -329,7 +329,7 @@ fn o_tique_so_le_a_cauda_enquanto_um_agente_trabalha_e_no_modo_chat() {
     let out = rt.tick(&host, at(101));
     assert_eq!(refreshes(&out), 1);
     let after = run_jobs(&mut rt, &host, out, 101);
-    let blocks = rt.snapshot("w1").expect("retrato");
+    let blocks = rt.snapshot("w1", None).expect("retrato");
     let ids: Vec<&str> = blocks["blocks"]
         .as_array()
         .expect("blocos")
@@ -626,7 +626,7 @@ fn job_que_da_panico_nao_trava_a_bancada_nem_deixa_ninguem_esperando() {
     let host = Fake::new("chat");
 
     // O Refresh em voo segura novos pedidos; se morre, a bancada é liberada.
-    let first = rt.subscribe(&host, "w1", at(10)).expect("bancada");
+    let first = rt.subscribe(&host, "w1", None, at(10)).expect("bancada");
     let (_, job) = first.jobs.into_iter().next().expect("job de leitura");
     let kind = job.kind();
     assert_eq!(
@@ -635,7 +635,7 @@ fn job_que_da_panico_nao_trava_a_bancada_nem_deixa_ninguem_esperando() {
             workbench: "w1".into()
         }
     );
-    let again = rt.subscribe(&host, "w1", at(11)).expect("bancada");
+    let again = rt.subscribe(&host, "w1", None, at(11)).expect("bancada");
     assert!(
         again.jobs.is_empty(),
         "com um Refresh em voo não se pede outro"
@@ -644,7 +644,7 @@ fn job_que_da_panico_nao_trava_a_bancada_nem_deixa_ninguem_esperando() {
     assert!(caught.is_err(), "o job de mentira dá pânico");
     let out = rt.failed(&host, 0, &kind, at(12));
     assert!(out.replies.is_empty());
-    let later = rt.subscribe(&host, "w1", at(13)).expect("bancada");
+    let later = rt.subscribe(&host, "w1", None, at(13)).expect("bancada");
     assert!(
         later
             .jobs
@@ -692,7 +692,7 @@ fn arquivar_e_esvaziar_pelo_caminho_do_clear_workbench() {
     let mut rt = runtime(dir.path());
     let mut host = Fake::new("chat");
     host.activity.insert("deck/front".into(), Activity::Waiting);
-    let out = rt.subscribe(&host, "w1", at(2_000)).expect("bancada");
+    let out = rt.subscribe(&host, "w1", None, at(2_000)).expect("bancada");
     run_jobs(&mut rt, &host, out, 2_000);
     rt.sent(&host, "w1", "front", "eco", false, at(2_001));
     assert_eq!(rt.routes().view("w1").map(|v| v.pending_count()), Some(1));

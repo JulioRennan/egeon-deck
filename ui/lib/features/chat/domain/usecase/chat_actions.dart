@@ -8,14 +8,14 @@ class ChatActions {
 
   final ChatRepository _repository;
 
-  Future<void> toggleStep(String workbenchId, String blockId) =>
-      _repository.toggleStep(workbenchId, blockId);
+  Future<void> toggleStep(String workbenchId, String blockId, {String? node}) =>
+      _repository.toggleStep(workbenchId, blockId, node: node);
 
-  Future<void> cycleGroup(String workbenchId, String blockId) =>
-      _repository.cycleGroup(workbenchId, blockId);
+  Future<void> cycleGroup(String workbenchId, String blockId, {String? node}) =>
+      _repository.cycleGroup(workbenchId, blockId, node: node);
 
-  Future<void> loadMore(String workbenchId) =>
-      _repository.loadMore(workbenchId);
+  Future<void> loadMore(String workbenchId, {String? node}) =>
+      _repository.loadMore(workbenchId, node: node);
 
   Future<void> answerPermission(
     String workbenchId,

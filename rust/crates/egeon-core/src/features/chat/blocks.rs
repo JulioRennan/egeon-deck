@@ -329,6 +329,10 @@ pub struct BuildInput<'a> {
     pub prices: &'a PriceTable,
     /// As `message_key` da conversa privada com algum agente (decisão 63).
     pub private: &'a BTreeSet<String>,
+    /// Recolher a conversa entre agentes na bolha de quem acionou (decisão
+    /// 83). A conversa de um nó só não recolhe: lá o pedido do outro agente e
+    /// o turno inteiro dele são o assunto.
+    pub talks: bool,
 }
 
 /// A troca entra na bolha de quem acionou, um degrau para dentro, e logo depois
@@ -449,7 +453,11 @@ fn talk_block(input: &BuildInput, talks: &Talks, at: usize) -> ChatBlock {
 /// A thread inteira em linhas.
 pub fn build(input: &BuildInput) -> Vec<ChatBlock> {
     let mut out: Vec<ChatBlock> = Vec::new();
-    let talks = talk::talks(input.messages, input.live);
+    let talks = if input.talks {
+        talk::talks(input.messages, input.live)
+    } else {
+        talk::Talks::default()
+    };
     for (index, message) in input.messages.iter().enumerate() {
         if talks.hidden.contains(&index) {
             continue;

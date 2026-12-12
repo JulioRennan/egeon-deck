@@ -97,6 +97,10 @@ pub struct NodeConfig {
     /// Esforço pedido ao CLI.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub effort: Option<String>,
+    /// O modo da conversa de um agente ACP (no `agy`: `default`,
+    /// `accept-edits`, `plan`). Nulo é o que o agente abre.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mode: Option<String>,
     /// Ultracode ligado: vale em qualquer esforço, por isso campo à parte.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ultracode: Option<bool>,
@@ -175,6 +179,7 @@ impl NodeConfig {
             config: None,
             model: None,
             effort: None,
+            mode: None,
             ultracode: None,
             url: None,
             profile: None,

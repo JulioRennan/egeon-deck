@@ -28,6 +28,7 @@ use crate::features::acp::service::{AcpClient, AcpEvent, ContextUsage, OpenSessi
 use crate::features::acp::turn::{TurnBuilder, command_of, step_of};
 use crate::features::agent::antigravity::{self, ASK_QUESTION};
 use crate::features::agent::claude::transcript::agent_envelope;
+use crate::features::agent::model::AgentProfile;
 use crate::features::agent::model_catalog::ModelCatalog;
 use crate::features::agent::slash::{SlashCommand, SlashSource};
 use crate::features::chat::model::{ChatPart, ChatTurn};
@@ -36,7 +37,7 @@ use crate::features::dispatch::marker::HookEvent;
 use crate::features::dispatch::stop::StopReport;
 use crate::features::dispatch::target::Hook;
 use crate::features::node::model::NodeConfig;
-use crate::features::permission::egeon_command;
+use crate::features::permission::egeon_command::{self, Caller};
 use crate::features::permission::model::{PermissionAnswer, PermissionAsk};
 use crate::features::permission::service::PermissionState;
 use crate::features::usage::UsageEntry;
@@ -69,6 +70,27 @@ pub(super) struct AcpLaunch {
     pub previous: Option<String>,
     pub model: Option<String>,
     pub effort: Option<String>,
+    pub mode: Option<String>,
+}
+
+/// O que o nó pede à conversa: os gravados nele. Vazio é "o que o agente
+/// estiver usando".
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+struct Wanted {
+    model: Option<String>,
+    effort: Option<String>,
+    mode: Option<String>,
+}
+
+impl Wanted {
+    fn new(model: Option<String>, effort: Option<String>, mode: Option<String>) -> Self {
+        let some = |v: Option<String>| v.filter(|v| !v.is_empty());
+        Wanted {
+            model: some(model),
+            effort: some(effort),
+            mode: some(mode),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -111,15 +133,19 @@ pub(super) struct AcpNode {
     /// O papel ainda por entregar: vai no `_meta` do `session/new` quando o
     /// agente aceita; senão, como primeira mensagem, depois de aberta.
     role: Option<String>,
-    /// O modelo e o esforço que o nó pediu (os gravados nele): a conversa é
-    /// levada até eles por `session/set_config_option`, sem reiniciar.
-    wanted: (Option<String>, Option<String>),
+    /// O modelo, o esforço e o modo que o nó pediu (os gravados nele): a
+    /// conversa é levada até eles por `session/set_config_option`, sem
+    /// reiniciar.
+    wanted: Wanted,
     /// Os pares seletor-valor já pedidos: o que o agente recusou ou ignorou
     /// não é pedido de novo a cada resposta dele.
     asked: Vec<(String, String)>,
     /// Um `set_config_option` sem resposta: um de cada vez, porque o esforço
     /// que vale depende da família que acabou de entrar.
     configuring: bool,
+    /// A conversa retomada guardou o papel da estreia: o lembrete de como
+    /// rodar o `egeon` vai junto da primeira mensagem, sem abrir um turno.
+    remind: bool,
     /// Os níveis de esforço já vistos, na ordem do agente.
     levels: Vec<String>,
     /// Onde o catálogo do binário fica guardado para o maestro, e o último
@@ -182,11 +208,7 @@ impl AcpNode {
     }
 
     /// O que o nó pede agora. Pedido novo zera as recusas de antes.
-    fn want(&mut self, model: Option<String>, effort: Option<String>) {
-        let wanted = (
-            model.filter(|m| !m.is_empty()),
-            effort.filter(|e| !e.is_empty()),
-        );
+    fn want(&mut self, wanted: Wanted) {
         if wanted != self.wanted {
             self.wanted = wanted;
             self.asked.clear();
@@ -194,15 +216,25 @@ impl AcpNode {
     }
 
     /// O próximo `set_config_option` que falta para a conversa chegar ao que o
-    /// nó pediu: a família primeiro, o esforço depois que ela respondeu.
+    /// nó pediu: a família primeiro, o esforço depois que ela respondeu, e o
+    /// modo por último.
     fn reconcile(&mut self, address: &str) -> Option<String> {
         if self.configuring {
             return None;
         }
         let catalog = self.catalog()?;
         let steps = [
-            (catalog.model_config, self.wanted.0.clone(), catalog.model),
-            (catalog.effort_config, self.wanted.1.clone(), catalog.effort),
+            (
+                catalog.model_config,
+                self.wanted.model.clone(),
+                catalog.model,
+            ),
+            (
+                catalog.effort_config,
+                self.wanted.effort.clone(),
+                catalog.effort,
+            ),
+            (catalog.mode_config, self.wanted.mode.clone(), catalog.mode),
         ];
         for (config, wanted, current) in steps {
             let (Some(config), Some(wanted)) = (config, wanted) else {
@@ -416,9 +448,10 @@ impl Actor {
                 meta: None,
             },
             role: launch.system_prompt.filter(|p| !p.is_empty()),
-            wanted: (launch.model, launch.effort),
+            wanted: Wanted::new(launch.model, launch.effort, launch.mode),
             asked: Vec::new(),
             configuring: false,
+            remind: false,
             levels: Vec::new(),
             catalog_file,
             saved: None,
@@ -550,7 +583,9 @@ impl Actor {
                         }
                         self.acp_publish_node(id);
                     }
-                    SessionUpdate::Usage { .. } => self.acp_publish_node(id),
+                    SessionUpdate::Usage { .. } | SessionUpdate::CurrentMode(_) => {
+                        self.acp_publish_node(id);
+                    }
                     _ => {}
                 }
                 self.acp_update(id, &update, now);
@@ -699,6 +734,7 @@ impl Actor {
         // Sem `_meta`, o papel entra como primeira mensagem — só na conversa
         // nova: a retomada já o recebeu na estreia.
         let role = acp.role.take().filter(|_| !reopened);
+        acp.remind = reopened;
         // Conversa nova (ou o `/clear`): o que foi pedido vale de novo.
         acp.configuring = false;
         acp.asked.clear();
@@ -842,7 +878,13 @@ impl Actor {
             format!("{text}\n\n{}", images.join("\n"))
         };
         let Some(acp) = self.acp_mut(&id) else { return };
-        match acp.client.prompt(&text) {
+        let reminded = std::mem::take(&mut acp.remind);
+        let sent = if reminded {
+            format!("{text}\n\n[Egeon] {}", AgentProfile::EGEON_LINE_ACP)
+        } else {
+            text.clone()
+        };
+        match acp.client.prompt(&sent) {
             Ok(line) => {
                 let ms = now
                     .duration_since(SystemTime::UNIX_EPOCH)
@@ -861,6 +903,7 @@ impl Actor {
                 }
             }
             Err(error) => {
+                acp.remind = reminded;
                 log!("dispatch[{address}]: prompt recusado — {error}");
                 let mut hook = Hook::new(HookEvent::Failure);
                 hook.failure = Some(ApiFailure {
@@ -1026,9 +1069,10 @@ impl Actor {
         });
     }
 
-    /// Proposta 78: o `run_command` que é só um `egeon` de vizinho
-    /// ([`egeon_command::approves_itself`]) é aprovado aqui, sem bandeja.
-    /// `true` quando respondeu.
+    /// Decisão 88 e pergunta 94: o `run_command` que é só comando `egeon`
+    /// ([`egeon_command::approves_itself`]) é aprovado aqui, sem bandeja; o
+    /// maestro da bancada passa também os subcomandos de maestro. `true` quando
+    /// respondeu.
     fn acp_allow_neighbor(
         &mut self,
         id: &NodeId,
@@ -1040,7 +1084,20 @@ impl Actor {
         let Some(command) = antigravity::command_line(call) else {
             return false;
         };
-        if !egeon_command::approves_itself(command) {
+        let maestro = self
+            .nodes
+            .get(id)
+            .and_then(|n| n.acp.as_deref())
+            .and_then(|acp| {
+                let bench = WorkbenchId::new(&acp.bench).ok()?;
+                let node = NodeId::new(&acp.node).ok()?;
+                Some((bench, node))
+            });
+        let caller = match maestro.and_then(|(bench, node)| self.config_of(&bench, &node)) {
+            Some((_, config)) if config.is_maestro() => Caller::Maestro,
+            _ => Caller::Neighbor,
+        };
+        if !egeon_command::approves_itself(command, caller) {
             return false;
         }
         let Some(option) = pick(options, PermissionAnswer::Allow) else {
@@ -1053,7 +1110,12 @@ impl Actor {
             Ok(line) => {
                 acp.send([line]);
                 let first = command.lines().next().unwrap_or_default();
-                log!("acp[{address}]: aprovado sem perguntar (decisão 88) — {first}");
+                let who = if caller == Caller::Maestro {
+                    ", maestro"
+                } else {
+                    ""
+                };
+                log!("acp[{address}]: aprovado sem perguntar (decisão 88{who}) — {first}");
                 true
             }
             Err(error) => {
@@ -1091,9 +1153,9 @@ impl Actor {
         Some((acp.catalog()?, acp.context()))
     }
 
-    /// Modelo e esforço de um nó ACP no ar trocam na conversa aberta, sem
-    /// reiniciar (no Claude, a flag só vale no arranque). `false` quando o nó
-    /// não está no ar ou a mudança pede outro processo: aí reinicia como
+    /// Modelo, esforço e modo de um nó ACP no ar trocam na conversa aberta,
+    /// sem reiniciar (no Claude, a flag só vale no arranque). `false` quando o
+    /// nó não está no ar ou a mudança pede outro processo: aí reinicia como
     /// sempre. O esforço que a família nova não tem volta ao auto.
     pub(super) fn acp_reconfigure(
         &mut self,
@@ -1104,6 +1166,7 @@ impl Actor {
         let mut rest = updated.clone();
         rest.model.clone_from(&current.model);
         rest.effort.clone_from(&current.effort);
+        rest.mode.clone_from(&current.mode);
         if crate::features::node::edit::restarts(current, &rest) {
             return false;
         }
@@ -1126,7 +1189,11 @@ impl Actor {
             log!("acp[{address}]: a família nova não tem esforço {effort}; volta ao auto");
             updated.effort = None;
         }
-        acp.want(updated.model.clone(), updated.effort.clone());
+        acp.want(Wanted::new(
+            updated.model.clone(),
+            updated.effort.clone(),
+            updated.mode.clone(),
+        ));
         let line = acp.reconcile(&address);
         acp.send(line);
         true

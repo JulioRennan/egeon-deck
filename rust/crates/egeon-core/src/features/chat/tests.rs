@@ -1369,6 +1369,7 @@ fn build_blocks(
         groups,
         prices: &PRICES,
         private: &NO_PRIVATE,
+        talks: true,
     })
 }
 
@@ -2691,6 +2692,7 @@ fn sample_blocks() -> Vec<ChatBlock> {
         groups: &BTreeMap::new(),
         prices: &PRICES,
         private: &BTreeSet::from(["p|s1".to_owned()]),
+        talks: true,
     }));
     // O front pediu ao back: a troca recolhida na bolha do front, aberta, com
     // o "ver mais" de uma mensagem; a entrega do back é bolha, com o `to`.
@@ -3756,7 +3758,7 @@ fn comandos_do_canal_chegam_aos_handlers() {
     );
 
     // chat_step / chat_more só pedem remontagem quando mudam algo.
-    assert!(routes.step("w1", "nao existe").is_empty());
+    assert!(routes.step("w1", None, "nao existe").is_empty());
     {
         let live = BTreeMap::new();
         let records = vec![step_record_for("front")];
@@ -3766,23 +3768,26 @@ fn comandos_do_canal_chegam_aos_handlers() {
             .rebuild(&view_input(&participants, &records, &live));
     }
     assert_eq!(
-        routes.step("w1", "g|u1|0"),
+        routes.step("w1", None, "g|u1|0"),
         [ChatEffect::Rebuild {
             workbench: "w1".into()
         }]
     );
     assert!(
-        routes.more("w1").is_empty(),
+        routes.more("w1", None).is_empty(),
         "não há mais histórico que a janela"
     );
 
     // chat_snapshot e a assinatura.
     assert_eq!(
-        routes.snapshot_of("w1").expect("retrato")["rev"],
+        routes.snapshot_of("w1", None).expect("retrato")["rev"],
         routes.view("w1").expect("view").rev()
     );
-    assert!(routes.snapshot_of("w9").is_none());
-    assert_eq!(routes.reset_update("w1").expect("reset").topic, "chat/w1");
+    assert!(routes.snapshot_of("w9", None).is_none());
+    assert_eq!(
+        routes.reset_update("w1", None).expect("reset").topic,
+        "chat/w1"
+    );
 
     // chat_clear: arquiva (aqui não havia conversa) e esvazia a thread.
     let (archived, effects) = routes.clear("w1", at(9_000.0)).expect("bancada");
@@ -4307,5 +4312,181 @@ fn entrega_cujo_envio_ja_esta_na_troca_nao_se_repete() {
     assert!(
         rows.iter().any(|b| b.id == "h|f2"),
         "o fim do front é bolha"
+    );
+}
+
+/// O turno do `agy` que manda a dois vizinhos e registra num comando só,
+/// gravado como passo `$` (o envio múltiplo não tinha `sendTo`).
+fn acp_multi_send(id: &str, from: Option<&str>, end: Option<Marker>) -> ChatTurn {
+    let mut turn = ChatTurn::new(
+        id,
+        &format!("pedido {id}"),
+        at(1_000.0),
+        from.map(|f| format!("deck/{f}")),
+    );
+    let command = "egeon send dev <<'MB'\ncrie ola.txt\nMB\n\negeon send qa <<'MB'\nconte as linhas\nMB\negeon trace <<'MB'\npedido: x — entrega: y\nMB";
+    let step = ChatStep::new("$", command);
+    turn.steps.push(step.clone());
+    turn.parts.push(ChatPart::Step(step));
+    turn.reply_text = "Mandei ao dev e ao qa.".into();
+    turn.parts.push(ChatPart::Text(turn.reply_text.clone()));
+    turn.reply_at = Some(at(1_001.0));
+    turn.end = end;
+    turn
+}
+
+/// Com o maestro `agy`, a troca abre na bolha dele como no Claude: o envio
+/// múltiplo vira um envio por vizinho, a troca reúne o pedido e o trabalho de
+/// cada consultado (ACP, com o pensamento e os passos), ao vivo e fechada.
+#[test]
+fn envio_multiplo_do_agy_abre_a_troca_na_bolha_do_maestro() {
+    let consulted = |id: &str, who: &str, at_secs: f64, end| {
+        let mut turn = talk_turn(id, Some("m"), at_secs, &["m"], "Feito.", end);
+        let mut thought = ChatStep::new(ChatStep::THINKING, "Pensou");
+        thought.output = Some(format!("o {who} pensa"));
+        turn.parts.insert(0, ChatPart::Step(thought.clone()));
+        turn.steps.insert(0, thought);
+        turn.prompt = format!(
+            "[ED] mensagem de deck/m\n\n{}",
+            if who == "dev" {
+                "crie ola.txt"
+            } else {
+                "conte as linhas"
+            }
+        );
+        turn
+    };
+    let records = vec![
+        ChatRecord::new("m", acp_multi_send("m1", None, Some(Marker::Wait))),
+        ChatRecord::new("dev", consulted("d1", "dev", 1_002.0, Some(Marker::Ok))),
+    ];
+    // O qa ainda trabalha: o turno dele está ao vivo.
+    let mut live_turn = consulted("q1", "qa", 1_003.0, None);
+    live_turn.reply_at = None;
+    let live = BTreeMap::from([(
+        "qa".to_owned(),
+        LiveTurn {
+            turn: live_turn,
+            last: Some(LastBlock::Thinking),
+            prompt_offset: 0,
+        },
+    )]);
+    let participants = vec![ready("m"), ready("dev"), agent("qa", Activity::Working)];
+    let mut view = ChatView::new("w");
+    view.rebuild(&view_input(&participants, &records, &live));
+    let rows = view.blocks().to_vec();
+
+    let sends: Vec<String> = rows
+        .iter()
+        .filter(|b| b.message_key == "r|m1")
+        .filter_map(|b| match &b.kind {
+            BlockKind::Group { summary, .. } => Some(summary.clone()),
+            _ => None,
+        })
+        .collect();
+    assert!(
+        sends.iter().any(|s| s.contains("2 mensagens")),
+        "os dois envios na bolha do maestro: {sends:?}"
+    );
+    let (keys, ongoing, _) = conversation(&rows, "c|r|m1");
+    assert_eq!(keys, ["p|d1", "r|d1", "p|q1", "r|q1"], "{:?}", ids(&rows));
+    assert!(ongoing, "o qa ainda não entregou");
+    let block = rows.iter().find(|b| b.id == "c|r|m1").expect("bloco");
+    assert_eq!((block.message_key.as_str(), block.depth), ("r|m1", 1));
+    assert!(
+        matches!(&block.kind, BlockKind::Conversation { live: Some(_), live_by: Some(by), .. } if by == "qa"),
+        "ao vivo, o que o qa faz: {:?}",
+        block.kind
+    );
+    for gone in ["h|d1", "h|q1"] {
+        assert!(
+            !rows.iter().any(|b| b.id == gone),
+            "{gone}: dentro da troca"
+        );
+    }
+
+    // Fechado, a troca continua na bolha do maestro, entregue.
+    let mut records = records;
+    records.push(ChatRecord::new(
+        "qa",
+        consulted("q1", "qa", 1_003.0, Some(Marker::Ok)),
+    ));
+    let mut view = ChatView::new("w");
+    rebuild(
+        &mut view,
+        &[ready("m"), ready("dev"), ready("qa")],
+        &records,
+    );
+    let (keys, ongoing, _) = conversation(view.blocks(), "c|r|m1");
+    assert_eq!(keys, ["p|d1", "r|d1", "p|q1", "r|q1"]);
+    assert!(!ongoing, "os dois entregaram");
+}
+
+/// O card do agente sem terminal (o `agy`) mostra a conversa dele inteira, como
+/// o terminal do Claude mostra: o pedido que o maestro mandou, o pensamento e
+/// os passos do turno, ao vivo e gravado. Na Geral o mesmo turno fica recolhido
+/// na troca da bolha do maestro, e o card, que filtrava a Geral, ficava vazio.
+#[test]
+fn a_conversa_do_no_consultado_mostra_o_pedido_e_o_turno_inteiro() {
+    let consulted = |id: &str, at_secs: f64, end| {
+        let mut turn = talk_turn(id, Some("m"), at_secs, &["m"], "Feito.", end);
+        let mut thought = ChatStep::new(ChatStep::THINKING, "Pensou");
+        thought.output = Some("vou criar o arquivo".into());
+        turn.parts.insert(0, ChatPart::Step(thought.clone()));
+        turn.steps.insert(0, thought);
+        turn
+    };
+    let records = vec![
+        ChatRecord::new("m", acp_multi_send("m1", None, Some(Marker::Wait))),
+        ChatRecord::new("dev", consulted("d1", 1_002.0, Some(Marker::Ok))),
+    ];
+    let mut live_turn = consulted("d2", 1_010.0, None);
+    live_turn.reply_at = None;
+    let live = BTreeMap::from([(
+        "dev".to_owned(),
+        LiveTurn {
+            turn: live_turn,
+            last: Some(LastBlock::Thinking),
+            prompt_offset: 0,
+        },
+    )]);
+    let participants = vec![ready("m"), agent("dev", Activity::Working), ready("qa")];
+    let input = view_input(&participants, &records, &live);
+
+    let mut bench = ChatView::new("w");
+    bench.rebuild(&input);
+    assert!(
+        !bench.blocks().iter().any(|b| b.id == "h|d1"),
+        "na Geral, o turno do dev mora na troca do maestro"
+    );
+
+    let mut card = ChatView::for_node("w", "dev");
+    assert_eq!(card.topic(), "chat/w/dev");
+    card.rebuild(&input);
+    let rows = card.blocks();
+    let shown: Vec<&str> = rows.iter().map(|b| b.id.as_str()).collect();
+    for wanted in ["p|d1", "h|d1", "p|d2", "h|d2"] {
+        assert!(shown.contains(&wanted), "{wanted} no card: {shown:?}");
+    }
+    assert!(
+        !rows
+            .iter()
+            .any(|b| matches!(b.kind, BlockKind::Conversation { .. })),
+        "o card não recolhe a troca: {shown:?}"
+    );
+    assert!(
+        !rows.iter().any(|b| b.message_key.ends_with("m1")),
+        "só os turnos do dev: {shown:?}"
+    );
+    let asked = rows.iter().find(|b| b.id == "p|d1").expect("pedido");
+    assert!(
+        matches!(&asked.kind, BlockKind::Prompt { from: Some(f), .. } if f == "deck/m"),
+        "o pedido diz quem mandou: {:?}",
+        asked.kind
+    );
+    assert!(
+        rows.iter().any(|b| b.message_key == "r|d1"
+            && matches!(&b.kind, BlockKind::Group { summary, .. } if summary.contains("ensou"))),
+        "o pensamento e os passos do turno gravado: {shown:?}"
     );
 }
