@@ -1788,6 +1788,41 @@ async fn mover_na_arvore_e_planejar_sem_mexer() {
     h.stop().await.unwrap();
 }
 
+/// Decisão 94: o terceiro modo, Arquivos, passa pelo mesmo `set_workbench`,
+/// vale para todas as bancadas e reabre em "files".
+#[tokio::test]
+async fn modo_arquivos_grava_e_reabre() {
+    let dir = TempHome::new();
+    let h = Harness::start_with_files(&two_benches(&dir.0)).await;
+    let mut ui = h.ui().await;
+    ui.send(json!({"id": 1, "cmd": "set_workbench", "workbench": "1a2b3c4d", "view": "files"}))
+        .await;
+    assert_eq!(ui.reply(1).await["ok"], true);
+    let saved = saved_eventually(&h, |v| v[0]["view"] == "files").await;
+    assert_eq!(saved[1]["view"], "files", "a outra também: {saved}");
+    h.stop().await.unwrap();
+
+    let dir = TempHome::new();
+    let mut files = two_benches(&dir.0);
+    files[0].1 = files[0]
+        .1
+        .replace(r#""tabActive":true"#, r#""tabActive":true,"view":"files""#);
+    let h = Harness::start_with_files(&files).await;
+    let mut ui = h.ui().await;
+    ui.send(json!({"id": 1, "cmd": "subscribe", "topic": "workspaces"}))
+        .await;
+    let tree = ui.until(|v| v["topic"] == "workspaces").await;
+    assert_eq!(bench(&tree, "1a2b3c4d")["view"], "files", "{tree}");
+    // A que entra na frente abre no modo da que estava.
+    ui.send(json!({"id": 2, "cmd": "open_workbench", "workbench": "5e6f7a8b"}))
+        .await;
+    let tree = ui
+        .until(|v| v["topic"] == "workspaces" && bench(v, "5e6f7a8b")["tab_active"] == true)
+        .await;
+    assert_eq!(bench(&tree, "5e6f7a8b")["view"], "files", "{tree}");
+    h.stop().await.unwrap();
+}
+
 /// Erro quer dizer que nada mudou: a cor recusada não deixa o modo entrar, e
 /// nome em branco é ignorado sem erro, como o `renameWorkbench` do Swift.
 /// Decisão 74: o modo chat/canvas é do app. Trocar numa bancada troca em
@@ -4275,3 +4310,6 @@ async fn subir_o_agente_marca_a_conversa_e_a_proxima_subida_retoma() {
 
 #[path = "tests_skills.rs"]
 mod skills;
+
+#[path = "tests_files.rs"]
+mod files;

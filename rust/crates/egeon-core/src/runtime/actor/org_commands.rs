@@ -161,6 +161,7 @@ impl Actor {
                     let view = match view {
                         ViewMode::Canvas => ConfigView::Canvas,
                         ViewMode::Chat => ConfigView::Chat,
+                        ViewMode::Files => ConfigView::Files,
                     };
                     for bench in &mut self.org.state.workbenches {
                         bench.view = Some(view);

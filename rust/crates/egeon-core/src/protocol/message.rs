@@ -21,6 +21,10 @@ use super::chat::{
     ChatComplete, ChatNewQueue, ChatRef, ChatSend, ChatStep, PermissionAnswer, VoiceNotice,
     VoiceTarget,
 };
+use super::files::{
+    FileRef, FileState, FileWrite, FilesFind, FilesLayout, FilesList, FilesSearch, FilesState,
+    decode_segment, encode_segment,
+};
 use super::node::{
     ClipboardReply, Drop, EffortMove, LinkHover, NodeDetail, NodeEffect, NodeLogin, NodeTarget,
     PointerAt, ProcessesKill, ProcessesReap, QueueAdd, QueueAttach, QueueDetach, QueueItemRef,
@@ -65,6 +69,12 @@ pub enum Topic {
     /// `skills/<wb id>`: a biblioteca de skills e o que vale em cada agente da
     /// bancada (decisão 93).
     Skills(WorkbenchId),
+    /// `files/<wb id>`: o git, a atividade dos agentes e o layout do editor de
+    /// arquivos da bancada (decisão 94).
+    Files(WorkbenchId),
+    /// `file/<wb id>/<caminho>`: um arquivo aberto numa aba, com o caminho
+    /// relativo à raiz da bancada codificado como segmento de URL.
+    File(WorkbenchId, String),
 }
 
 impl Topic {
@@ -86,6 +96,15 @@ impl Topic {
         }
         if let Some(id) = raw.strip_prefix("skills/") {
             return Ok(Self::Skills(WorkbenchId::new(id)?));
+        }
+        if let Some(id) = raw.strip_prefix("files/") {
+            return Ok(Self::Files(WorkbenchId::new(id)?));
+        }
+        if let Some((bench, path)) = raw.strip_prefix("file/").and_then(|r| r.split_once('/')) {
+            return match decode_segment(path).filter(|p| !p.is_empty()) {
+                Some(path) => Ok(Self::File(WorkbenchId::new(bench)?, path)),
+                None => Err(ProtocolError::UnknownTopic(raw.to_owned())),
+            };
         }
         if let Some((bench, node)) = raw.strip_prefix("node/").and_then(|r| r.split_once('/')) {
             return Ok(Self::Node(WorkbenchId::new(bench)?, NodeId::new(node)?));
@@ -121,6 +140,8 @@ impl From<Topic> for String {
             Topic::Usage(id) => format!("workbench/{id}/usage"),
             Topic::App => "app".to_owned(),
             Topic::Skills(id) => format!("skills/{id}"),
+            Topic::Files(id) => format!("files/{id}"),
+            Topic::File(id, path) => format!("file/{id}/{}", encode_segment(&path)),
         }
     }
 }
@@ -344,6 +365,18 @@ pub enum CommandKind {
     SkillLink(SkillLink),
     SkillUnlink(SkillLink),
     SkillToggle(SkillToggle),
+    // O editor de arquivos (decisão 94): os payloads estão em `protocol::files`.
+    /// `{entries:[{name, dir}]}`: pastas primeiro, sem o que o `.gitignore` ignora.
+    FilesList(FilesList),
+    /// `{items:[{path, hits}]}`: a busca difusa do ⌘P.
+    FilesFind(FilesFind),
+    /// `{matches:[{path, line, column, text}], truncated}`: a busca do ⌘⇧F.
+    FilesSearch(FilesSearch),
+    /// `{version}`: a versão nova, ou erro de conflito.
+    FileWrite(FileWrite),
+    /// `{symbols:[{name, kind, line}]}`: o `#` do ⌘P.
+    FileSymbols(FileRef),
+    FilesLayout(FilesLayout),
 }
 
 impl CommandKind {
@@ -475,6 +508,10 @@ pub enum EventBody {
     /// O tópico `skills/<wb id>`. Antes dos corpos de campos opcionais, pelo
     /// mesmo motivo da voz.
     Skills(SkillsState),
+    /// O tópico `files/<wb id>`, pelo mesmo motivo.
+    Files(FilesState),
+    /// O tópico `file/<wb id>/<caminho>`; em caixa porque leva o texto.
+    File(Box<FileState>),
     Screen(Frame),
     Terminals {
         terminals: Vec<TerminalInfo>,

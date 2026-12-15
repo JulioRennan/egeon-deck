@@ -434,6 +434,7 @@ fn step(block: &Value) -> ChatStep {
         }
         "Edit" => {
             let mut step = ChatStep::new("±", &short_path(str_of(input, "file_path")));
+            step.path = absolute(str_of(input, "file_path"));
             step.diff = diff(
                 str_of(input, "old_string").unwrap_or(""),
                 str_of(input, "new_string").unwrap_or(""),
@@ -455,6 +456,7 @@ fn step(block: &Value) -> ChatStep {
                 })
                 .collect();
             let mut step = ChatStep::new("±", &short_path(str_of(input, "file_path")));
+            step.path = absolute(str_of(input, "file_path"));
             step.diff = capped_diff(lines);
             with_id(step)
         }
@@ -462,21 +464,28 @@ fn step(block: &Value) -> ChatStep {
             let content = str_of(input, "content").unwrap_or("");
             let lines: Vec<String> = content.split('\n').map(|l| format!("+{l}")).collect();
             let mut step = ChatStep::new("±", &short_path(str_of(input, "file_path")));
+            step.path = absolute(str_of(input, "file_path"));
+            step.write = true;
             step.diff = capped_diff(lines);
             with_id(step)
         }
-        "NotebookEdit" => with_id(ChatStep::new(
-            "±",
-            &short_path(str_of(input, "notebook_path")),
-        )),
+        "NotebookEdit" => {
+            let mut step = ChatStep::new("±", &short_path(str_of(input, "notebook_path")));
+            step.path = absolute(str_of(input, "notebook_path"));
+            with_id(step)
+        }
         SKILL_TOOL => match str_of(input, "skill").filter(|s| !s.trim().is_empty()) {
             Some(skill) => with_id(ChatStep::used_skill(skill.trim())),
             None => with_id(ChatStep::new("→", name)),
         },
-        "Read" => with_id(ChatStep::new(
-            "→",
-            &format!("read {}", short_path(str_of(input, "file_path"))),
-        )),
+        "Read" => {
+            let mut step = ChatStep::new(
+                "→",
+                &format!("read {}", short_path(str_of(input, "file_path"))),
+            );
+            step.path = absolute(str_of(input, "file_path"));
+            with_id(step)
+        }
         // Uma pergunta por linha: é o que a bolha mostra se a resposta não
         // trouxer as perguntas (recusada).
         ASK_QUESTION_TOOL => {
@@ -497,6 +506,13 @@ fn step(block: &Value) -> ChatStep {
             with_id(step)
         }
     }
+}
+
+/// O caminho do arquivo da ferramenta, só se absoluto: relativo não diz a
+/// que pasta pertence.
+fn absolute(path: Option<&str>) -> Option<String> {
+    path.filter(|p| std::path::Path::new(p).is_absolute())
+        .map(str::to_owned)
 }
 
 /// Diff sem LCS: o `old_string` de um Edit é curto e localizado; `-` para o que

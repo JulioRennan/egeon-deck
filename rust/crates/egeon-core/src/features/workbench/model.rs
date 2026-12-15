@@ -42,16 +42,19 @@ pub enum ViewMode {
     Canvas,
     /// A bancada como conversa: participantes, thread e composer.
     Chat,
+    /// O editor de arquivos da bancada em tela inteira (decisão 94).
+    Files,
 }
 
 impl ViewMode {
-    /// Os modos na ordem em que aparecem na barra e nas teclas ⌥⌘1 e ⌥⌘2.
-    pub const ALL: [ViewMode; 2] = [ViewMode::Canvas, ViewMode::Chat];
+    /// Os modos na ordem em que aparecem na barra e nas teclas ⌥⌘1 a ⌥⌘3.
+    pub const ALL: [ViewMode; 3] = [ViewMode::Canvas, ViewMode::Chat, ViewMode::Files];
 
     pub fn raw(self) -> &'static str {
         match self {
             ViewMode::Canvas => "canvas",
             ViewMode::Chat => "chat",
+            ViewMode::Files => "files",
         }
     }
 
@@ -60,6 +63,7 @@ impl ViewMode {
     pub fn from_raw(raw: &str) -> ViewMode {
         match raw {
             "chat" => ViewMode::Chat,
+            "files" => ViewMode::Files,
             _ => ViewMode::Canvas,
         }
     }
@@ -331,6 +335,15 @@ pub struct WorkbenchConfig {
     /// (decisão 93).
     #[serde(default, skip_serializing_if = "SkillLinks::is_empty")]
     pub skills: SkillLinks,
+    /// O grupo de editores do editor de arquivos (decisão 94), o mesmo ao
+    /// lado do canvas, ao lado do chat e em tela inteira. Ausente ou ilegível
+    /// é o padrão.
+    #[serde(
+        default,
+        deserialize_with = "crate::features::files::model::lenient_layout",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub editor: Option<crate::features::files::model::EditorLayout>,
 }
 
 /// Onde o processo de um nó é lançado, e o aviso quando o `cwd` pedido não
@@ -363,6 +376,7 @@ impl WorkbenchConfig {
             color: None,
             auto_name: false,
             skills: SkillLinks::default(),
+            editor: None,
         }
     }
 

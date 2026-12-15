@@ -12,6 +12,7 @@ pub mod canvas;
 pub mod chat;
 pub mod dispatch;
 pub mod edge;
+pub mod files;
 pub mod json_file;
 pub mod maestro;
 pub mod node;

@@ -25,6 +25,7 @@ mod node_form;
 mod notices;
 
 pub use node_detail::{WEB_PROFILES, load_web_profiles};
+mod files_commands;
 mod org_commands;
 mod processes_commands;
 mod processes_ui;
@@ -243,6 +244,7 @@ pub struct Actor {
     #[allow(dead_code)]
     update: update_commands::UpdateState,
     skills: skills_commands::SkillsState,
+    files: files_commands::FilesDesk,
 }
 
 impl Actor {
@@ -277,6 +279,7 @@ impl Actor {
             queue: queue_commands::QueueState::default(),
             update: update_commands::UpdateState::default(),
             skills: skills_commands::SkillsState::default(),
+            files: files_commands::FilesDesk::default(),
         }
     }
 
@@ -425,6 +428,7 @@ impl Actor {
         self.node_tick(now);
         self.detail_tick(now);
         self.exists_tick(now);
+        self.files_tick(now);
         self.activity_tick();
     }
 
@@ -742,6 +746,15 @@ impl Actor {
             | CommandKind::SkillLink(_)
             | CommandKind::SkillUnlink(_)
             | CommandKind::SkillToggle(_)) => self.skills_command(re, kind),
+            kind @ (CommandKind::FilesList(_)
+            | CommandKind::FilesFind(_)
+            | CommandKind::FilesSearch(_)
+            | CommandKind::FileWrite(_)
+            | CommandKind::FileSymbols(_)
+            | CommandKind::FilesLayout(_)) => match self.files_command(client, re, kind) {
+                Some(reply) => reply,
+                None => return,
+            },
             kind @ (CommandKind::VoiceHold(_) | CommandKind::VoiceRelease(_)) => {
                 self.voice_command(client, re, kind)
             }
@@ -773,6 +786,10 @@ impl Actor {
                     return;
                 }
             },
+            Topic::Files(_) | Topic::File(..) => {
+                self.files_subscribe(client, re, topic);
+                return;
+            }
             Topic::Usage(id) => match self.usage_event(id) {
                 Some(event) => event,
                 None => {

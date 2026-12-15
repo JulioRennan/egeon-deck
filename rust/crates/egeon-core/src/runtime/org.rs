@@ -422,6 +422,7 @@ impl Org {
             color: bench.color.map(|c| c.raw().to_owned()),
             view: match bench.view_mode().raw() {
                 "chat" => ViewMode::Chat,
+                "files" => ViewMode::Files,
                 _ => ViewMode::Canvas,
             },
             tab_order: bench.tab_order.and_then(|n| u32::try_from(n).ok()),

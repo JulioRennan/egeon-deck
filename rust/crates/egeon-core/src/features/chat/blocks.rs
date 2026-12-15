@@ -27,8 +27,9 @@ use crate::features::usage::{PriceTable, UsageByPrice, text as usage_text, total
 pub enum ChatLive {
     Working,
     Thinking,
+    /// Em caixa: o passo é grande, e os outros estados não levam nada.
     Step {
-        step: ChatStep,
+        step: Box<ChatStep>,
     },
     /// Permissão pedida no meio do turno: laranja, sem spinner — não há trabalho
     /// andando, há o usuário para decidir.

@@ -133,13 +133,15 @@ fn cadeia_guarda_prosa_e_passos_em_ordem() {
     // O pensamento entra na cadeia como passo, com o texto para abrir.
     let mut thought = ChatStep::new(ChatStep::THINKING, "Pensou");
     thought.output = Some("hmm".into());
+    let mut read = ChatStep::new("→", "read a/b.swift");
+    read.path = Some("/a/b.swift".into());
     assert_eq!(
         turn.parts,
         [
             ChatPart::Text("Vou olhar.".into()),
             ChatPart::Step(thought),
             ChatPart::Step(ls),
-            ChatPart::Step(ChatStep::new("→", "read a/b.swift")),
+            ChatPart::Step(read),
             ChatPart::Text("Achei.".into()),
         ]
     );
@@ -922,6 +924,8 @@ fn edicao_mostra_o_diff_no_uso_e_o_patch_quando_o_resultado_chega() {
     );
     // Edição não mostra "The file has been updated": o diff já diz.
     assert_eq!(step.output, None);
+    assert_eq!(step.path.as_deref(), Some("/x/app/A.swift"));
+    assert!(!step.write);
     assert_eq!(step.diff_counts(), Some((2, 1)));
     // Recolhido, a linha do passo ainda diz o tamanho da mudança.
     assert!(layout::step(step, false).ends_with("+2 −1"));
@@ -941,7 +945,12 @@ fn write_e_tudo_adicionado_e_read_conta_linhas() {
     let turns = transcript::parse(&jsonl, &ctx());
     let turn = &turns[0];
     assert_eq!(turn.steps[0].diff, Some(vec!["+a".into(), "+b".into()]));
+    assert_eq!(turn.steps[0].path.as_deref(), Some("/x/N.swift"));
+    assert!(turn.steps[0].write);
     assert_eq!(turn.steps[1].output.as_deref(), Some("2 linhas"));
+    assert_eq!(turn.steps[1].path.as_deref(), Some("/x/N.swift"));
+    assert!(!turn.steps[1].write);
+    assert_eq!(turn.steps[2].path, None);
     assert_eq!(turn.steps[2].text, "Grep");
     assert_eq!(
         turn.steps[2].detail.as_deref(),
@@ -4010,7 +4019,7 @@ fn o_relogio_do_nome_usa_o_fuso_de_cada_data() {
 #[test]
 fn o_que_ele_faz_agora_no_gerundio() {
     let step = |glyph: &str, text: &str| ChatLive::Step {
-        step: ChatStep::new(glyph, text),
+        step: Box::new(ChatStep::new(glyph, text)),
     };
     let mut send = ChatStep::new("⇄", "egeon send deck/revisor");
     send.send_to = Some("deck/revisor".into());
@@ -4018,7 +4027,10 @@ fn o_que_ele_faz_agora_no_gerundio() {
     assert_eq!(ChatLive::Working.doing(), "trabalhando…");
     assert_eq!(step(ChatStep::THINKING, "Pensou").doing(), "pensando…");
     assert_eq!(
-        ChatLive::Step { step: send }.doing(),
+        ChatLive::Step {
+            step: Box::new(send)
+        }
+        .doing(),
         "consultando o revisor…"
     );
     assert_eq!(step("$", "cargo test").doing(), "executando cargo test…");

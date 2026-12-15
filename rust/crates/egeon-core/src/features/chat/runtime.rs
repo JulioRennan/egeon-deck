@@ -646,6 +646,10 @@ pub struct ChatRuntime {
     /// Os avisos soltos de cada bancada ([`ChatNote`]), na ordem.
     notes: BTreeMap<String, Vec<ChatNote>>,
     next_note: u64,
+    /// As bancadas com o editor de arquivos aberto (decisão 94): o histórico
+    /// e o turno ao vivo delas são lidos como os da bancada em modo chat,
+    /// porque é deles que sai quem mexeu em quê.
+    files_watch: BTreeSet<String>,
 }
 
 impl ChatRuntime {
@@ -681,6 +685,7 @@ impl ChatRuntime {
             rerecords: BTreeMap::new(),
             notes: BTreeMap::new(),
             next_note: 0,
+            files_watch: BTreeSet::new(),
         }
     }
 
@@ -912,6 +917,60 @@ impl ChatRuntime {
             }
         }
         out
+    }
+
+    /// As bancadas com o editor de arquivos aberto. A que entra agora tem o
+    /// histórico lido já.
+    pub fn watch_files(
+        &mut self,
+        host: &dyn ChatHost,
+        ids: BTreeSet<String>,
+        now: SystemTime,
+    ) -> Out {
+        let mut out = Out::default();
+        let fresh: Vec<String> = ids.difference(&self.files_watch).cloned().collect();
+        self.files_watch = ids;
+        if !fresh.is_empty() {
+            self.sync(host, &mut out);
+        }
+        for id in fresh {
+            self.plan_refresh(host, &id, now, &mut out);
+        }
+        out
+    }
+
+    /// Os turnos do agente na conversa `conversation` (a de agora): os
+    /// gravados, do mais antigo ao mais novo, e o ao vivo que o histórico
+    /// ainda não trouxe.
+    pub fn agent_turns(
+        &self,
+        workbench: &str,
+        node: &str,
+        conversation: Option<&str>,
+    ) -> (Vec<&ChatTurn>, Option<&ChatTurn>) {
+        let recorded: Vec<&ChatTurn> = self
+            .histories
+            .get(workbench)
+            .into_iter()
+            .flat_map(|h| &h.records)
+            .filter(|r| r.node == node && r.conversation.as_deref() == conversation)
+            .map(|r| &r.turn)
+            .collect();
+        let live = self
+            .lives
+            .get(&(workbench.to_owned(), node.to_owned()))
+            .and_then(|e| e.live.as_ref())
+            .map(|l| &l.turn)
+            .filter(|t| !recorded.iter().any(|r| r.id == t.id));
+        (recorded, live)
+    }
+
+    /// O agente está no meio de um turno (trabalhando ou perguntando).
+    pub fn working(&self, workbench: &str, node: &str) -> bool {
+        self.routes
+            .participants(workbench)
+            .iter()
+            .any(|p| p.id == node && matches!(p.activity, Activity::Working | Activity::Asking))
     }
 
     /// `chat_clear` e `/chat/clear`: arquivar a conversa corrente. A resposta sai
@@ -1184,7 +1243,7 @@ impl ChatRuntime {
         let chat_benches: Vec<BenchInfo> = host
             .benches()
             .into_iter()
-            .filter(|b| b.mode == "chat")
+            .filter(|b| b.mode == "chat" || self.files_watch.contains(&b.id))
             .collect();
         for bench in &chat_benches {
             let working =

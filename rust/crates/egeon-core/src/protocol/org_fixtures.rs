@@ -899,6 +899,7 @@ pub fn chat_commands() -> Vec<(&'static str, Command)> {
                     text: "revisa o delta da US-105".into(),
                     quote: Some("r|u1".into()),
                     private: false,
+                    quotes: Vec::new(),
                 }),
             ),
         ),

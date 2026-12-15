@@ -721,7 +721,9 @@ pub fn live_status(live: &LiveTurn) -> ChatLive {
             .into_iter()
             .rev()
             .find_map(|part| match part {
-                ChatPart::Step(step) => Some(ChatLive::Step { step }),
+                ChatPart::Step(step) => Some(ChatLive::Step {
+                    step: Box::new(step),
+                }),
                 ChatPart::Text(_) | ChatPart::Answer(_) => None,
             })
             .unwrap_or(ChatLive::Working),

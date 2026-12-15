@@ -310,17 +310,30 @@ impl Actor {
                 }
                 Some(Reply::ok(re))
             }
-            CommandKind::ChatSend(s) => {
-                let id = s.workbench.to_string();
+            CommandKind::ChatSend(mut s) => {
                 let to: Vec<String> = s.to.iter().map(ToString::to_string).collect();
-                let text = self.skills_rewrite(&s.workbench, &to, &s.text);
-                let s = crate::protocol::chat::ChatSend { text, ..s };
-                let out = self.chat_with(|rt, _| {
-                    let text = rt.quoted(&id, s.quote.as_deref(), &s.text);
-                    rt.send(&id, &to, &text, s.private)
+                s.text = self.skills_rewrite(&s.workbench, &to, &s.text);
+                if s.quotes.is_empty() {
+                    self.chat_send_now(&s, &to);
+                    return Some(Reply::ok(re));
+                }
+                // Os trechos citados saem do disco, fora do ator; o envio
+                // segue quando eles voltam.
+                let quotes = std::mem::take(&mut s.quotes);
+                let text = std::mem::take(&mut s.text);
+                let workbench = s.workbench.clone();
+                self.files_quotes(&workbench, quotes, text, move |actor, done| {
+                    let reply = match done {
+                        Ok(text) => {
+                            s.text = text;
+                            actor.chat_send_now(&s, &to);
+                            Reply::ok(re)
+                        }
+                        Err(error) => Reply::err(re, error),
+                    };
+                    actor.send_reply(client, &reply);
                 });
-                self.chat_out(out);
-                Some(Reply::ok(re))
+                None
             }
             _ => None,
         }
@@ -453,6 +466,20 @@ impl Actor {
             now: SystemTime::now(),
         };
         f(runtime, &host)
+    }
+
+    fn chat_send_now(&mut self, s: &crate::protocol::chat::ChatSend, to: &[String]) {
+        let id = s.workbench.to_string();
+        let out = self.chat_with(|rt, _| {
+            let text = rt.quoted(&id, s.quote.as_deref(), &s.text);
+            rt.send(&id, to, &text, s.private)
+        });
+        self.chat_out(out);
+    }
+
+    /// O runtime do chat, se já nasceu: o editor de arquivos lê dele os turnos.
+    pub(super) fn chat_runtime(&self) -> Option<&ChatRuntime> {
+        self.chat.runtime.as_ref()
     }
 
     /// Um aviso solto na conversa da bancada (a mudança de skills).

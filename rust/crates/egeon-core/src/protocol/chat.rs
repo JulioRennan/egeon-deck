@@ -55,6 +55,10 @@ pub struct ChatSend {
     pub quote: Option<String>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub private: bool,
+    /// Trechos de arquivo citados (decisão 94): o core lê as linhas do disco e
+    /// põe um bloco por citação antes do texto.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub quotes: Vec<super::files::Quote>,
 }
 
 /// O menu do composer: o core acha o gatilho (`@` ou `/`) antes do cursor e

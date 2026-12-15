@@ -82,6 +82,8 @@ pub enum ViewMode {
     #[default]
     Canvas,
     Chat,
+    /// O editor de arquivos em tela inteira (decisão 94).
+    Files,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

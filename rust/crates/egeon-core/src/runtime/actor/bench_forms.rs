@@ -47,6 +47,7 @@ impl Actor {
                 view: template.view.map(|view| match view {
                     ConfigView::Canvas => ViewMode::Canvas,
                     ConfigView::Chat => ViewMode::Chat,
+                    ConfigView::Files => ViewMode::Files,
                 }),
             })
             .collect();

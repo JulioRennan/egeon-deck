@@ -1,0 +1,208 @@
+//! O editor de arquivos (decisão 94) pelo socket da UI: os dois tópicos, o
+//! vigia do disco, a gravação com versão, a árvore, o layout e as citações.
+
+use std::path::Path;
+use std::time::{Duration, UNIX_EPOCH};
+
+use serde_json::{Value, json};
+
+use super::{Harness, saved_eventually};
+use crate::features::chat::model::{ChatRecord, ChatStep, ChatTurn};
+
+const WB: &str = "1a2b3c4d";
+
+fn record(node: &str, id: &str, secs: u64, step: ChatStep) -> String {
+    let at = UNIX_EPOCH + Duration::from_secs(1_800_000_000 + secs);
+    let mut turn = ChatTurn::new(id, "faz", at, None);
+    turn.reply_at = Some(at);
+    turn.steps = vec![step];
+    let mut record = ChatRecord::new(node, turn);
+    record.conversation = Some(format!("conv-{node}"));
+    serde_json::to_string(&record).unwrap()
+}
+
+fn step(glyph: &str, path: &Path, diff: &[&str]) -> ChatStep {
+    let mut step = ChatStep::new(glyph, "x");
+    step.path = Some(path.to_string_lossy().into_owned());
+    step.diff = (!diff.is_empty()).then(|| diff.iter().map(|l| (*l).to_owned()).collect());
+    step
+}
+
+#[tokio::test]
+async fn topicos_vigia_gravacao_e_layout() {
+    let h = Harness::start_with_data(|data| {
+        let proj = data.join("proj");
+        let chat = [
+            record(
+                "claude",
+                "u1",
+                0,
+                step("±", &proj.join("src/a.ts"), &["+let a = 2"]),
+            ),
+            record("rev", "r1", 10, step("→", &proj.join("README.md"), &[])),
+        ]
+        .join("\n");
+        let benches = json!([{
+            "id": WB, "name": "deck", "path": proj.to_string_lossy(),
+            "nodes": [
+                {"type": "agent", "id": "claude", "agent": "claude", "conversationId": "conv-claude"},
+                {"type": "agent", "id": "rev", "agent": "claude", "conversationId": "conv-rev"},
+                {"type": "shell", "id": "sh"}
+            ],
+            "tabOrder": 0, "tabActive": true
+        }]);
+        vec![
+            ("workbenches.json".to_owned(), benches.to_string()),
+            (format!("workbenches/{WB}/chat.jsonl"), chat + "\n"),
+            (
+                "proj/src/a.ts".to_owned(),
+                "import x\nlet a = 2\nfim\n".to_owned(),
+            ),
+            ("proj/README.md".to_owned(), "# deck\n".to_owned()),
+            ("proj/.gitignore".to_owned(), "dist/\n".to_owned()),
+            ("proj/dist/out.js".to_owned(), "let a = 2\n".to_owned()),
+        ]
+    })
+    .await;
+    let proj = h._home.0.join("data/proj");
+    let mut ui = h.ui().await;
+
+    let files = format!("files/{WB}");
+    ui.send(json!({"id": 1, "cmd": "subscribe", "topic": files}))
+        .await;
+    assert_eq!(ui.reply(1).await["ok"], true);
+    // O histórico do chat chega num job: o tópico sai de novo com ele.
+    let state = ui
+        .until(|v| v["topic"] == files && v["touched"]["src/a.ts"] == json!(["claude"]))
+        .await;
+    assert_eq!(state["root"], proj.to_string_lossy().as_ref());
+    assert_eq!(state["branch"], Value::Null);
+    assert_eq!(state["status"], json!({}));
+    // Fora do git nada está pendente.
+    assert_eq!(state["changes"], json!([]));
+    assert_eq!(
+        state["readOnly"],
+        json!([{"node": "rev", "files": ["README.md"]}])
+    );
+    assert_eq!(state["layout"]["sideWidth"], 760.0);
+
+    let file = format!("file/{WB}/src%2Fa.ts");
+    ui.send(json!({"id": 2, "cmd": "subscribe", "topic": file}))
+        .await;
+    assert_eq!(ui.reply(2).await["ok"], true);
+    let opened = ui
+        .until(|v| v["topic"] == file && v["lines"] != json!([]))
+        .await;
+    assert_eq!(opened["text"], "import x\nlet a = 2\nfim\n");
+    assert_eq!(opened["language"], "typescript");
+    assert_eq!(
+        opened["lines"],
+        json!([{"from": 2, "to": 2, "node": "claude"}])
+    );
+    assert_eq!(opened["last"]["node"], "claude");
+    assert_eq!(opened["last"]["kind"], "edit");
+    assert_eq!(opened["lockedBy"], Value::Null);
+    assert_eq!(opened["history"][0]["message"], "r|u1");
+    let version = opened["version"].as_str().unwrap().to_owned();
+
+    // Mudou no disco: o vigia republica, e a linha do claude anda junto.
+    std::fs::write(proj.join("src/a.ts"), "// topo\nimport x\nlet a = 2\nfim\n").unwrap();
+    let moved = ui
+        .until(|v| v["topic"] == file && v["lines"][0]["from"] == 3)
+        .await;
+    let fresh = moved["version"].as_str().unwrap().to_owned();
+    assert_ne!(fresh, version);
+
+    ui.send(
+        json!({"id": 3, "cmd": "file_write", "workbench": WB, "path": "src/a.ts",
+                   "text": "meu\n", "version": version}),
+    )
+    .await;
+    let conflict = ui.reply(3).await;
+    assert_eq!(
+        conflict["error"],
+        "o arquivo mudou no disco desde que você abriu"
+    );
+    assert_eq!(conflict["conflict"], true);
+    ui.send(
+        json!({"id": 4, "cmd": "file_write", "workbench": WB, "path": "src/a.ts",
+                   "text": "meu\nlet a = 2\n", "version": fresh}),
+    )
+    .await;
+    // O tópico sai com o texto novo antes da resposta, como nas skills.
+    let saved = ui
+        .until(|v| v["topic"] == file && v["text"] == "meu\nlet a = 2\n")
+        .await;
+    let written = ui.reply(4).await;
+    assert_eq!(written["ok"], true, "{written}");
+    assert_eq!(saved["version"], written["version"]);
+    assert_eq!(
+        std::fs::read_to_string(proj.join("src/a.ts")).unwrap(),
+        "meu\nlet a = 2\n"
+    );
+
+    ui.send(json!({"id": 5, "cmd": "files_list", "workbench": WB, "dir": ""}))
+        .await;
+    let list = ui.reply(5).await;
+    assert_eq!(
+        list["entries"],
+        json!([{"name": "src", "dir": true}, {"name": ".gitignore", "dir": false},
+               {"name": "README.md", "dir": false}])
+    );
+    ui.send(json!({"id": 6, "cmd": "files_find", "workbench": WB, "query": "ats"}))
+        .await;
+    let found = ui.reply(6).await;
+    assert_eq!(found["items"][0]["path"], "src/a.ts");
+    assert_eq!(found["items"][0]["hits"], json!([4, 6, 7]));
+    ui.send(json!({"id": 7, "cmd": "files_search", "workbench": WB, "query": "let a"}))
+        .await;
+    let search = ui.reply(7).await;
+    assert_eq!(
+        search["matches"],
+        json!([{"path": "src/a.ts", "line": 2, "column": 1, "text": "let a = 2"}])
+    );
+    assert_eq!(search["truncated"], false);
+    ui.send(json!({"id": 8, "cmd": "file_symbols", "workbench": WB, "path": "src/a.ts"}))
+        .await;
+    assert_eq!(ui.reply(8).await["symbols"], json!([]));
+
+    ui.send(json!({"id": 9, "cmd": "subscribe", "topic": format!("file/{WB}/..%2Ffora.txt")}))
+        .await;
+    assert_eq!(
+        ui.reply(9).await["error"],
+        "o arquivo está fora da pasta da bancada"
+    );
+
+    let layout = json!({"side": true, "sideWidth": 900, "focused": 0, "history": false,
+                        "groups": [{"tabs": ["src/a.ts"], "active": "src/a.ts"}]});
+    ui.send(json!({"id": 10, "cmd": "files_layout", "workbench": WB, "layout": layout}))
+        .await;
+    let state = ui
+        .until(|v| v["topic"] == files && v["layout"]["side"] == true)
+        .await;
+    assert_eq!(ui.reply(10).await["ok"], true);
+    assert_eq!(state["layout"]["groups"][0]["active"], "src/a.ts");
+    saved_eventually(&h, |tree| tree[0]["editor"]["sideWidth"] == 900.0).await;
+
+    ui.send(
+        json!({"id": 11, "cmd": "chat_send", "workbench": WB, "to": ["claude"],
+                   "text": "olha", "quotes": [{"path": "nada.ts", "from": 1, "to": 2}]}),
+    )
+    .await;
+    assert_eq!(ui.reply(11).await["error"], "o arquivo não existe mais");
+    ui.send(
+        json!({"id": 12, "cmd": "chat_send", "workbench": WB, "to": ["claude"],
+                   "text": "olha", "quotes": [{"path": "src/a.ts", "from": 2, "to": 2}]}),
+    )
+    .await;
+    assert_eq!(ui.reply(12).await["ok"], true);
+
+    // Apagado: a aba recebe `exists: false`, sem texto.
+    std::fs::remove_file(proj.join("src/a.ts")).unwrap();
+    let gone = ui
+        .until(|v| v["topic"] == file && v["exists"] == false)
+        .await;
+    assert!(gone.get("text").is_none() && gone.get("version").is_none());
+
+    h.stop().await.unwrap();
+}

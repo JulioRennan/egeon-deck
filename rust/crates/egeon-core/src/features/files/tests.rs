@@ -1,0 +1,802 @@
+use std::collections::{BTreeMap, HashMap};
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use super::attribution::{self, AgentTurns, Roots};
+use super::model::{EditorGroup, EditorLayout, FilesError, language_of};
+use super::{disk, git, service, symbols, tree};
+use crate::commons::ids::NodeId;
+use crate::features::chat::model::{ChatStep, ChatTurn};
+use crate::features::worktree::git::Git;
+use crate::protocol::files::{FileHistory, GitStatus, LineOwner, SymbolKind, TouchKind};
+
+fn sandbox() -> (tempfile::TempDir, PathBuf) {
+    let dir = tempfile::tempdir().unwrap();
+    let root = fs::canonicalize(dir.path()).unwrap();
+    (dir, root)
+}
+
+fn put(root: &Path, rel: &str, text: &str) {
+    let path = root.join(rel);
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(path, text).unwrap();
+}
+
+fn node(id: &str) -> NodeId {
+    NodeId::new(id).unwrap()
+}
+
+fn at(secs: u64) -> SystemTime {
+    UNIX_EPOCH + Duration::from_secs(1_800_000_000 + secs)
+}
+
+fn edit(path: &str, diff: &[&str]) -> ChatStep {
+    let mut step = ChatStep::new("±", path);
+    step.path = Some(path.to_owned());
+    step.diff = Some(diff.iter().map(|l| (*l).to_owned()).collect());
+    step
+}
+
+fn write(path: &str) -> ChatStep {
+    let mut step = edit(path, &["+tudo"]);
+    step.write = true;
+    step
+}
+
+fn read(path: &str) -> ChatStep {
+    let mut step = ChatStep::new("→", &format!("read {path}"));
+    step.path = Some(path.to_owned());
+    step
+}
+
+fn turn(id: &str, secs: u64, steps: Vec<ChatStep>) -> ChatTurn {
+    let mut turn = ChatTurn::new(id, "faz", at(secs), None);
+    turn.reply_at = Some(at(secs + 1));
+    turn.steps = steps;
+    turn
+}
+
+fn roots() -> Roots {
+    Roots(vec!["/repo".into()])
+}
+
+// ---- disco ----
+
+#[test]
+fn caminho_fora_da_raiz_e_recusado() {
+    let (_dir, root) = sandbox();
+    put(&root, "src/a.ts", "a");
+    assert_eq!(
+        disk::resolve(&root, "src/a.ts").unwrap(),
+        root.join("src/a.ts")
+    );
+    assert_eq!(
+        disk::resolve(&root, "./src//a.ts").unwrap(),
+        root.join("src/a.ts")
+    );
+    assert_eq!(disk::resolve(&root, "").unwrap(), root);
+    assert_eq!(
+        disk::resolve(&root, "../fora.txt"),
+        Err(FilesError::Outside)
+    );
+    assert_eq!(
+        disk::resolve(&root, "src/../../fora.txt"),
+        Err(FilesError::Outside)
+    );
+    assert_eq!(disk::resolve(&root, "/etc/hosts"), Err(FilesError::Outside));
+    let inside = root.join("src/a.ts");
+    assert_eq!(
+        disk::resolve(&root, inside.to_str().unwrap()).unwrap(),
+        inside
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn link_que_sai_da_raiz_e_recusado() {
+    let (_dir, root) = sandbox();
+    let (_other, outside) = sandbox();
+    put(&outside, "segredo.txt", "x");
+    std::os::unix::fs::symlink(outside.join("segredo.txt"), root.join("link.txt")).unwrap();
+    std::os::unix::fs::symlink(&outside, root.join("pasta")).unwrap();
+    assert_eq!(disk::resolve(&root, "link.txt"), Err(FilesError::Outside));
+    assert_eq!(
+        disk::resolve(&root, "pasta/novo.txt"),
+        Err(FilesError::Outside)
+    );
+}
+
+#[test]
+fn leitura_texto_binario_grande_e_apagado() {
+    let (_dir, root) = sandbox();
+    put(&root, "crlf.txt", "um\r\ndois\r\n");
+    let got = disk::read(&root.join("crlf.txt"));
+    assert!(got.exists && !got.binary && !got.too_large);
+    // O fim de linha vai como está no disco.
+    assert_eq!(got.text.as_deref(), Some("um\r\ndois\r\n"));
+    let version = got.version.unwrap();
+    let (millis, size) = version.split_once('-').unwrap();
+    assert!(millis.parse::<u128>().unwrap() > 0);
+    assert_eq!(size, "10");
+
+    fs::write(root.join("logo.png"), [0x89, b'P', b'N', b'G', 0, 1, 2]).unwrap();
+    let png = disk::read(&root.join("logo.png"));
+    assert!(png.binary && png.text.is_none() && png.version.is_some());
+    assert_eq!(png.text_or_error(), Err(FilesError::Binary));
+
+    fs::write(root.join("grande.txt"), vec![b'a'; 2 * 1024 * 1024 + 1]).unwrap();
+    let big = disk::read(&root.join("grande.txt"));
+    assert!(big.too_large && big.text.is_none());
+    assert_eq!(big.text_or_error(), Err(FilesError::TooLarge));
+
+    let gone = disk::read(&root.join("nada.txt"));
+    assert!(!gone.exists && gone.version.is_none());
+    assert_eq!(gone.text_or_error(), Err(FilesError::Missing));
+}
+
+#[test]
+fn gravacao_confere_a_versao() {
+    let (_dir, root) = sandbox();
+    put(&root, "a.txt", "um\n");
+    let path = root.join("a.txt");
+    let opened = disk::stat(&path).unwrap();
+    let saved = disk::write(&path, "um\ndois\n", &opened, false).unwrap();
+    assert_eq!(fs::read_to_string(&path).unwrap(), "um\ndois\n");
+    assert_eq!(disk::stat(&path).as_deref(), Some(saved.as_str()));
+    // A tela ainda com a versão velha: conflito, e o disco fica.
+    assert_eq!(
+        disk::write(&path, "meu\n", &opened, false),
+        Err(FilesError::Conflict)
+    );
+    assert_eq!(fs::read_to_string(&path).unwrap(), "um\ndois\n");
+    disk::write(&path, "meu\n", &opened, true).unwrap();
+    assert_eq!(fs::read_to_string(&path).unwrap(), "meu\n");
+    fs::remove_file(&path).unwrap();
+    assert_eq!(
+        disk::write(&path, "x", &opened, false),
+        Err(FilesError::Missing)
+    );
+}
+
+// ---- árvore ----
+
+#[test]
+fn lista_pastas_primeiro_sem_git_e_sem_ignorado() {
+    let (_dir, root) = sandbox();
+    put(&root, ".gitignore", "build/\n*.log\n");
+    put(&root, ".git/HEAD", "ref");
+    put(&root, "build/out.js", "x");
+    put(&root, "erro.log", "x");
+    put(&root, "Zeta.md", "x");
+    put(&root, "alfa.md", "x");
+    put(&root, "src/b.ts", "x");
+    put(&root, "Docs/c.md", "x");
+    put(&root, "src/sub/d.ts", "x");
+    let names: Vec<(String, bool)> = tree::list(&root, "")
+        .unwrap()
+        .into_iter()
+        .map(|e| (e.name, e.dir))
+        .collect();
+    assert_eq!(
+        names,
+        [
+            ("Docs".to_owned(), true),
+            ("src".to_owned(), true),
+            (".gitignore".to_owned(), false),
+            ("alfa.md".to_owned(), false),
+            ("Zeta.md".to_owned(), false),
+        ]
+    );
+    let sub: Vec<String> = tree::list(&root, "src")
+        .unwrap()
+        .into_iter()
+        .map(|e| e.name)
+        .collect();
+    assert_eq!(sub, ["sub", "b.ts"]);
+    assert_eq!(tree::list(&root, "../"), Err(FilesError::Outside));
+    let mut all = tree::files(&root);
+    all.sort();
+    assert_eq!(
+        all,
+        [
+            ".gitignore",
+            "Docs/c.md",
+            "Zeta.md",
+            "alfa.md",
+            "src/b.ts",
+            "src/sub/d.ts"
+        ]
+    );
+}
+
+#[test]
+fn busca_difusa_prefere_o_nome_e_marca_os_indices() {
+    let all: Vec<String> = [
+        "src/checkout/cart.ts",
+        "src/checkout/cart.test.ts",
+        "src/catalog/art.ts",
+        "README.md",
+    ]
+    .iter()
+    .map(|s| (*s).to_owned())
+    .collect();
+    let found = tree::find(&all, "cart", &[], 50);
+    assert_eq!(found[0].path, "src/checkout/cart.ts");
+    assert_eq!(found[0].hits, [13, 14, 15, 16]);
+    assert_eq!(found[1].path, "src/checkout/cart.test.ts");
+    // Casa no caminho, não só no nome: "ca" de catalog e "rt" de art.
+    assert!(found.iter().any(|f| f.path == "src/catalog/art.ts"));
+    assert!(!found.iter().any(|f| f.path == "README.md"));
+    assert_eq!(tree::find(&all, "CART", &[], 1).len(), 1);
+    assert!(tree::find(&all, "zzz", &[], 50).is_empty());
+
+    let first = vec!["README.md".to_owned(), "nao-existe.ts".to_owned()];
+    let empty: Vec<String> = tree::find(&all, "", &first, 3)
+        .into_iter()
+        .map(|f| f.path)
+        .collect();
+    assert_eq!(
+        empty,
+        [
+            "README.md",
+            "src/catalog/art.ts",
+            "src/checkout/cart.test.ts"
+        ]
+    );
+}
+
+#[test]
+fn busca_no_conteudo() {
+    let (_dir, root) = sandbox();
+    put(&root, ".gitignore", "dist/\n");
+    put(&root, "a.ts", "const subtotal = 1;\nlet Subtotal = 2;\n");
+    put(&root, "b.ts", "\tsubtotal(x)\n");
+    put(&root, "dist/a.js", "subtotal\n");
+    fs::write(root.join("bin.dat"), b"subtotal\0").unwrap();
+    let (found, truncated) = tree::search(&root, "subtotal", false, true, 500).unwrap();
+    let got: Vec<(String, usize, usize)> = found
+        .iter()
+        .map(|m| (m.path.clone(), m.line, m.column))
+        .collect();
+    assert_eq!(got, [("a.ts".into(), 1, 7), ("b.ts".into(), 1, 2)]);
+    assert!(!truncated);
+    let (found, _) = tree::search(&root, "subtotal", false, false, 500).unwrap();
+    assert_eq!(found.len(), 3);
+    let (found, truncated) = tree::search(&root, "subtotal", false, false, 2).unwrap();
+    assert_eq!(found.len(), 2);
+    assert!(truncated);
+    let (found, _) = tree::search(&root, r"^\w+ Sub", true, true, 500).unwrap();
+    assert_eq!(found[0].text, "let Subtotal = 2;");
+    assert!(matches!(
+        tree::search(&root, "(", true, true, 500),
+        Err(FilesError::Pattern(_))
+    ));
+    // Um "." literal não é qualquer caractere.
+    let (found, _) = tree::search(&root, "l.", false, true, 500).unwrap();
+    assert!(found.is_empty());
+}
+
+// ---- git ----
+
+#[test]
+fn status_em_letras_relativo_a_raiz() {
+    let raw = b"## deck-frete...origin/deck-frete [ahead 1]\0 M app/src/a.ts\0A  app/src/b.ts\0?? app/novo.md\0 D app/velho.ts\0R  app/c.ts\0app/c-velho.ts\0UU app/d.ts\0M  fora/e.ts\0";
+    let (branch, status) = git::parse_status(raw, "app/");
+    assert_eq!(branch.as_deref(), Some("deck-frete"));
+    let want: BTreeMap<String, GitStatus> = [
+        ("src/a.ts", GitStatus::M),
+        ("src/b.ts", GitStatus::A),
+        ("novo.md", GitStatus::A),
+        ("velho.ts", GitStatus::D),
+        ("c.ts", GitStatus::R),
+        ("d.ts", GitStatus::C),
+    ]
+    .into_iter()
+    .map(|(k, v)| (k.to_owned(), v))
+    .collect();
+    assert_eq!(status, want);
+    assert_eq!(
+        git::parse_status(b"## No commits yet on main\0", "")
+            .0
+            .as_deref(),
+        Some("main")
+    );
+    assert_eq!(git::parse_status(b"## HEAD (no branch)\0", "").0, None);
+    assert_eq!(
+        git::parse_status(b"## main\0", "").0.as_deref(),
+        Some("main")
+    );
+}
+
+fn quiet_git() -> Git {
+    Git::new(
+        std::env::vars_os()
+            .filter(|(k, _)| !k.to_string_lossy().starts_with("GIT_"))
+            .collect(),
+    )
+}
+
+#[test]
+fn git_de_verdade_numa_subpasta() {
+    let (_dir, root) = sandbox();
+    let g = quiet_git();
+    let run = |args: &[&str]| g.run(args, &root).unwrap();
+    run(&["init", "-q", "-b", "main", "."]);
+    run(&["config", "user.email", "Eu@Egeon"]);
+    run(&["config", "user.name", "Eu"]);
+    put(&root, "app/a.txt", "um\n");
+    put(&root, "outro/b.txt", "x\n");
+    run(&["add", "-A"]);
+    run(&["commit", "-qm", "primeiro"]);
+    put(&root, "app/a.txt", "um\ndois\n");
+    put(&root, "app/novo.txt", "n\n");
+    put(&root, "outro/b.txt", "y\n");
+
+    let app = root.join("app");
+    let snap = git::status(&g, &app);
+    assert!(snap.repo);
+    assert_eq!(snap.branch.as_deref(), Some("main"));
+    assert!(snap.head.is_some());
+    let keys: Vec<(&str, GitStatus)> = snap.status.iter().map(|(k, v)| (k.as_str(), *v)).collect();
+    assert_eq!(keys, [("a.txt", GitStatus::M), ("novo.txt", GitStatus::A)]);
+    assert!(git::last_commit_at(&g, &app, "a.txt").is_some());
+    assert_eq!(git::last_commit_at(&g, &app, "novo.txt"), None);
+    let log = git::log(&g, &app, "a.txt");
+    assert_eq!(log.len(), 1);
+    let FileHistory::Commit {
+        author,
+        mine,
+        subject,
+        ..
+    } = &log[0].1
+    else {
+        panic!("{log:?}");
+    };
+    assert_eq!(
+        (author.as_str(), *mine, subject.as_str()),
+        ("Eu", true, "primeiro")
+    );
+
+    let (_out, plain) = sandbox();
+    let none = git::status(&g, &plain);
+    assert!(!none.repo && none.branch.is_none() && none.status.is_empty());
+}
+
+// ---- atribuição ----
+
+#[test]
+fn linhas_ancoradas_pelo_conteudo_a_mais_nova_vence() {
+    let claude = [
+        turn(
+            "u1",
+            0,
+            vec![edit(
+                "/repo/src/a.ts",
+                &[
+                    "@@ -1,2 +1,3 @@",
+                    " import x",
+                    "-let a = 1",
+                    "+let a = 2",
+                    "+let b = 3",
+                ],
+            )],
+        ),
+        turn("u3", 20, vec![read("/repo/src/a.ts")]),
+    ];
+    let revisor = [turn(
+        "u2",
+        10,
+        vec![edit(
+            "/repo/src/a.ts",
+            &["-let b = 9", "+let b = 3", " fim", "+  "],
+        )],
+    )];
+    let agents = vec![
+        AgentTurns {
+            node: node("claude"),
+            turns: claude.iter().collect(),
+            live: None,
+            working: false,
+        },
+        AgentTurns {
+            node: node("revisor"),
+            turns: revisor.iter().collect(),
+            live: None,
+            working: false,
+        },
+    ];
+    let touches = attribution::touches(&agents, &roots());
+    // Alguém pôs duas linhas no topo depois: o trecho anda junto.
+    let text = "// novo\n// topo\nimport x\nlet a = 2\nlet b = 3  \nfim\n";
+    let file = attribution::file(&touches, "src/a.ts", Some(text));
+    assert_eq!(
+        file.lines,
+        [
+            LineOwner {
+                from: 4,
+                to: 4,
+                node: node("claude")
+            },
+            LineOwner {
+                from: 5,
+                to: 5,
+                node: node("revisor")
+            },
+        ]
+    );
+    let last = file.last.unwrap();
+    assert_eq!((last.node, last.kind), (node("claude"), TouchKind::Read));
+    assert_eq!(file.locked_by, None);
+    let kinds: Vec<String> = file
+        .history
+        .iter()
+        .map(|(_, h)| match h {
+            FileHistory::Edit { node, from, to, .. } => format!("edit {node} {from:?} {to:?}"),
+            FileHistory::Read { node, message, .. } => {
+                format!("read {node} {}", message.as_deref().unwrap_or(""))
+            }
+            FileHistory::Commit { .. } => "commit".into(),
+        })
+        .collect();
+    assert_eq!(
+        kinds,
+        [
+            "read claude r|u3",
+            // O bloco só de espaço não se procura.
+            "edit revisor Some(5) Some(5)",
+            "edit claude Some(4) Some(5)",
+        ]
+    );
+}
+
+#[test]
+fn write_marca_tudo_e_trecho_reescrito_nao_marca() {
+    let turns = [
+        turn("u1", 0, vec![write("/repo/n.md")]),
+        turn("u2", 10, vec![edit("/repo/n.md", &["+sumiu daqui"])]),
+    ];
+    let agents = vec![AgentTurns {
+        node: node("codex"),
+        turns: turns.iter().collect(),
+        live: None,
+        working: false,
+    }];
+    let touches = attribution::touches(&agents, &roots());
+    let file = attribution::file(&touches, "n.md", Some("a\nb\nc"));
+    assert_eq!(
+        file.lines,
+        [LineOwner {
+            from: 1,
+            to: 3,
+            node: node("codex")
+        }]
+    );
+    let FileHistory::Edit { from, to, .. } = &file.history[0].1 else {
+        panic!();
+    };
+    assert_eq!((*from, *to), (None, None));
+    // Arquivo apagado: nada a marcar, mas a história fica.
+    let gone = attribution::file(&touches, "n.md", None);
+    assert!(gone.lines.is_empty());
+    assert_eq!(gone.history.len(), 2);
+}
+
+#[test]
+fn trava_so_no_turno_em_curso() {
+    let live = turn(
+        "u9",
+        30,
+        vec![edit("/repo/a.ts", &["+x"]), read("/repo/b.ts")],
+    );
+    let agents = |working| {
+        vec![AgentTurns {
+            node: node("claude"),
+            turns: Vec::new(),
+            live: Some(&live),
+            working,
+        }]
+    };
+    let busy = agents(true);
+    let touches = attribution::touches(&busy, &roots());
+    assert_eq!(
+        attribution::file(&touches, "a.ts", Some("x\n")).locked_by,
+        Some(node("claude"))
+    );
+    // Só leu: não trava.
+    assert_eq!(
+        attribution::file(&touches, "b.ts", Some("")).locked_by,
+        None
+    );
+    let done = agents(false);
+    let touches = attribution::touches(&done, &roots());
+    assert_eq!(
+        attribution::file(&touches, "a.ts", Some("x\n")).locked_by,
+        None
+    );
+}
+
+#[test]
+fn mudancas_pendentes_leitores_e_quem_tocou() {
+    let claude = [
+        turn(
+            "u1",
+            0,
+            vec![
+                edit("/repo/cart.ts", &["-a", "+b", "+c"]),
+                edit("/repo/velho.ts", &["+x"]),
+            ],
+        ),
+        turn(
+            "u2",
+            100,
+            vec![
+                edit("/repo/cart.ts", &["+d"]),
+                edit("/repo/test.ts", &["+t"]),
+            ],
+        ),
+        // Passo que falhou não conta; caminho fora da raiz também não.
+        turn("u3", 110, {
+            let mut failed = edit("/repo/falhou.ts", &["+f"]);
+            failed.is_error = true;
+            vec![failed, edit("/fora/z.ts", &["+z"])]
+        }),
+    ];
+    let codex = [turn("c1", 50, vec![edit("/repo/README.md", &["+r", "+s"])])];
+    let revisor = [turn(
+        "r1",
+        200,
+        vec![
+            read("/repo/types.ts"),
+            read("/repo/cart.ts"),
+            read("/repo/types.ts"),
+        ],
+    )];
+    let agents = vec![
+        AgentTurns {
+            node: node("claude"),
+            turns: claude.iter().collect(),
+            live: None,
+            working: false,
+        },
+        AgentTurns {
+            node: node("codex"),
+            turns: codex.iter().collect(),
+            live: None,
+            working: false,
+        },
+        AgentTurns {
+            node: node("revisor"),
+            turns: revisor.iter().collect(),
+            live: None,
+            working: false,
+        },
+    ];
+    let touches = attribution::touches(&agents, &roots());
+    let status: BTreeMap<String, GitStatus> = [
+        ("cart.ts", GitStatus::M),
+        ("test.ts", GitStatus::A),
+        ("README.md", GitStatus::M),
+    ]
+    .into_iter()
+    .map(|(k, v)| (k.to_owned(), v))
+    .collect();
+    // O cart.ts foi commitado entre as duas edições do claude.
+    let commits = HashMap::from([("cart.ts".to_owned(), at(50))]);
+    let got = attribution::bench(&touches, &status, &commits);
+    type Summary = Vec<(String, Vec<(String, usize, usize)>)>;
+    let changes: Summary = got
+        .changes
+        .iter()
+        .map(|c| {
+            (
+                c.node.to_string(),
+                c.files
+                    .iter()
+                    .map(|f| (f.path.clone(), f.added, f.removed))
+                    .collect(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        changes,
+        [
+            (
+                "claude".to_owned(),
+                vec![("test.ts".to_owned(), 1, 0), ("cart.ts".to_owned(), 1, 0)]
+            ),
+            ("codex".to_owned(), vec![("README.md".to_owned(), 2, 0)]),
+        ]
+    );
+    assert_eq!(got.changes[0].files[0].at, "2027-01-15T08:01:41.000Z");
+    assert_eq!(got.read_only.len(), 1);
+    assert_eq!(got.read_only[0].node, node("revisor"));
+    assert_eq!(got.read_only[0].files, ["types.ts", "cart.ts"]);
+    assert_eq!(got.touched["cart.ts"], [node("revisor"), node("claude")]);
+    assert_eq!(got.touched["velho.ts"], [node("claude")]);
+    assert!(!got.touched.contains_key("falhou.ts"));
+    assert!(!got.touched.keys().any(|k| k.contains("z.ts")));
+}
+
+#[test]
+fn raiz_pelo_caminho_dado_ou_pelo_real() {
+    let roots = Roots(vec!["/var/x/repo".into(), "/private/var/x/repo".into()]);
+    assert_eq!(
+        roots.relative("/var/x/repo/a/b.ts").as_deref(),
+        Some("a/b.ts")
+    );
+    assert_eq!(
+        roots.relative("/private/var/x/repo/./a/../c.ts").as_deref(),
+        Some("c.ts")
+    );
+    assert_eq!(roots.relative("/var/x/repo2/a.ts"), None);
+    assert_eq!(roots.relative("/var/x/repo"), None);
+}
+
+// ---- símbolos, citação, linguagem e layout ----
+
+#[test]
+fn simbolos_por_linguagem() {
+    let rust = "pub struct Cart {\n}\nimpl Cart {\n    pub fn subtotal(&self) -> u32 {\n    }\n}\nconst MAX_ITEMS: usize = 3;\npub(crate) async fn carregar() {}\n// fn comentada()\n";
+    let got: Vec<(String, SymbolKind, usize)> = symbols::symbols("rust", rust)
+        .into_iter()
+        .map(|s| (s.name, s.kind, s.line))
+        .collect();
+    assert_eq!(
+        got,
+        [
+            ("Cart".into(), SymbolKind::Type, 1),
+            ("subtotal".into(), SymbolKind::Method, 4),
+            ("MAX_ITEMS".into(), SymbolKind::Const, 7),
+            ("carregar".into(), SymbolKind::Function, 8),
+        ]
+    );
+
+    let ts = "export const MAX = 3;\nexport class Cart {\n  subtotal(): Money {\n    if (x) {\n    }\n  }\n}\nexport type CartItem = {};\nexport function emptyCart() {}\nexport const sum = (a: number) => a;\n";
+    let got: Vec<(String, SymbolKind)> = symbols::symbols("typescript", ts)
+        .into_iter()
+        .map(|s| (s.name, s.kind))
+        .collect();
+    assert_eq!(
+        got,
+        [
+            ("MAX".into(), SymbolKind::Const),
+            ("Cart".into(), SymbolKind::Class),
+            ("subtotal".into(), SymbolKind::Method),
+            ("CartItem".into(), SymbolKind::Type),
+            ("emptyCart".into(), SymbolKind::Function),
+            ("sum".into(), SymbolKind::Function),
+        ]
+    );
+
+    let py = "MAX = 3\nclass Cart:\n    def total(self):\n        pass\ndef vazio():\n    pass\n";
+    let got: Vec<(String, SymbolKind)> = symbols::symbols("python", py)
+        .into_iter()
+        .map(|s| (s.name, s.kind))
+        .collect();
+    assert_eq!(
+        got,
+        [
+            ("MAX".into(), SymbolKind::Const),
+            ("Cart".into(), SymbolKind::Class),
+            ("total".into(), SymbolKind::Method),
+            ("vazio".into(), SymbolKind::Function),
+        ]
+    );
+
+    let dart = "const kMax = 3;\nclass CartPage extends StatelessWidget {\n  Widget build(BuildContext context) {\n    return Foo(\n      a: setState(() {\n    );\n  }\n}\nvoid main() {\n}\n";
+    let got: Vec<(String, SymbolKind)> = symbols::symbols("dart", dart)
+        .into_iter()
+        .map(|s| (s.name, s.kind))
+        .collect();
+    assert_eq!(
+        got,
+        [
+            ("kMax".into(), SymbolKind::Const),
+            ("CartPage".into(), SymbolKind::Class),
+            ("build".into(), SymbolKind::Method),
+            ("main".into(), SymbolKind::Function),
+        ]
+    );
+    assert!(symbols::symbols("markdown", "# título\n").is_empty());
+}
+
+#[test]
+fn citacao_com_o_trecho_e_a_linguagem() {
+    let text = "a\nb\nlet x = 1;\nlet y = 2;\nc\n";
+    assert_eq!(
+        service::quote_block("src/checkout/cart.ts", 3, 4, text),
+        "Em `src/checkout/cart.ts` (linhas 3–4):\n```typescript\nlet x = 1;\nlet y = 2;\n```"
+    );
+    assert_eq!(
+        service::quote_block("notas.txt", 2, 2, "a\r\nb\r\n"),
+        "Em `notas.txt` (linha 2):\n```\nb\n```"
+    );
+    assert_eq!(
+        service::quote_block("README.md", 1, 1, "```sh\n"),
+        "Em `README.md` (linha 1):\n````markdown\n```sh\n````"
+    );
+    let blocks = vec!["A".to_owned(), "B".to_owned()];
+    assert_eq!(service::with_quotes(&blocks, "isto"), "A\n\nB\n\nisto");
+    assert_eq!(service::with_quotes(&blocks, " "), "A\n\nB");
+    assert_eq!(service::with_quotes(&[], "isto"), "isto");
+}
+
+#[test]
+fn linguagem_pela_extensao() {
+    let cases = [
+        ("lib/main.dart", "dart"),
+        ("src/a.rs", "rust"),
+        ("a.TSX", "typescript"),
+        ("a.mjs", "javascript"),
+        ("Cargo.lock", "toml"),
+        ("a.yml", "yaml"),
+        ("README.md", "markdown"),
+        ("x.hpp", "cpp"),
+        ("x.h", "c"),
+        ("run.sh", "shell"),
+        (".zshrc", "shell"),
+        ("Makefile", "plaintext"),
+        ("logo.png", "plaintext"),
+    ];
+    for (path, want) in cases {
+        assert_eq!(language_of(path), want, "{path}");
+    }
+}
+
+#[test]
+fn layout_aparado_e_editor_ilegivel_vira_ausente() {
+    let layout = EditorLayout {
+        side: true,
+        side_width: -3.0,
+        focused: 7,
+        history: false,
+        groups: vec![
+            EditorGroup {
+                tabs: vec!["a".into(), "a".into(), "".into(), "b".into()],
+                active: Some("z".into()),
+            },
+            EditorGroup::default(),
+            EditorGroup::default(),
+        ],
+    }
+    .normalized();
+    assert_eq!(layout.groups.len(), 2);
+    assert_eq!(layout.focused, 1);
+    assert_eq!(layout.side_width, 760.0);
+    assert_eq!(layout.groups[0].tabs, ["a", "b"]);
+    assert_eq!(layout.groups[0].active.as_deref(), Some("a"));
+    assert_eq!(layout.groups[1].active, None);
+    assert_eq!(layout.open_tabs(), ["a", "b"]);
+    assert_eq!(
+        EditorLayout {
+            groups: Vec::new(),
+            ..EditorLayout::default()
+        }
+        .normalized()
+        .groups
+        .len(),
+        1
+    );
+
+    use crate::features::workbench::model::WorkbenchConfig;
+    let bench: WorkbenchConfig =
+        serde_json::from_str(r#"{"name":"a","path":"/t","editor":{"groups":"lixo"}}"#).unwrap();
+    assert_eq!(bench.editor, None);
+    let bench: WorkbenchConfig = serde_json::from_str(
+        r#"{"name":"a","path":"/t","editor":{"side":true,"sideWidth":900,"groups":[{"tabs":["x.ts"],"active":"x.ts"}]}}"#,
+    )
+    .unwrap();
+    let editor = bench.editor.clone().unwrap();
+    assert!(editor.side);
+    assert_eq!(editor.groups[0].active.as_deref(), Some("x.ts"));
+    let saved = serde_json::to_value(&bench).unwrap();
+    assert_eq!(saved["editor"]["sideWidth"], 900.0);
+    let plain: WorkbenchConfig = serde_json::from_str(r#"{"name":"a","path":"/t"}"#).unwrap();
+    assert!(
+        serde_json::to_value(&plain)
+            .unwrap()
+            .get("editor")
+            .is_none()
+    );
+}

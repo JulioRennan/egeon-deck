@@ -47,6 +47,15 @@ pub struct ChatStep {
     /// `Skill` do Claude): a bolha o mostra como passo próprio, fora da capa.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub skill: Option<String>,
+    /// O caminho absoluto do arquivo que o passo editou ou leu (decisão 94):
+    /// é dele que o editor de arquivos tira quem mexeu em quê. Linha antiga
+    /// não tem.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
+    /// A edição reescreveu o arquivo inteiro (o `Write`, o arquivo novo do
+    /// ACP): o editor marca todas as linhas, em vez de procurar as do diff.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub write: bool,
 }
 
 fn default_glyph() -> String {
@@ -83,6 +92,8 @@ impl ChatStep {
             output: None,
             is_error: false,
             skill: None,
+            path: None,
+            write: false,
         }
     }
 

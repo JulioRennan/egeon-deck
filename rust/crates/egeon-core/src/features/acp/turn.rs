@@ -279,6 +279,36 @@ fn path_of(call: &ToolCall) -> Option<String> {
         .map(str::to_owned)
 }
 
+/// O caminho do arquivo, só se absoluto: relativo não diz a que pasta
+/// pertence.
+fn absolute_path_of(call: &ToolCall) -> Option<String> {
+    let in_diff = || {
+        call.content
+            .iter()
+            .flatten()
+            .find_map(|i| i.get("path").and_then(Value::as_str).map(str::to_owned))
+    };
+    path_of(call)
+        .or_else(in_diff)
+        .filter(|p| std::path::Path::new(p).is_absolute())
+}
+
+/// O diff que cria o arquivo: todo trecho sem o texto de antes.
+fn is_new_file(call: &ToolCall) -> bool {
+    let mut diffs = call
+        .content
+        .iter()
+        .flatten()
+        .filter(|i| i.get("type").and_then(Value::as_str) == Some("diff"))
+        .peekable();
+    diffs.peek().is_some()
+        && diffs.all(|i| {
+            i.get("oldText")
+                .and_then(Value::as_str)
+                .is_none_or(str::is_empty)
+        })
+}
+
 /// O diff do `content` de tipo `diff`, aparado do que não mudou: o `agy` manda
 /// o arquivo inteiro antes e depois, e a bolha quer só a mudança.
 fn diff_of(call: &ToolCall) -> Option<Vec<String>> {
@@ -361,15 +391,20 @@ pub fn step_of(call: &ToolCall) -> ChatStep {
     } else if let Some(lines) = diff_of(call) {
         let mut step = ChatStep::new("±", &short_path(path_of(call).as_deref()));
         step.diff = Some(lines);
+        step.path = absolute_path_of(call);
+        step.write = is_new_file(call);
         step
     } else if call.kind.as_deref() == Some("edit") {
-        ChatStep::new("±", &short_path(path_of(call).as_deref()))
+        let mut step = ChatStep::new("±", &short_path(path_of(call).as_deref()));
+        step.path = absolute_path_of(call);
+        step
     } else if call.kind.as_deref() == Some("read") {
         let mut step = ChatStep::new(
             "→",
             &format!("read {}", short_path(path_of(call).as_deref())),
         );
         step.output = output_of(call);
+        step.path = absolute_path_of(call);
         step
     } else {
         let name = call.name.as_deref().filter(|n| !n.is_empty());
@@ -417,13 +452,22 @@ mod tests {
             step.diff,
             Some(vec!["-tres".to_owned(), "+dois".to_owned()])
         );
+        assert_eq!(step.path.as_deref(), Some("/tmp/ws/nota.txt"));
+        assert!(!step.write);
 
         let write = call(json!({"toolCallId": "w1", "kind": "edit",
             "content": [{"type": "diff", "path": "/a/b.txt", "newText": "um\ntres\n"}]}));
-        assert_eq!(
-            step_of(&write).diff,
-            Some(vec!["+um".to_owned(), "+tres".to_owned()])
-        );
+        let step = step_of(&write);
+        assert_eq!(step.diff, Some(vec!["+um".to_owned(), "+tres".to_owned()]));
+        assert_eq!(step.path.as_deref(), Some("/a/b.txt"));
+        assert!(step.write);
+
+        let read = call(json!({"toolCallId": "r1", "kind": "read",
+            "locations": [{"path": "/a/c.txt"}]}));
+        assert_eq!(step_of(&read).path.as_deref(), Some("/a/c.txt"));
+        let relative = call(json!({"toolCallId": "r2", "kind": "read",
+            "rawInput": {"path": "c.txt"}}));
+        assert_eq!(step_of(&relative).path, None);
     }
 
     #[test]

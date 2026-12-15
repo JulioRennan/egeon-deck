@@ -44,6 +44,9 @@ zip = { version = "9", default-features = false, features = ["deflate-flate2-zli
 thiserror = "2"
 # Leitura do catálogo de modelos e comandos dentro do binário do Claude Code.
 regex = "1"
+# Listagem e busca do editor de arquivos (decisão 94) respeitando o
+# `.gitignore`, como o ripgrep (MIT/Unlicense).
+ignore = "0.4"
 # Padrões de atenção do agents.json: o Swift usava ICU, com lookaround e retrorreferência.
 fancy-regex = "0.14"
 memchr = "2"
