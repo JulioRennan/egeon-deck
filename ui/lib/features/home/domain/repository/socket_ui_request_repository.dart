@@ -1,7 +1,7 @@
 import '../../../../core/adapters/egeon_socket_client.dart';
 import '../entities/ui_request.dart';
-import 'ui_request_repository.dart';
 import '../errors/home_error.dart';
+import 'ui_request_repository.dart';
 
 /// Os pedidos chegam como efeito no tópico `app`; a resposta vai de volta como
 /// comando. O argumento é `request`, e não `id`, que é o do próprio comando.

@@ -11,13 +11,13 @@ import '../../../../commons/widgets/eg/pressable.dart';
 import '../../../../commons/widgets/eg/segmented_control.dart';
 import '../../../../commons/widgets/eg/tooltip.dart';
 import '../../../../core/domain/entities/file_quote.dart';
+import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
 import '../../domain/entities/chat_block.dart';
-import '../../domain/entities/chat_room.dart';
 import '../../domain/entities/chat_completion.dart';
 import '../../domain/entities/chat_participant.dart';
-import '../../../../theme/egeon_colors.dart';
+import '../../domain/entities/chat_room.dart';
 import '../cubit/chat_send_mode_cubit.dart';
 import '../cubit/chat_voice_cubit.dart';
 import 'attachment_previews.dart';
@@ -52,6 +52,7 @@ class ChatComposer extends StatefulWidget {
     this.onQueueMode,
     this.onCancelEdit,
     this.drafts,
+    this.returned,
     this.attachments = const [],
     this.onRemoveAttachment,
     this.fileQuotes = const [],
@@ -103,6 +104,10 @@ class ChatComposer extends StatefulWidget {
   /// Texto que passa a ser o do campo, vindo de fora (o item da fila em
   /// edição; vazio ao cancelar).
   final Stream<String>? drafts;
+
+  /// O texto de uma mensagem que o core recusou: volta ao campo, na frente
+  /// do que já se digitou depois.
+  final Stream<String>? returned;
 
   /// "modelo · esforço" do destinatário, ao lado do enviar; vem de fora porque
   /// o estado do agente é de outra feature.
@@ -159,18 +164,33 @@ class _ChatComposerState extends State<ChatComposer> {
   String _lastAsked = '';
 
   StreamSubscription<String>? _drafts;
+  StreamSubscription<String>? _returned;
 
   @override
   void initState() {
     super.initState();
     _text.addListener(_onEdit);
     _listenDrafts();
+    _listenReturned();
   }
 
   @override
   void didUpdateWidget(ChatComposer old) {
     super.didUpdateWidget(old);
     if (old.drafts != widget.drafts) _listenDrafts();
+    if (old.returned != widget.returned) _listenReturned();
+  }
+
+  void _listenReturned() {
+    unawaited(_returned?.cancel());
+    _returned = widget.returned?.listen((text) {
+      final now = _text.text;
+      final back = now.trim().isEmpty ? text : '$text\n\n$now';
+      _text.value = TextEditingValue(
+        text: back,
+        selection: TextSelection.collapsed(offset: back.length),
+      );
+    });
   }
 
   void _listenDrafts() {
@@ -557,6 +577,7 @@ class _ChatComposerState extends State<ChatComposer> {
 
   @override
   void dispose() {
+    unawaited(_returned?.cancel());
     unawaited(_drafts?.cancel());
     _ownFocus?.dispose();
     _text.dispose();

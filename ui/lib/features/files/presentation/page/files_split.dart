@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../theme/egeon_colors.dart';
+import '../../../../theme/egeon_editor.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../cubit/files_cubit.dart';
 import '../widgets/files_workbench.dart';
@@ -14,8 +15,8 @@ class FilesSplit extends StatefulWidget {
   final Widget child;
 
   /// O mínimo de cada lado: o editor e o canvas ou o chat.
-  static const minEditor = 560.0;
-  static const minMain = 360.0;
+  static const minEditor = EgeonEditorSize.minEditor;
+  static const minMain = EgeonEditorSize.minMain;
 
   /// A largura do editor dentro de [total], perto da [wanted] gravada.
   static double editorWidth(double total, double wanted) {
@@ -23,7 +24,7 @@ class FilesSplit extends StatefulWidget {
     return wanted.clamp(minEditor.clamp(0.0, max), max);
   }
 
-  static const divider = 6.0;
+  static const divider = EgeonEditorSize.divider;
 
   @override
   State<FilesSplit> createState() => _FilesSplitState();
@@ -69,7 +70,7 @@ class _FilesSplitState extends State<FilesSplit> {
                     }
                   },
                   child: Container(
-                    width: 6,
+                    width: EgeonEditorSize.divider,
                     decoration: BoxDecoration(
                       color: c.obsidian,
                       border: Border(left: BorderSide(color: c.line)),
@@ -77,7 +78,7 @@ class _FilesSplitState extends State<FilesSplit> {
                     alignment: Alignment.center,
                     child: Container(
                       width: 2,
-                      height: 32,
+                      height: EgeonEditorSize.grip,
                       decoration: BoxDecoration(
                         color: c.lineStrong,
                         borderRadius: BorderRadius.circular(EgeonSpace.s05),

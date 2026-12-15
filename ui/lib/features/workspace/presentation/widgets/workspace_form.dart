@@ -1,12 +1,11 @@
 import 'package:flutter/widgets.dart';
 
-import '../../../../theme/egeon_colors.dart';
-import '../../../../theme/egeon_type.dart';
-
 import '../../../../commons/widgets/form_dialog.dart';
 import '../../../../commons/widgets/form_kit.dart';
 import '../../../../commons/widgets/workspace_mark.dart';
 import '../../../../core/adapters/path_picker.dart';
+import '../../../../theme/egeon_colors.dart';
+import '../../../../theme/egeon_type.dart';
 import '../../domain/entities/workspace_draft.dart';
 import 'multi_project_editor.dart';
 

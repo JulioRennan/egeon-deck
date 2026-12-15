@@ -1,5 +1,5 @@
-import '../../../../core/adapters/event_parsing.dart';
 import '../../../../core/adapters/egeon_socket_client.dart';
+import '../../../../core/adapters/event_parsing.dart';
 import '../entities/usage_view.dart';
 import 'usage_repository.dart';
 

@@ -11,11 +11,11 @@ import '../../../../commons/widgets/eg/button.dart';
 import '../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../commons/widgets/eg/glass_surface.dart';
 import '../../../../commons/widgets/eg/pressable.dart';
+import '../../../../core/domain/entities/file_quote.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_editor.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
-import '../../../../core/domain/entities/file_quote.dart';
 import '../../domain/entities/file_document.dart';
 import '../cubit/file_cubit.dart';
 import '../cubit/files_cubit.dart';
@@ -264,7 +264,7 @@ class _Crumb extends StatelessWidget {
     );
     final last = this.last;
     return Container(
-      height: 36,
+      height: EgeonEditorSize.crumb,
       padding: const EdgeInsets.only(left: EgeonSpace.s4, right: EgeonSpace.s3),
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: c.lineSubtle)),
@@ -277,7 +277,7 @@ class _Crumb extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 6),
               child: EgIcon(
                 EgIcons.chevronRight,
-                size: 12,
+                size: EgeonEditorSize.iconXs,
                 color: c.textSecondary,
               ),
             ),
@@ -342,7 +342,7 @@ class _StatusBar extends StatelessWidget {
     final lines = selected == null ? 0 : selected.to - selected.from + 1;
     final lockedBy = this.lockedBy;
     return Container(
-      height: 28,
+      height: EgeonEditorSize.statusBar,
       padding: const EdgeInsets.symmetric(horizontal: EgeonSpace.s4),
       decoration: BoxDecoration(
         color: c.obsidian,
@@ -356,7 +356,11 @@ class _StatusBar extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               spacing: 6,
               children: [
-                EgIcon(EgIcons.changes, size: 12, color: c.textMuted),
+                EgIcon(
+                  EgIcons.changes,
+                  size: EgeonEditorSize.iconXs,
+                  color: c.textMuted,
+                ),
                 Text(branch, style: style),
               ],
             ),
@@ -483,7 +487,7 @@ class _PillButton extends StatelessWidget {
     return Pressable(
       onPressed: onPressed,
       builder: (context, s) => Container(
-        height: 28,
+        height: EgeonEditorSize.row,
         padding: const EdgeInsets.symmetric(horizontal: 10),
         alignment: Alignment.center,
         decoration: BoxDecoration(

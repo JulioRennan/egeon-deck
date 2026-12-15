@@ -2,11 +2,11 @@ import 'package:flutter/widgets.dart';
 
 import '../../../theme/egeon_colors.dart';
 import '../../../theme/egeon_tokens.dart';
+import '../../utils/app_shortcut.dart';
 import 'eg_icon.dart';
 import 'motion.dart';
 import 'pressable.dart';
 import 'tooltip.dart';
-import '../../utils/app_shortcut.dart';
 
 enum ViewSwitchMode { canvas, chat, files }
 

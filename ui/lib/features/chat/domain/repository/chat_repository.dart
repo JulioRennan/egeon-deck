@@ -1,7 +1,7 @@
+import '../../../../core/domain/entities/file_quote.dart';
 import '../entities/chat_completion.dart';
 import '../entities/chat_thread.dart';
 import '../entities/chat_update.dart';
-import '../../../../core/domain/entities/file_quote.dart';
 
 /// O chat de uma bancada. As linhas, o que está aberto e o histórico carregado
 /// são do core Rust; aqui se escuta o diff e se manda o gesto.

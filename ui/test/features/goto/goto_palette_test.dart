@@ -7,7 +7,7 @@ import 'package:egeon_deck/features/chat/domain/entities/chat_participant.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_update.dart';
 import 'package:egeon_deck/features/chat/domain/entities/permission_request.dart';
 import 'package:egeon_deck/features/chat/domain/errors/chat_error.dart';
-import 'package:egeon_deck/features/chat/domain/repository/conversation_requests.dart';
+import 'package:egeon_deck/core/domain/repository/conversation_requests.dart';
 import 'package:egeon_deck/features/goto/domain/entities/goto_bench.dart';
 import 'package:egeon_deck/features/goto/presentation/page/goto_page.dart';
 import 'package:egeon_deck/features/goto/presentation/widgets/goto_palette.dart';

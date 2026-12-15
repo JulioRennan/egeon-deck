@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../theme/egeon_colors.dart';
+import '../../../../theme/egeon_editor.dart';
 import '../../domain/entities/editor_layout.dart';
 import '../cubit/files_cubit.dart';
 import '../cubit/files_pane_cubit.dart';
@@ -14,7 +15,7 @@ import 'files_sidebar.dart';
 /// O editor de arquivos inteiro: trilho, lateral e o grupo de editores. Ao
 /// lado (canvas e chat) a divisão empilha o segundo grupo embaixo e o
 /// histórico ocupa a lateral; na tela inteira os grupos ficam lado a lado e o
-/// histórico é o painel de 300 à direita.
+/// histórico é o painel à direita.
 class FilesWorkbench extends StatelessWidget {
   const FilesWorkbench({required this.full, super.key});
 
@@ -49,16 +50,23 @@ class FilesWorkbench extends StatelessWidget {
         ),
         if (sideHistory)
           SizedBox(
-            width: full ? 256 : 248,
+            width: full ? EgeonEditorSize.sidebarFull : EgeonEditorSize.sidebar,
             child: FileHistoryPanel(onClose: () => files.setHistory(false)),
           )
         else if (pane != null)
-          FilesSidebar(pane: pane, width: full ? 256 : 248, onGoTo: goTo),
+          FilesSidebar(
+            pane: pane,
+            width: full ? EgeonEditorSize.sidebarFull : EgeonEditorSize.sidebar,
+            onGoTo: goTo,
+          ),
         Expanded(
           child: _Groups(layout: layout, full: full, line: c.line),
         ),
         if (full && history)
-          FileHistoryPanel(width: 300, onClose: () => files.setHistory(false)),
+          FileHistoryPanel(
+            width: EgeonEditorSize.history,
+            onClose: () => files.setHistory(false),
+          ),
       ],
     );
   }

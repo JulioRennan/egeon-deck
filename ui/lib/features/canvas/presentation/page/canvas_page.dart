@@ -3,11 +3,11 @@ import 'dart:typed_data';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/adapters/injector.dart';
 import '../../domain/entities/canvas_card.dart';
 import '../../domain/entities/canvas_component.dart';
 import '../../domain/entities/canvas_probe.dart';
 import '../../domain/entities/edge_link.dart';
-import '../../../../core/adapters/injector.dart';
 import '../cubit/canvas_commands.dart';
 import '../cubit/canvas_cubit.dart';
 import '../cubit/canvas_motion_cubit.dart';

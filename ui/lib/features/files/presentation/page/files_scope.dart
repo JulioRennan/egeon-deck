@@ -10,9 +10,10 @@ import '../../../../commons/widgets/eg/toast.dart';
 import '../../../../core/adapters/injector.dart';
 import '../../domain/errors/files_error.dart';
 import '../cubit/files_cubit.dart';
-import '../cubit/files_pane_cubit.dart';
 import '../cubit/files_palette_cubit.dart';
+import '../cubit/files_pane_cubit.dart';
 import '../cubit/files_tree_cubit.dart';
+import '../widgets/close_file_tab.dart';
 import '../widgets/files_actions.dart';
 import '../widgets/files_rail.dart';
 import 'files_palette_page.dart';
@@ -159,7 +160,7 @@ class _FilesKeysState extends State<_FilesKeys> {
       case PaletteCommand.closeTab:
         final group = files.layout.focused;
         final path = files.layout.activePath;
-        if (path != null) files.closeTab(group, path);
+        if (path != null) unawaited(closeFileTab(context, group, path));
       case PaletteCommand.toggleSide:
         _toggleSide();
       case PaletteCommand.search:

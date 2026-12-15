@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 
-import '../../../../commons/widgets/bench_conversation_scope.dart';
 import '../../../../commons/utils/bench_identity.dart';
+import '../../../../commons/widgets/bench_conversation_scope.dart';
 import '../../../../commons/widgets/press_drag.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';

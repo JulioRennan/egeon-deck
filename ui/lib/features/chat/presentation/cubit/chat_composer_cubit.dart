@@ -2,17 +2,20 @@ import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/domain/entities/file_quote.dart';
+import '../../../../core/domain/repository/conversation_requests.dart';
 import '../../domain/entities/chat_block.dart';
 import '../../domain/entities/chat_completion.dart';
 import '../../domain/entities/chat_participant.dart';
 import '../../domain/entities/chat_room.dart';
 import '../../domain/entities/chat_thread.dart';
 import '../../domain/errors/chat_error.dart';
-import '../../domain/repository/conversation_requests.dart';
 import '../../domain/usecase/chat_actions.dart';
-import '../../../../core/domain/entities/file_quote.dart';
 
 part 'chat_composer_state.dart';
+
+/// Um envio recusado: os trechos de arquivo que iam nele e o erro do core.
+typedef ComposerRefusal = ({List<FileQuote> quotes, ChatError error});
 
 /// O composer do chat: para quem ele manda e o que está citando. O foco e a
 /// citação são o que a pessoa escolheu; o destino é derivado deles e de quem
@@ -40,6 +43,8 @@ class ChatComposerCubit extends Cubit<ChatComposerState> {
   StreamSubscription<void>? _asking;
   final _sent = StreamController<void>.broadcast();
   final _arrivals = StreamController<void>.broadcast();
+  final _refusals = StreamController<ComposerRefusal>.broadcast();
+  final _returned = StreamController<String>.broadcast();
   var _arrived = false;
 
   var _participants = const <ChatParticipantInfo>[];
@@ -65,6 +70,13 @@ class ChatComposerCubit extends Cubit<ChatComposerState> {
   /// Cada conversa aberta a pedido de fora: o teclado vai ao composer e a
   /// thread ao fim.
   Stream<void> get arrivals => _arrivals.stream;
+
+  /// A mensagem que o core recusou, com os trechos de arquivo que iam nela:
+  /// a tela devolve os chips e mostra o porquê.
+  Stream<ComposerRefusal> get refusals => _refusals.stream;
+
+  /// O texto da mensagem recusada, de volta ao campo.
+  Stream<String> get returned => _returned.stream;
 
   /// O chat que acabou de nascer busca a chegada de antes de ele ouvir
   /// [arrivals]: devolve se havia uma e a dá por atendida.
@@ -204,6 +216,7 @@ class ChatComposerCubit extends Cubit<ChatComposerState> {
     };
     if (typed.isEmpty || to.isEmpty) return;
     final quotes = takeQuotes?.call() ?? const <FileQuote>[];
+    final quoted = _quote;
     unawaited(
       _actions
           .send(
@@ -215,7 +228,15 @@ class ChatComposerCubit extends Cubit<ChatComposerState> {
             // Da conversa de um agente sai privado; da Geral, para todos.
             private: _room != null,
           )
-          .catchError((_) {}, test: (error) => error is ChatError),
+          .catchError((Object error) {
+            if (_refusals.isClosed) return;
+            if (_quote == null && quoted != null) {
+              _quote = quoted;
+              _derive();
+            }
+            _returned.add(typed);
+            _refusals.add((quotes: quotes, error: error as ChatError));
+          }, test: (error) => error is ChatError),
     );
     _quote = null;
     _derive();
@@ -228,6 +249,8 @@ class ChatComposerCubit extends Cubit<ChatComposerState> {
     await _asking?.cancel();
     await _sent.close();
     await _arrivals.close();
+    await _refusals.close();
+    await _returned.close();
     return super.close();
   }
 }

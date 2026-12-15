@@ -2,13 +2,13 @@ import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/domain/repository/message_reveals.dart';
 import '../../domain/entities/chat_block.dart';
 import '../../domain/entities/chat_participant.dart';
 import '../../domain/entities/chat_thread.dart';
 import '../../domain/entities/chat_voice.dart';
 import '../../domain/entities/permission_request.dart';
 import '../../domain/errors/chat_error.dart';
-import '../../domain/repository/message_reveals.dart';
 import '../../domain/usecase/chat_actions.dart';
 import '../../domain/usecase/watch_chat.dart';
 

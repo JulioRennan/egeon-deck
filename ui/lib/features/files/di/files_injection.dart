@@ -36,6 +36,7 @@ void registerFilesDomain() {
       watch: inject(),
       edit: inject(workbenchId),
       chat: inject(workbenchId),
+      session: inject(),
     ),
   );
   Injector.factoryParam<FileCubit, ({String workbenchId, String path})>(

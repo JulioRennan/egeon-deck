@@ -4,8 +4,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../domain/entities/app_effect.dart';
 import '../../domain/entities/app_snapshot.dart';
-import '../../domain/usecase/answer_app.dart';
 import '../../domain/errors/update_error.dart';
+import '../../domain/usecase/answer_app.dart';
 import '../../domain/usecase/watch_app.dart';
 
 part 'update_state.dart';

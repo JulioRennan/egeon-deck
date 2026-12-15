@@ -7,6 +7,7 @@ import '../cubit/chat_conversation_cubit.dart';
 import '../cubit/chat_file_quotes_cubit.dart';
 import '../cubit/chat_voice_cubit.dart';
 import 'chat_composer.dart';
+import 'composer_refusals.dart';
 import 'permission_trays.dart';
 import 'voice_button.dart';
 
@@ -40,7 +41,7 @@ class ChatDock extends StatelessWidget {
         )),
       ),
     ],
-    child: _Dock(traitsFor: traitsFor),
+    child: ComposerRefusals(child: _Dock(traitsFor: traitsFor)),
   );
 }
 
@@ -57,6 +58,7 @@ class _Dock extends StatelessWidget {
     final quotes = context.watch<ChatFileQuotesCubit>();
     return BlocBuilder<ChatConversationCubit, ChatConversationState>(
       builder: (context, state) => ChatComposer(
+        returned: composer.returned,
         autofocus: false,
         margin: EdgeInsets.zero,
         target: composer.state.target,

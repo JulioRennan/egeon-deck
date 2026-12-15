@@ -5,6 +5,7 @@ import '../../../../commons/utils/app_shortcut.dart';
 import '../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../commons/widgets/eg/square_button.dart';
 import '../../../../commons/widgets/eg/tool_button.dart';
+import '../../../../theme/egeon_tokens.dart';
 import '../cubit/files_cubit.dart';
 
 /// "Arquivos ao lado ⌘⇧E": na barra flutuante do canvas ([toolbar]) e no
@@ -35,7 +36,7 @@ class FilesSideButton extends StatelessWidget {
       icon: EgIcons.split,
       tooltip: tip,
       shortcut: keys,
-      size: 30,
+      size: EgeonSize.controlSm,
       selected: open,
       onPressed: toggle,
     );

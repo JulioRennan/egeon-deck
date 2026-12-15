@@ -1,6 +1,6 @@
+import '../../../../core/domain/entities/file_quote.dart';
 import '../entities/chat_completion.dart';
 import '../repository/chat_repository.dart';
-import '../../../../core/domain/entities/file_quote.dart';
 
 /// Os gestos do chat: abrir passo, aprofundar capa, carregar histórico e
 /// mandar a mensagem do composer.

@@ -1,11 +1,11 @@
 import 'dart:typed_data';
 
-import '../../../../core/adapters/window_frame.dart';
-import '../../../canvas/domain/entities/canvas_probe.dart' as canvas_probe;
-import '../../../../core/domain/entities/view_mode.dart';
 import '../../../../commons/widgets/screen_captures.dart';
-import '../../../sidebar/presentation/cubit/sidebar_cubit.dart';
+import '../../../../core/adapters/window_frame.dart';
+import '../../../../core/domain/entities/view_mode.dart';
+import '../../../canvas/domain/entities/canvas_probe.dart' as canvas_probe;
 import '../../../sidebar/domain/entities/sidebar_tab.dart';
+import '../../../sidebar/presentation/cubit/sidebar_cubit.dart';
 import '../../domain/repository/screen_control.dart';
 import '../cubit/shell_cubit.dart';
 

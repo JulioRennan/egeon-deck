@@ -3,10 +3,10 @@ import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../domain/entities/ui_request.dart';
+import '../../domain/errors/home_error.dart';
 import '../../domain/usecase/answer_ui_request.dart';
 import '../../domain/usecase/reply_ui_request.dart';
 import '../../domain/usecase/watch_ui_requests.dart';
-import '../../domain/errors/home_error.dart';
 
 /// Dono da assinatura dos pedidos do core: abre ao nascer, cancela no `close()`.
 /// Não tem estado — cada pedido é atendido e respondido na hora.

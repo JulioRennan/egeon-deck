@@ -12,7 +12,7 @@ import '../../../../theme/egeon_type.dart';
 import '../../domain/entities/files_board.dart';
 
 /// A altura de toda linha da lateral dos arquivos.
-const filesRowHeight = 28.0;
+const filesRowHeight = EgeonEditorSize.row;
 
 /// ⌘-clique (Ctrl fora do macOS) abre no outro grupo.
 bool get besidePressed => isPrimaryModifierPressed(HardwareKeyboard.instance);
@@ -122,7 +122,7 @@ class GitLetter extends StatelessWidget {
     final c = context.eg;
     final mark = this.mark;
     return SizedBox(
-      width: 12,
+      width: EgeonEditorSize.tag,
       child: mark == null
           ? null
           : Text(
@@ -158,8 +158,8 @@ class AgentSquares extends StatelessWidget {
       children: [
         for (final n in nodes.take(4))
           Container(
-            width: 6,
-            height: 6,
+            width: EgeonEditorSize.unsavedDot,
+            height: EgeonEditorSize.unsavedDot,
             decoration: BoxDecoration(
               color: agentColor(c, n),
               borderRadius: BorderRadius.circular(EgeonSpace.s05),

@@ -4,10 +4,10 @@ import 'package:flutter/widgets.dart';
 
 import '../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../commons/widgets/hand_cursor.dart';
-import '../../domain/entities/chat_completion.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
+import '../../domain/entities/chat_completion.dart';
 
 /// O menu de @menção e /slash acima da caixa de mensagem, com um título que diz
 /// o que é. A linha escolhida (setas) vai com Enter ou Tab e fica sempre à

@@ -11,12 +11,12 @@ import 'core/adapters/egeon_paths.dart';
 import 'core/adapters/injector.dart';
 import 'core/adapters/screen_sleep.dart';
 import 'core/cubits/connection_cubit.dart';
-import 'features/home/presentation/page/home_page.dart';
 import 'core/di/injection.dart';
 import 'core/domain/usecase/join_core.dart';
+import 'features/home/presentation/page/design_sample_page.dart';
+import 'features/home/presentation/page/home_page.dart';
 import 'features/processes/presentation/widgets/processes_panel.dart';
 import 'theme/egeon_colors.dart';
-import 'features/home/presentation/page/design_sample_page.dart';
 import 'theme/egeon_theme.dart';
 import 'theme/egeon_type.dart';
 

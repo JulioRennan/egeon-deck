@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:egeon_deck/core/adapters/injector.dart';
 import 'package:egeon_deck/features/files/domain/entities/editor_layout.dart';
 import 'package:egeon_deck/features/files/domain/entities/file_document.dart';
@@ -14,6 +16,8 @@ import '../../support/fake_files_repository.dart';
 import '../../support/files_fixtures.dart';
 import '../../support/inject_fakes.dart';
 import '../../support/pump.dart';
+
+import 'package:egeon_deck/features/files/domain/errors/files_error.dart';
 
 FileDocument cart({
   String version = '1',
@@ -107,6 +111,47 @@ void main() {
       expect(cubit.layout.side, isFalse);
       await cubit.close();
     });
+
+    test(
+      'evento com o layout de antes, já a caminho, não desfaz o clique',
+      () async {
+        final before = FilesBoard.fromMap(
+          contractFilesEvent()..remove('topic'),
+        );
+        final repo = FakeFilesRepository(board: before);
+        injectFakes(files: repo);
+        final cubit = inject<FilesCubit>('7f3c2a');
+        await pump();
+        repo.holdLayout = Completer();
+        cubit.open('README.md', beside: true);
+        repo.push(before);
+        await pump();
+        expect(cubit.layout.groups.last.tabs, contains('README.md'));
+        cubit.toggleHistory();
+        repo.push(before);
+        await pump();
+        expect(cubit.layout.groups.last.tabs, contains('README.md'));
+        expect(cubit.layout.history, !before.layout.history);
+
+        repo.holdLayout!.complete();
+        await pump();
+        expect(repo.layouts, hasLength(2));
+        expect(cubit.layout.toMap(), repo.layouts.last.toMap());
+
+        repo
+          ..holdLayout = null
+          ..refuseLayout = const FilesRefused('não deu');
+        cubit.toggleSplit();
+        await pump();
+        expect(repo.layouts, hasLength(3));
+        expect(
+          cubit.layout.toMap(),
+          repo.layouts[1].toMap(),
+          reason: 'recusado, volta o do core',
+        );
+        await cubit.close();
+      },
+    );
   });
 
   group('FileCubit', () {
@@ -143,6 +188,89 @@ void main() {
         expect(repo.writes.last.version, '100', reason: 'grava sobre a nova');
         await listening.cancel();
         await cubit.close();
+      },
+    );
+
+    test('gravação que falha mantém o que se digitou durante ela (e o Manter o '
+        'meu grava esse texto)', () async {
+      final cubit = open();
+      await pump();
+      cubit.edit('a');
+      repo
+        ..conflictNext = true
+        ..beforeReply = () async => cubit.edit('ab');
+      await cubit.save();
+      expect(cubit.state, isA<FileConflicted>());
+      expect(cubit.state.text, 'ab');
+      cubit.keepMine();
+      repo.beforeReply = null;
+      await cubit.save();
+      expect(repo.writes.last.text, 'ab');
+
+      cubit.edit('abc');
+      repo
+        ..refuseNext = const FilesRefused('disco cheio')
+        ..beforeReply = () async => cubit.edit('abcd');
+      final failures = <FilesError>[];
+      final listening = cubit.failures.listen(failures.add);
+      await cubit.save();
+      await pump();
+      expect(cubit.state, isA<FileDirty>());
+      expect(cubit.state.text, 'abcd');
+      expect(failures.single, isA<FilesRefused>());
+      await listening.cancel();
+      await cubit.close();
+    });
+
+    test('⌘S durante a gravação grava depois, sobre a versão nova', () async {
+      final cubit = open();
+      await pump();
+      cubit.edit('a');
+      Future<void>? second;
+      repo.beforeReply = () async {
+        repo.beforeReply = null;
+        cubit.edit('ab');
+        second = cubit.save();
+      };
+      await cubit.save();
+      await second;
+      expect(repo.writes.map((w) => w.text), ['a', 'ab']);
+      expect(repo.writes.last.version, '100', reason: 'a que a 1ª devolveu');
+      expect(cubit.state, isA<FileClean>());
+      expect(cubit.state.text, 'ab');
+      await cubit.close();
+    });
+
+    test(
+      'o mesmo arquivo nos dois grupos: um segue o que o outro digita',
+      () async {
+        repo.echoWrites = true;
+        final left = open();
+        final right = open();
+        await pump();
+        left.edit('da esquerda');
+        expect(right.state, isA<FileDirty>());
+        expect(right.state.text, 'da esquerda');
+        right.edit('da esquerda e da direita');
+        expect(left.state.text, 'da esquerda e da direita');
+
+        final seen = <FileState>[];
+        final listening = right.stream.listen(seen.add);
+        repo.beforeReply = () async => left.edit('mais');
+        await left.save();
+        await pump();
+        expect(seen.whereType<FileConflicted>(), isEmpty);
+        expect(right.state, isA<FileDirty>());
+        expect(right.state.text, 'mais');
+        repo.beforeReply = null;
+        await right.save();
+        await pump();
+        expect(left.state, isA<FileClean>());
+        expect(left.state.text, 'mais');
+        expect(seen.whereType<FileConflicted>(), isEmpty);
+        await listening.cancel();
+        await left.close();
+        await right.close();
       },
     );
 

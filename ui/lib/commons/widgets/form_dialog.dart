@@ -1,15 +1,15 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../theme/egeon_colors.dart';
+import '../../theme/egeon_type.dart';
+import '../utils/app_shortcut.dart';
 import 'eg/button.dart';
 import 'eg/checkbox.dart';
 import 'eg/dialog.dart' as eg;
 import 'eg/eg_icon.dart';
 import 'eg/text_area.dart';
 import 'eg/text_field.dart';
-import '../../theme/egeon_colors.dart';
-import '../../theme/egeon_type.dart';
-import '../utils/app_shortcut.dart';
 
 /// A largura que o [showFormDialog] deu à janela, para o [FormDialogBody].
 class _DialogWidth extends InheritedWidget {

@@ -1,5 +1,5 @@
-import 'package:flutter/painting.dart';
 import 'package:flutter/animation.dart' show Curve, Cubic;
+import 'package:flutter/painting.dart';
 
 /// Espaçamento, grade de 4.
 abstract final class EgeonSpace {

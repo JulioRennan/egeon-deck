@@ -5,31 +5,31 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../commons/utils/agent_identity.dart';
+import '../../../../commons/utils/app_shortcut.dart';
+import '../../../../commons/widgets/eg/identity.dart';
+import '../../../../commons/widgets/shell_layers.dart';
 import '../../../../core/domain/entities/workbench_node.dart';
+import '../../../../theme/egeon_colors.dart';
 import '../../../node/card/presentation/widgets/card_frame.dart';
 import '../../../node/card/presentation/widgets/card_motion.dart';
 import '../../domain/entities/canvas_card.dart';
 import '../../domain/entities/canvas_component.dart';
 import '../../domain/entities/canvas_probe.dart';
+import '../../domain/entities/canvas_tool.dart';
 import '../../domain/entities/canvas_viewport.dart';
 import '../../domain/entities/edge_link.dart';
-import '../../../../commons/utils/agent_identity.dart';
-import '../../../../commons/widgets/eg/identity.dart';
-import '../../../../commons/widgets/shell_layers.dart';
-import '../../../../theme/egeon_colors.dart';
 import '../cubit/canvas_commands.dart';
 import '../cubit/canvas_cubit.dart';
 import '../cubit/canvas_motion_cubit.dart';
-import '../../domain/entities/canvas_tool.dart';
 import '../cubit/canvas_tool_cubit.dart';
-import 'canvas_grid.dart';
 import 'canvas_bench_actions.dart';
+import 'canvas_grid.dart';
 import 'canvas_toolbar.dart';
 import 'edge_controls.dart';
 import 'edge_painter.dart';
 import 'surface_probe.dart';
 import 'tool_overlay.dart';
-import '../../../../commons/utils/app_shortcut.dart';
 
 /// O corpo de um card, por tipo de nó. Quem compõe a tela decide o que mostrar
 /// (terminal, web, fila): o canvas só posiciona.

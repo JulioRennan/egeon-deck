@@ -1,6 +1,7 @@
-import '../../../../core/adapters/event_parsing.dart';
 import '../../../../commons/utils/wire.dart';
 import '../../../../core/adapters/egeon_socket_client.dart';
+import '../../../../core/adapters/event_parsing.dart';
+import '../../../../core/domain/entities/file_quote.dart';
 import '../entities/chat_block.dart';
 import '../entities/chat_completion.dart';
 import '../entities/chat_participant.dart';
@@ -8,9 +9,8 @@ import '../entities/chat_queue.dart';
 import '../entities/chat_thread.dart';
 import '../entities/chat_update.dart';
 import '../entities/permission_request.dart';
-import 'chat_repository.dart';
 import '../errors/chat_error.dart';
-import '../../../../core/domain/entities/file_quote.dart';
+import 'chat_repository.dart';
 
 /// O chat falando com o core Rust pelo cliente único do socket: o tópico
 /// `chat/<bancada>` traz o diff de linhas, e os gestos viram `chat_step`,

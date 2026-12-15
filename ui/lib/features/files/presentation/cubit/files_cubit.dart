@@ -2,13 +2,14 @@ import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/domain/entities/file_quote.dart';
 import '../../domain/entities/editor_layout.dart';
 import '../../domain/entities/files_board.dart';
 import '../../domain/errors/files_error.dart';
-import '../../../../core/domain/entities/file_quote.dart';
 import '../../domain/usecase/edit_files.dart';
 import '../../domain/usecase/quote_in_chat.dart';
 import '../../domain/usecase/watch_files.dart';
+import 'files_session.dart';
 
 part 'files_state.dart';
 
@@ -24,15 +25,28 @@ class FilesCubit extends Cubit<FilesState> {
     required WatchFilesBoard watch,
     required this._edit,
     required this._chat,
+    required this._session,
   }) : super(const FilesWaiting()) {
     _subscription = watch(workbenchId).listen((board) {
-      if (!isClosed) emit(FilesShown(board));
+      _core = board;
+      if (isClosed) return;
+      final pending = _pendingLayout;
+      emit(FilesShown(pending == null ? board : board.withLayout(pending)));
     });
   }
 
   final String workbenchId;
   final EditFiles _edit;
   final QuoteInChat _chat;
+  final FilesSession _session;
+
+  /// O último quadro do core e o layout mudado na tela que ele ainda não
+  /// confirmou: um evento que já vinha a caminho traz o layout de antes, e
+  /// não pode desfazer o clique. Vale até a resposta do último
+  /// `files_layout` (o core manda o evento antes dela).
+  FilesBoard? _core;
+  EditorLayout? _pendingLayout;
+  var _asked = 0;
 
   /// "Citar no composer": o chip no composer da bancada.
   void cite(FileQuote quote) => _chat.cite(quote);
@@ -93,6 +107,42 @@ class FilesCubit extends Cubit<FilesState> {
 
   void closeTab(int group, String path) => _apply(layout.closing(group, path));
 
+  /// Fechar [path] em [group] perde edição: há buffer não salvo e o arquivo
+  /// não continua aberto no outro grupo.
+  bool losesEdit(int group, String path) {
+    if (_session.buffer(workbenchId, path) == null) return false;
+    final groups = layout.groups;
+    return ![
+      for (var i = 0; i < groups.length; i++)
+        if (i != group) ...groups[i].tabs,
+    ].contains(path);
+  }
+
+  /// "Salvar" da pergunta ao fechar: grava o buffer e só então fecha. Se a
+  /// gravação falha (conflito incluído), a aba fica, com o aviso.
+  Future<void> saveAndClose(int group, String path) async {
+    final buffer = _session.buffer(workbenchId, path);
+    if (buffer == null) return closeTab(group, path);
+    _session.writing[(workbenchId, path)] = buffer.text;
+    try {
+      await _edit.save(path, text: buffer.text, version: buffer.base);
+      if (_session.buffer(workbenchId, path)?.text == buffer.text) {
+        _session.drop(workbenchId, path);
+      }
+      if (!isClosed) closeTab(group, path);
+    } on FilesError catch (error) {
+      if (!_failures.isClosed) _failures.add(error);
+    } finally {
+      _session.writing.remove((workbenchId, path));
+    }
+  }
+
+  /// "Descartar" da pergunta ao fechar.
+  void discardAndClose(int group, String path) {
+    _session.drop(workbenchId, path);
+    closeTab(group, path);
+  }
+
   void focus(int group) {
     if (layout.focused != group) _apply(layout.focusing(group));
   }
@@ -119,10 +169,23 @@ class FilesCubit extends Cubit<FilesState> {
   void _apply(EditorLayout next) {
     final board = state.board ?? const FilesBoard();
     emit(FilesShown(board.withLayout(next)));
+    _pendingLayout = next;
+    final asked = ++_asked;
     unawaited(
-      _edit.layout(next).catchError((Object error) {
-        if (error is FilesError && !_failures.isClosed) _failures.add(error);
-      }),
+      _edit
+          .layout(next)
+          .catchError((Object error) {
+            if (error is FilesError && !_failures.isClosed) {
+              _failures.add(error);
+            }
+          })
+          .whenComplete(() {
+            if (asked != _asked) return;
+            _pendingLayout = null;
+            // Confirmado, vale o do core (o que ele aparou); recusado, o de
+            // antes volta.
+            if (_core case final core? when !isClosed) emit(FilesShown(core));
+          }),
     );
   }
 

@@ -1,6 +1,3 @@
-import '../adapters/dock_badge.dart';
-import '../adapters/app_windows.dart';
-import '../domain/usecase/join_core.dart';
 import '../../features/canvas/di/canvas_injection.dart';
 import '../../features/chat/di/chat_injection.dart';
 import '../../features/files/di/files_injection.dart';
@@ -18,7 +15,9 @@ import '../../features/update/di/update_injection.dart';
 import '../../features/usage/di/usage_injection.dart';
 import '../../features/workbench/di/workbench_injection.dart';
 import '../../features/workspace/di/workspace_injection.dart';
+import '../adapters/app_windows.dart';
 import '../adapters/clipboard_writer.dart';
+import '../adapters/dock_badge.dart';
 import '../adapters/egeon_app_launcher.dart';
 import '../adapters/egeon_paths.dart';
 import '../adapters/egeon_socket_client.dart';
@@ -27,8 +26,12 @@ import '../adapters/injector.dart';
 import '../adapters/organization_feed.dart';
 import '../adapters/path_picker.dart';
 import '../cubits/connection_cubit.dart';
+import '../domain/repository/conversation_requests.dart';
 import '../domain/repository/core_repository.dart';
+import '../domain/repository/file_quotes.dart';
+import '../domain/repository/message_reveals.dart';
 import '../domain/repository/socket_core_repository.dart';
+import '../domain/usecase/join_core.dart';
 import '../domain/usecase/relaunch_core.dart';
 import '../domain/usecase/start_core.dart';
 import '../domain/usecase/stop_core.dart';
@@ -88,6 +91,12 @@ void registerInfrastructure(Map<String, String> environment) {
 /// Único aqui: o [ConnectionCubit] — a conexão com o core Rust é uma só, e a
 /// raiz a fecha ao sair.
 void registerDomain() {
+  // Únicas e repartidas entre módulos: quem pede a conversa (goto, editor),
+  // as citações de arquivo e o "Ver turno" saem de uma tela e o chat, outra,
+  // atende.
+  Injector.lazySingleton(ConversationRequests.new);
+  Injector.lazySingleton(FileQuotes.new);
+  Injector.lazySingleton(MessageReveals.new);
   Injector.factory(() => StartCore(inject()));
   Injector.factory(() => JoinCore(inject()));
   Injector.factory(() => WatchCoreLink(inject()));

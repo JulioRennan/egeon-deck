@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../commons/widgets/eg/pressable.dart';
 import '../../../../theme/egeon_colors.dart';
+import '../../../../theme/egeon_editor.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
 import '../cubit/files_cubit.dart';
@@ -42,7 +43,7 @@ class FilesCardBadge extends StatelessWidget {
         key: ValueKey('card-file-$nodeId'),
         onPressed: () => context.read<FilesCubit>().focus(group),
         builder: (context, s) => Container(
-          height: 24,
+          height: EgeonEditorSize.badge,
           padding: const EdgeInsets.symmetric(horizontal: EgeonSpace.s2),
           decoration: BoxDecoration(
             color: s.hovered ? c.accent.withValues(alpha: 0.16) : c.accentSoft,
@@ -52,7 +53,11 @@ class FilesCardBadge extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             spacing: 6,
             children: [
-              EgIcon(EgIcons.file, size: 12, color: c.accent),
+              EgIcon(
+                EgIcons.file,
+                size: EgeonEditorSize.iconXs,
+                color: c.accent,
+              ),
               Text(
                 '${path.split('/').last} aberto à direita',
                 style: EgeonType.caption.copyWith(

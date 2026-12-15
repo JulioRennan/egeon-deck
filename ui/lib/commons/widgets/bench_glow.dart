@@ -1,9 +1,9 @@
 import 'package:flutter/widgets.dart';
 
-import '../utils/bench_identity.dart';
 import '../../theme/egeon_colors.dart';
-import 'eg/motion.dart';
 import '../../theme/egeon_tokens.dart';
+import '../utils/bench_identity.dart';
+import 'eg/motion.dart';
 
 /// A cor da bancada por dentro de uma área: o fio da borda e o brilho que entra
 /// dela. Trocar de bancada troca a cor, em 200 ms. É a moldura do conteúdo no

@@ -1,10 +1,10 @@
 import '../../../../core/adapters/dock_badge.dart';
+import '../../../../core/adapters/egeon_socket_client.dart';
 import '../../../../core/adapters/organization_feed.dart';
 import '../../../../core/domain/entities/view_mode.dart';
 import '../entities/shell_snapshot.dart';
-import 'shell_repository.dart';
-import '../../../../core/adapters/egeon_socket_client.dart';
 import '../errors/home_error.dart';
+import 'shell_repository.dart';
 
 /// A casca falando com o core Rust: a bancada na tela é a da aba ativa.
 class SocketShellRepository implements ShellRepository {

@@ -1,5 +1,5 @@
-import '../entities/workspace_saved.dart';
 import '../entities/workspace_draft.dart';
+import '../entities/workspace_saved.dart';
 
 /// Os gestos sobre workspaces e projetos. Quem decide se vale é o core Rust;
 /// a recusa chega como `CommandFailed`, com o texto dele.

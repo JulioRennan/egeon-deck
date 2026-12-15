@@ -162,7 +162,7 @@ class CodeEditorView extends StatefulWidget {
   final FocusNode? focusNode;
 
   /// Número (44) + barra (2) + folga (14).
-  static const gutterWidth = 60.0;
+  static const gutterWidth = EgeonEditorSize.gutter;
 
   @override
   State<CodeEditorView> createState() => _CodeEditorViewState();

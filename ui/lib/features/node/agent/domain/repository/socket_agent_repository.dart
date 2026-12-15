@@ -1,9 +1,9 @@
-import '../../../../../core/adapters/event_parsing.dart';
 import '../../../../../core/adapters/egeon_socket_client.dart';
+import '../../../../../core/adapters/event_parsing.dart';
 import '../entities/agent_status.dart';
 import '../entities/model_choice.dart';
-import 'agent_repository.dart';
 import '../errors/agent_error.dart';
+import 'agent_repository.dart';
 
 /// O agente de uma bancada falando com o core Rust. O tópico é
 /// `node/<bancada>/<nó>`: o estado inteiro a cada mudança. Um repositório por

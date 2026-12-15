@@ -2,11 +2,11 @@ import 'package:flutter/gestures.dart' show kPrimaryButton;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
-import '../../../../../commons/widgets/eg/tooltip.dart';
+import '../../../../../commons/utils/app_shortcut.dart';
 import '../../../../../commons/utils/path_names.dart';
+import '../../../../../commons/widgets/eg/tooltip.dart';
 import '../../../../../theme/egeon_colors.dart';
 import '../../../../../theme/egeon_type.dart';
-import '../../../../../commons/utils/app_shortcut.dart';
 
 /// O caminho curto do cabeçalho: `~/…/a/b` quando passa de três partes.
 /// Endereço (o nó web) e o que não é caminho ficam como estão.

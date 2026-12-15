@@ -54,7 +54,7 @@ class FilesSidebar extends StatelessWidget {
             child: switch (pane) {
               FilesPane.search => const FilesSearchPane(),
               FilesPane.changes => ListView(
-                children: const [BenchChanges(), SizedBox(height: 12)],
+                children: const [BenchChanges(), SizedBox(height: EgeonSpace.s3)],
               ),
               FilesPane.explorer => const _Explorer(),
             },
@@ -85,7 +85,7 @@ class _GoToField extends StatelessWidget {
         onPressed: onPressed,
         semanticLabel: 'Ir para arquivo',
         builder: (context, s) => Container(
-          height: 34,
+          height: EgeonEditorSize.field,
           padding: const EdgeInsets.symmetric(horizontal: 10),
           decoration: BoxDecoration(
             color: c.carbon,
@@ -130,7 +130,7 @@ class _Explorer extends StatelessWidget {
       SliverToBoxAdapter(child: BenchChanges()),
       SliverToBoxAdapter(child: _SectionTitle('Projeto', top: 16)),
       ProjectTree(),
-      SliverToBoxAdapter(child: SizedBox(height: 12)),
+      SliverToBoxAdapter(child: SizedBox(height: EgeonSpace.s3)),
     ],
   );
 }
@@ -297,7 +297,7 @@ class ProjectTree extends StatelessWidget {
                   if (row.entry.dir)
                     RowIcon(open ? EgIcons.chevronDown : EgIcons.chevronRight)
                   else
-                    const SizedBox(width: 12),
+                    const SizedBox(width: EgeonSpace.s3),
                   RowIcon(row.entry.dir ? EgIcons.folder : EgIcons.file),
                   RowName(
                     row.entry.name,

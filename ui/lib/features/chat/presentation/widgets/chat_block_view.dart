@@ -7,6 +7,7 @@ import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
 import '../../domain/entities/chat_block.dart';
+import 'chat_file_links.dart';
 import 'chat_meta.dart';
 import 'chat_palette.dart';
 import 'conversation_view.dart';
@@ -17,7 +18,6 @@ import 'message_images.dart';
 import 'skill_chat_lines.dart';
 import 'status_line.dart';
 import 'step_rail.dart';
-import 'chat_file_links.dart';
 
 /// O tamanho das duas bolhas de pedido (a sua e a de outro agente).
 const _bubbleMaxWidth = 520.0;

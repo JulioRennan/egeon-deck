@@ -1,9 +1,9 @@
+import '../../../../core/adapters/egeon_socket_client.dart';
 import '../../../../core/adapters/organization_feed.dart';
 import '../../../../core/domain/entities/organization.dart';
 import '../entities/sidebar_tree.dart';
-import 'sidebar_repository.dart';
-import '../../../../core/adapters/egeon_socket_client.dart';
 import '../errors/sidebar_error.dart';
+import 'sidebar_repository.dart';
 
 /// A barra lateral falando com o core Rust pelo tópico `workspaces`.
 class SocketSidebarRepository implements SidebarRepository {

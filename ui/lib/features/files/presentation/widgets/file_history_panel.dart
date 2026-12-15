@@ -146,8 +146,8 @@ class _Event extends StatelessWidget {
             children: [
               const SizedBox(height: 6),
               Container(
-                width: 8,
-                height: 8,
+                width: EgeonSize.dot,
+                height: EgeonSize.dot,
                 decoration: BoxDecoration(
                   color: color,
                   borderRadius: BorderRadius.circular(EgeonSpace.s05),

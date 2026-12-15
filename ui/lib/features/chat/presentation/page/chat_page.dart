@@ -3,41 +3,42 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../node/terminal/presentation/widgets/terminal_body.dart';
+import '../../../../commons/widgets/bench_conversation_scope.dart';
+import '../../../../commons/widgets/bench_glow.dart';
+import '../../../../commons/widgets/eg/toast.dart';
+import '../../../../commons/widgets/file_drop_target.dart';
+import '../../../../commons/widgets/shell_layers.dart';
 import '../../../../core/adapters/injector.dart';
+import '../../../../theme/egeon_colors.dart';
+import '../../../../theme/egeon_tokens.dart';
+import '../../../node/queue/domain/entities/queue_panel.dart';
+import '../../../node/terminal/presentation/widgets/terminal_body.dart';
+import '../../di/chat_injection.dart';
 import '../../domain/entities/chat_block.dart';
 import '../../domain/entities/chat_participant.dart';
 import '../../domain/entities/chat_room.dart';
-import '../../di/chat_injection.dart';
+import '../../domain/errors/chat_error.dart';
 import '../cubit/chat_attachments_cubit.dart';
 import '../cubit/chat_composer_cubit.dart';
-import '../cubit/chat_file_quotes_cubit.dart';
 import '../cubit/chat_conversation_cubit.dart';
+import '../cubit/chat_file_quotes_cubit.dart';
 import '../cubit/chat_queue_cubit.dart';
 import '../cubit/chat_send_mode_cubit.dart';
 import '../cubit/chat_voice_cubit.dart';
-import '../../../node/queue/domain/entities/queue_panel.dart';
-import '../widgets/chat_header.dart';
-import '../widgets/chat_queue_panel.dart';
-import '../widgets/queue_edit_bar.dart';
-import '../widgets/queue_strip.dart';
 import '../widgets/chat_block_view.dart';
 import '../widgets/chat_composer.dart';
 import '../widgets/chat_drop_overlay.dart';
+import '../widgets/chat_header.dart';
+import '../widgets/chat_queue_panel.dart';
+import '../widgets/chat_rooms.dart';
 import '../widgets/chat_thread_view.dart';
 import '../widgets/chat_wallpaper.dart';
-import '../widgets/voice_button.dart';
-import '../widgets/chat_rooms.dart';
+import '../widgets/composer_refusals.dart';
 import '../widgets/permission_trays.dart';
+import '../widgets/queue_edit_bar.dart';
+import '../widgets/queue_strip.dart';
 import '../widgets/size_reporter.dart';
-import '../../../../commons/widgets/bench_conversation_scope.dart';
-import '../../../../commons/widgets/bench_glow.dart';
-import '../../../../commons/widgets/file_drop_target.dart';
-import '../../../../commons/widgets/shell_layers.dart';
-import '../../../../theme/egeon_colors.dart';
-import '../../../../theme/egeon_tokens.dart';
-import '../../../../commons/widgets/eg/toast.dart';
-import '../../domain/errors/chat_error.dart';
+import '../widgets/voice_button.dart';
 
 /// O chat de uma bancada: à esquerda a coluna das bancadas com as conversas
 /// desta embaixo dela, à direita a thread e o composer. Só compõe; o cubit
@@ -109,14 +110,16 @@ class ChatPage extends StatelessWidget {
       BlocProvider(create: (_) => inject<ChatAttachmentsCubit>()),
       BlocProvider(create: (_) => inject<ChatFileQuotesCubit>(workbenchId)),
     ],
-    child: _Chat(
-      traitsFor: traitsFor,
-      colorName: colorName,
-      column: column,
-      onEditAgent: onEditAgent,
-      onShowCanvas: onShowCanvas,
-      skills: skills,
-      filesButton: filesButton,
+    child: ComposerRefusals(
+      child: _Chat(
+        traitsFor: traitsFor,
+        colorName: colorName,
+        column: column,
+        onEditAgent: onEditAgent,
+        onShowCanvas: onShowCanvas,
+        skills: skills,
+        filesButton: filesButton,
+      ),
     ),
   );
 }
@@ -488,6 +491,7 @@ class _ChatState extends State<_Chat> {
                                 queued ? modeCubit.queue() : modeCubit.now(),
                             onCancelEdit: modeCubit.cancel,
                             drafts: modeCubit.drafts,
+                            returned: composer.returned,
                             attachments: attached,
                             onRemoveAttachment: attachments.remove,
                             voice: voice,

@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../../../../commons/utils/agent_identity.dart';
+import '../../../../commons/widgets/bench_color_grid.dart';
 import '../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../commons/widgets/eg/identity.dart';
 import '../../../../commons/widgets/eg/layer.dart';
@@ -9,7 +10,6 @@ import '../../../../commons/widgets/eg/popover.dart';
 import '../../../../commons/widgets/eg/pressable.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_type.dart';
-import '../../../../commons/widgets/bench_color_grid.dart';
 import '../../domain/entities/canvas_component.dart';
 
 /// V3 — o menu do botão de terminal de agente: "Componentes salvos" (nome e a

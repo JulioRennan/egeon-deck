@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 
+import '../../../../commons/widgets/eg/menu.dart';
+import '../../../../commons/widgets/eg/popover.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
@@ -10,14 +12,12 @@ import '../../domain/entities/sidebar_tree.dart';
 import '../../domain/repository/sidebar_repository.dart';
 import 'bench_actions.dart';
 import 'chat_bench_row.dart';
-import 'sidebar_commands.dart';
-import 'sidebar_item.dart';
-import 'sidebar_menus.dart';
-import '../../../../commons/widgets/eg/menu.dart';
-import '../../../../commons/widgets/eg/popover.dart';
 import 'drag_hooks.dart';
 import 'group_actions.dart';
+import 'sidebar_commands.dart';
 import 'sidebar_drop.dart';
+import 'sidebar_item.dart';
+import 'sidebar_menus.dart';
 
 /// A aba Todas: workspace → projeto → bancada. Arrastar uma linha mostra uma
 /// guia de inserção onde ela vai cair; soltar avisa por [onDrop].

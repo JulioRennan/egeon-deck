@@ -4,7 +4,7 @@ import 'package:egeon_deck/features/chat/domain/entities/chat_block.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_completion.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_participant.dart';
 import 'package:egeon_deck/features/chat/domain/entities/permission_request.dart';
-import 'package:egeon_deck/features/chat/domain/repository/conversation_requests.dart';
+import 'package:egeon_deck/core/domain/repository/conversation_requests.dart';
 import 'package:egeon_deck/core/adapters/injector.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_thread.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_update.dart';
@@ -33,6 +33,9 @@ import '../../support/inject_fakes.dart';
 import '../../support/overlay_host.dart';
 
 import 'package:egeon_deck/features/chat/domain/entities/chat_room.dart';
+import 'package:egeon_deck/core/domain/entities/file_quote.dart';
+import 'package:egeon_deck/core/domain/repository/file_quotes.dart';
+import 'package:egeon_deck/features/chat/domain/errors/chat_error.dart';
 
 Map<String, Object?> blockMap(Map<String, Object?> extra) => {
   'messageKey': 'r|u1',
@@ -855,6 +858,40 @@ void main() {
         isEmpty,
       );
     });
+
+    testWidgets(
+      'recusado pelo core: o texto e o chip voltam e o aviso diz o porquê',
+      (tester) async {
+        final repository = await ready(tester);
+        const cart = FileQuote(path: 'src/cart.ts', from: 14, to: 16);
+        inject<FileQuotes>().add('b1', cart);
+        await tester.pump();
+        await tester.pump();
+        expect(
+          find.byKey(const ValueKey('file-quote-cart.ts:14–16')),
+          findsOne,
+        );
+        repository.refuseSend = const ChatRefused('o arquivo não existe mais');
+        await tester.tap(find.byType(EditableText));
+        await tester.pump();
+        await tester.enterText(find.byType(EditableText), 'olha isto');
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pump();
+        await tester.pump();
+        expect(
+          tester
+              .widget<EditableText>(find.byType(EditableText))
+              .controller
+              .text,
+          'olha isto',
+        );
+        expect(find.text('cart.ts:14–16'), findsOne);
+        expect(find.text('A mensagem não foi enviada'), findsOne);
+        expect(find.text('o arquivo não existe mais'), findsOne);
+        await tester.pump(const Duration(seconds: 10));
+      },
+    );
 
     testWidgets('Shift+Enter não manda', (tester) async {
       final repository = await ready(tester);

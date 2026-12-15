@@ -7,10 +7,10 @@ import '../../../../commons/widgets/eg/pressable.dart';
 import '../../../../commons/widgets/eg/status.dart';
 import '../../../../commons/widgets/eg/status_dot.dart';
 import '../../../../commons/widgets/eg/tooltip.dart';
-import '../../../../theme/egeon_type.dart';
-import 'chat_palette.dart';
-import '../../domain/entities/permission_request.dart';
 import '../../../../theme/egeon_colors.dart';
+import '../../../../theme/egeon_type.dart';
+import '../../domain/entities/permission_request.dart';
+import 'chat_palette.dart';
 
 /// O verbo de uma ferramenta, para "revisor quer editar lib/a.dart": o que o
 /// pedido diz em português. Ferramenta que não se conhece fica "usar X".

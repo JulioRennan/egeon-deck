@@ -1,9 +1,9 @@
 import 'package:egeon_deck/commons/utils/app_shortcut.dart';
 import 'package:egeon_deck/core/adapters/injector.dart';
 import 'package:egeon_deck/core/domain/entities/file_quote.dart';
-import 'package:egeon_deck/features/chat/domain/repository/conversation_requests.dart';
-import 'package:egeon_deck/features/chat/domain/repository/file_quotes.dart';
-import 'package:egeon_deck/features/chat/domain/repository/message_reveals.dart';
+import 'package:egeon_deck/core/domain/repository/conversation_requests.dart';
+import 'package:egeon_deck/core/domain/repository/file_quotes.dart';
+import 'package:egeon_deck/core/domain/repository/message_reveals.dart';
 import 'package:egeon_deck/features/files/presentation/widgets/files_actions.dart';
 import 'package:egeon_deck/features/files/presentation/widgets/files_card_badge.dart';
 import 'package:egeon_deck/features/files/presentation/widgets/files_step_chip.dart';
@@ -26,6 +26,8 @@ import '../../support/eg_host.dart';
 import '../../support/fake_files_repository.dart';
 import '../../support/files_fixtures.dart';
 import '../../support/inject_fakes.dart';
+
+import 'package:egeon_deck/features/files/presentation/cubit/files_session.dart';
 
 const cartPath = 'src/checkout/cart.ts';
 
@@ -152,6 +154,57 @@ void main() {
     expect(repo.writes.single.version, '1');
     expect(repo.writes.single.text, '${cartText}x');
     expect(find.byKey(const ValueKey('tab-unsaved')), findsNothing);
+    await unmount(tester);
+  }, variant: macOS);
+
+  testWidgets(
+    'fechar a aba com edição não salva pergunta: Cancelar, Descartar, Salvar',
+    (tester) async {
+      final repo = await mount(tester);
+      final tab = find.byKey(const ValueKey('tab-0-$cartPath'));
+      Future<void> closeByMenu() async {
+        await tester.tap(find.byKey(const ValueKey('more-0')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Fechar a aba'));
+        await tester.pumpAndSettle();
+      }
+
+      fileCubit(tester).edit('${cartText}x');
+      await tester.pump();
+      await closeByMenu();
+      expect(find.text('Salvar cart.ts antes de fechar?'), findsOne);
+      await tester.tap(find.text('Cancelar'));
+      await tester.pumpAndSettle();
+      expect(tab, findsOne, reason: 'Cancelar não fecha');
+
+      await closeByMenu();
+      await tester.tap(find.byKey(const ValueKey('close-tab-save')));
+      await tester.pumpAndSettle();
+      expect(repo.writes.single.text, '${cartText}x');
+      expect(tab, findsNothing);
+      expect(inject<FilesSession>().buffer('7f3c2a', cartPath), isNull);
+
+      await unmount(tester);
+    },
+    variant: macOS,
+  );
+
+  testWidgets('Descartar fecha e joga fora; sem edição não pergunta', (
+    tester,
+  ) async {
+    final repo = await mount(tester);
+    final tab = find.byKey(const ValueKey('tab-0-$cartPath'));
+    fileCubit(tester).edit('${cartText}x');
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('more-0')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Fechar a aba'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('close-tab-discard')));
+    await tester.pumpAndSettle();
+    expect(tab, findsNothing);
+    expect(repo.writes, isEmpty);
+    expect(inject<FilesSession>().buffer('7f3c2a', cartPath), isNull);
     await unmount(tester);
   }, variant: macOS);
 

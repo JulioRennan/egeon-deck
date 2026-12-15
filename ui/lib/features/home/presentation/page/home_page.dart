@@ -1,33 +1,31 @@
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
-
-import '../../../../core/domain/entities/workbench.dart';
-
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../../theme/egeon_colors.dart';
-import '../cubit/shell_cubit.dart';
-import '../widgets/root_layout.dart';
-import '../widgets/home_content.dart';
-import '../widgets/workbench_canvas.dart';
-import '../../../chat/presentation/page/chat_page.dart';
-import '../../../node/agent/presentation/widgets/agent_traits.dart';
-import '../../../node/agent/presentation/widgets/node_form.dart';
-import '../../../../core/domain/entities/view_mode.dart';
-import '../../../skills/presentation/page/skills_scope.dart';
-import '../../../skills/presentation/widgets/agent_skills_button.dart';
-import '../../../skills/presentation/widgets/bench_skills_chat_panel.dart';
-import '../../../canvas/presentation/page/node_status_dot.dart';
 import '../../../../commons/utils/bench_identity.dart';
-import 'home_shell_page.dart';
-import '../widgets/bench_rail.dart';
+import '../../../../core/domain/entities/view_mode.dart';
+import '../../../../core/domain/entities/workbench.dart';
+import '../../../../theme/egeon_colors.dart';
+import '../../../canvas/presentation/page/node_status_dot.dart';
+import '../../../chat/presentation/page/chat_page.dart';
+import '../../../chat/presentation/widgets/chat_file_links.dart';
 import '../../../files/presentation/page/files_mode_page.dart';
 import '../../../files/presentation/page/files_split.dart';
 import '../../../files/presentation/widgets/files_card_badge.dart';
 import '../../../files/presentation/widgets/files_side_button.dart';
 import '../../../files/presentation/widgets/files_step_chip.dart';
-import '../../../chat/presentation/widgets/chat_file_links.dart';
+import '../../../node/agent/presentation/widgets/agent_traits.dart';
+import '../../../node/agent/presentation/widgets/node_form.dart';
+import '../../../skills/presentation/page/skills_scope.dart';
+import '../../../skills/presentation/widgets/agent_skills_button.dart';
+import '../../../skills/presentation/widgets/bench_skills_chat_panel.dart';
+import '../cubit/shell_cubit.dart';
+import '../widgets/bench_rail.dart';
+import '../widgets/home_content.dart';
+import '../widgets/root_layout.dart';
+import '../widgets/workbench_canvas.dart';
+import 'home_shell_page.dart';
 
 /// Os passos `±`/leitura do chat (no chat e nos cards ACP) ganham o chip do
 /// arquivo, que abre no editor ao lado (decisão 94).

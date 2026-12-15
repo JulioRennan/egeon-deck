@@ -1,18 +1,15 @@
 import '../../../core/adapters/injector.dart';
 import '../../../core/adapters/png_file.dart';
+import '../domain/entities/chat_thread.dart';
+import '../domain/entities/chat_voice.dart';
 import '../domain/repository/chat_repository.dart';
-import '../domain/repository/conversation_requests.dart';
-import '../domain/repository/file_quotes.dart';
-import '../domain/repository/message_reveals.dart';
-import '../presentation/cubit/chat_file_quotes_cubit.dart';
 import '../domain/repository/socket_chat_repository.dart';
 import '../domain/usecase/chat_actions.dart';
 import '../domain/usecase/watch_chat.dart';
-import '../domain/entities/chat_thread.dart';
-import '../domain/entities/chat_voice.dart';
 import '../presentation/cubit/chat_attachments_cubit.dart';
 import '../presentation/cubit/chat_composer_cubit.dart';
 import '../presentation/cubit/chat_conversation_cubit.dart';
+import '../presentation/cubit/chat_file_quotes_cubit.dart';
 import '../presentation/cubit/chat_queue_cubit.dart';
 import '../presentation/cubit/chat_send_mode_cubit.dart';
 import '../presentation/cubit/chat_voice_cubit.dart';
@@ -24,11 +21,6 @@ void registerChatRepositories() {
 void registerChatDomain() {
   Injector.factory(() => WatchChat(inject()));
   Injector.factory(() => ChatActions(inject()));
-  // Única: quem pede a conversa e o chat que a atende são telas diferentes.
-  Injector.lazySingleton(ConversationRequests.new);
-  // Única: o editor de arquivos cita e o composer, outra tela, manda.
-  Injector.lazySingleton(FileQuotes.new);
-  Injector.lazySingleton(MessageReveals.new);
   Injector.factoryParam<ChatFileQuotesCubit, String>(
     (workbenchId) =>
         ChatFileQuotesCubit(workbenchId: workbenchId, quotes: inject()),

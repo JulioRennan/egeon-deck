@@ -9,11 +9,11 @@ import '../../../../commons/widgets/eg/editable.dart';
 import '../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../commons/widgets/eg/glass_surface.dart';
 import '../../../../commons/widgets/eg/pressable.dart';
+import '../../../../core/domain/entities/file_quote.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_editor.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
-import '../../../../core/domain/entities/file_quote.dart';
 import '../../domain/entities/file_queries.dart';
 import '../../domain/entities/files_board.dart';
 import '../cubit/files_cubit.dart';
@@ -35,8 +35,8 @@ class FilesPalette extends StatefulWidget {
   final VoidCallback onClose;
   final void Function(PaletteCommand command) onCommand;
 
-  static const width = 560.0;
-  static const top = 108.0;
+  static const width = EgeonEditorSize.palette;
+  static const top = EgeonEditorSize.paletteTop;
 
   @override
   State<FilesPalette> createState() => _FilesPaletteState();
@@ -131,7 +131,7 @@ class _FilesPaletteState extends State<FilesPalette> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Container(
-              height: 48,
+              height: EgeonEditorSize.paletteInput,
               padding: const EdgeInsets.symmetric(horizontal: EgeonSpace.s4),
               decoration: const BoxDecoration(
                 border: Border(bottom: BorderSide(color: EgeonColors.overlay6)),
@@ -186,7 +186,9 @@ class _FilesPaletteState extends State<FilesPalette> {
               ),
             ),
             ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 420),
+              constraints: const BoxConstraints(
+                maxHeight: EgeonEditorSize.paletteList,
+              ),
               child: BlocBuilder<FilesPaletteCubit, FilesPaletteState>(
                 builder: (context, state) {
                   if (state.length == 0) {
@@ -225,7 +227,7 @@ class _FilesPaletteState extends State<FilesPalette> {
               ),
             ),
             Container(
-              height: 34,
+              height: EgeonEditorSize.field,
               padding: const EdgeInsets.symmetric(horizontal: EgeonSpace.s4),
               decoration: const BoxDecoration(
                 border: Border(top: BorderSide(color: EgeonColors.overlay6)),
@@ -302,7 +304,7 @@ class _Item extends StatelessWidget {
       onPressed: onPressed,
       canRequestFocus: false,
       builder: (context, s) => Container(
-        height: 40,
+        height: EgeonEditorSize.paletteRow,
         padding: const EdgeInsets.symmetric(horizontal: 10),
         decoration: BoxDecoration(
           color: selected ? EgeonColors.overlay6 : EgeonColors.clear,
@@ -386,7 +388,7 @@ class _SymbolLine extends StatelessWidget {
       spacing: 10,
       children: [
         SizedBox(
-          width: 14,
+          width: EgeonEditorSize.counter,
           child: Text(switch (symbol.kind) {
             SymbolKind.function || SymbolKind.method => 'ƒ',
             SymbolKind.class_ => 'C',

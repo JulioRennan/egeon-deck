@@ -12,10 +12,10 @@ import '../domain/usecase/set_ui_focus.dart';
 import '../domain/usecase/watch_canvas.dart';
 import '../presentation/cubit/canvas_commands.dart';
 import '../presentation/cubit/canvas_cubit.dart';
-import '../presentation/cubit/node_status_cubit.dart';
 import '../presentation/cubit/canvas_memory.dart';
 import '../presentation/cubit/canvas_motion_cubit.dart';
 import '../presentation/cubit/canvas_tool_cubit.dart';
+import '../presentation/cubit/node_status_cubit.dart';
 
 /// Único: o [SocketCanvasRepository] guarda os frames que o core tem para só
 /// mandar o que mudou — o `watch` de um cubit e o `saveFrames` precisam ver o

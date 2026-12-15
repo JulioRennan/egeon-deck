@@ -29,6 +29,9 @@ class FakeFilesRepository implements FilesRepository {
   SearchResults results;
   bool conflictNext = false;
 
+  /// O próximo `write` recusado com este erro.
+  FilesError? refuseNext;
+
   /// Como o core: o evento do tópico com o texto gravado sai antes da
   /// resposta do `file_write`. [beforeReply] roda antes do evento (digitar
   /// durante a gravação).
@@ -101,6 +104,11 @@ class FakeFilesRepository implements FilesRepository {
     bool force = false,
   }) async {
     writes.add((path: path, text: text, version: version, force: force));
+    await beforeReply?.call();
+    if (refuseNext case final error?) {
+      refuseNext = null;
+      throw error;
+    }
     if (conflictNext && !force) {
       conflictNext = false;
       throw const FilesConflict(
@@ -110,7 +118,6 @@ class FakeFilesRepository implements FilesRepository {
     final next = '${_version++}';
     final current = files[path];
     if (echoWrites && current != null) {
-      await beforeReply?.call();
       pushFile(current.saved(text, next));
       await Future<void>.delayed(Duration.zero);
     }
@@ -124,6 +131,17 @@ class FakeFilesRepository implements FilesRepository {
   @override
   Future<void> setLayout(String workbenchId, EditorLayout layout) async {
     layouts.add(layout);
+    await holdLayout?.future;
+    if (refuseLayout case final error?) {
+      refuseLayout = null;
+      throw error;
+    }
     push((board ?? const FilesBoard()).withLayout(layout));
   }
+
+  /// Segura a resposta do `files_layout` até completar.
+  Completer<void>? holdLayout;
+
+  /// O próximo `files_layout` recusado com este erro.
+  FilesError? refuseLayout;
 }

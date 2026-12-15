@@ -57,3 +57,61 @@ abstract final class EgeonEditorType {
     fontFeatures: [FontFeature.tabularFigures()],
   );
 }
+
+/// As medidas do editor de arquivos (decisão 94), tiradas dos artboards
+/// CanvasSplit, ChatSplit e FilesMode.
+abstract final class EgeonEditorSize {
+  /// O trilho de ícones à esquerda.
+  static const double rail = 44.0;
+
+  /// A faixa de abas de um grupo, a aba e a trilha do caminho.
+  static const double tabBar = 36.0;
+  static const double crumb = 36.0;
+
+  /// A barra de status do pé.
+  static const double statusBar = 28.0;
+
+  /// A linha da árvore e das mudanças, o chip de arquivo e o botão da barra.
+  static const double row = 28.0;
+
+  /// O campo "Ir para arquivo" da lateral e o pé do ⌘P.
+  static const double field = 34.0;
+
+  /// A lateral: ao lado do canvas ou do chat, e na tela inteira.
+  static const double sidebar = 248.0;
+  static const double sidebarFull = 256.0;
+
+  /// O painel do histórico, à direita na tela inteira.
+  static const double history = 300.0;
+
+  /// O divisor arrastável entre o painel e o resto, e a pega dele (2×32).
+  static const double divider = 6.0;
+  static const double grip = 32.0;
+
+  /// Os mínimos ao arrastar o divisor: o editor e o que fica ao lado dele.
+  static const double minEditor = 560.0;
+  static const double minMain = 360.0;
+
+  /// A margem dos números de linha.
+  static const double gutter = 60.0;
+
+  /// O ⌘P: largura, distância do topo, campo, linha e a altura máxima da
+  /// lista.
+  static const double palette = 560.0;
+  static const double paletteTop = 108.0;
+  static const double paletteInput = 48.0;
+  static const double paletteRow = 40.0;
+  static const double paletteList = 420.0;
+
+  /// O × da aba, o ponto de não salvo e a pastilha do card.
+  static const double tabClose = 18.0;
+  static const double unsavedDot = 6.0;
+  static const double badge = 24.0;
+
+  /// O ícone miúdo (×, arquivo nas pastilhas) e a coluna da letra do git.
+  static const double iconXs = 12.0;
+  static const double tag = 12.0;
+
+  /// A pastilha do contador no trilho.
+  static const double counter = 14.0;
+}

@@ -188,9 +188,13 @@ class FakeChatRepository implements ChatRepository {
     bool private = false,
   }) async {
     sent.add((to: to, text: text, quote: quoteKey));
+    if (refuseSend case final error?) throw error;
     if (quotes.isNotEmpty) fileQuotes.add(quotes);
     if (private) privateSends.add(text);
   }
+
+  /// Faz o `chat_send` ser recusado com este erro.
+  ChatError? refuseSend;
 
   /// Os trechos de arquivo de cada envio que os levou.
   final fileQuotes = <List<FileQuote>>[];

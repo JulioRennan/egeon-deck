@@ -23,6 +23,11 @@ class FileCubit extends Cubit<FileState> {
     required this._session,
   }) : super(const FileLoading()) {
     _subscription = watch(workbenchId, path).listen(_arrived);
+    _others = _session.changes
+        .where(
+          (c) => c.workbenchId == workbenchId && c.path == path && c.by != this,
+        )
+        .listen((_) => _followOther());
   }
 
   final String workbenchId;
@@ -31,13 +36,22 @@ class FileCubit extends Cubit<FileState> {
   final FilesSession _session;
   final _failures = StreamController<FilesError>.broadcast();
   StreamSubscription<FileDocument>? _subscription;
+  StreamSubscription<FileBufferChange>? _others;
   FileDocument? _disk;
 
-  /// O texto que está indo ao disco: o core manda o evento do tópico antes da
-  /// resposta do `file_write`, e a nossa gravação não pode parecer conflito.
-  String? _writing;
+  /// A gravação em curso; o ⌘S que chega durante ela grava de novo depois,
+  /// sobre a versão que ela devolver.
+  Future<void>? _saving;
+  var _saveAgain = false;
 
   Stream<FilesError> get failures => _failures.stream;
+
+  FileBuffer? get _buffer => _session.buffer(workbenchId, path);
+
+  void _keep(FileBuffer buffer) =>
+      _session.keep(workbenchId, path, buffer, by: this);
+
+  void _drop() => _session.drop(workbenchId, path, by: this);
 
   void _arrived(FileDocument document) {
     _disk = document;
@@ -45,18 +59,16 @@ class FileCubit extends Cubit<FileState> {
     if (!document.exists) return emit(FileMissing(document));
     if (document.binary) return emit(FileBinary(document));
     if (document.tooLarge) return emit(FileTooLarge(document));
-    final buffer = _session.buffer(workbenchId, path);
+    final buffer = _buffer;
     if (buffer == null) return emit(FileClean(document));
     if (buffer.text == document.text) {
-      _session.drop(workbenchId, path);
+      _drop();
       return emit(FileClean(document));
     }
-    if (_writing != null && document.text == _writing) {
+    final writing = _session.writing[(workbenchId, path)];
+    if (writing != null && document.text == writing) {
       // A nossa gravação voltando, e você digitou depois dela.
-      _session.keep(workbenchId, path, (
-        text: buffer.text,
-        base: document.version,
-      ));
+      _keep((text: buffer.text, base: document.version));
       return emit(FileDirty(document, buffer.text));
     }
     if (buffer.base == document.version) {
@@ -65,24 +77,46 @@ class FileCubit extends Cubit<FileState> {
     emit(FileConflicted(document, buffer.text));
   }
 
+  /// O mesmo arquivo aberto no outro grupo mexeu no buffer: esta aba passa a
+  /// mostrar o mesmo texto, em vez de gravar por cima dele na próxima tecla.
+  ///
+  /// Só espelha o texto: a versão de base pode já ser a de um evento que
+  /// o outro cubit recebeu antes deste, e o conflito quem decide é o evento.
+  void _followOther() {
+    final disk = _disk;
+    final current = state;
+    if (disk == null || isClosed) return;
+    if (current is! FileClean &&
+        current is! FileDirty &&
+        current is! FileConflicted) {
+      return;
+    }
+    final buffer = _buffer;
+    if (buffer == null || buffer.text == disk.text) {
+      return emit(FileClean(disk));
+    }
+    emit(
+      current is FileConflicted && buffer.base != disk.version
+          ? FileConflicted(disk, buffer.text)
+          : FileDirty(disk, buffer.text),
+    );
+  }
+
   /// O texto da tela mudou.
   void edit(String text) {
     final current = state;
     final document = current.document;
     if (document == null || current.locked) return;
     if (text == document.text) {
-      _session.drop(workbenchId, path);
+      _drop();
       if (current is! FileClean) emit(FileClean(document));
       return;
     }
     final base = switch (current) {
-      FileConflicted() => _session.buffer(workbenchId, path)?.base,
+      FileConflicted() => _buffer?.base,
       _ => null,
     };
-    _session.keep(workbenchId, path, (
-      text: text,
-      base: base ?? document.version,
-    ));
+    _keep((text: text, base: base ?? _buffer?.base ?? document.version));
     emit(switch (current) {
       FileConflicted() => FileConflicted(document, text),
       _ => FileDirty(document, text),
@@ -91,12 +125,34 @@ class FileCubit extends Cubit<FileState> {
 
   /// ⌘S. Em conflito, não grava: a faixa pede Recarregar ou Manter o meu.
   Future<void> save() async {
+    if (_saving case final running?) {
+      _saveAgain = true;
+      return running;
+    }
+    // Marcada antes do primeiro `await`: o segundo ⌘S pode chegar enquanto a
+    // gravação ainda nem saiu daqui.
+    final done = Completer<void>();
+    _saving = done.future;
+    try {
+      do {
+        _saveAgain = false;
+        await _saveOnce();
+      } while (_saveAgain && !isClosed);
+    } finally {
+      _saving = null;
+      done.complete();
+    }
+  }
+
+  Future<void> _saveOnce() async {
     final current = state;
     if (current is! FileDirty) return;
-    final buffer = _session.buffer(workbenchId, path);
+    final buffer = _buffer;
     if (buffer == null) return;
     emit(FileSaving(current.document, current.text));
-    _writing = current.text;
+    _session.writing[(workbenchId, path)] = current.text;
+    // O que se digitou enquanto gravava: a falha não pode apagá-lo da tela.
+    String latestText() => _buffer?.text ?? current.text;
     try {
       final version = await _edit.save(
         path,
@@ -107,29 +163,29 @@ class FileCubit extends Cubit<FileState> {
       _disk = saved;
       // Digitou enquanto gravava: o que veio depois continua não salvo, agora
       // sobre a versão nova.
-      final latest = _session.buffer(workbenchId, path);
+      final latest = _buffer;
       if (latest != null && latest.text != current.text) {
-        _session.keep(workbenchId, path, (text: latest.text, base: version));
+        _keep((text: latest.text, base: version));
         if (!isClosed) emit(FileDirty(saved, latest.text));
         return;
       }
-      _session.drop(workbenchId, path);
+      _drop();
       if (!isClosed) emit(FileClean(saved));
     } on FilesConflict {
       if (isClosed) return;
-      emit(FileConflicted(_disk ?? current.document, current.text));
+      emit(FileConflicted(_disk ?? current.document, latestText()));
     } on FilesError catch (error) {
       if (isClosed) return;
-      emit(FileDirty(current.document, current.text));
+      emit(FileDirty(current.document, latestText()));
       if (!_failures.isClosed) _failures.add(error);
     } finally {
-      _writing = null;
+      _session.writing.remove((workbenchId, path));
     }
   }
 
   /// Descarta o meu e fica com o que está no disco.
   void reload() {
-    _session.drop(workbenchId, path);
+    _drop();
     final disk = _disk;
     if (disk != null) _arrived(disk);
   }
@@ -139,13 +195,15 @@ class FileCubit extends Cubit<FileState> {
     final current = state;
     final disk = _disk;
     if (current is! FileConflicted || disk == null) return;
-    _session.keep(workbenchId, path, (text: current.text, base: disk.version));
-    emit(FileDirty(disk, current.text));
+    final text = _buffer?.text ?? current.text;
+    _keep((text: text, base: disk.version));
+    emit(FileDirty(disk, text));
   }
 
   @override
   Future<void> close() async {
     await _subscription?.cancel();
+    await _others?.cancel();
     await _failures.close();
     return super.close();
   }

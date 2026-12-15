@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import '../../../../core/domain/entities/file_quote.dart';
+import '../entities/file_quote.dart';
 
 /// Os trechos de arquivo à espera do composer de cada bancada (decisão 94):
 /// o editor de arquivos cita, o composer mostra os chips e os leva no

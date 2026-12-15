@@ -1,7 +1,7 @@
 import '../../../../core/domain/entities/file_quote.dart';
-import '../../../chat/domain/repository/conversation_requests.dart';
-import '../../../chat/domain/repository/file_quotes.dart';
-import '../../../chat/domain/repository/message_reveals.dart';
+import '../../../../core/domain/repository/conversation_requests.dart';
+import '../../../../core/domain/repository/file_quotes.dart';
+import '../../../../core/domain/repository/message_reveals.dart';
 
 /// O editor falando com o chat da bancada: o chip no composer e a conversa
 /// de um agente aberta (decisão 94).

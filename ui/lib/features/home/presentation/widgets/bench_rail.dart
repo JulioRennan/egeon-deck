@@ -1,6 +1,7 @@
 import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:flutter/widgets.dart';
 
+import '../../../../commons/utils/app_shortcut.dart';
 import '../../../../commons/utils/bench_identity.dart';
 import '../../../../commons/widgets/eg/attention_ring.dart';
 import '../../../../commons/widgets/eg/eg_icon.dart';
@@ -17,7 +18,6 @@ import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
 import '../../../tabs/domain/entities/workbench_tab.dart';
 import 'drawer_hover.dart';
-import '../../../../commons/utils/app_shortcut.dart';
 
 /// O trilho de bancadas à esquerda: duas pastilhas de vidro, uma com "Nova
 /// bancada" e outra com "Todas as bancadas" (abre a gaveta, com o total de

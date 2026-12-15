@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../../../../../commons/utils/effort_names.dart';
 import '../../../../../commons/widgets/eg/button.dart';
 import '../../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../../commons/widgets/eg/layer.dart';
@@ -13,7 +14,6 @@ import '../../../../../theme/egeon_tokens.dart';
 import '../../../../../theme/egeon_type.dart';
 import '../../domain/entities/agent_status.dart';
 import '../../domain/entities/context_reading.dart';
-import '../../../../../commons/utils/effort_names.dart';
 
 /// A linha de controles do card de agente (36): pastilhas **modelo** ·
 /// **esforço** · **ultracode** à esquerda e **contexto** (+ limpar)

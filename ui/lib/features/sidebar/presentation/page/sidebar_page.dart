@@ -1,10 +1,10 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../domain/entities/sidebar_tab.dart';
 import '../cubit/sidebar_cubit.dart';
 import '../widgets/bench_actions.dart';
 import '../widgets/group_actions.dart';
-import '../../domain/entities/sidebar_tab.dart';
 import '../widgets/sidebar_commands.dart';
 import '../widgets/sidebar_drop.dart';
 import '../widgets/sidebar_panel.dart';

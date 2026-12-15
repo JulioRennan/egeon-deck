@@ -112,7 +112,7 @@ class FileChip extends StatelessWidget {
       onPressed: () =>
           context.read<FilesCubit>().open(path, beside: besidePressed),
       builder: (context, s) => Container(
-        height: 28,
+        height: EgeonEditorSize.row,
         padding: const EdgeInsets.symmetric(horizontal: 10),
         decoration: BoxDecoration(
           color: open

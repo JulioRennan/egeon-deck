@@ -28,7 +28,7 @@ class FilesRail extends StatelessWidget {
   final bool historyOpen;
   final VoidCallback onHistory;
 
-  static const width = 44.0;
+  static const width = EgeonEditorSize.rail;
 
   @override
   Widget build(BuildContext context) {
@@ -82,8 +82,10 @@ class FilesRail extends StatelessWidget {
                       top: EgeonSpace.s05,
                       child: IgnorePointer(
                         child: Container(
-                          constraints: const BoxConstraints(minWidth: 14),
-                          height: 14,
+                          constraints: const BoxConstraints(
+                            minWidth: EgeonEditorSize.counter,
+                          ),
+                          height: EgeonEditorSize.counter,
                           padding: const EdgeInsets.symmetric(horizontal: 3),
                           alignment: Alignment.center,
                           decoration: BoxDecoration(

@@ -3,12 +3,12 @@ import 'dart:async';
 import 'package:egeon_deck/core/domain/entities/file_quote.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_participant.dart';
 import 'package:egeon_deck/features/chat/domain/errors/chat_error.dart';
-import 'package:egeon_deck/features/chat/domain/repository/file_quotes.dart';
-import 'package:egeon_deck/features/chat/domain/repository/message_reveals.dart';
+import 'package:egeon_deck/core/domain/repository/file_quotes.dart';
+import 'package:egeon_deck/core/domain/repository/message_reveals.dart';
 import 'package:egeon_deck/features/chat/presentation/cubit/chat_file_quotes_cubit.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_room.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_thread.dart';
-import 'package:egeon_deck/features/chat/domain/repository/conversation_requests.dart';
+import 'package:egeon_deck/core/domain/repository/conversation_requests.dart';
 import 'package:egeon_deck/features/chat/domain/usecase/chat_actions.dart';
 import 'package:egeon_deck/features/chat/domain/usecase/watch_chat.dart';
 import 'package:egeon_deck/features/chat/presentation/cubit/chat_composer_cubit.dart';
@@ -162,6 +162,37 @@ void main() {
         expect(repository.fileQuotes.single, [cart]);
         expect(chips.state, isEmpty);
         expect(quotes.of('outra'), [cart], reason: 'cada bancada com as suas');
+      },
+    );
+
+    test(
+      'envio recusado: o texto e os chips voltam, com o erro do core',
+      () async {
+        final quotes = FileQuotes();
+        final chips = ChatFileQuotesCubit(workbenchId: 'wb', quotes: quotes);
+        addTearDown(chips.close);
+        const cart = FileQuote(path: 'src/cart.ts', from: 14, to: 16);
+        quotes.add('wb', cart);
+        await pump();
+        final cubit = composer();
+        await people(const [front]);
+        final refusals = <ComposerRefusal>[];
+        final returned = <String>[];
+        cubit.refusals.listen(refusals.add);
+        cubit.returned.listen(returned.add);
+        repository.refuseSend = const ChatRefused('o arquivo não existe mais');
+        cubit.send('olha isto', takeQuotes: chips.take);
+        await pump();
+        expect(chips.state, isEmpty, reason: 'saíram com a mensagem');
+        expect(returned, ['olha isto']);
+        expect(refusals.single.quotes, [cart]);
+        expect(
+          (refusals.single.error as ChatRefused).message,
+          'o arquivo não existe mais',
+        );
+        chips.restore(refusals.single.quotes);
+        await pump();
+        expect(chips.state, [cart]);
       },
     );
   });

@@ -1,4 +1,4 @@
-import '../../../chat/domain/repository/conversation_requests.dart';
+import '../../../../core/domain/repository/conversation_requests.dart';
 import '../entities/goto_section.dart';
 import '../repository/goto_repository.dart';
 

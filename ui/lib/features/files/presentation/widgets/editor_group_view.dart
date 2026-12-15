@@ -9,12 +9,14 @@ import '../../../../commons/widgets/eg/menu.dart';
 import '../../../../commons/widgets/eg/pressable.dart';
 import '../../../../core/adapters/injector.dart';
 import '../../../../theme/egeon_colors.dart';
+import '../../../../theme/egeon_editor.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
 import '../../domain/entities/editor_layout.dart';
 import '../cubit/file_cubit.dart';
 import '../cubit/files_cubit.dart';
 import '../cubit/files_session.dart';
+import 'close_file_tab.dart';
 import 'file_editor.dart';
 import 'files_rows.dart';
 
@@ -95,7 +97,7 @@ class _TabStrip extends StatelessWidget {
     final board = context.select((FilesCubit f) => f.state.board);
     final session = inject<FilesSession>();
     return Container(
-      height: 36,
+      height: EgeonEditorSize.tabBar,
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: c.lineSubtle)),
       ),
@@ -117,7 +119,7 @@ class _TabStrip extends StatelessWidget {
                         unsaved: dirty.contains(path),
                         agent: board?.touched[path]?.firstOrNull,
                         onPressed: () => files.activate(index, path),
-                        onClose: () => files.closeTab(index, path),
+                        onClose: () => closeFileTab(context, index, path),
                       ),
                   ],
                 );
@@ -150,7 +152,6 @@ class _TabStrip extends StatelessWidget {
   }
 
   void _more(BuildContext context, String path) {
-    final files = context.read<FilesCubit>();
     final box = context.findRenderObject()! as RenderBox;
     final anchor = box.localToGlobal(Offset.zero) & box.size;
     showMenu(
@@ -164,16 +165,17 @@ class _TabStrip extends StatelessWidget {
         ),
         MenuItem(
           'Fechar as outras abas',
-          onSelected: () {
-            for (final other in group.tabs) {
-              if (other != path) files.closeTab(index, other);
+          onSelected: () async {
+            for (final other in [...group.tabs]) {
+              if (other == path || !context.mounted) continue;
+              await closeFileTab(context, index, other);
             }
           },
         ),
         MenuItem(
           'Fechar a aba',
           icon: EgIcons.x,
-          onSelected: () => files.closeTab(index, path),
+          onSelected: () => closeFileTab(context, index, path),
         ),
       ],
     );
@@ -208,7 +210,7 @@ class _Tab extends StatelessWidget {
       onPressed: onPressed,
       semanticLabel: path,
       builder: (context, s) => Container(
-        height: 36,
+        height: EgeonEditorSize.tabBar,
         padding: const EdgeInsets.only(left: EgeonSpace.s3, right: 6),
         decoration: BoxDecoration(
           color: active ? c.graphite : EgeonColors.clear,
@@ -237,14 +239,14 @@ class _Tab extends StatelessWidget {
               ),
             ),
             SizedBox(
-              width: 18,
-              height: 18,
+              width: EgeonEditorSize.tabClose,
+              height: EgeonEditorSize.tabClose,
               child: unsaved && !s.hovered
                   ? Center(
                       child: Container(
                         key: const ValueKey('tab-unsaved'),
-                        width: 6,
-                        height: 6,
+                        width: EgeonEditorSize.unsavedDot,
+                        height: EgeonEditorSize.unsavedDot,
                         decoration: BoxDecoration(
                           color: c.textSecondary,
                           borderRadius: BorderRadius.circular(EgeonRadius.full),
@@ -265,7 +267,7 @@ class _Tab extends StatelessWidget {
                         alignment: Alignment.center,
                         child: EgIcon(
                           EgIcons.x,
-                          size: 12,
+                          size: EgeonEditorSize.iconXs,
                           color: c.textSecondary,
                         ),
                       ),

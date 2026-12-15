@@ -13,8 +13,8 @@ import '../cubit/chat_composer_cubit.dart';
 import '../cubit/chat_conversation_cubit.dart';
 import 'chat_block_view.dart';
 import 'chat_composer.dart';
-import 'chat_thread_view.dart';
 import 'chat_drop_overlay.dart';
+import 'chat_thread_view.dart';
 import 'permission_trays.dart';
 import 'size_reporter.dart';
 
