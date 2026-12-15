@@ -17,9 +17,13 @@ import 'files_sidebar.dart';
 /// histórico ocupa a lateral; na tela inteira os grupos ficam lado a lado e o
 /// histórico é o painel à direita.
 class FilesWorkbench extends StatelessWidget {
-  const FilesWorkbench({required this.full, super.key});
+  const FilesWorkbench({required this.full, this.panel, super.key});
 
   final bool full;
+
+  /// Na tela inteira, o painel embaixo dos grupos (o terminal), como no VS
+  /// Code: a lateral e o histórico ficam de altura inteira.
+  final Widget Function(Widget editors)? panel;
 
   @override
   Widget build(BuildContext context) {
@@ -33,6 +37,7 @@ class FilesWorkbench extends StatelessWidget {
     final history = layout.history;
     final sideHistory = history && !full;
     void goTo() => FilesScope.openPalette(context);
+    final groups = _Groups(layout: layout, full: full, line: c.line);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -60,7 +65,7 @@ class FilesWorkbench extends StatelessWidget {
             onGoTo: goTo,
           ),
         Expanded(
-          child: _Groups(layout: layout, full: full, line: c.line),
+          child: panel?.call(groups) ?? groups,
         ),
         if (full && history)
           FileHistoryPanel(

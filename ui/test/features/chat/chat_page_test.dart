@@ -50,6 +50,7 @@ Future<FakeChatRepository> mount(
   WidgetTester tester, {
   Size size = const Size(800, 500),
   String? colorName,
+  ChatPanel? panel,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -62,7 +63,7 @@ Future<FakeChatRepository> mount(
   );
   await tester.pumpWidget(
     overlayHost(
-      ChatPage(workbenchId: 'b1', colorName: colorName),
+      ChatPage(workbenchId: 'b1', colorName: colorName, panel: panel),
       size: size,
     ),
   );
@@ -990,6 +991,45 @@ void main() {
         await tester.pump();
         expect(find.byType(TerminalBody), findsNothing);
         expect(find.byType(ChatThreadView), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'o painel de baixo sabe o agente da conversa e o terminal já mostrado '
+      'nela',
+      (tester) async {
+        final seen = <(String?, String?)>[];
+        final repository = await mount(
+          tester,
+          panel: ({required child, agent, shownAbove}) {
+            seen.add((agent, shownAbove));
+            return Column(
+              children: [
+                Expanded(child: child),
+                const SizedBox(key: ValueKey('panel'), height: 40),
+              ],
+            );
+          },
+        );
+        await deliver(
+          tester,
+          repository,
+          1,
+          conversation(2),
+          participants: const [frontInfo, backInfo, liveShell],
+        );
+        expect(find.byKey(const ValueKey('panel')), findsOneWidget);
+        expect(seen.last, ('front', null));
+
+        await tester.tap(find.byKey(const ValueKey('participant-back')));
+        await tester.pump();
+        expect(seen.last, ('back', null));
+
+        // O shell no lugar da thread: o painel sabe que a tela dele já está
+        // na conversa e não abre a segunda vista.
+        await tester.tap(find.byKey(const ValueKey('participant-sh1')));
+        await tester.pump();
+        expect(seen.last, ('sh1', 'deck.sh1'));
       },
     );
 

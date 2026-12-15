@@ -9,21 +9,24 @@ import '../widgets/terminal_view.dart';
 /// Liga o [TerminalView] ao cubit do terminal. O cubit vem de cima: quem
 /// compõe a tela decide qual nó mostrar.
 class TerminalPage extends StatefulWidget {
-  const TerminalPage({super.key, this.autofocus = true});
+  const TerminalPage({super.key, this.autofocus = true, this.focusNode});
 
   /// Vários terminais no canvas: só um nasce com o foco, e o clique move.
   final bool autofocus;
+
+  /// O foco de quem o pede de fora; sem ele, a página cuida do seu.
+  final FocusNode? focusNode;
 
   @override
   State<TerminalPage> createState() => _TerminalPageState();
 }
 
 class _TerminalPageState extends State<TerminalPage> {
-  final _focus = FocusNode(debugLabel: 'terminal');
+  late final _focus = widget.focusNode ?? FocusNode(debugLabel: 'terminal');
 
   @override
   void dispose() {
-    _focus.dispose();
+    if (widget.focusNode == null) _focus.dispose();
     super.dispose();
   }
 

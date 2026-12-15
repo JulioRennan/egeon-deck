@@ -92,6 +92,12 @@ abstract final class EgeonEditorSize {
   static const double minEditor = 560.0;
   static const double minMain = 360.0;
 
+  /// O painel do terminal embaixo do chat e dos arquivos: a altura de quando
+  /// abre, a mínima e o mínimo que ele deixa em cima.
+  static const double panel = 280.0;
+  static const double panelMin = 120.0;
+  static const double panelAbove = 200.0;
+
   /// A margem dos números de linha.
   static const double gutter = 60.0;
 

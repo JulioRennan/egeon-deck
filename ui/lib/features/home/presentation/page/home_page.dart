@@ -24,6 +24,7 @@ import '../cubit/shell_cubit.dart';
 import '../widgets/bench_rail.dart';
 import '../widgets/home_content.dart';
 import '../widgets/root_layout.dart';
+import '../widgets/terminal_dock.dart';
 import '../widgets/workbench_canvas.dart';
 import 'home_shell_page.dart';
 
@@ -53,8 +54,9 @@ class HomePage extends StatelessWidget {
         canvas: (context, bench) => bench == null
             ? const HomeContent()
             : FilesSplit(child: _fileLinks(_BenchCanvas(bench: bench))),
-        files: (context, bench) => const FilesModePage(
+        files: (context, bench) => FilesModePage(
           leftInset: RootLayout.canvasInset + BenchRail.width + RootLayout.gap,
+          panel: (editors) => TerminalDock(child: editors),
         ),
         chat: (context, bench, column) => SkillsScope(
           workbenchId: bench.id,
@@ -64,6 +66,11 @@ class HomePage extends StatelessWidget {
                 workbenchId: bench.id,
                 skills: _chatSkills(context, bench),
                 filesButton: const FilesSideButton(),
+                panel: ({required child, agent, shownAbove}) => TerminalDock(
+                  follow: agent,
+                  shownAbove: shownAbove,
+                  child: child,
+                ),
                 colorName: bench.color,
                 column: column,
                 traitsFor: (nodeId) =>

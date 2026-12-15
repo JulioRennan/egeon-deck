@@ -176,6 +176,8 @@ class _TerminalViewState extends State<TerminalView> {
     if (isTabSwitchKey(event.logicalKey, keyboard)) {
       return KeyEventResult.ignored;
     }
+    // ⌃` abre e fecha o painel do terminal (decisão 94), mesmo com o foco nele.
+    if (isTerminalPanelKey(event, keyboard)) return KeyEventResult.ignored;
     if (isAppModifierPressed(keyboard) && event is! KeyUpEvent) {
       final key = event.logicalKey;
       if (key == LogicalKeyboardKey.keyV) {

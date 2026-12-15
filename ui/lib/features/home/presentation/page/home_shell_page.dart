@@ -46,6 +46,7 @@ import '../widgets/drawer_hover.dart';
 import '../widgets/root_layout.dart';
 import '../widgets/shell_curtains.dart';
 import '../widgets/shell_shortcuts.dart';
+import '../widgets/terminal_dock_scope.dart';
 import '../widgets/top_bar.dart';
 import '../widgets/usage_corner.dart';
 import '../widgets/workbench_shell.dart';
@@ -295,11 +296,19 @@ class _HomeShellPageState extends State<HomeShellPage> {
                     onPickBench: goTo,
                     // No chat o consumo sobe para a faixa: em cima da conversa
                     // ele cobria o cabeçalho dela.
+                    // E o botão do painel do terminal (⌃`, decisão 94).
                     trailing: bench != null && mode != ViewMode.canvas
-                        ? UsageCorner(
-                            workbenchId: bench.id,
-                            clock: view.snapshot.clock,
-                            flat: true,
+                        ? Row(
+                            mainAxisSize: MainAxisSize.min,
+                            spacing: EgeonSpace.s2,
+                            children: [
+                              const TerminalDockButton(),
+                              UsageCorner(
+                                workbenchId: bench.id,
+                                clock: view.snapshot.clock,
+                                flat: true,
+                              ),
+                            ],
                           )
                         : null,
                   ),
@@ -369,12 +378,16 @@ class _HomeShellPageState extends State<HomeShellPage> {
             // (⌘⇧E, ⌘P) valem no canvas, no chat e na tela inteira.
             final content = bench == null
                 ? layout
-                : FilesScope(
+                : TerminalDockScope(
                     workbenchId: bench.id,
-                    full: mode == ViewMode.files,
-                    onShowChat: () =>
-                        context.read<ShellCubit>().setView(ViewMode.chat),
-                    child: layout,
+                    enabled: mode != ViewMode.canvas,
+                    child: FilesScope(
+                      workbenchId: bench.id,
+                      full: mode == ViewMode.files,
+                      onShowChat: () =>
+                          context.read<ShellCubit>().setView(ViewMode.chat),
+                      child: layout,
+                    ),
                   );
             return ShellShortcuts(
               actions: ShellShortcutActions(

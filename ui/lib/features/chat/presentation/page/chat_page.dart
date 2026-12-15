@@ -53,8 +53,14 @@ class ChatPage extends StatelessWidget {
     this.onShowCanvas,
     this.skills,
     this.filesButton,
+    this.panel,
     super.key,
   });
+
+  /// O painel embaixo da conversa (o terminal, decisão 94), que é de outra
+  /// feature: quem o monta é a home. Recebe a conversa, o agente dela e a tela
+  /// de terminal que a conversa já mostra (o shell no lugar da thread).
+  final ChatPanel? panel;
 
   /// As skills no chat, que são de outra feature: quem as monta é a home.
   final ChatSkills? skills;
@@ -119,10 +125,20 @@ class ChatPage extends StatelessWidget {
         onShowCanvas: onShowCanvas,
         skills: skills,
         filesButton: filesButton,
+        panel: panel,
       ),
     ),
   );
 }
+
+/// O painel embaixo da conversa: [agent] é o agente da conversa aberta (ou o
+/// que recebe na Geral), [shownAbove] a tela de terminal que a conversa já
+/// mostra.
+typedef ChatPanel = Widget Function({
+  required Widget child,
+  String? agent,
+  String? shownAbove,
+});
 
 /// O que o chat mostra das skills (decisão 93): no privado, o botão do agente
 /// (com o que ele recebe); na Geral, o botão da bancada e o painel à direita,
@@ -159,10 +175,12 @@ class _Chat extends StatefulWidget {
     this.onShowCanvas,
     this.skills,
     this.filesButton,
+    this.panel,
   });
 
   final ChatSkills? skills;
   final Widget? filesButton;
+  final ChatPanel? panel;
   final Widget Function(String nodeId)? traitsFor;
   final String? colorName;
   final Widget Function(Widget conversations)? column;
@@ -647,30 +665,33 @@ class _ChatState extends State<_Chat> {
                       ),
                 ),
               Expanded(
-                child: ClipRRect(
-                  key: const ValueKey('chat-conversation'),
-                  borderRadius: corner,
-                  // Solto em qualquer ponto da conversa, o arquivo vai para o
-                  // composer da conversa aberta.
-                  child: FileDropTarget(
-                    enabled: !terminalShown,
-                    onFiles: attachments.add,
-                    onImage: (png) => unawaited(attachments.addPng(png)),
-                    overlay: const ChatDropOverlay(),
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        Listener(
-                          behavior: HitTestBehavior.translucent,
-                          onPointerDown: (_) => cubit.seen(),
-                          child: conversation,
-                        ),
-                        if (widget.colorName != null)
-                          BenchGlow(
-                            colorName: widget.colorName,
-                            corners: corner,
+                child: _panel(
+                  composer.state,
+                  ClipRRect(
+                    key: const ValueKey('chat-conversation'),
+                    borderRadius: corner,
+                    // Solto em qualquer ponto da conversa, o arquivo vai para o
+                    // composer da conversa aberta.
+                    child: FileDropTarget(
+                      enabled: !terminalShown,
+                      onFiles: attachments.add,
+                      onImage: (png) => unawaited(attachments.addPng(png)),
+                      overlay: const ChatDropOverlay(),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          Listener(
+                            behavior: HitTestBehavior.translucent,
+                            onPointerDown: (_) => cubit.seen(),
+                            child: conversation,
                           ),
-                      ],
+                          if (widget.colorName != null)
+                            BenchGlow(
+                              colorName: widget.colorName,
+                              corners: corner,
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -679,6 +700,23 @@ class _ChatState extends State<_Chat> {
           ),
         );
       },
+    );
+  }
+
+  /// A conversa com o painel da home embaixo, se houver.
+  Widget _panel(ChatComposerState composer, Widget conversation) {
+    final panel = widget.panel;
+    if (panel == null) return conversation;
+    return panel(
+      agent: switch (composer) {
+        ComposerToAgent(target: ChatParticipantInfo(:final id)) => id,
+        _ => composer.room,
+      },
+      shownAbove: switch (composer) {
+        ComposerToShell(target: ChatParticipantInfo(:final screen)) => screen,
+        _ => null,
+      },
+      child: conversation,
     );
   }
 }

@@ -178,3 +178,35 @@ bool isAppShortcutPressed(HardwareKeyboard keyboard, LogicalKeyboardKey key) =>
 /// O texto do atalho de trocar de aba (`⌘→`, `Ctrl+Tab`), para a dica e o menu.
 String get nextTabShortcutLabel => usesCommandKey ? '⌘→' : 'Ctrl+Tab';
 String get previousTabShortcutLabel => usesCommandKey ? '⌘←' : 'Ctrl+Shift+Tab';
+
+/// ⌃` abre e fecha o painel do terminal no chat e nos arquivos, como no VS Code:
+/// Ctrl+` nas três plataformas (o ⌘` do macOS troca de janela). Vale também
+/// a tecla física da crase: em teclado sem ela solta (o ABNT2, onde é tecla
+/// morta), o rótulo lógico muda e o lugar não.
+bool isTerminalPanelKey(KeyEvent event, HardwareKeyboard keyboard) =>
+    keyboard.isControlPressed &&
+    !keyboard.isMetaPressed &&
+    !keyboard.isAltPressed &&
+    !keyboard.isShiftPressed &&
+    (event.logicalKey == LogicalKeyboardKey.backquote ||
+        event.physicalKey == PhysicalKeyboardKey.backquote);
+
+/// O atalho de [isTerminalPanelKey] para um `CallbackShortcuts`.
+const ShortcutActivator terminalPanelActivator = _TerminalPanelActivator();
+
+class _TerminalPanelActivator extends ShortcutActivator {
+  const _TerminalPanelActivator();
+
+  @override
+  Iterable<LogicalKeyboardKey>? get triggers => null;
+
+  @override
+  bool accepts(KeyEvent event, HardwareKeyboard state) =>
+      event is KeyDownEvent && isTerminalPanelKey(event, state);
+
+  @override
+  String debugDescribeKeys() => 'Ctrl+`';
+}
+
+/// O texto do atalho do painel do terminal (`⌃``, `Ctrl+``).
+String get terminalPanelShortcutLabel => usesCommandKey ? '⌃`' : 'Ctrl+`';

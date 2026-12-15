@@ -8,6 +8,7 @@ import 'canvas_tool_cubit.dart';
 class CanvasMemory {
   final _views = <String, CanvasViewport>{};
   final _tools = <String, CanvasToolState>{};
+  final _focus = <String, String>{};
 
   CanvasViewport? view(String workbenchId) => _views[workbenchId];
 
@@ -18,4 +19,11 @@ class CanvasMemory {
 
   void keepTool(String workbenchId, CanvasToolState tool) =>
       _tools[workbenchId] = tool;
+
+  /// O último nó com o foco de teclado no canvas: o painel do terminal dos
+  /// arquivos abre nele.
+  String? focused(String workbenchId) => _focus[workbenchId];
+
+  void keepFocus(String workbenchId, String nodeId) =>
+      _focus[workbenchId] = nodeId;
 }

@@ -17,6 +17,8 @@ import '../domain/usecase/watch_shell.dart';
 import '../domain/usecase/watch_ui_requests.dart';
 import '../presentation/cubit/navigation_cubit.dart';
 import '../presentation/cubit/shell_cubit.dart';
+import '../presentation/cubit/terminal_dock_cubit.dart';
+import '../presentation/cubit/terminal_dock_memory.dart';
 import '../presentation/cubit/ui_request_cubit.dart';
 
 /// O que a casca entrega ao cubit dos pedidos de tela: quem os atende e como
@@ -67,6 +69,17 @@ void registerHomeDomain() {
       reply: inject(),
       activate: host.activate,
       activations: inject<UiRequestRepository>().activations(),
+    ),
+  );
+
+  // Única: o painel do terminal de cada bancada sobrevive à troca de aba.
+  Injector.lazySingleton(TerminalDockMemory.new);
+  Injector.factoryParam<TerminalDockCubit, String>(
+    (workbenchId) => TerminalDockCubit(
+      workbenchId: workbenchId,
+      watch: inject(),
+      memory: inject(),
+      canvas: inject(),
     ),
   );
 }

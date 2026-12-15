@@ -32,6 +32,7 @@ import 'fake_menu.dart';
 import 'fake_files_repository.dart';
 import 'fake_skills_repository.dart';
 import 'fake_usage_repository.dart';
+import 'in_memory_canvas_repository.dart';
 import 'in_memory_queue_repository.dart';
 
 /// Registra o domínio do app (usecases, cubits, registros da casca) sobre os
@@ -75,7 +76,11 @@ void injectFakes({
   put(workbenches);
   put(workspaces);
   put(paths);
-  put(canvas);
+  // O painel do terminal do chat e dos arquivos lê os nós da bancada: sem
+  // falso dado, um canvas vazio.
+  put<CanvasRepository>(
+    canvas ?? InMemoryCanvasRepository(cards: const [], links: const []),
+  );
   put<ChatRepository>(chat ?? FakeChatRepository());
   put<GotoRepository>(goto ?? FakeGotoRepository());
   put(uiRequests);

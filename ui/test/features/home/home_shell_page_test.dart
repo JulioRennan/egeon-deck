@@ -52,6 +52,7 @@ import 'package:flutter/foundation.dart'
     show TargetPlatform, debugDefaultTargetPlatformOverride;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:egeon_deck/features/home/presentation/cubit/terminal_dock_cubit.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/chat_fixtures.dart';
@@ -380,6 +381,55 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('view-chat')));
     await tester.pump();
     expect(s.shell.views, [ViewMode.chat]);
+  });
+
+  testWidgets('o painel do terminal: botão e ⌃` no chat, não no canvas', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1000, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await Injector.reset();
+    final s = Shell(
+      chat: (_) => const Focus(
+        autofocus: true,
+        child: Text('CHAT', key: ValueKey('chat')),
+      ),
+    );
+    await tester.pumpWidget(s.build());
+    await s.show(tester, const ShellSnapshot(bench: bench));
+    const button = ValueKey('terminal-dock-button');
+    expect(find.byKey(button), findsNothing);
+    Future<void> ctrlBackquote() async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.backquote);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pump();
+    }
+
+    await ctrlBackquote();
+    const chat = Workbench(id: 'b', name: 'd', path: '~', view: ViewMode.chat);
+    await s.show(tester, const ShellSnapshot(bench: chat));
+    expect(find.byKey(button), findsOneWidget);
+    final dock = BlocProvider.of<TerminalDockCubit>(
+      tester.element(find.byKey(button)),
+      listen: false,
+    );
+    expect(
+      dock.state,
+      isA<TerminalDockClosed>(),
+      reason: 'o ⌃` no canvas não abriu o painel',
+    );
+
+    await ctrlBackquote();
+    expect(dock.state, isNot(isA<TerminalDockClosed>()));
+    await tester.tap(find.byKey(button));
+    await tester.pump();
+    expect(dock.state, isA<TerminalDockClosed>());
+
+    // De volta ao canvas, o botão sai da faixa.
+    await s.show(tester, const ShellSnapshot(bench: bench));
+    expect(find.byKey(button), findsNothing);
   });
 
   testWidgets('a trilha mostra projeto / bancada, e a bancada na cor dela', (
