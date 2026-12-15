@@ -378,8 +378,11 @@ pub enum CommandKind {
     FileWrite(FileWrite),
     /// `{symbols:[{name, kind, line}]}`: o `#` do ⌘P.
     FileSymbols(FileRef),
-    /// `{rev, spans}`: as cores do texto da aba (decisão 96).
+    /// `{rev, spans, from?, to?}`: as cores do texto da aba (decisão 96), ou
+    /// `resync` quando o core não tem a `base`.
     FileSyntax(FileSyntax),
+    /// Solta a cópia da aba que fechou.
+    FileSyntaxClose(FileRef),
     FilesLayout(FilesLayout),
 }
 

@@ -287,6 +287,12 @@
       {
         "files": [
           {
+            "added": 40,
+            "at": "2026-12-14T13:52:00.000Z",
+            "path": "src/frete/calc.ts",
+            "removed": 0
+          },
+          {
             "added": 2,
             "at": "2026-12-14T13:40:00.000Z",
             "path": "README.md",
@@ -331,6 +337,7 @@
       "README.md": "M",
       "src/checkout/cart.test.ts": "A",
       "src/checkout/cart.ts": "M",
+      "src/frete/": "A",
       "src/old.ts": "D"
     },
     "topic": "files/7f3c2a",
@@ -1125,6 +1132,27 @@
         },
         "agents": 2,
         "color": "teal",
+        "editor": {
+          "focused": 0,
+          "groups": [
+            {
+              "active": "src/checkout/cart.ts",
+              "tabs": [
+                "src/checkout/cart.ts",
+                "src/checkout/cart.test.ts"
+              ]
+            },
+            {
+              "active": "src/checkout/types.ts",
+              "tabs": [
+                "src/checkout/types.ts"
+              ]
+            }
+          ],
+          "history": false,
+          "side": true,
+          "sideWidth": 940.0
+        },
         "exists": true,
         "id": "1a2b3c4d",
         "live": true,

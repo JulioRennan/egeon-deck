@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 use super::message::Reply;
 use crate::commons::ids::{NodeId, WorkbenchId};
 pub use crate::features::files::model::{EditorGroup, EditorLayout, FilesError};
+pub use crate::features::syntax::model::TextEdit;
 
 /// O estado do tópico `files/<bancada>`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -207,12 +208,19 @@ pub struct FileRef {
     pub path: String,
 }
 
-/// As cores do texto da aba que ainda não foi gravado.
+/// As cores do texto da aba que ainda não foi gravado: o texto inteiro na
+/// primeira vez (e depois de `resync`), e depois só as edições sobre a `base`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FileSyntax {
     pub workbench: WorkbenchId,
     pub path: String,
-    pub text: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+    /// A `rev` que o core já tem, quando vêm `edits`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base: Option<u64>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub edits: Vec<TextEdit>,
     /// Da UI, cresce a cada mudança da aba; volta igual na resposta.
     pub rev: u64,
 }
@@ -306,6 +314,22 @@ pub struct FileSyntaxReply {
     pub rev: u64,
     /// Como o `spans` do `syntax` do tópico; `null` sem gramática.
     pub spans: Option<Arc<[u32]>>,
+    /// As linhas (do texto novo, `to` incluso) que os `spans` trocam; sem
+    /// elas, os `spans` são o arquivo todo.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub to: Option<u32>,
+}
+
+/// O core não tem a `base` da aba (reiniciou, outra conexão, rev perdida): a
+/// UI manda o texto inteiro.
+pub fn resync_reply(re: u64) -> Reply {
+    let mut reply = Reply::err(re, "o core não tem esta versão da aba");
+    reply
+        .data
+        .insert("resync".to_owned(), serde_json::Value::Bool(true));
+    reply
 }
 
 /// O erro de um comando do editor. O de conflito leva `conflict: true`: é por

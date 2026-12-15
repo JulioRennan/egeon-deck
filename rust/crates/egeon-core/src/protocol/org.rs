@@ -13,6 +13,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::commons::ids::{NodeId, ProjectId, WorkbenchId, WorkspaceId};
+use crate::features::files::model::EditorLayout;
 
 /// Campo que pode vir ausente (não mexe), `null` (volta ao padrão) ou com
 /// valor.
@@ -132,6 +133,11 @@ pub struct WorkbenchView {
     /// primeiro prompt de um agente dela.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub auto_name: bool,
+    /// O layout do editor de arquivos, o mesmo do `files/<bancada>`: a casca
+    /// sabe da barra lateral e das abas antes de assinar os arquivos. Ausente
+    /// é o padrão.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub editor: Option<EditorLayout>,
 }
 
 /// Por que a bancada está travada: a pasta protegida do macOS, quando é uma

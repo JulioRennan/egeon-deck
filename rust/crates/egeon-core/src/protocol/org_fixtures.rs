@@ -1290,6 +1290,7 @@ fn bench(id: &str, name: &str, tab_order: Option<u32>, tab_active: bool) -> Work
         busy: None,
         banner: None,
         auto_name: false,
+        editor: None,
     }
 }
 
@@ -1463,7 +1464,10 @@ pub fn events() -> Vec<(&'static str, Event)> {
                     }],
                     orphans: vec![WorkbenchId::new("0c0c0c0c").unwrap()],
                     workbenches: vec![
-                        bench("1a2b3c4d", "deck", Some(0), true),
+                        WorkbenchView {
+                            editor: Some(super::files_fixtures::layout()),
+                            ..bench("1a2b3c4d", "deck", Some(0), true)
+                        },
                         bench("5e6f7a8b", "deck-2", Some(1), false),
                         orphan,
                     ],

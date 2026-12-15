@@ -298,3 +298,62 @@ Para o texto que está na aba e ainda não foi gravado.
   resposta chegar, mantém os trechos antigos nas linhas que não mudaram.
 - O caminho passa pela mesma checagem da raiz da bancada que o `file_write`
   (erro "fora da pasta da bancada"); o arquivo não precisa existir no disco.
+
+## Desempenho (rodada de 2026-12-15)
+
+### `file_syntax` incremental
+
+A aba deixa de mandar o texto inteiro a cada pausa. O core guarda, por
+conexão, a cópia do texto da aba e a árvore do tree-sitter, e refaz só o que a
+edição mudou.
+
+Primeira vez (ou depois de `resync`): `text` inteiro, como antes, e a resposta
+traz os trechos do arquivo todo.
+
+Depois: `base` (a `rev` que o core já tem) e `edits`, em ordem, cada um sobre o
+texto resultante do anterior. Posições em linha 1-based e coluna UTF-16
+0-based, como nos trechos.
+
+```json
+{"id": 42, "cmd": "file_syntax", "workbench": "7f3c2a",
+ "path": "src/checkout/cart.ts", "base": 17, "rev": 18,
+ "edits": [{"from": [3, 13], "to": [3, 22], "text": "LIMITE"}]}
+→ {"re": 42, "ok": true, "rev": 18, "from": 3, "to": 3,
+   "spans": [3, 0, 6, 1, 3, 7, 5, 1, 3, 13, 6, 5, …]}
+```
+
+- `from`/`to` da resposta: as linhas (do texto novo, `to` incluso) cujos
+  trechos a UI troca pelos `spans` que vieram; as outras ficam como estão,
+  deslocadas pelo número de linhas que a edição somou ou tirou. Sem `from`/`to`,
+  `spans` é o arquivo todo.
+- O core cobre ao menos as linhas editadas e o que a árvore diz que mudou
+  (um `/*` aberto recolore até o fim).
+- `base` que o core não tem (reiniciou, outra conexão, rev perdida):
+  `{"re": 42, "ok": false, "resync": true}`, e a UI manda o texto inteiro.
+- `file_syntax_close {workbench, path}` solta a cópia quando a aba fecha; a
+  conexão que cai solta todas as dela.
+- Gravar não muda nada aqui: a cópia segue a aba, não o disco.
+
+### `files/<bancada>` só com o editor visível
+
+O tópico `files/<bancada>` (e com ele o `git status` a cada 2 s) é assinado só
+enquanto o editor está na tela — ao lado do canvas ou do chat, ou no modo
+Arquivos. A pastilha do card ("aberto à direita") e a decisão de assinar
+leem `workspaces` › `workbenches[].editor`: o mesmo objeto `layout` do
+`files/<bancada>` (`side`, `sideWidth`, `focused`, `history`, `groups`),
+ausente = o padrão (`side: false`, sem abas). Muda o `workspaces` só quando o
+layout muda (abrir, fechar, trocar aba), nunca com o disco ou o git.
+
+### Rajada de gravações
+
+Quando um agente grava o mesmo arquivo várias vezes seguidas, o core junta as
+mudanças de disco e publica o `file/<bancada>/<caminho>` no máximo uma vez a
+cada 300 ms por arquivo (a última versão sempre sai).
+
+### Pasta não versionada numa chave só
+
+O `git status` do core roda com `--untracked-files=normal`: pasta nova, fora
+do git, vem numa chave só, terminada em `/` (`"target/": "A"`), valendo para
+ela e tudo dentro. A UI marca os descendentes pela pasta mais próxima com
+chave. As mudanças por agente (`changes`) continuam listando o arquivo que o
+agente criou dentro de pasta nova: o core acha o "pendente" dele pela pasta mãe.

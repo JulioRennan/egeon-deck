@@ -338,12 +338,23 @@ fn busca_no_conteudo() {
 
 #[test]
 fn status_em_letras_relativo_a_raiz() {
-    let raw = b"## deck-frete...origin/deck-frete [ahead 1]\0 M app/src/a.ts\0A  app/src/b.ts\0?? app/novo.md\0 D app/velho.ts\0R  app/c.ts\0app/c-velho.ts\0UU app/d.ts\0M  fora/e.ts\0";
-    let (branch, status) = git::parse_status(raw, "app/");
+    let raw = concat!(
+        "# branch.oid 4a1f\0# branch.head deck-frete\0# branch.upstream origin/deck-frete\0",
+        "# branch.ab +1 -0\0",
+        "1 .M N... 100644 100644 100644 aa aa app/src/a.ts\0",
+        "1 A. N... 000000 100644 100644 00 bb app/src/b b.ts\0",
+        "? app/novo.md\0",
+        "1 .D N... 100644 100644 000000 cc cc app/velho.ts\0",
+        "2 R. N... 100644 100644 100644 dd dd R100 app/c.ts\0app/c-velho.ts\0",
+        "u UU N... 100644 100644 100644 100644 e1 e2 e3 app/d.ts\0",
+        "1 M. N... 100644 100644 100644 ff ff fora/e.ts\0",
+    );
+    let (branch, head, status) = git::parse_status(raw.as_bytes(), "app/");
     assert_eq!(branch.as_deref(), Some("deck-frete"));
+    assert_eq!(head.as_deref(), Some("4a1f"));
     let want: BTreeMap<String, GitStatus> = [
         ("src/a.ts", GitStatus::M),
-        ("src/b.ts", GitStatus::A),
+        ("src/b b.ts", GitStatus::A),
         ("novo.md", GitStatus::A),
         ("velho.ts", GitStatus::D),
         ("c.ts", GitStatus::R),
@@ -353,17 +364,10 @@ fn status_em_letras_relativo_a_raiz() {
     .map(|(k, v)| (k.to_owned(), v))
     .collect();
     assert_eq!(status, want);
-    assert_eq!(
-        git::parse_status(b"## No commits yet on main\0", "")
-            .0
-            .as_deref(),
-        Some("main")
-    );
-    assert_eq!(git::parse_status(b"## HEAD (no branch)\0", "").0, None);
-    assert_eq!(
-        git::parse_status(b"## main\0", "").0.as_deref(),
-        Some("main")
-    );
+    let (branch, head, _) = git::parse_status(b"# branch.oid (initial)\0# branch.head main\0", "");
+    assert_eq!((branch.as_deref(), head), (Some("main"), None));
+    let (branch, head, _) = git::parse_status(b"# branch.oid 4a1f\0# branch.head (detached)\0", "");
+    assert_eq!((branch, head.as_deref()), (None, Some("4a1f")));
 }
 
 fn quiet_git() -> Git {
@@ -389,14 +393,33 @@ fn git_de_verdade_numa_subpasta() {
     put(&root, "app/a.txt", "um\ndois\n");
     put(&root, "app/novo.txt", "n\n");
     put(&root, "outro/b.txt", "y\n");
+    put(&root, "app/gerado/fundo/x.txt", "x\n");
+    put(&root, "solta/c.txt", "c\n");
 
     let app = root.join("app");
-    let snap = git::status(&g, &app);
+    let snap = git::status(&g, &app, None);
+    assert_eq!(snap.prefix.as_deref(), Some("app/"));
+    // Com o prefixo já sabido, o mesmo resultado sem perguntar de novo.
+    assert_eq!(git::status(&g, &app, snap.prefix.clone()), snap);
     assert!(snap.repo);
     assert_eq!(snap.branch.as_deref(), Some("main"));
     assert!(snap.head.is_some());
     let keys: Vec<(&str, GitStatus)> = snap.status.iter().map(|(k, v)| (k.as_str(), *v)).collect();
-    assert_eq!(keys, [("a.txt", GitStatus::M), ("novo.txt", GitStatus::A)]);
+    assert_eq!(
+        keys,
+        [
+            ("a.txt", GitStatus::M),
+            ("gerado/", GitStatus::A),
+            ("novo.txt", GitStatus::A)
+        ]
+    );
+    // A bancada que é ela mesma pasta nova vê os arquivos um a um.
+    let loose = git::status(&g, &root.join("solta"), None);
+    let keys: Vec<&str> = loose.status.keys().map(String::as_str).collect();
+    assert_eq!(
+        (loose.prefix.as_deref(), keys),
+        (Some("solta/"), vec!["c.txt"])
+    );
     assert!(git::last_commit_at(&g, &app, "a.txt").is_some());
     assert_eq!(git::last_commit_at(&g, &app, "novo.txt"), None);
     let log = git::log(&g, &app, "a.txt");
@@ -416,8 +439,37 @@ fn git_de_verdade_numa_subpasta() {
     );
 
     let (_out, plain) = sandbox();
-    let none = git::status(&g, &plain);
+    let none = git::status(&g, &plain, None);
     assert!(!none.repo && none.branch.is_none() && none.status.is_empty());
+}
+
+#[test]
+fn pasta_nova_vale_para_tudo_dentro() {
+    let status = BTreeMap::from([
+        ("gerado/".to_owned(), GitStatus::A),
+        ("gerado/fundo/".to_owned(), GitStatus::A),
+        ("a.txt".to_owned(), GitStatus::M),
+    ]);
+    assert_eq!(git::status_of(&status, "a.txt"), Some(GitStatus::M));
+    assert_eq!(git::status_of(&status, "gerado/x.ts"), Some(GitStatus::A));
+    assert_eq!(
+        git::status_of(&status, "gerado/fundo/y/z.ts"),
+        Some(GitStatus::A)
+    );
+    assert_eq!(git::status_of(&status, "geradox/y.ts"), None);
+    assert_eq!(git::status_of(&status, "b.txt"), None);
+    // O pendente do arquivo criado na pasta nova sai pela letra da pasta, e só
+    // depois de datado.
+    let commits = HashMap::from([
+        ("gerado/x.ts".to_owned(), None),
+        ("a.txt".to_owned(), None),
+        ("limpo.txt".to_owned(), None),
+    ]);
+    let want = BTreeMap::from([
+        ("a.txt".to_owned(), GitStatus::M),
+        ("gerado/x.ts".to_owned(), GitStatus::A),
+    ]);
+    assert_eq!(git::dated(&status, &commits), want);
 }
 
 // ---- atribuição ----

@@ -346,6 +346,33 @@
     "text": "import { Money } from '../lib/money';\n\nexport const MAX_ITEMS = 10;\n",
     "workbench": "7f3c2a"
   },
+  "file_syntax_close": {
+    "cmd": "file_syntax_close",
+    "id": 613,
+    "path": "src/checkout/cart.ts",
+    "workbench": "7f3c2a"
+  },
+  "file_syntax_edits": {
+    "base": 17,
+    "cmd": "file_syntax",
+    "edits": [
+      {
+        "from": [
+          3,
+          13
+        ],
+        "text": "LIMITE",
+        "to": [
+          3,
+          22
+        ]
+      }
+    ],
+    "id": 612,
+    "path": "src/checkout/cart.ts",
+    "rev": 18,
+    "workbench": "7f3c2a"
+  },
   "file_syntax_sem_gramatica": {
     "cmd": "file_syntax",
     "id": 611,

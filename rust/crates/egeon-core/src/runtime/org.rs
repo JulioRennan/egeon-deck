@@ -446,6 +446,7 @@ impl Org {
             }),
             banner: self.banners.get(&bench.id).cloned(),
             auto_name: bench.auto_name,
+            editor: bench.editor.clone(),
         })
     }
 

@@ -484,6 +484,7 @@ impl Actor {
             Msg::UiClose { client } => {
                 let gone = self.clients.remove(&client).map(|c| c.topics);
                 self.chat_release(gone.into_iter().flatten());
+                self.files_client_gone(client);
                 self.voice_client_gone(client, SystemTime::now());
             }
             Msg::Pty {
@@ -753,6 +754,7 @@ impl Actor {
             | CommandKind::FileWrite(_)
             | CommandKind::FileSymbols(_)
             | CommandKind::FileSyntax(_)
+            | CommandKind::FileSyntaxClose(_)
             | CommandKind::FilesLayout(_)) => match self.files_command(client, re, kind) {
                 Some(reply) => reply,
                 None => return,
@@ -923,6 +925,7 @@ impl Actor {
                 crate::log!("ui: cliente {client} não lê a fila; desligado");
                 let gone = self.clients.remove(&client).map(|c| c.topics);
                 self.chat_release(gone.into_iter().flatten());
+                self.files_client_gone(client);
                 false
             }
         }

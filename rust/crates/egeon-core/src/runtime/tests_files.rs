@@ -220,6 +220,46 @@ async fn topicos_vigia_gravacao_e_layout() {
             1, 0, 5, 1, 1, 6, 1, 8, 1, 8, 1, 14, 1, 10, 3, 2, 1, 13, 1, 15
         ])
     );
+    // Depois, só a edição sobre a base: volta a linha que mudou.
+    ui.send(
+        json!({"id": 30, "cmd": "file_syntax", "workbench": WB, "path": "src/novo.ts",
+                   "base": 5, "rev": 6, "edits": [{"from": [1, 6], "to": [1, 7], "text": "TOTAL"}]}),
+    )
+    .await;
+    let edited = ui.reply(30).await;
+    assert_eq!(
+        (
+            edited["rev"].clone(),
+            edited["from"].clone(),
+            edited["to"].clone()
+        ),
+        (json!(6), json!(1), json!(1))
+    );
+    // `TOTAL` em caixa alta é constante.
+    assert_eq!(
+        edited["spans"].as_array().unwrap()[..8],
+        json!([1, 0, 5, 1, 1, 6, 5, 5]).as_array().unwrap()[..]
+    );
+    // Base que o core não tem: a UI manda o texto inteiro.
+    ui.send(
+        json!({"id": 31, "cmd": "file_syntax", "workbench": WB, "path": "src/novo.ts",
+                   "base": 5, "rev": 7, "edits": [{"from": [1, 0], "to": [1, 0], "text": "x"}]}),
+    )
+    .await;
+    let stale = ui.reply(31).await;
+    assert_eq!(
+        (stale["ok"].clone(), stale["resync"].clone()),
+        (json!(false), json!(true))
+    );
+    ui.send(json!({"id": 32, "cmd": "file_syntax_close", "workbench": WB, "path": "src/novo.ts"}))
+        .await;
+    assert_eq!(ui.reply(32).await["ok"], true);
+    ui.send(
+        json!({"id": 33, "cmd": "file_syntax", "workbench": WB, "path": "src/novo.ts",
+                   "base": 6, "rev": 8, "edits": [{"from": [1, 0], "to": [1, 0], "text": "x"}]}),
+    )
+    .await;
+    assert_eq!(ui.reply(33).await["resync"], true);
     ui.send(
         json!({"id": 14, "cmd": "file_syntax", "workbench": WB, "path": "notas.txt",
                    "text": "oi\n", "rev": 6}),
@@ -247,6 +287,13 @@ async fn topicos_vigia_gravacao_e_layout() {
         "o arquivo está fora da pasta da bancada"
     );
 
+    ui.send(json!({"id": 40, "cmd": "subscribe", "topic": "workspaces"}))
+        .await;
+    let first = ui.until(|v| v["topic"] == "workspaces").await;
+    assert!(
+        first["workbenches"][0].get("editor").is_none(),
+        "sem layout é o padrão"
+    );
     let layout = json!({"side": true, "sideWidth": 900, "focused": 0, "history": false,
                         "groups": [{"tabs": ["src/a.ts"], "active": "src/a.ts"}]});
     ui.send(json!({"id": 10, "cmd": "files_layout", "workbench": WB, "layout": layout}))
@@ -254,6 +301,16 @@ async fn topicos_vigia_gravacao_e_layout() {
     let state = ui
         .until(|v| v["topic"] == files && v["layout"]["side"] == true)
         .await;
+    // A casca recebe o layout pelo `workspaces` também, antes da resposta.
+    let shell = ui
+        .until(|v| {
+            v["topic"] == "workspaces" && v["workbenches"][0]["editor"]["sideWidth"] == 900.0
+        })
+        .await;
+    assert_eq!(
+        shell["workbenches"][0]["editor"]["groups"][0]["active"],
+        "src/a.ts"
+    );
     assert_eq!(ui.reply(10).await["ok"], true);
     assert_eq!(state["layout"]["groups"][0]["active"], "src/a.ts");
     saved_eventually(&h, |tree| tree[0]["editor"]["sideWidth"] == 900.0).await;

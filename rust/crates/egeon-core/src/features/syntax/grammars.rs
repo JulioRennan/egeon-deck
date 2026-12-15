@@ -3,9 +3,7 @@
 
 use std::sync::OnceLock;
 
-use regex::Regex;
-use tree_sitter::Language;
-use tree_sitter_highlight::HighlightConfiguration;
+use tree_sitter::{Language, Query};
 
 use super::model::kind_of;
 use crate::features::files::model::language_of;
@@ -87,12 +85,57 @@ pub(super) const ALL: [Grammar; 20] = [
     Grammar::Yaml,
 ];
 
-/// A consulta de uma gramática: as cores, as injeções e as variáveis locais.
+/// A consulta de uma gramática: as cores e as injeções. As variáveis locais
+/// (`locals.scm`) ficam de fora: pintar uma faixa só não vê onde a variável
+/// nasceu, e o arquivo todo e a faixa têm de sair com as mesmas cores.
 struct Queries {
     language: Language,
     highlights: String,
     injections: String,
-    locals: &'static str,
+}
+
+/// Uma gramática pronta para pintar.
+pub struct Compiled {
+    pub language: Language,
+    pub highlights: Query,
+    /// O tipo de cada captura da consulta, pelo índice dela.
+    pub kinds: Vec<Option<u8>>,
+    pub injections: Option<Injections>,
+}
+
+/// A consulta das linguagens que vão dentro de outra (o bloco de código do
+/// markdown, o `<script>` do html).
+pub struct Injections {
+    pub query: Query,
+    pub content: Option<u32>,
+    /// A captura cujo texto é o nome da linguagem (```` ```rust ````).
+    pub language: Option<u32>,
+}
+
+impl Injections {
+    fn new(query: Query) -> Self {
+        let content = query.capture_index_for_name("injection.content");
+        let language = query.capture_index_for_name("injection.language");
+        Self {
+            query,
+            content,
+            language,
+        }
+    }
+
+    /// O nome da linguagem fixado no padrão (`#set! injection.language`) e se o
+    /// conteúdo leva os filhos junto.
+    pub fn settings(&self, pattern: usize) -> (Option<&str>, bool) {
+        let props = self.query.property_settings(pattern);
+        let name = props
+            .iter()
+            .find(|p| &*p.key == "injection.language")
+            .and_then(|p| p.value.as_deref());
+        let children = props
+            .iter()
+            .any(|p| &*p.key == "injection.include-children");
+        (name, children)
+    }
 }
 
 impl Grammar {
@@ -156,35 +199,43 @@ impl Grammar {
         })
     }
 
-    /// A configuração pronta. `None` quando a consulta não compila com a
-    /// gramática (versão de ABI fora da faixa): a linguagem fica sem cores.
-    pub fn config(self) -> Option<&'static HighlightConfiguration> {
-        static CONFIGS: [OnceLock<Option<HighlightConfiguration>>; ALL.len()] =
+    /// A gramática compilada. `None` quando a consulta não compila com ela
+    /// (versão de ABI fora da faixa): a linguagem fica sem cores.
+    pub fn compiled(self) -> Option<&'static Compiled> {
+        static COMPILED: [OnceLock<Option<Compiled>>; ALL.len()] =
             [const { OnceLock::new() }; ALL.len()];
-        CONFIGS
+        COMPILED
             .get(self as usize)?
             .get_or_init(|| self.build())
             .as_ref()
     }
 
-    fn build(self) -> Option<HighlightConfiguration> {
+    fn build(self) -> Option<Compiled> {
         let q = self.queries();
-        match HighlightConfiguration::new(
-            q.language,
-            format!("{self:?}"),
-            &q.highlights,
-            &q.injections,
-            q.locals,
-        ) {
-            Ok(mut config) => {
-                config.configure(names());
-                Some(config)
-            }
+        let compile = |source: &str| match Query::new(&q.language, source) {
+            Ok(query) => Some(query),
             Err(error) => {
                 crate::log!("syntax: a consulta de {self:?} não compilou: {error}");
                 None
             }
-        }
+        };
+        let highlights = compile(&q.highlights)?;
+        let kinds = highlights
+            .capture_names()
+            .iter()
+            .map(|name| kind_of(name))
+            .collect();
+        let injections = if q.injections.is_empty() {
+            None
+        } else {
+            Some(Injections::new(compile(&q.injections)?))
+        };
+        Some(Compiled {
+            language: q.language,
+            highlights,
+            kinds,
+            injections,
+        })
     }
 
     fn queries(self) -> Queries {
@@ -194,7 +245,6 @@ impl Grammar {
             language,
             highlights: highlights.to_owned(),
             injections: String::new(),
-            locals: "",
         };
         // As consultas que herdam de outra vêm depois dela: no mesmo nó, o
         // padrão mais abaixo vence.
@@ -209,13 +259,10 @@ impl Grammar {
                 tree_sitter_css::LANGUAGE.into(),
                 &tag_attributes(tree_sitter_css::HIGHLIGHTS_QUERY),
             ),
-            Self::Dart => Queries {
-                locals: tree_sitter_dart::LOCALS_QUERY,
-                ..q(
+            Self::Dart => q(
                     tree_sitter_dart::LANGUAGE.into(),
                     &[tree_sitter_dart::HIGHLIGHTS_QUERY, &caps("identifier")].concat(),
-                )
-            },
+            ),
             Self::Go => q(
                 tree_sitter_go::LANGUAGE.into(),
                 &[tree_sitter_go::HIGHLIGHTS_QUERY, &caps("identifier")].concat(),
@@ -230,7 +277,6 @@ impl Grammar {
             Self::Java => q(tree_sitter_java::LANGUAGE.into(), tree_sitter_java::HIGHLIGHTS_QUERY),
             Self::JavaScript => Queries {
                 injections: js::INJECTIONS_QUERY.to_owned(),
-                locals: js::LOCALS_QUERY,
                 ..q(
                     js::LANGUAGE.into(),
                     &[js::HIGHLIGHT_QUERY, &tag_attributes(js::JSX_HIGHLIGHT_QUERY), JS_PARAMS]
@@ -269,17 +315,12 @@ impl Grammar {
                     .concat(),
                 )
             },
-            Self::Swift => Queries {
-                locals: tree_sitter_swift::LOCALS_QUERY,
-                ..q(
+            Self::Swift => q(
                     tree_sitter_swift::LANGUAGE.into(),
                     &[tree_sitter_swift::HIGHLIGHTS_QUERY, &caps("simple_identifier")].concat(),
-                )
-            },
+            ),
             Self::Toml => q(tree_sitter_toml_ng::LANGUAGE.into(), tree_sitter_toml_ng::HIGHLIGHTS_QUERY),
-            Self::Tsx => Queries {
-                locals: js::LOCALS_QUERY,
-                ..q(
+            Self::Tsx => q(
                     ts::LANGUAGE_TSX.into(),
                     &[
                         js::HIGHLIGHT_QUERY,
@@ -288,15 +329,11 @@ impl Grammar {
                         &caps("identifier"),
                     ]
                     .concat(),
-                )
-            },
-            Self::TypeScript => Queries {
-                locals: js::LOCALS_QUERY,
-                ..q(
+            ),
+            Self::TypeScript => q(
                     ts::LANGUAGE_TYPESCRIPT.into(),
                     &[js::HIGHLIGHT_QUERY, ts::HIGHLIGHTS_QUERY, &caps("identifier")].concat(),
-                )
-            },
+            ),
             Self::Yaml => q(tree_sitter_yaml::LANGUAGE.into(), tree_sitter_yaml::HIGHLIGHTS_QUERY),
         }
     }
@@ -315,30 +352,4 @@ fn markdown_block() -> String {
 /// Java) é a anotação, que o contrato pinta como macro.
 fn tag_attributes(query: &str) -> String {
     query.replace("@attribute", "@tag.attribute")
-}
-
-/// As capturas que viram trecho, de todas as consultas. A lista é uma só
-/// porque o índice que o tree-sitter devolve numa linguagem injetada é o da
-/// lista dela.
-pub(super) fn names() -> &'static [String] {
-    static NAMES: OnceLock<Vec<String>> = OnceLock::new();
-    NAMES.get_or_init(|| {
-        let Ok(capture) = Regex::new(r"@([A-Za-z_][A-Za-z0-9_.\-]*)") else {
-            return Vec::new();
-        };
-        let mut names: Vec<String> = ALL
-            .iter()
-            .flat_map(|g| {
-                let q = g.queries();
-                capture
-                    .captures_iter(&q.highlights)
-                    .filter_map(|c| c.get(1).map(|m| m.as_str().to_owned()))
-                    .collect::<Vec<_>>()
-            })
-            .filter(|name| kind_of(name).is_some())
-            .collect();
-        names.sort();
-        names.dedup();
-        names
-    })
 }

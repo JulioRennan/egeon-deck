@@ -7,7 +7,7 @@ use super::chat::ChatSend;
 use super::files::*;
 use super::message::{Command, CommandKind, Event, EventBody, Reply, Topic};
 use crate::commons::ids::{NodeId, WorkbenchId};
-use crate::features::syntax::service::spans;
+use crate::features::syntax::service::{Doc, spans};
 
 fn wb() -> WorkbenchId {
     WorkbenchId::new("7f3c2a").unwrap()
@@ -25,7 +25,34 @@ fn syntax(path: &str, text: &str) -> Option<Syntax> {
     spans(path, text).map(|spans| Syntax { spans })
 }
 
-fn layout() -> EditorLayout {
+/// `MAX_ITEMS` vira `LIMITE` na linha 3 do `TYPED`.
+fn typed_edit() -> TextEdit {
+    TextEdit {
+        from: [3, 13],
+        to: [3, 22],
+        text: "LIMITE".into(),
+    }
+}
+
+/// A resposta de verdade à edição: o core abre a cópia e aplica.
+fn edited_reply() -> Reply {
+    let (mut doc, _) = Doc::open("src/checkout/cart.ts", TYPED.into(), 17);
+    let colors = doc
+        .apply(&[typed_edit()], 18)
+        .unwrap_or_else(|_| panic!("a edição do exemplo cabe no texto"));
+    let (from, to) = colors.lines.unzip();
+    Reply::with(
+        612,
+        &FileSyntaxReply {
+            rev: 18,
+            spans: colors.spans,
+            from,
+            to,
+        },
+    )
+}
+
+pub(super) fn layout() -> EditorLayout {
     EditorLayout {
         side: true,
         side_width: 940.0,
@@ -155,7 +182,9 @@ pub fn commands() -> Vec<(&'static str, Command)> {
                 CommandKind::FileSyntax(FileSyntax {
                     workbench: wb(),
                     path: "src/checkout/cart.ts".into(),
-                    text: TYPED.into(),
+                    text: Some(TYPED.into()),
+                    base: None,
+                    edits: Vec::new(),
                     rev: 17,
                 }),
             ),
@@ -167,8 +196,34 @@ pub fn commands() -> Vec<(&'static str, Command)> {
                 CommandKind::FileSyntax(FileSyntax {
                     workbench: wb(),
                     path: "notas.txt".into(),
-                    text: "lembrar do arredondamento\n".into(),
+                    text: Some("lembrar do arredondamento\n".into()),
+                    base: None,
+                    edits: Vec::new(),
                     rev: 3,
+                }),
+            ),
+        ),
+        (
+            "file_syntax_edits",
+            c(
+                612,
+                CommandKind::FileSyntax(FileSyntax {
+                    workbench: wb(),
+                    path: "src/checkout/cart.ts".into(),
+                    text: None,
+                    base: Some(17),
+                    edits: vec![typed_edit()],
+                    rev: 18,
+                }),
+            ),
+        ),
+        (
+            "file_syntax_close",
+            c(
+                613,
+                CommandKind::FileSyntaxClose(FileRef {
+                    workbench: wb(),
+                    path: "src/checkout/cart.ts".into(),
                 }),
             ),
         ),
@@ -314,9 +369,14 @@ pub fn replies() -> Vec<(&'static str, Reply)> {
                 &FileSyntaxReply {
                     rev: 17,
                     spans: spans("src/checkout/cart.ts", TYPED),
+                    from: None,
+                    to: None,
                 },
             ),
         ),
+        ("file_syntax_edits", edited_reply()),
+        ("file_syntax_resync", resync_reply(612)),
+        ("file_syntax_close", Reply::ok(613)),
         (
             "file_syntax_sem_gramatica",
             Reply::with(
@@ -324,6 +384,8 @@ pub fn replies() -> Vec<(&'static str, Reply)> {
                 &FileSyntaxReply {
                     rev: 3,
                     spans: None,
+                    from: None,
+                    to: None,
                 },
             ),
         ),
@@ -356,6 +418,8 @@ pub fn events() -> Vec<(&'static str, Event)> {
         ("src/checkout/cart.test.ts".to_owned(), GitStatus::A),
         ("README.md".to_owned(), GitStatus::M),
         ("src/old.ts".to_owned(), GitStatus::D),
+        // Pasta nova: uma chave só, valendo para tudo dentro.
+        ("src/frete/".to_owned(), GitStatus::A),
     ]);
     let change = |path: &str, added, removed, at: &str| FileChange {
         path: path.into(),
@@ -455,7 +519,10 @@ pub fn events() -> Vec<(&'static str, Event)> {
                         },
                         NodeChanges {
                             node: node("codex"),
-                            files: vec![change("README.md", 2, 0, "2026-12-14T13:40:00.000Z")],
+                            files: vec![
+                                change("src/frete/calc.ts", 40, 0, "2026-12-14T13:52:00.000Z"),
+                                change("README.md", 2, 0, "2026-12-14T13:40:00.000Z"),
+                            ],
                         },
                     ],
                     read_only: vec![NodeReads {

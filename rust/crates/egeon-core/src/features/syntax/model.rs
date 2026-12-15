@@ -1,6 +1,8 @@
 //! Os tipos de trecho do contrato e de que captura do `highlights.scm` cada um
 //! vem.
 
+use serde::{Deserialize, Serialize};
+
 /// Os tipos, na ordem do contrato: o índice é o que vai no fio.
 pub const KINDS: [&str; 19] = [
     "comment",
@@ -88,4 +90,14 @@ pub fn kind_of(capture: &str) -> Option<u8> {
         }
         name = name.rsplit_once('.')?.0;
     }
+}
+
+/// Uma edição da aba no `file_syntax`: troca `from..to` por `text`. Posições
+/// em `[linha 1-based, coluna UTF-16 0-based]`, sobre o texto que a edição
+/// anterior deixou.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TextEdit {
+    pub from: [u32; 2],
+    pub to: [u32; 2],
+    pub text: String,
 }

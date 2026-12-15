@@ -7,7 +7,7 @@
 //! `git status` das bancadas; disco e git rodam em `spawn_blocking` e voltam
 //! por `Msg::Run`. Cada tópico só sai de novo quando o que ele diz mudou.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
@@ -21,10 +21,12 @@ use crate::features::files::model::{FilesError, language_of};
 use crate::features::files::{service, symbols, tree};
 use crate::features::node::model::NodeKind;
 use crate::features::syntax;
+use crate::features::syntax::service::{Doc, OutOfText};
 use crate::features::workbench::model::WorkbenchConfig;
 use crate::protocol::files::{
-    FileHistory, FileState, FileSymbolsReply, FileSyntaxReply, FileWriteReply, FilesFindReply,
-    FilesListReply, FilesSearchReply, FilesState, GitStatus, Quote, Syntax, error_reply,
+    FileHistory, FileState, FileSymbolsReply, FileSyntax, FileSyntaxReply, FileWriteReply,
+    FilesFindReply, FilesListReply, FilesSearchReply, FilesState, Quote, Syntax, error_reply,
+    resync_reply,
 };
 use crate::protocol::message::{CommandKind, Event, EventBody, Reply, Topic};
 
@@ -38,6 +40,9 @@ const FIND_LIMIT: usize = 50;
 /// no `status`.
 const LISTING_TTL: Duration = Duration::from_secs(10);
 const SEARCH_LIMIT: usize = 500;
+/// O `file/…` de um mesmo arquivo sai no máximo uma vez nesse intervalo: o
+/// agente que grava várias vezes seguidas não remonta a aba a cada gravação.
+const PUBLISH_EVERY: Duration = Duration::from_millis(300);
 
 /// O que o git disse de uma bancada.
 #[derive(Debug, Default)]
@@ -83,6 +88,36 @@ pub(super) struct FilesDesk {
     /// ao disco. Vale para todas as bancadas, com ou sem editor aberto.
     pub(super) real_roots: HashMap<String, Option<String>>,
     roots_flying: bool,
+    /// As cópias das abas para o `file_syntax` incremental, por conexão.
+    docs: HashMap<DocKey, DocSlot>,
+    /// Quando cada `file/…` saiu por último.
+    sent_at: HashMap<Topic, SystemTime>,
+    /// Algum `file/…` mudou dentro do intervalo e espera o próximo tique.
+    held: bool,
+}
+
+/// A aba de uma conexão, no `file_syntax`.
+type DocKey = (ClientId, String, String);
+
+/// A cópia do texto de uma aba: pronta, ou fora do ator sendo analisada, com
+/// os pedidos que chegaram enquanto isso.
+enum DocSlot {
+    Ready(Box<Doc>),
+    Busy(VecDeque<DocPending>),
+}
+
+enum DocPending {
+    Syntax(u64, PathBuf, FileSyntax),
+    Close,
+}
+
+impl std::fmt::Debug for DocSlot {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Ready(doc) => write!(f, "Ready(rev {})", doc.rev),
+            Self::Busy(queue) => write!(f, "Busy({} na fila)", queue.len()),
+        }
+    }
 }
 
 /// O que o job do disco leva de um arquivo.
@@ -186,6 +221,10 @@ impl Actor {
         });
         self.files.published.retain(|t, _| topics.contains(t));
         self.files.marks.retain(|t, _| topics.contains(t));
+        self.files.sent_at.retain(|t, _| topics.contains(t));
+        if std::mem::take(&mut self.files.held) {
+            self.files_publish(now);
+        }
         self.files_watch_chat(now);
 
         let due = |at: Option<SystemTime>, every| {
@@ -196,7 +235,8 @@ impl Actor {
         let undated = benches.iter().any(|id| {
             self.files.benches.get(id).is_some_and(|cache| {
                 self.files_edited(id).iter().any(|rel| {
-                    cache.git.status.contains_key(rel) && !cache.commits.contains_key(rel)
+                    git::status_of(&cache.git.status, rel).is_some()
+                        && !cache.commits.contains_key(rel)
                 })
             })
         });
@@ -213,7 +253,7 @@ impl Actor {
                 self.files_probe_disk(&topics);
             }
             // A atribuição muda com o chat, sem o disco: confere junto.
-            self.files_publish();
+            self.files_publish(now);
         }
     }
 
@@ -243,7 +283,8 @@ impl Actor {
             let edited = self.files_edited(id);
             let head = cache.and_then(|c| c.git.head.clone());
             let known = cache.map(|c| c.commits.clone()).unwrap_or_default();
-            jobs.push((id.clone(), root, edited, head, known));
+            let prefix = cache.and_then(|c| c.git.prefix.clone());
+            jobs.push((id.clone(), root, edited, head, known, prefix));
         }
         if jobs.is_empty() {
             return;
@@ -254,14 +295,17 @@ impl Actor {
         tokio::spawn(async move {
             let done = tokio::task::spawn_blocking(move || {
                 jobs.into_iter()
-                    .map(|(id, root, edited, head, mut known)| {
-                        let status = git::status(&git, &root);
+                    .map(|(id, root, edited, head, mut known, prefix)| {
+                        let status = git::status(&git, &root, prefix);
                         let real = std::fs::canonicalize(&root).ok();
                         // As horas valem para o `head` em que foram lidas.
                         if status.head.is_none() || status.head != head {
                             known.clear();
                         }
-                        for rel in edited.iter().filter(|r| status.status.contains_key(*r)) {
+                        let pending = edited
+                            .iter()
+                            .filter(|r| git::status_of(&status.status, r).is_some());
+                        for rel in pending {
                             if !known.contains_key(rel) {
                                 let at = git::last_commit_at(&git, &root, rel);
                                 known.insert(rel.clone(), at);
@@ -292,7 +336,7 @@ impl Actor {
                     cache.git = status;
                     cache.commits = commits;
                 }
-                actor.files_publish();
+                actor.files_publish(SystemTime::now());
             };
             let _ = inbox.send(super::Msg::Run(Box::new(job))).await;
         });
@@ -419,7 +463,7 @@ impl Actor {
                     }
                 }
                 if changed {
-                    actor.files_publish();
+                    actor.files_publish(SystemTime::now());
                 }
             };
             let _ = inbox.send(super::Msg::Run(Box::new(job))).await;
@@ -510,15 +554,7 @@ impl Actor {
             .iter()
             .filter_map(|(k, v)| Some((k.clone(), (*v)?)))
             .collect();
-        // Só entra como pendente o arquivo que o git já datou: antes disso a
-        // edição podia já estar no último commit.
-        let dated: BTreeMap<String, GitStatus> = cache
-            .git
-            .status
-            .iter()
-            .filter(|(rel, _)| cache.commits.contains_key(*rel))
-            .map(|(rel, letter)| (rel.clone(), *letter))
-            .collect();
+        let dated = git::dated(&cache.git.status, &cache.commits);
         let activity = attribution::bench(touches, &dated, &commits);
         FilesState {
             root: bench.url_path(&self.org.home),
@@ -532,8 +568,9 @@ impl Actor {
     }
 
     /// Publica o que mudou. Os toques de cada bancada saem uma vez por
-    /// chamada, e o `file/…` cujo texto e toques não mudaram nem se remonta.
-    pub(super) fn files_publish(&mut self) {
+    /// chamada, e o `file/…` cujo texto e toques não mudaram nem se remonta;
+    /// o que mudou cedo demais espera o próximo tique.
+    pub(super) fn files_publish(&mut self, now: SystemTime) {
         let mut by_bench: BTreeMap<String, Vec<Topic>> = BTreeMap::new();
         for topic in self.files_topics() {
             by_bench
@@ -542,6 +579,7 @@ impl Actor {
                 .push(topic);
         }
         let mut built: Vec<(Topic, EventBody, Option<u64>)> = Vec::new();
+        let mut held = false;
         for (id, topics) in &by_bench {
             let Some(bench) = self.files_bench(id) else {
                 continue;
@@ -567,6 +605,13 @@ impl Actor {
                         {
                             continue;
                         }
+                        let recent = self.files.sent_at.get(topic).is_some_and(|at| {
+                            now.duration_since(*at).unwrap_or_default() < PUBLISH_EVERY
+                        });
+                        if recent {
+                            held = true;
+                            continue;
+                        }
                         let body = EventBody::File(Box::new(file_state(rel, file, &touches)));
                         built.push((topic.clone(), body, Some(mark)));
                     }
@@ -574,6 +619,7 @@ impl Actor {
                 }
             }
         }
+        self.files.held |= held;
         for (topic, body, mark) in built {
             if let Some(mark) = mark {
                 self.files.marks.insert(topic.clone(), mark);
@@ -585,6 +631,9 @@ impl Actor {
                 topic: topic.clone(),
                 body: body.clone(),
             });
+            if matches!(topic, Topic::File(..)) {
+                self.files.sent_at.insert(topic.clone(), now);
+            }
             self.files.published.insert(topic, body);
         }
     }
@@ -604,6 +653,7 @@ impl Actor {
             CommandKind::FileWrite(c) => c.workbench.clone(),
             CommandKind::FileSymbols(c) => c.workbench.clone(),
             CommandKind::FileSyntax(c) => c.workbench.clone(),
+            CommandKind::FileSyntaxClose(c) => c.workbench.clone(),
             CommandKind::FilesLayout(c) => c.workbench.clone(),
             _ => return None,
         };
@@ -613,6 +663,7 @@ impl Actor {
         match kind {
             CommandKind::FilesLayout(c) => {
                 let layout = c.layout.normalized();
+                let mut changed = false;
                 if let Some(bench) = self
                     .org
                     .state
@@ -620,10 +671,16 @@ impl Actor {
                     .iter_mut()
                     .find(|b| b.id == id.as_str())
                 {
+                    changed = bench.editor.as_ref() != Some(&layout);
                     bench.editor = Some(layout);
                 }
                 self.persist();
-                self.files_publish();
+                self.files_publish(SystemTime::now());
+                // A casca lê o layout no `workspaces`; o disco e o git nunca o
+                // republicam.
+                if changed {
+                    self.publish_org();
+                }
                 Some(Reply::ok(re))
             }
             CommandKind::FilesList(c) => {
@@ -689,12 +746,17 @@ impl Actor {
                 None
             }
             CommandKind::FileSyntax(c) => {
-                self.files_spawn(client, re, move || {
-                    let rel = normalize_rel(&root, &c.path)?;
-                    let spans = syntax::service::spans(&rel, &c.text);
-                    Ok(Reply::with(re, &FileSyntaxReply { rev: c.rev, spans }))
-                });
+                self.files_syntax(client, re, root, c);
                 None
+            }
+            CommandKind::FileSyntaxClose(c) => {
+                let key = (client, id.to_string(), c.path);
+                if let Some(DocSlot::Busy(queue)) = self.files.docs.get_mut(&key) {
+                    queue.push_back(DocPending::Close);
+                } else {
+                    self.files.docs.remove(&key);
+                }
+                Some(Reply::ok(re))
             }
             CommandKind::FileWrite(c) => {
                 let rel = match normalize_rel(&root, &c.path) {
@@ -719,12 +781,16 @@ impl Actor {
                                     actor.files.listings.remove(&bench);
                                 }
                                 // A tela que gravou já tem o texto: o tópico vai
-                                // com a versão nova para os outros e para ela.
+                                // com a versão nova para os outros e para ela, já,
+                                // fora do intervalo da rajada.
+                                if let Ok(id) = WorkbenchId::new(&bench) {
+                                    actor.files.sent_at.remove(&Topic::File(id, rel.clone()));
+                                }
                                 if let Some(cache) = actor.files.files.get_mut(&(bench, rel)) {
                                     cache.read = read;
                                     cache.syntax = syntax;
                                 }
-                                actor.files_publish();
+                                actor.files_publish(SystemTime::now());
                                 Reply::with(re, &FileWriteReply { version })
                             }
                             Ok(Err(error)) => error_reply(re, &error),
@@ -738,6 +804,77 @@ impl Actor {
             }
             _ => None,
         }
+    }
+
+    /// As cores da aba: o texto inteiro abre a cópia; as edições sobre a
+    /// `base` refazem só o que mudou. Um pedido por cópia de cada vez, na
+    /// ordem em que chegaram.
+    fn files_syntax(&mut self, client: ClientId, re: u64, root: PathBuf, c: FileSyntax) {
+        let key: DocKey = (client, c.workbench.to_string(), c.path.clone());
+        if let Some(DocSlot::Busy(queue)) = self.files.docs.get_mut(&key) {
+            queue.push_back(DocPending::Syntax(re, root, c));
+            return;
+        }
+        let doc = match self.files.docs.remove(&key) {
+            Some(DocSlot::Ready(doc)) => Some(doc),
+            _ => None,
+        };
+        if c.text.is_none() {
+            let Some(base) = c.base else {
+                self.send_reply(client, &Reply::err(re, "falta o texto ou a base da aba"));
+                return;
+            };
+            if doc.as_ref().is_none_or(|d| d.rev != base) {
+                if let Some(doc) = doc {
+                    self.files.docs.insert(key, DocSlot::Ready(doc));
+                }
+                self.send_reply(client, &resync_reply(re));
+                return;
+            }
+        }
+        self.files
+            .docs
+            .insert(key.clone(), DocSlot::Busy(VecDeque::new()));
+        let inbox = self.inbox.clone();
+        tokio::spawn(async move {
+            let done = tokio::task::spawn_blocking(move || syntax_job(re, &root, c, doc)).await;
+            let job = move |actor: &mut Actor| {
+                let (doc, reply) =
+                    done.unwrap_or_else(|_| (None, Reply::err(re, "a análise não terminou")));
+                actor.files_syntax_done(key, doc, &reply);
+            };
+            let _ = inbox.send(super::Msg::Run(Box::new(job))).await;
+        });
+    }
+
+    fn files_syntax_done(&mut self, key: DocKey, doc: Option<Box<Doc>>, reply: &Reply) {
+        self.send_reply(key.0, reply);
+        // Sem a vaga, a conexão caiu enquanto a análise rodava.
+        let Some(DocSlot::Busy(mut queue)) = self.files.docs.remove(&key) else {
+            return;
+        };
+        if let Some(doc) = doc {
+            self.files.docs.insert(key.clone(), DocSlot::Ready(doc));
+        }
+        while let Some(next) = queue.pop_front() {
+            match next {
+                DocPending::Close => {
+                    self.files.docs.remove(&key);
+                }
+                DocPending::Syntax(re, root, c) => {
+                    self.files_syntax(key.0, re, root, c);
+                    if let Some(DocSlot::Busy(rest)) = self.files.docs.get_mut(&key) {
+                        rest.extend(queue);
+                        return;
+                    }
+                }
+            }
+        }
+    }
+
+    /// A conexão caiu: as cópias das abas dela saem.
+    pub(super) fn files_client_gone(&mut self, client: ClientId) {
+        self.files.docs.retain(|(c, ..), _| *c != client);
     }
 
     /// Os primeiros do ⌘P vazio: as mudanças pendentes e as abas abertas.
@@ -857,6 +994,41 @@ fn file_state(rel: &str, cache: &FileCache, touches: &[Touch<'_>]) -> FileState 
         locked_by: activity.locked_by,
         history: history.into_iter().map(|(_, h)| h).collect(),
         syntax: cache.syntax.clone().map(|spans| Syntax { spans }),
+    }
+}
+
+/// O trabalho do `file_syntax` fora do ator: a cópia que fica e a resposta.
+fn syntax_job(
+    re: u64,
+    root: &Path,
+    c: FileSyntax,
+    doc: Option<Box<Doc>>,
+) -> (Option<Box<Doc>>, Reply) {
+    if let Err(error) = normalize_rel(root, &c.path) {
+        return (doc, error_reply(re, &error));
+    }
+    let reply = |colors: syntax::service::Colors| {
+        let (from, to) = colors.lines.unzip();
+        Reply::with(
+            re,
+            &FileSyntaxReply {
+                rev: c.rev,
+                spans: colors.spans,
+                from,
+                to,
+            },
+        )
+    };
+    if let Some(text) = c.text.clone() {
+        let (doc, colors) = Doc::open(&c.path, text, c.rev);
+        return (Some(Box::new(doc)), reply(colors));
+    }
+    let Some(mut doc) = doc else {
+        return (None, resync_reply(re));
+    };
+    match doc.apply(&c.edits, c.rev) {
+        Ok(colors) => (Some(doc), reply(colors)),
+        Err(OutOfText) => (None, resync_reply(re)),
     }
 }
 
