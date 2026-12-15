@@ -1,9 +1,10 @@
 //! Quem mexeu em quê, a partir do histórico do chat (decisão 94): os passos
 //! `±` e `read` que cada agente deu na conversa atual, mais o turno ao vivo.
 //!
-//! As linhas de cada edição são achadas no texto atual **pelo conteúdo**,
-//! nunca pelo número de linha (ADR-005b): o arquivo muda depois da edição, e o
-//! número que o diff traz já não aponta para o mesmo lugar.
+//! As linhas de cada edição são achadas no texto atual **pelo conteúdo**, não
+//! pelo número de linha (ADR-005b): o arquivo muda depois da edição, e o
+//! número que o diff traz já não aponta para o mesmo lugar. Ele só desempata
+//! quando o mesmo trecho aparece mais de uma vez.
 //!
 //! Memória pura: o ator entrega os turnos e o que o disco e o git disseram.
 

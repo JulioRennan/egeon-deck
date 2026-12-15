@@ -45,7 +45,6 @@ struct BenchCache {
     git: StatusSnapshot,
     /// A hora do último commit de cada arquivo editado por agente, no `head`.
     commits: HashMap<String, Option<SystemTime>>,
-    commits_head: Option<String>,
 }
 
 /// O que o disco e o git disseram de um arquivo aberto.
@@ -179,9 +178,9 @@ impl Actor {
         }
         let benches: BTreeSet<String> = topics.iter().map(|t| bench_of(t).to_owned()).collect();
         self.files.benches.retain(|id, _| benches.contains(id));
-        self.files
-            .files
-            .retain(|(b, r), _| topics.contains(&file_topic(b, r)));
+        self.files.files.retain(|(b, r), _| {
+            WorkbenchId::new(b).is_ok_and(|id| topics.contains(&Topic::File(id, r.clone())))
+        });
         self.files.published.retain(|t, _| topics.contains(t));
         self.files.marks.retain(|t, _| topics.contains(t));
         self.files_watch_chat(now);
@@ -240,11 +239,8 @@ impl Actor {
             let cache = self.files.benches.get(id);
             let edited = self.files_edited(id);
             let head = cache.and_then(|c| c.git.head.clone());
-            let known: HashMap<String, Option<SystemTime>> = match cache {
-                Some(c) if c.commits_head == head => c.commits.clone(),
-                _ => HashMap::new(),
-            };
-            jobs.push((id.clone(), root, edited, known));
+            let known = cache.map(|c| c.commits.clone()).unwrap_or_default();
+            jobs.push((id.clone(), root, edited, head, known));
         }
         if jobs.is_empty() {
             return;
@@ -255,10 +251,11 @@ impl Actor {
         tokio::spawn(async move {
             let done = tokio::task::spawn_blocking(move || {
                 jobs.into_iter()
-                    .map(|(id, root, edited, mut known)| {
+                    .map(|(id, root, edited, head, mut known)| {
                         let status = git::status(&git, &root);
                         let real = std::fs::canonicalize(&root).ok();
-                        if status.head.is_none() {
+                        // As horas valem para o `head` em que foram lidas.
+                        if status.head.is_none() || status.head != head {
                             known.clear();
                         }
                         for rel in edited.iter().filter(|r| status.status.contains_key(*r)) {
@@ -289,7 +286,6 @@ impl Actor {
                         actor.files.listings.remove(&id);
                     }
                     cache.roots = Some(roots);
-                    cache.commits_head.clone_from(&status.head);
                     cache.git = status;
                     cache.commits = commits;
                 }
@@ -531,7 +527,6 @@ impl Actor {
         }
     }
 
-    /// Manda de novo os tópicos cujo estado mudou.
     /// Publica o que mudou. Os toques de cada bancada saem uma vez por
     /// chamada, e o `file/…` cujo texto e toques não mudaram nem se remonta.
     pub(super) fn files_publish(&mut self) {
@@ -810,13 +805,6 @@ fn bench_of(topic: &Topic) -> &str {
     match topic {
         Topic::Files(id) | Topic::File(id, _) => id.as_str(),
         _ => "",
-    }
-}
-
-fn file_topic(bench: &str, rel: &str) -> Topic {
-    match WorkbenchId::new(bench) {
-        Ok(id) => Topic::File(id, rel.to_owned()),
-        Err(_) => Topic::App,
     }
 }
 
