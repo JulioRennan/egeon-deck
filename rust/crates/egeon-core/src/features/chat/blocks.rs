@@ -32,11 +32,11 @@ pub struct ChatFile {
 
 /// Os arquivos que os passos editaram dentro de `root`, na ordem do primeiro
 /// toque. Edição que falhou não conta.
-pub fn edited_files(steps: &[&ChatStep], root: &str) -> Vec<ChatFile> {
-    if root.is_empty() {
+pub fn edited_files(steps: &[&ChatStep], roots: &[String]) -> Vec<ChatFile> {
+    if roots.is_empty() {
         return Vec::new();
     }
-    let roots = crate::features::files::attribution::Roots(vec![root.to_owned()]);
+    let roots = crate::features::files::attribution::Roots(roots.to_vec());
     let mut out: Vec<ChatFile> = Vec::new();
     for step in steps.iter().filter(|s| s.glyph == "±" && !s.is_error) {
         let Some(path) = step.path.as_deref().and_then(|p| roots.relative(p)) else {
@@ -411,9 +411,9 @@ pub struct BuildInput<'a> {
     /// 83). A conversa de um nó só não recolhe: lá o pedido do outro agente e
     /// o turno inteiro dele são o assunto.
     pub talks: bool,
-    /// A pasta da bancada: a capa diz os arquivos dela que o trecho editou.
-    /// Vazia, não diz nenhum.
-    pub root: &'a str,
+    /// A pasta da bancada, a dada e a real: a capa diz os arquivos dela que
+    /// o trecho editou. Vazia, não diz nenhum.
+    pub roots: &'a [String],
 }
 
 /// A troca entra na bolha de quem acionou, um degrau para dentro, e logo depois
@@ -687,7 +687,7 @@ impl Rows<'_> {
                 summary: summary(&steps),
                 last,
                 level,
-                files: edited_files(&steps, input.root),
+                files: edited_files(&steps, input.roots),
             },
             Some(group_id),
             0,

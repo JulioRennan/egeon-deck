@@ -105,6 +105,63 @@ fn link_que_sai_da_raiz_e_recusado() {
         disk::resolve(&root, "pasta/novo.txt"),
         Err(FilesError::Outside)
     );
+    // Pasta nova atrás do link: o `create_dir_all` criaria lá fora.
+    assert_eq!(
+        disk::resolve(&root, "pasta/nova/funda/a.txt"),
+        Err(FilesError::Outside)
+    );
+    // Link pendurado: o destino não existe, e gravar com `force` o criaria.
+    std::os::unix::fs::symlink(outside.join("nao-existe.txt"), root.join("solto.txt")).unwrap();
+    assert_eq!(disk::resolve(&root, "solto.txt"), Err(FilesError::Outside));
+    assert_eq!(
+        disk::resolve(&root, "solto.txt/x"),
+        Err(FilesError::Outside)
+    );
+    assert!(!outside.join("nao-existe.txt").exists());
+    // Link que fica dentro e pasta nova de verdade continuam valendo.
+    put(&root, "src/a.ts", "a");
+    std::os::unix::fs::symlink(root.join("src/a.ts"), root.join("atalho.ts")).unwrap();
+    assert!(disk::resolve(&root, "atalho.ts").is_ok());
+    assert!(disk::resolve(&root, "src/nova/funda/b.ts").is_ok());
+}
+
+/// Gravar troca o arquivo inteiro de uma vez (temporário e rename), sem
+/// sobrar o temporário, com as permissões do original, e pelo link grava no
+/// destino sem trocar o link por arquivo.
+#[cfg(unix)]
+#[test]
+fn gravacao_atomica_mantem_permissao_e_link() {
+    use std::os::unix::fs::PermissionsExt;
+    let (_dir, root) = sandbox();
+    put(&root, "run.sh", "echo a\n");
+    let script = root.join("run.sh");
+    fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+    let version = disk::stat(&script).unwrap();
+    disk::write(&script, "echo b\n", &version, false).unwrap();
+    assert_eq!(fs::read_to_string(&script).unwrap(), "echo b\n");
+    let mode = fs::metadata(&script).unwrap().permissions().mode() & 0o777;
+    assert_eq!(mode, 0o755);
+
+    std::os::unix::fs::symlink(&script, root.join("atalho.sh")).unwrap();
+    let link = disk::resolve(&root, "atalho.sh").unwrap();
+    let version = disk::stat(&link).unwrap();
+    disk::write(&link, "echo c\n", &version, false).unwrap();
+    assert!(
+        fs::symlink_metadata(&link)
+            .unwrap()
+            .file_type()
+            .is_symlink()
+    );
+    assert_eq!(fs::read_to_string(&script).unwrap(), "echo c\n");
+
+    disk::write(&root.join("novo/a.txt"), "n", "", true).unwrap();
+    let left: Vec<String> = fs::read_dir(&root)
+        .unwrap()
+        .chain(fs::read_dir(root.join("novo")).unwrap())
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .filter(|n| n.ends_with(".tmp"))
+        .collect();
+    assert!(left.is_empty(), "{left:?}");
 }
 
 #[test]
@@ -448,6 +505,40 @@ fn linhas_ancoradas_pelo_conteudo_a_mais_nova_vence() {
             "edit claude Some(4) Some(5)",
         ]
     );
+}
+
+/// Bloco genérico: `}` sozinho não pinta nada, e o `return` que se repete
+/// fica onde o `@@` o pôs, não no primeiro do arquivo.
+#[test]
+fn bloco_generico_fica_perto_do_cabecalho() {
+    let text = "fn a() {\n    return x;\n}\n\nfn b() {\n    let y = 1;\n    return x;\n}\n";
+    let claude = [turn(
+        "u1",
+        0,
+        vec![
+            edit(
+                "/repo/src/a.rs",
+                &[
+                    "@@ -5,3 +5,4 @@",
+                    " fn b() {",
+                    "     let y = 1;",
+                    "+    return x;",
+                    " }",
+                ],
+            ),
+            edit("/repo/src/a.rs", &["@@ -1,2 +1,3 @@", " fn a() {", "+}"]),
+        ],
+    )];
+    let agents = vec![AgentTurns {
+        node: node("claude"),
+        turns: claude.iter().collect(),
+        live: None,
+        working: false,
+    }];
+    let touches = attribution::touches(&agents, &roots());
+    let got = attribution::file(&touches, "src/a.rs", Some(text));
+    let lines: Vec<(usize, usize)> = got.lines.iter().map(|l| (l.from, l.to)).collect();
+    assert_eq!(lines, [(7, 7)]);
 }
 
 #[test]

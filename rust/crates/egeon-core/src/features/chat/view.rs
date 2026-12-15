@@ -107,8 +107,9 @@ pub struct ThreadInput<'a> {
     pub prices: &'a PriceTable,
     /// Os avisos soltos da bancada (mudança de skills), por hora.
     pub notes: &'a [ChatNote],
-    /// A pasta da bancada; vazia, a capa não lista arquivos.
-    pub root: &'a str,
+    /// A pasta da bancada (a dada e a real); vazia, a capa não lista
+    /// arquivos.
+    pub roots: &'a [String],
 }
 
 pub struct ChatView {
@@ -389,7 +390,7 @@ impl ChatView {
             prices: input.prices,
             private: &private,
             talks: self.solo.is_none(),
-            root: input.root,
+            roots: input.roots,
         });
         let blocks = notes::place(
             blocks,

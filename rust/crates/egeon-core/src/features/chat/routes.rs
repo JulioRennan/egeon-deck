@@ -637,7 +637,7 @@ mod tests {
             live: &live,
             prices: &prices,
             notes: &[],
-            root: "",
+            roots: &[],
         });
     }
 

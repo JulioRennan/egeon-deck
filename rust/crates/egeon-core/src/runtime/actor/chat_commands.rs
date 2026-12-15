@@ -67,6 +67,8 @@ struct OrgHost<'a> {
     announced: HashMap<(String, String), Vec<SlashCommand>>,
     prices: PriceTable,
     now: SystemTime,
+    /// A pasta real (sem link) de cada pasta de bancada, lida fora do ator.
+    real_roots: &'a HashMap<String, Option<String>>,
 }
 
 impl OrgHost<'_> {
@@ -86,7 +88,13 @@ impl ChatHost for OrgHost<'_> {
                 name: b.name.clone(),
                 mode: b.view_mode().raw().to_owned(),
                 nodes: b.nodes.clone(),
-                root: b.url_path(&self.org.home),
+                roots: {
+                    let given = b.url_path(&self.org.home);
+                    let real = self.real_roots.get(&given).cloned().flatten();
+                    let mut roots = vec![given];
+                    roots.extend(real.filter(|r| !roots.contains(r)));
+                    roots
+                },
             })
             .collect()
     }
@@ -482,6 +490,7 @@ impl Actor {
             announced,
             prices,
             now: SystemTime::now(),
+            real_roots: &self.files.real_roots,
         };
         f(runtime, &host)
     }
@@ -493,6 +502,13 @@ impl Actor {
             rt.send(&id, to, &text, s.private)
         });
         self.chat_out(out);
+    }
+
+    /// A bancada se remonta no próximo tique do chat.
+    pub(super) fn chat_refresh(&mut self, id: &str) {
+        if let Some(rt) = self.chat.runtime.as_mut() {
+            rt.refresh(id);
+        }
     }
 
     /// O runtime do chat, se já nasceu: o editor de arquivos lê dele os turnos.

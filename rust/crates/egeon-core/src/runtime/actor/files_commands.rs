@@ -63,6 +63,10 @@ pub(super) struct FilesDesk {
     files: HashMap<(String, String), FileCache>,
     /// O último estado de cada tópico que saiu.
     published: HashMap<Topic, EventBody>,
+    /// A impressão do que montou o último `file/…`: o disco, o git e os
+    /// toques nele. Igual, o tópico não se remonta (ancorar as linhas lê o
+    /// arquivo inteiro).
+    marks: HashMap<Topic, u64>,
     stat_at: Option<SystemTime>,
     git_at: Option<SystemTime>,
     stat_flying: bool,
@@ -72,6 +76,11 @@ pub(super) struct FilesDesk {
     /// Os arquivos de cada bancada para o ⌘P, e quando foram lidos: uma
     /// busca por tecla não pode percorrer a árvore de novo.
     listings: HashMap<String, (Arc<Vec<String>>, SystemTime)>,
+    /// A pasta real (`canonicalize`) de cada pasta de bancada, `None` quando
+    /// não se resolve: o chat a usa para achar os arquivos dos passos sem ir
+    /// ao disco. Vale para todas as bancadas, com ou sem editor aberto.
+    pub(super) real_roots: HashMap<String, Option<String>>,
+    roots_flying: bool,
 }
 
 /// O que o job do disco leva de um arquivo.
@@ -149,6 +158,7 @@ impl Actor {
 
     /// O relógio do vigia.
     pub(super) fn files_tick(&mut self, now: SystemTime) {
+        self.files_probe_roots();
         let topics = self.files_topics();
         if topics.is_empty() {
             if !self.files.watched.is_empty() {
@@ -156,8 +166,12 @@ impl Actor {
             }
             if !self.files.published.is_empty() || !self.files.benches.is_empty() {
                 let listings = std::mem::take(&mut self.files.listings);
+                let real_roots = std::mem::take(&mut self.files.real_roots);
+                let roots_flying = self.files.roots_flying;
                 self.files = FilesDesk {
                     listings,
+                    real_roots,
+                    roots_flying,
                     ..FilesDesk::default()
                 };
             }
@@ -169,6 +183,7 @@ impl Actor {
             .files
             .retain(|(b, r), _| topics.contains(&file_topic(b, r)));
         self.files.published.retain(|t, _| topics.contains(t));
+        self.files.marks.retain(|t, _| topics.contains(t));
         self.files_watch_chat(now);
 
         let due = |at: Option<SystemTime>, every| {
@@ -279,6 +294,53 @@ impl Actor {
                     cache.commits = commits;
                 }
                 actor.files_publish();
+            };
+            let _ = inbox.send(super::Msg::Run(Box::new(job))).await;
+        });
+    }
+
+    /// Resolve no disco a pasta real das bancadas que ainda não a têm. A
+    /// bancada cuja pasta real é outra se remonta no chat com ela.
+    fn files_probe_roots(&mut self) {
+        if self.files.roots_flying {
+            return;
+        }
+        let missing: Vec<(String, String)> = self
+            .org
+            .state
+            .workbenches
+            .iter()
+            .map(|b| (b.id.clone(), b.url_path(&self.org.home)))
+            .filter(|(_, given)| !self.files.real_roots.contains_key(given))
+            .collect();
+        if missing.is_empty() {
+            return;
+        }
+        self.files.roots_flying = true;
+        let inbox = self.inbox.clone();
+        tokio::spawn(async move {
+            let done = tokio::task::spawn_blocking(move || {
+                missing
+                    .into_iter()
+                    .map(|(id, given)| {
+                        let real = std::fs::canonicalize(&given)
+                            .ok()
+                            .map(|r| r.to_string_lossy().into_owned());
+                        (id, given, real)
+                    })
+                    .collect::<Vec<_>>()
+            })
+            .await;
+            let job = move |actor: &mut Actor| {
+                actor.files.roots_flying = false;
+                let Ok(done) = done else { return };
+                for (id, given, real) in done {
+                    let other = real.as_ref().is_some_and(|r| *r != given);
+                    actor.files.real_roots.insert(given, real);
+                    if other {
+                        actor.chat_refresh(&id);
+                    }
+                }
             };
             let _ = inbox.send(super::Msg::Run(Box::new(job))).await;
         });
@@ -470,12 +532,53 @@ impl Actor {
     }
 
     /// Manda de novo os tópicos cujo estado mudou.
+    /// Publica o que mudou. Os toques de cada bancada saem uma vez por
+    /// chamada, e o `file/…` cujo texto e toques não mudaram nem se remonta.
     pub(super) fn files_publish(&mut self) {
-        let topics = self.files_topics();
-        for topic in topics {
-            let Some(body) = self.files_body(&topic) else {
+        let mut by_bench: BTreeMap<String, Vec<Topic>> = BTreeMap::new();
+        for topic in self.files_topics() {
+            by_bench
+                .entry(bench_of(&topic).to_owned())
+                .or_default()
+                .push(topic);
+        }
+        let mut built: Vec<(Topic, EventBody, Option<u64>)> = Vec::new();
+        for (id, topics) in &by_bench {
+            let Some(bench) = self.files_bench(id) else {
                 continue;
             };
+            let roots = self.files_roots(id);
+            let agents = self.files_agents(bench);
+            let touches = attribution::touches(&agents, &roots);
+            for topic in topics {
+                match topic {
+                    Topic::Files(_) => {
+                        if let Some(cache) = self.files.benches.get(id) {
+                            let state = self.files_state(bench, cache, &touches);
+                            built.push((topic.clone(), EventBody::Files(state), None));
+                        }
+                    }
+                    Topic::File(_, rel) => {
+                        let Some(file) = self.files.files.get(&(id.clone(), rel.clone())) else {
+                            continue;
+                        };
+                        let mark = file_mark(file, rel, &touches);
+                        if self.files.marks.get(topic) == Some(&mark)
+                            && self.files.published.contains_key(topic)
+                        {
+                            continue;
+                        }
+                        let body = EventBody::File(Box::new(file_state(rel, file, &touches)));
+                        built.push((topic.clone(), body, Some(mark)));
+                    }
+                    _ => {}
+                }
+            }
+        }
+        for (topic, body, mark) in built {
+            if let Some(mark) = mark {
+                self.files.marks.insert(topic.clone(), mark);
+            }
             if self.files.published.get(&topic) == Some(&body) {
                 continue;
             }
@@ -751,4 +854,28 @@ fn file_state(rel: &str, cache: &FileCache, touches: &[Touch<'_>]) -> FileState 
         locked_by: activity.locked_by,
         history: history.into_iter().map(|(_, h)| h).collect(),
     }
+}
+
+/// O que decide o `file/…`: o que se leu do disco, o git do arquivo e os
+/// toques nele. O passo de um turno não muda depois de aparecer, então basta o
+/// tamanho do diff dele.
+fn file_mark(file: &FileCache, rel: &str, touches: &[Touch<'_>]) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    // O texto também: duas gravações no mesmo milissegundo, do mesmo
+    // tamanho, têm a mesma versão.
+    file.read.hash(&mut hasher);
+    file.log_head.hash(&mut hasher);
+    file.log.len().hash(&mut hasher);
+    for touch in touches.iter().filter(|t| t.path == rel) {
+        touch.node.as_str().hash(&mut hasher);
+        (touch.kind == crate::protocol::files::TouchKind::Edit).hash(&mut hasher);
+        touch.at.hash(&mut hasher);
+        touch.live.hash(&mut hasher);
+        touch.busy.hash(&mut hasher);
+        touch.message.hash(&mut hasher);
+        touch.step.write.hash(&mut hasher);
+        touch.step.diff.as_ref().map(Vec::len).hash(&mut hasher);
+    }
+    hasher.finish()
 }

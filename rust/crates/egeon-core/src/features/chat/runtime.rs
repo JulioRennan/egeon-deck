@@ -74,9 +74,10 @@ pub struct BenchInfo {
     /// `canvas` ou `chat`.
     pub mode: String,
     pub nodes: Vec<NodeConfig>,
-    /// A pasta da bancada: a capa do trecho diz os arquivos dela que ele
-    /// editou, relativos a ela (decisão 94).
-    pub root: String,
+    /// A pasta da bancada como foi dada e a real (sem link), quando são
+    /// diferentes: a capa do trecho diz os arquivos dela que ele editou,
+    /// relativos a ela (decisão 94), e o agente escreve qualquer das duas.
+    pub roots: Vec<String>,
 }
 
 /// Onde mora a conversa de um agente: o transcript que o gancho `/conversation`
@@ -824,6 +825,12 @@ impl ChatRuntime {
         out
     }
 
+    /// A bancada se remonta no próximo tique: algo que a montagem lê do host
+    /// mudou fora do chat (a raiz real da pasta chegou).
+    pub fn refresh(&mut self, workbench: &str) {
+        self.dirty.insert(workbench.to_owned());
+    }
+
     /// `chat_reveal`: a janela vai até a mensagem `key`. `None` quando a
     /// conversa não tem essa mensagem.
     pub fn reveal(
@@ -1496,8 +1503,11 @@ impl ChatRuntime {
     fn settle(&mut self, host: &dyn ChatHost, now: SystemTime, out: &mut Out) {
         let dirty: Vec<String> = std::mem::take(&mut self.dirty).into_iter().collect();
         let prices = host.prices();
-        let roots: BTreeMap<String, String> =
-            host.benches().into_iter().map(|b| (b.id, b.root)).collect();
+        let roots: BTreeMap<String, Vec<String>> = host
+            .benches()
+            .into_iter()
+            .map(|b| (b.id, b.roots))
+            .collect();
         for workbench in dirty {
             let participants = self.routes.participants(&workbench).to_vec();
             let records: Vec<ChatRecord> = self
@@ -1542,7 +1552,7 @@ impl ChatRuntime {
                 live: &live,
                 prices: &prices,
                 notes: self.notes.get(&workbench).map_or(&[], Vec::as_slice),
-                root: roots.get(&workbench).map_or("", String::as_str),
+                roots: roots.get(&workbench).map_or(&[], Vec::as_slice),
             };
             if let Some(view) = self.routes.view_mut(&workbench)
                 && let Some(update) = view.rebuild(&input)

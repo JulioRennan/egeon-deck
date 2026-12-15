@@ -320,52 +320,83 @@ fn text_lines(text: &str) -> Vec<&str> {
 }
 
 /// Os trechos (0-based, `to` incluso) onde os blocos de linhas `+` do diff
-/// estão hoje: o primeiro bloco contíguo igual, ignorando espaço no fim.
+/// estão hoje: um trecho contíguo igual, ignorando espaço no fim. Com mais de
+/// um, vale o mais perto de onde o `@@` do diff o põe — um `}` ou um `return`
+/// se repete pelo arquivo, e o primeiro quase nunca é o editado.
 fn anchor(diff: &[String], lines: &[&str]) -> Vec<(usize, usize)> {
     let mut out = Vec::new();
-    for block in blocks(diff) {
-        // Bloco só de linhas em branco casaria com qualquer linha em branco.
-        if block.iter().all(|l| l.trim().is_empty()) {
+    for (expected, block) in blocks(diff) {
+        // Bloco só de pontuação e espaço (`}`, `);`, linha em branco) casa
+        // com metade do arquivo: não diz nada de quem escreveu o quê.
+        if block
+            .iter()
+            .all(|l| l.chars().all(|c| !c.is_alphanumeric()))
+        {
             continue;
         }
-        if let Some(at) = find(lines, &block) {
+        if let Some(at) = find(lines, &block, expected) {
             out.push((at, at + block.len() - 1));
         }
     }
     out
 }
 
-/// As sequências de linhas `+` do diff, sem o `+`; contexto, `-`, o
-/// cabeçalho `@@` e o aviso de corte as separam.
-fn blocks(diff: &[String]) -> Vec<Vec<&str>> {
-    let mut out: Vec<Vec<&str>> = Vec::new();
+/// As sequências de linhas `+` do diff, sem o `+`, cada uma com a linha
+/// (0-based) em que o `@@` diz que ela começa no arquivo novo, quando há
+/// cabeçalho. Contexto, `-`, o cabeçalho e o aviso de corte as separam.
+fn blocks(diff: &[String]) -> Vec<(Option<usize>, Vec<&str>)> {
+    let mut out: Vec<(Option<usize>, Vec<&str>)> = Vec::new();
     let mut current: Vec<&str> = Vec::new();
-    for line in diff {
-        match line.strip_prefix('+') {
-            Some(added) => current.push(added.strip_suffix('\r').unwrap_or(added)),
-            None => {
-                if !current.is_empty() {
-                    out.push(std::mem::take(&mut current));
-                }
+    let mut start: Option<usize> = None;
+    // A linha do arquivo novo em que o diff está agora.
+    let mut line: Option<usize> = None;
+    for raw in diff {
+        if let Some(added) = raw.strip_prefix('+') {
+            if current.is_empty() {
+                start = line;
             }
+            current.push(added.strip_suffix('\r').unwrap_or(added));
+            line = line.map(|l| l + 1);
+            continue;
         }
+        if !current.is_empty() {
+            out.push((start, std::mem::take(&mut current)));
+        }
+        line = match raw.as_bytes().first() {
+            _ if raw.starts_with("@@") => hunk_start(raw),
+            Some(b'-') => line,
+            None | Some(b' ') => line.map(|l| l + 1),
+            // O aviso de corte: dali em diante a posição não se sabe.
+            _ => None,
+        };
     }
     if !current.is_empty() {
-        out.push(current);
+        out.push((start, current));
     }
     out
 }
 
-fn find(lines: &[&str], block: &[&str]) -> Option<usize> {
+/// O `+c` de `@@ -a,b +c,d @@`, 0-based.
+fn hunk_start(header: &str) -> Option<usize> {
+    let plus = header.split_whitespace().find(|w| w.starts_with('+'))?;
+    let first = plus[1..].split(',').next()?;
+    first.parse::<usize>().ok().map(|n| n.saturating_sub(1))
+}
+
+fn find(lines: &[&str], block: &[&str], expected: Option<usize>) -> Option<usize> {
     if block.is_empty() || block.len() > lines.len() {
         return None;
     }
-    (0..=lines.len() - block.len()).find(|start| {
+    let mut hits = (0..=lines.len() - block.len()).filter(|start| {
         block
             .iter()
             .zip(&lines[*start..])
             .all(|(a, b)| a.trim_end() == b.trim_end())
-    })
+    });
+    match expected {
+        Some(expected) => hits.min_by_key(|start| start.abs_diff(expected)),
+        None => hits.next(),
+    }
 }
 
 fn ranges(owners: &[Option<&NodeId>]) -> Vec<LineOwner> {

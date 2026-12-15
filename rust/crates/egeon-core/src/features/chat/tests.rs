@@ -1487,11 +1487,12 @@ fn build_blocks(
         prices: &PRICES,
         private: &NO_PRIVATE,
         talks: true,
-        root: "/repo",
+        roots: REPO.as_slice(),
     })
 }
 
 static NO_PRIVATE: LazyLock<BTreeSet<String>> = LazyLock::new(BTreeSet::new);
+static REPO: LazyLock<[String; 1]> = LazyLock::new(|| ["/repo".to_owned()]);
 
 fn plain(messages: &[ChatMessage]) -> Vec<ChatBlock> {
     build_blocks(
@@ -2193,7 +2194,7 @@ fn view_input<'a>(
         live,
         prices: &PRICES,
         notes: &[],
-        root: "",
+        roots: &[],
     }
 }
 
@@ -2813,7 +2814,7 @@ fn sample_blocks() -> Vec<ChatBlock> {
         prices: &PRICES,
         private: &BTreeSet::from(["p|s1".to_owned()]),
         talks: true,
-        root: "/repo",
+        roots: REPO.as_slice(),
     }));
     // O front pediu ao back: a troca recolhida na bolha do front, aberta, com
     // o "ver mais" de uma mensagem; a entrega do back é bolha, com o `to`.
@@ -4774,13 +4775,19 @@ fn capa_lista_os_arquivos_editados() {
         step("±", "/repo/src/b.ts", &["-1"]),
     ];
     let refs: Vec<&ChatStep> = steps.iter().collect();
-    let files = blocks::edited_files(&refs, "/repo");
+    let files = blocks::edited_files(&refs, &["/repo".to_owned()]);
     let got: Vec<(&str, usize, usize)> = files
         .iter()
         .map(|f| (f.path.as_str(), f.added, f.removed))
         .collect();
     assert_eq!(got, [("src/b.ts", 2, 2), ("src/a.ts", 1, 0)]);
-    assert!(blocks::edited_files(&refs, "").is_empty());
+    assert!(blocks::edited_files(&refs, &[]).is_empty());
+    // O agente escreve o caminho real (/private/var) e a bancada foi dada
+    // pelo link (/var): a raiz real também conta.
+    let real = [step("±", "/private/var/r/x.ts", &["+1"])];
+    let real: Vec<&ChatStep> = real.iter().collect();
+    let both = ["/var/r".to_owned(), "/private/var/r".to_owned()];
+    assert_eq!(blocks::edited_files(&real, &both)[0].path, "x.ts");
 
     let rows = build_blocks(
         &[ChatMessage::reply(
