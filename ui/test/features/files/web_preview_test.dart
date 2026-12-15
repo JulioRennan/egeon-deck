@@ -223,19 +223,13 @@ void main() {
     expect(files.openerOf(site), isNull);
     expect(repo.layouts.last.toMap().containsKey('openedBy'), isFalse);
 
-    // O core manda o layout com o nó do terminal (⌥⌘-clique).
-    final layout = EditorLayout.fromMap({
-      'groups': [
-        {
-          'tabs': [site],
-          'active': site,
-        },
-      ],
-      'openedBy': {site: 'dev-server'},
-    });
-    expect(layout.openerOf(site), 'dev-server');
-    expect(layout.replacing(site, 'http://localhost:3000/').openedBy, {
-      'http://localhost:3000/': 'dev-server',
+    // O layout do core (fixture files), com o nó que abriu a aba web.
+    const checkout = 'http://localhost:5173/checkout';
+    final layout = FilesBoard.fromMap(contractFilesEvent()).layout;
+    expect(layout.openerOf(checkout), 'claude');
+    expect(layout.toMap()['openedBy'], {checkout: 'claude'});
+    expect(layout.replacing(checkout, 'http://localhost:3000/').openedBy, {
+      'http://localhost:3000/': 'claude',
     });
     await files.close();
   });
