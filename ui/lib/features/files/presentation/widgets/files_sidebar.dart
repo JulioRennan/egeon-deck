@@ -1,3 +1,5 @@
+import '../../../../commons/widgets/file_type_icon.dart';
+
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
@@ -224,7 +226,7 @@ class _BenchChangesState extends State<BenchChanges> {
                 semanticLabel: f.path,
                 onPressed: () => cubit.open(f.path, beside: besidePressed),
                 children: [
-                  const RowIcon(EgIcons.file),
+                  FileTypeIcon(f.path),
                   RowName(f.path.split('/').last),
                   AddedRemoved(added: f.added, removed: f.removed),
                 ],
@@ -301,7 +303,7 @@ class ProjectTree extends StatelessWidget {
                     RowIcon(open ? EgIcons.chevronDown : EgIcons.chevronRight)
                   else
                     const SizedBox(width: EgeonSpace.s3),
-                  RowIcon(row.entry.dir ? EgIcons.folder : EgIcons.file),
+                  FileTypeIcon(row.path, folder: row.entry.dir, open: open),
                   RowName(
                     row.entry.name,
                     color: !row.entry.dir && mark == null

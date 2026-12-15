@@ -1,3 +1,5 @@
+import '../../../../commons/widgets/file_type_icon.dart';
+
 import 'package:flutter/widgets.dart';
 
 import '../../../../commons/widgets/eg/eg_icon.dart';
@@ -42,7 +44,7 @@ class FileQuoteChips extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 spacing: 6,
                 children: [
-                  EgIcon(EgIcons.file, size: 12, color: c.accent),
+                  FileTypeIcon(q.path, size: 12),
                   Tooltip(
                     message: q.path,
                     child: Text(

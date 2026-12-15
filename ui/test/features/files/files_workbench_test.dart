@@ -1,5 +1,6 @@
 import 'package:egeon_deck/commons/utils/code_highlights.dart';
 import 'package:egeon_deck/commons/widgets/code_editor.dart';
+import 'package:egeon_deck/commons/widgets/file_type_icon.dart';
 import 'package:egeon_deck/commons/utils/app_shortcut.dart';
 import 'package:egeon_deck/core/adapters/injector.dart';
 import 'package:egeon_deck/core/domain/entities/file_quote.dart';
@@ -47,6 +48,7 @@ Future<FakeFilesRepository> mount(
   WidgetTester tester, {
   FileDocument? file,
   bool full = false,
+  Map<String, List<FileEntry>>? dirs,
 }) async {
   tester.view.physicalSize = const Size(1600, 900);
   tester.view.devicePixelRatio = 1;
@@ -54,6 +56,7 @@ Future<FakeFilesRepository> mount(
   final repo = FakeFilesRepository(
     board: board(),
     files: {cartPath: file ?? cart()},
+    dirs: dirs,
   );
   injectFakes(files: repo);
   await tester.pumpWidget(
@@ -108,6 +111,39 @@ void main() {
     expect(find.textContaining('deck-frete'), findsWidgets);
     expect(find.textContaining('TypeScript'), findsWidgets);
     expect(find.textContaining('editado por '), findsOneWidget);
+    await unmount(tester);
+  }, variant: macOS);
+
+  testWidgets('ícone pelo tipo na árvore, na aba e nas mudanças (decisão 97)', (
+    tester,
+  ) async {
+    await mount(
+      tester,
+      dirs: {
+        '': const [
+          FileEntry(name: 'src', dir: true),
+          FileEntry(name: 'Cargo.toml', dir: false),
+        ],
+        'src': const [FileEntry(name: 'main.rs', dir: false)],
+      },
+    );
+    Iterable<FileTypeIcon> icons() =>
+        tester.widgetList<FileTypeIcon>(find.byType(FileTypeIcon));
+    expect(
+      icons().where((i) => i.path == cartPath && !i.folder),
+      hasLength(2),
+      reason: 'a aba e a linha da mudança',
+    );
+
+    FileTypeIcon src() => icons().singleWhere((i) => i.path == 'src');
+    expect((src().folder, src().open), (true, false));
+    expect(icons().where((i) => i.path == 'Cargo.toml'), hasLength(1));
+
+    await tester.tap(find.byKey(const ValueKey('tree-src')));
+    await tester.pump();
+    await tester.pump();
+    expect(src().open, isTrue, reason: 'pasta aberta, ícone aberto');
+    expect(icons().where((i) => i.path == 'src/main.rs'), hasLength(1));
     await unmount(tester);
   }, variant: macOS);
 

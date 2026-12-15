@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart' show Theme;
 
+import 'commons/widgets/file_type_icon.dart';
 import 'core/adapters/app_windows.dart';
 import 'core/adapters/egeon_paths.dart';
 import 'core/adapters/injector.dart';
@@ -23,6 +24,7 @@ import 'theme/egeon_type.dart';
 void main(List<String> args) {
   ScreenSleep.listen(EgeonBinding.ensureInitialized());
   final window = WindowArguments.fromEntrypoint(args);
+  unawaited(FileTypeIcon.load());
   runApp(
     window == null
         ? createEgeonDeckApp(Platform.environment)

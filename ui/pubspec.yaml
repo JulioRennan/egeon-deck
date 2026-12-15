@@ -16,6 +16,9 @@ dependencies:
   flutter:
     sdk: flutter
   flutter_bloc: ^9.1.1
+  # Os ícones de arquivo e pasta (decisão 97); MIT. Só
+  # commons/widgets/file_type_icon.dart o importa.
+  flutter_svg: ^2.6.0
   get_it: ^9.3.0
   material_ui: ^1.11.1
   # O editor de arquivos (decisão 94): linhas virtualizadas, IME por deltas
@@ -34,6 +37,11 @@ dev_dependencies:
 # O app tem de abrir offline: as fontes do design system vão embutidas
 # (variáveis, normal e itálico; licença OFL em assets/fonts).
 flutter:
+  # Os ícones do Material Icon Theme (MIT, third_party/material-icon-theme):
+  # gerados por generate.py, lidos pelo manifesto em tempo de execução.
+  assets:
+    - assets/file_icons/
+    - assets/file_icons/icons/
   fonts:
     - family: Noto Sans
       fonts:

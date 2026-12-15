@@ -1,3 +1,5 @@
+import '../../../../commons/widgets/file_type_icon.dart';
+
 import 'dart:async';
 
 import 'package:flutter/services.dart';
@@ -340,7 +342,7 @@ class _FileLine extends StatelessWidget {
     return Row(
       spacing: 10,
       children: [
-        EgIcon(EgIcons.file, size: EgeonSize.iconSm, color: c.textSecondary),
+        FileTypeIcon(path),
         Flexible(
           child: Text.rich(
             TextSpan(children: marked(name, cut + 1, hit)),

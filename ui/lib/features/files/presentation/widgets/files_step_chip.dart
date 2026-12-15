@@ -1,8 +1,9 @@
+import '../../../../commons/widgets/file_type_icon.dart';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../commons/utils/app_shortcut.dart';
-import '../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../commons/widgets/eg/pressable.dart';
 import '../../../../commons/widgets/eg/tooltip.dart';
 import '../../../../theme/egeon_colors.dart';
@@ -129,11 +130,7 @@ class FileChip extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           spacing: EgeonSpace.s2,
           children: [
-            EgIcon(
-              EgIcons.file,
-              size: EgeonSize.iconSm,
-              color: c.textSecondary,
-            ),
+            FileTypeIcon(path),
             Flexible(
               child: Text(
                 path,

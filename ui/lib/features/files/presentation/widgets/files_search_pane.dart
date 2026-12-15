@@ -1,3 +1,5 @@
+import '../../../../commons/widgets/file_type_icon.dart';
+
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
@@ -129,7 +131,7 @@ class _SearchBodyState extends State<_SearchBody> {
                       onPressed: () => files.open(path, beside: besidePressed),
                       semanticLabel: path,
                       children: [
-                        const RowIcon(EgIcons.file),
+                        FileTypeIcon(path),
                         RowName(path),
                         Text(
                           '${matches.length}',

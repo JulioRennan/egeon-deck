@@ -1,3 +1,5 @@
+import '../../../../commons/widgets/file_type_icon.dart';
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -238,11 +240,7 @@ class _Tab extends StatelessWidget {
         child: Row(
           spacing: EgeonSpace.s2,
           children: [
-            EgIcon(
-              EgIcons.file,
-              size: EgeonSize.iconSm,
-              color: active ? c.textPrimary : c.textSecondary,
-            ),
+            FileTypeIcon(path),
             Text(
               path.split('/').last,
               style: EgeonType.small.copyWith(
