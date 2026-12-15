@@ -465,3 +465,12 @@ abre no navegador, como o ⌘-clique.
 - A prévia de markdown usa a largura do painel: sem coluna máxima, com a
   margem lateral do design (40 à direita, 56 à esquerda, para os marcadores) e
   o índice "Neste documento" à direita quando couber.
+
+### Agentes da bancada no `files/<bancada>`
+
+O tópico `files/<bancada>` ganha `agents: ["claude", "revisor", …]`: os nós
+de agente da bancada (ids, na ordem do canvas), vivos ou não. É a lista de
+destinos da revisão e do "Mandar para"; a UI não monta essa lista por conta
+própria. Republica quando um nó de agente entra, sai ou é renomeado. Ordem do
+destino padrão: o escolhido, o da revisão pendente, o último que editou o
+arquivo, o da conversa em foco, e então o primeiro de `agents`.

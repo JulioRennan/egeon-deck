@@ -265,6 +265,11 @@
     "version": "1797297480500-40"
   },
   "files": {
+    "agents": [
+      "claude",
+      "codex",
+      "revisor"
+    ],
     "branch": "deck-frete",
     "changes": [
       {
@@ -363,6 +368,7 @@
     }
   },
   "files_fora_do_git": {
+    "agents": [],
     "branch": null,
     "changes": [],
     "layout": {

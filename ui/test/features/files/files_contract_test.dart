@@ -119,6 +119,19 @@ void main() {
     expect(FileDocument.fromMap(file.toMap()).toMap(), file.toMap());
   });
 
+  test('os agentes da bancada vêm dos nós do canvas (fixture nodes)', () async {
+    final event = loadProtocolFixture('events')['nodes']!;
+    final workbench = event['workbench']! as String;
+    final first = repository.watchAgentNodes(workbench).first;
+    await pump();
+    expect(
+      harness.connection.sent.single['topic'],
+      'workbench/$workbench/nodes',
+    );
+    harness.connection.say(event);
+    expect(await first, ['claude'], reason: 'o sh e o web ficam de fora');
+  });
+
   test('assina file/<bancada>/<caminho> com o caminho num segmento', () async {
     final first = repository.watchFile('7f3c2a', 'src/checkout/cart.ts').first;
     await pump();

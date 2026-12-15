@@ -15,15 +15,33 @@ part 'preview_review_state.dart';
 /// editou o arquivo, senão o do composer do chat; quem escolhe outro no
 /// cabeçalho do comentário vence os dois.
 class PreviewReviewCubit extends Cubit<PreviewReviewState> {
-  PreviewReviewCubit({required this.path, required this._review})
-    : super(const ReviewIdle()) {
+  PreviewReviewCubit({
+    required this.path,
+    required this._review,
+    Stream<List<String>>? nodes,
+  }) : super(const ReviewIdle()) {
     _changes = _review.changes.listen((_) => _refresh());
+    _nodes = nodes?.listen(
+      (agents) {
+        if (listEquals(_canvas, agents)) return;
+        _canvas = agents;
+        _refresh();
+      },
+      onError: (Object error) {
+        if (error is! FilesError) throw error;
+      },
+    );
     _refresh();
   }
 
   final String path;
   final ReviewFile _review;
   StreamSubscription<void>? _changes;
+  StreamSubscription<List<String>>? _nodes;
+
+  /// Os nós de agente do canvas: a última reserva, depois dos que mexeram
+  /// na bancada.
+  List<String> _canvas = const [];
 
   String? _author;
   String? _chosen;
@@ -125,7 +143,8 @@ class PreviewReviewCubit extends Cubit<PreviewReviewState> {
         _author ??
         focus.agent ??
         focus.agents.firstOrNull ??
-        _bench.firstOrNull;
+        _bench.firstOrNull ??
+        _canvas.firstOrNull;
     final agents = <String>[
       ?agent,
       for (final a in focus.agents)
@@ -135,7 +154,7 @@ class PreviewReviewCubit extends Cubit<PreviewReviewState> {
           !focus.agents.contains(_author))
         _author!,
     ];
-    for (final a in _bench) {
+    for (final a in [..._bench, ..._canvas]) {
       if (!agents.contains(a)) agents.add(a);
     }
     final comments = pending?.comments ?? const <ReviewComment>[];
@@ -168,6 +187,7 @@ class PreviewReviewCubit extends Cubit<PreviewReviewState> {
   @override
   Future<void> close() async {
     await _changes?.cancel();
+    await _nodes?.cancel();
     await _failures.close();
     return super.close();
   }

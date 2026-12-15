@@ -30,6 +30,10 @@ pub struct FilesState {
     /// Os agentes que editaram ou leram cada arquivo, o mais recente primeiro.
     pub touched: BTreeMap<String, Vec<NodeId>>,
     pub layout: EditorLayout,
+    /// Os nós de agente da bancada, na ordem do canvas, vivos ou não: os
+    /// destinos que a revisão da prévia oferece.
+    #[serde(default)]
+    pub agents: Vec<NodeId>,
 }
 
 /// O `git status --porcelain` numa letra.

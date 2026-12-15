@@ -67,6 +67,20 @@ class SocketFilesRepository implements FilesRepository {
   }
 
   @override
+  Stream<List<String>> watchAgentNodes(String workbenchId) {
+    final topic = 'workbench/$workbenchId/nodes';
+    return _client
+        .subscribe(topic)
+        .parsed(
+          topic,
+          (event) => [
+            for (final node in event['nodes'] as List<Object?>? ?? const [])
+              if (node case {'type': 'agent', 'id': final String id}) id,
+          ],
+        );
+  }
+
+  @override
   Future<List<FileEntry>> list(String workbenchId, String dir) async {
     final reply = await _request('files_list', {
       'workbench': workbenchId,

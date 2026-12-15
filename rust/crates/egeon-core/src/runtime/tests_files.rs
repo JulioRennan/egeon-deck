@@ -93,6 +93,8 @@ async fn topicos_vigia_gravacao_e_layout() {
         json!([{"node": "rev", "files": ["README.md"]}])
     );
     assert_eq!(state["layout"]["sideWidth"], 760.0);
+    // Os agentes do canvas, na ordem dele; o shell não é agente.
+    assert_eq!(state["agents"], json!(["claude", "rev"]));
 
     let file = format!("file/{WB}/src%2Fa.ts");
     ui.send(json!({"id": 2, "cmd": "subscribe", "topic": file}))
@@ -367,6 +369,14 @@ async fn topicos_vigia_gravacao_e_layout() {
         .until(|v| v["topic"] == file && v["exists"] == false)
         .await;
     assert!(gone.get("text").is_none() && gone.get("version").is_none());
+
+    // O agente que sai do canvas sai da lista já, sem esperar o disco.
+    ui.send(json!({"id": 60, "cmd": "remove_node", "workbench": WB, "node": "rev"}))
+        .await;
+    let left = ui
+        .until(|v| v["topic"] == files && v["agents"] == json!(["claude"]))
+        .await;
+    assert_eq!(left["agents"], json!(["claude"]));
 
     h.stop().await.unwrap();
 }

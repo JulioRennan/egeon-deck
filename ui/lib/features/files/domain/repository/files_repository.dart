@@ -14,6 +14,10 @@ abstract interface class FilesRepository {
   /// O tópico `file/<bancada>/<caminho>`.
   Stream<FileDocument> watchFile(String workbenchId, String path);
 
+  /// Os nós de agente da bancada (`workbench/<bancada>/nodes`, o tópico do
+  /// canvas), pelo id: o destino da revisão quando ninguém mais serve.
+  Stream<List<String>> watchAgentNodes(String workbenchId);
+
   /// [dir] vazio é a raiz.
   Future<List<FileEntry>> list(String workbenchId, String dir);
 

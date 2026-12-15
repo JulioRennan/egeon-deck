@@ -1,4 +1,5 @@
 import 'package:egeon_deck/commons/widgets/eg/button.dart';
+import 'package:egeon_deck/commons/widgets/eg/glass_surface.dart';
 import 'package:egeon_deck/commons/widgets/eg/tooltip.dart';
 import 'package:egeon_deck/core/adapters/injector.dart';
 import 'package:egeon_deck/core/domain/repository/composer_focus.dart';
@@ -476,9 +477,8 @@ void main() {
     }
 
     testWidgets('modo Arquivos sem chat e .md sem autor: a revisão vai a um '
-        'agente da bancada, pelo ↵ e pelo botão; sem nenhum, a caixa diz', (
-      tester,
-    ) async {
+        'agente da bancada, pelo ↵ e pelo botão; sem nenhum, a caixa diz; '
+        'com um nó de agente no canvas, vai a ele', (tester) async {
       final repo = await mount(tester);
       repo.pushFile(unauthored(specText));
       await openSpec(tester);
@@ -515,6 +515,48 @@ void main() {
       await comment(tester, 'ok');
       expect(box, findsOneWidget, reason: 'o ↵ não some com o texto');
       expect(find.textContaining('comentário'), findsNothing);
+
+      // O canvas tem um nó de agente: ele é a última reserva.
+      repo.pushAgentNodes(['revisor']);
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('nenhum agente na bancada'), findsNothing);
+      expect(
+        find.textContaining('para revisor', findRichText: true),
+        findsOneWidget,
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(find.text('1 comentário'), findsOneWidget);
+      await unmount(tester);
+    });
+
+    testWidgets('a caixa tem largura própria, alinhada ao texto, e o campo '
+        'cresce de 3 a 8 linhas', (tester) async {
+      await mount(tester);
+      await openSpec(tester);
+      await dragOver(tester, 'valor mínimo');
+      final glass = find.ancestor(of: box, matching: find.byType(GlassSurface));
+      final frame = tester.getRect(glass);
+      expect(frame.width, 480);
+      final (text, _) = spanOf('Pedidos acima');
+      expect(frame.left, closeTo(text.dx, 2), reason: 'no recuo do texto');
+
+      Future<double> fieldWith(int lines) async {
+        tester
+            .state<EditableTextState>(find.byType(EditableText))
+            .updateEditingValue(
+              TextEditingValue(text: List.filled(lines, 'linha').join('\n')),
+            );
+        await tester.pump();
+        return tester.getSize(box).height;
+      }
+
+      final three = await fieldWith(1);
+      expect(await fieldWith(3), three, reason: 'começa com 3 linhas');
+      final eight = await fieldWith(8);
+      expect(eight, greaterThan(three));
+      expect(await fieldWith(15), eight, reason: 'passa de 8, rola');
       await unmount(tester);
     });
 

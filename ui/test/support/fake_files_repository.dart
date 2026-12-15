@@ -263,4 +263,19 @@ class FakeFilesRepository implements FilesRepository {
 
   @override
   Future<void> openInBrowser(String url) async => browsed.add(url);
+
+  /// Os nós de agente do canvas (`workbench/<bancada>/nodes`).
+  List<String> agentNodes = const [];
+  final _agentNodes = StreamController<List<String>>.broadcast();
+
+  void pushAgentNodes(List<String> next) {
+    agentNodes = next;
+    _agentNodes.add(next);
+  }
+
+  @override
+  Stream<List<String>> watchAgentNodes(String workbenchId) async* {
+    yield agentNodes;
+    yield* _agentNodes.stream;
+  }
 }

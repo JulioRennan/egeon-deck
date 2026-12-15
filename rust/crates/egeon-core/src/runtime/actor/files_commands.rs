@@ -21,6 +21,7 @@ use crate::features::files::git::{self, StatusSnapshot};
 use crate::features::files::model::{EditorLayout, FilesError, language_of};
 use crate::features::files::{service, symbols, tree};
 use crate::features::node::model::NodeKind;
+use crate::features::node::model::NodeKind as ConfigKind;
 use crate::features::syntax;
 use crate::features::syntax::service::{Doc, OutOfText};
 use crate::features::workbench::model::WorkbenchConfig;
@@ -95,6 +96,9 @@ pub(super) struct FilesDesk {
     sent_at: HashMap<Topic, SystemTime>,
     /// Algum `file/…` mudou dentro do intervalo e espera o próximo tique.
     held: bool,
+    /// Os agentes de cada bancada com o `files/…` assinado, como saíram por
+    /// último.
+    agents_seen: BTreeMap<String, Vec<NodeId>>,
 }
 
 /// A aba de uma conexão, no `file_syntax`.
@@ -565,6 +569,31 @@ impl Actor {
             read_only: activity.read_only,
             touched: activity.touched,
             layout: bench.editor.clone().unwrap_or_default(),
+            agents: agent_ids(bench),
+        }
+    }
+
+    /// A organização mudou: se os agentes de uma bancada com o editor aberto
+    /// mudaram (nó novo, removido, id trocado), o `files/…` sai já, sem
+    /// esperar o tique do disco.
+    pub(super) fn files_org_changed(&mut self) {
+        let open: BTreeSet<String> = self
+            .files_topics()
+            .iter()
+            .filter(|t| matches!(t, Topic::Files(_)))
+            .map(|t| bench_of(t).to_owned())
+            .collect();
+        let now: BTreeMap<String, Vec<NodeId>> = self
+            .org
+            .state
+            .workbenches
+            .iter()
+            .filter(|b| open.contains(&b.id))
+            .map(|b| (b.id.clone(), agent_ids(b)))
+            .collect();
+        if now != self.files.agents_seen {
+            self.files.agents_seen = now;
+            self.files_publish(SystemTime::now());
         }
     }
 
@@ -1018,6 +1047,16 @@ fn quote_of(root: &Path, quote: Quote) -> Result<(String, FileQuote), String> {
     let block = service::cited(file, snippet, comment)
         .ok_or_else(|| "a citação não tem arquivo nem trecho".to_owned())?;
     Ok((block, chip))
+}
+
+/// Os nós de agente da bancada, na ordem do canvas.
+fn agent_ids(bench: &WorkbenchConfig) -> Vec<NodeId> {
+    bench
+        .nodes
+        .iter()
+        .filter(|n| n.kind == ConfigKind::Agent)
+        .filter_map(|n| NodeId::new(n.id.clone()).ok())
+        .collect()
 }
 
 fn bench_of(topic: &Topic) -> &str {

@@ -587,6 +587,8 @@ pub fn events() -> Vec<(&'static str, Event)> {
                     }],
                     touched,
                     layout: layout(),
+                    // Os agentes do canvas, vivos ou não: o `revisor` também.
+                    agents: vec![node("claude"), node("codex"), node("revisor")],
                 }),
             },
         ),
@@ -602,6 +604,7 @@ pub fn events() -> Vec<(&'static str, Event)> {
                     read_only: Vec::new(),
                     touched: BTreeMap::new(),
                     layout: EditorLayout::default(),
+                    agents: Vec::new(),
                 }),
             },
         ),

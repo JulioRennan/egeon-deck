@@ -37,6 +37,7 @@ void registerFilesDomain() {
   Injector.factory(() => WatchFilesBoard(inject()));
   Injector.factory(() => WatchEditorLayout(inject()));
   Injector.factory(() => WatchFile(inject()));
+  Injector.factory(() => WatchAgentNodes(inject()));
   Injector.factoryParam<EditFiles, String>(
     (workbenchId) => EditFiles(inject(), workbenchId),
   );
@@ -113,8 +114,11 @@ void registerFilesDomain() {
     PreviewReviewCubit,
     ({String workbenchId, String path})
   >(
-    (key) =>
-        PreviewReviewCubit(path: key.path, review: inject(key.workbenchId)),
+    (key) => PreviewReviewCubit(
+      path: key.path,
+      review: inject(key.workbenchId),
+      nodes: inject<WatchAgentNodes>()(key.workbenchId),
+    ),
   );
   Injector.factoryParam<FilesTreeCubit, String>(
     (workbenchId) => FilesTreeCubit(

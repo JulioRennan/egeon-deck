@@ -1031,6 +1031,7 @@ impl Actor {
     pub(super) fn publish_org(&mut self) {
         self.queue_sync();
         self.skills_org_changed();
+        self.files_org_changed();
         let watched: HashSet<Topic> = self
             .clients
             .values()
