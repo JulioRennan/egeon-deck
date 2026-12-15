@@ -1,7 +1,10 @@
+import 'package:egeon_deck/commons/utils/code_highlights.dart';
 import 'package:egeon_deck/commons/widgets/code_editor.dart';
+import 'package:egeon_deck/theme/egeon_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:re_editor/re_editor.dart' as re;
 
 import '../../support/eg_host.dart';
 
@@ -128,5 +131,104 @@ void main() {
     controller.selectLines((from: 3, to: 3));
     controller.replaceText('a\r\nb\r\nc\r\nd');
     expect(controller.cursor.line, 3);
+  });
+
+  group('as cores do core Rust (decisão 96)', () {
+    const c = EgeonColors.dark;
+    const base = TextStyle(fontSize: 13);
+
+    test('cada trecho na cor do tipo; o resto, texto comum', () {
+      final span = highlightedLine(
+        'let a = "x";',
+        const [
+          (column: 0, length: 3, token: CodeToken.keyword),
+          (column: 4, length: 1, token: CodeToken.variable),
+          (column: 8, length: 3, token: CodeToken.string),
+        ],
+        base,
+        c,
+      );
+      expect(span.toPlainText(), 'let a = "x";');
+      expect(span.style, base);
+      final parts = [
+        for (final child in span.children!.cast<TextSpan>())
+          (child.text, child.style?.color),
+      ];
+      expect(parts, [
+        ('let', c.synKeyword),
+        (' ', null),
+        ('a', c.synVariable),
+        (' = ', null),
+        ('"x"', c.synString),
+        (';', null),
+      ]);
+    });
+
+    test('trecho que passa do fim da linha é cortado; sem trecho, a linha '
+        'inteira', () {
+      final span = highlightedLine(
+        'ab',
+        const [(column: 1, length: 9, token: CodeToken.number)],
+        base,
+        c,
+      );
+      expect(span.toPlainText(), 'ab');
+      expect((span.children!.last as TextSpan).text, 'b');
+      expect(highlightedLine('ab', const [], base, c).text, 'ab');
+    });
+
+    test('um token por tipo da tabela, comentário em itálico', () {
+      final colors = {
+        for (final t in CodeToken.values) t: tokenStyle(c, t).color,
+      };
+      expect(colors.values, everyElement(isNotNull));
+      expect(colors[CodeToken.comment], c.synComment);
+      expect(colors[CodeToken.punctuation], c.synPunct);
+      expect(colors[CodeToken.label], c.synLabel);
+      expect(tokenStyle(c, CodeToken.comment).fontStyle, FontStyle.italic);
+    });
+
+    testWidgets('com cores do core o realce local desliga, e digitar leva as '
+        'cores das linhas que não mudaram', (tester) async {
+      final controller = CodeEditorController('fn a\nfn b');
+      addTearDown(controller.dispose);
+      final colors = CodeHighlights.fromSpans([
+        1,
+        0,
+        2,
+        1,
+        2,
+        0,
+        2,
+        1,
+      ], 'fn a\nfn b');
+      await tester.pumpWidget(
+        egHost(CodeEditorView(controller: controller, language: 'rust')),
+      );
+      re.CodeHighlightTheme? theme() => tester
+          .widget<re.CodeEditor>(find.byType(re.CodeEditor))
+          .style
+          ?.codeTheme;
+      expect(theme(), isNotNull, reason: 'sem cores do core: highlight.js');
+
+      await tester.pumpWidget(
+        egHost(
+          CodeEditorView(
+            controller: controller,
+            language: 'rust',
+            highlights: colors,
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(theme(), isNull);
+      expect(controller.highlights!.runs(1).single.token, CodeToken.keyword);
+
+      controller.replaceText('// novo\nfn a\nfn b');
+      expect(controller.highlights!.lines, ['// novo', 'fn a', 'fn b']);
+      expect(controller.highlights!.runs(0), isEmpty);
+      expect(controller.highlights!.runs(2).single.token, CodeToken.keyword);
+      await _unmount(tester);
+    });
   });
 }

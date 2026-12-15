@@ -37,5 +37,14 @@ abstract interface class FilesRepository {
 
   Future<List<FileSymbol>> symbols(String workbenchId, String path);
 
+  /// As cores de um [text] que ainda não foi gravado (decisão 96). [rev] volta
+  /// igual na resposta; `spans` nulo é sem gramática.
+  Future<FileSyntax> syntax(
+    String workbenchId,
+    String path, {
+    required String text,
+    required int rev,
+  });
+
   Future<void> setLayout(String workbenchId, EditorLayout layout);
 }

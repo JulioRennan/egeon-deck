@@ -1,7 +1,8 @@
 import '../entities/editor_layout.dart';
+import '../entities/file_document.dart';
 import '../repository/files_repository.dart';
 
-/// Gravar e arrumar o grupo de editores de uma bancada.
+/// Gravar e colorir os arquivos e arrumar o grupo de editores de uma bancada.
 class EditFiles {
   const EditFiles(this._repository, this.workbenchId);
 
@@ -21,6 +22,13 @@ class EditFiles {
     version: version,
     force: force,
   );
+
+  /// As cores do texto da aba, que ainda não está no disco.
+  Future<FileSyntax> syntax(
+    String path, {
+    required String text,
+    required int rev,
+  }) => _repository.syntax(workbenchId, path, text: text, rev: rev);
 
   Future<void> layout(EditorLayout layout) =>
       _repository.setLayout(workbenchId, layout);

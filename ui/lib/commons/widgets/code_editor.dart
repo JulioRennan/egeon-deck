@@ -28,6 +28,7 @@ import 'package:re_highlight/re_highlight.dart' show Mode;
 import '../../theme/egeon_colors.dart';
 import '../../theme/egeon_editor.dart';
 import '../../theme/egeon_type.dart';
+import '../utils/code_highlights.dart';
 
 /// Um trecho de linhas selecionado, 1-based, `to` incluso.
 typedef LineRange = ({int from, int to});
@@ -35,22 +36,29 @@ typedef LineRange = ({int from, int to});
 /// O texto de um [CodeEditorView]: embrulha o controlador do `re_editor`
 /// para nenhuma feature importar a biblioteca.
 class CodeEditorController extends ChangeNotifier {
-  CodeEditorController(String text)
-    : _inner = re.CodeLineEditingController.fromText(
-        text,
-        re.CodeLineOptions(
-          lineBreak: text.contains('\r\n')
-              ? re.TextLineBreak.crlf
-              : re.TextLineBreak.lf,
-        ),
-      ) {
+  CodeEditorController(String text) {
+    _inner = re.CodeLineEditingController(
+      codeLines: re.CodeLines.fromText(text),
+      options: re.CodeLineOptions(
+        lineBreak: text.contains('\r\n')
+            ? re.TextLineBreak.crlf
+            : re.TextLineBreak.lf,
+      ),
+      spanBuilder: _paint,
+    );
     _lines = _inner.codeLines;
     _inner.addListener(_changed);
   }
 
-  final re.CodeLineEditingController _inner;
+  late final re.CodeLineEditingController _inner;
   late re.CodeLines _lines;
   int _textRevision = 0;
+  CodeHighlights? _highlights;
+
+  /// O que chegou pelo [highlights], antes de levado ao texto atual.
+  CodeHighlights? _given;
+  var _repaintQueued = false;
+  var _disposed = false;
 
   /// Muda só quando o texto muda (não a cada movimento do cursor): quem
   /// guarda o buffer compara isto antes de ler o [text] inteiro.
@@ -60,8 +68,51 @@ class CodeEditorController extends ChangeNotifier {
     if (!identical(_inner.codeLines, _lines)) {
       _lines = _inner.codeLines;
       _textRevision++;
+      // Na mesma tecla: as linhas que não mudaram seguem coloridas, e as
+      // novas esperam a resposta do core.
+      _highlights = _highlights?.carriedTo(_textLines());
     }
     notifyListeners();
+  }
+
+  List<String> _textLines() => [
+    for (var i = 0; i < _lines.length; i++) _lines[i].text,
+  ];
+
+  /// As cores do core Rust (decisão 96), para este texto ou para um anterior
+  /// a ele; nulo volta ao realce local.
+  CodeHighlights? get highlights => _highlights;
+
+  set highlights(CodeHighlights? value) {
+    if (identical(value, _given)) return;
+    _given = value;
+    _highlights = value?.carriedTo(_textLines());
+    // O re_editor guarda os parágrafos já montados: refaz os visíveis depois
+    // do quadro, fora da construção.
+    if (_repaintQueued) return;
+    _repaintQueued = true;
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      _repaintQueued = false;
+      if (!_disposed) _inner.forceRepaint();
+    });
+    SchedulerBinding.instance.ensureVisualUpdate();
+  }
+
+  TextSpan _paint({
+    required BuildContext context,
+    required int index,
+    required re.CodeLine codeLine,
+    required TextSpan textSpan,
+    required TextStyle style,
+  }) {
+    final highlights = _highlights;
+    if (highlights == null) return textSpan;
+    return highlightedLine(
+      codeLine.text,
+      highlights.runs(index),
+      style,
+      context.eg,
+    );
   }
 
   String get text => _inner.text;
@@ -118,11 +169,69 @@ class CodeEditorController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     _inner.removeListener(_changed);
     _inner.dispose();
     super.dispose();
   }
 }
+
+/// A linha [text] pintada pelos [runs] do core; o que fica entre eles é texto
+/// comum. Trecho que passa do fim (a linha mudou e o core ainda não
+/// respondeu) é cortado.
+@visibleForTesting
+TextSpan highlightedLine(
+  String text,
+  List<CodeRun> runs,
+  TextStyle style,
+  EgeonColors c,
+) {
+  if (runs.isEmpty) return TextSpan(text: text, style: style);
+  final children = <TextSpan>[];
+  var at = 0;
+  for (final run in runs) {
+    final start = math.max(at, run.column);
+    final end = math.min(text.length, run.column + run.length);
+    if (start >= end) continue;
+    if (start > at) children.add(TextSpan(text: text.substring(at, start)));
+    children.add(
+      TextSpan(
+        text: text.substring(start, end),
+        style: tokenStyle(c, run.token),
+      ),
+    );
+    at = end;
+  }
+  if (at < text.length) children.add(TextSpan(text: text.substring(at)));
+  return TextSpan(style: style, children: children);
+}
+
+/// A cor de cada tipo da tabela da decisão 96; comentário em itálico, como no
+/// realce local.
+TextStyle tokenStyle(EgeonColors c, CodeToken token) => switch (token) {
+  CodeToken.comment => TextStyle(
+    color: c.synComment,
+    fontStyle: FontStyle.italic,
+  ),
+  CodeToken.keyword => TextStyle(color: c.synKeyword),
+  CodeToken.string => TextStyle(color: c.synString),
+  CodeToken.escape => TextStyle(color: c.synEscape),
+  CodeToken.number => TextStyle(color: c.synNumber),
+  CodeToken.constant => TextStyle(color: c.synConstant),
+  CodeToken.function => TextStyle(color: c.synFunction),
+  CodeToken.type => TextStyle(color: c.synType),
+  CodeToken.variable => TextStyle(color: c.synVariable),
+  CodeToken.parameter => TextStyle(color: c.synParameter),
+  CodeToken.property => TextStyle(color: c.synProperty),
+  CodeToken.builtin => TextStyle(color: c.synBuiltin),
+  CodeToken.namespace => TextStyle(color: c.synNamespace),
+  CodeToken.macro => TextStyle(color: c.synMacro),
+  CodeToken.operator => TextStyle(color: c.synOperator),
+  CodeToken.punctuation => TextStyle(color: c.synPunct),
+  CodeToken.tag => TextStyle(color: c.synTag),
+  CodeToken.attribute => TextStyle(color: c.synAttribute),
+  CodeToken.label => TextStyle(color: c.synLabel),
+};
 
 /// O editor de código do app (decisão 94), sobre o `re_editor`: só as linhas
 /// visíveis montam, o IME (tecla morta, acento) chega pelos deltas, e a margem
@@ -140,10 +249,14 @@ class CodeEditorView extends StatefulWidget {
     this.lineColor,
     this.selectionOverlay,
     this.focusNode,
+    this.highlights,
     super.key,
   });
 
   final CodeEditorController controller;
+
+  /// As cores do core Rust; nulo, o realce local pela [language].
+  final CodeHighlights? highlights;
 
   /// O nome do contrato (`typescript`, `rust`…).
   final String language;
@@ -177,6 +290,7 @@ class _CodeEditorViewState extends State<CodeEditorView> {
   void initState() {
     super.initState();
     widget.controller.addListener(_onController);
+    widget.controller.highlights = widget.highlights;
   }
 
   @override
@@ -187,6 +301,7 @@ class _CodeEditorViewState extends State<CodeEditorView> {
       widget.controller.addListener(_onController);
       _selected = widget.controller.selectedLines;
     }
+    widget.controller.highlights = widget.highlights;
   }
 
   @override
@@ -258,7 +373,9 @@ class _CodeEditorViewState extends State<CodeEditorView> {
               selectionColor: c.editorSelection,
               cursorColor: c.accent,
               cursorLineColor: EgeonColors.clear,
-              codeTheme: _theme(c, widget.language),
+              codeTheme: widget.highlights == null
+                  ? _theme(c, widget.language)
+                  : null,
             ),
             indicatorBuilder: (context, editing, chunks, notifier) {
               _bind(notifier);

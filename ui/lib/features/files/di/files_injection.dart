@@ -6,6 +6,7 @@ import '../domain/usecase/query_files.dart';
 import '../domain/usecase/quote_in_chat.dart';
 import '../domain/usecase/watch_files.dart';
 import '../presentation/cubit/file_cubit.dart';
+import '../presentation/cubit/file_syntax_cubit.dart';
 import '../presentation/cubit/files_cubit.dart';
 import '../presentation/cubit/files_palette_cubit.dart';
 import '../presentation/cubit/files_search_cubit.dart';
@@ -47,6 +48,9 @@ void registerFilesDomain() {
       edit: inject(key.workbenchId),
       session: inject(),
     ),
+  );
+  Injector.factoryParam<FileSyntaxCubit, ({String workbenchId, String path})>(
+    (key) => FileSyntaxCubit(path: key.path, edit: inject(key.workbenchId)),
   );
   Injector.factoryParam<FilesTreeCubit, String>(
     (workbenchId) => FilesTreeCubit(

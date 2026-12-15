@@ -73,6 +73,16 @@ class EgeonColors extends ThemeExtension<EgeonColors> {
     required this.synConstant,
     required this.synTag,
     required this.synPunct,
+    required this.synEscape,
+    required this.synVariable,
+    required this.synParameter,
+    required this.synProperty,
+    required this.synBuiltin,
+    required this.synNamespace,
+    required this.synMacro,
+    required this.synOperator,
+    required this.synAttribute,
+    required this.synLabel,
     required this.termBg,
     required this.termFg,
     required this.termCursor,
@@ -298,8 +308,38 @@ class EgeonColors extends ThemeExtension<EgeonColors> {
   /// Tags HTML/JSX e chaves de JSON/YAML.
   final Color synTag;
 
-  /// Pontuação e operadores.
+  /// Pontuação.
   final Color synPunct;
+
+  /// Escape dentro de string e regex: `\n`, `\d`.
+  final Color synEscape;
+
+  /// Variáveis: um tom frio do texto, como o Dark Modern as separa do resto.
+  final Color synVariable;
+
+  /// Parâmetros de função.
+  final Color synParameter;
+
+  /// Propriedades, campos e membros.
+  final Color synProperty;
+
+  /// Variáveis e funções da linguagem: self, this, print.
+  final Color synBuiltin;
+
+  /// Módulos e namespaces.
+  final Color synNamespace;
+
+  /// Macros e atributos de código: #[derive], @override.
+  final Color synMacro;
+
+  /// Operadores.
+  final Color synOperator;
+
+  /// Atributos de tag HTML/JSX.
+  final Color synAttribute;
+
+  /// Rótulos e lifetimes.
+  final Color synLabel;
 
   /// Fundo do terminal = obsidian, para o terminal 'afundar' na superfície graphite.
   final Color termBg;
@@ -453,6 +493,16 @@ class EgeonColors extends ThemeExtension<EgeonColors> {
     synConstant: Color(0xFFEAA48C),
     synTag: Color(0xFFE1979C),
     synPunct: Color(0xFF92999F),
+    synEscape: Color(0xFFD9B86C),
+    synVariable: Color(0xFFC6D3E0),
+    synParameter: Color(0xFFD8CBB6),
+    synProperty: Color(0xFFB3C7E6),
+    synBuiltin: Color(0xFFD7A8CF),
+    synNamespace: Color(0xFF9FD6C2),
+    synMacro: Color(0xFFD8D49C),
+    synOperator: Color(0xFFB2B8BE),
+    synAttribute: Color(0xFF9FCAE6),
+    synLabel: Color(0xFFC7BBA4),
     termBg: Color(0xFF0D0F11),
     termFg: Color(0xFFCED1D5),
     termCursor: Color(0xFFE8E8E6),
@@ -572,6 +622,16 @@ class EgeonColors extends ThemeExtension<EgeonColors> {
       synConstant: Color.lerp(synConstant, other.synConstant, t)!,
       synTag: Color.lerp(synTag, other.synTag, t)!,
       synPunct: Color.lerp(synPunct, other.synPunct, t)!,
+      synEscape: Color.lerp(synEscape, other.synEscape, t)!,
+      synVariable: Color.lerp(synVariable, other.synVariable, t)!,
+      synParameter: Color.lerp(synParameter, other.synParameter, t)!,
+      synProperty: Color.lerp(synProperty, other.synProperty, t)!,
+      synBuiltin: Color.lerp(synBuiltin, other.synBuiltin, t)!,
+      synNamespace: Color.lerp(synNamespace, other.synNamespace, t)!,
+      synMacro: Color.lerp(synMacro, other.synMacro, t)!,
+      synOperator: Color.lerp(synOperator, other.synOperator, t)!,
+      synAttribute: Color.lerp(synAttribute, other.synAttribute, t)!,
+      synLabel: Color.lerp(synLabel, other.synLabel, t)!,
       termBg: Color.lerp(termBg, other.termBg, t)!,
       termFg: Color.lerp(termFg, other.termFg, t)!,
       termCursor: Color.lerp(termCursor, other.termCursor, t)!,

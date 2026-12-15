@@ -121,6 +121,25 @@ class SocketFilesRepository implements FilesRepository {
   }
 
   @override
+  Future<FileSyntax> syntax(
+    String workbenchId,
+    String path, {
+    required String text,
+    required int rev,
+  }) async {
+    final reply = await _request('file_syntax', {
+      'workbench': workbenchId,
+      'path': path,
+      'text': text,
+      'rev': rev,
+    });
+    return (
+      rev: (reply['rev']! as num).toInt(),
+      spans: FileDocument.syntaxSpans(reply),
+    );
+  }
+
+  @override
   Future<void> setLayout(String workbenchId, EditorLayout layout) => _request(
     'files_layout',
     {'workbench': workbenchId, 'layout': layout.toMap()},

@@ -159,6 +159,10 @@ final class FileCommit extends FileEvent {
   };
 }
 
+/// A resposta do `file_syntax`: os trechos do texto mandado na versão [rev]
+/// da aba.
+typedef FileSyntax = ({int rev, List<int>? spans});
+
 /// O tópico `file/<bancada>/<caminho>`: o conteúdo no disco, quem escreveu
 /// cada trecho, a trava e o histórico.
 class FileDocument {
@@ -174,6 +178,7 @@ class FileDocument {
     this.last,
     this.lockedBy,
     this.history = const [],
+    this.syntax,
   });
 
   factory FileDocument.fromMap(Map<String, Object?> map) => FileDocument(
@@ -197,7 +202,16 @@ class FileDocument {
       for (final h in map['history'] as List<Object?>? ?? const [])
         FileEvent.fromMap(h! as Map<String, Object?>),
     ],
+    syntax: syntaxSpans(map['syntax']),
   );
+
+  /// Os trechos de `{"spans": [...]}`; nulo sem gramática.
+  static List<int>? syntaxSpans(Object? raw) => switch (raw) {
+    {'spans': final List<Object?> spans} => [
+      for (final n in spans) (n! as num).toInt(),
+    ],
+    _ => null,
+  };
 
   final String path;
   final bool exists;
@@ -211,6 +225,10 @@ class FileDocument {
   final String? lockedBy;
   final List<FileEvent> history;
 
+  /// As cores do [text] pelo tree-sitter (decisão 96), na lista plana do
+  /// contrato; nulo quando não há gramática e a tela pinta pelo realce local.
+  final List<int>? syntax;
+
   /// O mesmo arquivo depois de a UI gravar [newText] na versão [newVersion]
   /// (até o core mandar o resto de novo).
   FileDocument saved(String newText, String newVersion) => FileDocument(
@@ -222,6 +240,8 @@ class FileDocument {
     last: last,
     lockedBy: lockedBy,
     history: history,
+    // As do texto anterior: dizem que há gramática até o core mandar as novas.
+    syntax: syntax,
   );
 
   /// O agente que escreveu a linha [line] (1-based), se algum.
@@ -245,5 +265,9 @@ class FileDocument {
     'last': last?.toMap(),
     'lockedBy': lockedBy,
     'history': [for (final h in history) h.toMap()],
+    'syntax': switch (syntax) {
+      final spans? => {'spans': spans},
+      null => null,
+    },
   };
 }

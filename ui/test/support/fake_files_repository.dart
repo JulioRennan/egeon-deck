@@ -128,6 +128,24 @@ class FakeFilesRepository implements FilesRepository {
   Future<List<FileSymbol>> symbols(String workbenchId, String path) async =>
       symbolList;
 
+  /// Os pedidos de `file_syntax`; [syntaxOf] dá os trechos (nulo: sem
+  /// gramática) e [holdSyntax] segura a resposta até completar.
+  final syntaxAsked = <({String path, String text, int rev})>[];
+  List<int>? Function(String text) syntaxOf = (_) => null;
+  Completer<void>? holdSyntax;
+
+  @override
+  Future<FileSyntax> syntax(
+    String workbenchId,
+    String path, {
+    required String text,
+    required int rev,
+  }) async {
+    syntaxAsked.add((path: path, text: text, rev: rev));
+    await holdSyntax?.future;
+    return (rev: rev, spans: syntaxOf(text));
+  }
+
   @override
   Future<void> setLayout(String workbenchId, EditorLayout layout) async {
     layouts.add(layout);

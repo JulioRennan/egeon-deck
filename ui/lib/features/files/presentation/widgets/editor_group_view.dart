@@ -14,6 +14,7 @@ import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
 import '../../domain/entities/editor_layout.dart';
 import '../cubit/file_cubit.dart';
+import '../cubit/file_syntax_cubit.dart';
 import '../cubit/files_cubit.dart';
 import '../cubit/files_session.dart';
 import 'close_file_tab.dart';
@@ -53,12 +54,22 @@ class EditorGroupView extends StatelessWidget {
             Expanded(
               child: active == null
                   ? const _Empty()
-                  : BlocProvider(
+                  : MultiBlocProvider(
                       key: ValueKey('file-$active'),
-                      create: (_) => inject<FileCubit>((
-                        workbenchId: files.workbenchId,
-                        path: active,
-                      )),
+                      providers: [
+                        BlocProvider(
+                          create: (_) => inject<FileCubit>((
+                            workbenchId: files.workbenchId,
+                            path: active,
+                          )),
+                        ),
+                        BlocProvider(
+                          create: (_) => inject<FileSyntaxCubit>((
+                            workbenchId: files.workbenchId,
+                            path: active,
+                          )),
+                        ),
+                      ],
                       child: FileEditor(full: full, focused: focused),
                     ),
             ),

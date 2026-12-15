@@ -1,3 +1,4 @@
+import 'package:egeon_deck/commons/utils/code_highlights.dart';
 import 'package:egeon_deck/features/files/domain/entities/editor_layout.dart';
 import 'package:egeon_deck/features/files/domain/entities/file_document.dart';
 import 'package:egeon_deck/core/domain/entities/file_quote.dart';
@@ -307,6 +308,69 @@ void main() {
     });
   });
 
+  test('as cores do tópico e o file_syntax (decisão 96)', () async {
+    final colored = FileDocument.fromMap({
+      'path': 'a.ts',
+      'text': 'import x',
+      'syntax': {
+        'spans': [1, 0, 6, 1, 1, 9, 5, 7, 1, 18, 2, 1, 1, 26, 15, 2],
+      },
+    });
+    expect(colored.syntax, [1, 0, 6, 1, 1, 9, 5, 7, 1, 18, 2, 1, 1, 26, 15, 2]);
+    expect(FileDocument.fromMap(colored.toMap()).syntax, colored.syntax);
+    final plain = FileDocument.fromMap({
+      'path': 'a',
+      'text': '',
+      'syntax': null,
+    });
+    expect(plain.syntax, isNull);
+    expect(FileDocument.fromMap({'path': 'a', 'text': ''}).syntax, isNull);
+
+    late FileSyntax reply;
+    expect(
+      await harness.sent(
+        () async => reply = await repository.syntax(
+          '7f3c2a',
+          'src/checkout/cart.ts',
+          text: 'import …',
+          rev: 17,
+        ),
+        reply: {
+          'rev': 17,
+          'spans': [1, 0, 6, 1],
+        },
+      ),
+      {
+        'cmd': 'file_syntax',
+        'workbench': '7f3c2a',
+        'path': 'src/checkout/cart.ts',
+        'text': 'import …',
+        'rev': 17,
+      },
+    );
+    expect(reply.rev, 17);
+    expect(reply.spans, [1, 0, 6, 1]);
+
+    await harness.sent(
+      () async =>
+          reply = await repository.syntax('7f3c2a', 'a.txt', text: '', rev: 2),
+      reply: {'rev': 2, 'spans': null},
+    );
+    expect((reply.rev, reply.spans), (2, null));
+
+    Object? error;
+    try {
+      await harness.sent(
+        () => repository.syntax('7f3c2a', '../fora', text: '', rev: 3),
+        ok: false,
+        reply: {'error': 'fora da pasta da bancada'},
+      );
+    } on FilesError catch (e) {
+      error = e;
+    }
+    expect(error, isA<FilesRefused>());
+  });
+
   group('as fixtures do core', () {
     final events = loadProtocolFixture('events');
     final replies = loadProtocolFixture('replies');
@@ -495,6 +559,41 @@ void main() {
             reply: body('file_symbols'),
           ),
           withoutId(commands['file_symbols']!),
+        );
+      },
+    );
+
+    test(
+      'file_syntax e o tópico com cores, como gravados (decisão 96)',
+      skip: commands.containsKey('file_syntax')
+          ? false
+          : 'o core ainda não gravou as fixtures do file_syntax',
+      () async {
+        final command = commands['file_syntax']!;
+        late FileSyntax reply;
+        expect(
+          await harness.sent(
+            () async => reply = await repository.syntax(
+              '7f3c2a',
+              command['path']! as String,
+              text: command['text']! as String,
+              rev: (command['rev']! as num).toInt(),
+            ),
+            reply: body('file_syntax'),
+          ),
+          withoutId(command),
+        );
+        expect(reply.rev, command['rev']);
+        expect(reply.spans, isNotEmpty);
+        expect(reply.spans!.length % 4, 0);
+
+        final file = FileDocument.fromMap(events['file']!);
+        expect(file.syntax, isNotEmpty);
+        final colors = CodeHighlights.fromSpans(file.syntax!, file.text!);
+        expect(
+          [for (var i = 0; i < colors.lines.length; i++) ...colors.runs(i)],
+          hasLength(file.syntax!.length ~/ 4),
+          reason: 'todo trecho cai numa linha do texto e num tipo da tabela',
         );
       },
     );

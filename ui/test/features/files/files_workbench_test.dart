@@ -1,3 +1,5 @@
+import 'package:egeon_deck/commons/utils/code_highlights.dart';
+import 'package:egeon_deck/commons/widgets/code_editor.dart';
 import 'package:egeon_deck/commons/utils/app_shortcut.dart';
 import 'package:egeon_deck/core/adapters/injector.dart';
 import 'package:egeon_deck/core/domain/entities/file_quote.dart';
@@ -205,6 +207,31 @@ void main() {
     expect(tab, findsNothing);
     expect(repo.writes, isEmpty);
     expect(inject<FilesSession>().buffer('7f3c2a', cartPath), isNull);
+    await unmount(tester);
+  }, variant: macOS);
+
+  testWidgets('as cores do tópico chegam ao editor; editar pede as do texto '
+      'novo (decisão 96)', (tester) async {
+    final colored = FileDocument.fromMap({
+      ...cart().toMap(),
+      'syntax': {
+        'spans': [1, 0, 6, 1],
+      },
+    });
+    final repo = await mount(tester, file: colored);
+    CodeHighlights? shown() => tester
+        .widget<CodeEditorView>(find.byType(CodeEditorView).first)
+        .highlights;
+    expect(shown()!.runs(0).single.token, CodeToken.keyword);
+    expect(shown()!.lines.first, startsWith('import'));
+
+    repo.syntaxOf = (text) => [1, 0, 1, 0];
+    fileCubit(tester).edit('// x\n$cartText');
+    await tester.pump(const Duration(milliseconds: 150));
+    await tester.pump();
+    expect(repo.syntaxAsked.single.text, '// x\n$cartText');
+    expect(shown()!.lines.first, '// x');
+    expect(shown()!.runs(0).single.token, CodeToken.comment);
     await unmount(tester);
   }, variant: macOS);
 

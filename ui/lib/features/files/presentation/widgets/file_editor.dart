@@ -18,6 +18,7 @@ import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
 import '../../domain/entities/file_document.dart';
 import '../cubit/file_cubit.dart';
+import '../cubit/file_syntax_cubit.dart';
 import '../cubit/files_cubit.dart';
 import 'file_time.dart';
 import 'files_actions.dart';
@@ -71,6 +72,15 @@ class _FileEditorState extends State<FileEditor> {
       if (widget.focused) unawaited(_file.save());
     });
     _sync(_file.state);
+    _color(_file.state);
+  }
+
+  /// O texto da tela mudou: as cores dele.
+  void _color(FileState state) {
+    final document = state.document;
+    final text = state.text;
+    if (document == null || text == null) return;
+    context.read<FileSyntaxCubit>().show(document, text);
   }
 
   @override
@@ -126,8 +136,12 @@ class _FileEditorState extends State<FileEditor> {
   @override
   Widget build(BuildContext context) {
     return BlocConsumer<FileCubit, FileState>(
-      listenWhen: (a, b) => a.text != b.text,
-      listener: (context, state) => setState(() => _sync(state)),
+      listenWhen: (a, b) =>
+          a.text != b.text || !identical(a.document, b.document),
+      listener: (context, state) {
+        setState(() => _sync(state));
+        _color(state);
+      },
       builder: (context, state) {
         final document = state.document;
         return Column(
@@ -214,26 +228,29 @@ class _FileEditorState extends State<FileEditor> {
       },
       child: ColoredBox(
         color: c.obsidian,
-        child: CodeEditorView(
-          key: ValueKey('code-${_file.path}'),
-          controller: controller,
-          focusNode: _focus,
-          language: document.language,
-          readOnly: state.locked,
-          fontSize: type.fontSize!,
-          lineHeight: type.fontSize! * type.height!,
-          barColor: (line) => switch (document.authorOf(line)) {
-            final node? => agentColor(c, node),
-            null => null,
-          },
-          lineColor: widget.full
-              ? (line) =>
-                    document.authorOf(line) == null ? null : c.editorNewLine
-              : null,
-          selectionOverlay: (lines) => _QuotePill(
-            path: _file.path,
-            lines: lines,
-            author: _authorIn(document, lines),
+        child: BlocBuilder<FileSyntaxCubit, FileSyntaxState>(
+          builder: (context, syntax) => CodeEditorView(
+            key: ValueKey('code-${_file.path}'),
+            controller: controller,
+            focusNode: _focus,
+            language: document.language,
+            readOnly: state.locked,
+            fontSize: type.fontSize!,
+            lineHeight: type.fontSize! * type.height!,
+            highlights: syntax.highlights,
+            barColor: (line) => switch (document.authorOf(line)) {
+              final node? => agentColor(c, node),
+              null => null,
+            },
+            lineColor: widget.full
+                ? (line) =>
+                      document.authorOf(line) == null ? null : c.editorNewLine
+                : null,
+            selectionOverlay: (lines) => _QuotePill(
+              path: _file.path,
+              lines: lines,
+              author: _authorIn(document, lines),
+            ),
           ),
         ),
       ),
