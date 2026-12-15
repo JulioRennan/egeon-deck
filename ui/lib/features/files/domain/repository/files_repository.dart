@@ -1,4 +1,5 @@
 import '../../../../commons/utils/text_edit.dart';
+import '../../../../core/domain/entities/message_quote.dart';
 import '../entities/editor_layout.dart';
 import '../entities/file_document.dart';
 import '../entities/file_queries.dart';
@@ -60,4 +61,13 @@ abstract interface class FilesRepository {
   Future<void> closeSyntax(String workbenchId, String path);
 
   Future<void> setLayout(String workbenchId, EditorLayout layout);
+
+  /// A revisão da prévia de markdown (decisão 98) num `chat_send` só, para
+  /// [to]: o core põe os trechos de [quotes] antes do [text].
+  Future<void> sendReview(
+    String workbenchId, {
+    required String to,
+    required String text,
+    required List<MessageQuote> quotes,
+  });
 }

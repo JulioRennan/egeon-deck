@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/domain/entities/file_quote.dart';
+import '../../../../core/domain/repository/composer_focus.dart';
 import '../../../../core/domain/repository/conversation_requests.dart';
 import '../../domain/entities/chat_block.dart';
 import '../../domain/entities/chat_completion.dart';
@@ -26,7 +27,9 @@ class ChatComposerCubit extends Cubit<ChatComposerState> {
     required Stream<ChatThread> threads,
     required this._actions,
     required this._requests,
-  }) : super(const ComposerNobody()) {
+    ComposerFocus? focus,
+  }) : _published = focus,
+       super(const ComposerNobody()) {
     _subscription = threads.listen((thread) {
       _participants = thread.participants;
       _known |= thread.participants.isNotEmpty;
@@ -39,6 +42,9 @@ class ChatComposerCubit extends Cubit<ChatComposerState> {
   final String workbenchId;
   final ChatActions _actions;
   final ConversationRequests _requests;
+
+  /// Onde o composer conta para quem fala (a revisão da prévia lê).
+  final ComposerFocus? _published;
   StreamSubscription<ChatThread>? _subscription;
   StreamSubscription<void>? _asking;
   final _sent = StreamController<void>.broadcast();
@@ -241,6 +247,17 @@ class ChatComposerCubit extends Cubit<ChatComposerState> {
     _quote = null;
     _derive();
     _sent.add(null);
+  }
+
+  @override
+  void onChange(Change<ChatComposerState> change) {
+    super.onChange(change);
+    final target = change.nextState.target;
+    _published?.publish(
+      workbenchId,
+      agent: target != null && target.isAgent ? target.id : null,
+      agents: [for (final p in _cycleable) p.id],
+    );
   }
 
   @override

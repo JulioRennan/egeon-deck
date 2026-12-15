@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:egeon_deck/commons/utils/text_edit.dart';
 
+import 'package:egeon_deck/core/domain/entities/message_quote.dart';
 import 'package:egeon_deck/features/files/domain/entities/editor_layout.dart';
 import 'package:egeon_deck/features/files/domain/entities/file_document.dart';
 import 'package:egeon_deck/features/files/domain/entities/file_queries.dart';
@@ -236,4 +237,24 @@ class FakeFilesRepository implements FilesRepository {
 
   /// O próximo `files_layout` recusado com este erro.
   FilesError? refuseLayout;
+
+  /// Cada revisão mandada pelo `chat_send`.
+  final reviews = <({String to, String text, List<MessageQuote> quotes})>[];
+
+  /// A próxima revisão falha com este erro.
+  FilesError? refuseReview;
+
+  @override
+  Future<void> sendReview(
+    String workbenchId, {
+    required String to,
+    required String text,
+    required List<MessageQuote> quotes,
+  }) async {
+    if (refuseReview case final error?) {
+      refuseReview = null;
+      throw error;
+    }
+    reviews.add((to: to, text: text, quotes: quotes));
+  }
 }

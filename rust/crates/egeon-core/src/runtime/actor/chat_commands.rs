@@ -23,6 +23,7 @@ use crate::commons::ids::{NodeId, WorkbenchId};
 use crate::features::activity::model::Activity;
 use crate::features::agent::claude::command_registry::CommandRegistry;
 use crate::features::agent::slash::SlashCommand;
+use crate::features::chat::model::Quoted;
 use crate::features::chat::notes::ChatNote;
 use crate::features::chat::routes::{chat_compose, chat_get};
 use crate::features::chat::runtime::{
@@ -350,9 +351,9 @@ impl Actor {
                 let workbench = s.workbench.clone();
                 self.files_quotes(&workbench, quotes, text, move |actor, done| {
                     let reply = match done {
-                        Ok(text) => {
+                        Ok((text, quoted)) => {
                             s.text = text;
-                            actor.chat_send_now(&s, &to);
+                            actor.chat_send_quoted(&s, &to, Some(quoted));
                             Reply::ok(re)
                         }
                         Err(error) => Reply::err(re, error),
@@ -496,9 +497,23 @@ impl Actor {
     }
 
     fn chat_send_now(&mut self, s: &crate::protocol::chat::ChatSend, to: &[String]) {
+        self.chat_send_quoted(s, to, None);
+    }
+
+    /// Com citações de arquivo, a bolha mostra os chips no lugar dos blocos
+    /// (decisão 98); o texto ao agente é o mesmo.
+    fn chat_send_quoted(
+        &mut self,
+        s: &crate::protocol::chat::ChatSend,
+        to: &[String],
+        quoted: Option<Quoted>,
+    ) {
         let id = s.workbench.to_string();
         let out = self.chat_with(|rt, _| {
             let text = rt.quoted(&id, s.quote.as_deref(), &s.text);
+            if let Some(quoted) = quoted {
+                rt.will_send(&id, &text, quoted);
+            }
             rt.send(&id, to, &text, s.private)
         });
         self.chat_out(out);

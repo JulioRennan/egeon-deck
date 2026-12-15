@@ -5,6 +5,7 @@ import '../domain/repository/socket_files_repository.dart';
 import '../domain/usecase/edit_files.dart';
 import '../domain/usecase/query_files.dart';
 import '../domain/usecase/quote_in_chat.dart';
+import '../domain/usecase/review_file.dart';
 import '../domain/usecase/watch_files.dart';
 import '../presentation/cubit/file_cubit.dart';
 import '../presentation/cubit/file_syntax_cubit.dart';
@@ -13,6 +14,8 @@ import '../presentation/cubit/files_palette_cubit.dart';
 import '../presentation/cubit/files_search_cubit.dart';
 import '../presentation/cubit/files_session.dart';
 import '../presentation/cubit/files_tree_cubit.dart';
+import '../presentation/cubit/markdown_preview_cubit.dart';
+import '../presentation/cubit/preview_review_cubit.dart';
 
 void registerFilesRepositories() {
   Injector.factory<FilesRepository>(
@@ -35,6 +38,9 @@ void registerFilesDomain() {
   );
   Injector.factoryParam<QuoteInChat, String>(
     (workbenchId) => QuoteInChat(inject(), inject(), inject(), workbenchId),
+  );
+  Injector.factoryParam<ReviewFile, String>(
+    (workbenchId) => ReviewFile(inject(), inject(), inject(), workbenchId),
   );
   Injector.factoryParam<QueryFiles, String>(
     (workbenchId) => QueryFiles(inject(), workbenchId),
@@ -60,6 +66,23 @@ void registerFilesDomain() {
   );
   Injector.factoryParam<FileSyntaxCubit, ({String workbenchId, String path})>(
     (key) => FileSyntaxCubit(path: key.path, edit: inject(key.workbenchId)),
+  );
+  Injector.factoryParam<
+    MarkdownPreviewCubit,
+    ({String workbenchId, String path})
+  >(
+    (key) => MarkdownPreviewCubit(
+      workbenchId: key.workbenchId,
+      path: key.path,
+      watch: inject(),
+    ),
+  );
+  Injector.factoryParam<
+    PreviewReviewCubit,
+    ({String workbenchId, String path})
+  >(
+    (key) =>
+        PreviewReviewCubit(path: key.path, review: inject(key.workbenchId)),
   );
   Injector.factoryParam<FilesTreeCubit, String>(
     (workbenchId) => FilesTreeCubit(

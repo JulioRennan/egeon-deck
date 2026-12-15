@@ -22,6 +22,7 @@ import '../cubit/chat_attachments_cubit.dart';
 import '../cubit/chat_composer_cubit.dart';
 import '../cubit/chat_conversation_cubit.dart';
 import '../cubit/chat_file_quotes_cubit.dart';
+import '../cubit/chat_pending_reviews_cubit.dart';
 import '../cubit/chat_queue_cubit.dart';
 import '../cubit/chat_send_mode_cubit.dart';
 import '../cubit/chat_voice_cubit.dart';
@@ -31,6 +32,7 @@ import '../widgets/chat_drop_overlay.dart';
 import '../widgets/chat_header.dart';
 import '../widgets/chat_queue_panel.dart';
 import '../widgets/chat_rooms.dart';
+import '../widgets/pending_review_line.dart';
 import '../widgets/chat_thread_view.dart';
 import '../widgets/chat_wallpaper.dart';
 import '../widgets/composer_refusals.dart';
@@ -115,6 +117,7 @@ class ChatPage extends StatelessWidget {
       BlocProvider(create: (_) => inject<ChatSendModeCubit>()),
       BlocProvider(create: (_) => inject<ChatAttachmentsCubit>()),
       BlocProvider(create: (_) => inject<ChatFileQuotesCubit>(workbenchId)),
+      BlocProvider(create: (_) => inject<ChatPendingReviewsCubit>(workbenchId)),
     ],
     child: ComposerRefusals(
       child: _Chat(
@@ -463,6 +466,7 @@ class _ChatState extends State<_Chat> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
+                          PendingReviewLine(room: room),
                           QueueStrip(
                             state: queue,
                             gestures: gestures,

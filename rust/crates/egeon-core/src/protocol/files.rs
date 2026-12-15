@@ -231,12 +231,26 @@ pub struct FilesLayout {
     pub layout: EditorLayout,
 }
 
-/// Um trecho citado no composer (`quotes` do `chat_send`).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+/// Um trecho citado no composer (`quotes` do `chat_send`): as linhas de um
+/// arquivo (`path`, `from`, `to`), um trecho solto da prévia web (`snippet`,
+/// `language`), ou os dois. `label` é o rótulo do chip na bolha; `comment` vai
+/// ao agente logo depois do trecho (decisão 98).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Quote {
-    pub path: String,
-    pub from: usize,
-    pub to: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub to: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub comment: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub snippet: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub language: Option<String>,
 }
 
 // ---- Respostas ----

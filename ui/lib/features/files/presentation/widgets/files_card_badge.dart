@@ -7,6 +7,7 @@ import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_editor.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
+import '../../domain/entities/editor_layout.dart';
 import '../cubit/files_cubit.dart';
 
 /// "cart.ts aberto à direita" no card do agente: um arquivo ativo do painel
@@ -31,7 +32,11 @@ class FilesCardBadge extends StatelessWidget {
           if (i != layout.focused) i,
       ];
       for (final i in order) {
-        final path = layout.groups[i].active;
+        // A prévia de um markdown conta como o arquivo dela (decisão 98).
+        final path = switch (layout.groups[i].active) {
+          final tab? => EditorTab.of(tab).filePath,
+          null => null,
+        };
         if (path != null && board.touchedBy(path, nodeId)) return (i, path);
       }
       return null;

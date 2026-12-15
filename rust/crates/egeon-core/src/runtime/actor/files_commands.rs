@@ -14,6 +14,7 @@ use std::time::{Duration, SystemTime};
 
 use super::{Actor, ClientId, encode};
 use crate::commons::ids::WorkbenchId;
+use crate::features::chat::model::{FileQuote, Quoted};
 use crate::features::files::attribution::{self, AgentTurns, Roots, Touch};
 use crate::features::files::disk::{self, FileRead};
 use crate::features::files::git::{self, StatusSnapshot};
@@ -922,13 +923,14 @@ impl Actor {
     }
 
     /// As citações do `chat_send`: lê os trechos fora do ator e devolve o
-    /// texto com os blocos na frente, ou o erro de um arquivo que não abre.
+    /// texto ao agente, com os blocos na frente, e os chips da bolha; ou o erro
+    /// de um arquivo que não abre.
     pub(super) fn files_quotes(
         &self,
         workbench: &WorkbenchId,
         quotes: Vec<Quote>,
         text: String,
-        then: impl FnOnce(&mut Actor, Result<String, String>) + Send + 'static,
+        then: impl FnOnce(&mut Actor, Result<(String, Quoted), String>) + Send + 'static,
     ) {
         let root = self.files_root(workbench.as_str());
         let inbox = self.inbox.clone();
@@ -936,14 +938,20 @@ impl Actor {
             let done = tokio::task::spawn_blocking(move || {
                 let root = root.ok_or_else(|| "bancada desconhecida".to_owned())?;
                 let mut blocks = Vec::new();
-                for quote in &quotes {
-                    let rel = normalize_rel(&root, &quote.path).map_err(|e| e.to_string())?;
-                    let path = disk::resolve(&root, &rel).map_err(|e| e.to_string())?;
-                    let read = disk::read(&path);
-                    let body = read.text_or_error().map_err(|e| e.to_string())?;
-                    blocks.push(service::quote_block(&rel, quote.from, quote.to, body));
+                let mut chips = Vec::new();
+                for quote in quotes {
+                    let (block, chip) = quote_of(&root, quote)?;
+                    blocks.push(block);
+                    chips.push(chip);
                 }
-                Ok(service::with_quotes(&blocks, &text))
+                let sent = service::with_quotes(&blocks, &text);
+                Ok((
+                    sent,
+                    Quoted {
+                        quotes: chips,
+                        text: text.trim().to_owned(),
+                    },
+                ))
             })
             .await
             .unwrap_or_else(|_| Err("a leitura das citações não terminou".to_owned()));
@@ -951,6 +959,42 @@ impl Actor {
             let _ = inbox.send(super::Msg::Run(Box::new(job))).await;
         });
     }
+}
+
+/// O bloco de uma citação ao agente (as linhas, o trecho da prévia e o
+/// comentário, nessa ordem) e o chip dela na bolha.
+fn quote_of(root: &Path, quote: Quote) -> Result<(String, FileQuote), String> {
+    let mut file = None;
+    let comment = quote
+        .comment
+        .as_deref()
+        .map(str::trim)
+        .filter(|c| !c.is_empty());
+    let mut chip = FileQuote {
+        label: quote.label.filter(|l| !l.trim().is_empty()),
+        comment: comment.map(str::to_owned),
+        ..FileQuote::default()
+    };
+    if let Some(path) = &quote.path {
+        let from = quote
+            .from
+            .ok_or_else(|| format!("a citação de {path} não diz as linhas"))?;
+        let to = quote.to.unwrap_or(from);
+        let rel = normalize_rel(root, path).map_err(|e| e.to_string())?;
+        let on_disk = disk::resolve(root, &rel).map_err(|e| e.to_string())?;
+        let read = disk::read(&on_disk);
+        let body = read.text_or_error().map_err(|e| e.to_string())?;
+        file = Some(service::quote_block(&rel, from, to, body));
+        let from = from.max(1);
+        (chip.path, chip.from, chip.to) = (Some(rel), Some(from), Some(to.max(from)));
+    }
+    let snippet = quote
+        .snippet
+        .as_deref()
+        .map(|s| (s, quote.language.as_deref().unwrap_or("")));
+    let block = service::cited(file, snippet, comment)
+        .ok_or_else(|| "a citação não tem arquivo nem trecho".to_owned())?;
+    Ok((block, chip))
 }
 
 fn bench_of(topic: &Topic) -> &str {

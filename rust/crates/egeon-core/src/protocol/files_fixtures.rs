@@ -66,9 +66,15 @@ pub(super) fn layout() -> EditorLayout {
                 ],
                 active: Some("src/checkout/cart.ts".into()),
             },
+            // As outras duas espécies de aba (decisão 98): a prévia do
+            // markdown e a prévia web.
             EditorGroup {
-                tabs: vec!["src/checkout/types.ts".into()],
-                active: Some("src/checkout/types.ts".into()),
+                tabs: vec![
+                    "src/checkout/types.ts".into(),
+                    "preview:docs/frete.md".into(),
+                    "http://localhost:5173/checkout".into(),
+                ],
+                active: Some("preview:docs/frete.md".into()),
             },
         ],
     }
@@ -238,10 +244,55 @@ pub fn commands() -> Vec<(&'static str, Command)> {
                     quote: None,
                     private: false,
                     quotes: vec![Quote {
-                        path: "src/checkout/cart.ts".into(),
-                        from: 14,
-                        to: 16,
+                        path: Some("src/checkout/cart.ts".into()),
+                        from: Some(14),
+                        to: Some(16),
+                        ..Quote::default()
                     }],
+                }),
+            ),
+        ),
+        // A revisão da prévia (decisão 98): cada citação com o rótulo do chip e
+        // o comentário; a da prévia web traz o trecho no lugar do arquivo, e a
+        // última, os dois. O texto pode vir vazio.
+        (
+            "chat_send_quotes_comentario",
+            c(
+                614,
+                CommandKind::ChatSend(ChatSend {
+                    workbench: wb(),
+                    to: vec![node("claude")],
+                    text: String::new(),
+                    quote: None,
+                    private: false,
+                    quotes: vec![
+                        Quote {
+                            path: Some("docs/spec-checkout.md".into()),
+                            from: Some(7),
+                            to: Some(9),
+                            label: Some("spec-checkout.md › Regras de frete".into()),
+                            comment: Some("acima de R$ 200 não é grátis?".into()),
+                            ..Quote::default()
+                        },
+                        Quote {
+                            label: Some("button.pagar · html".into()),
+                            comment: Some("este botão some no celular".into()),
+                            snippet: Some(
+                                "button.pagar\n<button class=\"pagar\">Pagar</button>".into(),
+                            ),
+                            language: Some("html".into()),
+                            ..Quote::default()
+                        },
+                        Quote {
+                            path: Some("src/checkout/Pay.tsx".into()),
+                            from: Some(12),
+                            to: Some(12),
+                            label: Some("Pay.tsx:12".into()),
+                            snippet: Some("<button class=\"pagar\">".into()),
+                            language: Some("html".into()),
+                            ..Quote::default()
+                        },
+                    ],
                 }),
             ),
         ),

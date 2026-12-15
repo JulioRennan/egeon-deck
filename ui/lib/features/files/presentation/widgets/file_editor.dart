@@ -10,16 +10,19 @@ import '../../../../commons/widgets/eg/banner.dart';
 import '../../../../commons/widgets/eg/button.dart';
 import '../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../commons/widgets/eg/glass_surface.dart';
+import '../../../../commons/widgets/eg/icon_button.dart';
 import '../../../../commons/widgets/eg/pressable.dart';
 import '../../../../core/domain/entities/file_quote.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_editor.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
+import '../../domain/entities/editor_layout.dart';
 import '../../domain/entities/file_document.dart';
 import '../cubit/file_cubit.dart';
 import '../cubit/file_syntax_cubit.dart';
 import '../cubit/files_cubit.dart';
+import 'file_status_bar.dart';
 import 'file_time.dart';
 import 'files_actions.dart';
 import 'files_rows.dart';
@@ -205,7 +208,7 @@ class _FileEditorState extends State<FileEditor> {
             Expanded(child: _body(state)),
             ListenableBuilder(
               listenable: _controller ?? _none,
-              builder: (context, _) => _StatusBar(
+              builder: (context, _) => FileStatusBar(
                 cursor: _controller?.cursor,
                 selected: _controller?.selectedLines,
                 language: document?.language,
@@ -351,85 +354,17 @@ class _Crumb extends StatelessWidget {
                 ),
               ),
             ),
-        ],
-      ),
-    );
-  }
-}
-
-/// A barra de 28, mono: "⎇ deck-frete · L 16, C 3 · 3 linhas · TypeScript";
-/// travado, "somente leitura enquanto claude edita" à direita.
-class _StatusBar extends StatelessWidget {
-  const _StatusBar({
-    required this.cursor,
-    required this.selected,
-    required this.language,
-    required this.lockedBy,
-  });
-
-  final ({int line, int column})? cursor;
-  final LineRange? selected;
-  final String? language;
-  final String? lockedBy;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.eg;
-    final branch = context.select((FilesCubit f) => f.state.board?.branch);
-    final style = EgeonType.monoMeta.copyWith(
-      color: c.textMuted,
-      fontWeight: FontWeight.w400,
-    );
-    final cursor = this.cursor;
-    final selected = this.selected;
-    final lines = selected == null ? 0 : selected.to - selected.from + 1;
-    final lockedBy = this.lockedBy;
-    return Container(
-      height: EgeonEditorSize.statusBar,
-      padding: const EdgeInsets.symmetric(horizontal: EgeonSpace.s4),
-      decoration: BoxDecoration(
-        color: c.obsidian,
-        border: Border(top: BorderSide(color: c.lineSubtle)),
-      ),
-      child: Row(
-        spacing: EgeonSpace.s4,
-        children: [
-          if (branch != null)
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 6,
-              children: [
-                EgIcon(
-                  EgIcons.changes,
-                  size: EgeonEditorSize.iconXs,
-                  color: c.textMuted,
-                ),
-                Text(branch, style: style),
-              ],
+          if (isMarkdownPath(path)) ...[
+            const Spacer(),
+            IconButton(
+              key: const ValueKey('file-open-preview'),
+              icon: EgIcons.eye,
+              tooltip: 'Abrir prévia',
+              shortcut: appShortcutLabel('V', shift: true),
+              compact: true,
+              onPressed: () => context.read<FilesCubit>().openPreview(path),
             ),
-          if (cursor != null)
-            Text(
-              'L ${cursor.line}, C ${cursor.column}'
-              '${lines > 1 ? ' · $lines linhas' : ''}',
-              style: style,
-            ),
-          if (language != null) Text(languageLabel(language!), style: style),
-          const Spacer(),
-          if (lockedBy != null)
-            Text.rich(
-              TextSpan(
-                children: [
-                  const TextSpan(text: 'somente leitura enquanto '),
-                  TextSpan(
-                    text: lockedBy,
-                    style: TextStyle(color: agentColor(c, lockedBy)),
-                  ),
-                  const TextSpan(text: ' edita'),
-                ],
-              ),
-              key: const ValueKey('file-locked'),
-              style: style,
-            ),
+          ],
         ],
       ),
     );

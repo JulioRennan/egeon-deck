@@ -19,9 +19,12 @@ import '../cubit/file_cubit.dart';
 import '../cubit/file_syntax_cubit.dart';
 import '../cubit/files_cubit.dart';
 import '../cubit/files_session.dart';
+import '../cubit/markdown_preview_cubit.dart';
+import '../cubit/preview_review_cubit.dart';
 import 'close_file_tab.dart';
 import 'file_editor.dart';
 import 'files_rows.dart';
+import 'markdown_preview.dart';
 
 /// Um grupo de editores: a faixa de abas de 36 (Dividir e Mais à direita) e o
 /// arquivo da aba ativa. Clicar em qualquer parte dá o foco ao grupo.
@@ -54,32 +57,68 @@ class EditorGroupView extends StatelessWidget {
           children: [
             _TabStrip(index: index, group: group),
             Expanded(
-              child: active == null
-                  ? const _Empty()
-                  : MultiBlocProvider(
-                      key: ValueKey('file-$active'),
-                      providers: [
-                        BlocProvider(
-                          create: (_) => inject<FileCubit>((
-                            workbenchId: files.workbenchId,
-                            path: active,
-                          )),
-                        ),
-                        BlocProvider(
-                          create: (_) => inject<FileSyntaxCubit>((
-                            workbenchId: files.workbenchId,
-                            path: active,
-                          )),
-                        ),
-                      ],
-                      child: FileEditor(full: full, focused: focused),
+              child: switch (active == null ? null : EditorTab.of(active)) {
+                null => const _Empty(),
+                FileTab(:final path) => MultiBlocProvider(
+                  key: ValueKey('file-$path'),
+                  providers: [
+                    BlocProvider(
+                      create: (_) => inject<FileCubit>((
+                        workbenchId: files.workbenchId,
+                        path: path,
+                      )),
                     ),
+                    BlocProvider(
+                      create: (_) => inject<FileSyntaxCubit>((
+                        workbenchId: files.workbenchId,
+                        path: path,
+                      )),
+                    ),
+                  ],
+                  child: FileEditor(full: full, focused: focused),
+                ),
+                PreviewTab(:final path) => MultiBlocProvider(
+                  key: ValueKey('preview-$path'),
+                  providers: [
+                    BlocProvider(
+                      create: (_) => inject<MarkdownPreviewCubit>((
+                        workbenchId: files.workbenchId,
+                        path: path,
+                      )),
+                    ),
+                    BlocProvider(
+                      create: (_) => inject<PreviewReviewCubit>((
+                        workbenchId: files.workbenchId,
+                        path: path,
+                      )),
+                    ),
+                  ],
+                  child: MarkdownPreview(path: path),
+                ),
+                WebTab(:final url) => _WebPending(url: url),
+              },
             ),
           ],
         ),
       ),
     );
   }
+}
+
+/// A prévia web chega na segunda entrega da decisão 98; até lá a aba diz o
+/// endereço.
+class _WebPending extends StatelessWidget {
+  const _WebPending({required this.url});
+
+  final String url;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Text(
+      url,
+      style: EgeonType.small.copyWith(color: context.eg.textSecondary),
+    ),
+  );
 }
 
 class _Empty extends StatelessWidget {
@@ -130,7 +169,10 @@ class _TabStrip extends StatelessWidget {
                         path: path,
                         active: path == group.active,
                         unsaved: dirty.contains(path),
-                        agent: board?.touched[path]?.firstOrNull,
+                        agent: switch (EditorTab.of(path).filePath) {
+                          final file? => board?.touched[file]?.firstOrNull,
+                          null => null,
+                        },
                         onPressed: () => files.activate(index, path),
                         onClose: () => closeFileTab(context, index, path),
                       ),
@@ -174,7 +216,9 @@ class _TabStrip extends StatelessWidget {
         MenuItem(
           'Copiar o caminho',
           icon: EgIcons.copy,
-          onSelected: () => Clipboard.setData(ClipboardData(text: path)),
+          onSelected: () => Clipboard.setData(
+            ClipboardData(text: EditorTab.of(path).filePath ?? path),
+          ),
         ),
         MenuItem(
           'Fechar as outras abas',
@@ -240,9 +284,21 @@ class _Tab extends StatelessWidget {
         child: Row(
           spacing: EgeonSpace.s2,
           children: [
-            FileTypeIcon(path),
+            switch (EditorTab.of(path)) {
+              FileTab() => FileTypeIcon(path),
+              PreviewTab() => EgIcon(
+                EgIcons.eye,
+                size: EgeonEditorSize.iconXs + 2,
+                color: c.textSecondary,
+              ),
+              WebTab() => EgIcon(
+                EgIcons.globe,
+                size: EgeonEditorSize.iconXs + 2,
+                color: c.textSecondary,
+              ),
+            },
             Text(
-              path.split('/').last,
+              EditorTab.of(path).title,
               style: EgeonType.small.copyWith(
                 color: active || s.hovered ? c.textPrimary : c.textSecondary,
               ),

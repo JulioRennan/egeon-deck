@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 
 use super::images::{self, Attachment};
 use super::markdown::{self, Block as MdBlock};
-use super::model::{ChatAnswer, ChatPart, ChatStep};
+use super::model::{ChatAnswer, ChatPart, ChatStep, FileQuote, Quoted};
 use super::notes::SkillsAction;
 use super::syntax::{Language, Token, tokens};
 use super::talk::{self, TalkMessage, Talks};
@@ -196,6 +196,10 @@ pub enum BlockKind {
         /// `images`: a grande demais, ou de turno antigo, não tem arquivo.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         attachments: Vec<Attachment>,
+        /// Os trechos de arquivo citados (decisão 98): a bolha mostra um chip
+        /// por citação, e o `text` vem sem os blocos de código delas.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        quotes: Vec<FileQuote>,
     },
     /// Cabeçalho da resposta: nome, endereço, hora (`None` é "agora"), a citação e
     /// o custo do turno (ADR-085).
@@ -562,10 +566,12 @@ pub fn build(input: &BuildInput) -> Vec<ChatBlock> {
                 quote,
                 from,
                 attachments: cached,
+                quoted,
                 ..
             } => {
                 let attachments = images::attachments(text, cached);
-                let (text, images) = images::split(text);
+                let (text, quotes) = shown(text, quoted.as_ref());
+                let (text, images) = images::split(&text);
                 out.push(ChatBlock::new(
                     key.clone(),
                     &key,
@@ -579,6 +585,7 @@ pub fn build(input: &BuildInput) -> Vec<ChatBlock> {
                         mention,
                         images: images.max(attachments.len()),
                         attachments,
+                        quotes,
                     },
                     0,
                 ));
@@ -588,9 +595,11 @@ pub fn build(input: &BuildInput) -> Vec<ChatBlock> {
                 text,
                 at,
                 quote,
+                quoted,
             } => {
                 let attachments = images::attachments(text, &[]);
-                let (text, images) = images::split(text);
+                let (text, quotes) = shown(text, quoted.as_ref());
+                let (text, images) = images::split(&text);
                 out.push(ChatBlock::new(
                     key.clone(),
                     &key,
@@ -604,6 +613,7 @@ pub fn build(input: &BuildInput) -> Vec<ChatBlock> {
                         mention,
                         images,
                         attachments,
+                        quotes,
                     },
                     0,
                 ));
@@ -853,6 +863,15 @@ fn asked(items: &[ChatAnswer]) -> String {
         "Fez estas perguntas:"
     };
     format!("{lead}\n\n{}", lines.join("\n"))
+}
+
+/// O texto da bolha do prompt: com citações de arquivo, só o que foi digitado
+/// (os blocos de código delas viram chips); sem, o texto como veio.
+fn shown(text: &str, quoted: Option<&Quoted>) -> (String, Vec<FileQuote>) {
+    match quoted {
+        Some(q) => (q.text.clone(), q.quotes.clone()),
+        None => (text.to_owned(), Vec::new()),
+    }
 }
 
 /// O `egeon send` na bolha diz o que foi na conversa (decisão 83): "Pediu ao

@@ -15,7 +15,8 @@ enum PaletteCommand {
   closeTab('Fechar a aba'),
   toggleSide('Arquivos ao lado'),
   search('Buscar nos arquivos'),
-  history('Histórico do arquivo');
+  history('Histórico do arquivo'),
+  preview('Abrir prévia');
 
   const PaletteCommand(this.label);
 

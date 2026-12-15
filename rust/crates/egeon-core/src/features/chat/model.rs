@@ -302,6 +302,9 @@ pub struct ChatTurn {
     /// Os arquivos das imagens do prompt no cache do core, na ordem do
     /// transcript. Vazio sem imagem, e em turno gravado antes do cache.
     pub attachments: Vec<String>,
+    /// As citações de arquivo do prompt mandado pelo chat (decisão 98). `None`
+    /// sem citação, e em turno gravado antes disso.
+    pub quoted: Option<Quoted>,
     /// O marcador com que a última fala do turno fechou (`[[ED:ok]]`…). É ele
     /// que separa a entrega de quem trabalhava para outro agente das idas e
     /// vindas da troca (decisão 83). `None` em turno gravado antes disso.
@@ -337,6 +340,33 @@ fn sent(step: &ChatStep) -> Option<Vec<ChatStep>> {
 pub struct ChatSendMark {
     pub text: String,
     pub private: bool,
+    /// As citações de arquivo do envio (decisão 98).
+    pub quoted: Option<Quoted>,
+}
+
+/// Um trecho citado num envio (decisão 98): a bolha mostra o chip (`label`, ou
+/// `caminho:from–to`) no lugar do bloco de código. Sem `path`, é da prévia web.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FileQuote {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub to: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    /// O comentário daquele trecho, que ao agente vai logo depois dele.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub comment: Option<String>,
+}
+
+/// As citações de um envio e o texto que a bolha mostra: o que foi digitado,
+/// sem os blocos que o core montou para o agente.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Quoted {
+    pub quotes: Vec<FileQuote>,
+    pub text: String,
 }
 
 impl ChatTurn {
@@ -346,15 +376,20 @@ impl ChatTurn {
     /// pelo chat, é da Geral — o privado só existe quando nasce no chat
     /// (decisão 68).
     pub fn private_by(&self, sends: &[ChatSendMark]) -> bool {
+        self.send_of(sends).is_some_and(|s| s.private)
+    }
+
+    /// As citações do envio que virou este turno.
+    pub fn quoted_by(&self, sends: &[ChatSendMark]) -> Option<Quoted> {
+        self.send_of(sends).and_then(|s| s.quoted.clone())
+    }
+
+    fn send_of<'s>(&self, sends: &'s [ChatSendMark]) -> Option<&'s ChatSendMark> {
         if self.from.is_some() {
-            return false;
+            return None;
         }
         let prompt = self.prompt.trim();
-        sends
-            .iter()
-            .rev()
-            .find(|s| s.text.trim() == prompt)
-            .is_some_and(|s| s.private)
+        sends.iter().rev().find(|s| s.text.trim() == prompt)
     }
 
     pub fn new(id: &str, prompt: &str, prompt_at: SystemTime, from: Option<String>) -> Self {
@@ -370,6 +405,7 @@ impl ChatTurn {
             usage: UsageByPrice::new(),
             private: false,
             attachments: Vec::new(),
+            quoted: None,
             end: None,
         }
     }
@@ -467,6 +503,8 @@ struct TurnOut<'a> {
     #[serde(skip_serializing_if = "<[String]>::is_empty")]
     attachments: &'a [String],
     #[serde(skip_serializing_if = "Option::is_none")]
+    quoted: &'a Option<Quoted>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     end: Option<&'static str>,
 }
 
@@ -484,6 +522,7 @@ impl Serialize for ChatTurn {
             usage: &self.usage,
             private: self.private,
             attachments: &self.attachments,
+            quoted: &self.quoted,
             end: self.end.map(Marker::as_str),
         }
         .serialize(s)
@@ -513,8 +552,16 @@ struct TurnIn {
     private: bool,
     #[serde(default)]
     attachments: Vec<String>,
+    /// Ilegível não derruba a linha: o turno fica sem os chips.
+    #[serde(default, deserialize_with = "lenient_quoted")]
+    quoted: Option<Quoted>,
     #[serde(default)]
     end: Option<String>,
+}
+
+fn lenient_quoted<'de, D: Deserializer<'de>>(d: D) -> Result<Option<Quoted>, D::Error> {
+    let value = serde_json::Value::deserialize(d)?;
+    Ok(serde_json::from_value(value).ok())
 }
 
 impl<'de> Deserialize<'de> for ChatTurn {
@@ -558,6 +605,7 @@ impl<'de> Deserialize<'de> for ChatTurn {
             usage: raw.usage,
             private: raw.private,
             attachments: raw.attachments,
+            quoted: raw.quoted,
             // Nome desconhecido não derruba a linha: vira turno sem marcador.
             end: raw.end.as_deref().and_then(Marker::named),
         })

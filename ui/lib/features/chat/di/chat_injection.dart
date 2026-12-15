@@ -10,6 +10,7 @@ import '../presentation/cubit/chat_attachments_cubit.dart';
 import '../presentation/cubit/chat_composer_cubit.dart';
 import '../presentation/cubit/chat_conversation_cubit.dart';
 import '../presentation/cubit/chat_file_quotes_cubit.dart';
+import '../presentation/cubit/chat_pending_reviews_cubit.dart';
 import '../presentation/cubit/chat_queue_cubit.dart';
 import '../presentation/cubit/chat_send_mode_cubit.dart';
 import '../presentation/cubit/chat_voice_cubit.dart';
@@ -21,6 +22,10 @@ void registerChatRepositories() {
 void registerChatDomain() {
   Injector.factory(() => WatchChat(inject()));
   Injector.factory(() => ChatActions(inject()));
+  Injector.factoryParam<ChatPendingReviewsCubit, String>(
+    (workbenchId) =>
+        ChatPendingReviewsCubit(workbenchId: workbenchId, reviews: inject()),
+  );
   Injector.factoryParam<ChatFileQuotesCubit, String>(
     (workbenchId) =>
         ChatFileQuotesCubit(workbenchId: workbenchId, quotes: inject()),
@@ -48,6 +53,7 @@ void registerChatDomain() {
       threads: feed.threads,
       actions: inject(),
       requests: inject(),
+      focus: inject(),
     ),
   );
   // A voz ouve os eventos que a conversa da mesma bancada recebe.

@@ -313,9 +313,11 @@
           ]
         },
         {
-          "active": "src/checkout/types.ts",
+          "active": "preview:docs/frete.md",
           "tabs": [
-            "src/checkout/types.ts"
+            "src/checkout/types.ts",
+            "preview:docs/frete.md",
+            "http://localhost:5173/checkout"
           ]
         }
       ],
@@ -1143,9 +1145,11 @@
               ]
             },
             {
-              "active": "src/checkout/types.ts",
+              "active": "preview:docs/frete.md",
               "tabs": [
-                "src/checkout/types.ts"
+                "src/checkout/types.ts",
+                "preview:docs/frete.md",
+                "http://localhost:5173/checkout"
               ]
             }
           ],

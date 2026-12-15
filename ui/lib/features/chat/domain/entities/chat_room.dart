@@ -1,5 +1,5 @@
 import 'chat_block.dart';
-import 'chat_markdown.dart';
+import '../../../../commons/utils/markdown.dart';
 import 'chat_participant.dart';
 
 /// De quem é cada mensagem da thread: a sua é do agente a quem você mandou; a

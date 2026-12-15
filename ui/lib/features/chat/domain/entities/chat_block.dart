@@ -1,7 +1,8 @@
 import 'dart:math' as math;
 
 import '../../../../commons/utils/wire.dart';
-import 'chat_markdown.dart';
+import '../../../../commons/utils/markdown.dart';
+import '../../../../core/domain/entities/message_quote.dart';
 
 /// Um pedaço de uma linha de código, classificado pelo core.
 class CodeToken {
@@ -383,6 +384,7 @@ sealed class ChatBlock {
           mention: map['mention'] as bool? ?? false,
           images: map['images'] as int? ?? 0,
           attachments: mapList(map['attachments'], ChatAttachment.fromMap),
+          quotes: mapList(map['quotes'], MessageQuote.fromMap),
         );
       case 'header':
         return HeaderBlock(
@@ -628,6 +630,7 @@ class PromptBlock extends ChatBlock {
     this.quote,
     this.images = 0,
     this.attachments = const [],
+    this.quotes = const [],
   });
 
   final ChatWho to;
@@ -651,6 +654,10 @@ class PromptBlock extends ChatBlock {
 
   /// Os anexos de que o core sabe o caminho.
   final List<ChatAttachment> attachments;
+
+  /// Os trechos citados (arquivo, revisão da prévia, elemento da página),
+  /// que a bolha mostra como chip; o [text] vem só com o que se digitou.
+  final List<MessageQuote> quotes;
 
   List<String> get imagePaths => [
     for (final a in attachments)
@@ -677,7 +684,13 @@ class PromptBlock extends ChatBlock {
   }
 
   /// O que a mensagem diz onde só cabe texto: sem ele, as imagens.
-  String get summary => text.isEmpty ? imagesLabel ?? '' : text;
+  /// A linha da lista de conversas: o texto, senão as imagens, senão os
+  /// chips citados (a revisão vai só com eles).
+  String get summary => switch ((text, imagesLabel)) {
+    (final t, _) when t.isNotEmpty => t,
+    (_, final images?) => images,
+    _ => [for (final q in quotes) q.chip].join(', '),
+  };
 }
 
 /// Cabeçalho da resposta: nome, endereço, hora (`null` é "agora"), a citação e

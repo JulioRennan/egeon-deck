@@ -33,7 +33,7 @@ pub enum FilesError {
 }
 
 /// O grupo de editores, o mesmo ao lado do canvas, ao lado do chat e em tela
-/// inteira. O core só guarda e devolve.
+/// inteira. O core só guarda e devolve, sem as abas que não se leem (`Tab`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EditorLayout {
@@ -86,7 +86,7 @@ impl EditorLayout {
             let mut seen = std::collections::HashSet::new();
             group
                 .tabs
-                .retain(|t| !t.is_empty() && seen.insert(t.clone()));
+                .retain(|t| Tab::of(t).is_some() && seen.insert(t.clone()));
             if group
                 .active
                 .as_ref()
@@ -98,19 +98,75 @@ impl EditorLayout {
         self
     }
 
-    /// As abas de todos os grupos, sem repetir: os arquivos "abertos
-    /// recentemente" do ⌘P vazio.
+    /// Os arquivos das abas de todos os grupos, sem repetir: os "abertos
+    /// recentemente" do ⌘P vazio. A prévia de markdown conta pelo arquivo; a
+    /// prévia web não tem arquivo.
     pub fn open_tabs(&self) -> Vec<String> {
         let mut out: Vec<String> = Vec::new();
         for group in &self.groups {
             for tab in group.active.iter().chain(&group.tabs) {
-                if !out.contains(tab) {
-                    out.push(tab.clone());
+                let Some(path) = Tab::of(tab).and_then(Tab::file) else {
+                    continue;
+                };
+                if !out.iter().any(|o| o == path) {
+                    out.push(path.to_owned());
                 }
             }
         }
         out
     }
+}
+
+/// O que uma aba do grupo de editores é, pelo começo dela (decisão 98).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Tab<'a> {
+    /// O arquivo, no editor.
+    File(&'a str),
+    /// A prévia do markdown, no mesmo tópico `file/…` do arquivo.
+    Preview(&'a str),
+    /// A prévia web: toda da UI.
+    Web(&'a str),
+}
+
+/// URL maior que isso não é de servidor de desenvolvimento.
+const MAX_URL: usize = 2048;
+
+impl<'a> Tab<'a> {
+    /// `None` para a aba que não se lê: caminho que sai da raiz da bancada,
+    /// URL que não é http(s).
+    pub fn of(tab: &'a str) -> Option<Self> {
+        if let Some(path) = tab.strip_prefix("preview:") {
+            return inside(path).then_some(Self::Preview(path));
+        }
+        let scheme = tab.get(..8).unwrap_or(tab).to_ascii_lowercase();
+        if scheme.starts_with("http://") || scheme.starts_with("https://") {
+            let rest = tab.split_once("://").map_or("", |(_, rest)| rest);
+            let clean = !tab.chars().any(|c| c.is_whitespace() || c.is_control());
+            return (!rest.is_empty() && tab.len() <= MAX_URL && clean).then_some(Self::Web(tab));
+        }
+        // Outro esquema (`ftp://`, `file://`) é URL que a prévia não abre, não
+        // um caminho.
+        (inside(tab) && !tab.contains("://")).then_some(Self::File(tab))
+    }
+
+    /// O arquivo da aba, o do tópico `file/…`.
+    pub fn file(self) -> Option<&'a str> {
+        match self {
+            Self::File(path) | Self::Preview(path) => Some(path),
+            Self::Web(_) => None,
+        }
+    }
+}
+
+/// O caminho relativo que fica dentro da raiz, só pelo texto: a aba guardada
+/// não lê o disco. A leitura do arquivo confere de novo, com links.
+fn inside(path: &str) -> bool {
+    let drive = matches!(path.as_bytes(), [letter, b':', ..] if letter.is_ascii_alphabetic());
+    let absolute = drive || path.starts_with(['/', '\\']);
+    !path.is_empty()
+        && !absolute
+        && !path.contains('\0')
+        && path.split(['/', '\\']).all(|part| part != "..")
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -125,7 +181,9 @@ pub struct EditorGroup {
 /// derrubar a carga do arquivo inteiro.
 pub fn lenient_layout<'de, D: Deserializer<'de>>(de: D) -> Result<Option<EditorLayout>, D::Error> {
     let value = serde_json::Value::deserialize(de)?;
-    Ok(serde_json::from_value(value).ok())
+    Ok(serde_json::from_value::<EditorLayout>(value)
+        .ok()
+        .map(EditorLayout::normalized))
 }
 
 /// `"<mtime em ms>-<tamanho>"`.

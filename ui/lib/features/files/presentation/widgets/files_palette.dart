@@ -78,7 +78,7 @@ class _FilesPaletteState extends State<FilesPalette> {
         widget.onClose();
         files.open(items[index].path, beside: beside);
       case PaletteSymbols(:final symbols):
-        final path = files.layout.activePath;
+        final path = files.layout.activeFile;
         if (path == null) return;
         final symbol = symbols[index];
         widget.onClose();
@@ -429,6 +429,7 @@ class _CommandLine extends StatelessWidget {
     PaletteCommand.split => appShortcutLabel(r'\'),
     PaletteCommand.toggleSide => appShortcutLabel('E', shift: true),
     PaletteCommand.search => appShortcutLabel('F', shift: true),
+    PaletteCommand.preview => appShortcutLabel('V', shift: true),
     PaletteCommand.closeTab || PaletteCommand.history => null,
   };
 

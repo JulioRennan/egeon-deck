@@ -18,7 +18,10 @@ use serde_json::{Value, json};
 use super::blocks::{self, BlockKind, BuildInput, ChatBlock, ChatGroupLevel, ChatLive, LiveStatus};
 use super::image_cache::{ImageCache, ImageError, MAX_IMAGE_BYTES};
 use super::layout;
-use super::model::{ChatAnswer, ChatAnswers, ChatPart, ChatRecord, ChatStep, ChatTurn};
+use super::model::{
+    ChatAnswer, ChatAnswers, ChatPart, ChatRecord, ChatSendMark, ChatStep, ChatTurn, FileQuote,
+    Quoted,
+};
 use super::store::{ChatHistory, read as read_history};
 use super::thread::{
     ChatMessage, ChatParticipant, Pending, build, build_with_pending, still_pending,
@@ -1138,6 +1141,130 @@ fn prompt_intercalado_cita_a_ultima_resposta_do_agente() {
     );
 }
 
+/// O prompt mandado com duas citações: as linhas de um arquivo com o rótulo e
+/// o comentário, e o trecho de uma prévia web.
+fn quoted_prompt() -> ChatMessage {
+    let quoted = Quoted {
+        quotes: vec![
+            FileQuote {
+                path: Some("docs/spec-checkout.md".into()),
+                from: Some(7),
+                to: Some(9),
+                label: Some("spec-checkout.md › Regras de frete".into()),
+                comment: Some("acima de R$ 200 não é grátis?".into()),
+            },
+            FileQuote {
+                label: Some("button.pagar · html".into()),
+                ..FileQuote::default()
+            },
+        ],
+        text: "confere as duas".into(),
+    };
+    ChatMessage::Prompt {
+        to: agent("front", Activity::Ready),
+        turn_id: "u10".into(),
+        text: "Em `docs/spec-checkout.md` (linhas 7–9):\n```markdown\n- frete grátis\n```\n\nacima de R$ 200 não é grátis?\n\nNa prévia web:\n```html\n<button class=\"pagar\">\n```\n\nconfere as duas".into(),
+        at: at(1_060.0),
+        quote: None,
+        from: None,
+        attachments: Vec::new(),
+        quoted: Some(quoted),
+    }
+}
+
+#[test]
+fn prompt_com_citacoes_vira_chips() {
+    let rows = build_blocks(
+        &[quoted_prompt()],
+        &BTreeMap::new(),
+        &[],
+        &BTreeSet::new(),
+        &BTreeMap::new(),
+    );
+    let wire = serde_json::to_value(&rows[0]).unwrap();
+    assert_eq!(wire["kind"], "prompt");
+    assert_eq!(wire["text"], "confere as duas");
+    assert_eq!(wire["quotes"][0]["path"], "docs/spec-checkout.md");
+    assert_eq!(wire["quotes"][0]["from"], 7);
+    assert_eq!(wire["quotes"][1]["label"], "button.pagar · html");
+    assert!(wire["quotes"][1].get("path").is_none());
+    // Sem citação, a bolha não ganha a chave.
+    let plain = build_blocks(
+        &[ChatMessage::prompt(
+            &agent("front", Activity::Ready),
+            "u1",
+            "oi",
+            at(1.0),
+        )],
+        &BTreeMap::new(),
+        &[],
+        &BTreeSet::new(),
+        &BTreeMap::new(),
+    );
+    assert!(
+        serde_json::to_value(&plain[0])
+            .unwrap()
+            .get("quotes")
+            .is_none()
+    );
+}
+
+#[test]
+fn turno_leva_as_citacoes_do_envio_e_as_grava() {
+    let quoted = Quoted {
+        quotes: vec![FileQuote {
+            path: Some("a.ts".into()),
+            from: Some(1),
+            to: Some(2),
+            ..FileQuote::default()
+        }],
+        text: "olha".into(),
+    };
+    let sends = [
+        ChatSendMark {
+            text: "outro".into(),
+            private: false,
+            quoted: None,
+        },
+        ChatSendMark {
+            text: "Em `a.ts`…\n\nolha".into(),
+            private: true,
+            quoted: Some(quoted.clone()),
+        },
+    ];
+    let mut turn = ChatTurn::new("u1", " Em `a.ts`…\n\nolha ", at(1.0), None);
+    assert_eq!(turn.quoted_by(&sends), Some(quoted.clone()));
+    assert!(turn.private_by(&sends));
+    turn.quoted = turn.quoted_by(&sends);
+    let line = serde_json::to_string(&turn).unwrap();
+    let back: ChatTurn = serde_json::from_str(&line).unwrap();
+    assert_eq!(back.quoted.as_ref(), Some(&quoted));
+    // Linha antiga, ou com o campo ilegível, abre sem chips.
+    let mut raw: serde_json::Value = serde_json::from_str(&line).unwrap();
+    raw["quoted"] = json!("lixo");
+    let back: ChatTurn = serde_json::from_value(raw).unwrap();
+    assert_eq!(back.quoted, None);
+    // O envio registrado antes de sair marca o eco e a marca do agente.
+    let mut view = ChatView::new("w1");
+    view.will_send("Em `a.ts`…\n\nolha", quoted.clone());
+    view.sent(
+        "Em `a.ts`…\n\nolha",
+        "front",
+        at(2.0),
+        BTreeSet::new(),
+        false,
+    );
+    view.sent("outro", "front", at(3.0), BTreeSet::new(), false);
+    let marks = view.sends_to("front");
+    assert_eq!(
+        (marks[0].quoted.as_ref(), marks[1].quoted.as_ref()),
+        (Some(&quoted), None)
+    );
+    // De outro agente não vem do seu envio.
+    let relayed = ChatTurn::new("u2", "Em `a.ts`…\n\nolha", at(1.0), Some("w/back".into()));
+    assert_eq!(relayed.quoted_by(&sends), None);
+}
+
 fn pending(text: &str, target: &str, sent: SystemTime, known: &[&str]) -> Pending {
     Pending {
         text: text.to_owned(),
@@ -1145,6 +1272,7 @@ fn pending(text: &str, target: &str, sent: SystemTime, known: &[&str]) -> Pendin
         sent_at: sent,
         known_turn_ids: known.iter().map(|s| (*s).to_owned()).collect(),
         private: false,
+        quoted: None,
     }
 }
 
@@ -2212,8 +2340,8 @@ fn rebuild(
 /// (decisão 68).
 #[test]
 fn o_canal_do_turno_sai_de_quem_mandou() {
-    use super::model::ChatSendMark;
     let mark = |text: &str, private: bool| ChatSendMark {
+        quoted: None,
         text: text.into(),
         private,
     };
@@ -2777,6 +2905,7 @@ fn sample_blocks() -> Vec<ChatBlock> {
             text: "eco\n\n'/tmp/Captura de Tela às 15.04.53.png'".into(),
             at: at(1_030.0),
             quote: None,
+            quoted: None,
         },
     ];
     messages = ChatMessage::quoting(&messages);
@@ -3743,6 +3872,15 @@ fn fixtures_do_contrato_do_dart() {
         private: false,
         bubble: 0,
     });
+    // O prompt com citações de arquivo: chips no lugar dos blocos de código, e
+    // o texto só com o que foi digitado (decisão 98).
+    with_answer.extend(build_blocks(
+        &[quoted_prompt()],
+        &BTreeMap::new(),
+        &[],
+        &BTreeSet::new(),
+        &BTreeMap::new(),
+    ));
     let blocks = json!({"blocks": with_answer});
     let mut envelope = ChatView::new("w1");
     let bar = envelope
@@ -4143,6 +4281,7 @@ fn eco_com_imagem_casa_com_o_image_n_do_transcript() {
         text: echo,
         at: sent,
         quote: None,
+        quoted: None,
     };
     assert_eq!(
         bubble(echoed.clone()),

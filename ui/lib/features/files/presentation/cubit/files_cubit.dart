@@ -152,6 +152,27 @@ class FilesCubit extends Cubit<FilesState> {
   void open(String path, {bool beside = false}) =>
       _apply(layout.opening(path, beside: beside));
 
+  /// A prévia do markdown [path] (decisão 98), como aba do grupo com foco.
+  void openPreview(String path, {bool beside = false}) =>
+      open(EditorTab.preview(path), beside: beside);
+
+  /// ⌘⇧V: do `.md` ativo abre a prévia; da prévia ativa volta ao arquivo.
+  /// Falso quando a aba ativa não é nenhum dos dois.
+  bool togglePreview() {
+    final active = layout.activePath;
+    if (active == null) return false;
+    switch (EditorTab.of(active)) {
+      case FileTab(:final path) when isMarkdownPath(path):
+        openPreview(path);
+        return true;
+      case PreviewTab(:final path):
+        open(path);
+        return true;
+      case _:
+        return false;
+    }
+  }
+
   void activate(int group, String path) =>
       _apply(layout.activating(group, path));
 

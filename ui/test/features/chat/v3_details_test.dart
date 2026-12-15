@@ -1,6 +1,6 @@
 import 'package:egeon_deck/commons/widgets/eg/eg_icon.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_block.dart';
-import 'package:egeon_deck/features/chat/domain/entities/chat_markdown.dart';
+import 'package:egeon_deck/commons/utils/markdown.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_participant.dart';
 import 'package:egeon_deck/features/chat/presentation/widgets/chat_block_view.dart';
 import 'package:egeon_deck/features/chat/presentation/widgets/chat_palette.dart';
@@ -34,7 +34,7 @@ void main() {
       const [MdText('o revisor e os testes, revisores não')],
       base: const TextStyle(),
       colors: _c,
-      mentions: const {'revisor', 'testes'},
+      plain: mentionPainter(_c, const {'revisor', 'testes'}),
     );
     final parts = (spans.single as TextSpan).children!.cast<TextSpan>();
     Color? colorOf(String text) =>

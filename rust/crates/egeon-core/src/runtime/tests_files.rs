@@ -295,7 +295,8 @@ async fn topicos_vigia_gravacao_e_layout() {
         "sem layout é o padrão"
     );
     let layout = json!({"side": true, "sideWidth": 900, "focused": 0, "history": false,
-                        "groups": [{"tabs": ["src/a.ts"], "active": "src/a.ts"}]});
+                        "groups": [{"tabs": ["src/a.ts", "preview:src/a.ts", "../fora.ts",
+                                             "http://localhost:3000/"], "active": "src/a.ts"}]});
     ui.send(json!({"id": 10, "cmd": "files_layout", "workbench": WB, "layout": layout}))
         .await;
     let state = ui
@@ -313,6 +314,11 @@ async fn topicos_vigia_gravacao_e_layout() {
     );
     assert_eq!(ui.reply(10).await["ok"], true);
     assert_eq!(state["layout"]["groups"][0]["active"], "src/a.ts");
+    // A aba fora da raiz cai; a prévia e a URL ficam (decisão 98).
+    assert_eq!(
+        state["layout"]["groups"][0]["tabs"],
+        json!(["src/a.ts", "preview:src/a.ts", "http://localhost:3000/"])
+    );
     saved_eventually(&h, |tree| tree[0]["editor"]["sideWidth"] == 900.0).await;
 
     ui.send(
@@ -327,6 +333,33 @@ async fn topicos_vigia_gravacao_e_layout() {
     )
     .await;
     assert_eq!(ui.reply(12).await["ok"], true);
+    // A citação da prévia web, sem arquivo, com o comentário e o texto vazio
+    // (decisão 98); sem arquivo nem trecho, recusa.
+    ui.send(
+        json!({"id": 50, "cmd": "chat_send", "workbench": WB, "to": ["claude"], "text": "",
+                   "quotes": [{"snippet": "<b>x</b>", "language": "html", "comment": "some?",
+                               "label": "b · html"}]}),
+    )
+    .await;
+    assert_eq!(ui.reply(50).await["ok"], true);
+    ui.send(
+        json!({"id": 51, "cmd": "chat_send", "workbench": WB, "to": ["claude"], "text": "x",
+                   "quotes": [{"label": "nada"}]}),
+    )
+    .await;
+    assert_eq!(
+        ui.reply(51).await["error"],
+        "a citação não tem arquivo nem trecho"
+    );
+    ui.send(
+        json!({"id": 52, "cmd": "chat_send", "workbench": WB, "to": ["claude"], "text": "x",
+                   "quotes": [{"path": "src/a.ts"}]}),
+    )
+    .await;
+    assert_eq!(
+        ui.reply(52).await["error"],
+        "a citação de src/a.ts não diz as linhas"
+    );
 
     // Apagado: a aba recebe `exists: false`, sem texto.
     std::fs::remove_file(proj.join("src/a.ts")).unwrap();

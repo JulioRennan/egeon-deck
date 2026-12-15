@@ -4,6 +4,7 @@ import '../../../../commons/utils/text_edit.dart';
 import '../../../../core/adapters/egeon_socket_client.dart';
 import '../../../../core/adapters/event_parsing.dart';
 import '../../../../core/adapters/organization_feed.dart';
+import '../../../../core/domain/entities/message_quote.dart';
 import '../entities/editor_layout.dart';
 import '../entities/file_document.dart';
 import '../entities/file_queries.dart';
@@ -204,4 +205,17 @@ class SocketFilesRepository implements FilesRepository {
     'files_layout',
     {'workbench': workbenchId, 'layout': layout.toMap()},
   );
+
+  @override
+  Future<void> sendReview(
+    String workbenchId, {
+    required String to,
+    required String text,
+    required List<MessageQuote> quotes,
+  }) => _request('chat_send', {
+    'workbench': workbenchId,
+    'to': [to],
+    'text': text,
+    if (quotes.isNotEmpty) 'quotes': [for (final q in quotes) q.toMap()],
+  });
 }

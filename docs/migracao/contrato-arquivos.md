@@ -357,3 +357,85 @@ do git, vem numa chave só, terminada em `/` (`"target/": "A"`), valendo para
 ela e tudo dentro. A UI marca os descendentes pela pasta mais próxima com
 chave. As mudanças por agente (`changes`) continuam listando o arquivo que o
 agente criou dentro de pasta nova: o core acha o "pendente" dele pela pasta mãe.
+
+## Preview (decisão 98)
+
+Duas abas novas no grupo de editores, ao lado das de arquivo: a **prévia de
+markdown** (artboard PreviewSpec) e a **prévia web** (artboard PreviewWeb).
+Valem nos três lugares do editor (ao lado do canvas, ao lado do chat e no
+modo Arquivos).
+
+### Abas no layout
+
+`groups[].tabs` e `active` continuam strings; o tipo vem do começo:
+
+| aba | é |
+|---|---|
+| `src/a.ts` | arquivo, no editor (como hoje) |
+| `preview:docs/spec.md` | a prévia do markdown `docs/spec.md` |
+| `http://…` ou `https://…` | a prévia web daquela URL |
+
+O core guarda as três; só confere a raiz da bancada nas duas primeiras. A
+prévia de markdown assina o mesmo `file/<bancada>/<caminho>` do arquivo (o
+texto e quem mexeu); não há tópico novo. A prévia web é toda da UI.
+
+### Prévia de markdown
+
+- Abre por "Abrir prévia" na aba do `.md` (⌘⇧V, Ctrl+Shift+V fora do macOS,
+  como no VS Code), pelo ⌘P (`>` Abrir prévia) ou por clique num `.md` com ⌥.
+- Desenha o markdown (o mesmo desenho da prosa do chat, levado para
+  `commons`), com o índice "Neste documento" à direita pelos títulos, e se
+  atualiza quando o arquivo muda no disco, mantendo a rolagem.
+- `> [!QUESTION]` (alerta no estilo do GitHub) vira o bloco de pergunta
+  aberta, com "Responder"; os outros alertas (`NOTE`, `TIP`, `WARNING`) viram
+  blocos com a cor deles.
+- **Revisão**: selecionar texto (ou clicar no marcador de uma seção) abre o
+  "Comentário em <seção> para <agente>". "Enviar agora" (⌘↵) manda na hora;
+  "Adicionar à revisão" (↵) junta. Com comentário juntado, a barra de vidro no
+  pé ("N comentários na revisão para <agente>", Descartar / Enviar revisão)
+  manda todos num `chat_send` só, cada um como uma `quote` (o trecho citado e
+  o caminho, rótulo `arquivo › seção`) seguida do comentário. O agente de
+  destino é o último que editou o arquivo (`last`), senão o da conversa em
+  foco; troca-se pelo nome no cabeçalho do comentário.
+- A revisão pendente vive só na tela (por bancada e arquivo, em memória), e o
+  chat do agente mostra a linha "N comentários esperando na revisão de
+  <arquivo>" enquanto ela existir.
+
+### Prévia web
+
+- Abre por clique (com ⌥) num link `http://localhost…`/`127.0.0.1` no terminal
+  ou no chat, pelo ⌘P (`>` Abrir prévia web) ou digitando a URL na barra da
+  aba. A página é a mesma superfície nativa do nó web (`WebSurface`).
+- Barra: voltar, recarregar (⌘R com o foco na aba), a URL, largura
+  (computador, tablet 768, celular 390) e "Escolher elemento".
+- **Recarrega sozinha** quando um agente da bancada grava um arquivo (as
+  mudanças de `files/<bancada>`), com uma pausa de 300 ms; a barra mostra
+  "recarrega quando <agente> salva" e o pé, "recarregado há N s · <arquivo>".
+- **Escolher elemento**: realça o elemento sob o mouse e, no clique, mostra o
+  rótulo `tag.classe · arquivo:linha` e o menu Citar no composer / Mandar para
+  <agente> / Abrir <arquivo>. O `arquivo:linha` vem quando a página o expõe
+  (atributos `data-inspector-*`/`data-source` de plugins de dev, ou o
+  `_debugSource` do React em modo de desenvolvimento); sem ele, a citação leva
+  o seletor e o `outerHTML` cortado, e o "Abrir" some.
+- **Console** no pé: o número de avisos e erros da página, e a lista ao clicar.
+- O card do agente que abriu a URL mostra a pastilha "localhost:5173 aberto à
+  direita" (a mesma do arquivo).
+
+### Citações com comentário e chip na bolha (decisão 98)
+
+- `chat_send.quotes[]` ganha dois campos opcionais: `label` (o rótulo do chip,
+  ex. `spec-checkout.md › Regras de frete`) e `comment` (o comentário daquele
+  trecho). Com `comment`, o core monta, para cada citação na ordem, o bloco
+  ``Em `docs/spec-checkout.md` (linhas 7–9):`` + o trecho + o comentário, e só
+  depois o `text` (que pode vir vazio quando tudo está nos comentários). Sem
+  `comment`, como hoje (citações antes do texto).
+- Citação da prévia web: `quotes[]` aceita, no lugar de `path/from/to`,
+  `snippet` (o texto a citar, ex. o seletor e o `outerHTML` cortado) e
+  `language` (`html`); com `path/from/to` presentes também, o core cita as
+  linhas do arquivo e põe o `snippet` junto.
+- O bloco `user` do chat guarda as citações que vieram: `quotes: [{path?,
+  from?, to?, label?, comment?}]` e o `text` só com o que foi digitado, para a bolha mostrar o chip (`label`, ou
+  `caminho:from–to`) no lugar do bloco de código; o texto que vai ao agente não
+  muda.
+- O markdown da prévia é lido pela UI (o mesmo leitor da prosa do chat); o
+  core não ganha parser de markdown.

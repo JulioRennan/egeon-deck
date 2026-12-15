@@ -681,6 +681,38 @@
         "revisao-de-pr"
       ],
       "text": "você adicionou revisao-de-pr a front · vale na próxima mensagem dele"
+    },
+    {
+      "at": "1970-01-01T00:17:40.000Z",
+      "depth": 0,
+      "first": true,
+      "from": null,
+      "id": "p|u10",
+      "kind": "prompt",
+      "last": true,
+      "mention": false,
+      "messageKey": "p|u10",
+      "pending": false,
+      "quote": null,
+      "quotes": [
+        {
+          "comment": "acima de R$ 200 não é grátis?",
+          "from": 7,
+          "label": "spec-checkout.md › Regras de frete",
+          "path": "docs/spec-checkout.md",
+          "to": 9
+        },
+        {
+          "label": "button.pagar · html"
+        }
+      ],
+      "text": "confere as duas",
+      "to": {
+        "address": "deck/front",
+        "id": "front",
+        "isAgent": true,
+        "role": null
+      }
     }
   ]
 }

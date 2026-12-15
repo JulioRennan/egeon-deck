@@ -1,4 +1,75 @@
-/// Um grupo de editores: as abas (caminhos relativos à raiz) e a ativa.
+/// O que uma aba do grupo mostra (decisão 98). No layout a aba é uma string,
+/// e o tipo vem do começo: `preview:<caminho>` é a prévia do markdown,
+/// `http://…`/`https://…` a prévia web, o resto um arquivo.
+sealed class EditorTab {
+  const EditorTab();
+
+  factory EditorTab.of(String tab) {
+    if (tab.startsWith(previewPrefix)) {
+      return PreviewTab(tab.substring(previewPrefix.length));
+    }
+    if (tab.startsWith('http://') || tab.startsWith('https://')) {
+      return WebTab(tab);
+    }
+    return FileTab(tab);
+  }
+
+  static const previewPrefix = 'preview:';
+
+  /// A aba da prévia de [path].
+  static String preview(String path) => '$previewPrefix$path';
+
+  /// O arquivo que a aba mostra (o próprio, ou o markdown da prévia); nulo na
+  /// web.
+  String? get filePath => switch (this) {
+    FileTab(:final path) || PreviewTab(:final path) => path,
+    WebTab() => null,
+  };
+
+  /// O nome da aba: o do arquivo, ou o endereço sem o esquema.
+  String get title => switch (this) {
+    FileTab(:final path) || PreviewTab(:final path) => path.split('/').last,
+    WebTab(:final url) => webTitle(url),
+  };
+
+  /// `localhost:5173/carrinho` de `http://localhost:5173/carrinho`.
+  static String webTitle(String url) {
+    final uri = Uri.tryParse(url);
+    if (uri == null || uri.host.isEmpty) return url;
+    final port = uri.hasPort ? ':${uri.port}' : '';
+    final path = uri.path == '/' ? '' : uri.path;
+    return '${uri.host}$port$path';
+  }
+}
+
+final class FileTab extends EditorTab {
+  const FileTab(this.path);
+
+  final String path;
+}
+
+final class PreviewTab extends EditorTab {
+  const PreviewTab(this.path);
+
+  final String path;
+}
+
+final class WebTab extends EditorTab {
+  const WebTab(this.url);
+
+  final String url;
+}
+
+/// O markdown que abre na prévia (decisão 98).
+bool isMarkdownPath(String path) {
+  final name = path.toLowerCase();
+  return name.endsWith('.md') ||
+      name.endsWith('.markdown') ||
+      name.endsWith('.mdx');
+}
+
+/// Um grupo de editores: as abas (caminhos relativos à raiz, prévias e
+/// endereços, ver [EditorTab]) e a ativa.
 class EditorGroup {
   const EditorGroup({this.tabs = const [], this.active});
 
@@ -59,8 +130,23 @@ class EditorLayout {
 
   EditorGroup get focusedGroup => groups[focused];
 
-  /// O arquivo da aba ativa do grupo com foco.
+  /// A aba ativa do grupo com foco (o caminho, numa aba de arquivo).
   String? get activePath => focusedGroup.active;
+
+  /// O arquivo que a aba ativa mostra: o dela ou o markdown da prévia.
+  String? get activeDocument => switch (activePath) {
+    final tab? => EditorTab.of(tab).filePath,
+    null => null,
+  };
+
+  /// O arquivo da aba ativa do grupo com foco, se ela é de arquivo.
+  String? get activeFile => switch (activePath) {
+    final tab? => switch (EditorTab.of(tab)) {
+      FileTab(:final path) => path,
+      _ => null,
+    },
+    null => null,
+  };
 
   /// Todos os arquivos abertos, sem repetir.
   Set<String> get openPaths => {for (final g in groups) ...g.tabs};

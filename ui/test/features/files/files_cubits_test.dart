@@ -100,12 +100,15 @@ void main() {
       expect(cubit.layout.focused, 1);
       expect(cubit.layout.groups.last.tabs, [
         'src/checkout/types.ts',
+        'preview:docs/frete.md',
+        'http://localhost:5173/checkout',
         'README.md',
       ]);
       await pump();
       expect(repo.layouts.single.toMap(), cubit.layout.toMap());
-      cubit.closeTab(1, 'src/checkout/types.ts');
-      cubit.closeTab(1, 'README.md');
+      for (final tab in [...cubit.layout.groups.last.tabs]) {
+        cubit.closeTab(1, tab);
+      }
       expect(cubit.layout.split, isFalse);
       cubit.toggleSide();
       expect(cubit.layout.side, isFalse);

@@ -15,6 +15,7 @@ import 'diff_rows.dart';
 import 'md_text.dart';
 import 'message_frame.dart';
 import 'message_images.dart';
+import 'message_quote_chips.dart';
 import 'skill_chat_lines.dart';
 import 'status_line.dart';
 import 'step_rail.dart';
@@ -116,10 +117,17 @@ class ChatBlockView extends StatelessWidget {
       AnswerBlock() => _answer(context, block as AnswerBlock),
       HeaderBlock() => _header(context, block as HeaderBlock),
       ProseBlock(:final blocks) => _piece(
-        MdColumn(blocks: blocks, onLink: actions.onLink, mentions: mentions),
+        MdColumn(
+          blocks: blocks,
+          onLink: actions.onLink,
+          plain: mentionPainter(context.eg, mentions),
+        ),
       ),
       CodeBlock(:final code, :final lines) => _piece(
-        CodeBox(code: code, lines: lines),
+        CodeBox(
+          code: code,
+          spans: lines == null ? null : codeTokenSpans(lines, context.eg),
+        ),
       ),
       StepBlock() => _inGroup(
         context,
@@ -252,6 +260,15 @@ class ChatBlockView extends StatelessWidget {
                       ],
                     ),
                   ),
+                  if (b.quotes.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: EgeonSpace.s1),
+                      child: MessageQuoteChips(
+                        quotes: b.quotes,
+                        color: c.textPrimary,
+                        veil: c.steel,
+                      ),
+                    ),
                   if (b.text.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: EgeonSpace.s1),
@@ -292,6 +309,13 @@ class ChatBlockView extends StatelessWidget {
           QuoteView(
             quote: b.quote!,
             onTap: () => actions.onQuote(b.quote!.targetKey),
+          ),
+        if (b.quotes.isNotEmpty)
+          MessageQuoteChips(
+            quotes: b.quotes,
+            color: c.onPrimary,
+            veil: EgeonColors.overlay12,
+            below: b.imageCount > 0 || mention.isNotEmpty || b.text.isNotEmpty,
           ),
         if (b.imageCount > 0)
           MessageImages(

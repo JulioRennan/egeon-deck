@@ -28,7 +28,7 @@ Layer showFilesPalette(
       child: BlocProvider(
         create: (_) => inject<FilesPaletteCubit>((
           workbenchId: files.workbenchId,
-          activePath: files.layout.activePath,
+          activePath: files.layout.activeFile,
         )),
         child: FilesActions(
           onQuote: actions?.onQuote,

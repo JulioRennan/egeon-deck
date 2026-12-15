@@ -13,6 +13,7 @@ import '../../../../theme/egeon_editor.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
 import '../../domain/entities/files_board.dart';
+import '../../domain/entities/editor_layout.dart';
 import '../cubit/files_cubit.dart';
 import '../cubit/files_tree_cubit.dart';
 import 'files_rail.dart';
@@ -174,7 +175,7 @@ class _BenchChangesState extends State<BenchChanges> {
     final cubit = context.read<FilesCubit>();
     final board = context.select((FilesCubit f) => f.state.board);
     if (board == null) return const SizedBox();
-    final active = board.layout.activePath;
+    final active = board.layout.activeDocument;
     if (board.changes.isEmpty && board.readOnly.isEmpty) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -281,7 +282,7 @@ class ProjectTree extends StatelessWidget {
             FilesTreeShown() => state.rows(),
             FilesTreeLoading() => const <Never>[],
           };
-          final active = board?.layout.activePath;
+          final active = board?.layout.activeDocument;
           return SliverList.builder(
             itemCount: rows.length,
             itemBuilder: (context, i) {
@@ -297,7 +298,9 @@ class ProjectTree extends StatelessWidget {
                 semanticLabel: row.path,
                 onPressed: row.entry.dir
                     ? () => unawaited(tree.toggle(row.path))
-                    : () => files.open(row.path, beside: besidePressed),
+                    : () => previewPressed && isMarkdownPath(row.path)
+                          ? files.openPreview(row.path, beside: besidePressed)
+                          : files.open(row.path, beside: besidePressed),
                 children: [
                   if (row.entry.dir)
                     RowIcon(open ? EgIcons.chevronDown : EgIcons.chevronRight)

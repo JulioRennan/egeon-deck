@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use super::attribution::{self, AgentTurns, Roots};
-use super::model::{EditorGroup, EditorLayout, FilesError, language_of};
+use super::model::{EditorGroup, EditorLayout, FilesError, Tab, language_of};
 use super::{disk, git, service, symbols, tree};
 use crate::commons::ids::NodeId;
 use crate::features::chat::model::{ChatStep, ChatTurn};
@@ -906,6 +906,30 @@ fn citacao_com_o_trecho_e_a_linguagem() {
 }
 
 #[test]
+fn citacao_com_comentario_e_trecho_da_previa() {
+    let file = service::quote_block("a.md", 1, 1, "frete\n");
+    assert_eq!(
+        service::cited(Some(file.clone()), None, Some("  grátis?  ")).as_deref(),
+        Some("Em `a.md` (linha 1):\n```markdown\nfrete\n```\n\ngrátis?")
+    );
+    assert_eq!(
+        service::cited(None, Some(("<b>```</b>\n", "html; rm")), Some(" ")).as_deref(),
+        Some("Na prévia web:\n````htmlrm\n<b>```</b>\n````")
+    );
+    assert_eq!(
+        service::cited(Some(file), Some(("<b>", "html")), None).as_deref(),
+        Some("Em `a.md` (linha 1):\n```markdown\nfrete\n```\n\nNa prévia web:\n```html\n<b>\n```")
+    );
+    assert_eq!(
+        service::cited(None, Some((" \n", "html")), Some("só isso")),
+        None
+    );
+    // Tudo nos comentários: o texto vazio não deixa linha sobrando.
+    let blocks = vec!["A\n\nc1".to_owned(), "B\n\nc2".to_owned()];
+    assert_eq!(service::with_quotes(&blocks, ""), "A\n\nc1\n\nB\n\nc2");
+}
+
+#[test]
 fn linguagem_pela_extensao() {
     let cases = [
         ("lib/main.dart", "dart"),
@@ -961,6 +985,65 @@ fn layout_aparado_e_editor_ilegivel_vira_ausente() {
         .len(),
         1
     );
+
+    // As três espécies de aba (decisão 98); a que não se lê cai fora sozinha.
+    let tabs = [
+        "src/a.ts",
+        "preview:docs/spec.md",
+        "http://localhost:5173/",
+        "HTTPS://exemplo.dev/x?y=1",
+        "preview:../fora.md",
+        "../fora.ts",
+        "/etc/passwd",
+        "C:/x.txt",
+        "c:x.txt",
+        "preview:",
+        "http://",
+        "ftp://x",
+        "http://a b",
+        "notas:velhas.txt",
+    ];
+    let layout = EditorLayout {
+        groups: vec![EditorGroup {
+            tabs: tabs.iter().map(|t| (*t).to_owned()).collect(),
+            active: Some("../fora.ts".into()),
+        }],
+        ..EditorLayout::default()
+    }
+    .normalized();
+    assert_eq!(
+        layout.groups[0].tabs,
+        [
+            "src/a.ts",
+            "preview:docs/spec.md",
+            "http://localhost:5173/",
+            "HTTPS://exemplo.dev/x?y=1",
+            "notas:velhas.txt"
+        ]
+    );
+    assert_eq!(layout.groups[0].active.as_deref(), Some("src/a.ts"));
+    assert_eq!(
+        Tab::of("preview:docs/spec.md"),
+        Some(Tab::Preview("docs/spec.md"))
+    );
+    assert_eq!(
+        Tab::of(&format!("http://x/{}", "a".repeat(3000))),
+        None,
+        "URL grande demais"
+    );
+    // O ⌘P vê os arquivos: a prévia pelo dela, sem repetir; a web some.
+    let layout = EditorLayout {
+        groups: vec![EditorGroup {
+            tabs: vec![
+                "preview:docs/spec.md".into(),
+                "docs/spec.md".into(),
+                "http://localhost:5173/".into(),
+            ],
+            active: Some("http://localhost:5173/".into()),
+        }],
+        ..EditorLayout::default()
+    };
+    assert_eq!(layout.open_tabs(), ["docs/spec.md"]);
 
     use crate::features::workbench::model::WorkbenchConfig;
     let bench: WorkbenchConfig =

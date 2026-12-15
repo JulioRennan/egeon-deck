@@ -39,7 +39,7 @@ use serde_json::{Value, json};
 use super::blocks::{
     BlockKind, BuildInput, ChatBlock, ChatGroupLevel, ChatLive, LiveStatus, build as build_blocks,
 };
-use super::model::{ChatPart, ChatRecord, ChatSendMark, ChatTurn};
+use super::model::{ChatPart, ChatRecord, ChatSendMark, ChatTurn, Quoted};
 use super::notes::{self, ChatNote};
 use super::thread::{
     ChatMessage, ChatParticipant, ParticipantInfo, Pending, QueueInfo, build_with_pending,
@@ -136,6 +136,9 @@ pub struct ChatView {
     permissions: Vec<Value>,
     /// Os envios recentes pelo chat, por agente: o canal do turno ao vivo.
     sends: BTreeMap<String, Vec<ChatSendMark>>,
+    /// As citações dos envios que vão sair, pelo texto: a entrega diz só o
+    /// texto, e o eco e a marca as pegam daqui.
+    quoted: Vec<(String, Quoted)>,
 }
 
 impl ChatView {
@@ -157,6 +160,7 @@ impl ChatView {
             queues: Vec::new(),
             permissions: Vec::new(),
             sends: BTreeMap::new(),
+            quoted: Vec::new(),
         }
     }
 
@@ -510,22 +514,38 @@ impl ChatView {
         known_turn_ids: BTreeSet<String>,
         private: bool,
     ) {
+        let quoted = self
+            .quoted
+            .iter()
+            .rev()
+            .find(|(t, _)| t.trim() == text.trim())
+            .map(|(_, q)| q.clone());
         self.pending.push(Pending {
             text: text.to_owned(),
             target: target.to_owned(),
             sent_at: at,
             known_turn_ids,
             private,
+            quoted: quoted.clone(),
         });
         let marks = self.sends.entry(target.to_owned()).or_default();
         marks.push(ChatSendMark {
             text: text.to_owned(),
             private,
+            quoted,
         });
         // Só os envios recentes decidem o canal de um turno que ainda não foi
         // gravado; o gravado leva o canal consigo.
         if marks.len() > SEND_MARKS {
             marks.remove(0);
+        }
+    }
+
+    /// O envio de `text` leva estas citações (decisão 98).
+    pub fn will_send(&mut self, text: &str, quoted: Quoted) {
+        self.quoted.push((text.to_owned(), quoted));
+        if self.quoted.len() > SEND_MARKS {
+            self.quoted.remove(0);
         }
     }
 
@@ -718,6 +738,7 @@ fn turns_of(agent: &ChatParticipant, input: &ThreadInput, sends: &[ChatSendMark]
         // Ainda não gravado: o canal sai dos envios recentes.
         let mut turn = live.turn.clone();
         turn.private = turn.private_by(sends);
+        turn.quoted = turn.quoted_by(sends);
         turns.push(turn);
     }
     for turn in &mut turns {

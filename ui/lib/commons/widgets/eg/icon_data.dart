@@ -354,6 +354,29 @@ abstract final class EgIcons {
     EgPath('M8 4.5V8l2.5 1.5'),
   ]);
 
+  /// Os da prévia (decisão 98), do canvas "visualizador de arquivos": o olho
+  /// da aba de markdown, a mira do "Escolher elemento" e as larguras da web.
+  static const eye = EgIconData('eye', [
+    EgPath('M1.5 8s2.5-4.5 6.5-4.5S14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z'),
+    EgCircle(8, 8, 2),
+  ]);
+  static const crosshair = EgIconData('crosshair', [
+    EgCircle(8, 8, 5.25),
+    EgPath('M8 1v3M8 12v3M1 8h3M12 8h3'),
+  ]);
+  static const desktop = EgIconData('desktop', [
+    EgRect(1.75, 2.75, 12.5, 8.5, 1.5),
+    EgPath('M5.5 14h5M8 11.25V14'),
+  ]);
+  static const tablet = EgIconData('tablet', [
+    EgRect(3.25, 1.75, 9.5, 12.5, 1.5),
+    EgPath('M7 12h2'),
+  ]);
+  static const phone = EgIconData('phone', [
+    EgRect(4.75, 1.75, 6.5, 12.5, 1.5),
+    EgPath('M7.25 12h1.5'),
+  ]);
+
   static const v3Overrides = <String>{
     'terminal',
     'globe',
@@ -453,6 +476,11 @@ abstract final class EgIcons {
     split,
     changes,
     history,
+    eye,
+    crosshair,
+    desktop,
+    tablet,
+    phone,
   ];
 
   static final _byName = {for (final icon in all) icon.name: icon};

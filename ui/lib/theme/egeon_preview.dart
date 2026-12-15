@@ -1,0 +1,90 @@
+import 'package:flutter/painting.dart';
+
+import 'egeon_colors.dart';
+import 'egeon_type.dart';
+
+/// O tipo da prévia de markdown (decisão 98, artboard PreviewSpec): a leitura
+/// de documento, maior que a prosa do chat.
+abstract final class EgeonPreviewType {
+  static const h1 = TextStyle(
+    fontFamily: EgeonType.sans,
+    fontFamilyFallback: EgeonType.sansFallback,
+    fontSize: 26.0,
+    height: 34 / 26,
+    fontWeight: FontWeight.w600,
+  );
+
+  static const h2 = TextStyle(
+    fontFamily: EgeonType.sans,
+    fontFamilyFallback: EgeonType.sansFallback,
+    fontSize: 18.0,
+    height: 26 / 18,
+    fontWeight: FontWeight.w600,
+  );
+
+  static const h3 = TextStyle(
+    fontFamily: EgeonType.sans,
+    fontFamilyFallback: EgeonType.sansFallback,
+    fontSize: 15.0,
+    height: 24 / 15,
+    fontWeight: FontWeight.w600,
+  );
+
+  static const body = TextStyle(
+    fontFamily: EgeonType.sans,
+    fontFamilyFallback: EgeonType.sansFallback,
+    fontSize: 14.0,
+    height: 24 / 14,
+    fontWeight: FontWeight.w400,
+  );
+}
+
+/// As medidas da prévia: a coluna de leitura, o índice à direita, o
+/// marcador de cada bloco à esquerda e a barra da web.
+abstract final class EgeonPreviewSize {
+  static const double readWidth = 620.0;
+  static const EdgeInsets readPadding = EdgeInsets.fromLTRB(56, 28, 40, 120);
+  static const double toc = 168.0;
+  static const EdgeInsets tocPadding = EdgeInsets.fromLTRB(8, 56, 14, 0);
+
+  /// O marcador (20) a 30 da coluna de texto.
+  static const double marker = 20.0;
+  static const double markerOffset = 30.0;
+
+  /// O vão antes de um título de seção e depois dele.
+  static const double sectionGap = 28.0;
+  static const double headingGap = 10.0;
+  static const double blockGap = 12.0;
+
+  /// A caixa de comentário: a altura mínima do campo.
+  static const double commentField = 44.0;
+
+  /// A barra da prévia web, o pé do console e o raio da moldura.
+  static const double webBar = 44.0;
+  static const double webFoot = 30.0;
+  static const double webFrameRadius = 8.0;
+  static const double webUrlField = 28.0;
+
+  /// As larguras de "tablet" e "celular".
+  static const double tablet = 768.0;
+  static const double phone = 390.0;
+}
+
+/// As cores da prévia, dos tokens do Graphite: o corpo um tom abaixo do
+/// título e o fundo do trecho comentado.
+extension EgeonPreviewColors on EgeonColors {
+  Color get previewBody => synText;
+  Color get previewMark => accent.withValues(alpha: 0.2);
+
+  /// Os alertas do GitHub: a cor do texto e o fundo.
+  (Color, Color) get alertNote => (running, runningSoft);
+  (Color, Color) get alertTip => (success, successSoft);
+  (Color, Color) get alertImportant => (idIris, idIris.withValues(alpha: 0.08));
+  (Color, Color) get alertWarning => (attention, attentionSoft);
+  (Color, Color) get alertCaution => (danger, dangerSoft);
+  (Color, Color) get alertQuestion =>
+      (attention, attention.withValues(alpha: 0.08));
+
+  /// O rótulo do elemento escolhido na prévia web e o contorno dele.
+  Color get pickLabel => running;
+}

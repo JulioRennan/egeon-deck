@@ -30,7 +30,7 @@ class FileHistoryPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.eg;
     final files = context.read<FilesCubit>();
-    final path = context.select((FilesCubit f) => f.layout.activePath);
+    final path = context.select((FilesCubit f) => f.layout.activeDocument);
     return Container(
       width: width,
       decoration: BoxDecoration(

@@ -30,7 +30,7 @@ use std::time::{Duration, SystemTime};
 use serde_json::{Value, json};
 
 use super::image_cache::ImageCache;
-use super::model::{ChatRecord, ChatSendMark, ChatTurn};
+use super::model::{ChatRecord, ChatSendMark, ChatTurn, Quoted};
 use super::notes::ChatNote;
 use super::parsers::{mention, slash};
 use super::routes::{ChatEffect, ChatRoutes};
@@ -377,9 +377,9 @@ impl RecordJob {
         for mut turn in turns {
             // O turno já gravado fica no canal em que nasceu: os envios
             // recentes não dizem mais de onde ele veio.
-            turn.private = match &since {
-                Some(old) if old.id == turn.id => old.private,
-                _ => turn.private_by(&self.sends),
+            (turn.private, turn.quoted) = match &since {
+                Some(old) if old.id == turn.id => (old.private, old.quoted.clone()),
+                _ => (turn.private_by(&self.sends), turn.quoted_by(&self.sends)),
             };
             let record = ChatRecord {
                 node: self.node.clone(),
@@ -874,6 +874,12 @@ impl ChatRuntime {
         out
     }
 
+    /// O envio de `text` que vai sair leva estas citações de arquivo: o eco e o
+    /// turno as pegam pelo texto (decisão 98).
+    pub fn will_send(&mut self, workbench: &str, text: &str, quoted: Quoted) {
+        self.routes.will_send(workbench, text, quoted);
+    }
+
     /// O ator entregou: o eco entra na thread até o transcript confirmar.
     pub fn sent(
         &mut self,
@@ -1206,6 +1212,7 @@ impl ChatRuntime {
             .map(|v| v.sends_to(node))
             .unwrap_or_default();
         turn.private = turn.private_by(&sends);
+        turn.quoted = turn.quoted_by(&sends);
         let identity = host.identity(workbench, node);
         out.jobs.push((
             0,

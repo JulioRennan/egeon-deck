@@ -397,6 +397,16 @@ impl ChatRoutes {
         }
     }
 
+    /// [`ChatView::will_send`] na conversa da bancada e na de cada nó.
+    pub fn will_send(&mut self, id: &str, text: &str, quoted: super::model::Quoted) {
+        if let Some(bench) = self.benches.get_mut(id) {
+            for node in bench.nodes.values_mut() {
+                node.will_send(text, quoted.clone());
+            }
+            bench.view.will_send(text, quoted);
+        }
+    }
+
     fn by_name(&mut self, name: &str) -> Option<&mut Bench> {
         self.benches.values_mut().find(|b| b.name == name)
     }

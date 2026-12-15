@@ -2,6 +2,9 @@ import 'package:egeon_deck/commons/utils/code_highlights.dart';
 import 'package:egeon_deck/features/files/domain/entities/editor_layout.dart';
 import 'package:egeon_deck/features/files/domain/entities/file_document.dart';
 import 'package:egeon_deck/core/domain/entities/file_quote.dart';
+import 'package:egeon_deck/core/domain/entities/message_quote.dart';
+import 'package:egeon_deck/core/domain/repository/preview_reviews.dart';
+import 'package:egeon_deck/features/files/domain/usecase/review_file.dart';
 import 'package:egeon_deck/features/files/domain/entities/file_queries.dart';
 import 'package:egeon_deck/features/files/domain/entities/files_board.dart';
 import 'package:egeon_deck/features/files/domain/errors/files_error.dart';
@@ -70,7 +73,21 @@ void main() {
     expect(layout.sideWidth, 940);
     expect(layout.split, isTrue);
     expect(layout.activePath, 'src/checkout/cart.ts');
-    expect(layout.groups.last.tabs, ['src/checkout/types.ts']);
+    // As três espécies de aba (decisão 98): arquivo, prévia e endereço.
+    expect(layout.groups.last.tabs, [
+      'src/checkout/types.ts',
+      'preview:docs/frete.md',
+      'http://localhost:5173/checkout',
+    ]);
+    expect(
+      [for (final t in layout.groups.last.tabs) EditorTab.of(t)],
+      [isA<FileTab>(), isA<PreviewTab>(), isA<WebTab>()],
+    );
+    expect(EditorTab.of(layout.groups.last.tabs[1]).filePath, 'docs/frete.md');
+    expect(
+      EditorTab.of(layout.groups.last.tabs[2]).title,
+      'localhost:5173/checkout',
+    );
   });
 
   test('fora do git: status vazio e branch nula; sem editor, o padrão', () {
@@ -842,6 +859,45 @@ void main() {
           reply: body('files_layout'),
         ),
         withoutId(command),
+      );
+    });
+
+    test('chat_send_quotes_comentario: a revisão intercala trecho e '
+        'comentário (decisão 98)', () async {
+      final command = commands['chat_send_quotes_comentario']!;
+      final quotes = [
+        for (final q in command['quotes']! as List<Object?>)
+          MessageQuote.fromMap(q! as Map<String, Object?>),
+      ];
+      expect(
+        await harness.sent(
+          () => repository.sendReview(
+            '7f3c2a',
+            to: 'claude',
+            text: '',
+            quotes: quotes,
+          ),
+        ),
+        withoutId(command),
+      );
+      expect(
+        reviewQuote(
+          'docs/spec-checkout.md',
+          const ReviewComment(
+            section: 'Regras de frete',
+            from: 7,
+            to: 9,
+            excerpt: '',
+            text: ' acima de R\$ 200 não é grátis? ',
+          ),
+        ),
+        quotes.first,
+        reason: 'o que a prévia manda é o primeiro da fixture',
+      );
+      expect(quotes[1].chip, 'button.pagar · html');
+      expect(
+        const MessageQuote(path: 'a/b.ts', from: 3, to: 5).chip,
+        'b.ts:3–5',
       );
     });
   });

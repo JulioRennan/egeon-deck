@@ -19,7 +19,7 @@ import '../widgets/files_rail.dart';
 import 'files_palette_page.dart';
 
 /// O que cada atalho do [FilesScope] faz.
-enum FilesKey { side, search, palette, split }
+enum FilesKey { side, search, palette, split, preview }
 
 /// Os arquivos de uma bancada para o que vier embaixo (o canvas, o chat, a
 /// tela inteira): o quadro, a árvore e a lateral, os atalhos (⌘⇧E, ⌘P, ⌘⇧F,
@@ -51,6 +51,9 @@ class FilesScope extends StatelessWidget {
     appActivator(LogicalKeyboardKey.keyF, shift: true): FilesKey.search,
     editorActivator(LogicalKeyboardKey.keyP, repeats: false): FilesKey.palette,
     appActivator(LogicalKeyboardKey.backslash): FilesKey.split,
+    // Fora do macOS é Ctrl+Shift+V, que o terminal focado consome (é o colar
+    // dele): fica de fora do `appCtrlShiftKeys` de propósito.
+    appActivator(LogicalKeyboardKey.keyV, shift: true): FilesKey.preview,
   };
 
   /// O ⌘P a partir de um botão (o "Ir para arquivo" da lateral).
@@ -179,6 +182,8 @@ class _FilesKeysState extends State<_FilesKeys> {
         files.toggleHistory();
       case PaletteCommand.save:
         files.requestSave();
+      case PaletteCommand.preview:
+        files.togglePreview();
     }
   }
 
@@ -191,6 +196,7 @@ class _FilesKeysState extends State<_FilesKeys> {
           FilesKey.search => _search,
           FilesKey.palette => _openPalette,
           FilesKey.split => () => _files.toggleSplit(),
+          FilesKey.preview => () => _files.togglePreview(),
         },
     },
     child: widget.child,

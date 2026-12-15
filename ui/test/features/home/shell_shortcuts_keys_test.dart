@@ -48,6 +48,9 @@ void main() {
     // Ctrl+Shift+Tab é a aba anterior, não "tecla do app" no sentido do
     // conjunto: é do `isTabSwitchKey`.
     bound.remove(LogicalKeyboardKey.tab);
+    // Ctrl+Shift+V (abrir prévia, decisão 98) é o colar do terminal, que o
+    // consome antes: com o foco nele, cola; fora dele, abre a prévia.
+    expect(bound.remove(LogicalKeyboardKey.keyV), isTrue);
     expect(bound, appCtrlShiftKeys);
   });
 

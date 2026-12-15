@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:egeon_deck/features/chat/domain/entities/chat_block.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_room.dart';
-import 'package:egeon_deck/features/chat/domain/entities/chat_markdown.dart';
+import 'package:egeon_deck/commons/utils/markdown.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_update.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -36,6 +36,21 @@ void main() {
       'SkillUseBlock',
       'SkillsNoteBlock',
     });
+  });
+
+  test('a mensagem guarda as citações para o chip da bolha (decisão 98)', () {
+    final prompt = blocks.whereType<PromptBlock>().singleWhere(
+      (b) => b.quotes.isNotEmpty,
+    );
+    expect(prompt.text, 'confere as duas', reason: 'só o que se digitou');
+    expect(
+      [for (final q in prompt.quotes) q.chip],
+      ['spec-checkout.md › Regras de frete', 'button.pagar · html'],
+    );
+    final first = prompt.quotes.first;
+    expect((first.path, first.from, first.to), ('docs/spec-checkout.md', 7, 9));
+    expect(first.comment, 'acima de R\$ 200 não é grátis?');
+    expect(prompt.quotes.last.path, isNull);
   });
 
   test('o uso de skill e o aviso de mudança (decisão 93)', () {
