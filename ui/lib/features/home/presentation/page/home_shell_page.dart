@@ -18,6 +18,12 @@ import '../../../goto/presentation/page/goto_page.dart';
 import '../../../sidebar/domain/usecase/copy_project_path.dart';
 import '../../../sidebar/presentation/cubit/sidebar_cubit.dart';
 import '../../../sidebar/presentation/page/sidebar_page.dart';
+import '../../../canvas/presentation/page/node_status_dot.dart';
+import '../../../skills/presentation/cubit/skill_drag_cubit.dart';
+import '../../../skills/presentation/cubit/skills_panel_cubit.dart';
+import '../../../skills/presentation/page/skills_panel_page.dart';
+import '../../../../commons/utils/bench_identity.dart';
+import '../../../../theme/egeon_colors.dart';
 import '../../../tabs/presentation/cubit/tabs_cubit.dart';
 import '../cubit/navigation_cubit.dart';
 import '../cubit/shell_cubit.dart';
@@ -132,6 +138,10 @@ class _HomeShellPageState extends State<HomeShellPage> {
       BlocProvider(lazy: false, create: (_) => inject<TabsCubit>()),
       BlocProvider(lazy: false, create: (_) => inject<SidebarCubit>()),
       BlocProvider(lazy: false, create: (_) => inject<NavigationCubit>()),
+      // O painel de skills e o arrasto de uma skill são um só: o botão da
+      // barra, o painel e os cards os leem (decisão 93).
+      BlocProvider(create: (_) => inject<SkillsPanelCubit>()),
+      BlocProvider(create: (_) => inject<SkillDragCubit>()),
       BlocProvider(
         lazy: false,
         create: (context) => inject<UiRequestCubit>((
@@ -294,6 +304,18 @@ class _HomeShellPageState extends State<HomeShellPage> {
                         corner: UsageCorner(
                           workbenchId: bench.id,
                           clock: view.snapshot.clock,
+                        ),
+                        side: SkillsPanelPage(
+                          workbenchId: bench.id,
+                          benchName: bench.name,
+                          projectName: view.snapshot.projectName,
+                          agentStatus: (node) => NodeStatusDot(
+                            workbenchId: bench.id,
+                            nodeId: node,
+                          ),
+                          benchColor: bench.color == null
+                              ? null
+                              : BenchIdentity.of(bench.color).color(context.eg),
                         ),
                       ),
                 content: bench != null && mode == ViewMode.chat

@@ -40,10 +40,20 @@ pub struct LaunchPlan {
     pub notes: Vec<String>,
 }
 
+/// As skills na linha de comando do nó: a pasta `mounts/` dele, quando o
+/// perfil a recebe, e as skills desligadas nele, que o perfil proíbe.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct LaunchSkills<'a> {
+    pub dir: Option<&'a str>,
+    pub denied: &'a [String],
+}
+
 /// A linha de comando do nó. `catalog` é [`catalog`], `rules` o bloco de
 /// [`agent_rules_block`], `hook_file` o `claude-hooks.json`, `default_shell`
 /// o que sobe no nó sem comando ([`DEFAULT_SHELL`] no macOS) e `syntax` a do
-/// shell que vai rodar a linha (as aspas dos argumentos).
+/// shell que vai rodar a linha (as aspas dos argumentos). `skills` diz o que
+/// sobe das skills do nó (decisão 93).
+#[allow(clippy::too_many_arguments)]
 pub fn launch_plan(
     node: &NodeConfig,
     profile: Option<&AgentProfile>,
@@ -52,6 +62,7 @@ pub fn launch_plan(
     hook_file: &str,
     default_shell: &str,
     syntax: ShellSyntax,
+    skills: LaunchSkills<'_>,
 ) -> LaunchPlan {
     let plain = |command: String| LaunchPlan {
         command,
@@ -79,6 +90,17 @@ pub fn launch_plan(
             profile
                 .effort_launch(node.effort.as_deref(), node.ultracode == Some(true))
                 .arguments,
+        );
+        flags.extend(
+            skills
+                .dir
+                .and_then(|dir| profile.skills_dir_arguments(dir))
+                .unwrap_or_default(),
+        );
+        flags.extend(
+            profile
+                .skill_deny_arguments(skills.denied)
+                .unwrap_or_default(),
         );
         flags
     } else {

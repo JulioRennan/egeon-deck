@@ -35,6 +35,7 @@ use super::org::{
     WorkbenchRef, WorkspaceRef, WorkspacesState, Worktree, WorktreePlanRequest, WorktreeSource,
 };
 use super::screen::{Effect, Frame, KeyPress, Size};
+use super::skills::{SkillLink, SkillRef, SkillSave, SkillToggle, SkillsState};
 
 pub use crate::commons::ids::NodeId;
 use crate::commons::ids::WorkbenchId;
@@ -61,6 +62,9 @@ pub enum Topic {
     Usage(WorkbenchId),
     /// `app`: a atualização, a limpeza de órfãos e os efeitos do app (decisão 34).
     App,
+    /// `skills/<wb id>`: a biblioteca de skills e o que vale em cada agente da
+    /// bancada (decisão 93).
+    Skills(WorkbenchId),
 }
 
 impl Topic {
@@ -79,6 +83,9 @@ impl Topic {
                 Some((bench, node)) => Self::NodeChat(WorkbenchId::new(bench)?, NodeId::new(node)?),
                 None => Self::Chat(WorkbenchId::new(rest)?),
             });
+        }
+        if let Some(id) = raw.strip_prefix("skills/") {
+            return Ok(Self::Skills(WorkbenchId::new(id)?));
         }
         if let Some((bench, node)) = raw.strip_prefix("node/").and_then(|r| r.split_once('/')) {
             return Ok(Self::Node(WorkbenchId::new(bench)?, NodeId::new(node)?));
@@ -113,6 +120,7 @@ impl From<Topic> for String {
             Topic::Node(bench, node) => format!("node/{bench}/{node}"),
             Topic::Usage(id) => format!("workbench/{id}/usage"),
             Topic::App => "app".to_owned(),
+            Topic::Skills(id) => format!("skills/{id}"),
         }
     }
 }
@@ -328,6 +336,14 @@ pub enum CommandKind {
     /// O botão solto: o CLI transcreve e o core manda o Enter quando o texto
     /// aparece no prompt.
     VoiceRelease(VoiceTarget),
+    // Skills (decisão 93): os payloads estão em `protocol::skills`.
+    /// `SkillDetail`: a skill da biblioteca, com os arquivos.
+    SkillRead(SkillRef),
+    SkillSave(SkillSave),
+    SkillDelete(SkillRef),
+    SkillLink(SkillLink),
+    SkillUnlink(SkillLink),
+    SkillToggle(SkillToggle),
 }
 
 impl CommandKind {
@@ -456,6 +472,9 @@ pub enum EventBody {
     Voice {
         voice: VoiceNotice,
     },
+    /// O tópico `skills/<wb id>`. Antes dos corpos de campos opcionais, pelo
+    /// mesmo motivo da voz.
+    Skills(SkillsState),
     Screen(Frame),
     Terminals {
         terminals: Vec<TerminalInfo>,

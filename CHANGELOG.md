@@ -12,6 +12,7 @@ citados entre parênteses.
 ### Adicionado
 
 - No nó do Antigravity CLI, o cabeçalho do chat ganha o seletor de modo (padrão, aceitar edições, planejar), ao lado do esforço: trocar vale na mesma conversa, e o nó volta no modo escolhido. O maestro também escolhe o modo de cada nó Antigravity, só entre padrão, aceitar edições e planejar (pergunta 93 da proposta da migração).
+- Skills do Egeon: uma biblioteca de skills sua, aberta pelo botão Skills da bancada, com editor para criar e editar. Cada skill vale em todas as bancadas (global) ou só onde você a põe: arraste para o canvas (a bancada inteira) ou para um card (só aquele terminal), e desligue uma skill num terminal ou uma global na bancada. No Claude Code a mudança chega no próximo turno, sem reiniciar o terminal; o chip no card mostra o que ele recebe e de onde. No chat, o botão Skills da conversa e o painel do Geral (quem tem o quê) mostram as mesmas skills, o / do composer lista as do agente e as da biblioteca, a conversa marca quando o agente usou uma skill e quando você muda alguma (decisão 93).
 - A resposta que você dá a uma pergunta do agente fica no chat: a bolha dele lista as perguntas, e a sua resposta entra como balão seu, com cada pergunta e o que você escolheu, ou que recusou (decisão 91).
 - O ícone do Egeon no Dock do macOS, e no dock do Linux que mostra contador (Ubuntu, Dash to Dock, KDE Plasma, Plank), mostra quantos terminais esperam você ou terminaram sem você ver, como o do Slack (decisão 92).
 

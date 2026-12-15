@@ -99,6 +99,25 @@ void main() {
     expect((read.start, read.end), (8, 11));
   });
 
+  test('chat_complete com /: as skills do agente, as da biblioteca e os '
+      'comandos (decisão 93)', () async {
+    final chat = SocketChatRepository(client);
+    final completion = chat.complete('1a2b3c4d', '/rev', 4);
+    await exchange('chat_complete_skills');
+    final read = await completion;
+    expect(read.items.map((i) => (i.label, i.kind)), [
+      ('revisao-de-pr', 'skill'),
+      ('rust-ffi', 'skill'),
+      ('docs-pt-br', 'skill:library'),
+      ('review', 'builtin'),
+    ]);
+    expect(read.items.first.insert, '/revisao-de-pr ');
+    expect(read.items.first.detail, 'Revisa diffs antes de abrir PR');
+    expect(read.items.map((i) => i.isSkill), [true, true, true, false]);
+    expect(read.items[2].isLibrarySkill, isTrue);
+    expect((read.start, read.end), (0, 4));
+  });
+
   test('list_terminals e create_terminal sem pasta', () async {
     final terminals = SocketTerminalRepository(client);
     final listed = terminals.list();

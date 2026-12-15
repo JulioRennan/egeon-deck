@@ -1778,8 +1778,8 @@ fn digitando_e_prompt_de_agente_para_agente() {
         !rows[0].aligns_right(),
         "mensagem de agente fica à esquerda"
     );
-    assert_eq!(rows[0].participant().id, "back");
-    assert_eq!(rows[1].participant().id, "front");
+    assert_eq!(rows[0].participant().unwrap().id, "back");
+    assert_eq!(rows[1].participant().unwrap().id, "front");
 }
 
 /// Consecutivo é limpo, intercalado é marcado: o `@` só entra quando a mensagem
@@ -2181,6 +2181,7 @@ fn view_input<'a>(
         records,
         live,
         prices: &PRICES,
+        notes: &[],
     }
 }
 
@@ -3698,6 +3699,36 @@ fn fixtures_do_contrato_do_dart() {
         private: false,
         bubble: 1,
     });
+    // O passo de usar uma skill e o aviso de mudança de skills (decisão 93).
+    with_answer.push(ChatBlock {
+        id: "b|u9|2".into(),
+        message_key: "r|u9".into(),
+        kind: BlockKind::Skill {
+            from: agent("front", Activity::Ready).who(),
+            name: "revisao-de-pr".into(),
+        },
+        first: false,
+        last: true,
+        depth: 0,
+        private: false,
+        bubble: 1,
+    });
+    with_answer.push(ChatBlock {
+        id: "n|1".into(),
+        message_key: "n|1".into(),
+        kind: BlockKind::SkillsNote {
+            text: "você adicionou revisao-de-pr a front · vale na próxima mensagem dele".into(),
+            action: crate::features::chat::notes::SkillsAction::Added,
+            skills: vec!["revisao-de-pr".into()],
+            node: Some("front".into()),
+            at: at(1_050.0),
+        },
+        first: true,
+        last: true,
+        depth: 0,
+        private: false,
+        bubble: 0,
+    });
     let blocks = json!({"blocks": with_answer});
     let mut envelope = ChatView::new("w1");
     let bar = envelope
@@ -4627,4 +4658,80 @@ fn a_conversa_do_no_consultado_mostra_o_pedido_e_o_turno_inteiro() {
             && matches!(&b.kind, BlockKind::Group { summary, .. } if summary.contains("ensou"))),
         "o pensamento e os passos do turno gravado: {shown:?}"
     );
+}
+
+// ===========================================================================
+// O uso de uma skill (decisão 93)
+// ===========================================================================
+
+#[test]
+fn a_ferramenta_skill_vira_passo_proprio_fora_da_capa() {
+    let jsonl = r#"{"type":"user","uuid":"u1","timestamp":"2026-08-24T23:13:27.000Z","message":{"content":"revisa"}}
+{"type":"assistant","timestamp":"2026-08-24T23:13:28.000Z","message":{"content":[{"type":"tool_use","id":"t1","name":"Read","input":{"file_path":"/a/b.rs"}}]}}
+{"type":"assistant","timestamp":"2026-08-24T23:13:29.000Z","message":{"content":[{"type":"tool_use","id":"t2","name":"Skill","input":{"skill":"revisao-de-pr"}}]}}
+{"type":"assistant","timestamp":"2026-08-24T23:13:30.000Z","message":{"content":[{"type":"text","text":"Revisado."}]}}"#;
+    let turns = transcript::parse(jsonl, &ctx());
+    let step = &turns[0].steps[1];
+    assert_eq!(step.glyph, ChatStep::SKILL);
+    assert_eq!(step.text, "Usou a skill revisao-de-pr");
+    assert_eq!(step.skill.as_deref(), Some("revisao-de-pr"));
+    assert_eq!(step.tool_id.as_deref(), Some("t2"));
+
+    let front = agent("front", Activity::Ready);
+    let messages = vec![ChatMessage::reply(&front, turns[0].clone())];
+    let rows = plain(&messages);
+    let kinds: Vec<Value> = rows
+        .iter()
+        .map(|b| serde_json::to_value(b).unwrap()["kind"].clone())
+        .collect();
+    assert_eq!(
+        kinds,
+        [
+            json!("header"),
+            json!("group"),
+            json!("skill"),
+            json!("prose")
+        ]
+    );
+    let skill = serde_json::to_value(&rows[2]).unwrap();
+    assert_eq!(skill["name"], "revisao-de-pr");
+    assert_eq!(skill["from"]["id"], "front");
+
+    // Sem `input.skill`, é uma ferramenta como as outras.
+    let blank = r#"{"type":"user","uuid":"u1","timestamp":"2026-08-24T23:13:27.000Z","message":{"content":"x"}}
+{"type":"assistant","timestamp":"2026-08-24T23:13:28.000Z","message":{"content":[{"type":"tool_use","name":"Skill","input":{}}]}}"#;
+    let turns = transcript::parse(blank, &ctx());
+    assert!(turns[0].steps[0].skill.is_none());
+}
+
+#[test]
+fn aviso_de_skills_entra_pela_hora() {
+    use super::notes::{ChatNote, SkillsAction, place};
+    let front = agent("front", Activity::Ready);
+    let messages = vec![
+        ChatMessage::prompt(&front, "u1", "faz", at(1_000.0)),
+        ChatMessage::prompt(&front, "u2", "mais", at(1_100.0)),
+    ];
+    let rows = plain(&messages);
+    let note = |id: u64, secs: f64, node: Option<&str>| ChatNote {
+        id,
+        at: at(secs),
+        text: format!("aviso {id}"),
+        action: SkillsAction::Added,
+        skills: vec!["x".into()],
+        node: node.map(str::to_owned),
+    };
+    let notes = [
+        note(1, 1_050.0, None),
+        note(2, 1_200.0, Some("back")),
+        note(3, 900.0, None),
+    ];
+    let placed = place(rows.clone(), &messages, &notes[..2], None);
+    assert_eq!(ids(&placed), ["p|u1", "n|1", "p|u2", "n|2"]);
+    // Na conversa de um nó, só os dele e os da bancada.
+    let solo = place(rows.clone(), &messages, &notes[..2], Some("front"));
+    assert_eq!(ids(&solo), ["p|u1", "n|1", "p|u2"]);
+    // Mais velho que a janela carregada: fica de fora.
+    let old = place(rows, &messages, &notes[2..], None);
+    assert_eq!(ids(&old), ["p|u1", "p|u2"]);
 }

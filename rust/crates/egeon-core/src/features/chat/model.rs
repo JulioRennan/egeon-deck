@@ -43,6 +43,10 @@ pub struct ChatStep {
     pub output: Option<String>,
     #[serde(default)]
     pub is_error: bool,
+    /// O nome da skill quando o passo foi o agente usá-la (a ferramenta
+    /// `Skill` do Claude): a bolha o mostra como passo próprio, fora da capa.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub skill: Option<String>,
 }
 
 fn default_glyph() -> String {
@@ -65,6 +69,8 @@ impl ChatStep {
     /// O passo de quando o agente ACP compactou a conversa (o `/compact` do
     /// `agy` fecha o turno sem uma palavra).
     pub const COMPACTED: &'static str = "Conversa compactada";
+    /// O glifo do passo de usar uma skill.
+    pub const SKILL: &'static str = "✦";
 
     pub fn new(glyph: &str, text: &str) -> Self {
         ChatStep {
@@ -76,7 +82,15 @@ impl ChatStep {
             diff: None,
             output: None,
             is_error: false,
+            skill: None,
         }
+    }
+
+    /// O agente usou a skill `name`.
+    pub fn used_skill(name: &str) -> Self {
+        let mut step = Self::new(Self::SKILL, &format!("Usou a skill {name}"));
+        step.skill = Some(name.to_owned());
+        step
     }
 
     /// Tem mais que o título: comando, saída ou diff. Na bolha o passo nasce

@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 use super::images::{self, Attachment};
 use super::markdown::{self, Block as MdBlock};
 use super::model::{ChatAnswer, ChatPart, ChatStep};
+use super::notes::SkillsAction;
 use super::syntax::{Language, Token, tokens};
 use super::talk::{self, TalkMessage, Talks};
 use super::thread::{ChatMessage, ChatParticipant, ChatQuote, Who};
@@ -244,6 +245,19 @@ pub enum BlockKind {
         refused: bool,
         items: Vec<ChatAnswer>,
     },
+    /// O agente usou uma skill: passo próprio, fora da capa dos outros.
+    Skill { from: Who, name: String },
+    /// Uma mudança de skills que você fez, como linha discreta na conversa
+    /// (`skills_note`). `node` é o agente de que se trata; sem ele, a bancada.
+    #[serde(rename_all = "camelCase")]
+    SkillsNote {
+        text: String,
+        action: SkillsAction,
+        skills: Vec<String>,
+        node: Option<String>,
+        #[serde(with = "iso")]
+        at: SystemTime,
+    },
     /// A linha de status no fim da bolha ao vivo.
     Status { from: Who, live: ChatLive },
     /// O agente trabalha e ainda não gravou nada: bolha só de status.
@@ -296,9 +310,16 @@ impl ChatBlock {
         }
     }
 
-    pub fn participant(&self) -> &Who {
+    /// Uma linha solta, que é a sua própria mensagem.
+    pub(super) fn note(id: String, kind: BlockKind) -> ChatBlock {
+        let key = id.clone();
+        ChatBlock::new(id, &key, kind, 0)
+    }
+
+    /// De quem é a linha; o aviso de skills não é de ninguém.
+    pub fn participant(&self) -> Option<&Who> {
         match &self.kind {
-            BlockKind::Prompt { to, .. } | BlockKind::Answer { to, .. } => to,
+            BlockKind::Prompt { to, .. } | BlockKind::Answer { to, .. } => Some(to),
             BlockKind::Header { from, .. }
             | BlockKind::Prose { from, .. }
             | BlockKind::Code { from, .. }
@@ -306,8 +327,10 @@ impl ChatBlock {
             | BlockKind::Group { from, .. }
             | BlockKind::Diff { from, .. }
             | BlockKind::Conversation { from, .. }
+            | BlockKind::Skill { from, .. }
             | BlockKind::Status { from, .. }
-            | BlockKind::Typing { from } => from,
+            | BlockKind::Typing { from } => Some(from),
+            BlockKind::SkillsNote { .. } => None,
         }
     }
 
@@ -728,6 +751,19 @@ fn reply_rows(
                     rows.spoke = false;
                 }
                 let id = format!("b|{}|{}", turn.id, rows.index);
+                if let Some(name) = step.skill.clone() {
+                    rows.flush_run(input);
+                    rows.add(
+                        BlockKind::Skill {
+                            from: agent.clone(),
+                            name,
+                        },
+                        Some(id),
+                        0,
+                    );
+                    rows.index += 1;
+                    continue;
+                }
                 rows.run.push((step, id));
                 rows.index += 1;
             }

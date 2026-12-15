@@ -506,6 +506,195 @@
     "rows": 24,
     "topic": "screen/t1"
   },
+  "skills": {
+    "library": [
+      {
+        "description": "Mensagens de commit no padrão",
+        "elsewhere": [],
+        "files": [
+          "SKILL.md"
+        ],
+        "global": true,
+        "name": "commits-convencionais",
+        "source": "egeon"
+      },
+      {
+        "description": "Docs em português",
+        "elsewhere": [],
+        "files": [
+          "SKILL.md"
+        ],
+        "global": true,
+        "name": "docs-pt-br",
+        "source": "egeon"
+      },
+      {
+        "description": "Widgets do Egeon",
+        "elsewhere": [],
+        "files": [
+          "SKILL.md"
+        ],
+        "global": false,
+        "name": "flutter-widgets-egeon",
+        "source": "egeon"
+      },
+      {
+        "description": "Revisa diffs antes de abrir PR…",
+        "elsewhere": [
+          "egeon-site",
+          "api/claude"
+        ],
+        "files": [
+          "SKILL.md",
+          "checklist.md"
+        ],
+        "global": false,
+        "name": "revisao-de-pr",
+        "source": "egeon"
+      },
+      {
+        "config": "/Users/x/.claude-personal",
+        "description": "Testes primeiro…",
+        "elsewhere": [],
+        "files": [
+          "SKILL.md"
+        ],
+        "global": true,
+        "name": "escrever-testes",
+        "source": "imported"
+      },
+      {
+        "config": "/Users/x/.claude-personal",
+        "description": "A versão pessoal",
+        "elsewhere": [],
+        "files": [
+          "SKILL.md"
+        ],
+        "global": true,
+        "name": "revisao-de-pr",
+        "source": "imported"
+      },
+      {
+        "description": "FFI no Rust",
+        "elsewhere": [],
+        "files": [
+          "SKILL.md"
+        ],
+        "global": false,
+        "name": "rust-ffi",
+        "source": "repo"
+      }
+    ],
+    "nodes": [
+      {
+        "conflicts": [
+          "revisao-de-pr"
+        ],
+        "delivery": "live",
+        "effective": [
+          {
+            "from": "node",
+            "name": "revisao-de-pr"
+          },
+          {
+            "from": "workbench",
+            "name": "flutter-widgets-egeon"
+          },
+          {
+            "from": "global",
+            "name": "commits-convencionais"
+          },
+          {
+            "from": "repo",
+            "name": "rust-ffi"
+          },
+          {
+            "from": "imported",
+            "name": "revisao-de-pr"
+          }
+        ],
+        "kind": "agent",
+        "linked": [
+          "revisao-de-pr"
+        ],
+        "node": "claude",
+        "off": [
+          "escrever-testes"
+        ],
+        "pending": [
+          "revisao-de-pr"
+        ],
+        "restart": [
+          "escrever-testes"
+        ],
+        "used": [
+          "commits-convencionais"
+        ]
+      },
+      {
+        "conflicts": [],
+        "delivery": "index",
+        "effective": [],
+        "kind": "agent",
+        "linked": [],
+        "node": "codex",
+        "off": [
+          "commits-convencionais",
+          "flutter-widgets-egeon",
+          "rust-ffi"
+        ],
+        "pending": [],
+        "restart": [],
+        "used": []
+      },
+      {
+        "conflicts": [],
+        "delivery": "none",
+        "effective": [
+          {
+            "from": "workbench",
+            "name": "flutter-widgets-egeon"
+          },
+          {
+            "from": "global",
+            "name": "commits-convencionais"
+          },
+          {
+            "from": "repo",
+            "name": "rust-ffi"
+          }
+        ],
+        "kind": "agent",
+        "linked": [],
+        "node": "script",
+        "off": [],
+        "pending": [],
+        "restart": [],
+        "used": []
+      },
+      {
+        "conflicts": [],
+        "delivery": "none",
+        "effective": [],
+        "kind": "shell",
+        "linked": [],
+        "node": "sh",
+        "off": [],
+        "pending": [],
+        "restart": [],
+        "used": []
+      }
+    ],
+    "topic": "skills/7f3c2a",
+    "workbench": {
+      "linked": [
+        "flutter-widgets-egeon"
+      ],
+      "off": [
+        "docs-pt-br"
+      ]
+    }
+  },
   "terminals": {
     "terminals": [
       {

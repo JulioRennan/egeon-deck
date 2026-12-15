@@ -33,6 +33,7 @@ class ChatComposer extends StatefulWidget {
     required this.onSend,
     this.onNextTarget,
     this.onComplete,
+    this.onPeekSkill,
     this.quote,
     this.onClearQuote,
     this.focusNode,
@@ -109,6 +110,9 @@ class ChatComposer extends StatefulWidget {
 
   /// Pergunta ao core as sugestões para o texto e o cursor.
   final Future<ChatCompletion> Function(String text, int caret)? onComplete;
+
+  /// Tab numa skill do menu /: abre o SKILL.md dela em vez de completar.
+  final ValueChanged<String>? onPeekSkill;
   final ChatBlock? quote;
   final VoidCallback? onClearQuote;
 
@@ -240,6 +244,13 @@ class _ChatComposerState extends State<ChatComposer> {
         setState(() => _picked = (_picked - 1 + count) % count);
         return KeyEventResult.handled;
       }
+      final peek = widget.onPeekSkill;
+      final item = _completion.items[_picked];
+      if (key == LogicalKeyboardKey.tab && peek != null && item.isSkill) {
+        _close();
+        peek(item.label);
+        return KeyEventResult.handled;
+      }
       if (key == LogicalKeyboardKey.enter ||
           key == LogicalKeyboardKey.numpadEnter ||
           key == LogicalKeyboardKey.tab) {
@@ -358,6 +369,7 @@ class _ChatComposerState extends State<ChatComposer> {
                     items: _completion.items,
                     selected: _picked,
                     targetName: target?.id,
+                    canPeek: widget.onPeekSkill != null,
                     onPick: (item) => setState(() => _insert(item)),
                   ),
                 if (VoiceStatusLine.shows(widget.voice))

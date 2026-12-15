@@ -305,6 +305,22 @@ abstract final class EgIcons {
     EgPath('M3 8h10M9.5 4.5L13 8l-3.5 3.5'),
   ]);
 
+  /// A pastinha das skills com o traço do meio: o botão Skills da barra do
+  /// canvas.
+  static const skills = EgIconData('skills', [
+    EgPath('M3 3.5h4l1 1.5h5v7.5H3z'),
+    EgPath('M6 9h4'),
+  ]);
+
+  /// A pastinha sem o traço: uma skill (pastilha do card, botão do chat, a
+  /// linha do `/`).
+  static const skill = EgIconData('skill', [EgPath('M3 3.5h4l1 1.5h5v7.5H3z')]);
+
+  /// A seta que desce até a linha: soltar (o pé da biblioteca de skills).
+  static const drop = EgIconData('drop', [
+    EgPath('M8 2v9M5 8l3 3 3-3M3 14h10'),
+  ]);
+
   /// Os nomes do DS cujo caminho vem da v3 e não do `Icon` do DS.
   /// O aviãozinho deitado do botão de enviar do chat, cheio, como no
   /// mensageiro.
@@ -407,6 +423,9 @@ abstract final class EgIcons {
     code,
     component,
     arrowRight,
+    skills,
+    skill,
+    drop,
   ];
 
   static final _byName = {for (final icon in all) icon.name: icon};

@@ -40,6 +40,7 @@ use super::blocks::{
     BlockKind, BuildInput, ChatBlock, ChatGroupLevel, ChatLive, LiveStatus, build as build_blocks,
 };
 use super::model::{ChatPart, ChatRecord, ChatSendMark, ChatTurn};
+use super::notes::{self, ChatNote};
 use super::thread::{
     ChatMessage, ChatParticipant, ParticipantInfo, Pending, QueueInfo, build_with_pending,
 };
@@ -104,6 +105,8 @@ pub struct ThreadInput<'a> {
     /// O turno em curso de cada agente, lido da cauda do transcript.
     pub live: &'a BTreeMap<String, LiveTurn>,
     pub prices: &'a PriceTable,
+    /// Os avisos soltos da bancada (mudança de skills), por hora.
+    pub notes: &'a [ChatNote],
 }
 
 pub struct ChatView {
@@ -385,6 +388,12 @@ impl ChatView {
             private: &private,
             talks: self.solo.is_none(),
         });
+        let blocks = notes::place(
+            blocks,
+            &messages[window_start..],
+            input.notes,
+            self.solo.as_deref(),
+        );
         self.messages = messages;
         self.pending = pending;
         self.loading_more = false;
@@ -597,6 +606,8 @@ impl ChatView {
                     BlockKind::Status { .. } => ("status".to_owned(), true),
                     BlockKind::Typing { .. } => ("typing".to_owned(), true),
                     BlockKind::Diff { .. } => ("diff".to_owned(), true),
+                    BlockKind::Skill { .. } => ("skill".to_owned(), true),
+                    BlockKind::SkillsNote { .. } => ("skillsNote".to_owned(), true),
                     BlockKind::Conversation { open, .. } => ("conversation".to_owned(), *open),
                     BlockKind::Step { step, expanded, .. } => {
                         ("step".to_owned(), *expanded || !step.is_expandable())

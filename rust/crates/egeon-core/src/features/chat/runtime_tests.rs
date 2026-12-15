@@ -251,6 +251,7 @@ fn completar_arroba_responde_na_hora_com_os_agentes_vivos() {
         caret: 13,
         to: None,
         search: None,
+        skills: Default::default(),
     };
     let out = rt.complete(&host, 3, &request);
     let [(3, Answer::Ok(body))] = out.replies.as_slice() else {
@@ -296,6 +297,34 @@ fn completar_arroba_responde_na_hora_com_os_agentes_vivos() {
     assert!(out.jobs.is_empty());
     assert!(matches!(out.replies.as_slice(),
         [(6, Answer::Ok(b))] if b["items"] == json!([]) && b["range"] == json!([0, 4])));
+
+    // Mesmo sem a lista do CLI, as skills do agente vêm (decisão 93).
+    use crate::features::agent::slash::{SlashCommand, SlashSource};
+    let skills = Complete {
+        text: "/rev".into(),
+        caret: 4,
+        skills: [(
+            "front".to_owned(),
+            vec![
+                SlashCommand::new("revisao", "revisa", SlashSource::Skill),
+                SlashCommand::new("docs", "docs", SlashSource::SkillLibrary),
+                SlashCommand::new("rever-tudo", "tudo", SlashSource::SkillLibrary),
+            ],
+        )]
+        .into(),
+        ..slash
+    };
+    let out = rt.complete(&host, 7, &skills);
+    let [(7, Answer::Ok(body))] = out.replies.as_slice() else {
+        panic!("esperava resposta")
+    };
+    assert_eq!(
+        body["items"],
+        json!([
+            {"label": "revisao", "insert": "/revisao ", "detail": "revisa", "kind": "skill"},
+            {"label": "rever-tudo", "insert": "/rever-tudo ", "detail": "tudo", "kind": "skill:library"}
+        ])
+    );
 }
 
 #[test]

@@ -47,8 +47,12 @@ class ChatPage extends StatelessWidget {
     this.column,
     this.onEditAgent,
     this.onShowCanvas,
+    this.skills,
     super.key,
   });
+
+  /// As skills no chat, que são de outra feature: quem as monta é a home.
+  final ChatSkills? skills;
 
   /// O papel e as regras do agente da conversa privada: o formulário do card,
   /// que é de outra feature; quem o abre é a home.
@@ -103,8 +107,35 @@ class ChatPage extends StatelessWidget {
       column: column,
       onEditAgent: onEditAgent,
       onShowCanvas: onShowCanvas,
+      skills: skills,
     ),
   );
+}
+
+/// O que o chat mostra das skills (decisão 93): no privado, o botão do agente
+/// (com o que ele recebe); na Geral, o botão da bancada e o painel à direita,
+/// como o da fila.
+class ChatSkills {
+  const ChatSkills({
+    required this.agentButton,
+    required this.benchButton,
+    required this.benchPanel,
+  });
+
+  /// O botão do agente; [peeks] é o ⇥ do menu / numa skill, que abre o
+  /// popover já no detalhe dela.
+  final Widget Function(String agentId, Stream<String> peeks) agentButton;
+  final Widget Function({required bool open, required VoidCallback onToggle})
+  benchButton;
+
+  /// O painel da Geral; [detail] é a skill aberta nele, e voltar dela chama
+  /// [onDetail] com nulo.
+  final Widget Function({
+    required VoidCallback onClose,
+    required String? detail,
+    required ValueChanged<String?> onDetail,
+  })
+  benchPanel;
 }
 
 class _Chat extends StatefulWidget {
@@ -114,8 +145,10 @@ class _Chat extends StatefulWidget {
     this.column,
     this.onEditAgent,
     this.onShowCanvas,
+    this.skills,
   });
 
+  final ChatSkills? skills;
   final Widget Function(String nodeId)? traitsFor;
   final String? colorName;
   final Widget Function(Widget conversations)? column;
@@ -138,6 +171,28 @@ class _ChatState extends State<_Chat> {
 
   /// O painel da fila ao lado da conversa.
   var _queueOpen = false;
+
+  /// O painel de skills da Geral, no lugar do da fila.
+  var _skillsOpen = false;
+
+  /// A skill aberta no painel da Geral pelo ⇥ do menu /.
+  String? _skillDetail;
+
+  /// O ⇥ numa conversa privada: vai ao botão do agente, que abre o popover.
+  final _peeks = StreamController<String>.broadcast();
+
+  /// O ⇥ do menu / numa skill: o detalhe dela sem sair do chat.
+  void _peek(String name, String? room) {
+    if (room != null) {
+      _peeks.add(name);
+      return;
+    }
+    setState(() {
+      _skillsOpen = true;
+      _queueOpen = false;
+      _skillDetail = name;
+    });
+  }
 
   /// A conversa aberta, filtrada da thread uma vez por mudança: refiltrar a
   /// cada quadro daria à lista uma lista nova e ela tentaria segurar a leitura.
@@ -247,6 +302,7 @@ class _ChatState extends State<_Chat> {
   void dispose() {
     unawaited(_sent?.cancel());
     unawaited(_arrivals?.cancel());
+    unawaited(_peeks.close());
     _composer.dispose();
     _selection.dispose();
     _composerHeight.dispose();
@@ -376,6 +432,9 @@ class _ChatState extends State<_Chat> {
                             onClearQuote: composer.clearQuote,
                             onNextTarget: composer.focusNext,
                             onComplete: composer.complete,
+                            onPeekSkill: widget.skills == null
+                                ? null
+                                : (name) => _peek(name, room),
                             onSend: _send,
                             mode: mode,
                             onQueueMode: (queued) =>
@@ -415,28 +474,63 @@ class _ChatState extends State<_Chat> {
                             .firstOrNull,
                   queueCount: queue.next.length,
                   queueOpen: _queueOpen,
-                  onToggleQueue: () => setState(() => _queueOpen = !_queueOpen),
+                  onToggleQueue: () => setState(() {
+                    _queueOpen = !_queueOpen;
+                    _skillsOpen = false;
+                    _skillDetail = null;
+                  }),
+                  skills: switch ((widget.skills, room)) {
+                    (null, _) => null,
+                    (final skills?, null) => skills.benchButton(
+                      open: _skillsOpen,
+                      onToggle: () => setState(() {
+                        _skillsOpen = !_skillsOpen;
+                        _queueOpen = false;
+                        _skillDetail = null;
+                      }),
+                    ),
+                    (final skills?, final agent?)
+                        when state.participants.any(
+                          (p) => p.id == agent && p.isAgent,
+                        ) =>
+                      skills.agentButton(agent, _peeks.stream),
+                    _ => null,
+                  },
                   onEditAgent: widget.onEditAgent,
                   onShowCanvas: widget.onShowCanvas,
                 ),
                 Expanded(
                   child: LayoutBuilder(
                     builder: (context, box) {
-                      final panel = _queueOpen
-                          ? ChatQueuePanel(
-                              state: queue,
-                              gestures: gestures,
-                              editing: editing,
-                              onClose: () => setState(() => _queueOpen = false),
-                              onView: (id) => _open(composer, id),
-                              onResend: (text) =>
-                                  unawaited(queueCubit.resend(text)),
-                              onEditResend: (text) {
-                                modeCubit.editResend(text);
-                                _composer.requestFocus();
-                              },
+                      final skillsPanel = _skillsOpen && room == null
+                          ? widget.skills?.benchPanel(
+                              onClose: () => setState(() {
+                                _skillsOpen = false;
+                                _skillDetail = null;
+                              }),
+                              detail: _skillDetail,
+                              onDetail: (name) =>
+                                  setState(() => _skillDetail = name),
                             )
                           : null;
+                      final panel =
+                          skillsPanel ??
+                          (_queueOpen
+                              ? ChatQueuePanel(
+                                  state: queue,
+                                  gestures: gestures,
+                                  editing: editing,
+                                  onClose: () =>
+                                      setState(() => _queueOpen = false),
+                                  onView: (id) => _open(composer, id),
+                                  onResend: (text) =>
+                                      unawaited(queueCubit.resend(text)),
+                                  onEditResend: (text) {
+                                    modeCubit.editResend(text);
+                                    _composer.requestFocus();
+                                  },
+                                )
+                              : null);
                       // Em janela estreita o painel cobre a conversa em vez
                       // de espremê-la abaixo do que o composer precisa.
                       final beside =

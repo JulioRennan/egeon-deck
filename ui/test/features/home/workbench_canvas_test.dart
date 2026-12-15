@@ -12,6 +12,8 @@ import 'package:egeon_deck/features/canvas/domain/repository/canvas_repository.d
 import '../../support/in_memory_canvas_repository.dart';
 
 import 'package:egeon_deck/features/home/presentation/widgets/workbench_canvas.dart';
+import 'package:egeon_deck/features/skills/presentation/cubit/skill_drag_cubit.dart';
+import 'package:egeon_deck/features/skills/presentation/cubit/skills_panel_cubit.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -23,14 +25,26 @@ import '../../support/in_memory_queue_repository.dart';
 import '../../support/in_memory_web_repository.dart';
 import '../../support/fake_workbench_repository.dart';
 import '../../support/inject_fakes.dart';
+import '../../support/fake_skills_repository.dart';
+import '../../support/skills_fixtures.dart';
 import '../../support/eg_host.dart';
 
 const bench = Workbench(id: 'b1', name: 'deck', path: '~/deck');
 const link = EdgeLink(a: 'claude', b: 'sh1', aToB: false, bToA: true);
 
 /// O canvas leva o tema do design system (a grade e a barra o leem).
-Widget overlayHost(Widget child, {Size size = const Size(1000, 800)}) =>
-    egHost(child, size: size, fill: true);
+/// O painel de skills é da casca: aqui, um só para o canvas sozinho.
+Widget overlayHost(Widget child, {Size size = const Size(1000, 800)}) => egHost(
+  MultiBlocProvider(
+    providers: [
+      BlocProvider(create: (_) => SkillsPanelCubit()),
+      BlocProvider(create: (_) => SkillDragCubit()),
+    ],
+    child: child,
+  ),
+  size: size,
+  fill: true,
+);
 
 void main() {
   group('o limite da ligação', () {
@@ -180,11 +194,15 @@ void main() {
     /// de agente pedido.
     final agents = <FakeAgentRepository>[];
 
-    List<String> injectCanvas({FakeWorkbenchRepository? workbenches}) {
+    List<String> injectCanvas({
+      FakeWorkbenchRepository? workbenches,
+      FakeSkillsRepository? skills,
+    }) {
       final benches = <String>[];
       agents.clear();
       injectFakes(
         workbenches: workbenches,
+        skills: skills,
         canvas: InMemoryCanvasRepository(),
         terminals: FakeTerminalRepository(),
         agent: (workbenchId) {
@@ -203,11 +221,12 @@ void main() {
       WidgetTester tester,
       Workbench shown, {
       FakeWorkbenchRepository? workbenches,
+      FakeSkillsRepository? skills,
     }) async {
       tester.view.physicalSize = const Size(1400, 900);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      injectCanvas(workbenches: workbenches);
+      injectCanvas(workbenches: workbenches, skills: skills);
       await tester.pumpWidget(
         overlayHost(WorkbenchCanvas(bench: shown), size: const Size(1400, 900)),
       );
@@ -274,6 +293,19 @@ void main() {
         expect(left(), 100, reason: 'recolher a barra muda o enquadramento');
       },
     );
+
+    testWidgets('skills: o botão na barra, a pastilha só no agente', (
+      tester,
+    ) async {
+      await mountCanvas(
+        tester,
+        bench,
+        skills: FakeSkillsRepository(board: sampleBoard()),
+      );
+      expect(find.byKey(const ValueKey('skills-button')), findsOneWidget);
+      expect(find.byKey(const ValueKey('node-skills-claude')), findsOneWidget);
+      expect(find.byKey(const ValueKey('node-skills-sh1')), findsNothing);
+    });
 
     testWidgets('limpar a conversa do agente pergunta antes', (tester) async {
       await mountCanvas(tester, bench);

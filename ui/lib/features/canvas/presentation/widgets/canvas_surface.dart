@@ -44,6 +44,14 @@ typedef CardAccessoryBuilder = Widget? Function(
   CanvasCard card,
 );
 
+/// O que envolve um card pronto (soltar algo nele, um destaque), ou o próprio
+/// card. Quem compõe a tela decide; o canvas só chama.
+typedef CardDecorator = Widget Function(
+  BuildContext context,
+  CanvasCard card,
+  Widget frame,
+);
+
 /// A tela do canvas: grid, cards numa transformação de zoom e pan, arestas
 /// atrás deles e as barras flutuantes por cima.
 ///
@@ -60,6 +68,7 @@ class CanvasSurface extends StatefulWidget {
   const CanvasSurface({
     required this.bodyBuilder,
     this.accessoryBuilder,
+    this.cardDecorator,
     this.glow,
     this.components,
     this.benchName = '',
@@ -85,6 +94,7 @@ class CanvasSurface extends StatefulWidget {
 
   final CardBodyBuilder bodyBuilder;
   final CardAccessoryBuilder? accessoryBuilder;
+  final CardDecorator? cardDecorator;
 
   /// A cor da bancada, esmaecida por dentro da borda (ADR-086).
   final Color? glow;
@@ -528,6 +538,9 @@ class _CanvasSurfaceState extends State<CanvasSurface> {
     );
   }
 
+  Widget _decorate(CanvasCard card, Widget frame) =>
+      widget.cardDecorator?.call(context, card, frame) ?? frame;
+
   Widget _card(
     CanvasCard card, {
     required bool live,
@@ -548,67 +561,73 @@ class _CanvasSurfaceState extends State<CanvasSurface> {
         onPointerDown: (_) => _cubit.focusNode(card.id),
         child: RepaintBoundary(
           key: _cardKeys.putIfAbsent(card.id, GlobalKey.new),
-          child: CardFrame(
-            id: card.id,
-            kind: card.kind,
-            title: card.kind == NodeKind.queue ? 'Fila de prompts' : card.title,
-            titleTooltip: card.titleTooltip,
-            onWorktree: switch (widget.onRequestWorktree) {
-              final worktree?
-                  when card.kind == NodeKind.shell ||
-                      card.kind == NodeKind.agent =>
-                () => worktree(card),
-              _ => null,
-            },
-            onOpenFolder: switch (widget.onOpenFolder) {
-              final open?
-                  when card.kind == NodeKind.shell ||
-                      card.kind == NodeKind.agent =>
-                () => open(card),
-              _ => null,
-            },
-            onOpenInEditor: switch (widget.onOpenInEditor) {
-              final open?
-                  when card.kind == NodeKind.shell ||
-                      card.kind == NodeKind.agent =>
-                () => open(card),
-              _ => null,
-            },
-            subtitle: card.subtitle,
-            height: card.frame.height,
-            linkable: card.port,
-            maestro: card.maestro,
-            identity: identity,
-            activity: card.activity,
-            onRetry: switch (widget.onRetry) {
-              final retry? when card.kind == NodeKind.agent => ({
-                required now,
-              }) => retry(card, now: now),
-              _ => null,
-            },
-            onDragStart: (p) => _cubit.beginCardDrag(card.id, _local(p)),
-            onDrag: (p) => _cubit.dragCard(_local(p)),
-            onDragEnd: _cubit.endCardGesture,
-            onResize: (delta) => _cubit.resizeCard(card.id, delta),
-            onResizeEnd: _cubit.endCardGesture,
-            onClose: () => widget.onRequestClose != null
-                ? widget.onRequestClose!(card)
-                : _cubit.removeCard(card.id),
-            // Só terminal se configura: web e fila têm o formulário deles.
-            onConfigure:
-                widget.onRequestConfigure != null &&
-                    (card.kind == NodeKind.shell || card.kind == NodeKind.agent)
-                ? () => widget.onRequestConfigure!(card)
-                : null,
-            onPortDrag: (p) => _cubit.portDrag(card.id, _local(p)),
-            onPortRelease: (p) => _cubit.portRelease(card.id, _local(p)),
-            onPortCancel: _cubit.portCancel,
-            focusColor: widget.glow,
-            accessory: widget.accessoryBuilder?.call(context, card),
-            child: CardMotion(
-              live: live,
-              pace: pace,
-              child: widget.bodyBuilder(context, card),
+          child: _decorate(
+            card,
+            CardFrame(
+              id: card.id,
+              kind: card.kind,
+              title: card.kind == NodeKind.queue
+                  ? 'Fila de prompts'
+                  : card.title,
+              titleTooltip: card.titleTooltip,
+              onWorktree: switch (widget.onRequestWorktree) {
+                final worktree?
+                    when card.kind == NodeKind.shell ||
+                        card.kind == NodeKind.agent =>
+                  () => worktree(card),
+                _ => null,
+              },
+              onOpenFolder: switch (widget.onOpenFolder) {
+                final open?
+                    when card.kind == NodeKind.shell ||
+                        card.kind == NodeKind.agent =>
+                  () => open(card),
+                _ => null,
+              },
+              onOpenInEditor: switch (widget.onOpenInEditor) {
+                final open?
+                    when card.kind == NodeKind.shell ||
+                        card.kind == NodeKind.agent =>
+                  () => open(card),
+                _ => null,
+              },
+              subtitle: card.subtitle,
+              height: card.frame.height,
+              linkable: card.port,
+              maestro: card.maestro,
+              identity: identity,
+              activity: card.activity,
+              onRetry: switch (widget.onRetry) {
+                final retry? when card.kind == NodeKind.agent => ({
+                  required now,
+                }) => retry(card, now: now),
+                _ => null,
+              },
+              onDragStart: (p) => _cubit.beginCardDrag(card.id, _local(p)),
+              onDrag: (p) => _cubit.dragCard(_local(p)),
+              onDragEnd: _cubit.endCardGesture,
+              onResize: (delta) => _cubit.resizeCard(card.id, delta),
+              onResizeEnd: _cubit.endCardGesture,
+              onClose: () => widget.onRequestClose != null
+                  ? widget.onRequestClose!(card)
+                  : _cubit.removeCard(card.id),
+              // Só terminal se configura: web e fila têm o formulário deles.
+              onConfigure:
+                  widget.onRequestConfigure != null &&
+                      (card.kind == NodeKind.shell ||
+                          card.kind == NodeKind.agent)
+                  ? () => widget.onRequestConfigure!(card)
+                  : null,
+              onPortDrag: (p) => _cubit.portDrag(card.id, _local(p)),
+              onPortRelease: (p) => _cubit.portRelease(card.id, _local(p)),
+              onPortCancel: _cubit.portCancel,
+              focusColor: widget.glow,
+              accessory: widget.accessoryBuilder?.call(context, card),
+              child: CardMotion(
+                live: live,
+                pace: pace,
+                child: widget.bodyBuilder(context, card),
+              ),
             ),
           ),
         ),

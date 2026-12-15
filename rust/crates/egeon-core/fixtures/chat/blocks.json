@@ -643,6 +643,37 @@
         "isAgent": true,
         "role": null
       }
+    },
+    {
+      "bubble": 1,
+      "depth": 0,
+      "first": false,
+      "from": {
+        "address": "deck/front",
+        "id": "front",
+        "isAgent": true,
+        "role": null
+      },
+      "id": "b|u9|2",
+      "kind": "skill",
+      "last": true,
+      "messageKey": "r|u9",
+      "name": "revisao-de-pr"
+    },
+    {
+      "action": "added",
+      "at": "1970-01-01T00:17:30.000Z",
+      "depth": 0,
+      "first": true,
+      "id": "n|1",
+      "kind": "skillsNote",
+      "last": true,
+      "messageKey": "n|1",
+      "node": "front",
+      "skills": [
+        "revisao-de-pr"
+      ],
+      "text": "você adicionou revisao-de-pr a front · vale na próxima mensagem dele"
     }
   ]
 }

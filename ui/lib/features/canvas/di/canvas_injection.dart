@@ -12,6 +12,7 @@ import '../domain/usecase/set_ui_focus.dart';
 import '../domain/usecase/watch_canvas.dart';
 import '../presentation/cubit/canvas_commands.dart';
 import '../presentation/cubit/canvas_cubit.dart';
+import '../presentation/cubit/node_status_cubit.dart';
 import '../presentation/cubit/canvas_memory.dart';
 import '../presentation/cubit/canvas_motion_cubit.dart';
 import '../presentation/cubit/canvas_tool_cubit.dart';
@@ -57,6 +58,13 @@ void registerCanvasDomain() {
       workbenchId: workbenchId,
       placeNode: inject(),
       memory: inject(),
+    ),
+  );
+  Injector.factoryParam<NodeStatusCubit, ({String workbenchId, String nodeId})>(
+    (id) => NodeStatusCubit(
+      workbenchId: id.workbenchId,
+      nodeId: id.nodeId,
+      watch: inject(),
     ),
   );
   // O movimento segue o canvas da mesma bancada: o stream é dele.

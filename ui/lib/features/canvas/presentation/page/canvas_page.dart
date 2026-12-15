@@ -25,6 +25,7 @@ class CanvasPage extends StatelessWidget {
     required this.workbenchId,
     required this.bodyBuilder,
     this.accessoryBuilder,
+    this.cardDecorator,
     this.glow,
     this.components,
     this.benchName = '',
@@ -51,6 +52,9 @@ class CanvasPage extends StatelessWidget {
   final String workbenchId;
   final CardBodyBuilder bodyBuilder;
   final CardAccessoryBuilder? accessoryBuilder;
+
+  /// O que envolve cada card (as skills: soltar e destacar).
+  final CardDecorator? cardDecorator;
   final Color? glow;
 
   /// Os componentes salvos, pedidos quando o menu do Terminal abre.
@@ -118,6 +122,7 @@ class CanvasPage extends StatelessWidget {
       child: CanvasSurface(
         bodyBuilder: bodyBuilder,
         accessoryBuilder: accessoryBuilder,
+        cardDecorator: cardDecorator,
         glow: glow,
         components: components,
         benchName: benchName,

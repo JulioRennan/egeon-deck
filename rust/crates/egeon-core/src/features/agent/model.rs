@@ -172,6 +172,18 @@ pub struct AgentProfile {
     /// se dilui depois de vinte mensagens.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub system_prompt: Option<Vec<String>>,
+    /// Como entregar a pasta de skills do terminal (decisão 93), com `{dir}`
+    /// substituído por `mounts/<bancada>/<nó>`. O CLI relê a pasta sozinho,
+    /// então vincular uma skill chega no próximo turno. Sem ele, o terminal
+    /// recebe um índice das skills no system prompt.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub skills_dir: Option<Vec<String>>,
+    /// Como proibir uma skill na subida: as partes com `{name}` se repetem uma
+    /// vez por skill, as outras entram uma vez só. É o que faz desligar no nó a
+    /// importada ou a do repositório valer de verdade, porque o CLI as acha
+    /// sozinho; só pega quando o terminal reinicia.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub skill_deny: Option<Vec<String>>,
     /// Como rodar o CLI sem TUI para uma resposta só, com `{prompt}`
     /// substituído (`claude -p`, `codex exec`). É o que dá nome à bancada pelo
     /// primeiro pedido; sem ele, a bancada fica com o nome do primeiro terminal.
@@ -430,6 +442,34 @@ impl AgentProfile {
         non_empty(&self.system_prompt).map(|t| substitute(t, "{prompt}", prompt))
     }
 
+    /// A pasta de skills na linha de comando, com `{dir}` substituído. `None`
+    /// quando o CLI não a recebe.
+    pub fn skills_dir_arguments(&self, dir: &str) -> Option<Vec<String>> {
+        non_empty(&self.skills_dir).map(|t| substitute(t, "{dir}", dir))
+    }
+
+    /// Se o perfil sabe proibir uma skill na linha de comando.
+    pub fn blocks_skills(&self) -> bool {
+        non_empty(&self.skill_deny).is_some()
+    }
+
+    /// As flags que proíbem `names`; `None` sem nome ou sem `skill_deny`.
+    pub fn skill_deny_arguments(&self, names: &[String]) -> Option<Vec<String>> {
+        let template = non_empty(&self.skill_deny)?;
+        if names.is_empty() {
+            return None;
+        }
+        let mut out = Vec::new();
+        for part in template {
+            if part.contains("{name}") {
+                out.extend(names.iter().map(|n| part.replace("{name}", n)));
+            } else {
+                out.push(part.clone());
+            }
+        }
+        Some(out)
+    }
+
     /// A linha inteira de uma resposta só: o comando do perfil e os argumentos
     /// de `one_shot`. `None` quando o perfil não declara como.
     pub fn one_shot_line(&self, prompt: &str) -> Option<Vec<String>> {
@@ -565,6 +605,13 @@ impl AgentProfile {
     /// O `settings.json` da pasta de config em uso: a do nó (`config`), senão a
     /// do ambiente do perfil, senão a padrão do CLI.
     pub fn settings_file(&self, config: Option<&str>, home: &Path) -> Option<PathBuf> {
+        self.config_directory(config, home)
+            .map(|d| d.join("settings.json"))
+    }
+
+    /// A pasta de config em uso: a do nó (`config`), senão a do ambiente do
+    /// perfil, senão a padrão do CLI.
+    pub fn config_directory(&self, config: Option<&str>, home: &Path) -> Option<PathBuf> {
         let directory: String = config
             .map(str::to_owned)
             .or_else(|| {
@@ -576,7 +623,7 @@ impl AgentProfile {
         if directory.is_empty() {
             return None;
         }
-        Some(expand_tilde(&directory, home).join("settings.json"))
+        Some(expand_tilde(&directory, home))
     }
 
     /// O que "padrão" significa para este CLI nesta configuração: o `model` do

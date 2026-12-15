@@ -140,6 +140,63 @@ void main() {
     );
   });
 
+  testWidgets('o uso de skill vira passo; a mudança, linha fora do balão', (
+    tester,
+  ) async {
+    final repository = await mount(tester);
+    final use = ChatBlock.fromMap(
+      blockMap({'id': 'b|u1|2', 'kind': 'skill', 'name': 'revisao-de-pr'}),
+    );
+    final note = ChatBlock.fromMap({
+      'id': 'n|1',
+      'messageKey': 'n|1',
+      'kind': 'skillsNote',
+      'text':
+          'você adicionou revisao-de-pr a front · vale na próxima mensagem '
+          'dele',
+      'action': 'added',
+      'skills': ['revisao-de-pr'],
+      'node': 'front',
+      'at': '1970-01-01T00:17:30.000Z',
+      'first': true,
+      'last': true,
+      'depth': 0,
+    });
+    await deliver(tester, repository, 1, [header(1), use, prose(1), note]);
+    final step = find.byKey(const ValueKey('chat-skill-use-b|u1|2'));
+    expect(step, findsOneWidget);
+    expect(
+      find.descendant(
+        of: step,
+        matching: find.text('Usou a skill revisao-de-pr', findRichText: true),
+      ),
+      findsOneWidget,
+    );
+    final line = find.byKey(const ValueKey('chat-skills-note-n|1'));
+    expect(line, findsOneWidget);
+    final text = tester.widget<RichText>(
+      find.descendant(of: line, matching: find.byType(RichText)),
+    );
+    expect(
+      text.text.toPlainText(),
+      'você adicionou revisao-de-pr a front · vale na próxima mensagem dele',
+    );
+    // A skill em mono; o resto, o texto do core como veio.
+    final spans = <TextSpan>[];
+    text.text.visitChildren((span) {
+      if (span is TextSpan && span.text != null) spans.add(span);
+      return true;
+    });
+    expect(spans.map((s) => s.text), [
+      'você adicionou ',
+      'revisao-de-pr',
+      ' a ',
+      'front',
+      ' · vale na próxima mensagem dele',
+    ]);
+    expect(spans[1].style?.fontFamily, isNot(spans[0].style?.fontFamily));
+  });
+
   testWidgets('o código é pintado pelo tipo de cada trecho', (tester) async {
     final repository = await mount(tester);
     final code = ChatBlock.fromMap(
@@ -1172,6 +1229,72 @@ void main() {
         expect(fieldText(tester), '/cmd11 ');
       },
     );
+
+    testWidgets('com skills, o / separa as do agente, as da biblioteca e os '
+        'comandos, e a mensagem vai crua ao core', (tester) async {
+      final repository = await ready(tester, size: const Size(800, 760));
+      // Como o core manda (contrato das skills): as do agente, as da
+      // biblioteca que ele não tem e os comandos, nessa ordem.
+      repository.completer = (text, caret) => ChatCompletion(
+        items: const [
+          CompletionItem(
+            label: 'revisao-de-pr',
+            insert: '/revisao-de-pr ',
+            kind: 'skill',
+            detail: 'Revisa diffs antes de abrir PR',
+          ),
+          CompletionItem(
+            label: 'release-macos',
+            insert: '/release-macos ',
+            kind: 'skill:library',
+            detail: 'Assinar e publicar o .dmg',
+          ),
+          CompletionItem(
+            label: 'retomar',
+            insert: '/retomar ',
+            kind: 'builtin',
+            detail: 'Retomar a conversa',
+          ),
+        ],
+        start: 0,
+        end: caret,
+      );
+      await type(tester, '/re');
+      Finder inMenu(String text) => find.descendant(
+        of: find.byKey(const ValueKey('completion-menu')),
+        matching: find.text(text),
+      );
+      expect(inMenu('Skills de front'), findsOneWidget);
+      expect(inMenu('Na biblioteca, fora de front'), findsOneWidget);
+      expect(inMenu('Comandos'), findsOneWidget);
+      expect(inMenu('/revisao-de-pr'), findsOneWidget);
+      expect(inMenu('deste agente'), findsOneWidget);
+      expect(inMenu('adicionar e usar'), findsOneWidget);
+      expect(inMenu('retomar'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('completion-skills-footer')),
+        findsOneWidget,
+      );
+      // Sem quem mostre as skills, o ⇥ não tem o que abrir: o rodapé cala.
+      expect(
+        find.byKey(const ValueKey('completion-skills-peek')),
+        findsNothing,
+      );
+      // Com seções, o título dos comandos sai.
+      expect(find.textContaining('COMANDOS DE'), findsNothing);
+      expectHandOnEveryClickable(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(fieldText(tester), '/release-macos ');
+      // A tradução para "use a skill …" é do core: vai o texto como está.
+      repository.completer = (text, caret) => ChatCompletion.none(caret);
+      await type(tester, '/release-macos sobe a 2.1');
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(repository.sent.single.text, '/release-macos sobe a 2.1');
+    });
 
     testWidgets('a menção tem título próprio', (tester) async {
       await ready(tester);

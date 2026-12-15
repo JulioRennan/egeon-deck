@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:egeon_deck/features/chat/domain/entities/chat_block.dart';
+import 'package:egeon_deck/features/chat/domain/entities/chat_room.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_markdown.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_update.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -32,7 +33,25 @@ void main() {
       'ConversationBlock',
       'TypingBlock',
       'AnswerBlock',
+      'SkillUseBlock',
+      'SkillsNoteBlock',
     });
+  });
+
+  test('o uso de skill e o aviso de mudança (decisão 93)', () {
+    final use = blocks.whereType<SkillUseBlock>().single;
+    expect(use.from.id, 'front');
+    expect(use.name, 'revisao-de-pr');
+    expect(use.bubble, 1);
+    final note = blocks.whereType<SkillsNoteBlock>().single;
+    expect(note.action, SkillsNoteAction.added);
+    expect(note.skills, ['revisao-de-pr']);
+    expect(note.node, 'front');
+    expect(note.text, startsWith('você adicionou revisao-de-pr a front'));
+    expect(note.at, DateTime.utc(1970, 1, 1, 0, 17, 30));
+    // Não é de ninguém no balão; no privado, aparece no do agente citado.
+    expect(roomBlocks([note], 'front'), [note]);
+    expect(roomBlocks([note], 'back'), isEmpty);
   });
 
   test('a resposta a uma pergunta vem com quem perguntou e cada escolha', () {

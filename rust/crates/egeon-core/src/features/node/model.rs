@@ -11,6 +11,8 @@ use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 
+use crate::features::skills::model::SkillLinks;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum NodeKind {
@@ -157,6 +159,9 @@ pub struct NodeConfig {
         skip_serializing_if = "Option::is_none"
     )]
     pub session_started: Option<bool>,
+    /// As skills somadas e as globais desligadas neste agente (decisão 93).
+    #[serde(default, skip_serializing_if = "SkillLinks::is_empty")]
+    pub skills: SkillLinks,
     /// Posição e tamanho no canvas; ausentes na primeira vez.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub x: Option<f64>,
@@ -193,6 +198,7 @@ impl NodeConfig {
             conversation_started: None,
             session_id: None,
             session_started: None,
+            skills: SkillLinks::default(),
             x: None,
             y: None,
             w: None,

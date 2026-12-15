@@ -14,6 +14,7 @@ import 'diff_rows.dart';
 import 'md_text.dart';
 import 'message_frame.dart';
 import 'message_images.dart';
+import 'skill_chat_lines.dart';
 import 'status_line.dart';
 import 'step_rail.dart';
 
@@ -73,7 +74,11 @@ class ChatBlockView extends StatelessWidget {
     final row = _row(context);
     // A resposta de um agente é um balão, como num grupo de mensageiro: toda
     // linha dela (e a conversa com outros agentes que ela acolhe) é uma fatia.
-    if (block is PromptBlock || block is AnswerBlock) return row;
+    if (block is PromptBlock ||
+        block is AnswerBlock ||
+        block is SkillsNoteBlock) {
+      return row;
+    }
     final who = speakerOf(block);
     final c = context.eg;
     final color = who == null ? c.textMuted : ChatPalette.of(c, who);
@@ -155,6 +160,9 @@ class ChatBlockView extends StatelessWidget {
       TypingBlock(:final from) => _piece(
         StatusLine(live: const LiveWorking(), name: from, mentions: mentions),
       ),
+      SkillUseBlock() => _piece(SkillUseLine(block: block as SkillUseBlock)),
+      // Fora de qualquer balão: é um aviso da conversa, não fala de alguém.
+      SkillsNoteBlock() => SkillsNoteLine(block: block as SkillsNoteBlock),
     };
   }
 
@@ -169,8 +177,9 @@ class ChatBlockView extends StatelessWidget {
     DiffBlock(:final from) ||
     ConversationBlock(:final from) ||
     StatusBlock(:final from) ||
+    SkillUseBlock(:final from) ||
     TypingBlock(:final from) => from,
-    PromptBlock() || AnswerBlock() => null,
+    PromptBlock() || AnswerBlock() || SkillsNoteBlock() => null,
   };
 
   /// Uma peça da resposta, colada ao cabeçalho com 8 e às outras com 10; o

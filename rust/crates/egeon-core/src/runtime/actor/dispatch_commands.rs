@@ -704,7 +704,7 @@ impl Actor {
                     .iter_mut()
                     .find(|b| b.id == next.id)
                 {
-                    *slot = next;
+                    *slot = *next;
                 }
             }
             MaestroEffect::Persist => self.persist(),

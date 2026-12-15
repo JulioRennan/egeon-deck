@@ -19,6 +19,7 @@ pub mod path_text;
 pub mod permission;
 pub mod processes;
 pub mod queue;
+pub mod skills;
 pub mod terminal;
 pub mod trace;
 pub mod update;

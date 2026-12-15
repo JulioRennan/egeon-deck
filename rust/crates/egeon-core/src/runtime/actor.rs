@@ -29,6 +29,7 @@ mod org_commands;
 mod processes_commands;
 mod processes_ui;
 mod queue_commands;
+mod skills_commands;
 mod terminal_commands;
 mod trace_commands;
 mod trust_commands;
@@ -241,6 +242,7 @@ pub struct Actor {
     // O `cli` liga o corpo; até lá o campo só existe.
     #[allow(dead_code)]
     update: update_commands::UpdateState,
+    skills: skills_commands::SkillsState,
 }
 
 impl Actor {
@@ -274,6 +276,7 @@ impl Actor {
             trace: trace_commands::TraceState::default(),
             queue: queue_commands::QueueState::default(),
             update: update_commands::UpdateState::default(),
+            skills: skills_commands::SkillsState::default(),
         }
     }
 
@@ -720,6 +723,7 @@ impl Actor {
                     caret: c.caret,
                     to: c.to.map(|n| n.to_string()),
                     search: c.search,
+                    skills: self.skills_for_complete(&c.workbench),
                 };
                 match self.chat_complete(client, re, request) {
                     Some(reply) => reply,
@@ -732,6 +736,12 @@ impl Actor {
             | CommandKind::ReaperEnabled(_)) => self.app_command(re, kind),
             CommandKind::CopyTargets => self.copy_targets(re),
             CommandKind::OpenUrl(open) => self.open_url(re, open),
+            kind @ (CommandKind::SkillRead(_)
+            | CommandKind::SkillSave(_)
+            | CommandKind::SkillDelete(_)
+            | CommandKind::SkillLink(_)
+            | CommandKind::SkillUnlink(_)
+            | CommandKind::SkillToggle(_)) => self.skills_command(re, kind),
             kind @ (CommandKind::VoiceHold(_) | CommandKind::VoiceRelease(_)) => {
                 self.voice_command(client, re, kind)
             }
@@ -754,6 +764,14 @@ impl Actor {
                 body: EventBody::Terminals {
                     terminals: self.infos(),
                 },
+            },
+            Topic::Skills(id) => match self.skills_event(id) {
+                Some(event) => event,
+                None => {
+                    let reply = Reply::err(re, format!("bancada desconhecida '{id}'"));
+                    self.send_reply(client, &reply);
+                    return;
+                }
             },
             Topic::Usage(id) => match self.usage_event(id) {
                 Some(event) => event,
@@ -990,6 +1008,7 @@ impl Actor {
     /// bancada assinada. Só monta o que alguém está olhando.
     pub(super) fn publish_org(&mut self) {
         self.queue_sync();
+        self.skills_org_changed();
         let watched: HashSet<Topic> = self
             .clients
             .values()

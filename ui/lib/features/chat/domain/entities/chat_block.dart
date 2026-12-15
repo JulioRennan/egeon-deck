@@ -490,6 +490,31 @@ sealed class ChatBlock {
               ChatAnswerItem.fromMap(item! as Map<String, Object?>),
           ],
         );
+      case 'skill':
+        return SkillUseBlock(
+          id: id,
+          messageKey: key,
+          first: first,
+          last: last,
+          depth: depth,
+          raw: map,
+          from: who('from')!,
+          name: map['name']! as String,
+        );
+      case 'skillsNote':
+        return SkillsNoteBlock(
+          id: id,
+          messageKey: key,
+          first: first,
+          last: last,
+          depth: depth,
+          raw: map,
+          text: map['text']! as String,
+          action: SkillsNoteAction.fromWire(map['action']),
+          skills: [for (final s in map['skills'] as List<Object?>? ?? []) '$s'],
+          node: map['node'] as String?,
+          at: DateTime.parse(map['at']! as String),
+        );
       case 'typing':
         return TypingBlock(
           id: id,
@@ -828,4 +853,58 @@ class TypingBlock extends ChatBlock {
   });
 
   final ChatWho from;
+}
+
+/// O agente usou uma skill no turno: um passo próprio, fora da capa que
+/// recolhe os outros (decisão 93).
+class SkillUseBlock extends ChatBlock {
+  const SkillUseBlock({
+    required super.id,
+    required super.messageKey,
+    required super.first,
+    required super.last,
+    required super.depth,
+    required super.raw,
+    required this.from,
+    required this.name,
+  });
+
+  final ChatWho from;
+  final String name;
+}
+
+enum SkillsNoteAction {
+  added,
+  removed,
+  on,
+  off;
+
+  static SkillsNoteAction fromWire(Object? raw) =>
+      values.firstWhere((a) => a.name == raw, orElse: () => added);
+}
+
+/// Uma mudança de skills na conversa, numa linha discreta com o texto pronto
+/// do core: "você adicionou X a codex · vale na próxima mensagem dele".
+class SkillsNoteBlock extends ChatBlock {
+  const SkillsNoteBlock({
+    required super.id,
+    required super.messageKey,
+    required super.first,
+    required super.last,
+    required super.depth,
+    required super.raw,
+    required this.text,
+    required this.action,
+    required this.skills,
+    required this.at,
+    this.node,
+  });
+
+  final String text;
+  final SkillsNoteAction action;
+  final List<String> skills;
+
+  /// Ausente: a bancada inteira.
+  final String? node;
+  final DateTime at;
 }

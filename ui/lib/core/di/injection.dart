@@ -11,6 +11,7 @@ import '../../features/node/terminal/di/terminal_injection.dart';
 import '../../features/node/web/di/web_injection.dart';
 import '../../features/processes/di/processes_injection.dart';
 import '../../features/sidebar/di/sidebar_injection.dart';
+import '../../features/skills/di/skills_injection.dart';
 import '../../features/tabs/di/tabs_injection.dart';
 import '../../features/update/di/update_injection.dart';
 import '../../features/usage/di/usage_injection.dart';
@@ -76,6 +77,7 @@ void registerInfrastructure(Map<String, String> environment) {
   registerAgentRepositories();
   registerQueueRepositories();
   registerWebRepositories();
+  registerSkillsRepositories();
 }
 
 /// Usecases, cubits e registros de cada módulo, sobre os repositórios que
@@ -113,4 +115,5 @@ void registerDomain() {
   registerAgentDomain();
   registerQueueDomain();
   registerWebDomain();
+  registerSkillsDomain();
 }

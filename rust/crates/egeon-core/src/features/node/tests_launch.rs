@@ -72,6 +72,7 @@ fn a_linha_de_comando_o_catalogo_e_as_regras_saem_como_no_swift() {
             HOOK_FILE,
             DEFAULT_SHELL,
             ShellSyntax::Posix,
+            LaunchSkills::default(),
         );
 
         let expected: Value = parse(&read(&root().join("esperado/launch").join(&name))).unwrap();
@@ -251,6 +252,7 @@ fn nota_de_log_quando_o_marcador_nao_sobe() {
         HOOK_FILE,
         DEFAULT_SHELL,
         ShellSyntax::Posix,
+        LaunchSkills::default(),
     );
     assert_eq!(plan.command, "codex '--model' 'gpt-5'");
     assert_eq!(plan.prompt_to_inject, None);
@@ -347,6 +349,7 @@ fn no_powershell_a_retomada_e_as_aspas_saem_no_jeito_dele() {
                 HOOK_FILE,
                 DEFAULT_SHELL,
                 syntax,
+                LaunchSkills::default(),
             )
             .command
         };
@@ -360,4 +363,44 @@ fn no_powershell_a_retomada_e_as_aspas_saem_no_jeito_dele() {
             );
         }
     }
+}
+
+#[test]
+fn claude_sobe_com_a_pasta_e_as_skills_proibidas() {
+    let agents = crate::features::agent::store::default_profiles();
+    let mut node = NodeConfig::new(NodeKind::Agent, "claude");
+    node.agent = Some("claude".into());
+    let denied = ["rust-ffi".to_owned(), "escrever-testes".to_owned()];
+    let skills = LaunchSkills {
+        dir: Some("/m/wb/claude"),
+        denied: &denied,
+    };
+    let plan = launch_plan(
+        &node,
+        agents.get("claude"),
+        None,
+        None,
+        HOOK_FILE,
+        DEFAULT_SHELL,
+        ShellSyntax::Posix,
+        skills,
+    );
+    assert!(
+        plan.command.contains(
+            "'--add-dir' '/m/wb/claude' '--disallowedTools' 'Skill(rust-ffi)' 'Skill(escrever-testes)'"
+        ),
+        "{}",
+        plan.command
+    );
+    let plan = launch_plan(
+        &node,
+        agents.get("codex"),
+        None,
+        None,
+        HOOK_FILE,
+        DEFAULT_SHELL,
+        ShellSyntax::Posix,
+        skills,
+    );
+    assert!(!plan.command.contains("Skill("), "{}", plan.command);
 }

@@ -15,6 +15,11 @@ import '../../../chat/presentation/page/chat_page.dart';
 import '../../../node/agent/presentation/widgets/agent_traits.dart';
 import '../../../node/agent/presentation/widgets/node_form.dart';
 import '../../../../core/domain/entities/view_mode.dart';
+import '../../../skills/presentation/page/skills_scope.dart';
+import '../../../skills/presentation/widgets/agent_skills_button.dart';
+import '../../../skills/presentation/widgets/bench_skills_chat_panel.dart';
+import '../../../canvas/presentation/page/node_status_dot.dart';
+import '../../../../commons/utils/bench_identity.dart';
 import 'home_shell_page.dart';
 
 class HomePage extends StatelessWidget {
@@ -33,26 +38,63 @@ class HomePage extends StatelessWidget {
         title: title,
         canvas: (context, bench) =>
             bench == null ? const HomeContent() : _BenchCanvas(bench: bench),
-        chat: (context, bench, column) => ChatPage(
+        chat: (context, bench, column) => SkillsScope(
           workbenchId: bench.id,
-          colorName: bench.color,
-          column: column,
-          traitsFor: (nodeId) =>
-              AgentTraits(workbenchId: bench.id, nodeId: nodeId),
-          onEditAgent: (nodeId) => unawaited(
-            showNodeForm(
-              context,
-              workbenchId: bench.id,
-              nodeId: nodeId,
-              root: bench.path,
+          child: ChatPage(
+            workbenchId: bench.id,
+            skills: _chatSkills(context, bench),
+            colorName: bench.color,
+            column: column,
+            traitsFor: (nodeId) =>
+                AgentTraits(workbenchId: bench.id, nodeId: nodeId),
+            onEditAgent: (nodeId) => unawaited(
+              showNodeForm(
+                context,
+                workbenchId: bench.id,
+                nodeId: nodeId,
+                root: bench.path,
+              ),
             ),
+            // Ainda não há como pôr um nó em foco no canvas de fora dele: só
+            // troca o modo.
+            onShowCanvas: () =>
+                context.read<ShellCubit>().setView(ViewMode.canvas),
           ),
-          // Ainda não há como pôr um nó em foco no canvas de fora dele: só
-          // troca o modo.
-          onShowCanvas: () =>
-              context.read<ShellCubit>().setView(ViewMode.canvas),
         ),
       ),
+    );
+  }
+
+  /// As skills no chat (decisão 93): o botão do agente no privado, o botão e
+  /// o painel da bancada na Geral. "Abrir biblioteca" troca para o canvas.
+  ChatSkills _chatSkills(BuildContext context, Workbench bench) {
+    final color = bench.color == null
+        ? null
+        : BenchIdentity.of(bench.color).color(context.eg);
+    void canvas() => context.read<ShellCubit>().setView(ViewMode.canvas);
+    Widget status(String node) =>
+        NodeStatusDot(workbenchId: bench.id, nodeId: node);
+    return ChatSkills(
+      agentButton: (nodeId, peeks) => AgentSkillsButton(
+        nodeId: nodeId,
+        benchName: bench.name,
+        benchColor: color,
+        onShowCanvas: canvas,
+        peeks: peeks,
+        agentStatus: status,
+      ),
+      benchButton: ({required open, required onToggle}) =>
+          BenchSkillsChatButton(open: open, onToggle: onToggle),
+      benchPanel: ({required onClose, required detail, required onDetail}) =>
+          BenchSkillsChatPanel(
+            benchName: bench.name,
+            benchColor: color,
+            onClose: onClose,
+            onShowCanvas: canvas,
+            detail: detail,
+            onDetail: onDetail,
+            agentStatus: status,
+          ),
     );
   }
 }

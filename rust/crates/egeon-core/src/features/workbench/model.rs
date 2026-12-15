@@ -14,6 +14,7 @@ use crate::commons::ids::WorkbenchId;
 use crate::features::edge::EdgeConfig;
 use crate::features::node::model::{NodeConfig, decode_nodes};
 use crate::features::path_text;
+use crate::features::skills::model::SkillLinks;
 
 /// Oito hex de um UUID: único o bastante para uma máquina, curto o bastante
 /// para ser nome de pasta (`WorkbenchConfig.newID`).
@@ -326,6 +327,10 @@ pub struct WorkbenchConfig {
         skip_serializing_if = "std::ops::Not::not"
     )]
     pub auto_name: bool,
+    /// As skills somadas e as globais desligadas na bancada inteira
+    /// (decisão 93).
+    #[serde(default, skip_serializing_if = "SkillLinks::is_empty")]
+    pub skills: SkillLinks,
 }
 
 /// Onde o processo de um nó é lançado, e o aviso quando o `cwd` pedido não
@@ -357,6 +362,7 @@ impl WorkbenchConfig {
             tab_active: None,
             color: None,
             auto_name: false,
+            skills: SkillLinks::default(),
         }
     }
 

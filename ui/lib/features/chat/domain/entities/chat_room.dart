@@ -19,7 +19,10 @@ Map<String, Set<String>> ownersByMessage(List<ChatBlock> blocks) {
       GroupBlock(:final from) ||
       DiffBlock(:final from) ||
       StatusBlock(:final from) ||
+      SkillUseBlock(:final from) ||
       TypingBlock(:final from) => {from.id},
+      // Da bancada inteira: não é de um agente só.
+      SkillsNoteBlock(:final node) => {?node},
     };
   }
   return owners;
@@ -32,7 +35,12 @@ List<ChatBlock> roomBlocks(List<ChatBlock> blocks, String agent) {
   final owners = ownersByMessage(blocks);
   return [
     for (final block in blocks)
-      if (block.private && (owners[block.messageKey]?.contains(agent) ?? false))
+      if (switch (block) {
+        // Os avisos dele e os da bancada.
+        SkillsNoteBlock(:final node) => node == null || node == agent,
+        _ =>
+          block.private && (owners[block.messageKey]?.contains(agent) ?? false),
+      })
         block,
   ];
 }

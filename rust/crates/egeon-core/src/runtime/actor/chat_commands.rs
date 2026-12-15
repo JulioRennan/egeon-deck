@@ -23,6 +23,7 @@ use crate::commons::ids::{NodeId, WorkbenchId};
 use crate::features::activity::model::Activity;
 use crate::features::agent::claude::command_registry::CommandRegistry;
 use crate::features::agent::slash::SlashCommand;
+use crate::features::chat::notes::ChatNote;
 use crate::features::chat::routes::{chat_compose, chat_get};
 use crate::features::chat::runtime::{
     Answer, BenchInfo, ChatDone, ChatHost, ChatJob, ChatRuntime, Complete, Identity, JobKind, Out,
@@ -312,6 +313,8 @@ impl Actor {
             CommandKind::ChatSend(s) => {
                 let id = s.workbench.to_string();
                 let to: Vec<String> = s.to.iter().map(ToString::to_string).collect();
+                let text = self.skills_rewrite(&s.workbench, &to, &s.text);
+                let s = crate::protocol::chat::ChatSend { text, ..s };
                 let out = self.chat_with(|rt, _| {
                     let text = rt.quoted(&id, s.quote.as_deref(), &s.text);
                     rt.send(&id, &to, &text, s.private)
@@ -452,6 +455,27 @@ impl Actor {
         f(runtime, &host)
     }
 
+    /// Um aviso solto na conversa da bancada (a mudança de skills).
+    pub(super) fn chat_note(&mut self, workbench: &str, note: ChatNote) {
+        let now = SystemTime::now();
+        let out = self.chat_with(|rt, host| rt.note(host, workbench, note, now));
+        self.chat_out(out);
+    }
+
+    /// As skills que o agente usou na conversa atual, pelo que o chat já leu.
+    pub(super) fn chat_skills_used(
+        &self,
+        workbench: &str,
+        node: &str,
+        conversation: Option<&str>,
+    ) -> Vec<String> {
+        self.chat
+            .runtime
+            .as_ref()
+            .map(|rt| rt.skills_used(workbench, node, conversation))
+            .unwrap_or_default()
+    }
+
     /// O que você mandou sem passar pelo dispatch (a voz, que o próprio CLI
     /// escreve no prompt): o eco entra na thread até o transcript confirmar, no
     /// canal certo.
@@ -466,6 +490,7 @@ impl Actor {
         for (token, answer) in out.replies {
             self.chat_reply(token, answer);
         }
+        let published = !out.publish.is_empty();
         for (topic, line) in out.publish {
             let Ok(wanted @ (Topic::Chat(_) | Topic::NodeChat(..))) = Topic::parse(&topic) else {
                 continue;
@@ -524,6 +549,9 @@ impl Actor {
         }
         for (token, job) in out.jobs {
             self.chat_spawn(token, job);
+        }
+        if published {
+            self.skills_used_changed();
         }
     }
 

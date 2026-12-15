@@ -14,12 +14,19 @@ class CompletionItem {
   /// O texto que entra no lugar do trecho digitado.
   final String insert;
 
-  /// `agent` (@menção, o rótulo já traz o `@`) ou a origem do /comando:
-  /// `builtin`, `bundled`, `user`, `project` ou `plugin:<nome>`.
+  /// `agent` (@menção, o rótulo já traz o `@`), uma skill (`skill`, das que
+  /// valem no agente; `skill:library`, da biblioteca, que ele ainda não tem) ou
+  /// a origem do /comando: `builtin`, `bundled`, `user`, `project` ou
+  /// `plugin:<nome>`.
   final String kind;
   final String? detail;
 
   bool get isSlash => kind != 'agent';
+
+  bool get isSkill => kind == 'skill' || kind == 'skill:library';
+
+  /// Da biblioteca, fora do agente: o core vincula antes de mandar.
+  bool get isLibrarySkill => kind == 'skill:library';
 
   factory CompletionItem.fromMap(Map<String, Object?> map) => CompletionItem(
     label: map['label']! as String,

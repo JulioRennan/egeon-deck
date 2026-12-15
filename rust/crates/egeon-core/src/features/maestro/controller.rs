@@ -45,7 +45,7 @@ pub trait MaestroWiring {
 #[derive(Debug, Clone, PartialEq)]
 pub enum MaestroEffect {
     /// Grava a bancada seguinte no lugar da atual, pelo id.
-    Commit(WorkbenchConfig),
+    Commit(Box<WorkbenchConfig>),
     Dispose {
         bench: String,
         node: String,
@@ -345,7 +345,7 @@ pub fn apply(wiring: &dyn MaestroWiring, body: &[u8], caller: Option<&str>, dry:
 
     let name = bench.name.clone();
     let address = format!("{name}/{}", me.id);
-    let mut effects = vec![MaestroEffect::Commit(outcome.next.clone())];
+    let mut effects = vec![MaestroEffect::Commit(Box::new(outcome.next.clone()))];
     let each = |ids: &[String], make: fn(String, String) -> MaestroEffect| {
         ids.iter()
             .map(|id| make(name.clone(), id.clone()))

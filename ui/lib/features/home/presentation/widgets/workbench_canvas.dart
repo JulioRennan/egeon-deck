@@ -42,6 +42,11 @@ import '../../../node/terminal/presentation/widgets/terminal_body.dart';
 import '../../../node/web/presentation/cubit/web_capture_registry.dart';
 import '../../../node/web/presentation/widgets/web_body.dart';
 import '../../../node/agent/presentation/widgets/acp_body.dart';
+import '../../../skills/presentation/page/skills_canvas_scope.dart';
+import '../../../skills/presentation/widgets/node_skills_chip.dart';
+import '../../../skills/presentation/widgets/skills_card_decorator.dart';
+import '../../../skills/presentation/widgets/skills_toolbar_button.dart';
+import '../../../../theme/egeon_tokens.dart';
 
 /// O canvas da bancada na tela: o terminal no corpo de cada card de terminal e
 /// as duas perguntas que o canvas deixa para a casca — o limite de uma ligação
@@ -73,13 +78,30 @@ class WorkbenchCanvas extends StatelessWidget {
   };
 
   /// A faixa extra do cabeçalho: só o agente tem (modelo, esforço, contexto).
+  /// À direita, a pastilha das skills do agente (decisão 93).
   Widget? _accessory(BuildContext context, CanvasCard card) =>
       card.kind == NodeKind.agent
-      ? AgentAccessory(
-          workbenchId: bench.id,
-          nodeId: card.id,
-          onRequestClear: (clear) =>
-              unawaited(confirmClearAgent(context, card.id, clear)),
+      ? Row(
+          children: [
+            Expanded(
+              child: AgentAccessory(
+                workbenchId: bench.id,
+                nodeId: card.id,
+                onRequestClear: (clear) =>
+                    unawaited(confirmClearAgent(context, card.id, clear)),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(right: EgeonSpace.s2),
+              child: NodeSkillsChip(
+                nodeId: card.id,
+                benchName: bench.name,
+                benchColor: bench.color == null
+                    ? null
+                    : BenchIdentity.of(bench.color).color(context.eg),
+              ),
+            ),
+          ],
         )
       : null;
 
@@ -109,7 +131,14 @@ class WorkbenchCanvas extends StatelessWidget {
 
   @override
   // Sem composer no canvas: fala-se com o agente no terminal dele ou no chat.
-  Widget build(BuildContext context) => _canvas(context);
+  Widget build(BuildContext context) => SkillsCanvasScope(
+    workbenchId: bench.id,
+    benchName: bench.name,
+    benchColor: bench.color == null
+        ? null
+        : BenchIdentity.of(bench.color).color(context.eg),
+    child: _canvas(context),
+  );
 
   Widget _canvas(BuildContext context) => CanvasPage(
     key: ValueKey(bench.id),
@@ -123,6 +152,11 @@ class WorkbenchCanvas extends StatelessWidget {
         : BenchIdentity.of(bench.color).color(context.eg),
     bodyBuilder: _body,
     accessoryBuilder: _accessory,
+    cardDecorator: (context, card, frame) => SkillsCardDecorator(
+      nodeId: card.id,
+      address: '${bench.name}/${card.id}',
+      child: frame,
+    ),
     components: _components,
     benchName: bench.name,
     benchColor: bench.color,
@@ -168,6 +202,7 @@ class WorkbenchCanvas extends StatelessWidget {
       onNewWorktree: () =>
           unawaited(handleForm(context, DuplicateBench(bench.id, bench.name))),
       onOpenInEditor: () => unawaited(_openInEditor(context)),
+      skills: const SkillsToolbarButton(),
     ),
   );
 

@@ -922,6 +922,82 @@
     "name": "Agro e afins",
     "workspace": "9f8e7d6c"
   },
+  "skill_delete": {
+    "cmd": "skill_delete",
+    "id": 504,
+    "name": "revisao-de-pr"
+  },
+  "skill_link_bancada": {
+    "cmd": "skill_link",
+    "id": 505,
+    "name": "flutter-widgets-egeon",
+    "workbench": "7f3c2a"
+  },
+  "skill_link_no": {
+    "cmd": "skill_link",
+    "id": 506,
+    "name": "revisao-de-pr",
+    "node": "claude",
+    "workbench": "7f3c2a"
+  },
+  "skill_read": {
+    "cmd": "skill_read",
+    "id": 501,
+    "name": "revisao-de-pr"
+  },
+  "skill_save": {
+    "cmd": "skill_save",
+    "description": "Revisa diffs antes de abrir PR",
+    "files": [
+      {
+        "path": "SKILL.md",
+        "text": "# Revisão de PR\n\nSiga o checklist.md.\n"
+      },
+      {
+        "path": "checklist.md",
+        "text": "- testes\n- changelog\n"
+      }
+    ],
+    "global": false,
+    "id": 502,
+    "name": "revisao-de-pr"
+  },
+  "skill_save_renomeia": {
+    "cmd": "skill_save",
+    "description": "Revisa diffs antes de abrir PR",
+    "files": [
+      {
+        "path": "SKILL.md",
+        "text": "# Revisão de PR\n"
+      }
+    ],
+    "global": true,
+    "id": 503,
+    "name": "revisar-pr",
+    "previous": "revisao-de-pr"
+  },
+  "skill_toggle_bancada": {
+    "cmd": "skill_toggle",
+    "id": 508,
+    "name": "docs-pt-br",
+    "on": false,
+    "workbench": "7f3c2a"
+  },
+  "skill_toggle_no": {
+    "cmd": "skill_toggle",
+    "id": 509,
+    "name": "commits-convencionais",
+    "node": "claude",
+    "on": true,
+    "workbench": "7f3c2a"
+  },
+  "skill_unlink": {
+    "cmd": "skill_unlink",
+    "id": 507,
+    "name": "revisao-de-pr",
+    "node": "claude",
+    "workbench": "7f3c2a"
+  },
   "subscribe_app": {
     "cmd": "subscribe",
     "id": 400,
@@ -946,6 +1022,11 @@
     "cmd": "subscribe",
     "id": 1,
     "topic": "screen/t1"
+  },
+  "subscribe_skills": {
+    "cmd": "subscribe",
+    "id": 500,
+    "topic": "skills/7f3c2a"
   },
   "subscribe_terminals": {
     "cmd": "subscribe",

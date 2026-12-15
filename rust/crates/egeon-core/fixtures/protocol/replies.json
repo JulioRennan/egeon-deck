@@ -31,6 +31,40 @@
     ],
     "re": 209
   },
+  "chat_complete_skills": {
+    "items": [
+      {
+        "detail": "Revisa diffs antes de abrir PR",
+        "insert": "/revisao-de-pr ",
+        "kind": "skill",
+        "label": "revisao-de-pr"
+      },
+      {
+        "detail": "FFI no Rust",
+        "insert": "/rust-ffi ",
+        "kind": "skill",
+        "label": "rust-ffi"
+      },
+      {
+        "detail": "Docs em português",
+        "insert": "/docs-pt-br ",
+        "kind": "skill:library",
+        "label": "docs-pt-br"
+      },
+      {
+        "detail": "Review a pull request",
+        "insert": "/review ",
+        "kind": "builtin",
+        "label": "review"
+      }
+    ],
+    "ok": true,
+    "range": [
+      0,
+      4
+    ],
+    "re": 510
+  },
   "chat_new_queue": {
     "node": "fila1",
     "ok": true,
@@ -382,6 +416,48 @@
     ],
     "ok": true,
     "re": 167
+  },
+  "skill_erro_desconhecida": {
+    "error": "skill desconhecida 'nao-existe'",
+    "ok": false,
+    "re": 501
+  },
+  "skill_erro_existe": {
+    "error": "já existe uma skill 'revisao-de-pr'",
+    "ok": false,
+    "re": 502
+  },
+  "skill_erro_nao_global": {
+    "error": "a skill 'rust-ffi' não se desliga aqui: na bancada só a global; no agente, também a da bancada, a importada e a do repositório",
+    "ok": false,
+    "re": 508
+  },
+  "skill_erro_shell": {
+    "error": "terminal shell não recebe skill",
+    "ok": false,
+    "re": 506
+  },
+  "skill_ok": {
+    "ok": true,
+    "re": 505
+  },
+  "skill_read": {
+    "description": "Revisa diffs antes de abrir PR",
+    "files": [
+      {
+        "path": "SKILL.md",
+        "text": "# Revisão de PR\n\nSiga o checklist.md.\n"
+      },
+      {
+        "path": "checklist.md",
+        "text": "- testes\n- changelog\n"
+      }
+    ],
+    "global": false,
+    "name": "revisao-de-pr",
+    "ok": true,
+    "re": 501,
+    "source": "egeon"
   },
   "suggest_parent": {
     "ok": true,

@@ -623,6 +623,7 @@ mod tests {
             records,
             live: &live,
             prices: &prices,
+            notes: &[],
         });
     }
 

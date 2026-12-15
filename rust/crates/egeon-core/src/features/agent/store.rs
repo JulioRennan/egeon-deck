@@ -177,6 +177,9 @@ fn migrated(home: &Path, mut map: Profiles) -> Profiles {
     let mut updated = map.clone();
 
     fill!(map, updated, defaults, changed, system_prompt, []);
+    // A pasta de skills (decisão 93) é flag DAQUELE CLI: mesma trava de comando.
+    fill!(map, updated, defaults, changed, skills_dir, []);
+    fill!(map, updated, defaults, changed, skill_deny, []);
     // `new_session` é o par de `resume`, e sem ele o app não sabe CRIAR uma
     // conversa com id próprio — só retomar, que na estreia não existe.
     fill!(map, updated, defaults, changed, new_session, []);

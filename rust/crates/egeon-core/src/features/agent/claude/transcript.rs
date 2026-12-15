@@ -401,6 +401,9 @@ fn thinking(text: &str) -> ChatStep {
     step
 }
 
+/// A ferramenta com que o Claude Code carrega uma skill (`input.skill`).
+const SKILL_TOOL: &str = "Skill";
+
 fn step(block: &Value) -> ChatStep {
     let name = str_of(block, "name").unwrap_or("?");
     let empty = Value::Object(serde_json::Map::new());
@@ -466,6 +469,10 @@ fn step(block: &Value) -> ChatStep {
             "±",
             &short_path(str_of(input, "notebook_path")),
         )),
+        SKILL_TOOL => match str_of(input, "skill").filter(|s| !s.trim().is_empty()) {
+            Some(skill) => with_id(ChatStep::used_skill(skill.trim())),
+            None => with_id(ChatStep::new("→", name)),
+        },
         "Read" => with_id(ChatStep::new(
             "→",
             &format!("read {}", short_path(str_of(input, "file_path"))),

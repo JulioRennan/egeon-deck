@@ -31,6 +31,7 @@ use serde_json::{Value, json};
 
 use super::image_cache::ImageCache;
 use super::model::{ChatRecord, ChatSendMark, ChatTurn};
+use super::notes::ChatNote;
 use super::parsers::{mention, slash};
 use super::routes::{ChatEffect, ChatRoutes};
 use super::store::{self, ChatHistory};
@@ -427,6 +428,7 @@ pub struct UsageJob {
 #[derive(Debug)]
 pub struct CompleteJob {
     inputs: SlashInputs,
+    skills: Vec<SlashCommand>,
     query: String,
     search: String,
     range: (usize, usize),
@@ -562,6 +564,7 @@ impl ChatJob {
                     )
                     .unwrap_or_default(),
                 };
+                let all = SlashCommand::with_skills(&job.skills, all);
                 let found =
                     SlashCommand::searching(&SlashCommand::matching(&all, &job.query), &job.search);
                 ChatDone::Complete {
@@ -600,6 +603,10 @@ pub struct Complete {
     pub to: Option<String>,
     /// A barra de busca da lista de `/`.
     pub search: Option<String>,
+    /// As skills de cada agente da bancada para a lista de `/`, por id do nó:
+    /// as que valem nele (`skill`) e as da biblioteca que ele não tem
+    /// (`skill:library`). O ator lê do disco antes; o runtime não lê.
+    pub skills: BTreeMap<String, Vec<SlashCommand>>,
 }
 
 fn complete_answer(items: &[Value], range: (usize, usize)) -> Value {
@@ -636,6 +643,9 @@ pub struct ChatRuntime {
     dirty: BTreeSet<String>,
     /// Turnos a reler por `(bancada, nó)`: quando, e a tentativa seguinte.
     rerecords: BTreeMap<(String, String), (SystemTime, u8)>,
+    /// Os avisos soltos de cada bancada ([`ChatNote`]), na ordem.
+    notes: BTreeMap<String, Vec<ChatNote>>,
+    next_note: u64,
 }
 
 impl ChatRuntime {
@@ -669,6 +679,8 @@ impl ChatRuntime {
             flying: BTreeSet::new(),
             dirty: BTreeSet::new(),
             rerecords: BTreeMap::new(),
+            notes: BTreeMap::new(),
+            next_note: 0,
         }
     }
 
@@ -849,6 +861,59 @@ impl ChatRuntime {
         out
     }
 
+    /// Um aviso solto na conversa da bancada (a mudança de skills que você
+    /// fez); `id` e `at` o runtime põe.
+    pub fn note(
+        &mut self,
+        host: &dyn ChatHost,
+        workbench: &str,
+        mut note: ChatNote,
+        now: SystemTime,
+    ) -> Out {
+        self.next_note += 1;
+        note.id = self.next_note;
+        note.at = now;
+        self.notes
+            .entry(workbench.to_owned())
+            .or_default()
+            .push(note);
+        self.dirty.insert(workbench.to_owned());
+        let mut out = Out::default();
+        self.settle(host, now, &mut out);
+        out
+    }
+
+    /// As skills que o agente usou na conversa `conversation` (a de agora):
+    /// pelos turnos já lidos e pelo turno ao vivo, na ordem do primeiro uso.
+    pub fn skills_used(
+        &self,
+        workbench: &str,
+        node: &str,
+        conversation: Option<&str>,
+    ) -> Vec<String> {
+        let recorded = self
+            .histories
+            .get(workbench)
+            .into_iter()
+            .flat_map(|h| &h.records)
+            .filter(|r| r.node == node && r.conversation.as_deref() == conversation)
+            .map(|r| &r.turn);
+        let live = self
+            .lives
+            .get(&(workbench.to_owned(), node.to_owned()))
+            .and_then(|e| e.live.as_ref())
+            .map(|l| &l.turn);
+        let mut out: Vec<String> = Vec::new();
+        for turn in recorded.chain(live) {
+            for name in turn.steps.iter().filter_map(|s| s.skill.as_ref()) {
+                if !out.contains(name) {
+                    out.push(name.clone());
+                }
+            }
+        }
+        out
+    }
+
     /// `chat_clear` e `/chat/clear`: arquivar a conversa corrente. A resposta sai
     /// quando o job termina (`token`).
     pub fn clear(&mut self, token: u64, by_name: bool, who: &str, now: SystemTime) -> Out {
@@ -889,6 +954,7 @@ impl ChatRuntime {
     pub fn cleared(&mut self, workbench: &str) -> Out {
         let mut out = Out::default();
         self.histories.remove(workbench);
+        self.notes.remove(workbench);
         self.lives.retain(|(wb, _), _| wb != workbench);
         let effects = self.routes.cleared(workbench);
         let mut want = BTreeSet::new();
@@ -930,21 +996,33 @@ impl ChatRuntime {
                 .clone()
                 .or_else(|| self.routes.focused(&request.workbench))
                 .or_else(|| alive.first().map(|p| p.id.clone()));
+            let skills = target
+                .as_ref()
+                .and_then(|node| request.skills.get(node))
+                .cloned()
+                .unwrap_or_default();
+            let search = request.search.clone().unwrap_or_default().trim().to_owned();
             let inputs = target.and_then(|node| host.slash(&request.workbench, &node));
             match inputs {
                 Some(inputs) => out.jobs.push((
                     token,
                     ChatJob::Complete(Box::new(CompleteJob {
                         inputs,
+                        skills,
                         query,
-                        search: request.search.clone().unwrap_or_default().trim().to_owned(),
+                        search,
                         range,
                     })),
                 )),
-                // Terminal sem lista de `/` (outro CLI): vazio, como o Swift.
-                None => out
-                    .replies
-                    .push((token, Answer::Ok(complete_answer(&[], range)))),
+                // Terminal sem lista de `/` (outro CLI): só as skills, que o
+                // core manda como "use a skill …".
+                None => {
+                    let found =
+                        SlashCommand::searching(&SlashCommand::matching(&skills, &query), &search);
+                    let list: Vec<Value> = found.iter().map(slash_item).collect();
+                    out.replies
+                        .push((token, Answer::Ok(complete_answer(&list, range))));
+                }
             }
             return out;
         }
@@ -1383,6 +1461,7 @@ impl ChatRuntime {
                 records: &records,
                 live: &live,
                 prices: &prices,
+                notes: self.notes.get(&workbench).map_or(&[], Vec::as_slice),
             };
             if let Some(view) = self.routes.view_mut(&workbench)
                 && let Some(update) = view.rebuild(&input)
@@ -1566,6 +1645,8 @@ fn source_name(source: &SlashSource) -> String {
         SlashSource::User => "user".to_owned(),
         SlashSource::Project => "project".to_owned(),
         SlashSource::Plugin(name) => format!("plugin:{name}"),
+        SlashSource::Skill => "skill".to_owned(),
+        SlashSource::SkillLibrary => "skill:library".to_owned(),
     }
 }
 

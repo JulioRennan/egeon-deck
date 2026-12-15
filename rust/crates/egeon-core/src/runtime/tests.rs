@@ -4272,3 +4272,6 @@ async fn subir_o_agente_marca_a_conversa_e_a_proxima_subida_retoma() {
     );
     h.stop().await.unwrap();
 }
+
+#[path = "tests_skills.rs"]
+mod skills;
