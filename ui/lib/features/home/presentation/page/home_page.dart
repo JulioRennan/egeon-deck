@@ -32,7 +32,7 @@ import 'home_shell_page.dart';
 Widget _fileLinks(Widget child) => ChatFileLinks(
   chip: (node, path, {required edit}) =>
       FilesStepChip(node: node, path: path, edit: edit),
-  turn: (node, files) => FilesTurnChips(files: files),
+  turn: (files) => FilesTurnChips(files: files),
   child: child,
 );
 

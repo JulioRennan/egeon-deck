@@ -78,7 +78,7 @@ class FilesScope extends StatelessWidget {
             files.sendTo(node, quote);
             chat();
           },
-          onShowTurn: (_, message) {
+          onShowTurn: (message) {
             files.showTurn(message);
             onShowChat?.call();
           },

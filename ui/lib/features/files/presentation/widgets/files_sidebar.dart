@@ -54,7 +54,10 @@ class FilesSidebar extends StatelessWidget {
             child: switch (pane) {
               FilesPane.search => const FilesSearchPane(),
               FilesPane.changes => ListView(
-                children: const [BenchChanges(), SizedBox(height: EgeonSpace.s3)],
+                children: const [
+                  BenchChanges(),
+                  SizedBox(height: EgeonSpace.s3),
+                ],
               ),
               FilesPane.explorer => const _Explorer(),
             },

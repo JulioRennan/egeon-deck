@@ -23,9 +23,7 @@ import 'file_time.dart';
 import 'files_actions.dart';
 import 'files_rows.dart';
 
-/// O arquivo da aba ativa de um grupo: a trilha do caminho, o código e a barra
-/// de status. Cria e cuida do texto da tela; quem guarda o não salvo é o
-/// [FileCubit].
+/// A barra de status antes de o controlador do texto existir.
 const Listenable _none = _Never();
 
 class _Never implements Listenable {
@@ -38,6 +36,9 @@ class _Never implements Listenable {
   void removeListener(VoidCallback listener) {}
 }
 
+/// O arquivo da aba ativa de um grupo: a trilha do caminho, o código e a barra
+/// de status. Cria e cuida do texto da tela; quem guarda o não salvo é o
+/// [FileCubit].
 class FileEditor extends StatefulWidget {
   const FileEditor({required this.full, required this.focused, super.key});
 

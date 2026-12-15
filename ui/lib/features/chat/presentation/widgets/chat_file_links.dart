@@ -17,9 +17,9 @@ class ChatFileLinks extends InheritedWidget {
   /// passo editou (`±`) ou só leu.
   final Widget? Function(String node, String path, {required bool edit}) chip;
 
-  /// Os chips dos arquivos que um trecho de [node] editou, embaixo da capa:
+  /// Os chips dos arquivos que um trecho editou, embaixo da capa:
   /// `cart.ts +3 −1`, com a legenda de como abrir.
-  final Widget Function(String node, List<GroupFile> files) turn;
+  final Widget Function(List<GroupFile> files) turn;
 
   static ChatFileLinks? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<ChatFileLinks>();

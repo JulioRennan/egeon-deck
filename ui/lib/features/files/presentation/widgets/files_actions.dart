@@ -25,7 +25,7 @@ class FilesActions extends InheritedWidget {
   final String? defaultAgent;
 
   /// "Ver turno na conversa": a chave da mensagem no chat.
-  final void Function(String node, String message)? onShowTurn;
+  final void Function(String message)? onShowTurn;
 
   static FilesActions? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<FilesActions>();

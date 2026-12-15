@@ -125,9 +125,9 @@ class ChatBlockView extends StatelessWidget {
         context,
         StepTile(block: block as StepBlock, onToggle: actions.onToggleStep),
       ),
-      GroupBlock(:final files, :final from) => _piece(switch (files.isEmpty
+      GroupBlock(:final files) => _piece(switch (files.isEmpty
           ? null
-          : ChatFileLinks.maybeOf(context)?.turn(from.id, files)) {
+          : ChatFileLinks.maybeOf(context)?.turn(files)) {
         null => GroupCover(
           block: block as GroupBlock,
           onCycle: actions.onCycleGroup,

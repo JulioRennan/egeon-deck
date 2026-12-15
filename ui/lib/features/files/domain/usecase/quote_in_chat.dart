@@ -23,11 +23,8 @@ class QuoteInChat {
   /// "Mandar para": o chip e o agente no Para do composer.
   void sendTo(String node, FileQuote quote) {
     _quotes.add(workbenchId, quote);
-    talkTo(node);
+    _conversations.ask(ConversationRequest(workbenchId, agent: node));
   }
-
-  void talkTo(String node) =>
-      _conversations.ask(ConversationRequest(workbenchId, agent: node));
 
   /// "Ver turno na conversa": o chat mostra a mensagem [messageKey].
   void showTurn(String messageKey) => _reveals.ask(workbenchId, messageKey);

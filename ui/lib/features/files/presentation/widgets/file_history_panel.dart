@@ -221,12 +221,12 @@ class _Event extends StatelessWidget {
                     ),
                   if (showTurn != null)
                     if (event
-                        case FileEdit(:final node, :final message?) ||
-                            FileRead(:final node, :final message?))
+                        case FileEdit(:final message?) ||
+                            FileRead(:final message?))
                       _Link(
                         key: ValueKey('history-turn-$message'),
                         label: 'Ver turno na conversa',
-                        onPressed: () => showTurn(node, message),
+                        onPressed: () => showTurn(message),
                       ),
                 ],
               ),
