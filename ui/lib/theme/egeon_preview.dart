@@ -87,4 +87,13 @@ extension EgeonPreviewColors on EgeonColors {
 
   /// O rótulo do elemento escolhido na prévia web e o contorno dele.
   Color get pickLabel => running;
+  Color get pickLabelText => onPrimary;
+  Color get pickVeil => running.withValues(alpha: 0.12);
+}
+
+/// A cor em CSS (`rgba(…)`), para o script que desenha dentro da página.
+String cssColor(Color color) {
+  int byte(double v) => (v * 255).round().clamp(0, 255);
+  final a = color.a.toStringAsFixed(3);
+  return 'rgba(${byte(color.r)}, ${byte(color.g)}, ${byte(color.b)}, $a)';
 }

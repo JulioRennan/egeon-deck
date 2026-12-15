@@ -12,7 +12,7 @@ import '../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../commons/widgets/eg/glass_surface.dart';
 import '../../../../commons/widgets/eg/icon_button.dart';
 import '../../../../commons/widgets/eg/pressable.dart';
-import '../../../../core/domain/entities/file_quote.dart';
+import '../../../../core/domain/entities/message_quote.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_editor.dart';
 import '../../../../theme/egeon_tokens.dart';
@@ -410,7 +410,7 @@ class _QuotePill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final actions = FilesActions.maybeOf(context);
-    final quote = FileQuote(path: path, from: lines.from, to: lines.to);
+    final quote = MessageQuote(path: path, from: lines.from, to: lines.to);
     final target = author ?? actions?.defaultAgent;
     final quoteIt = actions?.onQuote;
     final send = actions?.onSendTo;

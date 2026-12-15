@@ -5,13 +5,14 @@ import 'package:flutter/widgets.dart';
 import '../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../commons/widgets/eg/icon_button.dart' as eg;
 import '../../../../commons/widgets/eg/tooltip.dart';
-import '../../../../core/domain/entities/file_quote.dart';
+import '../../../../core/domain/entities/message_quote.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
 
-/// Os trechos de arquivo citados, acima do campo: `cart.ts:14–16 ×`. Vão no
-/// `chat_send` como `quotes` (decisão 94).
+/// Os trechos citados, acima do campo: `cart.ts:14–16 ×`, ou o elemento da
+/// prévia web (`button.pagar · html`). Vão no `chat_send` como `quotes`
+/// (decisões 94 e 98).
 class FileQuoteChips extends StatelessWidget {
   const FileQuoteChips({
     required this.quotes,
@@ -19,8 +20,8 @@ class FileQuoteChips extends StatelessWidget {
     super.key,
   });
 
-  final List<FileQuote> quotes;
-  final ValueChanged<FileQuote> onRemove;
+  final List<MessageQuote> quotes;
+  final ValueChanged<MessageQuote> onRemove;
 
   @override
   Widget build(BuildContext context) {
@@ -33,7 +34,7 @@ class FileQuoteChips extends StatelessWidget {
         children: [
           for (final q in quotes)
             Container(
-              key: ValueKey('file-quote-${q.label}'),
+              key: ValueKey('file-quote-${q.chip}'),
               height: 24,
               padding: const EdgeInsets.only(left: EgeonSpace.s2),
               decoration: BoxDecoration(
@@ -44,11 +45,14 @@ class FileQuoteChips extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 spacing: 6,
                 children: [
-                  FileTypeIcon(q.path, size: 12),
+                  if (q.path case final path?)
+                    FileTypeIcon(path, size: 12)
+                  else
+                    EgIcon(EgIcons.crosshair, size: 12, color: c.accent),
                   Tooltip(
-                    message: q.path,
+                    message: q.path ?? q.snippet ?? q.chip,
                     child: Text(
-                      q.label,
+                      q.chip,
                       style: EgeonType.monoMeta.copyWith(
                         color: c.accent,
                         fontWeight: FontWeight.w400,
@@ -56,7 +60,7 @@ class FileQuoteChips extends StatelessWidget {
                     ),
                   ),
                   eg.IconButton(
-                    key: ValueKey('file-quote-remove-${q.label}'),
+                    key: ValueKey('file-quote-remove-${q.chip}'),
                     icon: EgIcons.x,
                     tooltip: 'Tirar a citação',
                     compact: true,

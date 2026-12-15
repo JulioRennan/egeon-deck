@@ -33,6 +33,10 @@ sealed class EditorTab {
   };
 
   /// `localhost:5173/carrinho` de `http://localhost:5173/carrinho`.
+  /// A aba nova do `> Abrir prévia web`: a barra abre com o foco, para o
+  /// endereço do servidor.
+  static const blankWeb = 'http://localhost/';
+
   static String webTitle(String url) {
     final uri = Uri.tryParse(url);
     if (uri == null || uri.host.isEmpty) return url;
@@ -207,6 +211,21 @@ class EditorLayout {
   }
 
   /// Fecha a aba; a última de um grupo que não é o único tira a divisão.
+  /// A aba [from] passa a ser [to] onde estiver (a URL digitada na barra da
+  /// prévia web); se [to] já estava aberta no grupo, fica uma só.
+  EditorLayout replacing(String from, String to) => _with(
+    groups: [
+      for (final g in groups)
+        EditorGroup(
+          tabs: [
+            for (final t in g.tabs)
+              if (t == from && !g.tabs.contains(to)) to else if (t != from) t,
+          ],
+          active: g.active == from ? to : g.active,
+        ),
+    ],
+  );
+
   EditorLayout closing(int group, String path) {
     final all = [...groups];
     final tabs = [...all[group].tabs];

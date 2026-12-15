@@ -1,4 +1,4 @@
-import '../../../../core/domain/entities/file_quote.dart';
+import '../../../../core/domain/entities/message_quote.dart';
 import '../entities/chat_completion.dart';
 import '../entities/chat_thread.dart';
 import '../entities/chat_update.dart';
@@ -66,7 +66,7 @@ abstract interface class ChatRepository {
     required List<String> to,
     required String text,
     String? quoteKey,
-    List<FileQuote> quotes = const [],
+    List<MessageQuote> quotes = const [],
 
     /// Pelo chat privado do agente: fica fora da Geral (decisão 63).
     bool private = false,

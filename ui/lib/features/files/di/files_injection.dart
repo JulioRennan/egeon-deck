@@ -6,6 +6,7 @@ import '../domain/usecase/edit_files.dart';
 import '../domain/usecase/query_files.dart';
 import '../domain/usecase/quote_in_chat.dart';
 import '../domain/usecase/review_file.dart';
+import '../domain/usecase/web_preview_requests.dart';
 import '../domain/usecase/watch_files.dart';
 import '../presentation/cubit/file_cubit.dart';
 import '../presentation/cubit/file_syntax_cubit.dart';
@@ -16,6 +17,8 @@ import '../presentation/cubit/files_session.dart';
 import '../presentation/cubit/files_tree_cubit.dart';
 import '../presentation/cubit/markdown_preview_cubit.dart';
 import '../presentation/cubit/preview_review_cubit.dart';
+import '../presentation/cubit/web_preview_cubit.dart';
+import '../presentation/cubit/web_width_cubit.dart';
 
 void registerFilesRepositories() {
   Injector.factory<FilesRepository>(
@@ -53,7 +56,25 @@ void registerFilesDomain() {
       edit: inject(workbenchId),
       chat: inject(workbenchId),
       session: inject(),
+      previews: inject(workbenchId),
     ),
+  );
+  Injector.factoryParam<
+    WebPreviewCubit,
+    ({String workbenchId, String url, String script})
+  >(
+    (key) => WebPreviewCubit(
+      workbenchId: key.workbenchId,
+      url: key.url,
+      script: key.script,
+      create: inject(),
+      watch: inject(),
+      opener: inject<WebPreviewRequests>(key.workbenchId).openerOf(key.url),
+    ),
+  );
+  Injector.factory(WebWidthCubit.new);
+  Injector.factoryParam<WebPreviewRequests, String>(
+    (workbenchId) => WebPreviewRequests(inject(), workbenchId),
   );
   Injector.factoryParam<FileCubit, ({String workbenchId, String path})>(
     (key) => FileCubit(

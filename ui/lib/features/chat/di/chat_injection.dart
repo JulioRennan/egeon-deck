@@ -21,7 +21,7 @@ void registerChatRepositories() {
 
 void registerChatDomain() {
   Injector.factory(() => WatchChat(inject()));
-  Injector.factory(() => ChatActions(inject()));
+  Injector.factory(() => ChatActions(inject(), inject()));
   Injector.factoryParam<ChatPendingReviewsCubit, String>(
     (workbenchId) =>
         ChatPendingReviewsCubit(workbenchId: workbenchId, reviews: inject()),

@@ -7,7 +7,7 @@ import 'package:egeon_deck/features/chat/domain/entities/chat_thread.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_update.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_voice.dart';
 import 'package:egeon_deck/features/chat/domain/repository/socket_chat_repository.dart';
-import 'package:egeon_deck/core/domain/entities/file_quote.dart';
+import 'package:egeon_deck/core/domain/entities/message_quote.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/chat_fixtures.dart';
@@ -338,7 +338,7 @@ void main() {
         to: ['claude'],
         text: 'isto não arredonda',
         quotes: const [
-          FileQuote(path: 'src/checkout/cart.ts', from: 14, to: 16),
+          MessageQuote(path: 'src/checkout/cart.ts', from: 14, to: 16),
         ],
       ),
     );

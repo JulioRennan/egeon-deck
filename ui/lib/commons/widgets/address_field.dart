@@ -1,18 +1,29 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
-import '../../../../../commons/widgets/eg/eg_icon.dart';
-import '../../../../../commons/widgets/eg/text_field.dart';
+import 'eg/eg_icon.dart';
+import 'eg/text_field.dart';
 
-/// A barra de endereço: um `TextField` mono de uma linha, Enter vai (pela tecla, num só lugar), Esc devolve
-/// o que a página mostra. Enquanto você digita, a página não mexe no texto.
+/// A barra de endereço do nó web e da prévia web: um `TextField` mono de uma
+/// linha, Enter vai (pela tecla, num só lugar), Esc devolve o que a página
+/// mostra. Enquanto você digita, a página não mexe no texto.
 class AddressField extends StatefulWidget {
   const AddressField({
     required this.address,
     required this.onSubmit,
     this.loading = false,
+    this.suffix,
+    this.placeholder = 'Endereço ou busca',
+    this.autofocus = false,
     super.key,
   });
+
+  /// Abre com o foco e o texto selecionado, para digitar por cima.
+  final bool autofocus;
+
+  /// O texto à direita, dentro do campo ("recarrega quando front salva").
+  final String? suffix;
+  final String placeholder;
 
   /// O endereço da página agora.
   final String address;
@@ -28,6 +39,17 @@ class AddressField extends StatefulWidget {
 class _AddressFieldState extends State<AddressField> {
   late final _controller = TextEditingController(text: widget.address);
   final _focus = FocusNode(debugLabel: 'address');
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.autofocus) {
+      _controller.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: _controller.text.length,
+      );
+    }
+  }
 
   @override
   void didUpdateWidget(AddressField old) {
@@ -71,7 +93,9 @@ class _AddressFieldState extends State<AddressField> {
       mono: true,
       icon: EgIcons.globe,
       loading: widget.loading,
-      placeholder: 'Endereço ou busca',
+      placeholder: widget.placeholder,
+      suffix: widget.suffix,
+      autofocus: widget.autofocus,
     ),
   );
 }

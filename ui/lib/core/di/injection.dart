@@ -32,6 +32,7 @@ import '../domain/repository/composer_focus.dart';
 import '../domain/repository/file_quotes.dart';
 import '../domain/repository/message_reveals.dart';
 import '../domain/repository/preview_reviews.dart';
+import '../domain/repository/web_previews.dart';
 import '../domain/repository/socket_core_repository.dart';
 import '../domain/usecase/join_core.dart';
 import '../domain/usecase/relaunch_core.dart';
@@ -101,6 +102,7 @@ void registerDomain() {
   Injector.lazySingleton(MessageReveals.new);
   Injector.lazySingleton(PreviewReviews.new);
   Injector.lazySingleton(ComposerFocus.new);
+  Injector.lazySingleton(WebPreviews.new);
   Injector.factory(() => StartCore(inject()));
   Injector.factory(() => JoinCore(inject()));
   Injector.factory(() => WatchCoreLink(inject()));

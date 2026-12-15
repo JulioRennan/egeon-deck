@@ -32,6 +32,7 @@ class ChannelWebSurface implements WebSurfaceController {
 
   late final Future<int> _ready;
   final _states = StreamController<WebPageState>.broadcast();
+  final _messages = StreamController<Map<String, Object?>>.broadcast();
   var _disposed = false;
 
   /// Só existe depois de a página nascer no runner.
@@ -41,9 +42,14 @@ class ChannelWebSurface implements WebSurfaceController {
     if (_handlerInstalled) return;
     _handlerInstalled = true;
     _channel.setMethodCallHandler((call) async {
-      if (call.method != 'state') return;
       final map = (call.arguments as Map).cast<Object?, Object?>();
-      _live[map['id']! as int]?._onState(map);
+      final page = _live[map['id']! as int];
+      switch (call.method) {
+        case 'state':
+          page?._onState(map);
+        case 'message':
+          page?._onMessage(map['message']);
+      }
     });
   }
 
@@ -75,6 +81,14 @@ class ChannelWebSurface implements WebSurfaceController {
     );
   }
 
+  void _onMessage(Object? message) {
+    if (_disposed || message is! Map) return;
+    _messages.add({
+      for (final e in message.entries)
+        if (e.key case final String key) key: e.value,
+    });
+  }
+
   Future<T?> _call<T>(
     String method, [
     Map<String, Object?> args = const {},
@@ -104,6 +118,17 @@ class ChannelWebSurface implements WebSurfaceController {
   Future<Uint8List?> capture() => _call<Uint8List>('snapshot');
 
   @override
+  Stream<Map<String, Object?>> get messages => _messages.stream;
+
+  @override
+  Future<void> inspect(String script) =>
+      _call<void>('inspect', {'script': script});
+
+  @override
+  Future<void> evaluate(String script) =>
+      _call<void>('evaluate', {'script': script});
+
+  @override
   Widget buildView(BuildContext context) => FutureBuilder<int>(
     future: _ready,
     builder: (context, snapshot) {
@@ -122,6 +147,7 @@ class ChannelWebSurface implements WebSurfaceController {
     if (_disposed) return;
     _disposed = true;
     unawaited(_states.close());
+    unawaited(_messages.close());
     final id = _id;
     // Ainda nascendo: quem solta é o `_create`, assim que o id chegar.
     if (id == null) return;

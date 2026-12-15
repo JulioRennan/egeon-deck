@@ -144,6 +144,10 @@ class ChatConversationCubit extends Cubit<ChatConversationState> {
   /// O link da resposta, no navegador; recusa do sistema não tem o que mostrar.
   void openLink(String url) => _fire(_actions.openLink(url));
 
+  /// ⌥-clique num link local de [opener]: a prévia web ao lado.
+  void previewLink(String url, String? opener) =>
+      _actions.previewLink(workbenchId, url, opener: opener);
+
   /// Gesto é "mande e siga": o que vale é a thread que o core devolve.
   void _fire(Future<void> future) =>
       unawaited(future.catchError((_) {}, test: (error) => error is ChatError));

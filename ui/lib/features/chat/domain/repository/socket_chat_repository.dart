@@ -1,7 +1,7 @@
 import '../../../../commons/utils/wire.dart';
 import '../../../../core/adapters/egeon_socket_client.dart';
 import '../../../../core/adapters/event_parsing.dart';
-import '../../../../core/domain/entities/file_quote.dart';
+import '../../../../core/domain/entities/message_quote.dart';
 import '../entities/chat_block.dart';
 import '../entities/chat_completion.dart';
 import '../entities/chat_participant.dart';
@@ -136,7 +136,7 @@ class SocketChatRepository implements ChatRepository {
     required List<String> to,
     required String text,
     String? quoteKey,
-    List<FileQuote> quotes = const [],
+    List<MessageQuote> quotes = const [],
     bool private = false,
   }) => _request('chat_send', {
     'workbench': workbenchId,

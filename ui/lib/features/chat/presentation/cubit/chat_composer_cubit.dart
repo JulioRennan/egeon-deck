@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../../core/domain/entities/file_quote.dart';
+import '../../../../core/domain/entities/message_quote.dart';
 import '../../../../core/domain/repository/composer_focus.dart';
 import '../../../../core/domain/repository/conversation_requests.dart';
 import '../../domain/entities/chat_block.dart';
@@ -16,7 +16,7 @@ import '../../domain/usecase/chat_actions.dart';
 part 'chat_composer_state.dart';
 
 /// Um envio recusado: os trechos de arquivo que iam nele e o erro do core.
-typedef ComposerRefusal = ({List<FileQuote> quotes, ChatError error});
+typedef ComposerRefusal = ({List<MessageQuote> quotes, ChatError error});
 
 /// O composer do chat: para quem ele manda e o que está citando. O foco e a
 /// citação são o que a pessoa escolheu; o destino é derivado deles e de quem
@@ -214,14 +214,14 @@ class ChatComposerCubit extends Cubit<ChatComposerState> {
   /// Manda a mensagem. Texto vazio não vai; a citação sai junto e se esvazia.
   /// [takeQuotes] entrega os trechos de arquivo dos chips (decisão 94), só
   /// quando a mensagem vai mesmo: sem destino, os chips ficam.
-  void send(String text, {List<FileQuote> Function()? takeQuotes}) {
+  void send(String text, {List<MessageQuote> Function()? takeQuotes}) {
     final typed = text.trim();
     final to = switch (state) {
       ComposerToAll(:final agents) => [for (final a in agents) a.id],
       final s => [?s.target?.id],
     };
     if (typed.isEmpty || to.isEmpty) return;
-    final quotes = takeQuotes?.call() ?? const <FileQuote>[];
+    final quotes = takeQuotes?.call() ?? const <MessageQuote>[];
     final quoted = _quote;
     unawaited(
       _actions

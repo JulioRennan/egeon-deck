@@ -1,4 +1,4 @@
-import '../../../../core/domain/entities/file_quote.dart';
+import '../../../../core/domain/entities/message_quote.dart';
 import '../../../../core/domain/repository/conversation_requests.dart';
 import '../../../../core/domain/repository/file_quotes.dart';
 import '../../../../core/domain/repository/message_reveals.dart';
@@ -18,10 +18,10 @@ class QuoteInChat {
   final MessageReveals _reveals;
   final String workbenchId;
 
-  void cite(FileQuote quote) => _quotes.add(workbenchId, quote);
+  void cite(MessageQuote quote) => _quotes.add(workbenchId, quote);
 
   /// "Mandar para": o chip e o agente no Para do composer.
-  void sendTo(String node, FileQuote quote) {
+  void sendTo(String node, MessageQuote quote) {
     _quotes.add(workbenchId, quote);
     _conversations.ask(ConversationRequest(workbenchId, agent: node));
   }

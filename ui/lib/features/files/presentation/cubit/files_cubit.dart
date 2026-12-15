@@ -2,13 +2,14 @@ import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../../core/domain/entities/file_quote.dart';
+import '../../../../core/domain/entities/message_quote.dart';
 import '../../domain/entities/editor_layout.dart';
 import '../../domain/entities/files_board.dart';
 import '../../domain/errors/files_error.dart';
 import '../../domain/usecase/edit_files.dart';
 import '../../domain/usecase/quote_in_chat.dart';
 import '../../domain/usecase/watch_files.dart';
+import '../../domain/usecase/web_preview_requests.dart';
 import 'files_session.dart';
 
 part 'files_state.dart';
@@ -29,12 +30,23 @@ class FilesCubit extends Cubit<FilesState> {
     required this._edit,
     required this._chat,
     required this._session,
-  }) : super(const FilesWaiting()) {
+    WebPreviewRequests? previews,
+  }) : _previews = previews,
+       super(const FilesWaiting()) {
     _editorSubscription = watchEditor(workbenchId).listen((editor) {
       _editor = editor;
       if (!isClosed) _follow();
     });
+    _previewSubscription = previews?.requests().listen((url) {
+      if (!isClosed) open(url);
+    });
   }
+
+  final WebPreviewRequests? _previews;
+  StreamSubscription<String>? _previewSubscription;
+
+  /// O agente que abriu a prévia web [url] (o ⌥-clique num link dele).
+  String? openerOf(String url) => _previews?.openerOf(url);
 
   final String workbenchId;
   final WatchFilesBoard _watch;
@@ -97,10 +109,10 @@ class FilesCubit extends Cubit<FilesState> {
   var _asked = 0;
 
   /// "Citar no composer": o chip no composer da bancada.
-  void cite(FileQuote quote) => _chat.cite(quote);
+  void cite(MessageQuote quote) => _chat.cite(quote);
 
   /// "Mandar para" [node]: o chip e o agente no Para do composer.
-  void sendTo(String node, FileQuote quote) => _chat.sendTo(node, quote);
+  void sendTo(String node, MessageQuote quote) => _chat.sendTo(node, quote);
 
   /// "Ver turno na conversa": o chat rola até a mensagem [messageKey].
   void showTurn(String messageKey) => _chat.showTurn(messageKey);
@@ -171,6 +183,11 @@ class FilesCubit extends Cubit<FilesState> {
       case _:
         return false;
     }
+  }
+
+  /// A aba [from] vira [to] (o endereço digitado na prévia web).
+  void retab(String from, String to) {
+    if (from != to) _apply(layout.replacing(from, to));
   }
 
   void activate(int group, String path) =>
@@ -270,6 +287,7 @@ class FilesCubit extends Cubit<FilesState> {
   Future<void> close() async {
     await _editorSubscription?.cancel();
     await _subscription?.cancel();
+    await _previewSubscription?.cancel();
     await _failures.close();
     await _reveals.close();
     await _saves.close();

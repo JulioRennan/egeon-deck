@@ -450,6 +450,7 @@ class _ChatState extends State<_Chat> {
                           onQuote: (key) =>
                               _thread.currentState?.revealMessage(key),
                           onLink: cubit.openLink,
+                          onPreview: cubit.previewLink,
                           onReply: (block) {
                             composer.quote(block);
                             _composer.requestFocus();

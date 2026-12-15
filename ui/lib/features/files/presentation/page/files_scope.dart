@@ -9,6 +9,7 @@ import '../../../../commons/widgets/eg/layer.dart';
 import '../../../../commons/widgets/eg/toast.dart';
 import '../../../../core/adapters/injector.dart';
 import '../../domain/errors/files_error.dart';
+import '../../domain/entities/editor_layout.dart';
 import '../cubit/files_cubit.dart';
 import '../cubit/files_palette_cubit.dart';
 import '../cubit/files_pane_cubit.dart';
@@ -184,6 +185,8 @@ class _FilesKeysState extends State<_FilesKeys> {
         files.requestSave();
       case PaletteCommand.preview:
         files.togglePreview();
+      case PaletteCommand.web:
+        files.open(EditorTab.blankWeb);
     }
   }
 

@@ -10,7 +10,7 @@ import 'package:egeon_deck/features/chat/domain/entities/chat_update.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_voice.dart';
 import 'package:egeon_deck/features/chat/domain/errors/chat_error.dart';
 import 'package:egeon_deck/features/chat/domain/repository/chat_repository.dart';
-import 'package:egeon_deck/core/domain/entities/file_quote.dart';
+import 'package:egeon_deck/core/domain/entities/message_quote.dart';
 
 /// O chat falso: o teste empurra eventos e lê os gestos da UI.
 class FakeChatRepository implements ChatRepository {
@@ -184,7 +184,7 @@ class FakeChatRepository implements ChatRepository {
     required List<String> to,
     required String text,
     String? quoteKey,
-    List<FileQuote> quotes = const [],
+    List<MessageQuote> quotes = const [],
     bool private = false,
   }) async {
     sent.add((to: to, text: text, quote: quoteKey));
@@ -197,7 +197,7 @@ class FakeChatRepository implements ChatRepository {
   ChatError? refuseSend;
 
   /// Os trechos de arquivo de cada envio que os levou.
-  final fileQuotes = <List<FileQuote>>[];
+  final fileQuotes = <List<MessageQuote>>[];
 
   /// Os textos mandados pelo chat privado de um agente.
   final privateSends = <String>[];

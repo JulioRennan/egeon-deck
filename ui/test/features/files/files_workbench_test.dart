@@ -3,7 +3,7 @@ import 'package:egeon_deck/commons/widgets/code_editor.dart';
 import 'package:egeon_deck/commons/widgets/file_type_icon.dart';
 import 'package:egeon_deck/commons/utils/app_shortcut.dart';
 import 'package:egeon_deck/core/adapters/injector.dart';
-import 'package:egeon_deck/core/domain/entities/file_quote.dart';
+import 'package:egeon_deck/core/domain/entities/message_quote.dart';
 import 'package:egeon_deck/core/domain/repository/conversation_requests.dart';
 import 'package:egeon_deck/core/domain/repository/file_quotes.dart';
 import 'package:egeon_deck/core/domain/repository/message_reveals.dart';
@@ -358,7 +358,7 @@ void main() {
       final actions = FilesActions.maybeOf(
         tester.element(find.byType(FileEditor).first),
       )!;
-      const quote = FileQuote(path: cartPath, from: 14, to: 16);
+      const quote = MessageQuote(path: cartPath, from: 14, to: 16);
       actions.onQuote!(quote);
       expect(inject<FileQuotes>().of('7f3c2a'), [quote]);
       actions.onSendTo!('revisor', quote);

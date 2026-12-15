@@ -32,17 +32,24 @@ class FilesCardBadge extends StatelessWidget {
           if (i != layout.focused) i,
       ];
       for (final i in order) {
-        // A prévia de um markdown conta como o arquivo dela (decisão 98).
-        final path = switch (layout.groups[i].active) {
-          final tab? => EditorTab.of(tab).filePath,
-          null => null,
-        };
-        if (path != null && board.touchedBy(path, nodeId)) return (i, path);
+        final active = layout.groups[i].active;
+        if (active == null) continue;
+        // A prévia de um markdown conta como o arquivo dela; a web, do
+        // agente que a abriu (decisão 98).
+        switch (EditorTab.of(active)) {
+          case WebTab(:final url) when f.openerOf(url) == nodeId:
+            return (i, Uri.tryParse(url)?.authority ?? url, true);
+          case final tab:
+            final path = tab.filePath;
+            if (path != null && board.touchedBy(path, nodeId)) {
+              return (i, path.split('/').last, false);
+            }
+        }
       }
       return null;
     });
     if (found == null) return const SizedBox.shrink();
-    final (group, path) = found;
+    final (group, name, web) = found;
     final c = context.eg;
     return Padding(
       padding: const EdgeInsets.only(right: EgeonSpace.s2),
@@ -61,12 +68,12 @@ class FilesCardBadge extends StatelessWidget {
             spacing: 6,
             children: [
               EgIcon(
-                EgIcons.file,
+                web ? EgIcons.globe : EgIcons.file,
                 size: EgeonEditorSize.iconXs,
                 color: c.accent,
               ),
               Text(
-                '${path.split('/').last} aberto à direita',
+                '$name aberto à direita',
                 style: EgeonType.caption.copyWith(
                   color: c.accent,
                   fontWeight: FontWeight.w400,

@@ -33,7 +33,7 @@ import '../../support/inject_fakes.dart';
 import '../../support/overlay_host.dart';
 
 import 'package:egeon_deck/features/chat/domain/entities/chat_room.dart';
-import 'package:egeon_deck/core/domain/entities/file_quote.dart';
+import 'package:egeon_deck/core/domain/entities/message_quote.dart';
 import 'package:egeon_deck/core/domain/repository/file_quotes.dart';
 import 'package:egeon_deck/features/chat/domain/errors/chat_error.dart';
 
@@ -864,7 +864,7 @@ void main() {
       'recusado pelo core: o texto e o chip voltam e o aviso diz o porquê',
       (tester) async {
         final repository = await ready(tester);
-        const cart = FileQuote(path: 'src/cart.ts', from: 14, to: 16);
+        const cart = MessageQuote(path: 'src/cart.ts', from: 14, to: 16);
         inject<FileQuotes>().add('b1', cart);
         await tester.pump();
         await tester.pump();

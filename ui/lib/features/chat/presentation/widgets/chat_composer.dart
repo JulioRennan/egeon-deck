@@ -10,7 +10,7 @@ import '../../../../commons/widgets/eg/menu.dart';
 import '../../../../commons/widgets/eg/pressable.dart';
 import '../../../../commons/widgets/eg/segmented_control.dart';
 import '../../../../commons/widgets/eg/tooltip.dart';
-import '../../../../core/domain/entities/file_quote.dart';
+import '../../../../core/domain/entities/message_quote.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
@@ -79,8 +79,8 @@ class ChatComposer extends StatefulWidget {
 
   /// Os trechos de arquivo citados pelo editor (decisão 94): chips acima do
   /// campo, que saem com a mensagem.
-  final List<FileQuote> fileQuotes;
-  final ValueChanged<FileQuote>? onRemoveFileQuote;
+  final List<MessageQuote> fileQuotes;
+  final ValueChanged<MessageQuote>? onRemoveFileQuote;
 
   /// Para todos os agentes da Geral: no lugar do agente, "todos".
   final bool toAll;

@@ -16,6 +16,9 @@ final class WebHost: NSObject, WKNavigationDelegate {
     let view: WKWebView
     /// Chamado a cada mudança de URL, histórico ou carga.
     var onState: ((WebHost) -> Void)?
+    /// O que o script de `inspect` manda (`messageHandlers.egeon`).
+    var onMessage: ((WebHost, Any) -> Void)?
+    private var inspecting = false
 
     private var observations: [NSKeyValueObservation] = []
 
@@ -60,6 +63,21 @@ final class WebHost: NSObject, WKNavigationDelegate {
         view.load(URLRequest(url: url))
     }
 
+    /// O script da prévia web (console e "escolher elemento", decisão 98): no
+    /// começo de toda página daqui em diante e já na atual. O recebedor vai
+    /// por um intermediário fraco: o `WKUserContentController` retém quem
+    /// recebe, e reter o host prenderia a vista depois do `dispose`.
+    func inspect(_ script: String) {
+        let content = view.configuration.userContentController
+        if !inspecting {
+            inspecting = true
+            content.add(WeakMessageHandler(self), name: "egeon")
+        }
+        content.addUserScript(WKUserScript(
+            source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        view.evaluateJavaScript(script)
+    }
+
     /// A página como PNG, no tamanho que a vista tem na tela agora.
     func snapshot(completion: @escaping (Data?) -> Void) {
         // Vista ainda sem tamanho (ou já recolhida): não há o que fotografar.
@@ -80,8 +98,27 @@ final class WebHost: NSObject, WKNavigationDelegate {
         observations.forEach { $0.invalidate() }
         observations = []
         onState = nil
+        onMessage = nil
+        if inspecting {
+            view.configuration.userContentController.removeScriptMessageHandler(forName: "egeon")
+            view.configuration.userContentController.removeAllUserScripts()
+        }
         view.navigationDelegate = nil
         view.stopLoading()
         view.removeFromSuperview()
+    }
+}
+
+/// Entrega a mensagem da página ao host sem retê-lo.
+private final class WeakMessageHandler: NSObject, WKScriptMessageHandler {
+    private weak var host: WebHost?
+
+    init(_ host: WebHost) { self.host = host }
+
+    func userContentController(
+        _ controller: WKUserContentController, didReceive message: WKScriptMessage
+    ) {
+        guard let host else { return }
+        host.onMessage?(host, message.body)
     }
 }

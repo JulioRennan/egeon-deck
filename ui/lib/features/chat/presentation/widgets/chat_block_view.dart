@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../../../commons/widgets/eg/diff_view.dart';
@@ -12,6 +13,7 @@ import 'chat_meta.dart';
 import 'chat_palette.dart';
 import 'conversation_view.dart';
 import 'diff_rows.dart';
+import '../../../../core/domain/repository/web_previews.dart';
 import 'md_text.dart';
 import 'message_frame.dart';
 import 'message_images.dart';
@@ -31,8 +33,12 @@ class ChatRowActions {
     required this.onCycleGroup,
     required this.onQuote,
     this.onLink,
+    this.onPreview,
     this.onReply,
   });
+
+  /// ⌥-clique num link local: a prévia web ao lado, com quem o escreveu.
+  final void Function(String url, String? from)? onPreview;
 
   /// "Responder" no hover da mensagem: ela vai citada no composer.
   final ValueChanged<ChatBlock>? onReply;
@@ -116,10 +122,16 @@ class ChatBlockView extends StatelessWidget {
       PromptBlock() => _prompt(context, block as PromptBlock),
       AnswerBlock() => _answer(context, block as AnswerBlock),
       HeaderBlock() => _header(context, block as HeaderBlock),
-      ProseBlock(:final blocks) => _piece(
+      ProseBlock(:final blocks, :final from) => _piece(
         MdColumn(
           blocks: blocks,
-          onLink: actions.onLink,
+          onLink: (url) => switch (actions.onPreview) {
+            final preview?
+                when HardwareKeyboard.instance.isAltPressed &&
+                    isLocalUrl(url) =>
+              preview(url, from.id),
+            _ => actions.onLink?.call(url),
+          },
           plain: mentionPainter(context.eg, mentions),
         ),
       ),

@@ -11,7 +11,7 @@ import '../../../../commons/widgets/eg/editable.dart';
 import '../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../commons/widgets/eg/glass_surface.dart';
 import '../../../../commons/widgets/eg/pressable.dart';
-import '../../../../core/domain/entities/file_quote.dart';
+import '../../../../core/domain/entities/message_quote.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_editor.dart';
 import '../../../../theme/egeon_tokens.dart';
@@ -83,8 +83,9 @@ class _FilesPaletteState extends State<FilesPalette> {
         final symbol = symbols[index];
         widget.onClose();
         if (quote) {
-          FilesActions.maybeOf(context)?.onQuote
-              ?.call(FileQuote(path: path, from: symbol.line, to: symbol.line));
+          FilesActions.maybeOf(context)?.onQuote?.call(
+            MessageQuote(path: path, from: symbol.line, to: symbol.line),
+          );
           return;
         }
         files.reveal(path, symbol.line);
@@ -430,7 +431,9 @@ class _CommandLine extends StatelessWidget {
     PaletteCommand.toggleSide => appShortcutLabel('E', shift: true),
     PaletteCommand.search => appShortcutLabel('F', shift: true),
     PaletteCommand.preview => appShortcutLabel('V', shift: true),
-    PaletteCommand.closeTab || PaletteCommand.history => null,
+    PaletteCommand.closeTab ||
+    PaletteCommand.history ||
+    PaletteCommand.web => null,
   };
 
   @override

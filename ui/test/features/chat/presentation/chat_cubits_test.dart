@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:egeon_deck/core/domain/entities/file_quote.dart';
+import 'package:egeon_deck/core/domain/entities/message_quote.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_participant.dart';
 import 'package:egeon_deck/features/chat/domain/errors/chat_error.dart';
 import 'package:egeon_deck/core/domain/repository/file_quotes.dart';
@@ -143,7 +143,7 @@ void main() {
         final quotes = FileQuotes();
         final chips = ChatFileQuotesCubit(workbenchId: 'wb', quotes: quotes);
         addTearDown(chips.close);
-        const cart = FileQuote(path: 'src/cart.ts', from: 14, to: 16);
+        const cart = MessageQuote(path: 'src/cart.ts', from: 14, to: 16);
         quotes
           ..add('wb', cart)
           ..add('wb', cart)
@@ -171,7 +171,7 @@ void main() {
         final quotes = FileQuotes();
         final chips = ChatFileQuotesCubit(workbenchId: 'wb', quotes: quotes);
         addTearDown(chips.close);
-        const cart = FileQuote(path: 'src/cart.ts', from: 14, to: 16);
+        const cart = MessageQuote(path: 'src/cart.ts', from: 14, to: 16);
         quotes.add('wb', cart);
         await pump();
         final cubit = composer();

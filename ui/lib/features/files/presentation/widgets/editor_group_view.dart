@@ -10,7 +10,9 @@ import '../../../../commons/widgets/eg/icon_button.dart';
 import '../../../../commons/widgets/eg/menu.dart';
 import '../../../../commons/widgets/eg/pressable.dart';
 import '../../../../core/adapters/injector.dart';
+import '../../../../commons/widgets/web_inspector_script.dart';
 import '../../../../theme/egeon_colors.dart';
+import '../../../../theme/egeon_preview.dart';
 import '../../../../theme/egeon_editor.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
@@ -21,10 +23,13 @@ import '../cubit/files_cubit.dart';
 import '../cubit/files_session.dart';
 import '../cubit/markdown_preview_cubit.dart';
 import '../cubit/preview_review_cubit.dart';
+import '../cubit/web_preview_cubit.dart';
+import '../cubit/web_width_cubit.dart';
 import 'close_file_tab.dart';
 import 'file_editor.dart';
 import 'files_rows.dart';
 import 'markdown_preview.dart';
+import 'web_preview.dart';
 
 /// Um grupo de editores: a faixa de abas de 36 (Dividir e Mais à direita) e o
 /// arquivo da aba ativa. Clicar em qualquer parte dá o foco ao grupo.
@@ -95,7 +100,21 @@ class EditorGroupView extends StatelessWidget {
                   ],
                   child: MarkdownPreview(path: path),
                 ),
-                WebTab(:final url) => _WebPending(url: url),
+                WebTab(:final url) => MultiBlocProvider(
+                  key: ValueKey('web-$url'),
+                  providers: [
+                    BlocProvider(
+                      create: (_) => inject<WebPreviewCubit>((
+                        workbenchId: files.workbenchId,
+                        url: url,
+                        // As cores já lidas no build: o create não escuta o tema.
+                        script: _inspector(c),
+                      )),
+                    ),
+                    BlocProvider(create: (_) => inject<WebWidthCubit>()),
+                  ],
+                  child: WebPreview(tab: url),
+                ),
               },
             ),
           ],
@@ -105,21 +124,13 @@ class EditorGroupView extends StatelessWidget {
   }
 }
 
-/// A prévia web chega na segunda entrega da decisão 98; até lá a aba diz o
-/// endereço.
-class _WebPending extends StatelessWidget {
-  const _WebPending({required this.url});
-
-  final String url;
-
-  @override
-  Widget build(BuildContext context) => Center(
-    child: Text(
-      url,
-      style: EgeonType.small.copyWith(color: context.eg.textSecondary),
-    ),
-  );
-}
+/// O script da página, nas cores do tema (decisão 98).
+String _inspector(EgeonColors c) => webInspectorScript(
+  outline: cssColor(c.pickLabel),
+  label: cssColor(c.pickLabel),
+  labelText: cssColor(c.pickLabelText),
+  veil: cssColor(c.pickVeil),
+);
 
 class _Empty extends StatelessWidget {
   const _Empty();

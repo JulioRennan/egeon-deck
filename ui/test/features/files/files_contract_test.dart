@@ -1,7 +1,6 @@
 import 'package:egeon_deck/commons/utils/code_highlights.dart';
 import 'package:egeon_deck/features/files/domain/entities/editor_layout.dart';
 import 'package:egeon_deck/features/files/domain/entities/file_document.dart';
-import 'package:egeon_deck/core/domain/entities/file_quote.dart';
 import 'package:egeon_deck/core/domain/entities/message_quote.dart';
 import 'package:egeon_deck/core/domain/repository/preview_reviews.dart';
 import 'package:egeon_deck/features/files/domain/usecase/review_file.dart';
@@ -904,9 +903,9 @@ void main() {
 
   test('a citação vira o chip cart.ts:14–16', () {
     expect(
-      const FileQuote(path: 'src/checkout/cart.ts', from: 14, to: 16).label,
+      const MessageQuote(path: 'src/checkout/cart.ts', from: 14, to: 16).chip,
       'cart.ts:14–16',
     );
-    expect(const FileQuote(path: 'a.ts', from: 3, to: 3).label, 'a.ts:3');
+    expect(const MessageQuote(path: 'a.ts', from: 3, to: 3).chip, 'a.ts:3');
   });
 }

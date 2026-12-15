@@ -18,6 +18,12 @@ class WebPageState {
   final bool loading;
 }
 
+/// A fábrica da página nativa: o nome do perfil e o UUID do data store dele.
+typedef WebSurfaceFactory = WebSurfaceController Function(
+  String profile,
+  String profileId,
+);
+
 /// Uma página web de verdade, por trás de uma interface: quem usa (o nó web)
 /// não conhece a biblioteca nativa. A implementação por plataforma entra pela
 /// fábrica quando existir; os testes usam um falso.
@@ -35,6 +41,18 @@ abstract interface class WebSurfaceController {
 
   /// A página como PNG, para o modo congelado; `null` se não há o que capturar.
   Future<Uint8List?> capture();
+
+  /// O que a página manda pelo script de [inspect]
+  /// (`window.webkit.messageHandlers.egeon.postMessage`).
+  Stream<Map<String, Object?>> get messages;
+
+  /// Põe [script] no começo de toda página que carregar daqui em diante e o
+  /// roda já na atual: a prévia web o usa para o console e o "escolher
+  /// elemento". O nó web do canvas não chama: a página dele fica intocada.
+  Future<void> inspect(String script);
+
+  /// Roda [script] na página, sem esperar resposta.
+  Future<void> evaluate(String script);
 
   /// A vista nativa, para o modo ao vivo.
   Widget buildView(BuildContext context);

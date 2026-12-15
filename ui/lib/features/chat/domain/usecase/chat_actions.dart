@@ -1,13 +1,20 @@
-import '../../../../core/domain/entities/file_quote.dart';
+import '../../../../core/domain/entities/message_quote.dart';
+import '../../../../core/domain/repository/web_previews.dart';
 import '../entities/chat_completion.dart';
 import '../repository/chat_repository.dart';
 
 /// Os gestos do chat: abrir passo, aprofundar capa, carregar histórico e
 /// mandar a mensagem do composer.
 class ChatActions {
-  const ChatActions(this._repository);
+  const ChatActions(this._repository, [this._previews]);
 
   final ChatRepository _repository;
+  final WebPreviews? _previews;
+
+  /// ⌥-clique num link local de [opener]: a página na prévia web ao lado
+  /// (decisão 98), e não no navegador.
+  void previewLink(String workbenchId, String url, {String? opener}) =>
+      _previews?.ask(workbenchId, url, opener: opener);
 
   Future<void> toggleStep(String workbenchId, String blockId, {String? node}) =>
       _repository.toggleStep(workbenchId, blockId, node: node);
@@ -54,7 +61,7 @@ class ChatActions {
     required List<String> to,
     required String text,
     String? quoteKey,
-    List<FileQuote> quotes = const [],
+    List<MessageQuote> quotes = const [],
     bool private = false,
   }) => _repository.send(
     workbenchId,

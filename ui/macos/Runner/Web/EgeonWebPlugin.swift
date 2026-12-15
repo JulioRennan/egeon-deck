@@ -41,6 +41,10 @@ final class EgeonWebPlugin: NSObject, FlutterPlugin {
             host.onState = { [weak self] host in
                 self?.channel.invokeMethod("state", arguments: host.state)
             }
+            host.onMessage = { [weak self] host, message in
+                self?.channel.invokeMethod(
+                    "message", arguments: ["id": host.id, "message": message])
+            }
             nextId += 1
             hosts[id] = host
             return result(id)
@@ -60,6 +64,12 @@ final class EgeonWebPlugin: NSObject, FlutterPlugin {
             result(nil)
         case "reload":
             host.view.reload()
+            result(nil)
+        case "inspect":
+            host.inspect(args["script"] as? String ?? "")
+            result(nil)
+        case "evaluate":
+            host.view.evaluateJavaScript(args["script"] as? String ?? "")
             result(nil)
         case "snapshot":
             host.snapshot { data in
