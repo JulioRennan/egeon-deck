@@ -19,15 +19,6 @@ class WatchEditorLayout {
       _repository.watchEditor(workbenchId);
 }
 
-/// Os agentes do canvas da bancada.
-class WatchAgentNodes {
-  const WatchAgentNodes(this._repository);
-  final FilesRepository _repository;
-
-  Stream<List<String>> call(String workbenchId) =>
-      _repository.watchAgentNodes(workbenchId);
-}
-
 class WatchFile {
   const WatchFile(this._repository);
   final FilesRepository _repository;

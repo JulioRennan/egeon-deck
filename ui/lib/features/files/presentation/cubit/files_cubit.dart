@@ -69,6 +69,11 @@ class FilesCubit extends Cubit<FilesState> {
 
   /// A pasta da bancada, absoluta (vazia antes do primeiro quadro).
   String get root => _editor?.root ?? state.root;
+
+  /// Para quem vai o "Mandar para" das linhas que ninguém editou: o agente
+  /// do composer do chat e, sem ele, o primeiro agente da bancada.
+  String? get defaultAgent =>
+      _chat.focusAgent ?? state.board?.agents.firstOrNull;
   final WatchFilesBoard _watch;
   StreamSubscription<BenchEditor>? _editorSubscription;
   StreamSubscription<FilesBoard>? _subscription;

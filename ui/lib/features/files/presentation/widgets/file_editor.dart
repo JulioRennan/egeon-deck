@@ -412,7 +412,8 @@ class _QuotePill extends StatelessWidget {
   Widget build(BuildContext context) {
     final actions = FilesActions.maybeOf(context);
     final quote = MessageQuote(path: path, from: lines.from, to: lines.to);
-    final target = author ?? actions?.defaultAgent;
+    final target =
+        author ?? context.select<FilesCubit, String?>((f) => f.defaultAgent);
     final quoteIt = actions?.onQuote;
     final send = actions?.onSendTo;
     if (quoteIt == null && (send == null || target == null)) {

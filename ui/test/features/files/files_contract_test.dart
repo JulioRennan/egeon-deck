@@ -119,17 +119,12 @@ void main() {
     expect(FileDocument.fromMap(file.toMap()).toMap(), file.toMap());
   });
 
-  test('os agentes da bancada vêm dos nós do canvas (fixture nodes)', () async {
-    final event = loadProtocolFixture('events')['nodes']!;
-    final workbench = event['workbench']! as String;
-    final first = repository.watchAgentNodes(workbench).first;
-    await pump();
-    expect(
-      harness.connection.sent.single['topic'],
-      'workbench/$workbench/nodes',
-    );
-    harness.connection.say(event);
-    expect(await first, ['claude'], reason: 'o sh e o web ficam de fora');
+  test('files/<bancada>.agents: os agentes da bancada, na ordem do canvas', () {
+    final events = loadProtocolFixture('events');
+    final board = FilesBoard.fromMap(events['files']!);
+    expect(board.agents, ['claude', 'codex', 'revisor']);
+    expect(FilesBoard.fromMap(board.toMap()).agents, board.agents);
+    expect(FilesBoard.fromMap(events['files_fora_do_git']!).agents, isEmpty);
   });
 
   test('assina file/<bancada>/<caminho> com o caminho num segmento', () async {

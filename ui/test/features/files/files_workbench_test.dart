@@ -3,6 +3,7 @@ import 'package:egeon_deck/commons/widgets/code_editor.dart';
 import 'package:egeon_deck/commons/widgets/file_type_icon.dart';
 import 'package:egeon_deck/commons/utils/app_shortcut.dart';
 import 'package:egeon_deck/core/adapters/injector.dart';
+import 'package:egeon_deck/core/domain/repository/composer_focus.dart';
 import 'package:egeon_deck/core/domain/entities/message_quote.dart';
 import 'package:egeon_deck/core/domain/repository/conversation_requests.dart';
 import 'package:egeon_deck/core/domain/repository/file_quotes.dart';
@@ -373,6 +374,18 @@ void main() {
       actions.onSendTo!('revisor', quote);
       expect(inject<FileQuotes>().of('7f3c2a'), [quote]);
       expect(inject<ConversationRequests>().take('7f3c2a')?.agent, 'revisor');
+
+      // Linhas sem autor: o composer do chat e, sem ele, o 1º de agents.
+      final files = tester
+          .element(find.byType(FileEditor).first)
+          .read<FilesCubit>();
+      expect(files.defaultAgent, 'claude', reason: 'o 1º de agents');
+      inject<ComposerFocus>().publish(
+        '7f3c2a',
+        agent: 'revisor',
+        agents: const ['revisor'],
+      );
+      expect(files.defaultAgent, 'revisor', reason: 'a conversa em foco');
       await unmount(tester);
     },
     variant: macOS,

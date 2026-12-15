@@ -33,7 +33,6 @@ Layer showFilesPalette(
         child: FilesActions(
           onQuote: actions?.onQuote,
           onSendTo: actions?.onSendTo,
-          defaultAgent: actions?.defaultAgent,
           onShowTurn: actions?.onShowTurn,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(

@@ -12,36 +12,19 @@ part 'preview_review_state.dart';
 
 /// A revisão de um markdown na prévia (decisão 98): o comentário aberto, os
 /// juntados à espera e o agente que vai recebê-los. O destino é o último que
-/// editou o arquivo, senão o do composer do chat; quem escolhe outro no
-/// cabeçalho do comentário vence os dois.
+/// editou o arquivo, senão o do composer do chat, senão o primeiro agente da
+/// bancada (`files/<bancada>.agents`); quem escolhe outro no cabeçalho do
+/// comentário vence todos.
 class PreviewReviewCubit extends Cubit<PreviewReviewState> {
-  PreviewReviewCubit({
-    required this.path,
-    required this._review,
-    Stream<List<String>>? nodes,
-  }) : super(const ReviewIdle()) {
+  PreviewReviewCubit({required this.path, required this._review})
+    : super(const ReviewIdle()) {
     _changes = _review.changes.listen((_) => _refresh());
-    _nodes = nodes?.listen(
-      (agents) {
-        if (listEquals(_canvas, agents)) return;
-        _canvas = agents;
-        _refresh();
-      },
-      onError: (Object error) {
-        if (error is! FilesError) throw error;
-      },
-    );
     _refresh();
   }
 
   final String path;
   final ReviewFile _review;
   StreamSubscription<void>? _changes;
-  StreamSubscription<List<String>>? _nodes;
-
-  /// Os nós de agente do canvas: a última reserva, depois dos que mexeram
-  /// na bancada.
-  List<String> _canvas = const [];
 
   String? _author;
   String? _chosen;
@@ -61,8 +44,8 @@ class PreviewReviewCubit extends Cubit<PreviewReviewState> {
     _refresh();
   }
 
-  /// Os agentes que mexeram na bancada (o `files/<bancada>`): o destino
-  /// quando o arquivo não tem autor e o composer do chat não está na tela.
+  /// Os agentes da bancada (`files/<bancada>.agents`, na ordem do canvas):
+  /// a lista de destinos e, sem outro, o primeiro deles.
   void bench(List<String> agents) {
     if (listEquals(_bench, agents)) return;
     _bench = agents;
@@ -142,21 +125,14 @@ class PreviewReviewCubit extends Cubit<PreviewReviewState> {
         pending?.agent ??
         _author ??
         focus.agent ??
-        focus.agents.firstOrNull ??
-        _bench.firstOrNull ??
-        _canvas.firstOrNull;
+        _bench.firstOrNull;
+    // A escolha no cabeçalho é entre os agentes da bancada; o destino de
+    // agora vem primeiro, mesmo que o nó dele tenha saído.
     final agents = <String>[
       ?agent,
-      for (final a in focus.agents)
+      for (final a in _bench)
         if (a != agent) a,
-      if (_author != null &&
-          _author != agent &&
-          !focus.agents.contains(_author))
-        _author!,
     ];
-    for (final a in [..._bench, ..._canvas]) {
-      if (!agents.contains(a)) agents.add(a);
-    }
     final comments = pending?.comments ?? const <ReviewComment>[];
     final sent = _review.sent(path);
     final draft = _draft;
@@ -187,7 +163,6 @@ class PreviewReviewCubit extends Cubit<PreviewReviewState> {
   @override
   Future<void> close() async {
     await _changes?.cancel();
-    await _nodes?.cancel();
     await _failures.close();
     return super.close();
   }

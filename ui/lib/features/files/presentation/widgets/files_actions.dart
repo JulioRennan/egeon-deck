@@ -10,7 +10,6 @@ class FilesActions extends InheritedWidget {
     required super.child,
     this.onQuote,
     this.onSendTo,
-    this.defaultAgent,
     this.onShowTurn,
     super.key,
   });
@@ -20,9 +19,6 @@ class FilesActions extends InheritedWidget {
 
   /// "Mandar para" um agente: abre a conversa dele com o chip no composer.
   final void Function(String node, MessageQuote quote)? onSendTo;
-
-  /// O agente da conversa aberta, quando as linhas não são de ninguém.
-  final String? defaultAgent;
 
   /// "Ver turno na conversa": a chave da mensagem no chat.
   final void Function(String message)? onShowTurn;
@@ -34,6 +30,5 @@ class FilesActions extends InheritedWidget {
   bool updateShouldNotify(FilesActions old) =>
       old.onQuote != onQuote ||
       old.onSendTo != onSendTo ||
-      old.defaultAgent != defaultAgent ||
       old.onShowTurn != onShowTurn;
 }

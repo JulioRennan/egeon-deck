@@ -21,8 +21,8 @@ import '../support/inject_fakes.dart';
 /// janela: o `docs/01-decisoes.md` (5 mil linhas, centenas de títulos) no
 /// modo Arquivos, rolando pela roda do mouse. Imprime o tempo de quadro do
 /// teste (build, layout e pintura, sem o raster da GPU), quantos parágrafos
-/// se medem e quem reconstrói num passo. O tempo só se lê; o que se confere é
-/// que um passo não mede nem reconstrói o documento inteiro.
+/// estão montados e quem reconstrói num passo. O tempo só se lê; o que se
+/// confere é que o documento inteiro não fica montado.
 const path = 'docs/01-decisoes.md';
 final macOS = TargetPlatformVariant.only(TargetPlatform.macOS);
 
@@ -90,7 +90,6 @@ void main() {
           final name = '${element.widget.runtimeType}';
           rebuilt[name] = (rebuilt[name] ?? 0) + 1;
         };
-        debugProfileLayoutsEnabled = true;
         laidOut = _paragraphs(tester);
       }
       final frame = Stopwatch()..start();
@@ -98,7 +97,6 @@ void main() {
       frame.stop();
       if (i == 40) {
         debugOnRebuildDirtyWidget = null;
-        debugProfileLayoutsEnabled = false;
       }
       scrolling.add(frame.elapsed);
     }
@@ -113,12 +111,14 @@ rolar (quadro por passo)     ${stats(scrolling.sublist(5))}
 parágrafos montados          $laidOut
 reconstruídos num passo      ${sorted.take(8).map((e) => '${e.key}×${e.value}').join(', ')}
 ''');
+    // O que não pode voltar: o documento inteiro montado (a Column antiga
+    // tinha 7266 parágrafos deste arquivo; a lista, só os da tela).
+    expect(laidOut, lessThan(1000));
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 2));
   }, variant: macOS);
 }
 
 /// Os parágrafos de texto montados na árvore (os medidos a cada layout).
-int _paragraphs(WidgetTester tester) => tester.allRenderObjects
-    .whereType<RenderParagraph>()
-    .length;
+int _paragraphs(WidgetTester tester) =>
+    tester.allRenderObjects.whereType<RenderParagraph>().length;

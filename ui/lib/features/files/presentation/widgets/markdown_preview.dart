@@ -204,7 +204,12 @@ class _PreviewBodyState extends State<_PreviewBody> {
   final _selection = FocusNode(skipTraversal: true, debugLabel: 'preview');
   final _region = GlobalKey<SelectableRegionState>();
   final _headings = <int, GlobalKey>{};
-  final _viewport = GlobalKey();
+  final _list = GlobalKey();
+
+  /// A altura de cada bloco já medido (com a caixa de comentário, se houver):
+  /// a lista é preguiçosa, e o índice salta para blocos que nunca montaram.
+  final _heights = <int, double>{};
+  var _tracking = false;
   final _current = ValueNotifier<int>(0);
   String _selected = '';
 
@@ -258,31 +263,103 @@ class _PreviewBodyState extends State<_PreviewBody> {
 
   GlobalKey _keyOf(int block) => _headings.putIfAbsent(block, GlobalKey.new);
 
-  /// A seção do topo da leitura: o último título que já subiu.
+  /// A rolagem pede a seção do topo uma vez por quadro, depois do layout.
   void _track() {
-    final viewport = _viewport.currentContext?.findRenderObject();
-    if (viewport == null) return;
-    var current = 0;
-    for (final (i, s) in widget.shown.sections.indexed) {
-      final box = _headings[s.block]?.currentContext?.findRenderObject();
-      if (box is! RenderBox || !box.attached) continue;
-      final y = box.localToGlobal(Offset.zero, ancestor: viewport).dy;
-      if (y <= 48) current = i;
-    }
-    _current.value = current;
+    if (_tracking) return;
+    _tracking = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _tracking = false;
+      if (mounted) _current.value = _sectionAtTop();
+    });
   }
 
+  /// O bloco no topo da leitura, pelos filhos montados da lista (só os da
+  /// tela), e a seção dele por busca binária nos títulos.
+  int _sectionAtTop() {
+    final sliver = _list.currentContext?.findRenderObject();
+    if (sliver is! RenderSliverMultiBoxAdaptor || !sliver.attached) {
+      return _current.value;
+    }
+    final top = sliver.constraints.scrollOffset + 48;
+    var block = 0;
+    for (var child = sliver.firstChild; child != null;) {
+      final data = child.parentData! as SliverMultiBoxAdaptorParentData;
+      if (child.hasSize) _heights[data.index!] = child.size.height;
+      if ((data.layoutOffset ?? 0) <= top) block = data.index!;
+      child = sliver.childAfter(child);
+    }
+    final sections = widget.shown.sections;
+    var low = 0;
+    var high = sections.length - 1;
+    var found = 0;
+    while (low <= high) {
+      final mid = (low + high) >> 1;
+      if (sections[mid].block <= block) {
+        found = mid;
+        low = mid + 1;
+      } else {
+        high = mid - 1;
+      }
+    }
+    return found;
+  }
+
+  /// O índice leva ao título: pela altura medida (a média para os blocos
+  /// que nunca montaram) e, montado o título, acerta nele.
   void _jump(int section) {
-    final key = _headings[widget.shown.sections[section].block];
-    final target = key?.currentContext;
-    if (target == null) return;
-    unawaited(
-      Scrollable.ensureVisible(
-        target,
-        duration: EgeonMotion.base,
-        curve: Curves.easeOut,
-      ),
-    );
+    final block = widget.shown.sections[section].block;
+    if (_headings[block]?.currentContext case final built?) {
+      unawaited(
+        Scrollable.ensureVisible(
+          built,
+          duration: EgeonMotion.base,
+          curve: Curves.easeOut,
+        ),
+      );
+      return;
+    }
+    var tries = 5;
+    void approach() {
+      if (!mounted || !_scroll.hasClients) return;
+      if (_headings[block]?.currentContext case final built?) {
+        Scrollable.ensureVisible(built);
+        return;
+      }
+      _measureMounted();
+      final position = _scroll.position;
+      _scroll.jumpTo(_offsetOf(block).clamp(0, position.maxScrollExtent));
+      if (--tries > 0) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => approach());
+        WidgetsBinding.instance.ensureVisualUpdate();
+      }
+    }
+
+    approach();
+  }
+
+  /// Guarda a altura dos blocos montados agora.
+  void _measureMounted() {
+    final sliver = _list.currentContext?.findRenderObject();
+    if (sliver is! RenderSliverMultiBoxAdaptor || !sliver.attached) return;
+    for (var child = sliver.firstChild; child != null;) {
+      final data = child.parentData! as SliverMultiBoxAdaptorParentData;
+      if (child.hasSize) _heights[data.index!] = child.size.height;
+      child = sliver.childAfter(child);
+    }
+  }
+
+  /// Onde começa o bloco [block]: as alturas medidas e, para as que nunca
+  /// se mediram, a média.
+  double _offsetOf(int block) {
+    final known = _heights.values;
+    final average = known.isEmpty
+        ? EgeonPreviewSize.blockGap * 4
+        : known.fold<double>(0, (a, b) => a + b) / known.length;
+    var offset = EgeonPreviewSize.readPadding.top;
+    for (var i = 0; i < block; i++) {
+      offset += _heights[i] ?? average;
+    }
+    return offset;
   }
 
   String _sectionOf(int block) =>
@@ -389,6 +466,62 @@ class _PreviewBodyState extends State<_PreviewBody> {
     };
     final shown = widget.shown;
     final style = MdStyle.document(c);
+    Widget item(int i) {
+      final b = shown.blocks[i];
+      final row = SelectionListener(
+        selectionNotifier: _selectionOf(i),
+        child: _BlockRow(
+          key: b.block is MdHeading ? _keyOf(i) : null,
+          block: b.block,
+          style: style,
+          top: _topGap(b.block, i),
+          bottom: _bottomGap(b.block),
+          pending: review.pendingIn(b.from, b.to),
+          sent: review.sentIn(b.from, b.to),
+          canComment: review.agent != null,
+          mark: draft?.marks[i],
+          onComment: () => _commentBlock(i),
+        ),
+      );
+      // A linha fica sempre no mesmo lugar da Column: trocar a forma do item
+      // ao abrir a caixa recriaria o SelectionListener com o mesmo notifier.
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          row,
+          if (draft != null && draft.lastBlock == i)
+            Listener(
+              onPointerDown: (_) => _inBox = true,
+              child: SelectionContainer.disabled(
+                child: Padding(
+                  padding: const EdgeInsets.only(
+                    left: EgeonPreviewSize.markerOffset,
+                    top: EgeonSpace.s1,
+                    bottom: EgeonPreviewSize.blockGap,
+                  ),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        maxWidth: EgeonPreviewSize.commentWidth,
+                      ),
+                      child: _CommentBox(
+                        key: ValueKey('comment-${draft.from}-${draft.to}'),
+                        draft: draft,
+                        state: review,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      );
+    }
+
+    // Uma lista preguiçosa: só os blocos da tela se montam, medem e pintam
+    // (cada um atrás do próprio RepaintBoundary). A seleção vale entre os
+    // blocos montados, como numa lista de chat.
     final reading = Listener(
       onPointerDown: (_) => _pressed(),
       onPointerUp: (_) => _lifted(released: true),
@@ -398,52 +531,26 @@ class _PreviewBodyState extends State<_PreviewBody> {
         focusNode: _selection,
         selectionControls: emptyTextSelectionControls,
         onSelectionChanged: (content) => _selected = content?.plainText ?? '',
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (final (i, b) in shown.blocks.indexed) ...[
-              SelectionListener(
-                selectionNotifier: _selectionOf(i),
-                child: _BlockRow(
-                  key: b.block is MdHeading ? _keyOf(i) : null,
-                  block: b.block,
-                  style: style,
-                  top: _topGap(b.block, i),
-                  bottom: _bottomGap(b.block),
-                  pending: review.pendingIn(b.from, b.to),
-                  sent: review.sentIn(b.from, b.to),
-                  canComment: review.agent != null,
-                  mark: draft?.marks[i],
-                  onComment: () => _commentBlock(i),
+        child: CustomScrollView(
+          key: const ValueKey('preview-scroll'),
+          controller: _scroll,
+          slivers: [
+            SliverPadding(
+              key: const ValueKey('preview-reading'),
+              // O marcador ocupa os 30 da esquerda de cada bloco.
+              padding: EgeonPreviewSize.readPadding.copyWith(
+                left:
+                    EgeonPreviewSize.readPadding.left -
+                    EgeonPreviewSize.markerOffset,
+              ),
+              sliver: SliverList(
+                key: _list,
+                delegate: SliverChildBuilderDelegate(
+                  (context, i) => item(i),
+                  childCount: shown.blocks.length,
                 ),
               ),
-              if (draft != null && draft.lastBlock == i)
-                Listener(
-                  onPointerDown: (_) => _inBox = true,
-                  child: SelectionContainer.disabled(
-                    child: Padding(
-                      padding: const EdgeInsets.only(
-                        left: EgeonPreviewSize.markerOffset,
-                        top: EgeonSpace.s1,
-                        bottom: EgeonPreviewSize.blockGap,
-                      ),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(
-                            maxWidth: EgeonPreviewSize.commentWidth,
-                          ),
-                          child: _CommentBox(
-                            key: ValueKey('comment-${draft.from}-${draft.to}'),
-                            draft: draft,
-                            state: review,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
+            ),
           ],
         ),
       ),
@@ -459,22 +566,7 @@ class _PreviewBodyState extends State<_PreviewBody> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(
-                  child: SingleChildScrollView(
-                    key: _viewport,
-                    controller: _scroll,
-                    child: Padding(
-                      key: const ValueKey('preview-reading'),
-                      // O marcador ocupa os 30 da esquerda de cada bloco.
-                      padding: EgeonPreviewSize.readPadding.copyWith(
-                        left:
-                            EgeonPreviewSize.readPadding.left -
-                            EgeonPreviewSize.markerOffset,
-                      ),
-                      child: reading,
-                    ),
-                  ),
-                ),
+                Expanded(child: reading),
                 if (toc)
                   _Toc(
                     sections: shown.sections,
@@ -932,21 +1024,41 @@ class _Toc extends StatefulWidget {
 
 class _TocState extends State<_Toc> {
   final _scroll = ScrollController();
-  final _items = <int, GlobalKey>{};
+
+  /// As entradas do índice (títulos até `###`) e a posição de cada seção
+  /// nele.
+  late List<(int, PreviewSection)> _shown;
+  late Map<int, int> _rowOf;
+  late int _top;
+
+  /// Uma linha mais o vão até a próxima: a lista tem altura fixa por item.
+  static const _extent = EgeonEditorSize.row + EgeonSpace.s1;
 
   @override
   void initState() {
     super.initState();
+    _index();
     widget.current.addListener(_follow);
   }
 
   @override
   void didUpdateWidget(_Toc old) {
     super.didUpdateWidget(old);
+    if (old.sections != widget.sections) _index();
     if (old.current != widget.current) {
       old.current.removeListener(_follow);
       widget.current.addListener(_follow);
     }
+  }
+
+  void _index() {
+    _shown = [
+      for (final (i, s) in widget.sections.indexed)
+        if (s.level <= 3) (i, s),
+    ];
+    _rowOf = {for (final (row, e) in _shown.indexed) e.$1: row};
+    // O nível mais alto do documento é a margem; cada nível abaixo recua.
+    _top = _shown.fold<int>(6, (low, e) => e.$2.level < low ? e.$2.level : low);
   }
 
   @override
@@ -956,89 +1068,91 @@ class _TocState extends State<_Toc> {
     super.dispose();
   }
 
-  /// Índice maior que a tela: a seção da leitura fica à vista nele, com o
-  /// menor rolar possível.
+  /// Índice maior que a tela: a seção da leitura fica à vista nele, num
+  /// salto (a leitura rolando troca a seção a todo quadro; animar brigaria).
   void _follow() {
-    final box = _items[widget.current.value]?.currentContext
-        ?.findRenderObject();
-    if (box is! RenderBox || !box.attached || !_scroll.hasClients) return;
-    final viewport = RenderAbstractViewport.of(box);
-    final top = viewport.getOffsetToReveal(box, 0).offset;
-    final bottom = viewport.getOffsetToReveal(box, 1).offset;
-    final now = _scroll.offset;
-    final target = now > top ? top : (now < bottom ? bottom : now);
-    if (target == now) return;
-    unawaited(
-      _scroll.animateTo(
-        target,
-        duration: EgeonMotion.base,
-        curve: Curves.easeOut,
-      ),
-    );
+    final row = _rowOf[widget.current.value];
+    if (row == null || !_scroll.hasClients) return;
+    final position = _scroll.position;
+    final start = row * _extent;
+    final end = start + _extent;
+    final now = position.pixels;
+    final target = start < now
+        ? start
+        : end > now + position.viewportDimension
+        ? end - position.viewportDimension
+        : now;
+    if (target != now) {
+      _scroll.jumpTo(target.clamp(0, position.maxScrollExtent));
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final c = context.eg;
     final style = EgeonType.caption.copyWith(fontWeight: FontWeight.w400);
-    final shown = [
-      for (final (i, s) in widget.sections.indexed)
-        if (s.level <= 3) (i, s),
-    ];
-    // O nível mais alto do documento é a margem; cada nível abaixo recua.
-    final top = shown.fold<int>(
-      6,
-      (low, e) => e.$2.level < low ? e.$2.level : low,
-    );
+    final padding = EgeonPreviewSize.tocPadding;
     return Container(
       key: const ValueKey('preview-toc'),
       width: EgeonPreviewSize.toc,
       decoration: BoxDecoration(
         border: Border(left: BorderSide(color: c.lineSubtle)),
       ),
-      child: SingleChildScrollView(
-        controller: _scroll,
-        padding: EgeonPreviewSize.tocPadding,
-        child: ValueListenableBuilder(
-          valueListenable: widget.current,
-          builder: (context, at, _) => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: EgeonSpace.s1,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(
-                  left: EgeonPreviewSize.tocMark,
-                  bottom: EgeonSpace.s2,
-                ),
-                child: Text(
-                  'Neste documento',
-                  style: style.copyWith(
-                    color: c.textMuted,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              padding.left + EgeonPreviewSize.tocMark,
+              padding.top,
+              padding.right,
+              EgeonSpace.s3,
+            ),
+            child: Text(
+              'Neste documento',
+              style: style.copyWith(
+                color: c.textMuted,
+                fontWeight: FontWeight.w500,
               ),
-              for (final (i, s) in shown)
-                _TocItem(
-                  key: _items.putIfAbsent(i, GlobalKey.new),
-                  index: i,
-                  section: s,
-                  depth: s.level - top,
-                  current: i == at,
-                  style: style,
-                  onJump: widget.onJump,
-                ),
-            ],
+            ),
           ),
-        ),
+          Expanded(
+            child: ListView.builder(
+              controller: _scroll,
+              padding: EdgeInsets.fromLTRB(
+                padding.left,
+                0,
+                padding.right,
+                padding.bottom,
+              ),
+              itemExtent: _extent,
+              itemCount: _shown.length,
+              itemBuilder: (context, row) {
+                final (i, s) = _shown[row];
+                return Align(
+                  alignment: Alignment.topCenter,
+                  child: _TocItem(
+                    index: i,
+                    section: s,
+                    depth: s.level - _top,
+                    current: widget.current,
+                    style: style,
+                    onJump: widget.onJump,
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
 /// Uma linha do índice: 28 de altura, recuo por nível, a marca à esquerda na
-/// seção da leitura e o título inteiro no tooltip quando não cabe.
-class _TocItem extends StatelessWidget {
+/// seção da leitura e o título inteiro no tooltip quando não cabe. Só ela
+/// reconstrói quando deixa de ser (ou passa a ser) a seção da leitura.
+class _TocItem extends StatefulWidget {
   const _TocItem({
     required this.index,
     required this.section,
@@ -1046,41 +1160,76 @@ class _TocItem extends StatelessWidget {
     required this.current,
     required this.style,
     required this.onJump,
-    super.key,
   });
 
   final int index;
   final PreviewSection section;
   final int depth;
-  final bool current;
+  final ValueNotifier<int> current;
   final TextStyle style;
   final ValueChanged<int> onJump;
 
   @override
+  State<_TocItem> createState() => _TocItemState();
+}
+
+class _TocItemState extends State<_TocItem> {
+  late bool _current = widget.current.value == widget.index;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.current.addListener(_changed);
+  }
+
+  @override
+  void didUpdateWidget(_TocItem old) {
+    super.didUpdateWidget(old);
+    if (old.current != widget.current) {
+      old.current.removeListener(_changed);
+      widget.current.addListener(_changed);
+    }
+    _current = widget.current.value == widget.index;
+  }
+
+  @override
+  void dispose() {
+    widget.current.removeListener(_changed);
+    super.dispose();
+  }
+
+  void _changed() {
+    final now = widget.current.value == widget.index;
+    if (now != _current) setState(() => _current = now);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final c = context.eg;
+    final section = widget.section;
+    final depth = widget.depth;
     return Pressable(
-      key: ValueKey('toc-$index'),
-      onPressed: () => onJump(index),
+      key: ValueKey('toc-${widget.index}'),
+      onPressed: () => widget.onJump(widget.index),
       builder: (context, p) {
-        final text = style.copyWith(
-          color: current || p.hovered
+        final text = widget.style.copyWith(
+          color: _current || p.hovered
               ? c.textPrimary
               : depth > 0
               ? c.textMuted
               : c.textSecondary,
-          fontWeight: current ? FontWeight.w500 : FontWeight.w400,
+          fontWeight: _current ? FontWeight.w500 : FontWeight.w400,
         );
         return SizedBox(
           height: EgeonEditorSize.row,
           child: Row(
             children: [
               Container(
-                key: current ? const ValueKey('toc-current') : null,
+                key: _current ? const ValueKey('toc-current') : null,
                 width: EgeonSpace.s05,
                 height: EgeonSpace.s4,
                 decoration: BoxDecoration(
-                  color: current ? c.accent : EgeonColors.clear,
+                  color: _current ? c.accent : EgeonColors.clear,
                   borderRadius: BorderRadius.circular(EgeonSpace.s05),
                 ),
               ),
@@ -1099,6 +1248,9 @@ class _TocItem extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: text,
                     );
+                    // O corte só se mede com o mouse em cima: medir cada
+                    // linha a cada quadro custava mais que o índice inteiro.
+                    if (!p.hovered) return label;
                     final painter = TextPainter(
                       text: TextSpan(text: section.title, style: text),
                       maxLines: 1,

@@ -153,11 +153,15 @@ void main() {
         agent: 'codex',
         agents: ['codex', 'revisor'],
       );
-      final cubit = reviewCubit();
+      final cubit = reviewCubit()..bench(['revisor', 'claude', 'codex']);
       expect(cubit.state.agent, 'codex', reason: 'sem autor, o do composer');
       cubit.author('claude');
       expect(cubit.state.agent, 'claude');
-      expect(cubit.state.agents, ['claude', 'codex', 'revisor']);
+      expect(cubit.state.agents, [
+        'claude',
+        'revisor',
+        'codex',
+      ], reason: 'o destino e depois os agents do core, na ordem dele');
       cubit.retarget('revisor');
       expect(cubit.state.agent, 'revisor', reason: 'a escolha vence');
       await cubit.close();
@@ -477,13 +481,19 @@ void main() {
     }
 
     testWidgets('modo Arquivos sem chat e .md sem autor: a revisão vai a um '
-        'agente da bancada, pelo ↵ e pelo botão; sem nenhum, a caixa diz; '
-        'com um nó de agente no canvas, vai a ele', (tester) async {
+        'agente da bancada (o 1º de agents), pelo ↵ e pelo botão; sem '
+        'nenhum, a caixa diz; um agente que entra vira o destino', (
+      tester,
+    ) async {
       final repo = await mount(tester);
       repo.pushFile(unauthored(specText));
       await openSpec(tester);
       await dragOver(tester, 'valor mínimo');
-      expect(find.text('claude'), findsWidgets, reason: 'o 1º do quadro');
+      expect(
+        find.textContaining('para claude', findRichText: true),
+        findsOneWidget,
+        reason: 'o 1º de agents',
+      );
       await comment(tester, 'ok');
       expect(find.text('1 comentário'), findsOneWidget);
       await dragOver(tester, 'Só para o Sudeste');
@@ -496,14 +506,12 @@ void main() {
           .read<PreviewReviewCubit>()
           .discard();
 
-      repo.push(
-        FilesBoard.fromMap({
-          ...contractFilesEvent()..remove('topic'),
-          'changes': const <Object?>[],
-          'readOnly': const <Object?>[],
-          'touched': const <String, Object?>{},
-        }).withLayout(repo.layouts.last),
-      );
+      // Mudanças e leituras não fazem destino: só o `agents` do core.
+      FilesBoard boardWith(List<String> agents) => FilesBoard.fromMap({
+        ...contractFilesEvent()..remove('topic'),
+        'agents': agents,
+      }).withLayout(repo.layouts.last);
+      repo.push(boardWith(const []));
       await tester.pump();
       await dragOver(tester, 'valor mínimo');
       expect(box, findsOneWidget);
@@ -516,8 +524,8 @@ void main() {
       expect(box, findsOneWidget, reason: 'o ↵ não some com o texto');
       expect(find.textContaining('comentário'), findsNothing);
 
-      // O canvas tem um nó de agente: ele é a última reserva.
-      repo.pushAgentNodes(['revisor']);
+      // Um nó de agente entra na bancada: o core republica o quadro.
+      repo.push(boardWith(const ['revisor']));
       await tester.pump();
       await tester.pump();
       expect(find.text('nenhum agente na bancada'), findsNothing);
@@ -682,8 +690,17 @@ Chame `calcFrete()` antes do total.
 
       Finder tip(String title) =>
           find.ancestor(of: entry(title), matching: find.byType(Tooltip));
+      // O corte só se mede com o mouse em cima.
+      expect(tip(long), findsNothing);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: tester.getCenter(entry(long)));
+      await tester.pump();
       expect(tip(long), findsOneWidget, reason: 'cortado: o título inteiro');
+      await mouse.moveTo(tester.getCenter(entry('Seção 1')));
+      await tester.pump();
       expect(tip('Seção 1'), findsNothing);
+      await mouse.removePointer();
+      await tester.pump();
       expect(
         find.descendant(
           of: find.byKey(const ValueKey('toc-0')),
@@ -693,13 +710,46 @@ Chame `calcFrete()` antes do total.
       );
 
       // A leitura desce até o fim: o índice rola para a seção dela.
-      final reading = find.byType(SingleChildScrollView).first;
+      final reading = find.byKey(const ValueKey('preview-scroll'));
       await tester.drag(reading, const Offset(0, -100000));
       await tester.pumpAndSettle();
       final mark = tester.getRect(find.byKey(const ValueKey('toc-current')));
       final column = tester.getRect(toc);
       expect(mark.top, greaterThanOrEqualTo(column.top));
       expect(mark.bottom, lessThanOrEqualTo(column.bottom));
+      await unmount(tester);
+    });
+
+    testWidgets('o índice leva a um título que a lista preguiçosa nunca '
+        'montou, e a seção atual vem com ele', (tester) async {
+      final text = StringBuffer('# Documento\n\n');
+      for (var i = 1; i <= 40; i++) {
+        text.write('## Seção $i\n\n');
+        text.write('Parágrafo da seção $i.\n\n' * 6);
+      }
+      final repo = await mount(tester);
+      repo.pushFile(spec(text: text.toString()));
+      await openSpec(tester);
+      final scroll = find.byKey(const ValueKey('preview-scroll'));
+      Finder heading(String title) => find.descendant(
+        of: scroll,
+        matching: find.text(title, findRichText: true),
+      );
+      expect(heading('Seção 18'), findsNothing, reason: 'fora da tela');
+
+      await tester.tap(find.byKey(const ValueKey('toc-18')));
+      await tester.pumpAndSettle();
+      final view = tester.getRect(scroll);
+      final top = tester.getRect(heading('Seção 18'));
+      expect(top.top, greaterThanOrEqualTo(view.top));
+      expect(top.top, lessThan(view.top + 120), reason: 'no topo da leitura');
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('toc-18')),
+          matching: find.byKey(const ValueKey('toc-current')),
+        ),
+        findsOneWidget,
+      );
       await unmount(tester);
     });
 
@@ -710,16 +760,15 @@ Chame `calcFrete()` antes do total.
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       await tester.pump();
-      final view = tester.getRect(find.byType(SingleChildScrollView).first);
+      final view = tester.getRect(find.byKey(const ValueKey('preview-scroll')));
       final reading = find.byKey(const ValueKey('preview-reading'));
       final toc = tester.getRect(find.byKey(const ValueKey('preview-toc')));
       // Os 56 da esquerda contam os 30 do marcador, que o bloco desenha.
       expect(
-        tester.widget<Padding>(reading).padding,
+        tester.widget<SliverPadding>(reading).padding,
         const EdgeInsets.fromLTRB(56 - 30, 28, 40, 120),
       );
       expect(view.right, toc.left);
-      expect(tester.getRect(reading).width, view.width);
       expect(view.width, greaterThan(620), reason: 'sem a coluna de 620');
 
       tester.view.physicalSize = const Size(900, 900);

@@ -97,6 +97,7 @@ class FilesBoard {
     this.changes = const [],
     this.readOnly = const [],
     this.touched = const {},
+    this.agents = const [],
     this.layout = const EditorLayout(),
   });
 
@@ -121,6 +122,10 @@ class FilesBoard {
           in (map['touched'] as Map<String, Object?>? ?? const {}).entries)
         e.key: [for (final n in e.value! as List<Object?>) n! as String],
     },
+    agents: [
+      for (final a in map['agents'] as List<Object?>? ?? const [])
+        if (a case final String id) id,
+    ],
     layout: EditorLayout.fromMap(map['layout'] as Map<String, Object?>?),
   );
 
@@ -132,13 +137,9 @@ class FilesBoard {
   final Map<String, List<String>> touched;
   final EditorLayout layout;
 
-  /// Os agentes que mudaram, leram ou tocaram algo na bancada, sem repetir,
-  /// na ordem em que aparecem.
-  List<String> get agents => {
-    for (final c in changes) c.node,
-    for (final r in readOnly) r.node,
-    for (final nodes in touched.values) ...nodes,
-  }.toList();
+  /// Os nós de agente da bancada, na ordem do canvas, vivos ou não: os
+  /// destinos da revisão e do "Mandar para" (a UI não monta essa lista).
+  final List<String> agents;
 
   /// Quantos arquivos têm mudança pendente de algum agente (o contador do
   /// trilho).
@@ -205,6 +206,7 @@ class FilesBoard {
     changes: changes,
     readOnly: readOnly,
     touched: touched,
+    agents: agents,
     layout: next,
   );
 
@@ -215,6 +217,7 @@ class FilesBoard {
     'changes': [for (final c in changes) c.toMap()],
     'readOnly': [for (final r in readOnly) r.toMap()],
     'touched': touched,
+    'agents': agents,
     'layout': layout.toMap(),
   };
 }

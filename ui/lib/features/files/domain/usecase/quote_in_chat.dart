@@ -1,4 +1,5 @@
 import '../../../../core/domain/entities/message_quote.dart';
+import '../../../../core/domain/repository/composer_focus.dart';
 import '../../../../core/domain/repository/conversation_requests.dart';
 import '../../../../core/domain/repository/file_quotes.dart';
 import '../../../../core/domain/repository/message_reveals.dart';
@@ -10,13 +11,18 @@ class QuoteInChat {
     this._quotes,
     this._conversations,
     this._reveals,
+    this._focus,
     this.workbenchId,
   );
 
   final FileQuotes _quotes;
   final ConversationRequests _conversations;
   final MessageReveals _reveals;
+  final ComposerFocus _focus;
   final String workbenchId;
+
+  /// O agente para quem o composer do chat da bancada fala agora.
+  String? get focusAgent => _focus.of(workbenchId).agent;
 
   void cite(MessageQuote quote) => _quotes.add(workbenchId, quote);
 
