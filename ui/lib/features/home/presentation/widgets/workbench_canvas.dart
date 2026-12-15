@@ -55,10 +55,20 @@ class WorkbenchCanvas extends StatelessWidget {
   const WorkbenchCanvas({
     required this.bench,
     this.sidebarInset = 0,
+    this.filesButton,
+    this.fileBadge,
     super.key,
   });
 
   final Workbench bench;
+
+  /// "Arquivos ao lado" na barra flutuante (decisão 94): quem compõe a
+  /// bancada o monta, com os arquivos dela acima.
+  final Widget? filesButton;
+
+  /// A pastilha "cart.ts aberto à direita" no card do agente que mexeu no
+  /// arquivo aberto ao lado (decisão 94).
+  final Widget Function(String nodeId)? fileBadge;
 
   /// O quanto da esquerda a barra lateral flutuante cobre.
   final double sidebarInset;
@@ -91,6 +101,7 @@ class WorkbenchCanvas extends StatelessWidget {
                     unawaited(confirmClearAgent(context, card.id, clear)),
               ),
             ),
+            ?fileBadge?.call(card.id),
             Padding(
               padding: const EdgeInsets.only(right: EgeonSpace.s2),
               child: NodeSkillsChip(
@@ -203,6 +214,7 @@ class WorkbenchCanvas extends StatelessWidget {
           unawaited(handleForm(context, DuplicateBench(bench.id, bench.name))),
       onOpenInEditor: () => unawaited(_openInEditor(context)),
       skills: const SkillsToolbarButton(),
+      files: filesButton,
     ),
   );
 

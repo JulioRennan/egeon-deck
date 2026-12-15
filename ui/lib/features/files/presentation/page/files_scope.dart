@@ -1,0 +1,187 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../../../../commons/utils/app_shortcut.dart';
+import '../../../../commons/widgets/eg/layer.dart';
+import '../../../../commons/widgets/eg/toast.dart';
+import '../../../../core/adapters/injector.dart';
+import '../../domain/errors/files_error.dart';
+import '../cubit/files_cubit.dart';
+import '../cubit/files_pane_cubit.dart';
+import '../cubit/files_palette_cubit.dart';
+import '../cubit/files_tree_cubit.dart';
+import '../widgets/files_actions.dart';
+import '../widgets/files_rail.dart';
+import 'files_palette_page.dart';
+
+/// O que cada atalho do [FilesScope] faz.
+enum FilesKey { side, search, palette, split }
+
+/// Os arquivos de uma bancada para o que vier embaixo (o canvas, o chat, a
+/// tela inteira): o quadro, a árvore e a lateral, os atalhos (⌘⇧E, ⌘P, ⌘⇧F,
+/// ⌘\) e o aviso das recusas do core.
+class FilesScope extends StatelessWidget {
+  const FilesScope({
+    required this.workbenchId,
+    required this.child,
+    this.full = false,
+    this.onShowChat,
+    super.key,
+  });
+
+  final String workbenchId;
+  final Widget child;
+
+  /// Na tela inteira o ⌘⇧E mostra o Explorador em vez de abrir o painel.
+  final bool full;
+
+  /// Leva a bancada ao chat: o "Ver turno na conversa" e, na tela inteira
+  /// (sem composer à vista), citar e mandar.
+  final VoidCallback? onShowChat;
+
+  /// Os atalhos do escopo. As teclas com Ctrl+Shift fora do macOS estão em
+  /// `appCtrlShiftKeys`, para o terminal focado deixá-las passar.
+  @visibleForTesting
+  static Map<ShortcutActivator, FilesKey> get activators => {
+    appActivator(LogicalKeyboardKey.keyE, shift: true): FilesKey.side,
+    appActivator(LogicalKeyboardKey.keyF, shift: true): FilesKey.search,
+    editorActivator(LogicalKeyboardKey.keyP, repeats: false): FilesKey.palette,
+    appActivator(LogicalKeyboardKey.backslash): FilesKey.split,
+  };
+
+  /// O ⌘P a partir de um botão (o "Ir para arquivo" da lateral).
+  static void openPalette(BuildContext context) =>
+      context.findAncestorStateOfType<_FilesKeysState>()?._openPalette();
+
+  @override
+  Widget build(BuildContext context) => MultiBlocProvider(
+    key: ValueKey('files-$workbenchId'),
+    providers: [
+      BlocProvider(create: (_) => inject<FilesCubit>(workbenchId)),
+      BlocProvider(create: (_) => inject<FilesTreeCubit>(workbenchId)),
+      BlocProvider(create: (_) => FilesPaneCubit()),
+    ],
+    child: Builder(
+      builder: (context) {
+        final files = context.read<FilesCubit>();
+        void chat() => full ? onShowChat?.call() : null;
+        return FilesActions(
+          onQuote: (quote) {
+            files.cite(quote);
+            chat();
+          },
+          onSendTo: (node, quote) {
+            files.sendTo(node, quote);
+            chat();
+          },
+          onShowTurn: (_, message) {
+            files.showTurn(message);
+            onShowChat?.call();
+          },
+          child: _FilesKeys(full: full, child: child),
+        );
+      },
+    ),
+  );
+}
+
+class _FilesKeys extends StatefulWidget {
+  const _FilesKeys({required this.full, required this.child});
+
+  final bool full;
+  final Widget child;
+
+  @override
+  State<_FilesKeys> createState() => _FilesKeysState();
+}
+
+class _FilesKeysState extends State<_FilesKeys> {
+  StreamSubscription<FilesError>? _failures;
+  Layer? _palette;
+
+  @override
+  void initState() {
+    super.initState();
+    _failures = context.read<FilesCubit>().failures.listen((error) {
+      if (!mounted) return;
+      showToast(
+        context,
+        tone: ToastTone.danger,
+        title: 'Não deu certo',
+        description: switch (error) {
+          FilesRefused(:final message) ||
+          FilesConflict(:final message) => message,
+          FilesOffline() => 'O app perdeu a conexão com o core.',
+        },
+      );
+    });
+  }
+
+  @override
+  void dispose() {
+    unawaited(_failures?.cancel());
+    _palette?.close();
+    super.dispose();
+  }
+
+  FilesCubit get _files => context.read<FilesCubit>();
+
+  void _toggleSide() {
+    if (widget.full) {
+      context.read<FilesPaneCubit>().show(FilesPane.explorer);
+      return;
+    }
+    _files.toggleSide();
+  }
+
+  void _search() {
+    if (!widget.full) _files.setSide(true);
+    context.read<FilesPaneCubit>().show(FilesPane.search);
+  }
+
+  void _openPalette() {
+    if (_palette?.isOpen ?? false) return;
+    _palette = showFilesPalette(
+      context,
+      onCommand: _command,
+      onClosed: () => _palette = null,
+    );
+  }
+
+  void _command(PaletteCommand command) {
+    final files = _files;
+    switch (command) {
+      case PaletteCommand.split:
+        files.toggleSplit();
+      case PaletteCommand.closeTab:
+        final group = files.layout.focused;
+        final path = files.layout.activePath;
+        if (path != null) files.closeTab(group, path);
+      case PaletteCommand.toggleSide:
+        _toggleSide();
+      case PaletteCommand.search:
+        _search();
+      case PaletteCommand.history:
+        files.toggleHistory();
+      case PaletteCommand.save:
+        files.requestSave();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => CallbackShortcuts(
+    bindings: {
+      for (final MapEntry(:key, :value) in FilesScope.activators.entries)
+        key: switch (value) {
+          FilesKey.side => _toggleSide,
+          FilesKey.search => _search,
+          FilesKey.palette => _openPalette,
+          FilesKey.split => () => _files.toggleSplit(),
+        },
+    },
+    child: widget.child,
+  );
+}

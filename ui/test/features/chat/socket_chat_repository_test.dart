@@ -7,6 +7,7 @@ import 'package:egeon_deck/features/chat/domain/entities/chat_thread.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_update.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_voice.dart';
 import 'package:egeon_deck/features/chat/domain/repository/socket_chat_repository.dart';
+import 'package:egeon_deck/core/domain/entities/file_quote.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/chat_fixtures.dart';
@@ -322,6 +323,32 @@ void main() {
       );
     },
   );
+
+  test('chat_reveal pede a janela até a mensagem, como na fixture', () async {
+    expect(
+      await answered(repository.reveal(wb, 'r|u1')),
+      fixture('chat_reveal'),
+    );
+  });
+
+  test('trechos de arquivo vão como quotes (decisão 94)', () async {
+    final sent = await answered(
+      repository.send(
+        '7f3c2a',
+        to: ['claude'],
+        text: 'isto não arredonda',
+        quotes: const [
+          FileQuote(path: 'src/checkout/cart.ts', from: 14, to: 16),
+        ],
+      ),
+    );
+    expect(sent, fixture('chat_send_quotes'));
+    expect(
+      (await answered(repository.send(wb, to: ['claude'], text: 'oi')))
+          .containsKey('quotes'),
+      isFalse,
+    );
+  });
 
   test('a voz: apertar e soltar, com o privado só quando é', () async {
     expect(

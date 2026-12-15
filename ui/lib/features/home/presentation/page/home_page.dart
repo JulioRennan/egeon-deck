@@ -21,6 +21,22 @@ import '../../../skills/presentation/widgets/bench_skills_chat_panel.dart';
 import '../../../canvas/presentation/page/node_status_dot.dart';
 import '../../../../commons/utils/bench_identity.dart';
 import 'home_shell_page.dart';
+import '../widgets/bench_rail.dart';
+import '../../../files/presentation/page/files_mode_page.dart';
+import '../../../files/presentation/page/files_split.dart';
+import '../../../files/presentation/widgets/files_card_badge.dart';
+import '../../../files/presentation/widgets/files_side_button.dart';
+import '../../../files/presentation/widgets/files_step_chip.dart';
+import '../../../chat/presentation/widgets/chat_file_links.dart';
+
+/// Os passos `±`/leitura do chat (no chat e nos cards ACP) ganham o chip do
+/// arquivo, que abre no editor ao lado (decisão 94).
+Widget _fileLinks(Widget child) => ChatFileLinks(
+  chip: (node, path, {required edit}) =>
+      FilesStepChip(node: node, path: path, edit: edit),
+  turn: (node, files) => FilesTurnChips(files: files),
+  child: child,
+);
 
 class HomePage extends StatelessWidget {
   const HomePage({this.title = 'Egeon Deck', super.key});
@@ -36,29 +52,38 @@ class HomePage extends StatelessWidget {
       color: context.eg.obsidian,
       child: HomeShellPage(
         title: title,
-        canvas: (context, bench) =>
-            bench == null ? const HomeContent() : _BenchCanvas(bench: bench),
+        canvas: (context, bench) => bench == null
+            ? const HomeContent()
+            : FilesSplit(child: _fileLinks(_BenchCanvas(bench: bench))),
+        files: (context, bench) => const FilesModePage(
+          leftInset: RootLayout.canvasInset + BenchRail.width + RootLayout.gap,
+        ),
         chat: (context, bench, column) => SkillsScope(
           workbenchId: bench.id,
-          child: ChatPage(
-            workbenchId: bench.id,
-            skills: _chatSkills(context, bench),
-            colorName: bench.color,
-            column: column,
-            traitsFor: (nodeId) =>
-                AgentTraits(workbenchId: bench.id, nodeId: nodeId),
-            onEditAgent: (nodeId) => unawaited(
-              showNodeForm(
-                context,
+          child: FilesSplit(
+            child: _fileLinks(
+              ChatPage(
                 workbenchId: bench.id,
-                nodeId: nodeId,
-                root: bench.path,
+                skills: _chatSkills(context, bench),
+                filesButton: const FilesSideButton(),
+                colorName: bench.color,
+                column: column,
+                traitsFor: (nodeId) =>
+                    AgentTraits(workbenchId: bench.id, nodeId: nodeId),
+                onEditAgent: (nodeId) => unawaited(
+                  showNodeForm(
+                    context,
+                    workbenchId: bench.id,
+                    nodeId: nodeId,
+                    root: bench.path,
+                  ),
+                ),
+                // Ainda não há como pôr um nó em foco no canvas de fora dele: só
+                // troca o modo.
+                onShowCanvas: () =>
+                    context.read<ShellCubit>().setView(ViewMode.canvas),
               ),
             ),
-            // Ainda não há como pôr um nó em foco no canvas de fora dele: só
-            // troca o modo.
-            onShowCanvas: () =>
-                context.read<ShellCubit>().setView(ViewMode.canvas),
           ),
         ),
       ),
@@ -117,6 +142,8 @@ class _BenchCanvas extends StatelessWidget {
         collapsed: collapsed,
         beside: false,
       ),
+      filesButton: const FilesSideButton(toolbar: true),
+      fileBadge: (nodeId) => FilesCardBadge(nodeId: nodeId),
     );
   }
 }

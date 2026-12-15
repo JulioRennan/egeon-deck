@@ -1,0 +1,169 @@
+/// Um grupo de editores: as abas (caminhos relativos à raiz) e a ativa.
+class EditorGroup {
+  const EditorGroup({this.tabs = const [], this.active});
+
+  factory EditorGroup.fromMap(Map<String, Object?> map) => EditorGroup(
+    tabs: [
+      for (final t in map['tabs'] as List<Object?>? ?? const []) t! as String,
+    ],
+    active: map['active'] as String?,
+  );
+
+  final List<String> tabs;
+  final String? active;
+
+  Map<String, Object?> toMap() => {'tabs': tabs, 'active': active};
+}
+
+/// O grupo de editores da bancada, o mesmo ao lado do canvas, ao lado do chat
+/// e na tela inteira. O core só guarda; quem muda é a UI (`files_layout`).
+class EditorLayout {
+  const EditorLayout({
+    this.side = false,
+    this.sideWidth = defaultSideWidth,
+    this.focused = 0,
+    this.history = false,
+    this.groups = const [EditorGroup()],
+  });
+
+  factory EditorLayout.fromMap(Map<String, Object?>? map) {
+    if (map == null) return const EditorLayout();
+    final groups = [
+      for (final g in map['groups'] as List<Object?>? ?? const [])
+        EditorGroup.fromMap(g! as Map<String, Object?>),
+    ];
+    final safe = groups.isEmpty ? const [EditorGroup()] : groups;
+    final focused = (map['focused'] as num?)?.toInt() ?? 0;
+    return EditorLayout(
+      side: map['side'] as bool? ?? false,
+      sideWidth: (map['sideWidth'] as num?)?.toDouble() ?? defaultSideWidth,
+      focused: focused.clamp(0, safe.length - 1),
+      history: map['history'] as bool? ?? false,
+      groups: safe,
+    );
+  }
+
+  static const defaultSideWidth = 760.0;
+
+  final bool side;
+  final double sideWidth;
+  final int focused;
+  final bool history;
+  final List<EditorGroup> groups;
+
+  bool get split => groups.length > 1;
+
+  EditorGroup get focusedGroup => groups[focused];
+
+  /// O arquivo da aba ativa do grupo com foco.
+  String? get activePath => focusedGroup.active;
+
+  /// Todos os arquivos abertos, sem repetir.
+  Set<String> get openPaths => {for (final g in groups) ...g.tabs};
+
+  Map<String, Object?> toMap() => {
+    'side': side,
+    'sideWidth': sideWidth,
+    'focused': focused,
+    'history': history,
+    'groups': [for (final g in groups) g.toMap()],
+  };
+
+  EditorLayout _with({
+    bool? side,
+    double? sideWidth,
+    int? focused,
+    bool? history,
+    List<EditorGroup>? groups,
+  }) => EditorLayout(
+    side: side ?? this.side,
+    sideWidth: sideWidth ?? this.sideWidth,
+    focused: focused ?? this.focused,
+    history: history ?? this.history,
+    groups: groups ?? this.groups,
+  );
+
+  EditorLayout withSide(bool open) => _with(side: open);
+
+  EditorLayout withSideWidth(double width) => _with(sideWidth: width);
+
+  EditorLayout withHistory(bool open) => _with(history: open);
+
+  EditorLayout focusing(int group) =>
+      _with(focused: group.clamp(0, groups.length - 1));
+
+  /// Abre [path] no grupo com foco ou, com [beside], no outro grupo (criando a
+  /// divisão se não houver). Abrir também abre o painel ao lado.
+  EditorLayout opening(String path, {bool beside = false}) {
+    var target = focused;
+    var all = [...groups];
+    if (beside) {
+      if (all.length == 1) all.add(const EditorGroup());
+      target = focused == 0 ? 1 : 0;
+    }
+    final group = all[target];
+    all[target] = EditorGroup(
+      tabs: group.tabs.contains(path) ? group.tabs : [...group.tabs, path],
+      active: path,
+    );
+    return _with(side: true, focused: target, groups: all);
+  }
+
+  /// Ativa a aba [path] do grupo [group].
+  EditorLayout activating(int group, String path) {
+    final all = [...groups];
+    all[group] = EditorGroup(tabs: all[group].tabs, active: path);
+    return _with(focused: group, groups: all);
+  }
+
+  /// Fecha a aba; a última de um grupo que não é o único tira a divisão.
+  EditorLayout closing(int group, String path) {
+    final all = [...groups];
+    final tabs = [...all[group].tabs];
+    final at = tabs.indexOf(path);
+    if (at < 0) return this;
+    tabs.removeAt(at);
+    if (tabs.isEmpty && all.length > 1) {
+      all.removeAt(group);
+      return _with(focused: 0, groups: all);
+    }
+    final active = all[group].active == path
+        ? (tabs.isEmpty ? null : tabs[at.clamp(0, tabs.length - 1)])
+        : all[group].active;
+    all[group] = EditorGroup(tabs: tabs, active: active);
+    return _with(groups: all);
+  }
+
+  /// ⌘\: divide abrindo a aba ativa no segundo grupo; dividido, junta tudo no
+  /// primeiro.
+  EditorLayout toggledSplit() {
+    if (split) {
+      final tabs = <String>[
+        for (final g in groups) ...g.tabs,
+      ].fold<List<String>>([], (acc, t) => acc.contains(t) ? acc : [...acc, t]);
+      return _with(
+        focused: 0,
+        groups: [EditorGroup(tabs: tabs, active: focusedGroup.active)],
+      );
+    }
+    final active = groups.first.active;
+    return _with(
+      focused: 1,
+      groups: [
+        groups.first,
+        EditorGroup(tabs: [?active], active: active),
+      ],
+    );
+  }
+
+  /// Tira um caminho de todos os grupos (o arquivo foi apagado e fechado).
+  EditorLayout forgetting(String path) {
+    var next = this;
+    for (var g = groups.length - 1; g >= 0; g--) {
+      if (next.groups.length > g && next.groups[g].tabs.contains(path)) {
+        next = next.closing(g, path);
+      }
+    }
+    return next;
+  }
+}

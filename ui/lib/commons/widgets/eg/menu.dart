@@ -143,10 +143,14 @@ class Menu extends StatelessWidget {
             onInvoke: (_) => scope.previousFocus(),
           ),
         },
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: children,
+        // Menu mais alto que a janela (o ☰ fora do macOS numa janela baixa)
+        // rola em vez de cortar os últimos itens.
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: children,
+          ),
         ),
       ),
     );

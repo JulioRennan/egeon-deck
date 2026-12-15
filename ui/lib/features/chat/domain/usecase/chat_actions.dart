@@ -1,5 +1,6 @@
 import '../entities/chat_completion.dart';
 import '../repository/chat_repository.dart';
+import '../../../../core/domain/entities/file_quote.dart';
 
 /// Os gestos do chat: abrir passo, aprofundar capa, carregar histórico e
 /// mandar a mensagem do composer.
@@ -13,6 +14,9 @@ class ChatActions {
 
   Future<void> cycleGroup(String workbenchId, String blockId, {String? node}) =>
       _repository.cycleGroup(workbenchId, blockId, node: node);
+
+  Future<void> reveal(String workbenchId, String messageKey, {String? node}) =>
+      _repository.reveal(workbenchId, messageKey, node: node);
 
   Future<void> loadMore(String workbenchId, {String? node}) =>
       _repository.loadMore(workbenchId, node: node);
@@ -50,12 +54,14 @@ class ChatActions {
     required List<String> to,
     required String text,
     String? quoteKey,
+    List<FileQuote> quotes = const [],
     bool private = false,
   }) => _repository.send(
     workbenchId,
     to: to,
     text: text,
     quoteKey: quoteKey,
+    quotes: quotes,
     private: private,
   );
 

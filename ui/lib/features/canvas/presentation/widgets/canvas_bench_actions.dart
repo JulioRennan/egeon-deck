@@ -11,6 +11,7 @@ class CanvasBenchActions {
     this.onUpdateTemplate,
     this.onOpenInEditor,
     this.skills,
+    this.files,
   });
 
   final VoidCallback onSaveTemplate;
@@ -27,4 +28,7 @@ class CanvasBenchActions {
   /// O botão das skills (decisão 93): quem compõe a tela o monta, para o
   /// canvas não conhecer a feature.
   final Widget? skills;
+
+  /// "Arquivos ao lado" (decisão 94), antes do enquadrar.
+  final Widget? files;
 }

@@ -159,6 +159,17 @@ void main() {
     );
   });
 
+  test('a capa traz os arquivos que o trecho editou (decisão 94)', () {
+    final group = blocks.whereType<GroupBlock>().firstWhere(
+      (g) => g.id == 'g|u1|3',
+    );
+    expect(group.files, [(path: 'app/a.swift', added: 1, removed: 1)]);
+    final other = blocks.whereType<GroupBlock>().firstWhere(
+      (g) => g.id == 'g|u1|0',
+    );
+    expect(other.files, isEmpty, reason: 'omitido quando vazio');
+  });
+
   test('o passo traz glifo, comando e se está aberto', () {
     final step = blocks.whereType<StepBlock>().first;
     expect(step.step.glyph, r'$');

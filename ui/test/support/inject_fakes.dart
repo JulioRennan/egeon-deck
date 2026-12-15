@@ -16,6 +16,7 @@ import 'package:egeon_deck/features/node/web/domain/repository/web_repository.da
 import 'package:egeon_deck/features/node/web/presentation/cubit/web_cubit.dart';
 import 'package:egeon_deck/features/processes/domain/repository/processes_repository.dart';
 import 'package:egeon_deck/features/sidebar/domain/repository/sidebar_repository.dart';
+import 'package:egeon_deck/features/files/domain/repository/files_repository.dart';
 import 'package:egeon_deck/features/skills/domain/repository/skills_repository.dart';
 import 'package:egeon_deck/features/tabs/domain/repository/tabs_repository.dart';
 import 'package:egeon_deck/features/update/domain/repository/app_repository.dart';
@@ -28,6 +29,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'fake_chat_repository.dart';
 import 'fake_goto_repository.dart';
 import 'fake_menu.dart';
+import 'fake_files_repository.dart';
 import 'fake_skills_repository.dart';
 import 'fake_usage_repository.dart';
 import 'in_memory_queue_repository.dart';
@@ -51,6 +53,7 @@ void injectFakes({
   UsageRepository? usage,
   ProcessesRepository? processes,
   SkillsRepository? skills,
+  FilesRepository? files,
   AgentRepository Function(String workbenchId)? agent,
   QueueRepository Function(String workbenchId)? queue,
   WebRepository Function(String workbenchId)? web,
@@ -83,6 +86,9 @@ void injectFakes({
   put(processes);
   // Todo canvas assina as skills da bancada: sem falso dado, um sem quadro.
   put<SkillsRepository>(skills ?? FakeSkillsRepository());
+  // O canvas e o chat assinam os arquivos da bancada: sem falso dado, um sem
+  // quadro.
+  put<FilesRepository>(files ?? FakeFilesRepository());
   put(createWebController);
   put(nodeForms);
   // A casca sempre os pede (⇧⌘T): sem falso dado, um que não copia nada.

@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/adapters/injector.dart';
 import '../cubit/chat_composer_cubit.dart';
 import '../cubit/chat_conversation_cubit.dart';
+import '../cubit/chat_file_quotes_cubit.dart';
 import '../cubit/chat_voice_cubit.dart';
 import 'chat_composer.dart';
 import 'permission_trays.dart';
@@ -31,6 +32,7 @@ class ChatDock extends StatelessWidget {
           threads: context.read<ChatConversationCubit>().threads,
         )),
       ),
+      BlocProvider(create: (_) => inject<ChatFileQuotesCubit>(workbenchId)),
       BlocProvider(
         create: (context) => inject<ChatVoiceCubit>((
           workbenchId: workbenchId,
@@ -52,6 +54,7 @@ class _Dock extends StatelessWidget {
     final conversation = context.read<ChatConversationCubit>();
     final composer = context.watch<ChatComposerCubit>();
     final voice = context.watch<ChatVoiceCubit>();
+    final quotes = context.watch<ChatFileQuotesCubit>();
     return BlocBuilder<ChatConversationCubit, ChatConversationState>(
       builder: (context, state) => ChatComposer(
         autofocus: false,
@@ -63,7 +66,9 @@ class _Dock extends StatelessWidget {
         onClearQuote: composer.clearQuote,
         onNextTarget: composer.focusNext,
         onComplete: composer.complete,
-        onSend: composer.send,
+        onSend: (text) => composer.send(text, takeQuotes: quotes.take),
+        fileQuotes: quotes.state,
+        onRemoveFileQuote: quotes.remove,
         toAll: composer.state is ComposerToAll,
         voice: composerVoice(composer.state, voice.state),
         onVoiceHold: (agent) =>

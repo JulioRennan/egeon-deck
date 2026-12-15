@@ -18,6 +18,11 @@ dependencies:
   flutter_bloc: ^9.1.1
   get_it: ^9.3.0
   material_ui: ^1.11.1
+  # O editor de arquivos (decisão 94): linhas virtualizadas, IME por deltas
+  # (tecla morta) e margem por linha; MIT. Só commons/widgets/code_editor.dart
+  # os importa.
+  re_editor: ^0.10.0
+  re_highlight: ^0.0.3
 
 dev_dependencies:
   flutter_test:

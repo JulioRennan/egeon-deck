@@ -10,6 +10,7 @@ import '../../domain/entities/chat_thread.dart';
 import '../../domain/errors/chat_error.dart';
 import '../../domain/repository/conversation_requests.dart';
 import '../../domain/usecase/chat_actions.dart';
+import '../../../../core/domain/entities/file_quote.dart';
 
 part 'chat_composer_state.dart';
 
@@ -193,13 +194,16 @@ class ChatComposerCubit extends Cubit<ChatComposerState> {
           );
 
   /// Manda a mensagem. Texto vazio não vai; a citação sai junto e se esvazia.
-  void send(String text) {
+  /// [takeQuotes] entrega os trechos de arquivo dos chips (decisão 94), só
+  /// quando a mensagem vai mesmo: sem destino, os chips ficam.
+  void send(String text, {List<FileQuote> Function()? takeQuotes}) {
     final typed = text.trim();
     final to = switch (state) {
       ComposerToAll(:final agents) => [for (final a in agents) a.id],
       final s => [?s.target?.id],
     };
     if (typed.isEmpty || to.isEmpty) return;
+    final quotes = takeQuotes?.call() ?? const <FileQuote>[];
     unawaited(
       _actions
           .send(
@@ -207,6 +211,7 @@ class ChatComposerCubit extends Cubit<ChatComposerState> {
             to: to,
             text: typed,
             quoteKey: _quote?.messageKey,
+            quotes: quotes,
             // Da conversa de um agente sai privado; da Geral, para todos.
             private: _room != null,
           )

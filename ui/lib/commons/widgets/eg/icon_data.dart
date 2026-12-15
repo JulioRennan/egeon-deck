@@ -331,6 +331,29 @@ abstract final class EgIcons {
     filled: true,
   );
 
+  /// Os do editor de arquivos (decisão 94), do canvas "visualizador de
+  /// arquivos": dois papéis (o modo Arquivos e o Explorador), o retângulo
+  /// dividido (Arquivos ao lado, Dividir), o grafo de mudanças e o relógio do
+  /// histórico.
+  static const files = EgIconData('files', [
+    EgPath('M5.25 1.75h4.5l3 3v7.5h-7.5z'),
+    EgPath('M3.25 4.25v10h7'),
+  ]);
+  static const split = EgIconData('split', [
+    EgRect(2, 2.75, 12, 10.5, 1.5),
+    EgPath('M8 2.75v10.5'),
+  ]);
+  static const changes = EgIconData('changes', [
+    EgCircle(4.5, 3.5, 1.5),
+    EgCircle(4.5, 12.5, 1.5),
+    EgCircle(11.5, 5.5, 1.5),
+    EgPath('M4.5 5v6M11.5 7c0 3-7 2-7 4'),
+  ]);
+  static const history = EgIconData('history', [
+    EgCircle(8, 8, 6),
+    EgPath('M8 4.5V8l2.5 1.5'),
+  ]);
+
   static const v3Overrides = <String>{
     'terminal',
     'globe',
@@ -426,6 +449,10 @@ abstract final class EgIcons {
     skills,
     skill,
     drop,
+    files,
+    split,
+    changes,
+    history,
   ];
 
   static final _byName = {for (final icon in all) icon.name: icon};

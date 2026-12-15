@@ -48,6 +48,8 @@ import '../widgets/bench_rail.dart';
 import '../widgets/top_bar.dart';
 import '../widgets/workbench_shell.dart';
 import 'shell_screen_control.dart';
+import '../../../files/presentation/page/files_scope.dart';
+import '../../../files/presentation/page/files_split.dart';
 
 /// Atende um pedido de formulário. [context] está abaixo do `Overlay` da casca,
 /// que é onde as janelas se abrem.
@@ -62,6 +64,7 @@ class HomeShellPage extends StatefulWidget {
   const HomeShellPage({
     required this.canvas,
     required this.chat,
+    this.files,
     this.onForm = handleForm,
     this.appName = 'EgeonDeck Next',
     this.title = 'Egeon Deck',
@@ -82,6 +85,9 @@ class HomeShellPage extends StatefulWidget {
     Widget Function(Widget conversations) column,
   )
   chat;
+
+  /// O modo Arquivos (decisão 94); sem ele, o modo cai no canvas.
+  final Widget Function(BuildContext context, Workbench bench)? files;
   final FormsHandler onForm;
 
   /// O título do menu do app.
@@ -176,6 +182,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
     final menuActions = AppMenuActions(
       showCanvas: () => shell.setView(ViewMode.canvas),
       showChat: () => shell.setView(ViewMode.chat),
+      showFiles: () => shell.setView(ViewMode.files),
       toggleSidebar: shell.toggleCollapsed,
       goTo: goTo,
       nextTab: tabs.next,
@@ -199,7 +206,10 @@ class _HomeShellPageState extends State<HomeShellPage> {
         child: BlocBuilder<ShellCubit, ShellState>(
           builder: (context, view) {
             final bench = view.snapshot.bench;
-            final mode = bench?.view ?? ViewMode.canvas;
+            final wanted = bench?.view ?? ViewMode.canvas;
+            final mode = wanted == ViewMode.files && widget.files == null
+                ? ViewMode.canvas
+                : wanted;
             final busy = view.snapshot.busy;
             final banner = view.snapshot.banner;
             final lock = view.snapshot.lock;
@@ -239,9 +249,9 @@ class _HomeShellPageState extends State<HomeShellPage> {
               rail: BlocBuilder<TabsCubit, TabsState>(
                 builder: (context, tabsState) => BenchRail(
                   tabs: tabsState.tabs,
-                  inset: mode == ViewMode.canvas
-                      ? RootLayout.canvasInset
-                      : BenchRail.left,
+                  inset: mode == ViewMode.chat
+                      ? BenchRail.left
+                      : RootLayout.canvasInset,
                   drawerOpen: !collapsed,
                   drawerHover: _drawerHover,
                   // Reflexo da aba Ativas: a ordem e quem entra são do core,
@@ -268,10 +278,10 @@ class _HomeShellPageState extends State<HomeShellPage> {
                 // O canvas vai de borda a borda sob a faixa (decisão 64); o
                 // chat pinta a própria moldura: a cor fica só em volta da
                 // conversa, e a coluna das bancadas fica de fora.
-                frameless: mode == ViewMode.canvas,
+                frameless: mode != ViewMode.chat,
                 bare: mode == ViewMode.chat,
                 colorName: bench?.color,
-                lit: bench != null && mode != ViewMode.chat,
+                lit: bench != null && mode == ViewMode.canvas,
                 topBar: BlocBuilder<NavigationCubit, NavigationState>(
                   builder: (context, history) => TopBar(
                     bench: bench,
@@ -285,7 +295,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
                     onPickBench: goTo,
                     // No chat o consumo sobe para a faixa: em cima da conversa
                     // ele cobria o cabeçalho dela.
-                    trailing: bench != null && mode == ViewMode.chat
+                    trailing: bench != null && mode != ViewMode.canvas
                         ? UsageCorner(
                             workbenchId: bench.id,
                             clock: view.snapshot.clock,
@@ -295,32 +305,44 @@ class _HomeShellPageState extends State<HomeShellPage> {
                   ),
                 ),
                 // O consumo no canto do canvas: a camada fixa do canto.
-                layers: bench == null || mode == ViewMode.chat
+                layers: bench == null || mode != ViewMode.canvas
                     ? null
-                    : ShellLayers(
-                        inset: mode == ViewMode.canvas
-                            ? ShellLayers.canvasMargin
-                            : ShellLayers.margin,
-                        corner: UsageCorner(
-                          workbenchId: bench.id,
-                          clock: view.snapshot.clock,
-                        ),
-                        side: SkillsPanelPage(
-                          workbenchId: bench.id,
-                          benchName: bench.name,
-                          projectName: view.snapshot.projectName,
-                          agentStatus: (node) => NodeStatusDot(
+                    : FilesSideInset(
+                        child: ShellLayers(
+                          inset: mode == ViewMode.canvas
+                              ? ShellLayers.canvasMargin
+                              : ShellLayers.margin,
+                          corner: UsageCorner(
                             workbenchId: bench.id,
-                            nodeId: node,
+                            clock: view.snapshot.clock,
                           ),
-                          benchColor: bench.color == null
-                              ? null
-                              : BenchIdentity.of(bench.color).color(context.eg),
+                          side: SkillsPanelPage(
+                            workbenchId: bench.id,
+                            benchName: bench.name,
+                            projectName: view.snapshot.projectName,
+                            agentStatus: (node) => NodeStatusDot(
+                              workbenchId: bench.id,
+                              nodeId: node,
+                            ),
+                            benchColor: bench.color == null
+                                ? null
+                                : BenchIdentity.of(bench.color)
+                                      .color(context.eg),
+                          ),
                         ),
                       ),
-                content: bench != null && mode == ViewMode.chat
-                    ? widget.chat(context, bench, chatColumn)
-                    : widget.canvas(context, bench),
+                content: switch ((bench, mode)) {
+                  (final bench?, ViewMode.chat) => widget.chat(
+                    context,
+                    bench,
+                    chatColumn,
+                  ),
+                  (final bench?, ViewMode.files) => widget.files!(
+                    context,
+                    bench,
+                  ),
+                  _ => widget.canvas(context, bench),
+                },
                 curtains: [
                   if (banner != null)
                     ShellBanner(
@@ -342,6 +364,18 @@ class _HomeShellPageState extends State<HomeShellPage> {
             // Com o foco na casca (o terminal, o composer…) os atalhos chegam
             // aqui primeiro — o terminal deixa passar tudo o que tem ⌘. Sem foco
             // na Flutter (o nó web) quem atende é o mesmo atalho no menu.
+            // Os arquivos da bancada (decisão 94) ficam acima dos três
+            // modos: o mesmo grupo de editores, os buffers e os atalhos
+            // (⌘⇧E, ⌘P) valem no canvas, no chat e na tela inteira.
+            final content = bench == null
+                ? layout
+                : FilesScope(
+                    workbenchId: bench.id,
+                    full: mode == ViewMode.files,
+                    onShowChat: () =>
+                        context.read<ShellCubit>().setView(ViewMode.chat),
+                    child: layout,
+                  );
             return ShellShortcuts(
               actions: ShellShortcutActions(
                 toggleSidebar: shell.toggleCollapsed,
@@ -362,7 +396,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
               ),
               child: RepaintBoundary(
                 key: _captures.keyFor('window'),
-                child: layout,
+                child: content,
               ),
             );
           },

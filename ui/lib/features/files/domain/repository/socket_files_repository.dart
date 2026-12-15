@@ -1,0 +1,128 @@
+import '../../../../core/adapters/egeon_socket_client.dart';
+import '../../../../core/adapters/event_parsing.dart';
+import '../entities/editor_layout.dart';
+import '../entities/file_document.dart';
+import '../entities/file_queries.dart';
+import '../entities/files_board.dart';
+import '../errors/files_error.dart';
+import 'files_repository.dart';
+
+/// Os tópicos `files/<bancada>` e `file/<bancada>/<caminho>` e os comandos
+/// `files_*`/`file_*` (docs/migracao/contrato-arquivos.md).
+class SocketFilesRepository implements FilesRepository {
+  const SocketFilesRepository(this._client);
+
+  final EgeonSocketClient _client;
+
+  Future<EgeonMessage> _request(String cmd, EgeonMessage args) => _client
+      .request(cmd, args)
+      .failingAs(refused: FilesRefused.new, offline: FilesOffline.new);
+
+  /// O tópico de um arquivo: o caminho vai como um segmento de URL só.
+  static String fileTopic(String workbenchId, String path) =>
+      'file/$workbenchId/${Uri.encodeComponent(path)}';
+
+  @override
+  Stream<FilesBoard> watchBoard(String workbenchId) => _client
+      .subscribe('files/$workbenchId')
+      .parsed('files/$workbenchId', FilesBoard.fromMap);
+
+  @override
+  Stream<FileDocument> watchFile(String workbenchId, String path) {
+    final topic = fileTopic(workbenchId, path);
+    return _client.subscribe(topic).parsed(topic, FileDocument.fromMap);
+  }
+
+  @override
+  Future<List<FileEntry>> list(String workbenchId, String dir) async {
+    final reply = await _request('files_list', {
+      'workbench': workbenchId,
+      'dir': dir,
+    });
+    return [
+      for (final e in reply['entries'] as List<Object?>? ?? const [])
+        FileEntry.fromMap(e! as Map<String, Object?>),
+    ];
+  }
+
+  @override
+  Future<List<FoundFile>> find(
+    String workbenchId,
+    String query, {
+    int? limit,
+  }) async {
+    final reply = await _request('files_find', {
+      'workbench': workbenchId,
+      'query': query,
+      'limit': ?limit,
+    });
+    return [
+      for (final i in reply['items'] as List<Object?>? ?? const [])
+        FoundFile.fromMap(i! as Map<String, Object?>),
+    ];
+  }
+
+  @override
+  Future<SearchResults> search(
+    String workbenchId,
+    String query, {
+    bool regex = false,
+    bool caseSensitive = false,
+    int? limit,
+  }) async => SearchResults.fromMap(
+    await _request('files_search', {
+      'workbench': workbenchId,
+      'query': query,
+      if (regex) 'regex': true,
+      if (caseSensitive) 'caseSensitive': true,
+      'limit': ?limit,
+    }),
+  );
+
+  @override
+  Future<String> write(
+    String workbenchId,
+    String path, {
+    required String text,
+    required String version,
+    bool force = false,
+  }) async {
+    try {
+      final reply = await _client.request('file_write', {
+        'workbench': workbenchId,
+        'path': path,
+        'text': text,
+        'version': version,
+        if (force) 'force': true,
+      });
+      return reply['version']! as String;
+    } on EgeonCommandError catch (error) {
+      // `conflict: true` separa "Recarregar / Manter o meu" de uma recusa
+      // comum; o texto é só para mostrar.
+      if (error.reply['conflict'] == true) {
+        throw FilesConflict(error.message);
+      }
+      throw FilesRefused(error.message);
+    } on EgeonDisconnected {
+      throw const FilesOffline();
+    }
+  }
+
+  @override
+  Future<List<FileSymbol>> symbols(String workbenchId, String path) async {
+    final reply = await _request('file_symbols', {
+      'workbench': workbenchId,
+      'path': path,
+    });
+    return [
+      for (final s in reply['symbols'] as List<Object?>? ?? const [])
+        FileSymbol.fromMap(s! as Map<String, Object?>),
+    ];
+  }
+
+  @override
+  Future<void> setLayout(String workbenchId, EditorLayout layout) => _request(
+    'files_layout',
+    {'workbench': workbenchId, 'layout': layout.toMap()},
+  );
+}

@@ -1,6 +1,11 @@
 import 'dart:async';
 
+import 'package:egeon_deck/core/domain/entities/file_quote.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_participant.dart';
+import 'package:egeon_deck/features/chat/domain/errors/chat_error.dart';
+import 'package:egeon_deck/features/chat/domain/repository/file_quotes.dart';
+import 'package:egeon_deck/features/chat/domain/repository/message_reveals.dart';
+import 'package:egeon_deck/features/chat/presentation/cubit/chat_file_quotes_cubit.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_room.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_thread.dart';
 import 'package:egeon_deck/features/chat/domain/repository/conversation_requests.dart';
@@ -131,6 +136,73 @@ void main() {
       expect(repository.sent.single.to, ['front']);
       await listening.cancel();
     });
+
+    test(
+      'os trechos de arquivo saem com a mensagem; sem destino, ficam',
+      () async {
+        final quotes = FileQuotes();
+        final chips = ChatFileQuotesCubit(workbenchId: 'wb', quotes: quotes);
+        addTearDown(chips.close);
+        const cart = FileQuote(path: 'src/cart.ts', from: 14, to: 16);
+        quotes
+          ..add('wb', cart)
+          ..add('wb', cart)
+          ..add('outra', cart);
+        await pump();
+        expect(chips.state, [cart], reason: 'a mesma citação entra uma vez');
+
+        final cubit = composer();
+        await people(const [deadBack]);
+        cubit.send('isto', takeQuotes: chips.take);
+        expect(chips.state, [cart], reason: 'sem ninguém, o chip fica');
+
+        await people(const [front]);
+        cubit.send('isto', takeQuotes: chips.take);
+        await pump();
+        expect(repository.fileQuotes.single, [cart]);
+        expect(chips.state, isEmpty);
+        expect(quotes.of('outra'), [cart], reason: 'cada bancada com as suas');
+      },
+    );
+  });
+
+  test('"Ver turno": o pedido de antes e o de depois viram chat_reveal; só '
+      'quem segue gasta o pedido', () async {
+    final reveals = MessageReveals()..ask('wb', 'r|u9');
+    ChatConversationCubit make() {
+      final cubit = ChatConversationCubit(
+        workbenchId: 'wb',
+        watch: WatchChat(repository),
+        actions: ChatActions(repository),
+        reveals: reveals,
+      );
+      addTearDown(cubit.close);
+      return cubit;
+    }
+
+    final dock = make();
+    final page = make();
+    final shown = <String>[];
+    final failed = <ChatError>[];
+    page.revealed.listen(shown.add);
+    page.revealFailures.listen(failed.add);
+    page.followReveals();
+    await pump();
+    expect(shown, ['r|u9'], reason: 'o pedido de antes de nascer');
+    reveals
+      ..ask('outra', 'r|u1')
+      ..ask('wb', 'r|u12');
+    await pump();
+    expect(shown, ['r|u9', 'r|u12']);
+    expect(repository.reveals, ['r|u9', 'r|u12']);
+    expect(reveals.take('outra'), 'r|u1', reason: 'cada bancada com o seu');
+
+    repository.refuseReveal = const ChatRefused('não está nesta conversa');
+    reveals.ask('wb', 'r|u99');
+    await pump();
+    expect(shown, hasLength(2));
+    expect(failed.single, isA<ChatRefused>());
+    expect(dock.state, isA<ChatConversationState>());
   });
 
   test('quem segue a conversa começa pela thread de agora', () async {

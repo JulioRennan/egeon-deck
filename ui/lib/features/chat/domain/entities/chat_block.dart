@@ -51,6 +51,8 @@ class ChatStep {
     this.diff,
     this.output,
     this.isError = false,
+    this.path,
+    this.write = false,
   });
 
   /// `$` comando · `±` edição · `→` outra ferramenta · `⇄` egeon send ·
@@ -62,6 +64,13 @@ class ChatStep {
   final List<String>? diff;
   final String? output;
   final bool isError;
+
+  /// O caminho absoluto do arquivo que o passo editou ou leu (decisão 94);
+  /// linha antiga não tem.
+  final String? path;
+
+  /// A edição reescreveu o arquivo inteiro.
+  final bool write;
 
   static const thinking = '✻';
 
@@ -82,6 +91,8 @@ class ChatStep {
         : [for (final l in map['diff']! as List<Object?>) l! as String],
     output: map['output'] as String?,
     isError: map['isError'] as bool? ?? false,
+    path: map['path'] as String?,
+    write: map['write'] as bool? ?? false,
   );
 }
 
@@ -429,6 +440,15 @@ sealed class ChatBlock {
           summary: map['summary'] as String? ?? '',
           lastStep: map['lastStep'] as String? ?? '',
           level: GroupLevel.fromWire(map['level']),
+          files: [
+            for (final f in map['files'] as List<Object?>? ?? const [])
+              if (f case {'path': final String path})
+                (
+                  path: path,
+                  added: (f['added'] as num?)?.toInt() ?? 0,
+                  removed: (f['removed'] as num?)?.toInt() ?? 0,
+                ),
+          ],
         );
       case 'diff':
         return DiffBlock(
@@ -728,6 +748,10 @@ class StepBlock extends ChatBlock {
   final bool expanded;
 }
 
+/// Um arquivo editado num trecho de passos: o caminho relativo à raiz e as
+/// linhas a mais e a menos.
+typedef GroupFile = ({String path, int added, int removed});
+
 /// A capa de uma sequência de passos, recolhida numa linha: "Pensou e executou
 /// 3 comandos".
 class GroupBlock extends ChatBlock {
@@ -743,10 +767,15 @@ class GroupBlock extends ChatBlock {
     required this.summary,
     required this.lastStep,
     required this.level,
+    this.files = const [],
   });
 
   final ChatWho from;
   final int count;
+
+  /// Os arquivos que o trecho editou (`±`), relativos à raiz da bancada e
+  /// somados por arquivo, na ordem do primeiro toque (decisão 94).
+  final List<GroupFile> files;
 
   /// O que o trecho fez, por tipo, pronto do core.
   final String summary;

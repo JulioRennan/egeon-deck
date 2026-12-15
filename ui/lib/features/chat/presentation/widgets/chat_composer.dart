@@ -10,6 +10,7 @@ import '../../../../commons/widgets/eg/menu.dart';
 import '../../../../commons/widgets/eg/pressable.dart';
 import '../../../../commons/widgets/eg/segmented_control.dart';
 import '../../../../commons/widgets/eg/tooltip.dart';
+import '../../../../core/domain/entities/file_quote.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
 import '../../domain/entities/chat_block.dart';
@@ -22,6 +23,7 @@ import '../cubit/chat_voice_cubit.dart';
 import 'attachment_previews.dart';
 import 'chat_palette.dart';
 import 'completion_menu.dart';
+import 'file_quote_chips.dart';
 import 'voice_button.dart';
 
 /// A caixa de mensagem: para quem vai (os agentes da conversa), o texto e,
@@ -52,6 +54,8 @@ class ChatComposer extends StatefulWidget {
     this.drafts,
     this.attachments = const [],
     this.onRemoveAttachment,
+    this.fileQuotes = const [],
+    this.onRemoveFileQuote,
     this.onTyped,
     this.voice = const VoiceHidden(),
     this.onVoiceHold,
@@ -71,6 +75,11 @@ class ChatComposer extends StatefulWidget {
   /// enviar vale mesmo sem texto.
   final List<String> attachments;
   final ValueChanged<String>? onRemoveAttachment;
+
+  /// Os trechos de arquivo citados pelo editor (decisão 94): chips acima do
+  /// campo, que saem com a mensagem.
+  final List<FileQuote> fileQuotes;
+  final ValueChanged<FileQuote>? onRemoveFileQuote;
 
   /// Para todos os agentes da Geral: no lugar do agente, "todos".
   final bool toAll;
@@ -378,6 +387,11 @@ class _ChatComposerState extends State<ChatComposer> {
                     child: VoiceStatusLine(state: widget.voice),
                   ),
                 if (widget.quote != null) _quote(widget.quote!),
+                if (widget.fileQuotes.isNotEmpty)
+                  FileQuoteChips(
+                    quotes: widget.fileQuotes,
+                    onRemove: widget.onRemoveFileQuote ?? (_) {},
+                  ),
                 if (widget.attachments.isNotEmpty)
                   AttachmentPreviews(
                     paths: widget.attachments,

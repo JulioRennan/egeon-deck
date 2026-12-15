@@ -709,7 +709,7 @@ void main() {
       expect(bg('chat'), EgeonColors.overlay8);
     });
 
-    testEg('botões de 32, grupo de 36 com raio 10', (tester) async {
+    testEg('três botões de 32, grupo de 36 com raio 10', (tester) async {
       await tester.pumpWidget(
         egHost(ViewSwitch(value: ViewSwitchMode.chat, onChanged: (_) {})),
       );
@@ -717,7 +717,7 @@ void main() {
         tester.getSize(find.byKey(const ValueKey('view-chat'))),
         const Size(32, 32),
       );
-      expect(tester.getSize(find.byType(ViewSwitch)), const Size(70, 36));
+      expect(tester.getSize(find.byType(ViewSwitch)), const Size(104, 36));
     });
 
     testEg('hover: overlay6 e ícone textPrimary; pressionado também', (

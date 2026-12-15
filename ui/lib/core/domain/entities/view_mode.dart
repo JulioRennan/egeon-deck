@@ -2,7 +2,10 @@
 /// rota do core Rust.
 enum ViewMode {
   canvas('canvas', 'Canvas'),
-  chat('chat', 'Chat');
+  chat('chat', 'Chat'),
+
+  /// O editor de arquivos em tela inteira (decisão 94).
+  files('files', 'Arquivos');
 
   const ViewMode(this.wire, this.label);
 

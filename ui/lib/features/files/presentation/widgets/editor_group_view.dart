@@ -1,0 +1,280 @@
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../../../../commons/utils/app_shortcut.dart';
+import '../../../../commons/widgets/eg/eg_icon.dart';
+import '../../../../commons/widgets/eg/icon_button.dart';
+import '../../../../commons/widgets/eg/menu.dart';
+import '../../../../commons/widgets/eg/pressable.dart';
+import '../../../../core/adapters/injector.dart';
+import '../../../../theme/egeon_colors.dart';
+import '../../../../theme/egeon_tokens.dart';
+import '../../../../theme/egeon_type.dart';
+import '../../domain/entities/editor_layout.dart';
+import '../cubit/file_cubit.dart';
+import '../cubit/files_cubit.dart';
+import '../cubit/files_session.dart';
+import 'file_editor.dart';
+import 'files_rows.dart';
+
+/// Um grupo de editores: a faixa de abas de 36 (Dividir e Mais à direita) e o
+/// arquivo da aba ativa. Clicar em qualquer parte dá o foco ao grupo.
+class EditorGroupView extends StatelessWidget {
+  const EditorGroupView({
+    required this.index,
+    required this.group,
+    required this.focused,
+    required this.full,
+    super.key,
+  });
+
+  final int index;
+  final EditorGroup group;
+  final bool focused;
+  final bool full;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.eg;
+    final files = context.read<FilesCubit>();
+    final active = group.active;
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: (_) => files.focus(index),
+      child: ColoredBox(
+        color: c.obsidian,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _TabStrip(index: index, group: group),
+            Expanded(
+              child: active == null
+                  ? const _Empty()
+                  : BlocProvider(
+                      key: ValueKey('file-$active'),
+                      create: (_) => inject<FileCubit>((
+                        workbenchId: files.workbenchId,
+                        path: active,
+                      )),
+                      child: FileEditor(full: full, focused: focused),
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Empty extends StatelessWidget {
+  const _Empty();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.eg;
+    return Center(
+      child: Text(
+        'Abra um arquivo pela árvore ou com ${editorShortcutLabel('P')}.',
+        style: EgeonType.small.copyWith(color: c.textMuted),
+      ),
+    );
+  }
+}
+
+class _TabStrip extends StatelessWidget {
+  const _TabStrip({required this.index, required this.group});
+
+  final int index;
+  final EditorGroup group;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.eg;
+    final files = context.read<FilesCubit>();
+    final board = context.select((FilesCubit f) => f.state.board);
+    final session = inject<FilesSession>();
+    return Container(
+      height: 36,
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: c.lineSubtle)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: ValueListenableBuilder(
+              valueListenable: session.unsaved,
+              builder: (context, _, _) {
+                final dirty = session.dirty(files.workbenchId);
+                return ListView(
+                  scrollDirection: Axis.horizontal,
+                  children: [
+                    for (final path in group.tabs)
+                      _Tab(
+                        key: ValueKey('tab-$index-$path'),
+                        path: path,
+                        active: path == group.active,
+                        unsaved: dirty.contains(path),
+                        agent: board?.touched[path]?.firstOrNull,
+                        onPressed: () => files.activate(index, path),
+                        onClose: () => files.closeTab(index, path),
+                      ),
+                  ],
+                );
+              },
+            ),
+          ),
+          IconButton(
+            key: ValueKey('split-$index'),
+            icon: EgIcons.split,
+            tooltip: files.layout.split ? 'Juntar' : 'Dividir',
+            shortcut: appShortcutLabel(r'\'),
+            compact: true,
+            onPressed: files.toggleSplit,
+          ),
+          Builder(
+            builder: (context) => IconButton(
+              key: ValueKey('more-$index'),
+              icon: EgIcons.more,
+              tooltip: 'Mais',
+              compact: true,
+              onPressed: group.active == null
+                  ? null
+                  : () => _more(context, group.active!),
+            ),
+          ),
+          const SizedBox(width: EgeonSpace.s1),
+        ],
+      ),
+    );
+  }
+
+  void _more(BuildContext context, String path) {
+    final files = context.read<FilesCubit>();
+    final box = context.findRenderObject()! as RenderBox;
+    final anchor = box.localToGlobal(Offset.zero) & box.size;
+    showMenu(
+      context,
+      anchor: anchor,
+      items: [
+        MenuItem(
+          'Copiar o caminho',
+          icon: EgIcons.copy,
+          onSelected: () => Clipboard.setData(ClipboardData(text: path)),
+        ),
+        MenuItem(
+          'Fechar as outras abas',
+          onSelected: () {
+            for (final other in group.tabs) {
+              if (other != path) files.closeTab(index, other);
+            }
+          },
+        ),
+        MenuItem(
+          'Fechar a aba',
+          icon: EgIcons.x,
+          onSelected: () => files.closeTab(index, path),
+        ),
+      ],
+    );
+  }
+}
+
+/// Uma aba: ícone e nome; a ativa com fundo `graphite` e o risco de 2 em cima
+/// na cor do agente que mexeu por último; o ponto quando não salvo; o ×.
+class _Tab extends StatelessWidget {
+  const _Tab({
+    required this.path,
+    required this.active,
+    required this.unsaved,
+    required this.agent,
+    required this.onPressed,
+    required this.onClose,
+    super.key,
+  });
+
+  final String path;
+  final bool active;
+  final bool unsaved;
+  final String? agent;
+  final VoidCallback onPressed;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.eg;
+    final agent = this.agent;
+    return Pressable(
+      onPressed: onPressed,
+      semanticLabel: path,
+      builder: (context, s) => Container(
+        height: 36,
+        padding: const EdgeInsets.only(left: EgeonSpace.s3, right: 6),
+        decoration: BoxDecoration(
+          color: active ? c.graphite : EgeonColors.clear,
+          border: Border(
+            right: BorderSide(color: c.lineSubtle),
+            top: BorderSide(
+              width: 2,
+              color: active && agent != null
+                  ? agentColor(c, agent)
+                  : EgeonColors.clear,
+            ),
+          ),
+        ),
+        child: Row(
+          spacing: EgeonSpace.s2,
+          children: [
+            EgIcon(
+              EgIcons.file,
+              size: EgeonSize.iconSm,
+              color: active ? c.textPrimary : c.textSecondary,
+            ),
+            Text(
+              path.split('/').last,
+              style: EgeonType.small.copyWith(
+                color: active || s.hovered ? c.textPrimary : c.textSecondary,
+              ),
+            ),
+            SizedBox(
+              width: 18,
+              height: 18,
+              child: unsaved && !s.hovered
+                  ? Center(
+                      child: Container(
+                        key: const ValueKey('tab-unsaved'),
+                        width: 6,
+                        height: 6,
+                        decoration: BoxDecoration(
+                          color: c.textSecondary,
+                          borderRadius: BorderRadius.circular(EgeonRadius.full),
+                        ),
+                      ),
+                    )
+                  : active || s.hovered
+                  ? Pressable(
+                      onPressed: onClose,
+                      semanticLabel: 'Fechar',
+                      builder: (context, x) => Container(
+                        decoration: BoxDecoration(
+                          color: x.hovered
+                              ? EgeonColors.overlay8
+                              : EgeonColors.clear,
+                          borderRadius: BorderRadius.circular(EgeonRadius.xs),
+                        ),
+                        alignment: Alignment.center,
+                        child: EgIcon(
+                          EgIcons.x,
+                          size: 12,
+                          color: c.textSecondary,
+                        ),
+                      ),
+                    )
+                  : null,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

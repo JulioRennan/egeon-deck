@@ -17,6 +17,7 @@ import 'message_images.dart';
 import 'skill_chat_lines.dart';
 import 'status_line.dart';
 import 'step_rail.dart';
+import 'chat_file_links.dart';
 
 /// O tamanho das duas bolhas de pedido (a sua e a de outro agente).
 const _bubbleMaxWidth = 520.0;
@@ -124,9 +125,25 @@ class ChatBlockView extends StatelessWidget {
         context,
         StepTile(block: block as StepBlock, onToggle: actions.onToggleStep),
       ),
-      GroupBlock() => _piece(
-        GroupCover(block: block as GroupBlock, onCycle: actions.onCycleGroup),
-      ),
+      GroupBlock(:final files, :final from) => _piece(switch (files.isEmpty
+          ? null
+          : ChatFileLinks.maybeOf(context)?.turn(from.id, files)) {
+        null => GroupCover(
+          block: block as GroupBlock,
+          onCycle: actions.onCycleGroup,
+        ),
+        final chips => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            GroupCover(
+              block: block as GroupBlock,
+              onCycle: actions.onCycleGroup,
+            ),
+            chips,
+          ],
+        ),
+      }),
       // A edição aberta dentro da capa: o título fecha, o diff vem embaixo.
       DiffBlock(depth: > 0) => _inGroup(
         context,
@@ -606,6 +623,13 @@ class StepTile extends StatelessWidget {
     final c = context.eg;
     final step = block.step;
     final open = block.expanded && step.isExpandable;
+    // Dentro de uma capa, os arquivos vêm somados embaixo dela.
+    final chip = switch (block.depth == 0 ? step.path : null) {
+      final path? => ChatFileLinks.maybeOf(
+        context,
+      )?.chip(block.from.id, path, edit: step.glyph == '±'),
+      null => null,
+    };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -615,6 +639,7 @@ class StepTile extends StatelessWidget {
           error: step.isError,
           onTap: step.isExpandable ? () => onToggle(block.id) : null,
         ),
+        ?chip,
         if (open && step.sendTo != null)
           Padding(
             key: const ValueKey('step-body'),

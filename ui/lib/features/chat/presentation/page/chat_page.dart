@@ -11,6 +11,7 @@ import '../../domain/entities/chat_room.dart';
 import '../../di/chat_injection.dart';
 import '../cubit/chat_attachments_cubit.dart';
 import '../cubit/chat_composer_cubit.dart';
+import '../cubit/chat_file_quotes_cubit.dart';
 import '../cubit/chat_conversation_cubit.dart';
 import '../cubit/chat_queue_cubit.dart';
 import '../cubit/chat_send_mode_cubit.dart';
@@ -35,6 +36,8 @@ import '../../../../commons/widgets/file_drop_target.dart';
 import '../../../../commons/widgets/shell_layers.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
+import '../../../../commons/widgets/eg/toast.dart';
+import '../../domain/errors/chat_error.dart';
 
 /// O chat de uma bancada: à esquerda a coluna das bancadas com as conversas
 /// desta embaixo dela, à direita a thread e o composer. Só compõe; o cubit
@@ -48,11 +51,15 @@ class ChatPage extends StatelessWidget {
     this.onEditAgent,
     this.onShowCanvas,
     this.skills,
+    this.filesButton,
     super.key,
   });
 
   /// As skills no chat, que são de outra feature: quem as monta é a home.
   final ChatSkills? skills;
+
+  /// O botão "Arquivos ao lado" do cabeçalho (decisão 94).
+  final Widget? filesButton;
 
   /// O papel e as regras do agente da conversa privada: o formulário do card,
   /// que é de outra feature; quem o abre é a home.
@@ -100,6 +107,7 @@ class ChatPage extends StatelessWidget {
       BlocProvider(create: (context) => inject<ChatQueueCubit>(_feed(context))),
       BlocProvider(create: (_) => inject<ChatSendModeCubit>()),
       BlocProvider(create: (_) => inject<ChatAttachmentsCubit>()),
+      BlocProvider(create: (_) => inject<ChatFileQuotesCubit>(workbenchId)),
     ],
     child: _Chat(
       traitsFor: traitsFor,
@@ -108,6 +116,7 @@ class ChatPage extends StatelessWidget {
       onEditAgent: onEditAgent,
       onShowCanvas: onShowCanvas,
       skills: skills,
+      filesButton: filesButton,
     ),
   );
 }
@@ -146,9 +155,11 @@ class _Chat extends StatefulWidget {
     this.onEditAgent,
     this.onShowCanvas,
     this.skills,
+    this.filesButton,
   });
 
   final ChatSkills? skills;
+  final Widget? filesButton;
   final Widget Function(String nodeId)? traitsFor;
   final String? colorName;
   final Widget Function(Widget conversations)? column;
@@ -168,6 +179,8 @@ class _ChatState extends State<_Chat> {
   final _composer = FocusNode(debugLabel: 'composer');
   StreamSubscription<void>? _sent;
   StreamSubscription<void>? _arrivals;
+  StreamSubscription<String>? _revealed;
+  StreamSubscription<ChatError>? _revealFailures;
 
   /// O painel da fila ao lado da conversa.
   var _queueOpen = false;
@@ -218,6 +231,29 @@ class _ChatState extends State<_Chat> {
     _sent = composer.sent.listen((_) => _thread.currentState?.jumpToEnd());
     _arrivals = composer.arrivals.listen((_) => _arrive(composer));
     _arrive(composer);
+    // "Ver turno na conversa" (decisão 94): os blocos chegam antes do ok;
+    // rola depois do quadro que os monta.
+    final conversation = context.read<ChatConversationCubit>();
+    _revealed = conversation.revealed.listen(
+      (key) => WidgetsBinding.instance
+        ..addPostFrameCallback((_) {
+          if (mounted) _thread.currentState?.revealMessage(key);
+        })
+        ..ensureVisualUpdate(),
+    );
+    _revealFailures = conversation.revealFailures.listen((error) {
+      if (!mounted) return;
+      showToast(
+        context,
+        tone: ToastTone.attention,
+        title: 'Turno não encontrado',
+        description: switch (error) {
+          ChatRefused(:final message) => message,
+          ChatOffline() => 'O app perdeu a conexão com o core.',
+        },
+      );
+    });
+    conversation.followReveals();
   }
 
   /// A conversa pedida de fora (a paleta): depois do quadro, que a camada que
@@ -272,7 +308,10 @@ class _ChatState extends State<_Chat> {
           queue.add(text, agent: target?.isAgent == true ? target!.id : null),
         );
       case SendNow():
-        composer.send(text);
+        composer.send(
+          text,
+          takeQuotes: context.read<ChatFileQuotesCubit>().take,
+        );
     }
   }
 
@@ -302,6 +341,8 @@ class _ChatState extends State<_Chat> {
   void dispose() {
     unawaited(_sent?.cancel());
     unawaited(_arrivals?.cancel());
+    unawaited(_revealed?.cancel());
+    unawaited(_revealFailures?.cancel());
     unawaited(_peeks.close());
     _composer.dispose();
     _selection.dispose();
@@ -430,6 +471,12 @@ class _ChatState extends State<_Chat> {
                             target: target,
                             quote: composer.state.quote,
                             onClearQuote: composer.clearQuote,
+                            fileQuotes: context
+                                .watch<ChatFileQuotesCubit>()
+                                .state,
+                            onRemoveFileQuote: context
+                                .read<ChatFileQuotesCubit>()
+                                .remove,
                             onNextTarget: composer.focusNext,
                             onComplete: composer.complete,
                             onPeekSkill: widget.skills == null
@@ -498,6 +545,7 @@ class _ChatState extends State<_Chat> {
                   },
                   onEditAgent: widget.onEditAgent,
                   onShowCanvas: widget.onShowCanvas,
+                  files: widget.filesButton,
                 ),
                 Expanded(
                   child: LayoutBuilder(

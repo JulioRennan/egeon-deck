@@ -1,4 +1,5 @@
 import 'package:egeon_deck/commons/utils/app_shortcut.dart';
+import 'package:egeon_deck/features/files/presentation/page/files_scope.dart';
 import 'package:egeon_deck/features/home/presentation/widgets/shell_shortcuts.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -11,7 +12,8 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   tearDown(() => debugUsesCommandKey = true);
 
-  test('as teclas Ctrl+Shift do ShellShortcuts são as do conjunto', () {
+  test('as teclas Ctrl+Shift do ShellShortcuts e dos arquivos são as do '
+      'conjunto', () {
     debugUsesCommandKey = false;
     void nothing() {}
     final shortcuts = ShellShortcuts(
@@ -34,7 +36,10 @@ void main() {
       child: const SizedBox(),
     );
     final bound = {
-      for (final activator in shortcuts.bindings.keys)
+      for (final activator in [
+        ...shortcuts.bindings.keys,
+        ...FilesScope.activators.keys,
+      ])
         if (activator is SingleActivator &&
             activator.control &&
             activator.shift)

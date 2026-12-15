@@ -570,6 +570,7 @@ void main() {
       expect(find.text('Fechar a aba'), findsOneWidget);
       expect(find.text('Ctrl+Shift+W'), findsOneWidget);
       expect(find.text('Ver como chat'), findsOneWidget);
+      expect(find.text('Ver os arquivos'), findsOneWidget);
       expect(find.text('Aproximar'), findsOneWidget);
       expect(find.text('Ctrl+Tab'), findsOneWidget);
       expect(find.text('Ctrl+Shift+Tab'), findsOneWidget);

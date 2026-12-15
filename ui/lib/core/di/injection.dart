@@ -3,6 +3,7 @@ import '../adapters/app_windows.dart';
 import '../domain/usecase/join_core.dart';
 import '../../features/canvas/di/canvas_injection.dart';
 import '../../features/chat/di/chat_injection.dart';
+import '../../features/files/di/files_injection.dart';
 import '../../features/goto/di/goto_injection.dart';
 import '../../features/home/di/home_injection.dart';
 import '../../features/node/agent/di/agent_injection.dart';
@@ -78,6 +79,7 @@ void registerInfrastructure(Map<String, String> environment) {
   registerQueueRepositories();
   registerWebRepositories();
   registerSkillsRepositories();
+  registerFilesRepositories();
 }
 
 /// Usecases, cubits e registros de cada módulo, sobre os repositórios que
@@ -116,4 +118,5 @@ void registerDomain() {
   registerQueueDomain();
   registerWebDomain();
   registerSkillsDomain();
+  registerFilesDomain();
 }

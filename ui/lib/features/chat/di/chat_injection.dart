@@ -2,6 +2,9 @@ import '../../../core/adapters/injector.dart';
 import '../../../core/adapters/png_file.dart';
 import '../domain/repository/chat_repository.dart';
 import '../domain/repository/conversation_requests.dart';
+import '../domain/repository/file_quotes.dart';
+import '../domain/repository/message_reveals.dart';
+import '../presentation/cubit/chat_file_quotes_cubit.dart';
 import '../domain/repository/socket_chat_repository.dart';
 import '../domain/usecase/chat_actions.dart';
 import '../domain/usecase/watch_chat.dart';
@@ -23,11 +26,19 @@ void registerChatDomain() {
   Injector.factory(() => ChatActions(inject()));
   // Única: quem pede a conversa e o chat que a atende são telas diferentes.
   Injector.lazySingleton(ConversationRequests.new);
+  // Única: o editor de arquivos cita e o composer, outra tela, manda.
+  Injector.lazySingleton(FileQuotes.new);
+  Injector.lazySingleton(MessageReveals.new);
+  Injector.factoryParam<ChatFileQuotesCubit, String>(
+    (workbenchId) =>
+        ChatFileQuotesCubit(workbenchId: workbenchId, quotes: inject()),
+  );
   Injector.factoryParam<ChatConversationCubit, String>(
     (workbenchId) => ChatConversationCubit(
       workbenchId: workbenchId,
       watch: inject(),
       actions: inject(),
+      reveals: inject(),
     ),
   );
   Injector.factoryParam<NodeChatCubit, ({String workbenchId, String nodeId})>(

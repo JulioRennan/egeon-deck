@@ -90,12 +90,14 @@ class TopBar extends StatelessWidget {
               value: switch (bench?.view ?? ViewMode.canvas) {
                 ViewMode.canvas => ViewSwitchMode.canvas,
                 ViewMode.chat => ViewSwitchMode.chat,
+                ViewMode.files => ViewSwitchMode.files,
               },
               onChanged: bench == null
                   ? null
                   : (mode) => onSelectView(switch (mode) {
                       ViewSwitchMode.canvas => ViewMode.canvas,
                       ViewSwitchMode.chat => ViewMode.chat,
+                      ViewSwitchMode.files => ViewMode.files,
                     }),
             ),
             if (bench != null) ...[

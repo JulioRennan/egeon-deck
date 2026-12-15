@@ -8,7 +8,7 @@ import 'pressable.dart';
 import 'tooltip.dart';
 import '../../utils/app_shortcut.dart';
 
-enum ViewSwitchMode { canvas, chat }
+enum ViewSwitchMode { canvas, chat, files }
 
 /// O ícone de Canvas da barra de topo (o do header da v3): dois cartões e a
 /// ligação entre eles. Não é o `EgIcons.canvas` (a grade de quatro).
@@ -43,6 +43,12 @@ class ViewSwitch extends StatelessWidget {
       'Chat',
       appShortcutLabel('2', alt: true, macOnly: true),
       EgIcons.message,
+    ),
+    (
+      ViewSwitchMode.files,
+      'Arquivos',
+      appShortcutLabel('3', alt: true, macOnly: true),
+      EgIcons.files,
     ),
   ];
 
