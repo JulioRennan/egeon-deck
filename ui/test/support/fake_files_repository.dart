@@ -257,4 +257,10 @@ class FakeFilesRepository implements FilesRepository {
     }
     reviews.add((to: to, text: text, quotes: quotes));
   }
+
+  /// O que foi aberto no navegador.
+  final browsed = <String>[];
+
+  @override
+  Future<void> openInBrowser(String url) async => browsed.add(url);
 }

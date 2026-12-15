@@ -103,6 +103,7 @@ class EditorLayout {
     this.focused = 0,
     this.history = false,
     this.groups = const [EditorGroup()],
+    this.openedBy = const {},
   });
 
   factory EditorLayout.fromMap(Map<String, Object?>? map) {
@@ -119,6 +120,11 @@ class EditorLayout {
       focused: focused.clamp(0, safe.length - 1),
       history: map['history'] as bool? ?? false,
       groups: safe,
+      openedBy: {
+        for (final e
+            in (map['openedBy'] as Map<String, Object?>? ?? const {}).entries)
+          if (e.value case final String node) e.key: node,
+      },
     );
   }
 
@@ -129,6 +135,14 @@ class EditorLayout {
   final int focused;
   final bool history;
   final List<EditorGroup> groups;
+
+  /// Quem abriu cada aba web (o nó do terminal ou do chat do link clicado,
+  /// decisão 98): o card dele mostra "localhost:5173 aberto à direita".
+  final Map<String, String> openedBy;
+
+  /// O agente que abriu [url], se a aba ainda está aberta.
+  String? openerOf(String url) =>
+      openPaths.contains(url) ? openedBy[url] : null;
 
   bool get split => groups.length > 1;
 
@@ -161,7 +175,18 @@ class EditorLayout {
     'focused': focused,
     'history': history,
     'groups': [for (final g in groups) g.toMap()],
+    // Só o das abas que ainda estão abertas; sem nenhum, o campo nem vai.
+    if (_openedNow case final opened when opened.isNotEmpty) 'openedBy': opened,
   };
+
+  Map<String, String> get _openedNow => {
+    for (final e in openedBy.entries)
+      if (openPaths.contains(e.key)) e.key: e.value,
+  };
+
+  /// [url] aberta por [node].
+  EditorLayout openedByNode(String url, String node) =>
+      _with(openedBy: {..._openedNow, url: node});
 
   EditorLayout _with({
     bool? side,
@@ -169,12 +194,14 @@ class EditorLayout {
     int? focused,
     bool? history,
     List<EditorGroup>? groups,
+    Map<String, String>? openedBy,
   }) => EditorLayout(
     side: side ?? this.side,
     sideWidth: sideWidth ?? this.sideWidth,
     focused: focused ?? this.focused,
     history: history ?? this.history,
     groups: groups ?? this.groups,
+    openedBy: openedBy ?? this.openedBy,
   );
 
   EditorLayout withSide(bool open) => _with(side: open);
@@ -224,6 +251,9 @@ class EditorLayout {
           active: g.active == from ? to : g.active,
         ),
     ],
+    openedBy: {
+      for (final e in openedBy.entries) (e.key == from ? to : e.key): e.value,
+    },
   );
 
   EditorLayout closing(int group, String path) {

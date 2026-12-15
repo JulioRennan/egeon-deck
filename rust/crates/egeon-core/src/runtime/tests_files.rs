@@ -370,3 +370,87 @@ async fn topicos_vigia_gravacao_e_layout() {
 
     h.stop().await.unwrap();
 }
+
+/// ⌥⌘-clique num link local do terminal de uma bancada (decisão 98): a URL
+/// vira a aba ativa do grupo em foco, com o painel aberto e o nó como quem
+/// abriu; link de fora vai ao navegador, como o ⌘-clique.
+#[tokio::test]
+async fn alt_cmd_clique_em_link_local_abre_a_previa() {
+    let h = Harness::start_with_data(|data| {
+        let benches = json!([{
+            "id": WB, "name": "deck", "path": data.join("proj").to_string_lossy(),
+            "nodes": [{"type": "shell", "id": "sh"}],
+            "tabOrder": 0, "tabActive": true
+        }]);
+        vec![
+            ("workbenches.json".to_owned(), benches.to_string()),
+            ("proj/a.txt".to_owned(), "a\n".to_owned()),
+        ]
+    })
+    .await;
+    let pty = h.pty.clone();
+    super::eventually(|| {
+        let pty = pty.clone();
+        async move { pty.spawned.lock().unwrap().len() == 1 }
+    })
+    .await;
+    let (_log, events, _spec) = h.pty.child(0);
+    events
+        .send(crate::ports::pty::PtyEvent::Output(
+            b"local http://localhost:5173/x\r\nfora https://egeon.dev/a".to_vec(),
+        ))
+        .await
+        .unwrap();
+    let mut ui = h.ui().await;
+    let files = format!("files/{WB}");
+    ui.send(json!({"id": 1, "cmd": "subscribe", "topic": files}))
+        .await;
+    assert_eq!(ui.reply(1).await["ok"], true);
+    let screen = format!("{WB}.sh");
+    let click = |id: u64, y: f32| {
+        json!({"id": id, "cmd": "pointer", "node": screen, "kind": "release", "button": "left",
+               "x": 8.5, "y": y, "mods": {"meta": true, "alt": true}, "time_ms": 0})
+    };
+    // A saída do pty chega por outra fila: o clique repete até o link estar
+    // na tela. O tópico sai antes da resposta ao clique.
+    let mut state = Value::Null;
+    'clicks: for id in 2..40 {
+        ui.send(click(id, 0.5)).await;
+        loop {
+            let line = ui.recv().await;
+            if line["topic"] == files.as_str() && line["layout"]["side"] == true {
+                state = line;
+                break 'clicks;
+            }
+            if line["re"] == id {
+                break;
+            }
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert!(
+        h.opener.opened.lock().unwrap().is_empty(),
+        "link local não vai ao navegador"
+    );
+    let layout = &state["layout"];
+    assert_eq!(layout["groups"][0]["active"], "http://localhost:5173/x");
+    assert_eq!(
+        layout["groups"][0]["tabs"],
+        json!(["http://localhost:5173/x"])
+    );
+    assert_eq!(layout["openedBy"], json!({"http://localhost:5173/x": "sh"}));
+    saved_eventually(&h, |tree| {
+        tree[0]["editor"]["openedBy"]["http://localhost:5173/x"] == "sh"
+    })
+    .await;
+
+    ui.send(click(90, 1.5)).await;
+    assert_eq!(ui.reply(90).await["ok"], true);
+    assert_eq!(
+        *h.opener.opened.lock().unwrap(),
+        vec![crate::ports::opener::OpenTarget::Url(
+            "https://egeon.dev/a".into()
+        )]
+    );
+    h.stop().await.unwrap();
+}

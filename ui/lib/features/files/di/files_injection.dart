@@ -5,6 +5,7 @@ import '../domain/repository/socket_files_repository.dart';
 import '../domain/usecase/edit_files.dart';
 import '../domain/usecase/query_files.dart';
 import '../domain/usecase/quote_in_chat.dart';
+import '../domain/usecase/open_in_browser.dart';
 import '../domain/usecase/review_file.dart';
 import '../domain/usecase/web_preview_requests.dart';
 import '../domain/usecase/watch_files.dart';
@@ -57,11 +58,12 @@ void registerFilesDomain() {
       chat: inject(workbenchId),
       session: inject(),
       previews: inject(workbenchId),
+      browser: inject(),
     ),
   );
   Injector.factoryParam<
     WebPreviewCubit,
-    ({String workbenchId, String url, String script})
+    ({String workbenchId, String url, String script, String? opener})
   >(
     (key) => WebPreviewCubit(
       workbenchId: key.workbenchId,
@@ -69,10 +71,11 @@ void registerFilesDomain() {
       script: key.script,
       create: inject(),
       watch: inject(),
-      opener: inject<WebPreviewRequests>(key.workbenchId).openerOf(key.url),
+      opener: key.opener,
     ),
   );
   Injector.factory(WebWidthCubit.new);
+  Injector.factory(() => OpenInBrowser(inject()));
   Injector.factoryParam<WebPreviewRequests, String>(
     (workbenchId) => WebPreviewRequests(inject(), workbenchId),
   );

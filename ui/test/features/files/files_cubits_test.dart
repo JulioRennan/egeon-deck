@@ -10,6 +10,7 @@ import 'package:egeon_deck/features/files/presentation/cubit/files_cubit.dart';
 import 'package:egeon_deck/features/files/presentation/cubit/files_palette_cubit.dart';
 import 'package:egeon_deck/features/files/presentation/cubit/files_session.dart';
 import 'package:egeon_deck/features/files/presentation/cubit/files_tree_cubit.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/fake_files_repository.dart';
@@ -479,6 +480,20 @@ void main() {
       expect((cubit.state as PaletteSymbols).symbols.single.line, 14);
       await cubit.search('>divid');
       expect((cubit.state as PaletteCommands).commands, [PaletteCommand.split]);
+
+      // A prévia web só existe onde há página nativa (o macOS).
+      Future<List<PaletteCommand>> previews(TargetPlatform platform) async {
+        debugDefaultTargetPlatformOverride = platform;
+        await cubit.search('>prévia');
+        debugDefaultTargetPlatformOverride = null;
+        return (cubit.state as PaletteCommands).commands;
+      }
+
+      expect(await previews(TargetPlatform.macOS), [
+        PaletteCommand.preview,
+        PaletteCommand.web,
+      ]);
+      expect(await previews(TargetPlatform.linux), [PaletteCommand.preview]);
       await cubit.close();
     });
   });

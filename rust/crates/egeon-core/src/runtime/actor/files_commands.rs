@@ -13,12 +13,12 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
 use super::{Actor, ClientId, encode};
-use crate::commons::ids::WorkbenchId;
+use crate::commons::ids::{NodeId, WorkbenchId};
 use crate::features::chat::model::{FileQuote, Quoted};
 use crate::features::files::attribution::{self, AgentTurns, Roots, Touch};
 use crate::features::files::disk::{self, FileRead};
 use crate::features::files::git::{self, StatusSnapshot};
-use crate::features::files::model::{FilesError, language_of};
+use crate::features::files::model::{EditorLayout, FilesError, language_of};
 use crate::features::files::{service, symbols, tree};
 use crate::features::node::model::NodeKind;
 use crate::features::syntax;
@@ -663,25 +663,7 @@ impl Actor {
         };
         match kind {
             CommandKind::FilesLayout(c) => {
-                let layout = c.layout.normalized();
-                let mut changed = false;
-                if let Some(bench) = self
-                    .org
-                    .state
-                    .workbenches
-                    .iter_mut()
-                    .find(|b| b.id == id.as_str())
-                {
-                    changed = bench.editor.as_ref() != Some(&layout);
-                    bench.editor = Some(layout);
-                }
-                self.persist();
-                self.files_publish(SystemTime::now());
-                // A casca lê o layout no `workspaces`; o disco e o git nunca o
-                // republicam.
-                if changed {
-                    self.publish_org();
-                }
+                self.files_set_layout(id.as_str(), c.layout.normalized());
                 Some(Reply::ok(re))
             }
             CommandKind::FilesList(c) => {
@@ -871,6 +853,47 @@ impl Actor {
                 }
             }
         }
+    }
+
+    /// O layout novo do editor da bancada: grava e publica o `files/…` e, se
+    /// mudou, o `workspaces`. O disco e o git nunca republicam o `workspaces`.
+    fn files_set_layout(&mut self, bench: &str, layout: EditorLayout) {
+        let mut changed = false;
+        if let Some(config) = self
+            .org
+            .state
+            .workbenches
+            .iter_mut()
+            .find(|b| b.id == bench)
+        {
+            changed = config.editor.as_ref() != Some(&layout);
+            config.editor = Some(layout);
+        }
+        self.persist();
+        self.files_publish(SystemTime::now());
+        if changed {
+            self.publish_org();
+        }
+    }
+
+    /// O ⌥⌘-clique num link local do terminal (decisão 98): a prévia web abre
+    /// no editor da bancada do terminal, com ele como quem abriu. `false`
+    /// quando o terminal não é de bancada.
+    pub(super) fn files_open_web(&mut self, screen: &NodeId, url: &str) -> bool {
+        let Some((bench, node)) = screen.as_str().split_once('.') else {
+            return false;
+        };
+        let Some(config) = self.org.state.workbenches.iter().find(|b| b.id == bench) else {
+            return false;
+        };
+        let layout = config
+            .editor
+            .clone()
+            .unwrap_or_default()
+            .open_web(url, node);
+        let bench = bench.to_owned();
+        self.files_set_layout(&bench, layout);
+        true
     }
 
     /// A conexão caiu: as cópias das abas dela saem.

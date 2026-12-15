@@ -77,6 +77,8 @@ pub(super) fn layout() -> EditorLayout {
                 active: Some("preview:docs/frete.md".into()),
             },
         ],
+        // A prévia web aberta pelo ⌥⌘-clique no terminal do `claude`.
+        opened_by: BTreeMap::from([("http://localhost:5173/checkout".into(), "claude".into())]),
     }
 }
 

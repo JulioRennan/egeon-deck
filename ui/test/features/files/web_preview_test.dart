@@ -23,6 +23,9 @@ import '../../support/pump.dart';
 import '../../support/protocol_fixtures.dart';
 
 const bench = '7f3c2a';
+
+/// A página nativa só existe no macOS (`hasWebSurface`).
+final macOS = TargetPlatformVariant.only(TargetPlatform.macOS);
 const site = 'http://localhost:5173/carrinho';
 
 /// O quadro do core com o grupo vazio e [changes] no lugar das mudanças.
@@ -208,6 +211,35 @@ void main() {
     expect(isLocalUrl('https://egeon.dev'), isFalse);
   });
 
+  test('quem abriu vai no openedBy do layout, e sai com a aba', () async {
+    final files = inject<FilesCubit>(bench);
+    await pump();
+    inject<WebPreviews>().ask(bench, site, opener: 'front');
+    await pump();
+    expect(files.openerOf(site), 'front');
+    expect(repo.layouts.last.toMap()['openedBy'], {site: 'front'});
+    files.closeTab(files.layout.focused, site);
+    await pump();
+    expect(files.openerOf(site), isNull);
+    expect(repo.layouts.last.toMap().containsKey('openedBy'), isFalse);
+
+    // O core manda o layout com o nó do terminal (⌥⌘-clique).
+    final layout = EditorLayout.fromMap({
+      'groups': [
+        {
+          'tabs': [site],
+          'active': site,
+        },
+      ],
+      'openedBy': {site: 'dev-server'},
+    });
+    expect(layout.openerOf(site), 'dev-server');
+    expect(layout.replacing(site, 'http://localhost:3000/').openedBy, {
+      'http://localhost:3000/': 'dev-server',
+    });
+    await files.close();
+  });
+
   group('tela', () {
     Future<void> mount(WidgetTester tester) async {
       tester.view.physicalSize = const Size(1600, 900);
@@ -283,7 +315,7 @@ void main() {
       expect(find.text('1 aviso'), findsOneWidget);
       expect(find.text('0 erros'), findsOneWidget);
       await unmount(tester);
-    });
+    }, variant: macOS);
 
     testWidgets(
       'o card de quem abriu mostra "localhost:5173 aberto à direita"',
@@ -313,5 +345,20 @@ void main() {
         await unmount(tester);
       },
     );
+
+    testWidgets('fora do macOS a aba diz que não há prévia e leva ao '
+        'navegador', (tester) async {
+      await mount(tester);
+      inject<WebPreviews>().ask(bench, site, opener: 'front');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.byType(WebPreview), findsNothing);
+      expect(find.text('A prévia web ainda é só do macOS'), findsOneWidget);
+      expect(pages, isEmpty, reason: 'nenhuma página nativa nasce');
+      await tester.tap(find.byKey(const ValueKey('web-open-browser')));
+      await tester.pump();
+      expect(repo.browsed, [site]);
+      await unmount(tester);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
   });
 }

@@ -2,6 +2,7 @@
 //! de editores (campo `editor` do arquivo da bancada), a versão de um arquivo,
 //! a linguagem pela extensão e os erros, na voz de quem usa.
 
+use std::collections::BTreeMap;
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -48,6 +49,10 @@ pub struct EditorLayout {
     pub history: bool,
     #[serde(default = "default_groups")]
     pub groups: Vec<EditorGroup>,
+    /// Quem abriu cada aba: o nó do terminal do ⌥⌘-clique, para a pastilha do
+    /// card (decisão 98). Só das abas que existem.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub opened_by: BTreeMap<String, String>,
 }
 
 fn default_side_width() -> f64 {
@@ -66,6 +71,7 @@ impl Default for EditorLayout {
             focused: 0,
             history: false,
             groups: default_groups(),
+            opened_by: BTreeMap::new(),
         }
     }
 }
@@ -95,7 +101,25 @@ impl EditorLayout {
                 group.active = group.tabs.first().cloned();
             }
         }
+        let groups = &self.groups;
+        self.opened_by
+            .retain(|tab, node| !node.is_empty() && groups.iter().any(|g| g.tabs.contains(tab)));
         self
+    }
+
+    /// A prévia web de `url` aberta pelo nó `node`: a aba ativa do grupo em
+    /// foco, com o painel ao lado aberto.
+    pub fn open_web(mut self, url: &str, node: &str) -> Self {
+        let focused = self.focused.min(self.groups.len().saturating_sub(1));
+        if let Some(group) = self.groups.get_mut(focused) {
+            if !group.tabs.iter().any(|t| t == url) {
+                group.tabs.push(url.to_owned());
+            }
+            group.active = Some(url.to_owned());
+        }
+        self.side = true;
+        self.opened_by.insert(url.to_owned(), node.to_owned());
+        self.normalized()
     }
 
     /// Os arquivos das abas de todos os grupos, sem repetir: os "abertos
@@ -115,6 +139,22 @@ impl EditorLayout {
         }
         out
     }
+}
+
+/// O link que o ⌥⌘-clique abre na prévia web: http(s) no próprio computador,
+/// em qualquer porta (decisão 98).
+pub fn local_url(link: &str) -> bool {
+    let lower = link.to_ascii_lowercase();
+    let Some(rest) = lower
+        .strip_prefix("http://")
+        .or_else(|| lower.strip_prefix("https://"))
+    else {
+        return false;
+    };
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
+    let host = authority.rsplit_once('@').map_or(authority, |(_, h)| h);
+    let host = host.split(':').next().unwrap_or("");
+    matches!(host, "localhost" | "127.0.0.1" | "0.0.0.0")
 }
 
 /// O que uma aba do grupo de editores é, pelo começo dela (decisão 98).

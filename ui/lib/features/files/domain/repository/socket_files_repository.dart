@@ -218,4 +218,7 @@ class SocketFilesRepository implements FilesRepository {
     'text': text,
     if (quotes.isNotEmpty) 'quotes': [for (final q in quotes) q.toMap()],
   });
+
+  @override
+  Future<void> openInBrowser(String url) => _request('open_url', {'url': url});
 }

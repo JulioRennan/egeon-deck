@@ -444,3 +444,40 @@ class _ConsoleList extends StatelessWidget {
     );
   }
 }
+
+/// A aba web onde ainda não há página nativa (Windows, Linux): diz isso e
+/// leva ao navegador.
+class WebUnavailable extends StatelessWidget {
+  const WebUnavailable({required this.url, super.key});
+
+  final String url;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.eg;
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: EgeonSpace.s3,
+        children: [
+          EgIcon(EgIcons.globe, size: 20, color: c.textMuted),
+          Text(
+            'A prévia web ainda é só do macOS',
+            style: EgeonType.small.copyWith(color: c.textPrimary),
+          ),
+          Text(
+            EditorTab.webTitle(url),
+            style: EgeonType.monoMeta.copyWith(color: c.textSecondary),
+          ),
+          Button(
+            key: const ValueKey('web-open-browser'),
+            label: 'Abrir no navegador',
+            size: ButtonSize.sm,
+            onPressed: () =>
+                unawaited(context.read<FilesCubit>().openInBrowser(url)),
+          ),
+        ],
+      ),
+    );
+  }
+}

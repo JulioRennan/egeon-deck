@@ -70,4 +70,8 @@ abstract interface class FilesRepository {
     required String text,
     required List<MessageQuote> quotes,
   });
+
+  /// Abre [url] no navegador do sistema (`open_url`): a prévia web fora do
+  /// macOS, que ainda não tem a página nativa.
+  Future<void> openInBrowser(String url);
 }

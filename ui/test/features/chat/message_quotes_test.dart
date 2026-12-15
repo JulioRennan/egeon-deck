@@ -90,5 +90,5 @@ void main() {
     await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
     expect(previews, [('http://localhost:5173/', 'front')]);
     expect(opened.last, 'https://egeon.dev', reason: 'de fora, o navegador');
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 }

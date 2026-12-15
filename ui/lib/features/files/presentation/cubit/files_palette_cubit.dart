@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../commons/widgets/web_surface.dart';
+
 import '../../domain/entities/file_queries.dart';
 import '../../domain/errors/files_error.dart';
 import '../../domain/usecase/query_files.dart';
@@ -47,7 +49,9 @@ class FilesPaletteCubit extends Cubit<FilesPaletteState> {
           query: text,
           commands: [
             for (final c in PaletteCommand.values)
-              if (c.label.toLowerCase().contains(q)) c,
+              if (c.label.toLowerCase().contains(q) &&
+                  (c != PaletteCommand.web || hasWebSurface))
+                c,
           ],
         ),
       );

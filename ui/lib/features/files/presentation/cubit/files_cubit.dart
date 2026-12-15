@@ -9,6 +9,8 @@ import '../../domain/errors/files_error.dart';
 import '../../domain/usecase/edit_files.dart';
 import '../../domain/usecase/quote_in_chat.dart';
 import '../../domain/usecase/watch_files.dart';
+import '../../../../core/domain/repository/web_previews.dart';
+import '../../domain/usecase/open_in_browser.dart';
 import '../../domain/usecase/web_preview_requests.dart';
 import 'files_session.dart';
 
@@ -31,22 +33,37 @@ class FilesCubit extends Cubit<FilesState> {
     required this._chat,
     required this._session,
     WebPreviewRequests? previews,
-  }) : _previews = previews,
-       super(const FilesWaiting()) {
+    this._browser,
+  }) : super(const FilesWaiting()) {
     _editorSubscription = watchEditor(workbenchId).listen((editor) {
       _editor = editor;
       if (!isClosed) _follow();
     });
-    _previewSubscription = previews?.requests().listen((url) {
-      if (!isClosed) open(url);
+    _previewSubscription = previews?.requests().listen((request) {
+      if (isClosed) return;
+      final opened = layout.opening(request.url);
+      _apply(switch (request.opener) {
+        final node? => opened.openedByNode(request.url, node),
+        null => opened,
+      });
     });
   }
 
-  final WebPreviewRequests? _previews;
-  StreamSubscription<String>? _previewSubscription;
+  StreamSubscription<WebPreviewRequest>? _previewSubscription;
+  final OpenInBrowser? _browser;
 
-  /// O agente que abriu a prévia web [url] (o ⌥-clique num link dele).
-  String? openerOf(String url) => _previews?.openerOf(url);
+  /// "Abrir no navegador" da aba web onde não há página nativa.
+  Future<void> openInBrowser(String url) async {
+    try {
+      await _browser?.call(url);
+    } on FilesError catch (error) {
+      if (!_failures.isClosed) _failures.add(error);
+    }
+  }
+
+  /// O agente que abriu a prévia web [url] (o link dele no chat ou no
+  /// terminal), pelo `openedBy` do layout.
+  String? openerOf(String url) => layout.openerOf(url);
 
   final String workbenchId;
   final WatchFilesBoard _watch;

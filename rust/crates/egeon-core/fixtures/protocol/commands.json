@@ -460,6 +460,9 @@
         }
       ],
       "history": false,
+      "openedBy": {
+        "http://localhost:5173/checkout": "claude"
+      },
       "side": true,
       "sideWidth": 940.0
     },

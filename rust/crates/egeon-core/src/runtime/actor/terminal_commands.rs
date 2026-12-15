@@ -18,6 +18,7 @@ use serde_json::json;
 
 use super::{Actor, ClientId, NodeError};
 use crate::commons::ids::NodeId;
+use crate::features::files::model::local_url;
 use crate::features::terminal::{drop, link};
 use crate::ports::opener::OpenTarget;
 use crate::ports::screen::{LinkHit, Screen};
@@ -110,7 +111,12 @@ impl Actor {
             None
         };
         if let Some(LinkHit::Link(text)) = &hit {
-            self.open_link(&p.node, text);
+            // Com ⌥ também, o servidor local abre na prévia ao lado, não no
+            // navegador (decisão 98).
+            let preview = ev.mods.alt && local_url(text) && self.files_open_web(&p.node, text);
+            if !preview {
+                self.open_link(&p.node, text);
+            }
             return Ok(());
         }
         let bytes = match self.nodes.get_mut(&p.node) {

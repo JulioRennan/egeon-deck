@@ -11,6 +11,7 @@ import '../../../../commons/widgets/eg/menu.dart';
 import '../../../../commons/widgets/eg/pressable.dart';
 import '../../../../core/adapters/injector.dart';
 import '../../../../commons/widgets/web_inspector_script.dart';
+import '../../../../commons/widgets/web_surface.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_preview.dart';
 import '../../../../theme/egeon_editor.dart';
@@ -100,6 +101,10 @@ class EditorGroupView extends StatelessWidget {
                   ],
                   child: MarkdownPreview(path: path),
                 ),
+                WebTab(:final url) when !hasWebSurface => WebUnavailable(
+                  key: ValueKey('web-$url'),
+                  url: url,
+                ),
                 WebTab(:final url) => MultiBlocProvider(
                   key: ValueKey('web-$url'),
                   providers: [
@@ -109,6 +114,7 @@ class EditorGroupView extends StatelessWidget {
                         url: url,
                         // As cores já lidas no build: o create não escuta o tema.
                         script: _inspector(c),
+                        opener: files.openerOf(url),
                       )),
                     ),
                     BlocProvider(create: (_) => inject<WebWidthCubit>()),

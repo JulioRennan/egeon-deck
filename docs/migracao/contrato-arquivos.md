@@ -439,3 +439,14 @@ texto e quem mexeu); não há tópico novo. A prévia web é toda da UI.
   muda.
 - O markdown da prévia é lido pela UI (o mesmo leitor da prosa do chat); o
   core não ganha parser de markdown.
+
+### ⌥⌘-clique em link local no terminal
+
+O ⌘-clique num link do terminal continua abrindo no navegador (resolvido no
+core, `open_link`). Com ⌥⌘, se o link é `http(s)://localhost`, `127.0.0.1`
+ou `0.0.0.0` (qualquer porta), o core põe a URL como aba no grupo em foco do
+layout da bancada, ativa, e abre o painel ao lado (`side: true`), publicando o
+`files/<bancada>` e o `workspaces` como numa mudança de layout. O nó do
+terminal clicado vira o "quem abriu" da aba, para a pastilha do card (campo
+`openedBy: {"<url>": "<nó>"}` no layout, opcional). Link que não é local
+abre no navegador, como o ⌘-clique.

@@ -5,7 +5,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use super::attribution::{self, AgentTurns, Roots};
 use super::model::{EditorGroup, EditorLayout, FilesError, Tab, language_of};
-use super::{disk, git, service, symbols, tree};
+use super::{disk, git, model, service, symbols, tree};
 use crate::commons::ids::NodeId;
 use crate::features::chat::model::{ChatStep, ChatTurn};
 use crate::features::worktree::git::Git;
@@ -952,6 +952,52 @@ fn linguagem_pela_extensao() {
 }
 
 #[test]
+fn link_local_abre_na_previa_do_grupo_em_foco() {
+    for url in [
+        "http://localhost:5173/",
+        "https://127.0.0.1:8443/x?y",
+        "http://0.0.0.0",
+        "HTTP://LOCALHOST:3000",
+        "http://user@localhost:80/a",
+    ] {
+        assert!(model::local_url(url), "{url}");
+    }
+    for url in [
+        "https://egeon.dev/",
+        "http://localhost.evil.com/",
+        "http://evil.com/?h=localhost",
+        "ftp://localhost/",
+        "localhost:3000",
+        "http://localhost@evil.com/",
+    ] {
+        assert!(!model::local_url(url), "{url}");
+    }
+    let layout = EditorLayout {
+        focused: 1,
+        groups: vec![
+            EditorGroup::default(),
+            EditorGroup {
+                tabs: vec!["a.ts".into()],
+                active: Some("a.ts".into()),
+            },
+        ],
+        ..EditorLayout::default()
+    }
+    .open_web("http://localhost:5173/", "front");
+    assert!(layout.side);
+    assert_eq!(layout.groups[1].tabs, ["a.ts", "http://localhost:5173/"]);
+    assert_eq!(
+        layout.groups[1].active.as_deref(),
+        Some("http://localhost:5173/")
+    );
+    assert_eq!(layout.opened_by["http://localhost:5173/"], "front");
+    // De novo, por outro terminal: a aba é a mesma, e quem abriu é o último.
+    let again = layout.open_web("http://localhost:5173/", "back");
+    assert_eq!(again.groups[1].tabs.len(), 2);
+    assert_eq!(again.opened_by["http://localhost:5173/"], "back");
+}
+
+#[test]
 fn layout_aparado_e_editor_ilegivel_vira_ausente() {
     let layout = EditorLayout {
         side: true,
@@ -966,8 +1012,18 @@ fn layout_aparado_e_editor_ilegivel_vira_ausente() {
             EditorGroup::default(),
             EditorGroup::default(),
         ],
+        opened_by: BTreeMap::from([
+            ("b".to_owned(), "claude".to_owned()),
+            ("sumiu".to_owned(), "claude".to_owned()),
+            ("a".to_owned(), String::new()),
+        ]),
     }
     .normalized();
+    // "Quem abriu" só das abas que ficaram.
+    assert_eq!(
+        layout.opened_by,
+        BTreeMap::from([("b".to_owned(), "claude".to_owned())])
+    );
     assert_eq!(layout.groups.len(), 2);
     assert_eq!(layout.focused, 1);
     assert_eq!(layout.side_width, 760.0);

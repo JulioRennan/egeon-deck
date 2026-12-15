@@ -13,6 +13,7 @@ import 'chat_meta.dart';
 import 'chat_palette.dart';
 import 'conversation_view.dart';
 import 'diff_rows.dart';
+import '../../../../commons/widgets/web_surface.dart';
 import '../../../../core/domain/repository/web_previews.dart';
 import 'md_text.dart';
 import 'message_frame.dart';
@@ -126,8 +127,10 @@ class ChatBlockView extends StatelessWidget {
         MdColumn(
           blocks: blocks,
           onLink: (url) => switch (actions.onPreview) {
+            // Sem página nativa (Windows, Linux), o navegador mesmo.
             final preview?
-                when HardwareKeyboard.instance.isAltPressed &&
+                when hasWebSurface &&
+                    HardwareKeyboard.instance.isAltPressed &&
                     isLocalUrl(url) =>
               preview(url, from.id),
             _ => actions.onLink?.call(url),

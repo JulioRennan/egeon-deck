@@ -1,6 +1,6 @@
 import 'dart:async';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 /// Onde a página está agora: o endereço e o que a navegação permite.
@@ -17,6 +17,10 @@ class WebPageState {
   final bool canGoForward;
   final bool loading;
 }
+
+/// Há página nativa nesta plataforma. Por ora só o macOS (`WKWebView`, no
+/// runner); no Windows e no Linux a prévia web diz que ainda não há.
+bool get hasWebSurface => defaultTargetPlatform == TargetPlatform.macOS;
 
 /// A fábrica da página nativa: o nome do perfil e o UUID do data store dele.
 typedef WebSurfaceFactory = WebSurfaceController Function(
