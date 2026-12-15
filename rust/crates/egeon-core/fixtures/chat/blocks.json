@@ -126,6 +126,13 @@
       "bubble": 1,
       "count": 2,
       "depth": 0,
+      "files": [
+        {
+          "added": 1,
+          "path": "app/a.swift",
+          "removed": 1
+        }
+      ],
       "first": true,
       "from": {
         "address": "deck/front",

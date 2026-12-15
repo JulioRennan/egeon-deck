@@ -86,6 +86,7 @@ impl ChatHost for OrgHost<'_> {
                 name: b.name.clone(),
                 mode: b.view_mode().raw().to_owned(),
                 nodes: b.nodes.clone(),
+                root: b.url_path(&self.org.home),
             })
             .collect()
     }
@@ -288,6 +289,23 @@ impl Actor {
                 let out = self.chat_with(|rt, host| rt.more(host, &id, node.as_deref(), now));
                 self.chat_out(out);
                 Some(Reply::ok(re))
+            }
+            CommandKind::ChatReveal(r) => {
+                let id = r.workbench.to_string();
+                let node = r.node.as_ref().map(NodeId::to_string);
+                let out = self.chat_with(|rt, host| {
+                    rt.reveal(host, &id, node.as_deref(), &r.message_key, now)
+                });
+                match out {
+                    Some(out) => {
+                        self.chat_out(out);
+                        Some(Reply::ok(re))
+                    }
+                    None => Some(Reply::err(
+                        re,
+                        format!("a mensagem '{}' não está nesta conversa", r.message_key),
+                    )),
+                }
             }
             CommandKind::ChatClear(r) => {
                 let id = r.workbench.to_string();

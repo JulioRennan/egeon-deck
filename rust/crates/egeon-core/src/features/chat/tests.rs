@@ -1460,6 +1460,7 @@ fn block_turn() -> ChatTurn {
     run.detail = Some("swift test".into());
     let mut edit = ChatStep::new("±", "a.swift");
     edit.diff = Some(vec!["@@ -1 +1 @@".into(), "-a".into(), "+b".into()]);
+    edit.path = Some("/repo/app/a.swift".into());
     turn.parts = vec![
         ChatPart::Text("Vou olhar.\n\n```swift\nlet a = 1\n```\n\nDepois disso.".into()),
         ChatPart::Step(run),
@@ -1486,6 +1487,7 @@ fn build_blocks(
         prices: &PRICES,
         private: &NO_PRIVATE,
         talks: true,
+        root: "/repo",
     })
 }
 
@@ -2191,6 +2193,7 @@ fn view_input<'a>(
         live,
         prices: &PRICES,
         notes: &[],
+        root: "",
     }
 }
 
@@ -2810,6 +2813,7 @@ fn sample_blocks() -> Vec<ChatBlock> {
         prices: &PRICES,
         private: &BTreeSet::from(["p|s1".to_owned()]),
         talks: true,
+        root: "/repo",
     }));
     // O front pediu ao back: a troca recolhida na bolha do front, aberta, com
     // o "ver mais" de uma mensagem; a entrega do back é bolha, com o `to`.
@@ -4746,4 +4750,65 @@ fn aviso_de_skills_entra_pela_hora() {
     // Mais velho que a janela carregada: fica de fora.
     let old = place(rows, &messages, &notes[2..], None);
     assert_eq!(ids(&old), ["p|u1", "p|u2"]);
+}
+
+/// A capa do trecho diz os arquivos da bancada que ele editou (decisão 94):
+/// só edição, dentro da raiz, relativa a ela, somada por arquivo na ordem do
+/// primeiro toque.
+#[test]
+fn capa_lista_os_arquivos_editados() {
+    let step = |glyph: &str, path: &str, diff: &[&str]| {
+        let mut s = ChatStep::new(glyph, "x");
+        s.path = Some(path.into());
+        s.diff = Some(diff.iter().map(|l| (*l).to_owned()).collect());
+        s
+    };
+    let mut failed = step("±", "/repo/falhou.ts", &["+x"]);
+    failed.is_error = true;
+    let steps = [
+        step("±", "/repo/src/b.ts", &["+1", "+2", "-3"]),
+        step("→", "/repo/src/lido.ts", &[]),
+        step("±", "/repo/src/a.ts", &["+1"]),
+        step("±", "/fora/c.ts", &["+1"]),
+        failed,
+        step("±", "/repo/src/b.ts", &["-1"]),
+    ];
+    let refs: Vec<&ChatStep> = steps.iter().collect();
+    let files = blocks::edited_files(&refs, "/repo");
+    let got: Vec<(&str, usize, usize)> = files
+        .iter()
+        .map(|f| (f.path.as_str(), f.added, f.removed))
+        .collect();
+    assert_eq!(got, [("src/b.ts", 2, 2), ("src/a.ts", 1, 0)]);
+    assert!(blocks::edited_files(&refs, "").is_empty());
+
+    let rows = build_blocks(
+        &[ChatMessage::reply(
+            &agent("front", Activity::Ready),
+            block_turn(),
+        )],
+        &BTreeMap::new(),
+        &[],
+        &BTreeSet::new(),
+        &BTreeMap::new(),
+    );
+    let group = rows.iter().find(|b| b.id == "g|u1|3").unwrap();
+    let value = serde_json::to_value(group).unwrap();
+    assert_eq!(
+        value["files"],
+        json!([{"path": "app/a.swift", "added": 1, "removed": 1}])
+    );
+    // Trecho sem edição não leva o campo.
+    let plain_group = build_blocks(
+        &[ChatMessage::reply(
+            &agent("front", Activity::Ready),
+            group_turn(),
+        )],
+        &BTreeMap::new(),
+        &[],
+        &BTreeSet::new(),
+        &BTreeMap::new(),
+    );
+    let first = plain_group.iter().find(|b| b.id.starts_with("g|")).unwrap();
+    assert!(serde_json::to_value(first).unwrap().get("files").is_none());
 }

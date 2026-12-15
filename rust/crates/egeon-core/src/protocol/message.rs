@@ -18,8 +18,8 @@ use serde_json::{Map, Value};
 use super::ProtocolError;
 use super::app::{AppEffect, AppState, OpenUrl, ReaperEnabled, UpdateAnswer, UpdateAuto};
 use super::chat::{
-    ChatComplete, ChatNewQueue, ChatRef, ChatSend, ChatStep, PermissionAnswer, VoiceNotice,
-    VoiceTarget,
+    ChatComplete, ChatNewQueue, ChatRef, ChatReveal, ChatSend, ChatStep, PermissionAnswer,
+    VoiceNotice, VoiceTarget,
 };
 use super::files::{
     FileRef, FileState, FileWrite, FilesFind, FilesLayout, FilesList, FilesSearch, FilesState,
@@ -270,6 +270,8 @@ pub enum CommandKind {
     ChatStep(ChatStep),
     /// Mais 60 mensagens para trás.
     ChatMore(ChatRef),
+    /// Alarga a janela até a mensagem dada (decisão 94).
+    ChatReveal(ChatReveal),
     /// Arquiva a conversa (`chat.jsonl` → `chat-archive/`); não é o limpar
     /// dos agentes.
     ChatClear(ChatRef),

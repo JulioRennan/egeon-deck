@@ -249,6 +249,19 @@ impl ChatRoutes {
         }]
     }
 
+    /// `chat_reveal{workbench, node?, messageKey}`. `None` quando a conversa
+    /// não tem a mensagem; sem efeito quando ela já está na janela.
+    pub fn reveal(&mut self, id: &str, node: Option<&str>, key: &str) -> Option<Vec<ChatEffect>> {
+        let view = self.chosen_mut(id, node)?;
+        Some(if view.reveal(key)? {
+            vec![ChatEffect::Rebuild {
+                workbench: id.to_owned(),
+            }]
+        } else {
+            Vec::new()
+        })
+    }
+
     /// `chat_clear{workbench}`: arquiva a conversa corrente e começa outra.
     /// Devolve para onde foi (ou `None` se já estava vazia) e os efeitos. Faz
     /// disco: chame de `spawn_blocking`. `None` em `Option` externo é bancada
@@ -624,6 +637,7 @@ mod tests {
             live: &live,
             prices: &prices,
             notes: &[],
+            root: "",
         });
     }
 
@@ -858,6 +872,39 @@ mod tests {
             reply.json,
             json!({"ok": false, "error": "bancada sem chat montado 'deck'"})
         );
+    }
+
+    /// "Ver turno na conversa" (decisão 94): a janela vai até o turno pedido,
+    /// em passos de 60; o que já está nela não remonta; o que não existe é
+    /// `None`.
+    #[test]
+    fn reveal_alarga_a_janela_ate_a_mensagem() {
+        let dir = tempfile::tempdir().expect("pasta");
+        let mut routes = routes(dir.path());
+        let records: Vec<ChatRecord> = (0..100)
+            .map(|i| {
+                let mut turn =
+                    ChatTurn::new(&format!("u{i}"), "p", at(1_000.0 + i as f64 * 60.0), None);
+                turn.reply_text = "r".into();
+                turn.reply_at = Some(at(1_005.0 + i as f64 * 60.0));
+                ChatRecord::new("front", turn)
+            })
+            .collect();
+        rebuild(&mut routes, &records);
+        assert_eq!(routes.reveal("w1", None, "r|u99"), Some(Vec::new()));
+        assert_eq!(routes.reveal("w1", None, "r|nada"), None);
+        assert_eq!(routes.reveal("w9", None, "r|u1"), None);
+        // 100 turnos são 200 mensagens: a resposta do u5 é a 12ª.
+        assert_eq!(
+            routes.reveal("w1", None, "r|u5"),
+            Some(vec![ChatEffect::Rebuild {
+                workbench: "w1".into()
+            }])
+        );
+        assert_eq!(routes.view("w1").expect("view").loaded_messages(), 240);
+        rebuild(&mut routes, &records);
+        let view = routes.view("w1").expect("view");
+        assert!(view.blocks().iter().any(|b| b.message_key == "r|u5"));
     }
 
     #[test]

@@ -43,6 +43,18 @@ pub struct ChatStep {
     pub block: String,
 }
 
+/// Traz para a janela do chat a mensagem `messageKey` e as de depois dela: o
+/// "Ver turno na conversa" do editor rola até um turno que já saiu da janela
+/// carregada. Os blocos chegam pelo tópico antes da resposta.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChatReveal {
+    pub workbench: WorkbenchId,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub node: Option<NodeId>,
+    pub message_key: String,
+}
+
 /// O composer: `to` são os agentes que recebem, e `quote` cita uma mensagem
 /// pelo `messageKey`. `private` é o envio pelo chat privado do agente, fora da
 /// Geral (decisão 63).

@@ -107,6 +107,8 @@ pub struct ThreadInput<'a> {
     pub prices: &'a PriceTable,
     /// Os avisos soltos da bancada (mudança de skills), por hora.
     pub notes: &'a [ChatNote],
+    /// A pasta da bancada; vazia, a capa não lista arquivos.
+    pub root: &'a str,
 }
 
 pub struct ChatView {
@@ -387,6 +389,7 @@ impl ChatView {
             prices: input.prices,
             private: &private,
             talks: self.solo.is_none(),
+            root: input.root,
         });
         let blocks = notes::place(
             blocks,
@@ -564,6 +567,19 @@ impl ChatView {
         self.loading_more = true;
         self.loaded_messages += WINDOW_STEP;
         true
+    }
+
+    /// Alarga a janela até a mensagem `key`, em passos de [`WINDOW_STEP`] para
+    /// sobrar contexto acima dela. `Some(true)` quando cresceu; `None` quando
+    /// a conversa não a tem.
+    pub fn reveal(&mut self, key: &str) -> Option<bool> {
+        let at = self.messages.iter().position(|m| m.key() == key)?;
+        let needed = self.messages.len() - at;
+        if needed <= self.loaded_messages {
+            return Some(false);
+        }
+        self.loaded_messages = needed.div_ceil(WINDOW_STEP) * WINDOW_STEP;
+        Some(true)
     }
 
     /// A conversa foi arquivada: o que a thread guardava em memória vai junto.

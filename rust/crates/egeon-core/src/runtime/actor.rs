@@ -603,6 +603,7 @@ impl Actor {
             kind @ (CommandKind::ChatSnapshot(_)
             | CommandKind::ChatStep(_)
             | CommandKind::ChatMore(_)
+            | CommandKind::ChatReveal(_)
             | CommandKind::ChatClear(_)
             | CommandKind::ChatSeen(_)
             | CommandKind::ChatSend(_)) => match self.chat_command(client, re, kind) {

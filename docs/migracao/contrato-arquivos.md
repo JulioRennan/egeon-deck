@@ -192,6 +192,17 @@ Erros em português, do ponto de vista de quem usa:
 - `"o arquivo é grande demais para abrir aqui (mais de 2 MiB)"`;
 - `"o arquivo é binário"`.
 
+## No chat
+
+- A capa recolhida do turno (`GroupBlock`, `kind: "group"`) ganha `files:
+  [{path, added, removed}]`: as edições (`±`, sem erro) com caminho dentro da
+  raiz da bancada, relativo, somadas por arquivo na ordem do primeiro toque;
+  omitido quando vazio. A UI mostra os chips embaixo da resposta.
+- Comando `chat_reveal {workbench, node?, messageKey}`: alarga a janela da
+  conversa até incluir a mensagem (passos de 60); os blocos saem pelo tópico
+  antes do `ok`. Chave que não existe: erro. É o "Ver turno na conversa" do
+  histórico do arquivo.
+
 ## Na tela (só a UI)
 
 - **Abrir um arquivo**: clicar num arquivo da árvore, do ⌘P, da busca, das

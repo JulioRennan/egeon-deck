@@ -74,6 +74,9 @@ pub struct BenchInfo {
     /// `canvas` ou `chat`.
     pub mode: String,
     pub nodes: Vec<NodeConfig>,
+    /// A pasta da bancada: a capa do trecho diz os arquivos dela que ele
+    /// editou, relativos a ela (decisão 94).
+    pub root: String,
 }
 
 /// Onde mora a conversa de um agente: o transcript que o gancho `/conversation`
@@ -821,6 +824,22 @@ impl ChatRuntime {
         out
     }
 
+    /// `chat_reveal`: a janela vai até a mensagem `key`. `None` quando a
+    /// conversa não tem essa mensagem.
+    pub fn reveal(
+        &mut self,
+        host: &dyn ChatHost,
+        workbench: &str,
+        node: Option<&str>,
+        key: &str,
+        now: SystemTime,
+    ) -> Option<Out> {
+        let mut out = Out::default();
+        let effects = self.routes.reveal(workbench, node, key)?;
+        self.apply_effects(host, effects, now, &mut out);
+        Some(out)
+    }
+
     /// Os efeitos que um handler de rota devolveu (`/chat`, `/compose`): remonta o
     /// que pediram, publica o que for do canal e devolve as entregas.
     pub fn effects(
@@ -1477,6 +1496,8 @@ impl ChatRuntime {
     fn settle(&mut self, host: &dyn ChatHost, now: SystemTime, out: &mut Out) {
         let dirty: Vec<String> = std::mem::take(&mut self.dirty).into_iter().collect();
         let prices = host.prices();
+        let roots: BTreeMap<String, String> =
+            host.benches().into_iter().map(|b| (b.id, b.root)).collect();
         for workbench in dirty {
             let participants = self.routes.participants(&workbench).to_vec();
             let records: Vec<ChatRecord> = self
@@ -1521,6 +1542,7 @@ impl ChatRuntime {
                 live: &live,
                 prices: &prices,
                 notes: self.notes.get(&workbench).map_or(&[], Vec::as_slice),
+                root: roots.get(&workbench).map_or("", String::as_str),
             };
             if let Some(view) = self.routes.view_mut(&workbench)
                 && let Some(update) = view.rebuild(&input)

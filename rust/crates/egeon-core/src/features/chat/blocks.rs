@@ -21,6 +21,43 @@ use super::thread::{ChatMessage, ChatParticipant, ChatQuote, Who};
 use super::time::{iso, iso_opt};
 use crate::features::usage::{PriceTable, UsageByPrice, text as usage_text, total_usage};
 
+/// Um arquivo que o trecho editou: o caminho relativo à raiz da bancada e a
+/// soma do `+a −b` das edições dele.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ChatFile {
+    pub path: String,
+    pub added: usize,
+    pub removed: usize,
+}
+
+/// Os arquivos que os passos editaram dentro de `root`, na ordem do primeiro
+/// toque. Edição que falhou não conta.
+pub fn edited_files(steps: &[&ChatStep], root: &str) -> Vec<ChatFile> {
+    if root.is_empty() {
+        return Vec::new();
+    }
+    let roots = crate::features::files::attribution::Roots(vec![root.to_owned()]);
+    let mut out: Vec<ChatFile> = Vec::new();
+    for step in steps.iter().filter(|s| s.glyph == "±" && !s.is_error) {
+        let Some(path) = step.path.as_deref().and_then(|p| roots.relative(p)) else {
+            continue;
+        };
+        let (added, removed) = step.diff_counts().unwrap_or((0, 0));
+        match out.iter_mut().find(|f| f.path == path) {
+            Some(file) => {
+                file.added += added;
+                file.removed += removed;
+            }
+            None => out.push(ChatFile {
+                path,
+                added,
+                removed,
+            }),
+        }
+    }
+    out
+}
+
 /// O que a bolha ao vivo diz que o agente está fazendo agora.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "state", rename_all = "camelCase")]
@@ -207,6 +244,10 @@ pub enum BlockKind {
         #[serde(rename = "lastStep")]
         last: String,
         level: ChatGroupLevel,
+        /// Os arquivos da bancada que o trecho editou, os chips embaixo da
+        /// resposta (decisão 94).
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        files: Vec<ChatFile>,
     },
     Diff {
         from: Who,
@@ -370,6 +411,9 @@ pub struct BuildInput<'a> {
     /// 83). A conversa de um nó só não recolhe: lá o pedido do outro agente e
     /// o turno inteiro dele são o assunto.
     pub talks: bool,
+    /// A pasta da bancada: a capa diz os arquivos dela que o trecho editou.
+    /// Vazia, não diz nenhum.
+    pub root: &'a str,
 }
 
 /// A troca entra na bolha de quem acionou, um degrau para dentro, e logo depois
@@ -643,6 +687,7 @@ impl Rows<'_> {
                 summary: summary(&steps),
                 last,
                 level,
+                files: edited_files(&steps, input.root),
             },
             Some(group_id),
             0,

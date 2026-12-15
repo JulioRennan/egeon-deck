@@ -54,6 +54,7 @@ impl ChatHost for Fake {
             name: "deck".into(),
             mode: self.mode.into(),
             nodes,
+            root: "/repo".into(),
         }]
     }
 
