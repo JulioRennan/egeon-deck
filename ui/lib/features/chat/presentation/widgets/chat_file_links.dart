@@ -13,9 +13,14 @@ class ChatFileLinks extends InheritedWidget {
     super.key,
   });
 
-  /// O chip de [path] (absoluto) para o passo de [node]; `edit` diz se o
-  /// passo editou (`±`) ou só leu.
-  final Widget? Function(String node, String path, {required bool edit}) chip;
+  /// O chip de [path] (absoluto) para o passo de [node]; `counts` são as
+  /// linhas que o passo editou (`±`), nulo quando só leu.
+  final Widget? Function(
+    String node,
+    String path, {
+    ({int added, int removed})? counts,
+  })
+  chip;
 
   /// Os chips dos arquivos que um trecho editou, embaixo da capa:
   /// `cart.ts +3 −1`, com a legenda de como abrir.

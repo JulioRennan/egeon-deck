@@ -25,6 +25,7 @@ class OrgBench {
     this.access,
     this.busy,
     this.banner,
+    this.editor,
   });
 
   final String id;
@@ -71,6 +72,10 @@ class OrgBench {
   /// A faixa do shell (a cópia do que o git não versiona), pronta do core.
   final String? banner;
 
+  /// O layout do editor de arquivos (o `layout` do `files/<bancada>`), cru:
+  /// quem o lê é a feature dos arquivos. Ausente, o padrão.
+  final Map<String, Object?>? editor;
+
   factory OrgBench.fromMap(Map<String, Object?> map) => OrgBench(
     id: map['id']! as String,
     name: map['name']! as String,
@@ -97,6 +102,7 @@ class OrgBench {
         : FolderAccess.fromMap(map['access']! as Map<String, Object?>),
     busy: map['busy'] as String?,
     banner: map['banner'] as String?,
+    editor: map['editor'] as Map<String, Object?>?,
   );
 }
 

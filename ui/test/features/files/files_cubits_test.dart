@@ -154,6 +154,55 @@ void main() {
     );
   });
 
+  test('files/ só fica assinado com o editor na tela', () async {
+    final closed = FilesBoard.fromMap(contractFilesEvent()..remove('topic'))
+        .withLayout(const EditorLayout());
+    final repo = FakeFilesRepository(board: closed);
+    injectFakes(files: repo);
+    final cubit = inject<FilesCubit>('7f3c2a');
+    await pump();
+    expect(repo.boardWatchers, 0, reason: 'painel fechado no canvas');
+    expect(cubit.state, isA<FilesHidden>());
+    expect(cubit.state.root, closed.root, reason: 'a pasta vem do workspaces');
+
+    cubit.showFull(true);
+    await pump();
+    expect(repo.boardWatchers, 1, reason: 'modo Arquivos');
+    expect(cubit.state.board?.changes, closed.changes);
+    cubit.showFull(false);
+    await pump();
+    expect(repo.boardWatchers, 0);
+    expect(cubit.state, isA<FilesHidden>());
+
+    cubit.open('README.md');
+    expect(cubit.layout.side, isTrue, reason: 'abre na hora');
+    await pump();
+    expect(repo.boardWatchers, 1, reason: 'painel ao lado aberto');
+    expect(cubit.layout.activePath, 'README.md');
+    expect(cubit.state.board?.changes, closed.changes);
+
+    cubit.toggleSide();
+    await pump();
+    expect(repo.boardWatchers, 0, reason: 'fechou o painel');
+    expect(cubit.layout.side, isFalse);
+    expect(cubit.layout.activePath, 'README.md', reason: 'as abas ficam');
+    await cubit.close();
+  });
+
+  test('pasta nova fora do git numa chave só marca tudo dentro', () {
+    final board = FilesBoard.fromMap({
+      'status': {'src/a.ts': 'M', 'target/': 'A', 'target/x/keep.ts': 'M'},
+    });
+    expect(board.markOf('src/a.ts'), GitMark.modified);
+    expect(board.markOf('src/b.ts'), isNull);
+    expect(board.markOf('src'), isNull, reason: 'pasta sem chave');
+    expect(board.markOf('target'), GitMark.added, reason: 'a própria pasta');
+    expect(board.markOf('target/x'), GitMark.added);
+    expect(board.markOf('target/x/y/z.rs'), GitMark.added);
+    expect(board.markOf('target/x/keep.ts'), GitMark.modified);
+    expect(board.markOf('targets/a'), isNull, reason: 'só pela barra');
+  });
+
   group('FileCubit', () {
     late FakeFilesRepository repo;
     FileCubit open() => inject<FileCubit>((workbenchId: 'w', path: path));

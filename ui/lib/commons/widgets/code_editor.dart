@@ -29,6 +29,7 @@ import '../../theme/egeon_colors.dart';
 import '../../theme/egeon_editor.dart';
 import '../../theme/egeon_type.dart';
 import '../utils/code_highlights.dart';
+import '../utils/text_edit.dart';
 
 /// Um trecho de linhas selecionado, 1-based, `to` incluso.
 typedef LineRange = ({int from, int to});
@@ -36,23 +37,30 @@ typedef LineRange = ({int from, int to});
 /// O texto de um [CodeEditorView]: embrulha o controlador do `re_editor`
 /// para nenhuma feature importar a biblioteca.
 class CodeEditorController extends ChangeNotifier {
-  CodeEditorController(String text) {
+  CodeEditorController(String text)
+    : lineBreak = text.contains('\r\n') ? '\r\n' : '\n' {
     _inner = re.CodeLineEditingController(
       codeLines: re.CodeLines.fromText(text),
       options: re.CodeLineOptions(
-        lineBreak: text.contains('\r\n')
+        lineBreak: lineBreak == '\r\n'
             ? re.TextLineBreak.crlf
             : re.TextLineBreak.lf,
       ),
       spanBuilder: _paint,
     );
     _lines = _inner.codeLines;
+    _lineTexts = _textsOf(_lines);
     _inner.addListener(_changed);
   }
 
   late final re.CodeLineEditingController _inner;
   late re.CodeLines _lines;
+  late List<String> _lineTexts;
+  final _edits = <TextEdit>[];
   int _textRevision = 0;
+
+  /// A quebra de linha do texto: a que ele tinha ao abrir.
+  final String lineBreak;
   CodeHighlights? _highlights;
 
   /// O que chegou pelo [highlights], antes de levado ao texto atual.
@@ -68,16 +76,32 @@ class CodeEditorController extends ChangeNotifier {
     if (!identical(_inner.codeLines, _lines)) {
       _lines = _inner.codeLines;
       _textRevision++;
+      final next = _textsOf(_lines);
+      if (lineEdit(_lineTexts, next, lineBreak) case final edit?) {
+        _edits.add(edit);
+      }
+      _lineTexts = next;
       // Na mesma tecla: as linhas que não mudaram seguem coloridas, e as
       // novas esperam a resposta do core.
-      _highlights = _highlights?.carriedTo(_textLines());
+      _highlights = _highlights?.carriedTo(next);
     }
     notifyListeners();
   }
 
-  List<String> _textLines() => [
-    for (var i = 0; i < _lines.length; i++) _lines[i].text,
+  static List<String> _textsOf(re.CodeLines lines) => [
+    for (final line in lines.toList()) line.text,
   ];
+
+  /// As linhas do texto, sem as quebras.
+  List<String> get lines => _lineTexts;
+
+  /// As trocas desde a última chamada, em ordem, cada uma sobre o texto que a
+  /// anterior deixou.
+  List<TextEdit> takeEdits() {
+    final taken = [..._edits];
+    _edits.clear();
+    return taken;
+  }
 
   /// As cores do core Rust (decisão 96), para este texto ou para um anterior
   /// a ele; nulo volta ao realce local.
@@ -86,7 +110,7 @@ class CodeEditorController extends ChangeNotifier {
   set highlights(CodeHighlights? value) {
     if (identical(value, _given)) return;
     _given = value;
-    _highlights = value?.carriedTo(_textLines());
+    _highlights = value?.carriedTo(_lineTexts);
     // O re_editor guarda os parágrafos já montados: refaz os visíveis depois
     // do quadro, fora da construção.
     if (_repaintQueued) return;

@@ -147,6 +147,22 @@ class FilesBoard {
     return null;
   }
 
+  /// A letra do git de [path], arquivo ou pasta: a dele ou, dentro de pasta
+  /// nova fora do git (uma chave só, terminada em `/`), a da pasta mais
+  /// próxima com chave.
+  GitMark? markOf(String path) {
+    if (status.isEmpty) return null;
+    if (status[path] ?? status['$path/'] case final own?) return own;
+    for (
+      var cut = path.lastIndexOf('/');
+      cut > 0;
+      cut = path.lastIndexOf('/', cut - 1)
+    ) {
+      if (status[path.substring(0, cut + 1)] case final mark?) return mark;
+    }
+    return null;
+  }
+
   /// Se [node] editou ou leu [path] na conversa atual.
   bool touchedBy(String path, String node) =>
       touched[path]?.contains(node) ?? false;

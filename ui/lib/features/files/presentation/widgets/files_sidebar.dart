@@ -289,7 +289,7 @@ class ProjectTree extends StatelessWidget {
               final open =
                   row.entry.dir &&
                   (state as FilesTreeShown).expanded.contains(row.path);
-              final mark = board?.status[row.path];
+              final mark = board?.markOf(row.path);
               return FilesRow(
                 key: ValueKey('tree-${row.path}'),
                 indent: EgeonSpace.s2 + row.depth * 14,

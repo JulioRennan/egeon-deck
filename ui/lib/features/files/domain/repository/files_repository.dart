@@ -1,3 +1,4 @@
+import '../../../../commons/utils/text_edit.dart';
 import '../entities/editor_layout.dart';
 import '../entities/file_document.dart';
 import '../entities/file_queries.dart';
@@ -37,14 +38,26 @@ abstract interface class FilesRepository {
 
   Future<List<FileSymbol>> symbols(String workbenchId, String path);
 
-  /// As cores de um [text] que ainda não foi gravado (decisão 96). [rev] volta
-  /// igual na resposta; `spans` nulo é sem gramática.
+  /// As cores do texto da aba, que ainda não foi gravado (decisão 96): o
+  /// [text] inteiro, ou as [edits] desde a versão [base] que o core já tem.
+  /// [rev] volta igual na resposta; `spans` nulo é sem gramática. [base] que o
+  /// core não tem: `FilesResync`.
   Future<FileSyntax> syntax(
     String workbenchId,
     String path, {
-    required String text,
     required int rev,
+    String? text,
+    int? base,
+    List<TextEdit> edits = const [],
   });
+
+  /// O layout do editor da bancada e a pasta dela como o `workspaces` os
+  /// conta, a cada vez que mudam: decidem se o `files/<bancada>` precisa estar
+  /// assinado.
+  Stream<BenchEditor> watchEditor(String workbenchId);
+
+  /// Solta a cópia da aba no core (`file_syntax_close`).
+  Future<void> closeSyntax(String workbenchId, String path);
 
   Future<void> setLayout(String workbenchId, EditorLayout layout);
 }

@@ -1,3 +1,4 @@
+import '../../../core/adapters/egeon_paths.dart';
 import '../../../core/adapters/injector.dart';
 import '../domain/repository/files_repository.dart';
 import '../domain/repository/socket_files_repository.dart';
@@ -14,13 +15,20 @@ import '../presentation/cubit/files_session.dart';
 import '../presentation/cubit/files_tree_cubit.dart';
 
 void registerFilesRepositories() {
-  Injector.factory<FilesRepository>(() => SocketFilesRepository(inject()));
+  Injector.factory<FilesRepository>(
+    () => SocketFilesRepository(
+      inject(),
+      inject(),
+      home: inject<EgeonPaths>().userDir,
+    ),
+  );
 }
 
 void registerFilesDomain() {
   // Os buffers não salvos sobrevivem à troca de modo.
   Injector.lazySingleton(FilesSession.new);
   Injector.factory(() => WatchFilesBoard(inject()));
+  Injector.factory(() => WatchEditorLayout(inject()));
   Injector.factory(() => WatchFile(inject()));
   Injector.factoryParam<EditFiles, String>(
     (workbenchId) => EditFiles(inject(), workbenchId),
@@ -35,6 +43,7 @@ void registerFilesDomain() {
     (workbenchId) => FilesCubit(
       workbenchId: workbenchId,
       watch: inject(),
+      watchEditor: inject(),
       edit: inject(workbenchId),
       chat: inject(workbenchId),
       session: inject(),

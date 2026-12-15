@@ -389,16 +389,14 @@ void main() {
             child: const Column(
               children: [
                 FilesStepChip(
-                  node: 'claude',
                   path: '$root/$cartPath',
-                  edit: true,
+                  counts: (added: 3, removed: 1),
                 ),
+                FilesStepChip(path: '$root/README.md'),
                 FilesStepChip(
-                  node: 'codex',
-                  path: '$root/README.md',
-                  edit: true,
+                  path: '/fora/x.ts',
+                  counts: (added: 1, removed: 0),
                 ),
-                FilesStepChip(node: 'claude', path: '/fora/x.ts', edit: true),
                 FilesCardBadge(nodeId: 'claude'),
                 FilesCardBadge(nodeId: 'codex'),
               ],
@@ -419,6 +417,21 @@ void main() {
       await tester.pump();
       expect(repo.layouts.last.activePath, 'README.md');
       expect(find.byKey(const ValueKey('card-file-codex')), findsOne);
+
+      // Painel fechado: sem o files/ assinado, o chip segue com as contas
+      // do passo; a pastilha some.
+      tester
+          .element(find.byType(FilesCardBadge).first)
+          .read<FilesCubit>()
+          .setSide(false);
+      // O aviso do cubit chega numa microtarefa, depois do primeiro quadro.
+      await tester.pump();
+      await tester.pump();
+      expect(repo.boardWatchers, 0);
+      expect(find.byKey(const ValueKey('step-file-$cartPath')), findsOne);
+      expect(find.text('+3'), findsOne);
+      expect(find.text('−1'), findsOne);
+      expect(find.byKey(const ValueKey('card-file-codex')), findsNothing);
       await unmount(tester);
     },
     variant: macOS,

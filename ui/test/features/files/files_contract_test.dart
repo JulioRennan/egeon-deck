@@ -5,10 +5,14 @@ import 'package:egeon_deck/core/domain/entities/file_quote.dart';
 import 'package:egeon_deck/features/files/domain/entities/file_queries.dart';
 import 'package:egeon_deck/features/files/domain/entities/files_board.dart';
 import 'package:egeon_deck/features/files/domain/errors/files_error.dart';
+import 'package:egeon_deck/core/adapters/injector.dart';
+import 'package:egeon_deck/core/adapters/organization_feed.dart';
+import 'package:egeon_deck/features/files/presentation/cubit/files_cubit.dart';
 import 'package:egeon_deck/features/files/domain/repository/socket_files_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/files_fixtures.dart';
+import '../../support/inject_fakes.dart';
 import '../../support/protocol_fixtures.dart';
 import '../../support/pump.dart';
 import '../../support/socket_fixture_harness.dart';
@@ -22,7 +26,11 @@ void main() {
 
   setUp(() async {
     harness = await SocketHarness.start();
-    repository = SocketFilesRepository(harness.client);
+    repository = SocketFilesRepository(
+      harness.client,
+      OrganizationFeed(harness.client),
+      home: '/Users/x',
+    );
   });
   tearDown(() => harness.dispose());
 
@@ -45,7 +53,12 @@ void main() {
       ('src/checkout/cart.ts', 3, 1),
     );
     expect(cart.at, DateTime.utc(2026, 12, 14, 14, 2, 11));
-    expect(board.changeCount, 3);
+    expect(board.changeCount, 4);
+    expect(
+      board.markOf('src/frete/calc.ts'),
+      GitMark.added,
+      reason: 'dentro de pasta nova, a letra é a da pasta',
+    );
     expect(board.readOnly.single.node, 'revisor');
     expect(board.readOnly.single.files.first, 'src/checkout/types.ts');
     expect(board.touched['src/checkout/cart.ts'], ['claude', 'revisor']);
@@ -371,6 +384,71 @@ void main() {
     expect(error, isA<FilesRefused>());
   });
 
+  test(
+    'file_syntax incremental, resync e file_syntax_close (desempenho)',
+    () async {
+      late FileSyntax reply;
+      expect(
+        await harness.sent(
+          () async => reply = await repository.syntax(
+            '7f3c2a',
+            'src/checkout/cart.ts',
+            rev: 18,
+            base: 17,
+            edits: const [
+              (
+                fromLine: 3,
+                fromColumn: 13,
+                toLine: 3,
+                toColumn: 22,
+                text: 'LIMITE',
+              ),
+            ],
+          ),
+          reply: {
+            'rev': 18,
+            'from': 3,
+            'to': 3,
+            'spans': [3, 0, 6, 1, 3, 7, 5, 1, 3, 13, 6, 5],
+          },
+        ),
+        {
+          'cmd': 'file_syntax',
+          'workbench': '7f3c2a',
+          'path': 'src/checkout/cart.ts',
+          'base': 17,
+          'rev': 18,
+          'edits': [
+            {
+              'from': [3, 13],
+              'to': [3, 22],
+              'text': 'LIMITE',
+            },
+          ],
+        },
+      );
+      expect((reply.rev, reply.from, reply.to), (18, 3, 3));
+      expect(reply.spans, hasLength(12));
+
+      Object? error;
+      try {
+        await harness.sent(
+          () => repository.syntax('7f3c2a', 'a.ts', rev: 19, base: 4),
+          ok: false,
+          reply: {'resync': true},
+        );
+      } on FilesError catch (e) {
+        error = e;
+      }
+      expect(error, isA<FilesResync>());
+
+      expect(
+        await harness.sent(() => repository.closeSyntax('7f3c2a', 'a.ts')),
+        {'cmd': 'file_syntax_close', 'workbench': '7f3c2a', 'path': 'a.ts'},
+      );
+    },
+  );
+
   group('as fixtures do core', () {
     final events = loadProtocolFixture('events');
     final replies = loadProtocolFixture('replies');
@@ -391,7 +469,7 @@ void main() {
       harness.connection.say(events['files']!);
       final board = await first;
       expect(board.branch, 'deck-frete');
-      expect(board.changeCount, 3);
+      expect(board.changeCount, 4);
       expect(board.layout.sideWidth, 940);
       expect(board.layout.split, isTrue);
 
@@ -597,6 +675,161 @@ void main() {
         );
       },
     );
+
+    test(
+      'file_syntax incremental, resync e close como gravados (desempenho)',
+      () async {
+        final command = commands['file_syntax_edits']!;
+        final edits = [
+          for (final e in command['edits']! as List<Object?>)
+            switch (e) {
+              {
+                'from': [final int fl, final int fc],
+                'to': [final int tl, final int tc],
+                'text': final String text,
+              } =>
+                (
+                  fromLine: fl,
+                  fromColumn: fc,
+                  toLine: tl,
+                  toColumn: tc,
+                  text: text,
+                ),
+              _ => throw StateError('troca fora do contrato: $e'),
+            },
+        ];
+        late FileSyntax reply;
+        expect(
+          await harness.sent(
+            () async => reply = await repository.syntax(
+              '7f3c2a',
+              command['path']! as String,
+              rev: (command['rev']! as num).toInt(),
+              base: (command['base']! as num).toInt(),
+              edits: edits,
+            ),
+            reply: body('file_syntax_edits'),
+          ),
+          withoutId(command),
+        );
+        expect(reply.from, isNotNull);
+        expect(reply.to, greaterThanOrEqualTo(reply.from!));
+
+        Object? error;
+        try {
+          await harness.sent(
+            () => repository.syntax('7f3c2a', 'a.ts', rev: 2, base: 1),
+            ok: false,
+            reply: body('file_syntax_resync'),
+          );
+        } on FilesError catch (e) {
+          error = e;
+        }
+        expect(error, isA<FilesResync>());
+
+        final close = commands['file_syntax_close']!;
+        expect(
+          await harness.sent(
+            () => repository.closeSyntax('7f3c2a', close['path']! as String),
+            reply: body('file_syntax_close'),
+          ),
+          withoutId(close),
+        );
+      },
+    );
+
+    test('o editor da bancada no workspaces, como gravado', () async {
+      final saved = (events['workspaces']!['workbenches']! as List<Object?>)
+          .cast<Map<String, Object?>>()
+          .firstWhere((b) => b['editor'] != null);
+      final id = saved['id']! as String;
+      final other = (events['workspaces']!['workbenches']! as List<Object?>)
+          .cast<Map<String, Object?>>()
+          .firstWhere((b) => b['editor'] == null);
+      final editors = <BenchEditor>[];
+      final defaults = <BenchEditor>[];
+      final watching = repository.watchEditor(id).listen(editors.add);
+      final watchingOther = repository
+          .watchEditor(other['id']! as String)
+          .listen(defaults.add);
+      await pump();
+      expect(harness.connection.sent.last['topic'], 'workspaces');
+      harness.connection.say(events['workspaces']!);
+      await pump();
+      final editor = editors.single;
+      expect(
+        editor.layout.toMap(),
+        EditorLayout.fromMap(saved['editor']! as Map<String, Object?>).toMap(),
+      );
+      expect(editor.layout.side, isTrue);
+      expect(editor.layout.sideWidth, 940);
+      expect(editor.layout.groups, hasLength(2));
+      expect(
+        editor.root,
+        '/Users/x/Documents/agro/deck',
+        reason: 'o ~ expandido',
+      );
+      expect(
+        defaults.single.layout.toMap(),
+        const EditorLayout().toMap(),
+        reason: 'ausente, o padrão',
+      );
+
+      // A mesma organização de novo, sem o layout mudar: nada a reler.
+      harness.connection.say(events['workspaces']!);
+      await pump();
+      expect(editors, hasLength(1));
+      await watching.cancel();
+      await watchingOther.cancel();
+    });
+
+    test('painel deixado aberto reabre sozinho ao abrir a bancada', () async {
+      final saved = (events['workspaces']!['workbenches']! as List<Object?>)
+          .cast<Map<String, Object?>>()
+          .firstWhere((b) => b['editor'] != null);
+      injectFakes(files: repository);
+      addTearDown(Injector.reset);
+      final cubit = inject<FilesCubit>(saved['id']! as String);
+      await pump();
+      expect(
+        harness.connection.sent.map((m) => m['topic']),
+        isNot(contains(startsWith('files/'))),
+        reason: 'antes do workspaces, nada assinado',
+      );
+      harness.connection.say(events['workspaces']!);
+      await pump();
+      expect(
+        harness.connection.sent.map((m) => m['topic']),
+        contains('files/${saved['id']}'),
+        reason: 'side: true no workspaces assina o quadro',
+      );
+      expect(cubit.layout.side, isTrue);
+      expect(cubit.layout.groups.first.active, 'src/checkout/cart.ts');
+      await cubit.close();
+    });
+
+    test('pasta não versionada numa chave só, como gravada', () {
+      final folders = [
+        for (final e in events.entries)
+          if (e.value case {'topic': final String topic}
+              when topic.startsWith('files/'))
+            for (final key
+                in ((e.value['status'] as Map<String, Object?>?) ?? const {})
+                    .keys)
+              if (key.endsWith('/')) (e.key, key),
+      ];
+      if (folders.isEmpty) {
+        markTestSkipped('o core ainda não gravou status com pasta ("x/")');
+        return;
+      }
+      for (final (name, key) in folders) {
+        final board = FilesBoard.fromMap({...events[name]!});
+        final mark = board.status[key];
+        expect(mark, isNotNull);
+        expect(board.markOf('${key}dentro/arquivo.rs'), mark);
+        expect(board.markOf(key.substring(0, key.length - 1)), mark);
+      }
+    });
 
     test('files_layout manda o layout inteiro', () async {
       final command = commands['files_layout']!;

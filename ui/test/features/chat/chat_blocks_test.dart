@@ -253,4 +253,14 @@ void main() {
     expect(update.ops.first, isA<RemoveOp>());
     expect(update.ops.last, isA<InsertOp>());
   });
+
+  test('as contas do passo saem do diff dele, como o core soma as da capa', () {
+    const step = ChatStep(
+      glyph: '±',
+      text: 'cart.ts',
+      diff: ['@@ -1,2 +1,3 @@', ' a', '-b', '+c', '+d'],
+    );
+    expect(step.diffCounts, (added: 2, removed: 1));
+    expect(const ChatStep(glyph: '±', text: 'x').diffCounts, isNull);
+  });
 }

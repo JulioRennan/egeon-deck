@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:egeon_deck/commons/utils/text_edit.dart';
 
 import 'package:egeon_deck/features/files/domain/entities/editor_layout.dart';
 import 'package:egeon_deck/features/files/domain/entities/file_document.dart';
@@ -6,6 +9,8 @@ import 'package:egeon_deck/features/files/domain/entities/file_queries.dart';
 import 'package:egeon_deck/features/files/domain/entities/files_board.dart';
 import 'package:egeon_deck/features/files/domain/errors/files_error.dart';
 import 'package:egeon_deck/features/files/domain/repository/files_repository.dart';
+
+import 'text_edits.dart';
 
 /// Os arquivos em memória: o [board] e os [files] dados chegam ao assinar;
 /// [push]/[pushFile] fazem o core mandar de novo. O layout gravado volta pelo
@@ -55,10 +60,33 @@ class FakeFilesRepository implements FilesRepository {
     _files.add(next);
   }
 
+  /// Quantas assinaturas de `files/<bancada>` estão abertas.
+  var boardWatchers = 0;
+
   @override
-  Stream<FilesBoard> watchBoard(String workbenchId) async* {
-    if (board case final current?) yield current;
-    yield* _boards.stream;
+  Stream<FilesBoard> watchBoard(String workbenchId) {
+    late final StreamController<FilesBoard> out;
+    StreamSubscription<FilesBoard>? inner;
+    out = StreamController<FilesBoard>(
+      onListen: () {
+        boardWatchers++;
+        if (board case final current?) out.add(current);
+        inner = _boards.stream.listen(out.add);
+      },
+      onCancel: () {
+        boardWatchers--;
+        return inner?.cancel();
+      },
+    );
+    return out.stream;
+  }
+
+  /// O `workspaces` conta o layout do quadro, como o core faz ao guardá-lo.
+  @override
+  Stream<BenchEditor> watchEditor(String workbenchId) async* {
+    BenchEditor of(FilesBoard b) => (layout: b.layout, root: b.root);
+    if (board case final current?) yield of(current);
+    yield* _boards.stream.map(of);
   }
 
   @override
@@ -128,22 +156,68 @@ class FakeFilesRepository implements FilesRepository {
   Future<List<FileSymbol>> symbols(String workbenchId, String path) async =>
       symbolList;
 
-  /// Os pedidos de `file_syntax`; [syntaxOf] dá os trechos (nulo: sem
-  /// gramática) e [holdSyntax] segura a resposta até completar.
-  final syntaxAsked = <({String path, String text, int rev})>[];
+  /// Os pedidos de `file_syntax`; [syntaxOf] dá os trechos do texto inteiro
+  /// (nulo: sem gramática) e [holdSyntax] segura a resposta até completar.
+  /// Como o core, guarda a cópia de cada aba: com `base` responde só as
+  /// linhas tocadas (`from`..`to`), e `base` que ele não tem pede `resync`.
+  final syntaxAsked =
+      <
+        ({String path, int rev, String? text, int? base, List<TextEdit> edits})
+      >[];
+  final syntaxClosed = <String>[];
   List<int>? Function(String text) syntaxOf = (_) => null;
   Completer<void>? holdSyntax;
+  final copies = <String, ({int rev, List<String> lines})>{};
 
   @override
   Future<FileSyntax> syntax(
     String workbenchId,
     String path, {
-    required String text,
     required int rev,
+    String? text,
+    int? base,
+    List<TextEdit> edits = const [],
   }) async {
-    syntaxAsked.add((path: path, text: text, rev: rev));
+    syntaxAsked.add((
+      path: path,
+      rev: rev,
+      text: text,
+      base: base,
+      edits: edits,
+    ));
     await holdSyntax?.future;
-    return (rev: rev, spans: syntaxOf(text));
+    if (text != null) {
+      copies[path] = (rev: rev, lines: text.split('\n'));
+      return (rev: rev, spans: syntaxOf(text), from: null, to: null);
+    }
+    final copy = copies[path];
+    if (copy == null || copy.rev != base) throw const FilesResync();
+    var lines = copy.lines;
+    var from = lines.length;
+    var to = 1;
+    for (final e in edits) {
+      lines = applyEdit(lines, e, '\n');
+      from = math.min(from, e.fromLine);
+      to = math.max(to, e.fromLine + '\n'.allMatches(e.text).length);
+    }
+    copies[path] = (rev: rev, lines: lines);
+    final all = syntaxOf(lines.join('\n'));
+    if (all == null) return (rev: rev, spans: null, from: null, to: null);
+    return (
+      rev: rev,
+      spans: [
+        for (var i = 0; i + 3 < all.length; i += 4)
+          if (all[i] >= from && all[i] <= to) ...all.sublist(i, i + 4),
+      ],
+      from: from,
+      to: to,
+    );
+  }
+
+  @override
+  Future<void> closeSyntax(String workbenchId, String path) async {
+    syntaxClosed.add(path);
+    copies.remove(path);
   }
 
   @override

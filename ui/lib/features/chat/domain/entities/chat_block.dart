@@ -78,6 +78,20 @@ class ChatStep {
 
   bool get hasDiff => diff?.isNotEmpty ?? false;
 
+  /// As linhas a mais e a menos do [diff], contadas como o core conta as do
+  /// `GroupBlock.files` (`ChatStep::diff_counts`); nulo sem diff.
+  ({int added, int removed})? get diffCounts {
+    final lines = diff;
+    if (lines == null || lines.isEmpty) return null;
+    var added = 0;
+    var removed = 0;
+    for (final l in lines) {
+      if (l.startsWith('+')) added++;
+      if (l.startsWith('-')) removed++;
+    }
+    return (added: added, removed: removed);
+  }
+
   /// Tem mais que o título: comando, saída ou diff.
   bool get isExpandable => detail != null || output != null || hasDiff;
 

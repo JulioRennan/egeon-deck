@@ -625,9 +625,13 @@ class StepTile extends StatelessWidget {
     final open = block.expanded && step.isExpandable;
     // Dentro de uma capa, os arquivos vêm somados embaixo dela.
     final chip = switch (block.depth == 0 ? step.path : null) {
-      final path? => ChatFileLinks.maybeOf(
-        context,
-      )?.chip(block.from.id, path, edit: step.glyph == '±'),
+      final path? => ChatFileLinks.maybeOf(context)?.chip(
+        block.from.id,
+        path,
+        counts: step.glyph == '±'
+            ? step.diffCounts ?? (added: 0, removed: 0)
+            : null,
+      ),
       null => null,
     };
     return Column(

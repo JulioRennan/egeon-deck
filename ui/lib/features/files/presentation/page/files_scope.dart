@@ -106,6 +106,8 @@ class _FilesKeysState extends State<_FilesKeys> {
   @override
   void initState() {
     super.initState();
+    // O modo Arquivos põe o editor na tela: o quadro precisa estar assinado.
+    context.read<FilesCubit>().showFull(widget.full);
     _failures = context.read<FilesCubit>().failures.listen((error) {
       if (!mounted) return;
       showToast(
@@ -116,9 +118,17 @@ class _FilesKeysState extends State<_FilesKeys> {
           FilesRefused(:final message) ||
           FilesConflict(:final message) => message,
           FilesOffline() => 'O app perdeu a conexão com o core.',
+          // Só o pedido das cores a vê, e ele mesmo manda o texto de novo.
+          FilesResync() => 'O core pediu o texto inteiro da aba de novo.',
         },
       );
     });
+  }
+
+  @override
+  void didUpdateWidget(_FilesKeys old) {
+    super.didUpdateWidget(old);
+    if (old.full != widget.full) _files.showFull(widget.full);
   }
 
   @override

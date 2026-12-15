@@ -67,4 +67,28 @@ void main() {
     expect(same.lines, ['let a = 1;', '// fim', 'fn b() {}']);
     expect(tokens(same, 2), [CodeToken.keyword, CodeToken.function]);
   });
+
+  test('o remendo troca só as linhas from..to e leva as outras', () {
+    final h = CodeHighlights.fromSpans(spans, text);
+    final edited = h.patched(
+      ['let a = 1;', '// fim', 'fn b() {}!'],
+      3,
+      3,
+      [3, 0, 2, 13, 1, 0, 3, 5],
+    );
+    expect(tokens(edited, 0), [CodeToken.keyword, CodeToken.number]);
+    expect(tokens(edited, 1), [CodeToken.comment]);
+    expect(tokens(edited, 2), [CodeToken.macro], reason: 'trecho fora some');
+
+    final inserted = h.patched(
+      ['use x;', 'let a = 1;', '// fim', 'fn b() {}'],
+      1,
+      1,
+      [1, 0, 3, 1],
+    );
+    expect(tokens(inserted, 0), [CodeToken.keyword]);
+    expect(tokens(inserted, 1), [CodeToken.keyword, CodeToken.number]);
+    expect(tokens(inserted, 3), [CodeToken.keyword, CodeToken.function]);
+    expect(tokens(h, 2), [CodeToken.keyword, CodeToken.function]);
+  });
 }

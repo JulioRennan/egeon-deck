@@ -159,9 +159,10 @@ final class FileCommit extends FileEvent {
   };
 }
 
-/// A resposta do `file_syntax`: os trechos do texto mandado na versão [rev]
-/// da aba.
-typedef FileSyntax = ({int rev, List<int>? spans});
+/// A resposta do `file_syntax`: os trechos da versão [rev] da aba. Com
+/// [from]..[to] (linhas 1-based, inclusas), só essas linhas vieram; sem eles,
+/// o arquivo todo.
+typedef FileSyntax = ({int rev, List<int>? spans, int? from, int? to});
 
 /// O tópico `file/<bancada>/<caminho>`: o conteúdo no disco, quem escreveu
 /// cada trecho, a trava e o histórico.

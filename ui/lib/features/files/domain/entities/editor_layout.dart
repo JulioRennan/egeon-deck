@@ -17,6 +17,10 @@ class EditorGroup {
 
 /// O grupo de editores da bancada, o mesmo ao lado do canvas, ao lado do chat
 /// e na tela inteira. O core só guarda; quem muda é a UI (`files_layout`).
+/// O editor da bancada como o `workspaces` o conta: o [layout] e a pasta da
+/// bancada ([root], absoluta), que valem sem o `files/<bancada>` assinado.
+typedef BenchEditor = ({EditorLayout layout, String root});
+
 class EditorLayout {
   const EditorLayout({
     this.side = false,

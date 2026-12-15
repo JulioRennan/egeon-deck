@@ -31,8 +31,7 @@ import 'home_shell_page.dart';
 /// Os passos `±`/leitura do chat (no chat e nos cards ACP) ganham o chip do
 /// arquivo, que abre no editor ao lado (decisão 94).
 Widget _fileLinks(Widget child) => ChatFileLinks(
-  chip: (node, path, {required edit}) =>
-      FilesStepChip(node: node, path: path, edit: edit),
+  chip: (node, path, {counts}) => FilesStepChip(path: path, counts: counts),
   turn: (files) => FilesTurnChips(files: files),
   child: child,
 );

@@ -66,6 +66,9 @@ class EgeonPaths {
 
   String get socket => '$home${_separatorOf(home)}sock';
 
+  /// A pasta pessoal do usuário, a que o `~` dos caminhos do core quer dizer.
+  String? get userDir => userHome(_env, windows: _windows);
+
   /// A pasta pessoal: `HOME`; no Windows só `USERPROFILE`, porque o `HOME` de
   /// um Git Bash ou MSYS mudaria a pasta de dados conforme de onde o app foi
   /// aberto (o core Rust faz igual).

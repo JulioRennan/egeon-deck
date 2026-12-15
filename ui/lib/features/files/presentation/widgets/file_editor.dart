@@ -56,6 +56,10 @@ class FileEditor extends StatefulWidget {
 class _FileEditorState extends State<FileEditor> {
   CodeEditorController? _controller;
   int _revision = 0;
+
+  /// O último texto que a tela deu ao cubit: o estado que volta com ele não
+  /// precisa ser comparado com o da tela.
+  String? _sentText;
   final _focus = FocusNode(debugLabel: 'file-editor');
   StreamSubscription<FileReveal>? _reveals;
   StreamSubscription<void>? _saves;
@@ -72,15 +76,24 @@ class _FileEditorState extends State<FileEditor> {
       if (widget.focused) unawaited(_file.save());
     });
     _sync(_file.state);
-    _color(_file.state);
+    if (_controller case final controller?) {
+      _color(_file.state, controller.text);
+    }
   }
 
-  /// O texto da tela mudou: as cores dele.
-  void _color(FileState state) {
+  /// O texto da tela ([text]) ou o documento mudou: as cores dele, com as
+  /// trocas desde a última vez.
+  void _color(FileState state, String text) {
     final document = state.document;
-    final text = state.text;
-    if (document == null || text == null) return;
-    context.read<FileSyntaxCubit>().show(document, text);
+    final controller = _controller;
+    if (document == null || controller == null) return;
+    context.read<FileSyntaxCubit>().show(
+      document,
+      text,
+      clean: state is FileClean,
+      edits: controller.takeEdits(),
+      lines: controller.lines,
+    );
   }
 
   @override
@@ -105,7 +118,7 @@ class _FileEditorState extends State<FileEditor> {
   /// depois, só quando o texto veio de fora (recarregou do disco).
   void _sync(FileState state) {
     final text = state.text;
-    if (text == null) return;
+    if (text == null || identical(text, _sentText)) return;
     final controller = _controller;
     if (controller == null) {
       final created = CodeEditorController(text)..addListener(_onEdit);
@@ -129,19 +142,31 @@ class _FileEditorState extends State<FileEditor> {
     final controller = _controller!;
     if (controller.textRevision != _revision) {
       _revision = controller.textRevision;
-      _file.edit(controller.text);
+      final text = _sentText = controller.text;
+      _file.edit(text);
+      _color(_file.state, text);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return BlocConsumer<FileCubit, FileState>(
+      // O texto que a própria tela digitou já está nela; só o que veio de fora
+      // (recarregou) e o documento novo do core passam daqui.
       listenWhen: (a, b) =>
-          a.text != b.text || !identical(a.document, b.document),
+          !identical(a.text, b.text) || !identical(a.document, b.document),
       listener: (context, state) {
-        setState(() => _sync(state));
-        _color(state);
+        final created = _controller == null;
+        _sync(state);
+        if (created && _controller != null) setState(() {});
+        final controller = _controller;
+        if (controller != null && !identical(state.text, _sentText)) {
+          _color(state, controller.text);
+        }
       },
+      // Digitar não reconstrói o editor: o texto mora no controlador.
+      buildWhen: (a, b) =>
+          a.runtimeType != b.runtimeType || !identical(a.document, b.document),
       builder: (context, state) {
         final document = state.document;
         return Column(

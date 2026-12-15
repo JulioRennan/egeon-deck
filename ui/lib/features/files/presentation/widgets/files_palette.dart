@@ -333,7 +333,7 @@ class _FileLine extends StatelessWidget {
     final dir = cut < 0 ? '' : path.substring(0, cut);
     final hits = item.hits.toSet();
     final change = board?.changeOf(path);
-    final mark = board?.status[path];
+    final mark = board?.markOf(path);
     List<TextSpan> marked(String text, int offset, TextStyle hit) => [
       for (var i = 0; i < text.length; i++)
         TextSpan(text: text[i], style: hits.contains(offset + i) ? hit : null),

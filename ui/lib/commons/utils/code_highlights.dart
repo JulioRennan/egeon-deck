@@ -34,21 +34,35 @@ final class CodeHighlights {
 
   /// [spans] é a lista plana do contrato (`[linha, coluna, tamanho, tipo, …]`,
   /// linha 1-based) para o [text]. Tipo fora da tabela vira texto comum.
-  factory CodeHighlights.fromSpans(List<int> spans, String text) {
-    final lines = splitLines(text);
-    final runs = List<List<CodeRun>>.generate(lines.length, (_) => []);
+  factory CodeHighlights.fromSpans(List<int> spans, String text) =>
+      CodeHighlights.forLines(spans, splitLines(text));
+
+  /// O mesmo, com o texto já quebrado em linhas.
+  factory CodeHighlights.forLines(List<int> spans, List<String> lines) =>
+      CodeHighlights._(lines, _byLine(spans, lines.length, 0));
+
+  /// Os trechos agrupados por linha (0-based) a partir de [first]; linha fora
+  /// e tipo fora da tabela ficam de fora.
+  static List<List<CodeRun>> _byLine(List<int> spans, int count, int first) {
+    final runs = List<List<CodeRun>>.filled(count, const []);
     for (var i = 0; i + 3 < spans.length; i += 4) {
-      final line = spans[i] - 1;
+      final line = spans[i] - 1 - first;
       final kind = spans[i + 3];
-      if (line < 0 || line >= runs.length) continue;
+      if (line < 0 || line >= count) continue;
       if (kind < 0 || kind >= CodeToken.values.length) continue;
-      runs[line].add((
+      final run = (
         column: spans[i + 1],
         length: spans[i + 2],
         token: CodeToken.values[kind],
-      ));
+      );
+      final current = runs[line];
+      if (current.isEmpty) {
+        runs[line] = [run];
+      } else {
+        current.add(run);
+      }
     }
-    return CodeHighlights._(lines, runs);
+    return runs;
   }
 
   final List<String> _lines;
@@ -91,8 +105,32 @@ final class CodeHighlights {
     ]);
   }
 
-  /// As linhas de [text] como o editor as conta: `\r\n` ou `\n` quebram.
-  static List<String> splitLines(String text) => text.split(_lineBreak);
+  /// As cores de [lines] com as linhas [from]..[to] (1-based, inclusas)
+  /// trocadas pelos [spans] que o core refez; as outras levadas como em
+  /// [carriedTo].
+  CodeHighlights patched(
+    List<String> lines,
+    int from,
+    int to,
+    List<int> spans,
+  ) {
+    final carried = carriedTo(lines);
+    final first = math.max(0, from - 1);
+    final last = math.min(lines.length, to);
+    if (first >= last) return carried;
+    final fresh = _byLine(spans, last - first, first);
+    final runs = identical(carried._runs, _runs) ? [..._runs] : carried._runs;
+    runs.setRange(first, last, fresh);
+    return CodeHighlights._(lines, runs);
+  }
 
-  static final _lineBreak = RegExp(r'\r?\n');
+  /// As linhas de [text] como o editor as conta: `\r\n` ou `\n` quebram.
+  static List<String> splitLines(String text) {
+    final lines = text.split('\n');
+    if (!text.contains('\r')) return lines;
+    return [
+      for (final l in lines)
+        l.endsWith('\r') ? l.substring(0, l.length - 1) : l,
+    ];
+  }
 }

@@ -18,10 +18,12 @@ class FilesCardBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // O painel fechado já basta para não mostrar: o layout vem do
+    // `workspaces` e o quadro, que diz quem mexeu, nem está assinado.
     final found = context.select((FilesCubit f) {
+      final layout = f.layout;
       final board = f.state.board;
-      if (board == null || !board.layout.side) return null;
-      final layout = board.layout;
+      if (!layout.side || board == null) return null;
       // O grupo com foco primeiro: é o que a pessoa olha.
       final order = [
         layout.focused,

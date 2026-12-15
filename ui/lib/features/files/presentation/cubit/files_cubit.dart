@@ -16,26 +16,74 @@ part 'files_state.dart';
 /// Um pedido de levar o cursor à linha [line] (1-based) de [path].
 typedef FileReveal = ({String path, int line});
 
-/// Os arquivos de uma bancada: dono da assinatura de `files/<bancada>` e do
-/// grupo de editores. O layout é da UI (o core só guarda): cada mudança vale
-/// na tela na hora e vai ao core inteira; o próximo quadro do core confirma.
+/// Os arquivos de uma bancada: dono do grupo de editores e da assinatura de
+/// `files/<bancada>`, que só fica aberta com o editor na tela (a tela inteira
+/// ou o painel ao lado): fora dela, o layout vem do `workspaces`. O layout é
+/// da UI (o core só guarda): cada mudança vale na tela na hora e vai ao core
+/// inteira; o próximo quadro do core confirma.
 class FilesCubit extends Cubit<FilesState> {
   FilesCubit({
     required this.workbenchId,
-    required WatchFilesBoard watch,
+    required this._watch,
+    required WatchEditorLayout watchEditor,
     required this._edit,
     required this._chat,
     required this._session,
   }) : super(const FilesWaiting()) {
-    _subscription = watch(workbenchId).listen((board) {
-      _core = board;
-      if (isClosed) return;
-      final pending = _pendingLayout;
-      emit(FilesShown(pending == null ? board : board.withLayout(pending)));
+    _editorSubscription = watchEditor(workbenchId).listen((editor) {
+      _editor = editor;
+      if (!isClosed) _follow();
     });
   }
 
   final String workbenchId;
+  final WatchFilesBoard _watch;
+  StreamSubscription<BenchEditor>? _editorSubscription;
+  StreamSubscription<FilesBoard>? _subscription;
+
+  /// O que o `workspaces` conta do editor, e se a bancada está no modo
+  /// Arquivos (o editor sempre na tela).
+  BenchEditor? _editor;
+  var _full = false;
+
+  /// A bancada está (ou não) no modo Arquivos.
+  void showFull(bool full) {
+    if (_full == full) return;
+    _full = full;
+    _follow();
+  }
+
+  /// Assina o `files/<bancada>` quando o editor entra na tela e solta quando
+  /// sai. Assinado, o layout do quadro (com o da tela por cima) decide; antes
+  /// do primeiro quadro e solto, o do `workspaces`.
+  void _follow() {
+    final shown = switch (state) {
+      FilesShown(:final board) => board.layout,
+      _ => _pendingLayout ?? _editor?.layout ?? const EditorLayout(),
+    };
+    if (_full || shown.side) {
+      _subscription ??= _watch(workbenchId).listen(_received);
+      return;
+    }
+    unawaited(_subscription?.cancel());
+    _subscription = null;
+    _core = null;
+    final hidden = FilesHidden(shown, _editor?.root ?? state.root);
+    if (state case FilesHidden(:final layout, :final root)
+        when identical(layout, hidden.layout) && root == hidden.root) {
+      return;
+    }
+    emit(hidden);
+  }
+
+  void _received(FilesBoard board) {
+    _core = board;
+    if (isClosed) return;
+    final pending = _pendingLayout;
+    emit(FilesShown(pending == null ? board : board.withLayout(pending)));
+    _follow();
+  }
+
   final EditFiles _edit;
   final QuoteInChat _chat;
   final FilesSession _session;
@@ -59,7 +107,6 @@ class FilesCubit extends Cubit<FilesState> {
   final _failures = StreamController<FilesError>.broadcast();
   final _reveals = StreamController<FileReveal>.broadcast();
   FileReveal? _pending;
-  StreamSubscription<FilesBoard>? _subscription;
 
   /// "Leve o cursor a esta linha": da busca, do ⌘P, do histórico. O editor
   /// que já está aberto escuta; o que ainda vai nascer pega com [takeReveal].
@@ -96,7 +143,10 @@ class FilesCubit extends Cubit<FilesState> {
   /// Cada comando recusado, uma vez.
   Stream<FilesError> get failures => _failures.stream;
 
-  EditorLayout get layout => state.board?.layout ?? const EditorLayout();
+  EditorLayout get layout => switch (state) {
+    FilesWaiting() => _pendingLayout ?? _editor?.layout ?? const EditorLayout(),
+    final state => state.layout,
+  };
 
   /// Abre [path] no grupo com foco ou, com [beside], no outro.
   void open(String path, {bool beside = false}) =>
@@ -167,30 +217,37 @@ class FilesCubit extends Cubit<FilesState> {
   void forget(String path) => _apply(layout.forgetting(path));
 
   void _apply(EditorLayout next) {
-    final board = state.board ?? const FilesBoard();
-    emit(FilesShown(board.withLayout(next)));
+    final board = state.board ?? FilesBoard(root: state.root);
     _pendingLayout = next;
-    final asked = ++_asked;
-    unawaited(
-      _edit
-          .layout(next)
-          .catchError((Object error) {
-            if (error is FilesError && !_failures.isClosed) {
-              _failures.add(error);
-            }
-          })
-          .whenComplete(() {
-            if (asked != _asked) return;
-            _pendingLayout = null;
-            // Confirmado, vale o do core (o que ele aparou); recusado, o de
-            // antes volta.
-            if (_core case final core? when !isClosed) emit(FilesShown(core));
-          }),
-    );
+    emit(FilesShown(board.withLayout(next)));
+    _follow();
+    unawaited(_store(next, ++_asked));
+  }
+
+  Future<void> _store(EditorLayout next, int asked) async {
+    try {
+      await _edit.layout(next);
+      // O core guardou: é o que o `workspaces` vai contar. Vale até ele
+      // contar, senão, sem o quadro assinado, o de antes reabriria o painel.
+      _editor = (layout: next, root: _editor?.root ?? state.root);
+    } on FilesError catch (error) {
+      if (!_failures.isClosed) _failures.add(error);
+    } finally {
+      if (asked == _asked) {
+        _pendingLayout = null;
+        if (!isClosed) {
+          // Confirmado, vale o do core (o que ele aparou); recusado, o de
+          // antes volta.
+          if (_core case final core?) emit(FilesShown(core));
+          _follow();
+        }
+      }
+    }
   }
 
   @override
   Future<void> close() async {
+    await _editorSubscription?.cancel();
     await _subscription?.cancel();
     await _failures.close();
     await _reveals.close();

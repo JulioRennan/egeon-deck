@@ -10,6 +10,7 @@ import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_editor.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
+import '../../domain/entities/files_board.dart';
 import '../cubit/files_cubit.dart';
 import 'files_rows.dart';
 
@@ -17,25 +18,22 @@ import 'files_rows.dart';
 /// aceso com "aberto ao lado" quando é a aba ativa do painel. Clique abre ao
 /// lado; ⌘-clique, numa nova divisão. Fora da raiz da bancada, nada.
 class FilesStepChip extends StatelessWidget {
-  const FilesStepChip({
-    required this.node,
-    required this.path,
-    required this.edit,
-    super.key,
-  });
-
-  final String node;
+  const FilesStepChip({required this.path, this.counts, super.key});
 
   /// O caminho absoluto, como o passo o traz.
   final String path;
-  final bool edit;
+
+  /// As linhas que o passo editou, do diff dele; nulo na leitura.
+  final ({int added, int removed})? counts;
 
   @override
   Widget build(BuildContext context) {
-    final board = context.select((FilesCubit f) => f.state.board);
-    final relative = board?.relative(path);
-    if (board == null || relative == null) return const SizedBox.shrink();
-    final change = edit ? board.changeBy(node, relative) : null;
+    // A pasta vem do `workspaces`: o chip vale com o editor fechado, sem o
+    // `files/<bancada>` assinado.
+    final root = context.select((FilesCubit f) => f.state.root);
+    final relative = FilesBoard(root: root).relative(path);
+    if (relative == null) return const SizedBox.shrink();
+    final change = counts;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: EgeonSpace.s1),
       child: Align(
