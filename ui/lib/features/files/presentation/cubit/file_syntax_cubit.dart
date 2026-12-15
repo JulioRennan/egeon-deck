@@ -15,8 +15,8 @@ part 'file_syntax_state.dart';
 /// `file_syntax` depois de uma pausa na digitação: o texto inteiro na primeira
 /// vez, depois só as trocas desde a versão que o core tem, e a resposta
 /// remenda só as linhas que ele refez. Um pedido por vez: o próximo parte da
-/// versão que o anterior confirmou. Entre um e outro, o editor leva as cores
-/// das linhas que não mudaram.
+/// versão que o anterior confirmou. Entre um e outro, o editor leva os trechos
+/// junto com o texto ([CodeHighlights.carriedTo]).
 class FileSyntaxCubit extends Cubit<FileSyntaxState> {
   FileSyntaxCubit({required this.path, required this._edit})
     : super(const FileSyntaxLocal());

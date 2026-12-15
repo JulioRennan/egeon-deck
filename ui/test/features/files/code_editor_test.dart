@@ -230,5 +230,86 @@ void main() {
       expect(controller.highlights!.runs(2).single.token, CodeToken.keyword);
       await _unmount(tester);
     });
+
+    testWidgets('a cada tecla, nenhuma linha com cor fica sem cor antes da '
+        'resposta do core', (tester) async {
+      const text = 'let total = 1;\n// fim';
+      final controller = CodeEditorController(text);
+      addTearDown(controller.dispose);
+      final colors = CodeHighlights.fromSpans([
+        1, 0, 3, 1, // let
+        1, 4, 5, 8, // total
+        1, 10, 1, 14, // =
+        1, 12, 1, 4, // 1
+        1, 13, 1, 15, // ;
+        2, 0, 6, 0, // // fim
+      ], text);
+      final focus = FocusNode();
+      addTearDown(focus.dispose);
+      await tester.pumpWidget(
+        egHost(
+          CodeEditorView(
+            controller: controller,
+            language: 'rust',
+            focusNode: focus,
+            highlights: colors,
+          ),
+        ),
+      );
+      focus.requestFocus();
+      await tester.pump();
+      controller.revealLine(1);
+      await tester.pump();
+
+      int colored() {
+        final h = controller.highlights!;
+        var n = 0;
+        for (var l = 0; l < h.lines.length; l++) {
+          for (final r in h.runs(l)) {
+            n += r.length;
+          }
+        }
+        return n;
+      }
+
+      Future<void> key(String line, String typed, int start, int end) async {
+        final before = colored();
+        final linesBefore = [
+          for (var l = 0; l < controller.lines.length; l++)
+            if (controller.highlights!.runs(l).isNotEmpty) l,
+        ];
+        await _delta(tester, line, typed, start, end, start + typed.length);
+        final h = controller.highlights!;
+        expect(h.lines, controller.lines, reason: 'levadas na mesma tecla');
+        expect(
+          colored(),
+          greaterThanOrEqualTo(before - (end - start)),
+          reason: controller.text,
+        );
+        for (final l in linesBefore) {
+          if (typed.contains('\n') && l > 0) continue;
+          expect(h.runs(l), isNotEmpty, reason: 'linha ${l + 1}: ${h.lines}');
+        }
+      }
+
+      await key('let total = 1;', 'X', 7, 7);
+      expect(controller.lines.first, 'let totXal = 1;');
+      expect(controller.highlights!.runs(0)[1].length, 6, reason: 'cresce');
+      await key('let totXal = 1;', '2', 14, 14);
+      expect(controller.highlights!.runs(0)[3].length, 2);
+      await key('let totXal = 12;', '', 7, 8);
+      expect(controller.lines.first, 'let total = 12;');
+      await key('let total = 12;', '\n', 7, 7);
+      expect(controller.lines, ['let tot', 'al = 12;', '// fim']);
+      expect(controller.highlights!.runs(0).last, (
+        column: 4,
+        length: 3,
+        token: CodeToken.variable,
+      ));
+      expect(controller.highlights!.runs(1), hasLength(4));
+      expect(controller.highlights!.runs(1).first.length, 2);
+      expect(controller.highlights!.runs(2).single.token, CodeToken.comment);
+      await _unmount(tester);
+    }, variant: macOS);
   });
 }

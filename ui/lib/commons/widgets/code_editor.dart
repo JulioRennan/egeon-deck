@@ -81,8 +81,8 @@ class CodeEditorController extends ChangeNotifier {
         _edits.add(edit);
       }
       _lineTexts = next;
-      // Na mesma tecla: as linhas que não mudaram seguem coloridas, e as
-      // novas esperam a resposta do core.
+      // Na mesma tecla, senão a linha pisca: os trechos andam com o texto e
+      // só o que é novo de verdade espera a resposta do core.
       _highlights = _highlights?.carriedTo(next);
     }
     notifyListeners();
