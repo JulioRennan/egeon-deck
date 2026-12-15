@@ -7,6 +7,7 @@
 //! responde só `{re, ok}` e o estado novo chega pelo tópico.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
@@ -86,6 +87,19 @@ pub struct FileState {
     pub last: Option<LastTouch>,
     pub locked_by: Option<NodeId>,
     pub history: Vec<FileHistory>,
+    /// As cores do `text` (decisão 96); `null` sem gramática, binário, grande
+    /// demais ou com mais de 1 MiB de texto: a UI pinta como antes.
+    #[serde(default)]
+    pub syntax: Option<Syntax>,
+}
+
+/// As cores de um texto.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Syntax {
+    /// De quatro em quatro: `[linha, coluna, tamanho, tipo, …]`. Linha
+    /// 1-based; coluna (0-based) e tamanho em unidades UTF-16; tipo pelo
+    /// índice da lista fixa do contrato. Um trecho nunca cruza linha.
+    pub spans: Arc<[u32]>,
 }
 
 /// Quem escreveu um trecho: linhas 1-based, `to` incluso.
@@ -193,6 +207,16 @@ pub struct FileRef {
     pub path: String,
 }
 
+/// As cores do texto da aba que ainda não foi gravado.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FileSyntax {
+    pub workbench: WorkbenchId,
+    pub path: String,
+    pub text: String,
+    /// Da UI, cresce a cada mudança da aba; volta igual na resposta.
+    pub rev: u64,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct FilesLayout {
     pub workbench: WorkbenchId,
@@ -275,6 +299,13 @@ pub struct Symbol {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FileSymbolsReply {
     pub symbols: Vec<Symbol>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FileSyntaxReply {
+    pub rev: u64,
+    /// Como o `spans` do `syntax` do tópico; `null` sem gramática.
+    pub spans: Option<Arc<[u32]>>,
 }
 
 /// O erro de um comando do editor. O de conflito leva `conflict: true`: é por

@@ -20,10 +20,11 @@ use crate::features::files::git::{self, StatusSnapshot};
 use crate::features::files::model::{FilesError, language_of};
 use crate::features::files::{service, symbols, tree};
 use crate::features::node::model::NodeKind;
+use crate::features::syntax;
 use crate::features::workbench::model::WorkbenchConfig;
 use crate::protocol::files::{
-    FileHistory, FileState, FileSymbolsReply, FileWriteReply, FilesFindReply, FilesListReply,
-    FilesSearchReply, FilesState, GitStatus, Quote, error_reply,
+    FileHistory, FileState, FileSymbolsReply, FileSyntaxReply, FileWriteReply, FilesFindReply,
+    FilesListReply, FilesSearchReply, FilesState, GitStatus, Quote, Syntax, error_reply,
 };
 use crate::protocol::message::{CommandKind, Event, EventBody, Reply, Topic};
 
@@ -51,6 +52,8 @@ struct BenchCache {
 #[derive(Debug, Default)]
 struct FileCache {
     read: FileRead,
+    /// As cores do `read`, tiradas junto com ele.
+    syntax: Option<Arc<[u32]>>,
     log: Vec<(SystemTime, FileHistory)>,
     log_head: Option<String>,
 }
@@ -387,7 +390,7 @@ impl Actor {
                     .filter_map(|job| {
                         let now = disk::stat(&job.path);
                         let fresh = (job.known.is_none() || now != job.known)
-                            .then(|| disk::read(&job.path));
+                            .then(|| load(&job.path, &job.rel));
                         let log = job
                             .relog
                             .map(|head| (head, git::log(&git, &job.root, &job.rel)));
@@ -403,11 +406,12 @@ impl Actor {
                 let changed = !done.is_empty();
                 for (bench, rel, fresh, log) in done {
                     let cache = actor.files.files.entry((bench.clone(), rel)).or_default();
-                    if let Some(read) = fresh {
+                    if let Some((read, syntax)) = fresh {
                         if read.exists != cache.read.exists {
                             actor.files.listings.remove(&bench);
                         }
                         cache.read = read;
+                        cache.syntax = syntax;
                     }
                     if let Some((head, log)) = log {
                         cache.log_head = head;
@@ -599,6 +603,7 @@ impl Actor {
             CommandKind::FilesSearch(c) => c.workbench.clone(),
             CommandKind::FileWrite(c) => c.workbench.clone(),
             CommandKind::FileSymbols(c) => c.workbench.clone(),
+            CommandKind::FileSyntax(c) => c.workbench.clone(),
             CommandKind::FilesLayout(c) => c.workbench.clone(),
             _ => return None,
         };
@@ -683,6 +688,14 @@ impl Actor {
                 });
                 None
             }
+            CommandKind::FileSyntax(c) => {
+                self.files_spawn(client, re, move || {
+                    let rel = normalize_rel(&root, &c.path)?;
+                    let spans = syntax::service::spans(&rel, &c.text);
+                    Ok(Reply::with(re, &FileSyntaxReply { rev: c.rev, spans }))
+                });
+                None
+            }
             CommandKind::FileWrite(c) => {
                 let rel = match normalize_rel(&root, &c.path) {
                     Ok(rel) => rel,
@@ -695,12 +708,13 @@ impl Actor {
                         let path = disk::resolve(&root, &rel)?;
                         let existed = path.is_file();
                         let version = disk::write(&path, &c.text, &c.version, c.force)?;
-                        Ok::<_, FilesError>((rel, version, disk::read(&path), existed))
+                        let loaded = load(&path, &rel);
+                        Ok::<_, FilesError>((rel, version, loaded, existed))
                     })
                     .await;
                     let job = move |actor: &mut Actor| {
                         let reply = match done {
-                            Ok(Ok((rel, version, read, existed))) => {
+                            Ok(Ok((rel, version, (read, syntax), existed))) => {
                                 if !existed {
                                     actor.files.listings.remove(&bench);
                                 }
@@ -708,6 +722,7 @@ impl Actor {
                                 // com a versão nova para os outros e para ela.
                                 if let Some(cache) = actor.files.files.get_mut(&(bench, rel)) {
                                     cache.read = read;
+                                    cache.syntax = syntax;
                                 }
                                 actor.files_publish();
                                 Reply::with(re, &FileWriteReply { version })
@@ -841,7 +856,19 @@ fn file_state(rel: &str, cache: &FileCache, touches: &[Touch<'_>]) -> FileState 
         last: activity.last,
         locked_by: activity.locked_by,
         history: history.into_iter().map(|(_, h)| h).collect(),
+        syntax: cache.syntax.clone().map(|spans| Syntax { spans }),
     }
+}
+
+/// Lê o arquivo e tira as cores junto, fora do ator: a análise só roda
+/// quando o disco mudou.
+fn load(path: &Path, rel: &str) -> (FileRead, Option<Arc<[u32]>>) {
+    let read = disk::read(path);
+    let syntax = read
+        .text
+        .as_deref()
+        .and_then(|text| syntax::service::spans(rel, text));
+    (read, syntax)
 }
 
 /// O que decide o `file/…`: o que se leu do disco, o git do arquivo e os

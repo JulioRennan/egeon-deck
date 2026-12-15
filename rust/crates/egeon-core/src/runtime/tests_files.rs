@@ -28,6 +28,14 @@ fn step(glyph: &str, path: &Path, diff: &[&str]) -> ChatStep {
     step
 }
 
+/// O primeiro trecho do `syntax` do tópico.
+fn first_span(state: &Value) -> Vec<u64> {
+    state["syntax"]["spans"].as_array().unwrap()[..4]
+        .iter()
+        .map(|n| n.as_u64().unwrap())
+        .collect()
+}
+
 #[tokio::test]
 async fn topicos_vigia_gravacao_e_layout() {
     let h = Harness::start_with_data(|data| {
@@ -103,6 +111,8 @@ async fn topicos_vigia_gravacao_e_layout() {
     assert_eq!(opened["last"]["kind"], "edit");
     assert_eq!(opened["lockedBy"], Value::Null);
     assert_eq!(opened["history"][0]["message"], "r|u1");
+    // As cores do texto do disco: `import` é palavra-chave.
+    assert_eq!(first_span(&opened), [1, 0, 6, 1]);
     let version = opened["version"].as_str().unwrap().to_owned();
 
     // Mudou no disco: o vigia republica, e a linha do claude anda junto.
@@ -136,6 +146,7 @@ async fn topicos_vigia_gravacao_e_layout() {
     let written = ui.reply(4).await;
     assert_eq!(written["ok"], true, "{written}");
     assert_eq!(saved["version"], written["version"]);
+    assert_eq!(first_span(&saved), [1, 0, 3, 8]);
     assert_eq!(
         std::fs::read_to_string(proj.join("src/a.ts")).unwrap(),
         "meu\nlet a = 2\n"
@@ -194,6 +205,40 @@ async fn topicos_vigia_gravacao_e_layout() {
     ui.send(json!({"id": 8, "cmd": "file_symbols", "workbench": WB, "path": "src/a.ts"}))
         .await;
     assert_eq!(ui.reply(8).await["symbols"], json!([]));
+
+    // O texto da aba ainda não gravado, num arquivo que nem existe.
+    ui.send(
+        json!({"id": 13, "cmd": "file_syntax", "workbench": WB, "path": "src/novo.ts",
+                   "text": "const b = 'é';\n", "rev": 5}),
+    )
+    .await;
+    let colored = ui.reply(13).await;
+    assert_eq!(colored["rev"], 5);
+    assert_eq!(
+        colored["spans"],
+        json!([
+            1, 0, 5, 1, 1, 6, 1, 8, 1, 8, 1, 14, 1, 10, 3, 2, 1, 13, 1, 15
+        ])
+    );
+    ui.send(
+        json!({"id": 14, "cmd": "file_syntax", "workbench": WB, "path": "notas.txt",
+                   "text": "oi\n", "rev": 6}),
+    )
+    .await;
+    let plain = ui.reply(14).await;
+    assert_eq!(
+        (plain["rev"].clone(), plain["spans"].clone()),
+        (json!(6), Value::Null)
+    );
+    ui.send(
+        json!({"id": 15, "cmd": "file_syntax", "workbench": WB, "path": "../fora.ts",
+                   "text": "x\n", "rev": 7}),
+    )
+    .await;
+    assert_eq!(
+        ui.reply(15).await["error"],
+        "o arquivo está fora da pasta da bancada"
+    );
 
     ui.send(json!({"id": 9, "cmd": "subscribe", "topic": format!("file/{WB}/..%2Ffora.txt")}))
         .await;

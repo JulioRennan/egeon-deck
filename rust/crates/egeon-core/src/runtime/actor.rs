@@ -752,6 +752,7 @@ impl Actor {
             | CommandKind::FilesSearch(_)
             | CommandKind::FileWrite(_)
             | CommandKind::FileSymbols(_)
+            | CommandKind::FileSyntax(_)
             | CommandKind::FilesLayout(_)) => match self.files_command(client, re, kind) {
                 Some(reply) => reply,
                 None => return,

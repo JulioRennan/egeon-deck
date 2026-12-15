@@ -7,6 +7,7 @@ use super::chat::ChatSend;
 use super::files::*;
 use super::message::{Command, CommandKind, Event, EventBody, Reply, Topic};
 use crate::commons::ids::{NodeId, WorkbenchId};
+use crate::features::syntax::service::spans;
 
 fn wb() -> WorkbenchId {
     WorkbenchId::new("7f3c2a").unwrap()
@@ -14,6 +15,14 @@ fn wb() -> WorkbenchId {
 
 fn node(id: &str) -> NodeId {
     NodeId::new(id).unwrap()
+}
+
+/// O texto que a aba ainda não gravou, no `file_syntax`.
+const TYPED: &str = "import { Money } from '../lib/money';\n\nexport const MAX_ITEMS = 10;\n";
+
+/// As cores de verdade do texto: a UI testa contra o que o core manda.
+fn syntax(path: &str, text: &str) -> Option<Syntax> {
+    spans(path, text).map(|spans| Syntax { spans })
 }
 
 fn layout() -> EditorLayout {
@@ -136,6 +145,30 @@ pub fn commands() -> Vec<(&'static str, Command)> {
                 CommandKind::FilesLayout(FilesLayout {
                     workbench: wb(),
                     layout: layout(),
+                }),
+            ),
+        ),
+        (
+            "file_syntax",
+            c(
+                610,
+                CommandKind::FileSyntax(FileSyntax {
+                    workbench: wb(),
+                    path: "src/checkout/cart.ts".into(),
+                    text: TYPED.into(),
+                    rev: 17,
+                }),
+            ),
+        ),
+        (
+            "file_syntax_sem_gramatica",
+            c(
+                611,
+                CommandKind::FileSyntax(FileSyntax {
+                    workbench: wb(),
+                    path: "notas.txt".into(),
+                    text: "lembrar do arredondamento\n".into(),
+                    rev: 3,
                 }),
             ),
         ),
@@ -275,6 +308,26 @@ pub fn replies() -> Vec<(&'static str, Reply)> {
         ),
         ("files_layout", Reply::ok(608)),
         (
+            "file_syntax",
+            Reply::with(
+                610,
+                &FileSyntaxReply {
+                    rev: 17,
+                    spans: spans("src/checkout/cart.ts", TYPED),
+                },
+            ),
+        ),
+        (
+            "file_syntax_sem_gramatica",
+            Reply::with(
+                611,
+                &FileSyntaxReply {
+                    rev: 3,
+                    spans: None,
+                },
+            ),
+        ),
+        (
             "file_erro_conflito",
             error_reply(605, &FilesError::Conflict),
         ),
@@ -373,6 +426,10 @@ pub fn events() -> Vec<(&'static str, Event)> {
                 subject: "carrinho: subtotal em Money".into(),
             },
         ],
+        syntax: syntax(
+            "src/checkout/cart.ts",
+            "import { Money } from '../lib/money';\n…",
+        ),
     };
     vec![
         (
@@ -459,6 +516,10 @@ pub fn events() -> Vec<(&'static str, Event)> {
                     }),
                     locked_by: Some(node("claude")),
                     history: Vec::new(),
+                    syntax: syntax(
+                        "src/checkout/cart.test.ts",
+                        "test('subtotal em Money', () => {\n});\n",
+                    ),
                 })),
             },
         ),
@@ -478,6 +539,7 @@ pub fn events() -> Vec<(&'static str, Event)> {
                     last: None,
                     locked_by: None,
                     history: Vec::new(),
+                    syntax: None,
                 })),
             },
         ),
@@ -497,6 +559,7 @@ pub fn events() -> Vec<(&'static str, Event)> {
                     last: None,
                     locked_by: None,
                     history: Vec::new(),
+                    syntax: None,
                 })),
             },
         ),

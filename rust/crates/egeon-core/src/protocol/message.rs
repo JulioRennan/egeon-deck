@@ -22,8 +22,8 @@ use super::chat::{
     VoiceNotice, VoiceTarget,
 };
 use super::files::{
-    FileRef, FileState, FileWrite, FilesFind, FilesLayout, FilesList, FilesSearch, FilesState,
-    decode_segment, encode_segment,
+    FileRef, FileState, FileSyntax, FileWrite, FilesFind, FilesLayout, FilesList, FilesSearch,
+    FilesState, decode_segment, encode_segment,
 };
 use super::node::{
     ClipboardReply, Drop, EffortMove, LinkHover, NodeDetail, NodeEffect, NodeLogin, NodeTarget,
@@ -378,6 +378,8 @@ pub enum CommandKind {
     FileWrite(FileWrite),
     /// `{symbols:[{name, kind, line}]}`: o `#` do ⌘P.
     FileSymbols(FileRef),
+    /// `{rev, spans}`: as cores do texto da aba (decisão 96).
+    FileSyntax(FileSyntax),
     FilesLayout(FilesLayout),
 }
 

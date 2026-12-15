@@ -220,3 +220,81 @@ Erros em português, do ponto de vista de quem usa:
   conflito com Recarregar / Manter o meu (que grava com `force` no próximo ⌘S).
 - **Card do agente no canvas**: quando o arquivo da aba ativa foi editado ou
   lido por aquele agente, o card mostra a pastilha "<arquivo> aberto à direita".
+
+## Cores pelo tree-sitter (decisão 96)
+
+O core Rust analisa o texto com tree-sitter (gramática e `highlights.scm` de
+cada linguagem, crates MIT/Apache) e manda os trechos coloridos; a UI só pinta.
+Sem servidor de linguagem, sem lint.
+
+### O formato dos trechos
+
+`spans` é uma lista plana de inteiros, de quatro em quatro:
+`[linha, coluna, tamanho, tipo, …]`.
+
+- `linha`: 1-based, como o resto do contrato. `coluna` e `tamanho`: em
+  unidades UTF-16 (o índice de `String` do Dart), coluna 0-based.
+- Um trecho nunca cruza linha: o core quebra comentário e string de várias
+  linhas em um trecho por linha. Ordenados, sem sobreposição (captura
+  aninhada: a mais interna vence). Texto sem trecho é `root`.
+- `tipo` é o índice nesta lista fixa (não vai no fio):
+
+| # | tipo | exemplos de captura do `highlights.scm` |
+|---|---|---|
+| 0 | `comment` | comment, comment.doc |
+| 1 | `keyword` | keyword.*, conditional, repeat, include, storageclass |
+| 2 | `string` | string, string.special, character |
+| 3 | `escape` | string.escape, string.regexp |
+| 4 | `number` | number, float |
+| 5 | `constant` | constant, constant.builtin, boolean, enum member |
+| 6 | `function` | function, function.call, method, method.call, constructor |
+| 7 | `type` | type, type.builtin, class, interface |
+| 8 | `variable` | variable (o que sobra) |
+| 9 | `parameter` | variable.parameter, parameter |
+| 10 | `property` | property, field, variable.member |
+| 11 | `builtin` | variable.builtin (`self`, `this`), function.builtin |
+| 12 | `namespace` | module, namespace |
+| 13 | `macro` | function.macro, attribute (`#[derive]`, `@override`) |
+| 14 | `operator` | operator |
+| 15 | `punctuation` | punctuation.* |
+| 16 | `tag` | tag (html, jsx), markup.heading |
+| 17 | `attribute` | tag.attribute |
+| 18 | `label` | label, lifetime |
+
+Captura desconhecida cai pelo prefixo (`keyword.return` → `keyword`); sem
+prefixo conhecido, não vira trecho.
+
+### No tópico `file/<bancada>/<caminho>`
+
+Campo novo `syntax`, as cores do texto **do disco** (o `text` do tópico):
+
+```json
+"syntax": {"spans": [1, 0, 6, 1, 1, 7, 1, 15, 1, 9, 5, 7, 1, 15, 1, 15,
+                     1, 17, 4, 1, 1, 22, 14, 2, 1, 36, 1, 15]}
+```
+
+(A primeira linha do exemplo do tópico, `import { Money } from '../lib/money';`:
+`import` é keyword, `{` pontuação, `Money` tipo, `from` keyword, a string e o
+`;`. Os exemplos completos estão nas fixtures `file_syntax`.)
+
+`null` quando não há gramática para a linguagem, o arquivo é `binary`,
+`tooLarge` ou passa de 1 MiB de texto: aí a UI pinta como hoje (highlight.js),
+e esse é o reserva para toda linguagem sem gramática.
+
+### Comando `file_syntax`
+
+Para o texto que está na aba e ainda não foi gravado.
+
+```json
+{"id": 41, "cmd": "file_syntax", "workbench": "7f3c2a",
+ "path": "src/checkout/cart.ts", "text": "import …", "rev": 17}
+→ {"re": 41, "ok": true, "rev": 17, "spans": [...]}
+```
+
+- A linguagem vem do caminho, como no tópico. Sem gramática: `"spans": null`.
+- `rev` é da UI (cresce a cada mudança da aba) e volta igual: a UI descarta
+  resposta de `rev` antiga.
+- A UI manda depois de uma pausa curta na digitação (~120 ms) e, até a
+  resposta chegar, mantém os trechos antigos nas linhas que não mudaram.
+- O caminho passa pela mesma checagem da raiz da bancada que o `file_write`
+  (erro "fora da pasta da bancada"); o arquivo não precisa existir no disco.
