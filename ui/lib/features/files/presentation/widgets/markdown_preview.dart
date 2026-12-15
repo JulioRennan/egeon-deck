@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -12,6 +13,7 @@ import '../../../../commons/widgets/eg/glass_surface.dart';
 import '../../../../commons/widgets/eg/icon_button.dart';
 import '../../../../commons/widgets/eg/menu.dart';
 import '../../../../commons/widgets/eg/pressable.dart';
+import '../../../../commons/widgets/eg/tooltip.dart';
 import '../../../../commons/widgets/eg/text_area.dart';
 import '../../../../commons/widgets/eg/toast.dart';
 import '../../../../commons/widgets/md_text.dart';
@@ -62,6 +64,13 @@ class _MarkdownPreviewState extends State<MarkdownPreview> {
       );
     });
     _author(context.read<MarkdownPreviewCubit>().state);
+    _bench(context.read<FilesCubit>().state);
+  }
+
+  void _bench(FilesState state) {
+    if (state.board case final board?) {
+      context.read<PreviewReviewCubit>().bench(board.agents);
+    }
   }
 
   @override
@@ -81,37 +90,41 @@ class _MarkdownPreviewState extends State<MarkdownPreview> {
     final pending = context.select(
       (PreviewReviewCubit r) => r.state.pending.length,
     );
-    return BlocConsumer<MarkdownPreviewCubit, MarkdownPreviewState>(
-      listener: (context, state) => _author(state),
-      builder: (context, state) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _PreviewCrumb(path: widget.path, comments: pending),
-          Expanded(
-            child: switch (state) {
-              PreviewLoading() => const SizedBox(),
-              PreviewMissing() => _Message(
-                'O arquivo foi apagado.',
-                action: Button(
-                  key: const ValueKey('preview-close-missing'),
-                  label: 'Fechar a aba',
-                  size: ButtonSize.sm,
-                  onPressed: () => context.read<FilesCubit>().forget(
-                    EditorTab.preview(widget.path),
+    return BlocListener<FilesCubit, FilesState>(
+      listenWhen: (a, b) => a.board != b.board,
+      listener: (context, state) => _bench(state),
+      child: BlocConsumer<MarkdownPreviewCubit, MarkdownPreviewState>(
+        listener: (context, state) => _author(state),
+        builder: (context, state) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _PreviewCrumb(path: widget.path, comments: pending),
+            Expanded(
+              child: switch (state) {
+                PreviewLoading() => const SizedBox(),
+                PreviewMissing() => _Message(
+                  'O arquivo foi apagado.',
+                  action: Button(
+                    key: const ValueKey('preview-close-missing'),
+                    label: 'Fechar a aba',
+                    size: ButtonSize.sm,
+                    onPressed: () => context.read<FilesCubit>().forget(
+                      EditorTab.preview(widget.path),
+                    ),
                   ),
                 ),
-              ),
-              PreviewUnreadable() => const _Message(
-                'O arquivo não tem texto para mostrar.',
-              ),
-              final PreviewShown shown => _PreviewBody(
-                path: widget.path,
-                shown: shown,
-              ),
-            },
-          ),
-          const FileStatusBar(language: 'markdown'),
-        ],
+                PreviewUnreadable() => const _Message(
+                  'O arquivo não tem texto para mostrar.',
+                ),
+                final PreviewShown shown => _PreviewBody(
+                  path: widget.path,
+                  shown: shown,
+                ),
+              },
+            ),
+            const FileStatusBar(language: 'markdown'),
+          ],
+        ),
       ),
     );
   }
@@ -194,7 +207,22 @@ class _PreviewBodyState extends State<_PreviewBody> {
   final _viewport = GlobalKey();
   final _current = ValueNotifier<int>(0);
   String _selected = '';
+
+  /// Um botão desceu na leitura (fora da caixa): a soltura dele fecha a
+  /// seleção. O Flutter entrega a soltura a quem recebeu a descida, mesmo
+  /// com o mouse sobre o índice ou fora da janela.
+  var _armed = false;
+
+  /// O botão desceu na caixa de comentário: não é seleção nova.
   var _inBox = false;
+
+  /// O que cada bloco tem selecionado, do próprio `SelectableRegion` (sem
+  /// comparar texto: lista, tabela, código e alerta desenham mais que o
+  /// `plain`).
+  final _blockSelections = <int, SelectionListenerNotifier>{};
+
+  SelectionListenerNotifier _selectionOf(int block) =>
+      _blockSelections.putIfAbsent(block, SelectionListenerNotifier.new);
 
   @override
   void initState() {
@@ -203,7 +231,23 @@ class _PreviewBodyState extends State<_PreviewBody> {
   }
 
   @override
+  void didUpdateWidget(_PreviewBody old) {
+    super.didUpdateWidget(old);
+    final count = widget.shown.blocks.length;
+    for (final block in [..._blockSelections.keys]) {
+      if (block >= count) {
+        // A vista desmonta o listener deste bloco neste mesmo quadro.
+        final gone = _blockSelections.remove(block)!;
+        WidgetsBinding.instance.addPostFrameCallback((_) => gone.dispose());
+      }
+    }
+  }
+
+  @override
   void dispose() {
+    for (final n in _blockSelections.values) {
+      n.dispose();
+    }
     _scroll.dispose();
     _selection.dispose();
     _current.dispose();
@@ -261,33 +305,77 @@ class _PreviewBodyState extends State<_PreviewBody> {
     );
   }
 
-  /// Soltou o mouse com texto selecionado: abre o comentário sobre ele.
-  void _released() {
+  /// Um botão desceu na leitura. A caixa de comentário fica dentro dela e
+  /// avisa antes (o `Listener` mais fundo recebe primeiro), no mesmo evento.
+  void _pressed() {
     if (_inBox) {
       _inBox = false;
       return;
     }
+    _armed = true;
+    // A seleção anterior não vale para este gesto, nem se a região só a
+    // limpar depois.
+    _selected = '';
+  }
+
+  void _lifted({required bool released}) {
+    if (!_armed) return;
+    _armed = false;
+    if (released) _released();
+  }
+
+  /// Soltou o mouse com texto selecionado: abre o comentário sobre ele.
+  void _released() {
+    // A seleção fecha depois deste evento; o quadro seguinte a lê. Sem
+    // pedir o quadro, ninguém o pede: a caixa só abria no próximo hover.
+    WidgetsBinding.instance.ensureVisualUpdate();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final selected = _selected.trim();
       if (selected.isEmpty) return;
       final blocks = widget.shown.blocks;
+      final ranges = <int, SelectedContentRange>{
+        for (final (i, _) in blocks.indexed)
+          if (_blockSelections[i] case final n?
+              when n.registered &&
+                  n.selection.status == SelectionStatus.uncollapsed)
+            i: ?n.selection.range,
+      };
+      if (ranges.isEmpty) return;
+      final keys = ranges.keys.toList()..sort();
+      // O trecho marcado no bloco vem do texto quando ele bate com o
+      // `plain`; senão, o pedaço que a seleção cobre do bloco.
       final found = locateSelection([
         for (final b in blocks) b.block,
       ], selected);
-      if (found == null) return;
+      final marks = <int, MdMark>{
+        for (final i in keys)
+          i:
+              found?.marks[i] ??
+              _clamp(ranges[i]!, blocks[i].block.plain.length),
+      };
       _review.start(
         ReviewDraft(
-          section: _sectionOf(found.first),
-          from: blocks[found.first].from,
-          to: blocks[found.last].to,
+          section: _sectionOf(keys.first),
+          from: blocks[keys.first].from,
+          to: blocks[keys.last].to,
           excerpt: selected,
-          lastBlock: found.last,
-          marks: found.marks,
+          lastBlock: keys.last,
+          marks: marks,
         ),
       );
       _region.currentState?.clearSelection();
     });
+  }
+
+  static MdMark _clamp(SelectedContentRange range, int length) {
+    final a = range.startOffset < range.endOffset
+        ? range.startOffset
+        : range.endOffset;
+    final b = range.startOffset < range.endOffset
+        ? range.endOffset
+        : range.startOffset;
+    return (start: a.clamp(0, length), end: b.clamp(0, length));
   }
 
   @override
@@ -302,7 +390,9 @@ class _PreviewBodyState extends State<_PreviewBody> {
     final shown = widget.shown;
     final style = MdStyle.document(c);
     final reading = Listener(
-      onPointerUp: (_) => _released(),
+      onPointerDown: (_) => _pressed(),
+      onPointerUp: (_) => _lifted(released: true),
+      onPointerCancel: (_) => _lifted(released: false),
       child: SelectableRegion(
         key: _region,
         focusNode: _selection,
@@ -312,17 +402,20 @@ class _PreviewBodyState extends State<_PreviewBody> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             for (final (i, b) in shown.blocks.indexed) ...[
-              _BlockRow(
-                key: b.block is MdHeading ? _keyOf(i) : null,
-                block: b.block,
-                style: style,
-                top: _topGap(b.block, i),
-                bottom: _bottomGap(b.block),
-                pending: review.pendingIn(b.from, b.to),
-                sent: review.sentIn(b.from, b.to),
-                canComment: review.agent != null,
-                mark: draft?.marks[i],
-                onComment: () => _commentBlock(i),
+              SelectionListener(
+                selectionNotifier: _selectionOf(i),
+                child: _BlockRow(
+                  key: b.block is MdHeading ? _keyOf(i) : null,
+                  block: b.block,
+                  style: style,
+                  top: _topGap(b.block, i),
+                  bottom: _bottomGap(b.block),
+                  pending: review.pendingIn(b.from, b.to),
+                  sent: review.sentIn(b.from, b.to),
+                  canComment: review.agent != null,
+                  mark: draft?.marks[i],
+                  onComment: () => _commentBlock(i),
+                ),
               ),
               if (draft != null && draft.lastBlock == i)
                 Listener(
@@ -334,10 +427,18 @@ class _PreviewBodyState extends State<_PreviewBody> {
                         top: EgeonSpace.s1,
                         bottom: EgeonPreviewSize.blockGap,
                       ),
-                      child: _CommentBox(
-                        key: ValueKey('comment-${draft.from}-${draft.to}'),
-                        draft: draft,
-                        state: review,
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            maxWidth: EgeonPreviewSize.commentWidth,
+                          ),
+                          child: _CommentBox(
+                            key: ValueKey('comment-${draft.from}-${draft.to}'),
+                            draft: draft,
+                            state: review,
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -655,6 +756,14 @@ class _CommentBoxState extends State<_CommentBox> {
                 ),
               ),
               const Spacer(),
+              // Sem ninguém para receber, a caixa diz, e os botões ficam
+              // desabilitados à vista (nunca um clique que não faz nada).
+              if (agent == null)
+                Text(
+                  'nenhum agente na bancada',
+                  key: const ValueKey('comment-no-agent'),
+                  style: meta.copyWith(color: c.textMuted),
+                ),
               if (agent != null)
                 Builder(
                   builder: (anchor) => Pressable(
@@ -686,7 +795,8 @@ class _CommentBoxState extends State<_CommentBox> {
             controller: _text,
             focusNode: _focus,
             autofocus: true,
-            rows: 2,
+            rows: EgeonPreviewSize.commentRows,
+            maxRows: EgeonPreviewSize.commentMaxRows,
             placeholder: 'O que mudar aqui…',
           ),
           Row(
@@ -805,7 +915,7 @@ class _ReviewBar extends StatelessWidget {
 
 /// "Neste documento": os títulos, o da leitura em destaque e o ponto laranja
 /// na seção com pergunta aberta. Clicar leva até ela.
-class _Toc extends StatelessWidget {
+class _Toc extends StatefulWidget {
   const _Toc({
     required this.sections,
     required this.current,
@@ -817,66 +927,208 @@ class _Toc extends StatelessWidget {
   final ValueChanged<int> onJump;
 
   @override
+  State<_Toc> createState() => _TocState();
+}
+
+class _TocState extends State<_Toc> {
+  final _scroll = ScrollController();
+  final _items = <int, GlobalKey>{};
+
+  @override
+  void initState() {
+    super.initState();
+    widget.current.addListener(_follow);
+  }
+
+  @override
+  void didUpdateWidget(_Toc old) {
+    super.didUpdateWidget(old);
+    if (old.current != widget.current) {
+      old.current.removeListener(_follow);
+      widget.current.addListener(_follow);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.current.removeListener(_follow);
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// Índice maior que a tela: a seção da leitura fica à vista nele, com o
+  /// menor rolar possível.
+  void _follow() {
+    final box = _items[widget.current.value]?.currentContext
+        ?.findRenderObject();
+    if (box is! RenderBox || !box.attached || !_scroll.hasClients) return;
+    final viewport = RenderAbstractViewport.of(box);
+    final top = viewport.getOffsetToReveal(box, 0).offset;
+    final bottom = viewport.getOffsetToReveal(box, 1).offset;
+    final now = _scroll.offset;
+    final target = now > top ? top : (now < bottom ? bottom : now);
+    if (target == now) return;
+    unawaited(
+      _scroll.animateTo(
+        target,
+        duration: EgeonMotion.base,
+        curve: Curves.easeOut,
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
     final c = context.eg;
     final style = EgeonType.caption.copyWith(fontWeight: FontWeight.w400);
-    return SizedBox(
+    final shown = [
+      for (final (i, s) in widget.sections.indexed)
+        if (s.level <= 3) (i, s),
+    ];
+    // O nível mais alto do documento é a margem; cada nível abaixo recua.
+    final top = shown.fold<int>(
+      6,
+      (low, e) => e.$2.level < low ? e.$2.level : low,
+    );
+    return Container(
       key: const ValueKey('preview-toc'),
       width: EgeonPreviewSize.toc,
+      decoration: BoxDecoration(
+        border: Border(left: BorderSide(color: c.lineSubtle)),
+      ),
       child: SingleChildScrollView(
+        controller: _scroll,
         padding: EgeonPreviewSize.tocPadding,
         child: ValueListenableBuilder(
-          valueListenable: current,
+          valueListenable: widget.current,
           builder: (context, at, _) => Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: EgeonSpace.s2,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: EgeonSpace.s1,
             children: [
-              Text(
-                'Neste documento',
-                style: style.copyWith(
-                  color: c.textMuted,
-                  fontWeight: FontWeight.w500,
+              Padding(
+                padding: const EdgeInsets.only(
+                  left: EgeonPreviewSize.tocMark,
+                  bottom: EgeonSpace.s2,
+                ),
+                child: Text(
+                  'Neste documento',
+                  style: style.copyWith(
+                    color: c.textMuted,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ),
-              for (final (i, s) in sections.indexed)
-                if (s.level <= 3)
-                  Pressable(
-                    key: ValueKey('toc-$i'),
-                    onPressed: () => onJump(i),
-                    builder: (context, p) => Padding(
-                      padding: EdgeInsets.only(left: s.level >= 3 ? 10 : 0),
-                      child: Row(
-                        spacing: 6,
-                        children: [
-                          Flexible(
-                            child: Text(
-                              s.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: style.copyWith(
-                                color: i == at || p.hovered
-                                    ? c.textPrimary
-                                    : c.textSecondary,
-                              ),
-                            ),
-                          ),
-                          if (s.question)
-                            Container(
-                              width: 6,
-                              height: 6,
-                              decoration: BoxDecoration(
-                                color: c.attention,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
+              for (final (i, s) in shown)
+                _TocItem(
+                  key: _items.putIfAbsent(i, GlobalKey.new),
+                  index: i,
+                  section: s,
+                  depth: s.level - top,
+                  current: i == at,
+                  style: style,
+                  onJump: widget.onJump,
+                ),
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Uma linha do índice: 28 de altura, recuo por nível, a marca à esquerda na
+/// seção da leitura e o título inteiro no tooltip quando não cabe.
+class _TocItem extends StatelessWidget {
+  const _TocItem({
+    required this.index,
+    required this.section,
+    required this.depth,
+    required this.current,
+    required this.style,
+    required this.onJump,
+    super.key,
+  });
+
+  final int index;
+  final PreviewSection section;
+  final int depth;
+  final bool current;
+  final TextStyle style;
+  final ValueChanged<int> onJump;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.eg;
+    return Pressable(
+      key: ValueKey('toc-$index'),
+      onPressed: () => onJump(index),
+      builder: (context, p) {
+        final text = style.copyWith(
+          color: current || p.hovered
+              ? c.textPrimary
+              : depth > 0
+              ? c.textMuted
+              : c.textSecondary,
+          fontWeight: current ? FontWeight.w500 : FontWeight.w400,
+        );
+        return SizedBox(
+          height: EgeonEditorSize.row,
+          child: Row(
+            children: [
+              Container(
+                key: current ? const ValueKey('toc-current') : null,
+                width: EgeonSpace.s05,
+                height: EgeonSpace.s4,
+                decoration: BoxDecoration(
+                  color: current ? c.accent : EgeonColors.clear,
+                  borderRadius: BorderRadius.circular(EgeonSpace.s05),
+                ),
+              ),
+              SizedBox(
+                width:
+                    EgeonPreviewSize.tocMark -
+                    EgeonSpace.s05 +
+                    depth * EgeonPreviewSize.tocIndent,
+              ),
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, box) {
+                    final label = Text(
+                      section.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: text,
+                    );
+                    final painter = TextPainter(
+                      text: TextSpan(text: section.title, style: text),
+                      maxLines: 1,
+                      textDirection: Directionality.of(context),
+                      textScaler: MediaQuery.textScalerOf(context),
+                    )..layout(maxWidth: box.maxWidth);
+                    final cut = painter.didExceedMaxLines;
+                    painter.dispose();
+                    return cut
+                        ? Tooltip(message: section.title, child: label)
+                        : label;
+                  },
+                ),
+              ),
+              if (section.question)
+                Padding(
+                  padding: const EdgeInsets.only(left: EgeonSpace.s2),
+                  child: Container(
+                    width: 6,
+                    height: 6,
+                    decoration: BoxDecoration(
+                      color: c.attention,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

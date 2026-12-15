@@ -1,3 +1,5 @@
+import 'package:egeon_deck/commons/widgets/eg/button.dart';
+import 'package:egeon_deck/commons/widgets/eg/tooltip.dart';
 import 'package:egeon_deck/core/adapters/injector.dart';
 import 'package:egeon_deck/core/domain/repository/composer_focus.dart';
 import 'package:egeon_deck/core/domain/repository/preview_reviews.dart';
@@ -13,6 +15,7 @@ import 'package:egeon_deck/features/files/presentation/cubit/preview_review_cubi
 import 'package:egeon_deck/features/files/presentation/page/files_scope.dart';
 import 'package:egeon_deck/features/files/presentation/widgets/files_workbench.dart';
 import 'package:egeon_deck/features/files/presentation/widgets/markdown_preview.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -329,6 +332,332 @@ void main() {
       expect(quote.snippet, isNull, reason: 'o bloco inteiro, sem trecho');
       expect(find.byKey(const ValueKey('review-bar')), findsNothing);
       expect(find.byKey(const ValueKey('marker-sent')), findsOneWidget);
+      await unmount(tester);
+    });
+
+    /// Arrasta o mouse de verdade sobre [text], do começo ao fim, em passos.
+    /// O começo e o fim de [text] na tela, no meio da linha.
+    (Offset, Offset) spanOf(String text) {
+      final hit = find.textRange.ofSubstring(text).evaluate().first;
+      final boxes = hit.renderObject.getBoxesForSelection(
+        TextSelection(
+          baseOffset: hit.textRange.start,
+          extentOffset: hit.textRange.end,
+        ),
+      );
+      Offset at(TextBox b, double x) =>
+          hit.renderObject.localToGlobal(Offset(x, (b.top + b.bottom) / 2));
+      return (
+        at(boxes.first, boxes.first.left + 1),
+        at(boxes.last, boxes.last.right - 1),
+      );
+    }
+
+    /// Arrasta o mouse de verdade de [from] a [to], em passos.
+    Future<void> drag(
+      WidgetTester tester,
+      Offset from,
+      Offset to, {
+      void Function()? during,
+    }) async {
+      final mouse = await tester.startGesture(
+        from,
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pump();
+      for (var i = 1; i <= 8; i++) {
+        await mouse.moveTo(Offset.lerp(from, to, i / 8)!);
+        await tester.pump(const Duration(milliseconds: 16));
+        during?.call();
+      }
+      await mouse.up();
+      await tester.pump();
+      await tester.pump();
+    }
+
+    /// Arrasta sobre [text], do começo ao fim.
+    Future<void> dragOver(
+      WidgetTester tester,
+      String text, {
+      void Function()? during,
+    }) {
+      final (from, to) = spanOf(text);
+      return drag(tester, from, to, during: during);
+    }
+
+    Future<void> openSpec(WidgetTester tester) async {
+      files(tester).openPreview(specPath);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump();
+    }
+
+    Future<void> click(WidgetTester tester, Finder target) async {
+      final mouse = await tester.startGesture(
+        tester.getCenter(target),
+        kind: PointerDeviceKind.mouse,
+      );
+      await mouse.up();
+      await tester.pump();
+      await tester.pump();
+    }
+
+    final box = find.byKey(const ValueKey('comment-field'));
+
+    testWidgets('arrastar sobre o texto abre a caixa ao soltar, uma vez; '
+        '↵ e o botão juntam à revisão', (tester) async {
+      await mount(tester);
+      await openSpec(tester);
+
+      // A caixa espera o mouse soltar e abre sem precisar de outro gesto
+      // (o quadro seguinte ao soltar era o de um hover qualquer).
+      await dragOver(
+        tester,
+        'valor mínimo',
+        during: () {
+          expect(box, findsNothing, reason: 'não abre durante o arrasto');
+        },
+      );
+      expect(box, findsOneWidget);
+      expect(find.textContaining('Comentário em'), findsOneWidget);
+      await tester.enterText(box, 'trocar por 300');
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(box, findsNothing);
+      expect(find.text('1 comentário'), findsOneWidget);
+
+      await dragOver(tester, 'Só para o Sudeste');
+      expect(box, findsOneWidget);
+      await click(tester, box);
+      expect(box, findsOneWidget, reason: 'clicar no campo não fecha');
+      await tester.enterText(box, 'e o Sul?');
+      await tester.pump();
+      await click(tester, find.byKey(const ValueKey('comment-add')));
+      expect(box, findsNothing);
+      expect(find.text('2 comentários'), findsOneWidget);
+      await unmount(tester);
+    });
+
+    testWidgets('o marcador do bloco abre a caixa e ↵ junta', (tester) async {
+      await mount(tester);
+      await openSpec(tester);
+      final row = find.text(
+        'Pedidos acima de um valor mínimo não pagam frete.',
+        findRichText: true,
+      );
+      final hover = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await hover.addPointer(location: tester.getCenter(row));
+      await tester.pump();
+      await click(tester, find.byKey(const ValueKey('marker-comment')));
+      expect(box, findsOneWidget);
+      await tester.enterText(box, 'citar o valor');
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(find.text('1 comentário'), findsOneWidget);
+      await hover.removePointer();
+      await unmount(tester);
+    });
+
+    FileDocument unauthored(String text) => FileDocument.fromMap({
+      ...contractFileEvent(text: text)..remove('topic'),
+      'path': specPath,
+      'language': 'markdown',
+      'syntax': null,
+      'last': null,
+    });
+
+    Future<void> comment(WidgetTester tester, String text) async {
+      await tester.enterText(box, text);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+    }
+
+    testWidgets('modo Arquivos sem chat e .md sem autor: a revisão vai a um '
+        'agente da bancada, pelo ↵ e pelo botão; sem nenhum, a caixa diz', (
+      tester,
+    ) async {
+      final repo = await mount(tester);
+      repo.pushFile(unauthored(specText));
+      await openSpec(tester);
+      await dragOver(tester, 'valor mínimo');
+      expect(find.text('claude'), findsWidgets, reason: 'o 1º do quadro');
+      await comment(tester, 'ok');
+      expect(find.text('1 comentário'), findsOneWidget);
+      await dragOver(tester, 'Só para o Sudeste');
+      await tester.enterText(box, 'e o Sul?');
+      await tester.pump();
+      await click(tester, find.byKey(const ValueKey('comment-add')));
+      expect(find.text('2 comentários'), findsOneWidget);
+      tester
+          .element(find.byType(MarkdownPreview))
+          .read<PreviewReviewCubit>()
+          .discard();
+
+      repo.push(
+        FilesBoard.fromMap({
+          ...contractFilesEvent()..remove('topic'),
+          'changes': const <Object?>[],
+          'readOnly': const <Object?>[],
+          'touched': const <String, Object?>{},
+        }).withLayout(repo.layouts.last),
+      );
+      await tester.pump();
+      await dragOver(tester, 'valor mínimo');
+      expect(box, findsOneWidget);
+      expect(find.text('nenhum agente na bancada'), findsOneWidget);
+      final add = tester.widget<Button>(
+        find.byKey(const ValueKey('comment-add')),
+      );
+      expect(add.onPressed, isNull, reason: 'desabilitado à vista');
+      await comment(tester, 'ok');
+      expect(box, findsOneWidget, reason: 'o ↵ não some com o texto');
+      expect(find.textContaining('comentário'), findsNothing);
+      await unmount(tester);
+    });
+
+    testWidgets('o arrasto que termina sobre o índice abre a caixa', (
+      tester,
+    ) async {
+      await mount(tester);
+      await openSpec(tester);
+      final (from, _) = spanOf('Pedidos acima');
+      final toc = tester.getRect(find.byKey(const ValueKey('preview-toc')));
+      await drag(tester, from, toc.center);
+      expect(box, findsOneWidget);
+      await comment(tester, 'tudo isso');
+      expect(find.text('1 comentário'), findsOneWidget);
+      await unmount(tester);
+    });
+
+    testWidgets('clique simples depois de uma seleção não reabre a caixa', (
+      tester,
+    ) async {
+      await mount(tester);
+      await openSpec(tester);
+      await dragOver(tester, 'valor mínimo');
+      expect(box, findsOneWidget);
+      await click(tester, find.byKey(const ValueKey('comment-cancel')));
+      expect(box, findsNothing);
+      final (at, _) = spanOf('Pedidos acima');
+      final mouse = await tester.startGesture(
+        at,
+        kind: PointerDeviceKind.mouse,
+      );
+      await mouse.up();
+      await tester.pump();
+      await tester.pump();
+      expect(box, findsNothing);
+      await unmount(tester);
+    });
+
+    testWidgets('apertar na caixa e soltar fora não engole a próxima '
+        'seleção', (tester) async {
+      await mount(tester);
+      await openSpec(tester);
+      await dragOver(tester, 'valor mínimo');
+      // Aperta no campo e solta sobre o índice, fora da leitura.
+      final toc = tester.getRect(find.byKey(const ValueKey('preview-toc')));
+      await drag(tester, tester.getCenter(box), toc.center);
+      expect(box, findsOneWidget, reason: 'soltar fora da caixa não fecha');
+      await click(tester, find.byKey(const ValueKey('comment-cancel')));
+      await dragOver(tester, 'Só para o Sudeste');
+      expect(box, findsOneWidget);
+      await unmount(tester);
+    });
+
+    testWidgets('lista numerada, tabela e código inline abrem a caixa', (
+      tester,
+    ) async {
+      const text = '''# Lista
+
+1. Primeiro item numerado
+2. Segundo item numerado
+
+| Campo | Valor |
+|---|---|
+| célula um | célula dois |
+
+Chame `calcFrete()` antes do total.
+''';
+      final repo = await mount(tester);
+      repo.pushFile(spec(text: text));
+      await openSpec(tester);
+
+      await dragOver(tester, 'Primeiro item');
+      expect(box, findsOneWidget, reason: 'lista numerada');
+      await comment(tester, 'um');
+
+      final (from, _) = spanOf('célula um');
+      final (_, to) = spanOf('célula dois');
+      await drag(tester, from, to);
+      expect(box, findsOneWidget, reason: 'tabela, entre colunas');
+      await comment(tester, 'dois');
+
+      final (start, _) = spanOf('Chame');
+      final (_, end) = spanOf('antes do total');
+      await drag(tester, start, end);
+      expect(box, findsOneWidget, reason: 'código inline');
+      await comment(tester, 'três');
+      expect(find.text('3 comentários'), findsOneWidget);
+
+      final pending = inject<PreviewReviews>().pending(bench).single.comments;
+      expect([for (final c in pending) c.from], [3, 6, 10]);
+      await unmount(tester);
+    });
+
+    testWidgets('o índice respira: 232 com borda, linhas de 28, subnível '
+        'recuado e apagado, tooltip no cortado e segue a leitura', (
+      tester,
+    ) async {
+      const long =
+          'Uma seção com um título comprido demais para caber na coluna';
+      final text = StringBuffer('# Documento\n\n## $long\n\ntexto\n\n');
+      for (var i = 1; i <= 40; i++) {
+        text.write('## Seção $i\n\n### Detalhe $i\n\n');
+        text.write('Parágrafo da seção $i.\n\n' * 3);
+      }
+      final repo = await mount(tester);
+      repo.pushFile(spec(text: text.toString()));
+      await openSpec(tester);
+
+      final toc = find.byKey(const ValueKey('preview-toc'));
+      expect(tester.getSize(toc).width, 232);
+      final frame = tester.widget<Container>(toc).decoration! as BoxDecoration;
+      expect((frame.border! as Border).left.width, greaterThan(0));
+      expect(tester.getSize(find.byKey(const ValueKey('toc-3'))).height, 28);
+      // O título do documento é a margem; ## recua 12 e ### mais 12.
+      Finder entry(String title) =>
+          find.descendant(of: toc, matching: find.text(title));
+      double x(String title) => tester.getTopLeft(entry(title)).dx;
+      expect(x('Seção 1') - x('Documento'), 12);
+      expect(x('Detalhe 1') - x('Seção 1'), 12);
+      final muted = tester.widget<Text>(entry('Seção 1')).style!.color;
+      final strong = tester.widget<Text>(entry('Documento')).style!.color;
+      expect(muted, isNot(strong), reason: 'subnível mais apagado');
+
+      Finder tip(String title) =>
+          find.ancestor(of: entry(title), matching: find.byType(Tooltip));
+      expect(tip(long), findsOneWidget, reason: 'cortado: o título inteiro');
+      expect(tip('Seção 1'), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('toc-0')),
+          matching: find.byKey(const ValueKey('toc-current')),
+        ),
+        findsOneWidget,
+      );
+
+      // A leitura desce até o fim: o índice rola para a seção dela.
+      final reading = find.byType(SingleChildScrollView).first;
+      await tester.drag(reading, const Offset(0, -100000));
+      await tester.pumpAndSettle();
+      final mark = tester.getRect(find.byKey(const ValueKey('toc-current')));
+      final column = tester.getRect(toc);
+      expect(mark.top, greaterThanOrEqualTo(column.top));
+      expect(mark.bottom, lessThanOrEqualTo(column.bottom));
       await unmount(tester);
     });
 

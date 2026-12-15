@@ -1,6 +1,7 @@
 import 'package:flutter/painting.dart';
 
 import 'egeon_colors.dart';
+import 'egeon_tokens.dart';
 import 'egeon_type.dart';
 
 /// O tipo da prévia de markdown (decisão 98, artboard PreviewSpec): a leitura
@@ -46,8 +47,18 @@ abstract final class EgeonPreviewSize {
   /// ao menos isto.
   static const double readMin = 480.0;
   static const EdgeInsets readPadding = EdgeInsets.fromLTRB(56, 28, 40, 120);
-  static const double toc = 168.0;
-  static const EdgeInsets tocPadding = EdgeInsets.fromLTRB(8, 56, 14, 0);
+
+  /// O índice "Neste documento": a coluna, o respiro (20 em cima e à
+  /// direita), o lugar da marca da seção da leitura e o recuo por nível.
+  static const double toc = 232.0;
+  static const EdgeInsets tocPadding = EdgeInsets.fromLTRB(
+    EgeonSpace.s3,
+    EgeonSpace.s5,
+    EgeonSpace.s5,
+    EgeonSpace.s5,
+  );
+  static const double tocMark = EgeonSpace.s3;
+  static const double tocIndent = EgeonSpace.s3;
 
   /// O marcador (20) a 30 da coluna de texto.
   static const double marker = 20.0;
@@ -58,8 +69,12 @@ abstract final class EgeonPreviewSize {
   static const double headingGap = 10.0;
   static const double blockGap = 12.0;
 
-  /// A caixa de comentário: a altura mínima do campo.
+  /// A caixa de comentário: a altura mínima do campo, a largura dela (a
+  /// leitura agora é o painel inteiro) e as linhas do campo, de 3 a 8.
   static const double commentField = 44.0;
+  static const double commentWidth = 480.0;
+  static const int commentRows = 3;
+  static const int commentMaxRows = 8;
 
   /// A barra da prévia web, o pé do console e o raio da moldura.
   static const double webBar = 44.0;

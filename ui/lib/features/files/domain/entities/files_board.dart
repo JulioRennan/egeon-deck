@@ -132,6 +132,14 @@ class FilesBoard {
   final Map<String, List<String>> touched;
   final EditorLayout layout;
 
+  /// Os agentes que mudaram, leram ou tocaram algo na bancada, sem repetir,
+  /// na ordem em que aparecem.
+  List<String> get agents => {
+    for (final c in changes) c.node,
+    for (final r in readOnly) r.node,
+    for (final nodes in touched.values) ...nodes,
+  }.toList();
+
   /// Quantos arquivos têm mudança pendente de algum agente (o contador do
   /// trilho).
   int get changeCount =>

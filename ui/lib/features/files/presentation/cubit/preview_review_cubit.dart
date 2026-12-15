@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../commons/utils/markdown.dart';
@@ -26,6 +27,7 @@ class PreviewReviewCubit extends Cubit<PreviewReviewState> {
 
   String? _author;
   String? _chosen;
+  List<String> _bench = const [];
   ReviewDraft? _draft;
   var _sending = false;
 
@@ -38,6 +40,14 @@ class PreviewReviewCubit extends Cubit<PreviewReviewState> {
   void author(String? node) {
     if (_author == node) return;
     _author = node;
+    _refresh();
+  }
+
+  /// Os agentes que mexeram na bancada (o `files/<bancada>`): o destino
+  /// quando o arquivo não tem autor e o composer do chat não está na tela.
+  void bench(List<String> agents) {
+    if (listEquals(_bench, agents)) return;
+    _bench = agents;
     _refresh();
   }
 
@@ -114,7 +124,8 @@ class PreviewReviewCubit extends Cubit<PreviewReviewState> {
         pending?.agent ??
         _author ??
         focus.agent ??
-        focus.agents.firstOrNull;
+        focus.agents.firstOrNull ??
+        _bench.firstOrNull;
     final agents = <String>[
       ?agent,
       for (final a in focus.agents)
@@ -124,6 +135,9 @@ class PreviewReviewCubit extends Cubit<PreviewReviewState> {
           !focus.agents.contains(_author))
         _author!,
     ];
+    for (final a in _bench) {
+      if (!agents.contains(a)) agents.add(a);
+    }
     final comments = pending?.comments ?? const <ReviewComment>[];
     final sent = _review.sent(path);
     final draft = _draft;
