@@ -698,7 +698,47 @@ fn simbolos_por_linguagem() {
             ("main".into(), SymbolKind::Function),
         ]
     );
-    assert!(symbols::symbols("markdown", "# título\n").is_empty());
+    let md = "# Egeon\nTexto\n## Instalar ##\n```sh\n# não é título\n```\n### Linux\n#sem-espaco\n    # indentado demais\n";
+    let got: Vec<(String, SymbolKind, usize)> = symbols::symbols("markdown", md)
+        .into_iter()
+        .map(|s| (s.name, s.kind, s.line))
+        .collect();
+    assert_eq!(
+        got,
+        [
+            ("Egeon".into(), SymbolKind::Class, 1),
+            ("Instalar".into(), SymbolKind::Class, 3),
+            ("Linux".into(), SymbolKind::Function, 7),
+        ]
+    );
+
+    let css = "/* .comentado {\n} */\n:root {\n  --cor: red;\n}\n.card, .card--ativo {\n  color: red;\n}\n@media (max-width: 600px) {\n  .card {\n  }\n}\nbody > main {}\n";
+    let got: Vec<(String, usize)> = symbols::symbols("css", css)
+        .into_iter()
+        .map(|s| (s.name, s.line))
+        .collect();
+    assert_eq!(
+        got,
+        [
+            (":root".into(), 3),
+            (".card, .card--ativo".into(), 6),
+            ("body > main".into(), 13),
+        ]
+    );
+
+    let html = "<main id=\"topo\">\n  <a href=\"#x\" ID='rodape'>a</a><p id=\"p1\"></p>\n  <div data-id=\"nao\">\n";
+    let got: Vec<(String, SymbolKind, usize)> = symbols::symbols("html", html)
+        .into_iter()
+        .map(|s| (s.name, s.kind, s.line))
+        .collect();
+    assert_eq!(
+        got,
+        [
+            ("topo".into(), SymbolKind::Const, 1),
+            ("rodape".into(), SymbolKind::Const, 2),
+            ("p1".into(), SymbolKind::Const, 2),
+        ]
+    );
 }
 
 #[test]

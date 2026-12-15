@@ -9,6 +9,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
 use super::{Actor, ClientId, encode};
@@ -31,6 +32,10 @@ const STAT_EVERY: Duration = Duration::from_secs(1);
 /// A conferência do `git status`.
 const GIT_EVERY: Duration = Duration::from_secs(2);
 const FIND_LIMIT: usize = 50;
+/// Quanto a lista de arquivos do ⌘P vale sem o vigia ter visto nada: o
+/// arquivo criado numa pasta ignorada pelo git, ou fora do git, não aparece
+/// no `status`.
+const LISTING_TTL: Duration = Duration::from_secs(10);
 const SEARCH_LIMIT: usize = 500;
 
 /// O que o git disse de uma bancada.
@@ -64,6 +69,9 @@ pub(super) struct FilesDesk {
     git_flying: bool,
     /// As bancadas que o chat já sabe que estão com o editor aberto.
     watched: BTreeSet<String>,
+    /// Os arquivos de cada bancada para o ⌘P, e quando foram lidos: uma
+    /// busca por tecla não pode percorrer a árvore de novo.
+    listings: HashMap<String, (Arc<Vec<String>>, SystemTime)>,
 }
 
 /// O que o job do disco leva de um arquivo.
@@ -147,7 +155,11 @@ impl Actor {
                 self.files_watch_chat(now);
             }
             if !self.files.published.is_empty() || !self.files.benches.is_empty() {
-                self.files = FilesDesk::default();
+                let listings = std::mem::take(&mut self.files.listings);
+                self.files = FilesDesk {
+                    listings,
+                    ..FilesDesk::default()
+                };
             }
             return;
         }
@@ -255,7 +267,12 @@ impl Actor {
                 actor.files.git_flying = false;
                 let Ok(done) = done else { return };
                 for (id, roots, status, commits) in done {
-                    let cache = actor.files.benches.entry(id).or_default();
+                    let cache = actor.files.benches.entry(id.clone()).or_default();
+                    // Arquivo que entrou ou saiu do `status` pode ser novo ou
+                    // apagado: a lista do ⌘P é relida.
+                    if !cache.git.status.keys().eq(status.status.keys()) {
+                        actor.files.listings.remove(&id);
+                    }
                     cache.roots = Some(roots);
                     cache.commits_head.clone_from(&status.head);
                     cache.git = status;
@@ -327,8 +344,11 @@ impl Actor {
                 let Ok(done) = done else { return };
                 let changed = !done.is_empty();
                 for (bench, rel, fresh, log) in done {
-                    let cache = actor.files.files.entry((bench, rel)).or_default();
+                    let cache = actor.files.files.entry((bench.clone(), rel)).or_default();
                     if let Some(read) = fresh {
+                        if read.exists != cache.read.exists {
+                            actor.files.listings.remove(&bench);
+                        }
                         cache.read = read;
                     }
                     if let Some((head, log)) = log {
@@ -513,10 +533,36 @@ impl Actor {
             CommandKind::FilesFind(c) => {
                 let first = self.files_first(&id);
                 let limit = c.limit.unwrap_or(FIND_LIMIT);
-                self.files_spawn(client, re, move || {
-                    let all = tree::files(&root);
-                    let items = tree::find(&all, &c.query, &first, limit);
-                    Ok(Reply::with(re, &FilesFindReply { items }))
+                let now = SystemTime::now();
+                let cached = self
+                    .files
+                    .listings
+                    .get(id.as_str())
+                    .filter(|(_, at)| now.duration_since(*at).unwrap_or_default() < LISTING_TTL)
+                    .map(|(all, _)| Arc::clone(all));
+                let inbox = self.inbox.clone();
+                let bench = id.to_string();
+                tokio::spawn(async move {
+                    let done = tokio::task::spawn_blocking(move || {
+                        let fresh = cached.is_none();
+                        let all = cached.unwrap_or_else(|| Arc::new(tree::files(&root)));
+                        let items = tree::find(&all, &c.query, &first, limit);
+                        (fresh.then_some(all), items)
+                    })
+                    .await;
+                    let job = move |actor: &mut Actor| {
+                        let reply = match done {
+                            Ok((fresh, items)) => {
+                                if let Some(all) = fresh {
+                                    actor.files.listings.insert(bench, (all, now));
+                                }
+                                Reply::with(re, &FilesFindReply { items })
+                            }
+                            Err(_) => Reply::err(re, "a busca não terminou"),
+                        };
+                        actor.send_reply(client, &reply);
+                    };
+                    let _ = inbox.send(super::Msg::Run(Box::new(job))).await;
                 });
                 None
             }
@@ -549,13 +595,17 @@ impl Actor {
                 tokio::spawn(async move {
                     let done = tokio::task::spawn_blocking(move || {
                         let path = disk::resolve(&root, &rel)?;
+                        let existed = path.is_file();
                         let version = disk::write(&path, &c.text, &c.version, c.force)?;
-                        Ok::<_, FilesError>((rel, version, disk::read(&path)))
+                        Ok::<_, FilesError>((rel, version, disk::read(&path), existed))
                     })
                     .await;
                     let job = move |actor: &mut Actor| {
                         let reply = match done {
-                            Ok(Ok((rel, version, read))) => {
+                            Ok(Ok((rel, version, read, existed))) => {
+                                if !existed {
+                                    actor.files.listings.remove(&bench);
+                                }
                                 // A tela que gravou já tem o texto: o tópico vai
                                 // com a versão nova para os outros e para ela.
                                 if let Some(cache) = actor.files.files.get_mut(&(bench, rel)) {

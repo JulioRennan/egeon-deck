@@ -265,8 +265,15 @@ fn rules(language: &str) -> &'static [Rule] {
     }
 }
 
-/// Os símbolos de `text`, na ordem do arquivo. Cada linha dá no máximo um.
+/// Os símbolos de `text`, na ordem do arquivo. Cada linha dá no máximo um,
+/// menos no html, em que cada `id` conta.
 pub fn symbols(language: &str, text: &str) -> Vec<Symbol> {
+    match language {
+        "markdown" => return headings(text),
+        "css" => return selectors(text),
+        "html" => return ids(text),
+        _ => {}
+    }
     let rules = rules(language);
     let mut out = Vec::new();
     for (index, line) in text.split('\n').enumerate() {
@@ -305,6 +312,109 @@ pub fn symbols(language: &str, text: &str) -> Vec<Symbol> {
                 line: index + 1,
             });
             break;
+        }
+    }
+    out
+}
+
+fn lines(text: &str) -> impl Iterator<Item = (usize, &str)> {
+    text.split('\n')
+        .enumerate()
+        .map(|(i, l)| (i + 1, l.strip_suffix('\r').unwrap_or(l)))
+}
+
+/// Os títulos do markdown, sem os de dentro de bloco de código. Sem um tipo
+/// próprio no contrato: `#` e `##` vão como `class`, os de baixo como
+/// `function`, para o ⌘P mostrar a hierarquia com os ícones que tem.
+fn headings(text: &str) -> Vec<Symbol> {
+    let mut out = Vec::new();
+    let mut fence: Option<&str> = None;
+    for (line, raw) in lines(text) {
+        let trimmed = raw.trim_start();
+        if let Some(mark) = ["```", "~~~"].into_iter().find(|m| trimmed.starts_with(m)) {
+            fence = match fence {
+                Some(open) if open == mark => None,
+                Some(open) => Some(open),
+                None => Some(mark),
+            };
+            continue;
+        }
+        // Título é `#` no começo da linha (até 3 espaços), seguido de espaço.
+        if fence.is_some() || raw.len() - trimmed.len() > 3 {
+            continue;
+        }
+        let level = trimmed.chars().take_while(|c| *c == '#').count();
+        let rest = &trimmed[level..];
+        if !(1..=6).contains(&level) || !(rest.is_empty() || rest.starts_with([' ', '\t'])) {
+            continue;
+        }
+        let name = rest.trim().trim_end_matches('#').trim_end();
+        if name.is_empty() {
+            continue;
+        }
+        out.push(Symbol {
+            name: name.to_owned(),
+            kind: if level <= 2 {
+                SymbolKind::Class
+            } else {
+                SymbolKind::Function
+            },
+            line,
+        });
+    }
+    out
+}
+
+/// Os seletores de topo do css (os que começam na coluna 0 e abrem bloco),
+/// como `class`. As regras `@` (`@media`, `@keyframes`) ficam de fora.
+fn selectors(text: &str) -> Vec<Symbol> {
+    let mut out = Vec::new();
+    let mut comment = false;
+    for (line, raw) in lines(text) {
+        if comment {
+            comment = !raw.contains("*/");
+            continue;
+        }
+        if raw.trim_start().starts_with("/*") {
+            comment = !raw.contains("*/");
+            continue;
+        }
+        let starts = raw
+            .chars()
+            .next()
+            .is_some_and(|c| !c.is_whitespace() && !"@}/{".contains(c));
+        let Some((head, _)) = raw.split_once('{').filter(|_| starts) else {
+            continue;
+        };
+        let name = head.trim();
+        if !name.is_empty() {
+            out.push(Symbol {
+                name: name.to_owned(),
+                kind: SymbolKind::Class,
+                line,
+            });
+        }
+    }
+    out
+}
+
+/// Os `id` do html, como `const`: são o que um link `#` acha na página.
+fn ids(text: &str) -> Vec<Symbol> {
+    static ID: LazyLock<Option<Regex>> =
+        LazyLock::new(|| Regex::new(r#"(?i)<[a-z][^>]*?\sid\s*=\s*["']([^"']+)["']"#).ok());
+    let Some(id) = ID.as_ref() else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for (line, raw) in lines(text) {
+        for caps in id.captures_iter(raw) {
+            if let Some(name) = caps.get(1) {
+                out.push(Symbol {
+                    name: name.as_str().to_owned(),
+                    kind: SymbolKind::Const,
+                    line,
+                });
+            }
         }
     }
     out

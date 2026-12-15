@@ -154,6 +154,35 @@ async fn topicos_vigia_gravacao_e_layout() {
     let found = ui.reply(6).await;
     assert_eq!(found["items"][0]["path"], "src/a.ts");
     assert_eq!(found["items"][0]["hits"], json!([4, 6, 7]));
+    // A lista fica em cache: criado por fora, o arquivo só entra quando o
+    // vigia vê (ou em 10 s); criado pelo editor, entra já.
+    let paths = |v: &Value| -> Vec<String> {
+        v["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|i| i["path"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    std::fs::write(proj.join("fora.ts"), "x\n").unwrap();
+    ui.send(json!({"id": 20, "cmd": "files_find", "workbench": WB, "query": "fora"}))
+        .await;
+    assert!(paths(&ui.reply(20).await).is_empty());
+    ui.send(
+        json!({"id": 21, "cmd": "file_write", "workbench": WB, "path": "novo.ts",
+                   "text": "n\n", "version": "", "force": true}),
+    )
+    .await;
+    assert_eq!(ui.reply(21).await["ok"], true);
+    ui.send(json!({"id": 22, "cmd": "files_find", "workbench": WB, "query": "ts"}))
+        .await;
+    let all = paths(&ui.reply(22).await);
+    assert!(
+        all.contains(&"novo.ts".to_owned()) && all.contains(&"fora.ts".to_owned()),
+        "{all:?}"
+    );
+    std::fs::remove_file(proj.join("novo.ts")).unwrap();
+    std::fs::remove_file(proj.join("fora.ts")).unwrap();
     ui.send(json!({"id": 7, "cmd": "files_search", "workbench": WB, "query": "let a"}))
         .await;
     let search = ui.reply(7).await;
