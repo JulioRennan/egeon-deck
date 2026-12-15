@@ -37,6 +37,10 @@ abstract interface class WebSurfaceController {
 
   Future<void> load(String url);
 
+  /// Abre o arquivo local [path] (absoluto) com leitura liberada para a pasta
+  /// [readAccess]: o CSS, o JS e as imagens relativos da página carregam.
+  Future<void> loadFile(String path, {required String readAccess});
+
   Future<void> goBack();
 
   Future<void> goForward();

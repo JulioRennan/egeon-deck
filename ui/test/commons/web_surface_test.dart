@@ -22,6 +22,9 @@ class _Fake implements WebSurfaceController {
   Future<void> load(String url) async {}
 
   @override
+  Future<void> loadFile(String path, {required String readAccess}) async {}
+
+  @override
   Future<void> goBack() async {}
 
   @override

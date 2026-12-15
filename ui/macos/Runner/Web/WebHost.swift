@@ -63,6 +63,15 @@ final class WebHost: NSObject, WKNavigationDelegate {
         view.load(URLRequest(url: url))
     }
 
+    /// A prévia web de um `.html` da bancada: o `file://` só lê o que a pasta
+    /// [readAccess] libera, e sem ela os caminhos relativos da página falham.
+    func loadFile(_ path: String, readAccess: String) {
+        guard !path.isEmpty, !readAccess.isEmpty else { return }
+        view.loadFileURL(
+            URL(fileURLWithPath: path),
+            allowingReadAccessTo: URL(fileURLWithPath: readAccess, isDirectory: true))
+    }
+
     /// O script da prévia web (console e "escolher elemento", decisão 98): no
     /// começo de toda página daqui em diante e já na atual. O recebedor vai
     /// por um intermediário fraco: o `WKUserContentController` retém quem

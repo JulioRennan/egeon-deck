@@ -70,6 +70,7 @@ class _WebBar extends StatelessWidget {
     final width = context.watch<WebWidthCubit>();
     final page = state.page;
     final agent = state.agent;
+    final file = cubit.file;
     return Container(
       height: EgeonPreviewSize.webBar,
       padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -101,14 +102,19 @@ class _WebBar extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 6),
               child: AddressField(
                 key: const ValueKey('web-address'),
-                address: state.shownUrl,
+                address: file ?? state.shownUrl,
+                readOnly: file != null,
+                icon: file == null ? EgIcons.globe : EgIcons.file,
                 loading: page?.loading ?? false,
                 placeholder: 'localhost:5173',
                 autofocus: tab == EditorTab.blankWeb,
-                suffix: agent == null
-                    ? 'recarrega quando um agente salva'
-                    : 'recarrega quando $agent salva',
+                suffix: switch ((file, agent)) {
+                  (_?, _) => 'recarrega quando a bancada muda',
+                  (null, null) => 'recarrega quando um agente salva',
+                  (null, final agent?) => 'recarrega quando $agent salva',
+                },
                 onSubmit: (typed) {
+                  if (file != null) return;
                   final target = normalizeUrl(typed);
                   if (target == null) return;
                   // A aba passa a ser o endereço novo: reabre nele.

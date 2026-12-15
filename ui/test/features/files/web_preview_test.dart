@@ -3,6 +3,7 @@ import 'package:egeon_deck/core/domain/entities/message_quote.dart';
 import 'package:egeon_deck/core/domain/repository/file_quotes.dart';
 import 'package:egeon_deck/core/domain/repository/web_previews.dart';
 import 'package:egeon_deck/features/files/domain/entities/editor_layout.dart';
+import 'package:egeon_deck/features/files/domain/entities/file_document.dart';
 import 'package:egeon_deck/features/files/domain/entities/files_board.dart';
 import 'package:egeon_deck/features/files/presentation/cubit/files_cubit.dart';
 import 'package:egeon_deck/features/files/presentation/cubit/web_preview_cubit.dart';
@@ -10,6 +11,7 @@ import 'package:egeon_deck/features/files/presentation/page/files_scope.dart';
 import 'package:egeon_deck/features/files/presentation/widgets/files_card_badge.dart';
 import 'package:egeon_deck/features/files/presentation/widgets/files_workbench.dart';
 import 'package:egeon_deck/features/files/presentation/widgets/web_preview.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -29,9 +31,13 @@ final macOS = TargetPlatformVariant.only(TargetPlatform.macOS);
 const site = 'http://localhost:5173/carrinho';
 
 /// O quadro do core com o grupo vazio e [changes] no lugar das mudanças.
-FilesBoard board({List<Map<String, Object?>>? changes}) {
+FilesBoard board({
+  List<Map<String, Object?>>? changes,
+  Map<String, Object?>? status,
+}) {
   final map = contractFilesEvent()..remove('topic');
   if (changes != null) map['changes'] = changes;
+  if (status != null) map['status'] = status;
   return FilesBoard.fromMap(map).withLayout(const EditorLayout());
 }
 
@@ -60,14 +66,44 @@ void main() {
     );
   });
 
-  WebPreviewCubit preview({String? opener}) => WebPreviewCubit(
+  WebPreviewCubit preview({String? opener, String? file}) => WebPreviewCubit(
     workbenchId: bench,
-    url: site,
+    url: file == null ? site : EditorTab.preview(file),
     script: 'SCRIPT',
     create: inject(),
     watch: inject(),
+    watchFile: inject(),
+    file: file,
     opener: opener,
   );
+
+  test('o .html da bancada carrega do disco, com leitura liberada para a '
+      'raiz, e recarrega quando ele ou o git da bancada muda', () async {
+    const page = 'site/index.html';
+    const root = '/Users/x/loja/deck';
+    repo.pushFile(const FileDocument(path: page, version: 'v1'));
+    final cubit = preview(file: page);
+    await pump();
+    final surface = pages.single;
+    expect(surface.inspected, ['SCRIPT']);
+    expect(surface.loaded, isEmpty, reason: 'sem endereço');
+    expect(surface.files, [(path: '$root/$page', readAccess: root)]);
+
+    // Você salvou o .html noutro editor: a versão do tópico muda.
+    repo.pushFile(const FileDocument(path: page, version: 'v2'));
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    expect(surface.reloads, 0, reason: 'ainda na pausa');
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    expect(surface.reloads, 1);
+    expect(cubit.state.reloaded?.file, page);
+
+    // O CSS mudou no disco sem agente: o git da bancada conta.
+    repo.push(board(changes: const [], status: {'site/app.css': 'M'}));
+    await Future<void>.delayed(const Duration(milliseconds: 450));
+    expect(surface.reloads, 2);
+    expect(surface.files, hasLength(1), reason: 'recarrega, não reabre');
+    await cubit.close();
+  });
 
   test(
     'a página nasce no perfil da prévia, com o script antes da carga',
@@ -234,6 +270,51 @@ void main() {
     await files.close();
   });
 
+  test(
+    '.md e .html abrem na prévia, ⌥ no texto, e ⌘⇧V troca no lugar',
+    () async {
+      final files = inject<FilesCubit>(bench);
+      await pump();
+      files
+        ..openFile('docs/frete.md')
+        ..openFile('site/index.htm')
+        ..openFile('src/app.ts')
+        ..openFile('README.md', text: true);
+      await pump();
+      expect(files.layout.focusedGroup.tabs, [
+        'preview:docs/frete.md',
+        'preview:site/index.htm',
+        'src/app.ts',
+        'README.md',
+      ]);
+
+      files.activate(0, 'preview:site/index.htm');
+      expect(files.togglePreview(), isTrue);
+      await pump();
+      expect(files.layout.focusedGroup.tabs[1], 'site/index.htm');
+      expect(files.layout.activePath, 'site/index.htm');
+      expect(files.togglePreview(), isTrue);
+      await pump();
+      expect(files.layout.focusedGroup.tabs[1], 'preview:site/index.htm');
+
+      // O texto e a prévia já abertos no grupo: fica uma aba só.
+      files
+        ..openFile('docs/frete.md', text: true)
+        ..activate(0, 'preview:docs/frete.md');
+      expect(files.togglePreview(), isTrue);
+      await pump();
+      expect(files.layout.focusedGroup.tabs, [
+        'docs/frete.md',
+        'preview:site/index.htm',
+        'src/app.ts',
+        'README.md',
+      ]);
+      files.activate(0, 'src/app.ts');
+      expect(files.togglePreview(), isFalse);
+      await files.close();
+    },
+  );
+
   group('tela', () {
     Future<void> mount(WidgetTester tester) async {
       tester.view.physicalSize = const Size(1600, 900);
@@ -354,5 +435,43 @@ void main() {
       expect(repo.browsed, [site]);
       await unmount(tester);
     }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
+    testWidgets(
+      'a prévia do .html mostra o caminho, sem editar; fora do '
+      'macOS, o navegador abre o arquivo',
+      (tester) async {
+        await mount(tester);
+        tester
+            .element(find.byType(FilesWorkbench))
+            .read<FilesCubit>()
+            .openFile('site/index.html');
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+        switch (defaultTargetPlatform) {
+          case TargetPlatform.macOS:
+            expect(
+              pages.single.files.single.path,
+              endsWith('/site/index.html'),
+            );
+            expect(find.text('site/index.html'), findsWidgets);
+            expect(
+              find.textContaining('recarrega quando a bancada muda'),
+              findsOneWidget,
+            );
+          case _:
+            expect(pages, isEmpty);
+            await tester.tap(find.byKey(const ValueKey('web-open-browser')));
+            await tester.pump();
+            expect(repo.browsed, [
+              Uri.file('/Users/x/loja/deck/site/index.html').toString(),
+            ]);
+        }
+        await unmount(tester);
+      },
+      variant: TargetPlatformVariant(const {
+        TargetPlatform.macOS,
+        TargetPlatform.linux,
+      }),
+    );
   });
 }

@@ -108,8 +108,11 @@ class FileChip extends StatelessWidget {
     final mono = EgeonType.monoMeta.copyWith(fontWeight: FontWeight.w400);
     return Pressable(
       key: ValueKey('step-file-$path'),
-      onPressed: () =>
-          context.read<FilesCubit>().open(path, beside: besidePressed),
+      onPressed: () => context.read<FilesCubit>().openFile(
+        path,
+        beside: besidePressed,
+        text: textPressed,
+      ),
       builder: (context, s) => Container(
         height: EgeonEditorSize.row,
         padding: const EdgeInsets.symmetric(horizontal: 10),

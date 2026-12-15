@@ -450,3 +450,18 @@ layout da bancada, ativa, e abre o painel ao lado (`side: true`), publicando o
 terminal clicado vira o "quem abriu" da aba, para a pastilha do card (campo
 `openedBy: {"<url>": "<nó>"}` no layout, opcional). Link que não é local
 abre no navegador, como o ⌘-clique.
+
+### `.md` e `.html` abrem na prévia (2026-12-15)
+
+- Abrir um `.md` ou `.html`/`.htm` pela árvore, pelo ⌘P, pelos chips do chat
+  ou pelas mudanças abre a aba `preview:<caminho>`; ⌥-clique abre o texto no
+  editor. ⌘⇧V alterna entre a prévia e o texto na mesma posição do grupo.
+- `preview:<caminho>.html` é a prévia web do arquivo local: a mesma tela da
+  prévia web (barra, larguras, console, escolher elemento), com a página
+  carregada de `file://` e leitura liberada para a pasta da bancada (CSS, JS e
+  imagens relativos funcionam). Recarrega quando o arquivo ou outro arquivo da
+  bancada muda no disco (as mudanças de `files/<bancada>`), com a mesma pausa
+  de 300 ms. O campo de endereço mostra o caminho relativo e não é editável.
+- A prévia de markdown usa a largura do painel: sem coluna máxima, com a
+  margem lateral do design (40 à direita, 56 à esquerda, para os marcadores) e
+  o índice "Neste documento" à direita quando couber.

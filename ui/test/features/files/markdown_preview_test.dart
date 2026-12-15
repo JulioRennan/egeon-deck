@@ -332,6 +332,31 @@ void main() {
       await unmount(tester);
     });
 
+    testWidgets('a leitura usa a largura do painel: 56 à esquerda, 40 à '
+        'direita, e o índice só quando cabe', (tester) async {
+      await mount(tester);
+      files(tester).openPreview(specPath);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump();
+      final view = tester.getRect(find.byType(SingleChildScrollView).first);
+      final reading = find.byKey(const ValueKey('preview-reading'));
+      final toc = tester.getRect(find.byKey(const ValueKey('preview-toc')));
+      // Os 56 da esquerda contam os 30 do marcador, que o bloco desenha.
+      expect(
+        tester.widget<Padding>(reading).padding,
+        const EdgeInsets.fromLTRB(56 - 30, 28, 40, 120),
+      );
+      expect(view.right, toc.left);
+      expect(tester.getRect(reading).width, view.width);
+      expect(view.width, greaterThan(620), reason: 'sem a coluna de 620');
+
+      tester.view.physicalSize = const Size(900, 900);
+      await tester.pump();
+      expect(find.byKey(const ValueKey('preview-toc')), findsNothing);
+      await unmount(tester);
+    });
+
     testWidgets('⌘⇧V alterna entre o .md e a prévia; a trilha abre o texto', (
       tester,
     ) async {

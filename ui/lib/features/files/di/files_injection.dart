@@ -63,7 +63,13 @@ void registerFilesDomain() {
   );
   Injector.factoryParam<
     WebPreviewCubit,
-    ({String workbenchId, String url, String script, String? opener})
+    ({
+      String workbenchId,
+      String url,
+      String script,
+      String? opener,
+      String? file,
+    })
   >(
     (key) => WebPreviewCubit(
       workbenchId: key.workbenchId,
@@ -71,6 +77,8 @@ void registerFilesDomain() {
       script: key.script,
       create: inject(),
       watch: inject(),
+      watchFile: inject(),
+      file: key.file,
       opener: key.opener,
     ),
   );

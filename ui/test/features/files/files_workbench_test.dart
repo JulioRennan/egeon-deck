@@ -165,7 +165,16 @@ void main() {
     tester,
   ) async {
     final repo = await mount(tester);
+    // O markdown abre na prévia (decisão 98); com ⌥, no texto.
     await tester.tap(find.byKey(const ValueKey('change-codex-README.md')));
+    await tester.pump();
+    expect(
+      find.byKey(const ValueKey('tab-0-preview:README.md')),
+      findsOneWidget,
+    );
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+    await tester.tap(find.byKey(const ValueKey('change-codex-README.md')));
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
     await tester.pump();
     expect(find.byKey(const ValueKey('tab-0-README.md')), findsOneWidget);
     await tester.sendKeyDownEvent(LogicalKeyboardKey.meta);
@@ -415,7 +424,7 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('step-file-README.md')));
       await tester.pump();
-      expect(repo.layouts.last.activePath, 'README.md');
+      expect(repo.layouts.last.activePath, 'preview:README.md');
       expect(find.byKey(const ValueKey('card-file-codex')), findsOne);
 
       // Painel fechado: sem o files/ assinado, o chip segue com as contas

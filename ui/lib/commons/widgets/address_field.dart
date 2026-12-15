@@ -15,8 +15,14 @@ class AddressField extends StatefulWidget {
     this.suffix,
     this.placeholder = 'Endereço ou busca',
     this.autofocus = false,
+    this.readOnly = false,
+    this.icon = EgIcons.globe,
     super.key,
   });
+
+  /// Só mostra (a prévia de um `.html` da bancada mostra o caminho).
+  final bool readOnly;
+  final EgIconData icon;
 
   /// Abre com o foco e o texto selecionado, para digitar por cima.
   final bool autofocus;
@@ -68,7 +74,7 @@ class _AddressFieldState extends State<AddressField> {
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
-    if (event.logicalKey == LogicalKeyboardKey.enter) {
+    if (event.logicalKey == LogicalKeyboardKey.enter && !widget.readOnly) {
       widget.onSubmit(_controller.text);
       _focus.unfocus();
       return KeyEventResult.handled;
@@ -91,7 +97,8 @@ class _AddressFieldState extends State<AddressField> {
       controller: _controller,
       focusNode: _focus,
       mono: true,
-      icon: EgIcons.globe,
+      icon: widget.icon,
+      readOnly: widget.readOnly,
       loading: widget.loading,
       placeholder: widget.placeholder,
       suffix: widget.suffix,

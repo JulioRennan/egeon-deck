@@ -29,8 +29,8 @@ import 'file_status_bar.dart';
 import 'files_rows.dart';
 
 /// A prévia de um markdown (decisão 98, artboard PreviewSpec): a trilha com
-/// o número de comentários, a leitura em coluna de 620 com o marcador de cada
-/// bloco à esquerda, o índice "Neste documento" à direita e, com comentário
+/// o número de comentários, a leitura na largura do painel com o marcador de
+/// cada bloco à esquerda, o índice "Neste documento" à direita e, com comentário
 /// juntado, a barra de vidro da revisão no pé.
 class MarkdownPreview extends StatefulWidget {
   const MarkdownPreview({required this.path, super.key});
@@ -352,7 +352,7 @@ class _PreviewBodyState extends State<_PreviewBody> {
         final toc =
             shown.sections.isNotEmpty &&
             constraints.maxWidth >=
-                EgeonPreviewSize.readWidth + EgeonPreviewSize.toc;
+                EgeonPreviewSize.readMin + EgeonPreviewSize.toc;
         return Stack(
           children: [
             Row(
@@ -362,22 +362,15 @@ class _PreviewBodyState extends State<_PreviewBody> {
                   child: SingleChildScrollView(
                     key: _viewport,
                     controller: _scroll,
-                    child: Align(
-                      alignment: Alignment.topCenter,
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(
-                          maxWidth: EgeonPreviewSize.readWidth,
-                        ),
-                        child: Padding(
-                          // O marcador ocupa os 30 da esquerda de cada bloco.
-                          padding: EgeonPreviewSize.readPadding.copyWith(
-                            left:
-                                EgeonPreviewSize.readPadding.left -
-                                EgeonPreviewSize.markerOffset,
-                          ),
-                          child: reading,
-                        ),
+                    child: Padding(
+                      key: const ValueKey('preview-reading'),
+                      // O marcador ocupa os 30 da esquerda de cada bloco.
+                      padding: EgeonPreviewSize.readPadding.copyWith(
+                        left:
+                            EgeonPreviewSize.readPadding.left -
+                            EgeonPreviewSize.markerOffset,
                       ),
+                      child: reading,
                     ),
                   ),
                 ),

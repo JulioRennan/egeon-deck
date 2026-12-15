@@ -83,6 +83,14 @@ class EditorGroupView extends StatelessWidget {
                   ],
                   child: FileEditor(full: full, focused: focused),
                 ),
+                PreviewTab(:final path) when isHtmlPath(path) => _web(
+                  context,
+                  tab: active!,
+                  url: active,
+                  file: path,
+                  // Fora do macOS, o navegador abre o arquivo do disco.
+                  browse: Uri.file(fileIn(files.root, path)).toString(),
+                ),
                 PreviewTab(:final path) => MultiBlocProvider(
                   key: ValueKey('preview-$path'),
                   providers: [
@@ -101,25 +109,11 @@ class EditorGroupView extends StatelessWidget {
                   ],
                   child: MarkdownPreview(path: path),
                 ),
-                WebTab(:final url) when !hasWebSurface => WebUnavailable(
-                  key: ValueKey('web-$url'),
+                WebTab(:final url) => _web(
+                  context,
+                  tab: url,
                   url: url,
-                ),
-                WebTab(:final url) => MultiBlocProvider(
-                  key: ValueKey('web-$url'),
-                  providers: [
-                    BlocProvider(
-                      create: (_) => inject<WebPreviewCubit>((
-                        workbenchId: files.workbenchId,
-                        url: url,
-                        // As cores já lidas no build: o create não escuta o tema.
-                        script: _inspector(c),
-                        opener: files.openerOf(url),
-                      )),
-                    ),
-                    BlocProvider(create: (_) => inject<WebWidthCubit>()),
-                  ],
-                  child: WebPreview(tab: url),
+                  browse: url,
                 ),
               },
             ),
@@ -128,6 +122,39 @@ class EditorGroupView extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A prévia web da aba [tab]: o endereço [url] ou o `.html` [file] da
+/// bancada. Sem página nativa (Windows, Linux), o aviso com [browse].
+Widget _web(
+  BuildContext context, {
+  required String tab,
+  required String url,
+  required String browse,
+  String? file,
+}) {
+  if (!hasWebSurface) {
+    return WebUnavailable(key: ValueKey('web-$tab'), url: browse);
+  }
+  final files = context.read<FilesCubit>();
+  // As cores lidas aqui, no build: o create não escuta o tema.
+  final script = _inspector(context.eg);
+  return MultiBlocProvider(
+    key: ValueKey('web-$tab'),
+    providers: [
+      BlocProvider(
+        create: (_) => inject<WebPreviewCubit>((
+          workbenchId: files.workbenchId,
+          url: url,
+          script: script,
+          opener: files.openerOf(url),
+          file: file,
+        )),
+      ),
+      BlocProvider(create: (_) => inject<WebWidthCubit>()),
+    ],
+    child: WebPreview(tab: tab),
+  );
 }
 
 /// O script da página, nas cores do tema (decisão 98).

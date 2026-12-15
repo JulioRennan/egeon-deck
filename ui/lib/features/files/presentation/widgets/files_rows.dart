@@ -17,8 +17,9 @@ const filesRowHeight = EgeonEditorSize.row;
 /// ⌘-clique (Ctrl fora do macOS) abre no outro grupo.
 bool get besidePressed => isPrimaryModifierPressed(HardwareKeyboard.instance);
 
-/// ⌥ no clique de um `.md` abre a prévia em vez do texto (decisão 98).
-bool get previewPressed => HardwareKeyboard.instance.isAltPressed;
+/// ⌥ no clique de um `.md` ou `.html` abre o texto em vez da prévia
+/// (decisão 98).
+bool get textPressed => HardwareKeyboard.instance.isAltPressed;
 
 /// A cor de um agente, a mesma do card e do chat.
 Color agentColor(EgeonColors c, String node) => agentIdentity(node).color(c);

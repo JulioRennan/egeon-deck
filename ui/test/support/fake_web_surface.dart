@@ -42,6 +42,13 @@ class FakeWebSurface implements WebSurfaceController {
   @override
   Future<void> load(String url) async => loaded.add(url);
 
+  /// Cada arquivo local aberto, com a pasta liberada.
+  final files = <({String path, String readAccess})>[];
+
+  @override
+  Future<void> loadFile(String path, {required String readAccess}) async =>
+      files.add((path: path, readAccess: readAccess));
+
   @override
   Future<void> goBack() async => backs++;
 

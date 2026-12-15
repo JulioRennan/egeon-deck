@@ -13,7 +13,6 @@ import '../../../../theme/egeon_editor.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
 import '../../domain/entities/files_board.dart';
-import '../../domain/entities/editor_layout.dart';
 import '../cubit/files_cubit.dart';
 import '../cubit/files_tree_cubit.dart';
 import 'files_rail.dart';
@@ -225,7 +224,11 @@ class _BenchChangesState extends State<BenchChanges> {
                 indent: 26,
                 selected: f.path == active,
                 semanticLabel: f.path,
-                onPressed: () => cubit.open(f.path, beside: besidePressed),
+                onPressed: () => cubit.openFile(
+                  f.path,
+                  beside: besidePressed,
+                  text: textPressed,
+                ),
                 children: [
                   FileTypeIcon(f.path),
                   RowName(f.path.split('/').last),
@@ -298,9 +301,11 @@ class ProjectTree extends StatelessWidget {
                 semanticLabel: row.path,
                 onPressed: row.entry.dir
                     ? () => unawaited(tree.toggle(row.path))
-                    : () => previewPressed && isMarkdownPath(row.path)
-                          ? files.openPreview(row.path, beside: besidePressed)
-                          : files.open(row.path, beside: besidePressed),
+                    : () => files.openFile(
+                        row.path,
+                        beside: besidePressed,
+                        text: textPressed,
+                      ),
                 children: [
                   if (row.entry.dir)
                     RowIcon(open ? EgIcons.chevronDown : EgIcons.chevronRight)

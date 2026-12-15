@@ -354,7 +354,7 @@ class _Crumb extends StatelessWidget {
                 ),
               ),
             ),
-          if (isMarkdownPath(path)) ...[
+          if (opensInPreview(path)) ...[
             const Spacer(),
             IconButton(
               key: const ValueKey('file-open-preview'),
@@ -362,7 +362,8 @@ class _Crumb extends StatelessWidget {
               tooltip: 'Abrir prévia',
               shortcut: appShortcutLabel('V', shift: true),
               compact: true,
-              onPressed: () => context.read<FilesCubit>().openPreview(path),
+              // O mesmo do ⌘⇧V: a prévia no lugar do texto.
+              onPressed: () => context.read<FilesCubit>().togglePreview(),
             ),
           ],
         ],

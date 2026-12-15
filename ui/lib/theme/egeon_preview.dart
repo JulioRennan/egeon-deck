@@ -42,7 +42,9 @@ abstract final class EgeonPreviewType {
 /// As medidas da prévia: a coluna de leitura, o índice à direita, o
 /// marcador de cada bloco à esquerda e a barra da web.
 abstract final class EgeonPreviewSize {
-  static const double readWidth = 620.0;
+  /// A leitura usa a largura do painel; o índice só entra se sobrar a ela
+  /// ao menos isto.
+  static const double readMin = 480.0;
   static const EdgeInsets readPadding = EdgeInsets.fromLTRB(56, 28, 40, 120);
   static const double toc = 168.0;
   static const EdgeInsets tocPadding = EdgeInsets.fromLTRB(8, 56, 14, 0);

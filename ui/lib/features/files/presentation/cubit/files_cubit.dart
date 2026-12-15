@@ -66,6 +66,9 @@ class FilesCubit extends Cubit<FilesState> {
   String? openerOf(String url) => layout.openerOf(url);
 
   final String workbenchId;
+
+  /// A pasta da bancada, absoluta (vazia antes do primeiro quadro).
+  String get root => _editor?.root ?? state.root;
   final WatchFilesBoard _watch;
   StreamSubscription<BenchEditor>? _editorSubscription;
   StreamSubscription<FilesBoard>? _subscription;
@@ -181,25 +184,32 @@ class FilesCubit extends Cubit<FilesState> {
   void open(String path, {bool beside = false}) =>
       _apply(layout.opening(path, beside: beside));
 
-  /// A prévia do markdown [path] (decisão 98), como aba do grupo com foco.
+  /// A prévia do markdown ou HTML [path] (decisão 98), como aba do grupo
+  /// com foco.
   void openPreview(String path, {bool beside = false}) =>
       open(EditorTab.preview(path), beside: beside);
 
-  /// ⌘⇧V: do `.md` ativo abre a prévia; da prévia ativa volta ao arquivo.
-  /// Falso quando a aba ativa não é nenhum dos dois.
+  /// O arquivo escolhido na árvore, no ⌘P, num chip do chat ou nas mudanças:
+  /// `.md` e `.html` abrem na prévia, o resto no editor; com [text] (o
+  /// ⌥-clique), o texto sempre.
+  void openFile(String path, {bool beside = false, bool text = false}) =>
+      text || !opensInPreview(path)
+      ? open(path, beside: beside)
+      : openPreview(path, beside: beside);
+
+  /// ⌘⇧V: do `.md` ou `.html` ativo vai à prévia, da prévia ao texto, na
+  /// mesma posição do grupo. Falso quando a aba ativa não é nenhum dos dois.
   bool togglePreview() {
     final active = layout.activePath;
     if (active == null) return false;
-    switch (EditorTab.of(active)) {
-      case FileTab(:final path) when isMarkdownPath(path):
-        openPreview(path);
-        return true;
-      case PreviewTab(:final path):
-        open(path);
-        return true;
-      case _:
-        return false;
-    }
+    final other = switch (EditorTab.of(active)) {
+      FileTab(:final path) when opensInPreview(path) => EditorTab.preview(path),
+      PreviewTab(:final path) => path,
+      _ => null,
+    };
+    if (other == null) return false;
+    _apply(layout.swapping(active, other));
+    return true;
   }
 
   /// A aba [from] vira [to] (o endereço digitado na prévia web).

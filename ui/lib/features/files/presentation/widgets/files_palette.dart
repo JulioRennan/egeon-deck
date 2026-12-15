@@ -76,7 +76,7 @@ class _FilesPaletteState extends State<FilesPalette> {
     switch (state) {
       case PaletteFiles(:final items):
         widget.onClose();
-        files.open(items[index].path, beside: beside);
+        files.openFile(items[index].path, beside: beside, text: textPressed);
       case PaletteSymbols(:final symbols):
         final path = files.layout.activeFile;
         if (path == null) return;

@@ -64,6 +64,15 @@ final class WebTab extends EditorTab {
   final String url;
 }
 
+/// A página que abre na prévia web do arquivo (decisão 98).
+bool isHtmlPath(String path) {
+  final name = path.toLowerCase();
+  return name.endsWith('.html') || name.endsWith('.htm');
+}
+
+/// O que abre direto na prévia, e não no texto: markdown e HTML.
+bool opensInPreview(String path) => isMarkdownPath(path) || isHtmlPath(path);
+
 /// O markdown que abre na prévia (decisão 98).
 bool isMarkdownPath(String path) {
   final name = path.toLowerCase();
@@ -237,7 +246,6 @@ class EditorLayout {
     return _with(focused: group, groups: all);
   }
 
-  /// Fecha a aba; a última de um grupo que não é o único tira a divisão.
   /// A aba [from] passa a ser [to] onde estiver (a URL digitada na barra da
   /// prévia web); se [to] já estava aberta no grupo, fica uma só.
   EditorLayout replacing(String from, String to) => _with(
@@ -256,6 +264,23 @@ class EditorLayout {
     },
   );
 
+  /// No grupo com foco, a aba [from] dá lugar a [to] na mesma posição (o
+  /// ⌘⇧V entre a prévia e o texto), ativa; se [to] já estava no grupo, sai
+  /// de onde estava.
+  EditorLayout swapping(String from, String to) {
+    final group = focusedGroup;
+    final all = [...groups];
+    all[focused] = EditorGroup(
+      tabs: [
+        for (final t in group.tabs)
+          if (t == from) to else if (t != to) t,
+      ],
+      active: to,
+    );
+    return _with(groups: all);
+  }
+
+  /// Fecha a aba; a última de um grupo que não é o único tira a divisão.
   EditorLayout closing(int group, String path) {
     final all = [...groups];
     final tabs = [...all[group].tabs];

@@ -1,9 +1,11 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../commons/widgets/web_surface.dart';
 import '../../../../core/domain/entities/message_quote.dart';
+import '../../domain/entities/file_document.dart';
 import '../../domain/entities/files_board.dart';
 import '../../domain/errors/files_error.dart';
 import '../../domain/usecase/watch_files.dart';
@@ -18,6 +20,8 @@ const webPreviewProfileId = '4e7c9a52-1d3b-4f86-a0e2-9b5c7d1e3f48';
 /// A prévia web de uma aba (decisão 98): dona da página nativa, do console e
 /// do "escolher elemento", e recarrega a página quando um agente da bancada
 /// grava um arquivo (as mudanças de `files/<bancada>`), depois de [pause].
+/// Com [file], a página é o `.html` da bancada (`preview:<caminho>`), lido do
+/// disco, e recarrega também quando ele ou o git da bancada muda.
 class WebPreviewCubit extends Cubit<WebPreviewState> {
   WebPreviewCubit({
     required this.workbenchId,
@@ -25,6 +29,8 @@ class WebPreviewCubit extends Cubit<WebPreviewState> {
     required String script,
     required WebSurfaceFactory create,
     required WatchFilesBoard watch,
+    WatchFile? watchFile,
+    this.file,
     this.opener,
     this.pause = const Duration(milliseconds: 300),
     DateTime Function()? now,
@@ -39,8 +45,20 @@ class WebPreviewCubit extends Cubit<WebPreviewState> {
         if (error is! FilesError) throw error;
       },
     );
+    if (file case final path? when watchFile != null) {
+      _document = watchFile(workbenchId, path).listen(
+        _onDocument,
+        onError: (Object error) {
+          if (error is! FilesError) throw error;
+        },
+      );
+    }
     unawaited(_start(script));
   }
+
+  /// O `.html` da bancada que a aba mostra, relativo à raiz; nulo numa aba
+  /// de endereço.
+  final String? file;
 
   final String workbenchId;
 
@@ -58,17 +76,42 @@ class WebPreviewCubit extends Cubit<WebPreviewState> {
   StreamSubscription<WebPageState>? _pages;
   StreamSubscription<Map<String, Object?>>? _messages;
   StreamSubscription<FilesBoard>? _boards;
+  StreamSubscription<FileDocument>? _document;
   Timer? _reload;
+  bool _inspected = false;
+  bool _fileLoaded = false;
+  Map<String, GitMark>? _status;
+  String? _version;
 
   /// O que cada agente mudou em cada arquivo no último quadro: o que muda de
   /// um quadro ao outro é gravação nova.
   Map<(String, String), (DateTime?, int, int)>? _seen;
   String _root = '';
-  ({String node, String path})? _wrote;
+  String? _wrote;
 
   Future<void> _start(String script) async {
     await controller.inspect(script);
-    await controller.load(url);
+    _inspected = true;
+    if (file == null) {
+      await controller.load(url);
+    } else {
+      await _loadFile();
+    }
+  }
+
+  /// O `file://` precisa da raiz da bancada, que chega com o primeiro quadro.
+  Future<void> _loadFile() async {
+    final path = file;
+    if (path == null || _fileLoaded || !_inspected || _root.isEmpty) return;
+    _fileLoaded = true;
+    await controller.loadFile(fileIn(_root, path), readAccess: _root);
+  }
+
+  void _onDocument(FileDocument document) {
+    if (isClosed) return;
+    final before = _version;
+    _version = document.version;
+    if (before != null && before != document.version) _schedule(file);
   }
 
   void _onPage(WebPageState page) {
@@ -110,22 +153,34 @@ class WebPreviewCubit extends Cubit<WebPreviewState> {
     };
     final seen = _seen;
     _seen = now;
+    final status = _status;
+    _status = board.status;
     if (seen == null) {
       // O quadro de antes de a aba abrir: quem salvou por último é quem a
       // barra promete seguir, mas não é motivo de recarregar.
       final last = _latest(now.entries);
       if (last != null && opener == null) _emit(agent: last.$1);
+      unawaited(_loadFile());
       return;
     }
     final fresh = _latest(now.entries.where((e) => seen[e.key] != e.value));
-    if (fresh == null) return;
-    _wrote = (node: fresh.$1, path: fresh.$2);
-    _emit(agent: opener ?? fresh.$1);
+    // A página do disco segue também o que ninguém atribuiu (você salvando
+    // noutro editor): o git da bancada mudou.
+    final disk = file != null && !mapEquals(status, board.status);
+    if (fresh == null && !disk) return;
+    if (fresh != null) _emit(agent: opener ?? fresh.$1);
+    _schedule(fresh?.$2);
+  }
+
+  /// Recarrega depois de [pause] sem mudança nova; [path] é o que o pé diz
+  /// que mudou.
+  void _schedule(String? path) {
+    _wrote = path ?? _wrote;
     _reload?.cancel();
     _reload = Timer(pause, () {
       final wrote = _wrote;
       _wrote = null;
-      unawaited(_reloadPage(file: wrote?.path));
+      unawaited(_reloadPage(file: wrote));
     });
   }
 
@@ -256,10 +311,15 @@ class WebPreviewCubit extends Cubit<WebPreviewState> {
     await _pages?.cancel();
     await _messages?.cancel();
     await _boards?.cancel();
+    await _document?.cancel();
     controller.dispose();
     return super.close();
   }
 }
+
+/// O caminho absoluto de [path], relativo à raiz [root] da bancada.
+String fileIn(String root, String path) =>
+    root.endsWith('/') ? '$root$path' : '$root/$path';
 
 /// O que se escreveu na barra, como endereço: `localhost:5173` vira
 /// `http://localhost:5173`; texto sem cara de endereço, `null`.
