@@ -1,4 +1,4 @@
-import 'package:flutter/animation.dart' show Curve, Cubic;
+import 'package:flutter/animation.dart' show Cubic, Curve, Curves;
 import 'package:flutter/painting.dart';
 
 /// Espaçamento, grade de 4.
@@ -140,6 +140,10 @@ abstract final class EgeonMotion {
 
   /// Halo de atenção.
   static const Curve easePulse = Cubic(0.4, 0, 0.6, 1);
+
+  /// Um degrau da roda do mouse vira deslize: o tempo e a curva.
+  static const Duration wheel = Duration(milliseconds: 120);
+  static const Curve wheelCurve = Curves.easeOut;
 }
 
 /// Sombras discretas: profundidade, não decoração.
