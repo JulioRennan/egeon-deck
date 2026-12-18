@@ -10,6 +10,7 @@ class ReviewComment {
     required this.to,
     required this.excerpt,
     required this.text,
+    this.marks = const {},
   });
 
   final String section;
@@ -20,6 +21,10 @@ class ReviewComment {
   /// inteiro (o marcador, o "Responder").
   final String excerpt;
   final String text;
+
+  /// O trecho exato na prévia: por bloco, o pedaço do texto dele. Só a tela
+  /// o usa (o destaque enquanto espera); não vai ao agente.
+  final Map<int, ({int start, int end})> marks;
 }
 
 /// A revisão de um arquivo que ainda não foi enviada a [agent].
@@ -70,6 +75,40 @@ class PreviewReviews {
       agent: current?.agent ?? agent,
       comments: [...?current?.comments, comment],
     );
+    _changes.add(workbenchId);
+  }
+
+  /// Troca [old] por [next] no mesmo lugar da revisão (o comentário reaberto
+  /// e editado).
+  void replace(
+    String workbenchId,
+    String path,
+    ReviewComment old,
+    ReviewComment next,
+  ) => _edit(workbenchId, path, [
+    for (final c in _reviews[(workbenchId, path)]?.comments ?? const [])
+      identical(c, old) ? next : c,
+  ]);
+
+  /// Tira [comment] da revisão; a última que sai a encerra.
+  void remove(String workbenchId, String path, ReviewComment comment) =>
+      _edit(workbenchId, path, [
+        for (final c in _reviews[(workbenchId, path)]?.comments ?? const [])
+          if (!identical(c, comment)) c,
+      ]);
+
+  void _edit(String workbenchId, String path, List<ReviewComment> comments) {
+    final current = _reviews[(workbenchId, path)];
+    if (current == null) return;
+    if (comments.isEmpty) {
+      _reviews.remove((workbenchId, path));
+    } else {
+      _reviews[(workbenchId, path)] = PendingReview(
+        path: path,
+        agent: current.agent,
+        comments: comments,
+      );
+    }
     _changes.add(workbenchId);
   }
 

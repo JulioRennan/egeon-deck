@@ -11,7 +11,22 @@ class ReviewDraft {
     required this.excerpt,
     required this.lastBlock,
     this.marks = const {},
+    this.text = '',
+    this.editing,
   });
+
+  /// Reabre [comment] (o clique no trecho destacado): o texto dele no campo,
+  /// e juntar o troca no lugar.
+  factory ReviewDraft.reopening(ReviewComment comment) => ReviewDraft(
+    section: comment.section,
+    from: comment.from,
+    to: comment.to,
+    excerpt: comment.excerpt,
+    lastBlock: comment.marks.keys.fold(0, (a, b) => a > b ? a : b),
+    marks: comment.marks,
+    text: comment.text,
+    editing: comment,
+  );
 
   final String section;
   final int from;
@@ -20,12 +35,19 @@ class ReviewDraft {
   final int lastBlock;
   final Map<int, MdMark> marks;
 
+  /// O texto que o campo traz ao abrir.
+  final String text;
+
+  /// O comentário juntado que este rascunho edita.
+  final ReviewComment? editing;
+
   ReviewComment comment(String text) => ReviewComment(
     section: section,
     from: from,
     to: to,
     excerpt: excerpt,
     text: text.trim(),
+    marks: marks,
   );
 }
 

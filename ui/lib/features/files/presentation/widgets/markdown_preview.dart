@@ -17,6 +17,7 @@ import '../../../../commons/widgets/eg/tooltip.dart';
 import '../../../../commons/widgets/eg/text_area.dart';
 import '../../../../commons/widgets/eg/toast.dart';
 import '../../../../commons/widgets/md_text.dart';
+import '../../../../core/domain/repository/preview_reviews.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_editor.dart';
 import '../../../../theme/egeon_preview.dart';
@@ -488,7 +489,19 @@ class _PreviewBodyState extends State<_PreviewBody> {
           pending: review.pendingIn(b.from, b.to),
           sent: review.sentIn(b.from, b.to),
           canComment: review.agent != null,
-          mark: draft?.marks[i],
+          index: i,
+          // O trecho é do bloco onde foi feito: se o arquivo mudou e o bloco
+          // já não cobre as linhas do comentário, ele não pinta texto alheio.
+          comments: [
+            for (final comment in review.pending)
+              if (comment.marks.containsKey(i) &&
+                  comment.from <= b.to &&
+                  comment.to >= b.from)
+                comment,
+          ],
+          agent: review.agent,
+          draftMark: draft?.marks[i],
+          onReopen: _review.reopen,
           onComment: () => _commentBlock(i),
         ),
       );
@@ -623,7 +636,11 @@ class _BlockRow extends StatefulWidget {
     required this.pending,
     required this.sent,
     required this.canComment,
-    required this.mark,
+    required this.index,
+    required this.comments,
+    required this.agent,
+    required this.draftMark,
+    required this.onReopen,
     required this.onComment,
     super.key,
   });
@@ -635,7 +652,17 @@ class _BlockRow extends StatefulWidget {
   final int pending;
   final bool sent;
   final bool canComment;
-  final MdMark? mark;
+  final int index;
+
+  /// Os comentários juntados com trecho neste bloco.
+  final List<ReviewComment> comments;
+
+  /// Quem recebe a revisão: a cor do destaque.
+  final String? agent;
+
+  /// O trecho selecionado, enquanto a caixa está aberta.
+  final MdMark? draftMark;
+  final ValueChanged<ReviewComment> onReopen;
   final VoidCallback onComment;
 
   @override
@@ -645,16 +672,66 @@ class _BlockRow extends StatefulWidget {
 class _BlockRowState extends State<_BlockRow> {
   var _hover = false;
 
+  /// O mouse no selo: todos os trechos do bloco ficam mais fortes.
+  var _badgeHover = false;
+
+  /// O trecho com o mouse em cima.
+  ReviewComment? _hot;
+
+  @override
+  void didUpdateWidget(_BlockRow old) {
+    super.didUpdateWidget(old);
+    // Selo e trecho que saem da tela não avisam a saída do mouse.
+    if (widget.comments.isEmpty) _badgeHover = false;
+    if (!widget.comments.any((c) => identical(c, _hot))) _hot = null;
+  }
+
+  void _hotChanged(ReviewComment comment, bool on) {
+    // O trecho que some da tela (enviado, ou o bloco que saiu da lista)
+    // avisa a saída do mouse depois do fim.
+    if (!mounted) return;
+    final next = on ? comment : (identical(_hot, comment) ? null : _hot);
+    if (!identical(next, _hot)) setState(() => _hot = next);
+  }
+
+  List<MdHighlight> _highlights(EgeonColors c) {
+    final agent = widget.agent;
+    final tint = agent == null ? c.accent : agentColor(c, agent);
+    return [
+      for (final comment in widget.comments)
+        MdHighlight(
+          comment.marks[widget.index]!,
+          style: c.previewPending(
+            tint,
+            hot: _badgeHover || identical(_hot, comment),
+          ),
+          onTap: () => widget.onReopen(comment),
+          onHover: (on) => _hotChanged(comment, on),
+        ),
+      if (widget.draftMark case final mark?)
+        MdHighlight(mark, style: c.previewDraft),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.eg;
     final block = widget.block;
     final commentable = widget.canComment && block is! MdRule;
     final Widget? marker = switch ((widget.pending, widget.sent, _hover)) {
-      (final n, _, _) when n > 0 => _Marker(
-        key: const ValueKey('marker-count'),
-        background: c.accentSoft,
-        child: Text('$n', style: EgeonEditorType.tag.copyWith(color: c.accent)),
+      (final n, _, _) when n > 0 => MouseRegion(
+        onEnter: (_) => setState(() => _badgeHover = true),
+        onExit: (_) {
+          if (mounted) setState(() => _badgeHover = false);
+        },
+        child: _Marker(
+          key: const ValueKey('marker-count'),
+          background: c.accentSoft,
+          child: Text(
+            '$n',
+            style: EgeonEditorType.tag.copyWith(color: c.accent),
+          ),
+        ),
       ),
       (_, true, _) => _Marker(
         key: const ValueKey('marker-sent'),
@@ -698,7 +775,7 @@ class _BlockRowState extends State<_BlockRow> {
               child: MdBlockView(
                 block: block,
                 style: widget.style,
-                mark: widget.mark,
+                highlights: _highlights(c),
                 alertAction: (alert) =>
                     alert.kind == MdAlertKind.question && commentable
                     ? Pressable(
@@ -753,7 +830,7 @@ class _CommentBox extends StatefulWidget {
 }
 
 class _CommentBoxState extends State<_CommentBox> {
-  final _text = TextEditingController();
+  late final _text = TextEditingController(text: widget.draft.text);
   late final _focus = FocusNode(
     debugLabel: 'comment',
     onKeyEvent: (node, event) => _key(event),

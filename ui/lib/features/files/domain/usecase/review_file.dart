@@ -39,6 +39,12 @@ class ReviewFile {
     required ReviewComment comment,
   }) => _reviews.add(workbenchId, path, agent: agent, comment: comment);
 
+  void replace(String path, ReviewComment old, ReviewComment next) =>
+      _reviews.replace(workbenchId, path, old, next);
+
+  void remove(String path, ReviewComment comment) =>
+      _reviews.remove(workbenchId, path, comment);
+
   void retarget(String path, String agent) =>
       _reviews.retarget(workbenchId, path, agent);
 

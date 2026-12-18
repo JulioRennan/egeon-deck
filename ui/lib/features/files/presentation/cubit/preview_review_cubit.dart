@@ -58,6 +58,13 @@ class PreviewReviewCubit extends Cubit<PreviewReviewState> {
     _refresh();
   }
 
+  /// Clique no trecho de um comentário juntado: a caixa reabre com ele.
+  void reopen(ReviewComment comment) {
+    if (state is ReviewSending) return;
+    _draft = ReviewDraft.reopening(comment);
+    _refresh();
+  }
+
   void cancel() {
     if (_draft == null) return;
     _draft = null;
@@ -77,7 +84,11 @@ class PreviewReviewCubit extends Cubit<PreviewReviewState> {
     final agent = state.agent;
     if (draft == null || agent == null || text.trim().isEmpty) return;
     _draft = null;
-    _review.add(path, agent: agent, comment: draft.comment(text));
+    if (draft.editing case final old?) {
+      _review.replace(path, old, draft.comment(text));
+    } else {
+      _review.add(path, agent: agent, comment: draft.comment(text));
+    }
     _refresh();
   }
 
@@ -88,7 +99,10 @@ class PreviewReviewCubit extends Cubit<PreviewReviewState> {
     if (draft == null || agent == null || text.trim().isEmpty) return;
     await _sendWith(
       () => _review.send(path, agent: agent, comments: [draft.comment(text)]),
-      onDone: () => _draft = null,
+      onDone: () {
+        _draft = null;
+        if (draft.editing case final old?) _review.remove(path, old);
+      },
     );
   }
 

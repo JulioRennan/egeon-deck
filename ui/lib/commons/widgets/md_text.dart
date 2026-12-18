@@ -20,18 +20,29 @@ TextStyle mdBase(EgeonColors c) => EgeonType.body.copyWith(
 /// nomes dos agentes no chat).
 typedef MdPlainSpans = List<InlineSpan> Function(String text, TextStyle base);
 
+/// Um pedaço realçado de um bloco, pelo texto dele ([MdBlock.plain]): o
+/// estilo que se soma ao do trecho e, se houver, o clique e o hover dele (o
+/// comentário juntado na prévia).
+class MdHighlight {
+  const MdHighlight(this.mark, {required this.style, this.onTap, this.onHover});
+
+  final MdMark mark;
+  final TextStyle style;
+  final VoidCallback? onTap;
+  final ValueChanged<bool>? onHover;
+}
+
 /// Os trechos de um bloco de prosa como texto com estilo. O link mostra o
 /// rótulo e leva a URL no clique, que quem usa decide ([onLink]). O código
-/// inline (`.ic`) é mono sobre um véu claro. [mark] pinta o fundo de um
-/// pedaço (o trecho comentado na prévia).
+/// inline (`.ic`) é mono sobre um véu claro. [highlights] pintam pedaços (o
+/// trecho comentado na prévia); onde dois se cruzam, vale o último.
 List<InlineSpan> mdSpans(
   List<MdSpan> spans, {
   required TextStyle base,
   required EgeonColors colors,
   ValueChanged<String>? onLink,
   MdPlainSpans? plain,
-  MdMark? mark,
-  Color? markColor,
+  List<MdHighlight> highlights = const [],
 }) {
   final out = <InlineSpan>[];
   var at = 0;
@@ -63,26 +74,42 @@ List<InlineSpan> mdSpans(
     final text = span.plain;
     final start = at;
     at += text.length;
-    final cut = mark == null
-        ? null
-        : (
-            from: (mark.start - start).clamp(0, text.length),
-            to: (mark.end - start).clamp(0, text.length),
-          );
-    if (cut != null && cut.from < cut.to) {
-      final marked = style.copyWith(backgroundColor: markColor);
-      for (final (piece, pieceStyle) in [
-        (text.substring(0, cut.from), style),
-        (text.substring(cut.from, cut.to), marked),
-        (text.substring(cut.to), style),
-      ]) {
-        if (piece.isEmpty) continue;
+    final touching = [
+      for (final h in highlights)
+        if (h.mark.start < at &&
+            h.mark.end > start &&
+            h.mark.start < h.mark.end)
+          h,
+    ];
+    if (touching.isNotEmpty) {
+      final cuts = <int>{
+        0,
+        text.length,
+        for (final h in touching) ...[
+          (h.mark.start - start).clamp(0, text.length),
+          (h.mark.end - start).clamp(0, text.length),
+        ],
+      }.toList()..sort();
+      for (var k = 0; k + 1 < cuts.length; k++) {
+        final (from, to) = (cuts[k], cuts[k + 1]);
+        if (from == to) continue;
+        final over = touching
+            .where(
+              (h) => h.mark.start - start <= from && h.mark.end - start >= to,
+            )
+            .lastOrNull;
+        final onTap = over?.onTap;
+        final onHover = over?.onHover;
         out.add(
           TextSpan(
-            text: piece,
-            style: pieceStyle,
-            recognizer: recognizer,
-            mouseCursor: cursor,
+            text: text.substring(from, to),
+            style: over == null ? style : style.merge(over.style),
+            recognizer: onTap == null
+                ? recognizer
+                : (TapGestureRecognizer()..onTap = onTap),
+            mouseCursor: onTap == null ? cursor : SystemMouseCursors.click,
+            onEnter: onHover == null ? null : (_) => onHover(true),
+            onExit: onHover == null ? null : (_) => onHover(false),
           ),
         );
       }
@@ -153,7 +180,7 @@ class MdStyle {
 }
 
 /// Um bloco de prosa no estilo [style]. [plain] pinta o texto comum (os
-/// nomes dos agentes no chat); [mark] realça um pedaço; [alertAction] vai no
+/// nomes dos agentes no chat); [highlights] realçam pedaços; [alertAction] vai no
 /// fim de um alerta (o "Responder" da pergunta aberta na prévia).
 class MdBlockView extends StatelessWidget {
   const MdBlockView({
@@ -161,7 +188,7 @@ class MdBlockView extends StatelessWidget {
     required this.style,
     this.onLink,
     this.plain,
-    this.mark,
+    this.highlights = const [],
     this.alertAction,
     super.key,
   });
@@ -170,7 +197,7 @@ class MdBlockView extends StatelessWidget {
   final MdStyle style;
   final ValueChanged<String>? onLink;
   final MdPlainSpans? plain;
-  final MdMark? mark;
+  final List<MdHighlight> highlights;
   final Widget? Function(MdAlert alert)? alertAction;
 
   @override
@@ -187,8 +214,7 @@ class MdBlockView extends StatelessWidget {
                 colors: c,
                 onLink: onLink,
                 plain: plain,
-                mark: mark,
-                markColor: c.previewMark,
+                highlights: highlights,
               ),
               if (trailing != null)
                 WidgetSpan(

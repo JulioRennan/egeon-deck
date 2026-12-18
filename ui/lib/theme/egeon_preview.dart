@@ -99,6 +99,19 @@ extension EgeonPreviewColors on EgeonColors {
   Color get previewBody => synText;
   Color get previewMark => accent.withValues(alpha: 0.2);
 
+  /// O trecho selecionado enquanto a caixa de comentário está aberta.
+  TextStyle get previewDraft => TextStyle(backgroundColor: previewMark);
+
+  /// O trecho de um comentário juntado à revisão: fundo na cor do agente que
+  /// vai recebê-la, mais forte com o mouse nele ou no selo, e sublinhado
+  /// fino.
+  TextStyle previewPending(Color agent, {required bool hot}) => TextStyle(
+    backgroundColor: agent.withValues(alpha: hot ? 0.28 : 0.14),
+    decoration: TextDecoration.underline,
+    decorationColor: agent.withValues(alpha: 0.7),
+    decorationThickness: 1,
+  );
+
   /// Os alertas do GitHub: a cor do texto e o fundo.
   (Color, Color) get alertNote => (running, runningSoft);
   (Color, Color) get alertTip => (success, successSoft);

@@ -16,6 +16,9 @@ import 'package:egeon_deck/features/files/presentation/cubit/preview_review_cubi
 import 'package:egeon_deck/features/files/presentation/page/files_scope.dart';
 import 'package:egeon_deck/features/files/presentation/widgets/files_workbench.dart';
 import 'package:egeon_deck/features/files/presentation/widgets/markdown_preview.dart';
+import 'package:egeon_deck/features/files/presentation/widgets/files_rows.dart';
+import 'package:egeon_deck/theme/egeon_colors.dart';
+import 'package:egeon_deck/theme/egeon_preview.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -397,9 +400,9 @@ void main() {
       await tester.pump();
     }
 
-    Future<void> click(WidgetTester tester, Finder target) async {
+    Future<void> click(WidgetTester tester, Object target) async {
       final mouse = await tester.startGesture(
-        tester.getCenter(target),
+        target is Offset ? target : tester.getCenter(target as Finder),
         kind: PointerDeviceKind.mouse,
       );
       await mouse.up();
@@ -479,6 +482,129 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pump();
     }
+
+    /// Os pedaços de texto pintados na leitura, com o estilo de cada um.
+    List<TextSpan> painted(WidgetTester tester) {
+      final out = <TextSpan>[];
+      for (final text in tester.widgetList<RichText>(
+        find.descendant(
+          of: find.byKey(const ValueKey('preview-scroll')),
+          matching: find.byType(RichText),
+        ),
+      )) {
+        text.text.visitChildren((span) {
+          if (span is TextSpan && span.text != null) out.add(span);
+          return true;
+        });
+      }
+      return out;
+    }
+
+    List<TextSpan> tinted(WidgetTester tester) => [
+      for (final s in painted(tester))
+        if (s.style?.backgroundColor != null && s.style?.fontSize != 13) s,
+    ];
+
+    testWidgets('a caixa aberta mantém o trecho selecionado realçado, também '
+        'com o campo em foco', (tester) async {
+      await mount(tester);
+      await openSpec(tester);
+      await dragOver(tester, 'valor mínimo');
+      final mark = tester.element(find.byType(MarkdownPreview)).eg.previewMark;
+      List<String> marked() => [
+        for (final s in tinted(tester))
+          if (s.style!.backgroundColor == mark) s.text!,
+      ];
+      expect(marked(), ['valor mínimo']);
+      await tester.tap(box);
+      await tester.pump();
+      expect(marked(), ['valor mínimo'], reason: 'o foco não apaga');
+      await unmount(tester);
+    });
+
+    testWidgets('juntado, o trecho exato fica na cor do agente com '
+        'sublinhado; hover reforça, clique reabre; enviado ou descartado, '
+        'some', (tester) async {
+      await mount(tester);
+      await openSpec(tester);
+      final preview = tester.element(find.byType(MarkdownPreview));
+      final c = preview.eg;
+      await dragOver(tester, 'valor mínimo');
+      await comment(tester, 'trocar por R\$ 299');
+      expect(find.text('1 comentário'), findsOneWidget);
+      final agent = preview.read<PreviewReviewCubit>().state.agent!;
+      final tint = agentColor(c, agent);
+
+      TextSpan only() => tinted(tester).single;
+      expect(only().text, 'valor mínimo', reason: 'só o intervalo');
+      expect(
+        only().style!.backgroundColor,
+        c.previewPending(tint, hot: false).backgroundColor,
+      );
+      expect(only().style!.decoration, TextDecoration.underline);
+      expect(
+        find.byKey(const ValueKey('marker-count')),
+        findsOneWidget,
+        reason: 'o selo continua',
+      );
+
+      final hot = c.previewPending(tint, hot: true).backgroundColor;
+      // O mouse do arrasto continua na tela: o hover é ele andando.
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      final (start, end) = spanOf('valor mínimo');
+      await mouse.moveTo(Offset.lerp(start, end, 0.5)!);
+      await tester.pump();
+      expect(only().style!.backgroundColor, hot, reason: 'hover no trecho');
+      await mouse.moveTo(
+        tester.getCenter(find.byKey(const ValueKey('marker-count'))),
+      );
+      await tester.pump();
+      expect(only().style!.backgroundColor, hot, reason: 'hover no selo');
+      await mouse.moveTo(Offset.zero);
+      await tester.pump();
+      expect(
+        only().style!.backgroundColor,
+        c.previewPending(tint, hot: false).backgroundColor,
+      );
+
+      // Clique no trecho: a caixa volta com o comentário, e cancelar não o
+      // perde.
+      await click(tester, Offset.lerp(start, end, 0.5)!);
+      expect(box, findsOneWidget);
+      expect(
+        tester
+            .widget<EditableText>(
+              find.descendant(of: box, matching: find.byType(EditableText)),
+            )
+            .controller
+            .text,
+        r'trocar por R$ 299',
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      expect(find.text('1 comentário'), findsOneWidget);
+
+      // Editado e juntado de novo: troca no lugar, sem duplicar.
+      await click(tester, Offset.lerp(start, end, 0.5)!);
+      await comment(tester, 'trocar por R\$ 199');
+      expect(find.text('1 comentário'), findsOneWidget);
+      expect(
+        preview.read<PreviewReviewCubit>().state.pending.single.text,
+        r'trocar por R$ 199',
+      );
+
+      await preview.read<PreviewReviewCubit>().sendAll();
+      await tester.pump();
+      expect(tinted(tester), isEmpty, reason: 'enviado, o destaque sai');
+
+      await dragOver(tester, 'valor mínimo');
+      await comment(tester, 'de novo');
+      expect(tinted(tester), hasLength(1));
+      preview.read<PreviewReviewCubit>().discard();
+      await tester.pump();
+      expect(tinted(tester), isEmpty, reason: 'descartado, sai também');
+      await unmount(tester);
+    });
 
     testWidgets('modo Arquivos sem chat e .md sem autor: a revisão vai a um '
         'agente da bancada (o 1º de agents), pelo ↵ e pelo botão; sem '
