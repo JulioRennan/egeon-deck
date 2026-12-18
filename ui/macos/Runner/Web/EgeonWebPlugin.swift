@@ -56,9 +56,6 @@ final class EgeonWebPlugin: NSObject, FlutterPlugin {
         case "load":
             host.load(args["url"] as? String ?? "")
             result(nil)
-        case "loadFile":
-            host.loadFile(args["path"] as? String ?? "", readAccess: args["readAccess"] as? String ?? "")
-            result(nil)
         case "goBack":
             host.view.goBack()
             result(nil)

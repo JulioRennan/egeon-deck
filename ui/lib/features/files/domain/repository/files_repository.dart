@@ -74,4 +74,7 @@ abstract interface class FilesRepository {
   /// Abre [url] no navegador do sistema (`open_url`): a prévia web fora do
   /// macOS, que ainda não tem a página nativa.
   Future<void> openInBrowser(String url);
+
+  /// `file_serve`: a `url` do servidor da bancada para [path] (decisão 99).
+  Future<String> serveFile(String workbenchId, String path);
 }

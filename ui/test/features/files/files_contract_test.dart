@@ -309,6 +309,27 @@ void main() {
     expect('$other', 'o arquivo está fora da pasta da bancada');
   });
 
+  test('files/<bancada>.webProfile: o perfil logado da prévia; sem ele, '
+      'nulo', () {
+    const id = '0A9E8F21-4C3B-4D6E-9F10-2B7C5D8E1A34';
+    final board = FilesBoard.fromMap({
+      'root': '/r',
+      'webProfile': {'name': 'pessoal', 'id': id},
+    });
+    expect((board.webProfile?.name, board.webProfile?.id), ('pessoal', id));
+    expect(
+      FilesBoard.fromMap(board.toMap()).webProfile?.id,
+      id,
+      reason: 'ida e volta',
+    );
+    expect(
+      board.withLayout(const EditorLayout()).webProfile?.id,
+      id,
+      reason: 'o layout novo não perde o perfil',
+    );
+    expect(FilesBoard.fromMap(const {'root': '/r'}).webProfile, isNull);
+  });
+
   test('file_symbols e files_layout', () async {
     late List<FileSymbol> symbols;
     expect(
@@ -496,11 +517,17 @@ void main() {
       expect(board.changeCount, 4);
       expect(board.layout.sideWidth, 940);
       expect(board.layout.split, isTrue);
+      expect(
+        (board.webProfile?.name, board.webProfile?.id),
+        ('pessoal', '6F1C2A9E-3B7D-4E21-9C58-0A4B7D2E91F3'),
+        reason: 'o perfil logado da prévia (decisão 99)',
+      );
 
       final outside = FilesBoard.fromMap(events['files_fora_do_git']!);
       expect(outside.branch, isNull);
       expect(outside.status, isEmpty);
       expect(outside.layout.toMap(), const EditorLayout().toMap());
+      expect(outside.webProfile?.id, board.webProfile?.id);
     });
 
     test('file, file_apagado, file_binario e file_travado', () async {
@@ -614,6 +641,36 @@ void main() {
         try {
           await harness.sent(
             () => repository.write('7f3c2a', 'a', text: '', version: '1'),
+            ok: false,
+            reply: body(name),
+          );
+        } on FilesError catch (e) {
+          refused = e;
+        }
+        expect(refused, isA<FilesRefused>(), reason: name);
+        expect('$refused', replies[name]!['error'], reason: name);
+      }
+    });
+
+    test('file_serve, file_serve_fora e file_serve_nao_existe', () async {
+      final serve = commands['file_serve']!;
+      late String url;
+      expect(
+        await harness.sent(
+          () async => url = await repository.serveFile(
+            '7f3c2a',
+            serve['path']! as String,
+          ),
+          reply: body('file_serve'),
+        ),
+        withoutId(serve),
+      );
+      expect(url, replies['file_serve']!['url']);
+      for (final name in ['file_serve_fora', 'file_serve_nao_existe']) {
+        Object? refused;
+        try {
+          await harness.sent(
+            () => repository.serveFile('7f3c2a', 'x.html'),
             ok: false,
             reply: body(name),
           );

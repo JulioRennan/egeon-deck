@@ -3,9 +3,9 @@ import 'package:egeon_deck/core/domain/entities/message_quote.dart';
 import 'package:egeon_deck/core/domain/repository/file_quotes.dart';
 import 'package:egeon_deck/core/domain/repository/web_previews.dart';
 import 'package:egeon_deck/features/files/domain/entities/editor_layout.dart';
-import 'package:egeon_deck/features/files/domain/entities/file_document.dart';
 import 'package:egeon_deck/features/files/domain/entities/files_board.dart';
 import 'package:egeon_deck/features/files/presentation/cubit/files_cubit.dart';
+import 'package:egeon_deck/features/files/presentation/cubit/served_file_cubit.dart';
 import 'package:egeon_deck/features/files/presentation/cubit/web_preview_cubit.dart';
 import 'package:egeon_deck/features/files/presentation/page/files_scope.dart';
 import 'package:egeon_deck/features/files/presentation/widgets/files_card_badge.dart';
@@ -14,6 +14,8 @@ import 'package:egeon_deck/features/files/presentation/widgets/web_preview.dart'
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:egeon_deck/features/files/domain/errors/files_error.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/eg_host.dart';
@@ -53,12 +55,16 @@ void main() {
   late FakeFilesRepository repo;
   late List<FakeWebSurface> pages;
 
+  late List<String> createdIds;
+
   setUp(() {
     repo = FakeFilesRepository(board: board(changes: const []));
     pages = [];
+    createdIds = [];
     injectFakes(
       files: repo,
-      createWebController: (profile, _) {
+      createWebController: (profile, id) {
+        createdIds.add(id);
         final page = FakeWebSurface(profile);
         pages.add(page);
         return page;
@@ -72,46 +78,92 @@ void main() {
     script: 'SCRIPT',
     create: inject(),
     watch: inject(),
-    watchFile: inject(),
+    serve: inject(),
     file: file,
     opener: opener,
   );
 
-  test('o .html da bancada carrega do disco, com leitura liberada para a '
-      'raiz, e recarrega quando ele ou o git da bancada muda', () async {
-    const page = 'site/index.html';
-    const root = '/Users/x/loja/deck';
-    repo.pushFile(const FileDocument(path: page, version: 'v1'));
+  test('o .html da bancada pede file_serve e carrega a url do servidor; '
+      'quem recarrega é o script dele, não as mudanças da bancada', () async {
+    const page = 'site/página inicial.html';
     final cubit = preview(file: page);
     await pump();
     final surface = pages.single;
-    expect(surface.inspected, ['SCRIPT']);
-    expect(surface.loaded, isEmpty, reason: 'sem endereço');
-    expect(surface.files, [(path: '$root/$page', readAccess: root)]);
+    expect(surface.inspected, ['SCRIPT'], reason: 'o script antes da carga');
+    expect(repo.served, [page]);
+    expect(surface.loaded, [
+      'http://127.0.0.1:43127/site/p%C3%A1gina%20inicial.html',
+    ]);
 
-    // Você salvou o .html noutro editor: a versão do tópico muda.
-    repo.pushFile(const FileDocument(path: page, version: 'v2'));
-    await Future<void>.delayed(const Duration(milliseconds: 200));
-    expect(surface.reloads, 0, reason: 'ainda na pausa');
-    await Future<void>.delayed(const Duration(milliseconds: 250));
-    expect(surface.reloads, 1);
-    expect(cubit.state.reloaded?.file, page);
-
-    // O CSS mudou no disco sem agente: o git da bancada conta.
+    // Um agente grava e o git da bancada muda: a UI não recarrega.
+    repo.push(board(changes: [frontWrote(3, '2026-12-15T10:00:00.000Z')]));
+    await pump();
     repo.push(board(changes: const [], status: {'site/app.css': 'M'}));
     await Future<void>.delayed(const Duration(milliseconds: 450));
-    expect(surface.reloads, 2);
-    expect(surface.files, hasLength(1), reason: 'recarrega, não reabre');
+    expect(surface.reloads, 0);
+    await cubit.close();
+  });
+
+  test('o core recusa servir: o motivo vai ao console da aba', () async {
+    repo.serveError = const FilesRefused('fora da raiz da bancada');
+    final cubit = preview(file: '../fora.html');
+    await pump();
+    expect(pages.single.loaded, isEmpty);
+    expect(cubit.state.console.single.text, 'fora da raiz da bancada');
+    expect(cubit.state.console.single.level, ConsoleLevel.error);
+    await cubit.close();
+  });
+
+  test('fora do macOS, a url do file_serve espera, chega ou traz a recusa do '
+      'core', () async {
+    final ready = ServedFileCubit(
+      workbenchId: bench,
+      path: 'site/index.html',
+      serve: inject(),
+    );
+    expect(ready.state, isA<ServedWaiting>());
+    await pump();
+    expect(
+      (ready.state as ServedReady).url,
+      'http://127.0.0.1:43127/site/index.html',
+    );
+    await ready.close();
+
+    repo.serveError = const FilesRefused('arquivo não existe');
+    final failed = ServedFileCubit(
+      workbenchId: bench,
+      path: 'site/sumiu.html',
+      serve: inject(),
+    );
+    await pump();
+    expect((failed.state as ServedFailed).message, 'arquivo não existe');
+    await failed.close();
+  });
+
+  test('sem o webProfile (core antigo), a página nasce no perfil próprio da '
+      'prévia', () async {
+    repo.push(
+      FilesBoard.fromMap(
+        board(changes: const []).toMap()..remove('webProfile'),
+      ),
+    );
+    final cubit = preview();
+    expect(cubit.controller, isNull, reason: 'espera o quadro');
+    await pump();
+    expect(pages.single.profile, webPreviewProfile);
+    expect(createdIds, [webPreviewProfileId]);
     await cubit.close();
   });
 
   test(
-    'a página nasce no perfil da prévia, com o script antes da carga',
+    'a página nasce no webProfile da bancada, com o script antes da carga',
     () async {
       final cubit = preview();
       await pump();
       final page = pages.single;
-      expect(page.profile, webPreviewProfile);
+      expect(page.profile, 'pessoal', reason: 'o perfil logado dos nós web');
+      expect(createdIds, ['6F1C2A9E-3B7D-4E21-9C58-0A4B7D2E91F3']);
+      expect(cubit.controller, same(page));
       expect(page.inspected, ['SCRIPT']);
       expect(page.loaded, [site]);
       await cubit.close();
@@ -238,8 +290,21 @@ void main() {
     },
   );
 
-  test('o endereço digitado: sem esquema vira http, texto solto não vai', () {
+  test('o endereço digitado: sem esquema, local vira http e o resto https; '
+      'texto solto não vai', () {
     expect(normalizeUrl('localhost:5173'), 'http://localhost:5173');
+    expect(normalizeUrl('127.0.0.1:8080/x'), 'http://127.0.0.1:8080/x');
+    expect(normalizeUrl('192.168.0.12:3000'), 'http://192.168.0.12:3000');
+    expect(normalizeUrl('loja.local'), 'http://loja.local');
+    expect(
+      normalizeUrl('claude.ai/public/artifacts/9c1e'),
+      'https://claude.ai/public/artifacts/9c1e',
+    );
+    expect(
+      normalizeUrl('www.figma.com/design/AbC/Loja?node-id=1-2'),
+      'https://www.figma.com/design/AbC/Loja?node-id=1-2',
+    );
+    expect(normalizeUrl('http://claude.ai'), 'http://claude.ai');
     expect(normalizeUrl(' https://egeon.dev/x '), 'https://egeon.dev/x');
     expect(normalizeUrl('quanto custa'), isNull);
     expect(normalizeUrl('file:///etc/hosts'), isNull);
@@ -357,6 +422,7 @@ void main() {
         findsOneWidget,
       );
       expect(pages.single.loaded, [site]);
+      await tester.pump(); // a página nasce com o quadro (o perfil)
 
       double frame() =>
           tester.getSize(find.byKey(const ValueKey('web-frame'))).width;
@@ -389,6 +455,36 @@ void main() {
       await tester.pump();
       expect(find.text('1 aviso'), findsOneWidget);
       expect(find.text('0 erros'), findsOneWidget);
+      await unmount(tester);
+    }, variant: macOS);
+
+    testWidgets('colar um endereço da web (claude.ai, figma.com) no campo '
+        'abre na prévia, em https', (tester) async {
+      await mount(tester);
+      inject<WebPreviews>().ask(bench, site);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      final field = find.descendant(
+        of: find.byKey(const ValueKey('web-address')),
+        matching: find.byType(EditableText),
+      );
+      await tester.tap(field);
+      await tester.pump();
+      await tester.enterText(field, 'claude.ai/public/artifacts/9c1e');
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      const artifact = 'https://claude.ai/public/artifacts/9c1e';
+      final files = tester
+          .element(find.byType(FilesWorkbench))
+          .read<FilesCubit>();
+      expect(
+        files.layout.activePath,
+        artifact,
+        reason: 'a aba vira o endereço',
+      );
+      expect(pages.last.loaded.last, artifact);
+      expect(find.text('claude.ai/public/artifacts/9c1e'), findsWidgets);
       await unmount(tester);
     }, variant: macOS);
 
@@ -437,8 +533,8 @@ void main() {
     }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
     testWidgets(
-      'a prévia do .html mostra o caminho, sem editar; fora do '
-      'macOS, o navegador abre o arquivo',
+      'a prévia do .html mostra o caminho, sem editar, e carrega a url do '
+      'servidor da bancada; fora do macOS, o navegador abre a mesma url',
       (tester) async {
         await mount(tester);
         tester
@@ -449,10 +545,10 @@ void main() {
         await tester.pump(const Duration(milliseconds: 50));
         switch (defaultTargetPlatform) {
           case TargetPlatform.macOS:
-            expect(
-              pages.single.files.single.path,
-              endsWith('/site/index.html'),
-            );
+            expect(repo.served, ['site/index.html']);
+            expect(pages.single.loaded, [
+              'http://127.0.0.1:43127/site/index.html',
+            ]);
             expect(find.text('site/index.html'), findsWidgets);
             expect(
               find.textContaining('recarrega quando a bancada muda'),
@@ -460,11 +556,11 @@ void main() {
             );
           case _:
             expect(pages, isEmpty);
+            expect(find.text('site/index.html'), findsWidgets);
+            await tester.pump(); // a url do file_serve chega
             await tester.tap(find.byKey(const ValueKey('web-open-browser')));
             await tester.pump();
-            expect(repo.browsed, [
-              Uri.file('/Users/x/loja/deck/site/index.html').toString(),
-            ]);
+            expect(repo.browsed, ['http://127.0.0.1:43127/site/index.html']);
         }
         await unmount(tester);
       },

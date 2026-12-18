@@ -5,6 +5,7 @@ import '../domain/repository/socket_files_repository.dart';
 import '../domain/usecase/edit_files.dart';
 import '../domain/usecase/query_files.dart';
 import '../domain/usecase/quote_in_chat.dart';
+import '../domain/usecase/serve_file.dart';
 import '../domain/usecase/open_in_browser.dart';
 import '../domain/usecase/review_file.dart';
 import '../domain/usecase/web_preview_requests.dart';
@@ -20,6 +21,7 @@ import '../presentation/cubit/markdown_preview_cubit.dart';
 import '../presentation/cubit/preview_review_cubit.dart';
 import '../presentation/cubit/web_preview_cubit.dart';
 import '../presentation/cubit/web_width_cubit.dart';
+import '../presentation/cubit/served_file_cubit.dart';
 
 void registerFilesRepositories() {
   Injector.factory<FilesRepository>(
@@ -78,13 +80,21 @@ void registerFilesDomain() {
       script: key.script,
       create: inject(),
       watch: inject(),
-      watchFile: inject(),
+      serve: inject(),
       file: key.file,
       opener: key.opener,
     ),
   );
   Injector.factory(WebWidthCubit.new);
   Injector.factory(() => OpenInBrowser(inject()));
+  Injector.factory(() => ServeFile(inject()));
+  Injector.factoryParam<ServedFileCubit, ({String workbenchId, String path})>(
+    (key) => ServedFileCubit(
+      workbenchId: key.workbenchId,
+      path: key.path,
+      serve: inject(),
+    ),
+  );
   Injector.factoryParam<WebPreviewRequests, String>(
     (workbenchId) => WebPreviewRequests(inject(), workbenchId),
   );

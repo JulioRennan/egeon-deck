@@ -105,10 +105,6 @@ class ChannelWebSurface implements WebSurfaceController {
   Future<void> load(String url) => _call<void>('load', {'url': url});
 
   @override
-  Future<void> loadFile(String path, {required String readAccess}) =>
-      _call<void>('loadFile', {'path': path, 'readAccess': readAccess});
-
-  @override
   Future<void> goBack() => _call<void>('goBack');
 
   @override

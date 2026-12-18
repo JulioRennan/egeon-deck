@@ -24,6 +24,7 @@ import '../cubit/files_cubit.dart';
 import '../cubit/files_session.dart';
 import '../cubit/markdown_preview_cubit.dart';
 import '../cubit/preview_review_cubit.dart';
+import '../cubit/served_file_cubit.dart';
 import '../cubit/web_preview_cubit.dart';
 import '../cubit/web_width_cubit.dart';
 import 'close_file_tab.dart';
@@ -88,8 +89,6 @@ class EditorGroupView extends StatelessWidget {
                   tab: active!,
                   url: active,
                   file: path,
-                  // Fora do macOS, o navegador abre o arquivo do disco.
-                  browse: Uri.file(fileIn(files.root, path)).toString(),
                 ),
                 PreviewTab(:final path) => MultiBlocProvider(
                   key: ValueKey('preview-$path'),
@@ -109,12 +108,7 @@ class EditorGroupView extends StatelessWidget {
                   ],
                   child: MarkdownPreview(path: path),
                 ),
-                WebTab(:final url) => _web(
-                  context,
-                  tab: url,
-                  url: url,
-                  browse: url,
-                ),
+                WebTab(:final url) => _web(context, tab: url, url: url),
               },
             ),
           ],
@@ -125,18 +119,35 @@ class EditorGroupView extends StatelessWidget {
 }
 
 /// A prévia web da aba [tab]: o endereço [url] ou o `.html` [file] da
-/// bancada. Sem página nativa (Windows, Linux), o aviso com [browse].
+/// bancada, servido pelo core (decisão 99). Sem página nativa (Windows,
+/// Linux), o aviso que leva ao navegador: o endereço, ou a `url` do servidor.
 Widget _web(
   BuildContext context, {
   required String tab,
   required String url,
-  required String browse,
   String? file,
 }) {
-  if (!hasWebSurface) {
-    return WebUnavailable(key: ValueKey('web-$tab'), url: browse);
-  }
   final files = context.read<FilesCubit>();
+  if (!hasWebSurface) {
+    if (file == null) {
+      return WebUnavailable(key: ValueKey('web-$tab'), url: url);
+    }
+    return BlocProvider(
+      key: ValueKey('web-$tab'),
+      create: (_) =>
+          inject<ServedFileCubit>((workbenchId: files.workbenchId, path: file)),
+      child: BlocBuilder<ServedFileCubit, ServedFileState>(
+        builder: (context, served) => switch (served) {
+          ServedWaiting() => WebUnavailable(label: file),
+          ServedReady(:final url) => WebUnavailable(url: url, label: file),
+          ServedFailed(:final message) => WebUnavailable(
+            label: file,
+            failure: message,
+          ),
+        },
+      ),
+    );
+  }
   // As cores lidas aqui, no build: o create não escuta o tema.
   final script = _inspector(context.eg);
   return MultiBlocProvider(

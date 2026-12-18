@@ -87,6 +87,23 @@ class AgentReads {
   Map<String, Object?> toMap() => {'node': node, 'files': files};
 }
 
+/// O perfil persistente de `web-profiles.json` que a prévia web usa (o
+/// padrão do app, o mesmo dos nós web): o login do claude.ai e do Figma vale
+/// nos dois.
+class WebProfile {
+  const WebProfile({required this.name, required this.id});
+
+  factory WebProfile.fromMap(Map<String, Object?> map) =>
+      WebProfile(name: map['name'] as String? ?? '', id: map['id'] as String);
+
+  final String name;
+
+  /// O UUID do armazenamento do navegador.
+  final String id;
+
+  Map<String, Object?> toMap() => {'name': name, 'id': id};
+}
+
 /// O tópico `files/<bancada>`: git, atividade dos agentes e o grupo de
 /// editores, inteiro a cada mudança.
 class FilesBoard {
@@ -98,6 +115,7 @@ class FilesBoard {
     this.readOnly = const [],
     this.touched = const {},
     this.agents = const [],
+    this.webProfile,
     this.layout = const EditorLayout(),
   });
 
@@ -126,6 +144,11 @@ class FilesBoard {
       for (final a in map['agents'] as List<Object?>? ?? const [])
         if (a case final String id) id,
     ],
+    webProfile: switch (map['webProfile']) {
+      final Map<String, Object?> p when p['id'] is String =>
+        WebProfile.fromMap(p),
+      _ => null,
+    },
     layout: EditorLayout.fromMap(map['layout'] as Map<String, Object?>?),
   );
 
@@ -140,6 +163,9 @@ class FilesBoard {
   /// Os nós de agente da bancada, na ordem do canvas, vivos ou não: os
   /// destinos da revisão e do "Mandar para" (a UI não monta essa lista).
   final List<String> agents;
+
+  /// O perfil da prévia web; nulo num core que ainda não o manda.
+  final WebProfile? webProfile;
 
   /// Quantos arquivos têm mudança pendente de algum agente (o contador do
   /// trilho).
@@ -207,6 +233,7 @@ class FilesBoard {
     readOnly: readOnly,
     touched: touched,
     agents: agents,
+    webProfile: webProfile,
     layout: next,
   );
 
@@ -218,6 +245,7 @@ class FilesBoard {
     'readOnly': [for (final r in readOnly) r.toMap()],
     'touched': touched,
     'agents': agents,
+    'webProfile': ?webProfile?.toMap(),
     'layout': layout.toMap(),
   };
 }

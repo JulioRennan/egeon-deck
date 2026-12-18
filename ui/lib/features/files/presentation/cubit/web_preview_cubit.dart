@@ -1,59 +1,49 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../commons/widgets/web_surface.dart';
 import '../../../../core/domain/entities/message_quote.dart';
-import '../../domain/entities/file_document.dart';
 import '../../domain/entities/files_board.dart';
 import '../../domain/errors/files_error.dart';
+import '../../domain/usecase/serve_file.dart';
 import '../../domain/usecase/watch_files.dart';
 
 part 'web_preview_state.dart';
 
-/// O perfil da prévia web: um data store só dela, longe dos perfis do nó web
-/// (os cookies do servidor de dev não se misturam com os pessoais).
+/// O perfil da prévia num core que não manda o `webProfile` da bancada: um
+/// data store só dela, sem o login dos nós web.
 const webPreviewProfile = 'prévia';
 const webPreviewProfileId = '4e7c9a52-1d3b-4f86-a0e2-9b5c7d1e3f48';
 
 /// A prévia web de uma aba (decisão 98): dona da página nativa, do console e
 /// do "escolher elemento", e recarrega a página quando um agente da bancada
 /// grava um arquivo (as mudanças de `files/<bancada>`), depois de [pause].
-/// Com [file], a página é o `.html` da bancada (`preview:<caminho>`), lido do
-/// disco, e recarrega também quando ele ou o git da bancada muda.
+/// Com [file], a página é o `.html` da bancada (`preview:<caminho>`), servido
+/// por HTTP pelo core (decisão 99): quem recarrega é o script do servidor, a
+/// cada mudança sob a raiz.
 class WebPreviewCubit extends Cubit<WebPreviewState> {
   WebPreviewCubit({
     required this.workbenchId,
     required this.url,
-    required String script,
-    required WebSurfaceFactory create,
+    required this._script,
+    required this._create,
     required WatchFilesBoard watch,
-    WatchFile? watchFile,
+    this._serve,
     this.file,
     this.opener,
     this.pause = const Duration(milliseconds: 300),
     DateTime Function()? now,
   }) : _now = now ?? DateTime.now,
-       controller = create(webPreviewProfile, webPreviewProfileId),
        super(WebBrowsing(url: url, agent: opener)) {
-    _pages = controller.states.listen(_onPage);
-    _messages = controller.messages.listen(_onMessage);
     _boards = watch(workbenchId).listen(
       _onBoard,
       onError: (Object error) {
         if (error is! FilesError) throw error;
+        // Sem quadro, a página abre mesmo assim, no perfil próprio.
+        _mount(null);
       },
     );
-    if (file case final path? when watchFile != null) {
-      _document = watchFile(workbenchId, path).listen(
-        _onDocument,
-        onError: (Object error) {
-          if (error is! FilesError) throw error;
-        },
-      );
-    }
-    unawaited(_start(script));
   }
 
   /// O `.html` da bancada que a aba mostra, relativo à raiz; nulo numa aba
@@ -70,18 +60,19 @@ class WebPreviewCubit extends Cubit<WebPreviewState> {
   final Duration pause;
   final DateTime Function() _now;
 
-  /// A página nativa, que o widget mostra.
-  final WebSurfaceController controller;
+  final WebSurfaceFactory _create;
+  final String _script;
+  final ServeFile? _serve;
+
+  /// A página nativa, que o widget mostra: nasce com o primeiro quadro, que
+  /// traz o perfil (logado) em que ela abre.
+  WebSurfaceController? get controller => _controller;
+  WebSurfaceController? _controller;
 
   StreamSubscription<WebPageState>? _pages;
   StreamSubscription<Map<String, Object?>>? _messages;
   StreamSubscription<FilesBoard>? _boards;
-  StreamSubscription<FileDocument>? _document;
   Timer? _reload;
-  bool _inspected = false;
-  bool _fileLoaded = false;
-  Map<String, GitMark>? _status;
-  String? _version;
 
   /// O que cada agente mudou em cada arquivo no último quadro: o que muda de
   /// um quadro ao outro é gravação nova.
@@ -89,29 +80,46 @@ class WebPreviewCubit extends Cubit<WebPreviewState> {
   String _root = '';
   String? _wrote;
 
-  Future<void> _start(String script) async {
+  void _mount(WebProfile? profile) {
+    if (_controller != null || isClosed) return;
+    final controller = _controller = profile == null
+        ? _create(webPreviewProfile, webPreviewProfileId)
+        : _create(profile.name, profile.id);
+    _pages = controller.states.listen(_onPage);
+    _messages = controller.messages.listen(_onMessage);
+    _emit();
+    unawaited(_start(controller, _script, _serve));
+  }
+
+  Future<void> _start(
+    WebSurfaceController controller,
+    String script,
+    ServeFile? serve,
+  ) async {
     await controller.inspect(script);
-    _inspected = true;
-    if (file == null) {
-      await controller.load(url);
-    } else {
-      await _loadFile();
-    }
-  }
-
-  /// O `file://` precisa da raiz da bancada, que chega com o primeiro quadro.
-  Future<void> _loadFile() async {
     final path = file;
-    if (path == null || _fileLoaded || !_inspected || _root.isEmpty) return;
-    _fileLoaded = true;
-    await controller.loadFile(fileIn(_root, path), readAccess: _root);
-  }
-
-  void _onDocument(FileDocument document) {
-    if (isClosed) return;
-    final before = _version;
-    _version = document.version;
-    if (before != null && before != document.version) _schedule(file);
+    if (path == null) return controller.load(url);
+    if (serve == null) return;
+    try {
+      final served = await serve(workbenchId, path);
+      if (isClosed) return;
+      await controller.load(served);
+    } on FilesError catch (error) {
+      // A recusa do core (fora da raiz, sumiu) fica no console da aba.
+      _emit(
+        console: [
+          ...state.console,
+          ConsoleEntry(
+            level: ConsoleLevel.error,
+            text: switch (error) {
+              FilesRefused(:final message) => message,
+              _ => 'O core não serviu $path.',
+            },
+            at: _now(),
+          ),
+        ],
+      );
+    }
   }
 
   void _onPage(WebPageState page) {
@@ -147,29 +155,27 @@ class WebPreviewCubit extends Cubit<WebPreviewState> {
   void _onBoard(FilesBoard board) {
     if (isClosed) return;
     _root = board.root;
+    _mount(board.webProfile);
     final now = {
       for (final c in board.changes)
         for (final f in c.files) (c.node, f.path): (f.at, f.added, f.removed),
     };
+    // O `.html` servido recarrega pelo script do servidor: o quadro só dá a
+    // raiz (o arquivo do elemento escolhido).
+    if (file != null) return;
     final seen = _seen;
     _seen = now;
-    final status = _status;
-    _status = board.status;
     if (seen == null) {
       // O quadro de antes de a aba abrir: quem salvou por último é quem a
       // barra promete seguir, mas não é motivo de recarregar.
       final last = _latest(now.entries);
       if (last != null && opener == null) _emit(agent: last.$1);
-      unawaited(_loadFile());
       return;
     }
     final fresh = _latest(now.entries.where((e) => seen[e.key] != e.value));
-    // A página do disco segue também o que ninguém atribuiu (você salvando
-    // noutro editor): o git da bancada mudou.
-    final disk = file != null && !mapEquals(status, board.status);
-    if (fresh == null && !disk) return;
-    if (fresh != null) _emit(agent: opener ?? fresh.$1);
-    _schedule(fresh?.$2);
+    if (fresh == null) return;
+    _emit(agent: opener ?? fresh.$1);
+    _schedule(fresh.$2);
   }
 
   /// Recarrega depois de [pause] sem mudança nova; [path] é o que o pé diz
@@ -207,20 +213,20 @@ class WebPreviewCubit extends Cubit<WebPreviewState> {
       reloaded: (at: _now(), file: file),
       situation: _Situation.browsing,
     );
-    await controller.reload();
+    await _controller?.reload();
   }
 
   /// ⌘R e o botão.
   Future<void> reload() => _reloadPage();
 
-  Future<void> back() => controller.goBack();
+  Future<void> back() async => _controller?.goBack();
 
   /// O endereço digitado na barra: sem esquema, `http://`.
   Future<void> go(String typed) async {
     final target = normalizeUrl(typed);
     if (target == null) return;
     _emit(console: const [], situation: _Situation.browsing);
-    await controller.load(target);
+    await _controller?.load(target);
   }
 
   /// "Escolher elemento": liga o modo (o realce segue o mouse na página) ou,
@@ -228,7 +234,7 @@ class WebPreviewCubit extends Cubit<WebPreviewState> {
   Future<void> togglePick() async {
     if (state is WebBrowsing) {
       _emit(situation: _Situation.picking);
-      await controller.evaluate('window.__egeon && window.__egeon.pick(true)');
+      await _controller?.evaluate('window.__egeon && window.__egeon.pick(true)');
     } else {
       await cancelPick();
     }
@@ -236,7 +242,7 @@ class WebPreviewCubit extends Cubit<WebPreviewState> {
 
   Future<void> cancelPick() async {
     _emit(situation: _Situation.browsing);
-    await controller.evaluate('window.__egeon && window.__egeon.pick(false)');
+    await _controller?.evaluate('window.__egeon && window.__egeon.pick(false)');
   }
 
   void _emitPicked(PickedElement element) {
@@ -311,26 +317,38 @@ class WebPreviewCubit extends Cubit<WebPreviewState> {
     await _pages?.cancel();
     await _messages?.cancel();
     await _boards?.cancel();
-    await _document?.cancel();
-    controller.dispose();
+    _controller?.dispose();
     return super.close();
   }
 }
 
-/// O caminho absoluto de [path], relativo à raiz [root] da bancada.
-String fileIn(String root, String path) =>
-    root.endsWith('/') ? '$root$path' : '$root/$path';
-
 /// O que se escreveu na barra, como endereço: `localhost:5173` vira
-/// `http://localhost:5173`; texto sem cara de endereço, `null`.
+/// `http://localhost:5173`, e `claude.ai/…` ou `figma.com/…`, `https://`
+/// (o servidor da máquina e da rede local não tem certificado); texto sem cara
+/// de endereço, `null`.
 String? normalizeUrl(String typed) {
   final text = typed.trim();
   if (text.isEmpty || text.contains(' ')) return null;
-  final withScheme = RegExp(r'^[a-zA-Z][a-zA-Z0-9+.-]*://').hasMatch(text)
-      ? text
-      : 'http://$text';
+  final hasScheme = RegExp(r'^[a-zA-Z][a-zA-Z0-9+.-]*://').hasMatch(text);
+  var withScheme = hasScheme ? text : 'http://$text';
   final uri = Uri.tryParse(withScheme);
   if (uri == null || uri.host.isEmpty) return null;
   if (!(uri.isScheme('http') || uri.isScheme('https'))) return null;
+  if (!hasScheme && !_isLocalHost(uri.host)) withScheme = 'https://$text';
   return withScheme;
+}
+
+bool _isLocalHost(String host) {
+  final h = host.toLowerCase();
+  if (h == 'localhost' || h.endsWith('.localhost') || h.endsWith('.local')) {
+    return true;
+  }
+  if (h == '::1' || h == '[::1]' || h == '0.0.0.0') return true;
+  final ip = h.split('.').map(int.tryParse).toList();
+  if (ip.length != 4 || ip.contains(null)) return false;
+  final [a!, b!, _, _] = ip;
+  return a == 127 ||
+      a == 10 ||
+      (a == 192 && b == 168) ||
+      (a == 172 && b >= 16 && b <= 31);
 }

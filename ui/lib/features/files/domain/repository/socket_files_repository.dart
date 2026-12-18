@@ -221,4 +221,13 @@ class SocketFilesRepository implements FilesRepository {
 
   @override
   Future<void> openInBrowser(String url) => _request('open_url', {'url': url});
+
+  @override
+  Future<String> serveFile(String workbenchId, String path) async {
+    final reply = await _request('file_serve', {
+      'workbench': workbenchId,
+      'path': path,
+    });
+    return reply['url']! as String;
+  }
 }

@@ -263,4 +263,16 @@ class FakeFilesRepository implements FilesRepository {
 
   @override
   Future<void> openInBrowser(String url) async => browsed.add(url);
+
+  /// Os `file_serve` pedidos; [serveError] faz o core recusar.
+  final served = <String>[];
+  FilesError? serveError;
+
+  @override
+  Future<String> serveFile(String workbenchId, String path) async {
+    served.add(path);
+    if (serveError case final error?) throw error;
+    return 'http://127.0.0.1:43127/'
+        '${path.split('/').map(Uri.encodeComponent).join('/')}';
+  }
 }

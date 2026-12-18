@@ -241,12 +241,15 @@ class _PickedBar extends StatelessWidget {
 class _Frame extends StatelessWidget {
   const _Frame({required this.controller});
 
-  final WebSurfaceController controller;
+  /// Nula até o primeiro quadro da bancada trazer o perfil.
+  final WebSurfaceController? controller;
 
   @override
   Widget build(BuildContext context) {
     final c = context.eg;
     final width = context.watch<WebWidthCubit>().state.pixels;
+    final controller = this.controller;
+    if (controller == null) return ColoredBox(color: c.graphite);
     return ColoredBox(
       color: c.graphite,
       child: Padding(
@@ -452,11 +455,15 @@ class _ConsoleList extends StatelessWidget {
 }
 
 /// A aba web onde ainda não há página nativa (Windows, Linux): diz isso e
-/// leva ao navegador.
+/// leva ao navegador. [url] nula espera o endereço (o `.html` servido pelo
+/// core); [label] é o que a aba mostra (o caminho do `.html`), e [failure] a
+/// recusa do core.
 class WebUnavailable extends StatelessWidget {
-  const WebUnavailable({required this.url, super.key});
+  const WebUnavailable({this.url, this.label, this.failure, super.key});
 
-  final String url;
+  final String? url;
+  final String? label;
+  final String? failure;
 
   @override
   Widget build(BuildContext context) {
@@ -472,15 +479,21 @@ class WebUnavailable extends StatelessWidget {
             style: EgeonType.small.copyWith(color: c.textPrimary),
           ),
           Text(
-            EditorTab.webTitle(url),
+            label ?? EditorTab.webTitle(url ?? ''),
             style: EgeonType.monoMeta.copyWith(color: c.textSecondary),
           ),
+          if (failure case final failure?)
+            Text(failure, style: EgeonType.small.copyWith(color: c.danger)),
           Button(
             key: const ValueKey('web-open-browser'),
             label: 'Abrir no navegador',
             size: ButtonSize.sm,
-            onPressed: () =>
-                unawaited(context.read<FilesCubit>().openInBrowser(url)),
+            onPressed: switch (url) {
+              final url? => () => unawaited(
+                context.read<FilesCubit>().openInBrowser(url),
+              ),
+              null => null,
+            },
           ),
         ],
       ),
