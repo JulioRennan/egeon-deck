@@ -525,3 +525,40 @@ claude.ai, Figma e o que exigir login já logado. O core resolve pelo mesmo
 caminho do nó web (`web_profile_id` do perfil padrão, criado e gravado se
 faltar), então a prévia e um nó web "pessoal" dividem o mesmo login. Sem o
 campo (core antigo), a UI usa o perfil próprio da prévia.
+
+## O agente abre a prévia (decisão 100)
+
+### O comando
+
+- `egeon preview <caminho|url>`, de dentro de um terminal da bancada. O
+  `egeon` se identifica como nos outros comandos (o nó que chama); a rota do
+  socket segue o molde das rotas do `egeon` (o core escolhe e registra aqui).
+- `caminho` é relativo ao diretório atual de quem chama ou absoluto, e precisa
+  cair dentro da raiz da bancada; vira a aba `preview:<caminho relativo à raiz>`
+  (vale para `.md`, `.html`/`.htm`; outro tipo de arquivo abre a aba de texto).
+  `url` `http(s)://` vira a aba da URL.
+- Efeito no core, como no ⌥⌘-clique: a aba entra no grupo em foco do layout
+  (ou é ativada se já estiver lá), fica ativa, o painel abre ao lado
+  (`side: true`) e `openedBy[<aba>] = <nó>`; publica `files/<bancada>` e
+  `workspaces`.
+- Resposta ao `egeon`: `{"ok": true, "tab": "<aba>"}`; fora da raiz, arquivo
+  inexistente ou chamada de fora de uma bancada: `{"ok": false, "error"}` com
+  o texto para o agente.
+- `openedBy` passa a valer para qualquer aba (não só URL): a chave é a aba.
+
+### Redigir lado a lado (só UI)
+
+- A prévia de markdown aberta pelo agente segue a escrita: a cada nova versão do
+  arquivo, rola até o primeiro bloco que mudou. Se o usuário rolar por conta
+  própria, para de seguir até ele voltar ao fim do documento (ou ao bloco que
+  mudou por último).
+- O card do agente mostra "<arquivo> aberto à direita" para a aba que ele abriu;
+  o clique foca a aba.
+
+### Skill e guia
+
+- A skill do `egeon` que os agentes recebem e o `egeon guide` (bash e
+  PowerShell) ganham `egeon preview`, com a instrução: ao redigir um documento
+  ou página para o usuário, escreva num arquivo da bancada e chame
+  `egeon preview <arquivo>` uma vez, no começo; depois só grave, que a prévia
+  acompanha. Para um servidor de dev, `egeon preview http://localhost:<porta>`.
