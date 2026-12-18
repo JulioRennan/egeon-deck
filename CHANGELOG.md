@@ -35,7 +35,7 @@ citados entre parênteses.
 
 ### Corrigido
 
-- A prévia web e o nó web do canvas voltam a rolar com a roda do mouse e o trackpad, e a receber o clique, no macOS: a área de soltar arquivos do app ficava por cima de tudo e tomava esses eventos (decisão 98).
+- A prévia web e o nó web do canvas voltam a rolar com a roda do mouse e o trackpad, e a receber o clique, no macOS: a área de soltar arquivos do app e o brilho da cor da bancada ficavam por cima da página e tomavam esses eventos assim que o mouse passava sobre ela (decisão 98).
 - A prévia de markdown rola sem travar em documento longo (centenas de títulos), e o índice "Neste documento" acompanha a leitura sem engasgar (decisão 98).
 - Mensagem do chat que o core recusa não some mais: o texto e os trechos de arquivo citados voltam ao composer, e um aviso diz o porquê (decisão 94).
 - O card de um agente do Antigravity CLI mostra a conversa dele inteira, como o terminal do Claude: as mensagens que recebeu de outro agente, o pensamento e os passos de cada turno, ao vivo e no histórico (pergunta 95 da proposta da migração).
