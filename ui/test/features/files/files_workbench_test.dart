@@ -21,6 +21,11 @@ import 'package:egeon_deck/features/files/presentation/page/files_split.dart';
 import 'package:egeon_deck/features/files/presentation/widgets/file_editor.dart';
 import 'package:egeon_deck/features/files/presentation/widgets/files_side_button.dart';
 import 'package:egeon_deck/features/files/presentation/widgets/files_workbench.dart';
+import 'package:egeon_deck/features/files/domain/entities/editor_layout.dart';
+import 'package:egeon_deck/features/files/domain/repository/files_repository.dart';
+import 'package:egeon_deck/features/files/presentation/widgets/editor_drop.dart';
+import 'package:egeon_deck/features/files/presentation/widgets/editor_group_view.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -527,5 +532,227 @@ void main() {
   test('o injector monta o cubit dos arquivos da bancada', () {
     injectFakes();
     expect(inject<FilesCubit>('w'), isA<FilesCubit>());
+  });
+
+  group('arrastar e soltar abas (como no VS Code)', () {
+    const types = 'src/checkout/types.ts';
+    const notes = 'src/checkout/notes.ts';
+
+    FilesCubit files(WidgetTester tester) =>
+        tester.element(find.byType(EditorGroupView).first).read<FilesCubit>();
+
+    List<List<String>> tabs(WidgetTester tester) => [
+      for (final g in files(tester).layout.groups) g.tabs,
+    ];
+
+    Future<void> only(WidgetTester tester, List<String> tabs) async {
+      files(tester);
+      final repo = inject<FilesRepository>() as FakeFilesRepository;
+      repo.push(
+        board().withLayout(
+          EditorLayout(
+            side: true,
+            groups: [EditorGroup(tabs: tabs, active: tabs.first)],
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+    }
+
+    /// Arrasta com o mouse de [from] a [to], em passos; [during] olha a tela
+    /// antes de soltar.
+    Future<void> dragMouse(
+      WidgetTester tester,
+      Offset from,
+      Offset to, {
+      void Function()? during,
+    }) async {
+      final mouse = await tester.startGesture(
+        from,
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pump();
+      for (var i = 1; i <= 10; i++) {
+        await mouse.moveTo(Offset.lerp(from, to, i / 10)!);
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      during?.call();
+      await mouse.up();
+      await tester.pump();
+      await tester.pump();
+    }
+
+    Rect body(WidgetTester tester, int group) => tester.getRect(
+      find.descendant(
+        of: find.byKey(ValueKey('group-$group')),
+        matching: find.byType(GroupDropZone),
+      ),
+    );
+
+    testWidgets('a borda divide do lado dela (o tom na metade); o meio de '
+        'outro grupo move para ele, e o grupo vazio fecha', (tester) async {
+      await mount(tester, full: true);
+      await only(tester, [cartPath, types]);
+      final area = body(tester, 0);
+      await dragMouse(
+        tester,
+        tester.getCenter(find.byKey(const ValueKey('tab-0-$types'))),
+        Offset(area.right - 40, area.center.dy),
+        during: () {
+          final zone = tester.getRect(
+            find.byKey(const ValueKey('drop-zone-after')),
+          );
+          expect(zone.width, closeTo(area.width / 2, 1), reason: 'a metade');
+          expect(zone.right, closeTo(area.right, 1));
+          final cursor = tester.widget<MouseRegion>(
+            find.descendant(
+              of: find.byType(EditorDragCursor),
+              matching: find.byType(MouseRegion),
+            ),
+          );
+          expect(cursor.cursor, SystemMouseCursors.grabbing);
+        },
+      );
+      expect(tabs(tester), [
+        [cartPath],
+        [types],
+      ]);
+      expect(files(tester).layout.focused, 1);
+
+      // De volta, no meio do primeiro grupo: o segundo fica vazio e fecha.
+      final first = body(tester, 0);
+      await dragMouse(
+        tester,
+        tester.getCenter(find.byKey(const ValueKey('tab-1-$types'))),
+        first.center,
+        during: () => expect(
+          tester.getRect(find.byKey(const ValueKey('drop-zone-center'))),
+          first,
+        ),
+      );
+      expect(tabs(tester), [
+        [cartPath, types],
+      ]);
+      await unmount(tester);
+    }, variant: macOS);
+
+    testWidgets('com dois grupos, a borda vizinha vai ao outro grupo e a de '
+        'fora é o meio; a única aba do único grupo não divide', (tester) async {
+      await mount(tester, full: true);
+      await only(tester, [cartPath]);
+      final area = body(tester, 0);
+      await dragMouse(
+        tester,
+        tester.getCenter(find.byKey(const ValueKey('tab-0-$cartPath'))),
+        Offset(area.right - 40, area.center.dy),
+        during: () => expect(
+          find.byKey(const ValueKey('drop-zone-center')),
+          findsOneWidget,
+          reason: 'sem o que sobrar, a borda é o meio',
+        ),
+      );
+      expect(tabs(tester), [
+        [cartPath],
+      ]);
+      await unmount(tester);
+    }, variant: macOS);
+
+    testWidgets('na faixa, o marcador mostra onde a aba entra; soltar '
+        'reordena, e vinda do outro grupo entra ali', (tester) async {
+      await mount(tester, full: true);
+      await only(tester, [cartPath, types, notes]);
+      final cart = tester.getRect(
+        find.byKey(const ValueKey('tab-0-$cartPath')),
+      );
+      await dragMouse(
+        tester,
+        tester.getCenter(find.byKey(const ValueKey('tab-0-$notes'))),
+        Offset(cart.left + 6, cart.center.dy),
+        during: () {
+          final marker = tester.getRect(
+            find.byKey(const ValueKey('drop-marker')),
+          );
+          expect(marker.center.dx, closeTo(cart.left, 2), reason: 'antes dela');
+        },
+      );
+      expect(tabs(tester), [
+        [notes, cartPath, types],
+      ]);
+
+      // Divide com types à direita e a traz de volta entre notes e cart.
+      final area = body(tester, 0);
+      await dragMouse(
+        tester,
+        tester.getCenter(find.byKey(const ValueKey('tab-0-$types'))),
+        Offset(area.right - 40, area.center.dy),
+      );
+      expect(tabs(tester), [
+        [notes, cartPath],
+        [types],
+      ]);
+      final target = tester.getRect(
+        find.byKey(const ValueKey('tab-0-$cartPath')),
+      );
+      await dragMouse(
+        tester,
+        tester.getCenter(find.byKey(const ValueKey('tab-1-$types'))),
+        Offset(target.left + 6, target.center.dy),
+      );
+      expect(tabs(tester), [
+        [notes, types, cartPath],
+      ], reason: 'o grupo vazio fechou');
+      await unmount(tester);
+    }, variant: macOS);
+
+    testWidgets('um arquivo da árvore solto na borda de cima abre num grupo '
+        'novo em cima (ao lado, os grupos empilham); a edição não salva vai '
+        'junto da aba', (tester) async {
+      await mount(
+        tester,
+        dirs: {
+          '': const [FileEntry(name: 'Cargo.toml', dir: false)],
+        },
+      );
+      await only(tester, [cartPath, types]);
+      inject<FilesSession>().keep('7f3c2a', types, (text: 'x', base: '1'));
+      await tester.pump();
+      final area = body(tester, 0);
+      await dragMouse(
+        tester,
+        tester.getCenter(find.byKey(const ValueKey('tree-Cargo.toml'))),
+        Offset(area.center.dx, area.top + 20),
+        during: () => expect(
+          find.byKey(const ValueKey('drop-zone-before')),
+          findsOneWidget,
+        ),
+      );
+      expect(tabs(tester), [
+        ['Cargo.toml'],
+        [cartPath, types],
+      ]);
+
+      // types, não salva, vai para o grupo de cima com o ponto.
+      final top = body(tester, 0);
+      await dragMouse(
+        tester,
+        tester.getCenter(find.byKey(const ValueKey('tab-1-$types'))),
+        top.center,
+      );
+      expect(tabs(tester), [
+        ['Cargo.toml', types],
+        [cartPath],
+      ]);
+      expect(inject<FilesSession>().buffer('7f3c2a', types)?.text, 'x');
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('tab-0-$types')),
+          matching: find.byKey(const ValueKey('tab-unsaved')),
+        ),
+        findsOneWidget,
+        reason: 'o ponto de não salvo foi junto',
+      );
+      await unmount(tester);
+    }, variant: macOS);
   });
 }

@@ -202,6 +202,27 @@ class FilesCubit extends Cubit<FilesState> {
       ? open(path, beside: beside)
       : openPreview(path, beside: beside);
 
+  /// A aba que [path] abre (a prévia para `.md` e `.html`): a da árvore
+  /// arrastada ao editor.
+  static String tabFor(String path) =>
+      opensInPreview(path) ? EditorTab.preview(path) : path;
+
+  /// Soltou [tab] no grupo [group], na posição [at] da faixa (nula: no fim).
+  /// [from] é o grupo de onde veio; nulo, a árvore. Solta no meio do
+  /// próprio grupo, só ativa.
+  void dropTab(String tab, {int? from, required int group, int? at}) {
+    if (from == group && at == null) return activate(group, tab);
+    final next = layout.dropping(tab, from: from, to: group, at: at);
+    if (!identical(next, layout)) _apply(next);
+  }
+
+  /// Soltou [tab] na borda do editor sem divisão: divide com ela daquele
+  /// lado.
+  void splitWith(String tab, {int? from, required bool after}) {
+    final next = layout.splittingWith(tab, from: from, after: after);
+    if (!identical(next, layout)) _apply(next);
+  }
+
   /// ⌘⇧V: do `.md` ou `.html` ativo vai à prévia, da prévia ao texto, na
   /// mesma posição do grupo. Falso quando a aba ativa não é nenhum dos dois.
   bool togglePreview() {

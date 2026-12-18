@@ -280,6 +280,79 @@ class EditorLayout {
     return _with(groups: all);
   }
 
+  /// Soltou [tab] no grupo [to], na posição [at] da faixa (nula: no fim),
+  /// ativa e com foco. Vinda de um grupo ([from]), sai de lá, e o grupo que
+  /// fica sem aba fecha; vinda da árvore ([from] nulo), abre. Se o grupo já
+  /// tinha a aba, fica uma só, na posição nova.
+  EditorLayout dropping(String tab, {int? from, required int to, int? at}) {
+    if (to < 0 || to >= groups.length) return this;
+    final tabs = [
+      for (final g in groups) [...g.tabs],
+    ];
+    final actives = [for (final g in groups) g.active];
+    var insert = at ?? tabs[to].length;
+    if (from != null) {
+      if (from < 0 || from >= groups.length) return this;
+      final old = tabs[from].indexOf(tab);
+      if (old < 0) return this;
+      if (from == to && old < insert) insert--;
+      tabs[from].removeAt(old);
+      if (from != to && actives[from] == tab) {
+        actives[from] = tabs[from].isEmpty
+            ? null
+            : tabs[from][old.clamp(0, tabs[from].length - 1)];
+      }
+    }
+    final existing = tabs[to].indexOf(tab);
+    if (existing >= 0) {
+      if (existing < insert) insert--;
+      tabs[to].removeAt(existing);
+    }
+    tabs[to].insert(insert.clamp(0, tabs[to].length), tab);
+    actives[to] = tab;
+    var target = to;
+    for (var g = tabs.length - 1; g >= 0 && tabs.length > 1; g--) {
+      if (tabs[g].isNotEmpty) continue;
+      tabs.removeAt(g);
+      actives.removeAt(g);
+      if (g < target) target--;
+    }
+    return _with(
+      side: from == null ? true : null,
+      focused: target,
+      groups: [
+        for (final (i, t) in tabs.indexed)
+          EditorGroup(tabs: t, active: actives[i]),
+      ],
+    );
+  }
+
+  /// Soltou [tab] na borda do editor sem divisão: um grupo novo com ela
+  /// daquele lado ([after]: à direita na tela inteira, embaixo ao lado). Com
+  /// dois grupos, ou quando a aba é a única do grupo, nada muda.
+  EditorLayout splittingWith(String tab, {int? from, required bool after}) {
+    if (groups.length != 1) return this;
+    final group = groups.single;
+    var rest = group;
+    if (from != null) {
+      final old = group.tabs.indexOf(tab);
+      if (old < 0 || group.tabs.length == 1) return this;
+      final tabs = [...group.tabs]..removeAt(old);
+      rest = EditorGroup(
+        tabs: tabs,
+        active: group.active == tab
+            ? tabs[old.clamp(0, tabs.length - 1)]
+            : group.active,
+      );
+    }
+    final fresh = EditorGroup(tabs: [tab], active: tab);
+    return _with(
+      side: from == null ? true : null,
+      focused: after ? 1 : 0,
+      groups: after ? [rest, fresh] : [fresh, rest],
+    );
+  }
+
   /// Fecha a aba; a última de um grupo que não é o único tira a divisão.
   EditorLayout closing(int group, String path) {
     final all = [...groups];

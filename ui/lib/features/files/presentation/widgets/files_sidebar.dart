@@ -16,6 +16,7 @@ import '../../domain/entities/files_board.dart';
 import '../cubit/files_cubit.dart';
 import '../cubit/files_tree_cubit.dart';
 import 'files_rail.dart';
+import 'editor_drop.dart';
 import 'files_rows.dart';
 import 'files_search_pane.dart';
 
@@ -294,7 +295,7 @@ class ProjectTree extends StatelessWidget {
                   row.entry.dir &&
                   (state as FilesTreeShown).expanded.contains(row.path);
               final mark = board?.markOf(row.path);
-              return FilesRow(
+              final line = FilesRow(
                 key: ValueKey('tree-${row.path}'),
                 indent: EgeonSpace.s2 + row.depth * 14,
                 selected: row.path == active,
@@ -323,6 +324,13 @@ class ProjectTree extends StatelessWidget {
                   GitLetter(mark),
                 ],
               );
+              // O arquivo se arrasta para o editor: abre onde cair.
+              return row.entry.dir
+                  ? line
+                  : EditorTabDraggable(
+                      drag: EditorTabDrag(FilesCubit.tabFor(row.path)),
+                      child: line,
+                    );
             },
           );
         },

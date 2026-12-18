@@ -1,5 +1,3 @@
-import '../../../../commons/widgets/file_type_icon.dart';
-
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -27,6 +25,7 @@ import '../cubit/preview_review_cubit.dart';
 import '../cubit/web_preview_cubit.dart';
 import '../cubit/web_width_cubit.dart';
 import 'close_file_tab.dart';
+import 'editor_drop.dart';
 import 'file_editor.dart';
 import 'files_rows.dart';
 import 'markdown_preview.dart';
@@ -63,59 +62,63 @@ class EditorGroupView extends StatelessWidget {
           children: [
             _TabStrip(index: index, group: group),
             Expanded(
-              child: switch (active == null ? null : EditorTab.of(active)) {
-                null => const _Empty(),
-                FileTab(:final path) => MultiBlocProvider(
-                  key: ValueKey('file-$path'),
-                  providers: [
-                    BlocProvider(
-                      create: (_) => inject<FileCubit>((
-                        workbenchId: files.workbenchId,
-                        path: path,
-                      )),
-                    ),
-                    BlocProvider(
-                      create: (_) => inject<FileSyntaxCubit>((
-                        workbenchId: files.workbenchId,
-                        path: path,
-                      )),
-                    ),
-                  ],
-                  child: FileEditor(full: full, focused: focused),
-                ),
-                PreviewTab(:final path) when isHtmlPath(path) => _web(
-                  context,
-                  tab: active!,
-                  url: active,
-                  file: path,
-                  // Fora do macOS, o navegador abre o arquivo do disco.
-                  browse: Uri.file(fileIn(files.root, path)).toString(),
-                ),
-                PreviewTab(:final path) => MultiBlocProvider(
-                  key: ValueKey('preview-$path'),
-                  providers: [
-                    BlocProvider(
-                      create: (_) => inject<MarkdownPreviewCubit>((
-                        workbenchId: files.workbenchId,
-                        path: path,
-                      )),
-                    ),
-                    BlocProvider(
-                      create: (_) => inject<PreviewReviewCubit>((
-                        workbenchId: files.workbenchId,
-                        path: path,
-                      )),
-                    ),
-                  ],
-                  child: MarkdownPreview(path: path),
-                ),
-                WebTab(:final url) => _web(
-                  context,
-                  tab: url,
-                  url: url,
-                  browse: url,
-                ),
-              },
+              child: GroupDropZone(
+                index: index,
+                axis: full ? Axis.horizontal : Axis.vertical,
+                child: switch (active == null ? null : EditorTab.of(active)) {
+                  null => const _Empty(),
+                  FileTab(:final path) => MultiBlocProvider(
+                    key: ValueKey('file-$path'),
+                    providers: [
+                      BlocProvider(
+                        create: (_) => inject<FileCubit>((
+                          workbenchId: files.workbenchId,
+                          path: path,
+                        )),
+                      ),
+                      BlocProvider(
+                        create: (_) => inject<FileSyntaxCubit>((
+                          workbenchId: files.workbenchId,
+                          path: path,
+                        )),
+                      ),
+                    ],
+                    child: FileEditor(full: full, focused: focused),
+                  ),
+                  PreviewTab(:final path) when isHtmlPath(path) => _web(
+                    context,
+                    tab: active!,
+                    url: active,
+                    file: path,
+                    // Fora do macOS, o navegador abre o arquivo do disco.
+                    browse: Uri.file(fileIn(files.root, path)).toString(),
+                  ),
+                  PreviewTab(:final path) => MultiBlocProvider(
+                    key: ValueKey('preview-$path'),
+                    providers: [
+                      BlocProvider(
+                        create: (_) => inject<MarkdownPreviewCubit>((
+                          workbenchId: files.workbenchId,
+                          path: path,
+                        )),
+                      ),
+                      BlocProvider(
+                        create: (_) => inject<PreviewReviewCubit>((
+                          workbenchId: files.workbenchId,
+                          path: path,
+                        )),
+                      ),
+                    ],
+                    child: MarkdownPreview(path: path),
+                  ),
+                  WebTab(:final url) => _web(
+                    context,
+                    tab: url,
+                    url: url,
+                    browse: url,
+                  ),
+                },
+              ),
             ),
           ],
         ),
@@ -180,11 +183,76 @@ class _Empty extends StatelessWidget {
   }
 }
 
-class _TabStrip extends StatelessWidget {
+class _TabStrip extends StatefulWidget {
   const _TabStrip({required this.index, required this.group});
 
   final int index;
   final EditorGroup group;
+
+  @override
+  State<_TabStrip> createState() => _TabStripState();
+}
+
+/// A faixa também é alvo: a aba solta nela entra na posição do marcador
+/// (reordena no mesmo grupo, ou vem do outro grupo ou da árvore).
+class _TabStripState extends State<_TabStrip> {
+  final _strip = GlobalKey();
+  final _tabs = <String, GlobalKey>{};
+
+  /// Onde a aba arrastada entra, e o x do marcador na faixa.
+  int? _insert;
+  double? _marker;
+
+  int get index => widget.index;
+  EditorGroup get group => widget.group;
+
+  RenderBox? _boxOf(String tab) {
+    final box = _tabs[tab]?.currentContext?.findRenderObject();
+    return box is RenderBox && box.attached ? box : null;
+  }
+
+  /// A posição entre as abas mais perto do ponteiro: antes da primeira cujo
+  /// meio está à direita dele.
+  void _moved(Offset global) {
+    final strip = _strip.currentContext?.findRenderObject();
+    if (strip is! RenderBox) return;
+    var insert = group.tabs.length;
+    for (final (i, tab) in group.tabs.indexed) {
+      final box = _boxOf(tab);
+      if (box == null) continue;
+      if (global.dx < box.localToGlobal(box.size.center(Offset.zero)).dx) {
+        insert = i;
+        break;
+      }
+    }
+    double x = 0;
+    if (insert < group.tabs.length) {
+      if (_boxOf(group.tabs[insert]) case final box?) {
+        x = strip.globalToLocal(box.localToGlobal(Offset.zero)).dx;
+      }
+    } else if (group.tabs.isNotEmpty) {
+      if (_boxOf(group.tabs.last) case final box?) {
+        x = strip
+            .globalToLocal(box.localToGlobal(box.size.topRight(Offset.zero)))
+            .dx;
+      }
+    }
+    if (insert != _insert || x != _marker) {
+      setState(() {
+        _insert = insert;
+        _marker = x;
+      });
+    }
+  }
+
+  void _left() {
+    if (_insert != null) {
+      setState(() {
+        _insert = null;
+        _marker = null;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -200,29 +268,70 @@ class _TabStrip extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: ValueListenableBuilder(
-              valueListenable: session.unsaved,
-              builder: (context, _, _) {
-                final dirty = session.dirty(files.workbenchId);
-                return ListView(
-                  scrollDirection: Axis.horizontal,
-                  children: [
-                    for (final path in group.tabs)
-                      _Tab(
-                        key: ValueKey('tab-$index-$path'),
-                        path: path,
-                        active: path == group.active,
-                        unsaved: dirty.contains(path),
-                        agent: switch (EditorTab.of(path).filePath) {
-                          final file? => board?.touched[file]?.firstOrNull,
-                          null => null,
-                        },
-                        onPressed: () => files.activate(index, path),
-                        onClose: () => closeFileTab(context, index, path),
-                      ),
-                  ],
+            child: DragTarget<EditorTabDrag>(
+              onWillAcceptWithDetails: (_) => true,
+              onMove: (d) => _moved(d.offset),
+              onLeave: (_) => _left(),
+              onAcceptWithDetails: (d) {
+                final at = _insert;
+                _left();
+                files.dropTab(
+                  d.data.tab,
+                  from: d.data.from,
+                  group: index,
+                  at: at ?? group.tabs.length,
                 );
               },
+              builder: (context, candidates, _) => Stack(
+                key: _strip,
+                fit: StackFit.expand,
+                children: [
+                  ValueListenableBuilder(
+                    valueListenable: session.unsaved,
+                    builder: (context, _, _) {
+                      final dirty = session.dirty(files.workbenchId);
+                      return ListView(
+                        scrollDirection: Axis.horizontal,
+                        children: [
+                          for (final path in group.tabs)
+                            KeyedSubtree(
+                              key: _tabs.putIfAbsent(path, GlobalKey.new),
+                              child: EditorTabDraggable(
+                                drag: EditorTabDrag(path, from: index),
+                                child: _Tab(
+                                  key: ValueKey('tab-$index-$path'),
+                                  path: path,
+                                  active: path == group.active,
+                                  unsaved: dirty.contains(path),
+                                  agent: switch (EditorTab.of(path).filePath) {
+                                    final file? =>
+                                      board?.touched[file]?.firstOrNull,
+                                    null => null,
+                                  },
+                                  onPressed: () => files.activate(index, path),
+                                  onClose: () =>
+                                      closeFileTab(context, index, path),
+                                ),
+                              ),
+                            ),
+                        ],
+                      );
+                    },
+                  ),
+                  if (candidates.isNotEmpty) ...[
+                    const EditorDragCursor(),
+                    if (_marker case final x?)
+                      Positioned(
+                        key: const ValueKey('drop-marker'),
+                        left: x - EgeonEditorSize.dropMarker / 2,
+                        top: EgeonSpace.s1,
+                        bottom: EgeonSpace.s1,
+                        width: EgeonEditorSize.dropMarker,
+                        child: ColoredBox(color: c.dropMarker),
+                      ),
+                  ],
+                ],
+              ),
             ),
           ),
           IconButton(
@@ -328,19 +437,7 @@ class _Tab extends StatelessWidget {
         child: Row(
           spacing: EgeonSpace.s2,
           children: [
-            switch (EditorTab.of(path)) {
-              FileTab() => FileTypeIcon(path),
-              PreviewTab() => EgIcon(
-                EgIcons.eye,
-                size: EgeonEditorSize.iconXs + 2,
-                color: c.textSecondary,
-              ),
-              WebTab() => EgIcon(
-                EgIcons.globe,
-                size: EgeonEditorSize.iconXs + 2,
-                color: c.textSecondary,
-              ),
-            },
+            EditorTabIcon(path),
             Text(
               EditorTab.of(path).title,
               style: EgeonType.small.copyWith(
