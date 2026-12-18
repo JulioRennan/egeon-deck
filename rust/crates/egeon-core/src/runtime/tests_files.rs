@@ -464,3 +464,205 @@ async fn alt_cmd_clique_em_link_local_abre_a_previa() {
     );
     h.stop().await.unwrap();
 }
+
+/// Um pedido HTTP cru ao servidor da prévia: o cabeçalho e o corpo.
+async fn served(port: u16, method: &str, target: &str) -> (String, Vec<u8>) {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let mut s = tokio::net::TcpStream::connect(("127.0.0.1", port))
+        .await
+        .unwrap();
+    let ask = format!("{method} {target} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n\r\n");
+    s.write_all(ask.as_bytes()).await.unwrap();
+    let mut out = Vec::new();
+    s.read_to_end(&mut out).await.unwrap();
+    let end = out.windows(4).position(|w| w == b"\r\n\r\n").unwrap();
+    let head = String::from_utf8(out[..end].to_vec()).unwrap();
+    (head, out[end + 4..].to_vec())
+}
+
+/// Lê da SSE até `want` aparecer; `None` se não vier dentro de `wait`.
+async fn sse_until(
+    s: &mut tokio::net::TcpStream,
+    seen: &mut String,
+    want: &str,
+    wait: Duration,
+) -> Option<()> {
+    use tokio::io::AsyncReadExt;
+    let deadline = tokio::time::Instant::now() + wait;
+    while !seen.contains(want) {
+        let mut buf = [0u8; 1024];
+        let n = tokio::time::timeout_at(deadline, s.read(&mut buf))
+            .await
+            .ok()?
+            .ok()?;
+        if n == 0 {
+            return None;
+        }
+        seen.push_str(&String::from_utf8_lossy(&buf[..n]));
+    }
+    Some(())
+}
+
+#[tokio::test]
+async fn file_serve_serve_a_bancada_e_recarrega_a_pagina() {
+    use tokio::io::AsyncWriteExt;
+    let h = Harness::start_with_data(|data| {
+        let proj = data.join("proj");
+        let benches = json!([{
+            "id": WB, "name": "deck", "path": proj.to_string_lossy(),
+            "nodes": [], "tabOrder": 0, "tabActive": true
+        }]);
+        vec![
+            ("workbenches.json".to_owned(), benches.to_string()),
+            (
+                "proj/site/index.html".to_owned(),
+                "<html><body><h1>oi</h1></body></html>".to_owned(),
+            ),
+            (
+                "proj/site/app.css".to_owned(),
+                "h1 { color: red }".to_owned(),
+            ),
+            ("segredo.txt".to_owned(), "não".to_owned()),
+        ]
+    })
+    .await;
+    let data = h._home.0.join("data");
+    let real = data.join("proj").canonicalize().unwrap();
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(data.join("segredo.txt"), real.join("fora.txt")).unwrap();
+    let mut ui = h.ui().await;
+
+    ui.send(json!({"id": 1, "cmd": "file_serve", "workbench": WB, "path": "site/index.html"}))
+        .await;
+    let first = ui.reply(1).await;
+    assert_eq!(first["ok"], true, "{first}");
+    let url = first["url"].as_str().unwrap().to_owned();
+    let port: u16 = url
+        .strip_prefix("http://127.0.0.1:")
+        .and_then(|rest| rest.split('/').next())
+        .unwrap()
+        .parse()
+        .unwrap();
+    assert_eq!(url, format!("http://127.0.0.1:{port}/site/index.html"));
+
+    // O mesmo servidor para a bancada inteira.
+    ui.send(json!({"id": 2, "cmd": "file_serve", "workbench": WB, "path": "./site/app.css"}))
+        .await;
+    assert_eq!(
+        ui.reply(2).await["url"],
+        format!("http://127.0.0.1:{port}/site/app.css")
+    );
+    for (id, path, error) in [
+        (
+            3,
+            "../segredo.txt",
+            "o arquivo está fora da pasta da bancada",
+        ),
+        (4, "site/nada.html", "o arquivo não existe mais"),
+    ] {
+        ui.send(json!({"id": id, "cmd": "file_serve", "workbench": WB, "path": path}))
+            .await;
+        let reply = ui.reply(id).await;
+        assert_eq!(reply["ok"], false);
+        assert_eq!(reply["error"], error);
+    }
+
+    let (head, body) = served(port, "GET", "/site/index.html").await;
+    assert!(head.starts_with("HTTP/1.1 200 OK"), "{head}");
+    assert!(
+        head.contains("Content-Type: text/html; charset=utf-8"),
+        "{head}"
+    );
+    assert!(head.contains("Cache-Control: no-store"), "{head}");
+    let page = String::from_utf8(body).unwrap();
+    assert_eq!(
+        page,
+        "<html><body><h1>oi</h1><script src=\"/__egeon/reload.js\"></script></body></html>"
+    );
+    let (head, body) = served(port, "HEAD", "/site/index.html").await;
+    assert!(
+        head.contains(&format!("Content-Length: {}", page.len())),
+        "{head}"
+    );
+    assert!(body.is_empty());
+    let (head, body) = served(port, "GET", "/site/app.css").await;
+    assert!(
+        head.contains("Content-Type: text/css; charset=utf-8"),
+        "{head}"
+    );
+    assert_eq!(body, b"h1 { color: red }");
+    let (head, _) = served(port, "GET", "/site").await;
+    assert!(head.starts_with("HTTP/1.1 301"), "{head}");
+    assert!(head.contains("Location: /site/"), "{head}");
+    let (head, body) = served(port, "GET", "/site/").await;
+    assert!(head.starts_with("HTTP/1.1 200"), "{head}");
+    assert!(String::from_utf8(body).unwrap().contains("<h1>oi</h1>"));
+    let (head, body) = served(port, "GET", "/__egeon/reload.js").await;
+    assert!(head.contains("text/javascript"), "{head}");
+    assert!(String::from_utf8(body).unwrap().contains("EventSource"));
+    for target in ["/../segredo.txt", "/%2e%2e/segredo.txt", "/fora.txt", "/"] {
+        let (head, _) = served(port, "GET", target).await;
+        assert!(head.starts_with("HTTP/1.1 404"), "{target}: {head}");
+    }
+    let (head, _) = served(port, "POST", "/site/index.html").await;
+    assert!(head.starts_with("HTTP/1.1 405"), "{head}");
+    assert!(head.contains("Allow: GET, HEAD"), "{head}");
+
+    // A SSE: gravou sob a raiz, sai um `reload`.
+    let mut sse = tokio::net::TcpStream::connect(("127.0.0.1", port))
+        .await
+        .unwrap();
+    let ask = format!("GET /__egeon/events HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n\r\n");
+    sse.write_all(ask.as_bytes()).await.unwrap();
+    let mut seen = String::new();
+    let wait = Duration::from_secs(3);
+    sse_until(&mut sse, &mut seen, ": egeon\n\n", wait)
+        .await
+        .unwrap();
+    assert!(seen.contains("Content-Type: text/event-stream"), "{seen}");
+    // O que mexe em `.git/` não recarrega.
+    h.fs_watch.fire(&real.join(".git/index"));
+    assert!(
+        sse_until(
+            &mut sse,
+            &mut seen,
+            "event: reload",
+            Duration::from_millis(500)
+        )
+        .await
+        .is_none()
+    );
+    std::fs::write(real.join("site/index.html"), "<p>novo</p>").unwrap();
+    h.fs_watch.fire(&real.join("site/index.html"));
+    h.fs_watch.fire(&real.join("site/app.css"));
+    sse_until(&mut sse, &mut seen, "event: reload\ndata: reload\n\n", wait)
+        .await
+        .unwrap();
+    // A rajada vira um `reload` só.
+    assert!(
+        sse_until(
+            &mut sse,
+            &mut seen,
+            "reload\n\nevent: reload",
+            Duration::from_millis(500)
+        )
+        .await
+        .is_none()
+    );
+
+    // Fechada a bancada, o servidor para e a SSE termina.
+    ui.send(json!({"id": 5, "cmd": "close_workbench", "workbench": WB}))
+        .await;
+    assert_eq!(ui.reply(5).await["ok"], true);
+    assert!(
+        sse_until(&mut sse, &mut seen, "nunca", wait)
+            .await
+            .is_none()
+    );
+    super::eventually(|| async move {
+        tokio::net::TcpStream::connect(("127.0.0.1", port))
+            .await
+            .is_err()
+    })
+    .await;
+}

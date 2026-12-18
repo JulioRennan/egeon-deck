@@ -13,7 +13,8 @@ regex.workspace = true
 fancy-regex.workspace = true
 memchr.workspace = true
 unicode-normalization.workspace = true
-tokio.workspace = true
+# `net` e `fs`: o servidor do `.html` da bancada (decisão 99), só em 127.0.0.1.
+tokio = { workspace = true, features = ["net", "fs"] }
 uuid.workspace = true
 ed25519-dalek.workspace = true
 base64.workspace = true

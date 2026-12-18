@@ -384,6 +384,9 @@ pub enum CommandKind {
     /// Solta a cópia da aba que fechou.
     FileSyntaxClose(FileRef),
     FilesLayout(FilesLayout),
+    /// `{url}`: o arquivo servido por HTTP em 127.0.0.1, com o recarregar
+    /// (decisão 99). Sobe o servidor da bancada se ainda não houver.
+    FileServe(FileRef),
 }
 
 impl CommandKind {

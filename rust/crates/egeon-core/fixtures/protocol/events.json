@@ -365,6 +365,10 @@
       "src/checkout/types.ts": [
         "revisor"
       ]
+    },
+    "webProfile": {
+      "id": "6F1C2A9E-3B7D-4E21-9C58-0A4B7D2E91F3",
+      "name": "pessoal"
     }
   },
   "files_fora_do_git": {
@@ -387,7 +391,11 @@
     "root": "/Users/x/notas",
     "status": {},
     "topic": "files/7f3c2a",
-    "touched": {}
+    "touched": {},
+    "webProfile": {
+      "id": "6F1C2A9E-3B7D-4E21-9C58-0A4B7D2E91F3",
+      "name": "pessoal"
+    }
   },
   "node_agent": {
     "agent": {

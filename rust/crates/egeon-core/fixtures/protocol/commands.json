@@ -364,6 +364,12 @@
     "node": "claude",
     "workbench": "1a2b3c4d"
   },
+  "file_serve": {
+    "cmd": "file_serve",
+    "id": 615,
+    "path": "site/página inicial.html",
+    "workbench": "7f3c2a"
+  },
   "file_symbols": {
     "cmd": "file_symbols",
     "id": 607,

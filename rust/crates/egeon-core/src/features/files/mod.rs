@@ -6,9 +6,13 @@ pub mod attribution;
 pub mod disk;
 pub mod git;
 pub mod model;
+pub mod serve;
+pub mod server;
 pub mod service;
 pub mod symbols;
 pub mod tree;
 
+#[cfg(test)]
+mod serve_tests;
 #[cfg(test)]
 mod tests;

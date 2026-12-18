@@ -651,6 +651,41 @@ impl Opener for FakeOpener {
     }
 }
 
+/// Vigia de brinquedo: guarda quem vigia o quê, e o teste diz o que mudou.
+#[derive(Default)]
+pub struct FakeFsWatch {
+    pub watching: Mutex<Vec<(PathBuf, crate::ports::fs_watch::OnChange)>>,
+}
+
+struct FakeWatching;
+
+impl crate::ports::fs_watch::FsWatch for FakeWatching {}
+
+impl FakeFsWatch {
+    /// Avisa a mudança de `path` a toda vigia de pasta que o contém.
+    pub fn fire(&self, path: &Path) {
+        for (root, changed) in self.watching.lock().unwrap().iter() {
+            if path.starts_with(root) {
+                changed(vec![path.to_owned()]);
+            }
+        }
+    }
+}
+
+impl crate::ports::fs_watch::FsWatchDriver for FakeFsWatch {
+    fn watch(
+        &self,
+        root: &Path,
+        changed: crate::ports::fs_watch::OnChange,
+    ) -> std::io::Result<Box<dyn crate::ports::fs_watch::FsWatch>> {
+        self.watching
+            .lock()
+            .unwrap()
+            .push((root.to_owned(), changed));
+        Ok(Box::new(FakeWatching))
+    }
+}
+
 /// Clonagem como cópia simples: o teste não depende do APFS.
 #[derive(Default)]
 pub struct FakeCloner;

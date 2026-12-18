@@ -755,7 +755,8 @@ impl Actor {
             | CommandKind::FileSymbols(_)
             | CommandKind::FileSyntax(_)
             | CommandKind::FileSyntaxClose(_)
-            | CommandKind::FilesLayout(_)) => match self.files_command(client, re, kind) {
+            | CommandKind::FilesLayout(_)
+            | CommandKind::FileServe(_)) => match self.files_command(client, re, kind) {
                 Some(reply) => reply,
                 None => return,
             },

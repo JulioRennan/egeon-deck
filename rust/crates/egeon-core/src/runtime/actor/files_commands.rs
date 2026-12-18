@@ -19,18 +19,20 @@ use crate::features::files::attribution::{self, AgentTurns, Roots, Touch};
 use crate::features::files::disk::{self, FileRead};
 use crate::features::files::git::{self, StatusSnapshot};
 use crate::features::files::model::{EditorLayout, FilesError, language_of};
-use crate::features::files::{service, symbols, tree};
+use crate::features::files::{serve, server, service, symbols, tree};
 use crate::features::node::model::NodeKind;
 use crate::features::node::model::NodeKind as ConfigKind;
 use crate::features::syntax;
 use crate::features::syntax::service::{Doc, OutOfText};
 use crate::features::workbench::model::WorkbenchConfig;
+use crate::ports::fs_watch::FsWatch;
 use crate::protocol::files::{
-    FileHistory, FileState, FileSymbolsReply, FileSyntax, FileSyntaxReply, FileWriteReply,
-    FilesFindReply, FilesListReply, FilesSearchReply, FilesState, Quote, Syntax, error_reply,
-    resync_reply,
+    FileHistory, FileServeReply, FileState, FileSymbolsReply, FileSyntax, FileSyntaxReply,
+    FileWriteReply, FilesFindReply, FilesListReply, FilesSearchReply, FilesState, Quote, Syntax,
+    WebProfile, error_reply, resync_reply,
 };
 use crate::protocol::message::{CommandKind, Event, EventBody, Reply, Topic};
+use crate::runtime::node_view::DEFAULT_WEB_PROFILE;
 
 /// A conferência do disco dos arquivos abertos.
 const STAT_EVERY: Duration = Duration::from_secs(1);
@@ -99,6 +101,35 @@ pub(super) struct FilesDesk {
     /// Os agentes de cada bancada com o `files/…` assinado, como saíram por
     /// último.
     agents_seen: BTreeMap<String, Vec<NodeId>>,
+    /// O servidor do `.html` de cada bancada que pediu `file_serve`.
+    servers: HashMap<String, Served>,
+}
+
+/// O servidor do `.html` de uma bancada (decisão 99). Largar o valor para a
+/// escuta, as conexões abertas e a vigia.
+struct Served {
+    port: u16,
+    /// A pasta da bancada como está na configuração: mudou, o servidor sai.
+    root: PathBuf,
+    /// A bancada já esteve aberta com ele de pé: fechá-la derruba o servidor.
+    was_open: bool,
+    task: tokio::task::JoinHandle<()>,
+    _watch: Option<Box<dyn FsWatch>>,
+}
+
+impl Drop for Served {
+    fn drop(&mut self) {
+        self.task.abort();
+    }
+}
+
+impl std::fmt::Debug for Served {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Served")
+            .field("port", &self.port)
+            .field("root", &self.root)
+            .finish_non_exhaustive()
+    }
 }
 
 /// A aba de uma conexão, no `file_syntax`.
@@ -178,6 +209,8 @@ impl Actor {
         if let Some(c) = self.clients.get_mut(&client) {
             c.topics.insert(topic.clone());
         }
+        // O perfil da prévia nasce aqui, se faltar: o `files_state` só lê.
+        let _ = self.web_profile_id(DEFAULT_WEB_PROFILE);
         self.send_reply(client, &Reply::ok(re));
         self.files_watch_chat(SystemTime::now());
         if let Some(body) = self.files_body(&topic) {
@@ -570,6 +603,14 @@ impl Actor {
             touched: activity.touched,
             layout: bench.editor.clone().unwrap_or_default(),
             agents: agent_ids(bench),
+            web_profile: self
+                .detail
+                .web_profiles
+                .get(DEFAULT_WEB_PROFILE)
+                .map(|id| WebProfile {
+                    name: DEFAULT_WEB_PROFILE.to_owned(),
+                    id: id.clone(),
+                }),
         }
     }
 
@@ -577,6 +618,7 @@ impl Actor {
     /// mudaram (nó novo, removido, id trocado), o `files/…` sai já, sem
     /// esperar o tique do disco.
     pub(super) fn files_org_changed(&mut self) {
+        self.files_servers_check();
         let open: BTreeSet<String> = self
             .files_topics()
             .iter()
@@ -685,12 +727,14 @@ impl Actor {
             CommandKind::FileSyntax(c) => c.workbench.clone(),
             CommandKind::FileSyntaxClose(c) => c.workbench.clone(),
             CommandKind::FilesLayout(c) => c.workbench.clone(),
+            CommandKind::FileServe(c) => c.workbench.clone(),
             _ => return None,
         };
         let Some(root) = self.files_root(id.as_str()) else {
             return Some(Reply::err(re, format!("bancada desconhecida '{id}'")));
         };
         match kind {
+            CommandKind::FileServe(c) => Some(self.files_serve(id.as_str(), &root, &c.path, re)),
             CommandKind::FilesLayout(c) => {
                 self.files_set_layout(id.as_str(), c.layout.normalized());
                 Some(Reply::ok(re))
@@ -926,6 +970,110 @@ impl Actor {
     }
 
     /// A conexão caiu: as cópias das abas dela saem.
+    /// O `file_serve`: a URL do arquivo no servidor da bancada, que sobe
+    /// aqui se ainda não houver.
+    fn files_serve(&mut self, bench: &str, root: &Path, path: &str, re: u64) -> Reply {
+        let rel = match normalize_rel(root, path) {
+            Ok(rel) => rel,
+            Err(error) => return error_reply(re, &error),
+        };
+        match disk::resolve(root, &rel) {
+            Ok(on_disk) if on_disk.exists() => {}
+            Ok(_) => return error_reply(re, &FilesError::Missing),
+            Err(error) => return error_reply(re, &error),
+        }
+        let running = self
+            .files
+            .servers
+            .get(bench)
+            .filter(|s| s.root == root && !s.task.is_finished())
+            .map(|s| s.port);
+        let port = match running {
+            Some(port) => port,
+            None => match self.files_start_server(bench, root) {
+                Ok(port) => port,
+                Err(error) => {
+                    return Reply::err(
+                        re,
+                        format!("não consegui abrir o servidor da prévia: {error}"),
+                    );
+                }
+            },
+        };
+        Reply::with(
+            re,
+            &FileServeReply {
+                url: serve::url_of(port, &rel),
+            },
+        )
+    }
+
+    /// Sobe o servidor da bancada numa porta livre de 127.0.0.1, com a vigia
+    /// da pasta. Sem vigia ele serve do mesmo jeito, só não recarrega.
+    fn files_start_server(&mut self, bench: &str, root: &Path) -> std::io::Result<u16> {
+        let real = std::fs::canonicalize(root)?;
+        let bound = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0))?;
+        bound.set_nonblocking(true)?;
+        let listener = tokio::net::TcpListener::from_std(bound)?;
+        let port = listener.local_addr()?.port();
+        let (tx, rx) = tokio::sync::mpsc::channel(1);
+        let watched = real.clone();
+        let on_change = Box::new(move |paths: Vec<PathBuf>| {
+            if paths.iter().any(|p| serve::reloads(&watched, p)) {
+                // Cheio, já há um `reload` a caminho: este junta-se a ele.
+                let _ = tx.try_send(());
+            }
+        });
+        let watch = match self.drivers.fs_watch.watch(&real, on_change) {
+            Ok(watch) => Some(watch),
+            Err(error) => {
+                crate::log!("prévia: sem vigia em {}: {error}", real.display());
+                None
+            }
+        };
+        crate::log!("prévia: servindo {} em 127.0.0.1:{port}", real.display());
+        let task = tokio::spawn(server::run(listener, real, rx));
+        let was_open = self.org.state.open_tabs.iter().any(|t| t == bench);
+        self.files.servers.insert(
+            bench.to_owned(),
+            Served {
+                port,
+                root: root.to_owned(),
+                was_open,
+                task,
+                _watch: watch,
+            },
+        );
+        Ok(port)
+    }
+
+    /// O servidor sai com a bancada: removida, fechada ou com outra pasta.
+    fn files_servers_check(&mut self) {
+        if self.files.servers.is_empty() {
+            return;
+        }
+        let now: HashMap<String, (PathBuf, bool)> = self
+            .files
+            .servers
+            .keys()
+            .filter_map(|id| {
+                let root = self.files_root(id)?;
+                let open = self.org.state.open_tabs.iter().any(|t| t == id);
+                Some((id.clone(), (root, open)))
+            })
+            .collect();
+        self.files.servers.retain(|id, served| match now.get(id) {
+            Some((root, open)) if *root == served.root && (*open || !served.was_open) => {
+                served.was_open |= *open;
+                true
+            }
+            _ => {
+                crate::log!("prévia: servidor de {id} parou");
+                false
+            }
+        });
+    }
+
     pub(super) fn files_client_gone(&mut self, client: ClientId) {
         self.files.docs.retain(|(c, ..), _| *c != client);
     }

@@ -35,6 +35,10 @@ futures-util = { version = "0.3", default-features = false }
 # que o std e o tokio não têm lá, o ConPTY e as chamadas do Win32.
 uds_windows = "1.2"
 windows-sys = "0.61"
+# Só o egeon-driver: o aviso de arquivo alterado que recarrega a prévia do
+# `.html` (decisão 99), sobre FSEvents, inotify e ReadDirectoryChangesW
+# (CC0-1.0).
+notify = "9"
 # Info.plist do app baixado, na troca do app.
 plist = "1"
 tempfile = "3"

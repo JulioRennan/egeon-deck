@@ -156,6 +156,21 @@
     "ok": false,
     "re": 607
   },
+  "file_serve": {
+    "ok": true,
+    "re": 615,
+    "url": "http://127.0.0.1:52814/site/p%C3%A1gina%20inicial.html"
+  },
+  "file_serve_fora": {
+    "error": "o arquivo está fora da pasta da bancada",
+    "ok": false,
+    "re": 615
+  },
+  "file_serve_nao_existe": {
+    "error": "o arquivo não existe mais",
+    "ok": false,
+    "re": 615
+  },
   "file_symbols": {
     "ok": true,
     "re": 607,

@@ -156,7 +156,7 @@ impl Actor {
 
     /// O UUID do perfil, criado e gravado na primeira vez, como o
     /// `WebProfileStore.identifier(for:)` do Swift.
-    fn web_profile_id(&mut self, profile: &str) -> String {
+    pub(super) fn web_profile_id(&mut self, profile: &str) -> String {
         if let Some(id) = self.detail.web_profiles.get(profile) {
             return id.clone();
         }

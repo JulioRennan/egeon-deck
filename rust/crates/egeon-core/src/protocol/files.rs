@@ -34,6 +34,17 @@ pub struct FilesState {
     /// destinos que a revisão da prévia oferece.
     #[serde(default)]
     pub agents: Vec<NodeId>,
+    /// O perfil web persistente que a prévia usa: o mesmo do nó web com esse
+    /// perfil, então os dois dividem o login (decisão 99).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub web_profile: Option<WebProfile>,
+}
+
+/// Um perfil de `web-profiles.json`: o nome e o UUID do armazenamento.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WebProfile {
+    pub name: String,
+    pub id: String,
 }
 
 /// O `git status --porcelain` numa letra.
@@ -297,6 +308,12 @@ pub struct SearchMatch {
 pub struct FilesSearchReply {
     pub matches: Vec<SearchMatch>,
     pub truncated: bool,
+}
+
+/// A resposta do `file_serve`: `http://127.0.0.1:<porta>/<caminho>`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FileServeReply {
+    pub url: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

@@ -282,6 +282,7 @@ mod tests {
                 is_executable: fake_executable,
                 folders: Arc::new(FakeFolders::default()),
                 runner: Arc::new(FakeRunner::default()),
+                fs_watch: Arc::new(crate::runtime::fakes::FakeFsWatch::default()),
             };
             let config = Config {
                 paths: Paths::new(dir.path().join("data")),

@@ -258,6 +258,16 @@ pub fn commands() -> Vec<(&'static str, Command)> {
         // o comentário; a da prévia web traz o trecho no lugar do arquivo, e a
         // última, os dois. O texto pode vir vazio.
         (
+            "file_serve",
+            c(
+                615,
+                CommandKind::FileServe(FileRef {
+                    workbench: wb(),
+                    path: "site/página inicial.html".into(),
+                }),
+            ),
+        ),
+        (
             "chat_send_quotes_comentario",
             c(
                 614,
@@ -462,6 +472,20 @@ pub fn replies() -> Vec<(&'static str, Reply)> {
             ),
         ),
         ("file_erro_binario", Reply::err(607, "o arquivo é binário")),
+        (
+            "file_serve",
+            Reply::with(
+                615,
+                &FileServeReply {
+                    url: crate::features::files::serve::url_of(52814, "site/página inicial.html"),
+                },
+            ),
+        ),
+        ("file_serve_fora", error_reply(615, &FilesError::Outside)),
+        (
+            "file_serve_nao_existe",
+            error_reply(615, &FilesError::Missing),
+        ),
     ]
 }
 
@@ -589,6 +613,10 @@ pub fn events() -> Vec<(&'static str, Event)> {
                     layout: layout(),
                     // Os agentes do canvas, vivos ou não: o `revisor` também.
                     agents: vec![node("claude"), node("codex"), node("revisor")],
+                    web_profile: Some(WebProfile {
+                        name: "pessoal".into(),
+                        id: "6F1C2A9E-3B7D-4E21-9C58-0A4B7D2E91F3".into(),
+                    }),
                 }),
             },
         ),
@@ -605,6 +633,10 @@ pub fn events() -> Vec<(&'static str, Event)> {
                     touched: BTreeMap::new(),
                     layout: EditorLayout::default(),
                     agents: Vec::new(),
+                    web_profile: Some(WebProfile {
+                        name: "pessoal".into(),
+                        id: "6F1C2A9E-3B7D-4E21-9C58-0A4B7D2E91F3".into(),
+                    }),
                 }),
             },
         ),

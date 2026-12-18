@@ -102,6 +102,7 @@ fn real_main() -> ExitCode {
         is_executable: egeon_driver::is_executable,
         folders: Arc::new(egeon_driver::SystemFolderPermissions),
         runner: Arc::new(egeon_driver::SystemRunner),
+        fs_watch: Arc::new(egeon_driver::SystemFsWatch),
     };
 
     let runtime = match tokio::runtime::Builder::new_multi_thread()
