@@ -8,7 +8,8 @@ environment:
   sdk: ^3.14.0
 
 dependencies:
-  desktop_drop: ^0.8.4
+  desktop_drop:
+    path: third_party/desktop_drop
   # Cópia do 0.3.1 com um ajuste no Windows (third_party/.../EGEON.md).
   desktop_multi_window:
     path: third_party/desktop_multi_window

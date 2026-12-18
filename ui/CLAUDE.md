@@ -20,6 +20,7 @@ lib/
 macos/          o runner nativo
 windows/        o runner Win32 (decisão 54): canal egeon/window, janela única, dark
 third_party/    desktop_multi_window 0.3.1 com um ajuste no Windows (EGEON.md): GPU própria no motor da janela secundária
+                desktop_drop 0.8.4 com um ajuste no macOS (EGEON.md): a DropTarget não engole o hit test das platform views
                 material-icon-theme: generate.py, VERSION e LICENSE (MIT) dos ícones de arquivo em assets/file_icons (decisão 97)
 test/
 ```
