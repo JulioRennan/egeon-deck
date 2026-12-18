@@ -210,6 +210,10 @@ class _PreviewBodyState extends State<_PreviewBody> {
   /// a lista é preguiçosa, e o índice salta para blocos que nunca montaram.
   final _heights = <int, double>{};
   var _tracking = false;
+
+  /// O índice levou a leitura a um título: a seção é a do clique, não a
+  /// das que passam no caminho.
+  var _settling = false;
   final _current = ValueNotifier<int>(0);
   String _selected = '';
 
@@ -265,7 +269,7 @@ class _PreviewBodyState extends State<_PreviewBody> {
 
   /// A rolagem pede a seção do topo uma vez por quadro, depois do layout.
   void _track() {
-    if (_tracking) return;
+    if (_tracking || _settling) return;
     _tracking = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _tracking = false;
@@ -308,22 +312,25 @@ class _PreviewBodyState extends State<_PreviewBody> {
   /// que nunca montaram) e, montado o título, acerta nele.
   void _jump(int section) {
     final block = widget.shown.sections[section].block;
+    _settling = true;
+    _current.value = section;
+    void settled() => _settling = false;
     if (_headings[block]?.currentContext case final built?) {
       unawaited(
         Scrollable.ensureVisible(
           built,
           duration: EgeonMotion.base,
           curve: Curves.easeOut,
-        ),
+        ).whenComplete(settled),
       );
       return;
     }
     var tries = 5;
     void approach() {
-      if (!mounted || !_scroll.hasClients) return;
+      if (!mounted || !_scroll.hasClients) return settled();
       if (_headings[block]?.currentContext case final built?) {
         Scrollable.ensureVisible(built);
-        return;
+        return settled();
       }
       _measureMounted();
       final position = _scroll.position;
@@ -331,6 +338,8 @@ class _PreviewBodyState extends State<_PreviewBody> {
       if (--tries > 0) {
         WidgetsBinding.instance.addPostFrameCallback((_) => approach());
         WidgetsBinding.instance.ensureVisualUpdate();
+      } else {
+        settled();
       }
     }
 
@@ -1068,23 +1077,55 @@ class _TocState extends State<_Toc> {
     super.dispose();
   }
 
-  /// Índice maior que a tela: a seção da leitura fica à vista nele, num
-  /// salto (a leitura rolando troca a seção a todo quadro; animar brigaria).
+  /// Onde a animação em curso vai parar: a folga se mede contra ela, e um
+  /// alvo novo no meio do caminho não faz o índice ir e voltar.
+  double? _aim;
+
+  /// O clique já mostra a seção: a troca que ele causa não rola o índice.
+  var _clicked = false;
+
+  void _press(int index) {
+    if (widget.current.value != index) _clicked = true;
+    widget.onJump(index);
+  }
+
+  /// Índice maior que a tela: a seção da leitura fica no terço de cima. Entre
+  /// 15% e 45% da altura ela anda sem o índice rolar; saindo dessa faixa, ele
+  /// desliza até ela ficar a 1/3 do topo, dentro dos limites da lista.
   void _follow() {
+    if (_clicked) {
+      _clicked = false;
+      return;
+    }
     final row = _rowOf[widget.current.value];
     if (row == null || !_scroll.hasClients) return;
     final position = _scroll.position;
-    final start = row * _extent;
-    final end = start + _extent;
-    final now = position.pixels;
-    final target = start < now
-        ? start
-        : end > now + position.viewportDimension
-        ? end - position.viewportDimension
-        : now;
-    if (target != now) {
-      _scroll.jumpTo(target.clamp(0, position.maxScrollExtent));
+    final view = position.viewportDimension;
+    if (view <= 0) return;
+    final at = _aim ?? position.pixels;
+    final middle = row * _extent + _extent / 2;
+    final share = (middle - at) / view;
+    if (share >= EgeonPreviewSize.tocFollowTop &&
+        share <= EgeonPreviewSize.tocFollowBottom) {
+      return;
     }
+    final target = (middle - view * EgeonPreviewSize.tocFollowAnchor).clamp(
+      position.minScrollExtent,
+      position.maxScrollExtent,
+    );
+    if ((target - at).abs() < 0.5) return;
+    _aim = target;
+    unawaited(
+      _scroll
+          .animateTo(
+            target,
+            duration: EgeonMotion.follow,
+            curve: EgeonMotion.followCurve,
+          )
+          .whenComplete(() {
+            if (_aim == target) _aim = null;
+          }),
+    );
   }
 
   @override
@@ -1137,7 +1178,7 @@ class _TocState extends State<_Toc> {
                     depth: s.level - _top,
                     current: widget.current,
                     style: style,
-                    onJump: widget.onJump,
+                    onJump: _press,
                   ),
                 );
               },

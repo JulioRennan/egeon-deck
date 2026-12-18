@@ -753,6 +753,90 @@ Chame `calcFrete()` antes do total.
       await unmount(tester);
     });
 
+    testWidgets('o índice segue a leitura com folga: parado entre 15% e 45%, '
+        'saindo leva a seção a 1/3, e no fim para no limite; o clique não '
+        'rola o índice', (tester) async {
+      final text = StringBuffer('# Documento\n\n');
+      for (var i = 1; i <= 60; i++) {
+        text.write('## Seção $i\n\n');
+        text.write('Parágrafo da seção $i.\n\n' * 3);
+      }
+      final repo = await mount(tester);
+      repo.pushFile(spec(text: text.toString()));
+      await openSpec(tester);
+      final tocList = find.descendant(
+        of: find.byKey(const ValueKey('preview-toc')),
+        matching: find.byType(Scrollable),
+      );
+      ScrollPosition toc() => tester.state<ScrollableState>(tocList).position;
+      final reading = find.byKey(const ValueKey('preview-scroll'));
+      int current() {
+        final item = find.ancestor(
+          of: find.byKey(const ValueKey('toc-current')),
+          matching: find.byWidgetPredicate(
+            (w) =>
+                w.key is ValueKey<String> &&
+                RegExp(r'^toc-\d+$')
+                    .hasMatch((w.key! as ValueKey<String>).value),
+          ),
+        );
+        final key = tester.widget(item.first).key! as ValueKey<String>;
+        return int.parse(key.value.substring(4));
+      }
+
+      /// Onde o meio da seção atual está, em fração da altura do índice.
+      double share() {
+        final view = tester.getRect(tocList);
+        final row = tester.getRect(find.byKey(ValueKey('toc-${current()}')));
+        return (row.center.dy - view.top) / view.height;
+      }
+
+      expect(toc().maxScrollExtent, greaterThan(0), reason: 'índice maior');
+      var stayed = false;
+      var moved = false;
+      while (toc().pixels < toc().maxScrollExtent) {
+        final before = toc().pixels;
+        final was = current();
+        await tester.drag(reading, const Offset(0, -60));
+        await tester.pumpAndSettle();
+        if (current() == was) continue;
+        if (toc().pixels == before) {
+          // Não rolou: a seção nova ficou dentro da folga (ou no topo).
+          expect(share(), lessThanOrEqualTo(0.45 + 0.05));
+          if (share() > 0.15) stayed = true;
+        } else {
+          moved = true;
+          // Rolou: a seção a 1/3, ou o índice no fim.
+          if (toc().pixels < toc().maxScrollExtent) {
+            expect(share(), closeTo(1 / 3, 0.03));
+          }
+        }
+      }
+      expect(stayed, isTrue, reason: 'houve troca dentro da faixa sem rolar');
+      expect(moved, isTrue, reason: 'saindo da faixa, rolou');
+      // A leitura até o fim: o índice para no limite, sem passar.
+      await tester.drag(reading, const Offset(0, -100000));
+      await tester.pumpAndSettle();
+      expect(toc().pixels, toc().maxScrollExtent);
+
+      // Clicar num item do índice não o rola atrás da seção.
+      final at = toc().pixels;
+      final visible = tester.getRect(tocList);
+      final target = [
+        for (var i = 1; i <= 60; i++)
+          if (find.byKey(ValueKey('toc-$i')).evaluate().isNotEmpty &&
+              tester.getRect(find.byKey(ValueKey('toc-$i'))).bottom <
+                  visible.bottom &&
+              tester.getRect(find.byKey(ValueKey('toc-$i'))).top > visible.top)
+            i,
+      ].first;
+      await tester.tap(find.byKey(ValueKey('toc-$target')));
+      await tester.pumpAndSettle();
+      expect(current(), target);
+      expect(toc().pixels, at, reason: 'o clique não rola o índice');
+      await unmount(tester);
+    });
+
     testWidgets('a leitura usa a largura do painel: 56 à esquerda, 40 à '
         'direita, e o índice só quando cabe', (tester) async {
       await mount(tester);

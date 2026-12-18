@@ -60,6 +60,13 @@ abstract final class EgeonPreviewSize {
   static const double tocMark = EgeonSpace.s3;
   static const double tocIndent = EgeonSpace.s3;
 
+  /// O índice segue a leitura com folga: a seção atual pode andar entre 15%
+  /// e 45% da altura visível dele sem rolar; saindo, ele a põe a 1/3 do
+  /// topo.
+  static const double tocFollowTop = 0.15;
+  static const double tocFollowBottom = 0.45;
+  static const double tocFollowAnchor = 1 / 3;
+
   /// O marcador (20) a 30 da coluna de texto.
   static const double marker = 20.0;
   static const double markerOffset = 30.0;

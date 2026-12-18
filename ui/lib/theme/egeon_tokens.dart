@@ -141,6 +141,10 @@ abstract final class EgeonMotion {
   /// Halo de atenção.
   static const Curve easePulse = Cubic(0.4, 0, 0.6, 1);
 
+  /// O índice da prévia indo atrás da seção da leitura.
+  static const Duration follow = base;
+  static const Curve followCurve = Curves.easeOut;
+
   /// Um degrau da roda do mouse vira deslize: o tempo e a curva.
   static const Duration wheel = Duration(milliseconds: 120);
   static const Curve wheelCurve = Curves.easeOut;
