@@ -223,11 +223,7 @@ void main() {
         ),
       );
       await tester.pump(const Duration(milliseconds: 300));
-      final paint = tester
-          .widgetList<CustomPaint>(find.byType(CustomPaint))
-          .map((c) => c.painter)
-          .whereType<GlowPainter>()
-          .single;
+      final paint = tester.widget<BenchGlowPaint>(find.byType(BenchGlowPaint));
       expect(paint.color, EgeonColors.dark.idSand);
     });
 
@@ -246,10 +242,9 @@ void main() {
           ),
         );
         await tester.pump(const Duration(milliseconds: 300));
-        final found = tester
-            .widgetList<CustomPaint>(find.byType(CustomPaint))
-            .map((c) => c.painter)
-            .whereType<GlowPainter>();
+        final found = tester.widgetList<BenchGlowPaint>(
+          find.byType(BenchGlowPaint),
+        );
         return found.isEmpty ? null : found.single.color;
       }
 
