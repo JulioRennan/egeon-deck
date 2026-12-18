@@ -20,7 +20,6 @@ import '../presentation/cubit/files_tree_cubit.dart';
 import '../presentation/cubit/markdown_preview_cubit.dart';
 import '../presentation/cubit/preview_review_cubit.dart';
 import '../presentation/cubit/web_preview_cubit.dart';
-import '../presentation/cubit/web_width_cubit.dart';
 import '../presentation/cubit/served_file_cubit.dart';
 
 void registerFilesRepositories() {
@@ -85,7 +84,6 @@ void registerFilesDomain() {
       opener: key.opener,
     ),
   );
-  Injector.factory(WebWidthCubit.new);
   Injector.factory(() => OpenInBrowser(inject()));
   Injector.factory(() => ServeFile(inject()));
   Injector.factoryParam<ServedFileCubit, ({String workbenchId, String path})>(

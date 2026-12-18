@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../../../../commons/widgets/file_type_icon.dart';
 
 import 'package:flutter/services.dart';
@@ -10,10 +12,10 @@ import '../../../../commons/widgets/eg/icon_button.dart';
 import '../../../../commons/widgets/eg/menu.dart';
 import '../../../../commons/widgets/eg/pressable.dart';
 import '../../../../core/adapters/injector.dart';
-import '../../../../commons/widgets/web_inspector_script.dart';
+import '../../../../commons/widgets/web_preview/web_page.dart';
+import '../../../../commons/widgets/web_preview/web_unavailable.dart';
 import '../../../../commons/widgets/web_surface.dart';
 import '../../../../theme/egeon_colors.dart';
-import '../../../../theme/egeon_preview.dart';
 import '../../../../theme/egeon_editor.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
@@ -26,7 +28,6 @@ import '../cubit/markdown_preview_cubit.dart';
 import '../cubit/preview_review_cubit.dart';
 import '../cubit/served_file_cubit.dart';
 import '../cubit/web_preview_cubit.dart';
-import '../cubit/web_width_cubit.dart';
 import 'close_file_tab.dart';
 import 'file_editor.dart';
 import 'files_rows.dart';
@@ -130,7 +131,12 @@ Widget _web(
   final files = context.read<FilesCubit>();
   if (!hasWebSurface) {
     if (file == null) {
-      return WebUnavailable(key: ValueKey('web-$tab'), url: url);
+      return WebUnavailable(
+        key: ValueKey('web-$tab'),
+        label: EditorTab.webTitle(url),
+        url: url,
+        onOpenExternal: (url) => unawaited(files.openInBrowser(url)),
+      );
     }
     return BlocProvider(
       key: ValueKey('web-$tab'),
@@ -139,7 +145,11 @@ Widget _web(
       child: BlocBuilder<ServedFileCubit, ServedFileState>(
         builder: (context, served) => switch (served) {
           ServedWaiting() => WebUnavailable(label: file),
-          ServedReady(:final url) => WebUnavailable(url: url, label: file),
+          ServedReady(:final url) => WebUnavailable(
+            label: file,
+            url: url,
+            onOpenExternal: (url) => unawaited(files.openInBrowser(url)),
+          ),
           ServedFailed(:final message) => WebUnavailable(
             label: file,
             failure: message,
@@ -149,32 +159,19 @@ Widget _web(
     );
   }
   // As cores lidas aqui, no build: o create não escuta o tema.
-  final script = _inspector(context.eg);
-  return MultiBlocProvider(
+  final script = webPreviewScript(context.eg);
+  return BlocProvider(
     key: ValueKey('web-$tab'),
-    providers: [
-      BlocProvider(
-        create: (_) => inject<WebPreviewCubit>((
-          workbenchId: files.workbenchId,
-          url: url,
-          script: script,
-          opener: files.openerOf(url),
-          file: file,
-        )),
-      ),
-      BlocProvider(create: (_) => inject<WebWidthCubit>()),
-    ],
+    create: (_) => inject<WebPreviewCubit>((
+      workbenchId: files.workbenchId,
+      url: url,
+      script: script,
+      opener: files.openerOf(url),
+      file: file,
+    )),
     child: WebPreview(tab: tab),
   );
 }
-
-/// O script da página, nas cores do tema (decisão 98).
-String _inspector(EgeonColors c) => webInspectorScript(
-  outline: cssColor(c.pickLabel),
-  label: cssColor(c.pickLabel),
-  labelText: cssColor(c.pickLabelText),
-  veil: cssColor(c.pickVeil),
-);
 
 class _Empty extends StatelessWidget {
   const _Empty();

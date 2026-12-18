@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../commons/utils/time_ago.dart';
 import '../../../../commons/utils/app_shortcut.dart';
 import '../../../../commons/widgets/code_editor.dart';
 import '../../../../commons/widgets/eg/banner.dart';
@@ -23,7 +24,6 @@ import '../cubit/file_cubit.dart';
 import '../cubit/file_syntax_cubit.dart';
 import '../cubit/files_cubit.dart';
 import 'file_status_bar.dart';
-import 'file_time.dart';
 import 'files_actions.dart';
 import 'files_rows.dart';
 

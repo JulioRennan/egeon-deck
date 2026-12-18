@@ -1,8 +1,5 @@
 part of 'markdown_preview_cubit.dart';
 
-/// Um título do documento: o índice do bloco dele, o texto e o nível.
-typedef PreviewSection = ({int block, String title, int level, bool question});
-
 /// O markdown na prévia.
 sealed class MarkdownPreviewState {
   const MarkdownPreviewState();
@@ -24,28 +21,15 @@ final class PreviewUnreadable extends MarkdownPreviewState {
 }
 
 final class PreviewShown extends MarkdownPreviewState {
-  const PreviewShown({
-    required this.text,
-    required this.blocks,
-    required this.sections,
-    required this.last,
-  });
+  const PreviewShown({required this.document, required this.last});
 
-  final String text;
-  final List<MdSourceBlock> blocks;
-  final List<PreviewSection> sections;
+  /// Os blocos e os títulos, que o leitor mostra.
+  final MarkdownDocument document;
 
   /// Quem mexeu por último: o destino padrão da revisão.
   final FileTouch? last;
 
-  /// A seção do bloco [index]: o título mais próximo antes dele (ou o
-  /// próprio), ou nulo antes do primeiro título.
-  PreviewSection? sectionOf(int index) {
-    PreviewSection? found;
-    for (final s in sections) {
-      if (s.block > index) break;
-      found = s;
-    }
-    return found;
-  }
+  String get text => document.text;
+  List<MdSourceBlock> get blocks => document.blocks;
+  List<MarkdownSection> get sections => document.sections;
 }

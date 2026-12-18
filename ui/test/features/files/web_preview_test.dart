@@ -1,9 +1,11 @@
+import 'package:egeon_deck/commons/widgets/web_preview/web_page.dart';
 import 'package:egeon_deck/core/adapters/injector.dart';
 import 'package:egeon_deck/core/domain/entities/message_quote.dart';
 import 'package:egeon_deck/core/domain/repository/file_quotes.dart';
 import 'package:egeon_deck/core/domain/repository/web_previews.dart';
 import 'package:egeon_deck/features/files/domain/entities/editor_layout.dart';
 import 'package:egeon_deck/features/files/domain/entities/files_board.dart';
+import 'package:egeon_deck/features/files/domain/entities/picked_quote.dart';
 import 'package:egeon_deck/features/files/presentation/cubit/files_cubit.dart';
 import 'package:egeon_deck/features/files/presentation/cubit/served_file_cubit.dart';
 import 'package:egeon_deck/features/files/presentation/cubit/web_preview_cubit.dart';
@@ -324,13 +326,18 @@ void main() {
     expect(files.openerOf(site), isNull);
     expect(repo.layouts.last.toMap().containsKey('openedBy'), isFalse);
 
-    // O layout do core (fixture files), com o nó que abriu a aba web.
+    // O layout do core (fixture files), com o nó que abriu cada aba: a web
+    // (decisão 98) e a prévia que um agente abriu com `egeon preview`
+    // (decisão 100).
     const checkout = 'http://localhost:5173/checkout';
+    const frete = 'preview:docs/frete.md';
     final layout = FilesBoard.fromMap(contractFilesEvent()).layout;
     expect(layout.openerOf(checkout), 'claude');
-    expect(layout.toMap()['openedBy'], {checkout: 'claude'});
+    expect(layout.openerOf(frete), 'revisor');
+    expect(layout.toMap()['openedBy'], {checkout: 'claude', frete: 'revisor'});
     expect(layout.replacing(checkout, 'http://localhost:3000/').openedBy, {
       'http://localhost:3000/': 'claude',
+      frete: 'revisor',
     });
     await files.close();
   });

@@ -2,8 +2,9 @@ import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../commons/widgets/web_preview/web_preview_controller.dart';
+import '../../../../commons/widgets/web_preview/web_page.dart';
 import '../../../../commons/widgets/web_surface.dart';
-import '../../../../core/domain/entities/message_quote.dart';
 import '../../domain/entities/files_board.dart';
 import '../../domain/errors/files_error.dart';
 import '../../domain/usecase/serve_file.dart';
@@ -16,17 +17,17 @@ part 'web_preview_state.dart';
 const webPreviewProfile = 'prévia';
 const webPreviewProfileId = '4e7c9a52-1d3b-4f86-a0e2-9b5c7d1e3f48';
 
-/// A prévia web de uma aba (decisão 98): dona da página nativa, do console e
-/// do "escolher elemento", e recarrega a página quando um agente da bancada
-/// grava um arquivo (as mudanças de `files/<bancada>`), depois de [pause].
-/// Com [file], a página é o `.html` da bancada (`preview:<caminho>`), servido
-/// por HTTP pelo core (decisão 99): quem recarrega é o script do servidor, a
-/// cada mudança sob a raiz.
+/// A prévia web de uma aba (decisão 98). A página, o console e o "escolher
+/// elemento" são do [preview]; a aba põe a página no perfil da bancada e a
+/// recarrega quando um agente grava um arquivo (as mudanças de
+/// `files/<bancada>`), depois de [pause]. Com [file], a página é o `.html`
+/// da bancada (`preview:<caminho>`), servido por HTTP pelo core (decisão 99):
+/// quem recarrega é o script do servidor, a cada mudança sob a raiz.
 class WebPreviewCubit extends Cubit<WebPreviewState> {
   WebPreviewCubit({
     required this.workbenchId,
     required this.url,
-    required this._script,
+    required String script,
     required this._create,
     required WatchFilesBoard watch,
     this._serve,
@@ -34,8 +35,10 @@ class WebPreviewCubit extends Cubit<WebPreviewState> {
     this.opener,
     this.pause = const Duration(milliseconds: 300),
     DateTime Function()? now,
-  }) : _now = now ?? DateTime.now,
+  }) : preview = WebPreviewController(url: url, script: script, now: now),
+       _agent = opener,
        super(WebBrowsing(url: url, agent: opener)) {
+    preview.addListener(_sync);
     _boards = watch(workbenchId).listen(
       _onBoard,
       onError: (Object error) {
@@ -58,103 +61,58 @@ class WebPreviewCubit extends Cubit<WebPreviewState> {
   /// O agente que abriu a aba (o ⌥-clique num link dele), se foi um.
   final String? opener;
   final Duration pause;
-  final DateTime Function() _now;
+
+  /// A página e o que ela conta, que o widget mostra.
+  final WebPreviewController preview;
 
   final WebSurfaceFactory _create;
-  final String _script;
   final ServeFile? _serve;
 
-  /// A página nativa, que o widget mostra: nasce com o primeiro quadro, que
-  /// traz o perfil (logado) em que ela abre.
-  WebSurfaceController? get controller => _controller;
-  WebSurfaceController? _controller;
+  /// A página nativa: nasce com o primeiro quadro, que traz o perfil
+  /// (logado) em que ela abre.
+  WebSurfaceController? get controller => preview.surface;
 
-  StreamSubscription<WebPageState>? _pages;
-  StreamSubscription<Map<String, Object?>>? _messages;
   StreamSubscription<FilesBoard>? _boards;
   Timer? _reload;
+  String? _agent;
 
   /// O que cada agente mudou em cada arquivo no último quadro: o que muda de
   /// um quadro ao outro é gravação nova.
   Map<(String, String), (DateTime?, int, int)>? _seen;
-  String _root = '';
   String? _wrote;
 
   void _mount(WebProfile? profile) {
-    if (_controller != null || isClosed) return;
-    final controller = _controller = profile == null
-        ? _create(webPreviewProfile, webPreviewProfileId)
-        : _create(profile.name, profile.id);
-    _pages = controller.states.listen(_onPage);
-    _messages = controller.messages.listen(_onMessage);
-    _emit();
-    unawaited(_start(controller, _script, _serve));
+    if (preview.surface != null || isClosed) return;
+    preview.attach(
+      profile == null
+          ? _create(webPreviewProfile, webPreviewProfileId)
+          : _create(profile.name, profile.id),
+    );
+    unawaited(_open());
   }
 
-  Future<void> _start(
-    WebSurfaceController controller,
-    String script,
-    ServeFile? serve,
-  ) async {
-    await controller.inspect(script);
+  Future<void> _open() async {
     final path = file;
-    if (path == null) return controller.load(url);
+    if (path == null) return preview.load(url);
+    final serve = _serve;
     if (serve == null) return;
     try {
       final served = await serve(workbenchId, path);
       if (isClosed) return;
-      await controller.load(served);
+      await preview.load(served);
     } on FilesError catch (error) {
+      if (isClosed) return;
       // A recusa do core (fora da raiz, sumiu) fica no console da aba.
-      _emit(
-        console: [
-          ...state.console,
-          ConsoleEntry(
-            level: ConsoleLevel.error,
-            text: switch (error) {
-              FilesRefused(:final message) => message,
-              _ => 'O core não serviu $path.',
-            },
-            at: _now(),
-          ),
-        ],
-      );
-    }
-  }
-
-  void _onPage(WebPageState page) {
-    if (isClosed) return;
-    final console = page.url != state.page?.url ? const <ConsoleEntry>[] : null;
-    _emit(page: page, console: console);
-  }
-
-  void _onMessage(Map<String, Object?> message) {
-    if (isClosed) return;
-    switch (message['type']) {
-      case 'console':
-        final level = message['level'] == 'error'
-            ? ConsoleLevel.error
-            : ConsoleLevel.warn;
-        final entry = ConsoleEntry(
-          level: level,
-          text: message['text'] as String? ?? '',
-          at: _now(),
-        );
-        // A lista é para ler, não um log: fica com o fim.
-        final kept = [...state.console, entry];
-        _emit(
-          console: kept.length > 200 ? kept.sublist(kept.length - 200) : kept,
-        );
-      case 'pick':
-        _emitPicked(PickedElement.fromMessage(message, root: _root));
-      case 'pickCancel':
-        _emit(situation: _Situation.browsing);
+      preview.report(ConsoleLevel.error, switch (error) {
+        FilesRefused(:final message) => message,
+        _ => 'O core não serviu $path.',
+      });
     }
   }
 
   void _onBoard(FilesBoard board) {
     if (isClosed) return;
-    _root = board.root;
+    preview.root = board.root;
     _mount(board.webProfile);
     final now = {
       for (final c in board.changes)
@@ -169,13 +127,18 @@ class WebPreviewCubit extends Cubit<WebPreviewState> {
       // O quadro de antes de a aba abrir: quem salvou por último é quem a
       // barra promete seguir, mas não é motivo de recarregar.
       final last = _latest(now.entries);
-      if (last != null && opener == null) _emit(agent: last.$1);
+      if (last != null && opener == null) _follow(last.$1);
       return;
     }
     final fresh = _latest(now.entries.where((e) => seen[e.key] != e.value));
     if (fresh == null) return;
-    _emit(agent: opener ?? fresh.$1);
+    _follow(opener ?? fresh.$1);
     _schedule(fresh.$2);
+  }
+
+  void _follow(String agent) {
+    _agent = agent;
+    _sync();
   }
 
   /// Recarrega depois de [pause] sem mudança nova; [path] é o que o pé diz
@@ -186,7 +149,7 @@ class WebPreviewCubit extends Cubit<WebPreviewState> {
     _reload = Timer(pause, () {
       final wrote = _wrote;
       _wrote = null;
-      unawaited(_reloadPage(file: wrote));
+      if (!isClosed) unawaited(preview.reload(file: wrote));
     });
   }
 
@@ -206,107 +169,43 @@ class WebPreviewCubit extends Cubit<WebPreviewState> {
     return best?.key;
   }
 
-  Future<void> _reloadPage({String? file}) async {
-    if (isClosed) return;
-    _emit(
-      console: const [],
-      reloaded: (at: _now(), file: file),
-      situation: _Situation.browsing,
-    );
-    await _controller?.reload();
-  }
-
   /// ⌘R e o botão.
-  Future<void> reload() => _reloadPage();
+  Future<void> reload() => preview.reload();
 
-  Future<void> back() async => _controller?.goBack();
+  Future<void> back() => preview.back();
 
   /// O endereço digitado na barra: sem esquema, `http://`.
-  Future<void> go(String typed) async {
-    final target = normalizeUrl(typed);
-    if (target == null) return;
-    _emit(console: const [], situation: _Situation.browsing);
-    await _controller?.load(target);
-  }
+  Future<void> go(String typed) => preview.go(typed);
 
-  /// "Escolher elemento": liga o modo (o realce segue o mouse na página) ou,
-  /// ligado ou com um escolhido, volta à navegação.
-  Future<void> togglePick() async {
-    if (state is WebBrowsing) {
-      _emit(situation: _Situation.picking);
-      await _controller?.evaluate('window.__egeon && window.__egeon.pick(true)');
-    } else {
-      await cancelPick();
-    }
-  }
+  Future<void> togglePick() => preview.togglePick();
 
-  Future<void> cancelPick() async {
-    _emit(situation: _Situation.browsing);
-    await _controller?.evaluate('window.__egeon && window.__egeon.pick(false)');
-  }
+  Future<void> cancelPick() => preview.cancelPick();
 
-  void _emitPicked(PickedElement element) {
-    emit(
-      WebPicked(
-        element,
-        url: url,
-        page: state.page,
-        console: state.console,
-        reloaded: state.reloaded,
-        agent: state.agent,
-      ),
-    );
-  }
-
-  void _emit({
-    WebPageState? page,
-    List<ConsoleEntry>? console,
-    ({DateTime at, String? file})? reloaded,
-    String? agent,
-    _Situation? situation,
-  }) {
+  void _sync() {
     if (isClosed) return;
-    final current = state;
-    final p = page ?? current.page;
-    final c = console ?? current.console;
-    final r = reloaded ?? current.reloaded;
-    final a = agent ?? current.agent;
-    final next =
-        situation ??
-        switch (current) {
-          WebBrowsing() => _Situation.browsing,
-          WebPicking() => _Situation.picking,
-          WebPicked() => null,
-        };
-    emit(switch ((next, current)) {
-      (_Situation.browsing, _) => WebBrowsing(
+    final v = preview.value;
+    emit(switch (v.pick) {
+      WebPickOff() => WebBrowsing(
         url: url,
-        page: p,
-        console: c,
-        reloaded: r,
-        agent: a,
+        page: v.page,
+        console: v.console,
+        reloaded: v.reloaded,
+        agent: _agent,
       ),
-      (_Situation.picking, _) => WebPicking(
+      WebPickArmed() => WebPicking(
         url: url,
-        page: p,
-        console: c,
-        reloaded: r,
-        agent: a,
+        page: v.page,
+        console: v.console,
+        reloaded: v.reloaded,
+        agent: _agent,
       ),
-      (null, WebPicked(:final element)) => WebPicked(
+      WebPickChosen(:final element) => WebPicked(
         element,
         url: url,
-        page: p,
-        console: c,
-        reloaded: r,
-        agent: a,
-      ),
-      (null, _) => WebBrowsing(
-        url: url,
-        page: p,
-        console: c,
-        reloaded: r,
-        agent: a,
+        page: v.page,
+        console: v.console,
+        reloaded: v.reloaded,
+        agent: _agent,
       ),
     });
   }
@@ -314,41 +213,10 @@ class WebPreviewCubit extends Cubit<WebPreviewState> {
   @override
   Future<void> close() async {
     _reload?.cancel();
-    await _pages?.cancel();
-    await _messages?.cancel();
     await _boards?.cancel();
-    _controller?.dispose();
+    preview
+      ..removeListener(_sync)
+      ..dispose();
     return super.close();
   }
-}
-
-/// O que se escreveu na barra, como endereço: `localhost:5173` vira
-/// `http://localhost:5173`, e `claude.ai/…` ou `figma.com/…`, `https://`
-/// (o servidor da máquina e da rede local não tem certificado); texto sem cara
-/// de endereço, `null`.
-String? normalizeUrl(String typed) {
-  final text = typed.trim();
-  if (text.isEmpty || text.contains(' ')) return null;
-  final hasScheme = RegExp(r'^[a-zA-Z][a-zA-Z0-9+.-]*://').hasMatch(text);
-  var withScheme = hasScheme ? text : 'http://$text';
-  final uri = Uri.tryParse(withScheme);
-  if (uri == null || uri.host.isEmpty) return null;
-  if (!(uri.isScheme('http') || uri.isScheme('https'))) return null;
-  if (!hasScheme && !_isLocalHost(uri.host)) withScheme = 'https://$text';
-  return withScheme;
-}
-
-bool _isLocalHost(String host) {
-  final h = host.toLowerCase();
-  if (h == 'localhost' || h.endsWith('.localhost') || h.endsWith('.local')) {
-    return true;
-  }
-  if (h == '::1' || h == '[::1]' || h == '0.0.0.0') return true;
-  final ip = h.split('.').map(int.tryParse).toList();
-  if (ip.length != 4 || ip.contains(null)) return false;
-  final [a!, b!, _, _] = ip;
-  return a == 127 ||
-      a == 10 ||
-      (a == 192 && b == 168) ||
-      (a == 172 && b >= 16 && b <= 31);
 }

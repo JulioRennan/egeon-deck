@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../commons/utils/markdown.dart';
+import '../../../../commons/widgets/markdown_reader/markdown_document.dart';
 import '../../domain/entities/file_document.dart';
 import '../../domain/errors/files_error.dart';
 import '../../domain/usecase/watch_files.dart';
@@ -42,25 +43,12 @@ class MarkdownPreviewCubit extends Cubit<MarkdownPreviewState> {
     if (shown is PreviewShown && shown.text == text) {
       if (shown.last?.node != document.last?.node ||
           shown.last?.at != document.last?.at) {
-        emit(
-          PreviewShown(
-            text: text,
-            blocks: shown.blocks,
-            sections: shown.sections,
-            last: document.last,
-          ),
-        );
+        emit(PreviewShown(document: shown.document, last: document.last));
       }
       return;
     }
-    final blocks = parseMarkdown(text);
     emit(
-      PreviewShown(
-        text: text,
-        blocks: blocks,
-        sections: previewSections(blocks),
-        last: document.last,
-      ),
+      PreviewShown(document: MarkdownDocument.parse(text), last: document.last),
     );
   }
 
@@ -69,33 +57,4 @@ class MarkdownPreviewCubit extends Cubit<MarkdownPreviewState> {
     await _subscription?.cancel();
     return super.close();
   }
-}
-
-/// Os títulos do documento, em ordem: o índice "Neste documento" e a seção
-/// de cada comentário. [question] marca a seção com pergunta aberta.
-List<PreviewSection> previewSections(List<MdSourceBlock> blocks) {
-  final out = <PreviewSection>[];
-  for (final (i, b) in blocks.indexed) {
-    final block = b.block;
-    if (block is MdHeading) {
-      out.add((
-        block: i,
-        title: mdPlain(block.spans).trim(),
-        level: block.level,
-        question: false,
-      ));
-    } else if (block is MdAlert &&
-        block.kind == MdAlertKind.question &&
-        out.isNotEmpty &&
-        !out.last.question) {
-      final last = out.removeLast();
-      out.add((
-        block: last.block,
-        title: last.title,
-        level: last.level,
-        question: true,
-      ));
-    }
-  }
-  return out;
 }

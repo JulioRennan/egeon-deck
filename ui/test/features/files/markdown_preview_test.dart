@@ -4,6 +4,7 @@ import 'package:egeon_deck/commons/widgets/eg/tooltip.dart';
 import 'package:egeon_deck/core/adapters/injector.dart';
 import 'package:egeon_deck/core/domain/repository/composer_focus.dart';
 import 'package:egeon_deck/core/domain/repository/preview_reviews.dart';
+import 'package:egeon_deck/core/domain/repository/web_previews.dart';
 import 'package:egeon_deck/features/chat/presentation/cubit/chat_pending_reviews_cubit.dart';
 import 'package:egeon_deck/features/chat/presentation/widgets/pending_review_line.dart';
 import 'package:egeon_deck/features/files/domain/entities/editor_layout.dart';
@@ -16,6 +17,7 @@ import 'package:egeon_deck/features/files/presentation/cubit/preview_review_cubi
 import 'package:egeon_deck/features/files/presentation/page/files_scope.dart';
 import 'package:egeon_deck/features/files/presentation/widgets/files_workbench.dart';
 import 'package:egeon_deck/features/files/presentation/widgets/markdown_preview.dart';
+import 'package:egeon_deck/features/files/presentation/widgets/files_card_badge.dart';
 import 'package:egeon_deck/features/files/presentation/widgets/files_rows.dart';
 import 'package:egeon_deck/theme/egeon_colors.dart';
 import 'package:egeon_deck/theme/egeon_preview.dart';
@@ -843,6 +845,81 @@ Chame `calcFrete()` antes do total.
       final column = tester.getRect(toc);
       expect(mark.top, greaterThanOrEqualTo(column.top));
       expect(mark.bottom, lessThanOrEqualTo(column.bottom));
+      await unmount(tester);
+    });
+
+    /// 40 seções; [change] no lugar do primeiro parágrafo da seção 30.
+    String doc(String change) {
+      final text = StringBuffer('# Documento\n\n');
+      for (var i = 1; i <= 40; i++) {
+        text.write('## Seção $i\n\n');
+        text.write('Parágrafo da seção $i.\n\n' * 4);
+      }
+      return text.toString().replaceFirst('Parágrafo da seção 30.', change);
+    }
+
+    testWidgets('aberta por um agente (egeon preview), a prévia segue a '
+        'escrita dele e o card dele diz que ela está aberta', (tester) async {
+      final repo = await mount(tester);
+      repo.pushFile(spec(text: doc('Parágrafo da seção 30.')));
+      inject<WebPreviews>().ask(
+        bench,
+        EditorTab.preview(specPath),
+        opener: 'revisor',
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump();
+      expect(files(tester).openerOf(EditorTab.preview(specPath)), 'revisor');
+      final scroll = find.byKey(const ValueKey('preview-scroll'));
+      Finder text(String t) => find.descendant(
+        of: scroll,
+        matching: find.text(t, findRichText: true),
+      );
+      expect(text('Escrito agora.'), findsNothing);
+
+      repo.pushFile(spec(text: doc('Escrito agora.'), node: 'revisor'));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pumpAndSettle();
+      final view = tester.getRect(scroll);
+      final changed = tester.getRect(text('Escrito agora.'));
+      expect(changed.top, greaterThanOrEqualTo(view.top));
+      expect(changed.bottom, lessThanOrEqualTo(view.bottom));
+
+      final cubit = files(tester);
+      await tester.pumpWidget(
+        egHost(
+          size: const Size(1600, 900),
+          BlocProvider.value(
+            value: cubit,
+            child: const Column(
+              children: [
+                FilesCardBadge(nodeId: 'revisor'),
+                FilesCardBadge(nodeId: 'codex'),
+              ],
+            ),
+          ),
+        ),
+      );
+      expect(find.text('spec-checkout.md aberto à direita'), findsOneWidget);
+      expect(find.byKey(const ValueKey('card-file-codex')), findsNothing);
+      await unmount(tester);
+    });
+
+    testWidgets('aberta pela pessoa, a prévia não rola sozinha quando o '
+        'arquivo muda', (tester) async {
+      final again = await mount(tester);
+      final scroll = find.byKey(const ValueKey('preview-scroll'));
+      Finder text(String t) => find.descendant(
+        of: scroll,
+        matching: find.text(t, findRichText: true),
+      );
+      again.pushFile(spec(text: doc('Parágrafo da seção 30.')));
+      await openSpec(tester);
+      again.pushFile(spec(text: doc('Escrito agora.')));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pumpAndSettle();
+      expect(text('Escrito agora.'), findsNothing);
       await unmount(tester);
     });
 
