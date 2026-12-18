@@ -1166,9 +1166,9 @@ class _TocState extends State<_Toc> {
     widget.onJump(index);
   }
 
-  /// Índice maior que a tela: a seção da leitura fica no terço de cima. Entre
-  /// 15% e 45% da altura ela anda sem o índice rolar; saindo dessa faixa, ele
-  /// desliza até ela ficar a 1/3 do topo, dentro dos limites da lista.
+  /// Índice maior que a tela: a seção da leitura fica perto do centro. Entre
+  /// 35% e 65% da altura ela anda sem o índice rolar; saindo dessa faixa, ele
+  /// desliza até ela ficar no centro, dentro dos limites da lista.
   void _follow() {
     if (_clicked) {
       _clicked = false;

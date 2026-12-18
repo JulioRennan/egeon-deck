@@ -879,8 +879,8 @@ Chame `calcFrete()` antes do total.
       await unmount(tester);
     });
 
-    testWidgets('o índice segue a leitura com folga: parado entre 15% e 45%, '
-        'saindo leva a seção a 1/3, e no fim para no limite; o clique não '
+    testWidgets('o índice segue a leitura com folga: parado entre 35% e 65%, '
+        'saindo leva a seção ao centro, e no fim para no limite; o clique não '
         'rola o índice', (tester) async {
       final text = StringBuffer('# Documento\n\n');
       for (var i = 1; i <= 60; i++) {
@@ -928,13 +928,13 @@ Chame `calcFrete()` antes do total.
         if (current() == was) continue;
         if (toc().pixels == before) {
           // Não rolou: a seção nova ficou dentro da folga (ou no topo).
-          expect(share(), lessThanOrEqualTo(0.45 + 0.05));
-          if (share() > 0.15) stayed = true;
+          expect(share(), lessThanOrEqualTo(0.65 + 0.05));
+          if (share() > 0.35) stayed = true;
         } else {
           moved = true;
-          // Rolou: a seção a 1/3, ou o índice no fim.
+          // Rolou: a seção no centro, ou o índice no fim.
           if (toc().pixels < toc().maxScrollExtent) {
-            expect(share(), closeTo(1 / 3, 0.03));
+            expect(share(), closeTo(0.5, 0.03));
           }
         }
       }
