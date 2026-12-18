@@ -17,12 +17,6 @@ extension EgeonEditorColors on EgeonColors {
   /// A linha que um agente acabou de escrever, na tela inteira.
   Color get editorNewLine => diffAddBg;
 
-  /// Arrastando uma aba: o tom da zona onde ela cai, a borda dele e o
-  /// marcador de inserção entre as abas.
-  Color get dropZone => accent.withValues(alpha: 0.12);
-  Color get dropZoneLine => accent.withValues(alpha: 0.5);
-  Color get dropMarker => accent;
-
   /// As letras do `git status` na árvore e no ⌘P.
   Color get gitModified => synNumber;
   Color get gitAdded => diffAddFg;
@@ -114,11 +108,6 @@ abstract final class EgeonEditorSize {
   static const double paletteInput = 48.0;
   static const double paletteRow = 40.0;
   static const double paletteList = 420.0;
-
-  /// Soltar uma aba no corpo de um grupo: o terço de cada ponta (no eixo da
-  /// divisão) é o lado; o resto, o meio. E a largura do marcador entre abas.
-  static const double dropEdge = 1 / 3;
-  static const double dropMarker = 2.0;
 
   /// O × da aba, o ponto de não salvo e a pastilha do card.
   static const double tabClose = 18.0;
