@@ -791,6 +791,12 @@ fn grava_fixtures_e_elas_voltam_iguais() {
         map.insert(name.into(), value);
     }
     write_fixture("events.json", map);
+
+    let routes = super::files_fixtures::preview_routes()
+        .iter()
+        .map(|example| (example.name.to_owned(), example.to_json()))
+        .collect();
+    write_fixture("routes.json", routes);
 }
 
 #[test]

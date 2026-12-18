@@ -983,7 +983,7 @@ fn link_local_abre_na_previa_do_grupo_em_foco() {
         ],
         ..EditorLayout::default()
     }
-    .open_web("http://localhost:5173/", "front");
+    .open_tab("http://localhost:5173/", "front");
     assert!(layout.side);
     assert_eq!(layout.groups[1].tabs, ["a.ts", "http://localhost:5173/"]);
     assert_eq!(
@@ -992,9 +992,21 @@ fn link_local_abre_na_previa_do_grupo_em_foco() {
     );
     assert_eq!(layout.opened_by["http://localhost:5173/"], "front");
     // De novo, por outro terminal: a aba é a mesma, e quem abriu é o último.
-    let again = layout.open_web("http://localhost:5173/", "back");
+    let again = layout.open_tab("http://localhost:5173/", "back");
     assert_eq!(again.groups[1].tabs.len(), 2);
     assert_eq!(again.opened_by["http://localhost:5173/"], "back");
+
+    // Aberta em outro grupo: ativa lá e o foco vai para ele, sem duplicar.
+    let split = EditorLayout {
+        focused: 0,
+        ..again
+    }
+    .open_tab("a.ts", "front");
+    assert_eq!(split.focused, 1);
+    assert!(split.groups[0].tabs.is_empty());
+    assert_eq!(split.groups[1].tabs, ["a.ts", "http://localhost:5173/"]);
+    assert_eq!(split.groups[1].active.as_deref(), Some("a.ts"));
+    assert_eq!(split.opened_by["a.ts"], "front");
 }
 
 #[test]

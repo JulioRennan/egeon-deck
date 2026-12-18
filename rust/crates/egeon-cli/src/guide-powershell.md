@@ -53,6 +53,12 @@ $OutputEncoding = [Text.UTF8Encoding]::new($false)
 E os de sempre: `egeon peers`, `egeon send`, `egeon peek`,
 `egeon status`, `egeon trace`.
 
+`egeon preview <arquivo|url>` abre um arquivo da bancada (ou uma URL) na
+prévia ao lado do usuário. Ao redigir um documento ou uma página para ele,
+escreva num arquivo da bancada e chame `egeon preview <arquivo>` uma vez,
+no começo; depois só grave, que a prévia acompanha. Para um servidor de
+dev, `egeon preview http://localhost:<porta>`.
+
 ## O fluxo
 
 1. **Entenda o pedido.** Qual é o objetivo, onde mora o código (que

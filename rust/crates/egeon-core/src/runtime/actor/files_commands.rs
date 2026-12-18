@@ -172,7 +172,7 @@ impl Actor {
         self.org.state.workbenches.iter().find(|b| b.id == id)
     }
 
-    fn files_root(&self, id: &str) -> Option<PathBuf> {
+    pub(super) fn files_root(&self, id: &str) -> Option<PathBuf> {
         self.files_bench(id)
             .map(|b| PathBuf::from(b.url_path(&self.org.home)))
     }
@@ -956,20 +956,25 @@ impl Actor {
         let Some((bench, node)) = screen.as_str().split_once('.') else {
             return false;
         };
-        let Some(config) = self.org.state.workbenches.iter().find(|b| b.id == bench) else {
+        self.files_open_tab(bench, url, node)
+    }
+
+    /// A aba `tab` aberta no editor da bancada `bench` pelo nó `node`, ativa e
+    /// com o painel ao lado. `false` quando a bancada não existe.
+    pub(super) fn files_open_tab(&mut self, bench: &str, tab: &str, node: &str) -> bool {
+        let Some(config) = self.files_bench(bench) else {
             return false;
         };
         let layout = config
             .editor
             .clone()
             .unwrap_or_default()
-            .open_web(url, node);
+            .open_tab(tab, node);
         let bench = bench.to_owned();
         self.files_set_layout(&bench, layout);
         true
     }
 
-    /// A conexão caiu: as cópias das abas dela saem.
     /// O `file_serve`: a URL do arquivo no servidor da bancada, que sobe
     /// aqui se ainda não houver.
     fn files_serve(&mut self, bench: &str, root: &Path, path: &str, re: u64) -> Reply {
@@ -1074,6 +1079,7 @@ impl Actor {
         });
     }
 
+    /// A conexão caiu: as cópias das abas dela saem.
     pub(super) fn files_client_gone(&mut self, client: ClientId) {
         self.files.docs.retain(|(c, ..), _| *c != client);
     }

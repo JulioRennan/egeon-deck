@@ -4,13 +4,17 @@ description: >-
   Falar com os outros terminais desta bancada do Egeon Deck — os agentes
   que o usuário vê no canvas ao lado deste. Use quando o pedido envolver
   outro agente — mandar trabalho, pedir revisão, perguntar algo, ver o
-  que ele está fazendo, dividir trabalho entre agentes.
+  que ele está fazendo, dividir trabalho entre agentes. Também para abrir
+  ao lado do usuário o documento ou a página que você está redigindo
+  (`egeon preview`).
 when_to_use: >-
   Quando o usuário disser "pede pro <nome>", "manda o <nome> fazer",
   "fala com o <nome>", "avisa o <nome>", "o que o <nome> está fazendo",
   "pergunta pro <nome>", "divide isso entre os agentes", "monta um time",
   "usa outro agente", "delega isso", "roda em paralelo", "chama um
-  revisor", ou citar um terminal da bancada pelo nome ou endereço.
+  revisor", ou citar um terminal da bancada pelo nome ou endereço. E
+  quando você for redigir um documento ou uma página para o usuário ler
+  (plano, relatório, proposta, HTML) ou subir um servidor de dev.
 user-invocable: false
 ---
 
@@ -57,6 +61,7 @@ inventar um substituto.
     egeon trace <<'MB'              registra na trilha da bancada
     pedido: … — entrega: …
     MB
+    egeon preview <arquivo|url>     abre na prévia ao lado do usuário
 
 `peers` devolve `address`, `cli` e `role` de cada vizinho — escolha pelo
 papel, não pela ordem. O endereço é `bancada/id`; entre irmãos da mesma
@@ -69,6 +74,19 @@ sozinhos ou ligados por `&&`, `;`, `||` e parênteses, com um
 (`| python3`, `| jq`), redirecionamento ou `$(…)` mandam o pedido para a
 bandeja, e você fica parado até alguém responder. A saída do `egeon` já
 é legível: não precisa filtrar.
+
+## Mostrar um documento ao usuário
+
+Ao redigir um documento ou uma página para o usuário (plano, relatório,
+proposta, HTML), **escreva num arquivo da bancada e chame
+`egeon preview <arquivo>` uma vez, no começo**: o arquivo abre na prévia
+ao lado, e o usuário lê enquanto você escreve. Depois **só grave** — a
+prévia acompanha cada gravação; não chame de novo. Markdown e HTML abrem
+renderizados; outro arquivo abre no editor. O caminho é relativo à sua
+pasta atual e tem de estar dentro da pasta da bancada.
+
+Para um servidor de dev, `egeon preview http://localhost:<porta>` abre a
+página na mesma prévia.
 
 ## Mandar trabalho
 

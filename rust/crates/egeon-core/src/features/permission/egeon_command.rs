@@ -13,10 +13,11 @@
 //! expandem). Qualquer outro caractere — pipe, redirecionamento, `$`, crase,
 //! `&` sozinho, `\` — manda o pedido inteiro para a bandeja.
 
-/// Os subcomandos que qualquer nó roda sem perguntar: leem a bancada ou falam
-/// com um vizinho. Os de maestro (`bench`, `models`, `permissions`) só
+/// Os subcomandos que qualquer nó roda sem perguntar: leem a bancada, falam
+/// com um vizinho ou abrem a prévia ao lado (`preview`, decisão 100: só muda
+/// o layout do editor). Os de maestro (`bench`, `models`, `permissions`) só
 /// respondem a quem é maestro; para os outros, a recusa é do próprio `egeon`.
-const NEIGHBOR: [&str; 10] = [
+const NEIGHBOR: [&str; 11] = [
     "peers",
     "status",
     "peek",
@@ -27,6 +28,7 @@ const NEIGHBOR: [&str; 10] = [
     "models",
     "guide",
     "tasks",
+    "preview",
 ];
 /// As ações do `egeon task`: o protocolo da fila de prompts, como o `send` e
 /// o `trace`. `ask` e `note` leem o texto do stdin; o `done` leva a nota nos
@@ -293,6 +295,8 @@ mod tests {
             "egeon peers",
             "egeon status",
             "egeon peek egeon-deck/ui 40",
+            "egeon preview docs/plano.md",
+            "egeon preview http://localhost:5173/",
             "egeon send deck/revisor <<'MB'\nolha o diff em rust/\nMB",
             "egeon trace <<'MB'\npedido: x — entrega: `echo a > prova.txt` e $(nada)\nMB",
             "egeon trace << \"FIM\"\nlinha\nFIM\n",

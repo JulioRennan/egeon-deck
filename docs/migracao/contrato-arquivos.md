@@ -531,14 +531,20 @@ campo (core antigo), a UI usa o perfil próprio da prévia.
 ### O comando
 
 - `egeon preview <caminho|url>`, de dentro de um terminal da bancada. O
-  `egeon` se identifica como nos outros comandos (o nó que chama); a rota do
-  socket segue o molde das rotas do `egeon` (o core escolhe e registra aqui).
+  `egeon` se identifica como nos outros comandos (o nó que chama, pelo pid do
+  par). A rota é `POST /preview?cwd=<pasta atual de quem chama>`, com o
+  caminho ou a URL no corpo, como o agente escreveu; casa pelo caminho exato,
+  antes das rotas do Swift. Os exemplos estão em
+  `rust/crates/egeon-core/fixtures/protocol/routes.json`.
+- Status: 200 com a aba; 400 fora da raiz, pasta, URL que não é http(s) ou
+  corpo vazio; 404 arquivo inexistente; 403 fora de um terminal de bancada.
+  O `egeon` sai com 22 nos erros, como nos outros comandos.
 - `caminho` é relativo ao diretório atual de quem chama ou absoluto, e precisa
   cair dentro da raiz da bancada; vira a aba `preview:<caminho relativo à raiz>`
   (vale para `.md`, `.html`/`.htm`; outro tipo de arquivo abre a aba de texto).
   `url` `http(s)://` vira a aba da URL.
 - Efeito no core, como no ⌥⌘-clique: a aba entra no grupo em foco do layout
-  (ou é ativada se já estiver lá), fica ativa, o painel abre ao lado
+  (se já está aberta em qualquer grupo, só fica ativa lá, com o foco indo para esse grupo), fica ativa, o painel abre ao lado
   (`side: true`) e `openedBy[<aba>] = <nó>`; publica `files/<bancada>` e
   `workspaces`.
 - Resposta ao `egeon`: `{"ok": true, "tab": "<aba>"}`; fora da raiz, arquivo

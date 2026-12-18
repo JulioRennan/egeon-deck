@@ -27,6 +27,7 @@ mod notices;
 pub use node_detail::{WEB_PROFILES, load_web_profiles};
 mod files_commands;
 mod org_commands;
+mod preview_commands;
 mod processes_commands;
 mod processes_ui;
 mod queue_commands;
@@ -396,6 +397,7 @@ impl Actor {
             | PermissionPoll | Activity | Retry | Message | Maestro | MaestroGuide | Peers
             | Status | Peek | Dispatch => self.dispatch_route(route, request, reply),
             Trace => self.trace_route(route, request, reply),
+            Preview => self.preview_route(request, reply),
             Worktree | NodeClear | WorkbenchClear | Remove | Model => {
                 self.node_route(route, request, reply);
             }

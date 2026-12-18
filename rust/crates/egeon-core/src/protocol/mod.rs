@@ -17,7 +17,7 @@ pub mod skills;
 #[cfg(test)]
 mod app_fixtures;
 #[cfg(test)]
-mod files_fixtures;
+pub(crate) mod files_fixtures;
 #[cfg(test)]
 mod node_fixtures;
 #[cfg(test)]

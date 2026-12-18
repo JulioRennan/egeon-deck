@@ -49,8 +49,9 @@ pub struct EditorLayout {
     pub history: bool,
     #[serde(default = "default_groups")]
     pub groups: Vec<EditorGroup>,
-    /// Quem abriu cada aba: o nó do terminal do ⌥⌘-clique, para a pastilha do
-    /// card (decisão 98). Só das abas que existem.
+    /// Quem abriu cada aba, pela aba: o nó do terminal do ⌥⌘-clique ou do
+    /// `egeon preview`, para a pastilha do card (decisões 98 e 100). Só das
+    /// abas que existem.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub opened_by: BTreeMap<String, String>,
 }
@@ -107,18 +108,26 @@ impl EditorLayout {
         self
     }
 
-    /// A prévia web de `url` aberta pelo nó `node`: a aba ativa do grupo em
-    /// foco, com o painel ao lado aberto.
-    pub fn open_web(mut self, url: &str, node: &str) -> Self {
+    /// A aba `tab` aberta pelo nó `node` (o ⌥⌘-clique, o `egeon preview`),
+    /// ativa e com o painel ao lado aberto. Já aberta num grupo, é ativada
+    /// lá, e o foco vai para ele; senão entra no grupo em foco.
+    pub fn open_tab(mut self, tab: &str, node: &str) -> Self {
+        let open = self
+            .groups
+            .iter()
+            .position(|g| g.tabs.iter().any(|t| t == tab));
+        if let Some(at) = open {
+            self.focused = at;
+        }
         let focused = self.focused.min(self.groups.len().saturating_sub(1));
         if let Some(group) = self.groups.get_mut(focused) {
-            if !group.tabs.iter().any(|t| t == url) {
-                group.tabs.push(url.to_owned());
+            if open.is_none() {
+                group.tabs.push(tab.to_owned());
             }
-            group.active = Some(url.to_owned());
+            group.active = Some(tab.to_owned());
         }
         self.side = true;
-        self.opened_by.insert(url.to_owned(), node.to_owned());
+        self.opened_by.insert(tab.to_owned(), node.to_owned());
         self.normalized()
     }
 

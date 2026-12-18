@@ -77,9 +77,118 @@ pub(super) fn layout() -> EditorLayout {
                 active: Some("preview:docs/frete.md".into()),
             },
         ],
-        // A prévia web aberta pelo ⌥⌘-clique no terminal do `claude`.
-        opened_by: BTreeMap::from([("http://localhost:5173/checkout".into(), "claude".into())]),
+        // A prévia web aberta pelo ⌥⌘-clique no terminal do `claude`, e a do
+        // markdown pelo `egeon preview` do `revisor`.
+        opened_by: BTreeMap::from([
+            ("http://localhost:5173/checkout".into(), "claude".into()),
+            ("preview:docs/frete.md".into(), "revisor".into()),
+        ]),
     }
+}
+
+/// A raiz da bancada `deck` nos exemplos do `egeon preview`.
+pub(crate) const ROUTE_ROOT: &str = "/Users/x/deck";
+
+/// Um exemplo da rota `POST /preview` (decisão 100): quem chama, a pasta dele
+/// (relativa à raiz) e o corpo; o status e o JSON da resposta.
+pub(crate) struct RouteExample {
+    pub name: &'static str,
+    pub origin: Option<&'static str>,
+    pub cwd: &'static str,
+    pub body: &'static str,
+    pub status: u16,
+    pub reply: serde_json::Value,
+}
+
+impl RouteExample {
+    pub(super) fn to_json(&self) -> serde_json::Value {
+        let cwd = if self.cwd.is_empty() {
+            ROUTE_ROOT.to_owned()
+        } else {
+            format!("{ROUTE_ROOT}/{}", self.cwd)
+        };
+        serde_json::json!({
+            "from": self.origin,
+            "request": {"method": "POST", "target": format!("/preview?cwd={cwd}"), "body": self.body},
+            "status": self.status,
+            "reply": self.reply,
+        })
+    }
+}
+
+/// O `egeon preview` chamado dos terminais da bancada `deck`. O teste da rota
+/// confere cada resposta contra estas.
+pub(crate) fn preview_routes() -> Vec<RouteExample> {
+    use serde_json::json;
+    let ok = |tab: &str| json!({"ok": true, "tab": tab});
+    let err = |error: &str| json!({"ok": false, "error": error});
+    let ex = |name, origin, cwd, body, status, reply| RouteExample {
+        name,
+        origin,
+        cwd,
+        body,
+        status,
+        reply,
+    };
+    let claude = Some("deck/claude");
+    vec![
+        ex(
+            "preview",
+            claude,
+            "docs",
+            "plano.md",
+            200,
+            ok("preview:docs/plano.md"),
+        ),
+        ex(
+            "preview_html",
+            claude,
+            "src",
+            "../site/index.html",
+            200,
+            ok("preview:site/index.html"),
+        ),
+        ex(
+            "preview_texto",
+            claude,
+            "",
+            "src/main.rs",
+            200,
+            ok("src/main.rs"),
+        ),
+        ex(
+            "preview_url",
+            claude,
+            "",
+            "http://localhost:5173/",
+            200,
+            ok("http://localhost:5173/"),
+        ),
+        ex(
+            "preview_fora",
+            claude,
+            "",
+            "../fora.md",
+            400,
+            err("../fora.md está fora da pasta da bancada (/Users/x/deck)"),
+        ),
+        ex(
+            "preview_nao_existe",
+            claude,
+            "docs",
+            "rascunho.md",
+            404,
+            err("rascunho.md não existe"),
+        ),
+        ex(
+            "preview_fora_de_bancada",
+            None,
+            "",
+            "docs/plano.md",
+            403,
+            err("o egeon preview só abre de dentro de um terminal de bancada"),
+        ),
+    ]
 }
 
 pub fn commands() -> Vec<(&'static str, Command)> {
