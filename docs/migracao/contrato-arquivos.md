@@ -516,3 +516,12 @@ HTTP, como num navegador com servidor (o Live Server do VS Code).
   caminho relativo, não editável. "Abrir no navegador" abre a mesma `url`.
 - No Windows e no Linux, onde a prévia ainda não existe, a aba oferece "Abrir no
   navegador" com a `url` do servidor.
+
+### Perfil web da prévia (decisão 99)
+
+`files/<bancada>` ganha `"webProfile": {"name": "pessoal", "id": "<UUID>"}`:
+o perfil persistente de `web-profiles.json` que a prévia web usa, para abrir
+claude.ai, Figma e o que exigir login já logado. O core resolve pelo mesmo
+caminho do nó web (`web_profile_id` do perfil padrão, criado e gravado se
+faltar), então a prévia e um nó web "pessoal" dividem o mesmo login. Sem o
+campo (core antigo), a UI usa o perfil próprio da prévia.
