@@ -474,3 +474,45 @@ destinos da revisão e do "Mandar para"; a UI não monta essa lista por conta
 própria. Republica quando um nó de agente entra, sai ou é renomeado. Ordem do
 destino padrão: o escolhido, o da revisão pendente, o último que editou o
 arquivo, o da conversa em foco, e então o primeiro de `agents`.
+
+## Servidor do `.html` (decisão 99)
+
+A prévia de `preview:<caminho>.html` deixa o `file://` e abre o arquivo por
+HTTP, como num navegador com servidor (o Live Server do VS Code).
+
+### Comando
+
+- `{"id", "cmd": "file_serve", "workbench", "path"}` →
+  `{"re", "ok": true, "url": "http://127.0.0.1:<porta>/<caminho>"}`. Sobe o
+  servidor da bancada se ainda não houver; chamar de novo devolve a mesma porta.
+  `path` relativo à raiz da bancada, com os segmentos codificados na URL.
+  Caminho fora da raiz ou inexistente: `{"ok": false, "error"}`.
+- O servidor vive enquanto a bancada estiver aberta no core; a porta é livre,
+  escolhida ao subir, e não é gravada em disco.
+
+### O servidor
+
+- Só em `127.0.0.1`, só `GET` e `HEAD`; o resto é `405`.
+- Raiz = a raiz da bancada. O caminho é normalizado e resolvido (inclusive
+  links simbólicos); o que cai fora da raiz é `404`. Pasta serve o
+  `index.html` dela; pasta sem ele é `404` (sem listagem).
+- `Content-Type` pela extensão (html, css, js/mjs, json, svg, png, jpg, gif,
+  webp, ico, woff/woff2, wasm, txt; o resto `application/octet-stream`),
+  `Cache-Control: no-store`.
+- Recarregar: em toda resposta `text/html` o servidor injeta
+  `<script src="/__egeon/reload.js"></script>` antes do `</body>` (ou no fim,
+  se não houver). O script abre `GET /__egeon/events` (SSE) e recarrega a
+  página no evento `reload`. O servidor manda `reload` a cada mudança de
+  arquivo sob a raiz — qualquer autor —, com pausa de 150 ms para juntar
+  rajadas; ignora `.git/` e `node_modules/`. O prefixo `/__egeon/` é do
+  servidor e não serve arquivo da bancada.
+
+### Na UI
+
+- A aba `preview:<caminho>.html` pede `file_serve` e carrega a `url` na mesma
+  prévia web (barra, larguras, console, escolher elemento). Sai o
+  `loadFileURL` e o recarregar da UI por `files/<bancada>` para essas abas: quem
+  recarrega é o script do servidor. O campo de endereço continua mostrando o
+  caminho relativo, não editável. "Abrir no navegador" abre a mesma `url`.
+- No Windows e no Linux, onde a prévia ainda não existe, a aba oferece "Abrir no
+  navegador" com a `url` do servidor.
