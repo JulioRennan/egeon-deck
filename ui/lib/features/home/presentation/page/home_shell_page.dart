@@ -464,6 +464,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
       colorName: bench.color,
       split: split,
       focused: focused,
+      beside: !shell.collapsed,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

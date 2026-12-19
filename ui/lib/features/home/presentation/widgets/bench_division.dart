@@ -21,10 +21,19 @@ class DivisionFrame extends StatelessWidget {
     required this.colorName,
     required this.split,
     required this.focused,
+    this.beside = false,
     super.key,
   });
 
   final Widget child;
+
+  /// Sozinha, com a coluna da barra lateral aberta ao lado: o canto de cima à
+  /// esquerda redondo, como a conversa do modo chat.
+  final bool beside;
+
+  static const _corner = BorderRadius.only(
+    topLeft: Radius.circular(EgeonRadius.lg),
+  );
   final String? colorName;
   final bool split;
   final bool focused;
@@ -35,14 +44,16 @@ class DivisionFrame extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.eg;
     if (!split) {
+      final corner = beside ? _corner : BorderRadius.zero;
       return DecoratedBox(
-        decoration: BoxDecoration(color: c.graphite),
-        child: ClipRect(
+        decoration: BoxDecoration(color: c.graphite, borderRadius: corner),
+        child: ClipRRect(
+          borderRadius: corner,
           child: Stack(
             fit: StackFit.expand,
             children: [
               child,
-              BenchGlow(colorName: colorName, radius: 0),
+              BenchGlow(colorName: colorName, radius: 0, corners: corner),
             ],
           ),
         ),

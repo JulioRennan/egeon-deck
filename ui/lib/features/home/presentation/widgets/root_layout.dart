@@ -2,14 +2,12 @@ import 'package:flutter/widgets.dart';
 
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
-import 'bench_division.dart';
 import 'bench_rail.dart';
 import 'top_bar.dart';
 
 /// A raiz (decisão 102): a faixa de cima e, embaixo, à esquerda, a barra
 /// lateral e, à direita, as bancadas. Aberta, a barra lateral é a coluna fixa
-/// do tipo chat, que empurra as bancadas; recolhida, o trilho de 60. As duas
-/// numa caixa de canto redondo, como as divisões.
+/// do tipo chat, no fundo, que empurra as bancadas; recolhida, o trilho de 60.
 class RootLayout extends StatelessWidget {
   const RootLayout({
     required this.header,
@@ -46,9 +44,6 @@ class RootLayout extends StatelessWidget {
   /// O respiro das teclas dentro da coluna.
   static const canvasInset = (railColumn - BenchRail.width) / 2;
 
-  /// O vão em volta da caixa da barra lateral, o mesmo das divisões.
-  static const gap = 6.0;
-
   /// A largura que a barra lateral ocupa agora.
   static double leftColumn({required bool collapsed}) =>
       collapsed ? railColumn : sidebarColumn;
@@ -74,10 +69,16 @@ class RootLayout extends StatelessWidget {
                         ),
                         child: rail,
                       )
+                    // A coluna do chat: no `obsidian`, sem caixa nem vidro.
                     : Padding(
                         key: const ValueKey('sidebar-column'),
-                        padding: const EdgeInsets.fromLTRB(gap, 0, gap, gap),
-                        child: _Box(child: column),
+                        padding: const EdgeInsets.fromLTRB(
+                          EgeonSpace.s3,
+                          EgeonSpace.s1,
+                          EgeonSpace.s3,
+                          EgeonSpace.s3,
+                        ),
+                        child: column,
                       ),
               ),
               Expanded(key: const ValueKey('shell'), child: body),
@@ -87,25 +88,4 @@ class RootLayout extends StatelessWidget {
       ],
     ),
   );
-}
-
-/// A caixa de canto redondo da barra lateral aberta.
-class _Box extends StatelessWidget {
-  const _Box({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.eg;
-    const radius = BorderRadius.all(Radius.circular(DivisionFrame.radius));
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: c.carbon,
-        borderRadius: radius,
-        border: Border.all(color: c.line),
-      ),
-      child: ClipRRect(borderRadius: radius, child: child),
-    );
-  }
 }
