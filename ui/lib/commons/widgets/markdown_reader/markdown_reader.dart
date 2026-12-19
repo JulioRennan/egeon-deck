@@ -32,13 +32,38 @@ typedef MarkdownSelection = ({
 
 /// Quem monta o leitor por fora: leva a leitura a uma seção, diz a seção do
 /// topo e guarda a posição, que o leitor remontado retoma. Trocar o texto
-/// não mexe nela.
+/// não mexe nela, a não ser seguindo a escrita ([follow]).
 class MarkdownReaderController {
-  MarkdownReaderController({this._offset = 0});
+  MarkdownReaderController({this._offset = 0, this._follow = false});
 
   final _section = ValueNotifier<int>(0);
+  late final _following = ValueNotifier<bool>(_follow);
   double _offset;
+  bool _follow;
+  var _paused = false;
   _MarkdownReaderState? _reader;
+
+  /// Segue a escrita (decisão 100): a cada texto novo, a leitura vai ao
+  /// primeiro bloco que mudou. Rolar por conta própria pausa, até a leitura
+  /// voltar ao fim do documento ou ao bloco da última mudança.
+  bool get follow => _follow;
+  set follow(bool value) {
+    if (value == _follow) return;
+    _follow = value;
+    _paused = false;
+    _sync();
+  }
+
+  /// Seguindo agora: [follow] ligado e sem pausa.
+  ValueListenable<bool> get following => _following;
+
+  void _pause(bool paused) {
+    if (paused == _paused) return;
+    _paused = paused;
+    _sync();
+  }
+
+  void _sync() => _following.value = _follow && !_paused;
 
   /// A seção da leitura (a do topo, ou a do último salto pelo índice).
   ValueListenable<int> get section => _section;
@@ -46,10 +71,14 @@ class MarkdownReaderController {
   /// Quanto a leitura está rolada.
   double get offset => _offset;
 
-  /// Leva a leitura à seção [index] de [MarkdownDocument.sections].
+  /// Leva a leitura à seção [index] de [MarkdownDocument.sections]; quem
+  /// escolhe onde ler pausa o seguir.
   void jumpToSection(int index) => _reader?._jump(index);
 
-  void dispose() => _section.dispose();
+  void dispose() {
+    _section.dispose();
+    _following.dispose();
+  }
 }
 
 /// Um markdown só de leitura (decisão 98, artboard PreviewSpec): os blocos
@@ -120,6 +149,13 @@ class _MarkdownReaderState extends State<MarkdownReader> {
   late ScrollController _scroll;
   late MarkdownDocument _document;
   final _selection = FocusNode(skipTraversal: true, debugLabel: 'preview');
+
+  /// Rolagens do próprio leitor em curso (seguir a escrita, o índice): não
+  /// são do usuário e não pausam o seguir.
+  var _driving = 0;
+
+  /// O bloco da última mudança seguida: voltar a ele retoma o seguir.
+  int? _lastChange;
   final _region = GlobalKey<SelectableRegionState>();
   final _headings = <int, GlobalKey>{};
   final _list = GlobalKey();
@@ -164,21 +200,24 @@ class _MarkdownReaderState extends State<MarkdownReader> {
   void _attach(MarkdownReaderController? given) {
     final controller = given ?? (_own ??= MarkdownReaderController());
     controller._reader = this;
+    controller._sync();
     _controller = controller;
   }
 
   @override
   void didUpdateWidget(MarkdownReader old) {
     super.didUpdateWidget(old);
+    if (old.controller != widget.controller) {
+      if (_controller._reader == this) _controller._reader = null;
+      _attach(widget.controller);
+    }
+    final before = _document;
     if (widget.document case final document?) {
       _document = document;
     } else if (widget.text != _document.text) {
       _document = MarkdownDocument.parse(widget.text!);
     }
-    if (old.controller != widget.controller) {
-      if (_controller._reader == this) _controller._reader = null;
-      _attach(widget.controller);
-    }
+    if (!identical(before, _document)) _rewritten(before);
     final count = _document.blocks.length;
     for (final block in [..._blockSelections.keys]) {
       if (block >= count) {
@@ -206,12 +245,131 @@ class _MarkdownReaderState extends State<MarkdownReader> {
   /// A rolagem pede a seção do topo uma vez por quadro, depois do layout.
   void _track() {
     _controller._offset = _scroll.offset;
-    if (_tracking || _settling) return;
+    if (_tracking) return;
     _tracking = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _tracking = false;
-      if (mounted) _current.value = _sectionAtTop();
+      if (!mounted) return;
+      if (!_settling) _current.value = _sectionAtTop();
+      if (_controller._paused && _driving == 0 && _backOnTrack()) {
+        _controller._pause(false);
+      }
     });
+  }
+
+  /// A leitura voltou ao fim do documento ou ao bloco da última mudança.
+  bool _backOnTrack() {
+    if (!_scroll.hasClients) return false;
+    final position = _scroll.position;
+    if (position.extentAfter <= _endSlack) return true;
+    final block = _lastChange;
+    if (block == null) return false;
+    final top = _mountedTop(block);
+    return top != null &&
+        top >= position.pixels &&
+        top < position.pixels + position.viewportDimension;
+  }
+
+  /// Quanto do fim ainda conta como "no fim".
+  static const _endSlack = 4.0;
+
+  /// O usuário rolou (roda, trackpad, arrasto): o seguir pausa.
+  bool _onUserScroll(UserScrollNotification n) {
+    if (_driving == 0 && n.direction != ScrollDirection.idle) {
+      _controller._pause(true);
+    }
+    return false;
+  }
+
+  /// O texto mudou: seguindo a escrita, a leitura vai ao primeiro bloco que
+  /// mudou. Quem estava no fim antes da mudança volta a seguir.
+  void _rewritten(MarkdownDocument before) {
+    if (!_controller.follow) return;
+    final block = _document.firstChangeFrom(before);
+    if (block == null) return;
+    _lastChange = block;
+    if (_controller._paused &&
+        _scroll.hasClients &&
+        _scroll.position.extentAfter <= _endSlack) {
+      _controller._pause(false);
+    }
+    if (_controller._paused) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !_controller._paused) _reveal(block);
+    });
+  }
+
+  /// Onde começa o bloco [block] na rolagem, se ele está montado.
+  double? _mountedTop(int block) {
+    final sliver = _list.currentContext?.findRenderObject();
+    if (sliver is! RenderSliverMultiBoxAdaptor || !sliver.attached) {
+      return null;
+    }
+    for (var child = sliver.firstChild; child != null;) {
+      final data = child.parentData! as SliverMultiBoxAdaptorParentData;
+      if (data.index == block) {
+        return EgeonPreviewSize.readPadding.top + (data.layoutOffset ?? 0);
+      }
+      child = sliver.childAfter(child);
+    }
+    return null;
+  }
+
+  /// Rola o leitor sem que conte como gesto do usuário.
+  void _drive(void Function() scroll) {
+    _driving++;
+    try {
+      scroll();
+    } finally {
+      _driving--;
+    }
+  }
+
+  /// Mostra o bloco [block]: na tela, fica onde está; fora, sobe a um quinto
+  /// da altura. Bloco nunca montado vai pela altura estimada e acerta quando
+  /// monta, como o índice.
+  void _reveal(int block) {
+    var tries = 5;
+    void approach() {
+      if (!mounted || !_scroll.hasClients) return;
+      final position = _scroll.position;
+      final view = position.viewportDimension;
+      final top = _mountedTop(block);
+      if (top != null) {
+        if (top >= position.pixels &&
+            top <= position.pixels + view * EgeonPreviewSize.followBand) {
+          return;
+        }
+        final target = (top - view * EgeonPreviewSize.followAnchor).clamp(
+          position.minScrollExtent,
+          position.maxScrollExtent,
+        );
+        _driving++;
+        unawaited(
+          _scroll
+              .animateTo(
+                target,
+                duration: EgeonMotion.base,
+                curve: Curves.easeOut,
+              )
+              .whenComplete(() => _driving--),
+        );
+        return;
+      }
+      _measureMounted();
+      _drive(
+        () => _scroll.jumpTo(
+          _offsetOf(block)
+              .clamp(position.minScrollExtent, position.maxScrollExtent),
+        ),
+      );
+      if (--tries > 0) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => approach());
+        WidgetsBinding.instance.ensureVisualUpdate();
+      }
+    }
+
+    approach();
   }
 
   /// O bloco no topo da leitura, pelos filhos montados da lista (só os da
@@ -251,6 +409,8 @@ class _MarkdownReaderState extends State<MarkdownReader> {
     final sections = _document.sections;
     if (section < 0 || section >= sections.length) return;
     final block = sections[section].block;
+    // Quem escolhe onde ler sai do seguir a escrita.
+    if (_controller.follow) _controller._pause(true);
     _settling = true;
     _current.value = section;
     void settled() => _settling = false;
@@ -443,27 +603,30 @@ class _MarkdownReaderState extends State<MarkdownReader> {
         focusNode: _selection,
         selectionControls: emptyTextSelectionControls,
         onSelectionChanged: (content) => _selected = content?.plainText ?? '',
-        child: CustomScrollView(
-          key: const ValueKey('preview-scroll'),
-          controller: _scroll,
-          slivers: [
-            SliverPadding(
-              key: const ValueKey('preview-reading'),
-              // O marcador ocupa os 30 da esquerda de cada bloco.
-              padding: EgeonPreviewSize.readPadding.copyWith(
-                left:
-                    EgeonPreviewSize.readPadding.left -
-                    EgeonPreviewSize.markerOffset,
-              ),
-              sliver: SliverList(
-                key: _list,
-                delegate: SliverChildBuilderDelegate(
-                  (context, i) => item(i),
-                  childCount: document.blocks.length,
+        child: NotificationListener<UserScrollNotification>(
+          onNotification: _onUserScroll,
+          child: CustomScrollView(
+            key: const ValueKey('preview-scroll'),
+            controller: _scroll,
+            slivers: [
+              SliverPadding(
+                key: const ValueKey('preview-reading'),
+                // O marcador ocupa os 30 da esquerda de cada bloco.
+                padding: EgeonPreviewSize.readPadding.copyWith(
+                  left:
+                      EgeonPreviewSize.readPadding.left -
+                      EgeonPreviewSize.markerOffset,
+                ),
+                sliver: SliverList(
+                  key: _list,
+                  delegate: SliverChildBuilderDelegate(
+                    (context, i) => item(i),
+                    childCount: document.blocks.length,
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

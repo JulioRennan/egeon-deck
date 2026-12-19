@@ -67,6 +67,11 @@ abstract final class EgeonPreviewSize {
   static const double tocFollowBottom = 0.65;
   static const double tocFollowAnchor = 0.5;
 
+  /// Seguindo a escrita (decisão 100): o bloco que mudou já está à vista se
+  /// cai nos primeiros 80% da altura; senão, sobe a 20% do topo.
+  static const double followBand = 0.8;
+  static const double followAnchor = 0.2;
+
   /// O marcador (20) a 30 da coluna de texto.
   static const double marker = 20.0;
   static const double markerOffset = 30.0;

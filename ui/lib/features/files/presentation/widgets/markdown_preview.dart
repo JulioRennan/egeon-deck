@@ -185,11 +185,38 @@ class _PreviewCrumb extends StatelessWidget {
 
 /// O leitor do markdown com a revisão por cima: os comentários juntados como
 /// realces e selos, a caixa de comentário embaixo do bloco e a barra no pé.
-class _PreviewBody extends StatelessWidget {
+/// Aberto por um agente (`openedBy`), o leitor segue a escrita dele
+/// (decisão 100).
+class _PreviewBody extends StatefulWidget {
   const _PreviewBody({required this.path, required this.shown});
 
   final String path;
   final PreviewShown shown;
+
+  @override
+  State<_PreviewBody> createState() => _PreviewBodyState();
+}
+
+class _PreviewBodyState extends State<_PreviewBody> {
+  final _reader = MarkdownReaderController();
+
+  String get path => widget.path;
+  PreviewShown get shown => widget.shown;
+
+  @override
+  void initState() {
+    super.initState();
+    _reader.follow = _openedByAgent(context.read<FilesCubit>());
+  }
+
+  @override
+  void dispose() {
+    _reader.dispose();
+    super.dispose();
+  }
+
+  bool _openedByAgent(FilesCubit files) =>
+      files.openerOf(EditorTab.preview(path)) != null;
 
   String _sectionOf(int block) =>
       shown.document.sectionOf(block)?.title ?? path.split('/').last;
@@ -240,6 +267,7 @@ class _PreviewBody extends StatelessWidget {
     final blocks = shown.blocks;
     final reader = MarkdownReader(
       document: shown.document,
+      controller: _reader,
       marks: [
         // O trecho é do bloco onde foi feito: se o arquivo mudou e o bloco
         // já não cobre as linhas do comentário, ele não pinta texto alheio.
@@ -284,17 +312,21 @@ class _PreviewBody extends StatelessWidget {
       onMarkTap: (mark) => cubit.reopen(mark.id! as ReviewComment),
       onBlock: agent == null ? null : (i) => _commentBlock(cubit, i),
     );
-    return Stack(
-      children: [
-        reader,
-        if (review.pending.isNotEmpty && agent != null)
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: EgeonSpace.s5,
-            child: Center(child: PreviewReviewBar(state: review)),
-          ),
-      ],
+    return BlocListener<FilesCubit, FilesState>(
+      listener: (context, _) =>
+          _reader.follow = _openedByAgent(context.read<FilesCubit>()),
+      child: Stack(
+        children: [
+          reader,
+          if (review.pending.isNotEmpty && agent != null)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: EgeonSpace.s5,
+              child: Center(child: PreviewReviewBar(state: review)),
+            ),
+        ],
+      ),
     );
   }
 }

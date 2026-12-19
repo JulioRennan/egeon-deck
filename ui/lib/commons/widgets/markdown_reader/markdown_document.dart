@@ -8,7 +8,7 @@ typedef MarkdownSection = ({int block, String title, int level, bool question});
 /// onde vieram e os títulos. Quem tem só o texto monta com [parse], uma vez
 /// por texto.
 class MarkdownDocument {
-  const MarkdownDocument({
+  MarkdownDocument({
     required this.text,
     required this.blocks,
     required this.sections,
@@ -26,6 +26,36 @@ class MarkdownDocument {
   final String text;
   final List<MdSourceBlock> blocks;
   final List<MarkdownSection> sections;
+
+  late final List<String> _lines = text.replaceAll('\r\n', '\n').split('\n');
+
+  /// As linhas do bloco [index], como estão no arquivo.
+  String sourceOf(int index) {
+    final b = blocks[index];
+    return _lines
+        .sublist(
+          (b.from - 1).clamp(0, _lines.length),
+          b.to.clamp(0, _lines.length),
+        )
+        .join('\n');
+  }
+
+  /// O primeiro bloco deste documento que não está igual em [before] (pelas
+  /// linhas dele), ou nulo se nada mudou. Bloco que sumiu do fim conta como
+  /// mudança no último.
+  int? firstChangeFrom(MarkdownDocument before) {
+    final common = blocks.length < before.blocks.length
+        ? blocks.length
+        : before.blocks.length;
+    for (var i = 0; i < common; i++) {
+      if (sourceOf(i) != before.sourceOf(i)) return i;
+    }
+    if (blocks.length > common) return common;
+    if (before.blocks.length > common && blocks.isNotEmpty) {
+      return blocks.length - 1;
+    }
+    return null;
+  }
 
   /// A seção do bloco [index]: o título mais próximo antes dele (ou o
   /// próprio), ou nulo antes do primeiro título.

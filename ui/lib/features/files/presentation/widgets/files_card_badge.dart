@@ -10,8 +10,9 @@ import '../../../../theme/egeon_type.dart';
 import '../../domain/entities/editor_layout.dart';
 import '../cubit/files_cubit.dart';
 
-/// "cart.ts aberto à direita" no card do agente: um arquivo ativo do painel
-/// ao lado foi editado ou lido por ele. Clicar leva o foco ao grupo dele.
+/// "cart.ts aberto à direita" no card do agente: a aba ativa do painel ao
+/// lado foi aberta por ele (`openedBy`, decisões 98 e 100), ou é um arquivo
+/// que ele editou ou leu. Clicar leva o foco ao grupo dela.
 class FilesCardBadge extends StatelessWidget {
   const FilesCardBadge({required this.nodeId, super.key});
 
@@ -34,11 +35,13 @@ class FilesCardBadge extends StatelessWidget {
       for (final i in order) {
         final active = layout.groups[i].active;
         if (active == null) continue;
-        // A prévia de um markdown conta como o arquivo dela; a web, do
-        // agente que a abriu (decisão 98).
+        // A aba que o agente abriu vem antes; senão, a prévia de um markdown
+        // conta como o arquivo dela.
         switch (EditorTab.of(active)) {
-          case WebTab(:final url) when f.openerOf(url) == nodeId:
+          case WebTab(:final url) when f.openerOf(active) == nodeId:
             return (i, Uri.tryParse(url)?.authority ?? url, true);
+          case final tab when f.openerOf(active) == nodeId:
+            return (i, (tab.filePath ?? active).split('/').last, false);
           case final tab:
             final path = tab.filePath;
             if (path != null && board.touchedBy(path, nodeId)) {
