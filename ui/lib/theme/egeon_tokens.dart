@@ -148,6 +148,14 @@ abstract final class EgeonMotion {
   /// Um degrau da roda do mouse vira deslize: o tempo e a curva.
   static const Duration wheel = Duration(milliseconds: 120);
   static const Curve wheelCurve = Curves.easeOut;
+
+  /// Um trecho que o agente acabou de escrever na prévia (decisão 100):
+  /// entra com fade e uma leve subida, e o fundo de destaque dele some aos
+  /// poucos, devagar no começo.
+  static const Duration arrive = base;
+  static const Curve arriveCurve = Curves.easeOut;
+  static const Duration arrivalGlow = Duration(milliseconds: 1500);
+  static const Curve arrivalGlowCurve = Curves.easeIn;
 }
 
 /// Sombras discretas: profundidade, não decoração.

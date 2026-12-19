@@ -18,6 +18,7 @@ import 'markdown_document.dart';
 
 export 'markdown_document.dart';
 
+part 'reader_arrival.dart';
 part 'reader_block.dart';
 part 'reader_toc.dart';
 
@@ -156,6 +157,11 @@ class _MarkdownReaderState extends State<MarkdownReader> {
 
   /// O bloco da última mudança seguida: voltar a ele retoma o seguir.
   int? _lastChange;
+
+  /// Os blocos que o agente acabou de escrever, com a chegada de cada um
+  /// (um número novo a cada versão), até ela acabar.
+  final _arrivals = <int, int>{};
+  var _stamp = 0;
   final _region = GlobalKey<SelectableRegionState>();
   final _headings = <int, GlobalKey>{};
   final _list = GlobalKey();
@@ -287,6 +293,7 @@ class _MarkdownReaderState extends State<MarkdownReader> {
     if (!_controller.follow) return;
     final block = _document.firstChangeFrom(before);
     if (block == null) return;
+    _arrive(before);
     _lastChange = block;
     if (_controller._paused &&
         _scroll.hasClients &&
@@ -297,6 +304,25 @@ class _MarkdownReaderState extends State<MarkdownReader> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && !_controller._paused) _reveal(block);
     });
+  }
+
+  /// Os blocos novos ou mudados entram; os que ainda chegavam de antes
+  /// acompanham o lugar deles, que muda com o que entrou ou saiu acima.
+  void _arrive(MarkdownDocument before) {
+    final previous = {..._arrivals};
+    final stamp = ++_stamp;
+    _arrivals.clear();
+    for (final (i, j) in _document.matchFrom(before).indexed) {
+      if (j == null) {
+        _arrivals[i] = stamp;
+      } else if (previous[j] case final running?) {
+        _arrivals[i] = running;
+      }
+    }
+  }
+
+  void _arrived(int block, int stamp) {
+    if (_arrivals[block] == stamp) _arrivals.remove(block);
   }
 
   /// Onde começa o bloco [block] na rolagem, se ele está montado.
@@ -565,6 +591,8 @@ class _MarkdownReaderState extends State<MarkdownReader> {
           onMarkTap: widget.onMarkTap,
           onBlock: widget.onBlock == null ? null : () => widget.onBlock!(i),
           onLink: widget.onLink,
+          arrival: _arrivals[i],
+          onArrived: (stamp) => _arrived(i, stamp),
         ),
       );
       final below = widget.belowOf?.call(context, i);

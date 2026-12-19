@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../../utils/markdown.dart';
 
 /// Um título do documento: o índice do bloco dele, o texto e o nível;
@@ -56,6 +58,60 @@ class MarkdownDocument {
     }
     return null;
   }
+
+  /// O lugar de cada bloco deste documento em [before], pelas linhas, ou
+  /// nulo no bloco novo ou mudado. Entre o começo e o fim iguais, a maior
+  /// sequência em comum; trecho grande demais para comparar conta como
+  /// mudado inteiro.
+  List<int?> matchFrom(MarkdownDocument before) {
+    final mine = _sources;
+    final theirs = before._sources;
+    final n = mine.length;
+    final m = theirs.length;
+    final out = List<int?>.filled(n, null);
+    var head = 0;
+    while (head < n && head < m && mine[head] == theirs[head]) {
+      out[head] = head;
+      head++;
+    }
+    var tail = 0;
+    while (tail < n - head &&
+        tail < m - head &&
+        mine[n - 1 - tail] == theirs[m - 1 - tail]) {
+      out[n - 1 - tail] = m - 1 - tail;
+      tail++;
+    }
+    final a = n - head - tail;
+    final b = m - head - tail;
+    if (a == 0 || b == 0 || a * b > _matchLimit) return out;
+    final common = [for (var i = 0; i <= a; i++) List<int>.filled(b + 1, 0)];
+    for (var i = a - 1; i >= 0; i--) {
+      for (var j = b - 1; j >= 0; j--) {
+        common[i][j] = mine[head + i] == theirs[head + j]
+            ? common[i + 1][j + 1] + 1
+            : math.max(common[i + 1][j], common[i][j + 1]);
+      }
+    }
+    for (var i = 0, j = 0; i < a && j < b;) {
+      if (mine[head + i] == theirs[head + j]) {
+        out[head + i] = head + j;
+        i++;
+        j++;
+      } else if (common[i + 1][j] >= common[i][j + 1]) {
+        i++;
+      } else {
+        j++;
+      }
+    }
+    return out;
+  }
+
+  /// Quantas comparações o [matchFrom] aceita fazer no trecho do meio.
+  static const _matchLimit = 250000;
+
+  late final List<String> _sources = [
+    for (var i = 0; i < blocks.length; i++) sourceOf(i),
+  ];
 
   /// A seção do bloco [index]: o título mais próximo antes dele (ou o
   /// próprio), ou nulo antes do primeiro título.

@@ -72,6 +72,15 @@ abstract final class EgeonPreviewSize {
   static const double followBand = 0.8;
   static const double followAnchor = 0.2;
 
+  /// O trecho que acabou de chegar sobe esta distância ao entrar; o fundo
+  /// de destaque dele passa um pouco do texto para os lados e para cima e
+  /// para baixo.
+  static const double arrivalRise = 6.0;
+  static const EdgeInsets arrivalBleed = EdgeInsets.symmetric(
+    horizontal: EgeonSpace.s2,
+    vertical: EgeonSpace.s1,
+  );
+
   /// O marcador (20) a 30 da coluna de texto.
   static const double marker = 20.0;
   static const double markerOffset = 30.0;
@@ -103,6 +112,9 @@ abstract final class EgeonPreviewSize {
 extension EgeonPreviewColors on EgeonColors {
   Color get previewBody => synText;
   Color get previewMark => accent.withValues(alpha: 0.2);
+
+  /// O fundo do trecho que o agente acabou de escrever, antes de sumir.
+  Color get previewArrival => accent.withValues(alpha: 0.14);
 
   /// O trecho selecionado enquanto a caixa de comentário está aberta.
   TextStyle get previewDraft => TextStyle(backgroundColor: previewMark);

@@ -52,6 +52,32 @@ void main() {
       expect(cut.firstChangeFrom(a), cut.blocks.length - 1);
     });
 
+    test('o lugar de cada bloco na versão anterior; o novo ou mudado fica '
+        'nulo, mesmo com mudanças separadas', () {
+      final a = MarkdownDocument.parse(spec);
+      final n = a.blocks.length;
+      expect(MarkdownDocument.parse(spec).matchFrom(a), [
+        for (var i = 0; i < n; i++) i,
+      ]);
+      final two = MarkdownDocument.parse(
+        spec
+            .replaceFirst('R\$ 200', 'R\$ 250')
+            .replaceFirst('## Devolução', 'Um.\n\n## Devolução'),
+      );
+      expect(two.matchFrom(a), [
+        0,
+        null,
+        for (var i = 2; i < n - 2; i++) i,
+        null,
+        n - 2,
+        n - 1,
+      ]);
+      final cut = MarkdownDocument.parse(
+        spec.replaceFirst('O valor mínimo do frete grátis é R\$ 200.\n', ''),
+      );
+      expect(cut.matchFrom(a), [0, for (var i = 2; i < n; i++) i]);
+    });
+
     test('os títulos em ordem, a pergunta aberta na seção e a seção de cada '
         'bloco', () {
       final doc = MarkdownDocument.parse(spec);
@@ -398,6 +424,97 @@ void main() {
       await tester.pumpAndSettle();
       expect(still.offset, 0);
       expect(still.following.value, isFalse);
+    });
+
+    testWidgets('seguindo a escrita, o que chega entra com fade e uma leve '
+        'subida sobre um destaque que some; o resto e a abertura não '
+        'animam', (tester) async {
+      final controller = MarkdownReaderController(follow: true);
+      addTearDown(controller.dispose);
+      final text = ValueNotifier(spec);
+      addTearDown(text.dispose);
+      await show(
+        tester,
+        ValueListenableBuilder(
+          valueListenable: text,
+          builder: (context, value, _) =>
+              MarkdownReader.text(value, controller: controller),
+        ),
+      );
+      double opacity(String t) => tester
+          .widget<Opacity>(
+            find.ancestor(of: block(t), matching: find.byType(Opacity)).first,
+          )
+          .opacity;
+      double rise(String t) => tester
+          .widget<Transform>(
+            find.ancestor(of: block(t), matching: find.byType(Transform)).first,
+          )
+          .transform
+          .getTranslation()
+          .y;
+      double glow(String t) =>
+          (tester
+                      .widget<DecoratedBox>(
+                        find
+                            .descendant(
+                              of: find
+                                  .ancestor(
+                                    of: block(t),
+                                    matching: find.byType(Opacity),
+                                  )
+                                  .first,
+                              matching: find.byKey(
+                                const ValueKey('preview-arrival'),
+                              ),
+                            )
+                            .first,
+                      )
+                      .decoration
+                  as BoxDecoration)
+              .color!
+              .a;
+
+      // A abertura não anima: nada transparente, nada com destaque.
+      for (final t in ['Frete', 'O valor mínimo', 'Sete dias']) {
+        expect(opacity(t), 1, reason: t);
+        expect(glow(t), 0, reason: t);
+      }
+      expect(tester.hasRunningAnimations, isFalse);
+
+      // O agente muda o valor e escreve um parágrafo no fim.
+      text.value = spec
+          .replaceFirst('R\$ 200', 'R\$ 250')
+          .replaceFirst('devolver.', 'devolver.\n\nO cliente paga a volta.');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      for (final t in ['O valor mínimo', 'O cliente paga']) {
+        expect(opacity(t), inExclusiveRange(0, 1), reason: t);
+        expect(rise(t), greaterThan(0), reason: t);
+        expect(glow(t), greaterThan(0), reason: t);
+      }
+      for (final t in ['Frete', 'Em quantos dias', 'Sete dias']) {
+        expect(opacity(t), 1, reason: t);
+        expect(glow(t), 0, reason: t);
+      }
+
+      // Entrou em ~200 ms; o destaque ainda está lá e some em ~1,5 s.
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(opacity('O cliente paga'), 1);
+      expect(rise('O cliente paga'), 0);
+      expect(glow('O cliente paga'), greaterThan(0));
+      await tester.pump(const Duration(milliseconds: 1300));
+      expect(glow('O cliente paga'), 0);
+      expect(glow('O valor mínimo'), 0);
+      expect(tester.hasRunningAnimations, isFalse);
+
+      // Sem seguir (a pessoa abriu), a versão nova só aparece.
+      controller.follow = false;
+      text.value = '${text.value}\nMais um.\n';
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(opacity('Mais um.'), 1);
+      expect(glow('Mais um.'), 0);
     });
   });
 }

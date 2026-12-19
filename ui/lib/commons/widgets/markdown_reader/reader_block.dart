@@ -53,6 +53,8 @@ class _BlockRow extends StatefulWidget {
     required this.onMarkTap,
     required this.onBlock,
     required this.onLink,
+    required this.arrival,
+    required this.onArrived,
     super.key,
   });
 
@@ -65,6 +67,10 @@ class _BlockRow extends StatefulWidget {
   final ValueChanged<ReaderMark>? onMarkTap;
   final VoidCallback? onBlock;
   final ValueChanged<String>? onLink;
+
+  /// A chegada em curso do bloco, se o agente acabou de escrevê-lo.
+  final int? arrival;
+  final ValueChanged<int> onArrived;
 
   @override
   State<_BlockRow> createState() => _BlockRowState();
@@ -174,24 +180,28 @@ class _BlockRowState extends State<_BlockRow> {
                     ),
             ),
             Expanded(
-              child: MdBlockView(
-                block: block,
-                style: widget.style,
-                onLink: widget.onLink,
-                highlights: _highlights(c),
-                alertAction: (alert) =>
-                    alert.kind == MdAlertKind.question && onBlock != null
-                    ? Pressable(
-                        key: const ValueKey('preview-answer'),
-                        onPressed: onBlock,
-                        builder: (context, s) => Text(
-                          'Responder',
-                          style: widget.style.base.copyWith(
-                            color: s.hovered ? c.accentHover : c.accent,
+              child: _Arrival(
+                stamp: widget.arrival,
+                onSettled: widget.onArrived,
+                child: MdBlockView(
+                  block: block,
+                  style: widget.style,
+                  onLink: widget.onLink,
+                  highlights: _highlights(c),
+                  alertAction: (alert) =>
+                      alert.kind == MdAlertKind.question && onBlock != null
+                      ? Pressable(
+                          key: const ValueKey('preview-answer'),
+                          onPressed: onBlock,
+                          builder: (context, s) => Text(
+                            'Responder',
+                            style: widget.style.base.copyWith(
+                              color: s.hovered ? c.accentHover : c.accent,
+                            ),
                           ),
-                        ),
-                      )
-                    : null,
+                        )
+                      : null,
+                ),
               ),
             ),
           ],
