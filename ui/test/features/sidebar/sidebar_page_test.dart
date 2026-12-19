@@ -7,6 +7,7 @@ import 'package:egeon_deck/features/sidebar/domain/entities/sidebar_bench.dart';
 import 'package:egeon_deck/features/sidebar/domain/entities/sidebar_tree.dart';
 import 'package:egeon_deck/features/sidebar/domain/repository/sidebar_repository.dart'
     show MoveLanding;
+import 'package:egeon_deck/features/sidebar/domain/entities/sidebar_tab.dart';
 import 'package:egeon_deck/features/sidebar/presentation/cubit/sidebar_cubit.dart';
 import 'package:egeon_deck/features/sidebar/presentation/page/sidebar_page.dart';
 import 'package:egeon_deck/features/sidebar/presentation/widgets/sidebar_commands.dart';
@@ -57,6 +58,8 @@ Future<SidebarCubit> mount(
   Calls calls, {
   SidebarTree? tree,
   FakeUsageRepository? usage,
+  // A barra abre na Recentes; quase todo teste daqui olha a árvore inteira.
+  SidebarTab? tab = SidebarTab.all,
 }) async {
   tester.view.physicalSize = const Size(340, 900);
   tester.view.devicePixelRatio = 1;
@@ -75,6 +78,12 @@ Future<SidebarCubit> mount(
   );
   repository.push(tree ?? sampleTree());
   await tester.pump();
+  if (tab != null) {
+    cubit.showTab(tab);
+    await tester.pump();
+    // A troca de aba é animada.
+    await tester.pump(const Duration(milliseconds: 400));
+  }
   await tester.pump();
   return cubit;
 }
@@ -105,6 +114,16 @@ void main() {
   setUp(() {
     repository = FakeSidebarRepository();
     calls = Calls();
+  });
+
+  testWidgets('a barra abre na aba Recentes', (tester) async {
+    final cubit = await mount(
+      tester,
+      FakeSidebarRepository(),
+      Calls(),
+      tab: null,
+    );
+    expect(cubit.state, isA<SidebarActive>());
   });
 
   testWidgets('mostra workspaces, projetos e bancadas, com as contagens', (
