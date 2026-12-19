@@ -10,6 +10,13 @@ class AccessLock {
 
   /// O macOS está perguntando: o texto é o aviso dele, não o nosso.
   final bool asking;
+
+  @override
+  bool operator ==(Object other) =>
+      other is AccessLock && other.text == text && other.asking == asking;
+
+  @override
+  int get hashCode => Object.hash(text, asking);
 }
 
 /// Uma bancada à vista: sozinha na janela ou numa das divisões (decisão
@@ -42,6 +49,21 @@ class ShellDivision {
 
   /// Quantos agentes esperam você: o ponto laranja no ícone do chat fechado.
   final int attention;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ShellDivision &&
+      other.bench == bench &&
+      other.projectName == projectName &&
+      other.busy == busy &&
+      other.lock == lock &&
+      other.banner == banner &&
+      other.clock == clock &&
+      other.attention == attention;
+
+  @override
+  int get hashCode =>
+      Object.hash(bench, projectName, busy, lock, banner, clock, attention);
 
   factory ShellDivision.of(Organization org, OrgBench b) => ShellDivision(
     bench: Workbench(
@@ -106,6 +128,45 @@ class ShellSnapshot {
 
   /// As divisões da janela dividida (decisão 102); vazia, uma bancada só.
   final List<ShellDivision> splitDivisions;
+
+  // Por valor: a árvore chega a cada mudança de qualquer bancada, e a casca
+  // só reconstrói quando o que ela mostra mudou.
+  @override
+  bool operator ==(Object other) =>
+      other is ShellSnapshot &&
+      other.bench == bench &&
+      other.busy == busy &&
+      other.lock == lock &&
+      other.banner == banner &&
+      other.clock == clock &&
+      other.projectName == projectName &&
+      other.attention == attention &&
+      other.badge == badge &&
+      other.openBenchIds.length == openBenchIds.length &&
+      other.openBenchIds.containsAll(openBenchIds) &&
+      _sameDivisions(other.splitDivisions, splitDivisions);
+
+  @override
+  int get hashCode => Object.hash(
+    bench,
+    busy,
+    lock,
+    banner,
+    clock,
+    projectName,
+    attention,
+    badge,
+    Object.hashAllUnordered(openBenchIds),
+    Object.hashAll(splitDivisions),
+  );
+
+  static bool _sameDivisions(List<ShellDivision> a, List<ShellDivision> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
 
   /// A janela está dividida em mais de uma bancada.
   bool get split => splitDivisions.length > 1;

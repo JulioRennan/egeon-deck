@@ -31,6 +31,7 @@ class ShellCubit extends Cubit<ShellState> {
         _badge = snapshot.badge;
         unawaited(_showBadge(snapshot.badge));
       }
+      if (snapshot == state.snapshot) return;
       emit(_withSnapshot(snapshot));
     });
   }

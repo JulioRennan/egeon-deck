@@ -1671,6 +1671,39 @@ void main() {
       expect(find.text('CHAT'), findsNothing);
     });
 
+    testWidgets('a árvore que chega sem mudar a bancada não refaz os painéis', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1600, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await Injector.reset();
+      var built = 0;
+      final s = Shell(
+        content: const Text('CANVAS'),
+        chat: () {
+          built++;
+          return const Text('CHAT');
+        },
+      );
+      await tester.pumpWidget(s.build(size: const Size(1600, 800)));
+      const panels = BenchPanels(open: [PanelKind.canvas, PanelKind.chat]);
+      const bench = Workbench(id: 'b1', name: 'deck', path: '~', panels: panels);
+      await s.show(tester, const ShellSnapshot(bench: bench));
+      expect(built, 1);
+      // Outra bancada mudou: o número do ícone, não a da tela.
+      await s.show(tester, const ShellSnapshot(bench: bench, badge: 3));
+      expect(built, 1);
+      await s.show(
+        tester,
+        const ShellSnapshot(
+          bench: Workbench(id: 'b1', name: 'outro', path: '~', panels: panels),
+          badge: 3,
+        ),
+      );
+      expect(built, 2);
+    });
+
     testWidgets('painel fechado não monta', (tester) async {
       await mountPanels(tester, const BenchPanels(open: [PanelKind.chat]));
       expect(find.text('CHAT'), findsOneWidget);

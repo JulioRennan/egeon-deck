@@ -120,10 +120,34 @@ class _HomeShellPageState extends State<HomeShellPage> {
   /// empilha uma segunda.
   Layer? _goto;
 
+  /// O último painel montado de cada bancada, com o que o montou. A árvore
+  /// chega a cada mudança de qualquer bancada (e o arrasto da divisória
+  /// reconstrói a fila a cada quadro): devolver a mesma instância faz o
+  /// Flutter pular o painel inteiro, que só se refaz quando a bancada muda.
+  final _panels = <(String, PanelKind), (Object?, Widget)>{};
+
+  /// A barra lateral só lê comandos fixos: montada uma vez por `Overlay`.
+  (BuildContext, Widget)? _sidebar;
+
   @override
   void didUpdateWidget(HomeShellPage old) {
     super.didUpdateWidget(old);
+    _panels.clear();
+    _sidebar = null;
     _entry.markNeedsBuild();
+  }
+
+  Widget _kept(
+    String benchId,
+    PanelKind kind,
+    Object? deps,
+    Widget Function() build,
+  ) {
+    final hit = _panels[(benchId, kind)];
+    if (hit != null && hit.$1 == deps) return hit.$2;
+    final built = build();
+    _panels[(benchId, kind)] = (deps, built);
+    return built;
   }
 
   @override
@@ -213,18 +237,30 @@ class _HomeShellPageState extends State<HomeShellPage> {
             final drag = context.read<PanelDragCubit>();
             void ask(FormRequest request) =>
                 widget.onForm(overlayContext, request);
-            final sidebar = RepaintBoundary(
-              key: _captures.keyFor('sidebar'),
-              child: SidebarPage(
-                commands: _commands(shell, ask),
-                onCollapse: () => shell.setCollapsed(true),
-                // Sem barra de menus fora do macOS: o ☰ leva o menu do app.
-                onAppMenu: usesCommandKey
-                    ? null
-                    : (menuContext, anchor) =>
-                          showAppOverflowMenu(menuContext, anchor, menuActions),
-              ),
-            );
+            final kept = _sidebar;
+            final sidebar = kept != null && kept.$1 == overlayContext
+                ? kept.$2
+                : (_sidebar = (
+                    overlayContext,
+                    RepaintBoundary(
+                      key: _captures.keyFor('sidebar'),
+                      child: SidebarPage(
+                        commands: _commands(shell, ask),
+                        onCollapse: () => shell.setCollapsed(true),
+                        // Sem barra de menus fora do macOS: o ☰ leva o menu
+                        // do app.
+                        onAppMenu: usesCommandKey
+                            ? null
+                            : (menuContext, anchor) => showAppOverflowMenu(
+                                menuContext,
+                                anchor,
+                                menuActions,
+                              ),
+                      ),
+                    ),
+                  )).$2;
+            final open = {for (final d in divisions) d.bench.id};
+            _panels.removeWhere((k, _) => !open.contains(k.$1));
             Widget cost(ShellDivision d, {bool flat = true}) => UsageCorner(
               workbenchId: d.bench.id,
               clock: d.clock,
@@ -410,29 +446,13 @@ class _HomeShellPageState extends State<HomeShellPage> {
     final banner = division.banner;
     final busy = division.busy;
     final lock = division.lock;
-    Widget panel(BuildContext context, PanelKind kind) => switch (kind) {
-      PanelKind.canvas => Stack(
-        fit: StackFit.expand,
-        children: [
-          widget.canvas(context, bench),
-          ShellLayers(
-            inset: ShellLayers.canvasMargin,
-            side: SkillsPanelPage(
-              workbenchId: bench.id,
-              benchName: bench.name,
-              projectName: division.projectName,
-              agentStatus: (node) =>
-                  NodeStatusDot(workbenchId: bench.id, nodeId: node),
-              benchColor: bench.color == null
-                  ? null
-                  : BenchIdentity.of(bench.color).color(context.eg),
-            ),
-          ),
-        ],
-      ),
-      PanelKind.chat => widget.chat(context, bench),
-      PanelKind.files => widget.files(context, bench),
-    };
+    // O `context` entra na chave: os painéis guardam o dele em callbacks.
+    Widget panel(BuildContext context, PanelKind kind) => _kept(
+      bench.id,
+      kind,
+      (context, bench, kind == PanelKind.canvas ? division.projectName : null),
+      () => _panel(context, division, kind),
+    );
     final row = BlocBuilder<PanelDragCubit, PanelDragState>(
       builder: (context, dragState) {
         final mine = dragState is PanelDragging && dragState.benchId == bench.id
@@ -516,6 +536,34 @@ class _HomeShellPageState extends State<HomeShellPage> {
     // Sozinha na janela, quem dá os escopos é a casca inteira: o cabeçalho
     // também os lê (o botão do terminal).
     return split ? _scoped(context, bench, target) : target;
+  }
+
+  /// O conteúdo de um painel da bancada de [division].
+  Widget _panel(BuildContext context, ShellDivision division, PanelKind kind) {
+    final bench = division.bench;
+    return switch (kind) {
+      PanelKind.canvas => Stack(
+        fit: StackFit.expand,
+        children: [
+          widget.canvas(context, bench),
+          ShellLayers(
+            inset: ShellLayers.canvasMargin,
+            side: SkillsPanelPage(
+              workbenchId: bench.id,
+              benchName: bench.name,
+              projectName: division.projectName,
+              agentStatus: (node) =>
+                  NodeStatusDot(workbenchId: bench.id, nodeId: node),
+              benchColor: bench.color == null
+                  ? null
+                  : BenchIdentity.of(bench.color).color(context.eg),
+            ),
+          ),
+        ],
+      ),
+      PanelKind.chat => widget.chat(context, bench),
+      PanelKind.files => widget.files(context, bench),
+    };
   }
 
   /// Os arquivos da bancada (o mesmo grupo de editores nos três painéis e os
