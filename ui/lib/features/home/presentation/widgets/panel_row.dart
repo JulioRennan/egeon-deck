@@ -1,13 +1,11 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
-import '../../../../commons/widgets/eg/eg_icon.dart';
-import '../../../../commons/widgets/eg/motion.dart';
-import '../../../../commons/widgets/eg/pressable.dart';
 import '../../../../core/domain/entities/bench_panels.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
+import 'pane_divider.dart';
 
 /// Os painéis abertos de uma bancada lado a lado (decisão 102), na ordem
 /// dela. O canvas é o elástico; sem ele, o arquivos; sem os dois, o chat.
@@ -246,8 +244,8 @@ class _PanelRowState extends State<PanelRow> {
               top: 0,
               bottom: 0,
               width: 1 + 2 * PanelRow.grab,
-              child: _Divider(
-                dragging: _drag != null,
+              child: PaneDivider(
+                grab: PanelRow.grab,
                 onDrag: (dx) => _dragDivider(shown, _drag ?? widths, i, dx),
                 onDragEnd: _endDivider,
                 onSwap: () => widget.onSwap(shown[i], shown[i + 1]),
@@ -336,121 +334,6 @@ class _PanelRowState extends State<PanelRow> {
 }
 
 enum _Edge { left, middle, right }
-
-/// A divisória: o fio de 1 px que acende no hover, a faixa de arrastar e o
-/// botão de trocar os vizinhos.
-class _Divider extends StatefulWidget {
-  const _Divider({
-    required this.dragging,
-    required this.onDrag,
-    required this.onDragEnd,
-    required this.onSwap,
-  });
-
-  final bool dragging;
-  final ValueChanged<double> onDrag;
-  final VoidCallback onDragEnd;
-  final VoidCallback onSwap;
-
-  @override
-  State<_Divider> createState() => _DividerState();
-}
-
-class _DividerState extends State<_Divider> {
-  bool _hover = false;
-  bool _held = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.eg;
-    final lit = _hover || _held;
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      cursor: SystemMouseCursors.resizeColumn,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onHorizontalDragStart: (_) => setState(() => _held = true),
-        onHorizontalDragUpdate: (d) => widget.onDrag(d.delta.dx),
-        onHorizontalDragEnd: (_) {
-          setState(() => _held = false);
-          widget.onDragEnd();
-        },
-        onHorizontalDragCancel: () {
-          setState(() => _held = false);
-          widget.onDragEnd();
-        },
-        child: Stack(
-          alignment: Alignment.center,
-          clipBehavior: Clip.none,
-          children: [
-            Positioned(
-              top: 0,
-              bottom: 0,
-              left: PanelRow.grab,
-              width: 1,
-              child: AnimatedContainer(
-                duration: egDuration(context, EgeonMotion.fast),
-                color: lit ? c.accent.withValues(alpha: 0.6) : c.line,
-              ),
-            ),
-            AnimatedOpacity(
-              opacity: _hover && !_held ? 1 : 0,
-              duration: egDuration(context, EgeonMotion.fast),
-              child: IgnorePointer(
-                ignoring: !_hover || _held,
-                child: OverflowBox(
-                  maxWidth: 24,
-                  child: _SwapButton(onPressed: widget.onSwap),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// O botão de 24 do meio da divisória, com só a dica nativa.
-class _SwapButton extends StatelessWidget {
-  const _SwapButton({required this.onPressed});
-
-  final VoidCallback onPressed;
-
-  static const _icon = EgIconData('swap', [
-    EgPath('M4.5 5.5h7M9.5 3.5l2 2-2 2'),
-    EgPath('M11.5 10.5h-7M6.5 8.5l-2 2 2 2'),
-  ]);
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.eg;
-    return Semantics(
-      tooltip: 'Trocar painéis de lugar',
-      child: Pressable(
-        key: const ValueKey('panel-swap'),
-        onPressed: onPressed,
-        semanticLabel: 'Trocar painéis de lugar',
-        builder: (context, s) => Container(
-          width: 24,
-          height: 24,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: c.carbon,
-            borderRadius: BorderRadius.circular(EgeonRadius.sm),
-            border: Border.all(color: s.hovered ? c.lineStrong : c.line),
-          ),
-          child: EgIcon(
-            _icon,
-            size: 14,
-            color: s.hovered ? c.textPrimary : c.textSecondary,
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 /// Uma borda onde o painel em arrasto pode cair: um traço fraco e, com o
 /// ponteiro em cima, a faixa em degradê, a linha de 4 e o rótulo.

@@ -53,6 +53,7 @@ import '../widgets/panel_toggles.dart';
 import '../widgets/root_layout.dart';
 import '../widgets/shell_curtains.dart';
 import '../widgets/shell_shortcuts.dart';
+import '../widgets/split_row.dart';
 import '../widgets/terminal_dock_scope.dart';
 import '../widgets/top_bar.dart';
 import '../widgets/usage_corner.dart';
@@ -291,22 +292,20 @@ class _HomeShellPageState extends State<HomeShellPage> {
                     _ShellLimits.gap,
                     _ShellLimits.gap,
                   ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: _ShellLimits.gap,
-                    children: [
-                      for (final (i, d) in divisions.indexed)
-                        Expanded(
-                          key: ValueKey('division-${d.bench.id}'),
-                          child: _division(
-                            context,
-                            d,
-                            i,
-                            true,
-                            d.bench.id == focused?.bench.id,
-                          ),
-                        ),
-                    ],
+                  child: SplitRow(
+                    ids: [for (final d in divisions) d.bench.id],
+                    gap: _ShellLimits.gap,
+                    // A da direita vai ao lugar da da esquerda: o core
+                    // troca as duas.
+                    onSwap: (i) =>
+                        shell.splitPlace(divisions[i + 1].bench.id, i),
+                    builder: (context, i) => _division(
+                      context,
+                      divisions[i],
+                      i,
+                      true,
+                      divisions[i].bench.id == focused?.bench.id,
+                    ),
                   ),
                 );
               },
@@ -525,8 +524,19 @@ class _HomeShellPageState extends State<HomeShellPage> {
     final target = Listener(
       // Clicar numa divisão a põe em foco: a bancada dela vai à frente.
       onPointerDown: split ? (_) => shell.focus(bench.id) : null,
-      child: DragTarget<WorkbenchTab>(
-        onAcceptWithDetails: (d) => shell.splitPlace(d.data.id, index),
+      // O tile do trilho abre a bancada dele aqui; a barra de outra divisão
+      // troca as duas de lugar.
+      child: DragTarget<Object>(
+        onWillAcceptWithDetails: (d) => switch (d.data) {
+          WorkbenchTab() => true,
+          DivisionDrag(:final benchId) => benchId != bench.id,
+          _ => false,
+        },
+        onAcceptWithDetails: (d) => switch (d.data) {
+          WorkbenchTab(:final String id) ||
+          DivisionDrag(benchId: final String id) => shell.splitPlace(id, index),
+          _ => null,
+        },
         builder: (context, over, _) => Stack(
           fit: StackFit.expand,
           children: [framed, if (over.isNotEmpty) const _DropHere()],

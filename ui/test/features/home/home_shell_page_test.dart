@@ -31,6 +31,7 @@ import 'package:egeon_deck/features/home/domain/entities/shell_snapshot.dart';
 import 'package:egeon_deck/features/home/domain/entities/ui_request.dart';
 import 'package:egeon_deck/features/home/presentation/forms/form_request.dart';
 import 'package:egeon_deck/features/home/presentation/page/home_shell_page.dart';
+import 'package:egeon_deck/features/home/presentation/widgets/bench_division.dart';
 import 'package:egeon_deck/features/home/presentation/widgets/bench_drawer.dart';
 import 'package:egeon_deck/features/home/presentation/widgets/drawer_hover.dart';
 import 'package:egeon_deck/features/home/presentation/widgets/bench_rail.dart';
@@ -1762,6 +1763,109 @@ void main() {
       expect(find.text('2 bancadas lado a lado'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('division-close')).last);
       expect(s.shell.splits, ['close:b2']);
+    });
+
+    Future<Shell> mountSplit(WidgetTester tester) async {
+      final s = await mountPanels(tester, const BenchPanels());
+      await s.show(
+        tester,
+        const ShellSnapshot(
+          bench: Workbench(id: 'b1', name: 'deck', path: '~'),
+          splitDivisions: [
+            ShellDivision(
+              bench: Workbench(id: 'b1', name: 'deck', path: '~'),
+            ),
+            ShellDivision(
+              bench: Workbench(id: 'b2', name: 'outra', path: '~'),
+            ),
+          ],
+        ),
+      );
+      return s;
+    }
+
+    double widthOf(WidgetTester tester, String id) =>
+        tester.getSize(find.byKey(ValueKey('division-$id'))).width;
+
+    testWidgets(
+      'a divisória entre bancadas redimensiona; duplo clique iguala',
+      (tester) async {
+        await mountSplit(tester);
+        final before = widthOf(tester, 'b1');
+        expect(widthOf(tester, 'b2'), moreOrLessEquals(before));
+        final divider = find.byKey(const ValueKey('split-divider-0'));
+        await tester.timedDrag(
+          divider,
+          const Offset(150, 0),
+          const Duration(milliseconds: 300),
+        );
+        await tester.pump();
+        expect(
+          widthOf(tester, 'b1'),
+          moreOrLessEquals(before + 150, epsilon: 2),
+        );
+        expect(
+          widthOf(tester, 'b2'),
+          moreOrLessEquals(before - 150, epsilon: 2),
+        );
+        await tester.tap(divider);
+        await tester.pump(const Duration(milliseconds: 50));
+        await tester.tap(divider);
+        await tester.pumpAndSettle();
+        expect(widthOf(tester, 'b1'), moreOrLessEquals(before));
+      },
+    );
+
+    testWidgets('o botão da divisória troca as bancadas de lugar', (
+      tester,
+    ) async {
+      final s = await mountSplit(tester);
+      final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await gesture.addPointer(
+        location: tester.getCenter(
+          find.byKey(const ValueKey('split-divider-0')),
+        ),
+      );
+      addTearDown(gesture.removePointer);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('division-swap')));
+      expect(s.shell.splits, ['place:b2:0']);
+    });
+
+    testWidgets('o ícone de painel na barra arrasta o painel, não a divisão', (
+      tester,
+    ) async {
+      final s = await mountSplit(tester);
+      final icon = find.descendant(
+        of: find.byType(DivisionBar).last,
+        matching: find.byKey(const ValueKey('panel-toggle-files')),
+      );
+      final gesture = await tester.startGesture(tester.getCenter(icon));
+      await gesture.moveBy(const Offset(0, 40));
+      await tester.pump();
+      await gesture.moveBy(const Offset(-30, 40));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('drop-0')), findsWidgets);
+      await gesture.up();
+      await tester.pump();
+      expect(s.shell.splits, isEmpty);
+    });
+
+    testWidgets('arrastar a barra até a outra divisão troca as duas', (
+      tester,
+    ) async {
+      final s = await mountSplit(tester);
+      final bar = find.byType(DivisionBar);
+      final from = tester.getTopLeft(bar.last) + const Offset(60, 20);
+      final to = tester.getCenter(find.byKey(const ValueKey('division-b1')));
+      final gesture = await tester.startGesture(from);
+      await gesture.moveBy(const Offset(-20, 0));
+      await tester.pump();
+      await gesture.moveTo(to);
+      await tester.pump();
+      await gesture.up();
+      await tester.pump();
+      expect(s.shell.splits, ['place:b2:0']);
     });
   });
 }

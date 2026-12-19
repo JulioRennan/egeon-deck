@@ -79,6 +79,14 @@ class DivisionFrame extends StatelessWidget {
   }
 }
 
+/// A barra de uma divisão em arrasto: solta noutra divisão, as duas trocam
+/// de lugar, como a aba entre grupos do VS Code.
+class DivisionDrag {
+  const DivisionDrag(this.benchId);
+
+  final String benchId;
+}
+
 /// A barra de 40 de uma divisão: `projeto / bancada ⌄`, os painéis dela, o
 /// custo e o × que fecha a divisão (a bancada continua aberta).
 class DivisionBar extends StatelessWidget {
@@ -109,7 +117,7 @@ class DivisionBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.eg;
     final bench = division.bench;
-    return Container(
+    final bar = Container(
       height: height,
       padding: const EdgeInsets.only(left: EgeonSpace.s2, right: EgeonSpace.s2),
       decoration: BoxDecoration(
@@ -146,6 +154,59 @@ class DivisionBar extends StatelessWidget {
             onPressed: onClose,
           ),
         ],
+      ),
+    );
+    // Arrastar a barra leva a bancada a outra divisão; os botões dela seguem
+    // respondendo ao clique.
+    return Draggable<DivisionDrag>(
+      data: DivisionDrag(bench.id),
+      dragAnchorStrategy: pointerDragAnchorStrategy,
+      feedback: _DragChip(
+        projectName: division.projectName,
+        benchName: bench.name,
+        colorName: bench.color,
+      ),
+      childWhenDragging: Opacity(opacity: 0.5, child: bar),
+      child: bar,
+    );
+  }
+}
+
+/// O que segue o ponteiro ao arrastar a barra: o nome da bancada.
+class _DragChip extends StatelessWidget {
+  const _DragChip({
+    required this.projectName,
+    required this.benchName,
+    required this.colorName,
+  });
+
+  final String? projectName;
+  final String benchName;
+  final String? colorName;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.eg;
+    return IgnorePointer(
+      child: Container(
+        height: DivisionBar.height - EgeonSpace.s2,
+        padding: const EdgeInsets.symmetric(horizontal: EgeonSpace.s3),
+        decoration: BoxDecoration(
+          color: c.carbon,
+          borderRadius: BorderRadius.circular(EgeonRadius.md),
+          border: Border.all(
+            color: BenchIdentity.of(colorName).color(c).withValues(alpha: 0.8),
+          ),
+        ),
+        child: Center(
+          widthFactor: 1,
+          child: Breadcrumb(
+            projectName: projectName,
+            benchName: benchName,
+            colorName: colorName,
+            onPressed: () {},
+          ),
+        ),
       ),
     );
   }
