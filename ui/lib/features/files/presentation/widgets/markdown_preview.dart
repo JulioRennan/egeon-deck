@@ -310,7 +310,7 @@ class _PreviewBodyState extends State<_PreviewBody> {
             ),
       onSelect: (selection) => _commentSelection(cubit, selection),
       onMarkTap: (mark) => cubit.reopen(mark.id! as ReviewComment),
-      onRemove: cubit.removeNumber,
+      onNumber: (n) => cubit.reopen(review.pending[n - 1]),
       onBlock: agent == null ? null : (i) => _commentBlock(cubit, i),
     );
     return BlocListener<FilesCubit, FilesState>(

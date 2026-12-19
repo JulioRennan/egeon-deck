@@ -23,6 +23,11 @@ typedef MdPlainSpans = List<InlineSpan> Function(String text, TextStyle base);
 /// Um pedaço realçado de um bloco, pelo texto dele ([MdBlock.plain]): o
 /// estilo que se soma ao do trecho e, se houver, o clique e o hover dele (o
 /// comentário juntado na prévia).
+///
+/// O clique não vira reconhecedor no texto: ele perde para a seleção quando
+/// o mouse anda 2 px entre apertar e soltar, o que o clique de verdade faz.
+/// Quem mostra o texto acha o trecho pelo hit test ([MdHighlightSpan]) e
+/// chama [onTap].
 class MdHighlight {
   const MdHighlight(this.mark, {required this.style, this.onTap, this.onHover});
 
@@ -30,6 +35,21 @@ class MdHighlight {
   final TextStyle style;
   final VoidCallback? onTap;
   final ValueChanged<bool>? onHover;
+}
+
+/// O texto de um [MdHighlight] clicável: o hit test no ponto do clique o
+/// devolve.
+class MdHighlightSpan extends TextSpan {
+  const MdHighlightSpan({
+    required this.highlight,
+    super.text,
+    super.style,
+    super.mouseCursor,
+    super.onEnter,
+    super.onExit,
+  });
+
+  final MdHighlight highlight;
 }
 
 /// Os trechos de um bloco de prosa como texto com estilo. O link mostra o
@@ -98,19 +118,27 @@ List<InlineSpan> mdSpans(
               (h) => h.mark.start - start <= from && h.mark.end - start >= to,
             )
             .lastOrNull;
-        final onTap = over?.onTap;
         final onHover = over?.onHover;
+        final piece = text.substring(from, to);
+        final merged = over == null ? style : style.merge(over.style);
         out.add(
-          TextSpan(
-            text: text.substring(from, to),
-            style: over == null ? style : style.merge(over.style),
-            recognizer: onTap == null
-                ? recognizer
-                : (TapGestureRecognizer()..onTap = onTap),
-            mouseCursor: onTap == null ? cursor : SystemMouseCursors.click,
-            onEnter: onHover == null ? null : (_) => onHover(true),
-            onExit: onHover == null ? null : (_) => onHover(false),
-          ),
+          over != null && over.onTap != null
+              ? MdHighlightSpan(
+                  highlight: over,
+                  text: piece,
+                  style: merged,
+                  mouseCursor: SystemMouseCursors.click,
+                  onEnter: onHover == null ? null : (_) => onHover(true),
+                  onExit: onHover == null ? null : (_) => onHover(false),
+                )
+              : TextSpan(
+                  text: piece,
+                  style: merged,
+                  recognizer: recognizer,
+                  mouseCursor: cursor,
+                  onEnter: onHover == null ? null : (_) => onHover(true),
+                  onExit: onHover == null ? null : (_) => onHover(false),
+                ),
         );
       }
       continue;

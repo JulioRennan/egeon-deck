@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
@@ -103,7 +104,7 @@ class MarkdownReader extends StatefulWidget {
     this.onMarkTap,
     this.onBlock,
     this.onLink,
-    this.onRemove,
+    this.onNumber,
     super.key,
   }) : text = null;
 
@@ -118,7 +119,7 @@ class MarkdownReader extends StatefulWidget {
     this.onMarkTap,
     this.onBlock,
     this.onLink,
-    this.onRemove,
+    this.onNumber,
     super.key,
   }) : document = null;
 
@@ -147,9 +148,9 @@ class MarkdownReader extends StatefulWidget {
   /// O clique num link, com o endereço como está no texto.
   final ValueChanged<String>? onLink;
 
-  /// Apaga o trecho de número [int] ([ReaderNumbers]): com ele, o selo
-  /// numerado vira a lixeira com o mouse em cima.
-  final ValueChanged<int>? onRemove;
+  /// O clique no selo numerado ([ReaderNumbers]): o número escolhido, um só
+  /// direto, vários pelo menu.
+  final ValueChanged<int>? onNumber;
 
   @override
   State<MarkdownReader> createState() => _MarkdownReaderState();
@@ -533,6 +534,14 @@ class _MarkdownReaderState extends State<MarkdownReader> {
     if (released) _released();
   }
 
+  /// O clique num trecho destacado: ele é o gesto inteiro, e a seleção que
+  /// o botão começou não vira trecho novo (o bloco se refaz com a caixa).
+  void _markTapped(ReaderMark mark) {
+    _armed = false;
+    _region.currentState?.clearSelection();
+    widget.onMarkTap!(mark);
+  }
+
   /// Soltou o mouse com texto selecionado: entrega o trecho de cada bloco.
   void _released() {
     final onSelect = widget.onSelect;
@@ -605,12 +614,12 @@ class _MarkdownReaderState extends State<MarkdownReader> {
           bottom: _bottomGap(b.block),
           badge: widget.badgeOf?.call(i),
           marks: marksOf[i] ?? const [],
-          onMarkTap: widget.onMarkTap,
+          onMarkTap: widget.onMarkTap == null ? null : _markTapped,
           onBlock: widget.onBlock == null ? null : () => widget.onBlock!(i),
           onLink: widget.onLink,
           arrival: _arrivals[i],
           onArrived: (stamp) => _arrived(i, stamp),
-          onRemove: widget.onRemove,
+          onNumber: widget.onNumber,
         ),
       );
       final below = widget.belowOf?.call(context, i);

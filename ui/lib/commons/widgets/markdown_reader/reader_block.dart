@@ -65,7 +65,7 @@ class _BlockRow extends StatefulWidget {
     required this.onLink,
     required this.arrival,
     required this.onArrived,
-    required this.onRemove,
+    required this.onNumber,
     super.key,
   });
 
@@ -83,9 +83,9 @@ class _BlockRow extends StatefulWidget {
   final int? arrival;
   final ValueChanged<int> onArrived;
 
-  /// Apaga o trecho de número [int]: com ele, o selo numerado vira a
-  /// lixeira com o mouse em cima.
-  final ValueChanged<int>? onRemove;
+  /// O clique no selo numerado: o número escolhido (um só, direto; vários,
+  /// pelo menu).
+  final ValueChanged<int>? onNumber;
 
   @override
   State<_BlockRow> createState() => _BlockRowState();
@@ -100,13 +100,30 @@ class _BlockRowState extends State<_BlockRow> {
   /// O trecho com o mouse em cima.
   Object? _hot;
 
-  @override
-  void didUpdateWidget(_BlockRow old) {
-    super.didUpdateWidget(old);
-    // Selo e trecho que saem da tela não avisam a saída do mouse.
-    if (!widget.marks.any((m) => m.tint != null)) _badgeHover = false;
-    if (!widget.marks.any((m) => m.id != null && identical(m.id, _hot))) {
-      _hot = null;
+  /// O trecho em que o botão desceu, e onde: soltar perto é o clique nele.
+  ({VoidCallback tap, Offset at})? _press;
+
+  void _down(PointerDownEvent e) {
+    _press = null;
+    if (e.buttons != kPrimaryButton) return;
+    final hits = HitTestResult();
+    GestureBinding.instance.hitTestInView(hits, e.position, e.viewId);
+    for (final entry in hits.path) {
+      if (entry.target case MdHighlightSpan(
+        highlight: MdHighlight(:final onTap?),
+      )) {
+        _press = (tap: onTap, at: e.position);
+        return;
+      }
+    }
+  }
+
+  void _up(PointerUpEvent e) {
+    final press = _press;
+    _press = null;
+    if (press == null) return;
+    if ((e.position - press.at).distance < EgeonPreviewSize.markClickSlop) {
+      press.tap();
     }
   }
 
@@ -141,32 +158,21 @@ class _BlockRowState extends State<_BlockRow> {
     final c = context.eg;
     final block = widget.block;
     final onBlock = block is MdRule ? null : widget.onBlock;
-    final remove = widget.onRemove;
+    final onNumber = widget.onNumber;
     final Widget? marker = switch ((widget.badge, _hover)) {
       (final ReaderNumbers numbers, _) => MouseRegion(
         onEnter: (_) => setState(() => _badgeHover = true),
         onExit: (_) {
           if (mounted) setState(() => _badgeHover = false);
         },
-        child: remove != null && _badgeHover
-            ? Tooltip(
-                message: numbers.numbers.length == 1
-                    ? 'Apagar o comentário ${numbers.numbers.single}'
-                    : 'Apagar um comentário',
-                child: _Marker(
-                  key: const ValueKey('marker-delete'),
-                  background: c.dangerSoft,
-                  child: EgIcon(EgIcons.trash, size: 12, color: c.danger),
-                ),
-              )
-            : _Marker(
-                key: const ValueKey('marker-count'),
-                background: c.accentSoft,
-                child: Text(
-                  numbers.label,
-                  style: EgeonEditorType.tag.copyWith(color: c.accent),
-                ),
-              ),
+        child: _Marker(
+          key: const ValueKey('marker-count'),
+          background: c.accentSoft,
+          child: Text(
+            numbers.label,
+            style: EgeonEditorType.tag.copyWith(color: c.accent),
+          ),
+        ),
       ),
       (ReaderDone(), _) => _Marker(
         key: const ValueKey('marker-sent'),
@@ -196,15 +202,15 @@ class _BlockRowState extends State<_BlockRow> {
                       alignment: Alignment.topLeft,
                       child: Padding(
                         padding: const EdgeInsets.only(top: 2),
-                        child: switch ((widget.badge, remove)) {
-                          // O selo numerado apaga: um só, direto; vários, a
-                          // escolha de qual.
-                          (final ReaderNumbers numbers, final remove?) =>
+                        child: switch ((widget.badge, onNumber)) {
+                          // O selo numerado abre o comentário dele: um só,
+                          // direto; vários, a escolha de qual.
+                          (final ReaderNumbers numbers, final onNumber?) =>
                             Builder(
                               builder: (anchor) => Pressable(
                                 onPressed: () =>
-                                    _remove(anchor, numbers.numbers, remove),
-                                semanticLabel: 'Apagar comentário',
+                                    _pick(anchor, numbers.numbers, onNumber),
+                                semanticLabel: 'Abrir o comentário',
                                 builder: (context, _) => marker,
                               ),
                             ),
@@ -219,27 +225,32 @@ class _BlockRowState extends State<_BlockRow> {
                     ),
             ),
             Expanded(
-              child: _Arrival(
-                stamp: widget.arrival,
-                onSettled: widget.onArrived,
-                child: MdBlockView(
-                  block: block,
-                  style: widget.style,
-                  onLink: widget.onLink,
-                  highlights: _highlights(c),
-                  alertAction: (alert) =>
-                      alert.kind == MdAlertKind.question && onBlock != null
-                      ? Pressable(
-                          key: const ValueKey('preview-answer'),
-                          onPressed: onBlock,
-                          builder: (context, s) => Text(
-                            'Responder',
-                            style: widget.style.base.copyWith(
-                              color: s.hovered ? c.accentHover : c.accent,
+              child: Listener(
+                onPointerDown: _down,
+                onPointerUp: _up,
+                onPointerCancel: (_) => _press = null,
+                child: _Arrival(
+                  stamp: widget.arrival,
+                  onSettled: widget.onArrived,
+                  child: MdBlockView(
+                    block: block,
+                    style: widget.style,
+                    onLink: widget.onLink,
+                    highlights: _highlights(c),
+                    alertAction: (alert) =>
+                        alert.kind == MdAlertKind.question && onBlock != null
+                        ? Pressable(
+                            key: const ValueKey('preview-answer'),
+                            onPressed: onBlock,
+                            builder: (context, s) => Text(
+                              'Responder',
+                              style: widget.style.base.copyWith(
+                                color: s.hovered ? c.accentHover : c.accent,
+                              ),
                             ),
-                          ),
-                        )
-                      : null,
+                          )
+                        : null,
+                  ),
                 ),
               ),
             ),
@@ -250,8 +261,8 @@ class _BlockRowState extends State<_BlockRow> {
   }
 }
 
-void _remove(BuildContext anchor, List<int> numbers, ValueChanged<int> remove) {
-  if (numbers.length == 1) return remove(numbers.single);
+void _pick(BuildContext anchor, List<int> numbers, ValueChanged<int> pick) {
+  if (numbers.length == 1) return pick(numbers.single);
   final box = anchor.findRenderObject()! as RenderBox;
   showMenu(
     anchor,
@@ -259,9 +270,9 @@ void _remove(BuildContext anchor, List<int> numbers, ValueChanged<int> remove) {
     items: [
       for (final n in numbers)
         MenuItem(
-          'Apagar o comentário $n',
-          icon: EgIcons.trash,
-          onSelected: () => remove(n),
+          'Comentário $n',
+          icon: EgIcons.message,
+          onSelected: () => pick(n),
         ),
     ],
   );

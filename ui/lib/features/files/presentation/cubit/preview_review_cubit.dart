@@ -126,12 +126,6 @@ class PreviewReviewCubit extends Cubit<PreviewReviewState> {
     _refresh();
   }
 
-  /// O comentário de número [number] (1, 2, 3… na ordem da revisão).
-  void removeNumber(int number) {
-    final pending = state.pending;
-    if (number >= 1 && number <= pending.length) remove(pending[number - 1]);
-  }
-
   Future<void> _sendWith(
     Future<void> Function() send, {
     void Function()? onDone,

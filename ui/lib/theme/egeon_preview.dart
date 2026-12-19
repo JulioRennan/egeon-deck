@@ -94,6 +94,10 @@ abstract final class EgeonPreviewSize {
   /// inteiro) e as linhas do campo, de 3 a 8.
   static const double commentWidth = 480.0;
 
+  /// Até onde o mouse anda entre apertar e soltar sobre um trecho comentado e
+  /// ainda conta como clique (reabre o comentário); dali em diante, arrasto.
+  static const double markClickSlop = 4.0;
+
   /// A lista dos comentários que abre do contador da barra de revisão: a
   /// largura e a altura até onde cresce antes de rolar.
   static const double reviewList = 440.0;

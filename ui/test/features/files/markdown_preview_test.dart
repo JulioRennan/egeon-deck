@@ -716,6 +716,25 @@ void main() {
           .controller
           .text;
 
+      // O clique de verdade anda um pouco entre apertar e soltar: até 3 px
+      // ainda é clique no trecho, e não seleção.
+      for (final wobble in [0.0, 1.0, 2.0, 3.0]) {
+        final (a, z) = spanOf('Regras de frete');
+        final at = Offset.lerp(a, z, 0.5)!;
+        final m = await tester.startGesture(at, kind: PointerDeviceKind.mouse);
+        await tester.pump(const Duration(milliseconds: 30));
+        await m.moveTo(at + Offset(wobble, wobble / 2));
+        await tester.pump(const Duration(milliseconds: 30));
+        await m.up();
+        await tester.pump();
+        await tester.pump();
+        expect(box, findsOneWidget, reason: 'clique com $wobble px reabre');
+        expect(field(), 'três blocos', reason: 'clique com $wobble px');
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pump();
+        expect(box, findsNothing);
+      }
+
       // O clique no meio do trecho, no 2º bloco (o título).
       final (start, end) = spanOf('Regras de frete');
       await click(tester, Offset.lerp(start, end, 0.5)!);
@@ -790,38 +809,28 @@ void main() {
       await unmount(tester);
     });
 
-    testWidgets('com o mouse no selo numerado, ele vira a lixeira daquele '
-        'comentário', (tester) async {
+    testWidgets('o selo de um bloco com dois comentários pergunta qual '
+        'abrir', (tester) async {
       await mount(tester);
       await openSpec(tester);
-      final preview = tester.element(find.byType(MarkdownPreview));
-      await dragOver(tester, 'valor mínimo');
+      await dragOver(tester, 'Pedidos acima');
       await comment(tester, 'um');
-      await dragOver(tester, 'Só para o Sudeste');
+      await dragOver(tester, 'valor mínimo');
       await comment(tester, 'dois');
-      expect(find.byKey(const ValueKey('marker-delete')), findsNothing);
+      expect(numbers(tester), ['1,2']);
 
-      final badges = find.byKey(const ValueKey('marker-count'));
-      final second = tester.getCenter(badges.last);
-      // O mouse do arrasto continua na tela: o hover é ele andando.
-      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-      await mouse.moveTo(second);
-      await tester.pump();
-      final trash = find.byKey(const ValueKey('marker-delete'));
-      expect(trash, findsOneWidget);
-      expect(badges, findsOneWidget, reason: 'o outro selo segue com o número');
-      expectHandOnEveryClickable(tester);
-
-      await mouse.down(second);
-      await mouse.up();
-      await tester.pump();
-      await tester.pump();
+      await click(tester, find.byKey(const ValueKey('marker-count')));
+      expect(box, findsNothing, reason: 'primeiro a escolha');
+      await click(tester, find.text('Comentário 2'));
+      expect(box, findsOneWidget);
       expect(
-        [
-          for (final c in preview.read<PreviewReviewCubit>().state.pending)
-            c.text,
-        ],
-        ['um'],
+        tester
+            .widget<EditableText>(
+              find.descendant(of: box, matching: find.byType(EditableText)),
+            )
+            .controller
+            .text,
+        'dois',
       );
       await unmount(tester);
     });
