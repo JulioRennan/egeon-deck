@@ -114,11 +114,22 @@ class PreviewReviewCubit extends Cubit<PreviewReviewState> {
 
   /// "Apagar" da caixa de um comentário juntado: só ele sai da revisão.
   void delete() {
-    final old = _draft?.editing;
-    if (old == null || state is ReviewSending) return;
-    _draft = null;
-    _review.remove(path, old);
+    if (_draft?.editing case final old?) remove(old);
+  }
+
+  /// Tira [comment] da revisão (a lista da barra, o selo, a caixa); a caixa
+  /// dele, aberta, fecha junto.
+  void remove(ReviewComment comment) {
+    if (state is ReviewSending) return;
+    if (identical(_draft?.editing, comment)) _draft = null;
+    _review.remove(path, comment);
     _refresh();
+  }
+
+  /// O comentário de número [number] (1, 2, 3… na ordem da revisão).
+  void removeNumber(int number) {
+    final pending = state.pending;
+    if (number >= 1 && number <= pending.length) remove(pending[number - 1]);
   }
 
   Future<void> _sendWith(

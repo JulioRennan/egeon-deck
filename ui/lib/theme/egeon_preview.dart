@@ -93,6 +93,11 @@ abstract final class EgeonPreviewSize {
   /// A caixa de comentário: a largura dela (a leitura agora é o painel
   /// inteiro) e as linhas do campo, de 3 a 8.
   static const double commentWidth = 480.0;
+
+  /// A lista dos comentários que abre do contador da barra de revisão: a
+  /// largura e a altura até onde cresce antes de rolar.
+  static const double reviewList = 440.0;
+  static const double reviewListMax = 300.0;
   static const int commentRows = 3;
   static const int commentMaxRows = 8;
 

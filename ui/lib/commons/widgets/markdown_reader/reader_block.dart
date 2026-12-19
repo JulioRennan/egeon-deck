@@ -65,6 +65,7 @@ class _BlockRow extends StatefulWidget {
     required this.onLink,
     required this.arrival,
     required this.onArrived,
+    required this.onRemove,
     super.key,
   });
 
@@ -81,6 +82,10 @@ class _BlockRow extends StatefulWidget {
   /// A chegada em curso do bloco, se o agente acabou de escrevê-lo.
   final int? arrival;
   final ValueChanged<int> onArrived;
+
+  /// Apaga o trecho de número [int]: com ele, o selo numerado vira a
+  /// lixeira com o mouse em cima.
+  final ValueChanged<int>? onRemove;
 
   @override
   State<_BlockRow> createState() => _BlockRowState();
@@ -136,20 +141,32 @@ class _BlockRowState extends State<_BlockRow> {
     final c = context.eg;
     final block = widget.block;
     final onBlock = block is MdRule ? null : widget.onBlock;
+    final remove = widget.onRemove;
     final Widget? marker = switch ((widget.badge, _hover)) {
       (final ReaderNumbers numbers, _) => MouseRegion(
         onEnter: (_) => setState(() => _badgeHover = true),
         onExit: (_) {
           if (mounted) setState(() => _badgeHover = false);
         },
-        child: _Marker(
-          key: const ValueKey('marker-count'),
-          background: c.accentSoft,
-          child: Text(
-            numbers.label,
-            style: EgeonEditorType.tag.copyWith(color: c.accent),
-          ),
-        ),
+        child: remove != null && _badgeHover
+            ? Tooltip(
+                message: numbers.numbers.length == 1
+                    ? 'Apagar o comentário ${numbers.numbers.single}'
+                    : 'Apagar um comentário',
+                child: _Marker(
+                  key: const ValueKey('marker-delete'),
+                  background: c.dangerSoft,
+                  child: EgIcon(EgIcons.trash, size: 12, color: c.danger),
+                ),
+              )
+            : _Marker(
+                key: const ValueKey('marker-count'),
+                background: c.accentSoft,
+                child: Text(
+                  numbers.label,
+                  style: EgeonEditorType.tag.copyWith(color: c.accent),
+                ),
+              ),
       ),
       (ReaderDone(), _) => _Marker(
         key: const ValueKey('marker-sent'),
@@ -179,13 +196,25 @@ class _BlockRowState extends State<_BlockRow> {
                       alignment: Alignment.topLeft,
                       child: Padding(
                         padding: const EdgeInsets.only(top: 2),
-                        child: onBlock != null
-                            ? Pressable(
-                                onPressed: onBlock,
-                                semanticLabel: 'Comentar',
+                        child: switch ((widget.badge, remove)) {
+                          // O selo numerado apaga: um só, direto; vários, a
+                          // escolha de qual.
+                          (final ReaderNumbers numbers, final remove?) =>
+                            Builder(
+                              builder: (anchor) => Pressable(
+                                onPressed: () =>
+                                    _remove(anchor, numbers.numbers, remove),
+                                semanticLabel: 'Apagar comentário',
                                 builder: (context, _) => marker,
-                              )
-                            : marker,
+                              ),
+                            ),
+                          _ when onBlock != null => Pressable(
+                            onPressed: onBlock,
+                            semanticLabel: 'Comentar',
+                            builder: (context, _) => marker,
+                          ),
+                          _ => marker,
+                        },
                       ),
                     ),
             ),
@@ -219,6 +248,23 @@ class _BlockRowState extends State<_BlockRow> {
       ),
     );
   }
+}
+
+void _remove(BuildContext anchor, List<int> numbers, ValueChanged<int> remove) {
+  if (numbers.length == 1) return remove(numbers.single);
+  final box = anchor.findRenderObject()! as RenderBox;
+  showMenu(
+    anchor,
+    anchor: box.localToGlobal(Offset.zero) & box.size,
+    items: [
+      for (final n in numbers)
+        MenuItem(
+          'Apagar o comentário $n',
+          icon: EgIcons.trash,
+          onSelected: () => remove(n),
+        ),
+    ],
+  );
 }
 
 class _Marker extends StatelessWidget {

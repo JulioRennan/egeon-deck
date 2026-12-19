@@ -310,6 +310,7 @@ class _PreviewBodyState extends State<_PreviewBody> {
             ),
       onSelect: (selection) => _commentSelection(cubit, selection),
       onMarkTap: (mark) => cubit.reopen(mark.id! as ReviewComment),
+      onRemove: cubit.removeNumber,
       onBlock: agent == null ? null : (i) => _commentBlock(cubit, i),
     );
     return BlocListener<FilesCubit, FilesState>(
@@ -323,7 +324,16 @@ class _PreviewBodyState extends State<_PreviewBody> {
               left: 0,
               right: 0,
               bottom: EgeonSpace.s5,
-              child: Center(child: PreviewReviewBar(state: review)),
+              child: Center(
+                child: PreviewReviewBar(
+                  state: review,
+                  onShow: (comment) {
+                    cubit.reopen(comment);
+                    final draft = ReviewDraft.reopening(comment);
+                    _reader.showBlock(draft.lastBlock);
+                  },
+                ),
+              ),
             ),
         ],
       ),

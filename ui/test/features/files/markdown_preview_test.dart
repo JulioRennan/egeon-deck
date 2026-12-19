@@ -688,6 +688,144 @@ void main() {
       await unmount(tester);
     });
 
+    testWidgets('um comentário que cobre vários blocos reabre pelo clique em '
+        'qualquer bloco dele e pelo selo; a lixeira da caixa apaga só ele', (
+      tester,
+    ) async {
+      await mount(tester);
+      await openSpec(tester);
+      final preview = tester.element(find.byType(MarkdownPreview));
+      List<String> pending() => [
+        for (final c in preview.read<PreviewReviewCubit>().state.pending)
+          c.text,
+      ];
+      // De "valor mínimo" (parágrafo) a "frete zero" (1º item), passando pelo
+      // título: três blocos.
+      final (from, _) = spanOf('valor mínimo');
+      final (_, to) = spanOf('frete zero.');
+      await drag(tester, from, to);
+      await comment(tester, 'três blocos');
+      await dragOver(tester, 'Só para o Sudeste');
+      await comment(tester, 'outro');
+      expect(numbers(tester), ['1', '1', '1', '2']);
+
+      String field() => tester
+          .widget<EditableText>(
+            find.descendant(of: box, matching: find.byType(EditableText)),
+          )
+          .controller
+          .text;
+
+      // O clique no meio do trecho, no 2º bloco (o título).
+      final (start, end) = spanOf('Regras de frete');
+      await click(tester, Offset.lerp(start, end, 0.5)!);
+      expect(box, findsOneWidget, reason: 'o clique no 2º bloco reabre');
+      expect(field(), 'três blocos');
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      expect(box, findsNothing);
+
+      // E o selo do número, no 3º bloco.
+      await click(tester, find.byKey(const ValueKey('marker-count')).at(2));
+      expect(box, findsOneWidget, reason: 'o selo reabre');
+      expect(field(), 'três blocos');
+
+      await click(tester, find.byKey(const ValueKey('comment-delete')));
+      expect(box, findsNothing);
+      expect(pending(), ['outro']);
+      expect(numbers(tester), ['1']);
+      await unmount(tester);
+    });
+
+    testWidgets('o contador da barra abre a lista dos comentários: número, '
+        'trecho e texto, a lixeira apaga só aquele e a linha reabre a caixa', (
+      tester,
+    ) async {
+      await mount(tester);
+      await openSpec(tester);
+      final preview = tester.element(find.byType(MarkdownPreview));
+      List<String> pending() => [
+        for (final c in preview.read<PreviewReviewCubit>().state.pending)
+          c.text,
+      ];
+      await dragOver(tester, 'valor mínimo');
+      await comment(tester, 'um');
+      await dragOver(tester, 'Só para o Sudeste');
+      await comment(tester, 'dois');
+      await dragOver(tester, 'frete zero.');
+      await comment(tester, 'três');
+      final list = find.byKey(const ValueKey('review-list'));
+      expect(list, findsNothing);
+
+      await click(tester, find.byKey(const ValueKey('review-count')));
+      expect(list, findsOneWidget);
+      expectHandOnEveryClickable(tester);
+      Finder inList(Finder f) => find.descendant(of: list, matching: f);
+      expect(inList(find.text('“valor mínimo”')), findsOneWidget);
+      expect(inList(find.text('dois')), findsOneWidget);
+      for (final n in [1, 2, 3]) {
+        expect(find.byKey(ValueKey('review-item-$n')), findsOneWidget);
+      }
+
+      await click(tester, find.byKey(const ValueKey('review-delete-2')));
+      expect(pending(), ['um', 'três']);
+      expect(find.text('2 comentários'), findsOneWidget);
+      expect(find.byKey(const ValueKey('review-item-3')), findsNothing);
+      expect(numbers(tester), ['1', '2']);
+      expect(list, findsOneWidget, reason: 'a lista fica aberta');
+
+      await click(tester, find.byKey(const ValueKey('review-item-2')));
+      expect(list, findsNothing);
+      expect(box, findsOneWidget);
+      expect(
+        tester
+            .widget<EditableText>(
+              find.descendant(of: box, matching: find.byType(EditableText)),
+            )
+            .controller
+            .text,
+        'três',
+      );
+      expect(find.textContaining('Comentário 2 em'), findsOneWidget);
+      await unmount(tester);
+    });
+
+    testWidgets('com o mouse no selo numerado, ele vira a lixeira daquele '
+        'comentário', (tester) async {
+      await mount(tester);
+      await openSpec(tester);
+      final preview = tester.element(find.byType(MarkdownPreview));
+      await dragOver(tester, 'valor mínimo');
+      await comment(tester, 'um');
+      await dragOver(tester, 'Só para o Sudeste');
+      await comment(tester, 'dois');
+      expect(find.byKey(const ValueKey('marker-delete')), findsNothing);
+
+      final badges = find.byKey(const ValueKey('marker-count'));
+      final second = tester.getCenter(badges.last);
+      // O mouse do arrasto continua na tela: o hover é ele andando.
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.moveTo(second);
+      await tester.pump();
+      final trash = find.byKey(const ValueKey('marker-delete'));
+      expect(trash, findsOneWidget);
+      expect(badges, findsOneWidget, reason: 'o outro selo segue com o número');
+      expectHandOnEveryClickable(tester);
+
+      await mouse.down(second);
+      await mouse.up();
+      await tester.pump();
+      await tester.pump();
+      expect(
+        [
+          for (final c in preview.read<PreviewReviewCubit>().state.pending)
+            c.text,
+        ],
+        ['um'],
+      );
+      await unmount(tester);
+    });
+
     testWidgets('modo Arquivos sem chat e .md sem autor: a revisão vai a um '
         'agente da bancada (o 1º de agents), pelo ↵ e pelo botão; sem '
         'nenhum, a caixa diz; um agente que entra vira o destino', (

@@ -11,6 +11,7 @@ import '../../../theme/egeon_tokens.dart';
 import '../../../theme/egeon_type.dart';
 import '../../utils/markdown.dart';
 import '../eg/eg_icon.dart';
+import '../eg/menu.dart';
 import '../eg/pressable.dart';
 import '../eg/tooltip.dart';
 import '../md_text.dart';
@@ -76,6 +77,10 @@ class MarkdownReaderController {
   /// escolhe onde ler pausa o seguir.
   void jumpToSection(int index) => _reader?._jump(index);
 
+  /// Leva o bloco [block] à vista (o comentário escolhido numa lista); ele
+  /// fica onde está se já se vê. Também pausa o seguir.
+  void showBlock(int block) => _reader?._show(block);
+
   void dispose() {
     _section.dispose();
     _following.dispose();
@@ -98,6 +103,7 @@ class MarkdownReader extends StatefulWidget {
     this.onMarkTap,
     this.onBlock,
     this.onLink,
+    this.onRemove,
     super.key,
   }) : text = null;
 
@@ -112,6 +118,7 @@ class MarkdownReader extends StatefulWidget {
     this.onMarkTap,
     this.onBlock,
     this.onLink,
+    this.onRemove,
     super.key,
   }) : document = null;
 
@@ -139,6 +146,10 @@ class MarkdownReader extends StatefulWidget {
 
   /// O clique num link, com o endereço como está no texto.
   final ValueChanged<String>? onLink;
+
+  /// Apaga o trecho de número [int] ([ReaderNumbers]): com ele, o selo
+  /// numerado vira a lixeira com o mouse em cima.
+  final ValueChanged<int>? onRemove;
 
   @override
   State<MarkdownReader> createState() => _MarkdownReaderState();
@@ -429,6 +440,12 @@ class _MarkdownReaderState extends State<MarkdownReader> {
     return found;
   }
 
+  void _show(int block) {
+    if (block < 0 || block >= _document.blocks.length) return;
+    if (_controller.follow) _controller._pause(true);
+    _reveal(block);
+  }
+
   /// O índice leva ao título: pela altura medida (a média para os blocos
   /// que nunca montaram) e, montado o título, acerta nele.
   void _jump(int section) {
@@ -593,6 +610,7 @@ class _MarkdownReaderState extends State<MarkdownReader> {
           onLink: widget.onLink,
           arrival: _arrivals[i],
           onArrived: (stamp) => _arrived(i, stamp),
+          onRemove: widget.onRemove,
         ),
       );
       final below = widget.belowOf?.call(context, i);
