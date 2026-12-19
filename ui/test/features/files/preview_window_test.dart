@@ -110,13 +110,27 @@ void main() {
     expect(find.byKey(const ValueKey('group-0')), findsNothing);
     expect(find.byKey(const ValueKey('window-tab-$planoTab')), findsOneWidget);
     expect(find.byKey(const ValueKey('window-tab-$vite')), findsOneWidget);
-    expect(find.text('plano.md'), findsOneWidget, reason: 'o nome da aba');
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('window-tab-$planoTab')),
+        matching: find.text('plano.md'),
+      ),
+      findsOneWidget,
+      reason: 'o nome da aba',
+    );
     expect(
       find.text('O frete grátis vale acima de R\$ 299.', findRichText: true),
       findsOneWidget,
     );
-    expect(find.byType(MarkdownPreview), findsNothing, reason: 'sem revisão');
-    expect(find.byKey(const ValueKey('marker-comment')), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(PreviewWindow),
+        matching: find.byType(MarkdownPreview),
+      ),
+      findsOneWidget,
+      reason: 'a mesma prévia do editor, com comentários e revisão',
+    );
+    expect(find.byKey(const ValueKey('window-comment')), findsNothing);
     expectHandOnEveryClickable(tester);
 
     // A outra aba: a web, aqui sem página nativa.
@@ -167,22 +181,6 @@ void main() {
     expect(after.groups[1].tabs, before.groups[1].tabs);
     expect(after.preview.tabs, before.preview.tabs);
     expect(repo.layouts.last.pane, SidePane.editor);
-    await unmount(tester);
-  });
-
-  testWidgets('Comentar no editor abre a prévia dentro do editor, com a '
-      'revisão', (tester) async {
-    await mount(tester);
-    await tap(tester, find.byKey(const ValueKey('window-comment')));
-    final layout = filesOf(tester).layout;
-    expect(layout.activePath, planoTab);
-    expect(
-      find.descendant(
-        of: find.byKey(ValueKey('group-${layout.focused}')),
-        matching: find.byType(MarkdownPreview),
-      ),
-      findsOneWidget,
-    );
     await unmount(tester);
   });
 
