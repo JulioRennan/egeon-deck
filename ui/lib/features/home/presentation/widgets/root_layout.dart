@@ -6,22 +6,23 @@ import 'bench_drawer.dart';
 import 'bench_rail.dart';
 import 'top_bar.dart';
 
-/// A raiz: a faixa de cima e, embaixo, a bancada. No canvas (decisão 64) o
-/// conteúdo vai de borda a borda e o trilho e a gaveta flutuam DENTRO dele, a
-/// 12 da faixa e da borda; a gaveta abre ao lado do trilho, também por cima
-/// do canvas. Não há fixar: a gaveta só abre e fecha. No chat não há trilho
-/// nem gaveta: as bancadas moram na coluna fixa do próprio chat (v4).
+/// A raiz (decisão 102): a faixa de cima e, embaixo, a barra de bancadas
+/// fixa de 60 à esquerda, sempre à vista, e as bancadas à direita. A gaveta
+/// de todas as bancadas abre por cima do conteúdo, ao lado do trilho.
 class RootLayout extends StatelessWidget {
   const RootLayout({
-    required this.shell,
+    required this.header,
+    required this.body,
     required this.rail,
     required this.drawer,
     required this.collapsed,
-    required this.beside,
+    this.headerHeight = TopBar.height,
     super.key,
   });
 
-  final Widget shell;
+  final Widget header;
+  final double headerHeight;
+  final Widget body;
   final Widget rail;
 
   /// A gaveta; cuida sozinha de aparecer ou não.
@@ -30,64 +31,69 @@ class RootLayout extends StatelessWidget {
   /// A gaveta está fechada.
   final bool collapsed;
 
-  /// O chat: só a bancada, sem trilho nem gaveta.
-  final bool beside;
-
-  /// O vão entre a gaveta e a moldura que ela empurra.
+  /// O vão entre o trilho e a gaveta.
   static const gap = EgeonSpace.s3;
 
   /// O menor tamanho de janela que o app aceita (o `contentMinSize` do runner
-  /// macOS repete estes números): no chat ainda cabem a coluna das bancadas e
-  /// uma conversa legível. Mudou aqui, mude em
+  /// macOS repete estes números). Mudou aqui, mude em
   /// `macos/Runner/MainFlutterWindow.swift`.
   static const minWindow = Size(1000, 600);
 
-  /// O respiro do trilho e da gaveta dentro do canvas: da faixa e da borda.
-  static const canvasInset = EgeonSpace.s3;
+  /// A coluna da barra de bancadas.
+  static const railColumn = 60.0;
 
-  /// Onde a gaveta começa no canvas: ao lado do trilho, com o mesmo vão.
-  static const canvasDrawerLeft = canvasInset + BenchRail.width + gap;
+  /// O respiro das teclas dentro da coluna.
+  static const canvasInset = (railColumn - BenchRail.width) / 2;
 
-  /// O do pé da gaveta no canvas: a altura do composer, que fica a 24.
+  /// Onde a gaveta começa: ao lado da coluna do trilho.
+  static const canvasDrawerLeft = railColumn;
+
+  /// O do pé da gaveta.
   static const canvasBottom = EgeonSpace.s6;
 
-  /// Quanto da borda esquerda do canvas o trilho ou a gaveta cobrem agora. O
-  /// enquadramento de nós desconta isto, lido na hora porque abrir e fechar
-  /// muda o número; no chat nada flutua por cima.
-  static double floatingInset({required bool collapsed, required bool beside}) {
-    if (beside) return 0;
-    final rail = canvasInset + BenchRail.width + gap;
-    return collapsed ? rail : rail + BenchDrawer.width + gap;
-  }
+  /// Quanto da borda esquerda do canvas a gaveta cobre agora: o trilho tem
+  /// coluna própria e só a gaveta aberta flutua por cima.
+  static double floatingInset({required bool collapsed, bool beside = false}) =>
+      collapsed ? 0 : BenchDrawer.width + gap;
 
   @override
-  Widget build(BuildContext context) {
-    return ColoredBox(
-      color: context.eg.obsidian,
-      child: Stack(
-        children: [
-          Positioned.fill(key: const ValueKey('shell'), child: shell),
-          if (!beside) ...[
-            // Só a coluna das teclas: o resto é canvas, e o canvas é dele.
-            Positioned(
-              key: const ValueKey('rail'),
-              left: 0,
-              top: TopBar.height + canvasInset,
-              bottom: canvasBottom,
-              width: canvasInset + BenchRail.width,
-              child: rail,
-            ),
-            Positioned(
-              key: const ValueKey('drawer'),
-              left: canvasDrawerLeft,
-              top: TopBar.height + canvasInset,
-              bottom: canvasBottom,
-              width: BenchDrawer.width,
-              child: drawer,
-            ),
-          ],
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => ColoredBox(
+    color: context.eg.obsidian,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(height: headerHeight, child: header),
+        Expanded(
+          child: Stack(
+            children: [
+              Positioned(
+                key: const ValueKey('rail'),
+                left: 0,
+                top: EgeonSpace.s1,
+                bottom: EgeonSpace.s1,
+                width: railColumn,
+                child: rail,
+              ),
+              Positioned(
+                key: const ValueKey('shell'),
+                left: railColumn,
+                top: 0,
+                right: 0,
+                bottom: 0,
+                child: body,
+              ),
+              Positioned(
+                key: const ValueKey('drawer'),
+                left: canvasDrawerLeft,
+                top: EgeonSpace.s3,
+                bottom: canvasBottom,
+                width: BenchDrawer.width,
+                child: drawer,
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
 }

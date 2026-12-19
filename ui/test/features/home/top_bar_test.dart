@@ -2,6 +2,7 @@ import 'package:egeon_deck/core/adapters/window_chrome.dart';
 import 'package:egeon_deck/core/domain/entities/workbench.dart';
 import 'package:egeon_deck/features/home/presentation/widgets/bench_frame.dart';
 import 'package:egeon_deck/commons/widgets/bench_glow.dart';
+import 'package:egeon_deck/features/home/presentation/widgets/panel_toggles.dart';
 import 'package:egeon_deck/features/home/presentation/widgets/top_bar.dart';
 import 'package:egeon_deck/commons/widgets/eg/menu.dart';
 import 'package:egeon_deck/theme/egeon_colors.dart';
@@ -29,36 +30,59 @@ const _bench = Workbench(id: 'b', name: 'deck', path: '~', color: 'blue');
 Widget _bar({
   required _FakeChrome chrome,
   Workbench? bench = _bench,
-  bool back = true,
-  bool forward = false,
   List<String>? log,
+  int splitCount = 1,
+  String? blocked,
 }) => SizedBox(
   width: 1000,
   child: TopBar(
     bench: bench,
     projectName: 'loja',
     chrome: chrome,
-    canGoBack: back,
-    canGoForward: forward,
-    onBack: () => log?.add('voltar'),
-    onForward: () => log?.add('avançar'),
-    onSelectView: (mode) => log?.add('modo:${mode.wire}'),
     onPickBench: () => log?.add('trilha'),
+    splitCount: splitCount,
+    splitBlocked: blocked,
+    onSplit: () => log?.add('dividir'),
+    panels: bench == null
+        ? null
+        : PanelToggles(
+            panels: bench.panels,
+            onToggle: (panel, {required solo}) =>
+                log?.add('painel:${panel.wire}${solo ? ':só' : ''}'),
+          ),
   ),
 );
 
 void main() {
-  testEg('44 de altura, com voltar, avançar, Canvas | Chat e a trilha', (
+  testEg('44 de altura, com dividir, os três painéis e a trilha', (
     tester,
   ) async {
     await tester.pumpWidget(egHost(_bar(chrome: _FakeChrome())));
     expect(tester.getSize(find.byType(TopBar)).height, EgeonSize.titlebar);
-    expect(find.byKey(const ValueKey('view-canvas')), findsOneWidget);
-    expect(find.byKey(const ValueKey('view-chat')), findsOneWidget);
-    expect(find.text('Canvas'), findsNothing);
-    expect(find.text('Chat'), findsNothing);
+    expect(find.byKey(const ValueKey('split-window')), findsOneWidget);
+    for (final p in ['canvas', 'chat', 'files']) {
+      expect(find.byKey(ValueKey('panel-toggle-$p')), findsOneWidget);
+    }
+    expect(find.bySemanticsLabel('Voltar'), findsNothing);
     expect(find.text('loja'), findsOneWidget);
     expect(find.text('deck'), findsOneWidget);
+  });
+
+  testEg('dividida, a faixa tem 36 e diz quantas bancadas', (tester) async {
+    await tester.pumpWidget(egHost(_bar(chrome: _FakeChrome(), splitCount: 2)));
+    expect(tester.getSize(find.byType(TopBar)).height, TopBar.splitHeight);
+    expect(find.text('2 bancadas lado a lado'), findsOneWidget);
+    expect(find.byType(Breadcrumb), findsNothing);
+    expect(find.byType(PanelToggles), findsNothing);
+  });
+
+  testEg('no limite, o dividir apaga e não responde', (tester) async {
+    final log = <String>[];
+    await tester.pumpWidget(
+      egHost(_bar(chrome: _FakeChrome(), log: log, blocked: 'não cabe')),
+    );
+    await tester.tap(find.byKey(const ValueKey('split-window')));
+    expect(log, isEmpty);
   });
 
   testEg('a trilha tem 32 de altura, 14/20 e vão de 8 entre as partes', (
@@ -76,13 +100,6 @@ void main() {
     expect(name.left - slash.right, 8);
   });
 
-  testEg('voltar e avançar têm 4 de vão entre si', (tester) async {
-    await tester.pumpWidget(egHost(_bar(chrome: _FakeChrome())));
-    final voltar = tester.getRect(find.bySemanticsLabel('Voltar'));
-    final avancar = tester.getRect(find.bySemanticsLabel('Avançar'));
-    expect(avancar.left - voltar.right, 4);
-  });
-
   testEg('o foco da trilha não desloca o conteúdo', (tester) async {
     await tester.pumpWidget(egHost(_bar(chrome: _FakeChrome())));
     final rest = tester.getTopLeft(find.text('deck'));
@@ -96,41 +113,25 @@ void main() {
     expect(tester.getTopLeft(find.text('deck')), rest);
   });
 
-  testEg('voltar e avançar só respondem quando há para onde ir', (
-    tester,
-  ) async {
-    final log = <String>[];
-    await tester.pumpWidget(
-      egHost(_bar(chrome: _FakeChrome(), back: true, forward: false, log: log)),
-    );
-    final buttons = find.byType(Breadcrumb).evaluate().isEmpty ? null : null;
-    expect(buttons, isNull);
-    // O primeiro botão da faixa é Voltar, o segundo Avançar.
-    final voltar = find.bySemanticsLabel('Voltar');
-    final avancar = find.bySemanticsLabel('Avançar');
-    await tester.tap(voltar);
-    await tester.tap(avancar, warnIfMissed: false);
-    expect(log, ['voltar']);
-  });
+  testEg(
+    'os ícones ligam os painéis, ⌥ deixa só um, e a trilha abre o Ir para',
+    (tester) async {
+      final log = <String>[];
+      await tester.pumpWidget(egHost(_bar(chrome: _FakeChrome(), log: log)));
+      await tester.tap(find.byKey(const ValueKey('panel-toggle-chat')));
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+      await tester.tap(find.byKey(const ValueKey('panel-toggle-files')));
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+      await tester.tap(find.text('deck'));
+      await tester.tap(find.byKey(const ValueKey('split-window')));
+      expect(log, ['painel:chat', 'painel:files:só', 'trilha', 'dividir']);
+    },
+  );
 
-  testEg('trocar a visão e a trilha chamam o que a casca pediu', (
-    tester,
-  ) async {
-    final log = <String>[];
-    await tester.pumpWidget(egHost(_bar(chrome: _FakeChrome(), log: log)));
-    await tester.tap(find.byKey(const ValueKey('view-chat')));
-    await tester.tap(find.text('deck'));
-    expect(log, ['modo:chat', 'trilha']);
-  });
-
-  testEg('sem bancada: sem trilha e sem troca de visão', (tester) async {
-    final log = <String>[];
-    await tester.pumpWidget(
-      egHost(_bar(chrome: _FakeChrome(), bench: null, log: log)),
-    );
+  testEg('sem bancada: sem trilha e sem painéis', (tester) async {
+    await tester.pumpWidget(egHost(_bar(chrome: _FakeChrome(), bench: null)));
     expect(find.byType(Breadcrumb), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('view-chat')));
-    expect(log, isEmpty);
+    expect(find.byType(PanelToggles), findsNothing);
   });
 
   testEg('a trilha escreve a bancada em 600 na cor dela', (tester) async {
@@ -166,7 +167,7 @@ void main() {
     final chrome = _FakeChrome();
     await tester.pumpWidget(egHost(_bar(chrome: chrome)));
     final gesture = await tester.startGesture(
-      tester.getCenter(find.byKey(const ValueKey('view-chat'))),
+      tester.getCenter(find.byKey(const ValueKey('panel-toggle-chat'))),
     );
     await gesture.moveBy(const Offset(30, 0));
     await gesture.up();
@@ -181,13 +182,13 @@ void main() {
       debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
       await tester.pumpWidget(egHost(_bar(chrome: _FakeChrome())));
       expect(
-        tester.getTopLeft(find.bySemanticsLabel('Voltar')).dx,
+        tester.getTopLeft(find.byKey(const ValueKey('split-window'))).dx,
         TopBar.trafficLights,
       );
       debugDefaultTargetPlatformOverride = TargetPlatform.linux;
       await tester.pumpWidget(egHost(_bar(chrome: _FakeChrome())));
       expect(
-        tester.getTopLeft(find.bySemanticsLabel('Voltar')).dx,
+        tester.getTopLeft(find.byKey(const ValueKey('split-window'))).dx,
         EgeonSpace.s4,
       );
     } finally {

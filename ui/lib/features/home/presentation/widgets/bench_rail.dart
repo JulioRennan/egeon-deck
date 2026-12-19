@@ -35,8 +35,13 @@ class BenchRail extends StatelessWidget {
     this.onReorder,
     this.drawerHover,
     this.inset = left,
+    this.slots = const {},
     super.key,
   });
+
+  /// As bancadas na janela dividida e o número da divisão de cada uma
+  /// (decisão 102): sobem para o topo, nessa ordem, com o número no canto.
+  final Map<String, int> slots;
 
   /// A distância da borda esquerda até as teclas: 24 fora da moldura (chat), 12
   /// dentro do canvas.
@@ -136,6 +141,7 @@ class BenchRail extends StatelessWidget {
                           child: SingleChildScrollView(
                             child: _RailList(
                               tabs: tabs,
+                              slots: slots,
                               onPick: onPick,
                               onClose: onClose,
                               onReorder: onReorder,
@@ -161,12 +167,14 @@ class BenchRail extends StatelessWidget {
 class _RailList extends StatefulWidget {
   const _RailList({
     required this.tabs,
+    required this.slots,
     required this.onPick,
     required this.onClose,
     required this.onReorder,
   });
 
   final List<WorkbenchTab> tabs;
+  final Map<String, int> slots;
   final ValueChanged<String> onPick;
   final ValueChanged<String>? onClose;
   final ValueChanged<List<String>>? onReorder;
@@ -234,13 +242,43 @@ class _RailListState extends State<_RailList> {
   @override
   Widget build(BuildContext context) {
     final byId = {for (final t in widget.tabs) t.id: t};
+    final slots = widget.slots;
+    final split = [
+      for (final e
+          in (slots.entries.toList()
+            ..sort((a, b) => a.value.compareTo(b.value))))
+        if (byId.containsKey(e.key)) e.key,
+    ];
     final ids = [
       for (final id in _ids)
-        if (byId.containsKey(id)) id,
+        if (byId.containsKey(id) && !slots.containsKey(id)) id,
     ];
+    final c = context.eg;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
+        // As da janela dividida no topo, na ordem das divisões.
+        for (final id in split) ...[
+          _draggable(
+            byId[id]!,
+            RailBench(
+              key: ValueKey('rail-${byId[id]!.id}'),
+              tab: byId[id]!,
+              slot: slots[id],
+              onPressed: () => widget.onPick(id),
+            ),
+          ),
+          const SizedBox(height: EgeonSpace.s1),
+        ],
+        if (split.isNotEmpty && ids.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: EgeonSpace.s1),
+            child: SizedBox(
+              width: 20,
+              height: 1,
+              child: ColoredBox(color: c.line),
+            ),
+          ),
         for (final id in ids) ...[
           _tile(context, byId[id]!, ids.indexOf(id)),
           if (id != ids.last) const SizedBox(height: EgeonSpace.s1),
@@ -268,16 +306,29 @@ class _RailListState extends State<_RailList> {
             : (d) => _update(d.delta.dy),
         onVerticalDragEnd: widget.onReorder == null ? null : (_) => _end(),
         onVerticalDragCancel: widget.onReorder == null ? null : _end,
-        child: RailBench(
-          tab: tab,
-          onPressed: () => widget.onPick(tab.id),
-          onClose: widget.onClose == null
-              ? null
-              : () => widget.onClose!(tab.id),
+        child: _draggable(
+          tab,
+          RailBench(
+            tab: tab,
+            onPressed: () => widget.onPick(tab.id),
+            onClose: widget.onClose == null
+                ? null
+                : () => widget.onClose!(tab.id),
+          ),
         ),
       ),
     );
   }
+
+  /// Arrastar a tecla para o lado e soltar numa divisão abre a bancada lá
+  /// (decisão 102); na vertical, o arrasto continua sendo o de reordenar.
+  Widget _draggable(WorkbenchTab tab, Widget child) => Draggable<WorkbenchTab>(
+    data: tab,
+    affinity: Axis.horizontal,
+    feedback: RailBench(tab: tab, onPressed: () {}),
+    childWhenDragging: Opacity(opacity: 0.4, child: child),
+    child: child,
+  );
 }
 
 /// Uma bancada no trilho. O canto mostra o primeiro dos estados que a barra
@@ -288,10 +339,14 @@ class RailBench extends StatelessWidget {
     required this.tab,
     required this.onPressed,
     this.onClose,
+    this.slot,
     super.key,
   });
 
   final WorkbenchTab tab;
+
+  /// O número da divisão em que ela está na janela dividida.
+  final int? slot;
   final VoidCallback onPressed;
 
   /// Ligado, o botão direito abre o menu "Fechar bancada".
@@ -384,6 +439,21 @@ class RailBench extends StatelessWidget {
               ),
             if (badge case final badge?)
               Positioned(right: -2, top: -2, child: _BadgeDot(badge)),
+            if (slot case final slot?)
+              Positioned(
+                right: 2,
+                bottom: 1,
+                child: Text(
+                  '$slot',
+                  key: ValueKey('rail-slot-$slot'),
+                  style: EgeonType.monoMeta.copyWith(
+                    fontSize: 9,
+                    height: 1,
+                    color: c.textMuted,
+                    decoration: TextDecoration.none,
+                  ),
+                ),
+              ),
           ],
         ),
       ),

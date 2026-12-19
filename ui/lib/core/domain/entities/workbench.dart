@@ -1,3 +1,4 @@
+import 'bench_panels.dart';
 import 'view_mode.dart';
 
 /// A bancada na tela, como o core Rust a conta. Lida pela casca, pela faixa de
@@ -10,6 +11,7 @@ class Workbench {
     this.color,
     this.view = ViewMode.canvas,
     this.template,
+    this.panels = const BenchPanels(),
   });
 
   final String id;
@@ -24,4 +26,7 @@ class Workbench {
 
   /// O template de bancada de que ela nasceu; ausente, nenhum.
   final String? template;
+
+  /// Os painéis abertos e a ordem deles (decisão 102).
+  final BenchPanels panels;
 }

@@ -19,7 +19,6 @@ import 'package:egeon_deck/features/canvas/domain/entities/canvas_probe.dart'
     show WindowFrame;
 import 'package:egeon_deck/features/chat/presentation/page/chat_page.dart';
 import 'package:egeon_deck/features/chat/presentation/widgets/chat_composer.dart';
-import 'package:egeon_deck/features/chat/presentation/widgets/chat_rooms.dart';
 import 'package:egeon_deck/features/canvas/domain/entities/canvas_tool.dart';
 import 'package:egeon_deck/features/canvas/presentation/widgets/canvas_bench_actions.dart';
 import 'package:egeon_deck/features/canvas/presentation/widgets/canvas_toolbar.dart';
@@ -39,13 +38,11 @@ import 'package:egeon_deck/features/home/presentation/widgets/root_layout.dart';
 import 'package:egeon_deck/theme/egeon_colors.dart';
 import 'package:egeon_deck/features/home/presentation/widgets/top_bar.dart';
 import 'package:egeon_deck/commons/widgets/shell_layers.dart';
-import 'package:egeon_deck/commons/widgets/bench_glow.dart';
 import 'package:egeon_deck/core/domain/entities/workbench_clock.dart';
 import 'package:egeon_deck/features/usage/domain/entities/usage_view.dart';
 import 'package:egeon_deck/features/usage/presentation/widgets/usage_chip.dart';
 import 'package:egeon_deck/features/update/domain/entities/app_snapshot.dart';
 import 'package:egeon_deck/features/sidebar/presentation/widgets/sidebar_panel.dart';
-import 'package:egeon_deck/features/sidebar/presentation/widgets/chat_bench_row.dart';
 import 'package:egeon_deck/features/sidebar/domain/entities/sidebar_tab.dart';
 import 'package:egeon_deck/features/tabs/domain/entities/workbench_tab.dart';
 import 'package:flutter/foundation.dart'
@@ -53,18 +50,12 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:egeon_deck/features/home/presentation/cubit/terminal_dock_cubit.dart';
+import 'package:egeon_deck/core/domain/entities/bench_panels.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/chat_fixtures.dart';
 import '../../support/fake_agent_repository.dart';
 import '../../support/fake_files_repository.dart';
-
-import 'package:egeon_deck/features/files/domain/entities/editor_layout.dart';
-import 'package:egeon_deck/features/files/domain/entities/files_board.dart';
-import 'package:egeon_deck/features/files/presentation/cubit/files_cubit.dart';
-import 'package:egeon_deck/features/home/presentation/cubit/shell_cubit.dart';
-import 'package:egeon_deck/features/files/presentation/page/files_split.dart';
-import 'package:egeon_deck/features/files/presentation/widgets/files_workbench.dart';
 
 import '../../support/fake_chat_repository.dart';
 import '../../support/fake_terminal_repository.dart';
@@ -146,7 +137,7 @@ class Shell {
 
   /// O que ocupa o lugar do chat, com a coluna das bancadas que a casca
   /// entrega; sem isso, a coluna e um texto.
-  final Widget Function(Widget Function(Widget conversations) column)? chat;
+  final Widget Function()? chat;
 
   final shell = FakeShellRepository();
   final sidebar = FakeSidebarRepository();
@@ -159,7 +150,8 @@ class Shell {
   final pngs = <String, Uint8List>{};
   final forms = <FormRequest>[];
 
-  Widget build() => egHost(
+  Widget build({Size size = const Size(1000, 800)}) => egHost(
+    size: size,
     fill: true,
     HomeShellPage(
       canvas: (_, _) =>
@@ -168,19 +160,9 @@ class Shell {
             autofocus: true,
             child: Text('CANVAS', key: ValueKey('canvas')),
           ),
-      chat: (_, _, column) =>
-          chat?.call(column) ??
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SizedBox(
-                width: ChatPage.columnWidth,
-                child: column(const Text('CONVERSAS')),
-              ),
-              const Expanded(child: Text('CHAT', key: ValueKey('chat'))),
-            ],
-          ),
-      files: files == null ? null : (_, _) => files!(),
+      chat: (_, _) => chat?.call() ?? const Text('CHAT', key: ValueKey('chat')),
+      files: (_, _) =>
+          files?.call() ?? const Text('ARQUIVOS', key: ValueKey('files-full')),
       onForm: (_, request) => forms.add(request),
       window: const _FixedWindow(),
       activator: activator,
@@ -283,6 +265,11 @@ Future<void> chooseMenu(WidgetTester tester, String label) async {
   await tester.pump();
 }
 
+/// Os painéis abertos que a UI mandou, em ordem.
+List<List<PanelKind>> opened(Shell s) => [
+  for (final p in s.shell.panels) p.$2.open,
+];
+
 void main() {
   // O privado está guardado na tela (decisão 68); os testes dele seguem.
   setUp(() => privateRooms = true);
@@ -323,69 +310,44 @@ void main() {
     }
   });
 
-  testWidgets(
-    'no chat a coluna das bancadas fica fixa; a gaveta cobre o canvas',
-    (tester) async {
-      await mount(
-        tester,
-        const ShellSnapshot(
-          bench: Workbench(id: 'b', name: 'd', path: '~', view: ViewMode.chat),
-        ),
-      );
-      // No chat (v4) não há trilho nem gaveta: o conteúdo encosta na faixa e nas
-      // bordas, e a barra lateral do tipo chat mora na coluna dele.
-      final chat = tester.getRect(find.byKey(const ValueKey('shell-content')));
-      expect(chat, const Rect.fromLTRB(0, TopBar.height, 1000, 800));
-      expect(find.byType(BenchRail), findsNothing);
-      expect(find.byType(BenchDrawer), findsNothing);
-      expect(find.byType(SidebarPanel), findsOneWidget);
-      expect(
-        tester.getTopLeft(find.byKey(const ValueKey('chat'))).dx,
-        ChatPage.columnWidth,
-        reason: 'a conversa começa depois da coluna',
-      );
-      expect(find.byKey(const ValueKey('canvas')), findsNothing);
-
-      await tester.pumpWidget(const SizedBox());
-      await mount(tester);
-      final canvas = tester.getRect(
-        find.byKey(const ValueKey('shell-content')),
-      );
-      expect(
-        canvas.left,
-        0,
-        reason: 'no canvas a gaveta aberta fica por cima do grid',
-      );
-      expect(canvas.width, 1000, reason: 'de borda a borda (decisão 64)');
-      expect(canvas.top, TopBar.height, reason: 'encosta na faixa de cima');
-      final drawer = tester.getRect(find.byType(BenchDrawer));
-      expect(
-        drawer.left,
-        RootLayout.canvasDrawerLeft,
-        reason: 'dentro do canvas, ao lado do trilho',
-      );
-      expect(drawer.top, TopBar.height + RootLayout.canvasInset);
-      expect(find.byKey(const ValueKey('canvas')), findsOneWidget);
-    },
-  );
-
-  testWidgets('no chat o ⌘/ não mexe na coluna das bancadas', (tester) async {
+  testWidgets('o conteúdo começa depois do trilho; a gaveta o cobre', (
+    tester,
+  ) async {
     await mount(
       tester,
       const ShellSnapshot(
-        bench: Workbench(id: 'b', name: 'd', path: '~', view: ViewMode.chat),
+        bench: Workbench(
+          id: 'b',
+          name: 'd',
+          path: '~',
+          panels: BenchPanels(open: [PanelKind.chat]),
+        ),
       ),
     );
-    final before = tester.getRect(find.byType(SidebarPanel));
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
-    await tester.sendKeyEvent(LogicalKeyboardKey.slash);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
-    await settleDrawer(tester);
-    expect(tester.getRect(find.byType(SidebarPanel)), before);
-    expect(find.byType(BenchRail), findsNothing);
+    // O trilho fica em todo painel (decisão 102): não há mais a coluna do chat.
+    final chat = tester.getRect(find.byKey(const ValueKey('shell-content')));
+    expect(
+      chat,
+      const Rect.fromLTRB(RootLayout.railColumn, TopBar.height, 1000, 800),
+    );
+    expect(find.byType(BenchRail), findsOneWidget);
+    expect(find.byKey(const ValueKey('canvas')), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+    await mount(tester);
+    final canvas = tester.getRect(find.byKey(const ValueKey('shell-content')));
+    expect(canvas.left, RootLayout.railColumn);
+    expect(canvas.top, TopBar.height, reason: 'encosta na faixa de cima');
+    final drawer = tester.getRect(find.byType(BenchDrawer));
+    expect(
+      drawer.left,
+      RootLayout.canvasDrawerLeft,
+      reason: 'ao lado do trilho',
+    );
+    expect(find.byKey(const ValueKey('canvas')), findsOneWidget);
   });
 
-  testWidgets('Canvas | Chat troca o modo e a trilha diz a bancada', (
+  testWidgets('o ícone do Chat abre o painel e a trilha diz a bancada', (
     tester,
   ) async {
     final s = await mount(tester);
@@ -394,59 +356,65 @@ void main() {
       findsOneWidget,
     );
 
-    await tester.tap(find.byKey(const ValueKey('view-chat')));
+    await tester.tap(find.byKey(const ValueKey('panel-toggle-chat')));
     await tester.pump();
-    expect(s.shell.views, [ViewMode.chat]);
+    expect(opened(s).single, [PanelKind.canvas, PanelKind.chat]);
   });
 
-  testWidgets('o painel do terminal: botão e ⌃` no chat, não no canvas', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(1000, 800);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    await Injector.reset();
-    final s = Shell(
-      chat: (_) => const Focus(
-        autofocus: true,
-        child: Text('CHAT', key: ValueKey('chat')),
-      ),
-    );
-    await tester.pumpWidget(s.build());
-    await s.show(tester, const ShellSnapshot(bench: bench));
-    const button = ValueKey('terminal-dock-button');
-    expect(find.byKey(button), findsNothing);
-    Future<void> ctrlBackquote() async {
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-      await tester.sendKeyEvent(LogicalKeyboardKey.backquote);
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+  testWidgets(
+    'o painel do terminal: botão e ⌃` com o chat aberto, não só no canvas',
+    (tester) async {
+      tester.view.physicalSize = const Size(1000, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await Injector.reset();
+      final s = Shell(
+        chat: () => const Focus(
+          autofocus: true,
+          child: Text('CHAT', key: ValueKey('chat')),
+        ),
+      );
+      await tester.pumpWidget(s.build());
+      await s.show(tester, const ShellSnapshot(bench: bench));
+      const button = ValueKey('terminal-dock-button');
+      expect(find.byKey(button), findsNothing);
+      Future<void> ctrlBackquote() async {
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.backquote);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.pump();
+      }
+
+      await ctrlBackquote();
+      const chat = Workbench(
+        id: 'b1',
+        name: 'deck',
+        path: '~',
+        panels: BenchPanels(open: [PanelKind.chat]),
+      );
+      await s.show(tester, const ShellSnapshot(bench: chat));
+      expect(find.byKey(button), findsOneWidget);
+      final dock = BlocProvider.of<TerminalDockCubit>(
+        tester.element(find.byKey(button)),
+        listen: false,
+      );
+      expect(
+        dock.state,
+        isA<TerminalDockClosed>(),
+        reason: 'o ⌃` no canvas não abriu o painel',
+      );
+
+      await ctrlBackquote();
+      expect(dock.state, isNot(isA<TerminalDockClosed>()));
+      await tester.tap(find.byKey(button));
       await tester.pump();
-    }
+      expect(dock.state, isA<TerminalDockClosed>());
 
-    await ctrlBackquote();
-    const chat = Workbench(id: 'b', name: 'd', path: '~', view: ViewMode.chat);
-    await s.show(tester, const ShellSnapshot(bench: chat));
-    expect(find.byKey(button), findsOneWidget);
-    final dock = BlocProvider.of<TerminalDockCubit>(
-      tester.element(find.byKey(button)),
-      listen: false,
-    );
-    expect(
-      dock.state,
-      isA<TerminalDockClosed>(),
-      reason: 'o ⌃` no canvas não abriu o painel',
-    );
-
-    await ctrlBackquote();
-    expect(dock.state, isNot(isA<TerminalDockClosed>()));
-    await tester.tap(find.byKey(button));
-    await tester.pump();
-    expect(dock.state, isA<TerminalDockClosed>());
-
-    // De volta ao canvas, o botão sai da faixa.
-    await s.show(tester, const ShellSnapshot(bench: bench));
-    expect(find.byKey(button), findsNothing);
-  });
+      // De volta ao canvas, o botão sai da faixa.
+      await s.show(tester, const ShellSnapshot(bench: bench));
+      expect(find.byKey(button), findsNothing);
+    },
+  );
 
   testWidgets('a trilha mostra projeto / bancada, e a bancada na cor dela', (
     tester,
@@ -466,7 +434,7 @@ void main() {
       expect(find.byType(SidebarPanel), findsNothing);
       expect(find.byType(BenchRail), findsOneWidget);
       final frame = tester.getRect(find.byKey(const ValueKey('shell-content')));
-      expect(frame.left, 0);
+      expect(frame.left, RootLayout.railColumn);
       final keys = tester.getRect(find.bySemanticsLabel('Todas as bancadas'));
       expect(
         keys.left,
@@ -585,8 +553,8 @@ void main() {
       final frame = tester.getRect(find.byKey(const ValueKey('shell-content')));
       expect(
         frame.left,
-        0,
-        reason: 'no canvas ela flutua, não empurra o conteúdo',
+        RootLayout.railColumn,
+        reason: 'ela flutua, não empurra o conteúdo',
       );
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await settleDrawer(tester);
@@ -679,8 +647,8 @@ void main() {
         expect(find.byType(GotoPalette), findsOneWidget);
         expect(
           find.byType(SidebarPanel),
-          mode == ViewMode.chat ? findsOneWidget : findsNothing,
-          reason: 'não abre a gaveta; a coluna do chat segue',
+          findsNothing,
+          reason: 'não abre a gaveta',
         );
         await press(
           tester,
@@ -800,8 +768,8 @@ void main() {
     expect(s.shell.askedAgain, 1);
 
     // A barra de cima segue clicável por baixo das cortinas.
-    await tester.tap(find.byKey(const ValueKey('view-chat')));
-    expect(s.shell.views, [ViewMode.chat]);
+    await tester.tap(find.byKey(const ValueKey('panel-toggle-chat')));
+    expect(opened(s).single, contains(PanelKind.chat));
   });
 
   testWidgets('a faixa do core aparece sobre o conteúdo sem travá-lo', (
@@ -990,7 +958,10 @@ void main() {
       expect(find.byType(SidebarPanel), findsOneWidget);
       await keys(tester, LogicalKeyboardKey.digit2, alt: true);
       await keys(tester, LogicalKeyboardKey.digit1, alt: true);
-      expect(s.shell.views, [ViewMode.chat, ViewMode.canvas]);
+      // O falso não devolve o estado: o ⌥⌘1 tiraria o único painel aberto.
+      expect(opened(s), [
+        [PanelKind.canvas, PanelKind.chat],
+      ]);
       expect(s.tabs.picked, isEmpty, reason: '⌥⌘n não é o ⌘n das abas');
     });
 
@@ -1069,7 +1040,7 @@ void main() {
   });
 
   group('uso e processos', () {
-    testWidgets('o chip de consumo da bancada fica no canto da moldura', (
+    testWidgets('o chip de consumo da bancada fica no cabeçalho', (
       tester,
     ) async {
       final s = Shell();
@@ -1111,19 +1082,13 @@ void main() {
         ),
         findsOneWidget,
       );
-      // Na moldura, no canto de cima à direita, e não mais na barra de cima.
+      // No cabeçalho, à direita (decisão 102).
       expect(
         find.descendant(
           of: find.byType(TopBar),
           matching: find.byType(UsageChip),
         ),
-        findsNothing,
-      );
-      final rect = tester.getRect(chip);
-      expect(
-        rect.right,
-        closeTo(1000 - ShellLayers.canvasMargin, 1),
-        reason: 'no canvas sem moldura, a 12 da borda',
+        findsOneWidget,
       );
     });
 
@@ -1310,10 +1275,14 @@ void main() {
       expect(s.activator.calls, 1);
     });
 
-    testWidgets('layout muda o modo da bancada ativa', (tester) async {
+    testWidgets('layout deixa só aquele painel na bancada ativa', (
+      tester,
+    ) async {
       final s = await mount(tester);
       final reply = await ask(tester, s, 'layout', {'mode': 'chat'});
-      expect(s.shell.views, [ViewMode.chat]);
+      expect(opened(s), [
+        [PanelKind.chat],
+      ]);
       expect(reply.value, 'chat');
     });
 
@@ -1326,7 +1295,7 @@ void main() {
       await s.show(tester, const ShellSnapshot());
       reply = await ask(tester, s, 'layout', {'mode': 'chat'});
       expect(reply.value, isNull);
-      expect(s.shell.views, isEmpty);
+      expect(s.shell.panels, isEmpty);
     });
 
     testWidgets('sidebar recolhe, abre e alterna', (tester) async {
@@ -1459,34 +1428,23 @@ void main() {
     });
   });
 
-  test('a gaveta só cobre o canvas; no chat não há gaveta', () {
+  test('a gaveta aberta afasta o que flutua; recolhida, nada', () {
     expect(
-      RootLayout.floatingInset(collapsed: false, beside: false),
-      RootLayout.canvasDrawerLeft + BenchDrawer.width + RootLayout.gap,
+      RootLayout.floatingInset(collapsed: false),
+      BenchDrawer.width + RootLayout.gap,
     );
-    expect(
-      RootLayout.floatingInset(collapsed: true, beside: false),
-      RootLayout.canvasInset + BenchRail.width + RootLayout.gap,
-      reason: 'o trilho também flutua sobre o canvas',
-    );
-    expect(
-      RootLayout.floatingInset(collapsed: false, beside: true),
-      0,
-      reason: 'no chat ela empurra a moldura em vez de cobri-la',
-    );
+    expect(RootLayout.floatingInset(collapsed: true), 0);
   });
 
-  group('a coluna das bancadas no chat (v4)', () {
-    /// A casca no chat com o chat de verdade: a coluna nasce dentro dele.
-    Future<Shell> chatShell(WidgetTester tester) async {
-      tester.view.physicalSize = const Size(1000, 800);
+  group('janela no tamanho mínimo', () {
+    testWidgets('chat sozinho: nada estoura e a conversa tem largura', (
+      tester,
+    ) async {
+      tester.view.physicalSize = RootLayout.minWindow;
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await Injector.reset();
-      final s = Shell(
-        chat: (column) =>
-            ChatPage(workbenchId: 'b1', colorName: 'blue', column: column),
-      );
+      final s = Shell(chat: () => ChatPage(workbenchId: 'b1'));
       await tester.pumpWidget(s.build());
       await s.show(
         tester,
@@ -1495,197 +1453,44 @@ void main() {
             id: 'b1',
             name: 'deck',
             path: '~',
-            color: 'blue',
-            view: ViewMode.chat,
+            panels: BenchPanels(open: [PanelKind.chat]),
           ),
         ),
       );
       s.chatRepository.reset(
         1,
-        conversation(2),
+        conversation(4),
         participants: const [frontInfo, backInfo],
       );
       await tester.pump();
       await tester.pump();
-      return s;
-    }
+      await tester.pump(const Duration(milliseconds: 300));
 
-    Finder openRows() => find.byKey(const ValueKey('bench-conversations-deck'));
-
-    testWidgets('sem trilho nem gaveta; a conversa começa em 324 no topo', (
-      tester,
-    ) async {
-      await chatShell(tester);
-      expect(find.byType(BenchRail), findsNothing);
-      expect(find.byType(BenchDrawer), findsNothing);
-      final column = tester.getRect(find.byKey(const ValueKey('chat-column')));
-      expect(column, const Rect.fromLTRB(0, TopBar.height, 324, 800));
-      final conversation = tester.getRect(
-        find.byKey(const ValueKey('chat-conversation')),
-      );
-      expect(
-        conversation,
-        const Rect.fromLTRB(324, TopBar.height, 1000, 800),
-        reason: 'encostada na faixa de cima e nas bordas',
-      );
-      final glow = tester.getRect(find.byType(BenchGlow));
-      expect(glow.left, 324, reason: 'a cor contorna só a conversa');
-    });
-
-    testWidgets('as abas Todas e Ativas são as da barra lateral', (
-      tester,
-    ) async {
-      await chatShell(tester);
-      expect(find.byType(SidebarPanel), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byType(ChatComposer)).width, greaterThan(260));
+      final chip = tester.getRect(find.byType(UsageChip));
+      // O consumo mora na faixa de cima, fora da conversa.
       expect(
         find.descendant(
-          of: find.byType(SidebarPanel),
-          matching: find.byType(ChatBenchRow),
+          of: find.byType(TopBar),
+          matching: find.byType(UsageChip),
         ),
-        findsWidgets,
-        reason: 'as bancadas são linhas de chat',
+        findsOneWidget,
       );
-      expect(find.byKey(const ValueKey('bench-deck')), findsOneWidget);
-      await tester.tap(find.text('Recentes'));
-      await tester.pump();
-      expect(find.byKey(const ValueKey('active-deck')), findsOneWidget);
-      expect(find.byKey(const ValueKey('bench-deck')), findsNothing);
-      await tester.tap(find.text('Todas'));
-      await tester.pump();
-      expect(find.byKey(const ValueKey('bench-deck')), findsOneWidget);
-    });
-
-    testWidgets('a bancada na tela é a Geral e abre um privado por agente', (
-      tester,
-    ) async {
-      await chatShell(tester);
-      expect(openRows(), findsOneWidget);
+      // Na faixa ele vai sem o vidro, encostado à direita: só os valores e
+      // as divisórias.
       expect(
-        find.byKey(const ValueKey('room-geral')),
-        findsNothing,
-        reason: 'a própria bancada é a conversa geral',
-      );
-      for (final key in ['participant-front', 'participant-back']) {
-        expect(
-          find.descendant(of: openRows(), matching: find.byKey(ValueKey(key))),
-          findsOneWidget,
-          reason: key,
-        );
-      }
-      expect(
-        find.byKey(const ValueKey('bench-conversations-nexus')),
-        findsNothing,
-        reason: 'só a bancada na tela tem as conversas',
-      );
-      expect(
-        find.byKey(const ValueKey('bench-twist-deck')),
-        findsNothing,
-        reason: 'card normal, sem seta de recolher',
-      );
-    });
-
-    testWidgets('abrir o privado manda só para ele; a Geral, para todos', (
-      tester,
-    ) async {
-      final s = await chatShell(tester);
-      await tester.tap(find.byKey(const ValueKey('participant-back')));
-      await tester.pump();
-      await tester.enterText(find.byType(EditableText), 'oi, back');
-      await tester.pump();
-      await tester.tap(find.byKey(const ValueKey('composer-send')));
-      await tester.pump();
-      expect(s.chatRepository.sent.single.to, ['back']);
-      expect(s.chatRepository.privateSends, ['oi, back']);
-
-      // A linha da bancada volta à conversa geral.
-      await tester.tap(find.byKey(const ValueKey('bench-initials-deck')));
-      await tester.pump();
-      await tester.enterText(find.byType(EditableText), 'pra todos');
-      await tester.pump();
-      await tester.tap(find.byKey(const ValueKey('composer-send')));
-      await tester.pump();
-      expect(s.chatRepository.privateSends, [
-        'oi, back',
-      ], reason: 'da Geral sai para todos');
-    });
-
-    testWidgets('clicar noutra bancada troca para ela', (tester) async {
-      final s = await chatShell(tester);
-      await tester.tap(
-        find.descendant(
-          of: find.byKey(const ValueKey('bench-nexus')),
-          matching: find.text('nexus'),
+        find.ancestor(
+          of: find.byType(UsageChip),
+          matching: find.byType(GlassSurface),
         ),
+        findsNothing,
       );
-      await tester.pump();
-      expect(s.sidebar.selected, ['nexus']);
+      expect(
+        tester.getRect(find.byType(TopBar)).right - chip.right,
+        EgeonSpace.s4,
+      );
     });
-  });
-
-  group('janela no tamanho mínimo', () {
-    testWidgets(
-      'chat com a coluna das bancadas: nada estoura e a conversa tem largura',
-      (tester) async {
-        tester.view.physicalSize = RootLayout.minWindow;
-        tester.view.devicePixelRatio = 1;
-        addTearDown(tester.view.reset);
-        await Injector.reset();
-        final s = Shell(
-          chat: (column) => ChatPage(workbenchId: 'b1', column: column),
-        );
-        await tester.pumpWidget(s.build());
-        await s.show(
-          tester,
-          const ShellSnapshot(
-            bench: Workbench(
-              id: 'b1',
-              name: 'deck',
-              path: '~',
-              view: ViewMode.chat,
-            ),
-          ),
-        );
-        s.chatRepository.reset(
-          1,
-          conversation(4),
-          participants: const [frontInfo, backInfo],
-        );
-        await tester.pump();
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 300));
-
-        expect(tester.takeException(), isNull);
-        expect(find.byType(ChatRooms), findsOneWidget);
-        expect(
-          tester.getSize(find.byType(ChatComposer)).width,
-          greaterThan(260),
-        );
-        final chip = tester.getRect(find.byType(UsageChip));
-        final column = tester.getRect(find.byType(ChatRooms));
-        expect(chip.overlaps(column), isFalse);
-        // No chat o consumo mora na faixa de cima, fora da conversa.
-        expect(
-          find.descendant(
-            of: find.byType(TopBar),
-            matching: find.byType(UsageChip),
-          ),
-          findsOneWidget,
-        );
-        // Na faixa ele vai sem o vidro, encostado à direita: só os valores e
-        // as divisórias.
-        expect(
-          find.ancestor(
-            of: find.byType(UsageChip),
-            matching: find.byType(GlassSurface),
-          ),
-          findsNothing,
-        );
-        expect(
-          tester.getRect(find.byType(TopBar)).right - chip.right,
-          EgeonSpace.s4,
-        );
-      },
-    );
 
     Widget topStack(Widget bar, Widget? corner) => egHost(
       fill: true,
@@ -1807,165 +1612,118 @@ void main() {
     );
   });
 
-  group('egeon preview abre o painel ao lado (decisão 100)', () {
-    const tab = 'preview:docs/frete.md';
-    const divider = ValueKey('files-divider');
-
-    /// O `files/<bancada>` que o core manda depois do `egeon preview`: o
-    /// painel ligado e a aba nova, aberta pelo agente.
-    FilesBoard opened() => FilesBoard(
-      root: '/r',
-      layout: const EditorLayout().opening(tab).openedByNode(tab, 'claude'),
-    );
-
-    Future<Shell> mountFiles(
-      WidgetTester tester, {
-      FakeFilesRepository? repo,
+  group('painéis lado a lado (decisão 102)', () {
+    Future<Shell> mountPanels(
+      WidgetTester tester,
+      BenchPanels panels, {
+      Size size = const Size(1600, 800),
     }) async {
-      tester.view.physicalSize = const Size(1400, 800);
+      tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await Injector.reset();
       final s = Shell(
-        filesRepo: repo ?? FakeFilesRepository(board: const FilesBoard()),
-        content: const _OnBench(FilesSplit(child: Text('CANVAS'))),
-        chat: (_) => const _OnBench(FilesSplit(child: Text('CHAT'))),
-        files: () => const Text('ARQUIVOS', key: ValueKey('files-full')),
+        content: const Text('CANVAS'),
+        chat: () => const Text('CHAT'),
+        files: () => const Text('ARQUIVOS'),
       );
-      await tester.pumpWidget(s.build());
+      await tester.pumpWidget(s.build(size: size));
+      await s.show(
+        tester,
+        ShellSnapshot(
+          bench: Workbench(id: 'b1', name: 'deck', path: '~', panels: panels),
+        ),
+      );
       return s;
     }
 
-    Future<void> settle(WidgetTester tester) async {
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
-    }
-
-    testWidgets('no chat, o painel da direita abre na hora', (tester) async {
-      final s = await mountFiles(tester);
-      const chat = Workbench(
-        id: 'b1',
-        name: 'deck',
-        path: '~',
-        view: ViewMode.chat,
-      );
-      await s.show(tester, const ShellSnapshot(bench: chat));
-      expect(find.text('CHAT'), findsOneWidget);
-      expect(find.byKey(divider), findsNothing);
-
-      s.filesRepo.push(opened());
-      await settle(tester);
-      expect(find.byKey(divider), findsOneWidget);
-      expect(find.byType(FilesWorkbench), findsOneWidget);
-      expect(
-        tester.getTopLeft(find.byType(FilesWorkbench)).dx,
-        greaterThan(tester.getTopLeft(find.text('CHAT')).dx),
-        reason: 'à direita da conversa',
-      );
-      expect(s.shell.views, isEmpty, reason: 'continua no chat');
-    });
-
-    testWidgets('na tela inteira, a bancada volta ao modo de antes com a '
-        'prévia ao lado', (tester) async {
-      final s = await mountFiles(tester);
-      const chat = Workbench(
-        id: 'b1',
-        name: 'deck',
-        path: '~',
-        view: ViewMode.chat,
-      );
-      const full = Workbench(
-        id: 'b1',
-        name: 'deck',
-        path: '~',
-        view: ViewMode.files,
-      );
-      await s.show(tester, const ShellSnapshot(bench: chat));
-      await s.show(tester, const ShellSnapshot(bench: full));
-      expect(find.byKey(const ValueKey('files-full')), findsOneWidget);
-
-      s.filesRepo.push(opened());
-      await settle(tester);
-      expect(s.shell.views, [ViewMode.chat]);
-
-      // O core troca o modo: o chat à esquerda, a prévia à direita.
-      await s.show(tester, const ShellSnapshot(bench: chat));
-      await settle(tester);
-      expect(find.byKey(const ValueKey('files-full')), findsNothing);
-      expect(find.text('CHAT'), findsOneWidget);
-      expect(find.byKey(divider), findsOneWidget);
-    });
-
-    testWidgets('sem modo de antes, a tela inteira vai ao canvas; entrar '
-        'nela com a prévia já aberta não a tira de lá', (tester) async {
-      final s = await mountFiles(
-        tester,
-        repo: FakeFilesRepository(board: opened()),
-      );
-      const full = Workbench(
-        id: 'b1',
-        name: 'deck',
-        path: '~',
-        view: ViewMode.files,
-      );
-      await s.show(tester, const ShellSnapshot(bench: full));
-      await settle(tester);
-      expect(s.shell.views, isEmpty, reason: 'o que já estava aberto fica');
-
-      // O mesmo agente abre outra prévia.
-      const other = 'preview:docs/prazo.md';
-      final layout = opened().layout
-          .opening(other)
-          .openedByNode(other, 'claude');
-      s.filesRepo.push(FilesBoard(root: '/r', layout: layout));
-      await settle(tester);
-      expect(s.shell.views, [ViewMode.canvas]);
-    });
-
-    testWidgets('a pessoa abrindo uma aba na tela inteira não sai dela', (
+    testWidgets('cada painel aberto aparece na ordem da bancada', (
       tester,
     ) async {
-      final s = await mountFiles(tester);
-      const full = Workbench(
-        id: 'b1',
-        name: 'deck',
-        path: '~',
-        view: ViewMode.files,
+      await mountPanels(
+        tester,
+        const BenchPanels(
+          order: [PanelKind.files, PanelKind.canvas, PanelKind.chat],
+          open: [PanelKind.canvas, PanelKind.chat, PanelKind.files],
+        ),
       );
-      await s.show(tester, const ShellSnapshot(bench: full));
-      await settle(tester);
-      final files = tester
-          .element(find.byKey(const ValueKey('files-full')))
-          .read<FilesCubit>();
-      files.openPreview('docs/frete.md');
-      await settle(tester);
-      // O core confirma, com o mesmo layout.
-      s.filesRepo.push(FilesBoard(root: '/r', layout: files.layout));
-      await settle(tester);
-      expect(s.shell.views, isEmpty);
+      final files = tester.getCenter(find.text('ARQUIVOS')).dx;
+      final canvas = tester.getCenter(find.text('CANVAS')).dx;
+      final chat = tester.getCenter(find.text('CHAT')).dx;
+      expect(files, lessThan(canvas));
+      expect(canvas, lessThan(chat));
+      expect(
+        find.byKey(const ValueKey('divider-files-canvas')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('divider-canvas-chat')), findsOneWidget);
     });
 
-    testWidgets('em outra bancada, não troca de bancada; o painel já está '
-        'aberto ao entrar nela', (tester) async {
-      final other = FakeFilesRepository(board: const FilesBoard());
-      final repo = _TwoBenches(other, board: const FilesBoard());
-      final s = await mountFiles(tester, repo: repo);
-      const b1 = Workbench(id: 'b1', name: 'deck', path: '~');
-      const b2 = Workbench(id: 'b2', name: 'outra', path: '~');
-      await s.show(tester, const ShellSnapshot(bench: b1));
-      expect(find.byKey(divider), findsNothing);
-
-      // O agente da b2 abre a prévia: o core grava o layout dela.
-      other.push(opened());
-      await settle(tester);
-      expect(find.byKey(divider), findsNothing, reason: 'a b1 não muda');
-      expect(s.shell.views, isEmpty);
-      expect(s.tabs.picked, isEmpty, reason: 'não troca de bancada');
-
-      await s.show(tester, const ShellSnapshot(bench: b2));
-      await settle(tester);
+    testWidgets('na divisão estreita, o que não cabe com o mínimo espera', (
+      tester,
+    ) async {
+      await mountPanels(
+        tester,
+        const BenchPanels(open: [PanelKind.canvas, PanelKind.chat]),
+        size: const Size(700, 800),
+      );
       expect(find.text('CANVAS'), findsOneWidget);
-      expect(find.byKey(divider), findsOneWidget);
+      expect(find.text('CHAT'), findsNothing);
+    });
+
+    testWidgets('painel fechado não monta', (tester) async {
+      await mountPanels(tester, const BenchPanels(open: [PanelKind.chat]));
+      expect(find.text('CHAT'), findsOneWidget);
+      expect(find.text('CANVAS'), findsNothing);
+      expect(find.text('ARQUIVOS'), findsNothing);
+    });
+
+    testWidgets('o botão do divisor troca os vizinhos de lugar', (
+      tester,
+    ) async {
+      final s = await mountPanels(
+        tester,
+        const BenchPanels(open: [PanelKind.canvas, PanelKind.chat]),
+      );
+      final swap = find.byKey(const ValueKey('panel-swap'));
+      final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await gesture.addPointer(
+        location: tester.getCenter(
+          find.byKey(const ValueKey('divider-canvas-chat')),
+        ),
+      );
+      await tester.pump();
+      await tester.tap(swap);
+      await tester.pump();
+      expect(s.shell.panels.single.$2.order.take(2), [
+        PanelKind.chat,
+        PanelKind.canvas,
+      ]);
+      await gesture.removePointer();
+    });
+
+    testWidgets('dividida, cada bancada ganha a sua divisão com a barra', (
+      tester,
+    ) async {
+      final s = await mountPanels(tester, const BenchPanels());
+      const other = Workbench(id: 'b2', name: 'outra', path: '~');
+      await s.show(
+        tester,
+        ShellSnapshot(
+          bench: const Workbench(id: 'b1', name: 'deck', path: '~'),
+          splitDivisions: const [
+            ShellDivision(
+              bench: Workbench(id: 'b1', name: 'deck', path: '~'),
+            ),
+            ShellDivision(bench: other),
+          ],
+        ),
+      );
+      expect(find.byKey(const ValueKey('division-b1')), findsOneWidget);
+      expect(find.byKey(const ValueKey('division-b2')), findsOneWidget);
+      expect(find.text('2 bancadas lado a lado'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('division-close')).last);
+      expect(s.shell.splits, ['close:b2']);
     });
   });
 }
@@ -1997,34 +1755,4 @@ class _FakeProbe implements CanvasProbe {
     shots.add((cardId, file));
     return file;
   }
-}
-
-/// Como na home: sem bancada não há arquivos, e o split só monta com ela.
-class _OnBench extends StatelessWidget {
-  const _OnBench(this.child);
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) =>
-      context.select((ShellCubit shell) => shell.state.snapshot.bench) == null
-      ? const SizedBox()
-      : child;
-}
-
-/// Duas bancadas: a `b2` tem o próprio `files/`, o resto é da `b1`.
-class _TwoBenches extends FakeFilesRepository {
-  _TwoBenches(this.other, {super.board});
-
-  final FakeFilesRepository other;
-
-  @override
-  Stream<FilesBoard> watchBoard(String workbenchId) => workbenchId == 'b2'
-      ? other.watchBoard(workbenchId)
-      : super.watchBoard(workbenchId);
-
-  @override
-  Stream<BenchEditor> watchEditor(String workbenchId) => workbenchId == 'b2'
-      ? other.watchEditor(workbenchId)
-      : super.watchEditor(workbenchId);
 }

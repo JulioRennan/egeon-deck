@@ -12,7 +12,7 @@ enum ViewSwitchMode { canvas, chat, files }
 
 /// O ícone de Canvas da barra de topo (o do header da v3): dois cartões e a
 /// ligação entre eles. Não é o `EgIcons.canvas` (a grade de quatro).
-const _canvasIcon = EgIconData('view-canvas', [
+const viewCanvasIcon = EgIconData('view-canvas', [
   EgRect(1.75, 2.75, 5.5, 4.5, 1),
   EgRect(8.75, 8.75, 5.5, 4.5, 1),
   EgPath('M7.25 5h1.5a2 2 0 0 1 2 2v1.75'),
@@ -36,7 +36,7 @@ class ViewSwitch extends StatelessWidget {
       ViewSwitchMode.canvas,
       'Canvas',
       appShortcutLabel('1', alt: true, macOnly: true),
-      _canvasIcon,
+      viewCanvasIcon,
     ),
     (
       ViewSwitchMode.chat,

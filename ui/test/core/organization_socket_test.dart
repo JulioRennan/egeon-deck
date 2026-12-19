@@ -4,6 +4,8 @@ import 'package:egeon_deck/core/adapters/egeon_socket_client.dart';
 import 'package:egeon_deck/core/adapters/organization_feed.dart';
 import 'package:egeon_deck/features/workbench/domain/errors/workbench_error.dart';
 import 'package:egeon_deck/features/workspace/domain/errors/workspace_error.dart';
+import 'package:egeon_deck/core/domain/entities/bench_panels.dart';
+import 'package:egeon_deck/core/domain/entities/organization.dart';
 import 'package:egeon_deck/core/domain/entities/view_mode.dart';
 import 'package:egeon_deck/features/home/domain/repository/socket_shell_repository.dart';
 import 'package:egeon_deck/features/sidebar/domain/repository/socket_sidebar_repository.dart';
@@ -272,15 +274,48 @@ void main() {
     await sub.cancel();
   });
 
-  test('trocar o modo vale para a bancada da aba ativa', () async {
-    final shell = SocketShellRepository(feed, FakeDockBadge());
-    final sub = shell.watch().listen((_) {});
-    await publish();
-    expectSubsetOf(
-      (await serve(shell.setView(ViewMode.chat))).single..remove('cmd'),
-      'set_workbench',
+  test(
+    'painéis e divisões mandam o que a fixture grava (decisão 102)',
+    () async {
+      final shell = SocketShellRepository(feed, FakeDockBadge());
+      final sub = shell.watch().listen((_) {});
+      await publish();
+      expectLike(
+        (await serve(
+          shell.setPanels(
+            deck,
+            const BenchPanels(
+              order: [PanelKind.canvas, PanelKind.files, PanelKind.chat],
+              open: [PanelKind.canvas, PanelKind.files],
+            ),
+            filesWidth: 560,
+          ),
+        )).single,
+        'set_panels',
+      );
+      expectLike((await serve(shell.splitOpen())).single, 'split_open');
+      expectLike(
+        (await serve(shell.splitOpen('5e6f7a8b'))).single,
+        'split_open_bancada',
+      );
+      expectLike((await serve(shell.splitClose(deck))).single, 'split_close');
+      expectLike(
+        (await serve(shell.splitPlace(deck, 1))).single,
+        'split_place',
+      );
+      await sub.cancel();
+    },
+  );
+
+  test('a fixture traz os painéis e as divisões', () async {
+    final org = Organization.fromMap(
+      loadProtocolFixture('events')['workspaces']!,
     );
-    await sub.cancel();
+    expect(org.split, [deck, '5e6f7a8b']);
+    final b = org.bench(deck)!;
+    expect(b.panels.open, [PanelKind.canvas, PanelKind.files]);
+    expect(b.panels.chatWidth, 420);
+    expect(org.bench('5e6f7a8b')!.panels.open, [PanelKind.canvas]);
   });
 
   test('os gestos da bancada mandam o que a fixture grava', () async {

@@ -1,5 +1,6 @@
 import '../../../commons/utils/wire.dart';
 import 'activity_summary.dart';
+import 'bench_panels.dart';
 import 'view_mode.dart';
 import 'workbench_clock.dart';
 
@@ -26,6 +27,7 @@ class OrgBench {
     this.busy,
     this.banner,
     this.editor,
+    this.panels = const BenchPanels(),
   });
 
   final String id;
@@ -76,6 +78,9 @@ class OrgBench {
   /// quem o lê é a feature dos arquivos. Ausente, o padrão.
   final Map<String, Object?>? editor;
 
+  /// Os painéis da bancada (decisão 102), já resolvidos pelo core.
+  final BenchPanels panels;
+
   factory OrgBench.fromMap(Map<String, Object?> map) => OrgBench(
     id: map['id']! as String,
     name: map['name']! as String,
@@ -103,6 +108,7 @@ class OrgBench {
     busy: map['busy'] as String?,
     banner: map['banner'] as String?,
     editor: map['editor'] as Map<String, Object?>?,
+    panels: BenchPanels.fromMap(map['panels'] as Map<String, Object?>?),
   );
 }
 
@@ -232,9 +238,14 @@ class Organization {
     this.workbenches = const [],
     this.active = const [],
     this.badge = 0,
+    this.split = const [],
   });
 
   final List<OrgWorkspace> workspaces;
+
+  /// As bancadas lado a lado na janela dividida, da esquerda para a direita
+  /// (decisão 102). Vazia, uma bancada só.
+  final List<String> split;
 
   /// O número do ícone do app (decisão 92): o que espera você e o que
   /// terminou sem você ver, de todas as bancadas.
@@ -305,5 +316,9 @@ class Organization {
         ),
     ],
     badge: (map['badge'] as num?)?.toInt() ?? 0,
+    split: [
+      for (final id in (map['split'] as List<Object?>? ?? const []))
+        id! as String,
+    ],
   );
 }

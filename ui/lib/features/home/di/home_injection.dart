@@ -8,11 +8,12 @@ import '../domain/repository/socket_ui_request_repository.dart';
 import '../domain/repository/ui_request_repository.dart';
 import '../domain/usecase/answer_ui_request.dart';
 import '../domain/usecase/copy_dispatch_targets.dart';
+import '../domain/usecase/edit_panels.dart';
 import '../domain/usecase/go_to_bench.dart';
 import '../domain/usecase/reply_ui_request.dart';
 import '../domain/usecase/resolve_access_lock.dart';
-import '../domain/usecase/set_view_mode.dart';
 import '../domain/usecase/show_badge.dart';
+import '../domain/usecase/split_window.dart';
 import '../domain/usecase/watch_shell.dart';
 import '../domain/usecase/watch_ui_requests.dart';
 import '../presentation/cubit/navigation_cubit.dart';
@@ -42,13 +43,15 @@ void registerHomeRepositories() {
 void registerHomeDomain() {
   Injector.factory(() => WatchShell(inject()));
   Injector.factory(() => CopyDispatchTargets(inject(), inject()));
-  Injector.factory(() => SetViewMode(inject()));
+  Injector.factory(() => EditPanels(inject()));
+  Injector.factory(() => SplitWindow(inject()));
   Injector.factory(() => ResolveAccessLock(inject()));
   Injector.factory(() => ShowBadge(inject()));
   Injector.factory(
     () => ShellCubit(
       watch: inject(),
-      setView: inject(),
+      panels: inject(),
+      split: inject(),
       access: inject(),
       copyTargets: inject(),
       showBadge: inject(),

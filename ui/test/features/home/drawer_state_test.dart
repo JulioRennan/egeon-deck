@@ -2,8 +2,9 @@ import 'package:egeon_deck/core/domain/entities/workbench.dart';
 import 'package:egeon_deck/features/home/domain/entities/shell_snapshot.dart';
 import 'package:egeon_deck/features/home/domain/usecase/copy_dispatch_targets.dart';
 import 'package:egeon_deck/features/home/domain/usecase/resolve_access_lock.dart';
-import 'package:egeon_deck/features/home/domain/usecase/set_view_mode.dart';
+import 'package:egeon_deck/features/home/domain/usecase/edit_panels.dart';
 import 'package:egeon_deck/features/home/domain/usecase/show_badge.dart';
+import 'package:egeon_deck/features/home/domain/usecase/split_window.dart';
 import 'package:egeon_deck/features/home/domain/usecase/watch_shell.dart';
 import 'package:egeon_deck/features/home/presentation/cubit/shell_cubit.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,7 +21,8 @@ void main() {
 
   ShellCubit make() => ShellCubit(
     watch: WatchShell(shell),
-    setView: SetViewMode(shell),
+    panels: EditPanels(shell),
+    split: SplitWindow(shell),
     access: ResolveAccessLock(shell),
     copyTargets: CopyDispatchTargets(FakeMenuRepository(''), FakeClipboard()),
     showBadge: ShowBadge(shell),

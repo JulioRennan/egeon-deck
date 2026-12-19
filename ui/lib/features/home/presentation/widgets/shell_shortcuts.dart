@@ -19,6 +19,8 @@ class ShellShortcutActions {
     required this.closeTab,
     required this.pickTab,
     this.copyTargets,
+    this.splitWindow,
+    this.nextWaiting,
     this.showProcesses,
     this.zoomIn,
     this.zoomOut,
@@ -43,6 +45,12 @@ class ShellShortcutActions {
 
   /// ⇧⌘T: copia os alvos de dispatch.
   final VoidCallback? copyTargets;
+
+  /// ⌥⌘\: divide a janela com mais uma bancada (decisão 102).
+  final VoidCallback? splitWindow;
+
+  /// ⌘J: a próxima bancada que espera você.
+  final VoidCallback? nextWaiting;
 
   /// ⌥⌘P: a janela Processos.
   final VoidCallback? showProcesses;
@@ -180,6 +188,8 @@ class ShellShortcuts extends StatelessWidget {
       appActivator(LogicalKeyboardKey.digit3, alt: true): () =>
           actions.showView(ViewMode.files),
     },
+    appActivator(LogicalKeyboardKey.backslash, alt: true): ?actions.splitWindow,
+    appActivator(LogicalKeyboardKey.keyJ, repeats: false): ?actions.nextWaiting,
     appActivator(LogicalKeyboardKey.bracketRight): actions.forward,
     appActivator(LogicalKeyboardKey.bracketLeft): actions.back,
     appActivator(LogicalKeyboardKey.keyW): actions.closeTab,

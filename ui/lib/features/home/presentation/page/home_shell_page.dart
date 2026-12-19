@@ -13,6 +13,7 @@ import '../../../../core/adapters/injector.dart';
 import '../../../../core/adapters/png_file.dart' as png_file;
 import '../../../../core/adapters/window_chrome.dart';
 import '../../../../core/adapters/window_frame.dart';
+import '../../../../core/domain/entities/bench_panels.dart';
 import '../../../../core/domain/entities/view_mode.dart';
 import '../../../../core/domain/entities/workbench.dart';
 import '../../../../theme/egeon_colors.dart';
@@ -21,7 +22,7 @@ import '../../../canvas/domain/entities/canvas_probe.dart';
 import '../../../canvas/presentation/cubit/canvas_commands.dart';
 import '../../../canvas/presentation/page/node_status_dot.dart';
 import '../../../files/presentation/page/files_scope.dart';
-import '../../../files/presentation/page/files_split.dart';
+import '../../../files/presentation/cubit/files_cubit.dart';
 import '../../../goto/presentation/page/goto_page.dart';
 import '../../../processes/presentation/widgets/processes_panel.dart';
 import '../../../sidebar/domain/usecase/copy_project_path.dart';
@@ -31,25 +32,30 @@ import '../../../sidebar/presentation/widgets/sidebar_commands.dart';
 import '../../../skills/presentation/cubit/skill_drag_cubit.dart';
 import '../../../skills/presentation/cubit/skills_panel_cubit.dart';
 import '../../../skills/presentation/page/skills_panel_page.dart';
+import '../../../tabs/domain/entities/workbench_tab.dart';
 import '../../../tabs/presentation/cubit/tabs_cubit.dart';
 import '../../../update/presentation/widgets/update_host.dart';
+import '../../domain/entities/shell_snapshot.dart';
 import '../cubit/navigation_cubit.dart';
+import '../cubit/panel_drag_cubit.dart';
 import '../cubit/shell_cubit.dart';
 import '../cubit/ui_request_cubit.dart';
 import '../forms/app_forms.dart';
 import '../forms/form_request.dart';
 import '../widgets/app_menu.dart';
 import '../widgets/app_overflow_menu.dart';
+import '../widgets/bench_division.dart';
 import '../widgets/bench_drawer.dart';
 import '../widgets/bench_rail.dart';
 import '../widgets/drawer_hover.dart';
+import '../widgets/panel_row.dart';
+import '../widgets/panel_toggles.dart';
 import '../widgets/root_layout.dart';
 import '../widgets/shell_curtains.dart';
 import '../widgets/shell_shortcuts.dart';
 import '../widgets/terminal_dock_scope.dart';
 import '../widgets/top_bar.dart';
 import '../widgets/usage_corner.dart';
-import '../widgets/workbench_shell.dart';
 import 'shell_screen_control.dart';
 
 /// Atende um pedido de formulário. [context] está abaixo do `Overlay` da casca,
@@ -65,7 +71,7 @@ class HomeShellPage extends StatefulWidget {
   const HomeShellPage({
     required this.canvas,
     required this.chat,
-    this.files,
+    required this.files,
     this.onForm = handleForm,
     this.appName = 'EgeonDeck Next',
     this.title = 'Egeon Deck',
@@ -76,19 +82,11 @@ class HomeShellPage extends StatefulWidget {
     super.key,
   });
 
-  /// O conteúdo de cada modo. Quem é dono de cada um é a feature dele. O chat
-  /// recebe a coluna das bancadas, que a casca monta: ele a põe à esquerda,
-  /// com as conversas da bancada embaixo dela.
+  /// O conteúdo de cada painel (decisão 102). Quem é dono de cada um é a
+  /// feature dele; sem bancada, o canvas mostra o começo.
   final Widget Function(BuildContext context, Workbench? bench) canvas;
-  final Widget Function(
-    BuildContext context,
-    Workbench bench,
-    Widget Function(Widget conversations) column,
-  )
-  chat;
-
-  /// O modo Arquivos (decisão 94); sem ele, o modo cai no canvas.
-  final Widget Function(BuildContext context, Workbench bench)? files;
+  final Widget Function(BuildContext context, Workbench bench) chat;
+  final Widget Function(BuildContext context, Workbench bench) files;
   final FormsHandler onForm;
 
   /// O título do menu do app.
@@ -145,6 +143,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
       BlocProvider(lazy: false, create: (_) => inject<TabsCubit>()),
       BlocProvider(lazy: false, create: (_) => inject<SidebarCubit>()),
       BlocProvider(lazy: false, create: (_) => inject<NavigationCubit>()),
+      BlocProvider(create: (_) => PanelDragCubit()),
       // O painel de skills e o arrasto de uma skill são um só: o botão da
       // barra, o painel e os cards os leem (decisão 93).
       BlocProvider(create: (_) => inject<SkillsPanelCubit>()),
@@ -181,9 +180,9 @@ class _HomeShellPageState extends State<HomeShellPage> {
     final navigation = overlayContext.read<NavigationCubit>();
     void goTo() => _openGoto(overlayContext);
     final menuActions = AppMenuActions(
-      showCanvas: () => shell.setView(ViewMode.canvas),
-      showChat: () => shell.setView(ViewMode.chat),
-      showFiles: () => shell.setView(ViewMode.files),
+      showCanvas: () => shell.togglePanel(PanelKind.canvas),
+      showChat: () => shell.togglePanel(PanelKind.chat),
+      showFiles: () => shell.togglePanel(PanelKind.files),
       toggleSidebar: shell.toggleCollapsed,
       goTo: goTo,
       nextTab: tabs.next,
@@ -206,55 +205,121 @@ class _HomeShellPageState extends State<HomeShellPage> {
         actions: menuActions,
         child: BlocBuilder<ShellCubit, ShellState>(
           builder: (context, view) {
-            final bench = view.snapshot.bench;
-            final wanted = bench?.view ?? ViewMode.canvas;
-            final mode = wanted == ViewMode.files && widget.files == null
-                ? ViewMode.canvas
-                : wanted;
-            final busy = view.snapshot.busy;
-            final banner = view.snapshot.banner;
-            final lock = view.snapshot.lock;
+            final snapshot = view.snapshot;
+            final divisions = snapshot.divisions;
+            final focused = snapshot.focused;
+            final split = snapshot.split;
             final collapsed = view is ShellCollapsed;
+            final drag = context.read<PanelDragCubit>();
             void ask(FormRequest request) =>
                 widget.onForm(overlayContext, request);
-            Widget sidebarPage({
-              VoidCallback? onCollapse,
-              Widget? conversations,
-            }) => SidebarPage(
-              commands: _commands(shell, ask),
-              onCollapse: onCollapse,
-              conversations: conversations,
-              // Sem barra de menus fora do macOS: o ☰ leva o menu do app.
-              onAppMenu: usesCommandKey
-                  ? null
-                  : (menuContext, anchor) =>
-                        showAppOverflowMenu(menuContext, anchor, menuActions),
-            );
-            // A coluna fixa do chat: a barra lateral do tipo chat, no fundo,
-            // sem vidro e sem recolher.
-            Widget chatColumn(Widget conversations) => RepaintBoundary(
+            final sidebar = RepaintBoundary(
               key: _captures.keyFor('sidebar'),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  EgeonSpace.s3,
-                  EgeonSpace.s1,
-                  EgeonSpace.s3,
-                  EgeonSpace.s3,
-                ),
-                child: sidebarPage(conversations: conversations),
+              child: SidebarPage(
+                commands: _commands(shell, ask),
+                onCollapse: () => shell.setCollapsed(true),
+                // Sem barra de menus fora do macOS: o ☰ leva o menu do app.
+                onAppMenu: usesCommandKey
+                    ? null
+                    : (menuContext, anchor) =>
+                          showAppOverflowMenu(menuContext, anchor, menuActions),
               ),
+            );
+            Widget cost(ShellDivision d, {bool flat = true}) => UsageCorner(
+              workbenchId: d.bench.id,
+              clock: d.clock,
+              flat: flat,
+            );
+            // Cada divisão pede ~440: a largura da janela diz quantas cabem.
+            final room =
+                MediaQuery.sizeOf(context).width - RootLayout.railColumn;
+            final fits = (room / _ShellLimits.division).floor().clamp(
+              1,
+              _ShellLimits.maxDivisions,
+            );
+            final splitBlocked = divisions.length >= fits
+                ? divisions.length >= _ShellLimits.maxDivisions
+                      ? 'No máximo ${_ShellLimits.maxDivisions} bancadas lado a lado'
+                      : 'A janela não comporta mais uma bancada (cada uma pede ~${_ShellLimits.division.round()} px)'
+                : null;
+            final body = Builder(
+              builder: (context) {
+                if (divisions.isEmpty) return widget.canvas(context, null);
+                if (!split) {
+                  return _division(context, divisions.single, 0, false, true);
+                }
+                return Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    0,
+                    _ShellLimits.gap,
+                    _ShellLimits.gap,
+                    _ShellLimits.gap,
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: _ShellLimits.gap,
+                    children: [
+                      for (final (i, d) in divisions.indexed)
+                        Expanded(
+                          key: ValueKey('division-${d.bench.id}'),
+                          child: _division(
+                            context,
+                            d,
+                            i,
+                            true,
+                            d.bench.id == focused?.bench.id,
+                          ),
+                        ),
+                    ],
+                  ),
+                );
+              },
             );
             final layout = RootLayout(
               collapsed: collapsed,
-              beside: mode == ViewMode.chat,
+              headerHeight: split ? TopBar.splitHeight : TopBar.height,
+              header: TopBar(
+                bench: focused?.bench,
+                projectName: focused?.projectName,
+                chrome: widget.chrome,
+                onPickBench: goTo,
+                splitCount: divisions.length,
+                onSplit: divisions.isEmpty ? null : shell.splitOpen,
+                splitBlocked: splitBlocked,
+                panels: focused == null
+                    ? null
+                    : PanelToggles(
+                        panels: focused.bench.panels,
+                        attention: focused.attention > 0,
+                        onToggle: (panel, {required solo}) =>
+                            shell.togglePanel(panel, solo: solo),
+                        onDragStart: (panel) =>
+                            drag.start(focused.bench.id, panel),
+                        onDragEnd: drag.end,
+                      ),
+                trailing: focused == null || split
+                    ? null
+                    : Row(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: EgeonSpace.s2,
+                        children: [
+                          if (focused.bench.panels.isOpen(PanelKind.chat) ||
+                              focused.bench.panels.isOpen(PanelKind.files))
+                            const TerminalDockButton(),
+                          cost(focused),
+                        ],
+                      ),
+              ),
               rail: BlocBuilder<TabsCubit, TabsState>(
                 builder: (context, tabsState) => BenchRail(
                   tabs: tabsState.tabs,
-                  inset: mode == ViewMode.chat
-                      ? BenchRail.left
-                      : RootLayout.canvasInset,
+                  inset: RootLayout.canvasInset,
                   drawerOpen: !collapsed,
                   drawerHover: _drawerHover,
+                  slots: {
+                    if (split)
+                      for (final (i, d) in divisions.indexed) d.bench.id: i + 1,
+                  },
                   // Reflexo da aba Ativas: a ordem e quem entra são do core,
                   // então o trilho não reordena nem fecha.
                   onPick: tabs.select,
@@ -266,135 +331,18 @@ class _HomeShellPageState extends State<HomeShellPage> {
                 open: !collapsed,
                 hover: _drawerHover,
                 onClose: () => shell.setCollapsed(true),
-                child: RepaintBoundary(
-                  key: mode == ViewMode.chat
-                      ? null
-                      : _captures.keyFor('sidebar'),
-                  child: sidebarPage(
-                    onCollapse: () => shell.setCollapsed(true),
-                  ),
-                ),
+                child: sidebar,
               ),
-              shell: WorkbenchShell(
-                // O canvas vai de borda a borda sob a faixa (decisão 64); o
-                // chat pinta a própria moldura: a cor fica só em volta da
-                // conversa, e a coluna das bancadas fica de fora.
-                frameless: mode != ViewMode.chat,
-                bare: mode == ViewMode.chat,
-                colorName: bench?.color,
-                lit: bench != null && mode == ViewMode.canvas,
-                topBar: BlocBuilder<NavigationCubit, NavigationState>(
-                  builder: (context, history) => TopBar(
-                    bench: bench,
-                    projectName: view.snapshot.projectName,
-                    chrome: widget.chrome,
-                    canGoBack: history.canGoBack,
-                    canGoForward: history.canGoForward,
-                    onBack: navigation.back,
-                    onForward: navigation.forward,
-                    onSelectView: shell.setView,
-                    onPickBench: goTo,
-                    // No chat o consumo sobe para a faixa: em cima da conversa
-                    // ele cobria o cabeçalho dela.
-                    // E o botão do painel do terminal (⌃`, decisão 94).
-                    trailing: bench != null && mode != ViewMode.canvas
-                        ? Row(
-                            mainAxisSize: MainAxisSize.min,
-                            spacing: EgeonSpace.s2,
-                            children: [
-                              const TerminalDockButton(),
-                              UsageCorner(
-                                workbenchId: bench.id,
-                                clock: view.snapshot.clock,
-                                flat: true,
-                              ),
-                            ],
-                          )
-                        : null,
-                  ),
-                ),
-                // O consumo no canto do canvas: a camada fixa do canto.
-                layers: bench == null || mode != ViewMode.canvas
-                    ? null
-                    : FilesSideInset(
-                        child: ShellLayers(
-                          inset: mode == ViewMode.canvas
-                              ? ShellLayers.canvasMargin
-                              : ShellLayers.margin,
-                          corner: UsageCorner(
-                            workbenchId: bench.id,
-                            clock: view.snapshot.clock,
-                          ),
-                          side: SkillsPanelPage(
-                            workbenchId: bench.id,
-                            benchName: bench.name,
-                            projectName: view.snapshot.projectName,
-                            agentStatus: (node) => NodeStatusDot(
-                              workbenchId: bench.id,
-                              nodeId: node,
-                            ),
-                            benchColor: bench.color == null
-                                ? null
-                                : BenchIdentity.of(bench.color)
-                                      .color(context.eg),
-                          ),
-                        ),
-                      ),
-                content: switch ((bench, mode)) {
-                  (final bench?, ViewMode.chat) => widget.chat(
-                    context,
-                    bench,
-                    chatColumn,
-                  ),
-                  (final bench?, ViewMode.files) => widget.files!(
-                    context,
-                    bench,
-                  ),
-                  _ => widget.canvas(context, bench),
-                },
-                curtains: [
-                  if (banner != null)
-                    ShellBanner(
-                      banner,
-                      top: mode == ViewMode.canvas
-                          ? ShellBanner.belowCanvasBars
-                          : ShellBanner.chatTop,
-                    ),
-                  if (busy != null) BusyCurtain(busy),
-                  if (lock != null)
-                    AccessCurtain(
-                      lock: lock,
-                      onOpenSettings: shell.openSettings,
-                      onAskAgain: shell.askAccessAgain,
-                    ),
-                ],
-              ),
+              body: body,
             );
             // Com o foco na casca (o terminal, o composer…) os atalhos chegam
             // aqui primeiro — o terminal deixa passar tudo o que tem ⌘. Sem foco
             // na Flutter (o nó web) quem atende é o mesmo atalho no menu.
-            // Os arquivos da bancada (decisão 94) ficam acima dos três
-            // modos: o mesmo grupo de editores, os buffers e os atalhos
-            // (⌘⇧E, ⌘P) valem no canvas, no chat e na tela inteira.
-            final content = bench == null
-                ? layout
-                : TerminalDockScope(
-                    workbenchId: bench.id,
-                    enabled: mode != ViewMode.canvas,
-                    child: FilesScope(
-                      workbenchId: bench.id,
-                      full: mode == ViewMode.files,
-                      onShowChat: () =>
-                          context.read<ShellCubit>().setView(ViewMode.chat),
-                      onShowBeside: context.read<ShellCubit>().showBeside,
-                      child: layout,
-                    ),
-                  );
             return ShellShortcuts(
               actions: ShellShortcutActions(
                 toggleSidebar: shell.toggleCollapsed,
                 goTo: goTo,
-                showView: shell.setView,
+                showView: (mode) => shell.togglePanel(_panelOf(mode)),
                 nextTab: tabs.next,
                 previousTab: tabs.previous,
                 back: navigation.back,
@@ -402,6 +350,10 @@ class _HomeShellPageState extends State<HomeShellPage> {
                 closeTab: tabs.closeActive,
                 pickTab: tabs.selectNumber,
                 copyTargets: shell.copyTargets,
+                splitWindow: splitBlocked == null && divisions.isNotEmpty
+                    ? shell.splitOpen
+                    : null,
+                nextWaiting: () => _nextWaiting(tabs),
                 showProcesses: () =>
                     unawaited(showProcessesWindow(appName: widget.title)),
                 zoomIn: inject<CanvasCommands>().zoomIn,
@@ -410,11 +362,175 @@ class _HomeShellPageState extends State<HomeShellPage> {
               ),
               child: RepaintBoundary(
                 key: _captures.keyFor('window'),
-                child: content,
+                child: !split && focused != null
+                    ? _scoped(context, focused.bench, layout)
+                    : layout,
               ),
             );
           },
         ),
+      ),
+    );
+  }
+
+  static PanelKind _panelOf(ViewMode mode) => switch (mode) {
+    ViewMode.canvas => PanelKind.canvas,
+    ViewMode.chat => PanelKind.chat,
+    ViewMode.files => PanelKind.files,
+  };
+
+  /// ⌘J: a próxima bancada aberta que espera você, a partir da da frente.
+  void _nextWaiting(TabsCubit tabs) {
+    final list = tabs.state.tabs;
+    if (list.isEmpty) return;
+    final at = list.indexWhere((t) => t.isActive);
+    for (var k = 1; k <= list.length; k++) {
+      final t = list[(at + k) % list.length];
+      if (t.summary.attention > 0) {
+        if (!t.isActive) tabs.select(t.id);
+        return;
+      }
+    }
+  }
+
+  /// Uma bancada à vista: os arquivos dela (o mesmo grupo de editores nos
+  /// três painéis e os atalhos ⌘⇧E e ⌘P), o painel do terminal, a moldura
+  /// e os painéis lado a lado. Clicar nela a põe em foco.
+  Widget _division(
+    BuildContext context,
+    ShellDivision division,
+    int index,
+    bool split,
+    bool focused,
+  ) {
+    final shell = context.read<ShellCubit>();
+    final drag = context.read<PanelDragCubit>();
+    final bench = division.bench;
+    final panels = bench.panels;
+    final banner = division.banner;
+    final busy = division.busy;
+    final lock = division.lock;
+    Widget panel(BuildContext context, PanelKind kind) => switch (kind) {
+      PanelKind.canvas => Stack(
+        fit: StackFit.expand,
+        children: [
+          widget.canvas(context, bench),
+          ShellLayers(
+            inset: ShellLayers.canvasMargin,
+            side: SkillsPanelPage(
+              workbenchId: bench.id,
+              benchName: bench.name,
+              projectName: division.projectName,
+              agentStatus: (node) =>
+                  NodeStatusDot(workbenchId: bench.id, nodeId: node),
+              benchColor: bench.color == null
+                  ? null
+                  : BenchIdentity.of(bench.color).color(context.eg),
+            ),
+          ),
+        ],
+      ),
+      PanelKind.chat => widget.chat(context, bench),
+      PanelKind.files => widget.files(context, bench),
+    };
+    final row = BlocBuilder<PanelDragCubit, PanelDragState>(
+      builder: (context, dragState) {
+        final mine = dragState is PanelDragging && dragState.benchId == bench.id
+            ? dragState
+            : null;
+        return PanelRow(
+          panels: panels,
+          filesWidth: context.select((FilesCubit f) => f.layout.sideWidth),
+          builder: panel,
+          onSwap: (a, b) => shell.swapPanels(bench.id, a, b),
+          onResize: ({chat, files}) =>
+              shell.resizePanels(bench.id, chat: chat, files: files),
+          dragging: mine?.panel,
+          dragSlot: mine?.slot,
+          onHoverSlot: drag.hover,
+          onCancelDrag: drag.end,
+          onDrop: (p, slot) {
+            drag.end();
+            shell.placePanel(bench.id, p, slot);
+          },
+        );
+      },
+    );
+    final framed = DivisionFrame(
+      colorName: bench.color,
+      split: split,
+      focused: focused,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (split)
+            DivisionBar(
+              division: division,
+              shortcuts: focused,
+              onPickBench: () {
+                shell.focus(bench.id);
+                _openGoto(context);
+              },
+              onToggle: (p, {required solo}) =>
+                  shell.togglePanel(p, benchId: bench.id, solo: solo),
+              onDragStart: (p) => drag.start(bench.id, p),
+              onDragEnd: drag.end,
+              onClose: () => shell.splitClose(bench.id),
+              cost: UsageCorner(
+                workbenchId: bench.id,
+                clock: division.clock,
+                flat: true,
+              ),
+            ),
+          Expanded(
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                KeyedSubtree(key: const ValueKey('shell-content'), child: row),
+                if (banner != null)
+                  ShellBanner(banner, top: ShellBanner.belowCanvasBars),
+                if (busy != null) BusyCurtain(busy),
+                if (lock != null)
+                  AccessCurtain(
+                    lock: lock,
+                    onOpenSettings: shell.openSettings,
+                    onAskAgain: shell.askAccessAgain,
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+    final target = Listener(
+      // Clicar numa divisão a põe em foco: a bancada dela vai à frente.
+      onPointerDown: split ? (_) => shell.focus(bench.id) : null,
+      child: DragTarget<WorkbenchTab>(
+        onAcceptWithDetails: (d) => shell.splitPlace(d.data.id, index),
+        builder: (context, over, _) => Stack(
+          fit: StackFit.expand,
+          children: [framed, if (over.isNotEmpty) const _DropHere()],
+        ),
+      ),
+    );
+    // Sozinha na janela, quem dá os escopos é a casca inteira: o cabeçalho
+    // também os lê (o botão do terminal).
+    return split ? _scoped(context, bench, target) : target;
+  }
+
+  /// Os arquivos da bancada (o mesmo grupo de editores nos três painéis e os
+  /// atalhos ⌘⇧E e ⌘P) e o painel do terminal dela, para [child].
+  Widget _scoped(BuildContext context, Workbench bench, Widget child) {
+    final shell = context.read<ShellCubit>();
+    final panels = bench.panels;
+    return TerminalDockScope(
+      workbenchId: bench.id,
+      enabled: panels.isOpen(PanelKind.chat) || panels.isOpen(PanelKind.files),
+      child: FilesScope(
+        workbenchId: bench.id,
+        full: panels.isOpen(PanelKind.files),
+        onShowChat: () => shell.showPanel(PanelKind.chat, benchId: bench.id),
+        child: child,
       ),
     );
   }
@@ -451,4 +567,34 @@ class _HomeShellPageState extends State<HomeShellPage> {
     onSaveAsTemplate: (b) => onForm(SaveAsTemplate(b.id, b.name)),
     onCopyPath: (p) => unawaited(inject<CopyProjectPath>()(p.path)),
   );
+}
+
+/// Os limites da janela dividida (decisão 102).
+abstract final class _ShellLimits {
+  /// A largura que cada divisão pede.
+  static const division = 440.0;
+  static const maxDivisions = 3;
+
+  /// O vão entre as divisões.
+  static const gap = 6.0;
+}
+
+/// O realce "solte aqui" de uma divisão com um tile da barra por cima.
+class _DropHere extends StatelessWidget {
+  const _DropHere();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.eg;
+    return IgnorePointer(
+      child: DecoratedBox(
+        key: const ValueKey('division-drop'),
+        decoration: BoxDecoration(
+          color: c.accent.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(DivisionFrame.radius),
+          border: Border.all(color: c.accent, width: 2),
+        ),
+      ),
+    );
+  }
 }

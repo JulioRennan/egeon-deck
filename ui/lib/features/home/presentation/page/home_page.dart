@@ -4,14 +4,13 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../commons/utils/bench_identity.dart';
-import '../../../../core/domain/entities/view_mode.dart';
+import '../../../../core/domain/entities/bench_panels.dart';
 import '../../../../core/domain/entities/workbench.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../canvas/presentation/page/node_status_dot.dart';
 import '../../../chat/presentation/page/chat_page.dart';
 import '../../../chat/presentation/widgets/chat_file_links.dart';
-import '../../../files/presentation/page/files_mode_page.dart';
-import '../../../files/presentation/page/files_split.dart';
+import '../../../files/presentation/page/files_panel_page.dart';
 import '../../../files/presentation/widgets/files_card_badge.dart';
 import '../../../files/presentation/widgets/files_side_button.dart';
 import '../../../files/presentation/widgets/files_step_chip.dart';
@@ -21,7 +20,6 @@ import '../../../skills/presentation/page/skills_scope.dart';
 import '../../../skills/presentation/widgets/agent_skills_button.dart';
 import '../../../skills/presentation/widgets/bench_skills_chat_panel.dart';
 import '../cubit/shell_cubit.dart';
-import '../widgets/bench_rail.dart';
 import '../widgets/home_content.dart';
 import '../widgets/root_layout.dart';
 import '../widgets/terminal_dock.dart';
@@ -52,40 +50,37 @@ class HomePage extends StatelessWidget {
         title: title,
         canvas: (context, bench) => bench == null
             ? const HomeContent()
-            : FilesSplit(child: _fileLinks(_BenchCanvas(bench: bench))),
-        files: (context, bench) => FilesModePage(
-          leftInset: RootLayout.canvasInset + BenchRail.width + RootLayout.gap,
-          panel: (editors) => TerminalDock(child: editors),
-        ),
-        chat: (context, bench, column) => SkillsScope(
+            : _fileLinks(_BenchCanvas(bench: bench)),
+        files: (context, bench) =>
+            FilesPanelPage(panel: (editors) => TerminalDock(child: editors)),
+        chat: (context, bench) => SkillsScope(
           workbenchId: bench.id,
-          child: FilesSplit(
-            child: _fileLinks(
-              ChatPage(
-                workbenchId: bench.id,
-                skills: _chatSkills(context, bench),
-                filesButton: const FilesSideButton(),
-                panel: ({required child, agent, shownAbove}) => TerminalDock(
-                  follow: agent,
-                  shownAbove: shownAbove,
-                  child: child,
+          child: _fileLinks(
+            ChatPage(
+              workbenchId: bench.id,
+              skills: _chatSkills(context, bench),
+              filesButton: const FilesSideButton(),
+              panel: ({required child, agent, shownAbove}) => TerminalDock(
+                follow: agent,
+                shownAbove: shownAbove,
+                child: child,
+              ),
+              colorName: bench.color,
+              traitsFor: (nodeId) =>
+                  AgentTraits(workbenchId: bench.id, nodeId: nodeId),
+              onEditAgent: (nodeId) => unawaited(
+                showNodeForm(
+                  context,
+                  workbenchId: bench.id,
+                  nodeId: nodeId,
+                  root: bench.path,
                 ),
-                colorName: bench.color,
-                column: column,
-                traitsFor: (nodeId) =>
-                    AgentTraits(workbenchId: bench.id, nodeId: nodeId),
-                onEditAgent: (nodeId) => unawaited(
-                  showNodeForm(
-                    context,
-                    workbenchId: bench.id,
-                    nodeId: nodeId,
-                    root: bench.path,
-                  ),
-                ),
-                // Ainda não há como pôr um nó em foco no canvas de fora dele: só
-                // troca o modo.
-                onShowCanvas: () =>
-                    context.read<ShellCubit>().setView(ViewMode.canvas),
+              ),
+              // Ainda não há como pôr um nó em foco no canvas de fora dele: só
+              // abre o painel.
+              onShowCanvas: () => context.read<ShellCubit>().showPanel(
+                PanelKind.canvas,
+                benchId: bench.id,
               ),
             ),
           ),
@@ -100,7 +95,10 @@ class HomePage extends StatelessWidget {
     final color = bench.color == null
         ? null
         : BenchIdentity.of(bench.color).color(context.eg);
-    void canvas() => context.read<ShellCubit>().setView(ViewMode.canvas);
+    void canvas() => context.read<ShellCubit>().showPanel(
+      PanelKind.canvas,
+      benchId: bench.id,
+    );
     Widget status(String node) =>
         NodeStatusDot(workbenchId: bench.id, nodeId: node);
     return ChatSkills(
@@ -142,10 +140,7 @@ class _BenchCanvas extends StatelessWidget {
       bench: bench,
       // A barra flutuante cobre a esquerda do canvas; enquadrar desconta, e
       // recolher a barra reenquadra.
-      sidebarInset: RootLayout.floatingInset(
-        collapsed: collapsed,
-        beside: false,
-      ),
+      sidebarInset: RootLayout.floatingInset(collapsed: collapsed),
       filesButton: const FilesSideButton(toolbar: true),
       fileBadge: (nodeId) => FilesCardBadge(nodeId: nodeId),
     );

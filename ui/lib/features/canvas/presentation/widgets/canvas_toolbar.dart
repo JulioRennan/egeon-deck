@@ -503,7 +503,12 @@ class ToolbarSlot extends StatelessWidget {
       delegate: _SlotDelegate(reserved),
       child: child,
     ),
-    child: child,
+    // Num canvas estreito (um painel da bancada, decisão 102) a barra rola
+    // em vez de estourar.
+    child: SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: child,
+    ),
   );
 }
 

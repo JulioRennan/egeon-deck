@@ -80,6 +80,9 @@ class ChatPage extends StatelessWidget {
   /// A largura da coluna das bancadas: a conversa começa depois dela.
   static const columnWidth = 324.0;
 
+  /// A conversa mais estreita que ainda divide a largura com a coluna.
+  static const minThread = 420.0;
+
   /// A coluna das bancadas, que recebe as conversas desta bancada para pôr
   /// embaixo dela: quem a monta é a casca. As conversas moram nos cubits
   /// daqui, por isso a coluna nasce dentro do chat. Sem ela, só as conversas.
@@ -653,55 +656,59 @@ class _ChatState extends State<_Chat> {
         // encosta no topo e nas bordas, só com o canto de cima à esquerda.
         return ColoredBox(
           color: context.eg.obsidian,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Sozinho (sem a casca), o chat só abre a coluna quando há com
-              // quem conversar.
-              if (widget.column != null || state.participants.isNotEmpty)
-                SizedBox(
-                  key: const ValueKey('chat-column'),
-                  width: ChatPage.columnWidth,
-                  child:
-                      _benchScope(composer, widget.column?.call(rooms)) ??
-                      SingleChildScrollView(
-                        padding: const EdgeInsets.all(EgeonSpace.s3),
-                        child: rooms,
-                      ),
-                ),
-              Expanded(
-                child: _panel(
-                  composer.state,
-                  ClipRRect(
-                    key: const ValueKey('chat-conversation'),
-                    borderRadius: corner,
-                    // Solto em qualquer ponto da conversa, o arquivo vai para o
-                    // composer da conversa aberta.
-                    child: FileDropTarget(
-                      enabled: !terminalShown,
-                      onFiles: attachments.add,
-                      onImage: (png) => unawaited(attachments.addPng(png)),
-                      overlay: const ChatDropOverlay(),
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          Listener(
-                            behavior: HitTestBehavior.translucent,
-                            onPointerDown: (_) => cubit.seen(),
-                            child: conversation,
-                          ),
-                          if (widget.colorName != null)
-                            BenchGlow(
-                              colorName: widget.colorName,
-                              corners: corner,
+          child: LayoutBuilder(
+            builder: (context, box) => Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Sozinho (sem a casca), o chat só abre a coluna quando há com
+                // quem conversar; num painel estreito (decisão 102) ela sai e a
+                // conversa fica com a largura toda.
+                if ((widget.column != null || state.participants.isNotEmpty) &&
+                    box.maxWidth >= ChatPage.columnWidth + ChatPage.minThread)
+                  SizedBox(
+                    key: const ValueKey('chat-column'),
+                    width: ChatPage.columnWidth,
+                    child:
+                        _benchScope(composer, widget.column?.call(rooms)) ??
+                        SingleChildScrollView(
+                          padding: const EdgeInsets.all(EgeonSpace.s3),
+                          child: rooms,
+                        ),
+                  ),
+                Expanded(
+                  child: _panel(
+                    composer.state,
+                    ClipRRect(
+                      key: const ValueKey('chat-conversation'),
+                      borderRadius: corner,
+                      // Solto em qualquer ponto da conversa, o arquivo vai para o
+                      // composer da conversa aberta.
+                      child: FileDropTarget(
+                        enabled: !terminalShown,
+                        onFiles: attachments.add,
+                        onImage: (png) => unawaited(attachments.addPng(png)),
+                        overlay: const ChatDropOverlay(),
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            Listener(
+                              behavior: HitTestBehavior.translucent,
+                              onPointerDown: (_) => cubit.seen(),
+                              child: conversation,
                             ),
-                        ],
+                            if (widget.colorName != null)
+                              BenchGlow(
+                                colorName: widget.colorName,
+                                corners: corner,
+                              ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         );
       },

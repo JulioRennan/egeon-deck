@@ -2,13 +2,14 @@ import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../../core/domain/entities/view_mode.dart';
+import '../../../../core/domain/entities/bench_panels.dart';
 import '../../domain/entities/shell_snapshot.dart';
 import '../../domain/errors/home_error.dart';
 import '../../domain/usecase/copy_dispatch_targets.dart';
 import '../../domain/usecase/resolve_access_lock.dart';
-import '../../domain/usecase/set_view_mode.dart';
+import '../../domain/usecase/edit_panels.dart';
 import '../../domain/usecase/show_badge.dart';
+import '../../domain/usecase/split_window.dart';
 import '../../domain/usecase/watch_shell.dart';
 
 part 'shell_state.dart';
@@ -17,7 +18,8 @@ part 'shell_state.dart';
 class ShellCubit extends Cubit<ShellState> {
   ShellCubit({
     required WatchShell watch,
-    required this._setView,
+    required this._panels,
+    required this._split,
     required this._access,
     required this._copyTargets,
     required this._showBadge,
@@ -29,18 +31,12 @@ class ShellCubit extends Cubit<ShellState> {
         _badge = snapshot.badge;
         unawaited(_showBadge(snapshot.badge));
       }
-      if (snapshot.bench case final bench? when bench.view != ViewMode.files) {
-        _beside[bench.id] = bench.view;
-      }
       emit(_withSnapshot(snapshot));
     });
   }
 
-  /// O último modo de cada bancada com o editor ao lado (canvas ou chat):
-  /// é para ele que ela volta ao sair da tela inteira sozinha.
-  final _beside = <String, ViewMode>{};
-
-  final SetViewMode _setView;
+  final EditPanels _panels;
+  final SplitWindow _split;
   final ShowBadge _showBadge;
   int _badge = 0;
   final ResolveAccessLock _access;
@@ -88,15 +84,61 @@ class ShellCubit extends Cubit<ShellState> {
     }
   }
 
-  void setView(ViewMode mode) => _fire(_setView(mode));
+  /// A divisão da bancada [benchId]; sem ele, a em foco.
+  ShellDivision? _division(String? benchId) {
+    final snapshot = state.snapshot;
+    if (benchId == null) return snapshot.focused;
+    for (final d in snapshot.divisions) {
+      if (d.bench.id == benchId) return d;
+    }
+    return null;
+  }
 
-  /// Um agente abriu uma aba com a bancada no modo Arquivos (decisão 100):
-  /// ela volta ao canvas ou ao chat de antes, e a aba aparece no painel ao
-  /// lado.
-  void showBeside() {
-    final bench = state.snapshot.bench;
-    if (bench == null || bench.view != ViewMode.files) return;
-    setView(_beside[bench.id] ?? ViewMode.canvas);
+  /// O ícone do painel (⌥⌘1/2/3): liga ou desliga; com ⌥, só ele.
+  void togglePanel(PanelKind panel, {String? benchId, bool solo = false}) {
+    final bench = _division(benchId)?.bench;
+    if (bench == null) return;
+    _fire(_panels.toggle(bench.id, bench.panels, panel, solo: solo));
+  }
+
+  /// O painel fica aberto (abrir um arquivo de fora, por exemplo).
+  void showPanel(PanelKind panel, {String? benchId}) {
+    final bench = _division(benchId)?.bench;
+    if (bench == null || bench.panels.isOpen(panel)) return;
+    _fire(_panels.toggle(bench.id, bench.panels, panel));
+  }
+
+  void swapPanels(String benchId, PanelKind a, PanelKind b) {
+    final bench = _division(benchId)?.bench;
+    if (bench == null) return;
+    _fire(_panels.swap(bench.id, bench.panels, a, b));
+  }
+
+  void placePanel(String benchId, PanelKind panel, int slot) {
+    final bench = _division(benchId)?.bench;
+    if (bench == null) return;
+    _fire(_panels.place(bench.id, bench.panels, panel, slot));
+  }
+
+  void resizePanels(String benchId, {double? chat, double? files}) {
+    final bench = _division(benchId)?.bench;
+    if (bench == null) return;
+    _fire(_panels.resize(bench.id, bench.panels, chat: chat, files: files));
+  }
+
+  /// ⌥⌘\: mais uma divisão com a próxima bancada aberta.
+  void splitOpen([String? benchId]) => _fire(_split.open(benchId));
+
+  void splitClose(String benchId) => _fire(_split.close(benchId));
+
+  /// O tile solto numa divisão: a bancada abre lá.
+  void splitPlace(String benchId, int slot) =>
+      _fire(_split.place(benchId, slot));
+
+  /// Clicar numa divisão a põe em foco.
+  void focus(String benchId) {
+    if (state.snapshot.focusId == benchId) return;
+    _fire(_split.focus(benchId));
   }
 
   void openSettings() => _fire(_access.openSettings());
