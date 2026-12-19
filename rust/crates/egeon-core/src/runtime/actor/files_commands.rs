@@ -168,7 +168,7 @@ struct StatJob {
 }
 
 impl Actor {
-    fn files_bench(&self, id: &str) -> Option<&WorkbenchConfig> {
+    pub(super) fn files_bench(&self, id: &str) -> Option<&WorkbenchConfig> {
         self.org.state.workbenches.iter().find(|b| b.id == id)
     }
 

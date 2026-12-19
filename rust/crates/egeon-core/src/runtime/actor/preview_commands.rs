@@ -9,6 +9,7 @@ use serde_json::json;
 
 use super::{Actor, HttpReply, Replier};
 use crate::features::files::preview::{PreviewError, tab_of};
+use crate::features::workbench::model::ViewMode;
 use crate::protocol::handler::RouteRequest;
 
 impl Actor {
@@ -37,10 +38,38 @@ impl Actor {
         let root = self.files_root(&bench).ok_or(PreviewError::NoBench)?;
         let cwd = request.param("cwd").map(Path::new);
         let tab = tab_of(&root, cwd, &request.text())?;
+        let left_editor = self.preview_leave_editor(&bench);
+        let before = self.files_bench(&bench).and_then(|b| b.editor.clone());
         if !self.files_open_tab(&bench, &tab, node) {
             return Err(PreviewError::NoBench);
         }
+        // `files_open_tab` só republica `workspaces` quando o layout muda; a
+        // aba que já era a ativa não muda nada, e o modo novo ficaria parado.
+        if left_editor && self.files_bench(&bench).and_then(|b| b.editor.clone()) == before {
+            self.publish_org();
+        }
         Ok(tab)
+    }
+
+    /// A prévia é a janela ao lado, fora do editor: a bancada que estava com o
+    /// editor em tela inteira volta ao canvas, para quem entrar nela cair no
+    /// split. Na bancada ativa a UI já faz isso; aqui vale para as outras. O
+    /// core não guarda o modo anterior ao editor, então é sempre o canvas.
+    fn preview_leave_editor(&mut self, bench: &str) -> bool {
+        let Some(config) = self
+            .org
+            .state
+            .workbenches
+            .iter_mut()
+            .find(|b| b.id == bench)
+        else {
+            return false;
+        };
+        if config.view_mode() != ViewMode::Files {
+            return false;
+        }
+        config.view = Some(ViewMode::Canvas);
+        true
     }
 }
 
@@ -48,10 +77,10 @@ impl Actor {
 mod tests {
     use serde_json::{Value, json};
 
-    use super::super::processes_commands::support::{Rig, request};
+    use super::super::processes_commands::support::{Rig, Ui, drain, request, send, ui};
     use crate::features::files::model::{EditorGroup, EditorLayout};
     use crate::features::node::model::{NodeConfig, NodeKind};
-    use crate::features::workbench::model::WorkbenchConfig;
+    use crate::features::workbench::model::{ViewMode, WorkbenchConfig};
     use crate::protocol::files_fixtures::{ROUTE_ROOT, preview_routes};
     use crate::protocol::routes::FeatureRoute;
 
@@ -200,6 +229,84 @@ mod tests {
             Some("preview:site/index.html")
         );
         assert_eq!(opened.opened_by["preview:site/index.html"], "claude");
+    }
+
+    /// A bancada com o editor em tela inteira volta ao canvas, e só ela: quem
+    /// entrar nela cai no split com a prévia à direita.
+    #[tokio::test]
+    async fn tira_do_editor_em_tela_inteira_a_bancada_da_previa() {
+        let (mut rig, id, root) = rig_with_deck();
+        let mut other = WorkbenchConfig::new("outra", root.to_string_lossy(), vec![]);
+        other.view = Some(ViewMode::Files);
+        let other_id = other.id.clone();
+        rig.actor.org.state.workbenches.push(other);
+        let view_of = |rig: &Rig, id: &str| {
+            let bench = rig.actor.org.state.workbenches.iter().find(|b| b.id == id);
+            bench.map(|b| b.view_mode())
+        };
+        let set_files = |rig: &mut Rig| {
+            let bench = rig
+                .actor
+                .org
+                .state
+                .workbenches
+                .iter_mut()
+                .find(|b| b.id == id);
+            bench.unwrap().view = Some(ViewMode::Files);
+        };
+        let mut ui = ui(&mut rig).await;
+        send(
+            &mut rig,
+            &ui,
+            json!({"id": 1, "cmd": "subscribe", "topic": "workspaces"}),
+        );
+        set_files(&mut rig);
+        drain(&mut ui);
+
+        preview(&mut rig, Some("deck/claude"), &root, "docs/plano.md").await;
+        assert_eq!(view_of(&rig, &id), Some(ViewMode::Canvas));
+        assert_eq!(view_of(&rig, &other_id), Some(ViewMode::Files));
+        assert!(published_view(&mut ui, &id, "canvas"));
+
+        // A aba já era a ativa e o layout não muda: o modo novo sai assim mesmo.
+        set_files(&mut rig);
+        drain(&mut ui);
+        preview(&mut rig, Some("deck/claude"), &root, "docs/plano.md").await;
+        assert_eq!(view_of(&rig, &id), Some(ViewMode::Canvas));
+        assert!(published_view(&mut ui, &id, "canvas"));
+
+        // No chat, fica no chat.
+        let bench = rig
+            .actor
+            .org
+            .state
+            .workbenches
+            .iter_mut()
+            .find(|b| b.id == id);
+        bench.unwrap().view = Some(ViewMode::Chat);
+        preview(&mut rig, Some("deck/claude"), &root, "src/main.rs").await;
+        assert_eq!(view_of(&rig, &id), Some(ViewMode::Chat));
+    }
+
+    /// Algum `workspaces` publicado traz a bancada `id` no modo `view`.
+    fn published_view(ui: &mut Ui, id: &str, view: &str) -> bool {
+        drain(ui).iter().any(|event| {
+            event["topic"] == "workspaces"
+                && find_bench(event, id).is_some_and(|b| b["view"] == view)
+        })
+    }
+
+    fn find_bench<'a>(value: &'a Value, id: &str) -> Option<&'a Value> {
+        match value {
+            Value::Object(map)
+                if map.get("id").is_some_and(|v| v == id) && map.contains_key("view") =>
+            {
+                Some(value)
+            }
+            Value::Object(map) => map.values().find_map(|v| find_bench(v, id)),
+            Value::Array(items) => items.iter().find_map(|v| find_bench(v, id)),
+            _ => None,
+        }
     }
 
     #[tokio::test]

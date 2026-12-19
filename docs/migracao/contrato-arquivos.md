@@ -547,6 +547,12 @@ campo (core antigo), a UI usa o perfil próprio da prévia.
   (se já está aberta em qualquer grupo, só fica ativa lá, com o foco indo para esse grupo), fica ativa, o painel abre ao lado
   (`side: true`) e `openedBy[<aba>] = <nó>`; publica `files/<bancada>` e
   `workspaces`.
+- Acionar a prévia é acionar a janela fora do editor, à direita: se a bancada
+  está com `view: files` (o editor em tela inteira), o `view` dela volta a
+  `canvas` (o core não guarda o modo anterior ao editor) e `workspaces` sai,
+  mesmo que o layout já estivesse igual. Só a bancada da prévia muda; quem
+  entrar nela cai no split com a prévia à direita. Em `canvas` ou `chat`, o
+  modo fica.
 - Resposta ao `egeon`: `{"ok": true, "tab": "<aba>"}`; fora da raiz, arquivo
   inexistente ou chamada de fora de uma bancada: `{"ok": false, "error"}` com
   o texto para o agente.
