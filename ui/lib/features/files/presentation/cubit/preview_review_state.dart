@@ -68,11 +68,16 @@ sealed class PreviewReviewState {
   final List<String> agents;
   final List<({int from, int to})> sent;
 
-  /// Os números (1, 2, 3… na ordem da revisão) dos comentários que caem
-  /// nas linhas [from]..[to].
-  List<int> numbersIn(int from, int to) => [
+  /// Os comentários que terminam nas linhas [from]..[to], com o número de
+  /// cada um (1, 2, 3… na ordem da revisão). O selo vai só no fim do trecho,
+  /// como o GitHub: três blocos selecionados são um comentário, um selo.
+  List<(int, ReviewComment)> endingIn(int from, int to) => [
     for (final (i, c) in pending.indexed)
-      if (c.from <= to && c.to >= from) i + 1,
+      if (c.to >= from && c.to <= to) (i + 1, c),
+  ];
+
+  List<int> numbersIn(int from, int to) => [
+    for (final (n, _) in endingIn(from, to)) n,
   ];
 
   /// O número do comentário juntado [comment] na revisão, ou nulo.
@@ -81,9 +86,8 @@ sealed class PreviewReviewState {
     return i < 0 ? null : i + 1;
   }
 
-  /// Algum trecho já enviado toca as linhas [from]..[to].
-  bool sentIn(int from, int to) =>
-      sent.any((s) => s.from <= to && s.to >= from);
+  /// Algum trecho já enviado termina nas linhas [from]..[to].
+  bool sentIn(int from, int to) => sent.any((s) => s.to >= from && s.to <= to);
 }
 
 /// Nada aberto.

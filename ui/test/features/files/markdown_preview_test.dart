@@ -216,7 +216,12 @@ void main() {
         ],
       );
       expect(cubit.state.pending, isEmpty);
-      expect(cubit.state.sentIn(12, 12), isTrue, reason: 'vira ✓');
+      expect(cubit.state.sentIn(13, 13), isTrue, reason: 'vira ✓');
+      expect(
+        cubit.state.sentIn(12, 12),
+        isFalse,
+        reason: 'o ✓ fica no fim do trecho, como o selo',
+      );
       expect(inject<PreviewReviews>().pending(bench), isEmpty);
       await cubit.close();
     });
@@ -688,10 +693,10 @@ void main() {
       await unmount(tester);
     });
 
-    testWidgets('um comentário que cobre vários blocos reabre pelo clique em '
-        'qualquer bloco dele e pelo selo; a lixeira da caixa apaga só ele', (
-      tester,
-    ) async {
+    testWidgets('um comentário que cobre vários blocos é um só: um selo no '
+        'último bloco, uma faixa contínua, o hover acende tudo junto, o '
+        'clique em qualquer bloco e o selo o reabrem no fim do trecho, e a '
+        'lixeira da caixa apaga só ele', (tester) async {
       await mount(tester);
       await openSpec(tester);
       final preview = tester.element(find.byType(MarkdownPreview));
@@ -707,7 +712,56 @@ void main() {
       await comment(tester, 'três blocos');
       await dragOver(tester, 'Só para o Sudeste');
       await comment(tester, 'outro');
-      expect(numbers(tester), ['1', '1', '1', '2']);
+      expect(numbers(tester), ['1', '2'], reason: 'um selo por comentário');
+      final selo = find.byKey(const ValueKey('marker-count')).first;
+      final (lastLine, _) = spanOf('frete zero.');
+      expect(
+        (tester.getCenter(selo).dy - lastLine.dy).abs(),
+        lessThan(12),
+        reason: 'o selo vai no último bloco do trecho, como o GitHub',
+      );
+
+      // A faixa liga os três blocos sem buraco, do texto do 1º ao selo.
+      final rails = [
+        for (final e in find.byKey(const ValueKey('rail-0')).evaluate())
+          tester.getRect(find.byWidget(e.widget)),
+      ]..sort((a, b) => a.top.compareTo(b.top));
+      expect(rails, hasLength(3));
+      for (var i = 1; i < rails.length; i++) {
+        expect(
+          rails[i].top,
+          lessThanOrEqualTo(rails[i - 1].bottom + 0.5),
+          reason: 'contínua',
+        );
+      }
+      final (firstLine, _) = spanOf('valor mínimo');
+      expect(rails.first.top, lessThan(firstLine.dy));
+      expect(rails.last.bottom, closeTo(tester.getCenter(selo).dy, 1));
+
+      // O hover num bloco acende o trecho inteiro, nos três; o outro
+      // comentário fica como está.
+      Color? background(String text) =>
+          tinted(tester)
+              .firstWhere((t) => t.text!.contains(text))
+              .style!
+              .backgroundColor;
+      final calm = background('frete zero');
+      final other = background('Só para o Sudeste');
+      final hover = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      final (h0, h1) = spanOf('Regras de frete');
+      await hover.moveTo(Offset.lerp(h0, h1, 0.5)!);
+      await tester.pump();
+      expect(background('frete zero'), isNot(calm), reason: 'acende o 3º');
+      expect(background('valor mínimo'), background('frete zero'));
+      expect(background('Só para o Sudeste'), other);
+      await hover.moveTo(Offset.zero);
+      await tester.pump();
+      expect(background('frete zero'), calm);
+      await hover.moveTo(tester.getCenter(selo));
+      await tester.pump();
+      expect(background('valor mínimo'), isNot(calm), reason: 'o selo também');
+      await hover.moveTo(Offset.zero);
+      await tester.pump();
 
       String field() => tester
           .widget<EditableText>(
@@ -745,9 +799,14 @@ void main() {
       expect(box, findsNothing);
 
       // E o selo do número, no 3º bloco.
-      await click(tester, find.byKey(const ValueKey('marker-count')).at(2));
+      await click(tester, selo);
       expect(box, findsOneWidget, reason: 'o selo reabre');
       expect(field(), 'três blocos');
+      expect(
+        tester.getTopLeft(box).dy,
+        greaterThan(lastLine.dy),
+        reason: 'a caixa no fim do trecho',
+      );
 
       await click(tester, find.byKey(const ValueKey('comment-delete')));
       expect(box, findsNothing);

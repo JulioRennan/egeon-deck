@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
@@ -246,11 +247,15 @@ class _MarkdownReaderState extends State<MarkdownReader> {
     }
   }
 
+  /// Os trechos acesos pelo mouse, de todos os blocos juntos.
+  final _lit = ValueNotifier<List<Object>>(const []);
+
   @override
   void dispose() {
     for (final n in _blockSelections.values) {
       n.dispose();
     }
+    _lit.dispose();
     if (_controller._reader == this) _controller._reader = null;
     _own?.dispose();
     _scroll.dispose();
@@ -599,8 +604,30 @@ class _MarkdownReaderState extends State<MarkdownReader> {
     final document = _document;
     final style = MdStyle.document(c);
     final marksOf = <int, List<ReaderMark>>{};
+    final spans = <Object, ({int first, int last, Color tint})>{};
     for (final mark in widget.marks) {
       (marksOf[mark.block] ??= []).add(mark);
+      if ((mark.id, mark.tint) case (final id?, final tint?)) {
+        final was = spans[id];
+        spans[id] = (
+          first: was == null ? mark.block : math.min(was.first, mark.block),
+          last: was == null ? mark.block : math.max(was.last, mark.block),
+          tint: tint,
+        );
+      }
+    }
+    // Um comentário de vários blocos é um só: a faixa liga os blocos dele.
+    final railsOf = <int, List<_Rail>>{};
+    for (final MapEntry(key: id, value: span) in spans.entries) {
+      if (span.first == span.last) continue;
+      for (var i = span.first; i <= span.last; i++) {
+        (railsOf[i] ??= []).add((
+          id: id,
+          tint: span.tint,
+          start: i == span.first,
+          end: i == span.last,
+        ));
+      }
     }
     Widget item(int i) {
       final b = document.blocks[i];
@@ -620,6 +647,8 @@ class _MarkdownReaderState extends State<MarkdownReader> {
           arrival: _arrivals[i],
           onArrived: (stamp) => _arrived(i, stamp),
           onNumber: widget.onNumber,
+          lit: _lit,
+          rails: railsOf[i] ?? const [],
         ),
       );
       final below = widget.belowOf?.call(context, i);

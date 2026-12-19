@@ -98,6 +98,11 @@ abstract final class EgeonPreviewSize {
   /// ainda conta como clique (reabre o comentário); dali em diante, arrasto.
   static const double markClickSlop = 4.0;
 
+  /// A faixa do comentário que cobre vários blocos, na coluna do marcador:
+  /// a espessura e o passo entre duas que correm juntas.
+  static const double rail = 2.0;
+  static const double railStep = 4.0;
+
   /// A lista dos comentários que abre do contador da barra de revisão: a
   /// largura e a altura até onde cresce antes de rolar.
   static const double reviewList = 440.0;
@@ -137,6 +142,11 @@ extension EgeonPreviewColors on EgeonColors {
     decorationColor: agent.withValues(alpha: 0.7),
     decorationThickness: 1,
   );
+
+  /// A faixa contínua de um comentário de vários blocos, ao lado do texto;
+  /// acende com o trecho.
+  Color previewRail(Color agent, {required bool hot}) =>
+      agent.withValues(alpha: hot ? 0.95 : 0.6);
 
   /// Os alertas do GitHub: a cor do texto e o fundo.
   (Color, Color) get alertNote => (running, runningSoft);

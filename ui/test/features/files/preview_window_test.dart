@@ -4,12 +4,15 @@ import 'package:egeon_deck/features/files/domain/entities/file_document.dart';
 import 'package:egeon_deck/features/files/domain/entities/files_board.dart';
 import 'package:egeon_deck/features/files/presentation/cubit/files_cubit.dart';
 import 'package:egeon_deck/features/files/presentation/page/files_scope.dart';
+import 'package:egeon_deck/features/files/presentation/cubit/preview_review_cubit.dart';
 import 'package:egeon_deck/features/files/presentation/page/files_split.dart';
 import 'package:egeon_deck/features/files/presentation/widgets/files_card_badge.dart';
 import 'package:egeon_deck/features/files/presentation/widgets/files_side_button.dart';
 import 'package:egeon_deck/features/files/presentation/widgets/files_workbench.dart';
 import 'package:egeon_deck/features/files/presentation/widgets/markdown_preview.dart';
 import 'package:egeon_deck/features/files/presentation/widgets/preview_window.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -137,6 +140,110 @@ void main() {
     await tap(tester, find.byKey(const ValueKey('window-tab-$vite')));
     expect(filesOf(tester).layout.preview.active, vite);
     expect(find.byType(WebUnavailable), findsOneWidget);
+    await unmount(tester);
+  });
+
+  testWidgets('a janela tem a revisão da prévia: a seleção de três blocos '
+      'vira um comentário só (um selo, no fim), o clique no meio o reabre, a '
+      'lixeira o apaga e a barra envia', (tester) async {
+    final repo = await mount(tester);
+    final box = find.byKey(const ValueKey('comment-field'));
+    final window = find.byType(PreviewWindow);
+    Offset start(String text) =>
+        tester.getTopLeft(find.text(text, findRichText: true)) +
+        const Offset(2, 8);
+    Offset end(String text) =>
+        tester.getBottomRight(find.text(text, findRichText: true)) -
+        const Offset(2, 8);
+    Future<void> dragFrom(Offset from, Offset to) async {
+      final mouse = await tester.startGesture(
+        from,
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pump();
+      for (var i = 1; i <= 8; i++) {
+        await mouse.moveTo(Offset.lerp(from, to, i / 8)!);
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await mouse.up();
+      await tester.pump();
+      await tester.pump();
+    }
+
+    Future<void> comment(String text) async {
+      await tester.enterText(box, text);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+    }
+
+    // Do parágrafo ao último, passando pelo título "Prazo": três blocos.
+    await dragFrom(
+      start('O frete grátis vale acima de R\$ 299.'),
+      end('Entrega em até 5 dias úteis.'),
+    );
+    expect(box, findsOneWidget, reason: 'soltar abre a caixa na janela');
+    await comment('três blocos');
+    final review = tester
+        .element(
+          find.descendant(of: window, matching: find.byType(MarkdownPreview)),
+        )
+        .read<PreviewReviewCubit>();
+    expect(review.state.pending, hasLength(1));
+    final selos = find.byKey(const ValueKey('marker-count'));
+    expect(selos, findsOneWidget, reason: 'um comentário, um selo');
+    expect(
+      (tester.getCenter(selos).dy -
+              tester
+                  .getCenter(
+                    find.text(
+                      'Entrega em até 5 dias úteis.',
+                      findRichText: true,
+                    ),
+                  )
+                  .dy)
+          .abs(),
+      lessThan(14),
+      reason: 'o selo no último bloco',
+    );
+    expect(find.byKey(const ValueKey('rail-0')), findsNWidgets(3));
+    expect(find.byKey(const ValueKey('review-bar')), findsOneWidget);
+    expect(find.byKey(const ValueKey('review-send')), findsOneWidget);
+    expect(find.byKey(const ValueKey('review-discard')), findsOneWidget);
+    expectHandOnEveryClickable(tester);
+
+    // O clique no meio (o título), com o mouse tremendo 3 px, reabre.
+    final at = tester.getCenter(find.text('Prazo', findRichText: true).first);
+    final mouse = await tester.startGesture(at, kind: PointerDeviceKind.mouse);
+    await tester.pump(const Duration(milliseconds: 30));
+    await mouse.moveTo(at + const Offset(3, 1));
+    await mouse.up();
+    await tester.pump();
+    await tester.pump();
+    expect(box, findsOneWidget);
+    expect(
+      tester
+          .widget<EditableText>(
+            find.descendant(of: box, matching: find.byType(EditableText)),
+          )
+          .controller
+          .text,
+      'três blocos',
+    );
+    await tap(tester, find.byKey(const ValueKey('comment-delete')));
+    expect(review.state.pending, isEmpty, reason: 'a lixeira apaga');
+    expect(find.byKey(const ValueKey('review-bar')), findsNothing);
+
+    // De novo, e a barra envia ao agente.
+    await dragFrom(
+      start('O frete grátis vale acima de R\$ 299.'),
+      end('O frete grátis vale acima de R\$ 299.'),
+    );
+    await comment('e no Sul?');
+    await tap(tester, find.byKey(const ValueKey('review-send')));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(repo.reviews, hasLength(1));
+    expect(review.state.pending, isEmpty);
     await unmount(tester);
   });
 
