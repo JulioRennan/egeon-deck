@@ -30,6 +30,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../support/eg_host.dart';
 import '../../support/fake_files_repository.dart';
 import '../../support/files_fixtures.dart';
+import '../../support/hand_cursor.dart';
 import '../../support/inject_fakes.dart';
 import '../../support/pump.dart';
 
@@ -185,7 +186,8 @@ void main() {
       cubit.add('bloquear');
       expect(cubit.state, isA<ReviewIdle>());
       expect(cubit.state.pending, hasLength(2));
-      expect(cubit.state.pendingIn(7, 8), 1);
+      expect(cubit.state.numbersIn(7, 8), [1]);
+      expect(cubit.state.numbersIn(12, 13), [2]);
       expect(repo.reviews, isEmpty, reason: 'juntar não manda');
 
       await cubit.sendAll();
@@ -605,6 +607,84 @@ void main() {
       preview.read<PreviewReviewCubit>().discard();
       await tester.pump();
       expect(tinted(tester), isEmpty, reason: 'descartado, sai também');
+      await unmount(tester);
+    });
+
+    /// O número de cada selo da coluna do marcador, de cima para baixo.
+    List<String> numbers(WidgetTester tester) => [
+      for (final text in tester.widgetList<Text>(
+        find.descendant(
+          of: find.byKey(const ValueKey('marker-count')),
+          matching: find.byType(Text),
+        ),
+      ))
+        text.data!,
+    ];
+
+    testWidgets('cada comentário tem o seu número, na ordem em que foi feito, '
+        'e o último bate com a barra', (tester) async {
+      await mount(tester);
+      await openSpec(tester);
+      await dragOver(tester, 'valor mínimo');
+      await comment(tester, 'um');
+      await dragOver(tester, 'Só para o Sudeste');
+      await comment(tester, 'dois');
+      await dragOver(tester, 'frete zero.');
+      await comment(tester, 'três');
+      expect(find.text('3 comentários'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('review-bar')),
+          matching: find.text('3'),
+        ),
+        findsOneWidget,
+      );
+      // De cima para baixo: o parágrafo, o "Subtotal" (3º) e o "Sudeste" (2º).
+      expect(numbers(tester), ['1', '3', '2']);
+      await unmount(tester);
+    });
+
+    testWidgets('cada comentário juntado tem o seu Apagar, na caixa dele e com '
+        'a mão; o Descartar da barra continua apagando todos', (tester) async {
+      await mount(tester);
+      await openSpec(tester);
+      final preview = tester.element(find.byType(MarkdownPreview));
+      await dragOver(tester, 'valor mínimo');
+      await comment(tester, 'um');
+      expect(
+        find.byKey(const ValueKey('comment-delete')),
+        findsNothing,
+        reason: 'comentário novo só cancela',
+      );
+      await dragOver(tester, 'Só para o Sudeste');
+      await comment(tester, 'dois');
+      await dragOver(tester, 'frete zero.');
+      await comment(tester, 'três');
+      expect(find.text('3 comentários'), findsOneWidget);
+
+      // Reabre o segundo e apaga só ele.
+      final (start, end) = spanOf('Só para o Sudeste');
+      await click(tester, Offset.lerp(start, end, 0.5)!);
+      expect(box, findsOneWidget);
+      final delete = find.byKey(const ValueKey('comment-delete'));
+      expect(delete, findsOneWidget);
+      expectHandOnEveryClickable(tester);
+      await click(tester, delete);
+      expect(box, findsNothing);
+      expect(find.text('2 comentários'), findsOneWidget);
+      expect(
+        [
+          for (final c in preview.read<PreviewReviewCubit>().state.pending)
+            c.text,
+        ],
+        ['um', 'três'],
+      );
+      expect(numbers(tester), ['1', '2'], reason: 'o terceiro vira o 2');
+
+      await tester.tap(find.byKey(const ValueKey('review-discard')));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('review-bar')), findsNothing);
+      expect(tinted(tester), isEmpty);
       await unmount(tester);
     });
 

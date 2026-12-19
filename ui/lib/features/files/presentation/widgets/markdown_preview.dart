@@ -283,8 +283,8 @@ class _PreviewBodyState extends State<_PreviewBody> {
       ],
       badgeOf: (i) {
         final b = blocks[i];
-        final pending = review.pendingIn(b.from, b.to);
-        if (pending > 0) return ReaderCount(pending);
+        final numbers = review.numbersIn(b.from, b.to);
+        if (numbers.isNotEmpty) return ReaderNumbers(numbers);
         return review.sentIn(b.from, b.to) ? const ReaderDone() : null;
       },
       belowOf: (context, i) => draft == null || draft.lastBlock != i

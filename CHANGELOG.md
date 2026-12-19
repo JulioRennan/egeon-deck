@@ -36,6 +36,7 @@ citados entre parênteses.
 
 ### Corrigido
 
+- Os comentários da revisão na prévia de markdown têm cada um o seu número (1, 2, 3…, na ordem em que foram feitos), em vez de todos aparecerem como 1; o último bate com a contagem da barra. E cada comentário juntado se apaga sozinho, pela lixeira da caixa dele (clique no trecho para abri-la); o Descartar da barra continua levando todos (decisão 98).
 - A prévia web e o nó web do canvas voltam a rolar com a roda do mouse e o trackpad, a receber o clique e a deixar arrastar a própria barra de rolagem, no macOS: a área de soltar arquivos do app e o brilho da cor da bancada ficavam por cima da página e tomavam esses eventos assim que o mouse passava sobre ela (decisão 98).
 - A prévia de markdown rola sem travar em documento longo (centenas de títulos), e o índice "Neste documento" acompanha a leitura sem engasgar (decisão 98).
 - Mensagem do chat que o core recusa não some mais: o texto e os trechos de arquivo citados voltam ao composer, e um aviso diz o porquê (decisão 94).

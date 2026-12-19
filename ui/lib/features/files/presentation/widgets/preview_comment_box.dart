@@ -8,6 +8,7 @@ import '../../../../commons/utils/app_shortcut.dart';
 import '../../../../commons/widgets/eg/button.dart';
 import '../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../commons/widgets/eg/glass_surface.dart';
+import '../../../../commons/widgets/eg/icon_button.dart';
 import '../../../../commons/widgets/eg/menu.dart';
 import '../../../../commons/widgets/eg/pressable.dart';
 import '../../../../commons/widgets/eg/text_area.dart';
@@ -107,6 +108,8 @@ class _PreviewCommentBoxState extends State<PreviewCommentBox> {
     final agent = widget.state.agent;
     final sending = widget.state is ReviewSending;
     final empty = _text.text.trim().isEmpty;
+    final editing = widget.draft.editing;
+    final number = editing == null ? null : widget.state.numberOf(editing);
     final meta = EgeonType.caption.copyWith(
       color: c.textSecondary,
       fontWeight: FontWeight.w400,
@@ -126,7 +129,11 @@ class _PreviewCommentBoxState extends State<PreviewCommentBox> {
                 child: Text.rich(
                   TextSpan(
                     children: [
-                      const TextSpan(text: 'Comentário em '),
+                      TextSpan(
+                        text: number == null
+                            ? 'Comentário em '
+                            : 'Comentário $number em ',
+                      ),
                       TextSpan(
                         text: widget.draft.section,
                         style: TextStyle(color: c.textPrimary),
@@ -170,6 +177,16 @@ class _PreviewCommentBoxState extends State<PreviewCommentBox> {
                       style: meta,
                     ),
                   ),
+                ),
+              // O comentário já juntado sai sozinho; o Descartar da barra
+              // leva a revisão inteira.
+              if (editing != null)
+                IconButton(
+                  key: const ValueKey('comment-delete'),
+                  icon: EgIcons.trash,
+                  tooltip: 'Apagar comentário',
+                  compact: true,
+                  onPressed: sending ? null : _review.delete,
                 ),
             ],
           ),

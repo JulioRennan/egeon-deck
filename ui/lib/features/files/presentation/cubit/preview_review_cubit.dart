@@ -109,8 +109,17 @@ class PreviewReviewCubit extends Cubit<PreviewReviewState> {
   /// "Enviar revisão": todos os juntados num `chat_send` só.
   Future<void> sendAll() => _sendWith(() => _review.sendPending(path));
 
-  /// "Descartar" da barra.
+  /// "Descartar" da barra: a revisão inteira.
   void discard() => _review.discard(path);
+
+  /// "Apagar" da caixa de um comentário juntado: só ele sai da revisão.
+  void delete() {
+    final old = _draft?.editing;
+    if (old == null || state is ReviewSending) return;
+    _draft = null;
+    _review.remove(path, old);
+    _refresh();
+  }
 
   Future<void> _sendWith(
     Future<void> Function() send, {

@@ -68,9 +68,18 @@ sealed class PreviewReviewState {
   final List<String> agents;
   final List<({int from, int to})> sent;
 
-  /// Quantos comentários caem nas linhas [from]..[to].
-  int pendingIn(int from, int to) =>
-      pending.where((c) => c.from <= to && c.to >= from).length;
+  /// Os números (1, 2, 3… na ordem da revisão) dos comentários que caem
+  /// nas linhas [from]..[to].
+  List<int> numbersIn(int from, int to) => [
+    for (final (i, c) in pending.indexed)
+      if (c.from <= to && c.to >= from) i + 1,
+  ];
+
+  /// O número do comentário juntado [comment] na revisão, ou nulo.
+  int? numberOf(ReviewComment comment) {
+    final i = pending.indexWhere((c) => identical(c, comment));
+    return i < 0 ? null : i + 1;
+  }
 
   /// Algum trecho já enviado toca as linhas [from]..[to].
   bool sentIn(int from, int to) =>

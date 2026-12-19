@@ -78,6 +78,12 @@ void main() {
       expect(cut.matchFrom(a), [0, for (var i = 2; i < n; i++) i]);
     });
 
+    test('o selo diz o número, dois juntos ou o primeiro com o resto', () {
+      expect(const ReaderNumbers([2]).label, '2');
+      expect(const ReaderNumbers([1, 3]).label, '1,3');
+      expect(const ReaderNumbers([2, 4, 5]).label, '2+');
+    });
+
     test('os títulos em ordem, a pergunta aberta na seção e a seção de cada '
         'bloco', () {
       final doc = MarkdownDocument.parse(spec);
@@ -172,7 +178,7 @@ void main() {
       Widget reader({ValueChanged<int>? onBlock}) => MarkdownReader(
         document: doc,
         badgeOf: (i) => switch (i) {
-          1 => const ReaderCount(2),
+          1 => const ReaderNumbers([2, 3]),
           6 => const ReaderDone(),
           _ => null,
         },
@@ -180,7 +186,7 @@ void main() {
       );
       await show(tester, reader());
       expect(find.byKey(const ValueKey('marker-count')), findsOneWidget);
-      expect(find.text('2'), findsOneWidget);
+      expect(find.text('2,3'), findsOneWidget);
       expect(find.byKey(const ValueKey('marker-sent')), findsOneWidget);
       expect(find.byKey(const ValueKey('preview-answer')), findsNothing);
 

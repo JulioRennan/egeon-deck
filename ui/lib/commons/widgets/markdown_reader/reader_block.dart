@@ -28,11 +28,21 @@ sealed class ReaderBadge {
   const ReaderBadge();
 }
 
-/// O número de trechos juntados: o mouse nele acende todos os do bloco.
-final class ReaderCount extends ReaderBadge {
-  const ReaderCount(this.count);
+/// Os números dos trechos juntados no bloco, cada um o seu (1, 2, 3… na
+/// ordem de quem monta): o mouse nele acende todos os do bloco.
+final class ReaderNumbers extends ReaderBadge {
+  const ReaderNumbers(this.numbers);
 
-  final int count;
+  final List<int> numbers;
+
+  /// O que o selo diz: o número, dois juntos ("1,3") ou o primeiro com o
+  /// resto ("2+"), para caber na coluna do marcador.
+  String get label => switch (numbers) {
+    [final one] => '$one',
+    [final a, final b] => '$a,$b',
+    [final first, ...] => '$first+',
+    [] => '',
+  };
 }
 
 /// ✓: o bloco já foi tratado (comentário enviado).
@@ -127,7 +137,7 @@ class _BlockRowState extends State<_BlockRow> {
     final block = widget.block;
     final onBlock = block is MdRule ? null : widget.onBlock;
     final Widget? marker = switch ((widget.badge, _hover)) {
-      (ReaderCount(:final count), _) => MouseRegion(
+      (final ReaderNumbers numbers, _) => MouseRegion(
         onEnter: (_) => setState(() => _badgeHover = true),
         onExit: (_) {
           if (mounted) setState(() => _badgeHover = false);
@@ -136,7 +146,7 @@ class _BlockRowState extends State<_BlockRow> {
           key: const ValueKey('marker-count'),
           background: c.accentSoft,
           child: Text(
-            '$count',
+            numbers.label,
             style: EgeonEditorType.tag.copyWith(color: c.accent),
           ),
         ),
@@ -219,8 +229,9 @@ class _Marker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    width: EgeonPreviewSize.marker,
+    constraints: const BoxConstraints(minWidth: EgeonPreviewSize.marker),
     height: EgeonPreviewSize.marker,
+    padding: const EdgeInsets.symmetric(horizontal: EgeonSpace.s05),
     alignment: Alignment.center,
     decoration: BoxDecoration(
       color: background,
