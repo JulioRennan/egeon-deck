@@ -327,17 +327,23 @@ void main() {
     expect(repo.layouts.last.toMap().containsKey('openedBy'), isFalse);
 
     // O layout do core (fixture files), com o nó que abriu cada aba: a web
-    // (decisão 98) e a prévia que um agente abriu com `egeon preview`
-    // (decisão 100).
+    // do editor (decisão 98) e as da janela de prévia que os agentes abriram
+    // com `egeon preview` (decisões 100 e 101).
     const checkout = 'http://localhost:5173/checkout';
-    const frete = 'preview:docs/frete.md';
+    const plano = 'preview:docs/plano.md';
+    const vite = 'http://localhost:4173/';
     final layout = FilesBoard.fromMap(contractFilesEvent()).layout;
     expect(layout.openerOf(checkout), 'claude');
-    expect(layout.openerOf(frete), 'revisor');
-    expect(layout.toMap()['openedBy'], {checkout: 'claude', frete: 'revisor'});
+    expect(layout.openerOf(plano), 'revisor');
+    expect(layout.toMap()['openedBy'], {
+      checkout: 'claude',
+      plano: 'revisor',
+      vite: 'claude',
+    });
     expect(layout.replacing(checkout, 'http://localhost:3000/').openedBy, {
       'http://localhost:3000/': 'claude',
-      frete: 'revisor',
+      plano: 'revisor',
+      vite: 'claude',
     });
     await files.close();
   });

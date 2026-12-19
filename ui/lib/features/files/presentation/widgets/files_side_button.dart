@@ -9,7 +9,8 @@ import '../../../../theme/egeon_tokens.dart';
 import '../cubit/files_cubit.dart';
 
 /// "Arquivos ao lado ⌘⇧E": na barra flutuante do canvas ([toolbar]) e no
-/// cabeçalho da conversa; aceso com o painel aberto.
+/// cabeçalho da conversa; aceso com o editor ao lado. Com a janela de prévia
+/// à vista, leva ao editor (decisão 101).
 class FilesSideButton extends StatelessWidget {
   const FilesSideButton({this.toolbar = false, super.key});
 
@@ -17,7 +18,9 @@ class FilesSideButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final open = context.select((FilesCubit f) => f.layout.side);
+    final open = context.select(
+      (FilesCubit f) => f.layout.side && !f.layout.showsPreview,
+    );
     final toggle = context.read<FilesCubit>().toggleSide;
     const tip = 'Arquivos ao lado';
     final keys = appShortcutLabel('E', shift: true);

@@ -292,7 +292,31 @@ class FilesCubit extends Cubit<FilesState> {
     if (layout.side != open) _apply(layout.withSide(open));
   }
 
-  void toggleSide() => _apply(layout.withSide(!layout.side));
+  /// ⌘⇧E e o botão de arquivos: com a janela de prévia à vista, o painel
+  /// passa ao editor (decisão 101); senão, abre ou fecha.
+  void toggleSide() => _apply(
+    layout.showsPreview
+        ? layout.showingEditor()
+        : layout.withSide(!layout.side),
+  );
+
+  /// A aba [tab] na janela de prévia (a aba clicada, o card do agente).
+  void showPreview(String tab) {
+    if (layout.showsPreview && layout.preview.active == tab) return;
+    _apply(layout.showingPreview(tab));
+  }
+
+  /// Fecha a aba [tab] da janela de prévia; a última fecha o painel.
+  void closePreview(String tab) => _apply(layout.closingPreview(tab));
+
+  /// Na janela de prévia, a aba [from] vira o endereço [to].
+  void retabPreview(String from, String to) {
+    if (from != to) _apply(layout.replacingPreview(from, to));
+  }
+
+  /// "Abrir no editor" da janela de prévia: a aba [tab] no editor, que volta
+  /// ao painel como estava.
+  void openInEditor(String tab) => open(tab);
 
   void setSideWidth(double width) => _apply(layout.withSideWidth(width));
 

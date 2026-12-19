@@ -1,7 +1,3 @@
-import 'dart:async';
-
-import '../../../../commons/widgets/file_type_icon.dart';
-
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -10,11 +6,7 @@ import '../../../../commons/utils/app_shortcut.dart';
 import '../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../commons/widgets/eg/icon_button.dart';
 import '../../../../commons/widgets/eg/menu.dart';
-import '../../../../commons/widgets/eg/pressable.dart';
 import '../../../../core/adapters/injector.dart';
-import '../../../../commons/widgets/web_preview/web_page.dart';
-import '../../../../commons/widgets/web_preview/web_unavailable.dart';
-import '../../../../commons/widgets/web_surface.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_editor.dart';
 import '../../../../theme/egeon_tokens.dart';
@@ -26,11 +18,9 @@ import '../cubit/files_cubit.dart';
 import '../cubit/files_session.dart';
 import '../cubit/markdown_preview_cubit.dart';
 import '../cubit/preview_review_cubit.dart';
-import '../cubit/served_file_cubit.dart';
-import '../cubit/web_preview_cubit.dart';
 import 'close_file_tab.dart';
 import 'file_editor.dart';
-import 'files_rows.dart';
+import 'editor_tab_chip.dart';
 import 'markdown_preview.dart';
 import 'web_preview.dart';
 
@@ -85,8 +75,8 @@ class EditorGroupView extends StatelessWidget {
                   ],
                   child: FileEditor(full: full, focused: focused),
                 ),
-                PreviewTab(:final path) when isHtmlPath(path) => _web(
-                  context,
+                PreviewTab(:final path) when isHtmlPath(path) => WebTabView(
+                  key: ValueKey('web-$active'),
                   tab: active!,
                   url: active,
                   file: path,
@@ -109,7 +99,11 @@ class EditorGroupView extends StatelessWidget {
                   ],
                   child: MarkdownPreview(path: path),
                 ),
-                WebTab(:final url) => _web(context, tab: url, url: url),
+                WebTab(:final url) => WebTabView(
+                  key: ValueKey('web-$url'),
+                  tab: url,
+                  url: url,
+                ),
               },
             ),
           ],
@@ -117,60 +111,6 @@ class EditorGroupView extends StatelessWidget {
       ),
     );
   }
-}
-
-/// A prévia web da aba [tab]: o endereço [url] ou o `.html` [file] da
-/// bancada, servido pelo core (decisão 99). Sem página nativa (Windows,
-/// Linux), o aviso que leva ao navegador: o endereço, ou a `url` do servidor.
-Widget _web(
-  BuildContext context, {
-  required String tab,
-  required String url,
-  String? file,
-}) {
-  final files = context.read<FilesCubit>();
-  if (!hasWebSurface) {
-    if (file == null) {
-      return WebUnavailable(
-        key: ValueKey('web-$tab'),
-        label: EditorTab.webTitle(url),
-        url: url,
-        onOpenExternal: (url) => unawaited(files.openInBrowser(url)),
-      );
-    }
-    return BlocProvider(
-      key: ValueKey('web-$tab'),
-      create: (_) =>
-          inject<ServedFileCubit>((workbenchId: files.workbenchId, path: file)),
-      child: BlocBuilder<ServedFileCubit, ServedFileState>(
-        builder: (context, served) => switch (served) {
-          ServedWaiting() => WebUnavailable(label: file),
-          ServedReady(:final url) => WebUnavailable(
-            label: file,
-            url: url,
-            onOpenExternal: (url) => unawaited(files.openInBrowser(url)),
-          ),
-          ServedFailed(:final message) => WebUnavailable(
-            label: file,
-            failure: message,
-          ),
-        },
-      ),
-    );
-  }
-  // As cores lidas aqui, no build: o create não escuta o tema.
-  final script = webPreviewScript(context.eg);
-  return BlocProvider(
-    key: ValueKey('web-$tab'),
-    create: (_) => inject<WebPreviewCubit>((
-      workbenchId: files.workbenchId,
-      url: url,
-      script: script,
-      opener: files.openerOf(url),
-      file: file,
-    )),
-    child: WebPreview(tab: tab),
-  );
 }
 
 class _Empty extends StatelessWidget {
@@ -216,7 +156,7 @@ class _TabStrip extends StatelessWidget {
                   scrollDirection: Axis.horizontal,
                   children: [
                     for (final path in group.tabs)
-                      _Tab(
+                      EditorTabChip(
                         key: ValueKey('tab-$index-$path'),
                         path: path,
                         active: path == group.active,
@@ -287,113 +227,6 @@ class _TabStrip extends StatelessWidget {
           onSelected: () => closeFileTab(context, index, path),
         ),
       ],
-    );
-  }
-}
-
-/// Uma aba: ícone e nome; a ativa com fundo `graphite` e o risco de 2 em cima
-/// na cor do agente que mexeu por último; o ponto quando não salvo; o ×.
-class _Tab extends StatelessWidget {
-  const _Tab({
-    required this.path,
-    required this.active,
-    required this.unsaved,
-    required this.agent,
-    required this.onPressed,
-    required this.onClose,
-    super.key,
-  });
-
-  final String path;
-  final bool active;
-  final bool unsaved;
-  final String? agent;
-  final VoidCallback onPressed;
-  final VoidCallback onClose;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.eg;
-    final agent = this.agent;
-    return Pressable(
-      onPressed: onPressed,
-      semanticLabel: path,
-      builder: (context, s) => Container(
-        height: EgeonEditorSize.tabBar,
-        padding: const EdgeInsets.only(left: EgeonSpace.s3, right: 6),
-        decoration: BoxDecoration(
-          color: active ? c.graphite : EgeonColors.clear,
-          border: Border(
-            right: BorderSide(color: c.lineSubtle),
-            top: BorderSide(
-              width: 2,
-              color: active && agent != null
-                  ? agentColor(c, agent)
-                  : EgeonColors.clear,
-            ),
-          ),
-        ),
-        child: Row(
-          spacing: EgeonSpace.s2,
-          children: [
-            switch (EditorTab.of(path)) {
-              FileTab() => FileTypeIcon(path),
-              PreviewTab() => EgIcon(
-                EgIcons.eye,
-                size: EgeonEditorSize.iconXs + 2,
-                color: c.textSecondary,
-              ),
-              WebTab() => EgIcon(
-                EgIcons.globe,
-                size: EgeonEditorSize.iconXs + 2,
-                color: c.textSecondary,
-              ),
-            },
-            Text(
-              EditorTab.of(path).title,
-              style: EgeonType.small.copyWith(
-                color: active || s.hovered ? c.textPrimary : c.textSecondary,
-              ),
-            ),
-            SizedBox(
-              width: EgeonEditorSize.tabClose,
-              height: EgeonEditorSize.tabClose,
-              child: unsaved && !s.hovered
-                  ? Center(
-                      child: Container(
-                        key: const ValueKey('tab-unsaved'),
-                        width: EgeonEditorSize.unsavedDot,
-                        height: EgeonEditorSize.unsavedDot,
-                        decoration: BoxDecoration(
-                          color: c.textSecondary,
-                          borderRadius: BorderRadius.circular(EgeonRadius.full),
-                        ),
-                      ),
-                    )
-                  : active || s.hovered
-                  ? Pressable(
-                      onPressed: onClose,
-                      semanticLabel: 'Fechar',
-                      builder: (context, x) => Container(
-                        decoration: BoxDecoration(
-                          color: x.hovered
-                              ? EgeonColors.overlay8
-                              : EgeonColors.clear,
-                          borderRadius: BorderRadius.circular(EgeonRadius.xs),
-                        ),
-                        alignment: Alignment.center,
-                        child: EgIcon(
-                          EgIcons.x,
-                          size: EgeonEditorSize.iconXs,
-                          color: c.textSecondary,
-                        ),
-                      ),
-                    )
-                  : null,
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

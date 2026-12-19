@@ -40,7 +40,12 @@ FileDocument cart({String version = '1', String? lockedBy}) =>
       contractFileEvent(version: version, lockedBy: lockedBy)..remove('topic'),
     );
 
-FilesBoard board() => FilesBoard.fromMap(contractFilesEvent()..remove('topic'));
+/// O quadro da fixture com o editor à vista: a fixture abre o painel na
+/// janela de prévia (decisão 101), e estes testes são do editor.
+FilesBoard board() {
+  final fixture = FilesBoard.fromMap(contractFilesEvent()..remove('topic'));
+  return fixture.withLayout(fixture.layout.showingEditor());
+}
 
 /// O re_editor agenda o piscar do cursor num `Future` fora do macOS.
 final macOS = TargetPlatformVariant.only(TargetPlatform.macOS);

@@ -362,6 +362,8 @@ void main() {
             'active': 'a.ts',
           },
         ],
+        'pane': 'editor',
+        'preview': {'tabs': <String>[], 'active': null},
       },
     });
   });
@@ -528,6 +530,34 @@ void main() {
       expect(outside.status, isEmpty);
       expect(outside.layout.toMap(), const EditorLayout().toMap());
       expect(outside.webProfile?.id, board.webProfile?.id);
+    });
+
+    test('a janela de prévia no layout (decisão 101): pane e preview no '
+        'files e de volta no files_layout', () async {
+      final layout = FilesBoard.fromMap(events['files']!).layout;
+      expect(layout.pane, SidePane.preview);
+      expect(layout.showsPreview, isTrue);
+      expect(layout.preview.tabs, [
+        'preview:docs/plano.md',
+        'http://localhost:4173/',
+      ]);
+      expect(layout.preview.active, 'preview:docs/plano.md');
+      expect(layout.openerOf('preview:docs/plano.md'), 'revisor');
+      expect(layout.openerOf('http://localhost:4173/'), 'claude');
+      expect(
+        layout.groups[1].active,
+        'preview:docs/frete.md',
+        reason: 'o editor fica como estava',
+      );
+
+      final sent = await harness.sent(
+        () => repository.setLayout('7f3c2a', layout),
+      );
+      expect(withoutId(sent), withoutId(commands['files_layout']!));
+
+      final missing = EditorLayout.fromMap(const {'side': true});
+      expect(missing.pane, SidePane.editor);
+      expect(missing.preview.tabs, isEmpty);
     });
 
     test('file, file_apagado, file_binario e file_travado', () async {

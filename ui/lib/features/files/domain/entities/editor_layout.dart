@@ -99,6 +99,23 @@ class EditorGroup {
   Map<String, Object?> toMap() => {'tabs': tabs, 'active': active};
 }
 
+/// O que o painel da direita mostra com `side` (decisão 101): o editor, ou a
+/// janela de prévia que o agente abriu, só com as abas dela.
+enum SidePane {
+  editor('editor'),
+  preview('preview');
+
+  const SidePane(this.wire);
+
+  final String wire;
+
+  /// Ausente ou desconhecido é o editor.
+  static SidePane fromWire(Object? raw) => values.firstWhere(
+    (pane) => pane.wire == raw,
+    orElse: () => SidePane.editor,
+  );
+}
+
 /// O grupo de editores da bancada, o mesmo ao lado do canvas, ao lado do chat
 /// e na tela inteira. O core só guarda; quem muda é a UI (`files_layout`).
 /// O editor da bancada como o `workspaces` o conta: o [layout] e a pasta da
@@ -113,6 +130,8 @@ class EditorLayout {
     this.history = false,
     this.groups = const [EditorGroup()],
     this.openedBy = const {},
+    this.pane = SidePane.editor,
+    this.preview = const EditorGroup(),
   });
 
   factory EditorLayout.fromMap(Map<String, Object?>? map) {
@@ -134,6 +153,11 @@ class EditorLayout {
             in (map['openedBy'] as Map<String, Object?>? ?? const {}).entries)
           if (e.value case final String node) e.key: node,
       },
+      pane: SidePane.fromWire(map['pane']),
+      preview: switch (map['preview']) {
+        final Map<String, Object?> window => EditorGroup.fromMap(window),
+        _ => const EditorGroup(),
+      },
     );
   }
 
@@ -145,9 +169,20 @@ class EditorLayout {
   final bool history;
   final List<EditorGroup> groups;
 
-  /// Quem abriu cada aba web (o nó do terminal ou do chat do link clicado,
-  /// decisão 98): o card dele mostra "localhost:5173 aberto à direita".
+  /// Quem abriu cada aba (o nó do terminal ou do chat do link clicado,
+  /// decisão 98; o `egeon preview`, decisões 100 e 101): o card dele mostra
+  /// "localhost:5173 aberto à direita".
   final Map<String, String> openedBy;
+
+  /// O que o painel da direita mostra (decisão 101).
+  final SidePane pane;
+
+  /// A janela de prévia: as abas que o agente abriu, fora dos [groups] do
+  /// editor.
+  final EditorGroup preview;
+
+  /// O painel da direita mostra a janela de prévia.
+  bool get showsPreview => side && pane == SidePane.preview;
 
   /// O agente que abriu [url], se a aba ainda está aberta.
   String? openerOf(String url) =>
@@ -175,8 +210,11 @@ class EditorLayout {
     null => null,
   };
 
-  /// Todos os arquivos abertos, sem repetir.
-  Set<String> get openPaths => {for (final g in groups) ...g.tabs};
+  /// Todas as abas abertas, do editor e da janela de prévia, sem repetir.
+  Set<String> get openPaths => {
+    for (final g in groups) ...g.tabs,
+    ...preview.tabs,
+  };
 
   Map<String, Object?> toMap() => {
     'side': side,
@@ -184,6 +222,8 @@ class EditorLayout {
     'focused': focused,
     'history': history,
     'groups': [for (final g in groups) g.toMap()],
+    'pane': pane.wire,
+    'preview': preview.toMap(),
     // Só o das abas que ainda estão abertas; sem nenhum, o campo nem vai.
     if (_openedNow case final opened when opened.isNotEmpty) 'openedBy': opened,
   };
@@ -204,6 +244,8 @@ class EditorLayout {
     bool? history,
     List<EditorGroup>? groups,
     Map<String, String>? openedBy,
+    SidePane? pane,
+    EditorGroup? preview,
   }) => EditorLayout(
     side: side ?? this.side,
     sideWidth: sideWidth ?? this.sideWidth,
@@ -211,9 +253,61 @@ class EditorLayout {
     history: history ?? this.history,
     groups: groups ?? this.groups,
     openedBy: openedBy ?? this.openedBy,
+    pane: pane ?? this.pane,
+    preview: preview ?? this.preview,
   );
 
-  EditorLayout withSide(bool open) => _with(side: open);
+  /// Abrir o painel é abrir o editor: a janela de prévia só aparece pelo
+  /// `egeon preview` ou pela aba dela.
+  EditorLayout withSide(bool open) =>
+      open ? _with(side: true, pane: SidePane.editor) : _with(side: false);
+
+  /// O painel mostra o editor como ele estava; a janela de prévia fica com as
+  /// abas dela.
+  EditorLayout showingEditor() => _with(side: true, pane: SidePane.editor);
+
+  /// A janela de prévia com a aba [tab] ativa (o card do agente).
+  EditorLayout showingPreview(String tab) => _with(
+    side: true,
+    pane: SidePane.preview,
+    preview: EditorGroup(tabs: preview.tabs, active: tab),
+  );
+
+  /// Fecha a aba [tab] da janela de prévia; a última fecha o painel.
+  EditorLayout closingPreview(String tab) {
+    final tabs = [...preview.tabs];
+    final at = tabs.indexOf(tab);
+    if (at < 0) return this;
+    tabs.removeAt(at);
+    if (tabs.isEmpty) {
+      return _with(
+        side: false,
+        pane: SidePane.editor,
+        preview: const EditorGroup(),
+      );
+    }
+    final active = preview.active == tab
+        ? tabs[at.clamp(0, tabs.length - 1)]
+        : preview.active;
+    return _with(
+      preview: EditorGroup(tabs: tabs, active: active),
+    );
+  }
+
+  /// Na janela de prévia, a aba [from] passa a ser [to] (o endereço digitado
+  /// na barra da prévia web); quem a abriu continua dono dela.
+  EditorLayout replacingPreview(String from, String to) => _with(
+    preview: EditorGroup(
+      tabs: [
+        for (final t in preview.tabs)
+          if (t == from && !preview.tabs.contains(to)) to else if (t != from) t,
+      ],
+      active: preview.active == from ? to : preview.active,
+    ),
+    openedBy: {
+      for (final e in openedBy.entries) (e.key == from ? to : e.key): e.value,
+    },
+  );
 
   EditorLayout withSideWidth(double width) => _with(sideWidth: width);
 
@@ -236,7 +330,12 @@ class EditorLayout {
       tabs: group.tabs.contains(path) ? group.tabs : [...group.tabs, path],
       active: path,
     );
-    return _with(side: true, focused: target, groups: all);
+    return _with(
+      side: true,
+      pane: SidePane.editor,
+      focused: target,
+      groups: all,
+    );
   }
 
   /// Ativa a aba [path] do grupo [group].

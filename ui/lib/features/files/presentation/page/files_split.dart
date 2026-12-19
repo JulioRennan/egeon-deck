@@ -6,8 +6,10 @@ import '../../../../theme/egeon_editor.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../cubit/files_cubit.dart';
 import '../widgets/files_workbench.dart';
+import '../widgets/preview_window.dart';
 
-/// O canvas ou o chat com o editor de arquivos ao lado (⌘⇧E): o divisor de 6
+/// O canvas ou o chat com o editor de arquivos (ou a janela de prévia do
+/// agente) ao lado (⌘⇧E): o divisor de 6
 /// com a alça 2×32 arrasta a largura, que o core guarda no layout.
 class FilesSplit extends StatefulWidget {
   const FilesSplit({required this.child, super.key});
@@ -87,7 +89,14 @@ class _FilesSplitState extends State<FilesSplit> {
                   ),
                 ),
               ),
-              SizedBox(width: width, child: const FilesWorkbench(full: false)),
+              // A janela de prévia do agente toma o lugar do editor, que
+              // volta como estava (decisão 101).
+              SizedBox(
+                width: width,
+                child: layout.showsPreview
+                    ? const PreviewWindow()
+                    : const FilesWorkbench(full: false),
+              ),
             ],
           ],
         );

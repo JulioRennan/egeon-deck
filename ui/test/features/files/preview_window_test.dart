@@ -1,0 +1,281 @@
+import 'package:egeon_deck/commons/widgets/web_preview/web_unavailable.dart';
+import 'package:egeon_deck/features/files/domain/entities/editor_layout.dart';
+import 'package:egeon_deck/features/files/domain/entities/file_document.dart';
+import 'package:egeon_deck/features/files/domain/entities/files_board.dart';
+import 'package:egeon_deck/features/files/presentation/cubit/files_cubit.dart';
+import 'package:egeon_deck/features/files/presentation/page/files_scope.dart';
+import 'package:egeon_deck/features/files/presentation/page/files_split.dart';
+import 'package:egeon_deck/features/files/presentation/widgets/files_card_badge.dart';
+import 'package:egeon_deck/features/files/presentation/widgets/files_side_button.dart';
+import 'package:egeon_deck/features/files/presentation/widgets/files_workbench.dart';
+import 'package:egeon_deck/features/files/presentation/widgets/markdown_preview.dart';
+import 'package:egeon_deck/features/files/presentation/widgets/preview_window.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../support/eg_host.dart';
+import '../../support/fake_files_repository.dart';
+import '../../support/files_fixtures.dart';
+import '../../support/hand_cursor.dart';
+import '../../support/inject_fakes.dart';
+
+const plano = 'docs/plano.md';
+const planoTab = 'preview:docs/plano.md';
+const vite = 'http://localhost:4173/';
+
+const planoText = '''# Plano do frete
+
+O frete grátis vale acima de R\$ 299.
+
+## Prazo
+
+Entrega em até 5 dias úteis.
+''';
+
+FileDocument planoDoc(String text) => FileDocument.fromMap({
+  ...contractFileEvent(text: text)..remove('topic'),
+  'path': plano,
+  'language': 'markdown',
+  'syntax': null,
+});
+
+/// O quadro da fixture: o agente abriu a janela de prévia (decisão 101) com
+/// o plano e o servidor de dev; o editor guardado tem os grupos dele.
+FilesBoard board() => FilesBoard.fromMap(contractFilesEvent()..remove('topic'));
+
+Future<FakeFilesRepository> mount(
+  WidgetTester tester, {
+  FilesBoard? from,
+}) async {
+  tester.view.physicalSize = const Size(1600, 900);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  final repo = FakeFilesRepository(
+    board: from ?? board(),
+    files: {plano: planoDoc(planoText)},
+  );
+  injectFakes(files: repo);
+  await tester.pumpWidget(
+    egHost(
+      size: const Size(1600, 900),
+      FilesScope(
+        workbenchId: '7f3c2a',
+        child: Focus(
+          autofocus: true,
+          child: FilesSplit(
+            child: Column(
+              children: [
+                const FilesSideButton(toolbar: true),
+                const FilesCardBadge(nodeId: 'revisor'),
+                const FilesCardBadge(nodeId: 'claude'),
+                Builder(
+                  builder: (context) =>
+                      Text('pane ${context.watch<FilesCubit>().layout.pane}'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 50));
+  await tester.pump();
+  return repo;
+}
+
+Future<void> unmount(WidgetTester tester) async {
+  await tester.pumpWidget(const SizedBox());
+  await tester.pump(const Duration(seconds: 2));
+}
+
+FilesCubit filesOf(WidgetTester tester) =>
+    tester.element(find.byType(FilesSplit)).read<FilesCubit>();
+
+Future<void> tap(WidgetTester tester, Finder target) async {
+  await tester.tap(target);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 50));
+}
+
+void main() {
+  testWidgets('o egeon preview mostra só a janela: as abas dela e a prévia, '
+      'sem trilho, árvore, busca nem grupos do editor', (tester) async {
+    await mount(tester);
+    expect(find.byType(PreviewWindow), findsOneWidget);
+    expect(find.byType(FilesWorkbench), findsNothing);
+    expect(find.byKey(const ValueKey('files-rail-changes')), findsNothing);
+    expect(find.byKey(const ValueKey('group-0')), findsNothing);
+    expect(find.byKey(const ValueKey('window-tab-$planoTab')), findsOneWidget);
+    expect(find.byKey(const ValueKey('window-tab-$vite')), findsOneWidget);
+    expect(find.text('plano.md'), findsOneWidget, reason: 'o nome da aba');
+    expect(
+      find.text('O frete grátis vale acima de R\$ 299.', findRichText: true),
+      findsOneWidget,
+    );
+    expect(find.byType(MarkdownPreview), findsNothing, reason: 'sem revisão');
+    expect(find.byKey(const ValueKey('marker-comment')), findsNothing);
+    expectHandOnEveryClickable(tester);
+
+    // A outra aba: a web, aqui sem página nativa.
+    await tap(tester, find.byKey(const ValueKey('window-tab-$vite')));
+    expect(filesOf(tester).layout.preview.active, vite);
+    expect(find.byType(WebUnavailable), findsOneWidget);
+    await unmount(tester);
+  });
+
+  testWidgets('o markdown da janela segue a escrita do agente: o trecho novo '
+      'chega com o destaque', (tester) async {
+    final repo = await mount(tester);
+    repo.pushFile(
+      planoDoc('$planoText\n## Devolução\n\nSete dias para devolver.\n'),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    final glow = tester.widget<DecoratedBox>(
+      find
+          .descendant(
+            of: find
+                .ancestor(
+                  of: find.text('Sete dias para devolver.', findRichText: true),
+                  matching: find.byType(Opacity),
+                )
+                .first,
+            matching: find.byKey(const ValueKey('preview-arrival')),
+          )
+          .first,
+    );
+    expect((glow.decoration as BoxDecoration).color!.a, greaterThan(0));
+    await tester.pump(const Duration(seconds: 2));
+    await unmount(tester);
+  });
+
+  testWidgets('Abrir no editor põe o texto no editor, que volta como estava; '
+      'a janela fica guardada', (tester) async {
+    final repo = await mount(tester);
+    final before = filesOf(tester).layout;
+    await tap(tester, find.byKey(const ValueKey('window-open-editor')));
+    final after = filesOf(tester).layout;
+    expect(after.pane, SidePane.editor);
+    expect(after.side, isTrue);
+    expect(find.byType(FilesWorkbench), findsOneWidget);
+    expect(find.byType(PreviewWindow), findsNothing);
+    expect(after.activePath, plano, reason: 'o texto do markdown');
+    expect(after.groups.length, before.groups.length);
+    expect(after.groups[1].tabs, before.groups[1].tabs);
+    expect(after.preview.tabs, before.preview.tabs);
+    expect(repo.layouts.last.pane, SidePane.editor);
+    await unmount(tester);
+  });
+
+  testWidgets('Comentar no editor abre a prévia dentro do editor, com a '
+      'revisão', (tester) async {
+    await mount(tester);
+    await tap(tester, find.byKey(const ValueKey('window-comment')));
+    final layout = filesOf(tester).layout;
+    expect(layout.activePath, planoTab);
+    expect(
+      find.descendant(
+        of: find.byKey(ValueKey('group-${layout.focused}')),
+        matching: find.byType(MarkdownPreview),
+      ),
+      findsOneWidget,
+    );
+    await unmount(tester);
+  });
+
+  testWidgets('o botão de arquivos leva ao editor; de novo, fecha', (
+    tester,
+  ) async {
+    await mount(tester);
+    expect(find.text('plano.md aberto à direita'), findsOneWidget);
+    expect(find.text('localhost:4173 aberto à direita'), findsOneWidget);
+
+    await tap(tester, find.byKey(const ValueKey('files-side')));
+    expect(filesOf(tester).layout.pane, SidePane.editor);
+    expect(find.byType(FilesWorkbench), findsOneWidget);
+    await tap(tester, find.byKey(const ValueKey('files-side')));
+    expect(filesOf(tester).layout.side, isFalse);
+    expect(find.byKey(const ValueKey('files-divider')), findsNothing);
+
+    await unmount(tester);
+  });
+
+  testWidgets('com o editor à vista, o card de quem só abriu a prévia leva à '
+      'aba dele na janela', (tester) async {
+    final fixture = board();
+    await mount(
+      tester,
+      from: fixture.withLayout(
+        EditorLayout.fromMap({
+          ...fixture.layout.toMap(),
+          'pane': 'editor',
+          'groups': [
+            {
+              'tabs': ['package.json'],
+              'active': 'package.json',
+            },
+          ],
+        }),
+      ),
+    );
+    expect(find.byType(FilesWorkbench), findsOneWidget);
+    expect(find.text('plano.md aberto à direita'), findsOneWidget);
+    await tap(tester, find.byKey(const ValueKey('card-file-revisor')));
+    final layout = filesOf(tester).layout;
+    expect(layout.showsPreview, isTrue);
+    expect(layout.preview.active, planoTab);
+    expect(find.byType(PreviewWindow), findsOneWidget);
+    await unmount(tester);
+  });
+
+  testWidgets('fechar uma aba a tira da janela; a última fecha o painel', (
+    tester,
+  ) async {
+    final repo = await mount(tester);
+    Finder close(String tab) => find.descendant(
+      of: find.byKey(ValueKey('window-tab-$tab')),
+      matching: find.bySemanticsLabel('Fechar'),
+    );
+    await tap(tester, close(planoTab));
+    var layout = filesOf(tester).layout;
+    expect(layout.preview.tabs, [vite]);
+    expect(layout.preview.active, vite);
+    expect(layout.showsPreview, isTrue);
+
+    await tap(tester, close(vite));
+    layout = filesOf(tester).layout;
+    expect(layout.side, isFalse);
+    expect(layout.pane, SidePane.editor);
+    expect(layout.preview.tabs, isEmpty);
+    expect(find.byType(PreviewWindow), findsNothing);
+    expect(find.byKey(const ValueKey('files-divider')), findsNothing);
+    expect(repo.layouts.last.side, isFalse);
+    await unmount(tester);
+  });
+
+  testWidgets('a prévia aberta pela pessoa no editor continua aba do editor', (
+    tester,
+  ) async {
+    final fixture = board();
+    await mount(
+      tester,
+      from: fixture.withLayout(
+        EditorLayout(side: true, sideWidth: fixture.layout.sideWidth),
+      ),
+    );
+    expect(find.byType(FilesWorkbench), findsOneWidget);
+    filesOf(tester).openPreview(plano);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    final layout = filesOf(tester).layout;
+    expect(layout.activePath, planoTab);
+    expect(layout.preview.tabs, isEmpty);
+    expect(layout.pane, SidePane.editor);
+    expect(find.byType(PreviewWindow), findsNothing);
+    expect(find.byType(MarkdownPreview), findsOneWidget);
+    await unmount(tester);
+  });
+}

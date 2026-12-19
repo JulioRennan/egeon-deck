@@ -10,9 +10,10 @@ import '../../../../theme/egeon_type.dart';
 import '../../domain/entities/editor_layout.dart';
 import '../cubit/files_cubit.dart';
 
-/// "cart.ts aberto à direita" no card do agente: a aba ativa do painel ao
-/// lado foi aberta por ele (`openedBy`, decisões 98 e 100), ou é um arquivo
-/// que ele editou ou leu. Clicar leva o foco ao grupo dela.
+/// "cart.ts aberto à direita" no card do agente: uma aba da janela de prévia
+/// que ele abriu (decisão 101), ou a aba ativa do editor ao lado aberta por
+/// ele (`openedBy`, decisões 98 e 100) ou de um arquivo que ele editou ou
+/// leu. Clicar mostra a aba na janela de prévia, ou leva o foco ao grupo.
 class FilesCardBadge extends StatelessWidget {
   const FilesCardBadge({required this.nodeId, super.key});
 
@@ -26,6 +27,18 @@ class FilesCardBadge extends StatelessWidget {
       final layout = f.layout;
       final board = f.state.board;
       if (!layout.side || board == null) return null;
+      // A janela de prévia: a ativa primeiro, depois as outras abas dele.
+      // Com ela à vista, é só ela; com o editor, ela vem depois dele.
+      final window = layout.preview;
+      Object? inWindow() {
+        for (final tab in [?window.active, ...window.tabs]) {
+          if (f.openerOf(tab) != nodeId) continue;
+          return (tab, _name(tab), EditorTab.of(tab) is WebTab);
+        }
+        return null;
+      }
+
+      if (layout.showsPreview) return inWindow();
       // O grupo com foco primeiro: é o que a pessoa olha.
       final order = [
         layout.focused,
@@ -38,10 +51,8 @@ class FilesCardBadge extends StatelessWidget {
         // A aba que o agente abriu vem antes; senão, a prévia de um markdown
         // conta como o arquivo dela.
         switch (EditorTab.of(active)) {
-          case WebTab(:final url) when f.openerOf(active) == nodeId:
-            return (i, Uri.tryParse(url)?.authority ?? url, true);
           case final tab when f.openerOf(active) == nodeId:
-            return (i, (tab.filePath ?? active).split('/').last, false);
+            return (i, _name(active), tab is WebTab);
           case final tab:
             final path = tab.filePath;
             if (path != null && board.touchedBy(path, nodeId)) {
@@ -49,16 +60,20 @@ class FilesCardBadge extends StatelessWidget {
             }
         }
       }
-      return null;
+      return inWindow();
     });
-    if (found == null) return const SizedBox.shrink();
-    final (group, name, web) = found;
+    if (found is! (Object, String, bool)) return const SizedBox.shrink();
+    final (where, name, web) = found;
     final c = context.eg;
     return Padding(
       padding: const EdgeInsets.only(right: EgeonSpace.s2),
       child: Pressable(
         key: ValueKey('card-file-$nodeId'),
-        onPressed: () => context.read<FilesCubit>().focus(group),
+        onPressed: () => switch (where) {
+          final int group => context.read<FilesCubit>().focus(group),
+          final String tab => context.read<FilesCubit>().showPreview(tab),
+          _ => null,
+        },
         builder: (context, s) => Container(
           height: EgeonEditorSize.badge,
           padding: const EdgeInsets.symmetric(horizontal: EgeonSpace.s2),
@@ -89,3 +104,9 @@ class FilesCardBadge extends StatelessWidget {
     );
   }
 }
+
+/// O nome da aba no selo: o endereço sem esquema na web, o arquivo no resto.
+String _name(String tab) => switch (EditorTab.of(tab)) {
+  WebTab(:final url) => Uri.tryParse(url)?.authority ?? url,
+  final other => (other.filePath ?? tab).split('/').last,
+};

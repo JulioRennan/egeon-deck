@@ -23,6 +23,7 @@ citados entre parênteses.
 
 ### Alterado
 
+- A prévia que o agente abre com `egeon preview` é uma janela à parte no painel da direita: só as abas dela e a prévia, sem o trilho, a árvore e os grupos do editor, que fica guardado como estava. "Abrir no editor" e "Comentar no editor" no cabeçalho, e o botão de arquivos, voltam ao editor; fechar a última aba fecha o painel; o card do agente leva à aba dele na janela. A prévia que você abre no editor continua aba do editor (decisão 101).
 - O `.html` da bancada abre na prévia por HTTP, como num navegador com servidor (o Live Server do VS Code): o core serve a pasta da bancada em `127.0.0.1`, então `fetch`, módulos JS e caminhos absolutos funcionam, e a página recarrega sozinha a cada arquivo salvo, por qualquer autor. A barra continua mostrando o caminho do arquivo; "Abrir no navegador" (e, no Windows e no Linux, a própria aba) abre o mesmo endereço (decisão 99).
 - A roda do mouse rola deslizando no app todo (listas, chat, editor, prévia, terminal e canvas): cada degrau anda em 120 ms, desacelerando, e degraus seguidos somam; o trackpad e o ⌘+roda do zoom continuam como estavam.
 - Arquivos e pastas ganham o ícone do tipo, no estilo da extensão Material Icon Theme do VS Code: na árvore (pasta aberta e fechada), nas abas, no ⌘P, na busca, nas mudanças por agente, nos chips de arquivo do chat e nos anexos e citações do composer. O ícone segue o nome exato do arquivo (Dockerfile, .gitignore, package.json), depois a extensão (.d.ts e .test.ts antes de .ts) e o nome da pasta (decisão 97).
