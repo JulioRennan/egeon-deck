@@ -604,9 +604,11 @@ painel da direita, só com as abas da prévia e o conteúdo.
   e a prévia (o `MarkdownReader` ou o `WebPreviewPane` de `commons/`), com o
   seguir a escrita e a animação da decisão 100. Sem barra de ícones, árvore,
   busca, histórico nem grupos.
-- O cabeçalho da prévia tem "abrir no editor": abre o arquivo no editor (a aba
-  de texto, ou a `preview:` dentro do editor para quem quer comentar) e põe
-  `pane: "editor"`. O botão de arquivos da bancada também põe `pane: "editor"`.
+- A prévia de markdown da janela tem todas as interações da prévia do editor:
+  índice, comentários e revisão para o agente, destaque do trecho comentado,
+  além do seguir e da animação. A janela só não traz o resto do editor.
+- O cabeçalho da prévia tem "abrir no editor": abre a aba de texto do arquivo
+  no editor e põe `pane: "editor"`. O botão de arquivos da bancada também põe `pane: "editor"`.
   O editor volta exatamente como estava.
 - Fechar uma aba da prévia a tira de `preview.tabs`; fechar a última fecha o
   painel (`side: false`, `pane: "editor"`).
