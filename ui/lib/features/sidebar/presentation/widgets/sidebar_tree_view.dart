@@ -38,12 +38,17 @@ class SidebarTreeView extends StatefulWidget {
     required this.onPlan,
     required this.commands,
     this.conversations,
+    this.chat = false,
     super.key,
   });
 
   /// Tipo chat: as bancadas viram linhas de chat, e a da tela abre com estas
   /// conversas embaixo.
   final Widget? conversations;
+
+  /// Tipo chat: as bancadas em linhas de chat, sem o fio da árvore (a
+  /// barra lateral é a coluna fixa ao lado das bancadas).
+  final bool chat;
 
   final SidebarTree tree;
   final GroupActions groups;
@@ -400,7 +405,7 @@ class _SidebarTreeViewState extends State<SidebarTreeView> {
       padding: EdgeInsets.zero,
       child: KeyedSubtree(
         key: _key('bench:${bench.id}'),
-        child: widget.conversations == null
+        child: !widget.chat
             ? SidebarItem.bench(
                 bench: bench,
                 onPressed: () => widget.benches.onSelect(bench.id),

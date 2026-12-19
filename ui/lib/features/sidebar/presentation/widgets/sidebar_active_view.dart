@@ -23,12 +23,17 @@ class SidebarActiveView extends StatelessWidget {
     required this.benches,
     required this.commands,
     this.conversations,
+    this.chat = false,
     super.key,
   });
 
   /// Tipo chat: as bancadas viram linhas de chat, e a da tela abre com estas
   /// conversas embaixo.
   final Widget? conversations;
+
+  /// Tipo chat: as bancadas em linhas de chat, sem o fio da árvore (a
+  /// barra lateral é a coluna fixa ao lado das bancadas).
+  final bool chat;
 
   final SidebarTree tree;
   final BenchActions benches;
@@ -92,14 +97,12 @@ class SidebarActiveView extends StatelessWidget {
         // As bancadas no mesmo fio da árvore: 8 à esquerda, 10 de recuo, vão 4.
         // No tipo chat, sem fio: o fio é o das conversas da bancada aberta.
         Container(
-          margin: conversations == null
+          margin: !chat
               ? const EdgeInsets.fromLTRB(8, 2, 0, 10)
               : const EdgeInsets.fromLTRB(0, 2, 0, 10),
-          padding: conversations == null
-              ? const EdgeInsets.only(left: 10)
-              : EdgeInsets.zero,
+          padding: !chat ? const EdgeInsets.only(left: 10) : EdgeInsets.zero,
           decoration: BoxDecoration(
-            border: conversations == null
+            border: !chat
                 ? Border(left: BorderSide(color: c.lineSubtle))
                 : null,
           ),
@@ -110,7 +113,7 @@ class SidebarActiveView extends StatelessWidget {
                 if (i > 0) const SizedBox(height: EgeonSpace.s1),
                 KeyedSubtree(
                   key: ValueKey('active-${bench.id}'),
-                  child: conversations == null
+                  child: !chat
                       ? SidebarItem.bench(
                           bench: bench,
                           showOrigin: true,

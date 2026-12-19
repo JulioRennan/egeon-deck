@@ -45,9 +45,7 @@ import '../forms/form_request.dart';
 import '../widgets/app_menu.dart';
 import '../widgets/app_overflow_menu.dart';
 import '../widgets/bench_division.dart';
-import '../widgets/bench_drawer.dart';
 import '../widgets/bench_rail.dart';
-import '../widgets/drawer_hover.dart';
 import '../widgets/panel_row.dart';
 import '../widgets/panel_toggles.dart';
 import '../widgets/root_layout.dart';
@@ -110,13 +108,6 @@ class _HomeShellPageState extends State<HomeShellPage> {
   late final OverlayEntry _entry = OverlayEntry(builder: _build);
   final _captures = ScreenCaptures();
 
-  /// Lido na hora: o cubit da casca nasce abaixo deste estado.
-  late final _drawerHover = DrawerHover(
-    onOpen: () => _shellContext?.read<ShellCubit>().peek(),
-    onClose: () => _shellContext?.read<ShellCubit>().endPeek(),
-  );
-  BuildContext? _shellContext;
-
   /// A paleta "Ir para…" aberta: o atalho repetido (ou o item do menu) não
   /// empilha uma segunda.
   Layer? _goto;
@@ -154,7 +145,6 @@ class _HomeShellPageState extends State<HomeShellPage> {
   @override
   void dispose() {
     _goto?.close();
-    _drawerHover.dispose();
     _entry.remove();
     super.dispose();
   }
@@ -199,7 +189,6 @@ class _HomeShellPageState extends State<HomeShellPage> {
 
   /// Roda abaixo do `Overlay`: é este `context` que as janelas usam.
   Widget _build(BuildContext overlayContext) {
-    _shellContext = overlayContext;
     final shell = overlayContext.read<ShellCubit>();
     final tabs = overlayContext.read<TabsCubit>();
     final navigation = overlayContext.read<NavigationCubit>();
@@ -247,6 +236,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
                       key: _captures.keyFor('sidebar'),
                       child: SidebarPage(
                         commands: _commands(shell, ask),
+                        chat: true,
                         onCollapse: () => shell.setCollapsed(true),
                         // Sem barra de menus fora do macOS: o ☰ leva o menu
                         // do app.
@@ -269,7 +259,8 @@ class _HomeShellPageState extends State<HomeShellPage> {
             );
             // Cada divisão pede ~440: a largura da janela diz quantas cabem.
             final room =
-                MediaQuery.sizeOf(context).width - RootLayout.railColumn;
+                MediaQuery.sizeOf(context).width -
+                RootLayout.leftColumn(collapsed: collapsed);
             final fits = (room / _ShellLimits.division).floor().clamp(
               1,
               _ShellLimits.maxDivisions,
@@ -350,7 +341,6 @@ class _HomeShellPageState extends State<HomeShellPage> {
                   tabs: tabsState.tabs,
                   inset: RootLayout.canvasInset,
                   drawerOpen: !collapsed,
-                  drawerHover: _drawerHover,
                   slots: {
                     if (split)
                       for (final (i, d) in divisions.indexed) d.bench.id: i + 1,
@@ -362,12 +352,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
                   onToggleDrawer: shell.toggleCollapsed,
                 ),
               ),
-              drawer: BenchDrawer(
-                open: !collapsed,
-                hover: _drawerHover,
-                onClose: () => shell.setCollapsed(true),
-                child: sidebar,
-              ),
+              column: sidebar,
               body: body,
             );
             // Com o foco na casca (o terminal, o composer…) os atalhos chegam

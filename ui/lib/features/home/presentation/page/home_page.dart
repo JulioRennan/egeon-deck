@@ -20,7 +20,6 @@ import '../../../skills/presentation/widgets/agent_skills_button.dart';
 import '../../../skills/presentation/widgets/bench_skills_chat_panel.dart';
 import '../cubit/shell_cubit.dart';
 import '../widgets/home_content.dart';
-import '../widgets/root_layout.dart';
 import '../widgets/terminal_dock.dart';
 import '../widgets/workbench_canvas.dart';
 import 'home_shell_page.dart';
@@ -124,8 +123,7 @@ class HomePage extends StatelessWidget {
   }
 }
 
-/// O recuo da barra é lido aqui, no `build` deste widget: no construtor do
-/// canvas o `context` é de quem chama, e o `select` fora do build dele estoura.
+/// O canvas da bancada na tela, com a pastilha dos arquivos nos cards.
 class _BenchCanvas extends StatelessWidget {
   const _BenchCanvas({required this.bench});
 
@@ -133,12 +131,9 @@ class _BenchCanvas extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final collapsed = context.select((ShellCubit shell) => shell.collapsed);
+    // A barra lateral não cobre mais o canvas: aberta, ela o empurra.
     return WorkbenchCanvas(
       bench: bench,
-      // A barra flutuante cobre a esquerda do canvas; enquadrar desconta, e
-      // recolher a barra reenquadra.
-      sidebarInset: RootLayout.floatingInset(collapsed: collapsed),
       fileBadge: (nodeId) => FilesCardBadge(nodeId: nodeId),
     );
   }

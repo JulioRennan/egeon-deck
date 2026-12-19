@@ -32,8 +32,7 @@ import 'package:egeon_deck/features/home/domain/entities/ui_request.dart';
 import 'package:egeon_deck/features/home/presentation/forms/form_request.dart';
 import 'package:egeon_deck/features/home/presentation/page/home_shell_page.dart';
 import 'package:egeon_deck/features/home/presentation/widgets/bench_division.dart';
-import 'package:egeon_deck/features/home/presentation/widgets/bench_drawer.dart';
-import 'package:egeon_deck/features/home/presentation/widgets/drawer_hover.dart';
+import 'package:egeon_deck/features/sidebar/presentation/widgets/chat_bench_row.dart';
 import 'package:egeon_deck/features/home/presentation/widgets/bench_rail.dart';
 import 'package:egeon_deck/features/home/presentation/widgets/root_layout.dart';
 import 'package:egeon_deck/theme/egeon_colors.dart';
@@ -311,7 +310,7 @@ void main() {
     }
   });
 
-  testWidgets('o conteúdo começa depois do trilho; a gaveta o cobre', (
+  testWidgets('o conteúdo começa depois da barra lateral, aberta ou não', (
     tester,
   ) async {
     await mount(
@@ -325,26 +324,22 @@ void main() {
         ),
       ),
     );
-    // O trilho fica em todo painel (decisão 102): não há mais a coluna do chat.
+    // Aberta, a coluna fixa empurra as bancadas.
     final chat = tester.getRect(find.byKey(const ValueKey('shell-content')));
     expect(
       chat,
-      const Rect.fromLTRB(RootLayout.railColumn, TopBar.height, 1000, 800),
+      const Rect.fromLTRB(RootLayout.sidebarColumn, TopBar.height, 1000, 800),
     );
-    expect(find.byType(BenchRail), findsOneWidget);
+    expect(find.byType(BenchRail), findsNothing);
     expect(find.byKey(const ValueKey('canvas')), findsNothing);
 
+    // Recolhida, só o trilho.
     await tester.pumpWidget(const SizedBox());
-    await mount(tester);
+    await mount(tester, null, false);
     final canvas = tester.getRect(find.byKey(const ValueKey('shell-content')));
     expect(canvas.left, RootLayout.railColumn);
+    expect(find.byType(BenchRail), findsOneWidget);
     expect(canvas.top, TopBar.height, reason: 'encosta na faixa de cima');
-    final drawer = tester.getRect(find.byType(BenchDrawer));
-    expect(
-      drawer.left,
-      RootLayout.canvasDrawerLeft,
-      reason: 'ao lado do trilho',
-    );
     expect(find.byKey(const ValueKey('canvas')), findsOneWidget);
   });
 
@@ -444,93 +439,23 @@ void main() {
       );
     });
 
-    testWidgets('o botão do trilho abre e fecha', (tester) async {
+    testWidgets('o botão do trilho abre a coluna, que empurra as bancadas', (
+      tester,
+    ) async {
       await mount(tester, null, false);
       await openDrawer(tester);
       expect(find.byType(SidebarPanel), findsOneWidget);
-      final drawer = tester.getRect(find.byType(BenchDrawer));
-      expect(drawer.left, RootLayout.canvasDrawerLeft);
-      expect(drawer.width, BenchDrawer.width);
-      final rail = tester.getRect(find.bySemanticsLabel('Todas as bancadas'));
-      expect(
-        rail.right,
-        lessThan(drawer.left),
-        reason: 'a gaveta abre ao lado do trilho, que continua à vista',
+      expect(find.byType(BenchRail), findsNothing, reason: 'a coluna o troca');
+      final column = tester.getRect(
+        find.byKey(const ValueKey('sidebar-column')),
       );
-      await tester.tap(find.bySemanticsLabel('Todas as bancadas'));
-      await settleDrawer(tester);
-      expect(find.byType(SidebarPanel), findsNothing);
-    });
-
-    testWidgets('passar o mouse no botão abre; tirar fecha', (tester) async {
-      await mount(tester, null, false);
-      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-      addTearDown(mouse.removePointer);
-      await mouse.addPointer(location: const Offset(900, 700));
-      await mouse.moveTo(
-        tester.getCenter(find.bySemanticsLabel('Todas as bancadas')),
+      expect(column.left, 0);
+      expect(column.width, RootLayout.sidebarColumn);
+      final content = tester.getRect(
+        find.byKey(const ValueKey('shell-content')),
       );
-      await settleDrawer(tester);
-      expect(find.byType(SidebarPanel), findsOneWidget);
-      // Atravessa o vão até a gaveta: ela não pisca.
-      final drawer = tester.getRect(find.byType(BenchDrawer));
-      await mouse.moveTo(drawer.center);
-      await settleDrawer(tester);
-      expect(find.byType(SidebarPanel), findsOneWidget);
-      await mouse.moveTo(const Offset(900, 700));
-      await tester.pump(DrawerHover.linger);
-      await settleDrawer(tester);
-      expect(find.byType(SidebarPanel), findsNothing);
-
-      // A faixa vazia do trilho, junto à borda da janela, também abre.
-      await mouse.moveTo(const Offset(8, 500));
-      await settleDrawer(tester);
-      expect(find.byType(SidebarPanel), findsOneWidget);
-    });
-
-    testWidgets('abre e fecha em 200 ms', (tester) async {
-      await mount(tester, null, false);
-      await tester.tap(find.bySemanticsLabel('Todas as bancadas'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
-      double slide() => tester
-          .widgetList<FractionalTranslation>(
-            find.ancestor(
-              of: find.byType(SidebarPanel),
-              matching: find.byType(FractionalTranslation),
-            ),
-          )
-          .first
-          .translation
-          .dx;
-      expect(slide(), inExclusiveRange(-1, 0), reason: 'no meio da entrada');
-      await tester.pump(const Duration(milliseconds: 120));
-      expect(slide(), 0);
-    });
-
-    testWidgets('Esc fecha a gaveta aberta por cima', (tester) async {
-      await mount(tester);
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await settleDrawer(tester);
-      expect(find.byType(SidebarPanel), findsNothing);
-    });
-
-    testWidgets('aberta pelo clique, clicar fora não fecha; o botão fecha', (
-      tester,
-    ) async {
-      await mount(tester);
-      await tester.tapAt(
-        tester.getCenter(find.byType(SidebarPanel)).translate(0, 60),
-      );
-      await settleDrawer(tester);
-      expect(find.byType(SidebarPanel), findsOneWidget);
-      // Fora: bem à direita, no conteúdo.
-      await tester.tapAt(const Offset(900, 500));
-      await settleDrawer(tester);
-      expect(find.byType(SidebarPanel), findsOneWidget);
-      await tester.tap(find.bySemanticsLabel('Todas as bancadas'));
-      await settleDrawer(tester);
-      expect(find.byType(SidebarPanel), findsNothing);
+      expect(content.left, RootLayout.sidebarColumn, reason: 'empurra');
+      expect(find.byType(ChatBenchRow), findsWidgets, reason: 'tipo chat');
     });
 
     testWidgets('escolher outra bancada deixa a gaveta aberta', (tester) async {
@@ -543,23 +468,6 @@ void main() {
       );
       await settleDrawer(tester);
       expect(find.byType(SidebarPanel), findsOneWidget);
-    });
-
-    testWidgets('não há fixar: o canvas continua por baixo e Esc a fecha', (
-      tester,
-    ) async {
-      await mount(tester);
-      expect(find.bySemanticsLabel('Fixar a gaveta'), findsNothing);
-      expect(find.bySemanticsLabel('Soltar a gaveta'), findsNothing);
-      final frame = tester.getRect(find.byKey(const ValueKey('shell-content')));
-      expect(
-        frame.left,
-        RootLayout.railColumn,
-        reason: 'ela flutua, não empurra o conteúdo',
-      );
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await settleDrawer(tester);
-      expect(find.byType(SidebarPanel), findsNothing);
     });
 
     testWidgets('o último botão da linha do topo recolhe a gaveta', (
@@ -701,7 +609,7 @@ void main() {
     testWidgets('mostra as abas abertas e troca de bancada pelo clique', (
       tester,
     ) async {
-      final s = await withTabs(tester);
+      final s = await withTabs(tester, drawer: false);
       final rail = find.byType(BenchRail);
       expect(
         find.descendant(of: rail, matching: find.text('A')),
@@ -1429,12 +1337,9 @@ void main() {
     });
   });
 
-  test('a gaveta aberta afasta o que flutua; recolhida, nada', () {
-    expect(
-      RootLayout.floatingInset(collapsed: false),
-      BenchDrawer.width + RootLayout.gap,
-    );
-    expect(RootLayout.floatingInset(collapsed: true), 0);
+  test('aberta, a barra lateral é a coluna; recolhida, o trilho', () {
+    expect(RootLayout.leftColumn(collapsed: false), RootLayout.sidebarColumn);
+    expect(RootLayout.leftColumn(collapsed: true), RootLayout.railColumn);
   });
 
   group('janela no tamanho mínimo', () {
