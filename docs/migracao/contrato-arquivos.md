@@ -574,3 +574,42 @@ campo (core antigo), a UI usa o perfil próprio da prévia.
   ou página para o usuário, escreva num arquivo da bancada e chame
   `egeon preview <arquivo>` uma vez, no começo; depois só grave, que a prévia
   acompanha. Para um servidor de dev, `egeon preview http://localhost:<porta>`.
+
+## A janela de prévia (decisão 101)
+
+A prévia que o agente abre deixa de ser aba do editor: é uma janela à parte, no
+painel da direita, só com as abas da prévia e o conteúdo.
+
+### Layout
+
+- O `layout` de `files/<bancada>` ganha `pane` (`"editor"` | `"preview"`,
+  ausente = `"editor"`): o que o painel da direita mostra quando `side: true`.
+- E ganha `preview`: `{"tabs": ["preview:docs/plano.md", "http://localhost:5173"],
+  "active": "preview:docs/plano.md"}` (ausente = sem abas). As abas são as
+  mesmas formas de hoje (`preview:<rel>`, URL, ou o caminho de texto), separadas
+  dos `groups` do editor.
+- `openedBy` continua valendo, agora para as abas de `preview` também.
+- `files_layout` grava `pane` e `preview` como grava o resto do layout.
+
+### `egeon preview`
+
+- Põe a aba em `preview.tabs` (se já está lá, só fica ativa), `pane: "preview"`,
+  `side: true` e `openedBy[<aba>] = <nó>`; não toca nos `groups` do editor.
+  O resto da decisão 100 vale igual (bancada em `view: files` volta a
+  `canvas`, publica `files/` e `workspaces`, a mesma resposta ao `egeon`).
+
+### Na UI
+
+- `pane: "preview"`: o painel da direita mostra só a barra de abas da prévia
+  e a prévia (o `MarkdownReader` ou o `WebPreviewPane` de `commons/`), com o
+  seguir a escrita e a animação da decisão 100. Sem barra de ícones, árvore,
+  busca, histórico nem grupos.
+- O cabeçalho da prévia tem "abrir no editor": abre o arquivo no editor (a aba
+  de texto, ou a `preview:` dentro do editor para quem quer comentar) e põe
+  `pane: "editor"`. O botão de arquivos da bancada também põe `pane: "editor"`.
+  O editor volta exatamente como estava.
+- Fechar uma aba da prévia a tira de `preview.tabs`; fechar a última fecha o
+  painel (`side: false`, `pane: "editor"`).
+- A prévia que a pessoa abre de dentro do editor continua sendo aba do editor.
+- O card do agente ("<arquivo> aberto à direita") foca a aba na janela de
+  prévia.
