@@ -51,9 +51,69 @@ pub struct EditorLayout {
     pub groups: Vec<EditorGroup>,
     /// Quem abriu cada aba, pela aba: o nó do terminal do ⌥⌘-clique ou do
     /// `egeon preview`, para a pastilha do card (decisões 98 e 100). Só das
-    /// abas que existem.
+    /// abas que existem, no editor ou na janela de prévia.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub opened_by: BTreeMap<String, String>,
+    /// O que o painel da direita mostra quando `side` (decisão 101).
+    #[serde(default, skip_serializing_if = "EditorPane::is_editor")]
+    pub pane: EditorPane,
+    /// As abas da janela de prévia, separadas dos grupos do editor.
+    #[serde(default, skip_serializing_if = "PreviewTabs::is_empty")]
+    pub preview: PreviewTabs,
+}
+
+/// O painel da direita: o editor inteiro ou só a janela de prévia que o
+/// agente abriu (decisão 101).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum EditorPane {
+    #[default]
+    Editor,
+    Preview,
+}
+
+impl EditorPane {
+    fn is_editor(&self) -> bool {
+        *self == EditorPane::Editor
+    }
+}
+
+/// Valor desconhecido vira o editor: um `pane` estranho no arquivo não pode
+/// levar o layout inteiro junto.
+impl<'de> Deserialize<'de> for EditorPane {
+    fn deserialize<D: Deserializer<'de>>(de: D) -> Result<Self, D::Error> {
+        let raw = serde_json::Value::deserialize(de)?;
+        Ok(match raw.as_str() {
+            Some("preview") => EditorPane::Preview,
+            _ => EditorPane::Editor,
+        })
+    }
+}
+
+/// As abas da janela de prévia: as mesmas formas das abas do editor
+/// (`preview:<rel>`, URL ou caminho de texto).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct PreviewTabs {
+    #[serde(default)]
+    pub tabs: Vec<String>,
+    #[serde(default)]
+    pub active: Option<String>,
+}
+
+impl PreviewTabs {
+    fn is_empty(&self) -> bool {
+        self.tabs.is_empty()
+    }
+
+    /// Sem as abas que não se leem nem as repetidas, com a ativa entre elas.
+    fn normalized(&mut self) {
+        let mut seen = std::collections::HashSet::new();
+        self.tabs
+            .retain(|t| Tab::of(t).is_some() && seen.insert(t.clone()));
+        if self.active.as_ref().is_none_or(|a| !self.tabs.contains(a)) {
+            self.active = self.tabs.first().cloned();
+        }
+    }
 }
 
 fn default_side_width() -> f64 {
@@ -73,6 +133,8 @@ impl Default for EditorLayout {
             history: false,
             groups: default_groups(),
             opened_by: BTreeMap::new(),
+            pane: EditorPane::Editor,
+            preview: PreviewTabs::default(),
         }
     }
 }
@@ -102,14 +164,35 @@ impl EditorLayout {
                 group.active = group.tabs.first().cloned();
             }
         }
+        self.preview.normalized();
+        // A janela de prévia sem abas não tem o que mostrar.
+        if self.preview.tabs.is_empty() {
+            self.pane = EditorPane::Editor;
+        }
         let groups = &self.groups;
-        self.opened_by
-            .retain(|tab, node| !node.is_empty() && groups.iter().any(|g| g.tabs.contains(tab)));
+        let preview = &self.preview.tabs;
+        self.opened_by.retain(|tab, node| {
+            !node.is_empty()
+                && (preview.contains(tab) || groups.iter().any(|g| g.tabs.contains(tab)))
+        });
         self
     }
 
-    /// A aba `tab` aberta pelo nó `node` (o ⌥⌘-clique, o `egeon preview`),
-    /// ativa e com o painel ao lado aberto. Já aberta num grupo, é ativada
+    /// A aba `tab` que o nó `node` abriu com o `egeon preview` (decisão 101):
+    /// na janela de prévia, ativa, com o painel ao lado mostrando a prévia.
+    /// Os grupos do editor ficam como estavam.
+    pub fn open_preview(mut self, tab: &str, node: &str) -> Self {
+        if !self.preview.tabs.iter().any(|t| t == tab) {
+            self.preview.tabs.push(tab.to_owned());
+        }
+        self.preview.active = Some(tab.to_owned());
+        self.pane = EditorPane::Preview;
+        self.side = true;
+        self.opened_by.insert(tab.to_owned(), node.to_owned());
+        self.normalized()
+    }
+
+    /// A aba `tab` aberta no editor pelo nó `node` (o ⌥⌘-clique), ativa e com o painel ao lado aberto. Já aberta num grupo, é ativada
     /// lá, e o foco vai para ele; senão entra no grupo em foco.
     pub fn open_tab(mut self, tab: &str, node: &str) -> Self {
         let open = self

@@ -77,12 +77,24 @@ pub(super) fn layout() -> EditorLayout {
                 active: Some("preview:docs/frete.md".into()),
             },
         ],
-        // A prévia web aberta pelo ⌥⌘-clique no terminal do `claude`, e a do
-        // markdown pelo `egeon preview` do `revisor`.
+        // A prévia web aberta pelo ⌥⌘-clique no terminal do `claude`; na
+        // janela de prévia, o markdown do `egeon preview` do `revisor` e o
+        // servidor de dev do `claude`.
         opened_by: BTreeMap::from([
             ("http://localhost:5173/checkout".into(), "claude".into()),
-            ("preview:docs/frete.md".into(), "revisor".into()),
+            ("preview:docs/plano.md".into(), "revisor".into()),
+            ("http://localhost:4173/".into(), "claude".into()),
         ]),
+        // O painel da direita mostra a janela de prévia (decisão 101); os
+        // grupos acima ficam guardados para quando a pessoa voltar ao editor.
+        pane: EditorPane::Preview,
+        preview: PreviewTabs {
+            tabs: vec![
+                "preview:docs/plano.md".into(),
+                "http://localhost:4173/".into(),
+            ],
+            active: Some("preview:docs/plano.md".into()),
+        },
     }
 }
 

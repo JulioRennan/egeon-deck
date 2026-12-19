@@ -962,14 +962,24 @@ impl Actor {
     /// A aba `tab` aberta no editor da bancada `bench` pelo nó `node`, ativa e
     /// com o painel ao lado. `false` quando a bancada não existe.
     pub(super) fn files_open_tab(&mut self, bench: &str, tab: &str, node: &str) -> bool {
+        self.files_change_layout(bench, |layout| layout.open_tab(tab, node))
+    }
+
+    /// A aba `tab` aberta na janela de prévia da bancada `bench` pelo nó
+    /// `node` (decisão 101). `false` quando a bancada não existe.
+    pub(super) fn files_open_preview(&mut self, bench: &str, tab: &str, node: &str) -> bool {
+        self.files_change_layout(bench, |layout| layout.open_preview(tab, node))
+    }
+
+    fn files_change_layout(
+        &mut self,
+        bench: &str,
+        change: impl FnOnce(EditorLayout) -> EditorLayout,
+    ) -> bool {
         let Some(config) = self.files_bench(bench) else {
             return false;
         };
-        let layout = config
-            .editor
-            .clone()
-            .unwrap_or_default()
-            .open_tab(tab, node);
+        let layout = change(config.editor.clone().unwrap_or_default());
         let bench = bench.to_owned();
         self.files_set_layout(&bench, layout);
         true

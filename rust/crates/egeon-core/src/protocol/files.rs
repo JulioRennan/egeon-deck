@@ -13,7 +13,9 @@ use serde::{Deserialize, Serialize};
 
 use super::message::Reply;
 use crate::commons::ids::{NodeId, WorkbenchId};
-pub use crate::features::files::model::{EditorGroup, EditorLayout, FilesError};
+pub use crate::features::files::model::{
+    EditorGroup, EditorLayout, EditorPane, FilesError, PreviewTabs,
+};
 pub use crate::features::syntax::model::TextEdit;
 
 /// O estado do tópico `files/<bancada>`.

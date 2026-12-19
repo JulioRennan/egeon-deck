@@ -4,7 +4,9 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use super::attribution::{self, AgentTurns, Roots};
-use super::model::{EditorGroup, EditorLayout, FilesError, Tab, language_of};
+use super::model::{
+    EditorGroup, EditorLayout, EditorPane, FilesError, PreviewTabs, Tab, language_of,
+};
 use super::{disk, git, model, service, symbols, tree};
 use crate::commons::ids::NodeId;
 use crate::features::chat::model::{ChatStep, ChatTurn};
@@ -1009,6 +1011,62 @@ fn link_local_abre_na_previa_do_grupo_em_foco() {
     assert_eq!(split.opened_by["a.ts"], "front");
 }
 
+/// O `egeon preview` abre na janela de prévia (decisão 101): os grupos do
+/// editor ficam como estavam.
+#[test]
+fn a_previa_do_agente_abre_na_janela_a_parte() {
+    let editor = EditorLayout {
+        groups: vec![EditorGroup {
+            tabs: vec!["a.ts".into(), "preview:docs/b.md".into()],
+            active: Some("a.ts".into()),
+        }],
+        ..EditorLayout::default()
+    };
+    let opened = editor
+        .clone()
+        .open_preview("preview:docs/b.md", "claude")
+        .open_preview("http://localhost:5173/", "front");
+    assert!(opened.side);
+    assert_eq!(opened.pane, EditorPane::Preview);
+    assert_eq!(opened.groups, editor.groups);
+    assert_eq!(
+        opened.preview.tabs,
+        ["preview:docs/b.md", "http://localhost:5173/"]
+    );
+    assert_eq!(
+        opened.preview.active.as_deref(),
+        Some("http://localhost:5173/")
+    );
+    assert_eq!(opened.opened_by["preview:docs/b.md"], "claude");
+
+    // A que já está na janela só fica ativa, sem repetir.
+    let again = opened.open_preview("preview:docs/b.md", "claude");
+    assert_eq!(again.preview.tabs.len(), 2);
+    assert_eq!(again.preview.active.as_deref(), Some("preview:docs/b.md"));
+
+    // Sem abas na janela, o painel mostra o editor; `pane` desconhecido também.
+    let mut empty = again.clone();
+    empty.preview = PreviewTabs::default();
+    assert_eq!(empty.normalized().pane, EditorPane::Editor);
+    let read: EditorLayout = serde_json::from_str(
+        r#"{"pane": "mosaico", "preview": {"tabs": ["a.md"], "active": "a.md"}}"#,
+    )
+    .unwrap();
+    assert_eq!(read.pane, EditorPane::Editor);
+    assert_eq!(read.preview.tabs, ["a.md"]);
+
+    // Gravado e lido de volta, igual.
+    let back: EditorLayout = serde_json::from_value(serde_json::to_value(&again).unwrap()).unwrap();
+    assert_eq!(back, again);
+    let value = serde_json::to_value(&again).unwrap();
+    assert_eq!(value["pane"], "preview");
+    assert_eq!(
+        value["preview"],
+        serde_json::json!({"tabs": ["preview:docs/b.md", "http://localhost:5173/"],
+            "active": "preview:docs/b.md"})
+    );
+}
+
 #[test]
 fn layout_aparado_e_editor_ilegivel_vira_ausente() {
     let layout = EditorLayout {
@@ -1028,14 +1086,26 @@ fn layout_aparado_e_editor_ilegivel_vira_ausente() {
             ("b".to_owned(), "claude".to_owned()),
             ("sumiu".to_owned(), "claude".to_owned()),
             ("a".to_owned(), String::new()),
+            ("c".to_owned(), "sh".to_owned()),
         ]),
+        pane: EditorPane::Preview,
+        preview: PreviewTabs {
+            tabs: vec!["c".into(), "".into(), "c".into()],
+            active: Some("z".into()),
+        },
     }
     .normalized();
-    // "Quem abriu" só das abas que ficaram.
+    // "Quem abriu" só das abas que ficaram, no editor ou na janela de prévia.
     assert_eq!(
         layout.opened_by,
-        BTreeMap::from([("b".to_owned(), "claude".to_owned())])
+        BTreeMap::from([
+            ("b".to_owned(), "claude".to_owned()),
+            ("c".to_owned(), "sh".to_owned()),
+        ])
     );
+    assert_eq!(layout.preview.tabs, ["c"]);
+    assert_eq!(layout.preview.active.as_deref(), Some("c"));
+    assert_eq!(layout.pane, EditorPane::Preview);
     assert_eq!(layout.groups.len(), 2);
     assert_eq!(layout.focused, 1);
     assert_eq!(layout.side_width, 760.0);

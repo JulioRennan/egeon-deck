@@ -40,10 +40,10 @@ impl Actor {
         let tab = tab_of(&root, cwd, &request.text())?;
         let left_editor = self.preview_leave_editor(&bench);
         let before = self.files_bench(&bench).and_then(|b| b.editor.clone());
-        if !self.files_open_tab(&bench, &tab, node) {
+        if !self.files_open_preview(&bench, &tab, node) {
             return Err(PreviewError::NoBench);
         }
-        // `files_open_tab` só republica `workspaces` quando o layout muda; a
+        // `files_open_preview` só republica `workspaces` quando o layout muda; a
         // aba que já era a ativa não muda nada, e o modo novo ficaria parado.
         if left_editor && self.files_bench(&bench).and_then(|b| b.editor.clone()) == before {
             self.publish_org();
@@ -78,7 +78,7 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::super::processes_commands::support::{Rig, Ui, drain, request, send, ui};
-    use crate::features::files::model::{EditorGroup, EditorLayout};
+    use crate::features::files::model::{EditorGroup, EditorLayout, EditorPane};
     use crate::features::node::model::{NodeConfig, NodeKind};
     use crate::features::workbench::model::{ViewMode, WorkbenchConfig};
     use crate::protocol::files_fixtures::{ROUTE_ROOT, preview_routes};
@@ -148,8 +148,25 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn abre_ao_lado_ativa_e_guarda_quem_abriu() {
+    async fn abre_na_janela_de_previa_sem_tocar_no_editor() {
         let (mut rig, id, root) = rig_with_deck();
+        // O editor que a pessoa deixou aberto, com uma prévia dela dentro.
+        let editor = vec![EditorGroup {
+            tabs: vec!["src/main.rs".into(), "preview:site/index.html".into()],
+            active: Some("src/main.rs".into()),
+        }];
+        let bench = rig
+            .actor
+            .org
+            .state
+            .workbenches
+            .iter_mut()
+            .find(|b| b.id == id);
+        bench.unwrap().editor = Some(EditorLayout {
+            groups: editor.clone(),
+            ..EditorLayout::default()
+        });
+
         let (status, body) = preview(
             &mut rig,
             Some("deck/claude"),
@@ -163,27 +180,52 @@ mod tests {
         );
         let opened = layout(&rig, &id);
         assert!(opened.side);
-        assert_eq!(opened.groups[0].tabs, ["preview:docs/plano.md"]);
+        assert_eq!(opened.pane, EditorPane::Preview);
+        assert_eq!(opened.preview.tabs, ["preview:docs/plano.md"]);
         assert_eq!(
-            opened.groups[0].active.as_deref(),
+            opened.preview.active.as_deref(),
             Some("preview:docs/plano.md")
         );
         assert_eq!(opened.opened_by["preview:docs/plano.md"], "claude");
+        assert_eq!(opened.groups, editor);
 
-        // Outra aba e a URL do servidor de dev, pelo outro nó.
+        // A aba de texto, a URL do servidor de dev e a prévia que já está no
+        // editor: todas entram na janela, pelo outro nó.
         preview(&mut rig, Some("deck/sh"), &root, "src/main.rs").await;
         let url = "http://localhost:5173/";
         let (status, body) = preview(&mut rig, Some("deck/sh"), &root, url).await;
         assert_eq!((status, &body["tab"]), (200, &json!(url)));
+        preview(&mut rig, Some("deck/sh"), &root, "site/index.html").await;
         let opened = layout(&rig, &id);
         assert_eq!(
-            opened.groups[0].tabs,
-            ["preview:docs/plano.md", "src/main.rs", url]
+            opened.preview.tabs,
+            [
+                "preview:docs/plano.md",
+                "src/main.rs",
+                url,
+                "preview:site/index.html"
+            ]
+        );
+        assert_eq!(
+            opened.preview.active.as_deref(),
+            Some("preview:site/index.html")
         );
         assert_eq!(opened.opened_by["src/main.rs"], "sh");
         assert_eq!(opened.opened_by[url], "sh");
+        assert_eq!(opened.groups, editor);
 
-        // A aba que já está aberta só volta a ser a ativa, sem repetir.
+        // A aba que já está na janela só volta a ser a ativa, sem repetir, e
+        // a janela volta a ser o que o painel mostra.
+        let bench = rig
+            .actor
+            .org
+            .state
+            .workbenches
+            .iter_mut()
+            .find(|b| b.id == id);
+        if let Some(layout) = bench.and_then(|b| b.editor.as_mut()) {
+            layout.pane = EditorPane::Editor;
+        }
         let absolute = root.join("docs/plano.md");
         let (status, _) = preview(
             &mut rig,
@@ -194,41 +236,13 @@ mod tests {
         .await;
         assert_eq!(status, 200);
         let opened = layout(&rig, &id);
-        assert_eq!(opened.groups[0].tabs.len(), 3);
+        assert_eq!(opened.preview.tabs.len(), 4);
         assert_eq!(
-            opened.groups[0].active.as_deref(),
+            opened.preview.active.as_deref(),
             Some("preview:docs/plano.md")
         );
-
-        // Aberta no grupo que não está em foco: ativa lá, e o foco vai junto.
-        let mut split = opened;
-        split.groups.push(EditorGroup {
-            tabs: vec!["src/lib.rs".into(), "preview:site/index.html".into()],
-            active: Some("src/lib.rs".into()),
-        });
-        split.focused = 0;
-        let bench = rig
-            .actor
-            .org
-            .state
-            .workbenches
-            .iter_mut()
-            .find(|b| b.id == id);
-        bench.unwrap().editor = Some(split);
-        let (status, _) = preview(&mut rig, Some("deck/claude"), &root, "site/index.html").await;
-        assert_eq!(status, 200);
-        let opened = layout(&rig, &id);
-        assert_eq!(opened.focused, 1);
-        assert_eq!(opened.groups[0].tabs.len(), 3);
-        assert_eq!(
-            opened.groups[1].tabs,
-            ["src/lib.rs", "preview:site/index.html"]
-        );
-        assert_eq!(
-            opened.groups[1].active.as_deref(),
-            Some("preview:site/index.html")
-        );
-        assert_eq!(opened.opened_by["preview:site/index.html"], "claude");
+        assert_eq!(opened.pane, EditorPane::Preview);
+        assert_eq!(opened.groups, editor);
     }
 
     /// A bancada com o editor em tela inteira volta ao canvas, e só ela: quem

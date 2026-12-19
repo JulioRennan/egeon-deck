@@ -467,8 +467,17 @@
       ],
       "history": false,
       "openedBy": {
+        "http://localhost:4173/": "claude",
         "http://localhost:5173/checkout": "claude",
-        "preview:docs/frete.md": "revisor"
+        "preview:docs/plano.md": "revisor"
+      },
+      "pane": "preview",
+      "preview": {
+        "active": "preview:docs/plano.md",
+        "tabs": [
+          "preview:docs/plano.md",
+          "http://localhost:4173/"
+        ]
       },
       "side": true,
       "sideWidth": 940.0
