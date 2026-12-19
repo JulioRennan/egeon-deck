@@ -1149,6 +1149,10 @@
     "orphans": [
       "0c0c0c0c"
     ],
+    "split": [
+      "1a2b3c4d",
+      "5e6f7a8b"
+    ],
     "topic": "workspaces",
     "workbenches": [
       {
@@ -1201,6 +1205,18 @@
         "id": "1a2b3c4d",
         "live": true,
         "name": "deck",
+        "panels": {
+          "chat_width": 420.0,
+          "open": [
+            "canvas",
+            "files"
+          ],
+          "order": [
+            "canvas",
+            "chat",
+            "files"
+          ]
+        },
         "path": "~/Documents/agro/deck",
         "project": "p1",
         "removing": false,
@@ -1222,6 +1238,16 @@
         "id": "5e6f7a8b",
         "live": true,
         "name": "deck-2",
+        "panels": {
+          "open": [
+            "canvas"
+          ],
+          "order": [
+            "canvas",
+            "chat",
+            "files"
+          ]
+        },
         "path": "~/Documents/agro/deck-2",
         "project": "p1",
         "removing": false,
@@ -1257,6 +1283,16 @@
         "id": "0c0c0c0c",
         "live": false,
         "name": "solta",
+        "panels": {
+          "open": [
+            "canvas"
+          ],
+          "order": [
+            "canvas",
+            "chat",
+            "files"
+          ]
+        },
         "path": "~/Documents/agro/solta",
         "removing": true,
         "rules": "só leitura",

@@ -37,6 +37,38 @@ pub struct OrgState {
     /// Os ids das bancadas abertas na faixa, na ordem dela.
     pub open_tabs: Vec<String>,
     pub active_id: Option<String>,
+    /// As bancadas lado a lado na janela dividida (decisão 102), da esquerda
+    /// para a direita. Vazia, ou com duas ou mais, sempre na faixa.
+    pub split: Vec<String>,
+}
+
+impl OrgState {
+    /// A janela dividida depois de uma mudança na faixa: sai quem fechou a
+    /// aba, e a bancada que ficou na frente toma a divisão de quem saiu. Com
+    /// menos de duas, a janela volta a ser de uma bancada só.
+    pub fn reconcile_split(&mut self) {
+        let mut out: Vec<String> = Vec::with_capacity(self.split.len());
+        for id in &self.split {
+            if self.open_tabs.contains(id) {
+                out.push(id.clone());
+            } else if let Some(active) = &self.active_id
+                && self.open_tabs.contains(active)
+                && !self.split.contains(active)
+                && !out.contains(active)
+            {
+                out.push(active.clone());
+            }
+        }
+        if out.len() < 2 {
+            out.clear();
+        }
+        if let Some(first) = out.first()
+            && self.active_id.as_ref().is_none_or(|a| !out.contains(a))
+        {
+            self.active_id = Some(first.clone());
+        }
+        self.split = out;
+    }
 }
 
 /// O que o ator cumpre depois do handler.

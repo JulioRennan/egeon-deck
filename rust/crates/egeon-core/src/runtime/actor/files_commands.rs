@@ -930,7 +930,7 @@ impl Actor {
 
     /// O layout novo do editor da bancada: grava e publica o `files/…` e, se
     /// mudou, o `workspaces`. O disco e o git nunca republicam o `workspaces`.
-    fn files_set_layout(&mut self, bench: &str, layout: EditorLayout) {
+    pub(super) fn files_set_layout(&mut self, bench: &str, layout: EditorLayout) {
         let mut changed = false;
         if let Some(config) = self
             .org

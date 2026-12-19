@@ -31,6 +31,7 @@ mod preview_commands;
 mod processes_commands;
 mod processes_ui;
 mod queue_commands;
+mod shell_commands;
 mod skills_commands;
 mod terminal_commands;
 mod trace_commands;

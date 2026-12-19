@@ -14,6 +14,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::commons::ids::{NodeId, ProjectId, WorkbenchId, WorkspaceId};
 use crate::features::files::model::EditorLayout;
+pub use crate::features::workbench::panels::{Panel, PanelsView};
 
 /// Campo que pode vir ausente (não mexe), `null` (volta ao padrão) ou com
 /// valor.
@@ -40,6 +41,10 @@ pub struct WorkspacesState {
     /// O número do ícone do app (decisão 92); zero, sem número.
     #[serde(default)]
     pub badge: u32,
+    /// As bancadas lado a lado na janela dividida, da esquerda para a
+    /// direita (decisão 102); a em foco é a da frente. Vazia, uma bancada só.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub split: Vec<WorkbenchId>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -138,6 +143,9 @@ pub struct WorkbenchView {
     /// é o padrão.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub editor: Option<EditorLayout>,
+    /// Os painéis da bancada (decisão 102), já resolvidos: a ordem inteira e
+    /// os abertos nela, nunca vazio.
+    pub panels: PanelsView,
 }
 
 /// Por que a bancada está travada: a pasta protegida do macOS, quando é uma
@@ -589,6 +597,35 @@ pub struct SetWorkbench {
     pub color: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub view: Option<ViewMode>,
+}
+
+/// Os painéis da bancada de uma vez (decisão 102): a tela calcula ligar,
+/// trocar e arrastar, o core confere e guarda. `open` vazio é recusado.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SetPanels {
+    pub workbench: WorkbenchId,
+    pub order: Vec<Panel>,
+    pub open: Vec<Panel>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chat_width: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub files_width: Option<f64>,
+}
+
+/// Mais uma divisão na janela (decisão 102). Sem `workbench`, a próxima
+/// bancada aberta que não está à vista.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SplitOpen {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workbench: Option<WorkbenchId>,
+}
+
+/// A bancada `workbench` na divisão `slot`, contando da esquerda: o tile
+/// solto numa divisão. Se ela já está noutra divisão, as duas trocam.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SplitPlace {
+    pub workbench: WorkbenchId,
+    pub slot: u32,
 }
 
 /// As regras da bancada; `null` apaga.

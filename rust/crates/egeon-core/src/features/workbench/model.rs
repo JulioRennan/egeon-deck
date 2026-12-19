@@ -344,6 +344,25 @@ pub struct WorkbenchConfig {
         skip_serializing_if = "Option::is_none"
     )]
     pub editor: Option<crate::features::files::model::EditorLayout>,
+    /// Os painéis desta bancada (decisão 102). Ausente, abre pelo `view`.
+    #[serde(
+        default,
+        deserialize_with = "lenient_panels_config",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub panels: Option<super::panels::Panels>,
+    /// A divisão da janela em que a bancada estava quando o app fechou
+    /// (decisão 102). Nulo = fora da janela dividida.
+    #[serde(default, rename = "splitSlot", skip_serializing_if = "Option::is_none")]
+    pub split_slot: Option<i64>,
+}
+
+/// `panels` ilegível vira ausente: a bancada abre pelo `view`.
+fn lenient_panels_config<'de, D: Deserializer<'de>>(
+    de: D,
+) -> Result<Option<super::panels::Panels>, D::Error> {
+    let raw = Option::<Value>::deserialize(de)?;
+    Ok(raw.and_then(|v| serde_json::from_value(v).ok()))
 }
 
 /// Onde o processo de um nó é lançado, e o aviso quando o `cwd` pedido não
@@ -377,6 +396,8 @@ impl WorkbenchConfig {
             auto_name: false,
             skills: SkillLinks::default(),
             editor: None,
+            panels: None,
+            split_slot: None,
         }
     }
 

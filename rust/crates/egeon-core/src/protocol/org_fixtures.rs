@@ -414,6 +414,43 @@ pub fn commands() -> Vec<(&'static str, Command)> {
             ),
         ),
         (
+            "set_panels",
+            c(
+                940,
+                CommandKind::SetPanels(SetPanels {
+                    workbench: wb(),
+                    order: vec![Panel::Canvas, Panel::Files, Panel::Chat],
+                    open: vec![Panel::Canvas, Panel::Files],
+                    chat_width: None,
+                    files_width: Some(560.0),
+                }),
+            ),
+        ),
+        (
+            "split_open",
+            c(941, CommandKind::SplitOpen(SplitOpen { workbench: None })),
+        ),
+        (
+            "split_open_bancada",
+            c(
+                942,
+                CommandKind::SplitOpen(SplitOpen {
+                    workbench: Some(WorkbenchId::new("5e6f7a8b").unwrap()),
+                }),
+            ),
+        ),
+        ("split_close", c(943, CommandKind::SplitClose(here()))),
+        (
+            "split_place",
+            c(
+                944,
+                CommandKind::SplitPlace(SplitPlace {
+                    workbench: wb(),
+                    slot: 1,
+                }),
+            ),
+        ),
+        (
             "remove_workbench",
             c(
                 122,
@@ -1291,6 +1328,7 @@ fn bench(id: &str, name: &str, tab_order: Option<u32>, tab_active: bool) -> Work
         banner: None,
         auto_name: false,
         editor: None,
+        panels: PanelsView::resolve(None, crate::features::workbench::ViewMode::Canvas, false),
     }
 }
 
@@ -1466,12 +1504,18 @@ pub fn events() -> Vec<(&'static str, Event)> {
                     workbenches: vec![
                         WorkbenchView {
                             editor: Some(super::files_fixtures::layout()),
+                            panels: PanelsView {
+                                order: vec![Panel::Canvas, Panel::Chat, Panel::Files],
+                                open: vec![Panel::Canvas, Panel::Files],
+                                chat_width: Some(420.0),
+                            },
                             ..bench("1a2b3c4d", "deck", Some(0), true)
                         },
                         bench("5e6f7a8b", "deck-2", Some(1), false),
                         orphan,
                     ],
                     badge: 2,
+                    split: vec![wb(), WorkbenchId::new("5e6f7a8b").unwrap()],
                     active: vec![
                         ActiveEntry {
                             workbench: wb(),

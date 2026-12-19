@@ -10,6 +10,7 @@ pub mod frames;
 pub mod index;
 pub mod model;
 pub mod naming;
+pub mod panels;
 pub mod removal;
 pub mod service;
 pub mod store;

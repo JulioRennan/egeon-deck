@@ -1076,6 +1076,21 @@
     "role": "revisor do lado Rust",
     "workbench": "1a2b3c4d"
   },
+  "set_panels": {
+    "cmd": "set_panels",
+    "files_width": 560.0,
+    "id": 940,
+    "open": [
+      "canvas",
+      "files"
+    ],
+    "order": [
+      "canvas",
+      "files",
+      "chat"
+    ],
+    "workbench": "1a2b3c4d"
+  },
   "set_project": {
     "cmd": "set_project",
     "collapsed": false,
@@ -1185,6 +1200,26 @@
     "name": "revisao-de-pr",
     "node": "claude",
     "workbench": "7f3c2a"
+  },
+  "split_close": {
+    "cmd": "split_close",
+    "id": 943,
+    "workbench": "1a2b3c4d"
+  },
+  "split_open": {
+    "cmd": "split_open",
+    "id": 941
+  },
+  "split_open_bancada": {
+    "cmd": "split_open",
+    "id": 942,
+    "workbench": "5e6f7a8b"
+  },
+  "split_place": {
+    "cmd": "split_place",
+    "id": 944,
+    "slot": 1,
+    "workbench": "1a2b3c4d"
   },
   "subscribe_app": {
     "cmd": "subscribe",

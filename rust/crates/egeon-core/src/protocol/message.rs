@@ -35,8 +35,9 @@ use super::org::{
     AddProject, ApplyNode, CreateNode, CreateProject, CreateWorkbench, CreateWorkspace, Link, Move,
     MoveNode, MoveTab, MultiName, MultiProject, NodeFolder, NodeForm, NodeFormScreen, NodeRef,
     NodesState, RemoveProject, RemoveWorkbench, RemoveWorkspace, SaveTemplate, SaveWorkspace,
-    SetEdge, SetNode, SetProject, SetWorkbench, SetWorkbenchRules, SetWorkspace, Unlink,
-    WorkbenchRef, WorkspaceRef, WorkspacesState, Worktree, WorktreePlanRequest, WorktreeSource,
+    SetEdge, SetNode, SetPanels, SetProject, SetWorkbench, SetWorkbenchRules, SetWorkspace,
+    SplitOpen, SplitPlace, Unlink, WorkbenchRef, WorkspaceRef, WorkspacesState, Worktree,
+    WorktreePlanRequest, WorktreeSource,
 };
 use super::screen::{Effect, Frame, KeyPress, Size};
 use super::skills::{SkillLink, SkillRef, SkillSave, SkillToggle, SkillsState};
@@ -236,6 +237,13 @@ pub enum CommandKind {
     CreateWorkbench(CreateWorkbench),
     SetWorkbench(SetWorkbench),
     SetWorkbenchRules(SetWorkbenchRules),
+    /// Os painéis da bancada (decisão 102).
+    SetPanels(SetPanels),
+    /// Divide a janela com mais uma bancada (decisão 102).
+    SplitOpen(SplitOpen),
+    /// Fecha a divisão da bancada; a bancada continua na faixa.
+    SplitClose(WorkbenchRef),
+    SplitPlace(SplitPlace),
     /// O que a remoção vai levar, para o diálogo: `{live, worktrees}`.
     PlanRemoveWorkbench(WorkbenchRef),
     /// O texto da 2ª confirmação, com a caixa de apagar marcada: `{losses}`.

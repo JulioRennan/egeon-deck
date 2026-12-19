@@ -4370,3 +4370,6 @@ mod skills;
 
 #[path = "tests_files.rs"]
 mod files;
+
+#[path = "tests_shell.rs"]
+mod shell;
