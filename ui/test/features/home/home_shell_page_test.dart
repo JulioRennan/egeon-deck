@@ -57,6 +57,15 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/chat_fixtures.dart';
 import '../../support/fake_agent_repository.dart';
+import '../../support/fake_files_repository.dart';
+
+import 'package:egeon_deck/features/files/domain/entities/editor_layout.dart';
+import 'package:egeon_deck/features/files/domain/entities/files_board.dart';
+import 'package:egeon_deck/features/files/presentation/cubit/files_cubit.dart';
+import 'package:egeon_deck/features/home/presentation/cubit/shell_cubit.dart';
+import 'package:egeon_deck/features/files/presentation/page/files_split.dart';
+import 'package:egeon_deck/features/files/presentation/widgets/files_workbench.dart';
+
 import '../../support/fake_chat_repository.dart';
 import '../../support/fake_terminal_repository.dart';
 import '../../support/fake_shell_repository.dart';
@@ -102,8 +111,10 @@ class _FakeActivator implements WindowActivator {
 }
 
 class Shell {
-  Shell({this.content, this.chat}) {
+  Shell({this.content, this.chat, this.files, FakeFilesRepository? filesRepo})
+    : filesRepo = filesRepo ?? FakeFilesRepository() {
     injectFakes(
+      files: this.filesRepo,
       shell: shell,
       sidebar: sidebar,
       tabs: tabs,
@@ -128,6 +139,10 @@ class Shell {
 
   /// O que ocupa o lugar do canvas; sem isso, um texto.
   final Widget? content;
+
+  /// O modo Arquivos (a tela inteira); sem isso, a casca não o oferece.
+  final Widget Function()? files;
+  final FakeFilesRepository filesRepo;
 
   /// O que ocupa o lugar do chat, com a coluna das bancadas que a casca
   /// entrega; sem isso, a coluna e um texto.
@@ -165,6 +180,7 @@ class Shell {
               const Expanded(child: Text('CHAT', key: ValueKey('chat'))),
             ],
           ),
+      files: files == null ? null : (_, _) => files!(),
       onForm: (_, request) => forms.add(request),
       window: const _FixedWindow(),
       activator: activator,
@@ -1790,6 +1806,168 @@ void main() {
       },
     );
   });
+
+  group('egeon preview abre o painel ao lado (decisão 100)', () {
+    const tab = 'preview:docs/frete.md';
+    const divider = ValueKey('files-divider');
+
+    /// O `files/<bancada>` que o core manda depois do `egeon preview`: o
+    /// painel ligado e a aba nova, aberta pelo agente.
+    FilesBoard opened() => FilesBoard(
+      root: '/r',
+      layout: const EditorLayout().opening(tab).openedByNode(tab, 'claude'),
+    );
+
+    Future<Shell> mountFiles(
+      WidgetTester tester, {
+      FakeFilesRepository? repo,
+    }) async {
+      tester.view.physicalSize = const Size(1400, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await Injector.reset();
+      final s = Shell(
+        filesRepo: repo ?? FakeFilesRepository(board: const FilesBoard()),
+        content: const _OnBench(FilesSplit(child: Text('CANVAS'))),
+        chat: (_) => const _OnBench(FilesSplit(child: Text('CHAT'))),
+        files: () => const Text('ARQUIVOS', key: ValueKey('files-full')),
+      );
+      await tester.pumpWidget(s.build());
+      return s;
+    }
+
+    Future<void> settle(WidgetTester tester) async {
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    testWidgets('no chat, o painel da direita abre na hora', (tester) async {
+      final s = await mountFiles(tester);
+      const chat = Workbench(
+        id: 'b1',
+        name: 'deck',
+        path: '~',
+        view: ViewMode.chat,
+      );
+      await s.show(tester, const ShellSnapshot(bench: chat));
+      expect(find.text('CHAT'), findsOneWidget);
+      expect(find.byKey(divider), findsNothing);
+
+      s.filesRepo.push(opened());
+      await settle(tester);
+      expect(find.byKey(divider), findsOneWidget);
+      expect(find.byType(FilesWorkbench), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.byType(FilesWorkbench)).dx,
+        greaterThan(tester.getTopLeft(find.text('CHAT')).dx),
+        reason: 'à direita da conversa',
+      );
+      expect(s.shell.views, isEmpty, reason: 'continua no chat');
+    });
+
+    testWidgets('na tela inteira, a bancada volta ao modo de antes com a '
+        'prévia ao lado', (tester) async {
+      final s = await mountFiles(tester);
+      const chat = Workbench(
+        id: 'b1',
+        name: 'deck',
+        path: '~',
+        view: ViewMode.chat,
+      );
+      const full = Workbench(
+        id: 'b1',
+        name: 'deck',
+        path: '~',
+        view: ViewMode.files,
+      );
+      await s.show(tester, const ShellSnapshot(bench: chat));
+      await s.show(tester, const ShellSnapshot(bench: full));
+      expect(find.byKey(const ValueKey('files-full')), findsOneWidget);
+
+      s.filesRepo.push(opened());
+      await settle(tester);
+      expect(s.shell.views, [ViewMode.chat]);
+
+      // O core troca o modo: o chat à esquerda, a prévia à direita.
+      await s.show(tester, const ShellSnapshot(bench: chat));
+      await settle(tester);
+      expect(find.byKey(const ValueKey('files-full')), findsNothing);
+      expect(find.text('CHAT'), findsOneWidget);
+      expect(find.byKey(divider), findsOneWidget);
+    });
+
+    testWidgets('sem modo de antes, a tela inteira vai ao canvas; entrar '
+        'nela com a prévia já aberta não a tira de lá', (tester) async {
+      final s = await mountFiles(
+        tester,
+        repo: FakeFilesRepository(board: opened()),
+      );
+      const full = Workbench(
+        id: 'b1',
+        name: 'deck',
+        path: '~',
+        view: ViewMode.files,
+      );
+      await s.show(tester, const ShellSnapshot(bench: full));
+      await settle(tester);
+      expect(s.shell.views, isEmpty, reason: 'o que já estava aberto fica');
+
+      // O mesmo agente abre outra prévia.
+      const other = 'preview:docs/prazo.md';
+      final layout = opened().layout
+          .opening(other)
+          .openedByNode(other, 'claude');
+      s.filesRepo.push(FilesBoard(root: '/r', layout: layout));
+      await settle(tester);
+      expect(s.shell.views, [ViewMode.canvas]);
+    });
+
+    testWidgets('a pessoa abrindo uma aba na tela inteira não sai dela', (
+      tester,
+    ) async {
+      final s = await mountFiles(tester);
+      const full = Workbench(
+        id: 'b1',
+        name: 'deck',
+        path: '~',
+        view: ViewMode.files,
+      );
+      await s.show(tester, const ShellSnapshot(bench: full));
+      await settle(tester);
+      final files = tester
+          .element(find.byKey(const ValueKey('files-full')))
+          .read<FilesCubit>();
+      files.openPreview('docs/frete.md');
+      await settle(tester);
+      // O core confirma, com o mesmo layout.
+      s.filesRepo.push(FilesBoard(root: '/r', layout: files.layout));
+      await settle(tester);
+      expect(s.shell.views, isEmpty);
+    });
+
+    testWidgets('em outra bancada, não troca de bancada; o painel já está '
+        'aberto ao entrar nela', (tester) async {
+      final other = FakeFilesRepository(board: const FilesBoard());
+      final repo = _TwoBenches(other, board: const FilesBoard());
+      final s = await mountFiles(tester, repo: repo);
+      const b1 = Workbench(id: 'b1', name: 'deck', path: '~');
+      const b2 = Workbench(id: 'b2', name: 'outra', path: '~');
+      await s.show(tester, const ShellSnapshot(bench: b1));
+      expect(find.byKey(divider), findsNothing);
+
+      // O agente da b2 abre a prévia: o core grava o layout dela.
+      other.push(opened());
+      await settle(tester);
+      expect(find.byKey(divider), findsNothing, reason: 'a b1 não muda');
+      expect(s.shell.views, isEmpty);
+      expect(s.tabs.picked, isEmpty, reason: 'não troca de bancada');
+
+      await s.show(tester, const ShellSnapshot(bench: b2));
+      await settle(tester);
+      expect(find.text('CANVAS'), findsOneWidget);
+      expect(find.byKey(divider), findsOneWidget);
+    });
+  });
 }
 
 class _FakeProbe implements CanvasProbe {
@@ -1819,4 +1997,34 @@ class _FakeProbe implements CanvasProbe {
     shots.add((cardId, file));
     return file;
   }
+}
+
+/// Como na home: sem bancada não há arquivos, e o split só monta com ela.
+class _OnBench extends StatelessWidget {
+  const _OnBench(this.child);
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      context.select((ShellCubit shell) => shell.state.snapshot.bench) == null
+      ? const SizedBox()
+      : child;
+}
+
+/// Duas bancadas: a `b2` tem o próprio `files/`, o resto é da `b1`.
+class _TwoBenches extends FakeFilesRepository {
+  _TwoBenches(this.other, {super.board});
+
+  final FakeFilesRepository other;
+
+  @override
+  Stream<FilesBoard> watchBoard(String workbenchId) => workbenchId == 'b2'
+      ? other.watchBoard(workbenchId)
+      : super.watchBoard(workbenchId);
+
+  @override
+  Stream<BenchEditor> watchEditor(String workbenchId) => workbenchId == 'b2'
+      ? other.watchEditor(workbenchId)
+      : super.watchEditor(workbenchId);
 }

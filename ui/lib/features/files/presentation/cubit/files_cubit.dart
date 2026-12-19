@@ -116,10 +116,29 @@ class FilesCubit extends Cubit<FilesState> {
   void _received(FilesBoard board) {
     _core = board;
     if (isClosed) return;
+    final before = switch (state) {
+      FilesWaiting() => null,
+      final state => state.layout,
+    };
     final pending = _pendingLayout;
     emit(FilesShown(pending == null ? board : board.withLayout(pending)));
     _follow();
+    // O primeiro quadro (a bancada que acabou de entrar na tela) não é
+    // pedido de agora: o que ele já trazia aberto fica onde está.
+    if (before == null || _openedByAgent.isClosed) return;
+    for (final tab in layout.openedBy.keys) {
+      if (layout.openerOf(tab) != null && before.openerOf(tab) == null) {
+        _openedByAgent.add(tab);
+      }
+    }
   }
+
+  final _openedByAgent = StreamController<String>.broadcast();
+
+  /// A aba que um agente acabou de abrir (`egeon preview`, decisão 100),
+  /// quando o core a conta: na tela inteira, a bancada vai para o painel ao
+  /// lado.
+  Stream<String> get openedByAgent => _openedByAgent.stream;
 
   final EditFiles _edit;
   final QuoteInChat _chat;
@@ -323,6 +342,7 @@ class FilesCubit extends Cubit<FilesState> {
     await _failures.close();
     await _reveals.close();
     await _saves.close();
+    await _openedByAgent.close();
     return super.close();
   }
 }

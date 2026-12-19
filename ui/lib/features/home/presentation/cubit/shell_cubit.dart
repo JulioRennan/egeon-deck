@@ -29,9 +29,16 @@ class ShellCubit extends Cubit<ShellState> {
         _badge = snapshot.badge;
         unawaited(_showBadge(snapshot.badge));
       }
+      if (snapshot.bench case final bench? when bench.view != ViewMode.files) {
+        _beside[bench.id] = bench.view;
+      }
       emit(_withSnapshot(snapshot));
     });
   }
+
+  /// O último modo de cada bancada com o editor ao lado (canvas ou chat):
+  /// é para ele que ela volta ao sair da tela inteira sozinha.
+  final _beside = <String, ViewMode>{};
 
   final SetViewMode _setView;
   final ShowBadge _showBadge;
@@ -82,6 +89,15 @@ class ShellCubit extends Cubit<ShellState> {
   }
 
   void setView(ViewMode mode) => _fire(_setView(mode));
+
+  /// Um agente abriu uma aba com a bancada no modo Arquivos (decisão 100):
+  /// ela volta ao canvas ou ao chat de antes, e a aba aparece no painel ao
+  /// lado.
+  void showBeside() {
+    final bench = state.snapshot.bench;
+    if (bench == null || bench.view != ViewMode.files) return;
+    setView(_beside[bench.id] ?? ViewMode.canvas);
+  }
 
   void openSettings() => _fire(_access.openSettings());
 

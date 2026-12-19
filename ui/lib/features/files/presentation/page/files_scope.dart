@@ -31,6 +31,7 @@ class FilesScope extends StatelessWidget {
     required this.child,
     this.full = false,
     this.onShowChat,
+    this.onShowBeside,
     super.key,
   });
 
@@ -43,6 +44,10 @@ class FilesScope extends StatelessWidget {
   /// Leva a bancada ao chat: o "Ver turno na conversa" e, na tela inteira
   /// (sem composer à vista), citar e mandar.
   final VoidCallback? onShowChat;
+
+  /// Na tela inteira, um agente abriu uma aba (decisão 100): a bancada sai
+  /// dela para o canvas ou o chat, com o editor no painel ao lado.
+  final VoidCallback? onShowBeside;
 
   /// Os atalhos do escopo. As teclas com Ctrl+Shift fora do macOS estão em
   /// `appCtrlShiftKeys`, para o terminal focado deixá-las passar.
@@ -86,7 +91,11 @@ class FilesScope extends StatelessWidget {
             files.showTurn(message);
             onShowChat?.call();
           },
-          child: _FilesKeys(full: full, child: child),
+          child: _FilesKeys(
+            full: full,
+            onShowBeside: onShowBeside,
+            child: child,
+          ),
         );
       },
     ),
@@ -94,9 +103,14 @@ class FilesScope extends StatelessWidget {
 }
 
 class _FilesKeys extends StatefulWidget {
-  const _FilesKeys({required this.full, required this.child});
+  const _FilesKeys({
+    required this.full,
+    required this.onShowBeside,
+    required this.child,
+  });
 
   final bool full;
+  final VoidCallback? onShowBeside;
   final Widget child;
 
   @override
@@ -105,6 +119,7 @@ class _FilesKeys extends StatefulWidget {
 
 class _FilesKeysState extends State<_FilesKeys> {
   StreamSubscription<FilesError>? _failures;
+  StreamSubscription<String>? _opened;
   Layer? _palette;
 
   @override
@@ -112,6 +127,9 @@ class _FilesKeysState extends State<_FilesKeys> {
     super.initState();
     // O modo Arquivos põe o editor na tela: o quadro precisa estar assinado.
     context.read<FilesCubit>().showFull(widget.full);
+    _opened = context.read<FilesCubit>().openedByAgent.listen((_) {
+      if (mounted && widget.full) widget.onShowBeside?.call();
+    });
     _failures = context.read<FilesCubit>().failures.listen((error) {
       if (!mounted) return;
       showToast(
@@ -138,6 +156,7 @@ class _FilesKeysState extends State<_FilesKeys> {
   @override
   void dispose() {
     unawaited(_failures?.cancel());
+    unawaited(_opened?.cancel());
     _palette?.close();
     super.dispose();
   }

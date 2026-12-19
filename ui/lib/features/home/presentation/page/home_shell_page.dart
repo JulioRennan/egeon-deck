@@ -386,6 +386,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
                       full: mode == ViewMode.files,
                       onShowChat: () =>
                           context.read<ShellCubit>().setView(ViewMode.chat),
+                      onShowBeside: context.read<ShellCubit>().showBeside,
                       child: layout,
                     ),
                   );
