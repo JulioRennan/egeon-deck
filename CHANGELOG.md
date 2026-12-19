@@ -39,6 +39,7 @@ citados entre parênteses.
 
 ### Corrigido
 
+- Com só o Chat aberto, a conversa ocupa a janela toda, em vez de ficar numa faixa no meio (decisão 102).
 - A janela não se refaz inteira a cada mudança de um agente, nem a cada quadro ao arrastar a divisória dos painéis: menos travadas com agentes rodando (decisão 102).
 - Os comentários da revisão na prévia de markdown têm cada um o seu número (1, 2, 3…, na ordem em que foram feitos), em vez de todos aparecerem como 1; o último bate com a contagem da barra. E cada comentário juntado se apaga sozinho, à vista: o contador da barra de revisão abre a lista dos comentários (número, trecho e texto), com uma lixeira por linha, e clicar na linha leva ao trecho e reabre a caixa, que tem a lixeira dela. O Descartar da barra continua levando todos (decisão 98).
 - Clicar num trecho comentado da prévia de markdown reabre o comentário mesmo quando o mouse anda um pouco entre apertar e soltar, em qualquer dos blocos que ele cobre, e de novo no mesmo ponto depois do Esc; o selo do número também o reabre (com dois comentários no bloco, pergunta qual), em vez de começar um comentário novo (decisão 98).

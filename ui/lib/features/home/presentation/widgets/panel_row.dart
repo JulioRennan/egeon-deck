@@ -54,9 +54,6 @@ class PanelRow extends StatefulWidget {
   static const filesDefault = 760.0;
   static const filesWithThree = 560.0;
 
-  /// O chat sozinho fica no meio, com a conversa e a coluna dela.
-  static const chatAloneMax = 1184.0;
-
   /// A faixa sensível da divisória, de cada lado do fio.
   static const grab = 6.0;
 
@@ -223,7 +220,6 @@ class _PanelRowState extends State<PanelRow> {
       final total = box.maxWidth;
       final shown = PanelRow.fitting(widget.panels.shown, total);
       final widths = _drag ?? PanelRow.widths(shown, total, _wanted);
-      final alone = shown.length == 1 && shown.single == PanelKind.chat;
       final lefts = <double>[];
       var x = 0.0;
       for (final p in shown) {
@@ -241,16 +237,7 @@ class _PanelRowState extends State<PanelRow> {
               top: 0,
               bottom: 0,
               width: widths[p],
-              child: alone
-                  ? Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(
-                          maxWidth: PanelRow.chatAloneMax,
-                        ),
-                        child: widget.builder(context, p),
-                      ),
-                    )
-                  : widget.builder(context, p),
+              child: widget.builder(context, p),
             ),
           for (var i = 0; i < shown.length - 1; i++)
             Positioned(
