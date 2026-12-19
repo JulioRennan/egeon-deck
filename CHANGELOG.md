@@ -56,6 +56,7 @@ citados entre parênteses.
 
 ### Removido
 
+- A coluna de conversas à esquerda do chat saiu: sem as conversas privadas, ela só repetia a Geral (vai ser reformulada).
 - O botão "Arquivos ao lado" saiu da barra do canvas e do cabeçalho do chat: quem abre e fecha o Arquivos é o ícone dele no cabeçalho da janela (⌘⇧E continua) (decisão 102).
 
 ## [2.0.0-alpha.6] - 2026-12-09

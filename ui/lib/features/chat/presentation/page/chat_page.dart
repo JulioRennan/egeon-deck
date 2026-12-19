@@ -652,10 +652,12 @@ class _ChatState extends State<_Chat> {
             builder: (context, box) => Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Sozinho (sem a casca), o chat só abre a coluna quando há com
-                // quem conversar; num painel estreito (decisão 102) ela sai e a
+                // Só com as conversas privadas ligadas: sem elas a coluna
+                // teria só a Geral, que já é a aberta (ela vai ser
+                // reformulada). Num painel estreito (decisão 102) ela sai e a
                 // conversa fica com a largura toda.
-                if ((widget.column != null || state.participants.isNotEmpty) &&
+                if (privateRooms &&
+                    (widget.column != null || state.participants.isNotEmpty) &&
                     box.maxWidth >= ChatPage.columnWidth + ChatPage.minThread)
                   SizedBox(
                     key: const ValueKey('chat-column'),

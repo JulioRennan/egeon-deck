@@ -75,7 +75,9 @@ void main() {
 
   // Com o privado guardado (decisão 68), a coluna só tem a Geral e os
   // terminais, e o que foi privado aparece na Geral: nada some do chat.
-  testWidgets('com o privado guardado, tudo fica na Geral', (tester) async {
+  testWidgets('com o privado guardado, tudo fica na Geral, sem a coluna', (
+    tester,
+  ) async {
     privateRooms = false;
     final repository = await mount(tester, size: const Size(1100, 600));
     await deliver(
@@ -87,7 +89,7 @@ void main() {
     );
     expect(find.byKey(const ValueKey('participant-front')), findsNothing);
     expect(find.byKey(const ValueKey('participant-back')), findsNothing);
-    expect(find.byKey(const ValueKey('participant-sh1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('chat-column')), findsNothing);
     expect(find.text('para o back 0'), findsOneWidget);
   });
 
