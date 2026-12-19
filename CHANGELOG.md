@@ -53,6 +53,10 @@ citados entre parênteses.
 - No chat, o endereço do servidor local sem `http://` (`localhost:3000`, `127.0.0.1:8080`) e a URL em negrito também viram link clicável (decisão 90).
 - O trecho em `código` no chat mostra o realce quando é selecionado; antes o fundo dele cobria a seleção (decisão 90).
 
+### Removido
+
+- O botão "Arquivos ao lado" saiu da barra do canvas e do cabeçalho do chat: quem abre e fecha o Arquivos é o ícone dele no cabeçalho da janela (⌘⇧E continua) (decisão 102).
+
 ## [2.0.0-alpha.6] - 2026-12-09
 
 ### Adicionado

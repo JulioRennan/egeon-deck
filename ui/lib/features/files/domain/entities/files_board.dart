@@ -145,8 +145,9 @@ class FilesBoard {
         if (a case final String id) id,
     ],
     webProfile: switch (map['webProfile']) {
-      final Map<String, Object?> p when p['id'] is String =>
-        WebProfile.fromMap(p),
+      final Map<String, Object?> p when p['id'] is String => WebProfile.fromMap(
+        p,
+      ),
       _ => null,
     },
     layout: EditorLayout.fromMap(map['layout'] as Map<String, Object?>?),

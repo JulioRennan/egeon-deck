@@ -54,7 +54,6 @@ class ChatPage extends StatelessWidget {
     this.onEditAgent,
     this.onShowCanvas,
     this.skills,
-    this.filesButton,
     this.panel,
     super.key,
   });
@@ -66,9 +65,6 @@ class ChatPage extends StatelessWidget {
 
   /// As skills no chat, que são de outra feature: quem as monta é a home.
   final ChatSkills? skills;
-
-  /// O botão "Arquivos ao lado" do cabeçalho (decisão 94).
-  final Widget? filesButton;
 
   /// O papel e as regras do agente da conversa privada: o formulário do card,
   /// que é de outra feature; quem o abre é a home.
@@ -130,7 +126,6 @@ class ChatPage extends StatelessWidget {
         onEditAgent: onEditAgent,
         onShowCanvas: onShowCanvas,
         skills: skills,
-        filesButton: filesButton,
         panel: panel,
       ),
     ),
@@ -180,12 +175,10 @@ class _Chat extends StatefulWidget {
     this.onEditAgent,
     this.onShowCanvas,
     this.skills,
-    this.filesButton,
     this.panel,
   });
 
   final ChatSkills? skills;
-  final Widget? filesButton;
   final ChatPanel? panel;
   final Widget Function(String nodeId)? traitsFor;
   final String? colorName;
@@ -575,7 +568,6 @@ class _ChatState extends State<_Chat> {
                   },
                   onEditAgent: widget.onEditAgent,
                   onShowCanvas: widget.onShowCanvas,
-                  files: widget.filesButton,
                 ),
                 Expanded(
                   child: LayoutBuilder(

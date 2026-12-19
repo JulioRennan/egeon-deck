@@ -23,14 +23,10 @@ class ChatHeader extends StatelessWidget {
     this.onEditAgent,
     this.onShowCanvas,
     this.skills,
-    this.files,
     super.key,
   });
 
   static const height = 56.0;
-
-  /// "Arquivos ao lado" (decisão 94): quem compõe a tela o monta.
-  final Widget? files;
 
   /// O botão Skills: do agente no privado, da bancada na Geral.
   final Widget? skills;
@@ -144,7 +140,6 @@ class ChatHeader extends StatelessWidget {
               tooltip: 'Papel e regras do agente',
               onPressed: () => onEditAgent!(room.id),
             ),
-          ?files,
           if (onShowCanvas != null)
             eg.IconButton(
               key: const ValueKey('chat-show-canvas'),

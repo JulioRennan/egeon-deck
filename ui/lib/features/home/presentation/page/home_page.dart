@@ -12,7 +12,6 @@ import '../../../chat/presentation/page/chat_page.dart';
 import '../../../chat/presentation/widgets/chat_file_links.dart';
 import '../../../files/presentation/page/files_panel_page.dart';
 import '../../../files/presentation/widgets/files_card_badge.dart';
-import '../../../files/presentation/widgets/files_side_button.dart';
 import '../../../files/presentation/widgets/files_step_chip.dart';
 import '../../../node/agent/presentation/widgets/agent_traits.dart';
 import '../../../node/agent/presentation/widgets/node_form.dart';
@@ -59,7 +58,6 @@ class HomePage extends StatelessWidget {
             ChatPage(
               workbenchId: bench.id,
               skills: _chatSkills(context, bench),
-              filesButton: const FilesSideButton(),
               panel: ({required child, agent, shownAbove}) => TerminalDock(
                 follow: agent,
                 shownAbove: shownAbove,
@@ -141,7 +139,6 @@ class _BenchCanvas extends StatelessWidget {
       // A barra flutuante cobre a esquerda do canvas; enquadrar desconta, e
       // recolher a barra reenquadra.
       sidebarInset: RootLayout.floatingInset(collapsed: collapsed),
-      filesButton: const FilesSideButton(toolbar: true),
       fileBadge: (nodeId) => FilesCardBadge(nodeId: nodeId),
     );
   }

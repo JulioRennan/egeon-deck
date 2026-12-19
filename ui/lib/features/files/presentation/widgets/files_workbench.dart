@@ -64,9 +64,7 @@ class FilesWorkbench extends StatelessWidget {
             width: full ? EgeonEditorSize.sidebarFull : EgeonEditorSize.sidebar,
             onGoTo: goTo,
           ),
-        Expanded(
-          child: panel?.call(groups) ?? groups,
-        ),
+        Expanded(child: panel?.call(groups) ?? groups),
         if (full && history)
           FileHistoryPanel(
             width: EgeonEditorSize.history,

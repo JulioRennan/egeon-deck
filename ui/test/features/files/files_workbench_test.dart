@@ -19,7 +19,6 @@ import 'package:egeon_deck/features/files/presentation/cubit/files_cubit.dart';
 import 'package:egeon_deck/features/files/presentation/page/files_scope.dart';
 import 'package:egeon_deck/features/files/presentation/page/files_split.dart';
 import 'package:egeon_deck/features/files/presentation/widgets/file_editor.dart';
-import 'package:egeon_deck/features/files/presentation/widgets/files_side_button.dart';
 import 'package:egeon_deck/features/files/presentation/widgets/files_workbench.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -76,9 +75,7 @@ Future<FakeFilesRepository> mount(
           autofocus: true,
           child: full
               ? const FilesWorkbench(full: true)
-              : const FilesSplit(
-                  child: Center(child: FilesSideButton(toolbar: true)),
-                ),
+              : const FilesSplit(child: SizedBox.expand()),
         ),
       ),
     ),
@@ -153,16 +150,21 @@ void main() {
     await unmount(tester);
   }, variant: macOS);
 
-  testWidgets('o botão "Arquivos ao lado" fecha e abre o painel', (
-    tester,
-  ) async {
+  testWidgets('⌘⇧E fecha e abre o painel', (tester) async {
     final repo = await mount(tester);
-    await tester.tap(find.byKey(const ValueKey('files-side')));
-    await tester.pump();
+    Future<void> side() async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyE);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      await tester.pump();
+    }
+
+    await side();
     expect(find.byKey(const ValueKey('files-divider')), findsNothing);
     expect(repo.layouts.last.side, isFalse);
-    await tester.tap(find.byKey(const ValueKey('files-side')));
-    await tester.pump();
+    await side();
     expect(find.byKey(const ValueKey('files-divider')), findsOneWidget);
     await unmount(tester);
   }, variant: macOS);

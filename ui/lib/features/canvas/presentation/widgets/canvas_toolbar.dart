@@ -179,7 +179,6 @@ class CanvasToolbar extends StatelessWidget {
             ?actions?.skills,
           ],
           const _Separator(),
-          ?actions?.files,
           ToolButton(
             key: const ValueKey('fit-all'),
             icon: EgIcons.fit,

@@ -1688,7 +1688,12 @@ void main() {
       );
       await tester.pumpWidget(s.build(size: const Size(1600, 800)));
       const panels = BenchPanels(open: [PanelKind.canvas, PanelKind.chat]);
-      const bench = Workbench(id: 'b1', name: 'deck', path: '~', panels: panels);
+      const bench = Workbench(
+        id: 'b1',
+        name: 'deck',
+        path: '~',
+        panels: panels,
+      );
       await s.show(tester, const ShellSnapshot(bench: bench));
       expect(built, 1);
       // Outra bancada mudou: o número do ícone, não a da tela.

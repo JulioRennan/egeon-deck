@@ -7,7 +7,6 @@ import 'package:egeon_deck/features/files/presentation/page/files_scope.dart';
 import 'package:egeon_deck/features/files/presentation/cubit/preview_review_cubit.dart';
 import 'package:egeon_deck/features/files/presentation/page/files_split.dart';
 import 'package:egeon_deck/features/files/presentation/widgets/files_card_badge.dart';
-import 'package:egeon_deck/features/files/presentation/widgets/files_side_button.dart';
 import 'package:egeon_deck/features/files/presentation/widgets/files_workbench.dart';
 import 'package:egeon_deck/features/files/presentation/widgets/markdown_preview.dart';
 import 'package:egeon_deck/features/files/presentation/widgets/preview_window.dart';
@@ -69,7 +68,6 @@ Future<FakeFilesRepository> mount(
           child: FilesSplit(
             child: Column(
               children: [
-                const FilesSideButton(toolbar: true),
                 const FilesCardBadge(nodeId: 'revisor'),
                 const FilesCardBadge(nodeId: 'claude'),
                 Builder(
@@ -92,6 +90,17 @@ Future<FakeFilesRepository> mount(
 Future<void> unmount(WidgetTester tester) async {
   await tester.pumpWidget(const SizedBox());
   await tester.pump(const Duration(seconds: 2));
+}
+
+/// ⌘⇧E: o atalho de "Arquivos ao lado".
+Future<void> side(WidgetTester tester) async {
+  await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+  await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+  await tester.sendKeyEvent(LogicalKeyboardKey.keyE);
+  await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+  await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 300));
 }
 
 FilesCubit filesOf(WidgetTester tester) =>
@@ -291,22 +300,20 @@ void main() {
     await unmount(tester);
   });
 
-  testWidgets('o botão de arquivos leva ao editor; de novo, fecha', (
-    tester,
-  ) async {
+  testWidgets('⌘⇧E leva ao editor; de novo, fecha', (tester) async {
     await mount(tester);
     expect(find.text('plano.md aberto à direita'), findsOneWidget);
     expect(find.text('localhost:4173 aberto à direita'), findsOneWidget);
 
-    await tap(tester, find.byKey(const ValueKey('files-side')));
+    await side(tester);
     expect(filesOf(tester).layout.pane, SidePane.editor);
     expect(find.byType(FilesWorkbench), findsOneWidget);
-    await tap(tester, find.byKey(const ValueKey('files-side')));
+    await side(tester);
     expect(filesOf(tester).layout.side, isFalse);
     expect(find.byKey(const ValueKey('files-divider')), findsNothing);
 
     await unmount(tester);
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
   testWidgets('com o editor à vista, o card de quem só abriu a prévia leva à '
       'aba dele na janela', (tester) async {
