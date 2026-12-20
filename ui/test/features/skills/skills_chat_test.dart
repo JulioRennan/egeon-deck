@@ -386,6 +386,30 @@ void main() {
       expect(repo.calls, ['toggle b1 escrever-testes claude true']);
     });
 
+    testWidgets('desligada na bancada, a de fora fica só nas Globais', (
+      tester,
+    ) async {
+      await openBench(tester);
+      repo.push(
+        sampleBoard(restarting: true, benchOff: const ['escrever-testes']),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(
+        find.byKey(const ValueKey('chat-grid-escrever-testes')),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('global-skill-escrever-testes')),
+          matching: find.text(
+            'desligada nesta bancada · vale quando reiniciar',
+          ),
+        ),
+        findsOne,
+      );
+    });
+
     testWidgets('na grade, a de fora desligada entra com o ponto e a legenda', (
       tester,
     ) async {

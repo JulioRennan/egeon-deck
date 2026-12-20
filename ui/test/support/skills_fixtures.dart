@@ -53,7 +53,10 @@ Map<String, Object?> contractSkillsEvent() => {
 /// Um quadro de bancada mais cheio, para as telas: as seções do design. Com
 /// [restarting], o claude desligou a importada escrever-testes e religou a
 /// rust-ffi depois da subida: as duas só pegam quando o terminal reiniciar.
-SkillsBoard sampleBoard({bool restarting = false}) => SkillsBoard.fromMap({
+SkillsBoard sampleBoard({
+  bool restarting = false,
+  List<String> benchOff = const [],
+}) => SkillsBoard.fromMap({
   'library': [
     {
       'name': 'revisao-de-pr',
@@ -106,7 +109,7 @@ SkillsBoard sampleBoard({bool restarting = false}) => SkillsBoard.fromMap({
   ],
   'workbench': {
     'linked': ['flutter-widgets-egeon'],
-    'off': ['docs-pt-br'],
+    'off': ['docs-pt-br', ...benchOff],
   },
   'nodes': [
     {

@@ -188,7 +188,9 @@ class SkillsBenchView extends StatelessWidget {
             )
           : Text(
               offHere
-                  ? 'desligada nesta bancada'
+                  ? board.nodes.any((n) => n.restart.contains(s.name))
+                        ? 'desligada nesta bancada · vale quando reiniciar'
+                        : 'desligada nesta bancada'
                   : switch (s.source) {
                       SkillSource.imported => 'importada · todos os agentes',
                       SkillSource.repo => 'do repositório · todos os agentes',

@@ -65,7 +65,9 @@ class _Board {
       // só quando algum agente as desligou (ou mexeu e falta reiniciar), para
       // a volta ficar à mão.
       for (final s in board.library)
+        // A desligada na bancada inteira não é ativa: fica só nas Globais.
         if (!s.editable &&
+            !board.workbench.off.contains(s.name) &&
             agents.any((a) => off(a, s.name) || restart(a, s.name)))
           (
             name: s.name,
