@@ -1,12 +1,14 @@
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:egeon_deck/commons/widgets/preview_slot.dart';
+import 'package:egeon_deck/features/home/presentation/widgets/bench_preview.dart';
 import 'package:egeon_deck/features/files/domain/entities/editor_layout.dart';
 import 'package:egeon_deck/features/files/domain/entities/file_document.dart';
 import 'package:egeon_deck/features/files/domain/entities/files_board.dart';
 import 'package:egeon_deck/features/files/presentation/page/files_scope.dart';
 import 'package:egeon_deck/features/files/presentation/widgets/files_workbench.dart';
-import 'package:egeon_deck/features/files/presentation/widgets/markdown_preview.dart';
+import 'package:egeon_deck/features/preview/presentation/widgets/markdown_preview.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
@@ -61,10 +63,13 @@ void main() {
     await tester.pumpWidget(
       egHost(
         size: const Size(1600, 900),
-        const FilesScope(
-          workbenchId: '7f3c2a',
-          full: true,
-          child: Focus(autofocus: true, child: FilesWorkbench(full: true)),
+        const PreviewSlot(
+          builder: benchPreviewView,
+          child: FilesScope(
+            workbenchId: '7f3c2a',
+            full: true,
+            child: Focus(autofocus: true, child: FilesWorkbench(full: true)),
+          ),
         ),
       ),
     );

@@ -54,7 +54,7 @@ import 'package:egeon_deck/core/domain/entities/bench_panels.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:egeon_deck/features/files/domain/entities/files_board.dart';
-import 'package:egeon_deck/features/files/presentation/widgets/preview_window.dart';
+import 'package:egeon_deck/features/preview/presentation/widgets/preview_window.dart';
 
 import '../../support/chat_fixtures.dart';
 import '../../support/fake_agent_repository.dart';

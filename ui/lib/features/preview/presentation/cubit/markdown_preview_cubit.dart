@@ -4,9 +4,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../commons/utils/markdown.dart';
 import '../../../../commons/widgets/markdown_reader/markdown_document.dart';
-import '../../domain/entities/file_document.dart';
-import '../../domain/errors/files_error.dart';
-import '../../domain/usecase/watch_files.dart';
+import '../../domain/entities/preview_file.dart';
+import '../../domain/errors/preview_error.dart';
+import '../../domain/usecase/watch_preview.dart';
 
 part 'markdown_preview_state.dart';
 
@@ -16,22 +16,22 @@ class MarkdownPreviewCubit extends Cubit<MarkdownPreviewState> {
   MarkdownPreviewCubit({
     required this.workbenchId,
     required this.path,
-    required WatchFile watch,
+    required WatchPreviewFile watch,
   }) : super(const PreviewLoading()) {
     _subscription = watch(workbenchId, path).listen(
       _received,
       // O próximo quadro do tópico corrige a tela.
       onError: (Object error) {
-        if (error is! FilesError) throw error;
+        if (error is! PreviewError) throw error;
       },
     );
   }
 
   final String workbenchId;
   final String path;
-  StreamSubscription<FileDocument>? _subscription;
+  StreamSubscription<PreviewFile>? _subscription;
 
-  void _received(FileDocument document) {
+  void _received(PreviewFile document) {
     if (isClosed) return;
     final text = document.text;
     if (!document.exists) return emit(const PreviewMissing());

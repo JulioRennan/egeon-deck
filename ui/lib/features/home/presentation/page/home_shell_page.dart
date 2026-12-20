@@ -1,3 +1,4 @@
+import '../../../../commons/widgets/preview_slot.dart';
 import '../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../commons/widgets/eg/tool_button.dart';
 import '../../../skills/presentation/widgets/skills_panel.dart';
@@ -25,7 +26,6 @@ import '../../../../theme/egeon_tokens.dart';
 import '../../../canvas/domain/entities/canvas_probe.dart';
 import '../../../canvas/presentation/cubit/canvas_commands.dart';
 import '../../../canvas/presentation/page/node_status_dot.dart';
-import '../../../files/presentation/page/preview_split.dart';
 import '../../../files/presentation/page/files_scope.dart';
 import '../../../files/presentation/cubit/files_cubit.dart';
 import '../../../goto/presentation/page/goto_page.dart';
@@ -48,6 +48,7 @@ import '../cubit/shell_cubit.dart';
 import '../cubit/ui_request_cubit.dart';
 import '../forms/app_forms.dart';
 import '../forms/form_request.dart';
+import '../widgets/bench_preview.dart';
 import '../widgets/app_menu.dart';
 import '../widgets/app_overflow_menu.dart';
 import '../widgets/bench_division.dart';
@@ -580,7 +581,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
         children: [
           // A prévia do agente fica à direita dos painéis, fora deles:
           // trocar de painel não a fecha (decisão 101).
-          PreviewSplit(
+          BenchPreview(
             child: KeyedSubtree(
               key: const ValueKey('shell-content'),
               child: row,
@@ -646,14 +647,18 @@ class _HomeShellPageState extends State<HomeShellPage> {
   Widget _scoped(BuildContext context, Workbench bench, Widget child) {
     final shell = context.read<ShellCubit>();
     final panels = bench.panels;
-    return TerminalDockScope(
-      workbenchId: bench.id,
-      enabled: panels.isOpen(PanelKind.chat) || panels.isOpen(PanelKind.files),
-      child: FilesScope(
+    return PreviewSlot(
+      builder: benchPreviewView,
+      child: TerminalDockScope(
         workbenchId: bench.id,
-        full: panels.isOpen(PanelKind.files),
-        onShowChat: () => shell.showPanel(PanelKind.chat, benchId: bench.id),
-        child: child,
+        enabled:
+            panels.isOpen(PanelKind.chat) || panels.isOpen(PanelKind.files),
+        child: FilesScope(
+          workbenchId: bench.id,
+          full: panels.isOpen(PanelKind.files),
+          onShowChat: () => shell.showPanel(PanelKind.chat, benchId: bench.id),
+          child: child,
+        ),
       ),
     );
   }

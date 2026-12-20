@@ -1,3 +1,5 @@
+import 'package:egeon_deck/features/home/presentation/widgets/bench_preview.dart';
+import 'package:egeon_deck/commons/widgets/preview_slot.dart';
 import 'package:egeon_deck/commons/widgets/web_preview/web_page.dart';
 import 'package:egeon_deck/core/adapters/injector.dart';
 import 'package:egeon_deck/core/domain/entities/message_quote.dart';
@@ -5,14 +7,14 @@ import 'package:egeon_deck/core/domain/repository/file_quotes.dart';
 import 'package:egeon_deck/core/domain/repository/web_previews.dart';
 import 'package:egeon_deck/features/files/domain/entities/editor_layout.dart';
 import 'package:egeon_deck/features/files/domain/entities/files_board.dart';
-import 'package:egeon_deck/features/files/domain/entities/picked_quote.dart';
+import 'package:egeon_deck/features/preview/domain/entities/picked_quote.dart';
 import 'package:egeon_deck/features/files/presentation/cubit/files_cubit.dart';
-import 'package:egeon_deck/features/files/presentation/cubit/served_file_cubit.dart';
-import 'package:egeon_deck/features/files/presentation/cubit/web_preview_cubit.dart';
+import 'package:egeon_deck/features/preview/presentation/cubit/served_file_cubit.dart';
+import 'package:egeon_deck/features/preview/presentation/cubit/web_preview_cubit.dart';
 import 'package:egeon_deck/features/files/presentation/page/files_scope.dart';
 import 'package:egeon_deck/features/files/presentation/widgets/files_card_badge.dart';
 import 'package:egeon_deck/features/files/presentation/widgets/files_workbench.dart';
-import 'package:egeon_deck/features/files/presentation/widgets/web_preview.dart';
+import 'package:egeon_deck/features/preview/presentation/widgets/web_preview.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -122,6 +124,7 @@ void main() {
       workbenchId: bench,
       path: 'site/index.html',
       serve: inject(),
+      browser: inject(),
     );
     expect(ready.state, isA<ServedWaiting>());
     await pump();
@@ -136,6 +139,7 @@ void main() {
       workbenchId: bench,
       path: 'site/sumiu.html',
       serve: inject(),
+      browser: inject(),
     );
     await pump();
     expect((failed.state as ServedFailed).message, 'arquivo não existe');
@@ -401,10 +405,13 @@ void main() {
       await tester.pumpWidget(
         egHost(
           size: const Size(1600, 900),
-          const FilesScope(
-            workbenchId: bench,
-            full: true,
-            child: Focus(autofocus: true, child: FilesWorkbench(full: true)),
+          PreviewSlot(
+            builder: benchPreviewView,
+            child: const FilesScope(
+              workbenchId: bench,
+              full: true,
+              child: Focus(autofocus: true, child: FilesWorkbench(full: true)),
+            ),
           ),
         ),
       );

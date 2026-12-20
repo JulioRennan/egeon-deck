@@ -4,6 +4,10 @@ import 'dart:math' as math;
 import 'package:egeon_deck/commons/utils/text_edit.dart';
 
 import 'package:egeon_deck/core/domain/entities/message_quote.dart';
+import 'package:egeon_deck/features/preview/domain/entities/preview_bench.dart';
+import 'package:egeon_deck/features/preview/domain/entities/preview_file.dart';
+import 'package:egeon_deck/features/preview/domain/errors/preview_error.dart';
+import 'package:egeon_deck/features/preview/domain/repository/preview_repository.dart';
 import 'package:egeon_deck/features/files/domain/entities/editor_layout.dart';
 import 'package:egeon_deck/features/files/domain/entities/file_document.dart';
 import 'package:egeon_deck/features/files/domain/entities/file_queries.dart';
@@ -16,7 +20,7 @@ import 'text_edits.dart';
 /// Os arquivos em memória: o [board] e os [files] dados chegam ao assinar;
 /// [push]/[pushFile] fazem o core mandar de novo. O layout gravado volta pelo
 /// tópico, como no core. [conflictNext] faz o próximo `write` esbarrar.
-class FakeFilesRepository implements FilesRepository {
+class FakeFilesRepository implements FilesRepository, PreviewRepository {
   FakeFilesRepository({
     this.board,
     Map<String, FileDocument>? files,
@@ -91,7 +95,7 @@ class FakeFilesRepository implements FilesRepository {
   }
 
   @override
-  Stream<FileDocument> watchFile(String workbenchId, String path) async* {
+  Stream<FileDocument> watchDocument(String workbenchId, String path) async* {
     if (files[path] case final current?) yield current;
     yield* _files.stream.where((f) => f.path == path);
   }
@@ -248,15 +252,33 @@ class FakeFilesRepository implements FilesRepository {
   Future<void> sendReview(
     String workbenchId, {
     required String to,
-    required String text,
     required List<MessageQuote> quotes,
   }) async {
     if (refuseReview case final error?) {
       refuseReview = null;
-      throw error;
+      throw _asPreview(error);
     }
-    reviews.add((to: to, text: text, quotes: quotes));
+    reviews.add((to: to, text: '', quotes: quotes));
   }
+
+  /// A prévia lê os mesmos tópicos, com as entidades dela.
+  @override
+  Stream<PreviewBench> watchBench(String workbenchId) =>
+      watchBoard(workbenchId).map((b) => PreviewBench.fromMap(b.toMap()));
+
+  @override
+  Stream<PreviewFile> watchFile(String workbenchId, String path) =>
+      watchDocument(
+        workbenchId,
+        path,
+      ).map((f) => PreviewFile.fromMap(f.toMap()));
+
+  /// A recusa do core como a prévia a vê.
+  static PreviewError _asPreview(FilesError error) => switch (error) {
+    FilesRefused(:final message) ||
+    FilesConflict(:final message) => PreviewRefused(message),
+    FilesOffline() || FilesResync() => const PreviewOffline(),
+  };
 
   /// O que foi aberto no navegador.
   final browsed = <String>[];
@@ -271,7 +293,7 @@ class FakeFilesRepository implements FilesRepository {
   @override
   Future<String> serveFile(String workbenchId, String path) async {
     served.add(path);
-    if (serveError case final error?) throw error;
+    if (serveError case final error?) throw _asPreview(error);
     return 'http://127.0.0.1:43127/'
         '${path.split('/').map(Uri.encodeComponent).join('/')}';
   }

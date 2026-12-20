@@ -4,7 +4,6 @@ import '../../../../commons/utils/text_edit.dart';
 import '../../../../core/adapters/egeon_socket_client.dart';
 import '../../../../core/adapters/event_parsing.dart';
 import '../../../../core/adapters/organization_feed.dart';
-import '../../../../core/domain/entities/message_quote.dart';
 import '../entities/editor_layout.dart';
 import '../entities/file_document.dart';
 import '../entities/file_queries.dart';
@@ -61,7 +60,7 @@ class SocketFilesRepository implements FilesRepository {
   };
 
   @override
-  Stream<FileDocument> watchFile(String workbenchId, String path) {
+  Stream<FileDocument> watchDocument(String workbenchId, String path) {
     final topic = fileTopic(workbenchId, path);
     return _client.subscribe(topic).parsed(topic, FileDocument.fromMap);
   }
@@ -207,27 +206,5 @@ class SocketFilesRepository implements FilesRepository {
   );
 
   @override
-  Future<void> sendReview(
-    String workbenchId, {
-    required String to,
-    required String text,
-    required List<MessageQuote> quotes,
-  }) => _request('chat_send', {
-    'workbench': workbenchId,
-    'to': [to],
-    'text': text,
-    if (quotes.isNotEmpty) 'quotes': [for (final q in quotes) q.toMap()],
-  });
-
-  @override
   Future<void> openInBrowser(String url) => _request('open_url', {'url': url});
-
-  @override
-  Future<String> serveFile(String workbenchId, String path) async {
-    final reply = await _request('file_serve', {
-      'workbench': workbenchId,
-      'path': path,
-    });
-    return reply['url']! as String;
-  }
 }

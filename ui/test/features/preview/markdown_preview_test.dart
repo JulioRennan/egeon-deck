@@ -1,3 +1,5 @@
+import 'package:egeon_deck/features/home/presentation/widgets/bench_preview.dart';
+import 'package:egeon_deck/commons/widgets/preview_slot.dart';
 import 'package:egeon_deck/commons/widgets/eg/button.dart';
 import 'package:egeon_deck/commons/widgets/eg/glass_surface.dart';
 import 'package:egeon_deck/commons/widgets/eg/tooltip.dart';
@@ -12,11 +14,12 @@ import 'package:egeon_deck/features/files/domain/entities/file_document.dart';
 import 'package:egeon_deck/features/files/domain/entities/files_board.dart';
 import 'package:egeon_deck/features/files/domain/errors/files_error.dart';
 import 'package:egeon_deck/features/files/presentation/cubit/files_cubit.dart';
-import 'package:egeon_deck/features/files/presentation/cubit/markdown_preview_cubit.dart';
-import 'package:egeon_deck/features/files/presentation/cubit/preview_review_cubit.dart';
+import 'package:egeon_deck/features/preview/domain/errors/preview_error.dart';
+import 'package:egeon_deck/features/preview/presentation/cubit/markdown_preview_cubit.dart';
+import 'package:egeon_deck/features/preview/presentation/cubit/preview_review_cubit.dart';
 import 'package:egeon_deck/features/files/presentation/page/files_scope.dart';
 import 'package:egeon_deck/features/files/presentation/widgets/files_workbench.dart';
-import 'package:egeon_deck/features/files/presentation/widgets/markdown_preview.dart';
+import 'package:egeon_deck/features/preview/presentation/widgets/markdown_preview.dart';
 import 'package:egeon_deck/features/files/presentation/widgets/files_card_badge.dart';
 import 'package:egeon_deck/theme/egeon_colors.dart';
 import 'package:egeon_deck/theme/egeon_preview.dart';
@@ -248,13 +251,13 @@ void main() {
         'claude saiu da conversa',
       );
       final cubit = reviewCubit()..author('claude');
-      final failures = <FilesError>[];
+      final failures = <PreviewError>[];
       final sub = cubit.failures.listen(failures.add);
       cubit.start(draftAt());
       cubit.add('x');
       await cubit.sendAll();
       await pump();
-      expect(failures.single, isA<FilesRefused>());
+      expect(failures.single, isA<PreviewRefused>());
       expect(cubit.state.pending, hasLength(1));
       await sub.cancel();
       await cubit.close();
@@ -289,10 +292,13 @@ void main() {
       await tester.pumpWidget(
         egHost(
           size: const Size(1600, 900),
-          const FilesScope(
-            workbenchId: bench,
-            full: true,
-            child: Focus(autofocus: true, child: FilesWorkbench(full: true)),
+          PreviewSlot(
+            builder: benchPreviewView,
+            child: const FilesScope(
+              workbenchId: bench,
+              full: true,
+              child: Focus(autofocus: true, child: FilesWorkbench(full: true)),
+            ),
           ),
         ),
       );

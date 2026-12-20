@@ -5,10 +5,12 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../commons/widgets/web_preview/web_preview_controller.dart';
 import '../../../../commons/widgets/web_preview/web_page.dart';
 import '../../../../commons/widgets/web_surface.dart';
-import '../../domain/entities/files_board.dart';
-import '../../domain/errors/files_error.dart';
-import '../../domain/usecase/serve_file.dart';
-import '../../domain/usecase/watch_files.dart';
+import '../../domain/entities/preview_bench.dart';
+import '../../domain/errors/preview_error.dart';
+import '../../../../core/domain/entities/message_quote.dart';
+import '../../domain/usecase/quote_preview.dart';
+import '../../domain/usecase/serve_preview.dart';
+import '../../domain/usecase/watch_preview.dart';
 
 part 'web_preview_state.dart';
 
@@ -29,8 +31,9 @@ class WebPreviewCubit extends Cubit<WebPreviewState> {
     required this.url,
     required String script,
     required this._create,
-    required WatchFilesBoard watch,
+    required WatchPreviewBench watch,
     this._serve,
+    this._quote,
     this.file,
     this.opener,
     this.pause = const Duration(milliseconds: 300),
@@ -42,7 +45,7 @@ class WebPreviewCubit extends Cubit<WebPreviewState> {
     _boards = watch(workbenchId).listen(
       _onBoard,
       onError: (Object error) {
-        if (error is! FilesError) throw error;
+        if (error is! PreviewError) throw error;
         // Sem quadro, a página abre mesmo assim, no perfil próprio.
         _mount(null);
       },
@@ -66,13 +69,14 @@ class WebPreviewCubit extends Cubit<WebPreviewState> {
   final WebPreviewController preview;
 
   final WebSurfaceFactory _create;
-  final ServeFile? _serve;
+  final ServePreview? _serve;
+  final QuotePreview? _quote;
 
   /// A página nativa: nasce com o primeiro quadro, que traz o perfil
   /// (logado) em que ela abre.
   WebSurfaceController? get controller => preview.surface;
 
-  StreamSubscription<FilesBoard>? _boards;
+  StreamSubscription<PreviewBench>? _boards;
   Timer? _reload;
   String? _agent;
 
@@ -81,7 +85,7 @@ class WebPreviewCubit extends Cubit<WebPreviewState> {
   Map<(String, String), (DateTime?, int, int)>? _seen;
   String? _wrote;
 
-  void _mount(WebProfile? profile) {
+  void _mount(PreviewProfile? profile) {
     if (preview.surface != null || isClosed) return;
     preview.attach(
       profile == null
@@ -100,23 +104,23 @@ class WebPreviewCubit extends Cubit<WebPreviewState> {
       final served = await serve(workbenchId, path);
       if (isClosed) return;
       await preview.load(served);
-    } on FilesError catch (error) {
+    } on PreviewError catch (error) {
       if (isClosed) return;
       // A recusa do core (fora da raiz, sumiu) fica no console da aba.
       preview.report(ConsoleLevel.error, switch (error) {
-        FilesRefused(:final message) => message,
+        PreviewRefused(:final message) => message,
         _ => 'O core não serviu $path.',
       });
     }
   }
 
-  void _onBoard(FilesBoard board) {
+  void _onBoard(PreviewBench board) {
     if (isClosed) return;
     preview.root = board.root;
-    _mount(board.webProfile);
+    _mount(board.profile);
     final now = {
-      for (final c in board.changes)
-        for (final f in c.files) (c.node, f.path): (f.at, f.added, f.removed),
+      for (final w in board.writes)
+        (w.node, w.path): (w.at, w.added, w.removed),
     };
     // O `.html` servido recarrega pelo script do servidor: o quadro só dá a
     // raiz (o arquivo do elemento escolhido).
@@ -209,6 +213,12 @@ class WebPreviewCubit extends Cubit<WebPreviewState> {
       ),
     });
   }
+
+  /// "Citar no composer": o elemento escolhido vira chip no chat.
+  void cite(MessageQuote quote) => _quote?.cite(quote);
+
+  /// "Mandar para": o chip e o agente no Para do composer.
+  void sendTo(String node, MessageQuote quote) => _quote?.sendTo(node, quote);
 
   @override
   Future<void> close() async {

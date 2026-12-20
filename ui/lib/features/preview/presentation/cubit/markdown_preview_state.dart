@@ -27,7 +27,7 @@ final class PreviewShown extends MarkdownPreviewState {
   final MarkdownDocument document;
 
   /// Quem mexeu por último: o destino padrão da revisão.
-  final FileTouch? last;
+  final PreviewTouch? last;
 
   String get text => document.text;
   List<MdSourceBlock> get blocks => document.blocks;

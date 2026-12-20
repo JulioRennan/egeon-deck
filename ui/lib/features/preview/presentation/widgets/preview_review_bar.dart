@@ -15,7 +15,7 @@ import '../../../../theme/egeon_preview.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
 import '../cubit/preview_review_cubit.dart';
-import 'files_rows.dart';
+import '../../../../commons/utils/agent_identity.dart';
 
 /// A barra de vidro no pé: "2 comentários na revisão para claude",
 /// Descartar e Enviar revisão. O contador abre, em cima da barra, a lista dos
@@ -97,7 +97,9 @@ class _PreviewReviewBarState extends State<PreviewReviewBar> {
                             ),
                             TextSpan(
                               text: agent,
-                              style: TextStyle(color: agentColor(c, agent)),
+                              style: TextStyle(
+                                color: agentIdentity(agent).color(c),
+                              ),
                             ),
                           ],
                         ),

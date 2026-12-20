@@ -1,5 +1,4 @@
 import '../../../../commons/utils/text_edit.dart';
-import '../../../../core/domain/entities/message_quote.dart';
 import '../entities/editor_layout.dart';
 import '../entities/file_document.dart';
 import '../entities/file_queries.dart';
@@ -12,7 +11,7 @@ abstract interface class FilesRepository {
   Stream<FilesBoard> watchBoard(String workbenchId);
 
   /// O tópico `file/<bancada>/<caminho>`.
-  Stream<FileDocument> watchFile(String workbenchId, String path);
+  Stream<FileDocument> watchDocument(String workbenchId, String path);
 
   /// [dir] vazio é a raiz.
   Future<List<FileEntry>> list(String workbenchId, String dir);
@@ -62,19 +61,7 @@ abstract interface class FilesRepository {
 
   Future<void> setLayout(String workbenchId, EditorLayout layout);
 
-  /// A revisão da prévia de markdown (decisão 98) num `chat_send` só, para
-  /// [to]: o core põe os trechos de [quotes] antes do [text].
-  Future<void> sendReview(
-    String workbenchId, {
-    required String to,
-    required String text,
-    required List<MessageQuote> quotes,
-  });
-
   /// Abre [url] no navegador do sistema (`open_url`): a prévia web fora do
   /// macOS, que ainda não tem a página nativa.
   Future<void> openInBrowser(String url);
-
-  /// `file_serve`: a `url` do servidor da bancada para [path] (decisão 99).
-  Future<String> serveFile(String workbenchId, String path);
 }

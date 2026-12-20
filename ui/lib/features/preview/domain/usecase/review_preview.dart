@@ -3,19 +3,19 @@ import 'dart:async';
 import '../../../../core/domain/entities/message_quote.dart';
 import '../../../../core/domain/repository/composer_focus.dart';
 import '../../../../core/domain/repository/preview_reviews.dart';
-import '../repository/files_repository.dart';
+import '../repository/preview_repository.dart';
 
 /// A revisão da prévia de markdown de uma bancada (decisão 98): juntar,
 /// descartar e mandar os comentários ao agente, e saber para quem.
-class ReviewFile {
-  const ReviewFile(
+class ReviewPreview {
+  const ReviewPreview(
     this._repository,
     this._reviews,
     this._focus,
     this.workbenchId,
   );
 
-  final FilesRepository _repository;
+  final PreviewRepository _repository;
   final PreviewReviews _reviews;
   final ComposerFocus _focus;
   final String workbenchId;
@@ -24,6 +24,10 @@ class ReviewFile {
   Stream<void> get changes => _reviews.changes
       .where((bench) => bench == workbenchId)
       .mergeWith(_focus.changes.where((bench) => bench == workbenchId));
+
+  /// Os agentes da bancada (`files/<bancada>.agents`, na ordem do canvas).
+  Stream<List<String>> get agents =>
+      _repository.watchBench(workbenchId).map((bench) => bench.agents);
 
   PendingReview? pending(String path) => _reviews.of(workbenchId, path);
 
@@ -60,7 +64,6 @@ class ReviewFile {
     await _repository.sendReview(
       workbenchId,
       to: agent,
-      text: '',
       quotes: [for (final c in comments) reviewQuote(path, c)],
     );
     _reviews.markSent(workbenchId, path, comments);

@@ -3,7 +3,9 @@ import 'package:egeon_deck/features/files/domain/entities/editor_layout.dart';
 import 'package:egeon_deck/features/files/domain/entities/file_document.dart';
 import 'package:egeon_deck/core/domain/entities/message_quote.dart';
 import 'package:egeon_deck/core/domain/repository/preview_reviews.dart';
-import 'package:egeon_deck/features/files/domain/usecase/review_file.dart';
+import 'package:egeon_deck/features/preview/domain/errors/preview_error.dart';
+import 'package:egeon_deck/features/preview/domain/repository/socket_preview_repository.dart';
+import 'package:egeon_deck/features/preview/domain/usecase/review_preview.dart';
 import 'package:egeon_deck/features/files/domain/entities/file_queries.dart';
 import 'package:egeon_deck/features/files/domain/entities/files_board.dart';
 import 'package:egeon_deck/features/files/domain/errors/files_error.dart';
@@ -25,6 +27,7 @@ import '../../support/socket_fixture_harness.dart';
 void main() {
   late SocketHarness harness;
   late SocketFilesRepository repository;
+  late SocketPreviewRepository preview;
 
   setUp(() async {
     harness = await SocketHarness.start();
@@ -33,6 +36,7 @@ void main() {
       OrganizationFeed(harness.client),
       home: '/Users/x',
     );
+    preview = SocketPreviewRepository(harness.client);
   });
   tearDown(() => harness.dispose());
 
@@ -128,7 +132,9 @@ void main() {
   });
 
   test('assina file/<bancada>/<caminho> com o caminho num segmento', () async {
-    final first = repository.watchFile('7f3c2a', 'src/checkout/cart.ts').first;
+    final first = repository
+        .watchDocument('7f3c2a', 'src/checkout/cart.ts')
+        .first;
     await pump();
     expect(
       harness.connection.sent.single['topic'],
@@ -563,7 +569,7 @@ void main() {
 
     test('file, file_apagado, file_binario e file_travado', () async {
       final first = repository
-          .watchFile('7f3c2a', 'src/checkout/cart.ts')
+          .watchDocument('7f3c2a', 'src/checkout/cart.ts')
           .first;
       await pump();
       expect(
@@ -688,10 +694,8 @@ void main() {
       late String url;
       expect(
         await harness.sent(
-          () async => url = await repository.serveFile(
-            '7f3c2a',
-            serve['path']! as String,
-          ),
+          () async =>
+              url = await preview.serveFile('7f3c2a', serve['path']! as String),
           reply: body('file_serve'),
         ),
         withoutId(serve),
@@ -701,14 +705,14 @@ void main() {
         Object? refused;
         try {
           await harness.sent(
-            () => repository.serveFile('7f3c2a', 'x.html'),
+            () => preview.serveFile('7f3c2a', 'x.html'),
             ok: false,
             reply: body(name),
           );
-        } on FilesError catch (e) {
+        } on PreviewError catch (e) {
           refused = e;
         }
-        expect(refused, isA<FilesRefused>(), reason: name);
+        expect(refused, isA<PreviewRefused>(), reason: name);
         expect('$refused', replies[name]!['error'], reason: name);
       }
     });
@@ -966,12 +970,7 @@ void main() {
       ];
       expect(
         await harness.sent(
-          () => repository.sendReview(
-            '7f3c2a',
-            to: 'claude',
-            text: '',
-            quotes: quotes,
-          ),
+          () => preview.sendReview('7f3c2a', to: 'claude', quotes: quotes),
         ),
         withoutId(command),
       );

@@ -16,6 +16,7 @@ import 'package:egeon_deck/features/node/web/domain/repository/web_repository.da
 import 'package:egeon_deck/features/node/web/presentation/cubit/web_cubit.dart';
 import 'package:egeon_deck/features/processes/domain/repository/processes_repository.dart';
 import 'package:egeon_deck/features/sidebar/domain/repository/sidebar_repository.dart';
+import 'package:egeon_deck/features/preview/domain/repository/preview_repository.dart';
 import 'package:egeon_deck/features/files/domain/repository/files_repository.dart';
 import 'package:egeon_deck/features/skills/domain/repository/skills_repository.dart';
 import 'package:egeon_deck/features/tabs/domain/repository/tabs_repository.dart';
@@ -93,7 +94,14 @@ void injectFakes({
   put<SkillsRepository>(skills ?? FakeSkillsRepository());
   // O canvas e o chat assinam os arquivos da bancada: sem falso dado, um sem
   // quadro.
-  put<FilesRepository>(files ?? FakeFilesRepository());
+  final filesRepo = files ?? FakeFilesRepository();
+  put<FilesRepository>(filesRepo);
+  // A prévia lê os mesmos tópicos: o falso dos arquivos serve aos dois.
+  if (filesRepo is PreviewRepository) {
+    put<PreviewRepository>(filesRepo as PreviewRepository);
+  } else {
+    put<PreviewRepository>(FakeFilesRepository());
+  }
   put(createWebController);
   put(nodeForms);
   // A casca sempre os pede (⇧⌘T): sem falso dado, um que não copia nada.

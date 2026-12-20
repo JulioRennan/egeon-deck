@@ -6,6 +6,7 @@ import '../../../../commons/utils/app_shortcut.dart';
 import '../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../commons/widgets/eg/icon_button.dart';
 import '../../../../commons/widgets/eg/menu.dart';
+import '../../../../commons/widgets/preview_slot.dart';
 import '../../../../core/adapters/injector.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_editor.dart';
@@ -16,13 +17,10 @@ import '../cubit/file_cubit.dart';
 import '../cubit/file_syntax_cubit.dart';
 import '../cubit/files_cubit.dart';
 import '../cubit/files_session.dart';
-import '../cubit/markdown_preview_cubit.dart';
-import '../cubit/preview_review_cubit.dart';
 import 'close_file_tab.dart';
 import 'file_editor.dart';
 import 'editor_tab_chip.dart';
-import 'markdown_preview.dart';
-import 'web_preview.dart';
+import 'file_status_bar.dart';
 
 /// Um grupo de editores: a faixa de abas de 36 (Dividir e Mais à direita) e o
 /// arquivo da aba ativa. Clicar em qualquer parte dá o foco ao grupo.
@@ -75,34 +73,18 @@ class EditorGroupView extends StatelessWidget {
                   ],
                   child: FileEditor(full: full, focused: focused),
                 ),
-                PreviewTab(:final path) when isHtmlPath(path) => WebTabView(
-                  key: ValueKey('web-$active'),
-                  tab: active!,
-                  url: active,
-                  file: path,
-                ),
-                PreviewTab(:final path) => MultiBlocProvider(
-                  key: ValueKey('preview-$path'),
-                  providers: [
-                    BlocProvider(
-                      create: (_) => inject<MarkdownPreviewCubit>((
-                        workbenchId: files.workbenchId,
-                        path: path,
-                      )),
-                    ),
-                    BlocProvider(
-                      create: (_) => inject<PreviewReviewCubit>((
-                        workbenchId: files.workbenchId,
-                        path: path,
-                      )),
-                    ),
+                PreviewTab(:final path) => Column(
+                  key: ValueKey('preview-$active'),
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(child: _preview(context, files, active!)),
+                    if (!isHtmlPath(path))
+                      const FileStatusBar(language: 'markdown'),
                   ],
-                  child: MarkdownPreview(path: path),
                 ),
-                WebTab(:final url) => WebTabView(
+                WebTab(:final url) => KeyedSubtree(
                   key: ValueKey('web-$url'),
-                  tab: url,
-                  url: url,
+                  child: _preview(context, files, url),
                 ),
               },
             ),
@@ -111,6 +93,21 @@ class EditorGroupView extends StatelessWidget {
       ),
     );
   }
+
+  /// A prévia é de outra feature: a casca a põe aqui pelo [PreviewSlot],
+  /// com o que o editor sabe da aba.
+  Widget _preview(BuildContext context, FilesCubit files, String tab) =>
+      PreviewSlot.build(context, (
+        workbenchId: files.workbenchId,
+        tab: tab,
+        opener: files.openerOf(tab),
+        onNavigate: (target) => files.retab(tab, target),
+        onMissing: () => files.forget(tab),
+        onOpenFile: (path, line) {
+          files.open(path, beside: true);
+          if (line != null) files.reveal(path, line);
+        },
+      ));
 }
 
 class _Empty extends StatelessWidget {

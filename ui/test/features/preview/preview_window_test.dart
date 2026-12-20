@@ -1,15 +1,16 @@
+import 'package:egeon_deck/commons/widgets/preview_slot.dart';
 import 'package:egeon_deck/commons/widgets/web_preview/web_unavailable.dart';
 import 'package:egeon_deck/features/files/domain/entities/editor_layout.dart';
 import 'package:egeon_deck/features/files/domain/entities/file_document.dart';
 import 'package:egeon_deck/features/files/domain/entities/files_board.dart';
 import 'package:egeon_deck/features/files/presentation/cubit/files_cubit.dart';
 import 'package:egeon_deck/features/files/presentation/page/files_scope.dart';
-import 'package:egeon_deck/features/files/presentation/cubit/preview_review_cubit.dart';
-import 'package:egeon_deck/features/files/presentation/page/preview_split.dart';
+import 'package:egeon_deck/features/preview/presentation/cubit/preview_review_cubit.dart';
+import 'package:egeon_deck/features/home/presentation/widgets/bench_preview.dart';
 import 'package:egeon_deck/features/files/presentation/widgets/files_card_badge.dart';
 import 'package:egeon_deck/features/files/presentation/widgets/files_workbench.dart';
-import 'package:egeon_deck/features/files/presentation/widgets/markdown_preview.dart';
-import 'package:egeon_deck/features/files/presentation/widgets/preview_window.dart';
+import 'package:egeon_deck/features/preview/presentation/widgets/markdown_preview.dart';
+import 'package:egeon_deck/features/preview/presentation/widgets/preview_window.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -61,20 +62,23 @@ Future<FakeFilesRepository> mount(
   await tester.pumpWidget(
     egHost(
       size: const Size(1600, 900),
-      FilesScope(
-        workbenchId: '7f3c2a',
-        child: Focus(
-          autofocus: true,
-          child: PreviewSplit(
-            child: Column(
-              children: [
-                const FilesCardBadge(nodeId: 'revisor'),
-                const FilesCardBadge(nodeId: 'claude'),
-                Builder(
-                  builder: (context) =>
-                      Text('pane ${context.watch<FilesCubit>().layout.pane}'),
-                ),
-              ],
+      PreviewSlot(
+        builder: benchPreviewView,
+        child: FilesScope(
+          workbenchId: '7f3c2a',
+          child: Focus(
+            autofocus: true,
+            child: BenchPreview(
+              child: Column(
+                children: [
+                  const FilesCardBadge(nodeId: 'revisor'),
+                  const FilesCardBadge(nodeId: 'claude'),
+                  Builder(
+                    builder: (context) =>
+                        Text('pane ${context.watch<FilesCubit>().layout.pane}'),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -104,7 +108,7 @@ Future<void> side(WidgetTester tester) async {
 }
 
 FilesCubit filesOf(WidgetTester tester) =>
-    tester.element(find.byType(PreviewSplit)).read<FilesCubit>();
+    tester.element(find.byType(BenchPreview)).read<FilesCubit>();
 
 Future<void> tap(WidgetTester tester, Finder target) async {
   await tester.tap(target);

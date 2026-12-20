@@ -17,7 +17,7 @@ import '../../../../theme/egeon_preview.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
 import '../cubit/preview_review_cubit.dart';
-import 'files_rows.dart';
+import '../../../../commons/utils/agent_identity.dart';
 
 /// "Comentário em `seção` · para `agente`", o campo e Cancelar / Enviar
 /// agora (⌘↵) / Adicionar à revisão (↵), em vidro.
@@ -92,7 +92,7 @@ class _PreviewCommentBoxState extends State<PreviewCommentBox> {
               width: 8,
               height: 8,
               decoration: BoxDecoration(
-                color: agentColor(c, agent),
+                color: agentIdentity(agent).color(c),
                 shape: BoxShape.circle,
               ),
             ),
@@ -168,7 +168,7 @@ class _PreviewCommentBoxState extends State<PreviewCommentBox> {
                           TextSpan(
                             text: agent,
                             style: TextStyle(
-                              color: agentColor(c, agent),
+                              color: agentIdentity(agent).color(c),
                               fontWeight: FontWeight.w500,
                             ),
                           ),

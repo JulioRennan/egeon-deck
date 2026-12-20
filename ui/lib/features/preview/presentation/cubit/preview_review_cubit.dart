@@ -5,8 +5,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../commons/utils/markdown.dart';
 import '../../../../core/domain/repository/preview_reviews.dart';
-import '../../domain/errors/files_error.dart';
-import '../../domain/usecase/review_file.dart';
+import '../../domain/errors/preview_error.dart';
+import '../../domain/usecase/review_preview.dart';
 
 part 'preview_review_state.dart';
 
@@ -19,12 +19,20 @@ class PreviewReviewCubit extends Cubit<PreviewReviewState> {
   PreviewReviewCubit({required this.path, required this._review})
     : super(const ReviewIdle()) {
     _changes = _review.changes.listen((_) => _refresh());
+    _agents = _review.agents.listen(
+      bench,
+      // O próximo quadro do tópico corrige a lista.
+      onError: (Object error) {
+        if (error is! PreviewError) throw error;
+      },
+    );
     _refresh();
   }
 
   final String path;
-  final ReviewFile _review;
+  final ReviewPreview _review;
   StreamSubscription<void>? _changes;
+  StreamSubscription<List<String>>? _agents;
 
   String? _author;
   String? _chosen;
@@ -32,10 +40,10 @@ class PreviewReviewCubit extends Cubit<PreviewReviewState> {
   ReviewDraft? _draft;
   var _sending = false;
 
-  final _failures = StreamController<FilesError>.broadcast();
+  final _failures = StreamController<PreviewError>.broadcast();
 
   /// Cada envio recusado, uma vez.
-  Stream<FilesError> get failures => _failures.stream;
+  Stream<PreviewError> get failures => _failures.stream;
 
   /// Quem editou o arquivo por último (o `last` do tópico).
   void author(String? node) {
@@ -136,7 +144,7 @@ class PreviewReviewCubit extends Cubit<PreviewReviewState> {
     try {
       await send();
       onDone?.call();
-    } on FilesError catch (error) {
+    } on PreviewError catch (error) {
       if (!_failures.isClosed) _failures.add(error);
     } finally {
       _sending = false;
@@ -191,6 +199,7 @@ class PreviewReviewCubit extends Cubit<PreviewReviewState> {
   @override
   Future<void> close() async {
     await _changes?.cancel();
+    await _agents?.cancel();
     await _failures.close();
     return super.close();
   }

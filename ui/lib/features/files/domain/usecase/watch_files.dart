@@ -24,5 +24,5 @@ class WatchFile {
   final FilesRepository _repository;
 
   Stream<FileDocument> call(String workbenchId, String path) =>
-      _repository.watchFile(workbenchId, path);
+      _repository.watchDocument(workbenchId, path);
 }
