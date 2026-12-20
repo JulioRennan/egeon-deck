@@ -34,26 +34,31 @@ class SkillSectionLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.eg;
-    final style = EgeonType.caption.copyWith(color: c.textSecondary);
+    final hint = EgeonType.caption.copyWith(color: c.textSecondary);
     return Padding(
       padding: EdgeInsets.fromLTRB(
         EgeonSpace.s3 - 2,
-        top,
+        top + EgeonSpace.s1,
         EgeonSpace.s3 - 2,
-        EgeonSpace.s1,
+        EgeonSpace.s2,
       ),
       child: DefaultTextStyle(
-        style: style,
+        style: EgeonType.label.copyWith(
+          color: c.textPrimary,
+          fontWeight: FontWeight.w600,
+        ),
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
           children: [
             Text(text),
             if (lead != null) ...[const SizedBox(width: EgeonSpace.s1), lead!],
             const SizedBox(width: EgeonSpace.s1 + 2),
             const Spacer(),
-            if (trailing != null) Text(trailing!),
+            if (trailing != null) Text(trailing!, style: hint),
             if (trailingLead != null) ...[
               const SizedBox(width: EgeonSpace.s1),
-              trailingLead!,
+              DefaultTextStyle.merge(style: hint, child: trailingLead!),
             ],
           ],
         ),
