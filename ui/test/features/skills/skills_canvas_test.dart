@@ -1,4 +1,3 @@
-import 'package:egeon_deck/commons/widgets/eg/button.dart';
 import 'package:egeon_deck/commons/widgets/eg/eg_icon.dart';
 import 'package:egeon_deck/commons/widgets/shell_layers.dart';
 import 'package:egeon_deck/features/skills/presentation/cubit/skill_drag_cubit.dart';
@@ -7,7 +6,6 @@ import 'package:egeon_deck/features/skills/presentation/page/skills_canvas_scope
 import 'package:egeon_deck/features/skills/presentation/widgets/node_skills_chip.dart';
 import 'package:egeon_deck/features/skills/presentation/widgets/skill_drag.dart';
 import 'package:egeon_deck/features/skills/presentation/widgets/skills_card_decorator.dart';
-import 'package:egeon_deck/features/skills/presentation/widgets/skills_toolbar_button.dart';
 import 'package:egeon_deck/theme/egeon_colors.dart';
 import 'package:egeon_deck/theme/egeon_tokens.dart';
 import 'package:flutter/widgets.dart';
@@ -87,11 +85,6 @@ void main() {
                       child: Text('release-macos'),
                     ),
                   ),
-                ),
-                const Positioned(
-                  left: 20,
-                  top: 300,
-                  child: SkillsToolbarButton(),
                 ),
               ],
             ),
@@ -370,25 +363,6 @@ void main() {
     await tester.pump();
     expect(chip('claude'), c.accentSoft);
     expect(chip('codex'), c.steel);
-  });
-
-  testWidgets('o botão Skills abre e fecha o painel e fica marcado', (
-    tester,
-  ) async {
-    await mount(tester);
-    Button button() =>
-        tester.widget(find.byKey(const ValueKey('skills-button')));
-    expect(button().selected, isFalse);
-    // O rótulo e a pastinha do design, não um ícone solto.
-    expect(button().label, 'Skills');
-    expect(button().icon, EgIcons.skills);
-    await tester.tap(find.byKey(const ValueKey('skills-button')));
-    await tester.pump();
-    expect(panel.state, isA<SkillsPanelLibrary>());
-    expect(button().selected, isTrue);
-    await tester.tap(find.byKey(const ValueKey('skills-button')));
-    await tester.pump();
-    expect(panel.state, isA<SkillsPanelClosed>());
   });
 
   testWidgets('ShellLayers: o painel lateral vai de cima a baixo na direita, '

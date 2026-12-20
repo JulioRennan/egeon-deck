@@ -447,73 +447,36 @@ void main() {
   });
 
   group('skills no chat (decisão 93)', () {
+    final details = <String>[];
     final skills = ChatSkills(
       agentButton: (id, _) =>
           Text('skills de $id', key: ValueKey('skills-$id')),
-      benchButton: ({required open, required onToggle}) => GestureDetector(
-        key: const ValueKey('skills-bench'),
-        onTap: onToggle,
-        child: Text(open ? 'skills aberto' : 'skills fechado'),
-      ),
-      benchPanel: ({required onClose, required detail, required onDetail}) =>
-          GestureDetector(
-            key: const ValueKey('skills-panel'),
-            onTap: onClose,
-            child: const SizedBox(width: 360, child: Text('painel de skills')),
-          ),
+      onBenchDetail: details.add,
     );
 
-    testWidgets('na Geral o botão da bancada abre o painel no lugar da fila', (
+    testWidgets('na Geral não há botão de skills: elas ficam à esquerda', (
       tester,
     ) async {
       await mount(tester, skills: skills);
-      expect(find.text('skills fechado'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('chat-queue-toggle')));
-      await settle(tester);
-      expect(find.byKey(const ValueKey('chat-queue-panel')), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('skills-bench')));
-      await settle(tester);
-      expect(find.text('skills aberto'), findsOneWidget);
-      expect(find.byKey(const ValueKey('skills-panel')), findsOneWidget);
-      expect(find.byKey(const ValueKey('chat-queue-panel')), findsNothing);
-      await tester.tap(find.byKey(const ValueKey('skills-panel')));
-      await settle(tester);
-      expect(find.byKey(const ValueKey('skills-panel')), findsNothing);
+      expect(find.byKey(const ValueKey('skills-back')), findsNothing);
+      expect(find.textContaining('skills de'), findsNothing);
     });
 
-    testWidgets('no privado, o botão do agente; sem o painel da bancada', (
-      tester,
-    ) async {
+    testWidgets('no privado, o botão do agente', (tester) async {
       await mount(tester, skills: skills);
-      await tester.tap(find.byKey(const ValueKey('skills-bench')));
-      await settle(tester);
       await tester.tap(find.text('back').first);
       await settle(tester);
       expect(find.byKey(const ValueKey('skills-back')), findsOneWidget);
-      expect(find.byKey(const ValueKey('skills-bench')), findsNothing);
-      expect(find.byKey(const ValueKey('skills-panel')), findsNothing);
     });
 
     group('⇥ numa skill do menu / abre o SKILL.md sem sair do chat', () {
+      final peeked = <String>[];
       final peeking = ChatSkills(
         agentButton: (id, peeks) => StreamBuilder<String>(
           stream: peeks,
           builder: (_, snap) => Text('peek ${snap.data ?? '-'}'),
         ),
-        benchButton: ({required open, required onToggle}) => GestureDetector(
-          key: const ValueKey('skills-bench'),
-          onTap: onToggle,
-          child: Text(open ? 'skills aberto' : 'skills fechado'),
-        ),
-        benchPanel: ({required onClose, required detail, required onDetail}) =>
-            GestureDetector(
-              key: const ValueKey('skills-panel'),
-              onTap: () => onDetail(null),
-              child: SizedBox(
-                width: 360,
-                child: Text('detalhe ${detail ?? '-'}'),
-              ),
-            ),
+        onBenchDetail: peeked.add,
       );
 
       Future<void> slash(WidgetTester tester, Harness h) async {
@@ -545,7 +508,7 @@ void main() {
           .controller
           .text;
 
-      testWidgets('na Geral, abre o detalhe no painel de skills', (
+      testWidgets('na Geral, pede o detalhe ao painel de skills', (
         tester,
       ) async {
         final h = await mount(tester, skills: peeking);
@@ -560,22 +523,15 @@ void main() {
         );
         await tester.sendKeyEvent(LogicalKeyboardKey.tab);
         await settle(tester);
-        expect(find.text('detalhe revisao-de-pr'), findsOneWidget);
-        expect(find.text('skills aberto'), findsOneWidget);
+        expect(peeked, ['revisao-de-pr']);
         expect(find.byKey(const ValueKey('completion-menu')), findsNothing);
         expect(field(tester), '/rev', reason: 'o ⇥ não completa');
-        // Voltar do detalhe deixa o painel na bancada.
-        await tester.tap(find.byKey(const ValueKey('skills-panel')));
-        await settle(tester);
-        expect(find.text('detalhe -'), findsOneWidget);
       });
 
       testWidgets('no privado, manda a skill ao botão do agente', (
         tester,
       ) async {
         final h = await mount(tester, skills: peeking);
-        await tester.tap(find.byKey(const ValueKey('skills-bench')));
-        await settle(tester);
         await tester.tap(find.text('back').first);
         await settle(tester);
         expect(find.text('peek -'), findsOneWidget);
@@ -587,6 +543,7 @@ void main() {
       });
 
       testWidgets('num comando, o ⇥ completa como antes', (tester) async {
+        peeked.clear();
         final h = await mount(tester, skills: peeking);
         await slash(tester, h);
         await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
@@ -594,7 +551,7 @@ void main() {
         await tester.sendKeyEvent(LogicalKeyboardKey.tab);
         await settle(tester);
         expect(field(tester), '/retomar ');
-        expect(find.text('skills fechado'), findsOneWidget);
+        expect(peeked, isEmpty);
       });
     });
   });

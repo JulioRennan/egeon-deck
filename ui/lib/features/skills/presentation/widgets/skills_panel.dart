@@ -5,7 +5,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../commons/widgets/eg/eg_icon.dart';
-import '../../../../commons/widgets/eg/glass_surface.dart';
 import '../../../../commons/widgets/eg/icon_button.dart';
 import '../../../../commons/widgets/eg/pressable.dart';
 import '../../../../commons/widgets/eg/spinner.dart';
@@ -23,9 +22,9 @@ import 'skill_editor_dialog.dart';
 import 'skills_bench_view.dart';
 import 'skills_library_view.dart';
 
-/// O painel de skills em vidro, de cima a baixo na direita da bancada e por
-/// cima do resto: as abas "Nesta bancada" e "Biblioteca", ou o detalhe de uma
-/// skill. Esc fecha.
+/// O painel de skills da bancada em foco, na coluna à esquerda das bancadas:
+/// as abas "Nesta bancada" e "Biblioteca", ou o detalhe de uma skill. Vale
+/// para o canvas, o chat e o editor. Esc fecha.
 class SkillsPanel extends StatelessWidget {
   const SkillsPanel({
     required this.panel,
@@ -60,12 +59,21 @@ class SkillsPanel extends StatelessWidget {
         autofocus: true,
         child: SizedBox(
           width: width,
-          child: GlassSurface(
-            child: BlocBuilder<SkillsCubit, SkillsState>(
-              builder: (context, skills) => switch (skills) {
-                SkillsWaiting() => const Center(child: Spinner()),
-                SkillsShown(:final board) => _content(context, board),
-              },
+          // Fixo ao lado das bancadas: superfície sólida, como elas.
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: context.eg.graphite,
+              borderRadius: BorderRadius.circular(EgeonRadius.lg),
+              border: Border.all(color: context.eg.lineSubtle),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(EgeonRadius.lg),
+              child: BlocBuilder<SkillsCubit, SkillsState>(
+                builder: (context, skills) => switch (skills) {
+                  SkillsWaiting() => const Center(child: Spinner()),
+                  SkillsShown(:final board) => _content(context, board),
+                },
+              ),
             ),
           ),
         ),

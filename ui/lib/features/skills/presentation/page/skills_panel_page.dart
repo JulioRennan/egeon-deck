@@ -7,8 +7,8 @@ import '../cubit/skills_panel_cubit.dart';
 import '../widgets/skills_failures.dart';
 import '../widgets/skills_panel.dart';
 
-/// O painel de skills da bancada aberta, na camada da direita da casca. Some
-/// quando o painel está fechado; o quadro da bancada nasce com ele.
+/// O painel de skills da bancada em foco, na coluna à esquerda das bancadas.
+/// Some quando o painel está fechado; o quadro da bancada nasce com ele.
 class SkillsPanelPage extends StatelessWidget {
   const SkillsPanelPage({
     required this.workbenchId,

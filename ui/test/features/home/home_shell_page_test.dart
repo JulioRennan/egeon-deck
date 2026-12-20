@@ -460,6 +460,33 @@ void main() {
       expect(find.byType(ChatBenchRow), findsWidgets, reason: 'tipo chat');
     });
 
+    testWidgets('as skills ficam à esquerda: o botão do trilho abre a coluna '
+        'delas, que empurra as bancadas', (tester) async {
+      await mount(tester, null, false);
+      expect(find.byKey(const ValueKey('skills-column')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('rail-skills')));
+      await tester.pump();
+      await tester.pump();
+      final column = tester.getRect(
+        find.byKey(const ValueKey('skills-column')),
+      );
+      expect(column.left, RootLayout.railColumn);
+      final content = tester.getRect(
+        find.byKey(const ValueKey('shell-content')),
+      );
+      expect(
+        content.left,
+        greaterThanOrEqualTo(column.right),
+        reason: 'empurra',
+      );
+      // Com a barra aberta o trilho some: o botão vai ao cabeçalho dela.
+      await openDrawer(tester);
+      expect(find.byKey(const ValueKey('skills-button')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('skills-button')));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('skills-column')), findsNothing);
+    });
+
     testWidgets('escolher outra bancada deixa a gaveta aberta', (tester) async {
       final s = await mount(tester);
       await s.show(

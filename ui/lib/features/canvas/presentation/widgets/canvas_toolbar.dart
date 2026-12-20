@@ -176,7 +176,6 @@ class CanvasToolbar extends StatelessWidget {
                 tooltip: 'Abrir a bancada no VS Code',
                 onPressed: open,
               ),
-            ?actions?.skills,
           ],
           const _Separator(),
           ToolButton(

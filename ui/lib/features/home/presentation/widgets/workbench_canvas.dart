@@ -38,7 +38,6 @@ import '../../../node/web/presentation/widgets/web_body.dart';
 import '../../../skills/presentation/page/skills_canvas_scope.dart';
 import '../../../skills/presentation/widgets/node_skills_chip.dart';
 import '../../../skills/presentation/widgets/skills_card_decorator.dart';
-import '../../../skills/presentation/widgets/skills_toolbar_button.dart';
 import '../../../workbench/domain/entities/worktree_info.dart';
 import '../../../workbench/domain/entities/worktree_source.dart';
 import '../../../workbench/domain/errors/workbench_error.dart';
@@ -208,7 +207,6 @@ class WorkbenchCanvas extends StatelessWidget {
       onNewWorktree: () =>
           unawaited(handleForm(context, DuplicateBench(bench.id, bench.name))),
       onOpenInEditor: () => unawaited(_openInEditor(context)),
-      skills: const SkillsToolbarButton(),
     ),
   );
 

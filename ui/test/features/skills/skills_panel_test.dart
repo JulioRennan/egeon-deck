@@ -109,9 +109,9 @@ void main() {
     expect(find.byKey(const ValueKey('skills-tab-library')), findsNothing);
   });
 
-  testWidgets('painel de vidro; Esc fecha', (tester) async {
+  testWidgets('painel fixo, sem vidro; Esc fecha', (tester) async {
     await mount(tester, start: SkillsPanelLibrary());
-    expect(find.byType(GlassSurface), findsOneWidget);
+    expect(find.byType(GlassSurface), findsNothing);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pump();
     expect(panel.state, isA<SkillsPanelClosed>());

@@ -294,7 +294,8 @@ void main() {
       },
     );
 
-    testWidgets('skills: o botão na barra, a pastilha só no agente', (
+    testWidgets('skills: sem botão na barra (fica no trilho), a pastilha só '
+        'no agente', (
       tester,
     ) async {
       await mountCanvas(
@@ -302,7 +303,7 @@ void main() {
         bench,
         skills: FakeSkillsRepository(board: sampleBoard()),
       );
-      expect(find.byKey(const ValueKey('skills-button')), findsOneWidget);
+      expect(find.byKey(const ValueKey('skills-button')), findsNothing);
       expect(find.byKey(const ValueKey('node-skills-claude')), findsOneWidget);
       expect(find.byKey(const ValueKey('node-skills-sh1')), findsNothing);
     });

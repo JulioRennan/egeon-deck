@@ -36,12 +36,16 @@ class BenchRail extends StatelessWidget {
     this.drawerHover,
     this.inset = left,
     this.slots = const {},
+    this.skills,
     super.key,
   });
 
   /// As bancadas na janela dividida e o número da divisão de cada uma
   /// (decisão 102): sobem para o topo, nessa ordem, com o número no canto.
   final Map<String, int> slots;
+
+  /// O botão das skills, abaixo do +: quem compõe a casca o monta.
+  final Widget? skills;
 
   /// A distância da borda esquerda até as teclas: 24 fora da moldura (chat), 12
   /// dentro do canvas.
@@ -96,6 +100,13 @@ class BenchRail extends StatelessWidget {
                     onPressed: onNew,
                   ),
                 ),
+                if (skills case final skills?) ...[
+                  const SizedBox(height: EgeonSpace.s3),
+                  GlassSurface(
+                    padding: const EdgeInsets.all(EgeonSpace.s1),
+                    child: skills,
+                  ),
+                ],
                 const SizedBox(height: EgeonSpace.s3),
                 Flexible(
                   child: GlassSurface(

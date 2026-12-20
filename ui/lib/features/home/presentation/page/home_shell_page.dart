@@ -1,3 +1,8 @@
+import '../../../../commons/widgets/eg/eg_icon.dart';
+import '../../../../commons/widgets/eg/tool_button.dart';
+import '../../../skills/presentation/widgets/skills_panel.dart';
+import '../../../sidebar/presentation/widgets/sidebar_header.dart';
+
 import 'dart:async';
 import 'dart:typed_data';
 
@@ -238,6 +243,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
                         commands: _commands(shell, ask),
                         chat: true,
                         onCollapse: () => shell.setCollapsed(true),
+                        skills: const _SkillsHeaderButton(),
                         // Sem barra de menus fora do macOS: o ☰ leva o menu
                         // do app.
                         onAppMenu: usesCommandKey
@@ -258,9 +264,14 @@ class _HomeShellPageState extends State<HomeShellPage> {
               flat: flat,
             );
             // Cada divisão pede ~440: a largura da janela diz quantas cabem.
+            final skillsOpen = context.select<SkillsPanelCubit, bool>(
+              (p) => p.state is! SkillsPanelClosed,
+            );
             final room =
                 MediaQuery.sizeOf(context).width -
-                RootLayout.leftColumn(collapsed: collapsed);
+                RootLayout.leftColumn(collapsed: collapsed) -
+                (skillsOpen && focused != null ? SkillsPanel.width : 0);
+
             final fits = (room / _ShellLimits.division).floor().clamp(
               1,
               _ShellLimits.maxDivisions,
@@ -346,9 +357,26 @@ class _HomeShellPageState extends State<HomeShellPage> {
                   onPick: tabs.select,
                   onNew: () => ask(const NewBench()),
                   onToggleDrawer: shell.toggleCollapsed,
+                  skills: focused == null ? null : const _SkillsRailButton(),
                 ),
               ),
               column: sidebar,
+              side: focused == null || !skillsOpen
+                  ? null
+                  : SkillsPanelPage(
+                      key: ValueKey('skills-${focused.bench.id}'),
+                      workbenchId: focused.bench.id,
+                      benchName: focused.bench.name,
+                      projectName: focused.projectName,
+                      agentStatus: (node) => NodeStatusDot(
+                        workbenchId: focused.bench.id,
+                        nodeId: node,
+                      ),
+                      benchColor: focused.bench.color == null
+                          ? null
+                          : BenchIdentity.of(focused.bench.color)
+                                .color(context.eg),
+                    ),
               body: body,
             );
             // Com o foco na casca (o terminal, o composer…) os atalhos chegam
@@ -550,19 +578,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
         fit: StackFit.expand,
         children: [
           widget.canvas(context, bench),
-          ShellLayers(
-            inset: ShellLayers.canvasMargin,
-            side: SkillsPanelPage(
-              workbenchId: bench.id,
-              benchName: bench.name,
-              projectName: division.projectName,
-              agentStatus: (node) =>
-                  NodeStatusDot(workbenchId: bench.id, nodeId: node),
-              benchColor: bench.color == null
-                  ? null
-                  : BenchIdentity.of(bench.color).color(context.eg),
-            ),
-          ),
+          const ShellLayers(inset: ShellLayers.canvasMargin),
         ],
       ),
       PanelKind.chat => widget.chat(context, bench),
@@ -622,6 +638,40 @@ class _HomeShellPageState extends State<HomeShellPage> {
 }
 
 /// Os limites da janela dividida (decisão 102).
+/// O botão das skills no trilho: abre e fecha o painel à esquerda.
+class _SkillsRailButton extends StatelessWidget {
+  const _SkillsRailButton();
+
+  @override
+  Widget build(BuildContext context) =>
+      BlocBuilder<SkillsPanelCubit, SkillsPanelState>(
+        builder: (context, panel) => ToolButton(
+          key: const ValueKey('rail-skills'),
+          icon: EgIcons.skills,
+          tooltip: 'Skills da bancada',
+          selected: panel is! SkillsPanelClosed,
+          onPressed: context.read<SkillsPanelCubit>().toggle,
+        ),
+      );
+}
+
+/// O mesmo, no cabeçalho da barra lateral aberta (o trilho some com ela).
+class _SkillsHeaderButton extends StatelessWidget {
+  const _SkillsHeaderButton();
+
+  @override
+  Widget build(BuildContext context) =>
+      BlocBuilder<SkillsPanelCubit, SkillsPanelState>(
+        builder: (context, panel) => SidebarHeaderButton(
+          key: const ValueKey('skills-button'),
+          icon: EgIcons.skills,
+          tooltip: 'Skills da bancada',
+          selected: panel is! SkillsPanelClosed,
+          onPressed: context.read<SkillsPanelCubit>().toggle,
+        ),
+      );
+}
+
 abstract final class _ShellLimits {
   /// A largura que cada divisão pede.
   static const division = 440.0;

@@ -33,6 +33,7 @@ class SidebarPanel extends StatefulWidget {
     required this.onDrop,
     required this.onPlan,
     this.onCollapse,
+    this.skills,
     this.onAppMenu,
     this.conversations,
     this.chat = false,
@@ -58,6 +59,9 @@ class SidebarPanel extends StatefulWidget {
 
   /// Recolher a gaveta (o último botão do cabeçalho).
   final VoidCallback? onCollapse;
+
+  /// O botão das skills no cabeçalho.
+  final Widget? skills;
 
   /// O menu ☰ do app (fora do macOS): quem o abre recebe o `context` da
   /// barra, que é onde os cubits do app estão.
@@ -188,6 +192,7 @@ class _SidebarPanelState extends State<SidebarPanel> {
           onFilters: _filtersPopover,
           filterCount: filters.count,
           onCollapse: widget.onCollapse,
+          skills: widget.skills,
           onAppMenu: widget.onAppMenu == null
               ? null
               : (anchor) => widget.onAppMenu!(context, anchor),

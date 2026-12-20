@@ -1,13 +1,11 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../../commons/widgets/shell_layers.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
 import '../cubit/skill_drag_cubit.dart';
 import '../widgets/skill_drag.dart';
-import '../widgets/skills_panel.dart';
 import 'skills_scope.dart';
 
 /// O canvas da bancada com as skills: o quadro dela para os chips e cards, e o
@@ -41,10 +39,7 @@ class SkillsCanvasScope extends StatelessWidget {
               SkillDragIdle() => const SizedBox.shrink(),
               SkillDragging() => Positioned(
                 left: EgeonSpace.s6,
-                right:
-                    ShellLayers.canvasMargin +
-                    SkillsPanel.width +
-                    EgeonSpace.s6,
+                right: EgeonSpace.s6,
                 bottom: EgeonSpace.s6,
                 height: _zoneHeight,
                 child: _CanvasZone(

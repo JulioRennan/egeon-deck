@@ -14,6 +14,7 @@ import '../../../../theme/egeon_type.dart';
 import '../../domain/entities/skill_entry.dart';
 import '../../domain/entities/skills_board.dart';
 import '../cubit/skills_cubit.dart';
+import 'bench_skills_grid.dart';
 import 'skill_drag.dart';
 import 'skill_tiles.dart';
 
@@ -96,7 +97,7 @@ class SkillsBenchView extends StatelessWidget {
                 top: _sectionTop,
               ),
               if (bench.shared.isEmpty)
-                const _Hint('Nenhuma. Solte uma skill no canvas para trazer.'),
+                const _Hint('Nenhuma. Adicione abaixo ou solte uma no canvas.'),
               for (final name in bench.shared)
                 SkillTile(
                   key: ValueKey('bench-skill-$name'),
@@ -106,6 +107,18 @@ class SkillsBenchView extends StatelessWidget {
                     agents.isEmpty ? 'nenhum agente ainda' : agents.join(', '),
                   ),
                 ),
+              Padding(
+                padding: const EdgeInsets.only(top: EgeonSpace.s1),
+                child: SkillAddField(
+                  key: const ValueKey('bench-default-add'),
+                  label: 'Adicionar à bancada…',
+                  emptyLabel: 'Tudo da biblioteca já está na bancada',
+                  skills: bench.addable,
+                  onPick: (s) => unawaited(
+                    linkSkill(context, s.name, to: 'bancada $benchName'),
+                  ),
+                ),
+              ),
               const SkillSectionLabel(
                 'Por terminal',
                 trailing: 'clique para ver e ajustar',
@@ -135,6 +148,15 @@ class SkillsBenchView extends StatelessWidget {
                 ),
                 for (final s in bench.globals) _global(context, s),
               ],
+              const SkillSectionLabel(
+                'Quem tem o quê',
+                trailing: 'marque para ligar',
+                top: _sectionTop,
+              ),
+              if (board.nodes.isEmpty)
+                const _Hint('Nenhum agente nesta bancada.')
+              else
+                BenchSkillsGrid(board: board),
             ],
           ),
         ),

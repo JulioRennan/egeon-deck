@@ -17,7 +17,7 @@ import '../../../node/agent/presentation/widgets/agent_traits.dart';
 import '../../../node/agent/presentation/widgets/node_form.dart';
 import '../../../skills/presentation/page/skills_scope.dart';
 import '../../../skills/presentation/widgets/agent_skills_button.dart';
-import '../../../skills/presentation/widgets/bench_skills_chat_panel.dart';
+import '../../../skills/presentation/cubit/skills_panel_cubit.dart';
 import '../cubit/shell_cubit.dart';
 import '../widgets/home_content.dart';
 import '../widgets/terminal_dock.dart';
@@ -107,18 +107,7 @@ class HomePage extends StatelessWidget {
         peeks: peeks,
         agentStatus: status,
       ),
-      benchButton: ({required open, required onToggle}) =>
-          BenchSkillsChatButton(open: open, onToggle: onToggle),
-      benchPanel: ({required onClose, required detail, required onDetail}) =>
-          BenchSkillsChatPanel(
-            benchName: bench.name,
-            benchColor: color,
-            onClose: onClose,
-            onShowCanvas: canvas,
-            detail: detail,
-            onDetail: onDetail,
-            agentStatus: status,
-          ),
+      onBenchDetail: context.read<SkillsPanelCubit>().showDetail,
     );
   }
 }

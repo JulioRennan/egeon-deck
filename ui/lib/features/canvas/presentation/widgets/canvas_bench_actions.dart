@@ -10,7 +10,6 @@ class CanvasBenchActions {
     this.originTemplate,
     this.onUpdateTemplate,
     this.onOpenInEditor,
-    this.skills,
   });
 
   final VoidCallback onSaveTemplate;
@@ -23,8 +22,4 @@ class CanvasBenchActions {
 
   /// A raiz da bancada no VS Code (decisão 89).
   final VoidCallback? onOpenInEditor;
-
-  /// O botão das skills (decisão 93): quem compõe a tela o monta, para o
-  /// canvas não conhecer a feature.
-  final Widget? skills;
 }

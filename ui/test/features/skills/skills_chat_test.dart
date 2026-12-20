@@ -8,7 +8,8 @@ import 'package:egeon_deck/features/skills/presentation/cubit/skill_drag_cubit.d
 import 'package:egeon_deck/features/skills/presentation/cubit/skills_panel_cubit.dart';
 import 'package:egeon_deck/features/skills/presentation/page/skills_scope.dart';
 import 'package:egeon_deck/features/skills/presentation/widgets/agent_skills_button.dart';
-import 'package:egeon_deck/features/skills/presentation/widgets/bench_skills_chat_panel.dart';
+import 'package:egeon_deck/features/skills/presentation/cubit/skills_cubit.dart';
+import 'package:egeon_deck/features/skills/presentation/widgets/skills_bench_view.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -50,6 +51,28 @@ void main() {
     await tester.pump();
     await tester.pump();
   }
+
+  /// A aba "Nesta bancada" do painel de skills, alta o bastante para a grade.
+  Future<void> openBench(WidgetTester tester) => mount(
+    tester,
+    Align(
+      alignment: Alignment.topLeft,
+      child: SizedBox(
+        width: 380,
+        height: 1600,
+        child: BlocBuilder<SkillsCubit, SkillsState>(
+          builder: (context, state) => switch (state) {
+            SkillsShown(:final board) => SkillsBenchView(
+              board: board,
+              benchName: 'deck',
+              onOpen: (_) {},
+            ),
+            _ => const SizedBox.shrink(),
+          },
+        ),
+      ),
+    ),
+  );
 
   Finder inside(String key, Finder matching) =>
       find.descendant(of: find.byKey(ValueKey(key)), matching: matching);
@@ -200,53 +223,10 @@ void main() {
     });
   });
 
-  group('na Geral', () {
-    Future<void> openPanel(WidgetTester tester) => mount(
-      tester,
-      Align(
-        alignment: Alignment.topRight,
-        child: SizedBox(
-          height: 800,
-          child: BenchSkillsChatPanel(
-            benchName: 'deck',
-            onClose: () {},
-            onShowCanvas: () => canvas++,
-          ),
-        ),
-      ),
-    );
-
-    testWidgets('o botão conta as da bancada e fica marcado aberto', (
-      tester,
-    ) async {
-      var toggled = 0;
-      await mount(
-        tester,
-        BenchSkillsChatButton(open: true, onToggle: () => toggled++),
-      );
-      final button = tester.widget<Button>(
-        find.byKey(const ValueKey('chat-skills-bench')),
-      );
-      expect(button.label, 'Skills 4');
-      expect(button.icon, EgIcons.skill);
-      expect(button.selected, isTrue);
-      await tester.tap(find.byKey(const ValueKey('chat-skills-bench')));
-      expect(toggled, 1);
-    });
-
-    testWidgets('o padrão da bancada: tirar e adicionar', (tester) async {
-      await openPanel(tester);
-      expect(find.text('Skills da bancada'), findsOne);
-      expect(
-        find.byKey(const ValueKey('chat-default-flutter-widgets-egeon')),
-        findsOne,
-      );
-      await tester.tap(
-        find.byKey(const ValueKey('chat-default-remove-flutter-widgets-egeon')),
-      );
-      await tester.pump();
-      expect(repo.calls, ['unlink b1 flutter-widgets-egeon *']);
-      await tester.tap(find.text('Adicionar ao padrão…'));
+  group('Nesta bancada, no painel à esquerda', () {
+    testWidgets('a bancada: adicionar da biblioteca', (tester) async {
+      await openBench(tester);
+      await tester.tap(find.text('Adicionar à bancada…'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       await tester.tap(find.text('release-macos').last);
@@ -259,7 +239,7 @@ void main() {
     testWidgets('a grade: quem tem o quê, de marcar para ligar', (
       tester,
     ) async {
-      await openPanel(tester);
+      await openBench(tester);
       Checkbox cell(String skill, String node) =>
           tester.widget(find.byKey(ValueKey('chat-grid-$skill-$node')));
       expect(
@@ -320,14 +300,6 @@ void main() {
         'toggle b1 flutter-widgets-egeon codex false',
       ]);
       expectHandOnEveryClickable(tester);
-    });
-
-    testWidgets('abrir a biblioteca leva ao canvas', (tester) async {
-      await openPanel(tester);
-      await tester.tap(find.byKey(const ValueKey('chat-skills-library')));
-      await tester.pump();
-      expect(panel.state, isA<SkillsPanelLibrary>());
-      expect(canvas, 1);
     });
   });
 
@@ -398,20 +370,7 @@ void main() {
     testWidgets('na grade, a de fora desligada entra com o ponto e a legenda', (
       tester,
     ) async {
-      await mount(
-        tester,
-        Align(
-          alignment: Alignment.topRight,
-          child: SizedBox(
-            height: 800,
-            child: BenchSkillsChatPanel(
-              benchName: 'deck',
-              onClose: () {},
-              onShowCanvas: () => canvas++,
-            ),
-          ),
-        ),
-      );
+      await openBench(tester);
       expect(find.text('vale quando reiniciar o terminal'), findsNothing);
       repo.push(sampleBoard(restarting: true));
       await tester.pump();
@@ -498,36 +457,6 @@ void main() {
       await tester.pump();
       expect(find.byKey(const ValueKey('agent-skill-detail')), findsNothing);
       expect(find.byKey(const ValueKey('agent-own-revisao-de-pr')), findsOne);
-      await tester.pump(const Duration(seconds: 5));
-    });
-
-    testWidgets('na Geral, o painel mostra o detalhe e o voltar avisa', (
-      tester,
-    ) async {
-      final back = <String?>[];
-      await mount(
-        tester,
-        Align(
-          alignment: Alignment.topRight,
-          child: SizedBox(
-            height: 800,
-            child: BenchSkillsChatPanel(
-              benchName: 'deck',
-              onClose: () {},
-              onShowCanvas: () => canvas++,
-              detail: 'revisao-de-pr',
-              onDetail: back.add,
-            ),
-          ),
-        ),
-      );
-      await tester.pump();
-      expect(find.byKey(const ValueKey('chat-skill-detail')), findsOne);
-      expect(find.byKey(const ValueKey('chat-skills-grid')), findsNothing);
-      expect(find.text('Skills da bancada'), findsWidgets);
-      await tester.tap(find.byKey(const ValueKey('skill-detail-back')));
-      await tester.pump();
-      expect(back, [null]);
       await tester.pump(const Duration(seconds: 5));
     });
   });

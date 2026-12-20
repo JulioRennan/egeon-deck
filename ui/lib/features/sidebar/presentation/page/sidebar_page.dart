@@ -16,6 +16,7 @@ class SidebarPage extends StatelessWidget {
   const SidebarPage({
     required this.commands,
     this.onCollapse,
+    this.skills,
     this.onAppMenu,
     this.conversations,
     this.chat = false,
@@ -35,6 +36,9 @@ class SidebarPage extends StatelessWidget {
   /// Recolher a gaveta: o último botão do cabeçalho.
   final VoidCallback? onCollapse;
 
+  /// O botão das skills no cabeçalho.
+  final Widget? skills;
+
   /// O menu ☰ do app, fora do macOS (decisão 55).
   final void Function(BuildContext context, Rect anchor)? onAppMenu;
 
@@ -52,6 +56,7 @@ class SidebarPage extends StatelessWidget {
           onTab: cubit.showTab,
           commands: commands,
           onCollapse: onCollapse,
+          skills: skills,
           onAppMenu: onAppMenu,
           conversations: conversations,
           chat: chat,
