@@ -24,14 +24,6 @@ import 'drawer_hover.dart';
 /// pedidos que esperam você) e uma tecla por bancada aberta. Cada tecla traz
 /// as iniciais na cor da bancada, o fundo tingido e o traço de 2px na atual e
 /// o estado de quem trabalha, terminou ou espera você.
-/// As bancadas: dois cartões empilhados, com o ponto de cada uma, como as
-/// linhas da barra lateral que o botão abre.
-const benchesIcon = EgIconData('benches', [
-  EgRect(2, 2.5, 12, 4.5, 1.5),
-  EgRect(2, 9, 12, 4.5, 1.5),
-  EgPath('M4.75 4.75h.01M4.75 11.25h.01M7 4.75h4.5M7 11.25h4.5'),
-]);
-
 class BenchRail extends StatelessWidget {
   const BenchRail({
     required this.tabs,
@@ -126,7 +118,7 @@ class BenchRail extends StatelessWidget {
                           clipBehavior: Clip.none,
                           children: [
                             ToolButton(
-                              icon: benchesIcon,
+                              icon: EgIcons.layers,
                               tooltip: 'Todas as bancadas',
                               shortcut: appShortcutLabel('/'),
                               selected: drawerOpen,
