@@ -75,7 +75,6 @@ class DivisionFrame extends StatelessWidget {
     }
     final color = BenchIdentity.of(colorName).color(c);
     return DecoratedBox(
-      key: ValueKey(focused ? 'division-focused' : 'division'),
       decoration: BoxDecoration(
         color: c.graphite,
         borderRadius: BorderRadius.circular(radius),
@@ -97,7 +96,11 @@ class DivisionFrame extends StatelessWidget {
                       radius: radius,
                       corners: _bottom,
                     ),
+                  // A chave muda com o foco só no fio: numa moldura que
+                  // envolve o conteúdo, trocar a chave recriaria canvas,
+                  // terminais e páginas a cada clique, e a tela piscava.
                   IgnorePointer(
+                    key: ValueKey(focused ? 'division-focused' : 'division'),
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         borderRadius: _bottom,
