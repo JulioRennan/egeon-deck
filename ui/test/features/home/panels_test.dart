@@ -9,8 +9,21 @@ const files = PanelKind.files;
 
 void main() {
   group('ligar e desligar (decisão 102)', () {
-    test('liga na ordem da bancada, não na do clique', () {
+    test('o fechado abre sozinho: ao lado é só pelo arrasto', () {
       final p = EditPanels.toggled(const BenchPanels(open: [chat]), canvas);
+      expect(p.open, [canvas]);
+    });
+
+    test('o aberto fecha e deixa os outros', () {
+      final p = EditPanels.toggled(
+        const BenchPanels(open: [canvas, chat]),
+        chat,
+      );
+      expect(p.open, [canvas]);
+    });
+
+    test('abrir de fora entra na ordem da bancada, ao lado', () {
+      final p = EditPanels.opened(const BenchPanels(open: [chat]), canvas);
       expect(p.open, [canvas, chat]);
     });
 

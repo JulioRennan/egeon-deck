@@ -8,8 +8,9 @@ class EditPanels {
 
   final ShellRepository _repository;
 
-  /// O ícone do cabeçalho: liga ou desliga, sem fechar o último. Com ⌥
-  /// ([solo]) fica só ele.
+  /// O ícone do cabeçalho: o painel fechado abre sozinho no lugar dos
+  /// abertos (pôr ao lado é pelo arrasto); o aberto fecha, sem fechar o
+  /// último. Com ⌥ ([solo]) fica só ele.
   Future<void> toggle(
     String benchId,
     BenchPanels panels,
@@ -19,6 +20,13 @@ class EditPanels {
     final next = toggled(panels, panel, solo: solo);
     if (next == panels) return Future.value();
     return _repository.setPanels(benchId, next);
+  }
+
+  /// Abrir de fora (um arquivo, a biblioteca): o painel entra ao lado dos
+  /// abertos, sem tirar nenhum.
+  Future<void> show(String benchId, BenchPanels panels, PanelKind panel) {
+    if (panels.isOpen(panel)) return Future.value();
+    return _repository.setPanels(benchId, opened(panels, panel));
   }
 
   /// O botão da divisória: os dois vizinhos trocam de lugar.
@@ -70,8 +78,11 @@ class EditPanels {
         ],
       );
     }
-    return _with(p, open: [...p.open, panel]);
+    return _with(p, open: [panel]);
   }
+
+  static BenchPanels opened(BenchPanels p, PanelKind panel) =>
+      _with(p, open: [...p.open, panel]);
 
   static BenchPanels swapped(BenchPanels p, PanelKind a, PanelKind b) {
     final order = [...p.order];

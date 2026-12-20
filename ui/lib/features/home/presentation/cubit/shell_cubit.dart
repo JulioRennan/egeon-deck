@@ -105,8 +105,8 @@ class ShellCubit extends Cubit<ShellState> {
   /// O painel fica aberto (abrir um arquivo de fora, por exemplo).
   void showPanel(PanelKind panel, {String? benchId}) {
     final bench = _division(benchId)?.bench;
-    if (bench == null || bench.panels.isOpen(panel)) return;
-    _fire(_panels.toggle(bench.id, bench.panels, panel));
+    if (bench == null) return;
+    _fire(_panels.show(bench.id, bench.panels, panel));
   }
 
   void swapPanels(String benchId, PanelKind a, PanelKind b) {

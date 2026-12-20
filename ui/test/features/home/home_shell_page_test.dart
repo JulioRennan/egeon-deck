@@ -354,7 +354,11 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('panel-toggle-chat')));
     await tester.pump();
-    expect(opened(s).single, [PanelKind.canvas, PanelKind.chat]);
+    expect(
+      opened(s).single,
+      [PanelKind.chat],
+      reason: 'o clique troca; pôr ao lado é pelo arrasto',
+    );
   });
 
   testWidgets(
@@ -869,7 +873,7 @@ void main() {
       await keys(tester, LogicalKeyboardKey.digit1, alt: true);
       // O falso não devolve o estado: o ⌥⌘1 tiraria o único painel aberto.
       expect(opened(s), [
-        [PanelKind.canvas, PanelKind.chat],
+        [PanelKind.chat],
       ]);
       expect(s.tabs.picked, isEmpty, reason: '⌥⌘n não é o ⌘n das abas');
     });

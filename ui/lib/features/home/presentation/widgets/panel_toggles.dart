@@ -12,9 +12,10 @@ import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
 
-/// Os ícones dos painéis da bancada (decisão 102): cada um liga e desliga o
-/// seu, em qualquer combinação, sem fechar o último; ⌥-clique deixa só ele.
-/// Arrastar um ícone para a bancada abre o painel no lugar marcado. Com o chat
+/// Os ícones dos painéis da bancada (decisão 102): o clique troca para o
+/// painel (o fechado abre sozinho; o aberto fecha, sem fechar o último);
+/// ⌥-clique deixa só ele. Pôr ao lado é arrastar o ícone para a bancada, que
+/// abre o painel no lugar marcado. Com o chat
 /// fechado e um agente esperando você, o ícone dele ganha o ponto laranja.
 class PanelToggles extends StatelessWidget {
   const PanelToggles({
