@@ -8,10 +8,11 @@ part 'skills_panel_state.dart';
 class SkillsPanelCubit extends Cubit<SkillsPanelState> {
   SkillsPanelCubit() : super(const SkillsPanelClosed());
 
-  /// O botão da barra: abre na biblioteca, ou fecha o que estiver aberto.
+  /// O botão do trilho: abre em "Nesta bancada", ou fecha o que estiver
+  /// aberto.
   void toggle() => emit(
     state is SkillsPanelClosed
-        ? const SkillsPanelLibrary()
+        ? const SkillsPanelBench()
         : const SkillsPanelClosed(),
   );
 

@@ -100,7 +100,7 @@ void main() {
     expect(inTab('$count'), findsOneWidget);
   }
 
-  testWidgets('fechado, não mostra nada; o botão abre na biblioteca', (
+  testWidgets('fechado, não mostra nada; o botão abre em Nesta bancada', (
     tester,
   ) async {
     await mount(tester);
@@ -110,6 +110,7 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(find.byKey(const ValueKey('skills-tab-library')), findsOneWidget);
+    expect(panel.state, isA<SkillsPanelBench>());
     panel.toggle();
     await tester.pump();
     expect(find.byKey(const ValueKey('skills-tab-library')), findsNothing);
