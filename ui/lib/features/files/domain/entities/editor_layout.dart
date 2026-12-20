@@ -99,8 +99,8 @@ class EditorGroup {
   Map<String, Object?> toMap() => {'tabs': tabs, 'active': active};
 }
 
-/// O que o painel da direita mostra com `side` (decisão 101): o editor, ou a
-/// janela de prévia que o agente abriu, só com as abas dela.
+/// A janela de prévia que o agente abriu (decisão 101): à vista (`preview`)
+/// ou fechada (`editor`, o nome antigo no fio). É à parte do painel Arquivos.
 enum SidePane {
   editor('editor'),
   preview('preview');
@@ -131,6 +131,7 @@ class EditorLayout {
     this.groups = const [EditorGroup()],
     this.openedBy = const {},
     this.pane = SidePane.editor,
+    this.previewWidth = defaultPreviewWidth,
     this.preview = const EditorGroup(),
   });
 
@@ -154,6 +155,8 @@ class EditorLayout {
           if (e.value case final String node) e.key: node,
       },
       pane: SidePane.fromWire(map['pane']),
+      previewWidth:
+          (map['previewWidth'] as num?)?.toDouble() ?? defaultPreviewWidth,
       preview: switch (map['preview']) {
         final Map<String, Object?> window => EditorGroup.fromMap(window),
         _ => const EditorGroup(),
@@ -162,6 +165,7 @@ class EditorLayout {
   }
 
   static const defaultSideWidth = 760.0;
+  static const defaultPreviewWidth = 560.0;
 
   final bool side;
   final double sideWidth;
@@ -174,15 +178,19 @@ class EditorLayout {
   /// "localhost:5173 aberto à direita".
   final Map<String, String> openedBy;
 
-  /// O que o painel da direita mostra (decisão 101).
+  /// A janela de prévia à vista ou fechada (decisão 101).
   final SidePane pane;
+
+  /// A largura da janela de prévia.
+  final double previewWidth;
 
   /// A janela de prévia: as abas que o agente abriu, fora dos [groups] do
   /// editor.
   final EditorGroup preview;
 
-  /// O painel da direita mostra a janela de prévia.
-  bool get showsPreview => side && pane == SidePane.preview;
+  /// A janela de prévia à vista, à direita da bancada: independe do painel
+  /// Arquivos, então trocar de painel não a fecha.
+  bool get showsPreview => pane == SidePane.preview && preview.tabs.isNotEmpty;
 
   /// O agente que abriu [url], se a aba ainda está aberta.
   String? openerOf(String url) =>
@@ -223,6 +231,7 @@ class EditorLayout {
     'history': history,
     'groups': [for (final g in groups) g.toMap()],
     'pane': pane.wire,
+    'previewWidth': previewWidth,
     'preview': preview.toMap(),
     // Só o das abas que ainda estão abertas; sem nenhum, o campo nem vai.
     if (_openedNow case final opened when opened.isNotEmpty) 'openedBy': opened,
@@ -245,6 +254,7 @@ class EditorLayout {
     List<EditorGroup>? groups,
     Map<String, String>? openedBy,
     SidePane? pane,
+    double? previewWidth,
     EditorGroup? preview,
   }) => EditorLayout(
     side: side ?? this.side,
@@ -254,37 +264,27 @@ class EditorLayout {
     groups: groups ?? this.groups,
     openedBy: openedBy ?? this.openedBy,
     pane: pane ?? this.pane,
+    previewWidth: previewWidth ?? this.previewWidth,
     preview: preview ?? this.preview,
   );
 
-  /// Abrir o painel é abrir o editor: a janela de prévia só aparece pelo
-  /// `egeon preview` ou pela aba dela.
-  EditorLayout withSide(bool open) =>
-      open ? _with(side: true, pane: SidePane.editor) : _with(side: false);
-
-  /// O painel mostra o editor como ele estava; a janela de prévia fica com as
-  /// abas dela.
-  EditorLayout showingEditor() => _with(side: true, pane: SidePane.editor);
+  /// O painel Arquivos aberto ou fechado; a janela de prévia fica como está.
+  EditorLayout withSide(bool open) => _with(side: open);
 
   /// A janela de prévia com a aba [tab] ativa (o card do agente).
   EditorLayout showingPreview(String tab) => _with(
-    side: true,
     pane: SidePane.preview,
     preview: EditorGroup(tabs: preview.tabs, active: tab),
   );
 
-  /// Fecha a aba [tab] da janela de prévia; a última fecha o painel.
+  /// Fecha a aba [tab] da janela de prévia; a última fecha a janela.
   EditorLayout closingPreview(String tab) {
     final tabs = [...preview.tabs];
     final at = tabs.indexOf(tab);
     if (at < 0) return this;
     tabs.removeAt(at);
     if (tabs.isEmpty) {
-      return _with(
-        side: false,
-        pane: SidePane.editor,
-        preview: const EditorGroup(),
-      );
+      return _with(pane: SidePane.editor, preview: const EditorGroup());
     }
     final active = preview.active == tab
         ? tabs[at.clamp(0, tabs.length - 1)]
@@ -311,6 +311,8 @@ class EditorLayout {
 
   EditorLayout withSideWidth(double width) => _with(sideWidth: width);
 
+  EditorLayout withPreviewWidth(double width) => _with(previewWidth: width);
+
   EditorLayout withHistory(bool open) => _with(history: open);
 
   EditorLayout focusing(int group) =>
@@ -330,12 +332,7 @@ class EditorLayout {
       tabs: group.tabs.contains(path) ? group.tabs : [...group.tabs, path],
       active: path,
     );
-    return _with(
-      side: true,
-      pane: SidePane.editor,
-      focused: target,
-      groups: all,
-    );
+    return _with(side: true, focused: target, groups: all);
   }
 
   /// Ativa a aba [path] do grupo [group].

@@ -5,7 +5,7 @@ import 'package:egeon_deck/features/files/domain/entities/files_board.dart';
 import 'package:egeon_deck/features/files/presentation/cubit/files_cubit.dart';
 import 'package:egeon_deck/features/files/presentation/page/files_scope.dart';
 import 'package:egeon_deck/features/files/presentation/cubit/preview_review_cubit.dart';
-import 'package:egeon_deck/features/files/presentation/page/files_split.dart';
+import 'package:egeon_deck/features/files/presentation/page/preview_split.dart';
 import 'package:egeon_deck/features/files/presentation/widgets/files_card_badge.dart';
 import 'package:egeon_deck/features/files/presentation/widgets/files_workbench.dart';
 import 'package:egeon_deck/features/files/presentation/widgets/markdown_preview.dart';
@@ -65,7 +65,7 @@ Future<FakeFilesRepository> mount(
         workbenchId: '7f3c2a',
         child: Focus(
           autofocus: true,
-          child: FilesSplit(
+          child: PreviewSplit(
             child: Column(
               children: [
                 const FilesCardBadge(nodeId: 'revisor'),
@@ -104,7 +104,7 @@ Future<void> side(WidgetTester tester) async {
 }
 
 FilesCubit filesOf(WidgetTester tester) =>
-    tester.element(find.byType(FilesSplit)).read<FilesCubit>();
+    tester.element(find.byType(PreviewSplit)).read<FilesCubit>();
 
 Future<void> tap(WidgetTester tester, Finder target) async {
   await tester.tap(target);
@@ -289,20 +289,34 @@ void main() {
     await unmount(tester);
   });
 
-  testWidgets('⌘⇧E leva ao editor; de novo, fecha', (tester) async {
+  testWidgets('⌘⇧E abre e fecha o painel Arquivos sem tocar na prévia', (
+    tester,
+  ) async {
     await mount(tester);
     expect(find.text('plano.md aberto à direita'), findsOneWidget);
     expect(find.text('localhost:4173 aberto à direita'), findsOneWidget);
+    final before = filesOf(tester).layout.side;
 
     await side(tester);
-    expect(filesOf(tester).layout.pane, SidePane.editor);
-    expect(find.byType(FilesWorkbench), findsOneWidget);
+    expect(filesOf(tester).layout.side, !before);
+    expect(filesOf(tester).layout.pane, SidePane.preview);
+    expect(find.byType(PreviewWindow), findsOneWidget);
     await side(tester);
-    expect(filesOf(tester).layout.side, isFalse);
-    expect(find.byKey(const ValueKey('files-divider')), findsNothing);
+    expect(filesOf(tester).layout.side, before);
+    expect(find.byType(PreviewWindow), findsOneWidget);
 
     await unmount(tester);
   }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+  testWidgets('fechar o painel Arquivos não fecha a prévia', (tester) async {
+    final repo = await mount(tester);
+    filesOf(tester).setSide(false);
+    await tester.pump();
+    expect(repo.layouts.last.side, isFalse);
+    expect(repo.layouts.last.showsPreview, isTrue);
+    expect(find.byType(PreviewWindow), findsOneWidget);
+    await unmount(tester);
+  });
 
   testWidgets('com o editor à vista, o card de quem só abriu a prévia leva à '
       'aba dele na janela', (tester) async {
@@ -322,7 +336,7 @@ void main() {
         }),
       ),
     );
-    expect(find.byType(FilesWorkbench), findsOneWidget);
+    expect(find.byType(PreviewWindow), findsNothing);
     expect(find.text('plano.md aberto à direita'), findsOneWidget);
     await tap(tester, find.byKey(const ValueKey('card-file-revisor')));
     final layout = filesOf(tester).layout;
@@ -332,7 +346,7 @@ void main() {
     await unmount(tester);
   });
 
-  testWidgets('fechar uma aba a tira da janela; a última fecha o painel', (
+  testWidgets('fechar uma aba a tira da janela; a última fecha a janela', (
     tester,
   ) async {
     final repo = await mount(tester);
@@ -346,14 +360,15 @@ void main() {
     expect(layout.preview.active, vite);
     expect(layout.showsPreview, isTrue);
 
+    final side = layout.side;
     await tap(tester, close(vite));
     layout = filesOf(tester).layout;
-    expect(layout.side, isFalse);
+    expect(layout.side, side, reason: 'o painel Arquivos fica como estava');
     expect(layout.pane, SidePane.editor);
     expect(layout.preview.tabs, isEmpty);
     expect(find.byType(PreviewWindow), findsNothing);
-    expect(find.byKey(const ValueKey('files-divider')), findsNothing);
-    expect(repo.layouts.last.side, isFalse);
+    expect(find.byKey(const ValueKey('preview-divider')), findsNothing);
+    expect(repo.layouts.last.showsPreview, isFalse);
     await unmount(tester);
   });
 
@@ -367,7 +382,6 @@ void main() {
         EditorLayout(side: true, sideWidth: fixture.layout.sideWidth),
       ),
     );
-    expect(find.byType(FilesWorkbench), findsOneWidget);
     filesOf(tester).openPreview(plano);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
@@ -376,7 +390,6 @@ void main() {
     expect(layout.preview.tabs, isEmpty);
     expect(layout.pane, SidePane.editor);
     expect(find.byType(PreviewWindow), findsNothing);
-    expect(find.byType(MarkdownPreview), findsOneWidget);
     await unmount(tester);
   });
 }

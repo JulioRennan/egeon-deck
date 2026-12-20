@@ -1026,7 +1026,7 @@ fn a_previa_do_agente_abre_na_janela_a_parte() {
         .clone()
         .open_preview("preview:docs/b.md", "claude")
         .open_preview("http://localhost:5173/", "front");
-    assert!(opened.side);
+    assert!(!opened.side, "a prévia não abre o painel Arquivos");
     assert_eq!(opened.pane, EditorPane::Preview);
     assert_eq!(opened.groups, editor.groups);
     assert_eq!(
@@ -1089,6 +1089,7 @@ fn layout_aparado_e_editor_ilegivel_vira_ausente() {
             ("c".to_owned(), "sh".to_owned()),
         ]),
         pane: EditorPane::Preview,
+        preview_width: 560.0,
         preview: PreviewTabs {
             tabs: vec!["c".into(), "".into(), "c".into()],
             active: Some("z".into()),

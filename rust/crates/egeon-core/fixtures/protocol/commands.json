@@ -479,6 +479,7 @@
           "http://localhost:4173/"
         ]
       },
+      "previewWidth": 560.0,
       "side": true,
       "sideWidth": 940.0
     },

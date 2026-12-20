@@ -179,7 +179,7 @@ mod tests {
             (200, &json!("preview:docs/plano.md"))
         );
         let opened = layout(&rig, &id);
-        assert!(opened.side);
+        assert!(!opened.side, "a prévia não abre o painel Arquivos");
         assert_eq!(opened.pane, EditorPane::Preview);
         assert_eq!(opened.preview.tabs, ["preview:docs/plano.md"]);
         assert_eq!(

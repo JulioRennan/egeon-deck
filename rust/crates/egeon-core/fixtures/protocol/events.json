@@ -340,6 +340,7 @@
           "http://localhost:4173/"
         ]
       },
+      "previewWidth": 560.0,
       "side": true,
       "sideWidth": 940.0
     },
@@ -394,6 +395,7 @@
         }
       ],
       "history": false,
+      "previewWidth": 560.0,
       "side": false,
       "sideWidth": 760.0
     },
@@ -1198,6 +1200,7 @@
               "http://localhost:4173/"
             ]
           },
+          "previewWidth": 560.0,
           "side": true,
           "sideWidth": 940.0
         },

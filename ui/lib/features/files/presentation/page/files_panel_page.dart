@@ -1,14 +1,10 @@
 import 'package:flutter/widgets.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../theme/egeon_colors.dart';
-import '../cubit/files_cubit.dart';
 import '../widgets/files_workbench.dart';
-import '../widgets/preview_window.dart';
 
-/// O painel Arquivos da bancada (decisão 102): o editor inteiro, ou a janela
-/// de prévia que um agente abriu, que toma o lugar dele até fechar
-/// (decisão 101).
+/// O painel Arquivos da bancada (decisão 102): o editor inteiro. A janela de
+/// prévia do agente fica à parte, à direita da bancada (`PreviewSplit`).
 class FilesPanelPage extends StatelessWidget {
   const FilesPanelPage({this.panel, super.key});
 
@@ -17,13 +13,8 @@ class FilesPanelPage extends StatelessWidget {
   final Widget Function(Widget editors)? panel;
 
   @override
-  Widget build(BuildContext context) {
-    final preview = context.select((FilesCubit f) => f.layout.showsPreview);
-    return ColoredBox(
-      color: context.eg.obsidian,
-      child: preview
-          ? const PreviewWindow()
-          : FilesWorkbench(full: true, panel: panel),
-    );
-  }
+  Widget build(BuildContext context) => ColoredBox(
+    color: context.eg.obsidian,
+    child: FilesWorkbench(full: true, panel: panel),
+  );
 }

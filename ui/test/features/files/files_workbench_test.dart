@@ -17,7 +17,6 @@ import 'package:egeon_deck/features/files/domain/entities/files_board.dart';
 import 'package:egeon_deck/features/files/presentation/cubit/file_cubit.dart';
 import 'package:egeon_deck/features/files/presentation/cubit/files_cubit.dart';
 import 'package:egeon_deck/features/files/presentation/page/files_scope.dart';
-import 'package:egeon_deck/features/files/presentation/page/files_split.dart';
 import 'package:egeon_deck/features/files/presentation/widgets/file_editor.dart';
 import 'package:egeon_deck/features/files/presentation/widgets/files_workbench.dart';
 import 'package:flutter/services.dart';
@@ -39,11 +38,15 @@ FileDocument cart({String version = '1', String? lockedBy}) =>
       contractFileEvent(version: version, lockedBy: lockedBy)..remove('topic'),
     );
 
-/// O quadro da fixture com o editor à vista: a fixture abre o painel na
-/// janela de prévia (decisão 101), e estes testes são do editor.
+/// O quadro da fixture sem a janela de prévia à vista: estes testes são do
+/// editor (a prévia tem os dela).
 FilesBoard board() {
   final fixture = FilesBoard.fromMap(contractFilesEvent()..remove('topic'));
-  return fixture.withLayout(fixture.layout.showingEditor());
+  var layout = fixture.layout;
+  for (final tab in [...layout.preview.tabs]) {
+    layout = layout.closingPreview(tab);
+  }
+  return fixture.withLayout(layout);
 }
 
 /// O re_editor agenda o piscar do cursor num `Future` fora do macOS.
@@ -75,7 +78,13 @@ Future<FakeFilesRepository> mount(
           autofocus: true,
           child: full
               ? const FilesWorkbench(full: true)
-              : const FilesSplit(child: SizedBox.expand()),
+              : const Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(child: SizedBox.expand()),
+                    SizedBox(width: 940, child: FilesWorkbench(full: false)),
+                  ],
+                ),
         ),
       ),
     ),
@@ -98,7 +107,6 @@ void main() {
     tester,
   ) async {
     await mount(tester);
-    expect(find.byKey(const ValueKey('files-divider')), findsOneWidget);
     expect(find.byKey(const ValueKey('files-rail-changes')), findsOneWidget);
     expect(find.byKey(const ValueKey('changes-claude')), findsOneWidget);
     expect(
@@ -162,10 +170,9 @@ void main() {
     }
 
     await side();
-    expect(find.byKey(const ValueKey('files-divider')), findsNothing);
     expect(repo.layouts.last.side, isFalse);
     await side();
-    expect(find.byKey(const ValueKey('files-divider')), findsOneWidget);
+    expect(repo.layouts.last.side, isTrue);
     await unmount(tester);
   }, variant: macOS);
 

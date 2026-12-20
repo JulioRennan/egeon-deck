@@ -363,6 +363,7 @@ void main() {
           },
         ],
         'pane': 'editor',
+        'previewWidth': 560.0,
         'preview': {'tabs': <String>[], 'active': null},
       },
     });

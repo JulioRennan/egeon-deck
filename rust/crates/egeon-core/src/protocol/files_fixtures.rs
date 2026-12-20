@@ -85,9 +85,10 @@ pub(super) fn layout() -> EditorLayout {
             ("preview:docs/plano.md".into(), "revisor".into()),
             ("http://localhost:4173/".into(), "claude".into()),
         ]),
-        // O painel da direita mostra a janela de prévia (decisão 101); os
-        // grupos acima ficam guardados para quando a pessoa voltar ao editor.
+        // A janela de prévia à vista, à parte do painel Arquivos (decisão
+        // 101).
         pane: EditorPane::Preview,
+        preview_width: 560.0,
         preview: PreviewTabs {
             tabs: vec![
                 "preview:docs/plano.md".into(),
@@ -882,7 +883,8 @@ fn layout_ausente_ou_parcial_cai_no_padrao() {
     assert_eq!(
         value,
         serde_json::json!({"side": false, "sideWidth": 760.0, "focused": 0,
-            "history": false, "groups": [{"tabs": [], "active": null}]})
+            "history": false, "groups": [{"tabs": [], "active": null}],
+            "previewWidth": 560.0})
     );
     // A UI em Dart manda a largura como inteiro quando ela é redonda.
     let layout: EditorLayout = serde_json::from_str(r#"{"sideWidth": 900}"#).unwrap();

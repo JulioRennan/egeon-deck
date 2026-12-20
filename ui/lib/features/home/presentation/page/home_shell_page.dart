@@ -25,6 +25,7 @@ import '../../../../theme/egeon_tokens.dart';
 import '../../../canvas/domain/entities/canvas_probe.dart';
 import '../../../canvas/presentation/cubit/canvas_commands.dart';
 import '../../../canvas/presentation/page/node_status_dot.dart';
+import '../../../files/presentation/page/preview_split.dart';
 import '../../../files/presentation/page/files_scope.dart';
 import '../../../files/presentation/cubit/files_cubit.dart';
 import '../../../goto/presentation/page/goto_page.dart';
@@ -577,7 +578,14 @@ class _HomeShellPageState extends State<HomeShellPage> {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          KeyedSubtree(key: const ValueKey('shell-content'), child: row),
+          // A prévia do agente fica à direita dos painéis, fora deles:
+          // trocar de painel não a fecha (decisão 101).
+          PreviewSplit(
+            child: KeyedSubtree(
+              key: const ValueKey('shell-content'),
+              child: row,
+            ),
+          ),
           if (banner != null)
             ShellBanner(banner, top: ShellBanner.belowCanvasBars),
           if (busy != null) BusyCurtain(busy),

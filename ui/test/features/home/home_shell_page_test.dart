@@ -53,9 +53,13 @@ import 'package:egeon_deck/features/home/presentation/cubit/terminal_dock_cubit.
 import 'package:egeon_deck/core/domain/entities/bench_panels.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:egeon_deck/features/files/domain/entities/files_board.dart';
+import 'package:egeon_deck/features/files/presentation/widgets/preview_window.dart';
+
 import '../../support/chat_fixtures.dart';
 import '../../support/fake_agent_repository.dart';
 import '../../support/fake_files_repository.dart';
+import '../../support/files_fixtures.dart';
 
 import '../../support/fake_chat_repository.dart';
 import '../../support/fake_terminal_repository.dart';
@@ -1597,6 +1601,47 @@ void main() {
       );
       return s;
     }
+
+    testWidgets('a prévia do agente fica à direita, fora dos painéis: '
+        'trocar para o chat não a fecha', (tester) async {
+      tester.view.physicalSize = const Size(1600, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await Injector.reset();
+      final s = Shell(
+        content: const Text('CANVAS'),
+        chat: () => const Text('CHAT'),
+        files: () => const Text('ARQUIVOS'),
+        filesRepo: FakeFilesRepository(
+          board: FilesBoard.fromMap(contractFilesEvent()..remove('topic')),
+        ),
+      );
+      await tester.pumpWidget(s.build(size: const Size(1600, 800)));
+      Future<void> panels(BenchPanels panels) => s.show(
+        tester,
+        ShellSnapshot(
+          bench: Workbench(id: 'b1', name: 'deck', path: '~', panels: panels),
+        ),
+      );
+      await panels(
+        const BenchPanels(open: [PanelKind.canvas, PanelKind.files]),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.byType(PreviewWindow), findsOneWidget);
+      expect(find.text('ARQUIVOS'), findsOneWidget);
+
+      await panels(const BenchPanels(open: [PanelKind.chat]));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.text('CHAT'), findsOneWidget);
+      expect(find.text('ARQUIVOS'), findsNothing);
+      expect(
+        find.byType(PreviewWindow),
+        findsOneWidget,
+        reason: 'a prévia não é do painel Arquivos',
+      );
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 2));
+    });
 
     testWidgets('cada painel aberto aparece na ordem da bancada', (
       tester,

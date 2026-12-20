@@ -5,34 +5,34 @@ import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_editor.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../cubit/files_cubit.dart';
-import '../widgets/files_workbench.dart';
 import '../widgets/preview_window.dart';
 
-/// O canvas ou o chat com o editor de arquivos (ou a janela de prévia do
-/// agente) ao lado (⌘⇧E): o divisor de 6
-/// com a alça 2×32 arrasta a largura, que o core guarda no layout.
-class FilesSplit extends StatefulWidget {
-  const FilesSplit({required this.child, super.key});
+/// A bancada com a janela de prévia do agente à direita (decisão 101): é
+/// dela, fora dos painéis, então canvas, chat e arquivos podem ir e vir sem
+/// fechá-la; só o × da última aba a fecha. O divisor de 6 com a alça 2×32
+/// arrasta a largura, que o core guarda no layout.
+class PreviewSplit extends StatefulWidget {
+  const PreviewSplit({required this.child, super.key});
 
   final Widget child;
 
-  /// O mínimo de cada lado: o editor e o canvas ou o chat.
-  static const minEditor = EgeonEditorSize.minEditor;
+  /// O mínimo de cada lado: a prévia e o resto da bancada.
+  static const minPreview = EgeonEditorSize.minEditor;
   static const minMain = EgeonEditorSize.minMain;
 
-  /// A largura do editor dentro de [total], perto da [wanted] gravada.
-  static double editorWidth(double total, double wanted) {
+  /// A largura da prévia dentro de [total], perto da [wanted] gravada.
+  static double previewWidth(double total, double wanted) {
     final max = (total - minMain - divider).clamp(0.0, double.infinity);
-    return wanted.clamp(minEditor.clamp(0.0, max), max);
+    return wanted.clamp(minPreview.clamp(0.0, max), max);
   }
 
   static const divider = EgeonEditorSize.divider;
 
   @override
-  State<FilesSplit> createState() => _FilesSplitState();
+  State<PreviewSplit> createState() => _PreviewSplitState();
 }
 
-class _FilesSplitState extends State<FilesSplit> {
+class _PreviewSplitState extends State<PreviewSplit> {
   /// A largura enquanto arrasta; solta, vai ao core.
   double? _dragging;
 
@@ -42,22 +42,24 @@ class _FilesSplitState extends State<FilesSplit> {
     final c = context.eg;
     return LayoutBuilder(
       builder: (context, box) {
-        final width = FilesSplit.editorWidth(
+        final width = PreviewSplit.previewWidth(
           box.maxWidth,
-          _dragging ?? layout.sideWidth,
+          _dragging ?? layout.previewWidth,
         );
+        // O conteúdo fica sempre no mesmo lugar da Row: abrir a prévia não
+        // recria o canvas, o chat nem os terminais.
         return Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(child: widget.child),
-            if (layout.side) ...[
+            if (layout.showsPreview) ...[
               MouseRegion(
                 cursor: SystemMouseCursors.resizeColumn,
                 child: GestureDetector(
-                  key: const ValueKey('files-divider'),
+                  key: const ValueKey('preview-divider'),
                   behavior: HitTestBehavior.opaque,
                   onHorizontalDragUpdate: (d) => setState(
-                    () => _dragging = FilesSplit.editorWidth(
+                    () => _dragging = PreviewSplit.previewWidth(
                       box.maxWidth,
                       (_dragging ?? width) - d.delta.dx,
                     ),
@@ -66,7 +68,7 @@ class _FilesSplitState extends State<FilesSplit> {
                     final next = _dragging;
                     setState(() => _dragging = null);
                     if (next != null) {
-                      context.read<FilesCubit>().setSideWidth(
+                      context.read<FilesCubit>().setPreviewWidth(
                         next.roundToDouble(),
                       );
                     }
@@ -89,42 +91,17 @@ class _FilesSplitState extends State<FilesSplit> {
                   ),
                 ),
               ),
-              // A janela de prévia do agente toma o lugar do editor, que
-              // volta como estava (decisão 101).
               SizedBox(
                 width: width,
-                child: layout.showsPreview
-                    ? const PreviewWindow()
-                    : const FilesWorkbench(full: false),
+                child: ColoredBox(
+                  color: c.obsidian,
+                  child: const PreviewWindow(),
+                ),
               ),
             ],
           ],
         );
       },
-    );
-  }
-}
-
-/// O que flutua sobre a bancada (o consumo, o painel de skills) recua para
-/// não cobrir o editor ao lado.
-class FilesSideInset extends StatelessWidget {
-  const FilesSideInset({required this.child, super.key});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final layout = context.select((FilesCubit f) => f.layout);
-    if (!layout.side) return child;
-    return LayoutBuilder(
-      builder: (context, box) => Padding(
-        padding: EdgeInsets.only(
-          right:
-              FilesSplit.editorWidth(box.maxWidth, layout.sideWidth) +
-              FilesSplit.divider,
-        ),
-        child: child,
-      ),
     );
   }
 }

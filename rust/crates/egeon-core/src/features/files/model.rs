@@ -54,16 +54,21 @@ pub struct EditorLayout {
     /// abas que existem, no editor ou na janela de prévia.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub opened_by: BTreeMap<String, String>,
-    /// O que o painel da direita mostra quando `side` (decisão 101).
+    /// A janela de prévia do agente à vista (`preview`) ou fechada. É dela,
+    /// à parte do painel Arquivos (`side`): trocar de painel não a fecha
+    /// (decisão 101, revista em 2026-12-20).
     #[serde(default, skip_serializing_if = "EditorPane::is_editor")]
     pub pane: EditorPane,
+    /// A largura da janela de prévia, em px lógicos.
+    #[serde(default = "default_preview_width")]
+    pub preview_width: f64,
     /// As abas da janela de prévia, separadas dos grupos do editor.
     #[serde(default, skip_serializing_if = "PreviewTabs::is_empty")]
     pub preview: PreviewTabs,
 }
 
-/// O painel da direita: o editor inteiro ou só a janela de prévia que o
-/// agente abriu (decisão 101).
+/// A janela de prévia que o agente abriu: à vista (`Preview`) ou fechada
+/// (`Editor`, o nome antigo, de quando ela tomava o lugar do editor).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum EditorPane {
@@ -120,6 +125,10 @@ fn default_side_width() -> f64 {
     760.0
 }
 
+fn default_preview_width() -> f64 {
+    560.0
+}
+
 fn default_groups() -> Vec<EditorGroup> {
     vec![EditorGroup::default()]
 }
@@ -134,6 +143,7 @@ impl Default for EditorLayout {
             groups: default_groups(),
             opened_by: BTreeMap::new(),
             pane: EditorPane::Editor,
+            preview_width: default_preview_width(),
             preview: PreviewTabs::default(),
         }
     }
@@ -150,6 +160,9 @@ impl EditorLayout {
         self.focused = self.focused.min(self.groups.len() - 1);
         if !self.side_width.is_finite() || self.side_width <= 0.0 {
             self.side_width = default_side_width();
+        }
+        if !self.preview_width.is_finite() || self.preview_width <= 0.0 {
+            self.preview_width = default_preview_width();
         }
         for group in &mut self.groups {
             let mut seen = std::collections::HashSet::new();
@@ -179,15 +192,14 @@ impl EditorLayout {
     }
 
     /// A aba `tab` que o nó `node` abriu com o `egeon preview` (decisão 101):
-    /// na janela de prévia, ativa, com o painel ao lado mostrando a prévia.
-    /// Os grupos do editor ficam como estavam.
+    /// na janela de prévia, ativa e à vista. O painel Arquivos e os grupos do
+    /// editor ficam como estavam.
     pub fn open_preview(mut self, tab: &str, node: &str) -> Self {
         if !self.preview.tabs.iter().any(|t| t == tab) {
             self.preview.tabs.push(tab.to_owned());
         }
         self.preview.active = Some(tab.to_owned());
         self.pane = EditorPane::Preview;
-        self.side = true;
         self.opened_by.insert(tab.to_owned(), node.to_owned());
         self.normalized()
     }
