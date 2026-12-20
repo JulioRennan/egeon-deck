@@ -293,6 +293,27 @@ void main() {
       await tester.pump(const Duration(seconds: 5));
     });
 
+    testWidgets('o popover tira a vinculada e desliga a de fora', (
+      tester,
+    ) async {
+      await mount(tester, start: const SkillsPanelBench());
+      Future<void> remove(String skill) async {
+        await tester.tap(find.byKey(ValueKey('chat-grid-$skill')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(ValueKey('chat-grid-remove-$skill')));
+        await tester.pumpAndSettle();
+      }
+
+      await remove('revisao-de-pr');
+      expect(find.text('Desligar na bancada'), findsNothing, reason: 'fechou');
+      await remove('commits-convencionais');
+      expect(repo.calls, [
+        'unlink b1 revisao-de-pr *',
+        'unlink b1 revisao-de-pr claude',
+        'toggle b1 commits-convencionais * false',
+      ]);
+    });
+
     testWidgets('adicionar da biblioteca leva para a bancada inteira', (
       tester,
     ) async {

@@ -229,7 +229,7 @@ class _SkillRow extends StatelessWidget {
     showPopover(
       context,
       anchor: anchor,
-      width: 240,
+      width: 300,
       padding: const EdgeInsets.all(EgeonSpace.s2),
       // O popover mora no Overlay, fora da árvore do painel: leva o cubit e
       // se refaz a cada quadro novo, para a caixa marcada aparecer na hora.
@@ -241,6 +241,7 @@ class _SkillRow extends StatelessWidget {
             SkillsShown(:final board) => _AgentsPicker(
               name: row.name,
               data: _Board(board, cubit),
+              onClose: close,
               onOpen: onOpen == null
                   ? null
                   : () {
@@ -351,11 +352,38 @@ class _SkillRow extends StatelessWidget {
 
 /// O popover de uma skill: uma caixa por agente.
 class _AgentsPicker extends StatelessWidget {
-  const _AgentsPicker({required this.name, required this.data, this.onOpen});
+  const _AgentsPicker({
+    required this.name,
+    required this.data,
+    required this.onClose,
+    this.onOpen,
+  });
 
   final String name;
   final _Board data;
   final VoidCallback? onOpen;
+  final VoidCallback onClose;
+
+  /// Tirar a skill da bancada. A que foi vinculada aqui (padrão ou por
+  /// agente) sai da bancada e de cada agente; a que vem de fora (global,
+  /// importada, do repositório) não se desvincula, só se desliga na bancada.
+  Widget _remove(BuildContext context, _GridRow row) {
+    final cubit = context.read<SkillsCubit>();
+    final linked = row.kind == 'padrão' || row.kind == 'por agente';
+    return Button(
+      key: ValueKey('chat-grid-remove-$name'),
+      label: linked ? 'Tirar da bancada' : 'Desligar na bancada',
+      icon: linked ? EgIcons.trash : EgIcons.x,
+      kind: ButtonKind.danger,
+      size: ButtonSize.sm,
+      onPressed: () {
+        onClose();
+        unawaited(
+          linked ? cubit.unlinkEverywhere(name) : cubit.toggle(name, on: false),
+        );
+      },
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -412,16 +440,25 @@ class _AgentsPicker extends StatelessWidget {
                 ],
               ),
             ),
-        if (onOpen != null)
+        if (row != null)
           Padding(
             padding: const EdgeInsets.only(top: EgeonSpace.s2),
-            child: Button(
-              key: ValueKey('chat-grid-open-$name'),
-              label: 'Ver a skill',
-              iconRight: EgIcons.chevronRight,
-              kind: ButtonKind.ghost,
-              size: ButtonSize.sm,
-              onPressed: onOpen,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: EgeonSpace.s1,
+              runSpacing: EgeonSpace.s1,
+              children: [
+                _remove(context, row),
+                if (onOpen != null)
+                  Button(
+                    key: ValueKey('chat-grid-open-$name'),
+                    label: 'Ver a skill',
+                    iconRight: EgIcons.chevronRight,
+                    kind: ButtonKind.ghost,
+                    size: ButtonSize.sm,
+                    onPressed: onOpen,
+                  ),
+              ],
             ),
           ),
       ],
