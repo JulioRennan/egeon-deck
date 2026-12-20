@@ -238,8 +238,20 @@ void main() {
 
     testWidgets('as ativas na bancada e as globais', (tester) async {
       await mount(tester, start: const SkillsPanelBench());
-      expectTab('skills-tab-bench', 'Nesta bancada', 4);
+      expectTab('skills-tab-bench', 'Nesta bancada', 6);
       expect(find.text('Skills ativas na bancada'), findsOneWidget);
+      for (final (name, text) in [
+        ('escrever-testes', 'importada · todos os agentes'),
+        ('rust-ffi', 'desligada em codex'),
+      ]) {
+        expect(
+          find.descendant(
+            of: find.byKey(ValueKey('global-skill-$name')),
+            matching: find.text(text),
+          ),
+          findsOneWidget,
+        );
+      }
       expect(find.text('Da bancada'), findsNothing);
       expect(find.text('Por terminal'), findsNothing);
       expect(

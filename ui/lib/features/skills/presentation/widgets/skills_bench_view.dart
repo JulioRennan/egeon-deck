@@ -31,6 +31,10 @@ class BenchSkills {
       globals = [
         for (final s in board.library)
           if (s.global && s.editable) s,
+      ],
+      outside = [
+        for (final s in board.library)
+          if (!s.editable) s,
       ] {
     for (final n in board.nodes) {
       for (final name in n.links.linked) {
@@ -46,7 +50,12 @@ class BenchSkills {
   final Map<String, List<String>> perNode;
   final List<SkillEntry> globals;
 
-  int get count => shared.length + perNode.length + globals.length;
+  /// As importadas e as do repositório: valem para todos os agentes sem
+  /// estar vinculadas, então para quem usa também são globais.
+  final List<SkillEntry> outside;
+
+  int get count =>
+      shared.length + perNode.length + globals.length + outside.length;
 
   /// O que dá para trazer da biblioteca para a bancada inteira.
   List<SkillEntry> get addable => [
@@ -86,7 +95,7 @@ class SkillsBenchView extends StatelessWidget {
     }
 
     final globals = [
-      for (final s in bench.globals)
+      for (final s in [...bench.globals, ...bench.outside])
         if (matches(s.name)) s,
     ];
     final none = q.isEmpty ? null : 'Nada com "${query.trim()}".';
@@ -127,14 +136,15 @@ class SkillsBenchView extends StatelessWidget {
                             'canvas ou num card.',
                   ),
                 ),
-              if (globals.isNotEmpty) ...[
-                const SkillSectionLabel(
-                  'Globais',
-                  trailing: 'desligar nesta bancada',
-                  top: _sectionTop,
-                ),
+              const SkillSectionLabel(
+                'Globais',
+                trailing: 'desligar nesta bancada',
+                top: _sectionTop,
+              ),
+              if (globals.isEmpty)
+                _Hint(none ?? 'Nenhuma skill global.')
+              else
                 for (final s in globals) _global(context, s),
-              ],
             ],
           ),
         ),
@@ -174,7 +184,15 @@ class SkillsBenchView extends StatelessWidget {
                 ],
               ),
             )
-          : Text(offHere ? 'desligada nesta bancada' : 'todos os agentes'),
+          : Text(
+              offHere
+                  ? 'desligada nesta bancada'
+                  : switch (s.source) {
+                      SkillSource.imported => 'importada · todos os agentes',
+                      SkillSource.repo => 'do repositório · todos os agentes',
+                      SkillSource.egeon => 'todos os agentes',
+                    },
+            ),
       trailing: Semantics(
         label: '${s.name} nesta bancada',
         child: Toggle(
