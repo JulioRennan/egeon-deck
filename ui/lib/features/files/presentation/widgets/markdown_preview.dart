@@ -275,11 +275,11 @@ class _PreviewBodyState extends State<_PreviewBody> {
       ],
       badgeOf: (i) {
         final b = blocks[i];
-        final ending = review.endingIn(b.from, b.to);
-        if (ending.isNotEmpty) {
+        final starting = review.startingIn(b.from, b.to);
+        if (starting.isNotEmpty) {
           return ReaderNumbers(
-            [for (final (n, _) in ending) n],
-            ids: [for (final (_, c) in ending) c],
+            [for (final (n, _) in starting) n],
+            ids: [for (final (_, c) in starting) c],
           );
         }
         return review.sentIn(b.from, b.to) ? const ReaderDone() : null;

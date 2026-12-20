@@ -710,11 +710,11 @@ void main() {
       await comment(tester, 'outro');
       expect(numbers(tester), ['1', '2'], reason: 'um selo por comentário');
       final selo = find.byKey(const ValueKey('marker-count')).first;
-      final (lastLine, _) = spanOf('frete zero.');
+      final (startLine, _) = spanOf('valor mínimo');
       expect(
-        (tester.getCenter(selo).dy - lastLine.dy).abs(),
+        (tester.getCenter(selo).dy - startLine.dy).abs(),
         lessThan(12),
-        reason: 'o selo vai no último bloco do trecho, como o GitHub',
+        reason: 'o selo vai no topo, onde a marcação começa',
       );
 
       // A faixa liga os três blocos sem buraco, do texto do 1º ao fim do
@@ -739,6 +739,11 @@ void main() {
         rails.first.left,
         greaterThanOrEqualTo(tester.getRect(selo).right),
         reason: 'ao lado do selo, sem passar por cima',
+      );
+      expect(
+        (tester.getRect(selo).top - rails.first.top).abs(),
+        lessThan(4),
+        reason: 'o selo e a faixa começam juntos',
       );
 
       // O hover num bloco acende o trecho inteiro, nos três; o outro
@@ -801,13 +806,13 @@ void main() {
       await tester.pump();
       expect(box, findsNothing);
 
-      // E o selo do número, no 3º bloco.
+      // E o selo do número, no 1º bloco.
       await click(tester, selo);
       expect(box, findsOneWidget, reason: 'o selo reabre');
       expect(field(), 'três blocos');
       expect(
         tester.getTopLeft(box).dy,
-        greaterThan(lastLine.dy),
+        greaterThan(spanOf('frete zero.').$1.dy),
         reason: 'a caixa no fim do trecho',
       );
 

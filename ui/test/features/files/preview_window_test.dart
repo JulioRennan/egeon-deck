@@ -206,14 +206,14 @@ void main() {
               tester
                   .getCenter(
                     find.text(
-                      'Entrega em até 5 dias úteis.',
+                      'O frete grátis vale acima de R\$ 299.',
                       findRichText: true,
                     ),
                   )
                   .dy)
           .abs(),
       lessThan(14),
-      reason: 'o selo no último bloco',
+      reason: 'o selo no primeiro bloco, onde a marcação começa',
     );
     expect(find.byKey(const ValueKey('rail-0')), findsNWidgets(3));
     expect(find.byKey(const ValueKey('review-bar')), findsOneWidget);
