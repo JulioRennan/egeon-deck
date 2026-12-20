@@ -397,7 +397,7 @@ dependencies = [
 
 [[package]]
 name = "egeon-app"
-version = "2.0.0-alpha.6"
+version = "2.0.0-alpha.7"
 dependencies = [
  "egeon-core",
  "egeon-driver",
@@ -408,7 +408,7 @@ dependencies = [
 
 [[package]]
 name = "egeon-cli"
-version = "2.0.0-alpha.6"
+version = "2.0.0-alpha.7"
 dependencies = [
  "egeon-core",
  "serde",
@@ -420,7 +420,7 @@ dependencies = [
 
 [[package]]
 name = "egeon-core"
-version = "2.0.0-alpha.6"
+version = "2.0.0-alpha.7"
 dependencies = [
  "base64 0.22.1",
  "ed25519-dalek",
@@ -462,7 +462,7 @@ dependencies = [
 
 [[package]]
 name = "egeon-driver"
-version = "2.0.0-alpha.6"
+version = "2.0.0-alpha.7"
 dependencies = [
  "block2",
  "egeon-core",
@@ -485,7 +485,7 @@ dependencies = [
 
 [[package]]
 name = "egeon-terminal"
-version = "2.0.0-alpha.6"
+version = "2.0.0-alpha.7"
 dependencies = [
  "egeon-core",
  "fancy-regex",

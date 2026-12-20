@@ -9,6 +9,8 @@ citados entre parênteses.
 
 ## [Unreleased]
 
+## [2.0.0-alpha.7] - 2026-12-20
+
 ### Adicionado
 
 - Na janela dividida, a divisória entre duas bancadas redimensiona as duas (duplo clique volta às larguras iguais); arrastar a barra de uma divisão até outra troca as duas, como os grupos do VS Code (decisão 102).
