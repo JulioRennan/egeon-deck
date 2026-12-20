@@ -1,5 +1,3 @@
-import '../../../canvas/domain/entities/canvas_viewport.dart';
-import '../../../canvas/presentation/widgets/canvas_grid.dart';
 import '../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../commons/widgets/eg/tool_button.dart';
 import '../../../skills/presentation/widgets/skills_panel.dart';
@@ -658,8 +656,8 @@ class _HomeShellPageState extends State<HomeShellPage> {
 }
 
 /// Os limites da janela dividida (decisão 102).
-/// O painel ao lado do trilho com o fundo e a moldura de uma bancada: o
-/// `graphite` com a grade de pontos do canvas, raio 10 e o fio discreto.
+/// O painel ao lado do trilho com o fundo e a moldura das bancadas: o
+/// `obsidian`, raio 10 e o fio discreto.
 class _SideFrame extends StatelessWidget {
   const _SideFrame({required this.child});
 
@@ -672,7 +670,7 @@ class _SideFrame extends StatelessWidget {
       borderRadius: radius,
       child: Stack(
         children: [
-          const Positioned.fill(child: CanvasGrid(viewport: CanvasViewport())),
+          Positioned.fill(child: ColoredBox(color: context.eg.obsidian)),
           child,
           Positioned.fill(
             child: IgnorePointer(
