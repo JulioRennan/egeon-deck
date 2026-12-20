@@ -438,13 +438,23 @@ class _HomeShellPageState extends State<HomeShellPage> {
         final mine = dragState is PanelDragging && dragState.benchId == bench.id
             ? dragState
             : null;
+        final swap = dragState is PanelSwapping && dragState.benchId == bench.id
+            ? dragState
+            : null;
         return PanelRow(
           panels: panels,
           filesWidth: context.select((FilesCubit f) => f.layout.sideWidth),
           builder: panel,
-          onDragStart: (p) => drag.start(bench.id, p),
+          onDragStart: (p) => drag.startSwap(bench.id, p),
           onDragEnd: drag.end,
           onClose: (p) => shell.togglePanel(p, benchId: bench.id),
+          swapping: swap?.panel,
+          swapTarget: swap?.target,
+          onHoverPanel: drag.hoverPanel,
+          onSwap: (a, b) {
+            drag.end();
+            shell.swapPanels(bench.id, a, b);
+          },
           onResize: ({chat, files}) =>
               shell.resizePanels(bench.id, chat: chat, files: files),
           dragging: mine?.panel,

@@ -34,7 +34,7 @@ class PanelHover extends StatefulWidget {
   final Widget child;
 
   /// A faixa sensível no alto do painel.
-  static const edge = 6.0;
+  static const edge = 24.0;
   static const height = 30.0;
 
   @override

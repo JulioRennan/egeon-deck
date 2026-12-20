@@ -1654,14 +1654,22 @@ void main() {
       final drag = await tester.startGesture(tester.getCenter(grab));
       await drag.moveBy(const Offset(0, 40));
       await tester.pump();
+      expect(
+        find.byKey(const ValueKey('drop-0')),
+        findsNothing,
+        reason: 'pelo cabeçalho, o alvo é o painel inteiro, não a borda',
+      );
       await drag.moveTo(
-        tester.getTopLeft(find.byKey(const ValueKey('drop-0'))) +
-            const Offset(4, 200),
+        tester.getCenter(find.byKey(const ValueKey('swap-canvas'))),
       );
       await tester.pump();
+      expect(find.text('Trocar chat e canvas de lugar'), findsOneWidget);
       await drag.up();
       await tester.pump();
-      expect(s.shell.panels.single.$2.order.first, PanelKind.chat);
+      expect(s.shell.panels.single.$2.order.take(2), [
+        PanelKind.chat,
+        PanelKind.canvas,
+      ]);
 
       final chatTop = tester.getTopLeft(
         find.byKey(const ValueKey('panel-chat')),

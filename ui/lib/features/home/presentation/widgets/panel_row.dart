@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../../../commons/widgets/eg/motion.dart';
 import '../../../../core/domain/entities/bench_panels.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
@@ -12,8 +13,10 @@ import 'panel_header.dart';
 /// dela. O canvas é o elástico; sem ele, o arquivos; sem os dois, o chat.
 /// Entre dois painéis, a divisória de 1 px: no hover acende e arrastar
 /// redimensiona os vizinhos. Com mais de um aberto, cada painel mostra no
-/// hover o cabeçalho que se arrasta para trocar de lugar e o × que o fecha.
-/// Com um painel em arrasto ([dragging]), as bordas onde ele pode cair.
+/// alto o cabeçalho que se arrasta para trocar de lugar e o × que o fecha.
+/// Com o ícone de um painel em arrasto ([dragging]), as bordas onde ele pode
+/// cair; com o cabeçalho de um painel ([swapping]), os outros painéis, cada
+/// um inteiro, para soltar em cima e trocar os dois.
 class PanelRow extends StatefulWidget {
   const PanelRow({
     required this.panels,
@@ -28,6 +31,10 @@ class PanelRow extends StatefulWidget {
     this.onHoverSlot,
     this.onDrop,
     this.onCancelDrag,
+    this.swapping,
+    this.swapTarget,
+    this.onHoverPanel,
+    this.onSwap,
     super.key,
   });
 
@@ -36,7 +43,8 @@ class PanelRow extends StatefulWidget {
   /// A largura guardada do arquivos (o `sideWidth` do editor).
   final double filesWidth;
   final Widget Function(BuildContext context, PanelKind panel) builder;
-  /// O cabeçalho do painel começou ou terminou de ser arrastado.
+
+  /// O cabeçalho do painel começou ou terminou de ser arrastado (a troca).
   final ValueChanged<PanelKind> onDragStart;
   final VoidCallback onDragEnd;
 
@@ -52,6 +60,14 @@ class PanelRow extends StatefulWidget {
   final ValueChanged<int?>? onHoverSlot;
   final void Function(PanelKind panel, int slot)? onDrop;
   final VoidCallback? onCancelDrag;
+
+  /// O painel cujo cabeçalho está em arrasto; nulo, nenhum.
+  final PanelKind? swapping;
+
+  /// O painel aceso na troca.
+  final PanelKind? swapTarget;
+  final ValueChanged<PanelKind?>? onHoverPanel;
+  final void Function(PanelKind dragged, PanelKind target)? onSwap;
 
   static const minCanvas = 340.0;
   static const minChat = 360.0;
@@ -161,7 +177,8 @@ class _PanelRowState extends State<PanelRow> {
   }
 
   bool _escape(KeyEvent event) {
-    if (widget.dragging == null || event is! KeyDownEvent) return false;
+    if (widget.dragging == null && widget.swapping == null) return false;
+    if (event is! KeyDownEvent) return false;
     if (event.logicalKey != LogicalKeyboardKey.escape) return false;
     widget.onCancelDrag?.call();
     return true;
@@ -246,7 +263,10 @@ class _PanelRowState extends State<PanelRow> {
               width: widths[p],
               child: PanelHover(
                 panel: p,
-                enabled: shown.length > 1 && dragging == null,
+                enabled:
+                    shown.length > 1 &&
+                    dragging == null &&
+                    widget.swapping == null,
                 onDragStart: () => widget.onDragStart(p),
                 onDragEnd: widget.onDragEnd,
                 onClose: () => widget.onClose(p),
@@ -272,7 +292,39 @@ class _PanelRowState extends State<PanelRow> {
               top: EgeonSpace.s3,
               left: 0,
               right: 0,
-              child: const IgnorePointer(child: Center(child: _DropNotice())),
+              child: const IgnorePointer(
+                child: Center(
+                  child: _DropNotice('Solte numa das bordas marcadas'),
+                ),
+              ),
+            ),
+          ],
+          if (widget.swapping case final moving?) ...[
+            for (final (i, p) in shown.indexed)
+              if (p != moving)
+                Positioned(
+                  key: ValueKey('swap-${p.wire}'),
+                  left: lefts[i],
+                  top: 0,
+                  bottom: 0,
+                  width: widths[p],
+                  child: _SwapZone(
+                    lit: widget.swapTarget == p,
+                    label: 'Trocar ${_name(moving)} e ${_name(p)} de lugar',
+                    onHover: (inside) =>
+                        widget.onHoverPanel?.call(inside ? p : null),
+                    onDrop: () => widget.onSwap?.call(moving, p),
+                  ),
+                ),
+            Positioned(
+              top: EgeonSpace.s3,
+              left: 0,
+              right: 0,
+              child: const IgnorePointer(
+                child: Center(
+                  child: _DropNotice('Solte sobre o outro painel para trocar'),
+                ),
+              ),
             ),
           ],
         ],
@@ -453,9 +505,50 @@ class _Pill extends StatelessWidget {
   }
 }
 
-/// O aviso no alto durante o arrasto de um ícone.
+/// Um painel inteiro onde o cabeçalho em arrasto pode cair para trocar.
+class _SwapZone extends StatelessWidget {
+  const _SwapZone({
+    required this.lit,
+    required this.label,
+    required this.onHover,
+    required this.onDrop,
+  });
+
+  final bool lit;
+  final String label;
+  final ValueChanged<bool> onHover;
+  final VoidCallback onDrop;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.eg;
+    return DragTarget<PanelKind>(
+      onMove: (_) => onHover(true),
+      onLeave: (_) => onHover(false),
+      onAcceptWithDetails: (_) => onDrop(),
+      builder: (context, _, _) => AnimatedContainer(
+        duration: egDuration(context, EgeonMotion.fast),
+        decoration: BoxDecoration(
+          color: lit
+              ? c.accent.withValues(alpha: 0.12)
+              : c.accent.withValues(alpha: 0.03),
+          border: Border.all(
+            color: lit ? c.accent : c.accent.withValues(alpha: 0.3),
+            width: lit ? 2 : 1,
+          ),
+        ),
+        alignment: Alignment.center,
+        child: lit ? _Pill(label) : null,
+      ),
+    );
+  }
+}
+
+/// O aviso no alto durante o arrasto de um painel.
 class _DropNotice extends StatelessWidget {
-  const _DropNotice();
+  const _DropNotice(this.text);
+
+  final String text;
 
   @override
   Widget build(BuildContext context) {
@@ -474,7 +567,7 @@ class _DropNotice extends StatelessWidget {
         TextSpan(
           style: EgeonType.label.copyWith(color: c.textPrimary),
           children: [
-            const TextSpan(text: 'Solte numa das bordas marcadas · '),
+            TextSpan(text: '$text · '),
             TextSpan(
               text: 'esc',
               style: EgeonType.label.copyWith(color: c.textMuted),

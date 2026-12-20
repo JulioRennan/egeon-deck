@@ -17,3 +17,17 @@ final class PanelDragging extends PanelDragState {
   final PanelKind panel;
   final int? slot;
 }
+
+/// O cabeçalho de [panel] da bancada [benchId] em arrasto; [target] é o
+/// painel aceso, com que ele troca de lugar ao soltar.
+final class PanelSwapping extends PanelDragState {
+  const PanelSwapping({
+    required this.benchId,
+    required this.panel,
+    this.target,
+  });
+
+  final String benchId;
+  final PanelKind panel;
+  final PanelKind? target;
+}

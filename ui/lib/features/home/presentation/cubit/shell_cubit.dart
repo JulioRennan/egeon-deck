@@ -109,6 +109,12 @@ class ShellCubit extends Cubit<ShellState> {
     _fire(_panels.show(bench.id, bench.panels, panel));
   }
 
+  void swapPanels(String benchId, PanelKind a, PanelKind b) {
+    final bench = _division(benchId)?.bench;
+    if (bench == null) return;
+    _fire(_panels.swap(bench.id, bench.panels, a, b));
+  }
+
   void placePanel(String benchId, PanelKind panel, int slot) {
     final bench = _division(benchId)?.bench;
     if (bench == null) return;
