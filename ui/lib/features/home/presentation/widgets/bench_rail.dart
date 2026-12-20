@@ -49,7 +49,7 @@ class BenchRail extends StatelessWidget {
   });
 
   /// As bancadas na janela dividida e o número da divisão de cada uma
-  /// (decisão 102): sobem para o topo, nessa ordem, com o número no canto.
+  /// (decisão 102): sobem para o topo, nessa ordem.
   final Map<String, int> slots;
 
   /// O botão das skills, abaixo do +: quem compõe a casca o monta.
@@ -283,7 +283,6 @@ class _RailListState extends State<_RailList> {
             RailBench(
               key: ValueKey('rail-${byId[id]!.id}'),
               tab: byId[id]!,
-              slot: slots[id],
               onPressed: () => widget.onPick(id),
             ),
           ),
@@ -358,14 +357,10 @@ class RailBench extends StatelessWidget {
     required this.tab,
     required this.onPressed,
     this.onClose,
-    this.slot,
     super.key,
   });
 
   final WorkbenchTab tab;
-
-  /// O número da divisão em que ela está na janela dividida.
-  final int? slot;
   final VoidCallback onPressed;
 
   /// Ligado, o botão direito abre o menu "Fechar bancada".
@@ -458,21 +453,6 @@ class RailBench extends StatelessWidget {
               ),
             if (badge case final badge?)
               Positioned(right: -2, top: -2, child: _BadgeDot(badge)),
-            if (slot case final slot?)
-              Positioned(
-                right: 2,
-                bottom: 1,
-                child: Text(
-                  '$slot',
-                  key: ValueKey('rail-slot-$slot'),
-                  style: EgeonType.monoMeta.copyWith(
-                    fontSize: 9,
-                    height: 1,
-                    color: c.textMuted,
-                    decoration: TextDecoration.none,
-                  ),
-                ),
-              ),
           ],
         ),
       ),
