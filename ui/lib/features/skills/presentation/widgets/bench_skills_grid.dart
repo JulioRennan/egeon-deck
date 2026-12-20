@@ -259,7 +259,7 @@ class _SkillRow extends StatelessWidget {
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 2,
+                  spacing: EgeonSpace.s1 + 2,
                   children: [
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.baseline,
@@ -295,29 +295,14 @@ class _SkillRow extends StatelessWidget {
                       )
                     else
                       Wrap(
-                        spacing: EgeonSpace.s2,
-                        runSpacing: 2,
-                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: EgeonSpace.s1,
+                        runSpacing: EgeonSpace.s1,
                         children: [
                           for (final a in shown)
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              spacing: EgeonSpace.s1,
-                              children: [
-                                Text(
-                                  a,
-                                  style: EgeonType.caption.copyWith(
-                                    fontWeight: FontWeight.w500,
-                                    color: row.checked(a)
-                                        ? agentIdentity(a).color(c)
-                                        : c.textMuted,
-                                    decoration: row.checked(a)
-                                        ? TextDecoration.none
-                                        : TextDecoration.lineThrough,
-                                  ),
-                                ),
-                                ?data.mark(a, name, keyed: true),
-                              ],
+                            NodeTag(
+                              a,
+                              off: !row.checked(a),
+                              mark: data.mark(a, name, keyed: true),
                             ),
                         ],
                       ),

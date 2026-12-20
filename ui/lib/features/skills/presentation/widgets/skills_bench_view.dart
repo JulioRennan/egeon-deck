@@ -280,9 +280,15 @@ class _AddFromLibraryState extends State<_AddFromLibrary> {
 
 /// O nome de um agente numa pastilha, mono na cor dele.
 class NodeTag extends StatelessWidget {
-  const NodeTag(this.node, {super.key});
+  const NodeTag(this.node, {this.off = false, this.mark, super.key});
 
   final String node;
+
+  /// Desligada nele, mas ainda com algo a chegar: apagado e riscado.
+  final bool off;
+
+  /// O ponto do que ainda não chegou ao agente, depois do nome.
+  final Widget? mark;
 
   @override
   Widget build(BuildContext context) {
@@ -298,11 +304,21 @@ class NodeTag extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: EgeonSpace.s1 + 2),
           child: Align(
             widthFactor: 1,
-            child: Text(
-              node,
-              style: EgeonType.monoMeta.copyWith(
-                color: agentIdentity(node).color(c),
-              ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: EgeonSpace.s1,
+              children: [
+                Text(
+                  node,
+                  style: EgeonType.monoMeta.copyWith(
+                    color: off ? c.textMuted : agentIdentity(node).color(c),
+                    decoration: off
+                        ? TextDecoration.lineThrough
+                        : TextDecoration.none,
+                  ),
+                ),
+                ?mark,
+              ],
             ),
           ),
         ),
