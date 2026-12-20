@@ -35,7 +35,7 @@ class PanelHover extends StatefulWidget {
 
   /// A faixa sensível no alto do painel.
   static const edge = 24.0;
-  static const height = 30.0;
+  static const height = 44.0;
 
   @override
   State<PanelHover> createState() => _PanelHoverState();
@@ -129,7 +129,7 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.eg;
     return Container(
-      padding: const EdgeInsets.only(left: EgeonSpace.s2, right: EgeonSpace.s1),
+      padding: const EdgeInsets.only(left: EgeonSpace.s3, right: EgeonSpace.s2),
       decoration: BoxDecoration(
         color: c.carbon,
         border: Border(bottom: BorderSide(color: c.line)),
@@ -149,17 +149,17 @@ class _Header extends StatelessWidget {
                 color: EgeonColors.clear,
                 alignment: Alignment.centerLeft,
                 child: Row(
-                  spacing: EgeonSpace.s1,
+                  spacing: EgeonSpace.s2,
                   children: [
-                    EgIcon(_grip, size: 14, color: c.textMuted),
+                    EgIcon(_grip, size: 16, color: c.textMuted),
                     EgIcon(
                       PanelToggles.iconOf(panel),
-                      size: 14,
-                      color: c.textSecondary,
+                      size: 18,
+                      color: c.textPrimary,
                     ),
                     Text(
                       panel.label,
-                      style: EgeonType.label.copyWith(color: c.textSecondary),
+                      style: EgeonType.heading.copyWith(color: c.textPrimary),
                     ),
                     const SizedBox(width: EgeonSpace.s2),
                     Flexible(
@@ -182,8 +182,8 @@ class _Header extends StatelessWidget {
               onPressed: onClose,
               semanticLabel: 'Fechar ${panel.label.toLowerCase()}',
               builder: (context, s) => Container(
-                width: 24,
-                height: 24,
+                width: 32,
+                height: 32,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: s.hovered ? EgeonColors.overlay6 : EgeonColors.clear,
@@ -191,7 +191,7 @@ class _Header extends StatelessWidget {
                 ),
                 child: EgIcon(
                   EgIcons.x,
-                  size: 12,
+                  size: 16,
                   color: s.hovered ? c.textPrimary : c.textMuted,
                 ),
               ),
