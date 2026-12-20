@@ -33,9 +33,13 @@ class SkillsCardDecorator extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.eg;
-    final board = context.watch<SkillsCubit>().state.board;
+    final skills = context.watch<SkillsCubit>();
+    final board = skills.state.board;
     final node = board?.node(nodeId);
-    final dragging = context.watch<SkillDragCubit>().state is SkillDragging;
+    final dragging = switch (context.watch<SkillDragCubit>().state) {
+      final SkillDragging d => d.from(skills.workbenchId),
+      SkillDragIdle() => false,
+    };
     final panel = context.watch<SkillsPanelCubit>().state;
     return SkillDropTarget(
       label: address,

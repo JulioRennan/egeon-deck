@@ -42,7 +42,7 @@ void main() {
     ),
   );
 
-  Future<void> mount(WidgetTester tester) async {
+  Future<void> mount(WidgetTester tester, {Widget? extra}) async {
     tester.view
       ..physicalSize = const Size(1400, 900)
       ..devicePixelRatio = 1;
@@ -86,6 +86,7 @@ void main() {
                     ),
                   ),
                 ),
+                ?extra,
               ],
             ),
           ),
@@ -120,6 +121,51 @@ void main() {
     await tester.tap(find.text('Desfazer'));
     await tester.pump();
     expect(repo.calls.last, 'unlink b1 release-macos claude');
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('a skill de outra bancada (a outra divisão da janela dividida) '
+      'não acende nem cai nesta', (tester) async {
+    await mount(
+      tester,
+      extra: Positioned(
+        left: 20,
+        top: 300,
+        child: Draggable<SkillDrag>(
+          data: SkillDrag('release-macos', workbenchId: 'b2'),
+          onDragStarted: () => drag.start('release-macos', workbenchId: 'b2'),
+          onDragEnd: (_) => drag.end(),
+          feedback: const SizedBox(width: 10, height: 10),
+          child: const SizedBox(
+            key: ValueKey('drag-other'),
+            width: 200,
+            height: 40,
+          ),
+        ),
+      ),
+    );
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byKey(const ValueKey('drag-other'))),
+    );
+    await gesture.moveBy(const Offset(20, 20));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('skill-canvas-zone')), findsNothing);
+    await gesture.moveTo(const Offset(660, 220));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('skill-drop-over')), findsNothing);
+    await gesture.up();
+    await tester.pump();
+    expect(repo.calls, isEmpty);
+
+    // A desta bancada continua acendendo aqui.
+    final mine = await tester.startGesture(
+      tester.getCenter(find.byKey(const ValueKey('drag-release'))),
+    );
+    await mine.moveBy(const Offset(20, 20));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('skill-canvas-zone')), findsOneWidget);
+    await mine.up();
+    await tester.pump();
     await tester.pump(const Duration(seconds: 5));
   });
 

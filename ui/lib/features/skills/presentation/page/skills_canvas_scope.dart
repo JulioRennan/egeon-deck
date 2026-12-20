@@ -36,17 +36,19 @@ class SkillsCanvasScope extends StatelessWidget {
           child,
           BlocBuilder<SkillDragCubit, SkillDragState>(
             builder: (context, drag) => switch (drag) {
-              SkillDragIdle() => const SizedBox.shrink(),
-              SkillDragging() => Positioned(
-                left: EgeonSpace.s6,
-                right: EgeonSpace.s6,
-                bottom: EgeonSpace.s6,
-                height: _zoneHeight,
-                child: _CanvasZone(
-                  benchName: benchName,
-                  benchColor: benchColor,
+              SkillDragging(:final workbenchId)
+                  when workbenchId == this.workbenchId =>
+                Positioned(
+                  left: EgeonSpace.s6,
+                  right: EgeonSpace.s6,
+                  bottom: EgeonSpace.s6,
+                  height: _zoneHeight,
+                  child: _CanvasZone(
+                    benchName: benchName,
+                    benchColor: benchColor,
+                  ),
                 ),
-              ),
+              _ => const SizedBox.shrink(),
             },
           ),
         ],

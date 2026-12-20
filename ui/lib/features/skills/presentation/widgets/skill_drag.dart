@@ -15,9 +15,12 @@ import '../cubit/skills_cubit.dart';
 /// Uma skill sendo arrastada da biblioteca. O alvo debaixo do ponteiro diz em
 /// [target] para onde ela vai, e a etiqueta que segue o ponteiro mostra.
 class SkillDrag {
-  SkillDrag(this.name);
+  SkillDrag(this.name, {required this.workbenchId});
 
   final String name;
+
+  /// A bancada do painel de onde ela saiu: só os alvos dela aceitam.
+  final String workbenchId;
   final ValueNotifier<String?> target = ValueNotifier(null);
 }
 
@@ -32,11 +35,12 @@ class SkillDraggable extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final drag = SkillDrag(name);
+    final bench = context.read<SkillsCubit>().workbenchId;
+    final drag = SkillDrag(name, workbenchId: bench);
     final cubit = context.read<SkillDragCubit>();
     return Draggable<SkillDrag>(
       data: drag,
-      onDragStarted: () => cubit.start(name),
+      onDragStarted: () => cubit.start(name, workbenchId: bench),
       onDragEnd: (_) => cubit.end(),
       feedback: SkillDragLabel(drag),
       childWhenDragging: Stack(
@@ -154,6 +158,11 @@ class SkillDropTarget extends StatelessWidget {
   Widget build(BuildContext context) {
     return DragTarget<SkillDrag>(
       onWillAcceptWithDetails: (details) {
+        // A outra divisão da janela dividida não recebe a skill desta.
+        if (details.data.workbenchId !=
+            context.read<SkillsCubit>().workbenchId) {
+          return false;
+        }
         details.data.target.value = label;
         return true;
       },

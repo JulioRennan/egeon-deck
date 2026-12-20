@@ -9,7 +9,8 @@ part 'skill_drag_state.dart';
 class SkillDragCubit extends Cubit<SkillDragState> {
   SkillDragCubit() : super(const SkillDragIdle());
 
-  void start(String name) => emit(SkillDragging(name));
+  void start(String name, {required String workbenchId}) =>
+      emit(SkillDragging(name, workbenchId: workbenchId));
 
   void end() => emit(const SkillDragIdle());
 }
