@@ -42,7 +42,10 @@ impl Roots {
     /// O caminho relativo, com `/`, de um caminho absoluto dentro da raiz.
     pub fn relative(&self, absolute: &str) -> Option<String> {
         let clean = lexical(absolute)?;
+        // A raiz passa pela mesma limpeza: no Windows ela vem com `\` e a
+        // letra do disco, que o caminho limpo não tem.
         self.0.iter().find_map(|root| {
+            let root = lexical(root)?;
             let rest = clean.strip_prefix(root.trim_end_matches('/'))?;
             let rest = rest.strip_prefix('/')?;
             (!rest.is_empty()).then(|| rest.to_owned())

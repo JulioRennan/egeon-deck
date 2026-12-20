@@ -511,7 +511,7 @@ fn step(block: &Value) -> ChatStep {
 /// O caminho do arquivo da ferramenta, só se absoluto: relativo não diz a
 /// que pasta pertence.
 fn absolute(path: Option<&str>) -> Option<String> {
-    path.filter(|p| std::path::Path::new(p).is_absolute())
+    path.filter(|p| std::path::Path::new(p).has_root())
         .map(str::to_owned)
 }
 

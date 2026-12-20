@@ -290,7 +290,7 @@ fn absolute_path_of(call: &ToolCall) -> Option<String> {
     };
     path_of(call)
         .or_else(in_diff)
-        .filter(|p| std::path::Path::new(p).is_absolute())
+        .filter(|p| std::path::Path::new(p).has_root())
 }
 
 /// O diff que cria o arquivo: todo trecho sem o texto de antes.

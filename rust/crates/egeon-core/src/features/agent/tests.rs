@@ -2195,7 +2195,13 @@ fn resolve_acha_o_binario_com_o_sufixo_de_executavel_do_sistema() {
     let with_suffix: super::claude::catalog::Executable = |p| {
         p.is_file()
             && p.file_name()
-                .is_some_and(|n| n.to_string_lossy().ends_with(std::env::consts::EXE_SUFFIX))
+                // O `PATHEXT` do Windows vem em maiúsculas (`.EXE`), e o
+                // disco não distingue: compara sem caixa.
+                .is_some_and(|n| {
+                    n.to_string_lossy()
+                        .to_ascii_lowercase()
+                        .ends_with(std::env::consts::EXE_SUFFIX)
+                })
     };
     let found = super::claude::catalog::resolve("claude", &path, with_suffix);
     assert_eq!(

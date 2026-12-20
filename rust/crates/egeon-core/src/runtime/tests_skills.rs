@@ -8,7 +8,13 @@ use super::{Harness, eventually, saved_eventually};
 const WB: &str = "1a2b3c4d";
 
 fn mount(h: &Harness, node: &str) -> std::path::PathBuf {
-    h._home.0.join("data/skills/mounts").join(WB).join(node)
+    h._home
+        .0
+        .join("data")
+        .join("skills")
+        .join("mounts")
+        .join(WB)
+        .join(node)
 }
 
 fn names(event: &Value, key: &str) -> Vec<String> {

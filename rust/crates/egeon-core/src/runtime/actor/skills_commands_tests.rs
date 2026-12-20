@@ -215,7 +215,7 @@ async fn barra_vira_use_a_skill_e_vincula_a_da_biblioteca() {
     let text = rig.actor.skills_rewrite(&id(), &codex, "/revisao");
     assert!(
         text.starts_with("use a skill revisao (o SKILL.md está em ")
-            && text.ends_with("revisao/SKILL.md)"),
+            && text.ends_with(&format!("revisao{}SKILL.md)", std::path::MAIN_SEPARATOR)),
         "{text}"
     );
 }
