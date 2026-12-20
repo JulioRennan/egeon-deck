@@ -55,15 +55,19 @@ class BenchSkills {
   ];
 }
 
-/// A aba "Nesta bancada".
+/// A aba "Nesta bancada", filtrada pela busca do cabeçalho.
 class SkillsBenchView extends StatelessWidget {
   const SkillsBenchView({
     required this.board,
     required this.benchName,
     required this.onOpen,
     this.benchColor,
+    this.query = '',
     super.key,
   });
+
+  /// O texto da busca do cabeçalho.
+  final String query;
 
   final SkillsBoard board;
   final String benchName;
@@ -75,6 +79,23 @@ class SkillsBenchView extends StatelessWidget {
     final c = context.eg;
     final bench = BenchSkills(board);
     final agents = [for (final n in board.nodes) n.node];
+    final q = query.trim().toLowerCase();
+    bool matches(String name) {
+      if (q.isEmpty) return true;
+      final description = board.skill(name)?.description ?? '';
+      return name.contains(q) || description.toLowerCase().contains(q);
+    }
+
+    final shared = bench.shared.where(matches).toList();
+    final perNode = {
+      for (final e in bench.perNode.entries)
+        if (matches(e.key)) e.key: e.value,
+    };
+    final globals = [
+      for (final s in bench.globals)
+        if (matches(s.name)) s,
+    ];
+    final none = q.isEmpty ? null : 'Nada com "${query.trim()}".';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -96,9 +117,11 @@ class SkillsBenchView extends StatelessWidget {
                 trailing: 'todos os agentes',
                 top: _sectionTop,
               ),
-              if (bench.shared.isEmpty)
-                const _Hint('Nenhuma. Adicione abaixo ou solte uma no canvas.'),
-              for (final name in bench.shared)
+              if (shared.isEmpty)
+                _Hint(
+                  none ?? 'Nenhuma. Adicione abaixo ou solte uma no canvas.',
+                ),
+              for (final name in shared)
                 SkillTile(
                   key: ValueKey('bench-skill-$name'),
                   onPressed: () => onOpen(name),
@@ -124,10 +147,9 @@ class SkillsBenchView extends StatelessWidget {
                 trailing: 'clique para ver e ajustar',
                 top: _sectionTop,
               ),
-              if (bench.perNode.isEmpty)
-                const _Hint('Nenhuma. Solte uma skill num card.'),
-              for (final MapEntry(key: name, value: nodes)
-                  in bench.perNode.entries)
+              if (perNode.isEmpty)
+                _Hint(none ?? 'Nenhuma. Solte uma skill num card.'),
+              for (final MapEntry(key: name, value: nodes) in perNode.entries)
                 SkillTile(
                   key: ValueKey('node-skill-$name'),
                   onPressed: () => onOpen(name),
@@ -140,13 +162,13 @@ class SkillsBenchView extends StatelessWidget {
                   ),
                   trailing: const _Chevron(),
                 ),
-              if (bench.globals.isNotEmpty) ...[
+              if (globals.isNotEmpty) ...[
                 const SkillSectionLabel(
                   'Globais',
                   trailing: 'desligar nesta bancada',
                   top: _sectionTop,
                 ),
-                for (final s in bench.globals) _global(context, s),
+                for (final s in globals) _global(context, s),
               ],
               const SkillSectionLabel(
                 'Quem tem o quê',
@@ -156,7 +178,7 @@ class SkillsBenchView extends StatelessWidget {
               if (board.nodes.isEmpty)
                 const _Hint('Nenhum agente nesta bancada.')
               else
-                BenchSkillsGrid(board: board),
+                BenchSkillsGrid(board: board, matches: matches),
             ],
           ),
         ),

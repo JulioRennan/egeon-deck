@@ -97,7 +97,7 @@ class SkillsPanel extends StatelessWidget {
 }
 
 /// As abas e o conteúdo delas, com o cabeçalho das barras ao lado do trilho
-/// (o mesmo da de bancadas): as abas, buscar (na Biblioteca), nova skill e
+/// (o mesmo da de bancadas): as abas, buscar (nas duas), nova skill e
 /// recolher.
 class _Tabbed extends StatefulWidget {
   const _Tabbed({
@@ -139,8 +139,7 @@ class _TabbedState extends State<_Tabbed> {
   Widget build(BuildContext context) {
     final panelCubit = context.read<SkillsPanelCubit>();
     final board = widget.board;
-    // A busca é da Biblioteca: na outra aba ela some.
-    final searching = _searching && !widget.bench;
+    final searching = _searching;
     // Com uma skill no ar, o painel só mostra para onde ela vai.
     final dragging = context.watch<SkillDragCubit>().state is SkillDragging;
     return Column(
@@ -179,7 +178,7 @@ class _TabbedState extends State<_Tabbed> {
                     ),
             ),
             const SizedBox(width: EgeonSpace.s1),
-            if (!widget.bench && !searching) ...[
+            if (!searching) ...[
               SideHeaderButton(
                 key: const ValueKey('skills-search-toggle'),
                 icon: EgIcons.search,
@@ -214,6 +213,7 @@ class _TabbedState extends State<_Tabbed> {
                   board: board,
                   benchName: widget.benchName,
                   benchColor: widget.benchColor,
+                  query: searching ? _query.text : '',
                   onOpen: panelCubit.showDetail,
                 )
               : SkillsLibraryView(

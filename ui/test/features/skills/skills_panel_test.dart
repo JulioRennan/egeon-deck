@@ -215,6 +215,26 @@ void main() {
   });
 
   group('nesta bancada', () {
+    testWidgets('a busca do cabeçalho filtra a bancada também', (tester) async {
+      await mount(tester, start: const SkillsPanelBench());
+      await tester.tap(find.byKey(const ValueKey('skills-search-toggle')));
+      await tester.pump();
+      await tester.pump();
+      await tester.enterText(
+        find.descendant(
+          of: find.byKey(const ValueKey('skills-search')),
+          matching: find.byType(EditableText),
+        ),
+        'revisao',
+      );
+      await tester.pump();
+      expect(find.byKey(const ValueKey('node-skill-revisao-de-pr')), findsOne);
+      expect(
+        find.byKey(const ValueKey('bench-skill-flutter-widgets-egeon')),
+        findsNothing,
+      );
+    });
+
     testWidgets('da bancada, por terminal e as globais', (tester) async {
       await mount(tester, start: const SkillsPanelBench());
       expectTab('skills-tab-bench', 'Nesta bancada', 4);

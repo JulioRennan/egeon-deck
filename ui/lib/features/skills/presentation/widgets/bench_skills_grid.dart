@@ -26,9 +26,14 @@ typedef _GridRow = ({
 /// A grade agentes × skills, de marcar para ligar: as do padrão, as por agente e as globais.
 /// Na aba "Nesta bancada" do painel de skills.
 class BenchSkillsGrid extends StatelessWidget {
-  const BenchSkillsGrid({required this.board, super.key});
+  const BenchSkillsGrid({required this.board, this.matches = _all, super.key});
 
   final SkillsBoard board;
+
+  /// A busca do cabeçalho: só as linhas que passam por ela.
+  final bool Function(String name) matches;
+
+  static bool _all(String _) => true;
 
   @override
   Widget build(BuildContext context) {
@@ -44,7 +49,7 @@ class BenchSkillsGrid extends StatelessWidget {
         board.node(node)?.pending.contains(name) ?? false;
     bool restart(String node, String name) =>
         board.node(node)?.restart.contains(name) ?? false;
-    final rows = <_GridRow>[
+    final all = <_GridRow>[
       for (final name in bench.shared)
         (
           name: name,
@@ -84,6 +89,10 @@ class BenchSkillsGrid extends StatelessWidget {
             change: (node, on) =>
                 unawaited(cubit.toggle(s.name, on: on, node: node)),
           ),
+    ];
+    final rows = [
+      for (final r in all)
+        if (matches(r.name)) r,
     ];
     final head = EgeonType.caption.copyWith(color: c.textSecondary);
     const cell = EdgeInsets.symmetric(
