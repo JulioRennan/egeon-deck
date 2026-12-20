@@ -519,11 +519,8 @@ class _HomeShellPageState extends State<HomeShellPage> {
       split: split,
       focused: focused,
       beside: !shell.collapsed,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (split)
-            DivisionBar(
+      header: split
+          ? DivisionBar(
               division: division,
               shortcuts: focused,
               onPickBench: () {
@@ -540,24 +537,21 @@ class _HomeShellPageState extends State<HomeShellPage> {
                 clock: division.clock,
                 flat: true,
               ),
+            )
+          : null,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          KeyedSubtree(key: const ValueKey('shell-content'), child: row),
+          if (banner != null)
+            ShellBanner(banner, top: ShellBanner.belowCanvasBars),
+          if (busy != null) BusyCurtain(busy),
+          if (lock != null)
+            AccessCurtain(
+              lock: lock,
+              onOpenSettings: shell.openSettings,
+              onAskAgain: shell.askAccessAgain,
             ),
-          Expanded(
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                KeyedSubtree(key: const ValueKey('shell-content'), child: row),
-                if (banner != null)
-                  ShellBanner(banner, top: ShellBanner.belowCanvasBars),
-                if (busy != null) BusyCurtain(busy),
-                if (lock != null)
-                  AccessCurtain(
-                    lock: lock,
-                    onOpenSettings: shell.openSettings,
-                    onAskAgain: shell.askAccessAgain,
-                  ),
-              ],
-            ),
-          ),
         ],
       ),
     );

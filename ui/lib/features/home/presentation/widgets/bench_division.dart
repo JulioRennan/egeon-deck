@@ -13,19 +13,23 @@ import 'top_bar.dart';
 
 /// A moldura de uma bancada à vista (decisão 102). Sozinha na janela, encosta
 /// nas bordas com a luz dela por dentro. Na janela dividida, raio 10 e o fio
-/// sempre na cor da bancada: forte e com o brilho na divisão em foco, fraco
-/// nas outras, sem apagar o conteúdo.
+/// na cor da bancada só em volta do conteúdo, abaixo da [header]: forte e com
+/// o brilho na divisão em foco, fraco nas outras, sem apagar o conteúdo.
 class DivisionFrame extends StatelessWidget {
   const DivisionFrame({
     required this.child,
     required this.colorName,
     required this.split,
     required this.focused,
+    this.header,
     this.beside = false,
     super.key,
   });
 
   final Widget child;
+
+  /// A barra da divisão, fora da luz da bancada.
+  final Widget? header;
 
   /// Sozinha, com a coluna da barra lateral aberta ao lado: o canto de cima à
   /// esquerda redondo, como a conversa do modo chat.
@@ -40,6 +44,8 @@ class DivisionFrame extends StatelessWidget {
 
   static const radius = 10.0;
 
+  static const _bottom = BorderRadius.vertical(bottom: Radius.circular(radius));
+
   @override
   Widget build(BuildContext context) {
     final c = context.eg;
@@ -49,11 +55,19 @@ class DivisionFrame extends StatelessWidget {
         decoration: BoxDecoration(color: c.graphite, borderRadius: corner),
         child: ClipRRect(
           borderRadius: corner,
-          child: Stack(
-            fit: StackFit.expand,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              child,
-              BenchGlow(colorName: colorName, radius: 0, corners: corner),
+              ?header,
+              Expanded(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    child,
+                    BenchGlow(colorName: colorName, radius: 0, corners: corner),
+                  ],
+                ),
+              ),
             ],
           ),
         ),
@@ -68,19 +82,32 @@ class DivisionFrame extends StatelessWidget {
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(radius),
-        child: Stack(
-          fit: StackFit.expand,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            child,
-            if (focused) BenchGlow(colorName: colorName, radius: radius),
-            IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(radius),
-                  border: Border.all(
-                    color: color.withValues(alpha: focused ? 0.8 : 0.18),
+            ?header,
+            Expanded(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  child,
+                  if (focused)
+                    BenchGlow(
+                      colorName: colorName,
+                      radius: radius,
+                      corners: _bottom,
+                    ),
+                  IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        borderRadius: _bottom,
+                        border: Border.all(
+                          color: color.withValues(alpha: focused ? 0.8 : 0.18),
+                        ),
+                      ),
+                    ),
                   ),
-                ),
+                ],
               ),
             ),
           ],

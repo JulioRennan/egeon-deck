@@ -31,6 +31,7 @@ citados entre parênteses.
 - A seção "Globais" de "Nesta bancada" fica sempre à vista e mostra também as skills importadas e as do repositório, que valem para todos os agentes, cada uma com o seu interruptor de desligar na bancada; a importada e a do repositório desligadas ali saem de todos os agentes quando cada terminal reiniciar (decisão 93).
 - As listas de skills (biblioteca, ativas na bancada e globais) ganham um fio entre uma skill e a seguinte.
 - Os títulos de seção do painel de skills ficam maiores e com mais respiro do conteúdo.
+- Na janela dividida, o fio e o brilho da bancada ficam só em volta do conteúdo da divisão, abaixo da barra dela (decisão 102).
 - O painel de skills tem o cabeçalho da barra de bancadas: as abas com o sublinhado que desliza e, à direita, buscar (nas duas abas), + (nova skill, no lugar do botão grande) e recolher, com o mesmo ícone de recolher nas duas barras.
 - O trilho de bancadas fica sempre à esquerda: abrir a barra lateral põe a coluna ao lado dele em vez de escondê-lo. Ao lado do trilho cabe um painel por vez: abrir a barra lateral fecha o de skills, e abrir o de skills recolhe a barra.
 - As skills da bancada saíram da barra do canvas e do topo da Geral no chat e ficam à esquerda: o botão Skills no trilho abre o painel numa coluna fixa ao lado das bancadas, que as empurra, igual no canvas, no chat e no editor. A aba "Nesta bancada" ganhou o adicionar da biblioteca e a grade "Quem tem o quê" que era do chat (decisão 93).
