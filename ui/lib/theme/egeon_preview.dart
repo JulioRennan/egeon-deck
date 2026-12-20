@@ -98,9 +98,11 @@ abstract final class EgeonPreviewSize {
   /// ainda conta como clique (reabre o comentário); dali em diante, arrasto.
   static const double markClickSlop = 4.0;
 
-  /// A faixa do comentário que cobre vários blocos, na coluna do marcador:
-  /// a espessura e o passo entre duas que correm juntas.
-  static const double rail = 2.0;
+  /// A faixa do comentário, na coluna do marcador, entre o selo e o texto:
+  /// a espessura, o vão depois do selo e o passo entre duas que correm
+  /// juntas.
+  static const double rail = 3.0;
+  static const double railGap = 2.0;
   static const double railStep = 4.0;
 
   /// A lista dos comentários que abre do contador da barra de revisão: a
@@ -133,20 +135,20 @@ extension EgeonPreviewColors on EgeonColors {
   /// O trecho selecionado enquanto a caixa de comentário está aberta.
   TextStyle get previewDraft => TextStyle(backgroundColor: previewMark);
 
-  /// O trecho de um comentário juntado à revisão: fundo na cor do agente que
-  /// vai recebê-la, mais forte com o mouse nele ou no selo, e sublinhado
-  /// fino.
-  TextStyle previewPending(Color agent, {required bool hot}) => TextStyle(
-    backgroundColor: agent.withValues(alpha: hot ? 0.28 : 0.14),
+  /// O trecho de um comentário juntado à revisão: fundo no azul da seleção,
+  /// forte o bastante para achar de longe, mais forte com o mouse nele ou no
+  /// selo, e sublinhado.
+  TextStyle previewPending({required bool hot}) => TextStyle(
+    backgroundColor: accent.withValues(alpha: hot ? 0.42 : 0.28),
     decoration: TextDecoration.underline,
-    decorationColor: agent.withValues(alpha: 0.7),
-    decorationThickness: 1,
+    decorationColor: accent.withValues(alpha: 0.9),
+    decorationThickness: 1.5,
   );
 
-  /// A faixa contínua de um comentário de vários blocos, ao lado do texto;
-  /// acende com o trecho.
-  Color previewRail(Color agent, {required bool hot}) =>
-      agent.withValues(alpha: hot ? 0.95 : 0.6);
+  /// A faixa de um comentário, do primeiro ao último bloco dele, ao lado do
+  /// selo: mais forte com o mouse nele.
+  Color previewRail({required bool hot}) =>
+      accent.withValues(alpha: hot ? 1 : 0.7);
 
   /// Os alertas do GitHub: a cor do texto e o fundo.
   (Color, Color) get alertNote => (running, runningSoft);

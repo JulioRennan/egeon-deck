@@ -33,6 +33,7 @@ citados entre parênteses.
 - Os títulos de seção do painel de skills ficam maiores e com mais respiro do conteúdo.
 - Na janela dividida, o fio e o brilho da bancada ficam só em volta do conteúdo da divisão, abaixo da barra dela (decisão 102).
 - Trocar o foco entre as divisões da janela dividida não pisca mais a tela: a divisão deixou de recriar o conteúdo a cada clique.
+- Na prévia do markdown, o trecho comentado fica marcado no azul da seleção, mais forte, e uma faixa azul vai do primeiro ao último bloco de cada comentário, ao lado do selo em vez de por cima dele (decisão 101).
 - O painel de skills tem o cabeçalho da barra de bancadas: as abas com o sublinhado que desliza e, à direita, buscar (nas duas abas), + (nova skill, no lugar do botão grande) e recolher, com o mesmo ícone de recolher nas duas barras.
 - O trilho de bancadas fica sempre à esquerda: abrir a barra lateral põe a coluna ao lado dele em vez de escondê-lo. Ao lado do trilho cabe um painel por vez: abrir a barra lateral fecha o de skills, e abrir o de skills recolhe a barra.
 - As skills da bancada saíram da barra do canvas e do topo da Geral no chat e ficam à esquerda: o botão Skills no trilho abre o painel numa coluna fixa ao lado das bancadas, que as empurra, igual no canvas, no chat e no editor. A aba "Nesta bancada" ganhou o adicionar da biblioteca e a grade "Quem tem o quê" que era do chat (decisão 93).

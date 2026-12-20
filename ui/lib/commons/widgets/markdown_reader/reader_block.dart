@@ -189,10 +189,10 @@ class _BlockRowState extends State<_BlockRow> {
 
   List<MdHighlight> _highlights(EgeonColors c) => [
     for (final mark in widget.marks)
-      if ((mark.id, mark.tint) case (final id?, final tint?))
+      if ((mark.id, mark.tint) case (final id?, _?))
         MdHighlight(
           mark.range,
-          style: c.previewPending(tint, hot: _isLit(id)),
+          style: c.previewPending(hot: _isLit(id)),
           onTap: widget.onMarkTap == null
               ? null
               : () => widget.onMarkTap!(mark),
@@ -312,18 +312,16 @@ class _BlockRowState extends State<_BlockRow> {
                 for (final (k, rail) in widget.rails.indexed)
                   Positioned(
                     key: ValueKey('rail-$k'),
+                    // Ao lado do selo, sem passar por cima dele.
                     left:
-                        EgeonPreviewSize.marker / 2 -
-                        EgeonPreviewSize.rail / 2 +
+                        EgeonPreviewSize.marker +
+                        EgeonPreviewSize.railGap +
                         k * EgeonPreviewSize.railStep,
                     width: EgeonPreviewSize.rail,
-                    top: rail.start ? widget.top + markerTop : 0,
-                    bottom: rail.end ? null : 0,
-                    height: rail.end
-                        ? widget.top + markerTop + EgeonPreviewSize.marker / 2
-                        : null,
+                    top: rail.start ? widget.top : 0,
+                    bottom: rail.end ? widget.bottom : 0,
                     child: ColoredBox(
-                      color: c.previewRail(rail.tint, hot: _isLit(rail.id)),
+                      color: c.previewRail(hot: _isLit(rail.id)),
                     ),
                   ),
                 content,
@@ -361,11 +359,12 @@ class _Marker extends StatelessWidget {
     constraints: const BoxConstraints(minWidth: EgeonPreviewSize.marker),
     height: EgeonPreviewSize.marker,
     padding: const EdgeInsets.symmetric(horizontal: EgeonSpace.s05),
-    alignment: Alignment.center,
     decoration: BoxDecoration(
       color: background,
       borderRadius: BorderRadius.circular(EgeonRadius.sm),
     ),
-    child: child,
+    // Só a largura do conteúdo: com `alignment` o selo tomava a coluna toda
+    // e a faixa do comentário não tinha onde ficar ao lado dele.
+    child: Center(widthFactor: 1, child: child),
   );
 }

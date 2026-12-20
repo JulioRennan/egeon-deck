@@ -616,10 +616,10 @@ class _MarkdownReaderState extends State<MarkdownReader> {
         );
       }
     }
-    // Um comentário de vários blocos é um só: a faixa liga os blocos dele.
+    // A faixa vai do primeiro ao último bloco de cada comentário: num de
+    // vários blocos, mostra que é um só.
     final railsOf = <int, List<_Rail>>{};
     for (final MapEntry(key: id, value: span) in spans.entries) {
-      if (span.first == span.last) continue;
       for (var i = span.first; i <= span.last; i++) {
         (railsOf[i] ??= []).add((
           id: id,

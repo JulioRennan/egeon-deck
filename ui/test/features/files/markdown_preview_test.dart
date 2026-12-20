@@ -18,7 +18,6 @@ import 'package:egeon_deck/features/files/presentation/page/files_scope.dart';
 import 'package:egeon_deck/features/files/presentation/widgets/files_workbench.dart';
 import 'package:egeon_deck/features/files/presentation/widgets/markdown_preview.dart';
 import 'package:egeon_deck/features/files/presentation/widgets/files_card_badge.dart';
-import 'package:egeon_deck/features/files/presentation/widgets/files_rows.dart';
 import 'package:egeon_deck/theme/egeon_colors.dart';
 import 'package:egeon_deck/theme/egeon_preview.dart';
 import 'package:flutter/gestures.dart';
@@ -541,14 +540,11 @@ void main() {
       await dragOver(tester, 'valor mínimo');
       await comment(tester, 'trocar por R\$ 299');
       expect(find.text('1 comentário'), findsOneWidget);
-      final agent = preview.read<PreviewReviewCubit>().state.agent!;
-      final tint = agentColor(c, agent);
-
       TextSpan only() => tinted(tester).single;
       expect(only().text, 'valor mínimo', reason: 'só o intervalo');
       expect(
         only().style!.backgroundColor,
-        c.previewPending(tint, hot: false).backgroundColor,
+        c.previewPending(hot: false).backgroundColor,
       );
       expect(only().style!.decoration, TextDecoration.underline);
       expect(
@@ -557,7 +553,7 @@ void main() {
         reason: 'o selo continua',
       );
 
-      final hot = c.previewPending(tint, hot: true).backgroundColor;
+      final hot = c.previewPending(hot: true).backgroundColor;
       // O mouse do arrasto continua na tela: o hover é ele andando.
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
       final (start, end) = spanOf('valor mínimo');
@@ -573,7 +569,7 @@ void main() {
       await tester.pump();
       expect(
         only().style!.backgroundColor,
-        c.previewPending(tint, hot: false).backgroundColor,
+        c.previewPending(hot: false).backgroundColor,
       );
 
       // Clique no trecho: a caixa volta com o comentário, e cancelar não o
@@ -721,12 +717,14 @@ void main() {
         reason: 'o selo vai no último bloco do trecho, como o GitHub',
       );
 
-      // A faixa liga os três blocos sem buraco, do texto do 1º ao selo.
-      final rails = [
+      // A faixa liga os três blocos sem buraco, do texto do 1º ao fim do
+      // último, ao lado do selo; o outro comentário tem a dele, depois.
+      final all = [
         for (final e in find.byKey(const ValueKey('rail-0')).evaluate())
           tester.getRect(find.byWidget(e.widget)),
       ]..sort((a, b) => a.top.compareTo(b.top));
-      expect(rails, hasLength(3));
+      expect(all, hasLength(4));
+      final rails = all.take(3).toList();
       for (var i = 1; i < rails.length; i++) {
         expect(
           rails[i].top,
@@ -736,7 +734,12 @@ void main() {
       }
       final (firstLine, _) = spanOf('valor mínimo');
       expect(rails.first.top, lessThan(firstLine.dy));
-      expect(rails.last.bottom, closeTo(tester.getCenter(selo).dy, 1));
+      expect(rails.last.bottom, greaterThan(tester.getCenter(selo).dy));
+      expect(
+        rails.first.left,
+        greaterThanOrEqualTo(tester.getRect(selo).right),
+        reason: 'ao lado do selo, sem passar por cima',
+      );
 
       // O hover num bloco acende o trecho inteiro, nos três; o outro
       // comentário fica como está.
