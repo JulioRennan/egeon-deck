@@ -26,6 +26,8 @@ class PanelRow extends StatefulWidget {
     required this.onDragStart,
     required this.onDragEnd,
     required this.onClose,
+    this.revealed = false,
+    this.onHeader,
     this.dragging,
     this.dragSlot,
     this.onHoverSlot,
@@ -50,6 +52,11 @@ class PanelRow extends StatefulWidget {
 
   /// O × do cabeçalho do painel.
   final ValueChanged<PanelKind> onClose;
+
+  /// Os cabeçalhos dos painéis à vista: o ponteiro está no cabeçalho da
+  /// janela ou neles ([onHeader]).
+  final bool revealed;
+  final ValueChanged<bool>? onHeader;
   final void Function({double? chat, double? files}) onResize;
 
   /// O painel cujo ícone está em arrasto; nulo, nenhum.
@@ -267,6 +274,8 @@ class _PanelRowState extends State<PanelRow> {
                     shown.length > 1 &&
                     dragging == null &&
                     widget.swapping == null,
+                revealed: widget.revealed,
+                onHeader: (inside) => widget.onHeader?.call(inside),
                 onDragStart: () => widget.onDragStart(p),
                 onDragEnd: widget.onDragEnd,
                 onClose: () => widget.onClose(p),

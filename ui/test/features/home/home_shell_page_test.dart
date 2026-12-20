@@ -1677,8 +1677,10 @@ void main() {
       expect(find.text('ARQUIVOS'), findsNothing);
     });
 
-    testWidgets('o cabeçalho do painel desce com o ponteiro na borda de '
-        'cima; arrastá-lo troca de lugar e o × fecha', (tester) async {
+    testWidgets('os cabeçalhos dos painéis descem com o ponteiro no '
+        'cabeçalho da janela; arrastá-lo troca de lugar e o × fecha', (
+      tester,
+    ) async {
       final s = await mountPanels(
         tester,
         const BenchPanels(open: [PanelKind.canvas, PanelKind.chat]),
@@ -1701,7 +1703,28 @@ void main() {
             const Offset(100, 2),
       );
       await tester.pumpAndSettle();
+      expect(
+        opacity(),
+        0,
+        reason: 'a borda do painel é das abas do editor, não abre nada',
+      );
+      await mouse.moveTo(tester.getCenter(find.byType(TopBar)));
+      await tester.pumpAndSettle();
       expect(opacity(), 1);
+      // Do cabeçalho da janela até o do painel, sem piscar no caminho.
+      await mouse.moveTo(tester.getCenter(header));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(opacity(), 1);
+      await mouse.moveTo(
+        tester.getCenter(find.byKey(const ValueKey('panel-chat'))),
+      );
+      await tester.pumpAndSettle(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(opacity(), 0, reason: 'fora dos dois, sobe');
+      await mouse.moveTo(tester.getCenter(find.byType(TopBar)));
+      await tester.pumpAndSettle();
+      await mouse.moveTo(tester.getCenter(header));
+      await tester.pumpAndSettle();
 
       final grab = find.byKey(const ValueKey('panel-grab-chat'));
       final drag = await tester.startGesture(tester.getCenter(grab));
@@ -1729,7 +1752,7 @@ void main() {
       );
       await mouse.moveTo(chatTop + const Offset(100, 200));
       await tester.pump();
-      await mouse.moveTo(chatTop + const Offset(100, 2));
+      await mouse.moveTo(tester.getCenter(find.byType(TopBar)));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('panel-close-chat')));
       await tester.pump();
@@ -1740,11 +1763,7 @@ void main() {
       await mountPanels(tester, const BenchPanels(open: [PanelKind.chat]));
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
       addTearDown(mouse.removePointer);
-      await mouse.addPointer(
-        location:
-            tester.getTopLeft(find.byKey(const ValueKey('panel-chat'))) +
-            const Offset(100, 2),
-      );
+      await mouse.addPointer(location: tester.getCenter(find.byType(TopBar)));
       await tester.pumpAndSettle();
       final header = find.byKey(const ValueKey('panel-header-chat'));
       expect(

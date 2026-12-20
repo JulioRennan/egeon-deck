@@ -42,6 +42,7 @@ import '../../../update/presentation/widgets/update_host.dart';
 import '../../domain/entities/shell_snapshot.dart';
 import '../cubit/navigation_cubit.dart';
 import '../cubit/panel_drag_cubit.dart';
+import '../cubit/panel_reveal_cubit.dart';
 import '../cubit/shell_cubit.dart';
 import '../cubit/ui_request_cubit.dart';
 import '../forms/app_forms.dart';
@@ -163,6 +164,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
       BlocProvider(lazy: false, create: (_) => inject<SidebarCubit>()),
       BlocProvider(lazy: false, create: (_) => inject<NavigationCubit>()),
       BlocProvider(create: (_) => PanelDragCubit()),
+      BlocProvider(create: (_) => PanelRevealCubit()),
       // O painel de skills e o arrasto de uma skill são um só: o botão da
       // barra, o painel e os cards os leem (decisão 93).
       BlocProvider(create: (_) => inject<SkillsPanelCubit>()),
@@ -327,37 +329,44 @@ class _HomeShellPageState extends State<HomeShellPage> {
             final layout = RootLayout(
               collapsed: collapsed,
               headerHeight: split ? TopBar.splitHeight : TopBar.height,
-              header: TopBar(
-                bench: focused?.bench,
-                projectName: focused?.projectName,
-                chrome: widget.chrome,
-                onPickBench: goTo,
-                splitCount: divisions.length,
-                onSplit: divisions.isEmpty ? null : shell.splitOpen,
-                splitBlocked: splitBlocked,
-                panels: focused == null
-                    ? null
-                    : PanelToggles(
-                        panels: focused.bench.panels,
-                        attention: focused.attention > 0,
-                        onToggle: (panel, {required solo}) =>
-                            shell.togglePanel(panel, solo: solo),
-                        onDragStart: (panel) =>
-                            drag.start(focused.bench.id, panel),
-                        onDragEnd: drag.end,
-                      ),
-                trailing: focused == null || split
-                    ? null
-                    : Row(
-                        mainAxisSize: MainAxisSize.min,
-                        spacing: EgeonSpace.s2,
-                        children: [
-                          if (focused.bench.panels.isOpen(PanelKind.chat) ||
-                              focused.bench.panels.isOpen(PanelKind.files))
-                            const TerminalDockButton(),
-                          cost(focused),
-                        ],
-                      ),
+              // Fora da janela dividida, o cabeçalho da janela mostra os
+              // cabeçalhos dos painéis da bancada (na dividida, a barra de
+              // cada divisão).
+              header: _revealOn(
+                context,
+                split ? null : focused?.bench.id,
+                TopBar(
+                  bench: focused?.bench,
+                  projectName: focused?.projectName,
+                  chrome: widget.chrome,
+                  onPickBench: goTo,
+                  splitCount: divisions.length,
+                  onSplit: divisions.isEmpty ? null : shell.splitOpen,
+                  splitBlocked: splitBlocked,
+                  panels: focused == null
+                      ? null
+                      : PanelToggles(
+                          panels: focused.bench.panels,
+                          attention: focused.attention > 0,
+                          onToggle: (panel, {required solo}) =>
+                              shell.togglePanel(panel, solo: solo),
+                          onDragStart: (panel) =>
+                              drag.start(focused.bench.id, panel),
+                          onDragEnd: drag.end,
+                        ),
+                  trailing: focused == null || split
+                      ? null
+                      : Row(
+                          mainAxisSize: MainAxisSize.min,
+                          spacing: EgeonSpace.s2,
+                          children: [
+                            if (focused.bench.panels.isOpen(PanelKind.chat) ||
+                                focused.bench.panels.isOpen(PanelKind.files))
+                              const TerminalDockButton(),
+                            cost(focused),
+                          ],
+                        ),
+                ),
               ),
               rail: BlocBuilder<TabsCubit, TabsState>(
                 builder: (context, tabsState) => BenchRail(
@@ -455,6 +464,19 @@ class _HomeShellPageState extends State<HomeShellPage> {
     }
   }
 
+  /// O cabeçalho que, com o ponteiro em cima, mostra os cabeçalhos dos
+  /// painéis da bancada [benchId]; nula, não mostra nada.
+  Widget _revealOn(BuildContext context, String? benchId, Widget bar) {
+    if (benchId == null) return bar;
+    final reveal = context.read<PanelRevealCubit>();
+    return MouseRegion(
+      opaque: false,
+      onEnter: (_) => reveal.enterBar(benchId),
+      onExit: (_) => reveal.leaveBar(),
+      child: bar,
+    );
+  }
+
   /// Uma bancada à vista: os arquivos dela (o mesmo grupo de editores nos
   /// três painéis e os atalhos ⌘⇧E e ⌘P), o painel do terminal, a moldura
   /// e os painéis lado a lado. Clicar nela a põe em foco.
@@ -487,30 +509,39 @@ class _HomeShellPageState extends State<HomeShellPage> {
         final swap = dragState is PanelSwapping && dragState.benchId == bench.id
             ? dragState
             : null;
-        return PanelRow(
-          panels: panels,
-          filesWidth: context.select((FilesCubit f) => f.layout.sideWidth),
-          builder: panel,
-          onDragStart: (p) => drag.startSwap(bench.id, p),
-          onDragEnd: drag.end,
-          onClose: (p) => shell.togglePanel(p, benchId: bench.id),
-          swapping: swap?.panel,
-          swapTarget: swap?.target,
-          onHoverPanel: drag.hoverPanel,
-          onSwap: (a, b) {
-            drag.end();
-            shell.swapPanels(bench.id, a, b);
-          },
-          onResize: ({chat, files}) =>
-              shell.resizePanels(bench.id, chat: chat, files: files),
-          dragging: mine?.panel,
-          dragSlot: mine?.slot,
-          onHoverSlot: drag.hover,
-          onCancelDrag: drag.end,
-          onDrop: (p, slot) {
-            drag.end();
-            shell.placePanel(bench.id, p, slot);
-          },
+        final reveal = context.read<PanelRevealCubit>();
+        return BlocBuilder<PanelRevealCubit, PanelRevealState>(
+          builder: (context, shown) => PanelRow(
+            revealed: shown.shows(bench.id),
+            onHeader: (inside) =>
+                inside ? reveal.enterHeaders(bench.id) : reveal.leaveHeaders(),
+            panels: panels,
+            filesWidth: context.select((FilesCubit f) => f.layout.sideWidth),
+            builder: panel,
+            onDragStart: (p) {
+              reveal.hide();
+              drag.startSwap(bench.id, p);
+            },
+            onDragEnd: drag.end,
+            onClose: (p) => shell.togglePanel(p, benchId: bench.id),
+            swapping: swap?.panel,
+            swapTarget: swap?.target,
+            onHoverPanel: drag.hoverPanel,
+            onSwap: (a, b) {
+              drag.end();
+              shell.swapPanels(bench.id, a, b);
+            },
+            onResize: ({chat, files}) =>
+                shell.resizePanels(bench.id, chat: chat, files: files),
+            dragging: mine?.panel,
+            dragSlot: mine?.slot,
+            onHoverSlot: drag.hover,
+            onCancelDrag: drag.end,
+            onDrop: (p, slot) {
+              drag.end();
+              shell.placePanel(bench.id, p, slot);
+            },
+          ),
         );
       },
     );
@@ -520,22 +551,26 @@ class _HomeShellPageState extends State<HomeShellPage> {
       focused: focused,
       beside: !shell.collapsed,
       header: split
-          ? DivisionBar(
-              division: division,
-              shortcuts: focused,
-              onPickBench: () {
-                shell.focus(bench.id);
-                _openGoto(context);
-              },
-              onToggle: (p, {required solo}) =>
-                  shell.togglePanel(p, benchId: bench.id, solo: solo),
-              onDragStart: (p) => drag.start(bench.id, p),
-              onDragEnd: drag.end,
-              onClose: () => shell.splitClose(bench.id),
-              cost: UsageCorner(
-                workbenchId: bench.id,
-                clock: division.clock,
-                flat: true,
+          ? _revealOn(
+              context,
+              bench.id,
+              DivisionBar(
+                division: division,
+                shortcuts: focused,
+                onPickBench: () {
+                  shell.focus(bench.id);
+                  _openGoto(context);
+                },
+                onToggle: (p, {required solo}) =>
+                    shell.togglePanel(p, benchId: bench.id, solo: solo),
+                onDragStart: (p) => drag.start(bench.id, p),
+                onDragEnd: drag.end,
+                onClose: () => shell.splitClose(bench.id),
+                cost: UsageCorner(
+                  workbenchId: bench.id,
+                  clock: division.clock,
+                  flat: true,
+                ),
               ),
             )
           : null,

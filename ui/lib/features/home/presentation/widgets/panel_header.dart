@@ -10,14 +10,17 @@ import '../../../../theme/egeon_type.dart';
 import 'panel_toggles.dart';
 
 /// Um painel da bancada com o cabeçalho escondido (decisão 102): com o
-/// ponteiro na borda de cima do painel, a faixa desce por cima do conteúdo;
-/// arrastá-la leva o painel para outra borda, como o ícone do cabeçalho da
-/// janela, e o × o fecha. Sai quando o ponteiro deixa a faixa. Com [enabled]
+/// ponteiro no cabeçalho da janela ([revealed]), a faixa desce por cima do
+/// conteúdo; arrastá-la leva o painel para outra borda, como o ícone do
+/// cabeçalho da janela, e o × o fecha. A borda de cima do painel não abre
+/// nada: lá moram as abas do editor e da prévia, com o × delas. Com [enabled]
 /// falso (o único aberto, ou um arrasto em curso) ela não aparece.
-class PanelHover extends StatefulWidget {
+class PanelHover extends StatelessWidget {
   const PanelHover({
     required this.panel,
     required this.enabled,
+    required this.revealed,
+    required this.onHeader,
     required this.onDragStart,
     required this.onDragEnd,
     required this.onClose,
@@ -27,44 +30,25 @@ class PanelHover extends StatefulWidget {
 
   final PanelKind panel;
   final bool enabled;
+  final bool revealed;
+
+  /// O ponteiro entrou (true) ou saiu da faixa.
+  final ValueChanged<bool> onHeader;
   final VoidCallback onDragStart;
   final VoidCallback onDragEnd;
   final VoidCallback onClose;
   final Widget child;
 
-  /// A faixa sensível no alto do painel.
-  static const edge = 24.0;
   static const height = 48.0;
 
   @override
-  State<PanelHover> createState() => _PanelHoverState();
-}
-
-class _PanelHoverState extends State<PanelHover> {
-  bool _open = false;
-
-  void _set(bool open) {
-    if (_open != open) setState(() => _open = open);
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final shown = _open && widget.enabled;
+    final shown = revealed && enabled;
     final motion = egDuration(context, EgeonMotion.fast);
     return Stack(
       fit: StackFit.expand,
       children: [
-        widget.child,
-        if (widget.enabled)
-          Positioned(
-            key: ValueKey('panel-edge-${widget.panel.wire}'),
-            top: 0,
-            left: 0,
-            right: 0,
-            height: PanelHover.edge,
-            // Sem gesto nem opacidade: o clique passa ao conteúdo embaixo.
-            child: MouseRegion(opaque: false, onEnter: (_) => _set(true)),
-          ),
+        child,
         Positioned(
           top: 0,
           left: 0,
@@ -80,16 +64,14 @@ class _PanelHoverState extends State<PanelHover> {
                 opacity: shown ? 1 : 0,
                 duration: motion,
                 child: MouseRegion(
-                  onExit: (_) => _set(false),
+                  onEnter: (_) => onHeader(true),
+                  onExit: (_) => onHeader(false),
                   child: _Header(
-                    key: ValueKey('panel-header-${widget.panel.wire}'),
-                    panel: widget.panel,
-                    onDragStart: () {
-                      _set(false);
-                      widget.onDragStart();
-                    },
-                    onDragEnd: widget.onDragEnd,
-                    onClose: widget.onClose,
+                    key: ValueKey('panel-header-${panel.wire}'),
+                    panel: panel,
+                    onDragStart: onDragStart,
+                    onDragEnd: onDragEnd,
+                    onClose: onClose,
                   ),
                 ),
               ),
