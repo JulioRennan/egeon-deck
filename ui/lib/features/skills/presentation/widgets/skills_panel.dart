@@ -59,22 +59,12 @@ class SkillsPanel extends StatelessWidget {
         autofocus: true,
         child: SizedBox(
           width: width,
-          // Fixo ao lado das bancadas: superfície sólida, como elas.
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: context.eg.graphite,
-              borderRadius: BorderRadius.circular(EgeonRadius.lg),
-              border: Border.all(color: context.eg.lineSubtle),
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(EgeonRadius.lg),
-              child: BlocBuilder<SkillsCubit, SkillsState>(
-                builder: (context, skills) => switch (skills) {
-                  SkillsWaiting() => const Center(child: Spinner()),
-                  SkillsShown(:final board) => _content(context, board),
-                },
-              ),
-            ),
+          // O fundo e a moldura são de quem o põe ao lado das bancadas.
+          child: BlocBuilder<SkillsCubit, SkillsState>(
+            builder: (context, skills) => switch (skills) {
+              SkillsWaiting() => const Center(child: Spinner()),
+              SkillsShown(:final board) => _content(context, board),
+            },
           ),
         ),
       ),

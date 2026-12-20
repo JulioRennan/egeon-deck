@@ -1,3 +1,5 @@
+import '../../../canvas/domain/entities/canvas_viewport.dart';
+import '../../../canvas/presentation/widgets/canvas_grid.dart';
 import '../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../commons/widgets/eg/tool_button.dart';
 import '../../../skills/presentation/widgets/skills_panel.dart';
@@ -379,19 +381,21 @@ class _HomeShellPageState extends State<HomeShellPage> {
               column: sidebar,
               side: focused == null || !skillsOpen
                   ? null
-                  : SkillsPanelPage(
-                      key: ValueKey('skills-${focused.bench.id}'),
-                      workbenchId: focused.bench.id,
-                      benchName: focused.bench.name,
-                      projectName: focused.projectName,
-                      agentStatus: (node) => NodeStatusDot(
+                  : _SideFrame(
+                      child: SkillsPanelPage(
+                        key: ValueKey('skills-${focused.bench.id}'),
                         workbenchId: focused.bench.id,
-                        nodeId: node,
+                        benchName: focused.bench.name,
+                        projectName: focused.projectName,
+                        agentStatus: (node) => NodeStatusDot(
+                          workbenchId: focused.bench.id,
+                          nodeId: node,
+                        ),
+                        benchColor: focused.bench.color == null
+                            ? null
+                            : BenchIdentity.of(focused.bench.color)
+                                  .color(context.eg),
                       ),
-                      benchColor: focused.bench.color == null
-                          ? null
-                          : BenchIdentity.of(focused.bench.color)
-                                .color(context.eg),
                     ),
               body: body,
             );
@@ -654,6 +658,38 @@ class _HomeShellPageState extends State<HomeShellPage> {
 }
 
 /// Os limites da janela dividida (decisão 102).
+/// O painel ao lado do trilho com o fundo e a moldura de uma bancada: o
+/// `graphite` com a grade de pontos do canvas, raio 10 e o fio discreto.
+class _SideFrame extends StatelessWidget {
+  const _SideFrame({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    const radius = BorderRadius.all(Radius.circular(DivisionFrame.radius));
+    return ClipRRect(
+      borderRadius: radius,
+      child: Stack(
+        children: [
+          const Positioned.fill(child: CanvasGrid(viewport: CanvasViewport())),
+          child,
+          Positioned.fill(
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: radius,
+                  border: Border.all(color: context.eg.line),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// O botão das skills no trilho: abre e fecha o painel à esquerda.
 class _SkillsRailButton extends StatelessWidget {
   const _SkillsRailButton();
