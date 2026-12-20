@@ -227,7 +227,7 @@ void main() {
   group('Nesta bancada, no painel à esquerda', () {
     testWidgets('a bancada: adicionar da biblioteca', (tester) async {
       await openBench(tester);
-      await tester.tap(find.text('Adicionar à bancada…'));
+      await tester.tap(find.text('Adicionar da biblioteca'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       await tester.tap(find.text('release-macos').last);

@@ -229,25 +229,25 @@ void main() {
         'revisao',
       );
       await tester.pump();
-      expect(find.byKey(const ValueKey('node-skill-revisao-de-pr')), findsOne);
+      expect(find.byKey(const ValueKey('chat-grid-revisao-de-pr')), findsOne);
       expect(
-        find.byKey(const ValueKey('bench-skill-flutter-widgets-egeon')),
+        find.byKey(const ValueKey('chat-grid-flutter-widgets-egeon')),
         findsNothing,
       );
     });
 
-    testWidgets('da bancada, por terminal e as globais', (tester) async {
+    testWidgets('as ativas na bancada e as globais', (tester) async {
       await mount(tester, start: const SkillsPanelBench());
       expectTab('skills-tab-bench', 'Nesta bancada', 4);
+      expect(find.text('Skills ativas na bancada'), findsOneWidget);
+      expect(find.text('Da bancada'), findsNothing);
+      expect(find.text('Por terminal'), findsNothing);
       expect(
-        find.descendant(
-          of: find.byKey(const ValueKey('bench-skill-flutter-widgets-egeon')),
-          matching: find.text('claude, codex'),
-        ),
+        find.byKey(const ValueKey('chat-grid-flutter-widgets-egeon')),
         findsOneWidget,
       );
       expect(
-        find.byKey(const ValueKey('node-skill-revisao-de-pr')),
+        find.byKey(const ValueKey('chat-grid-revisao-de-pr')),
         findsOneWidget,
       );
       expect(
@@ -315,7 +315,11 @@ void main() {
   group('o detalhe', () {
     testWidgets('abre pela linha, mostra o SKILL.md e volta', (tester) async {
       await mount(tester, start: const SkillsPanelBench());
-      await tester.tap(find.byKey(const ValueKey('node-skill-revisao-de-pr')));
+      await tester.tap(find.byKey(const ValueKey('chat-grid-revisao-de-pr')));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('chat-grid-open-revisao-de-pr')),
+      );
       await tester.pump();
       await tester.pump();
       expect(panel.state, isA<SkillsPanelDetail>());

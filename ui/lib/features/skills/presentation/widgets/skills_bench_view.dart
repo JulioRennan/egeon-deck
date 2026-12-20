@@ -78,7 +78,6 @@ class SkillsBenchView extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.eg;
     final bench = BenchSkills(board);
-    final agents = [for (final n in board.nodes) n.node];
     final q = query.trim().toLowerCase();
     bool matches(String name) {
       if (q.isEmpty) return true;
@@ -86,11 +85,6 @@ class SkillsBenchView extends StatelessWidget {
       return name.contains(q) || description.toLowerCase().contains(q);
     }
 
-    final shared = bench.shared.where(matches).toList();
-    final perNode = {
-      for (final e in bench.perNode.entries)
-        if (matches(e.key)) e.key: e.value,
-    };
     final globals = [
       for (final s in bench.globals)
         if (matches(s.name)) s,
@@ -109,58 +103,29 @@ class SkillsBenchView extends StatelessWidget {
             ),
             children: [
               SkillSectionLabel(
-                'Da bancada',
-                lead: Text(
-                  benchName,
-                  style: TextStyle(color: benchColor ?? c.accent),
+                'Skills ativas na bancada',
+                lead: Flexible(
+                  child: Text(
+                    benchName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: benchColor ?? c.accent),
+                  ),
                 ),
-                trailing: 'todos os agentes',
                 top: _sectionTop,
               ),
-              if (shared.isEmpty)
-                _Hint(
-                  none ?? 'Nenhuma. Adicione abaixo ou solte uma no canvas.',
-                ),
-              for (final name in shared)
-                SkillTile(
-                  key: ValueKey('bench-skill-$name'),
-                  onPressed: () => onOpen(name),
-                  title: SkillName(name),
-                  subtitle: Text(
-                    agents.isEmpty ? 'nenhum agente ainda' : agents.join(', '),
+              if (board.nodes.isEmpty)
+                const _Hint('Nenhum agente nesta bancada.')
+              else
+                BenchSkillsGrid(
+                  board: board,
+                  matches: matches,
+                  onOpen: onOpen,
+                  empty: _Hint(
+                    none ??
+                        'Nenhuma. Adicione da biblioteca ou solte uma no '
+                            'canvas ou num card.',
                   ),
-                ),
-              Padding(
-                padding: const EdgeInsets.only(top: EgeonSpace.s1),
-                child: SkillAddField(
-                  key: const ValueKey('bench-default-add'),
-                  label: 'Adicionar à bancada…',
-                  emptyLabel: 'Tudo da biblioteca já está na bancada',
-                  skills: bench.addable,
-                  onPick: (s) => unawaited(
-                    linkSkill(context, s.name, to: 'bancada $benchName'),
-                  ),
-                ),
-              ),
-              const SkillSectionLabel(
-                'Por terminal',
-                trailing: 'clique para ver e ajustar',
-                top: _sectionTop,
-              ),
-              if (perNode.isEmpty)
-                _Hint(none ?? 'Nenhuma. Solte uma skill num card.'),
-              for (final MapEntry(key: name, value: nodes) in perNode.entries)
-                SkillTile(
-                  key: ValueKey('node-skill-$name'),
-                  onPressed: () => onOpen(name),
-                  title: SkillName(name),
-                  gap: EgeonSpace.s1,
-                  subtitle: Wrap(
-                    spacing: EgeonSpace.s1,
-                    runSpacing: EgeonSpace.s1,
-                    children: [for (final n in nodes) NodeTag(n)],
-                  ),
-                  trailing: const _Chevron(),
                 ),
               if (globals.isNotEmpty) ...[
                 const SkillSectionLabel(
@@ -170,15 +135,6 @@ class SkillsBenchView extends StatelessWidget {
                 ),
                 for (final s in globals) _global(context, s),
               ],
-              const SkillSectionLabel(
-                'Quem tem o quê',
-                trailing: 'marque para ligar',
-                top: _sectionTop,
-              ),
-              if (board.nodes.isEmpty)
-                const _Hint('Nenhum agente nesta bancada.')
-              else
-                BenchSkillsGrid(board: board, matches: matches),
             ],
           ),
         ),
@@ -325,17 +281,6 @@ class NodeTag extends StatelessWidget {
       ),
     );
   }
-}
-
-class _Chevron extends StatelessWidget {
-  const _Chevron();
-
-  @override
-  Widget build(BuildContext context) => EgIcon(
-    EgIcons.chevronRight,
-    size: EgeonSize.iconSm,
-    color: context.eg.textSecondary,
-  );
 }
 
 class _Hint extends StatelessWidget {

@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../commons/utils/agent_identity.dart';
+import '../../../../commons/widgets/eg/button.dart';
 import '../../../../commons/widgets/eg/checkbox.dart';
 import '../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../commons/widgets/eg/popover.dart';
@@ -110,7 +111,19 @@ class _Board {
 /// o popover de marcar agente por agente — cabe qualquer número deles.
 /// Na aba "Nesta bancada" do painel de skills.
 class BenchSkillsGrid extends StatelessWidget {
-  const BenchSkillsGrid({required this.board, this.matches = _all, super.key});
+  const BenchSkillsGrid({
+    required this.board,
+    this.matches = _all,
+    this.empty = const SizedBox.shrink(),
+    this.onOpen,
+    super.key,
+  });
+
+  /// "Ver a skill", no popover: o detalhe dela.
+  final ValueChanged<String>? onOpen;
+
+  /// O que mostrar quando nenhuma linha sobra.
+  final Widget empty;
 
   final SkillsBoard board;
 
@@ -128,6 +141,7 @@ class BenchSkillsGrid extends StatelessWidget {
       for (final r in data.rows)
         if (matches(r.name)) r,
     ];
+    if (rows.isEmpty) return empty;
     final anyPending = rows.any(
       (r) => agents.any((a) => data.pending(a, r.name)),
     );
@@ -143,6 +157,7 @@ class BenchSkillsGrid extends StatelessWidget {
             key: ValueKey('chat-grid-${row.name}'),
             row: row,
             data: data,
+            onOpen: onOpen,
           ),
       ],
     );
@@ -198,10 +213,16 @@ class _PendingDot extends StatelessWidget {
 
 /// A linha de uma skill: o nome, de onde vem e os agentes em que vale.
 class _SkillRow extends StatelessWidget {
-  const _SkillRow({required this.row, required this.data, super.key});
+  const _SkillRow({
+    required this.row,
+    required this.data,
+    this.onOpen,
+    super.key,
+  });
 
   final _GridRow row;
   final _Board data;
+  final ValueChanged<String>? onOpen;
 
   void _open(BuildContext context, Rect anchor) {
     final cubit = context.read<SkillsCubit>();
@@ -212,7 +233,7 @@ class _SkillRow extends StatelessWidget {
       padding: const EdgeInsets.all(EgeonSpace.s2),
       // O popover mora no Overlay, fora da árvore do painel: leva o cubit e
       // se refaz a cada quadro novo, para a caixa marcada aparecer na hora.
-      builder: (_, _) => BlocProvider.value(
+      builder: (_, close) => BlocProvider.value(
         value: cubit,
         child: BlocBuilder<SkillsCubit, SkillsState>(
           builder: (context, state) => switch (state) {
@@ -220,6 +241,12 @@ class _SkillRow extends StatelessWidget {
             SkillsShown(:final board) => _AgentsPicker(
               name: row.name,
               data: _Board(board, cubit),
+              onOpen: onOpen == null
+                  ? null
+                  : () {
+                      close();
+                      onOpen!(row.name);
+                    },
             ),
           },
         ),
@@ -324,10 +351,11 @@ class _SkillRow extends StatelessWidget {
 
 /// O popover de uma skill: uma caixa por agente.
 class _AgentsPicker extends StatelessWidget {
-  const _AgentsPicker({required this.name, required this.data});
+  const _AgentsPicker({required this.name, required this.data, this.onOpen});
 
   final String name;
   final _Board data;
+  final VoidCallback? onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -384,6 +412,18 @@ class _AgentsPicker extends StatelessWidget {
                 ],
               ),
             ),
+        if (onOpen != null)
+          Padding(
+            padding: const EdgeInsets.only(top: EgeonSpace.s2),
+            child: Button(
+              key: ValueKey('chat-grid-open-$name'),
+              label: 'Ver a skill',
+              iconRight: EgIcons.chevronRight,
+              kind: ButtonKind.ghost,
+              size: ButtonSize.sm,
+              onPressed: onOpen,
+            ),
+          ),
       ],
     );
   }
