@@ -7,7 +7,8 @@ import 'package:egeon_deck/features/skills/presentation/cubit/skill_drag_cubit.d
 import 'package:egeon_deck/features/skills/presentation/cubit/skills_panel_cubit.dart';
 import 'package:egeon_deck/features/skills/presentation/page/skills_scope.dart';
 import 'package:egeon_deck/features/skills/presentation/widgets/agent_skills_button.dart';
-import 'package:egeon_deck/features/skills/presentation/widgets/bench_skills_grid.dart';
+import 'package:egeon_deck/commons/widgets/eg/checkbox.dart';
+import 'package:flutter/services.dart';
 import 'package:egeon_deck/features/skills/presentation/cubit/skills_cubit.dart';
 import 'package:egeon_deck/features/skills/presentation/widgets/skills_bench_view.dart';
 import 'package:flutter/widgets.dart';
@@ -240,8 +241,31 @@ void main() {
       tester,
     ) async {
       await openBench(tester);
-      AgentSkillChip cell(String skill, String node) =>
-          tester.widget(find.byKey(ValueKey('chat-grid-$skill-$node')));
+      // A caixa mora no popover da linha: abre o da skill (fechando o
+      // anterior) quando ainda não está na tela.
+      String? open;
+      Future<void> pick(String skill) async {
+        if (open == skill) return;
+        if (open != null) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+          await tester.pumpAndSettle();
+        }
+        await tester.tap(find.byKey(ValueKey('chat-grid-$skill')));
+        await tester.pumpAndSettle();
+        open = skill;
+      }
+
+      Future<Checkbox> cell(String skill, String node) async {
+        await pick(skill);
+        return tester.widget(find.byKey(ValueKey('chat-grid-$skill-$node')));
+      }
+
+      Future<void> tapCell(String skill, String node) async {
+        await pick(skill);
+        await tester.tap(find.byKey(ValueKey('chat-grid-$skill-$node')));
+        await tester.pump();
+      }
+
       expect(
         inside('chat-grid-flutter-widgets-egeon', find.text('padrão')),
         findsOne,
@@ -256,7 +280,14 @@ void main() {
       );
       // A desligada na bancada inteira sai da grade.
       expect(find.byKey(const ValueKey('chat-grid-docs-pt-br')), findsNothing);
-      expect(cell('flutter-widgets-egeon', 'codex').checked, isTrue);
+      // Na linha, só os agentes em que ela vale, e quantos de quantos.
+      expect(inside('chat-grid-revisao-de-pr', find.text('claude')), findsOne);
+      expect(
+        inside('chat-grid-revisao-de-pr', find.text('codex')),
+        findsNothing,
+      );
+      expect(inside('chat-grid-revisao-de-pr', find.text('1/2')), findsOne);
+      expect((await cell('flutter-widgets-egeon', 'codex')).checked, isTrue);
       // O que o agente ainda não recebeu leva o ponto, e a legenda aparece.
       expect(
         find.byKey(const ValueKey('chat-pending-commits-convencionais-codex')),
@@ -272,27 +303,15 @@ void main() {
         find.byKey(const ValueKey('chat-grid-revisao-de-pr-sh1')),
         findsNothing,
       );
-      expect(cell('revisao-de-pr', 'claude').checked, isTrue);
-      expect(cell('revisao-de-pr', 'codex').checked, isFalse);
-      expect(cell('commits-convencionais', 'claude').checked, isFalse);
-      expect(cell('commits-convencionais', 'codex').checked, isTrue);
-      await tester.tap(
-        find.byKey(const ValueKey('chat-grid-revisao-de-pr-codex')),
-      );
-      await tester.pump();
-      await tester.tap(
-        find.byKey(const ValueKey('chat-grid-revisao-de-pr-claude')),
-      );
-      await tester.pump();
-      await tester.tap(
-        find.byKey(const ValueKey('chat-grid-commits-convencionais-claude')),
-      );
-      await tester.pump();
+      expect((await cell('revisao-de-pr', 'claude')).checked, isTrue);
+      expect((await cell('revisao-de-pr', 'codex')).checked, isFalse);
+      expect((await cell('commits-convencionais', 'claude')).checked, isFalse);
+      expect((await cell('commits-convencionais', 'codex')).checked, isTrue);
+      await tapCell('revisao-de-pr', 'codex');
+      await tapCell('revisao-de-pr', 'claude');
+      await tapCell('commits-convencionais', 'claude');
       // A célula do padrão desliga só naquele agente.
-      await tester.tap(
-        find.byKey(const ValueKey('chat-grid-flutter-widgets-egeon-codex')),
-      );
-      await tester.pump();
+      await tapCell('flutter-widgets-egeon', 'codex');
       expect(repo.calls, [
         'link b1 revisao-de-pr codex',
         'unlink b1 revisao-de-pr claude',
@@ -375,8 +394,31 @@ void main() {
       repo.push(sampleBoard(restarting: true));
       await tester.pump();
       await tester.pump();
-      AgentSkillChip cell(String skill, String node) =>
-          tester.widget(find.byKey(ValueKey('chat-grid-$skill-$node')));
+      // A caixa mora no popover da linha: abre o da skill (fechando o
+      // anterior) quando ainda não está na tela.
+      String? open;
+      Future<void> pick(String skill) async {
+        if (open == skill) return;
+        if (open != null) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+          await tester.pumpAndSettle();
+        }
+        await tester.tap(find.byKey(ValueKey('chat-grid-$skill')));
+        await tester.pumpAndSettle();
+        open = skill;
+      }
+
+      Future<Checkbox> cell(String skill, String node) async {
+        await pick(skill);
+        return tester.widget(find.byKey(ValueKey('chat-grid-$skill-$node')));
+      }
+
+      Future<void> tapCell(String skill, String node) async {
+        await pick(skill);
+        await tester.tap(find.byKey(ValueKey('chat-grid-$skill-$node')));
+        await tester.pump();
+      }
+
       expect(
         inside('chat-grid-escrever-testes', find.text('importada')),
         findsOne,
@@ -385,13 +427,13 @@ void main() {
         inside('chat-grid-rust-ffi', find.text('do repositório')),
         findsOne,
       );
-      expect(cell('escrever-testes', 'claude').checked, isFalse);
-      expect(cell('escrever-testes', 'codex').checked, isTrue);
+      expect((await cell('escrever-testes', 'claude')).checked, isFalse);
+      expect((await cell('escrever-testes', 'codex')).checked, isTrue);
       expect(
         find.byKey(const ValueKey('chat-restart-escrever-testes-claude')),
         findsOne,
       );
-      expect(cell('rust-ffi', 'claude').checked, isTrue);
+      expect((await cell('rust-ffi', 'claude')).checked, isTrue);
       expect(
         find.byKey(const ValueKey('chat-restart-rust-ffi-claude')),
         findsOne,
@@ -401,10 +443,7 @@ void main() {
         findsNothing,
       );
       expect(find.text('vale quando reiniciar o terminal'), findsOne);
-      await tester.tap(
-        find.byKey(const ValueKey('chat-grid-escrever-testes-claude')),
-      );
-      await tester.pump();
+      await tapCell('escrever-testes', 'claude');
       expect(repo.calls, ['toggle b1 escrever-testes claude true']);
     });
   });
