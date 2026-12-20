@@ -2,8 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../commons/widgets/eg/motion.dart';
-import '../../../../commons/widgets/eg/pressable.dart';
-import '../../../../commons/widgets/eg/tooltip.dart';
+import '../../../../commons/widgets/eg/icon_button.dart';
 import '../../../../core/domain/entities/bench_panels.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
@@ -35,7 +34,7 @@ class PanelHover extends StatefulWidget {
 
   /// A faixa sensível no alto do painel.
   static const edge = 24.0;
-  static const height = 44.0;
+  static const height = 48.0;
 
   @override
   State<PanelHover> createState() => _PanelHoverState();
@@ -128,14 +127,21 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.eg;
+    // O título e o fundo da barra da divisão e do cabeçalho do chat.
+    final title = EgeonType.label.copyWith(
+      fontSize: 15,
+      height: 20 / 15,
+      fontWeight: FontWeight.w600,
+      color: c.textPrimary,
+    );
     return Container(
       padding: const EdgeInsets.only(left: EgeonSpace.s3, right: EgeonSpace.s2),
       decoration: BoxDecoration(
-        color: c.carbon,
-        border: Border(bottom: BorderSide(color: c.line)),
-        boxShadow: EgeonShadow.raised,
+        color: c.graphite,
+        border: Border(bottom: BorderSide(color: c.lineSubtle)),
       ),
       child: Row(
+        spacing: EgeonSpace.s2,
         children: [
           Expanded(
             child: Draggable<PanelKind>(
@@ -151,23 +157,15 @@ class _Header extends StatelessWidget {
                 child: Row(
                   spacing: EgeonSpace.s2,
                   children: [
-                    EgIcon(_grip, size: 16, color: c.textMuted),
-                    EgIcon(
-                      PanelToggles.iconOf(panel),
-                      size: 18,
-                      color: c.textPrimary,
-                    ),
-                    Text(
-                      panel.label,
-                      style: EgeonType.heading.copyWith(color: c.textPrimary),
-                    ),
-                    const SizedBox(width: EgeonSpace.s2),
+                    EgIcon(_grip, color: c.textMuted),
+                    EgIcon(PanelToggles.iconOf(panel), color: c.textSecondary),
+                    Text(panel.label, style: title),
                     Flexible(
                       child: Text(
-                        'Arraste para trocar de lugar',
+                        'Arraste sobre outro painel para trocar',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: EgeonType.label.copyWith(color: c.textMuted),
+                        style: EgeonType.caption.copyWith(color: c.textMuted),
                       ),
                     ),
                   ],
@@ -175,27 +173,11 @@ class _Header extends StatelessWidget {
               ),
             ),
           ),
-          Tooltip(
-            message: 'Fechar ${panel.label.toLowerCase()}',
-            child: Pressable(
-              key: ValueKey('panel-close-${panel.wire}'),
-              onPressed: onClose,
-              semanticLabel: 'Fechar ${panel.label.toLowerCase()}',
-              builder: (context, s) => Container(
-                width: 32,
-                height: 32,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: s.hovered ? EgeonColors.overlay6 : EgeonColors.clear,
-                  borderRadius: BorderRadius.circular(EgeonRadius.sm),
-                ),
-                child: EgIcon(
-                  EgIcons.x,
-                  size: 16,
-                  color: s.hovered ? c.textPrimary : c.textMuted,
-                ),
-              ),
-            ),
+          IconButton(
+            key: ValueKey('panel-close-${panel.wire}'),
+            icon: EgIcons.x,
+            tooltip: 'Fechar ${panel.label.toLowerCase()}',
+            onPressed: onClose,
           ),
         ],
       ),
