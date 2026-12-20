@@ -17,6 +17,7 @@ import '../../../../theme/egeon_type.dart';
 import '../../domain/entities/skill_entry.dart';
 import '../../domain/entities/skills_board.dart';
 import '../cubit/skills_cubit.dart';
+import 'skill_tiles.dart';
 import 'skills_bench_view.dart';
 
 /// Uma linha da grade: a skill, de onde ela vem, e por agente se vale.
@@ -151,7 +152,7 @@ class BenchSkillsGrid extends StatelessWidget {
     final table = Column(
       key: const ValueKey('chat-skills-grid'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
+      children: skillsDivided([
         for (final row in rows)
           _SkillRow(
             key: ValueKey('chat-grid-${row.name}'),
@@ -159,7 +160,7 @@ class BenchSkillsGrid extends StatelessWidget {
             data: data,
             onOpen: onOpen,
           ),
-      ],
+      ]),
     );
     if (!anyPending && !anyRestart) return table;
     Widget legend(Widget dot, String text) => Padding(

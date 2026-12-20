@@ -313,3 +313,25 @@ class SkillLink extends StatelessWidget {
     );
   }
 }
+
+/// Os itens de uma lista de skills com um fio entre um e outro: sem ele, nome
+/// e descrição de uma se confundem com os da seguinte.
+List<Widget> skillsDivided(Iterable<Widget> tiles) => [
+  for (final (i, tile) in tiles.indexed) ...[
+    if (i > 0) const _SkillDivider(),
+    tile,
+  ],
+];
+
+class _SkillDivider extends StatelessWidget {
+  const _SkillDivider();
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(
+      horizontal: EgeonSpace.s3 - 2,
+      vertical: EgeonSpace.s05,
+    ),
+    child: SizedBox(height: 1, child: ColoredBox(color: context.eg.lineSubtle)),
+  );
+}

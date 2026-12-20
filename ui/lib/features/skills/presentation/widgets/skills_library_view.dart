@@ -83,22 +83,24 @@ class _SkillsLibraryViewState extends State<SkillsLibraryView> {
                       ? 'Nenhuma skill ainda. Crie a primeira no + do cabeçalho.'
                       : 'Nada com "$_query".',
                 ),
-              for (final s in own)
-                SkillDraggable(
-                  key: ValueKey('skill-${s.name}'),
-                  name: s.name,
-                  child: _row(context, s, draggable: true),
-                ),
+              ...skillsDivided([
+                for (final s in own)
+                  SkillDraggable(
+                    key: ValueKey('skill-${s.name}'),
+                    name: s.name,
+                    child: _row(context, s, draggable: true),
+                  ),
+              ]),
               for (final MapEntry(key: config, value: skills)
                   in imported.entries) ...[
                 SkillSectionLabel(
                   config.isEmpty ? 'Importadas' : 'Importadas · $config',
                 ),
-                for (final s in skills) _row(context, s),
+                ...skillsDivided([for (final s in skills) _row(context, s)]),
               ],
               if (repo.isNotEmpty) ...[
                 const SkillSectionLabel('Do repositório · só leitura'),
-                for (final s in repo) _row(context, s),
+                ...skillsDivided([for (final s in repo) _row(context, s)]),
               ],
             ],
           ),

@@ -144,7 +144,9 @@ class SkillsBenchView extends StatelessWidget {
               if (globals.isEmpty)
                 _Hint(none ?? 'Nenhuma skill global.')
               else
-                for (final s in globals) _global(context, s),
+                ...skillsDivided([
+                  for (final s in globals) _global(context, s),
+                ]),
             ],
           ),
         ),
