@@ -1624,8 +1624,8 @@ void main() {
       expect(find.text('ARQUIVOS'), findsNothing);
     });
 
-    testWidgets('o cabeçalho do painel aparece no hover; arrastá-lo troca '
-        'de lugar e o × fecha', (tester) async {
+    testWidgets('o cabeçalho do painel desce com o ponteiro na borda de '
+        'cima; arrastá-lo troca de lugar e o × fecha', (tester) async {
       final s = await mountPanels(
         tester,
         const BenchPanels(open: [PanelKind.canvas, PanelKind.chat]),
@@ -1636,11 +1636,16 @@ void main() {
             find.ancestor(of: header, matching: find.byType(AnimatedOpacity)),
           )
           .opacity;
-      expect(opacity(), 0, reason: 'sem o ponteiro em cima, não aparece');
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
       addTearDown(mouse.removePointer);
       await mouse.addPointer(
         location: tester.getCenter(find.byKey(const ValueKey('panel-chat'))),
+      );
+      await tester.pumpAndSettle();
+      expect(opacity(), 0, reason: 'no meio do painel, não aparece');
+      await mouse.moveTo(
+        tester.getTopLeft(find.byKey(const ValueKey('panel-chat'))) +
+            const Offset(100, 2),
       );
       await tester.pumpAndSettle();
       expect(opacity(), 1);
@@ -1658,6 +1663,13 @@ void main() {
       await tester.pump();
       expect(s.shell.panels.single.$2.order.first, PanelKind.chat);
 
+      final chatTop = tester.getTopLeft(
+        find.byKey(const ValueKey('panel-chat')),
+      );
+      await mouse.moveTo(chatTop + const Offset(100, 200));
+      await tester.pump();
+      await mouse.moveTo(chatTop + const Offset(100, 2));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('panel-close-chat')));
       await tester.pump();
       expect(s.shell.panels.last.$2.open, [PanelKind.canvas]);
@@ -1668,7 +1680,9 @@ void main() {
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
       addTearDown(mouse.removePointer);
       await mouse.addPointer(
-        location: tester.getCenter(find.byKey(const ValueKey('panel-chat'))),
+        location:
+            tester.getTopLeft(find.byKey(const ValueKey('panel-chat'))) +
+            const Offset(100, 2),
       );
       await tester.pumpAndSettle();
       final header = find.byKey(const ValueKey('panel-header-chat'));

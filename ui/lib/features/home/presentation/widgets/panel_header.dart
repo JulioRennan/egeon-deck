@@ -10,10 +10,11 @@ import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
 import 'panel_toggles.dart';
 
-/// Um painel da bancada com o cabeçalho que só aparece com o ponteiro em cima
-/// dele (decisão 102): arrastar o cabeçalho leva o painel para outra borda,
-/// como o ícone do cabeçalho da janela, e o × o fecha. Com [enabled] falso
-/// (o único aberto, ou um arrasto em curso) o cabeçalho não aparece.
+/// Um painel da bancada com o cabeçalho escondido (decisão 102): com o
+/// ponteiro na borda de cima do painel, a faixa desce por cima do conteúdo;
+/// arrastá-la leva o painel para outra borda, como o ícone do cabeçalho da
+/// janela, e o × o fecha. Sai quando o ponteiro deixa a faixa. Com [enabled]
+/// falso (o único aberto, ou um arrasto em curso) ela não aparece.
 class PanelHover extends StatefulWidget {
   const PanelHover({
     required this.panel,
@@ -32,38 +33,62 @@ class PanelHover extends StatefulWidget {
   final VoidCallback onClose;
   final Widget child;
 
+  /// A faixa sensível no alto do painel.
+  static const edge = 6.0;
+  static const height = 30.0;
+
   @override
   State<PanelHover> createState() => _PanelHoverState();
 }
 
 class _PanelHoverState extends State<PanelHover> {
-  bool _hover = false;
+  bool _open = false;
+
+  void _set(bool open) {
+    if (_open != open) setState(() => _open = open);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final shown = _hover && widget.enabled;
-    return MouseRegion(
-      opaque: false,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          widget.child,
+    final shown = _open && widget.enabled;
+    final motion = egDuration(context, EgeonMotion.fast);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        widget.child,
+        if (widget.enabled)
           Positioned(
-            top: EgeonSpace.s1,
+            key: ValueKey('panel-edge-${widget.panel.wire}'),
+            top: 0,
             left: 0,
             right: 0,
-            child: Center(
+            height: PanelHover.edge,
+            // Sem gesto nem opacidade: o clique passa ao conteúdo embaixo.
+            child: MouseRegion(opaque: false, onEnter: (_) => _set(true)),
+          ),
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: PanelHover.height,
+          child: IgnorePointer(
+            ignoring: !shown,
+            child: AnimatedSlide(
+              offset: shown ? Offset.zero : const Offset(0, -1),
+              duration: motion,
+              curve: Curves.easeOut,
               child: AnimatedOpacity(
                 opacity: shown ? 1 : 0,
-                duration: egDuration(context, EgeonMotion.fast),
-                child: IgnorePointer(
-                  ignoring: !shown,
+                duration: motion,
+                child: MouseRegion(
+                  onExit: (_) => _set(false),
                   child: _Header(
                     key: ValueKey('panel-header-${widget.panel.wire}'),
                     panel: widget.panel,
-                    onDragStart: widget.onDragStart,
+                    onDragStart: () {
+                      _set(false);
+                      widget.onDragStart();
+                    },
                     onDragEnd: widget.onDragEnd,
                     onClose: widget.onClose,
                   ),
@@ -71,8 +96,8 @@ class _PanelHoverState extends State<PanelHover> {
               ),
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -104,19 +129,15 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.eg;
     return Container(
-      height: 26,
-      padding: const EdgeInsets.only(left: EgeonSpace.s1),
+      padding: const EdgeInsets.only(left: EgeonSpace.s2, right: EgeonSpace.s1),
       decoration: BoxDecoration(
         color: c.carbon,
-        borderRadius: BorderRadius.circular(EgeonRadius.md),
-        border: Border.all(color: c.lineStrong),
+        border: Border(bottom: BorderSide(color: c.line)),
         boxShadow: EgeonShadow.raised,
       ),
       child: Row(
-        mainAxisSize: MainAxisSize.min,
         children: [
-          Tooltip(
-            message: 'Arraste para trocar de lugar',
+          Expanded(
             child: Draggable<PanelKind>(
               key: ValueKey('panel-grab-${panel.wire}'),
               data: panel,
@@ -124,10 +145,10 @@ class _Header extends StatelessWidget {
               onDragStarted: onDragStart,
               onDragEnd: (_) => onDragEnd(),
               feedback: _DragFeedback(panel),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: EgeonSpace.s1),
+              child: Container(
+                color: EgeonColors.clear,
+                alignment: Alignment.centerLeft,
                 child: Row(
-                  mainAxisSize: MainAxisSize.min,
                   spacing: EgeonSpace.s1,
                   children: [
                     EgIcon(_grip, size: 14, color: c.textMuted),
@@ -139,6 +160,15 @@ class _Header extends StatelessWidget {
                     Text(
                       panel.label,
                       style: EgeonType.label.copyWith(color: c.textSecondary),
+                    ),
+                    const SizedBox(width: EgeonSpace.s2),
+                    Flexible(
+                      child: Text(
+                        'Arraste para trocar de lugar',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: EgeonType.label.copyWith(color: c.textMuted),
+                      ),
                     ),
                   ],
                 ),
