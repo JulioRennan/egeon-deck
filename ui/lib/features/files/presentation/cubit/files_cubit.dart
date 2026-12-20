@@ -314,10 +314,6 @@ class FilesCubit extends Cubit<FilesState> {
     if (from != to) _apply(layout.replacingPreview(from, to));
   }
 
-  /// "Abrir no editor" da janela de prévia: a aba [tab] no editor, que volta
-  /// ao painel como estava.
-  void openInEditor(String tab) => open(tab);
-
   void setSideWidth(double width) => _apply(layout.withSideWidth(width));
 
   void toggleHistory() => _apply(layout.withHistory(!layout.history));

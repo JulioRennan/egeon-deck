@@ -1,8 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../../commons/widgets/eg/eg_icon.dart';
-import '../../../../commons/widgets/eg/icon_button.dart';
 import '../../../../core/adapters/injector.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_editor.dart';
@@ -99,8 +97,9 @@ class PreviewWindow extends StatelessWidget {
   }
 }
 
-/// As abas da janela, com o risco na cor do agente que abriu cada uma, e à
-/// direita o que leva a aba ativa ao editor.
+/// As abas da janela, com o risco na cor do agente que abriu cada uma. A
+/// prévia é do agente, como no Claude Desktop: quem usa lê ou fecha, e nada
+/// aqui a leva ao editor.
 class _WindowTabs extends StatelessWidget {
   const _WindowTabs({required this.window});
 
@@ -111,7 +110,6 @@ class _WindowTabs extends StatelessWidget {
     final c = context.eg;
     final files = context.read<FilesCubit>();
     final active = window.active;
-    final tab = active == null ? null : EditorTab.of(active);
     return Container(
       height: EgeonEditorSize.tabBar,
       decoration: BoxDecoration(
@@ -136,17 +134,6 @@ class _WindowTabs extends StatelessWidget {
               ],
             ),
           ),
-          if (tab != null)
-            IconButton(
-              key: const ValueKey('window-open-editor'),
-              icon: EgIcons.external,
-              tooltip: 'Abrir no editor',
-              compact: true,
-              onPressed: () => files.openInEditor(switch (tab) {
-                PreviewTab(:final path) => path,
-                _ => active!,
-              }),
-            ),
           const SizedBox(width: EgeonSpace.s1),
         ],
       ),

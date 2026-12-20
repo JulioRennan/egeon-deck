@@ -5,7 +5,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../commons/widgets/eg/button.dart';
 import '../../../../commons/widgets/eg/eg_icon.dart';
-import '../../../../commons/widgets/eg/icon_button.dart';
 import '../../../../commons/widgets/eg/toast.dart';
 import '../../../../commons/widgets/markdown_reader/markdown_reader.dart';
 import '../../../../core/domain/repository/preview_reviews.dart';
@@ -124,8 +123,8 @@ class _MarkdownPreviewState extends State<MarkdownPreview> {
   }
 }
 
-/// "docs › spec-checkout.md" e, à direita, "2 comentários" e o botão que
-/// abre o próprio markdown no editor.
+/// "docs › spec-checkout.md" e, à direita, "2 comentários". Sem botão para o
+/// editor: a prévia é para ler ou fechar.
 class _PreviewCrumb extends StatelessWidget {
   const _PreviewCrumb({required this.path, required this.comments});
 
@@ -170,13 +169,6 @@ class _PreviewCrumb extends StatelessWidget {
                 style: style,
               ),
             ),
-          IconButton(
-            key: const ValueKey('preview-source'),
-            icon: EgIcons.external,
-            tooltip: 'Abrir o markdown no editor',
-            compact: true,
-            onPressed: () => context.read<FilesCubit>().open(path),
-          ),
         ],
       ),
     );

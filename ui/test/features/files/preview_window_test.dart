@@ -282,21 +282,10 @@ void main() {
     await unmount(tester);
   });
 
-  testWidgets('Abrir no editor põe o texto no editor, que volta como estava; '
-      'a janela fica guardada', (tester) async {
-    final repo = await mount(tester);
-    final before = filesOf(tester).layout;
-    await tap(tester, find.byKey(const ValueKey('window-open-editor')));
-    final after = filesOf(tester).layout;
-    expect(after.pane, SidePane.editor);
-    expect(after.side, isTrue);
-    expect(find.byType(FilesWorkbench), findsOneWidget);
-    expect(find.byType(PreviewWindow), findsNothing);
-    expect(after.activePath, plano, reason: 'o texto do markdown');
-    expect(after.groups.length, before.groups.length);
-    expect(after.groups[1].tabs, before.groups[1].tabs);
-    expect(after.preview.tabs, before.preview.tabs);
-    expect(repo.layouts.last.pane, SidePane.editor);
+  testWidgets('a prévia é do agente: nada nela leva ao editor', (tester) async {
+    await mount(tester);
+    expect(find.byKey(const ValueKey('window-open-editor')), findsNothing);
+    expect(find.byKey(const ValueKey('preview-source')), findsNothing);
     await unmount(tester);
   });
 

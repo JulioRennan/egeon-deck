@@ -1369,9 +1369,7 @@ Chame `calcFrete()` antes do total.
       expect(cubit.layout.activePath, EditorTab.preview(specPath));
       expect(find.byType(MarkdownPreview), findsOneWidget);
 
-      await tester.tap(find.byKey(const ValueKey('preview-source')));
-      await tester.pump();
-      expect(cubit.layout.activePath, specPath);
+      expect(find.byKey(const ValueKey('preview-source')), findsNothing);
       await unmount(tester);
     }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
   });
