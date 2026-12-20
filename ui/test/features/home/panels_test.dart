@@ -42,11 +42,6 @@ void main() {
     });
   });
 
-  test('trocar de lugar mexe só nos dois', () {
-    final p = EditPanels.swapped(const BenchPanels(), chat, files);
-    expect(p.order, [canvas, files, chat]);
-  });
-
   group('soltar numa borda', () {
     const two = BenchPanels(open: [canvas, chat]);
 

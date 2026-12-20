@@ -286,10 +286,6 @@ class _HomeShellPageState extends State<HomeShellPage> {
                   child: SplitRow(
                     ids: [for (final d in divisions) d.bench.id],
                     gap: _ShellLimits.gap,
-                    // A da direita vai ao lugar da da esquerda: o core
-                    // troca as duas.
-                    onSwap: (i) =>
-                        shell.splitPlace(divisions[i + 1].bench.id, i),
                     builder: (context, i) => _division(
                       context,
                       divisions[i],
@@ -446,7 +442,9 @@ class _HomeShellPageState extends State<HomeShellPage> {
           panels: panels,
           filesWidth: context.select((FilesCubit f) => f.layout.sideWidth),
           builder: panel,
-          onSwap: (a, b) => shell.swapPanels(bench.id, a, b),
+          onDragStart: (p) => drag.start(bench.id, p),
+          onDragEnd: drag.end,
+          onClose: (p) => shell.togglePanel(p, benchId: bench.id),
           onResize: ({chat, files}) =>
               shell.resizePanels(bench.id, chat: chat, files: files),
           dragging: mine?.panel,

@@ -6,19 +6,23 @@ import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
 import 'pane_divider.dart';
+import 'panel_header.dart';
 
 /// Os painéis abertos de uma bancada lado a lado (decisão 102), na ordem
 /// dela. O canvas é o elástico; sem ele, o arquivos; sem os dois, o chat.
-/// Entre dois painéis, a divisória de 1 px: no hover acende, arrastar
-/// redimensiona os vizinhos e o botão do meio os troca de lugar. Com um ícone
-/// do cabeçalho em arrasto ([dragging]), as bordas onde ele pode cair.
+/// Entre dois painéis, a divisória de 1 px: no hover acende e arrastar
+/// redimensiona os vizinhos. Com mais de um aberto, cada painel mostra no
+/// hover o cabeçalho que se arrasta para trocar de lugar e o × que o fecha.
+/// Com um painel em arrasto ([dragging]), as bordas onde ele pode cair.
 class PanelRow extends StatefulWidget {
   const PanelRow({
     required this.panels,
     required this.filesWidth,
     required this.builder,
-    required this.onSwap,
     required this.onResize,
+    required this.onDragStart,
+    required this.onDragEnd,
+    required this.onClose,
     this.dragging,
     this.dragSlot,
     this.onHoverSlot,
@@ -32,7 +36,12 @@ class PanelRow extends StatefulWidget {
   /// A largura guardada do arquivos (o `sideWidth` do editor).
   final double filesWidth;
   final Widget Function(BuildContext context, PanelKind panel) builder;
-  final void Function(PanelKind left, PanelKind right) onSwap;
+  /// O cabeçalho do painel começou ou terminou de ser arrastado.
+  final ValueChanged<PanelKind> onDragStart;
+  final VoidCallback onDragEnd;
+
+  /// O × do cabeçalho do painel.
+  final ValueChanged<PanelKind> onClose;
   final void Function({double? chat, double? files}) onResize;
 
   /// O painel cujo ícone está em arrasto; nulo, nenhum.
@@ -235,7 +244,14 @@ class _PanelRowState extends State<PanelRow> {
               top: 0,
               bottom: 0,
               width: widths[p],
-              child: widget.builder(context, p),
+              child: PanelHover(
+                panel: p,
+                enabled: shown.length > 1 && dragging == null,
+                onDragStart: () => widget.onDragStart(p),
+                onDragEnd: widget.onDragEnd,
+                onClose: () => widget.onClose(p),
+                child: widget.builder(context, p),
+              ),
             ),
           for (var i = 0; i < shown.length - 1; i++)
             Positioned(
@@ -248,7 +264,6 @@ class _PanelRowState extends State<PanelRow> {
                 grab: PanelRow.grab,
                 onDrag: (dx) => _dragDivider(shown, _drag ?? widths, i, dx),
                 onDragEnd: _endDivider,
-                onSwap: () => widget.onSwap(shown[i], shown[i + 1]),
               ),
             ),
           if (dragging != null) ...[

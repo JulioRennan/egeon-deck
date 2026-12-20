@@ -4,14 +4,13 @@ import 'pane_divider.dart';
 
 /// As divisões da janela dividida lado a lado (decisão 102), como os grupos
 /// de editor do VS Code: no vão entre duas, a divisória redimensiona as
-/// vizinhas, o botão do meio as troca de lugar e o duplo clique volta às
-/// larguras iguais. As larguras são da tela: valem enquanto a janela está
+/// vizinhas e o duplo clique volta às larguras iguais; trocar de lugar é
+/// arrastar a barra da bancada. As larguras são da tela: valem enquanto a janela está
 /// dividida nas mesmas bancadas.
 class SplitRow extends StatefulWidget {
   const SplitRow({
     required this.ids,
     required this.builder,
-    required this.onSwap,
     this.gap = 6,
     super.key,
   });
@@ -21,7 +20,6 @@ class SplitRow extends StatefulWidget {
   final Widget Function(BuildContext context, int index) builder;
 
   /// Troca a divisão [left] com a da direita dela.
-  final ValueChanged<int> onSwap;
   final double gap;
 
   /// A menor largura de uma divisão no arrasto.
@@ -106,11 +104,8 @@ class _SplitRowState extends State<SplitRow> {
                 grab: SplitRow.grab,
                 line: gap,
                 visible: false,
-                swapLabel: 'Trocar bancadas de lugar',
-                swapKey: 'division-swap',
                 onDrag: (dx) => _drag(i, widths, dx),
                 onDragEnd: () {},
-                onSwap: () => widget.onSwap(i),
                 onReset: () => setState(_weights.clear),
               ),
             ),

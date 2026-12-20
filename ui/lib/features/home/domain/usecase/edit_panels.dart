@@ -29,14 +29,6 @@ class EditPanels {
     return _repository.setPanels(benchId, opened(panels, panel));
   }
 
-  /// O botão da divisória: os dois vizinhos trocam de lugar.
-  Future<void> swap(
-    String benchId,
-    BenchPanels panels,
-    PanelKind a,
-    PanelKind b,
-  ) => _repository.setPanels(benchId, swapped(panels, a, b));
-
   /// O ícone solto numa borda da bancada: abre [panel] na posição [slot]
   /// entre os abertos (0 é a borda esquerda, o número de abertos a direita).
   Future<void> place(
@@ -83,16 +75,6 @@ class EditPanels {
 
   static BenchPanels opened(BenchPanels p, PanelKind panel) =>
       _with(p, open: [...p.open, panel]);
-
-  static BenchPanels swapped(BenchPanels p, PanelKind a, PanelKind b) {
-    final order = [...p.order];
-    final i = order.indexOf(a);
-    final j = order.indexOf(b);
-    if (i < 0 || j < 0) return p;
-    order[i] = b;
-    order[j] = a;
-    return _with(p, order: order);
-  }
 
   static BenchPanels placed(BenchPanels p, PanelKind panel, int slot) {
     final shown = [

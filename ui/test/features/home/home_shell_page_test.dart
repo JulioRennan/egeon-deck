@@ -354,11 +354,9 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('panel-toggle-chat')));
     await tester.pump();
-    expect(
-      opened(s).single,
-      [PanelKind.chat],
-      reason: 'o clique troca; pôr ao lado é pelo arrasto',
-    );
+    expect(opened(s).single, [
+      PanelKind.chat,
+    ], reason: 'o clique troca; pôr ao lado é pelo arrasto');
   });
 
   testWidgets(
@@ -1626,28 +1624,62 @@ void main() {
       expect(find.text('ARQUIVOS'), findsNothing);
     });
 
-    testWidgets('o botão do divisor troca os vizinhos de lugar', (
-      tester,
-    ) async {
+    testWidgets('o cabeçalho do painel aparece no hover; arrastá-lo troca '
+        'de lugar e o × fecha', (tester) async {
       final s = await mountPanels(
         tester,
         const BenchPanels(open: [PanelKind.canvas, PanelKind.chat]),
       );
-      final swap = find.byKey(const ValueKey('panel-swap'));
-      final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
-      await gesture.addPointer(
-        location: tester.getCenter(
-          find.byKey(const ValueKey('divider-canvas-chat')),
-        ),
+      final header = find.byKey(const ValueKey('panel-header-chat'));
+      double opacity() => tester
+          .widget<AnimatedOpacity>(
+            find.ancestor(of: header, matching: find.byType(AnimatedOpacity)),
+          )
+          .opacity;
+      expect(opacity(), 0, reason: 'sem o ponteiro em cima, não aparece');
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      addTearDown(mouse.removePointer);
+      await mouse.addPointer(
+        location: tester.getCenter(find.byKey(const ValueKey('panel-chat'))),
+      );
+      await tester.pumpAndSettle();
+      expect(opacity(), 1);
+
+      final grab = find.byKey(const ValueKey('panel-grab-chat'));
+      final drag = await tester.startGesture(tester.getCenter(grab));
+      await drag.moveBy(const Offset(0, 40));
+      await tester.pump();
+      await drag.moveTo(
+        tester.getTopLeft(find.byKey(const ValueKey('drop-0'))) +
+            const Offset(4, 200),
       );
       await tester.pump();
-      await tester.tap(swap);
+      await drag.up();
       await tester.pump();
-      expect(s.shell.panels.single.$2.order.take(2), [
-        PanelKind.chat,
-        PanelKind.canvas,
-      ]);
-      await gesture.removePointer();
+      expect(s.shell.panels.single.$2.order.first, PanelKind.chat);
+
+      await tester.tap(find.byKey(const ValueKey('panel-close-chat')));
+      await tester.pump();
+      expect(s.shell.panels.last.$2.open, [PanelKind.canvas]);
+    });
+
+    testWidgets('com um painel só, o cabeçalho não aparece', (tester) async {
+      await mountPanels(tester, const BenchPanels(open: [PanelKind.chat]));
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      addTearDown(mouse.removePointer);
+      await mouse.addPointer(
+        location: tester.getCenter(find.byKey(const ValueKey('panel-chat'))),
+      );
+      await tester.pumpAndSettle();
+      final header = find.byKey(const ValueKey('panel-header-chat'));
+      expect(
+        tester
+            .widget<AnimatedOpacity>(
+              find.ancestor(of: header, matching: find.byType(AnimatedOpacity)),
+            )
+            .opacity,
+        0,
+      );
     });
 
     testWidgets('dividida, cada bancada ganha a sua divisão com a barra', (
@@ -1724,22 +1756,6 @@ void main() {
         expect(widthOf(tester, 'b1'), moreOrLessEquals(before));
       },
     );
-
-    testWidgets('o botão da divisória troca as bancadas de lugar', (
-      tester,
-    ) async {
-      final s = await mountSplit(tester);
-      final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
-      await gesture.addPointer(
-        location: tester.getCenter(
-          find.byKey(const ValueKey('split-divider-0')),
-        ),
-      );
-      addTearDown(gesture.removePointer);
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('division-swap')));
-      expect(s.shell.splits, ['place:b2:0']);
-    });
 
     testWidgets('o ícone de painel na barra arrasta o painel, não a divisão', (
       tester,
