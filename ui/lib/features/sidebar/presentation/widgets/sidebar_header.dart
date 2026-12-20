@@ -34,7 +34,6 @@ class SidebarHeader extends StatelessWidget {
     this.filterCount = 0,
     this.searchFocus,
     this.onCollapse,
-    this.skills,
     this.onAppMenu,
     super.key,
   });
@@ -60,9 +59,6 @@ class SidebarHeader extends StatelessWidget {
   /// Recolher a gaveta (`Recolher barra lateral`); sem ele o botão não
   /// aparece (a barra fora da gaveta).
   final VoidCallback? onCollapse;
-
-  /// O botão das skills, antes do de recolher: quem compõe a casca o monta.
-  final Widget? skills;
 
   /// O menu ☰ do app, fora do macOS (decisão 55): a âncora do botão, para o
   /// menu abrir embaixo dele. Sem ele o botão não aparece.
@@ -108,7 +104,7 @@ class SidebarHeader extends StatelessWidget {
             ),
             const SizedBox(width: EgeonSpace.s1),
             if (!searching) ...[
-              SidebarHeaderButton(
+              _HeaderButton(
                 icon: EgIcons.search,
                 tooltip: 'Buscar bancada ou projeto',
                 onPressed: onToggleSearch,
@@ -117,7 +113,7 @@ class SidebarHeader extends StatelessWidget {
             ],
             KeyedSubtree(
               key: filterKey,
-              child: SidebarHeaderButton(
+              child: _HeaderButton(
                 icon: EgIcons.filter,
                 tooltip: filterCount == 0
                     ? 'Filtros'
@@ -137,7 +133,7 @@ class SidebarHeader extends StatelessWidget {
             const SizedBox(width: EgeonSpace.s1),
             KeyedSubtree(
               key: newKey,
-              child: SidebarHeaderButton(
+              child: _HeaderButton(
                 icon: EgIcons.plus,
                 iconSize: 14,
                 tooltip: 'Novo',
@@ -152,7 +148,7 @@ class SidebarHeader extends StatelessWidget {
               const SizedBox(width: EgeonSpace.s1),
               KeyedSubtree(
                 key: menuKey,
-                child: SidebarHeaderButton(
+                child: _HeaderButton(
                   icon: _menuIcon,
                   tooltip: 'Menu do app',
                   onPressed: () {
@@ -164,13 +160,9 @@ class SidebarHeader extends StatelessWidget {
                 ),
               ),
             ],
-            if (skills case final skills?) ...[
-              const SizedBox(width: EgeonSpace.s1),
-              skills,
-            ],
             if (onCollapse != null) ...[
               const SizedBox(width: EgeonSpace.s1),
-              SidebarHeaderButton(
+              _HeaderButton(
                 icon: EgIcons.sidebar,
                 tooltip: 'Recolher barra lateral',
                 onPressed: onCollapse,
@@ -189,9 +181,8 @@ const _menuIcon = EgIconData('menu', [EgPath('M3 4.5h10M3 8h10M3 11.5h10')]);
 
 /// Um botão da linha (`.sb-ib`): 30, raio 8, ícone de 16 em `textSecondary`;
 /// no hover `overlay6` e `textPrimary`; ligado, `accentSoft` e `accent`.
-class SidebarHeaderButton extends StatelessWidget {
-  const SidebarHeaderButton({
-    super.key,
+class _HeaderButton extends StatelessWidget {
+  const _HeaderButton({
     required this.icon,
     required this.tooltip,
     required this.onPressed,

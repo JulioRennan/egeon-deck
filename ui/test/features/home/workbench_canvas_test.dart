@@ -295,9 +295,7 @@ void main() {
     );
 
     testWidgets('skills: sem botão na barra (fica no trilho), a pastilha só '
-        'no agente', (
-      tester,
-    ) async {
+        'no agente', (tester) async {
       await mountCanvas(
         tester,
         bench,

@@ -1,7 +1,6 @@
 import '../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../commons/widgets/eg/tool_button.dart';
 import '../../../skills/presentation/widgets/skills_panel.dart';
-import '../../../sidebar/presentation/widgets/sidebar_header.dart';
 
 import 'dart:async';
 import 'dart:typed_data';
@@ -243,7 +242,6 @@ class _HomeShellPageState extends State<HomeShellPage> {
                         commands: _commands(shell, ask),
                         chat: true,
                         onCollapse: () => shell.setCollapsed(true),
-                        skills: const _SkillsHeaderButton(),
                         // Sem barra de menus fora do macOS: o ☰ leva o menu
                         // do app.
                         onAppMenu: usesCommandKey
@@ -647,23 +645,6 @@ class _SkillsRailButton extends StatelessWidget {
       BlocBuilder<SkillsPanelCubit, SkillsPanelState>(
         builder: (context, panel) => ToolButton(
           key: const ValueKey('rail-skills'),
-          icon: EgIcons.skills,
-          tooltip: 'Skills da bancada',
-          selected: panel is! SkillsPanelClosed,
-          onPressed: context.read<SkillsPanelCubit>().toggle,
-        ),
-      );
-}
-
-/// O mesmo, no cabeçalho da barra lateral aberta (o trilho some com ela).
-class _SkillsHeaderButton extends StatelessWidget {
-  const _SkillsHeaderButton();
-
-  @override
-  Widget build(BuildContext context) =>
-      BlocBuilder<SkillsPanelCubit, SkillsPanelState>(
-        builder: (context, panel) => SidebarHeaderButton(
-          key: const ValueKey('skills-button'),
           icon: EgIcons.skills,
           tooltip: 'Skills da bancada',
           selected: panel is! SkillsPanelClosed,

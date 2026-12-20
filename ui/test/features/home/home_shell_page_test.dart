@@ -479,10 +479,7 @@ void main() {
         greaterThanOrEqualTo(column.right),
         reason: 'empurra',
       );
-      // Com a barra aberta o trilho some: o botão vai ao cabeçalho dela.
-      await openDrawer(tester);
-      expect(find.byKey(const ValueKey('skills-button')), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('skills-button')));
+      await tester.tap(find.byKey(const ValueKey('rail-skills')));
       await tester.pump();
       expect(find.byKey(const ValueKey('skills-column')), findsNothing);
     });
