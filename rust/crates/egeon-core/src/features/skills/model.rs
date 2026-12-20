@@ -23,7 +23,7 @@ pub enum SkillsError {
     #[error("skill desconhecida '{0}'")]
     Unknown(String),
     #[error(
-        "a skill '{0}' não se desliga aqui: na bancada só a global; no agente, também a da bancada, a importada e a do repositório"
+        "a skill '{0}' não se desliga aqui: na bancada só a global, a importada e a do repositório; no agente, também a da bancada"
     )]
     NotGlobal(String),
     #[error("caminho de arquivo inválido na skill: {0:?}")]

@@ -117,7 +117,7 @@ Empurrado ao assinar e a cada mudança (biblioteca, vínculos, nós da bancada).
 | `skill_delete` | `name` | ok. Tira de todos os vínculos |
 | `skill_link` | `workbench`, `name`, `node?` | ok. Sem `node` = bancada inteira. Shell: erro |
 | `skill_unlink` | `workbench`, `name`, `node?` | ok |
-| `skill_toggle` | `workbench`, `name`, `node?`, `on` | ok. Sem `node`: só global. Com `node`: global, vinculada à bancada, `imported` ou `repo` — desliga só naquele agente |
+| `skill_toggle` | `workbench`, `name`, `node?`, `on` | ok. Sem `node`: global, `imported` ou `repo` (de algum agente da bancada) — desliga em todos os agentes dela. Com `node`: também a vinculada à bancada — desliga só naquele agente |
 
 Erros em português, do ponto de vista de quem usa ("já existe uma skill
 'x'", "terminal shell não recebe skill", "skill desconhecida 'x'").

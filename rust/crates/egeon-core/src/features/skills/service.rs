@@ -187,7 +187,10 @@ pub fn node_skills(
         (&outside.repo, SkillOrigin::Repo),
         (&outside.imported, SkillOrigin::Imported),
     ] {
-        for skill in list.iter().filter(|s| !node.skills.off.contains(&s.name)) {
+        for skill in list
+            .iter()
+            .filter(|s| !node.skills.off.contains(&s.name) && !bench.off.contains(&s.name))
+        {
             if ours.contains(&skill.name) && !conflicts.contains(&skill.name) {
                 conflicts.push(skill.name.clone());
             }
@@ -398,8 +401,9 @@ pub fn link(
     Ok(SkillLinks::set(&mut links.linked, name, present))
 }
 
-/// Ligar ou desligar. Na bancada, só global; no nó, também a vinculada à
-/// bancada e as que o CLI carrega sozinho (`outside`). Devolve se mudou.
+/// Ligar ou desligar. Na bancada, a global e as que o CLI carrega sozinho
+/// (`outside`: na bancada, as de todos os agentes dela); no nó, também a
+/// vinculada à bancada. Devolve se mudou.
 pub fn toggle(
     bench: &mut WorkbenchConfig,
     node: Option<&str>,
@@ -410,7 +414,8 @@ pub fn toggle(
 ) -> Result<bool, SkillsError> {
     let bench_linked = bench.skills.linked.iter().any(|l| l == name);
     let allowed = catalog.is_global(name)
-        || (node.is_some() && (bench_linked && catalog.has(name) || outside.has(name)));
+        || outside.has(name)
+        || (node.is_some() && bench_linked && catalog.has(name));
     if !on && !allowed {
         if !catalog.has(name) && !outside.has(name) {
             return Err(SkillsError::Unknown(name.to_owned()));

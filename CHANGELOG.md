@@ -28,7 +28,7 @@ citados entre parênteses.
 - A barra lateral abre na aba Recentes, em vez de Todas.
 - "Quem tem o quê", no painel de skills, vira uma linha por skill com os agentes em que ela vale em etiquetas (na cor de cada um, e quantos de quantos); o clique abre um popover com uma caixa por agente, no lugar da grade com uma coluna por agente, que não cabia com muitos.
 - O painel de skills abre em "Nesta bancada", que fica só com "Skills ativas na bancada" (e as globais): saem as seções "Da bancada" e "Por terminal", e o popover de cada skill ganha "Ver a skill" e "Tirar da bancada" (ou "Desligar na bancada", para as globais e as de fora).
-- A seção "Globais" de "Nesta bancada" fica sempre à vista e mostra também as skills importadas e as do repositório, que valem para todos os agentes, cada uma com o seu interruptor de desligar na bancada.
+- A seção "Globais" de "Nesta bancada" fica sempre à vista e mostra também as skills importadas e as do repositório, que valem para todos os agentes, cada uma com o seu interruptor de desligar na bancada; a importada e a do repositório desligadas ali saem de todos os agentes quando cada terminal reiniciar (decisão 93).
 - As listas de skills (biblioteca, ativas na bancada e globais) ganham um fio entre uma skill e a seguinte.
 - Os títulos de seção do painel de skills ficam maiores e com mais respiro do conteúdo.
 - O painel de skills tem o cabeçalho da barra de bancadas: as abas com o sublinhado que desliza e, à direita, buscar (nas duas abas), + (nova skill, no lugar do botão grande) e recolher, com o mesmo ícone de recolher nas duas barras.

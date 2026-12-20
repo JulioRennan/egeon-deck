@@ -318,6 +318,23 @@ fn no_no_desliga_a_da_bancada_e_as_de_fora() {
             ("rust-ffi", SkillOrigin::Repo)
         ]
     );
+
+    assert_eq!(
+        toggle(&mut b, None, "fantasma", false, &catalog, &outside),
+        Err(SkillsError::Unknown("fantasma".into()))
+    );
+    assert!(toggle(&mut b, None, "rust-ffi", false, &catalog, &outside).unwrap());
+    assert_eq!(b.skills.off, ["rust-ffi"]);
+    let line = node_skills(&b.nodes[1], Delivery::Live, &catalog, &b.skills, &outside).unwrap();
+    assert_eq!(
+        names(&line.effective),
+        [("local", SkillOrigin::Workbench)],
+        "desligada na bancada, a de fora sai de todos os agentes"
+    );
+    assert_eq!(
+        denied(&catalog, &b.skills, &b.nodes[1].skills),
+        ["rust-ffi"]
+    );
 }
 
 #[test]

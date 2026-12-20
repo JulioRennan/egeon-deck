@@ -647,22 +647,29 @@ impl Actor {
         }
     }
 
-    /// O que o CLI do agente carrega sozinho; vazio para a bancada ou nó que
-    /// não é agente.
+    /// O que o CLI do agente carrega sozinho; na bancada, o de todos os
+    /// agentes dela; vazio para nó que não é agente.
     fn skills_outside(&self, id: &WorkbenchId, node: Option<&str>) -> service::Outside {
-        let found = self
+        let mut out = service::Outside::default();
+        let Some(bench) = self
             .org
             .state
             .workbenches
             .iter()
             .find(|b| b.id == id.as_str())
-            .and_then(|b| Some((b, b.nodes.iter().find(|n| Some(n.id.as_str()) == node)?)));
-        match found {
-            Some((bench, node)) => {
-                service::outside_of(bench, node, self.skill_profile(node), &self.skills_home())
-            }
-            None => service::Outside::default(),
+        else {
+            return out;
+        };
+        for n in bench
+            .nodes
+            .iter()
+            .filter(|n| node.is_none_or(|id| n.id == id))
+        {
+            let found = service::outside_of(bench, n, self.skill_profile(n), &self.skills_home());
+            out.repo.extend(found.repo);
+            out.imported.extend(found.imported);
         }
+        out
     }
 
     /// Aplica a mudança e, se mudou algo, avisa na conversa da bancada.
