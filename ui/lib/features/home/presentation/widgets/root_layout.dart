@@ -5,11 +5,10 @@ import '../../../../theme/egeon_tokens.dart';
 import 'bench_rail.dart';
 import 'top_bar.dart';
 
-/// A raiz (decisão 102): a faixa de cima e, embaixo, à esquerda, a barra
-/// lateral e, à direita, as bancadas. Aberta, a barra lateral é a coluna fixa
-/// do tipo chat, no fundo, que empurra as bancadas; recolhida, o trilho de 60.
-/// Logo depois dela, quando aberto, o painel de skills ([side]), que também
-/// empurra as bancadas.
+/// A raiz (decisão 102): a faixa de cima e, embaixo, o trilho de 60 sempre à
+/// esquerda e, ao lado dele, no máximo um painel: a barra lateral aberta (a
+/// coluna fixa do tipo chat, no fundo) ou o painel de skills ([side]). O
+/// painel empurra as bancadas.
 class RootLayout extends StatelessWidget {
   const RootLayout({
     required this.header,
@@ -52,7 +51,7 @@ class RootLayout extends StatelessWidget {
 
   /// A largura que a barra lateral ocupa agora.
   static double leftColumn({required bool collapsed}) =>
-      collapsed ? railColumn : sidebarColumn;
+      collapsed ? railColumn : railColumn + sidebarColumn;
 
   @override
   Widget build(BuildContext context) => ColoredBox(
@@ -67,26 +66,27 @@ class RootLayout extends StatelessWidget {
             children: [
               SizedBox(
                 key: const ValueKey('rail'),
-                width: leftColumn(collapsed: collapsed),
-                child: collapsed
-                    ? Padding(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: EgeonSpace.s1,
-                        ),
-                        child: rail,
-                      )
-                    // A coluna do chat: no `obsidian`, sem caixa nem vidro.
-                    : Padding(
-                        key: const ValueKey('sidebar-column'),
-                        padding: const EdgeInsets.fromLTRB(
-                          EgeonSpace.s3,
-                          EgeonSpace.s1,
-                          EgeonSpace.s3,
-                          EgeonSpace.s3,
-                        ),
-                        child: column,
-                      ),
+                width: railColumn,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: EgeonSpace.s1),
+                  child: rail,
+                ),
               ),
+              // A coluna do chat: no `obsidian`, sem caixa nem vidro.
+              if (!collapsed)
+                SizedBox(
+                  width: sidebarColumn,
+                  child: Padding(
+                    key: const ValueKey('sidebar-column'),
+                    padding: const EdgeInsets.fromLTRB(
+                      0,
+                      EgeonSpace.s1,
+                      EgeonSpace.s3,
+                      EgeonSpace.s3,
+                    ),
+                    child: column,
+                  ),
+                ),
               if (side case final side?)
                 Padding(
                   key: const ValueKey('skills-column'),

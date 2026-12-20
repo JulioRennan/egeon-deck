@@ -328,9 +328,14 @@ void main() {
     final chat = tester.getRect(find.byKey(const ValueKey('shell-content')));
     expect(
       chat,
-      const Rect.fromLTRB(RootLayout.sidebarColumn, TopBar.height, 1000, 800),
+      const Rect.fromLTRB(
+        RootLayout.railColumn + RootLayout.sidebarColumn,
+        TopBar.height,
+        1000,
+        800,
+      ),
     );
-    expect(find.byType(BenchRail), findsNothing);
+    expect(find.byType(BenchRail), findsOneWidget, reason: 'o trilho fica');
     expect(find.byKey(const ValueKey('canvas')), findsNothing);
 
     // Recolhida, só o trilho.
@@ -447,16 +452,20 @@ void main() {
       await mount(tester, null, false);
       await openDrawer(tester);
       expect(find.byType(SidebarPanel), findsOneWidget);
-      expect(find.byType(BenchRail), findsNothing, reason: 'a coluna o troca');
+      expect(find.byType(BenchRail), findsOneWidget, reason: 'o trilho fica');
       final column = tester.getRect(
         find.byKey(const ValueKey('sidebar-column')),
       );
-      expect(column.left, 0);
+      expect(column.left, RootLayout.railColumn);
       expect(column.width, RootLayout.sidebarColumn);
       final content = tester.getRect(
         find.byKey(const ValueKey('shell-content')),
       );
-      expect(content.left, RootLayout.sidebarColumn, reason: 'empurra');
+      expect(
+        content.left,
+        RootLayout.railColumn + RootLayout.sidebarColumn,
+        reason: 'empurra',
+      );
       expect(find.byType(ChatBenchRow), findsWidgets, reason: 'tipo chat');
     });
 
@@ -482,6 +491,22 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('rail-skills')));
       await tester.pump();
       expect(find.byKey(const ValueKey('skills-column')), findsNothing);
+    });
+
+    testWidgets('ao lado do trilho, um painel por vez: skills e barra lateral '
+        'se fecham uma à outra', (tester) async {
+      await mount(tester, null, false);
+      await tester.tap(find.byKey(const ValueKey('rail-skills')));
+      await tester.pump();
+      await tester.pump();
+      expect(find.byKey(const ValueKey('skills-column')), findsOneWidget);
+      await openDrawer(tester);
+      expect(find.byType(SidebarPanel), findsOneWidget);
+      expect(find.byKey(const ValueKey('skills-column')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('rail-skills')));
+      await settleDrawer(tester);
+      expect(find.byKey(const ValueKey('skills-column')), findsOneWidget);
+      expect(find.byType(SidebarPanel), findsNothing);
     });
 
     testWidgets('escolher outra bancada deixa a gaveta aberta', (tester) async {
@@ -1363,8 +1388,12 @@ void main() {
     });
   });
 
-  test('aberta, a barra lateral é a coluna; recolhida, o trilho', () {
-    expect(RootLayout.leftColumn(collapsed: false), RootLayout.sidebarColumn);
+  test('aberta, a barra lateral é a coluna ao lado do trilho; recolhida, só '
+      'o trilho', () {
+    expect(
+      RootLayout.leftColumn(collapsed: false),
+      RootLayout.railColumn + RootLayout.sidebarColumn,
+    );
     expect(RootLayout.leftColumn(collapsed: true), RootLayout.railColumn);
   });
 

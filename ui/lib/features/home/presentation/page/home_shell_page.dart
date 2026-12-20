@@ -182,7 +182,25 @@ class _HomeShellPageState extends State<HomeShellPage> {
         )),
       ),
     ],
-    child: Overlay(initialEntries: [_entry]),
+    // Ao lado do trilho cabe um painel por vez: abrir a barra lateral fecha
+    // o de skills, e abrir o de skills recolhe a barra.
+    child: Builder(
+      builder: (context) => MultiBlocListener(
+        listeners: [
+          BlocListener<ShellCubit, ShellState>(
+            listenWhen: (a, b) => a is ShellCollapsed && b is! ShellCollapsed,
+            listener: (context, _) => context.read<SkillsPanelCubit>().hide(),
+          ),
+          BlocListener<SkillsPanelCubit, SkillsPanelState>(
+            listenWhen: (a, b) =>
+                a is SkillsPanelClosed && b is! SkillsPanelClosed,
+            listener: (context, _) =>
+                context.read<ShellCubit>().setCollapsed(true),
+          ),
+        ],
+        child: Overlay(initialEntries: [_entry]),
+      ),
+    ),
   );
 
   /// ⌘K, a trilha e o menu: a paleta "Ir para…".

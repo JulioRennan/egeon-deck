@@ -26,6 +26,7 @@ citados entre parênteses.
 ### Alterado
 
 - A barra lateral abre na aba Recentes, em vez de Todas.
+- O trilho de bancadas fica sempre à esquerda: abrir a barra lateral põe a coluna ao lado dele em vez de escondê-lo. Ao lado do trilho cabe um painel por vez: abrir a barra lateral fecha o de skills, e abrir o de skills recolhe a barra.
 - As skills da bancada saíram da barra do canvas e do topo da Geral no chat e ficam à esquerda: o botão Skills no trilho abre o painel numa coluna fixa ao lado das bancadas, que as empurra, igual no canvas, no chat e no editor. A aba "Nesta bancada" ganhou o adicionar da biblioteca e a grade "Quem tem o quê" que era do chat (decisão 93).
 - O clique no ícone de um painel (Canvas, Chat, Arquivos) troca para ele em vez de abri-lo ao lado; pôr um painel ao lado é arrastando o ícone para a bancada (decisão 102).
 - A barra lateral tem um modo só, o do chat: aberta, é a coluna fixa ao lado das bancadas, no fundo como era no chat, que as empurra em vez de flutuar com vidro por cima; recolhida, fica só o trilho. Passar o mouse no trilho não a abre mais (decisão 102).
