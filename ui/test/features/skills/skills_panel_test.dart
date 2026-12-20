@@ -1,4 +1,4 @@
-import 'package:egeon_deck/commons/widgets/eg/button.dart';
+import 'package:egeon_deck/commons/widgets/side_header.dart';
 import 'package:egeon_deck/commons/widgets/eg/eg_icon.dart';
 import 'package:egeon_deck/commons/widgets/eg/glass_surface.dart';
 import 'package:egeon_deck/commons/widgets/eg/toggle.dart';
@@ -92,7 +92,13 @@ void main() {
     await tester.pump();
   }
 
-  Finder textOf(String text) => find.text(text, findRichText: true);
+  /// A aba do cabeçalho: o rótulo e a contagem, cada um no seu texto.
+  void expectTab(String key, String label, int count) {
+    Finder inTab(String t) =>
+        find.descendant(of: find.byKey(ValueKey(key)), matching: find.text(t));
+    expect(inTab(label), findsOneWidget);
+    expect(inTab('$count'), findsOneWidget);
+  }
 
   testWidgets('fechado, não mostra nada; o botão abre na biblioteca', (
     tester,
@@ -120,7 +126,8 @@ void main() {
   group('a biblioteca', () {
     testWidgets('as seções e o selo de cada skill', (tester) async {
       await mount(tester, start: const SkillsPanelLibrary());
-      expect(find.text('Biblioteca'), findsOneWidget);
+      // A aba e a seção.
+      expect(find.text('Biblioteca'), findsNWidgets(2));
       expect(find.text('Importadas · ~/.claude'), findsOneWidget);
       expect(find.text('Do repositório · só leitura'), findsOneWidget);
       Finder markOf(String skill, String mark) => find.descendant(
@@ -140,11 +147,21 @@ void main() {
         markOf('rust-ffi', '.claude/skills/rust-ffi · vale pelo repositório.'),
         findsOneWidget,
       );
-      expect(textOf('Biblioteca 8'), findsOneWidget);
-      final newButton = tester.widget<Button>(
+      expectTab('skills-tab-library', 'Biblioteca', 8);
+      // Criar é o + do cabeçalho, como o "Novo" da barra de bancadas.
+      final newButton = tester.widget<SideHeaderButton>(
         find.byKey(const ValueKey('skills-new')),
       );
-      expect(newButton.kind, ButtonKind.primary);
+      expect(newButton.icon, EgIcons.plus);
+      expect(
+        tester
+            .widget<SideHeaderButton>(
+              find.byKey(const ValueKey('skills-close')),
+            )
+            .icon,
+        sideCollapseIcon,
+        reason: 'o recolher é o mesmo da barra de bancadas',
+      );
       expect(
         find.descendant(
           of: find.byKey(const ValueKey('skills-library-footer')),
@@ -181,6 +198,9 @@ void main() {
 
     testWidgets('a busca filtra pelo nome e pela descrição', (tester) async {
       await mount(tester, start: const SkillsPanelLibrary());
+      await tester.tap(find.byKey(const ValueKey('skills-search-toggle')));
+      await tester.pump();
+      await tester.pump();
       await tester.enterText(
         find.descendant(
           of: find.byKey(const ValueKey('skills-search')),
@@ -197,7 +217,7 @@ void main() {
   group('nesta bancada', () {
     testWidgets('da bancada, por terminal e as globais', (tester) async {
       await mount(tester, start: const SkillsPanelBench());
-      expect(textOf('Nesta bancada 4'), findsOneWidget);
+      expectTab('skills-tab-bench', 'Nesta bancada', 4);
       expect(
         find.descendant(
           of: find.byKey(const ValueKey('bench-skill-flutter-widgets-egeon')),

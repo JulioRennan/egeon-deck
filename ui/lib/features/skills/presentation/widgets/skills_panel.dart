@@ -5,13 +5,10 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../commons/widgets/eg/eg_icon.dart';
-import '../../../../commons/widgets/eg/icon_button.dart';
-import '../../../../commons/widgets/eg/pressable.dart';
 import '../../../../commons/widgets/eg/spinner.dart';
 import '../../../../commons/widgets/form_dialog.dart';
-import '../../../../theme/egeon_colors.dart';
+import '../../../../commons/widgets/side_header.dart';
 import '../../../../theme/egeon_tokens.dart';
-import '../../../../theme/egeon_type.dart';
 import '../../domain/entities/skill_entry.dart';
 import '../../domain/entities/skills_board.dart';
 import '../cubit/skill_drag_cubit.dart';
@@ -87,162 +84,149 @@ class SkillsPanel extends StatelessWidget {
       ),
       SkillsPanelBench() ||
       SkillsPanelLibrary() ||
-      SkillsPanelClosed() => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _Tabs(
-            bench: panel is SkillsPanelBench,
-            benchCount: BenchSkills(board).count,
-            libraryCount: board.library.length,
-            onBench: panelCubit.showBench,
-            onLibrary: panelCubit.showLibrary,
-            // Com uma skill no ar, o painel só mostra para onde ela vai.
-            onClose: context.watch<SkillDragCubit>().state is SkillDragging
-                ? null
-                : panelCubit.hide,
-          ),
-          Expanded(
-            child: panel is SkillsPanelBench
-                ? SkillsBenchView(
-                    board: board,
-                    benchName: benchName,
-                    benchColor: benchColor,
-                    onOpen: panelCubit.showDetail,
-                  )
-                : SkillsLibraryView(
-                    board: board,
-                    benchColor: benchColor,
-                    projectName: projectName,
-                    onNew: () => unawaited(
-                      showSkillEditor(context, benchName: benchName),
-                    ),
-                    onOpen: (SkillEntry s) => s.editable
-                        ? edit(s.name)
-                        : unawaited(showSkillInfo(context, s)),
-                  ),
-          ),
-        ],
+      SkillsPanelClosed() => _Tabbed(
+        board: board,
+        bench: panel is SkillsPanelBench,
+        benchName: benchName,
+        benchColor: benchColor,
+        projectName: projectName,
+        onEdit: edit,
       ),
     };
   }
 }
 
-class _Tabs extends StatelessWidget {
-  const _Tabs({
+/// As abas e o conteúdo delas, com o cabeçalho das barras ao lado do trilho
+/// (o mesmo da de bancadas): as abas, buscar (na Biblioteca), nova skill e
+/// recolher.
+class _Tabbed extends StatefulWidget {
+  const _Tabbed({
+    required this.board,
     required this.bench,
-    required this.benchCount,
-    required this.libraryCount,
-    required this.onBench,
-    required this.onLibrary,
-    required this.onClose,
+    required this.benchName,
+    required this.onEdit,
+    this.benchColor,
+    this.projectName,
   });
 
+  final SkillsBoard board;
   final bool bench;
-  final int benchCount;
-  final int libraryCount;
-  final VoidCallback onBench;
-  final VoidCallback onLibrary;
-  final VoidCallback? onClose;
+  final String benchName;
+  final Color? benchColor;
+  final String? projectName;
+  final ValueChanged<String> onEdit;
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: const BoxDecoration(
-      border: Border(bottom: BorderSide(color: EgeonColors.overlay6)),
-    ),
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(
-        EgeonSpace.s4,
-        EgeonSpace.s3 + 2,
-        EgeonSpace.s3,
-        0,
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          _Tab(
-            key: const ValueKey('skills-tab-bench'),
-            label: 'Nesta bancada',
-            count: benchCount,
-            selected: bench,
-            onPressed: onBench,
-          ),
-          const SizedBox(width: EgeonSpace.s5),
-          _Tab(
-            key: const ValueKey('skills-tab-library'),
-            label: 'Biblioteca',
-            count: libraryCount,
-            selected: !bench,
-            onPressed: onLibrary,
-          ),
-          const Spacer(),
-          if (onClose != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: EgeonSpace.s1),
-              child: IconButton(
-                key: const ValueKey('skills-close'),
-                icon: EgIcons.x,
-                tooltip: 'Fechar',
-                compact: true,
-                onPressed: onClose!,
-              ),
-            ),
-        ],
-      ),
-    ),
-  );
+  State<_Tabbed> createState() => _TabbedState();
 }
 
-class _Tab extends StatelessWidget {
-  const _Tab({
-    required this.label,
-    required this.count,
-    required this.selected,
-    required this.onPressed,
-    super.key,
-  });
+class _TabbedState extends State<_Tabbed> {
+  final _query = TextEditingController();
+  var _searching = false;
 
-  final String label;
-  final int count;
-  final bool selected;
-  final VoidCallback onPressed;
+  @override
+  void dispose() {
+    _query.dispose();
+    super.dispose();
+  }
+
+  void _toggleSearch() => setState(() {
+    _searching = !_searching;
+    if (!_searching) _query.clear();
+  });
 
   @override
   Widget build(BuildContext context) {
-    final c = context.eg;
-    return Pressable(
-      onPressed: onPressed,
-      builder: (context, state) => DecoratedBox(
-        decoration: BoxDecoration(
-          border: Border(
-            bottom: BorderSide(
-              color: selected ? c.accent : EgeonColors.clear,
-              width: EgeonBorder.focus,
+    final panelCubit = context.read<SkillsPanelCubit>();
+    final board = widget.board;
+    // A busca é da Biblioteca: na outra aba ela some.
+    final searching = _searching && !widget.bench;
+    // Com uma skill no ar, o painel só mostra para onde ela vai.
+    final dragging = context.watch<SkillDragCubit>().state is SkillDragging;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SideHeaderBar(
+          children: [
+            Expanded(
+              child: searching
+                  ? SideSearchField(
+                      key: const ValueKey('skills-search'),
+                      query: _query,
+                      placeholder: 'Buscar skills',
+                      onQuery: (_) => setState(() {}),
+                      onClose: _toggleSearch,
+                    )
+                  : SideTabs(
+                      semanticLabel: 'Skills',
+                      width: 116,
+                      selected: widget.bench ? 0 : 1,
+                      onSelect: (i) => i == 0
+                          ? panelCubit.showBench()
+                          : panelCubit.showLibrary(),
+                      tabs: [
+                        SideTab(
+                          key: const ValueKey('skills-tab-bench'),
+                          label: 'Nesta bancada',
+                          count: BenchSkills(board).count,
+                        ),
+                        SideTab(
+                          key: const ValueKey('skills-tab-library'),
+                          label: 'Biblioteca',
+                          count: board.library.length,
+                        ),
+                      ],
+                    ),
             ),
-          ),
-        ),
-        child: Padding(
-          // A linha de baixo da aba escolhida come 1 do respiro.
-          padding: EdgeInsets.only(
-            bottom: selected ? EgeonSpace.s2 + 1 : EgeonSpace.s3 - 2,
-          ),
-          child: Text.rich(
-            TextSpan(
-              style: EgeonType.label.copyWith(
-                color: selected || state.hovered
-                    ? c.textPrimary
-                    : c.textSecondary,
+            const SizedBox(width: EgeonSpace.s1),
+            if (!widget.bench && !searching) ...[
+              SideHeaderButton(
+                key: const ValueKey('skills-search-toggle'),
+                icon: EgIcons.search,
+                tooltip: 'Buscar skills',
+                onPressed: _toggleSearch,
               ),
-              children: [
-                TextSpan(text: '$label '),
-                TextSpan(
-                  text: '$count',
-                  style: EgeonType.monoMeta.copyWith(color: c.textSecondary),
-                ),
-              ],
+              const SizedBox(width: EgeonSpace.s1),
+            ],
+            SideHeaderButton(
+              key: const ValueKey('skills-new'),
+              icon: EgIcons.plus,
+              iconSize: 14,
+              tooltip: 'Nova skill',
+              onPressed: () => unawaited(
+                showSkillEditor(context, benchName: widget.benchName),
+              ),
             ),
-          ),
+            if (!dragging) ...[
+              const SizedBox(width: EgeonSpace.s1),
+              SideHeaderButton(
+                key: const ValueKey('skills-close'),
+                icon: sideCollapseIcon,
+                tooltip: 'Recolher skills',
+                onPressed: panelCubit.hide,
+              ),
+            ],
+          ],
         ),
-      ),
+        Expanded(
+          child: widget.bench
+              ? SkillsBenchView(
+                  board: board,
+                  benchName: widget.benchName,
+                  benchColor: widget.benchColor,
+                  onOpen: panelCubit.showDetail,
+                )
+              : SkillsLibraryView(
+                  board: board,
+                  query: searching ? _query.text : '',
+                  benchColor: widget.benchColor,
+                  projectName: widget.projectName,
+                  onOpen: (SkillEntry s) => s.editable
+                      ? widget.onEdit(s.name)
+                      : unawaited(showSkillInfo(context, s)),
+                ),
+        ),
+      ],
     );
   }
 }

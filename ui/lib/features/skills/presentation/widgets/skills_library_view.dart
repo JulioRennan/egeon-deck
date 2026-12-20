@@ -1,9 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../../commons/widgets/eg/button.dart';
 import '../../../../commons/widgets/eg/eg_icon.dart';
-import '../../../../commons/widgets/eg/text_field.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
@@ -13,13 +11,14 @@ import '../cubit/skill_drag_cubit.dart';
 import 'skill_drag.dart';
 import 'skill_tiles.dart';
 
-/// A aba "Biblioteca": criar, buscar, e arrastar para um card ou o canvas. As
-/// importadas e as do repositório ficam em seções próprias, só para ler.
+/// A aba "Biblioteca": as skills, filtradas pela busca do cabeçalho, para
+/// arrastar a um card ou ao canvas. As importadas e as do repositório ficam em
+/// seções próprias, só para ler. Criar é o + do cabeçalho.
 class SkillsLibraryView extends StatefulWidget {
   const SkillsLibraryView({
     required this.board,
-    required this.onNew,
     required this.onOpen,
+    this.query = '',
     this.benchColor,
     this.projectName,
     super.key,
@@ -32,7 +31,9 @@ class SkillsLibraryView extends StatefulWidget {
 
   /// O projeto da bancada: o selo das skills do repositório.
   final String? projectName;
-  final VoidCallback onNew;
+
+  /// O texto da busca do cabeçalho.
+  final String query;
 
   /// Abrir uma skill: a do Egeon para editar, as outras para ler.
   final ValueChanged<SkillEntry> onOpen;
@@ -42,7 +43,7 @@ class SkillsLibraryView extends StatefulWidget {
 }
 
 class _SkillsLibraryViewState extends State<SkillsLibraryView> {
-  var _query = '';
+  String get _query => widget.query;
 
   bool _matches(SkillEntry s) {
     final q = _query.trim().toLowerCase();
@@ -71,33 +72,6 @@ class _SkillsLibraryViewState extends State<SkillsLibraryView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            EgeonSpace.s4,
-            EgeonSpace.s3 + 2,
-            EgeonSpace.s4,
-            EgeonSpace.s2,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Button(
-                key: const ValueKey('skills-new'),
-                label: 'Nova skill',
-                icon: EgIcons.plus,
-                kind: ButtonKind.primary,
-                onPressed: widget.onNew,
-              ),
-              const SizedBox(height: EgeonSpace.s3 - 2),
-              TextField(
-                key: const ValueKey('skills-search'),
-                placeholder: 'Buscar skills',
-                icon: EgIcons.search,
-                onChanged: (text) => setState(() => _query = text),
-              ),
-            ],
-          ),
-        ),
         Expanded(
           child: ListView(
             padding: const EdgeInsets.symmetric(horizontal: EgeonSpace.s2),
@@ -106,7 +80,7 @@ class _SkillsLibraryViewState extends State<SkillsLibraryView> {
               if (own.isEmpty)
                 _Empty(
                   _query.isEmpty
-                      ? 'Nenhuma skill ainda. Crie a primeira em "Nova skill".'
+                      ? 'Nenhuma skill ainda. Crie a primeira no + do cabeçalho.'
                       : 'Nada com "$_query".',
                 ),
               for (final s in own)
