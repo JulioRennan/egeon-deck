@@ -4,7 +4,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../commons/utils/agent_identity.dart';
-import '../../../../commons/widgets/eg/checkbox.dart';
+import '../../../../commons/widgets/eg/eg_icon.dart';
+import '../../../../commons/widgets/eg/pressable.dart';
 import '../../../../commons/widgets/eg/status.dart';
 import '../../../../commons/widgets/eg/status_dot.dart';
 import '../../../../theme/egeon_colors.dart';
@@ -23,7 +24,8 @@ typedef _GridRow = ({
   void Function(String node, bool on) change,
 });
 
-/// A grade agentes × skills, de marcar para ligar: as do padrão, as por agente e as globais.
+/// Quem tem o quê: uma linha por skill (as do padrão, as por agente e as
+/// globais), com um chip por agente de ligar e desligar.
 /// Na aba "Nesta bancada" do painel de skills.
 class BenchSkillsGrid extends StatelessWidget {
   const BenchSkillsGrid({required this.board, this.matches = _all, super.key});
@@ -94,105 +96,90 @@ class BenchSkillsGrid extends StatelessWidget {
       for (final r in all)
         if (matches(r.name)) r,
     ];
-    final head = EgeonType.caption.copyWith(color: c.textSecondary);
-    const cell = EdgeInsets.symmetric(
-      horizontal: EgeonSpace.s1,
-      vertical: EgeonSpace.s1 + 3,
-    );
-    final line = BorderSide(color: c.lineSubtle);
     final anyPending = rows.any((r) => agents.any((a) => pending(a, r.name)));
     final anyRestart = rows.any((r) => agents.any((a) => restart(a, r.name)));
-    final table = Table(
+    final line = BorderSide(color: c.lineSubtle);
+    final table = Column(
       key: const ValueKey('chat-skills-grid'),
-      columnWidths: {
-        0: const FlexColumnWidth(46),
-        for (var i = 0; i < agents.length; i++)
-          i + 1: FlexColumnWidth(54 / agents.length),
-      },
-      defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-      border: TableBorder(horizontalInside: line, bottom: BorderSide.none),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TableRow(
-          decoration: BoxDecoration(border: Border(bottom: line)),
-          children: [
-            Padding(
-              padding: cell,
-              child: Text('Skill', style: head),
+        for (final (i, row) in rows.indexed)
+          DecoratedBox(
+            decoration: BoxDecoration(
+              border: Border(top: i == 0 ? BorderSide.none : line),
             ),
-            for (final a in agents)
-              Padding(
-                padding: cell,
-                child: Text(
-                  a,
-                  textAlign: TextAlign.center,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: head.copyWith(color: agentIdentity(a).color(c)),
-                ),
+            child: Padding(
+              key: ValueKey('chat-grid-${row.name}'),
+              padding: const EdgeInsets.symmetric(
+                horizontal: EgeonSpace.s1,
+                vertical: EgeonSpace.s2,
               ),
-          ],
-        ),
-        for (final row in rows)
-          TableRow(
-            children: [
-              Padding(
-                key: ValueKey('chat-grid-${row.name}'),
-                padding: cell,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      row.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: EgeonType.monoMeta.copyWith(color: c.textPrimary),
-                    ),
-                    Text(
-                      row.kind,
-                      style: EgeonType.caption.copyWith(
-                        color: c.textSecondary,
-                        fontWeight: FontWeight.w400,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              for (final a in agents)
-                Padding(
-                  padding: cell,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    spacing: EgeonSpace.s1,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: EgeonSpace.s1 + 2,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    spacing: EgeonSpace.s2,
                     children: [
-                      Semantics(
-                        label: switch ((
-                          pending(a, row.name),
-                          restart(a, row.name),
-                        )) {
-                          (_, true) =>
-                            '${row.name} para $a, vale quando reiniciar',
-                          (true, _) =>
-                            '${row.name} para $a, vale na próxima mensagem',
-                          _ => '${row.name} para $a',
-                        },
-                        child: Checkbox(
-                          key: ValueKey('chat-grid-${row.name}-$a'),
-                          checked: row.checked(a),
-                          onChanged: (on) => row.change(a, on),
+                      Flexible(
+                        child: Text(
+                          row.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: EgeonType.monoMeta.copyWith(
+                            color: c.textPrimary,
+                          ),
                         ),
                       ),
-                      if (restart(a, row.name))
-                        _RestartDot(
-                          key: ValueKey('chat-restart-${row.name}-$a'),
-                        )
-                      else if (pending(a, row.name))
-                        _PendingDot(
-                          key: ValueKey('chat-pending-${row.name}-$a'),
+                      Text(
+                        row.kind,
+                        style: EgeonType.caption.copyWith(
+                          color: c.textSecondary,
+                          fontWeight: FontWeight.w400,
+                        ),
+                      ),
+                    ],
+                  ),
+                  // Um chip por agente, que quebra linha: cabe a bancada que
+                  // tiver, ao contrário de uma coluna por agente.
+                  Wrap(
+                    spacing: EgeonSpace.s1,
+                    runSpacing: EgeonSpace.s1,
+                    children: [
+                      for (final a in agents)
+                        AgentSkillChip(
+                          key: ValueKey('chat-grid-${row.name}-$a'),
+                          agent: a,
+                          skill: row.name,
+                          checked: row.checked(a),
+                          onChanged: (on) => row.change(a, on),
+                          mark: restart(a, row.name)
+                              ? _RestartDot(
+                                  key: ValueKey('chat-restart-${row.name}-$a'),
+                                )
+                              : pending(a, row.name)
+                              ? _PendingDot(
+                                  key: ValueKey('chat-pending-${row.name}-$a'),
+                                )
+                              : null,
+                          semanticLabel: switch ((
+                            pending(a, row.name),
+                            restart(a, row.name),
+                          )) {
+                            (_, true) =>
+                              '${row.name} para $a, vale quando reiniciar',
+                            (true, _) =>
+                              '${row.name} para $a, vale na próxima mensagem',
+                            _ => '${row.name} para $a',
+                          },
                         ),
                     ],
                   ),
-                ),
-            ],
+                ],
+              ),
+            ),
           ),
       ],
     );
@@ -244,4 +231,79 @@ class _PendingDot extends StatelessWidget {
   Widget build(BuildContext context) => const ExcludeSemantics(
     child: StatusDot(Status.running, size: StatusDotSize.sm),
   );
+}
+
+/// Um agente numa linha de skill: aceso (o nome na cor dele, com o check)
+/// quando a skill vale para ele; apagado quando não. O clique alterna.
+class AgentSkillChip extends StatelessWidget {
+  const AgentSkillChip({
+    required this.agent,
+    required this.skill,
+    required this.checked,
+    required this.onChanged,
+    required this.semanticLabel,
+    this.mark,
+    super.key,
+  });
+
+  final String agent;
+  final String skill;
+  final bool checked;
+  final ValueChanged<bool> onChanged;
+  final String semanticLabel;
+
+  /// O ponto do que ainda não chegou ao agente.
+  final Widget? mark;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.eg;
+    final color = agentIdentity(agent).color(c);
+    return Semantics(
+      checked: checked,
+      child: Pressable(
+        onPressed: () => onChanged(!checked),
+        semanticLabel: semanticLabel,
+        builder: (context, s) {
+          final hot = s.hovered || s.pressed;
+          final foreground = checked
+              ? color
+              : hot
+              ? c.textSecondary
+              : c.textMuted;
+          return Container(
+            height: 24,
+            padding: const EdgeInsets.symmetric(horizontal: EgeonSpace.s2),
+            decoration: BoxDecoration(
+              color: checked || hot ? EgeonColors.overlay6 : EgeonColors.clear,
+              borderRadius: BorderRadius.circular(EgeonRadius.sm),
+              border: Border.all(
+                color: s.focused
+                    ? c.accent
+                    : checked
+                    ? color.withValues(alpha: 0.4)
+                    : c.lineSubtle,
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: EgeonSpace.s1,
+              children: [
+                if (checked) EgIcon(EgIcons.check, size: 12, color: color),
+                Text(
+                  agent,
+                  style: EgeonType.caption.copyWith(
+                    color: foreground,
+                    fontWeight: FontWeight.w500,
+                    decoration: TextDecoration.none,
+                  ),
+                ),
+                ?mark,
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
 }

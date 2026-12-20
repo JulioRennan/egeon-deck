@@ -1,13 +1,13 @@
 import 'dart:async';
 
 import 'package:egeon_deck/commons/widgets/eg/button.dart';
-import 'package:egeon_deck/commons/widgets/eg/checkbox.dart';
 import 'package:egeon_deck/commons/widgets/eg/eg_icon.dart';
 import 'package:egeon_deck/commons/widgets/eg/toggle.dart';
 import 'package:egeon_deck/features/skills/presentation/cubit/skill_drag_cubit.dart';
 import 'package:egeon_deck/features/skills/presentation/cubit/skills_panel_cubit.dart';
 import 'package:egeon_deck/features/skills/presentation/page/skills_scope.dart';
 import 'package:egeon_deck/features/skills/presentation/widgets/agent_skills_button.dart';
+import 'package:egeon_deck/features/skills/presentation/widgets/bench_skills_grid.dart';
 import 'package:egeon_deck/features/skills/presentation/cubit/skills_cubit.dart';
 import 'package:egeon_deck/features/skills/presentation/widgets/skills_bench_view.dart';
 import 'package:flutter/widgets.dart';
@@ -240,7 +240,7 @@ void main() {
       tester,
     ) async {
       await openBench(tester);
-      Checkbox cell(String skill, String node) =>
+      AgentSkillChip cell(String skill, String node) =>
           tester.widget(find.byKey(ValueKey('chat-grid-$skill-$node')));
       expect(
         inside('chat-grid-flutter-widgets-egeon', find.text('padrão')),
@@ -375,7 +375,7 @@ void main() {
       repo.push(sampleBoard(restarting: true));
       await tester.pump();
       await tester.pump();
-      Checkbox cell(String skill, String node) =>
+      AgentSkillChip cell(String skill, String node) =>
           tester.widget(find.byKey(ValueKey('chat-grid-$skill-$node')));
       expect(
         inside('chat-grid-escrever-testes', find.text('importada')),

@@ -26,6 +26,7 @@ citados entre parênteses.
 ### Alterado
 
 - A barra lateral abre na aba Recentes, em vez de Todas.
+- "Quem tem o quê", no painel de skills, vira uma linha por skill com um chip por agente (aceso quando vale, o clique alterna), que quebra linha e cabe qualquer número de agentes, no lugar da grade com uma coluna por agente.
 - O painel de skills tem o cabeçalho da barra de bancadas: as abas com o sublinhado que desliza e, à direita, buscar (nas duas abas), + (nova skill, no lugar do botão grande) e recolher, com o mesmo ícone de recolher nas duas barras.
 - O trilho de bancadas fica sempre à esquerda: abrir a barra lateral põe a coluna ao lado dele em vez de escondê-lo. Ao lado do trilho cabe um painel por vez: abrir a barra lateral fecha o de skills, e abrir o de skills recolhe a barra.
 - As skills da bancada saíram da barra do canvas e do topo da Geral no chat e ficam à esquerda: o botão Skills no trilho abre o painel numa coluna fixa ao lado das bancadas, que as empurra, igual no canvas, no chat e no editor. A aba "Nesta bancada" ganhou o adicionar da biblioteca e a grade "Quem tem o quê" que era do chat (decisão 93).
