@@ -1,7 +1,8 @@
-//! A aba "Recentes" da barra lateral (ADR-082, decisão 69): as bancadas que
-//! rodaram nos últimos 7 dias, de pé ou não, e as de pé, da que rodou por
-//! último para a que rodou há mais tempo, separadas em quem rodou nas últimas
-//! 24 horas e o resto. Usar outra bancada empurra as demais para baixo.
+//! A aba "Recentes" da barra lateral (ADR-082, decisões 69 e 106): as
+//! bancadas cuja conversa andou nos últimos 7 dias, de pé ou não, e as de pé,
+//! da que conversou por último para a mais antiga, separadas em quem conversou
+//! nas últimas 24 horas e o resto. Conversar é a sua mensagem ou o fim de
+//! turno endereçado a você; trabalhar ou esperar não mexe na ordem.
 
 use std::cmp::Ordering;
 use std::collections::HashMap;
@@ -20,8 +21,8 @@ pub struct ActiveWorkbenches {
 }
 
 impl ActiveWorkbenches {
-    /// `last_active` é o último instante com alguma fase do cronômetro andando,
-    /// de qualquer bancada, de pé ou não. Bancada de pé que nunca rodou (a
+    /// `last_active` é o `lastEvent` do cronômetro de cada bancada, de pé ou
+    /// não. Bancada de pé que nunca rodou (a
     /// recém-criada) é atual, no fim delas — não está parada há 24 horas, só
     /// não há o que ordenar nela. Empate pela posição na lista, para a ordem não
     /// pular entre um quadro e outro. `now` é parâmetro para o teste andar o

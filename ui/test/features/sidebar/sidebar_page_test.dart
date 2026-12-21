@@ -580,6 +580,37 @@ void main() {
       );
     });
 
+    testWidgets('no chat, a bancada fechada só apaga fora de Atuais', (
+      tester,
+    ) async {
+      injectFakes(sidebar: repository);
+      double opacity() => tester
+          .widget<Opacity>(
+            find
+                .ancestor(of: find.text('deck'), matching: find.byType(Opacity))
+                .last,
+          )
+          .opacity;
+      Future<void> show({required bool fadeClosed}) => tester.pumpWidget(
+        egHost(
+          SizedBox(
+            width: 300,
+            child: ChatBenchRow(
+              bench: bench('deck'),
+              fadeClosed: fadeClosed,
+              onPressed: () {},
+              onMenu: (_) {},
+            ),
+          ),
+        ),
+      );
+      await show(fadeClosed: true);
+      expect(opacity(), 0.6);
+      await show(fadeClosed: false);
+      expect(opacity(), 1);
+      expect(find.text('Parada'), findsOneWidget, reason: 'o estado diz');
+    });
+
     testWidgets('o menu da Ativas não oferece worktree no projeto', (
       tester,
     ) async {

@@ -22,7 +22,7 @@ use super::model::{
     ChatAnswer, ChatAnswers, ChatPart, ChatRecord, ChatSendMark, ChatStep, ChatTurn, FileQuote,
     Quoted,
 };
-use super::store::{ChatHistory, read as read_history};
+use super::store::{ChatHistory, read as read_history, read_from};
 use super::thread::{
     ChatMessage, ChatParticipant, Pending, build, build_with_pending, still_pending,
 };
@@ -2543,6 +2543,22 @@ fn mensagem_nova_alarga_a_janela_em_vez_de_empurrar() {
     assert!(view.blocks().iter().any(|b| b.id == "p|u100"));
 }
 
+/// A janela que as mensagens novas alargam tem teto: um passo além do que o
+/// usuário pediu. Sem ele, um chat aberto o dia inteiro carregava a conversa
+/// toda a cada remontagem.
+#[test]
+fn mensagens_novas_alargam_a_janela_ate_um_passo_alem_do_pedido() {
+    let participants = vec![ready("front")];
+    let mut records: Vec<ChatRecord> = (0..100).map(|i| turn_record("front", i)).collect();
+    let mut view = ChatView::new("w");
+    rebuild(&mut view, &participants, &records);
+    for i in 100..400 {
+        records.push(turn_record("front", i));
+        rebuild(&mut view, &participants, &records);
+    }
+    assert_eq!(view.loaded_messages(), 2 * WINDOW_STEP);
+}
+
 /// A thread é preguiçosa: o histórico entra em janelas — o fim primeiro, o resto
 /// quando o usuário rola até o começo do que há.
 #[test]
@@ -4957,4 +4973,34 @@ fn capa_lista_os_arquivos_editados() {
     );
     let first = plain_group.iter().find(|b| b.id.starts_with("g|")).unwrap();
     assert!(serde_json::to_value(first).unwrap().get("files").is_none());
+}
+
+/// A leitura a partir de um byte pega só as linhas inteiras: a que ainda está
+/// sendo escrita fica para a próxima, que começa nela.
+#[test]
+fn leitura_do_fim_deixa_a_linha_pela_metade_para_depois() {
+    let dir = temp();
+    let mut history = ChatHistory::new(dir.path().to_path_buf(), utc);
+    history.append(&turn_record("front", 1), "w");
+    let file = dir.path().join("w").join(super::store::CURRENT_NAME);
+    let first = std::fs::metadata(&file).expect("arquivo").len();
+    history.append(&turn_record("front", 2), "w");
+    let whole = std::fs::read_to_string(&file).expect("lê");
+    let half = &whole[first as usize..whole.len() - 10];
+    std::fs::write(&file, format!("{}{half}", &whole[..first as usize])).expect("grava");
+
+    let (records, next) = read_from(&file, 0).expect("abre");
+    assert_eq!(records.len(), 1);
+    assert_eq!(next, first, "para no fim da última linha inteira");
+    std::fs::write(&file, &whole).expect("grava");
+    let (records, next) = read_from(&file, next).expect("abre");
+    assert_eq!(
+        records
+            .iter()
+            .map(|r| r.turn.id.as_str())
+            .collect::<Vec<_>>(),
+        ["u2"]
+    );
+    assert_eq!(next, whole.len() as u64);
+    assert!(read_from(&dir.path().join("nada.jsonl"), 0).is_none());
 }

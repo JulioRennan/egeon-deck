@@ -43,7 +43,7 @@ class SidebarActiveView extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      _section(context, 'Atuais', tree.recent),
+      _section(context, 'Atuais', tree.recent, fadeClosed: false),
       _section(context, 'Paradas há mais de 24 horas', tree.stale),
     ],
   );
@@ -61,7 +61,12 @@ class SidebarActiveView extends StatelessWidget {
     ),
   );
 
-  Widget _section(BuildContext context, String title, List<SidebarBench> list) {
+  Widget _section(
+    BuildContext context,
+    String title,
+    List<SidebarBench> list, {
+    bool fadeClosed = true,
+  }) {
     if (list.isEmpty) return const SizedBox.shrink();
     final c = context.eg;
     return Column(
@@ -123,6 +128,7 @@ class SidebarActiveView extends StatelessWidget {
                       : ChatBenchRow(
                           bench: bench,
                           showOrigin: true,
+                          fadeClosed: fadeClosed,
                           conversations: bench.selected ? conversations : null,
                           onPressed: () => benches.onSelect(bench.id),
                           onMenu: (anchor) => _menu(context, bench, anchor),

@@ -33,6 +33,7 @@ mod processes_ui;
 mod queue_commands;
 mod shell_commands;
 mod skills_commands;
+mod suspend;
 mod terminal_commands;
 mod trace_commands;
 mod trust_commands;
@@ -229,6 +230,8 @@ pub struct Actor {
     voice: voice_commands::VoiceDesk,
     /// O app está na frente (decisão 33); sem a UI dizer, não está.
     pub(super) app_active: bool,
+    /// A última conferência de agentes ociosos (decisão 108).
+    suspension_checked: Option<SystemTime>,
     /// O terminal com o foco, como `bancada/nó`.
     pub(super) focused: Option<String>,
     /// O tamanho do canvas que a UI mandou no `ui_focus`.
@@ -274,6 +277,7 @@ impl Actor {
             naming: crate::features::workbench::naming::Naming::default(),
             voice: voice_commands::VoiceDesk::default(),
             app_active: false,
+            suspension_checked: None,
             focused: None,
             window: None,
             processes: processes_commands::ProcessesState::default(),
@@ -423,6 +427,7 @@ impl Actor {
     /// injeta primeiro, a fila depois.
     fn tick(&mut self, now: SystemTime) {
         self.dispatch_tick(now);
+        self.suspend_tick(now);
         self.acp_settle();
         self.queue_tick(now);
         self.processes_tick(now);

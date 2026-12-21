@@ -22,7 +22,7 @@
 //! e, enquanto algum agente do chat trabalha, o job compara tamanho e data do
 //! transcript — o que o Swift também fazia (e limitava a 0,3 s por leitura).
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs;
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
@@ -241,7 +241,8 @@ pub struct RefreshJob {
     images: ImageCache,
     workbench: String,
     history: PathBuf,
-    history_stamp: Option<Stamp>,
+    /// O carimbo e até onde o histórico já foi lido; `None` lê do começo.
+    history_known: Option<(Option<Stamp>, u64)>,
     lives: Vec<LiveRead>,
     prices: PriceTable,
     now: SystemTime,
@@ -256,10 +257,20 @@ pub struct LiveDone {
     unchanged: bool,
 }
 
+/// O que a leitura trouxe do histórico: de `from` (0 é o arquivo inteiro) até
+/// `next`.
+#[derive(Debug)]
+pub struct HistoryRead {
+    stamp: Option<Stamp>,
+    from: u64,
+    next: u64,
+    records: Vec<ChatRecord>,
+}
+
 #[derive(Debug)]
 pub struct RefreshResult {
     workbench: String,
-    history: Option<(Option<Stamp>, Vec<ChatRecord>)>,
+    history: Option<HistoryRead>,
     lives: Vec<LiveDone>,
 }
 
@@ -267,14 +278,28 @@ impl RefreshJob {
     fn run(self) -> RefreshResult {
         let history = {
             let now = stamp_of(&self.history);
-            if now.is_some() && now == self.history_stamp {
-                None
-            } else {
-                let records = store::read(&self.history);
-                for file in records.iter().flat_map(|r| &r.turn.attachments) {
-                    self.images.touch(std::path::Path::new(file), self.now);
+            match self.history_known {
+                // Igual, ou ausente das duas vezes.
+                Some((stamp, _)) if now == stamp => None,
+                known => {
+                    // Arquivo menor que o já lido não é o mesmo: relê inteiro.
+                    let from = known
+                        .map(|(_, offset)| offset)
+                        .filter(|offset| now.as_ref().is_some_and(|n| n.size >= *offset))
+                        .unwrap_or(0);
+                    let (records, next) =
+                        store::read_from(&self.history, from).unwrap_or((Vec::new(), 0));
+                    let from = if next == 0 { 0 } else { from };
+                    for file in records.iter().flat_map(|r| &r.turn.attachments) {
+                        self.images.touch(std::path::Path::new(file), self.now);
+                    }
+                    Some(HistoryRead {
+                        stamp: now,
+                        from,
+                        next,
+                        records,
+                    })
                 }
-                Some((now, records))
             }
         };
         let ctx = Context {
@@ -586,7 +611,39 @@ impl ChatJob {
 
 struct HistoryCache {
     stamp: Option<Stamp>,
+    /// Até onde o arquivo foi lido: a próxima leitura pega só o que veio
+    /// depois. O histórico só cresce no fim; arquivar troca o arquivo e
+    /// esquece o cache.
+    offset: u64,
     records: Vec<ChatRecord>,
+    /// A posição de cada turno em `records`, pela chave.
+    index: HashMap<String, usize>,
+}
+
+impl HistoryCache {
+    fn new() -> HistoryCache {
+        HistoryCache {
+            stamp: None,
+            offset: 0,
+            records: Vec::new(),
+            index: HashMap::new(),
+        }
+    }
+
+    /// O turno regravado vale pela última versão, no lugar da primeira, como
+    /// no [`store::read`].
+    fn merge(&mut self, records: Vec<ChatRecord>) {
+        for record in records {
+            let key = record.key();
+            match self.index.get(&key) {
+                Some(&at) => self.records[at] = record,
+                None => {
+                    self.index.insert(key, self.records.len());
+                    self.records.push(record);
+                }
+            }
+        }
+    }
 }
 
 struct LiveEntry {
@@ -629,6 +686,9 @@ fn slash_item(command: &SlashCommand) -> Value {
 }
 
 pub struct ChatRuntime {
+    /// Quantas vezes uma thread foi remontada: o custo que os testes medem.
+    #[cfg(test)]
+    pub rebuilds: usize,
     routes: ChatRoutes,
     usage: Option<UsageStore>,
     usage_dirs: (PathBuf, PathBuf),
@@ -667,6 +727,8 @@ impl ChatRuntime {
         usage: UsageStore,
     ) -> ChatRuntime {
         ChatRuntime {
+            #[cfg(test)]
+            rebuilds: 0,
             routes: ChatRoutes::new(ChatHistory::new(workbenches_dir.clone(), clock_offset)),
             usage_routes: UsageRoutes {
                 ledgers: BTreeMap::new(),
@@ -1422,8 +1484,7 @@ impl ChatRuntime {
                     );
                 }
                 if wrote {
-                    // O histórico mudou em disco: relê.
-                    self.histories.remove(&workbench);
+                    // O histórico cresceu em disco: a releitura pega só o fim.
                     self.plan_refresh(host, &workbench, now, &mut out);
                 }
             }
@@ -1516,12 +1577,15 @@ impl ChatRuntime {
             .map(|b| (b.id, b.roots))
             .collect();
         for workbench in dirty {
+            #[cfg(test)]
+            {
+                self.rebuilds += 1;
+            }
             let participants = self.routes.participants(&workbench).to_vec();
-            let records: Vec<ChatRecord> = self
+            let records: &[ChatRecord] = self
                 .histories
                 .get(&workbench)
-                .map(|h| h.records.clone())
-                .unwrap_or_default();
+                .map_or(&[], |h| h.records.as_slice());
             let recorded: BTreeSet<(String, String)> = records
                 .iter()
                 .map(|r| (r.node.clone(), r.turn.id.clone()))
@@ -1555,7 +1619,7 @@ impl ChatRuntime {
             }
             let input = ThreadInput {
                 participants: &participants,
-                records: &records,
+                records,
                 live: &live,
                 prices: &prices,
                 notes: self.notes.get(&workbench).map_or(&[], Vec::as_slice),
@@ -1617,8 +1681,7 @@ impl ChatRuntime {
                     .map(|l| (l.turn.id.clone(), l.turn.attachments.clone())),
             });
         }
-        let history_stamp = self.histories.get(workbench).and_then(|h| h.stamp);
-        let history_known = self.histories.contains_key(workbench);
+        let history_known = self.histories.get(workbench).map(|h| (h.stamp, h.offset));
         self.refreshed.insert(workbench.to_owned(), now);
         self.flying.insert(workbench.to_owned());
         out.jobs.push((
@@ -1630,7 +1693,7 @@ impl ChatRuntime {
                     .workbenches_dir
                     .join(workbench)
                     .join(store::CURRENT_NAME),
-                history_stamp: if history_known { history_stamp } else { None },
+                history_known,
                 lives,
                 prices: host.prices(),
                 now,
@@ -1647,9 +1710,23 @@ impl ChatRuntime {
     ) {
         let workbench = result.workbench;
         self.flying.remove(&workbench);
-        if let Some((stamp, records)) = result.history {
-            self.histories
-                .insert(workbench.clone(), HistoryCache { stamp, records });
+        let mut changed = result
+            .history
+            .as_ref()
+            .is_some_and(|h| h.from == 0 || !h.records.is_empty())
+            || result.lives.iter().any(|d| !d.unchanged);
+        if let Some(read) = result.history {
+            if read.from == 0 {
+                self.histories
+                    .insert(workbench.clone(), HistoryCache::new());
+            }
+            // Pedaço do meio de um cache que sumiu (a conversa foi arquivada
+            // durante a leitura): a próxima leitura começa do zero.
+            if let Some(cache) = self.histories.get_mut(&workbench) {
+                cache.merge(read.records);
+                cache.stamp = read.stamp;
+                cache.offset = read.next;
+            }
         }
         for done in result.lives {
             let key = (workbench.clone(), done.node);
@@ -1668,8 +1745,28 @@ impl ChatRuntime {
                 },
             );
         }
-        self.dirty.insert(workbench);
+        // A leitura que não trouxe nada novo não remonta: com histórico grande a
+        // remontagem custa mais que o intervalo das leituras, e o core não fazia
+        // outra coisa. O turno ao vivo de quem parou ainda precisa do settle
+        // para sair na hora certa.
+        changed |= self.lingering(&workbench);
+        if changed {
+            self.dirty.insert(workbench);
+        }
         self.settle(host, now, out);
+    }
+
+    /// Há turno ao vivo de agente que já parou, esperando o gravado (ou o
+    /// prazo) para sair.
+    fn lingering(&self, workbench: &str) -> bool {
+        let participants = self.routes.participants(workbench);
+        self.lives.iter().any(|((wb, node), entry)| {
+            wb == workbench
+                && entry.live.is_some()
+                && !participants.iter().any(|p| {
+                    &p.id == node && matches!(p.activity, Activity::Working | Activity::Asking)
+                })
+        })
     }
 
     /// O gasto de um turno que o agente relatou pronto (o fim do prompt ACP):
