@@ -55,7 +55,8 @@ citados entre parênteses.
 - Nas perguntas do agente, cada pergunta vem no seu card, sobre fundo neutro, e diz se é de uma escolha ou de várias; as opções ficam uma por linha, com círculo (rádio) para uma e quadrado (caixa) para várias. Escolher não envia mais na hora: as respostas vão juntas, com "Responder" (decisão 91).
 
 ### Corrigido
-- Na janela dividida, arrastar uma skill do painel acendia e aceitava a soltura nas duas bancadas; agora só a bancada do painel mostra onde soltar e recebe a skill (decisão 93).
+-- No Windows, os arquivos que o agente toca voltam a ser reconhecidos na bancada (marcas no editor, prévia seguindo a escrita, revisão): a pasta da bancada não casava com o caminho do agente.
+ Na janela dividida, arrastar uma skill do painel acendia e aceitava a soltura nas duas bancadas; agora só a bancada do painel mostra onde soltar e recebe a skill (decisão 93).
 
 - Com só o Chat aberto, a conversa ocupa a janela toda, em vez de ficar numa faixa no meio (decisão 102).
 - A janela não se refaz inteira a cada mudança de um agente, nem a cada quadro ao arrastar a divisória dos painéis: menos travadas com agentes rodando (decisão 102).
