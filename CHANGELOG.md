@@ -16,6 +16,7 @@ citados entre parênteses.
 ### Corrigido
 
 - O Claude Code 2.1.35x não pergunta mais "Adding a new directory: …/skills/mounts/…" ao abrir um terminal: o app aceita de antemão a pasta das skills do nó e, se o diálogo aparecer, escolhe "Yes, add it". Antes, o "não" padrão subia o agente sem as skills do Egeon (decisão 93).
+- Abrir uma bancada com vários agentes Claude não quebra mais o `.claude.json` ("Configuration error … isn't valid JSON"): as gravações de confiança dos nós que sobem juntos entram em fila, cada uma no seu arquivo temporário (ADR-071).
 
 ## [2.0.0-alpha.7] - 2026-12-20
 

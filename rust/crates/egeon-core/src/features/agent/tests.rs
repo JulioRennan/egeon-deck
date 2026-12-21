@@ -2362,3 +2362,43 @@ fn lancamento_aceita_a_pasta_de_skills_do_add_dir() {
     assert_eq!(read["numStartups"], 1, "o resto do arquivo fica");
     assert!(!accept(), "já aceita, não grava de novo");
 }
+
+/// Os nós de uma bancada sobem juntos e gravam no mesmo `.claude.json`: o
+/// arquivo continua JSON válido e nenhuma gravação desfaz a outra.
+#[test]
+fn nos_subindo_juntos_nao_quebram_o_claude_json() {
+    let base = fresh_dir("skills-race-");
+    let config = base.path().join("cfg");
+    fs::create_dir_all(&config).expect("pasta");
+    write(
+        &config.join(".claude.json"),
+        &json!({"numStartups": 1, "projects": {}}).to_string(),
+    );
+    let mounts: Vec<PathBuf> = (0..16)
+        .map(|i| {
+            let dir = base.path().join(format!("skills/mounts/b/n{i}"));
+            fs::create_dir_all(&dir).expect("pasta");
+            dir
+        })
+        .collect();
+    std::thread::scope(|scope| {
+        for mount in &mounts {
+            let config = &config;
+            let home = base.path();
+            scope.spawn(move || {
+                trust_seeder::accept_extra_dirs(std::slice::from_ref(mount), config.to_str(), home)
+            });
+        }
+    });
+    let read: Value =
+        serde_json::from_str(&fs::read_to_string(config.join(".claude.json")).expect("lê"))
+            .expect("continua JSON válido");
+    for mount in &mounts {
+        assert_eq!(
+            read["projects"][&trust_seeder::real(mount)]["hasTrustDialogAccepted"],
+            true
+        );
+    }
+    let leftovers = fs::read_dir(&config).expect("lista").count();
+    assert_eq!(leftovers, 1, "nenhum temporário sobra");
+}
