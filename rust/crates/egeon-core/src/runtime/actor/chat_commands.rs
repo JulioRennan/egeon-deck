@@ -517,6 +517,7 @@ impl Actor {
             rt.send(&id, to, &text, s.private)
         });
         self.chat_out(out);
+        self.bench_moved(&id);
     }
 
     /// A bancada se remonta no próximo tique do chat.

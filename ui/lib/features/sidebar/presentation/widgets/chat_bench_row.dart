@@ -24,6 +24,7 @@ class ChatBenchRow extends StatefulWidget {
     required this.onMenu,
     this.conversations,
     this.showOrigin = false,
+    this.fadeClosed = true,
     this.drag,
     super.key,
   });
@@ -37,6 +38,10 @@ class ChatBenchRow extends StatefulWidget {
 
   /// Na visão Ativas, o projeto depois do estado.
   final bool showOrigin;
+
+  /// A bancada fechada fica apagada. Em "Atuais" não: ela está em uso, e o
+  /// "Parada" já diz que os terminais estão fechados.
+  final bool fadeClosed;
   final DragHooks? drag;
 
   /// O quadradinho das iniciais.
@@ -116,7 +121,9 @@ class _ChatBenchRowState extends State<ChatBenchRow> {
       ),
     );
     return Opacity(
-      opacity: (drag?.dimmed ?? false) || !canOpen ? 0.6 : 1,
+      opacity: (drag?.dimmed ?? false) || (!canOpen && widget.fadeClosed)
+          ? 0.6
+          : 1,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,

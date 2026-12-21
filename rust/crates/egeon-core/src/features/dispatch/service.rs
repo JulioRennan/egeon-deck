@@ -102,7 +102,20 @@ impl Dispatcher {
         now: SystemTime,
     ) {
         let address = address.into();
-        let target = Target::new(address.clone(), profile, hooked, now);
+        let mut target = Target::new(address.clone(), profile, hooked, now);
+        // O agente que acorda da suspensão é processo novo, com alvo novo — a
+        // prontidão da TUI conta do arranque —, mas a fila e quem espera por
+        // ele continuam (decisão 108).
+        if let Some(old) = self.targets.get_mut(&address).filter(|t| t.suspended) {
+            target.queue = std::mem::take(&mut old.queue);
+            target.chain = std::mem::take(&mut old.chain);
+            target.awaiting_peers = std::mem::take(&mut old.awaiting_peers);
+            target.owed_replies = std::mem::take(&mut old.owed_replies);
+            log!(
+                "dispatcher: {address} acordou com {} na fila",
+                target.queue.len()
+            );
+        }
         log!(
             "dispatcher: alvo registrado {address} ({})",
             target.display_name()
@@ -395,6 +408,29 @@ impl Dispatcher {
 
     /// O botão de voz pegou (`true`) ou largou o terminal: com ele, a fila
     /// espera.
+    /// O processo de `address` foi fechado por ociosidade: o alvo congela até
+    /// o [`Dispatcher::register`] do agente que acorda (decisão 108).
+    pub fn suspend(&mut self, address: &str) {
+        if let Some(target) = self.targets.get_mut(address) {
+            target.session_ended();
+            target.suspended = true;
+            log!("dispatcher: {address} suspenso");
+        }
+    }
+
+    pub fn is_suspended(&self, address: &str) -> bool {
+        self.targets.get(address).is_some_and(|t| t.suspended)
+    }
+
+    /// Os suspensos que têm mensagem esperando: é hora de acordá-los.
+    pub fn suspended_with_mail(&self) -> Vec<String> {
+        self.targets
+            .iter()
+            .filter(|(_, t)| t.suspended && !t.queue.is_empty())
+            .map(|(address, _)| address.clone())
+            .collect()
+    }
+
     pub fn voice_busy(&mut self, address: &str, busy: bool) {
         if let Some(target) = self.targets.get_mut(address) {
             target.set_voice(busy);
@@ -528,7 +564,7 @@ impl Dispatcher {
     /// antes de entregar deixaria a UI um tique atrás.
     pub fn tick(&mut self, now: SystemTime, surface: &dyn Surface) -> Vec<Effect> {
         let mut out = Out::default();
-        for target in self.targets.values_mut() {
+        for target in self.targets.values_mut().filter(|t| !t.suspended) {
             target.fire_due(now, surface, &mut out);
             target.drain(now, &mut out);
             target.update_activity(now, surface, &mut out);

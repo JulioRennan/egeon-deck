@@ -133,8 +133,8 @@ void main() {
       expect(find.text('Pedido'), findsOneWidget);
     });
 
-    test('os nove estados têm nome em português', () {
-      expect(Status.values.length, 9);
+    test('os dez estados têm nome em português', () {
+      expect(Status.values.length, 10);
       expect(Status.values.every((s) => s.label.isNotEmpty), isTrue);
     });
   });

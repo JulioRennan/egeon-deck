@@ -120,6 +120,9 @@ pub struct ChatView {
     solo: Option<String>,
     rev: u64,
     loaded_messages: usize,
+    /// A janela que o usuário pediu, rolando ou indo a uma mensagem. A que as
+    /// mensagens novas alargam passa dela no máximo um [`WINDOW_STEP`].
+    requested: usize,
     loading_more: bool,
     expanded: BTreeSet<String>,
     groups: BTreeMap<String, ChatGroupLevel>,
@@ -148,6 +151,7 @@ impl ChatView {
             solo: None,
             rev: 0,
             loaded_messages: WINDOW_STEP,
+            requested: WINDOW_STEP,
             loading_more: false,
             expanded: BTreeSet::new(),
             groups: BTreeMap::new(),
@@ -379,10 +383,13 @@ impl ChatView {
         // carregado não some debaixo de quem está lendo lá em cima.
         // Conta só o que entrou depois da última de antes: o histórico que chega
         // do disco por baixo dela é passado, e esse espera o usuário rolar.
+        // Até um passo além do pedido: sem teto, a janela de um chat aberto o
+        // dia inteiro cobria a conversa toda, e cada remontagem passava por ela.
         if let Some(last) = self.messages.last().map(ChatMessage::key)
             && let Some(at) = messages.iter().rposition(|m| m.key() == last)
         {
-            self.loaded_messages += messages.len() - at - 1;
+            self.loaded_messages =
+                (self.loaded_messages + messages.len() - at - 1).min(self.requested + WINDOW_STEP);
         }
         let window_start = messages.len().saturating_sub(self.loaded_messages);
         let blocks = build_blocks(&BuildInput {
@@ -587,6 +594,7 @@ impl ChatView {
         }
         self.loading_more = true;
         self.loaded_messages += WINDOW_STEP;
+        self.requested = self.loaded_messages;
         true
     }
 
@@ -600,6 +608,7 @@ impl ChatView {
             return Some(false);
         }
         self.loaded_messages = needed.div_ceil(WINDOW_STEP) * WINDOW_STEP;
+        self.requested = self.loaded_messages;
         Some(true)
     }
 
@@ -616,6 +625,7 @@ impl ChatView {
         self.expanded.clear();
         self.groups.clear();
         self.loaded_messages = WINDOW_STEP;
+        self.requested = WINDOW_STEP;
         self.loading_more = false;
         if self.blocks.is_empty() {
             return None;

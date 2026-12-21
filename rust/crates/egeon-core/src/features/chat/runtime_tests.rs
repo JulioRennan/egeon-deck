@@ -1025,3 +1025,90 @@ fn turno_sem_stop_proprio_entra_no_stop_do_seguinte() {
         "a marca do Esc não vira turno"
     );
 }
+
+fn block_ids(rt: &ChatRuntime) -> Vec<String> {
+    rt.snapshot("w1", None).expect("retrato")["blocks"]
+        .as_array()
+        .expect("blocos")
+        .iter()
+        .filter_map(|b| b["id"].as_str().map(str::to_owned))
+        .collect()
+}
+
+/// O histórico que cresce é lido só do ponto em que parou: o começo do arquivo
+/// não passa de novo pelo parser. O turno regravado fica no lugar do primeiro,
+/// com o texto novo.
+#[test]
+fn o_historico_que_cresce_e_lido_so_do_fim_e_o_regravado_fica_no_lugar() {
+    let dir = tempfile::tempdir().expect("pasta");
+    let mut history = ChatHistory::new(dir.path().join("workbenches"), utc);
+    history.append(&record("front", "u1"), "w1");
+    let mut rt = runtime(dir.path());
+    let host = Fake::new("chat");
+    let out = rt.subscribe(&host, "w1", None, at(2_000)).expect("bancada");
+    run_jobs(&mut rt, &host, out, 2_000);
+    assert_eq!(block_ids(&rt), ["p|u1", "h|u1", "b|u1|0"]);
+
+    // O começo do arquivo vira lixo do mesmo tamanho: quem relesse tudo
+    // perderia o u1.
+    let file = dir.path().join("workbenches/w1/chat.jsonl");
+    let size = std::fs::metadata(&file).expect("arquivo").len() as usize;
+    std::fs::write(&file, format!("{}\n", "x".repeat(size - 1))).expect("grava");
+    let mut history = ChatHistory::new(dir.path().join("workbenches"), utc);
+    let mut again = record("front", "u1");
+    again.turn.reply_text = "refeito".into();
+    history.append(&again, "w1");
+    history.append(&record("back", "u2"), "w1");
+
+    let out = rt.subscribe(&host, "w1", None, at(2_010)).expect("bancada");
+    run_jobs(&mut rt, &host, out, 2_010);
+    let ids = block_ids(&rt);
+    assert_eq!(ids.first().map(String::as_str), Some("p|u1"), "{ids:?}");
+    assert!(ids.contains(&"p|u2".to_owned()), "{ids:?}");
+    let snapshot = rt.snapshot("w1", None).expect("retrato");
+    assert!(
+        snapshot.to_string().contains("refeito"),
+        "vale a última versão do u1"
+    );
+}
+
+/// A leitura que volta igual não remonta a thread nem manda nada à UI: com
+/// histórico grande, remontar a cada tique ocupava o core inteiro.
+#[test]
+fn leitura_sem_novidade_nao_remonta_nem_publica() {
+    let dir = tempfile::tempdir().expect("pasta");
+    let transcript: PathBuf = dir.path().join("t.jsonl");
+    std::fs::write(
+        &transcript,
+        format!(
+            "{}\n{}\n",
+            r#"{"type":"user","uuid":"u1","timestamp":"2026-08-25T17:00:00.000Z","message":{"content":"faz"}}"#,
+            r#"{"type":"assistant","timestamp":"2026-08-25T17:00:01.000Z","message":{"content":[{"type":"text","text":"Vou olhar."}]}}"#
+        ),
+    )
+    .expect("grava");
+    let mut rt = runtime(dir.path());
+    let mut host = Fake::new("chat");
+    host.sources.insert(
+        "front".into(),
+        Source {
+            path: transcript,
+            not_before: None,
+        },
+    );
+    host.activity.insert("deck/front".into(), Activity::Working);
+    let out = rt.tick(&host, at(101));
+    let first = run_jobs(&mut rt, &host, out, 101);
+    assert!(first.publish.iter().any(|(t, _)| t == "chat/w1"));
+
+    let before = rt.rebuilds;
+    let out = rt.tick(&host, at(102));
+    assert_eq!(refreshes(&out), 1, "o agente trabalha: a leitura acontece");
+    let second = run_jobs(&mut rt, &host, out, 102);
+    assert_eq!(rt.rebuilds, before, "a thread não foi remontada");
+    assert!(
+        !second.publish.iter().any(|(t, _)| t == "chat/w1"),
+        "nada mudou: {:?}",
+        second.publish
+    );
+}

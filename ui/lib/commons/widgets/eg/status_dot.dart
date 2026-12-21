@@ -73,6 +73,7 @@ class StatusDot extends StatelessWidget {
         size: 12,
         color: c.textSecondary,
       ),
+      Status.ready => solid(c.textSecondary),
       Status.idle => hollow(c.textDisabled),
       Status.dead => hollow(c.lineStrong),
     };

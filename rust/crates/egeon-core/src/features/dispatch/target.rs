@@ -328,6 +328,10 @@ pub struct Target {
     /// O botão de voz do chat está com este terminal: a fila espera, senão o
     /// texto injetado se mistura com a transcrição no prompt.
     voice: bool,
+    /// O processo foi fechado por ociosidade (decisão 108): o alvo fica, para
+    /// os vizinhos o verem e a fila guardar o que chegar, mas não entrega nem
+    /// muda de estado até o agente subir de novo.
+    pub(super) suspended: bool,
     settles: Vec<PendingSettle>,
 
     activity: Activity,
@@ -370,6 +374,7 @@ impl Target {
             profile,
             queue: VecDeque::new(),
             chain: Vec::new(),
+            suspended: false,
             last_output: SystemTime::UNIX_EPOCH,
             started_at: now,
             saw_output: false,

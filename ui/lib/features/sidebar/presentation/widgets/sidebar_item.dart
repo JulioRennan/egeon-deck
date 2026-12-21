@@ -524,7 +524,8 @@ class _BenchBody extends StatelessWidget {
 /// A linha de baixo da bancada: os estados que ela tem, todos de uma vez
 /// ("1 terminou", "2 em trabalho"…), e o custo na ponta. Pedido esperando você
 /// em laranja, "terminou" em verde,
-/// trabalhando com o giro, e "Parada" só quando nada disso se aplica.
+/// trabalhando com o giro. Sem nada disso, "Pronta" (luz acesa) com os
+/// terminais de pé, e "Parada" (apagada) só quando ela não está aberta.
 class BenchStatusLine extends StatelessWidget {
   const BenchStatusLine({required this.bench, this.showCost = true, super.key});
 
@@ -622,12 +623,19 @@ class BenchStatusLine extends StatelessWidget {
       }
       if (states.isEmpty) {
         states.add(
-          status(
-            const StatusDot(Status.idle, size: StatusDotSize.sm),
-            'Parada',
-            c.textSecondary,
-            key: const ValueKey('state-idle'),
-          ),
+          bench.live
+              ? status(
+                  const StatusDot(Status.ready, size: StatusDotSize.sm),
+                  'Pronta',
+                  c.textSecondary,
+                  key: const ValueKey('state-ready'),
+                )
+              : status(
+                  const StatusDot(Status.idle, size: StatusDotSize.sm),
+                  'Parada',
+                  c.textSecondary,
+                  key: const ValueKey('state-idle'),
+                ),
         );
       }
     }

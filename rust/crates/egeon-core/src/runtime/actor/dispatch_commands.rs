@@ -347,10 +347,12 @@ impl Actor {
             Some((old, _)) => {
                 let old = old.clone();
                 self.dispatch.registered.remove(node);
-                let out = self
-                    .with_coordination(|c, w| ((), c.unregister(&old, now, w)))
-                    .1;
-                self.dispatch_apply(out);
+                if !self.dispatch.coordination.dispatcher.is_suspended(&old) {
+                    let out = self
+                        .with_coordination(|c, w| ((), c.unregister(&old, now, w)))
+                        .1;
+                    self.dispatch_apply(out);
+                }
                 self.dispatch_register(node, now);
             }
             None => self.dispatch_register(node, now),
@@ -469,7 +471,7 @@ impl Actor {
     }
 
     /// Registra os terminais de nó novos e tira os que saíram.
-    fn dispatch_sync(&mut self, now: SystemTime) {
+    pub(super) fn dispatch_sync(&mut self, now: SystemTime) {
         let live: HashMap<NodeId, (String, u64)> = self
             .nodes
             .iter()
@@ -485,6 +487,21 @@ impl Actor {
             .map(|(id, (address, _))| (id.clone(), address.clone()))
             .collect();
         for (id, address) in gone {
+            // Suspenso (decisão 108): o alvo fica congelado; quando o agente
+            // acorda, o registro novo herda a fila dele.
+            let bench_open = address.split_once('/').is_some_and(|(name, _)| {
+                self.org
+                    .state
+                    .workbenches
+                    .iter()
+                    .any(|b| b.name == name && self.org.live.contains(&b.id))
+            });
+            if bench_open && self.dispatch.coordination.dispatcher.is_suspended(&address) {
+                if live.contains_key(&id) {
+                    self.dispatch.registered.remove(&id);
+                }
+                continue;
+            }
             self.dispatch.registered.remove(&id);
             let out = self
                 .with_coordination(|c, w| ((), c.unregister(&address, now, w)))
@@ -562,10 +579,14 @@ impl Actor {
             return;
         };
         let now = SystemTime::now();
+        let submit = key == crate::features::dispatch::Keystroke::Submit;
         let out = self
             .with_coordination(|c, w| ((), c.user_typed(&address, key, now, w)))
             .1;
         self.dispatch_apply(out);
+        if submit {
+            self.conversation_moved(&address);
+        }
     }
 
     /// A bancada `name` ficou na frente (ou saiu dela): o "terminou" dos
@@ -644,6 +665,7 @@ impl Actor {
                 // Depois das releituras do `Stop`: a resposta inteira já está no
                 // transcript quando o histórico a lê (`AppControl.turnEnded`).
                 Outward::TurnEnded { address, .. } => self.chat_turn_ended(&address),
+                Outward::Spoke { address } => self.conversation_moved(&address),
             }
         }
     }
@@ -1204,6 +1226,116 @@ mod tests {
         rig.actor.open_terminals(&id);
         rig.actor.dispatch_tick(SystemTime::now());
         (rig, id)
+    }
+
+    /// O agente ocioso é fechado, mas o alvo fica para os vizinhos e guarda
+    /// o que chegar; a mensagem o acorda, e o processo novo recebe a fila
+    /// (decisão 108).
+    #[tokio::test]
+    async fn suspenso_guarda_a_fila_e_acorda_com_a_mensagem() {
+        use crate::features::dispatch::request::DispatchRequest;
+        let mut rig = Rig::new();
+        let mut a = NodeConfig::new(NodeKind::Agent, "a");
+        a.agent = Some("fake".into());
+        a.conversation_id = Some("c1".into());
+        let bench = WorkbenchConfig::new("deck", rig.dir.path().to_string_lossy(), vec![a.clone()]);
+        let id = bench.id.clone();
+        rig.actor.org.state.workbenches.push(bench.clone());
+        let mut profile = AgentProfile::new("Fake", &["/bin/sh"]);
+        profile.resume = Some(vec!["-c".into(), "sleep 30 # {sessionId}".into()]);
+        profile.new_session = Some(vec!["-c".into(), "sleep 30 # {sessionId}".into()]);
+        rig.actor.org.profiles.insert("fake".into(), profile);
+        rig.actor.open_terminals(&id);
+        rig.actor.dispatch_tick(SystemTime::now());
+        let before = generation(&rig, &id, "a");
+
+        rig.actor.suspend(&bench, &a);
+        let terminal = screen_id(&id, "a").unwrap();
+        assert!(
+            !rig.actor.nodes.contains_key(&terminal),
+            "o processo fechou"
+        );
+        rig.actor.dispatch_tick(SystemTime::now());
+        assert!(
+            rig.actor
+                .dispatch
+                .coordination
+                .dispatcher
+                .is_suspended("deck/a"),
+            "o alvo fica"
+        );
+        assert!(
+            rig.actor
+                .dispatch
+                .coordination
+                .dispatcher
+                .addresses()
+                .contains(&"deck/a".to_owned())
+        );
+
+        // Ninguém chamou: continua suspenso.
+        rig.actor.suspend_tick(SystemTime::now());
+        assert!(!rig.actor.nodes.contains_key(&terminal));
+
+        rig.actor
+            .dispatch
+            .coordination
+            .dispatcher
+            .dispatch(
+                &DispatchRequest {
+                    target: "deck/a".into(),
+                    text: Some("oi".into()),
+                    ..DispatchRequest::default()
+                },
+                None,
+                &super::super::queue_commands::NoTopology,
+            )
+            .unwrap();
+        rig.actor.suspend_tick(SystemTime::now());
+        assert!(
+            rig.actor.nodes.contains_key(&terminal),
+            "a mensagem acordou"
+        );
+        assert_ne!(generation(&rig, &id, "a"), before, "processo novo");
+        assert!(
+            !rig.actor
+                .dispatch
+                .coordination
+                .dispatcher
+                .is_suspended("deck/a")
+        );
+        assert_eq!(
+            rig.actor
+                .dispatch
+                .coordination
+                .dispatcher
+                .target("deck/a")
+                .unwrap()
+                .pending(),
+            1,
+            "a mensagem passou para o alvo novo"
+        );
+
+        // Abrir a bancada acorda quem está suspenso nela.
+        rig.actor.suspend(&bench, &a);
+        assert!(!rig.actor.nodes.contains_key(&terminal));
+        rig.actor.org.state.active_id = Some(id.clone());
+        rig.actor.suspend_tick(SystemTime::now());
+        assert!(rig.actor.nodes.contains_key(&terminal), "na tela, acorda");
+
+        // Fechar a bancada leva o alvo congelado junto.
+        rig.actor.org.state.active_id = None;
+        rig.actor.suspend(&bench, &a);
+        rig.actor.org.live.remove(&id);
+        rig.actor.dispatch_tick(SystemTime::now());
+        assert!(
+            !rig.actor
+                .dispatch
+                .coordination
+                .dispatcher
+                .addresses()
+                .contains(&"deck/a".to_owned())
+        );
     }
 
     fn generation(rig: &Rig, bench: &str, node: &str) -> u64 {
@@ -1927,6 +2059,48 @@ mod tests {
     /// Com o app na frente e a bancada do nó na tela, a parada não vira
     /// notificação — a borda já diz tudo; noutra bancada, vira. E o foco é dele
     /// só com o app na frente.
+    /// A bancada sobe nos Recentes com a sua mensagem e com a fala final para
+    /// você; digitar sem enviar não a move (decisão 106).
+    #[tokio::test]
+    async fn a_conversa_sobe_a_bancada_nos_recentes() {
+        use crate::features::dispatch::Hook;
+        use crate::features::dispatch::Keystroke;
+        use crate::features::dispatch::coordination::Outward;
+        use crate::features::dispatch::marker::HookEvent;
+        let (mut rig, _) = deck();
+        let bench = rig.actor.org.state.workbenches[0].id.clone();
+        let node = screen_id(&bench, "a").unwrap();
+        let event = |rig: &mut Rig| rig.actor.clock_of(&bench).last_event;
+        let before = event(&mut rig);
+
+        rig.actor.dispatch_user_typed(&node, Keystroke::Typing);
+        assert_eq!(event(&mut rig), before, "digitar não é mandar");
+        rig.actor.dispatch_user_typed(&node, Keystroke::Submit);
+        let sent = event(&mut rig);
+        assert!(sent > before, "o Enter manda");
+
+        let now = SystemTime::now() + std::time::Duration::from_secs(5);
+        let out = rig
+            .actor
+            .with_coordination(|c, w| {
+                c.hook("deck/a", Hook::new(HookEvent::Prompt), now, w);
+                (
+                    (),
+                    c.hook("deck/a", Hook::new(HookEvent::Ask), now, w)
+                        .unwrap_or_default(),
+                )
+            })
+            .1;
+        assert!(
+            out.iter()
+                .any(|o| matches!(o, Outward::Spoke { address } if address == "deck/a")),
+            "a pergunta é fala para você"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        rig.actor.dispatch_apply(out);
+        assert!(event(&mut rig) > sent);
+    }
+
     #[tokio::test]
     async fn no_focado_com_o_app_na_frente_nao_notifica() {
         use crate::features::dispatch::Hook;

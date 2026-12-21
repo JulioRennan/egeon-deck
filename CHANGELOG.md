@@ -11,10 +11,14 @@ citados entre parênteses.
 
 ### Alterado
 
+- Bancada parada há 30 minutos fora da tela tem os agentes Claude Code e Antigravity fechados para devolver memória; cada um volta na mesma conversa quando você abre a bancada ou chega mensagem para ele, e o que for mandado enquanto isso espera ele subir. Terminais que não são agente continuam de pé (decisão 108).
+- Na barra lateral, a bancada aberta sem nada a fazer diz "Pronta", com a luz acesa; "Parada", apagada, fica só para a bancada fechada. Nenhuma bancada de "Atuais" fica esmaecida (decisão 107).
+- A aba Recentes se ordena pela conversa, como no WhatsApp: a bancada sobe quando você manda mensagem (pelo chat ou no terminal de um agente) e quando um agente termina ou pergunta algo para você. Ficar trabalhando ou esperando não mexe mais na ordem (decisão 106).
 - O app passa a se chamar EgeonDeck, sem o "Next": `/Applications/EgeonDeck.app` no macOS; os dados continuam em `~/.egeon-next` (decisão 41).
 
 ### Corrigido
 
+- Bancada com histórico grande de conversa entre agentes não trava mais o app: com agentes trabalhando, o chat remontava a conversa inteira várias vezes por segundo e o canvas e a troca de chat engasgavam. Agora a leitura que não traz nada novo não remonta, a conversa entre agentes é cruzada por um índice, o histórico é lido só do ponto em que parou, e a janela que cresce sozinha com as mensagens novas tem teto.
 - O Claude Code 2.1.35x não pergunta mais "Adding a new directory: …/skills/mounts/…" ao abrir um terminal: o app aceita de antemão a pasta das skills do nó e, se o diálogo aparecer, escolhe "Yes, add it". Antes, o "não" padrão subia o agente sem as skills do Egeon (decisão 93).
 - Abrir uma bancada com vários agentes Claude não quebra mais o `.claude.json` ("Configuration error … isn't valid JSON"): as gravações de confiança dos nós que sobem juntos entram em fila, cada uma no seu arquivo temporário (ADR-071).
 
