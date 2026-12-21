@@ -72,7 +72,7 @@ async fn topicos_vigia_gravacao_e_layout() {
         ]
     })
     .await;
-    let proj = h._home.0.join("data/proj");
+    let proj = h._home.0.join("data").join("proj");
     let mut ui = h.ui().await;
 
     let files = format!("files/{WB}");
