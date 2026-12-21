@@ -13,10 +13,22 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use serde_json::Value;
 
 use super::trust;
+
+/// Os nós de uma bancada sobem juntos e gravam no mesmo `.claude.json`: sem a
+/// fila, um lê antes de o outro trocar o arquivo e desfaz a gravação dele.
+static WRITING: Mutex<()> = Mutex::new(());
+
+fn writing() -> std::sync::MutexGuard<'static, ()> {
+    WRITING
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
 
 /// O `.claude.json` do `CLAUDE_CONFIG_DIR` dado (`None` = o padrão,
 /// `~/.claude.json`).
@@ -129,6 +141,7 @@ pub fn prepare_for_launch(
         (real(top.as_deref().unwrap_or(cwd)), Vec::new())
     });
     let file = config_file(config_dir, user_home);
+    let _writing = writing();
     let Some(root) = read_json(&file) else {
         return false;
     };
@@ -143,6 +156,41 @@ pub fn prepare_for_launch(
         (None, true) => write_json(&file, base, &inherited_line(&target, &origins, &file)),
         (None, false) => false,
     }
+}
+
+/// Aceita pastas que o nó recebe por `--add-dir` (a `mounts/` das skills,
+/// decisão 93): o Claude Code pergunta por cada uma que nunca foi aceita, e o
+/// "não" padrão do diálogo sobe o agente sem as skills. Devolve `true` quando
+/// gravou.
+pub fn accept_extra_dirs(dirs: &[PathBuf], config_dir: Option<&str>, user_home: &Path) -> bool {
+    if dirs.is_empty() {
+        return false;
+    }
+    let file = config_file(config_dir, user_home);
+    let _writing = writing();
+    let Some(mut root) = read_json(&file) else {
+        return false;
+    };
+    let mut accepted = Vec::new();
+    for dir in dirs {
+        let target = real(dir);
+        if let Some(updated) = trust::accepting(&root, &target) {
+            root = updated;
+            accepted.push(target);
+        }
+    }
+    if accepted.is_empty() {
+        return false;
+    }
+    write_json(
+        &file,
+        &root,
+        &format!(
+            "confiança[claude]: {} aceita em {}",
+            accepted.join(", "),
+            file.display()
+        ),
+    )
 }
 
 fn read_json(file: &Path) -> Option<Value> {
@@ -171,6 +219,7 @@ pub fn prepare(target: &str, origins: &[String], file: &Path) -> bool {
     if origins.is_empty() {
         return false;
     }
+    let _writing = writing();
     let Some(root) = read_json(file) else {
         return false;
     };
@@ -185,7 +234,15 @@ fn write_json(file: &Path, updated: &Value, line: &str) -> bool {
     let Ok(text) = serde_json::to_string_pretty(updated) else {
         return false;
     };
-    let tmp = file.with_extension("json.tmp");
+    // Temporário único: com um nome só, duas gravações ao mesmo tempo
+    // escreviam no mesmo arquivo e o `rename` publicava a mistura das duas,
+    // JSON quebrado que o Claude se recusa a abrir.
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let tmp = file.with_extension(format!(
+        "json.egeon-tmp.{}.{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
     // O `.claude.json` guarda credenciais e costuma ser 0600: o arquivo novo
     // nasce com a permissão do original, não com a do umask.
     let mode = fs::metadata(file).map(|m| m.permissions()).ok();
