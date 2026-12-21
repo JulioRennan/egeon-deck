@@ -79,7 +79,7 @@ class HomeShellPage extends StatefulWidget {
     required this.chat,
     required this.files,
     this.onForm = handleForm,
-    this.appName = 'EgeonDeck Next',
+    this.appName = 'EgeonDeck',
     this.title = 'Egeon Deck',
     this.window = const ChannelWindowFrame(),
     this.chrome = const ChannelWindowChrome(),

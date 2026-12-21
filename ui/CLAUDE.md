@@ -58,12 +58,12 @@ Como no Swift: dois apps lado a lado (decisão 41).
 
 | | estável | dev |
 |---|---|---|
-| bundle | `ui/build/EgeonDeck Next.app` | `ui/build/EgeonDeck Next Dev.app` |
+| bundle | `ui/build/EgeonDeck.app` | `ui/build/EgeonDeck Dev.app` |
 | config · socket · log | `~/.egeon-next/` | `~/.egeon-next-dev/` |
 
 - `ui/scripts/dev.sh` recompila, derruba e reabre o DEV (`dev.sh release stable`
   para o outro). `ui/scripts/make.sh [debug|release] [stable|dev]` só monta.
-- `ui/scripts/install.sh` compila o estável, instala em `/Applications/EgeonDeck Next.app` e fecha e reabre o app aberto (`SKIP_BUILD=1` só instala; `RESTART_DELAY` em segundos). **Só rode quando o Julio pedir:** ele fecha o app em uso no meio do trabalho dele; terminar uma mudança não é motivo para reinstalar.
+- `ui/scripts/install.sh` compila o estável, instala em `/Applications/EgeonDeck.app` e fecha e reabre o app aberto (`SKIP_BUILD=1` só instala; `RESTART_DELAY` em segundos). **Só rode quando o Julio pedir:** ele fecha o app em uso no meio do trabalho dele; terminar uma mudança não é motivo para reinstalar.
 - Conferir pelo socket: `curl --unix-socket ~/.egeon-next-dev/sock http://eg/targets`.
 - `EGEON_HOME` vence o flavor (testes e o e2e usam pasta temporária).
 
@@ -122,5 +122,5 @@ Como no Swift: dois apps lado a lado (decisão 41).
 
 ## Identificador
 
-O app usa `dev.duckcoder.egeondeck.next` e se chama "EgeonDeck Next" até o
+O app usa `dev.duckcoder.egeondeck.next` e se chama "EgeonDeck" até o
 corte, para não se confundir com o Egeon estável em uso na máquina.

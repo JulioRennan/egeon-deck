@@ -12,7 +12,7 @@ void main() {
     {'HOME': '/Users/x', 'EGEON_HOME': '/tmp/h'},
     release: true,
     executable:
-        '/Applications/EgeonDeck Next.app/Contents/MacOS/EgeonDeck Next',
+        '/Applications/EgeonDeck.app/Contents/MacOS/EgeonDeck',
     windows: false,
   );
 

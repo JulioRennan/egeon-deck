@@ -9,6 +9,10 @@ citados entre parênteses.
 
 ## [Unreleased]
 
+### Alterado
+
+- O app passa a se chamar EgeonDeck, sem o "Next": `/Applications/EgeonDeck.app` no macOS; os dados continuam em `~/.egeon-next` (decisão 41).
+
 ## [2.0.0-alpha.7] - 2026-12-20
 
 ### Adicionado

@@ -18,15 +18,15 @@ CONFIG="${1:-debug}"
 FLAVOR="${2:-dev}"
 
 case "$FLAVOR" in
-  stable) APP_NAME="EgeonDeck Next";     HOME_DIR="$HOME/.egeon-next" ;;
-  dev)    APP_NAME="EgeonDeck Next Dev"; HOME_DIR="$HOME/.egeon-next-dev" ;;
+  stable) APP_NAME="EgeonDeck";     HOME_DIR="$HOME/.egeon-next" ;;
+  dev)    APP_NAME="EgeonDeck Dev"; HOME_DIR="$HOME/.egeon-next-dev" ;;
   *)      echo "flavor desconhecido: $FLAVOR (use dev ou stable)"; exit 1 ;;
 esac
 
 APP="$UI_DIR/build/$APP_NAME.app"
 # O caminho do bundle distingue os dois processos: o executável tem o mesmo
 # nome nos dois.
-UI_PATTERN="$APP_NAME.app/Contents/MacOS/EgeonDeck Next"
+UI_PATTERN="$APP_NAME.app/Contents/MacOS/EgeonDeck"
 CORE_PATTERN="$APP_NAME.app/Contents/MacOS/egeon-app"
 
 # Compilar antes de derrubar: build quebrado com o app já morto te deixa sem
