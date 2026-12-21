@@ -2329,3 +2329,36 @@ fn protocolo_acp_pede_egeon_sem_pipe_e_o_do_terminal_nao() {
         .unwrap_or_default();
     assert!(!claude.contains(AgentProfile::EGEON_LINE_ACP));
 }
+
+/// A pasta `mounts/` das skills (decisão 93) entra por `--add-dir`, e o Claude
+/// Code pergunta por ela se nunca foi aceita: o lançamento a aceita junto.
+#[test]
+fn lancamento_aceita_a_pasta_de_skills_do_add_dir() {
+    let base = fresh_dir("skills-trust-");
+    let mount = base.path().join("skills/mounts/bench/node");
+    fs::create_dir_all(&mount).expect("pasta");
+    let config = base.path().join("cfg");
+    fs::create_dir_all(&config).expect("pasta");
+    write(
+        &config.join(".claude.json"),
+        &json!({"numStartups": 1, "projects": {}}).to_string(),
+    );
+    let accept = || {
+        trust_seeder::accept_extra_dirs(std::slice::from_ref(&mount), config.to_str(), base.path())
+    };
+    assert!(!trust_seeder::accept_extra_dirs(
+        &[],
+        config.to_str(),
+        base.path()
+    ));
+    assert!(accept(), "aceita a pasta de skills");
+    let read: Value =
+        serde_json::from_str(&fs::read_to_string(config.join(".claude.json")).expect("lê"))
+            .expect("json");
+    assert_eq!(
+        read["projects"][&trust_seeder::real(&mount)]["hasTrustDialogAccepted"],
+        true
+    );
+    assert_eq!(read["numStartups"], 1, "o resto do arquivo fica");
+    assert!(!accept(), "já aceita, não grava de novo");
+}

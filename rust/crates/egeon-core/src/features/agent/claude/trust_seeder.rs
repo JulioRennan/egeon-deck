@@ -145,6 +145,40 @@ pub fn prepare_for_launch(
     }
 }
 
+/// Aceita pastas que o nó recebe por `--add-dir` (a `mounts/` das skills,
+/// decisão 93): o Claude Code pergunta por cada uma que nunca foi aceita, e o
+/// "não" padrão do diálogo sobe o agente sem as skills. Devolve `true` quando
+/// gravou.
+pub fn accept_extra_dirs(dirs: &[PathBuf], config_dir: Option<&str>, user_home: &Path) -> bool {
+    if dirs.is_empty() {
+        return false;
+    }
+    let file = config_file(config_dir, user_home);
+    let Some(mut root) = read_json(&file) else {
+        return false;
+    };
+    let mut accepted = Vec::new();
+    for dir in dirs {
+        let target = real(dir);
+        if let Some(updated) = trust::accepting(&root, &target) {
+            root = updated;
+            accepted.push(target);
+        }
+    }
+    if accepted.is_empty() {
+        return false;
+    }
+    write_json(
+        &file,
+        &root,
+        &format!(
+            "confiança[claude]: {} aceita em {}",
+            accepted.join(", "),
+            file.display()
+        ),
+    )
+}
+
 fn read_json(file: &Path) -> Option<Value> {
     serde_json::from_slice::<Value>(&fs::read(file).ok()?).ok()
 }

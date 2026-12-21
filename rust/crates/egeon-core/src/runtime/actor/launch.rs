@@ -268,7 +268,8 @@ impl Actor {
                         .map(|(_, v)| v.clone())
                 });
                 let cwd = launch.cwd.clone();
-                self.seed_trust_then(cwd, config_dir, move |actor| {
+                let extra: Vec<PathBuf> = skills.dir.iter().map(PathBuf::from).collect();
+                self.seed_trust_then(cwd, extra, config_dir, move |actor| {
                     actor.launch(launch);
                 });
             }

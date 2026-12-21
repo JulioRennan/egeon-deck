@@ -13,6 +13,10 @@ citados entre parênteses.
 
 - O app passa a se chamar EgeonDeck, sem o "Next": `/Applications/EgeonDeck.app` no macOS; os dados continuam em `~/.egeon-next` (decisão 41).
 
+### Corrigido
+
+- O Claude Code 2.1.35x não pergunta mais "Adding a new directory: …/skills/mounts/…" ao abrir um terminal: o app aceita de antemão a pasta das skills do nó e, se o diálogo aparecer, escolhe "Yes, add it". Antes, o "não" padrão subia o agente sem as skills do Egeon (decisão 93).
+
 ## [2.0.0-alpha.7] - 2026-12-20
 
 ### Adicionado
