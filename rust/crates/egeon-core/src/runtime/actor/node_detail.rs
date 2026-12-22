@@ -325,10 +325,11 @@ impl Actor {
         let inbox = self.inbox.clone();
         tokio::spawn(async move {
             let job = refresh.clone();
-            let read =
-                tokio::task::spawn_blocking(move || catalog::read_binary(&job.binary, job.stamp))
-                    .await
-                    .unwrap_or(None);
+            let read = tokio::task::spawn_blocking(move || {
+                catalog::read_binary(&job.binary, job.stamp, job.previous.as_ref())
+            })
+            .await
+            .unwrap_or(None);
             let apply = move |actor: &mut Actor| {
                 let file = catalog::cache_file(actor.config.paths.home());
                 if let Some(memo) = actor.detail.memo.as_mut() {

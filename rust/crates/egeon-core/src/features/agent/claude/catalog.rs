@@ -129,20 +129,32 @@ pub fn resolve_with(
 /// O arquivo existe e roda? (`isExecutableFile` do Swift.)
 pub type Executable = fn(&Path) -> bool;
 
-/// Varre o binário e monta o cache novo. `None` quando não há tabela de modelos
+/// Varre o binário e monta o cache novo. `None` quando não há modelo nenhum
 /// — aí ficam os apelidos do `agents.json`. É a parte cara: rodar fora do ator.
-pub fn read_binary(binary: &Path, stamp: Stamp) -> Option<Cache> {
-    read_source(FileBytes::open(binary)?, binary, stamp)
+/// `previous` é o catálogo de antes, de onde o binário sem tabela herda
+/// esforço e preço.
+pub fn read_binary(binary: &Path, stamp: Stamp, previous: Option<&ModelCatalog>) -> Option<Cache> {
+    read_source(FileBytes::open(binary)?, binary, stamp, previous)
 }
 
 /// Em blocos, não o arquivo inteiro: o binário passa de 300 MB (ver
 /// `binary_source`). Binário que mudou no meio da leitura não gera cache.
-fn read_source(mut source: FileBytes, binary: &Path, stamp: Stamp) -> Option<Cache> {
-    let models = model_registry::parse_source(&mut source);
+fn read_source(
+    mut source: FileBytes,
+    binary: &Path,
+    stamp: Stamp,
+    previous: Option<&ModelCatalog>,
+) -> Option<Cache> {
+    let mut models = model_registry::parse_source(&mut source);
+    let prices = if models.is_empty() {
+        models = model_registry::loose_ids(&mut source);
+        model_registry::inherit(&mut models, previous)
+    } else {
+        model_registry::prices_from_source(&mut source, &models)
+    };
     if models.is_empty() || source.failed() {
         return None;
     }
-    let prices = model_registry::prices_from_source(&mut source, &models);
     let commands = CommandRegistry::parse_source(&mut source);
     if source.failed() {
         return None;
@@ -183,6 +195,8 @@ pub struct CatalogMemo {
 pub struct Refresh {
     pub binary: PathBuf,
     pub stamp: Stamp,
+    /// O catálogo guardado quando a releitura saiu.
+    pub previous: Option<ModelCatalog>,
 }
 
 impl CatalogMemo {
@@ -221,7 +235,11 @@ impl CatalogMemo {
             None
         } else {
             self.refreshing.push(binary.clone());
-            Some(Refresh { binary, stamp })
+            Some(Refresh {
+                binary,
+                stamp,
+                previous: self.memo.as_ref().map(|m| m.catalog.clone()),
+            })
         };
         (self.memo.as_ref(), refresh)
     }

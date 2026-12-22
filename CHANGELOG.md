@@ -46,6 +46,7 @@ citados entre parênteses.
 
 ### Corrigido
 
+- Os modelos novos do Claude Code (como o Opus 5.6 e o Sonnet 5.6) voltam a aparecer na escolha do agente: desde a versão 2.1.338 do CLI o Egeon parava no catálogo antigo (decisão 119).
 - A conversa entre agentes deixou de encher o chat: a resposta de um agente a um pedido que o maestro mandou junto com outros, num comando só, entra no bloco recolhido da troca em vez de aparecer solta na linha do tempo (ADR-083).
 - Bancada com histórico grande de conversa entre agentes não trava mais o app: com agentes trabalhando, o chat remontava a conversa inteira várias vezes por segundo e o canvas e a troca de chat engasgavam. Agora a leitura que não traz nada novo não remonta, a conversa entre agentes é cruzada por um índice, o histórico é lido só do ponto em que parou, e a janela que cresce sozinha com as mensagens novas tem teto.
 - O Claude Code 2.1.35x não pergunta mais "Adding a new directory: …/skills/mounts/…" ao abrir um terminal: o app aceita de antemão a pasta das skills do nó e, se o diálogo aparecer, escolhe "Yes, add it". Antes, o "não" padrão subia o agente sem as skills do Egeon (decisão 93).

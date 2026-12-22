@@ -717,7 +717,7 @@ fn catalogo_em_cache_vai_e_volta_do_disco() {
     let binary = dir.path().join("claude");
     fs::write(&binary, format!("{OPUS55}{HAIKU}")).expect("binário");
     let stamp = super::claude::catalog::stamp_of(&binary).expect("stamp");
-    let cache = super::claude::catalog::read_binary(&binary, stamp).expect("lê");
+    let cache = super::claude::catalog::read_binary(&binary, stamp, None).expect("lê");
     assert_eq!(cache.catalog.models.len(), 2);
     assert!(cache.is_fresh(&binary, stamp));
     let file = dir.path().join("claude-models.json");
@@ -880,7 +880,7 @@ fn binario_grande_le_com_memoria_constante_e_acha_o_que_cruza_o_bloco() {
     drop(out);
 
     let stamp = super::claude::catalog::stamp_of(&binary).expect("stamp");
-    let cache = super::claude::catalog::read_binary(&binary, stamp).expect("lê");
+    let cache = super::claude::catalog::read_binary(&binary, stamp, None).expect("lê");
     let ids: Vec<_> = cache.catalog.models.iter().map(|m| m.id.as_str()).collect();
     assert_eq!(
         ids,
@@ -2401,4 +2401,61 @@ fn nos_subindo_juntos_nao_quebram_o_claude_json() {
     }
     let leftovers = fs::read_dir(&config).expect("lista").count();
     assert_eq!(leftovers, 1, "nenhum temporário sobra");
+}
+
+#[test]
+fn binario_sem_tabela_le_os_ids_e_herda_do_catalogo_anterior() {
+    use super::claude::catalog::Stamp;
+    use super::model_catalog::{CatalogModel, ModelCatalog};
+    let dir = fresh_dir("cat-solto-");
+    let binary = dir.path().join("claude");
+    // A tabela de strings do JS compilado: ids colados, datas de snapshot, a
+    // ordem antiga e o prefixo sem minor.
+    fs::write(
+        &binary,
+        "\0claude-opus-5-5 claude-opus-5-6claude-opus-4-0\0claude-opus-4 \
+         claude-opus-4-20250514\0claude-3-5-haiku\0claude-haiku-3-5\0claude-code\0",
+    )
+    .expect("binário");
+    let mut opus = CatalogModel::new("claude-opus-5-5", "opus", "Opus 5.5");
+    opus.efforts = vec!["low".into(), "high".into()];
+    opus.default_effort = Some("high".into());
+    let mut price = crate::features::usage::ModelPrice::new("Opus 5.5", 4.0, 20.0, 0.2);
+    price.long_above = None;
+    let previous = ModelCatalog::new(
+        vec![opus],
+        Some(
+            [("claude-opus-5-5".to_owned(), price)]
+                .into_iter()
+                .collect(),
+        ),
+    );
+    let stamp = Stamp {
+        size: 1,
+        modified: 1.0,
+    };
+    let cache = super::claude::catalog::read_binary(&binary, stamp, Some(&previous)).expect("lê");
+    let ids: Vec<&str> = cache.catalog.models.iter().map(|m| m.id.as_str()).collect();
+    assert_eq!(
+        ids,
+        [
+            "claude-opus-5-5",
+            "claude-opus-5-6",
+            "claude-opus-4-0",
+            "claude-3-5-haiku"
+        ]
+    );
+    let novo = &cache.catalog.models[1];
+    assert_eq!(novo.label, "Opus 5.6");
+    assert_eq!(novo.efforts, ["low", "high"], "herda do irmão mais novo");
+    assert_eq!(novo.default_effort.as_deref(), Some("high"));
+    assert_eq!(cache.catalog.models[2].label, "Opus 4");
+    assert_eq!(cache.catalog.models[3].label, "Haiku 3.5");
+    assert!(
+        cache.catalog.models[3].efforts.is_empty(),
+        "sem irmão, sem esforço"
+    );
+    let prices = cache.catalog.prices.expect("preços");
+    assert_eq!(prices["claude-opus-5-6"].name, "Opus 5.6");
+    assert_eq!(prices["claude-opus-5-6"].input, 4.0);
 }
