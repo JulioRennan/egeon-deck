@@ -37,6 +37,7 @@ class BenchRail extends StatelessWidget {
     this.inset = left,
     this.slots = const {},
     this.skills,
+    this.library,
     super.key,
   });
 
@@ -46,6 +47,9 @@ class BenchRail extends StatelessWidget {
 
   /// O botão das skills, abaixo do +: quem compõe a casca o monta.
   final Widget? skills;
+
+  /// Os botões da biblioteca, entre o + e as skills.
+  final Widget? library;
 
   /// A distância da borda esquerda até as teclas: 24 fora da moldura (chat), 12
   /// dentro do canvas.
@@ -100,6 +104,13 @@ class BenchRail extends StatelessWidget {
                     onPressed: onNew,
                   ),
                 ),
+                if (library case final library?) ...[
+                  const SizedBox(height: EgeonSpace.s3),
+                  GlassSurface(
+                    padding: const EdgeInsets.all(EgeonSpace.s1),
+                    child: library,
+                  ),
+                ],
                 if (skills case final skills?) ...[
                   const SizedBox(height: EgeonSpace.s3),
                   GlassSurface(

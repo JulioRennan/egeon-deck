@@ -28,6 +28,21 @@ pub enum PersistError {
     },
 }
 
+/// `nome`, `nome-2`, `nome-3`…: a primeira chave que `taken` não reconhece.
+pub fn free_key(name: &str, taken: impl Fn(&str) -> bool) -> String {
+    if !taken(name) {
+        return name.to_owned();
+    }
+    let mut n = 2;
+    loop {
+        let key = format!("{name}-{n}");
+        if !taken(&key) {
+            return key;
+        }
+        n += 1;
+    }
+}
+
 /// O conteúdo do arquivo, ou `None` quando ele não existe ou não abre — o
 /// `try? Data(contentsOf:)` do Swift.
 pub fn read_bytes(path: &Path) -> Option<Vec<u8>> {

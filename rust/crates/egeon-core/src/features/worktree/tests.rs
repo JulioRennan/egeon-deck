@@ -18,6 +18,7 @@ use super::node::{self, NodeWorktree};
 use super::routes::{OrgSnapshot, WorktreeEffect};
 use super::service::{self, BranchStart};
 use crate::commons::ids::BranchName;
+use crate::features::edge::EdgeConfig;
 use crate::features::node::model::{NodeConfig, NodeKind};
 use crate::features::path_text;
 use crate::features::workbench::model::WorkbenchConfig;
@@ -1718,6 +1719,10 @@ fn dupla() -> (String, WorkbenchTemplate) {
         ],
         base_path: None,
         view: None,
+        edges: Some(vec![
+            EdgeConfig::with_default_limit("a", "b"),
+            EdgeConfig::with_default_limit("a", "sumiu"),
+        ]),
     };
     preset.view = Some(crate::features::workbench::model::ViewMode::Chat);
     ("dupla".to_owned(), preset)
@@ -2077,10 +2082,16 @@ fn bancada_nova_sai_da_base_com_o_nome_e_o_template_e_sem_o_que_esta_alterado() 
         panic!("{effects:?}");
     };
     assert_eq!(config.name, "Login");
+    assert!(!config.auto_name, "nome escolhido não muda sozinho");
     assert_eq!(config.path, path_text::native("~/worktrees/api/feat-x"));
     assert_eq!(config.project.as_deref(), Some(p.single.as_str()));
     assert_eq!(config.template.as_deref(), Some("dupla"));
     assert_eq!(config.view, template.1.view);
+    // Só a ligação entre nós que o template tem.
+    assert_eq!(
+        config.edges,
+        Some(vec![EdgeConfig::with_default_limit("a", "b")])
+    );
     assert_eq!(config.nodes.len(), 2);
     let path = reply.json["path"].as_str().unwrap().to_owned();
     assert_eq!(copies, &[(p.api.clone(), path.clone())]);
@@ -2097,6 +2108,7 @@ fn bancada_nova_sai_da_base_com_o_nome_e_o_template_e_sem_o_que_esta_alterado() 
         panic!("{effects:?}");
     };
     assert_eq!(config.name, "fix-y", "sem nome, o da branch");
+    assert!(config.auto_name, "até o primeiro prompt dar um nome");
     assert!(config.nodes.is_empty(), "sem template nasce vazia");
 }
 

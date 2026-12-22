@@ -97,7 +97,16 @@ void main() {
       expect(claude.maestro, isTrue);
       expect(claude.cli, 'claude');
       expect(claude.avatar, 'mago');
-      expect(claude.description, 'dono do core', reason: 'o papel');
+      expect(claude.description, 'Cuida do core');
+      expect(
+        CanvasCard.fromNode({
+          'id': 'a',
+          'type': 'agent',
+          'role': 'dono do core\nem Rust',
+        }).description,
+        'dono do core',
+        reason: 'sem descrição, o começo do papel',
+      );
       expect(snapshot.cards[1].avatar, isNull);
       expect(
         claude.titleTooltip,
@@ -320,5 +329,14 @@ void main() {
         withoutId(commands['open_workbench_in_editor']!),
       );
     });
+  });
+
+  test('soltar um template manda o ponto e devolve os nomes', () async {
+    final future = repository.addTemplate(wb, 'dupla', const Offset(900, 120));
+    await pump();
+    final sent = connection.sent.last;
+    expect(withoutId(sent), withoutId(commands['add_template']!));
+    connection.say({...replies['add_template']!, 're': sent['id']});
+    expect(await future, ['claude', 'sh-2']);
   });
 }

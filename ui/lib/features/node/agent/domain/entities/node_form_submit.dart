@@ -39,6 +39,8 @@ class FormFields {
     this.cwd = '',
     this.cmd,
     this.maestro = false,
+    this.avatar,
+    this.description,
   });
 
   final String name;
@@ -48,6 +50,10 @@ class FormFields {
   final String? cmd;
   final bool maestro;
 
+  /// O retrato escolhido; nulo mantém o do componente.
+  final String? avatar;
+  final String? description;
+
   Map<String, Object?> toMap() => {
     'name': name,
     'kind': kind.wire,
@@ -55,6 +61,8 @@ class FormFields {
     'cwd': cwd,
     'cmd': ?cmd,
     'maestro': maestro,
+    'avatar': ?avatar,
+    'description': ?description,
   };
 }
 

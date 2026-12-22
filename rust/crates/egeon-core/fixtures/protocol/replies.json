@@ -5,6 +5,14 @@
     "ok": true,
     "re": 407
   },
+  "add_template": {
+    "nodes": [
+      "claude",
+      "sh-2"
+    ],
+    "ok": true,
+    "re": 716
+  },
   "alvos_copiados": {
     "ok": true,
     "re": 166,
@@ -81,16 +89,19 @@
       {
         "kind": "agent",
         "name": "revisor",
+        "node": "revisor",
         "prompt": "revisa o core",
         "subtitle": "Claude Code",
         "template": {
           "agent": "claude",
+          "avatar": "mago",
           "byAgent": {
             "claude": {
               "model": "claude-opus-5-5"
             }
           },
           "cwd": "api",
+          "description": "Revisão de PR",
           "kind": "agent",
           "name": "revisor",
           "prompt": "revisa o core"
@@ -104,6 +115,11 @@
     "ok": true,
     "re": 325,
     "text": "cargo test\nok"
+  },
+  "duplicate_component": {
+    "name": "revisor-2",
+    "ok": true,
+    "re": 607
   },
   "erro": {
     "error": "terminal desconhecido 't9'",
@@ -384,6 +400,13 @@
     "re": 604,
     "truncated": false
   },
+  "form_name": {
+    "component": "dev",
+    "name": "dev",
+    "node": "dev-2",
+    "ok": true,
+    "re": 169
+  },
   "link_hover": {
     "link": true,
     "ok": true,
@@ -495,10 +518,12 @@
     "cli": "claude",
     "clis": [
       {
+        "command": "claude",
         "key": "claude",
         "name": "Claude Code"
       },
       {
+        "command": "codex",
         "key": "codex",
         "name": "Codex"
       }
@@ -507,16 +532,19 @@
       {
         "kind": "agent",
         "name": "revisor",
+        "node": "revisor",
         "prompt": "revisa o core",
         "subtitle": "Claude Code",
         "template": {
           "agent": "claude",
+          "avatar": "mago",
           "byAgent": {
             "claude": {
               "model": "claude-opus-5-5"
             }
           },
           "cwd": "api",
+          "description": "Revisão de PR",
           "kind": "agent",
           "name": "revisor",
           "prompt": "revisa o core"
@@ -534,6 +562,7 @@
       }
     ],
     "ok": true,
+    "origin": "revisor",
     "re": 150,
     "screen": {
       "config_env": "CLAUDE_CONFIG_DIR",
@@ -567,12 +596,14 @@
       ],
       "template": {
         "agent": "claude",
+        "avatar": "mago",
         "byAgent": {
           "claude": {
             "model": "claude-opus-5-5"
           }
         },
         "cwd": "api",
+        "description": "Revisão de PR",
         "kind": "agent",
         "name": "revisor",
         "prompt": "revisa o core"
@@ -580,12 +611,14 @@
     },
     "template": {
       "agent": "claude",
+      "avatar": "mago",
       "byAgent": {
         "claude": {
           "model": "claude-opus-5-5"
         }
       },
       "cwd": "api",
+      "description": "Revisão de PR",
       "kind": "agent",
       "name": "revisor",
       "prompt": "revisa o core"
@@ -625,12 +658,14 @@
     "re": 152,
     "template": {
       "agent": "claude",
+      "avatar": "mago",
       "byAgent": {
         "claude": {
           "model": "claude-opus-5-5"
         }
       },
       "cwd": "api",
+      "description": "Revisão de PR",
       "kind": "agent",
       "name": "revisor",
       "prompt": "revisa o core"
@@ -728,11 +763,10 @@
     "ok": true,
     "re": 167
   },
-  "shell_name": {
-    "name": "dev",
-    "node": "dev-2",
+  "save_component": {
+    "name": "revisor",
     "ok": true,
-    "re": 169
+    "re": 606
   },
   "skill_erro_desconhecida": {
     "error": "skill desconhecida 'nao-existe'",
@@ -781,6 +815,11 @@
     "parent": "~/Documents/agro",
     "re": 137
   },
+  "template_open": {
+    "draft": "7e3f0a11",
+    "ok": true,
+    "re": 701
+  },
   "template_plan": {
     "exists": true,
     "nodes": 3,
@@ -794,6 +833,18 @@
     "re": 164,
     "template": "dupla"
   },
+  "template_saved": {
+    "exists": false,
+    "ok": true,
+    "re": 714,
+    "template": "dupla"
+  },
+  "template_saved_exists": {
+    "exists": true,
+    "ok": true,
+    "re": 714,
+    "template": "dupla"
+  },
   "templates": {
     "ok": true,
     "re": 139,
@@ -801,6 +852,38 @@
       {
         "agents": 1,
         "base_path": "~/Documents/agro",
+        "cards": [
+          {
+            "avatar": "mago",
+            "frame": {
+              "h": 420.0,
+              "w": 640.0,
+              "x": 120.0,
+              "y": 80.5
+            },
+            "id": "claude",
+            "type": "agent"
+          },
+          {
+            "frame": {
+              "h": 420.0,
+              "w": 640.0,
+              "x": 900.0,
+              "y": 80.5
+            },
+            "id": "sh",
+            "type": "shell"
+          }
+        ],
+        "links": [
+          {
+            "a": "claude",
+            "a_to_b": true,
+            "b": "sh",
+            "b_to_a": true,
+            "max_sends": 2
+          }
+        ],
         "name": "dupla",
         "nodes": 2,
         "shells": 1,

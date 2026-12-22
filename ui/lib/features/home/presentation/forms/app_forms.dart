@@ -2,6 +2,8 @@ import 'package:flutter/widgets.dart';
 
 import '../../../../commons/widgets/form_dialog.dart';
 import '../../../../core/adapters/injector.dart';
+import '../../../template/domain/entities/template_board.dart';
+import '../../../template/presentation/widgets/template_actions.dart';
 import '../../../workbench/domain/errors/workbench_error.dart';
 import '../../../workspace/domain/errors/workspace_error.dart';
 import '../../../../core/adapters/path_picker.dart';
@@ -64,7 +66,9 @@ Future<void> handleForm(BuildContext context, FormRequest request) async {
         benchName: request.benchName,
       );
     case SaveAsTemplate():
-      return _saveTemplate(context, request);
+      // O canvas da bancada vai copiado para o modo do template, e é de lá
+      // que se salva (decisão 117).
+      return openTemplate(context, BenchCopy(request.benchId));
     case UpdateOriginTemplate():
       return _updateTemplate(context, request);
   }
@@ -316,54 +320,6 @@ Future<void> _askRemoveBench(BuildContext context, RemoveBench request) async {
   );
 }
 
-/// "Salvar este canvas como um template novo": o nome sugerido é o da
-/// bancada, e não o do template de origem — atualizar esse é o outro botão.
-Future<void> _saveTemplate(BuildContext context, SaveAsTemplate request) async {
-  final save = inject<SaveBenchTemplate>();
-  TemplatePlan? asked;
-  await _guard(
-    context,
-    () async =>
-        asked = await save.plan(request.benchId, name: request.benchName),
-  );
-  final plan = asked;
-  if (plan == null || !context.mounted) return;
-  if (plan.empty) {
-    return messageDialog(
-      context,
-      title: 'Canvas vazio',
-      message: 'Monte os nós que você quer no preset e salve de novo.',
-    );
-  }
-  final typed = await promptDialog(
-    context,
-    title: 'Salvar como template',
-    message: plan.summary,
-    confirmLabel: 'Salvar',
-    initial: request.benchName,
-    placeholder: 'nome do template',
-  );
-  final name = typed?.trim() ?? '';
-  if (name.isEmpty || !context.mounted) return;
-  TemplatePlan? named;
-  await _guard(
-    context,
-    () async => named = await save.plan(request.benchId, name: name),
-  );
-  final existing = named;
-  if (existing == null || !context.mounted) return;
-  if (existing.exists) {
-    final replace = await confirmDialog(
-      context,
-      title: 'Já existe um template "$name"',
-      message: 'Substituir pelo canvas atual?',
-      confirmLabel: 'Substituir',
-    );
-    if (!replace || !context.mounted) return;
-  }
-  await _guard(context, () => save(request.benchId, name: name));
-}
-
 /// Regrava o template de que a bancada nasceu. As que já nasceram dele não
 /// mudam: os valores foram copiados na criação.
 Future<void> _updateTemplate(
@@ -389,7 +345,7 @@ Future<void> _updateTemplate(
     return messageDialog(
       context,
       title: 'O template "$name" não existe mais',
-      message: 'Use "salvar como template" para criá-lo de novo.',
+      message: 'Use "Salvar como template…" para criá-lo de novo.',
     );
   }
   final confirmed = await confirmDialog(

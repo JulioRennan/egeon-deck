@@ -127,6 +127,10 @@ void main() {
 
   testEg('cria na worktree sugerida, a partir da branch base', (tester) async {
     final bench = await _open(tester);
+    expect(
+      find.text('Deixe em branco e a IA nomeia pelo primeiro prompt'),
+      findsOneWidget,
+    );
     await _tap(tester, find.text('Criar bancada'));
     expect(bench.log, [
       'nova:{project: p1, branch: nova-bancada-21dez, base: main}',

@@ -8,6 +8,7 @@ import '../../domain/entities/canvas_card.dart';
 import '../../domain/entities/canvas_component.dart';
 import '../../domain/entities/canvas_probe.dart';
 import '../../domain/entities/edge_link.dart';
+import '../cubit/canvas_arrivals_cubit.dart';
 import '../cubit/canvas_commands.dart';
 import '../cubit/canvas_cubit.dart';
 import '../cubit/canvas_motion_cubit.dart';
@@ -64,7 +65,7 @@ class CanvasPage extends StatelessWidget {
   final String? benchColor;
   final ValueChanged<String>? onPickColor;
 
-  /// "Configurar novo terminal…", com o que está à vista no canvas.
+  /// "Configurar novo agente…", com o que está à vista no canvas.
   final ValueChanged<Rect>? onConfigureTerminal;
 
   /// Terminal solto sem componente: o formulário para aquele lugar.
@@ -109,13 +110,15 @@ class CanvasPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Três assuntos, três cubits: o que a mão faz no canvas, a ferramenta
-    // armada e o movimento (o realce de uma ligação convive com o zoom).
+    // Um cubit por assunto: o que a mão faz no canvas, a ferramenta armada, o
+    // realce de quem chegou e o movimento (o realce de uma ligação convive com
+    // o zoom).
     return MultiBlocProvider(
       key: ValueKey(workbenchId),
       providers: [
         BlocProvider(create: (_) => inject<CanvasCubit>(workbenchId)),
         BlocProvider(create: (_) => inject<CanvasToolCubit>(workbenchId)),
+        BlocProvider(create: (_) => inject<CanvasArrivalsCubit>()),
         BlocProvider(
           create: (context) =>
               inject<CanvasMotionCubit>(context.read<CanvasCubit>().motion),

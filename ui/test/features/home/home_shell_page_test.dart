@@ -12,6 +12,11 @@ import 'package:egeon_deck/core/adapters/injector.dart';
 import 'package:egeon_deck/core/adapters/window_frame.dart';
 import 'package:egeon_deck/core/domain/entities/view_mode.dart';
 import 'package:egeon_deck/core/domain/entities/workbench.dart';
+import 'package:egeon_deck/core/domain/entities/workbench_node.dart';
+import 'package:egeon_deck/features/template/domain/entities/template_board.dart';
+import 'package:egeon_deck/features/template/presentation/page/template_page.dart';
+import 'package:egeon_deck/features/library/presentation/widgets/library_panel.dart';
+import 'package:egeon_deck/features/skills/presentation/page/skills_panel_page.dart';
 import 'package:egeon_deck/features/canvas/domain/entities/canvas_probe.dart'
     hide WindowFrame;
 import 'package:egeon_deck/features/canvas/domain/entities/canvas_probe.dart'
@@ -31,6 +36,7 @@ import 'package:egeon_deck/features/home/domain/entities/shell_snapshot.dart';
 import 'package:egeon_deck/features/home/domain/entities/ui_request.dart';
 import 'package:egeon_deck/features/home/presentation/forms/form_request.dart';
 import 'package:egeon_deck/features/home/presentation/page/home_shell_page.dart';
+import 'package:egeon_deck/features/home/presentation/widgets/panel_toggles.dart';
 import 'package:egeon_deck/features/home/presentation/widgets/bench_division.dart';
 import 'package:egeon_deck/features/sidebar/presentation/widgets/chat_bench_row.dart';
 import 'package:egeon_deck/features/home/presentation/widgets/bench_rail.dart';
@@ -72,6 +78,7 @@ import '../../support/fake_menu.dart';
 import '../../support/fake_processes_repository.dart';
 import '../../support/fake_usage_repository.dart';
 import '../../support/fake_tabs_repository.dart';
+import '../../support/fake_template_repository.dart';
 import '../../support/fake_ui_request_repository.dart';
 import '../../support/eg_host.dart';
 import '../../support/sidebar_fixtures.dart';
@@ -123,9 +130,11 @@ class Shell {
       chat: chatRepository,
       terminals: FakeTerminalRepository(),
       agent: (_) => FakeAgentRepository(),
+      templates: templates,
     );
   }
 
+  final templates = FakeTemplateRepository();
   final chatRepository = FakeChatRepository();
 
   final menu = FakeMenuRepository('deck/claude\ndeck/sh');
@@ -476,13 +485,11 @@ void main() {
     testWidgets('as skills ficam à esquerda: o botão do trilho abre a coluna '
         'delas, que empurra as bancadas', (tester) async {
       await mount(tester, null, false);
-      expect(find.byKey(const ValueKey('skills-column')), findsNothing);
+      expect(find.byKey(const ValueKey('side-column')), findsNothing);
       await tester.tap(find.byKey(const ValueKey('rail-skills')));
       await tester.pump();
       await tester.pump();
-      final column = tester.getRect(
-        find.byKey(const ValueKey('skills-column')),
-      );
+      final column = tester.getRect(find.byKey(const ValueKey('side-column')));
       expect(column.left, RootLayout.railColumn);
       final content = tester.getRect(
         find.byKey(const ValueKey('shell-content')),
@@ -494,7 +501,7 @@ void main() {
       );
       await tester.tap(find.byKey(const ValueKey('rail-skills')));
       await tester.pump();
-      expect(find.byKey(const ValueKey('skills-column')), findsNothing);
+      expect(find.byKey(const ValueKey('side-column')), findsNothing);
     });
 
     testWidgets('ao lado do trilho, um painel por vez: skills e barra lateral '
@@ -503,14 +510,153 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('rail-skills')));
       await tester.pump();
       await tester.pump();
-      expect(find.byKey(const ValueKey('skills-column')), findsOneWidget);
+      expect(find.byKey(const ValueKey('side-column')), findsOneWidget);
       await openDrawer(tester);
       expect(find.byType(SidebarPanel), findsOneWidget);
-      expect(find.byKey(const ValueKey('skills-column')), findsNothing);
+      expect(find.byKey(const ValueKey('side-column')), findsNothing);
       await tester.tap(find.byKey(const ValueKey('rail-skills')));
       await settleDrawer(tester);
-      expect(find.byKey(const ValueKey('skills-column')), findsOneWidget);
+      expect(find.byKey(const ValueKey('side-column')), findsOneWidget);
       expect(find.byType(SidebarPanel), findsNothing);
+    });
+
+    testWidgets('componentes e templates abrem pelo trilho, um painel por vez, '
+        'e empurram as bancadas', (tester) async {
+      await mount(tester, null, false);
+      Finder rail(String key) => find.byKey(ValueKey('rail-$key'));
+      await tester.tap(rail('components'));
+      await settleDrawer(tester);
+      expect(find.text('Componentes'), findsOneWidget);
+      final column = tester.getRect(find.byKey(const ValueKey('side-column')));
+      final content = tester.getRect(
+        find.byKey(const ValueKey('shell-content')),
+      );
+      expect(content.left, greaterThanOrEqualTo(column.right));
+
+      await tester.tap(rail('templates'));
+      await settleDrawer(tester);
+      expect(find.text('Templates'), findsOneWidget);
+      expect(find.text('Componentes'), findsNothing);
+
+      await tester.tap(rail('skills'));
+      await settleDrawer(tester);
+      expect(find.byType(LibraryPanel), findsNothing);
+      expect(find.byType(SkillsPanelPage), findsOneWidget);
+
+      await tester.tap(rail('components'));
+      await settleDrawer(tester);
+      expect(find.byType(SkillsPanelPage), findsNothing);
+      expect(find.byType(LibraryPanel), findsOneWidget);
+
+      await openDrawer(tester);
+      expect(find.byType(SidebarPanel), findsOneWidget);
+      expect(find.byType(LibraryPanel), findsNothing);
+
+      await tester.tap(rail('components'));
+      await settleDrawer(tester);
+      expect(find.byType(SidebarPanel), findsNothing);
+      await tester.tap(rail('components'));
+      await settleDrawer(tester);
+      expect(find.byKey(const ValueKey('side-column')), findsNothing);
+    });
+
+    group('com um template na tela', () {
+      const other = Workbench(id: 'b2', name: 'outra', path: '~');
+      Finder rail(String key) => find.byKey(ValueKey('rail-$key'));
+
+      Future<void> settle(WidgetTester tester) async {
+        for (var i = 0; i < 8; i++) {
+          await tester.pump(const Duration(milliseconds: 60));
+        }
+      }
+
+      Future<Shell> open(WidgetTester tester, {bool dirty = false}) async {
+        final s = await withTabs(tester, drawer: false);
+        s.templates.board = TemplateBoard(
+          name: 'dupla',
+          dirty: dirty,
+          nodes: const [
+            TemplateNode(
+              id: 'dev',
+              kind: NodeKind.shell,
+              frame: Rect.fromLTWH(0, 0, 720, 460),
+            ),
+          ],
+        );
+        await tester.tap(rail('templates'));
+        await settleDrawer(tester);
+        await tester.tap(find.byKey(const ValueKey('library-new')));
+        await settle(tester);
+        return s;
+      }
+
+      testWidgets('ele toma o lugar da bancada, com os componentes ao lado', (
+        tester,
+      ) async {
+        final s = await open(tester);
+        expect(find.byType(TemplatePage), findsOneWidget);
+        expect(find.byKey(const ValueKey('canvas')), findsNothing);
+        expect(find.byType(PanelToggles), findsNothing);
+        expect(rail('skills'), findsNothing);
+        expect(find.text('Componentes'), findsOneWidget);
+
+        await tester.tap(find.text('Criar template'));
+        await settle(tester);
+        expect(find.text('Templates'), findsOneWidget);
+        await tester.tap(find.bySemanticsLabel('Fechar o template'));
+        await settle(tester);
+        expect(find.byType(TemplatePage), findsNothing);
+        expect(find.byKey(const ValueKey('canvas')), findsOneWidget);
+        expect(s.templates.calls, ['open', 'save', 'close draft-1']);
+      });
+
+      testWidgets('⌘W sai dele e não fecha a bancada de trás', (tester) async {
+        final s = await open(tester);
+        await chooseMenu(tester, 'Fechar a aba');
+        await settle(tester);
+        expect(find.byType(TemplatePage), findsNothing);
+        expect(s.tabs.closed, isEmpty);
+      });
+
+      testWidgets('ir para uma bancada pergunta pelo que não foi salvo', (
+        tester,
+      ) async {
+        final s = await open(tester, dirty: true);
+        await chooseMenu(tester, 'Aba à direita');
+        await settle(tester);
+        expect(find.text('Sair sem salvar o template?'), findsOneWidget);
+        await tester.tap(find.text('Cancelar').last);
+        await settle(tester);
+        expect(s.tabs.picked, isEmpty);
+        expect(find.byType(TemplatePage), findsOneWidget);
+
+        await chooseMenu(tester, 'Aba à direita');
+        await settle(tester);
+        await tester.tap(find.text('Descartar'));
+        await settle(tester);
+        expect(s.tabs.picked, ['c']);
+        expect(find.byType(TemplatePage), findsNothing);
+      });
+
+      testWidgets('clicar na bancada que já estava atrás volta para ela', (
+        tester,
+      ) async {
+        final s = await open(tester);
+        await openDrawer(tester);
+        await tester.tap(find.text('deck').last);
+        await settle(tester);
+        expect(s.sidebar.selected, isNotEmpty);
+        expect(find.byType(TemplatePage), findsNothing);
+      });
+
+      testWidgets('uma bancada que o core põe à frente também sai dele', (
+        tester,
+      ) async {
+        final s = await open(tester);
+        await s.show(tester, const ShellSnapshot(bench: other));
+        await settle(tester);
+        expect(find.byType(TemplatePage), findsNothing);
+      });
     });
 
     testWidgets('escolher outra bancada deixa a gaveta aberta', (tester) async {
@@ -1141,7 +1287,8 @@ void main() {
         'Copiar',
         'Colar',
         'Selecionar tudo',
-        'Novo terminal',
+        'Novo agente',
+        'Novo terminal comum',
         'Novo web',
         'Nova fila',
         'Aproximar',

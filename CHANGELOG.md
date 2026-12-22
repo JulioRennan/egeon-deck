@@ -12,7 +12,14 @@ citados entre parênteses.
 ### Adicionado
 
 - Ao criar uma bancada você pode dar um nome a ela, escolher de que branch a worktree sai e partir de um template, tudo na mesma janela (decisão 112).
+- Deixe em branco o nome da bancada nova e a IA dá um pelo seu primeiro prompt, também quando ela nasce numa worktree; até lá, ela usa o nome da branch, e fica com ele se a IA não conseguir dar um (decisões 77 e 112).
 - A janela da bancada nova avisa antes: se a branch já existe, a worktree abre nela e um botão oferece um nome livre; se há uma worktree dela no disco sem bancada, a bancada abre naquela pasta; se ela está em uso, só dá para criar com outro nome; se o repositório tem alterações sem commit, lembra que elas não vão para a worktree; e se já há bancadas na pasta do projeto, diz quantas (decisão 112).
+- No formulário do agente dá para escolher o avatar dele, entre 56, e escrever uma descrição curta, que aparece ao lado do nome no card. Os dois vão junto quando ele vira componente, e o terminal criado do componente já nasce com eles (decisão 115).
+- Componentes ganharam lugar próprio na barra lateral, por um botão no trilho: a lista mostra o retrato, o CLI, o modelo e o que cada um faz, com busca. Arraste um para o canvas e o terminal nasce onde você soltar; o "+" cria um componente sem abrir terminal nenhum, e o botão direito edita, duplica e exclui (decisão 116).
+- Os templates de bancada também têm lista na barra lateral, com uma miniatura dos agentes e terminais no lugar deles; pelo botão direito você duplica e exclui (decisão 116).
+- Template de bancada se monta e se edita num canvas próprio, onde nada roda: arraste componentes da barra lateral, ponha terminais com o comando que rodam ao abrir, puxe de um card a outro para ligar e salve. Abre pelo "+" da lista de templates ou por "Editar template…" no botão direito (decisão 117).
+- O template guarda as ligações entre os terminais: a bancada criada dele já nasce com quem aciona quem, e a miniatura as mostra (decisão 117).
+- Arraste um template da barra lateral para uma bancada aberta e os agentes e terminais dele entram onde você soltar, no mesmo arranjo e já ligados, somados ao que já estava lá; uma prévia mostra o conjunto durante o arrasto. Nome que já existe na bancada ganha número, como `qa-2`. Quem acabou de entrar fica realçado por alguns segundos, ou até você clicar no canvas (decisão 118).
 
 ### Alterado
 
@@ -30,7 +37,11 @@ citados entre parênteses.
 - A worktree de uma bancada nova sai limpa da branch escolhida: as alterações sem commit, que antes iam junto, ficam na pasta do projeto. Duplicar uma bancada continua levando (decisão 112).
 - Criar e editar workspace ganhou uma janela nova: a imagem se troca clicando nela, cada pasta mostra a branch em que está e quantas bancadas tem, e o multi-projeto se edita na própria linha, sem abrir outra janela. Para criar um workspace é preciso ter nome e ao menos uma pasta (decisão 113).
 - A barra do canvas ganhou um "+" no lugar dos botões Shell, Agente e Web: ele lista o que dá para criar, e segurar nele mostra os componentes salvos (decisão 114).
+- No menu do app, "Novo terminal" virou "Novo agente" e "Novo terminal comum" (decisão 114).
 - O terminal comum tem formulário próprio, ao criar e ao editar: comando, nome e pasta. Sem nome, ele sai do comando ("npm run dev" vira "dev"), e o endereço aparece enquanto você digita (decisão 114).
+- Criar e editar um agente ganhou uma janela nova: o avatar grande, os CLIs com logo, a conta, as pastas e as regras em lista (Enter acrescenta, clicar edita, × tira). "De um componente" tem busca e mostra o papel, o modelo e as regras de cada um (decisão 115).
+- Salvar um agente como componente cria sempre um componente novo: se o nome já existe, ele sai com "-2" e a janela avisa, em vez de trocar o que estava salvo (decisão 115).
+- "Salvar como template" abre o canvas do template já preenchido com a bancada, para você ajustar e dar o nome antes de salvar (decisão 117).
 
 ### Corrigido
 
@@ -38,6 +49,8 @@ citados entre parênteses.
 - O Claude Code 2.1.35x não pergunta mais "Adding a new directory: …/skills/mounts/…" ao abrir um terminal: o app aceita de antemão a pasta das skills do nó e, se o diálogo aparecer, escolhe "Yes, add it". Antes, o "não" padrão subia o agente sem as skills do Egeon (decisão 93).
 - Abrir uma bancada com vários agentes Claude não quebra mais o `.claude.json` ("Configuration error … isn't valid JSON"): as gravações de confiança dos nós que sobem juntos entram em fila, cada uma no seu arquivo temporário (ADR-071).
 - A barra de contexto do agente se enche até a porcentagem lida: aparecia sempre vazia (decisão 111).
+- A borda do card aparece em volta dele todo: o fundo do terminal a cobria, e o azul do foco, o laranja e o vermelho só se viam no cabeçalho (decisão 111).
+- Editar um agente criado de um componente e numerado ("revisor-2") não muda mais o endereço dele ao salvar (decisão 115).
 
 ### Removido
 

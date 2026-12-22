@@ -10,24 +10,27 @@ use std::time::SystemTime;
 use serde_json::json;
 
 use super::node_commands::unknown_bench;
+use super::node_form::wire_kind;
 use super::{Actor, ClientId};
 use crate::commons::clock::local_month_day;
 use crate::commons::ids::WorkbenchId;
 use crate::features::node::model::{NodeConfig, NodeKind};
 use crate::features::path_text;
+use crate::features::workbench::frames;
 use crate::features::workbench::model::{ViewMode as ConfigView, WorkbenchConfig};
 use crate::features::workbench::service::{capture_template, template_summary};
 use crate::features::workbench::store as bench_store;
 use crate::features::workspace::model::ProjectConfig;
-use crate::features::workspace::routes::OrgEffect;
 use crate::features::workspace::tree::WorkspaceTree;
 use crate::features::worktree::routes::OrgSnapshot;
 use crate::features::worktree::{form, new_bench, service};
 use crate::protocol::message::Reply;
 use crate::protocol::org::{
-    NewBenchBranchRequest, NewBenchSource, SaveTemplate, TemplatePlan, TemplateView, ViewMode,
-    WorkspaceFolder, WorkspaceFolders, WorktreeInfo, WorktreePlanRequest, WorktreeSource,
+    NewBenchBranchRequest, NewBenchSource, Rect, SaveTemplate, TemplateCard, TemplatePlan,
+    TemplateView, ViewMode, WorkspaceFolder, WorkspaceFolders, WorktreeInfo, WorktreePlanRequest,
+    WorktreeSource,
 };
+use crate::runtime::org::link_views;
 
 /// De onde o formulário de worktree parte, já resolvido contra a organização.
 enum Origin {
@@ -48,11 +51,16 @@ fn count(nodes: &[NodeConfig], kind: NodeKind) -> u32 {
 impl Actor {
     /// Os templates salvos, para o formulário de bancada nova.
     pub(super) fn templates(&self, re: u64) -> Reply {
+        Reply::with(re, &json!({"templates": self.template_views()}))
+    }
+
+    pub(super) fn template_views(&self) -> Vec<TemplateView> {
         let file = self.config.paths.config(bench_store::TEMPLATES_FILE);
-        let templates: Vec<TemplateView> = bench_store::load_templates(&file)
+        bench_store::load_templates(&file)
             .into_iter()
             .map(|(name, template)| TemplateView {
                 name,
+                links: link_views(&template.instantiate_edges().unwrap_or_default()),
                 nodes: u32::try_from(template.nodes.len()).unwrap_or(u32::MAX),
                 agents: count(&template.nodes, NodeKind::Agent),
                 shells: count(&template.nodes, NodeKind::Shell),
@@ -62,30 +70,45 @@ impl Actor {
                     ConfigView::Chat => ViewMode::Chat,
                     ConfigView::Files => ViewMode::Files,
                 }),
+                cards: self.template_cards(template.nodes),
             })
-            .collect();
-        Reply::with(re, &json!({"templates": templates}))
+            .collect()
     }
 
-    /// "Salvar este canvas como um template novo" e "Atualizar o template de
-    /// origem" (`saveCurrentAsTemplate`/`updateOriginTemplate`). Os nós da
+    /// Os nós do template, onde a bancada nova os poria: o que não tem lugar
+    /// gravado entra no layout padrão.
+    fn template_cards(&self, nodes: Vec<NodeConfig>) -> Vec<TemplateCard> {
+        let mut bench = WorkbenchConfig::new("", "", nodes);
+        frames::apply_default_frames(&mut bench, self.window);
+        bench
+            .nodes
+            .into_iter()
+            .filter_map(|node| {
+                let frame = node.frame()?;
+                Some(TemplateCard {
+                    kind: wire_kind(node.kind),
+                    id: node.id,
+                    avatar: node.avatar,
+                    frame: Rect {
+                        x: frame.x,
+                        y: frame.y,
+                        w: frame.w,
+                        h: frame.h,
+                    },
+                })
+            })
+            .collect()
+    }
+
+    /// "Atualizar o template de origem" (`updateOriginTemplate`). Os nós da
     /// bancada já têm o layout da tela: o `move_node` grava cada frame.
-    pub(super) fn save_template(&mut self, re: u64, s: SaveTemplate) -> Reply {
+    pub(super) fn save_template(&mut self, re: u64, s: &SaveTemplate) -> Reply {
         let Some(index) = self.org.index_of(&s.workbench) else {
             return unknown_bench(re, &s.workbench);
         };
         let bench = &self.org.state.workbenches[index];
         let file = self.config.paths.config(bench_store::TEMPLATES_FILE);
-        let name = match &s.name {
-            Some(typed) => {
-                let typed = typed.trim();
-                if typed.is_empty() {
-                    return Reply::err(re, "o template pede um nome");
-                }
-                Some(typed.to_owned())
-            }
-            None => bench.template.clone(),
-        };
+        let name = bench.template.clone();
         let exists = name
             .as_deref()
             .is_some_and(|n| bench_store::template(&file, n).is_some());
@@ -106,25 +129,17 @@ impl Actor {
         }
         // Apagado desde que a bancada nasceu: virar um "salvar como" silencioso
         // seria pior do que dizer.
-        if s.name.is_none() && !exists {
+        if !exists {
             return Reply::err(re, format!("o template \"{name}\" não existe mais"));
         }
-        let captured = capture_template(bench);
-        let count = captured.nodes.len();
-        if let Err(error) = bench_store::put_template(&file, &name, captured) {
+        if let Err(error) = bench_store::put_template(&file, &name, capture_template(bench)) {
             return Reply::err(re, error.to_string());
         }
-        if s.name.is_some() {
-            crate::log!("template \"{name}\" salvo com {count} nós");
-            // A bancada passa a ter origem: o botão de atualizar aparece agora.
-            self.org.state.workbenches[index].template = Some(name.clone());
-            self.apply_org(vec![OrgEffect::PersistWorkbenches]);
-        } else {
-            crate::log!(
-                "template \"{name}\" atualizado a partir da bancada \"{}\"",
-                self.org.state.workbenches[index].name
-            );
-        }
+        crate::log!(
+            "template \"{name}\" atualizado a partir da bancada \"{}\"",
+            bench.name
+        );
+        self.publish_library();
         Reply::with(re, &json!({"template": name}))
     }
 

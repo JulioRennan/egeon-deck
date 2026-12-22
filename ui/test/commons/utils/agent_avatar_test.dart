@@ -23,4 +23,10 @@ void main() {
     expect(agentAvatar('claude', chosen: 'golem'), 'golem');
     expect(agentAvatar('claude', chosen: 'nao-existe'), agentAvatar('claude'));
   });
+
+  test('os grupos trazem cada retrato uma vez', () {
+    final grouped = agentAvatarGroups.values.expand((g) => g).toList();
+    expect(grouped.toSet(), agentAvatars.keys.toSet());
+    expect(grouped, hasLength(agentAvatars.length));
+  });
 }

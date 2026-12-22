@@ -65,6 +65,8 @@ features/
 ├─ preview/     a prévia (markdown com revisão, html, endereço): o componente
 │              `PreviewView`, usado pela janela do agente e pelo editor
 ├─ goto/        a paleta "Ir para…" (⌘K): buscar bancadas e conversas
+├─ library/     os componentes e os templates salvos, na coluna ao lado do trilho
+├─ template/    o modo canvas do template: a planta que se monta, liga e salva
 ├─ usage/       consumo e custo
 ├─ processes/   janela Processos
 └─ update/      aviso e menu de atualização

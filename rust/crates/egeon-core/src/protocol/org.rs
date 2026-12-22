@@ -293,6 +293,9 @@ pub struct NodeView {
     /// id do nó.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub avatar: Option<String>,
+    /// Ausente, a UI mostra o começo do papel.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
     /// Ausente até o primeiro arranjo: quem posiciona é o canvas, que grava
     /// com `move_node`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -877,7 +880,8 @@ pub struct NewBench {
     /// Ausente: cada repositório parte da branch em que está.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub base: Option<String>,
-    /// Ausente ou em branco: a bancada leva o nome da branch.
+    /// Ausente ou em branco: a bancada leva o nome da branch até o primeiro
+    /// prompt dar um a ela.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -897,14 +901,12 @@ pub struct NewBenchFailure {
     pub left: Vec<String>,
 }
 
-/// Salva o canvas da bancada como template de bancada. Sem `name`, regrava o
-/// template de que ela nasceu ("Atualizar o template de origem"). Com
-/// `dry_run`, nada é gravado e a resposta é um [`TemplatePlan`]; sem, `{template}`.
+/// "Atualizar o template de origem": regrava, com o canvas da bancada, o
+/// template de que ela nasceu. Com `dry_run`, nada é gravado e a resposta é um
+/// [`TemplatePlan`]; sem, `{template}`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SaveTemplate {
     pub workbench: WorkbenchId,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub name: Option<String>,
     #[serde(default)]
     pub dry_run: bool,
 }
@@ -922,7 +924,7 @@ pub struct TemplatePlan {
 
 /// Um template de bancada (`templates.json`), para o formulário de bancada
 /// nova: resposta de `templates`, em `{templates:[…]}`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TemplateView {
     pub name: String,
     pub nodes: u32,
@@ -935,6 +937,23 @@ pub struct TemplateView {
     pub base_path: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub view: Option<ViewMode>,
+    /// Os nós no lugar deles, para a miniatura e a prévia do arrasto.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cards: Vec<TemplateCard>,
+    /// As ligações entre os nós (decisão 117).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub links: Vec<LinkView>,
+}
+
+/// Um nó do template, com o que a miniatura desenha.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TemplateCard {
+    pub id: String,
+    #[serde(rename = "type")]
+    pub kind: NodeKind,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub avatar: Option<String>,
+    pub frame: Rect,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -976,6 +995,10 @@ pub struct TemplateDraft {
     pub agent: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub maestro: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub avatar: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cwd: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1036,6 +1059,11 @@ pub struct FormFields {
     pub cmd: Option<String>,
     #[serde(default)]
     pub maestro: bool,
+    /// O retrato escolhido; ausente, fica o do componente.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub avatar: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
 }
 
 /// O formulário confirmado, para `create_node` e `apply_node`.
@@ -1062,7 +1090,9 @@ pub struct NodeForm {
 /// (`shown`). `config` é a escolhida agora no + do campo.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NodeFormScreen {
-    pub workbench: WorkbenchId,
+    /// Ausente, é o formulário de um componente, fora de bancada.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workbench: Option<WorkbenchId>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub node: Option<NodeId>,
     pub template: TemplateDraft,
@@ -1081,19 +1111,22 @@ pub struct NodeFolder {
     pub path: String,
 }
 
-/// O nome e o endereço que o terminal comum do formulário vai ter: a resposta é
-/// `{name, node}`, com `node` já sem repetir o de outro nó da bancada.
+/// O nome e o endereço que o terminal vai ter com o que está no formulário
+/// agora. A resposta é `{name, node, component}`: `node` já sem repetir o de
+/// outro nó da bancada, `component` o nome com que ele seria salvo.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ShellName {
-    pub workbench: WorkbenchId,
+pub struct FormName {
+    /// Ausente, é o formulário de um componente: `node` é o id que um terminal
+    /// dele ganharia numa bancada vazia.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workbench: Option<WorkbenchId>,
+    /// O componente em edição, que pode ficar com o nome que já tem.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub component: Option<String>,
     /// O nó em edição; ausente, é terminal novo.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub node: Option<NodeId>,
-    /// Vazio: o nome sai do comando.
-    pub name: String,
-    /// `cmd` é a etiqueta dos comandos do `/ui`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub command: Option<String>,
+    pub fields: FormFields,
 }
 
 /// Aplica o formulário a um nó existente: renomeia, e reinicia quando o
@@ -1110,6 +1143,9 @@ pub struct ApplyNode {
 pub struct CliChoice {
     pub key: String,
     pub name: String,
+    /// O que ele roda (`agy acp`).
+    #[serde(default)]
+    pub command: String,
 }
 
 /// Uma opção da lista de pasta: o valor gravado e o texto (`root` é a raiz).
@@ -1119,15 +1155,17 @@ pub struct FolderOption {
     pub shown: String,
 }
 
-/// Um componente salvo, para o menu do Terminal e a aba "Começar de outro".
+/// Um componente salvo, para o menu do Terminal e a lista "De um componente".
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ComponentView {
     pub name: String,
+    /// O id de um terminal dele, quando a bancada não tem outro igual.
+    pub node: NodeId,
     pub kind: NodeKind,
     pub subtitle: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub prompt: Option<String>,
-    /// O componente inteiro, para "Começar de outro" preencher o formulário.
+    /// O componente inteiro, para "De um componente" preencher o formulário.
     pub template: TemplateDraft,
 }
 
@@ -1187,6 +1225,9 @@ pub struct NodeFormView {
     pub clis: Vec<CliChoice>,
     pub folders: Vec<FolderOption>,
     pub components: Vec<ComponentView>,
+    /// O componente salvo de onde veio o nó em edição.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<String>,
     pub screen: NodeScreenView,
 }
 

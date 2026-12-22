@@ -36,15 +36,18 @@ sealed class NodeFormOpen extends NodeFormState {
   NodeTemplate get template => screen.template;
 }
 
-/// Um componente entrou inteiro: ao abrir e ao escolher um em "Começar de
-/// outro". Todos os campos voltam aos dele.
+/// Um componente entrou inteiro: ao abrir e ao escolher um em "De um
+/// componente" ([base]). Todos os campos voltam aos dele.
 final class NodeFormLoaded extends NodeFormOpen {
   const NodeFormLoaded({
     required super.view,
     required super.screen,
     required super.cli,
     required super.folders,
+    this.base,
   });
+
+  final ComponentInfo? base;
 }
 
 /// A tela do CLI mudou — outro CLI, ou a configuração do +. Só os campos do

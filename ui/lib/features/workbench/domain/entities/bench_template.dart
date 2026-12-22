@@ -1,3 +1,8 @@
+import 'dart:ui';
+
+import '../../../../core/domain/entities/workbench_node.dart';
+import '../../../canvas/domain/entities/edge_link.dart';
+
 /// Um template de bancada (`templates.json`): o que o seletor do formulário
 /// oferece. Só o nome vai ao `create_workbench`; o resto é o que o core diz dele.
 class BenchTemplate {
@@ -8,6 +13,8 @@ class BenchTemplate {
     this.shells = 0,
     this.basePath,
     this.view,
+    this.cards = const [],
+    this.links = const [],
   });
 
   factory BenchTemplate.fromMap(Map<String, Object?> map) => BenchTemplate(
@@ -17,6 +24,14 @@ class BenchTemplate {
     shells: (map['shells'] as num?)?.toInt() ?? 0,
     basePath: map['base_path'] as String?,
     view: map['view'] as String?,
+    cards: [
+      for (final c in (map['cards'] as List<Object?>? ?? const []))
+        TemplateCard.fromMap(c! as Map<String, Object?>),
+    ],
+    links: [
+      for (final l in (map['links'] as List<Object?>? ?? const []))
+        EdgeLink.fromMap(l! as Map<String, Object?>),
+    ],
   );
 
   final String name;
@@ -29,4 +44,42 @@ class BenchTemplate {
   /// A pasta do projeto que o molde usava; valor inicial ao criar.
   final String? basePath;
   final String? view;
+
+  /// Os nós no lugar deles.
+  final List<TemplateCard> cards;
+
+  /// Quem a miniatura mostra: os agentes e os terminais comuns.
+  List<TemplateCard> get crew => [
+    for (final card in cards)
+      if (card.kind == NodeKind.agent || card.kind == NodeKind.shell) card,
+  ];
+
+  /// Quem aciona quem (decisão 117).
+  final List<EdgeLink> links;
+}
+
+/// Um nó do template, com o que a miniatura desenha.
+class TemplateCard {
+  const TemplateCard({
+    required this.id,
+    required this.kind,
+    required this.frame,
+    this.avatar,
+  });
+
+  factory TemplateCard.fromMap(Map<String, Object?> map) {
+    final frame = map['frame']! as Map<String, Object?>;
+    double at(String key) => (frame[key]! as num).toDouble();
+    return TemplateCard(
+      id: map['id']! as String,
+      kind: NodeKind.fromWire(map['type']),
+      avatar: map['avatar'] as String?,
+      frame: Rect.fromLTWH(at('x'), at('y'), at('w'), at('h')),
+    );
+  }
+
+  final String id;
+  final NodeKind kind;
+  final String? avatar;
+  final Rect frame;
 }

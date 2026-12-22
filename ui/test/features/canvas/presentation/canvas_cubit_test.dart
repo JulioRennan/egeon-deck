@@ -1,8 +1,11 @@
 import 'dart:ui';
 
+import 'package:egeon_deck/core/domain/entities/workbench_node.dart';
 import 'package:egeon_deck/features/canvas/domain/entities/canvas_tool.dart';
 import 'package:egeon_deck/features/canvas/domain/entities/canvas_viewport.dart';
+import 'package:egeon_deck/features/canvas/domain/entities/component_drag.dart';
 import 'package:egeon_deck/features/canvas/domain/entities/edge_link.dart';
+import 'package:egeon_deck/features/canvas/domain/usecase/add_template.dart';
 import 'package:egeon_deck/features/canvas/domain/usecase/place_node.dart';
 import 'package:egeon_deck/features/canvas/presentation/cubit/canvas_cubit.dart';
 import 'package:egeon_deck/features/canvas/presentation/cubit/canvas_tool_cubit.dart';
@@ -235,10 +238,35 @@ void main() {
     await cubit.close();
   });
 
+  test('componente arrastado nasce onde caiu, no tamanho padrão', () async {
+    final (:cubit, :repository) = await canvasCubitFor();
+    final tools = toolCubitFor(repository);
+    final viewport = cubit.state.viewport;
+    await tools.dropComponent(
+      const ComponentDrag(
+        name: 'Revisor',
+        nodeId: 'revisor',
+        kind: NodeKind.agent,
+      ),
+      const Offset(100, 60),
+      viewport,
+    );
+    await pump();
+    final card = cubit.state.cards.last;
+    expect(card.title, 'Revisor');
+    final at = viewport.toDocument(const Offset(100, 60));
+    expect(card.frame.left, at.dx.roundToDouble());
+    expect(card.frame.size, CanvasTool.agent.defaultNodeSize);
+    expect(tools.state, isA<CanvasPointer>(), reason: 'não arma ferramenta');
+    await tools.close();
+    await cubit.close();
+  });
+
   test('o aviso do componente some e ele continua armado', () async {
     final tools = CanvasToolCubit(
       workbenchId: 'bancada',
       placeNode: PlaceNode(InMemoryCanvasRepository()),
+      addTemplate: AddTemplate(InMemoryCanvasRepository()),
       bannerTime: const Duration(milliseconds: 20),
     );
     tools.pickComponent(null);

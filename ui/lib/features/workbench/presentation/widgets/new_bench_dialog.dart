@@ -115,74 +115,76 @@ class _BodyState extends State<_Body> {
   }
 
   @override
-  Widget build(BuildContext context) =>
-      BlocConsumer<NewBenchCubit, NewBenchState>(
-        listener: (context, state) {
-          widget.onCreating(state is NewBenchCreating);
-          return switch (state) {
-            NewBenchFilling() => _fill(context, state),
-            NewBenchDone() => widget.close(),
-            // A faixa do erro nasce no topo, e quem criou pode estar no pé.
-            NewBenchFailed() => _scroll.jumpTo(0),
-            _ => null,
-          };
+  Widget build(
+    BuildContext context,
+  ) => BlocConsumer<NewBenchCubit, NewBenchState>(
+    listener: (context, state) {
+      widget.onCreating(state is NewBenchCreating);
+      return switch (state) {
+        NewBenchFilling() => _fill(context, state),
+        NewBenchDone() => widget.close(),
+        // A faixa do erro nasce no topo, e quem criou pode estar no pé.
+        NewBenchFailed() => _scroll.jumpTo(0),
+        _ => null,
+      };
+    },
+    builder: (context, state) {
+      final cubit = context.read<NewBenchCubit>();
+      final branch = context.watch<NewBenchBranchCubit>().state;
+      final choosing = state is! NewBenchSetup;
+      return StepDialog(
+        title: 'Nova bancada',
+        subtitle:
+            'Escolha onde ela nasce. O nome é opcional: sem ele, a IA dá um '
+            'no primeiro prompt.',
+        steps: const ['Projeto', 'Worktree'],
+        current: choosing ? 0 : 1,
+        footer: switch (state) {
+          NewBenchReady() => _summary(state, branch),
+          NewBenchSetup() => '',
+          _ => 'Clique num projeto para seguir',
         },
-        builder: (context, state) {
-          final cubit = context.read<NewBenchCubit>();
-          final branch = context.watch<NewBenchBranchCubit>().state;
-          final choosing = state is! NewBenchSetup;
-          return StepDialog(
-            title: 'Nova bancada',
-            subtitle: 'Escolha onde ela nasce. O nome é opcional.',
-            steps: const ['Projeto', 'Worktree'],
-            current: choosing ? 0 : 1,
-            footer: switch (state) {
-              NewBenchReady() => _summary(state, branch),
-              NewBenchSetup() => '',
-              _ => 'Clique num projeto para seguir',
-            },
-            actions: choosing
-                ? [
-                    Button(
-                      label: 'Cancelar',
-                      kind: ButtonKind.ghost,
-                      onPressed: widget.close,
-                    ),
-                  ]
-                : [
-                    Button(
-                      label: 'Voltar',
-                      kind: ButtonKind.ghost,
-                      onPressed: state is NewBenchCreating ? null : cubit.back,
-                    ),
-                    Button(
-                      label: switch (state) {
-                        NewBenchFailed() => 'Tentar de novo',
-                        NewBenchCreating() => 'Criando…',
-                        _ => 'Criar bancada',
-                      },
-                      kind: ButtonKind.primary,
-                      onPressed:
-                          state is NewBenchReady &&
-                              state is! NewBenchCreating &&
-                              _canCreate(state, branch)
-                          ? () => _create(context)
-                          : null,
-                    ),
-                  ],
-            child: switch (state) {
-              NewBenchChoosing(:final groups, :final selected) =>
-                NewBenchProjects(
-                  groups: groups,
-                  selected: selected,
-                  onPick: cubit.choose,
+        actions: choosing
+            ? [
+                Button(
+                  label: 'Cancelar',
+                  kind: ButtonKind.ghost,
+                  onPressed: widget.close,
                 ),
-              NewBenchDone() => const SizedBox.shrink(),
-              NewBenchSetup() => _setup(context, state, branch),
-            },
-          );
+              ]
+            : [
+                Button(
+                  label: 'Voltar',
+                  kind: ButtonKind.ghost,
+                  onPressed: state is NewBenchCreating ? null : cubit.back,
+                ),
+                Button(
+                  label: switch (state) {
+                    NewBenchFailed() => 'Tentar de novo',
+                    NewBenchCreating() => 'Criando…',
+                    _ => 'Criar bancada',
+                  },
+                  kind: ButtonKind.primary,
+                  onPressed:
+                      state is NewBenchReady &&
+                          state is! NewBenchCreating &&
+                          _canCreate(state, branch)
+                      ? () => _create(context)
+                      : null,
+                ),
+              ],
+        child: switch (state) {
+          NewBenchChoosing(:final groups, :final selected) => NewBenchProjects(
+            groups: groups,
+            selected: selected,
+            onPick: cubit.choose,
+          ),
+          NewBenchDone() => const SizedBox.shrink(),
+          NewBenchSetup() => _setup(context, state, branch),
         },
       );
+    },
+  );
 
   String _summary(NewBenchReady state, NewBenchBranchState branch) {
     final all = state.info.repos.length;
@@ -242,7 +244,8 @@ class _BodyState extends State<_Body> {
             TextField(
               key: const ValueKey('new-bench-name'),
               controller: _name,
-              placeholder: 'Opcional',
+              icon: EgIcons.sparkle,
+              placeholder: 'Deixe em branco e a IA nomeia pelo primeiro prompt',
               autofocus: true,
               onSubmitted: (_) => _create(context),
             ),

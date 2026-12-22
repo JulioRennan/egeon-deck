@@ -44,7 +44,7 @@ void main() {
     expect(find.text('Componentes salvos'), findsOneWidget);
     expect(find.text('revisor'), findsOneWidget);
     expect(find.text('build'), findsOneWidget);
-    await tester.tap(find.text('Configurar novo terminal…'));
+    await tester.tap(find.text('Configurar novo agente…'));
     await tester.pump();
     // O que está à vista, no espaço do canvas: é onde o core põe o nó.
     expect(configured.single.isEmpty, isFalse);

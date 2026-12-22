@@ -1,6 +1,7 @@
 //! O nome que a bancada ganha sozinha: ela nasce com o nome provisório da
-//! pasta e, no primeiro prompt que um agente dela recebe, o CLI desse agente
-//! resume o pedido em poucas palavras. Uma vez só; o nome dado à mão desliga.
+//! pasta (ou da branch, numa worktree) e, no primeiro prompt que um agente dela
+//! recebe, o CLI desse agente resume o pedido em poucas palavras. Uma vez só; o
+//! nome dado à mão desliga.
 //!
 //! Aqui fica a regra — quando nomear, o que pedir ao CLI, o que aproveitar da
 //! resposta e a reserva. Rodar o CLI é do driver (`ports::runner`).
@@ -102,8 +103,12 @@ pub fn provisional(name: &str) -> String {
 }
 
 /// A reserva quando o CLI falha ou não há o que resumir: o nome do primeiro
-/// terminal da bancada.
-pub fn fallback(bench: &WorkbenchConfig) -> Option<String> {
+/// terminal da bancada. Na de worktree (`in_worktree`) fica o que ela tem, o da
+/// branch, que diz mais do trabalho do que o de um terminal.
+pub fn fallback(bench: &WorkbenchConfig, in_worktree: bool) -> Option<String> {
+    if in_worktree {
+        return Some(bench.name.clone());
+    }
     bench
         .nodes
         .iter()
@@ -366,9 +371,10 @@ mod tests {
         assert!(names_bench(&bench, "back"));
         assert!(!names_bench(&bench, "dev"), "shell não");
         assert!(!names_bench(&bench, "outro"));
-        assert_eq!(fallback(&bench).as_deref(), Some("dev"));
+        assert_eq!(fallback(&bench, false).as_deref(), Some("dev"));
+        assert_eq!(fallback(&bench, true).as_deref(), Some("deck"));
         bench.nodes.clear();
-        assert_eq!(fallback(&bench), None);
+        assert_eq!(fallback(&bench, false), None);
     }
 
     #[test]

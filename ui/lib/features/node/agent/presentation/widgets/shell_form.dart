@@ -3,12 +3,10 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../../../commons/utils/path_names.dart';
 import '../../../../../commons/widgets/eg/button.dart';
 import '../../../../../commons/widgets/eg/checkbox.dart';
 import '../../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../../commons/widgets/eg/framed_dialog.dart';
-import '../../../../../commons/widgets/eg/pressable.dart';
 import '../../../../../commons/widgets/eg/text_field.dart';
 import '../../../../../commons/widgets/form_dialog.dart';
 import '../../../../../core/adapters/injector.dart';
@@ -16,12 +14,13 @@ import '../../../../../core/adapters/path_picker.dart';
 import '../../../../../core/domain/entities/workbench_node.dart';
 import '../../../../../theme/egeon_colors.dart';
 import '../../../../../theme/egeon_tokens.dart';
-import '../../../../../theme/egeon_type.dart';
+import '../../domain/entities/form_name.dart';
 import '../../domain/entities/node_form_submit.dart';
-import '../../domain/entities/node_form_view.dart';
-import '../../domain/errors/agent_error.dart';
+import '../../domain/entities/node_form_target.dart';
+import '../cubit/form_name_cubit.dart';
 import '../cubit/node_form_cubit.dart';
-import '../cubit/shell_name_cubit.dart';
+import 'component_form_parts.dart';
+import 'form_blocks.dart';
 
 /// O formulário do terminal comum: o comando, o nome e a pasta. Sem [nodeId],
 /// cria (em [frame], ou no primeiro lugar livre de [visible]); com, configura o
@@ -35,33 +34,45 @@ Future<String?> showShellForm(
   Rect? frame,
   Rect? visible,
 }) {
-  final target = (
-    workbenchId: workbenchId,
-    nodeId: nodeId,
-    frame: frame,
-    visible: visible,
-  );
-  return showFormDialog<String>(
+  return _show(
     context,
-    builder: (_, close) => MultiBlocProvider(
-      providers: [
-        BlocProvider(create: (_) => inject<NodeFormCubit>(target)),
-        BlocProvider(create: (_) => inject<ShellNameCubit>(target)),
-      ],
-      child: _ShellFormBody(benchName: benchName, root: root, close: close),
+    BenchNodeTarget(
+      workbenchId: workbenchId,
+      nodeId: nodeId,
+      frame: frame,
+      visible: visible,
     ),
+    bench: (name: benchName, root: root),
   );
 }
 
-class _ShellFormBody extends StatefulWidget {
-  const _ShellFormBody({
-    required this.benchName,
-    required this.root,
-    required this.close,
-  });
+/// O mesmo formulário para o componente [name], de terminal comum, sem
+/// bancada. Devolve o nome que ficou, ou nulo se cancelou.
+Future<String?> showShellComponentForm(
+  BuildContext context, {
+  required String name,
+}) => _show(context, ComponentTarget(name));
 
-  final String benchName;
-  final String root;
+Future<String?> _show(
+  BuildContext context,
+  NodeFormTarget target, {
+  FormBench? bench,
+}) => showFormDialog<String>(
+  context,
+  builder: (_, close) => MultiBlocProvider(
+    providers: [
+      BlocProvider(create: (_) => inject<NodeFormCubit>(target)),
+      BlocProvider(create: (_) => inject<FormNameCubit>(target)),
+    ],
+    child: _ShellFormBody(bench: bench, close: close),
+  ),
+);
+
+class _ShellFormBody extends StatefulWidget {
+  const _ShellFormBody({required this.bench, required this.close});
+
+  /// Nula, o formulário é de um componente.
+  final FormBench? bench;
   final void Function([String? nodeId]) close;
 
   @override
@@ -107,46 +118,34 @@ class _ShellFormBodyState extends State<_ShellFormBody> {
     }
   }
 
-  void _readName() => unawaited(
-    context.read<ShellNameCubit>().read(
-      name: _name.text,
-      command: _command.text,
-    ),
-  );
+  void _readName() =>
+      unawaited(context.read<FormNameCubit>().read(_formFields));
 
   void _typed(String _) {
     setState(() {});
     _readName();
   }
 
-  Future<void> _addFolder() async {
+  Future<void> _addFolder(String root) async {
     final path = await inject<PathPicker>().folder(
       prompt: 'Usar esta pasta',
-      initialDirectory: widget.root,
+      initialDirectory: root,
     );
     if (path != null && mounted) await _cubit.addFolder(path);
   }
 
-  void _confirm() => unawaited(
-    _cubit.confirm(
-      FormFields(
-        name: _name.text,
-        kind: NodeKind.shell,
-        cwd: _folder,
-        cmd: _command.text,
-      ),
-      saveComponent: _saveComponent,
-    ),
+  FormFields get _formFields => FormFields(
+    name: _name.text,
+    kind: NodeKind.shell,
+    cwd: _folder,
+    cmd: _command.text,
   );
 
-  /// A pasta de fora da bancada já vem inteira do core.
-  String get _where => _folder.isEmpty
-      ? widget.root
-      : looksLikePath(_folder)
-      ? _folder
-      : '${widget.root}/$_folder';
+  void _confirm() =>
+      unawaited(_cubit.confirm(_formFields, saveComponent: _saveComponent));
 
   String get _footer {
+    if (widget.bench == null) return componentFooter(editing: _cubit.editing);
     final command = _command.text.trim();
     final place = _folder.isEmpty ? 'na raiz da bancada' : 'em $_folder/';
     return command.isEmpty
@@ -157,26 +156,31 @@ class _ShellFormBodyState extends State<_ShellFormBody> {
   @override
   Widget build(BuildContext context) {
     final c = context.eg;
+    final bench = widget.bench;
     return BlocConsumer<NodeFormCubit, NodeFormState>(
       listener: _onState,
       builder: (context, state) {
         final ready = state is NodeFormOpen && state is! NodeFormSaving;
         return FramedDialog(
-          title: _cubit.editing
-              ? 'Configurar ${_cubit.target.nodeId}'
-              : 'Novo terminal comum',
-          subtitle: TextSpan(
-            children: [
-              const TextSpan(text: 'Um shell na bancada '),
-              TextSpan(
-                text: widget.benchName,
-                style: TextStyle(color: c.accent),
-              ),
-              const TextSpan(
-                text: ', sem agente: servidor de dev, testes, logs.',
-              ),
-            ],
-          ),
+          title: switch (_cubit.target) {
+            ComponentTarget() => 'Editar componente',
+            BenchNodeTarget(:final nodeId?) => 'Configurar $nodeId',
+            BenchNodeTarget() => 'Novo terminal comum',
+          },
+          subtitle: bench == null
+              ? TextSpan(text: componentSubtitle(editing: _cubit.editing))
+              : TextSpan(
+                  children: [
+                    const TextSpan(text: 'Um shell na bancada '),
+                    TextSpan(
+                      text: bench.name,
+                      style: TextStyle(color: c.accent),
+                    ),
+                    const TextSpan(
+                      text: ', sem agente: servidor de dev, testes, logs.',
+                    ),
+                  ],
+                ),
           leading: const _Glyph(),
           footer: _footer,
           actions: [
@@ -186,7 +190,11 @@ class _ShellFormBodyState extends State<_ShellFormBody> {
               onPressed: widget.close,
             ),
             Button(
-              label: _cubit.editing ? 'Aplicar' : 'Criar terminal',
+              label: bench == null
+                  ? componentConfirm(editing: _cubit.editing)
+                  : _cubit.editing
+                  ? 'Aplicar'
+                  : 'Criar terminal',
               kind: ButtonKind.primary,
               onPressed: ready ? _confirm : null,
             ),
@@ -197,7 +205,7 @@ class _ShellFormBodyState extends State<_ShellFormBody> {
               vertical: 18,
             ),
             child: switch (state) {
-              NodeFormUnavailable(:final error) => _ErrorText(error),
+              NodeFormUnavailable(:final error) => NodeFormErrorText(error),
               NodeFormOpening() || NodeFormDone() => const SizedBox(
                 height: 80,
                 width: double.infinity,
@@ -213,7 +221,7 @@ class _ShellFormBodyState extends State<_ShellFormBody> {
   Widget _fields(NodeFormOpen open, {required bool ready}) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      _Block(
+      FormBlock(
         number: 1,
         title: 'O que roda',
         hint: 'vazio abre o zsh',
@@ -231,66 +239,45 @@ class _ShellFormBodyState extends State<_ShellFormBody> {
           Text(
             'O comando volta sozinho quando o terminal reinicia ou o app '
             'reabre.',
-            style: _hint(context),
+            style: formHint(context),
           ),
         ],
       ),
       const SizedBox(height: 14),
-      BlocBuilder<ShellNameCubit, ShellNameState>(
+      BlocBuilder<FormNameCubit, FormNameState>(
         builder: (context, state) => _nameBlock(switch (state) {
-          ShellNameWaiting() => null,
-          ShellNameKnown(:final shell) => (shell.name, shell.nodeId),
+          FormNameWaiting() => null,
+          FormNameKnown(:final name) => name,
         }, ready: ready),
       ),
       const SizedBox(height: 14),
-      _Block(
-        number: 3,
-        title: 'Onde roda',
-        hint: 'pasta relativa à raiz da bancada',
-        children: [
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final folder in open.folders)
-                _Chip(
-                  key: ValueKey('folder-${folder.value}'),
-                  folder: folder,
-                  on: folder.value == _folder,
-                  onPressed: () => setState(() => _folder = folder.value),
-                ),
-              _Chip.add(
-                key: const ValueKey('folder-add'),
-                onPressed: () => unawaited(_addFolder()),
-              ),
-            ],
-          ),
-          Text.rich(
-            TextSpan(
-              children: [
-                const TextSpan(text: 'Abre em '),
-                _mono(context, _where),
-              ],
-            ),
-            style: _hint(context),
-          ),
-        ],
-      ),
-      const SizedBox(height: 14),
-      Checkbox(
-        key: const ValueKey('save-component'),
-        checked: _saveComponent,
-        label: const Text('Salvar como componente reutilizável'),
-        onChanged: (on) => setState(() => _saveComponent = on),
-      ),
+      if (widget.bench case final bench?) ...[
+        FolderBlock(
+          number: 3,
+          title: 'Onde roda',
+          folders: open.folders,
+          selected: _folder,
+          root: bench.root,
+          onSelected: (folder) => setState(() => _folder = folder),
+          onAdd: () => unawaited(_addFolder(bench.root)),
+        ),
+        const SizedBox(height: 14),
+        Checkbox(
+          key: const ValueKey('save-component'),
+          checked: _saveComponent,
+          label: const Text('Salvar como componente reutilizável'),
+          onChanged: (on) => setState(() => _saveComponent = on),
+        ),
+      ] else
+        ComponentNote(folder: _folder),
       if (open case NodeFormRefused(:final error)) ...[
         const SizedBox(height: EgeonSpace.s3),
-        _ErrorText(error),
+        NodeFormErrorText(error),
       ],
     ],
   );
 
-  Widget _nameBlock((String, String)? known, {required bool ready}) => _Block(
+  Widget _nameBlock(FormName? known, {required bool ready}) => FormBlock(
     number: 2,
     title: 'Nome',
     hint: 'vem do comando; troque se quiser',
@@ -298,53 +285,30 @@ class _ShellFormBodyState extends State<_ShellFormBody> {
       TextField(
         key: const ValueKey('shell-name'),
         controller: _name,
-        placeholder: _name.text.trim().isEmpty ? known?.$1 : null,
+        placeholder: _name.text.trim().isEmpty ? known?.name : null,
         onChanged: _typed,
         onSubmitted: ready ? (_) => _confirm() : null,
       ),
-      Text.rich(
-        TextSpan(
-          children: [
-            const TextSpan(text: 'Endereço '),
-            _mono(context, '${widget.benchName}/${known?.$2 ?? '…'}'),
-            const TextSpan(
-              text: ' · é por ele que os agentes leem a saída e mandam comando',
-            ),
-          ],
-        ),
-        style: _hint(context),
-      ),
+      if (widget.bench case final bench?)
+        Text.rich(
+          TextSpan(
+            children: [
+              const TextSpan(text: 'Endereço '),
+              formMono(context, '${bench.name}/${known?.nodeId ?? '…'}'),
+              const TextSpan(
+                text:
+                    ' · é por ele que os agentes leem a saída e mandam '
+                    'comando',
+              ),
+            ],
+          ),
+          style: formHint(context),
+        )
+      else ...[
+        ComponentNameHint(known),
+        if (known != null) ComponentTaken(known),
+      ],
     ],
-  );
-}
-
-TextStyle _hint(BuildContext context) => EgeonType.caption.copyWith(
-  letterSpacing: 0,
-  color: context.eg.textMuted,
-  decoration: TextDecoration.none,
-);
-
-TextSpan _mono(BuildContext context, String text) => TextSpan(
-  text: text,
-  style: EgeonType.monoMeta.copyWith(
-    fontWeight: FontWeight.w400,
-    color: context.eg.textSecondary,
-  ),
-);
-
-class _ErrorText extends StatelessWidget {
-  const _ErrorText(this.error);
-
-  final AgentError error;
-
-  @override
-  Widget build(BuildContext context) => Text(
-    switch (error) {
-      AgentRefused(:final message) => message,
-      AgentOffline() => 'Sem conexão com o core. Tente de novo.',
-    },
-    key: const ValueKey('node-form-error'),
-    style: _hint(context).copyWith(color: context.eg.attention),
   );
 }
 
@@ -364,157 +328,6 @@ class _Glyph extends StatelessWidget {
         borderRadius: BorderRadius.circular(11),
       ),
       child: EgIcon(EgIcons.terminal, size: 20, color: c.textSecondary),
-    );
-  }
-}
-
-/// Um passo do formulário, numerado.
-class _Block extends StatelessWidget {
-  const _Block({
-    required this.number,
-    required this.title,
-    required this.hint,
-    required this.children,
-  });
-
-  final int number;
-  final String title;
-  final String hint;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.eg;
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: EgeonSpace.s4,
-        vertical: 14,
-      ),
-      decoration: BoxDecoration(
-        color: c.carbon,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: c.line),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 18,
-                height: 18,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: c.steel,
-                  shape: BoxShape.circle,
-                ),
-                child: Text(
-                  '$number',
-                  style: EgeonType.caption.copyWith(
-                    fontSize: 11,
-                    height: 1,
-                    letterSpacing: 0,
-                    fontWeight: FontWeight.w600,
-                    color: c.textSecondary,
-                    decoration: TextDecoration.none,
-                  ),
-                ),
-              ),
-              const SizedBox(width: EgeonSpace.s2),
-              Text(
-                title,
-                style: EgeonType.label.copyWith(
-                  color: c.textPrimary,
-                  fontWeight: FontWeight.w600,
-                  decoration: TextDecoration.none,
-                ),
-              ),
-              const SizedBox(width: EgeonSpace.s2),
-              Flexible(child: Text(hint, style: _hint(context))),
-            ],
-          ),
-          for (final child in children) ...[
-            const SizedBox(height: EgeonSpace.s3),
-            child,
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-/// Uma pasta da bancada, ou o "+ Outra pasta" que abre o seletor.
-class _Chip extends StatelessWidget {
-  const _Chip({
-    required FolderOption this.folder,
-    required this.on,
-    required this.onPressed,
-    super.key,
-  });
-
-  const _Chip.add({required this.onPressed, super.key})
-    : folder = null,
-      on = false;
-
-  final FolderOption? folder;
-  final bool on;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.eg;
-    final add = folder == null;
-    final color = add
-        ? c.accent
-        : on
-        ? c.textPrimary
-        : c.textSecondary;
-    final style = add
-        ? EgeonType.caption.copyWith(letterSpacing: 0)
-        : EgeonType.monoMeta.copyWith(fontWeight: FontWeight.w400);
-    return Semantics(
-      selected: add ? null : on,
-      child: Pressable(
-        onPressed: onPressed,
-        semanticLabel: folder?.shown ?? 'Outra pasta',
-        builder: (context, state) => Container(
-          height: 28,
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          decoration: BoxDecoration(
-            color: on ? c.accentSoft : c.obsidian,
-            borderRadius: BorderRadius.circular(EgeonRadius.md),
-            border: Border.all(
-              color: on || state.focused
-                  ? c.accent
-                  : state.hovered
-                  ? c.lineHover
-                  : c.line,
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              EgIcon(
-                add ? EgIcons.plus : EgIcons.folder,
-                size: 13,
-                color: color,
-              ),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  folder?.shown ?? 'Outra pasta',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: style.copyWith(
-                    color: color,
-                    decoration: TextDecoration.none,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }

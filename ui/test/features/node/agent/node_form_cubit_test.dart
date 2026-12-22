@@ -2,6 +2,7 @@ import 'dart:ui';
 
 import 'package:egeon_deck/core/domain/entities/workbench_node.dart';
 import 'package:egeon_deck/features/node/agent/domain/entities/node_form_submit.dart';
+import 'package:egeon_deck/features/node/agent/domain/entities/node_form_target.dart';
 import 'package:egeon_deck/features/node/agent/domain/entities/node_form_view.dart';
 import 'package:egeon_deck/features/node/agent/domain/entities/node_template.dart';
 import 'package:egeon_deck/features/node/agent/domain/errors/agent_error.dart';
@@ -18,7 +19,7 @@ void main() {
 
   Future<NodeFormCubit> open({String? nodeId, Rect? frame}) async {
     final cubit = NodeFormCubit(
-      target: (workbenchId: 'b1', nodeId: nodeId, frame: frame, visible: null),
+      target: BenchNodeTarget(workbenchId: 'b1', nodeId: nodeId, frame: frame),
       actions: NodeFormActions(repository),
     );
     addTearDown(cubit.close);

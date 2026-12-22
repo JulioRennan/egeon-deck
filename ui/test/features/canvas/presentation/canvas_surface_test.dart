@@ -11,6 +11,7 @@ import 'package:egeon_deck/features/node/card/domain/entities/card_activity.dart
 import 'package:egeon_deck/features/canvas/domain/entities/edge_link.dart';
 import 'package:egeon_deck/features/canvas/domain/repository/canvas_repository.dart';
 
+import '../../../support/card_border_of.dart';
 import '../../../support/card_menu.dart';
 import '../../../support/in_memory_canvas_repository.dart';
 
@@ -90,26 +91,9 @@ void main() {
     );
     await pumpCanvas(tester, repo);
 
-    BoxDecoration frame(String id) =>
-        tester
-                .widgetList<DecoratedBox>(
-                  find.descendant(
-                    of: card(id),
-                    matching: find.byType(DecoratedBox),
-                  ),
-                )
-                .first
-                .decoration
-            as BoxDecoration;
     final attention = EgeonColors.dark.attention;
-    expect(
-      (frame('b').border! as Border).top.color,
-      attention.withValues(alpha: 0.5),
-    );
-    expect(
-      (frame('a').border! as Border).top.color,
-      EgeonColors.dark.lineStrong,
-    );
+    expect(borderOf(tester, card('b')), attention.withValues(alpha: 0.5));
+    expect(borderOf(tester, card('a')), EgeonColors.dark.lineStrong);
   });
 
   testWidgets('arrastar o cabeçalho move o card e grava só ao soltar', (

@@ -96,6 +96,21 @@ class SocketCanvasRepository implements CanvasRepository {
   }
 
   @override
+  Future<List<String>> addTemplate(
+    String workbenchId,
+    String template,
+    Offset at,
+  ) async {
+    final reply = await _request('add_template', {
+      'workbench': workbenchId,
+      'template': template,
+      'x': at.dx,
+      'y': at.dy,
+    });
+    return [...(reply['nodes'] as List<Object?>? ?? const []).cast<String>()];
+  }
+
+  @override
   Future<void> createLink(String workbenchId, String from, String to) =>
       _request('link', {
         'workbench': workbenchId,

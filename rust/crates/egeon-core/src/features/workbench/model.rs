@@ -323,8 +323,9 @@ pub struct WorkbenchConfig {
         skip_serializing_if = "Option::is_none"
     )]
     pub color: Option<WorkbenchColor>,
-    /// O nome é provisório (o da pasta): a bancada nasceu sem nome escolhido e
-    /// ganha um pelo primeiro prompt de um agente dela. Renomear à mão desliga.
+    /// O nome é provisório (o da pasta ou o da branch): a bancada nasceu sem
+    /// nome escolhido e ganha um pelo primeiro prompt de um agente dela.
+    /// Renomear à mão desliga.
     #[serde(
         default,
         rename = "autoName",
@@ -527,9 +528,36 @@ pub struct WorkbenchTemplate {
     /// dos nós.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub view: Option<ViewMode>,
+    /// Quem aciona quem (decisão 117). Os templates de antes não têm.
+    #[serde(
+        default,
+        deserialize_with = "lenient_edges",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub edges: Option<Vec<EdgeConfig>>,
+}
+
+/// `edges` ilegível vira ausente: um template estragado à mão não pode levar
+/// os outros do arquivo junto.
+fn lenient_edges<'de, D: Deserializer<'de>>(de: D) -> Result<Option<Vec<EdgeConfig>>, D::Error> {
+    let raw = Option::<Value>::deserialize(de)?;
+    Ok(raw.and_then(|v| serde_json::from_value(v).ok()))
 }
 
 impl WorkbenchTemplate {
+    /// As ligações para uma bancada nova: só entre nós que o template tem.
+    pub fn instantiate_edges(&self) -> Option<Vec<EdgeConfig>> {
+        let known = |id: &str| self.nodes.iter().any(|n| n.id == id);
+        let edges: Vec<EdgeConfig> = self
+            .edges
+            .iter()
+            .flatten()
+            .filter(|e| e.from != e.to && known(&e.from) && known(&e.to))
+            .cloned()
+            .collect();
+        (!edges.is_empty()).then_some(edges)
+    }
+
     /// Instancia os nós para uma bancada nova.
     ///
     /// A conversa é zerada de novo, embora `capture` já não a guarde:

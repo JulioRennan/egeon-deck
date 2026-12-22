@@ -6,10 +6,14 @@ import 'package:egeon_deck/features/home/presentation/forms/form_request.dart';
 import 'package:egeon_deck/features/workbench/domain/entities/removal_plan.dart';
 import 'package:egeon_deck/features/workbench/domain/entities/template_plan.dart';
 import 'package:egeon_deck/features/workspace/domain/entities/workspace_saved.dart';
+import 'package:egeon_deck/core/adapters/injector.dart';
+import 'package:egeon_deck/features/template/presentation/cubit/template_cubit.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/fake_path_picker.dart';
+import '../../support/fake_template_repository.dart';
 import '../../support/fake_workbench_repository.dart';
 import '../../support/fake_workspace_repository.dart';
 import '../../support/inject_fakes.dart';
@@ -19,6 +23,7 @@ class Forms {
   final bench = FakeWorkbenchRepository();
   final workspace = FakeWorkspaceRepository();
   final picker = FakePathPicker();
+  final templates = FakeTemplateRepository();
   late BuildContext context;
 
   Future<void> mount(WidgetTester tester) {
@@ -27,14 +32,22 @@ class Forms {
       ..physicalSize = const Size(1000, 1400)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    injectFakes(workbenches: bench, workspaces: workspace, paths: picker);
+    injectFakes(
+      workbenches: bench,
+      workspaces: workspace,
+      paths: picker,
+      templates: templates,
+    );
     return tester.pumpWidget(
       overlayHost(
-        Builder(
-          builder: (c) {
-            context = c;
-            return const SizedBox();
-          },
+        BlocProvider(
+          create: (_) => inject<TemplateCubit>(),
+          child: Builder(
+            builder: (c) {
+              context = c;
+              return const SizedBox();
+            },
+          ),
         ),
       ),
     );
@@ -699,60 +712,13 @@ void main() {
   });
 
   group('templates de bancada', () {
-    testWidgets('canvas vazio não pede nome', (tester) async {
+    testWidgets('salvar como abre o modo canvas com a bancada copiada', (
+      tester,
+    ) async {
       final f = await mount(tester);
-      f.bench.templatePlan = const TemplatePlan(summary: '');
       await f.ask(tester, const SaveAsTemplate('b1', 'deck'));
-      expect(find.text('Canvas vazio'), findsOneWidget);
-      expect(f.bench.log, ['template?:b1:deck']);
-    });
-
-    testWidgets('salvar como: nome da bancada, resumo e grava', (tester) async {
-      final f = await mount(tester);
-      f.bench.templatePlan = const TemplatePlan(
-        summary: '2 agentes — com posição',
-        nodes: 2,
-      );
-      await f.ask(tester, const SaveAsTemplate('b1', 'deck'));
-      expect(find.text('Salvar como template'), findsOneWidget);
-      expect(find.text('2 agentes — com posição'), findsOneWidget);
-      expect(find.text('deck'), findsOneWidget, reason: 'nome sugerido');
-      await tester.tap(find.text('Salvar'));
-      await settle(tester);
-      expect(f.bench.log, [
-        'template?:b1:deck',
-        'template?:b1:deck',
-        'template:b1:deck',
-      ]);
-    });
-
-    testWidgets('nome que já existe pede para substituir', (tester) async {
-      final f = await mount(tester);
-      f.bench.templatePlan = const TemplatePlan(summary: 's', nodes: 1);
-      f.bench.templatePlans['dupla'] = const TemplatePlan(
-        summary: 's',
-        nodes: 1,
-        template: 'dupla',
-        exists: true,
-      );
-      await f.ask(tester, const SaveAsTemplate('b1', 'deck'));
-      tester.testTextInput.enterText('dupla');
-      await tester.pump();
-      await tester.tap(find.text('Salvar'));
-      await settle(tester);
-      expect(find.text('Já existe um template "dupla"'), findsOneWidget);
-      await tester.tap(find.text('Cancelar'));
-      await settle(tester);
-      expect(f.bench.log.where((e) => e.startsWith('template:')), isEmpty);
-
-      await f.ask(tester, const SaveAsTemplate('b1', 'deck'));
-      tester.testTextInput.enterText('dupla');
-      await tester.pump();
-      await tester.tap(find.text('Salvar'));
-      await settle(tester);
-      await tester.tap(find.text('Substituir'));
-      await settle(tester);
-      expect(f.bench.log.last, 'template:b1:dupla');
+      expect(f.templates.calls, ['open bench b1']);
+      expect(f.bench.log, isEmpty, reason: 'nada se grava ainda');
     });
 
     testWidgets('atualizar o de origem confirma e regrava', (tester) async {
@@ -771,7 +737,7 @@ void main() {
       );
       await tester.tap(find.text('Atualizar'));
       await settle(tester);
-      expect(f.bench.log, ['template?:b1:', 'template:b1:']);
+      expect(f.bench.log, ['template?:b1', 'template:b1']);
     });
 
     testWidgets('template de origem apagado não vira salvar como', (
@@ -785,7 +751,7 @@ void main() {
       );
       await f.ask(tester, const UpdateOriginTemplate('b1', 'deck'));
       expect(find.text('O template "dupla" não existe mais'), findsOneWidget);
-      expect(f.bench.log, ['template?:b1:']);
+      expect(f.bench.log, ['template?:b1']);
     });
   });
 }

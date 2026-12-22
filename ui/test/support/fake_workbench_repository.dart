@@ -167,15 +167,10 @@ class FakeWorkbenchRepository implements WorkbenchRepository {
 
   var templatePlan = const TemplatePlan(summary: '1 agente', nodes: 1);
 
-  /// O plano por nome pedido (nulo é o de origem); o que não está aqui é
-  /// [templatePlan].
-  final templatePlans = <String?, TemplatePlan>{};
+  @override
+  Future<TemplatePlan> planTemplate(String id) =>
+      _run('template?:$id', templatePlan);
 
   @override
-  Future<TemplatePlan> planTemplate(String id, {String? name}) =>
-      _run('template?:$id:${name ?? ''}', templatePlans[name] ?? templatePlan);
-
-  @override
-  Future<String> saveTemplate(String id, {String? name}) =>
-      _run('template:$id:${name ?? ''}', name ?? 'origem');
+  Future<String> saveTemplate(String id) => _run('template:$id', 'origem');
 }

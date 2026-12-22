@@ -768,10 +768,10 @@ void main() {
     );
   });
 
-  test('salvar template: plano, salvar como e atualizar o de origem', () async {
+  test('atualizar o template de origem: plano e gravação', () async {
     final bench = SocketWorkbenchRepository(feed);
 
-    final plan = bench.planTemplate(deck, name: 'dupla');
+    final plan = bench.planTemplate(deck);
     expectLike(
       (await serve(
         plan,
@@ -787,7 +787,7 @@ void main() {
     expect(read.template, 'dupla');
     expect(read.summary, startsWith('2 agentes, 1 terminal'));
 
-    final saved = bench.saveTemplate(deck, name: 'dupla');
+    final saved = bench.saveTemplate(deck);
     expectSubsetOf(
       (await serve(
         saved,
@@ -798,16 +798,5 @@ void main() {
       'save_template',
     );
     expect(await saved, 'dupla');
-
-    final updated = bench.saveTemplate(deck);
-    expectSubsetOf(
-      (await serve(
-        updated,
-        answers: {
-          'save_template': [replies['template_salvo']!],
-        },
-      )).single,
-      'save_template_origem',
-    );
   });
 }

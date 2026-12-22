@@ -302,6 +302,20 @@ abstract final class EgIcons {
     EgPath('M9.5 4.75l-3 6.5'),
   ]);
 
+  /// O agente pronto da biblioteca. Fora do DS publicado.
+  static const robot = EgIconData('robot', [
+    EgRect(3, 5, 10, 8, 2),
+    EgPath('M8 5V2.5M6 9h.01M10 9h.01'),
+  ]);
+
+  /// Os nós ligados de um template de bancada. Fora do DS publicado.
+  static const linkedNodes = EgIconData('linked-nodes', [
+    EgRect(1.5, 6, 4, 4, 1),
+    EgRect(10.5, 1.5, 4, 4, 1),
+    EgRect(10.5, 10.5, 4, 4, 1),
+    EgPath('M5.5 8H8M8 3.5v9M8 3.5h2.5M8 12.5h2.5'),
+  ]);
+
   /// A coroa do maestro no canto do avatar. Fora do DS publicado.
   static const crown = EgIconData(
     'crown',
@@ -396,6 +410,11 @@ abstract final class EgIcons {
     EgPath('M7.25 12h1.5'),
   ]);
 
+  /// O que a IA faz por conta própria (o nome da bancada).
+  static const sparkle = EgIconData('sparkle', [
+    EgPath('M8 1.5l1.6 4.2 4.2 1.6-4.2 1.6L8 13.1 6.4 8.9 2.2 7.3l4.2-1.6z'),
+  ]);
+
   static const v3Overrides = <String>{
     'terminal',
     'globe',
@@ -487,6 +506,8 @@ abstract final class EgIcons {
     worktree,
     code,
     component,
+    robot,
+    linkedNodes,
     crown,
     arrowRight,
     camera,
@@ -502,6 +523,7 @@ abstract final class EgIcons {
     crosshair,
     desktop,
     tablet,
+    sparkle,
     phone,
   ];
 

@@ -267,6 +267,19 @@ class _NewButton extends StatefulWidget {
 
 class _NewButtonState extends State<_NewButton> {
   final _key = GlobalKey();
+  bool _open = false;
+
+  void _showNew() {
+    setState(() => _open = true);
+    showNewNodeMenu(
+      context,
+      anchor: _anchor,
+      onPick: widget.onSelect,
+      onClosed: () {
+        if (mounted) setState(() => _open = false);
+      },
+    );
+  }
 
   Rect get _anchor {
     final box = _key.currentContext!.findRenderObject()! as RenderBox;
@@ -317,13 +330,24 @@ class _NewButtonState extends State<_NewButton> {
               icon: EgIcons.plus,
               tooltip: 'Novo',
               selected: widget.armed,
-              onPressed: () => showNewNodeMenu(
-                context,
-                anchor: _anchor,
-                onPick: widget.onSelect,
-              ),
+              onPressed: _showNew,
             ),
           ),
+          if (_open)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  key: const ValueKey('tool-new-open'),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(EgeonRadius.md),
+                    border: Border.all(
+                      color: c.accent,
+                      width: EgeonBorder.focus,
+                    ),
+                  ),
+                ),
+              ),
+            ),
           Positioned(
             right: 4,
             bottom: 4,

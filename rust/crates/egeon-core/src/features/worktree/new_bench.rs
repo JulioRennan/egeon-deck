@@ -352,7 +352,8 @@ pub struct Request<'a> {
     pub branch: &'a str,
     /// De onde a branch sai; nada, da branch em que cada repositório está.
     pub base: Option<&'a str>,
-    /// Em branco, a bancada leva o nome da branch.
+    /// Em branco, a bancada leva o nome da branch até o primeiro prompt dar um
+    /// a ela (decisão 77).
     pub name: Option<&'a str>,
     pub template: Option<&'a (String, WorkbenchTemplate)>,
 }
@@ -449,8 +450,10 @@ pub fn open(
     if let Some((name, template)) = request.template {
         config.template = Some(name.clone());
         config.view = template.view;
+        config.edges = template.instantiate_edges();
     }
     config.project = Some(project.id.clone());
+    config.auto_name = chosen.is_none();
     let config = colored_among(config, &org.workbenches);
     let reply = RouteReply::ok(json!({"ok": true, "workbench": config.name, "path": root}));
     let copies = opened

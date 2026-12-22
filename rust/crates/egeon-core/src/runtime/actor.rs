@@ -17,12 +17,14 @@ mod chat_queue;
 mod dispatch_commands;
 mod exists;
 mod launch;
+mod library_commands;
 mod menu_commands;
 mod node_clean;
 mod node_commands;
 mod node_detail;
 mod node_form;
 mod notices;
+mod template_commands;
 
 pub use node_detail::{WEB_PROFILES, load_web_profiles};
 mod files_commands;
@@ -217,6 +219,8 @@ pub struct Actor {
     next_generation: u64,
     org: Org,
     node: node_commands::NodeState,
+    /// Os templates abertos no modo canvas, pelo id (decisão 117).
+    drafts: BTreeMap<String, crate::features::workbench::draft::TemplateDraft>,
     saver: Option<watch::Sender<Option<Arc<Snapshot>>>>,
     saves: u64,
     trace_changes: u64,
@@ -265,6 +269,7 @@ impl Actor {
             next_generation: 1,
             org: Org::default(),
             node: node_commands::NodeState::default(),
+            drafts: BTreeMap::new(),
             saver: None,
             saves: 0,
             trace_changes: 0,
@@ -566,6 +571,10 @@ impl Actor {
                 if let Some(c) = self.clients.get_mut(&client) {
                     c.topics.remove(&topic);
                 }
+                // O template saiu da frente: a bancada de trás volta à vista.
+                if matches!(topic, Topic::Template(_)) {
+                    self.activity_tick();
+                }
                 self.chat_release([topic]);
                 Reply::ok(re)
             }
@@ -695,9 +704,20 @@ impl Actor {
             | CommandKind::NodeForm(_)
             | CommandKind::NodeFormScreen(_)
             | CommandKind::NodeFolder(_)
-            | CommandKind::ShellName(_)
+            | CommandKind::FormName(_)
             | CommandKind::ApplyNode(_)
             | CommandKind::Components
+            | CommandKind::ComponentForm(_)
+            | CommandKind::SaveComponent(_)
+            | CommandKind::DuplicateComponent(_)
+            | CommandKind::RemoveComponent(_)
+            | CommandKind::DuplicateTemplate(_)
+            | CommandKind::RemoveTemplate(_)
+            | CommandKind::TemplateOpen(_)
+            | CommandKind::TemplateEdit(_)
+            | CommandKind::TemplateSave(_)
+            | CommandKind::TemplateClose(_)
+            | CommandKind::AddTemplate(_)
             | CommandKind::Link(_)
             | CommandKind::NodeClear(_)
             | CommandKind::NodeRestart(_)
@@ -795,6 +815,15 @@ impl Actor {
                 body: EventBody::Terminals {
                     terminals: self.infos(),
                 },
+            },
+            Topic::Library => self.library_event(),
+            Topic::Template(id) => match self.template_event(id) {
+                Some(event) => event,
+                None => {
+                    let reply = Reply::err(re, template_commands::NOT_OPEN);
+                    self.send_reply(client, &reply);
+                    return;
+                }
             },
             Topic::Skills(id) => match self.skills_event(id) {
                 Some(event) => event,
@@ -990,12 +1019,24 @@ impl Actor {
         state
     }
 
-    /// A bancada que você está vendo: a da aba ativa, com o app na frente.
+    /// A bancada na tela: a da aba ativa, a não ser que um template aberto
+    /// (decisão 117) esteja no lugar dela. Quem mostra um template assina o
+    /// tópico dele, e deixa de assinar ao sair.
+    pub(super) fn bench_on_screen(&self) -> Option<&str> {
+        let covered = self
+            .clients
+            .values()
+            .flat_map(|c| &c.topics)
+            .any(|t| matches!(t, Topic::Template(_)));
+        self.org.state.active_id.as_deref().filter(|_| !covered)
+    }
+
+    /// A bancada que você está vendo: a que está na tela, com o app na frente.
     pub(super) fn bench_in_view(&self) -> Option<String> {
         if !self.app_active {
             return None;
         }
-        let active = self.org.state.active_id.as_deref()?;
+        let active = self.bench_on_screen()?;
         self.org
             .state
             .workbenches

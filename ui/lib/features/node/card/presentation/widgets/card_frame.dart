@@ -18,6 +18,7 @@ import '../../../../../theme/egeon_tokens.dart';
 import '../../../../../theme/egeon_type.dart';
 import '../../domain/entities/card_activity.dart';
 import 'card_avatar.dart';
+import 'card_border.dart';
 import 'card_state.dart';
 import 'card_subtitle.dart';
 
@@ -28,8 +29,9 @@ import 'card_subtitle.dart';
 /// bolinha de estado, nome e o que ele é, a etiqueta de estado e um ⋯ com as
 /// ações. Web e fila seguem com ícone, subtítulo e o ✕.
 ///
-/// A borda só acende por dois motivos: laranja no agente que **precisa de
-/// você** (vermelha se ele falhou) e `accent` no card em que se digita. A cor
+/// A borda só acende por três motivos: laranja no agente que **precisa de
+/// você** (vermelha se ele falhou), `accent` no card em que se digita e, com um
+/// anel por fora, no que acabou de chegar ([arrival]). A cor
 /// do agente fica no cabeçalho e no anel do avatar; a do **maestro** é `sand`.
 ///
 /// Todos os pontos que sobem são GLOBAIS (pixels de tela): o card vive num
@@ -59,6 +61,7 @@ class CardFrame extends StatefulWidget {
     this.onOpenFolder,
     this.onOpenInEditor,
     this.activity = CardActivity.none,
+    this.arrival,
     this.onRetry,
     this.identity,
     this.maestro = false,
@@ -104,6 +107,11 @@ class CardFrame extends StatefulWidget {
   /// avatar e a borda. Só agente tem tentativa agendada ([onRetry]).
   final CardActivity activity;
   final void Function({required bool now})? onRetry;
+
+  /// Acabou de entrar na bancada: borda e anel em `accent`. O valor é quanto um
+  /// pixel de tela mede no documento: na espessura do documento, o realce
+  /// sumiria com o canvas afastado. Nulo, o card já estava aqui.
+  final double? arrival;
 
   /// A cor de identidade do agente (`agentIdentity`, a mesma do chat): o fundo
   /// do cabeçalho e o anel do avatar. O maestro não usa a dele: fica em `sand`.
@@ -178,6 +186,7 @@ class _CardFrameState extends State<CardFrame> {
       final failed = cardStatus(widget.activity) == Status.danger;
       return (failed ? c.danger : c.attention).withValues(alpha: 0.5);
     }
+    if (widget.arrival != null) return c.accent.withValues(alpha: 0.7);
     return _focused ? c.accent.withValues(alpha: 0.5) : c.lineStrong;
   }
 
@@ -193,13 +202,18 @@ class _CardFrameState extends State<CardFrame> {
         decoration: BoxDecoration(
           color: c.graphite,
           borderRadius: BorderRadius.circular(CardFrame.radius),
-          border: Border.all(color: _border(c)),
           boxShadow: _dragging
               ? EgeonShadow.drag
               : [
                   // Contorno escuro por fora da borda: dois cards encostados
                   // ficam com um vão visível entre as bordas, e não uma só.
-                  BoxShadow(color: c.obsidian, spreadRadius: 1.5),
+                  if (widget.arrival case final pixel?)
+                    BoxShadow(
+                      color: c.accent.withValues(alpha: 0.15),
+                      spreadRadius: 3 * pixel,
+                    )
+                  else
+                    BoxShadow(color: c.obsidian, spreadRadius: 1.5),
                   const BoxShadow(
                     color: Color(0x66000000),
                     blurRadius: 40,
@@ -207,39 +221,46 @@ class _CardFrameState extends State<CardFrame> {
                   ),
                 ],
         ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(CardFrame.radius - 1),
-          child: Stack(
-            children: [
-              Positioned.fill(top: _headerExtent, child: widget.child),
-              Positioned(
-                left: 0,
-                right: 0,
-                top: 0,
-                height: _headerExtent,
-                child: _header(c),
-              ),
-              Positioned(
-                right: 0,
-                bottom: 0,
-                width: CardFrame.gripSize,
-                height: CardFrame.gripSize,
-                child: _grip(c),
-              ),
-              if (widget.linkable)
+        child: CustomPaint(
+          foregroundPainter: CardBorder(
+            _border(c),
+            radius: CardFrame.radius,
+            width: widget.arrival ?? 1,
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(CardFrame.radius - 1),
+            child: Stack(
+              children: [
+                Positioned.fill(top: _headerExtent, child: widget.child),
                 Positioned(
-                  right: 1,
-                  top: widget.height / 2 - CardFrame.portSize / 2,
-                  width: CardFrame.portSize,
-                  height: CardFrame.portSize,
-                  child: _Port(
-                    key: ValueKey('port-${widget.id}'),
-                    onDrag: widget.onPortDrag,
-                    onRelease: widget.onPortRelease,
-                    onCancel: widget.onPortCancel,
-                  ),
+                  left: 0,
+                  right: 0,
+                  top: 0,
+                  height: _headerExtent,
+                  child: _header(c),
                 ),
-            ],
+                Positioned(
+                  right: 0,
+                  bottom: 0,
+                  width: CardFrame.gripSize,
+                  height: CardFrame.gripSize,
+                  child: _grip(c),
+                ),
+                if (widget.linkable)
+                  Positioned(
+                    right: 1,
+                    top: widget.height / 2 - CardFrame.portSize / 2,
+                    width: CardFrame.portSize,
+                    height: CardFrame.portSize,
+                    child: _Port(
+                      key: ValueKey('port-${widget.id}'),
+                      onDrag: widget.onPortDrag,
+                      onRelease: widget.onPortRelease,
+                      onCancel: widget.onPortCancel,
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
       ),

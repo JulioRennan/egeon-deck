@@ -1,6 +1,6 @@
-/// O que salvar o canvas como template vai gravar, para o diálogo: a linha de
-/// resumo do core, quantos nós (zero é "Canvas vazio"), o nome resolvido (o de
-/// origem, quando se atualiza) e se ele já existe.
+/// O que atualizar o template de origem vai gravar, para o diálogo: a linha de
+/// resumo do core, quantos nós (zero é "Canvas vazio"), o nome do template e se
+/// ele ainda existe.
 class TemplatePlan {
   const TemplatePlan({
     required this.summary,

@@ -16,6 +16,7 @@ class FramedDialog extends StatelessWidget {
     required this.actions,
     this.subtitle,
     this.leading,
+    this.trailing,
     this.header,
     this.footer = '',
     this.width = 640,
@@ -30,6 +31,9 @@ class FramedDialog extends StatelessWidget {
 
   /// A figura à esquerda do título.
   final Widget? leading;
+
+  /// O que fica à direita do título.
+  final Widget? trailing;
 
   /// O que vai no cabeçalho embaixo do subtítulo.
   final Widget? header;
@@ -108,6 +112,10 @@ class FramedDialog extends StatelessWidget {
                           ],
                         ),
                       ),
+                      if (trailing != null) ...[
+                        const SizedBox(width: EgeonSpace.s4),
+                        trailing!,
+                      ],
                     ],
                   ),
                   if (header != null) ...[const SizedBox(height: 14), header!],

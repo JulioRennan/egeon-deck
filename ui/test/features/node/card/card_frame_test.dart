@@ -9,6 +9,7 @@ import 'package:egeon_deck/theme/egeon_tokens.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../support/card_border_of.dart';
 import '../../../support/eg_host.dart';
 
 CardFrame frame(
@@ -97,18 +98,17 @@ void main() {
   testWidgets('a borda é neutra; quem falhou a troca para danger', (
     tester,
   ) async {
-    BoxDecoration deco() =>
-        tester
-                .widgetList<DecoratedBox>(find.byType(DecoratedBox))
-                .firstWhere(
-                  (d) => (d.decoration as BoxDecoration).boxShadow != null,
-                )
-                .decoration
-            as BoxDecoration;
+    Color border() => borderOf(tester, find.byType(CardFrame));
     await tester.pumpWidget(host(frame(NodeKind.agent)));
-    expect((deco().border! as Border).top.color, EgeonColors.dark.lineStrong);
+    expect(border(), EgeonColors.dark.lineStrong);
     expect(
-      deco().boxShadow!.first.color,
+      tester
+          .widgetList<DecoratedBox>(find.byType(DecoratedBox))
+          .map((d) => (d.decoration as BoxDecoration).boxShadow)
+          .nonNulls
+          .first
+          .first
+          .color,
       EgeonColors.dark.obsidian,
       reason: 'o contorno que separa cards encostados',
     );
@@ -120,10 +120,7 @@ void main() {
         ),
       ),
     );
-    expect(
-      (deco().border! as Border).top.color,
-      EgeonColors.dark.danger.withValues(alpha: 0.5),
-    );
+    expect(border(), EgeonColors.dark.danger.withValues(alpha: 0.5));
   });
 
   testWidgets('arrastado, o card leva a sombra de arrasto', (tester) async {

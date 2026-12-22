@@ -1,61 +1,76 @@
-import 'dart:ui';
-
+import '../entities/form_name.dart';
 import '../entities/node_form_submit.dart';
+import '../entities/node_form_target.dart';
 import '../entities/node_form_view.dart';
 import '../entities/node_screen.dart';
 import '../entities/node_template.dart';
-import '../entities/shell_name.dart';
 import '../repository/node_form_repository.dart';
 
-/// O formulário de terminal de uma bancada: abrir, trocar de CLI, escolher
-/// pasta e confirmar. Sem regra aqui: o core decide.
+/// O formulário de terminal, de uma bancada ou de um componente: abrir, trocar
+/// de CLI, escolher pasta e confirmar. Sem regra aqui: o core decide.
 class NodeFormActions {
   const NodeFormActions(this._repository);
 
   final NodeFormRepository _repository;
 
-  Future<NodeFormView> open(String workbenchId, {String? nodeId}) =>
-      _repository.open(workbenchId, nodeId: nodeId);
+  Future<NodeFormView> open(NodeFormTarget target) => switch (target) {
+    BenchNodeTarget(:final workbenchId, :final nodeId) => _repository.open(
+      workbenchId,
+      nodeId: nodeId,
+    ),
+    ComponentTarget(:final name) => _repository.openComponent(name),
+  };
 
   Future<NodeScreen> screen(
-    String workbenchId, {
+    NodeFormTarget target, {
     required NodeTemplate template,
-    String? nodeId,
     ShownFields? shown,
     String? cli,
     String? config,
-  }) => _repository.screen(
-    workbenchId,
-    template: template,
-    nodeId: nodeId,
-    shown: shown,
-    cli: cli,
-    config: config,
-  );
+  }) {
+    final (bench, node) = switch (target) {
+      BenchNodeTarget(:final workbenchId, :final nodeId) => (
+        workbenchId,
+        nodeId,
+      ),
+      ComponentTarget() => (null, null),
+    };
+    return _repository.screen(
+      bench,
+      template: template,
+      nodeId: node,
+      shown: shown,
+      cli: cli,
+      config: config,
+    );
+  }
 
-  Future<FolderOption> folder(String workbenchId, String path) =>
-      _repository.folder(workbenchId, path);
+  Future<FolderOption> folder(BenchNodeTarget target, String path) =>
+      _repository.folder(target.workbenchId, path);
 
-  Future<ShellName> shellName(
-    String workbenchId, {
-    required String name,
-    required String command,
-    String? nodeId,
-  }) => _repository.shellName(
-    workbenchId,
-    name: name,
-    command: command,
-    nodeId: nodeId,
-  );
+  Future<FormName> name(NodeFormTarget target, FormFields fields) =>
+      switch (target) {
+        BenchNodeTarget(:final workbenchId, :final nodeId) => _repository.name(
+          workbenchId,
+          fields,
+          nodeId: nodeId,
+        ),
+        ComponentTarget(:final name) => _repository.componentName(
+          fields,
+          component: name,
+        ),
+      };
 
-  /// Cria o terminal ou aplica ao nó, conforme [nodeId]. Devolve o id final.
-  Future<String> confirm(
-    String workbenchId,
-    NodeFormSubmit form, {
-    String? nodeId,
-    Rect? frame,
-    Rect? visible,
-  }) => nodeId == null
-      ? _repository.create(workbenchId, form, frame: frame, visible: visible)
-      : _repository.apply(workbenchId, nodeId, form);
+  /// Cria ou aplica. Devolve o id final do nó, ou o nome do componente.
+  Future<String> confirm(NodeFormTarget target, NodeFormSubmit form) =>
+      switch (target) {
+        BenchNodeTarget(:final workbenchId, :final nodeId?) =>
+          _repository.apply(workbenchId, nodeId, form),
+        BenchNodeTarget(:final workbenchId, :final frame, :final visible) =>
+          _repository.create(workbenchId, form, frame: frame, visible: visible),
+        ComponentTarget(:final name) => _repository.saveComponent(
+          form,
+          name: name,
+        ),
+      };
 }

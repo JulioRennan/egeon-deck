@@ -1,11 +1,11 @@
 import 'dart:ui';
 
 import 'package:egeon_deck/core/domain/entities/workbench_node.dart';
+import 'package:egeon_deck/features/node/agent/domain/entities/form_name.dart';
 import 'package:egeon_deck/features/node/agent/domain/entities/node_form_submit.dart';
 import 'package:egeon_deck/features/node/agent/domain/entities/node_form_view.dart';
 import 'package:egeon_deck/features/node/agent/domain/entities/node_screen.dart';
 import 'package:egeon_deck/features/node/agent/domain/entities/node_template.dart';
-import 'package:egeon_deck/features/node/agent/domain/entities/shell_name.dart';
 import 'package:egeon_deck/features/node/agent/domain/errors/agent_error.dart';
 import 'package:egeon_deck/features/node/agent/domain/repository/node_form_repository.dart';
 
@@ -41,6 +41,9 @@ class FakeNodeFormRepository implements NodeFormRepository {
   /// Os componentes salvos.
   final List<ComponentInfo> saved;
 
+  /// As regras que a tela traz ao abrir.
+  String? nodeRules;
+
   /// O nó em edição; sem ele, o formulário é de terminal novo.
   final NodeTemplate? nodeTemplate;
 
@@ -57,8 +60,8 @@ class FakeNodeFormRepository implements NodeFormRepository {
   String createdId = 'revisor';
 
   static const clis = [
-    CliChoice(key: 'claude', name: 'Claude Code'),
-    CliChoice(key: 'opencode', name: 'OpenCode'),
+    CliChoice(key: 'claude', name: 'Claude Code', command: 'claude'),
+    CliChoice(key: 'opencode', name: 'OpenCode', command: 'opencode'),
   ];
 
   Future<void> _gate() async {
@@ -85,16 +88,60 @@ class FakeNodeFormRepository implements NodeFormRepository {
         FolderOption(value: 'api', shown: 'api'),
       ],
       components: saved,
+      origin: saved.any((c) => c.name == nodeTemplate?.name)
+          ? nodeTemplate?.name
+          : null,
       screen: claudeScreen(
         template,
-        fields: ScreenFields(prompt: template.prompt),
+        fields: ScreenFields(prompt: template.prompt, rules: nodeRules),
+      ),
+    );
+  }
+
+  /// Os componentes abertos no formulário, e os gravados.
+  final openedComponents = <String?>[];
+  final savedComponents = <({String? name, NodeFormSubmit form})>[];
+
+  @override
+  Future<NodeFormView> openComponent(String? name) async {
+    openedComponents.add(name);
+    await _gate();
+    final template =
+        saved.where((c) => c.name == name).firstOrNull?.template ??
+        const NodeTemplate(name: '', kind: NodeKind.agent, agent: 'claude');
+    return NodeFormView(
+      template: template,
+      cli: template.agent ?? 'claude',
+      clis: clis,
+      components: saved,
+      screen: claudeScreen(
+        template,
+        fields: ScreenFields(prompt: template.prompt, rules: nodeRules),
       ),
     );
   }
 
   @override
+  Future<FormName> componentName(FormFields fields, {String? component}) async {
+    final known = await name('', fields);
+    final kept = known.name == component ? known.name : known.component;
+    return FormName(
+      name: known.name,
+      nodeId: kept.toLowerCase(),
+      component: kept,
+    );
+  }
+
+  @override
+  Future<String> saveComponent(NodeFormSubmit form, {String? name}) async {
+    savedComponents.add((name: name, form: form));
+    await _gate();
+    return form.fields.name;
+  }
+
+  @override
   Future<NodeScreen> screen(
-    String workbenchId, {
+    String? workbenchId, {
     required NodeTemplate template,
     String? nodeId,
     ShownFields? shown,
@@ -120,21 +167,27 @@ class FakeNodeFormRepository implements NodeFormRepository {
     return FolderOption(value: value, shown: value);
   }
 
-  final namesAsked = <({String? nodeId, String name, String command})>[];
+  final namesAsked = <({String? nodeId, FormFields fields})>[];
 
   /// O que o "core" dá de nome a cada comando; fora daqui, `sh`.
   Map<String, String> commandNames = const {'npm run dev': 'dev'};
 
   @override
-  Future<ShellName> shellName(
-    String workbenchId, {
-    required String name,
-    required String command,
+  Future<FormName> name(
+    String workbenchId,
+    FormFields fields, {
     String? nodeId,
   }) async {
-    namesAsked.add((nodeId: nodeId, name: name, command: command));
-    final given = name.isEmpty ? commandNames[command] ?? 'sh' : name;
-    return ShellName(name: given, nodeId: given);
+    namesAsked.add((nodeId: nodeId, fields: fields));
+    final given = fields.name.isNotEmpty
+        ? fields.name
+        : fields.agent ?? commandNames[fields.cmd] ?? 'sh';
+    final taken = saved.any((c) => c.name == given);
+    return FormName(
+      name: given,
+      nodeId: given,
+      component: taken ? '$given-2' : given,
+    );
   }
 
   @override

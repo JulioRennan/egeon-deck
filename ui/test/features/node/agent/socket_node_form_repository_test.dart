@@ -54,6 +54,8 @@ void main() {
       agent: 'claude',
       cwd: 'api',
       maestro: true,
+      avatar: 'mago',
+      description: 'Revisão de PR',
     ),
     shown: shown,
     saveComponent: true,
@@ -93,10 +95,13 @@ void main() {
     );
     expect(
       await harness.sent(
-        () => repository.shellName(wb, name: '', command: 'npm run dev'),
-        reply: body('shell_name'),
+        () => repository.name(
+          wb,
+          const FormFields(name: '', kind: NodeKind.shell, cmd: 'npm run dev'),
+        ),
+        reply: body('form_name'),
       ),
-      withoutId(commands['shell_name']!),
+      withoutId(commands['form_name']!),
     );
     expect(
       await harness.sent(
@@ -144,6 +149,10 @@ void main() {
     final view = await future;
     expect(view.cli, 'claude');
     expect(view.clis.map((c) => c.name), ['Claude Code', 'Codex']);
+    expect(view.clis.first.command, 'claude');
+    expect(view.origin, 'revisor');
+    expect(view.components.single.template.avatar, 'mago');
+    expect(view.components.single.template.description, 'Revisão de PR');
     expect(view.folders.first.shown, 'root');
     expect(view.folders.first.value, '');
     expect(view.components.single.subtitle, 'Claude Code');

@@ -4,6 +4,7 @@ import 'package:egeon_deck/core/adapters/clipboard_writer.dart';
 import 'package:egeon_deck/core/adapters/path_picker.dart';
 import 'package:egeon_deck/features/goto/domain/repository/goto_repository.dart';
 import 'package:egeon_deck/features/home/domain/repository/menu_repository.dart';
+import 'package:egeon_deck/features/library/domain/repository/library_repository.dart';
 import 'package:egeon_deck/features/canvas/domain/repository/canvas_repository.dart';
 import 'package:egeon_deck/features/chat/domain/repository/chat_repository.dart';
 import 'package:egeon_deck/features/home/domain/repository/shell_repository.dart';
@@ -20,6 +21,7 @@ import 'package:egeon_deck/features/preview/domain/repository/preview_repository
 import 'package:egeon_deck/features/files/domain/repository/files_repository.dart';
 import 'package:egeon_deck/features/skills/domain/repository/skills_repository.dart';
 import 'package:egeon_deck/features/tabs/domain/repository/tabs_repository.dart';
+import 'package:egeon_deck/features/template/domain/repository/template_repository.dart';
 import 'package:egeon_deck/features/update/domain/repository/app_repository.dart';
 import 'package:egeon_deck/features/usage/domain/repository/usage_repository.dart';
 import 'package:egeon_deck/features/workbench/domain/repository/workbench_repository.dart';
@@ -29,9 +31,11 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'fake_chat_repository.dart';
 import 'fake_goto_repository.dart';
+import 'fake_library_repository.dart';
 import 'fake_menu.dart';
 import 'fake_files_repository.dart';
 import 'fake_skills_repository.dart';
+import 'fake_template_repository.dart';
 import 'fake_usage_repository.dart';
 import 'in_memory_canvas_repository.dart';
 import 'in_memory_queue_repository.dart';
@@ -55,6 +59,8 @@ void injectFakes({
   UsageRepository? usage,
   ProcessesRepository? processes,
   SkillsRepository? skills,
+  LibraryRepository? library,
+  TemplateRepository? templates,
   FilesRepository? files,
   AgentRepository Function(String workbenchId)? agent,
   QueueRepository Function(String workbenchId)? queue,
@@ -92,6 +98,8 @@ void injectFakes({
   put(processes);
   // Todo canvas assina as skills da bancada: sem falso dado, um sem quadro.
   put<SkillsRepository>(skills ?? FakeSkillsRepository());
+  put<LibraryRepository>(library ?? FakeLibraryRepository());
+  put<TemplateRepository>(templates ?? FakeTemplateRepository());
   // O canvas e o chat assinam os arquivos da bancada: sem falso dado, um sem
   // quadro.
   final filesRepo = files ?? FakeFilesRepository();

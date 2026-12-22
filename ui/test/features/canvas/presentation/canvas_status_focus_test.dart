@@ -1,6 +1,7 @@
 import 'package:egeon_deck/core/domain/entities/workbench_node.dart';
 import 'package:egeon_deck/features/canvas/domain/entities/canvas_card.dart';
 
+import '../../../support/card_border_of.dart';
 import '../../../support/in_memory_canvas_repository.dart';
 
 import 'package:egeon_deck/features/node/card/domain/entities/card_activity.dart';
@@ -184,16 +185,8 @@ void main() {
     expect(inside('n', find.text('maestro')), findsNothing);
     expect(inside('n', crown), findsNothing);
     for (final id in ['m', 'n']) {
-      final frame =
-          tester
-                  .widgetList<DecoratedBox>(
-                    inside(id, find.byType(DecoratedBox)),
-                  )
-                  .first
-                  .decoration
-              as BoxDecoration;
       expect(
-        (frame.border! as Border).top.color,
+        borderOf(tester, card(id)),
         EgeonColors.dark.lineStrong,
         reason: id,
       );

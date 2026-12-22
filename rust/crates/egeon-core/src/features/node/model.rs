@@ -126,6 +126,10 @@ pub struct NodeConfig {
     /// Ausente, a UI tira um do id do nó.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub avatar: Option<String>,
+    /// O que ele faz, em poucas palavras (decisão 115). Ausente, a UI mostra o
+    /// começo do papel.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
     /// O que você configurou para CADA CLI neste terminal (ADR-057).
     #[serde(default, rename = "byAgent", skip_serializing_if = "Option::is_none")]
     pub by_agent: Option<BTreeMap<String, Overrides>>,
@@ -196,6 +200,7 @@ impl NodeConfig {
             rules: None,
             maestro: None,
             avatar: None,
+            description: None,
             by_agent: None,
             component: None,
             conversation_id: None,
@@ -386,6 +391,9 @@ pub struct NodeTemplate {
     pub agent: Option<String>,
     /// O terminal nasce maestro (ADR-066).
     pub maestro: Option<bool>,
+    /// O retrato e a descrição que o terminal herda (decisão 115).
+    pub avatar: Option<String>,
+    pub description: Option<String>,
     /// O que muda de um CLI para outro, por chave do `agents.json`.
     pub by_agent: Option<BTreeMap<String, Overrides>>,
 }
@@ -401,6 +409,8 @@ impl NodeTemplate {
             command: None,
             agent: None,
             maestro: None,
+            avatar: None,
+            description: None,
             by_agent: None,
         }
     }
@@ -512,6 +522,10 @@ struct TemplateWire {
     #[serde(default)]
     maestro: Option<bool>,
     #[serde(default)]
+    avatar: Option<String>,
+    #[serde(default)]
+    description: Option<String>,
+    #[serde(default)]
     cmd: Option<String>,
     #[serde(default)]
     config: Option<String>,
@@ -556,6 +570,8 @@ impl<'de> Deserialize<'de> for NodeTemplate {
             command,
             agent: wire.agent,
             maestro: wire.maestro,
+            avatar: wire.avatar,
+            description: wire.description,
             by_agent,
         })
     }
@@ -569,6 +585,10 @@ struct TemplateOut<'a> {
     agent: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     maestro: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    avatar: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    description: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     cwd: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -594,6 +614,8 @@ impl Serialize for NodeTemplate {
             } else {
                 None
             },
+            avatar: self.avatar.as_deref(),
+            description: self.description.as_deref(),
             cwd: self.cwd.as_deref(),
             prompt: self.prompt.as_deref(),
             rules: self.rules.as_deref(),

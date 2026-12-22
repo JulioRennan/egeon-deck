@@ -23,6 +23,7 @@ import '../../../canvas/domain/usecase/open_in_editor.dart';
 import '../../../canvas/domain/usecase/open_node_folder.dart';
 import '../../../canvas/domain/usecase/remove_node.dart';
 import '../../../canvas/presentation/cubit/canvas_commands.dart';
+import '../../../canvas/presentation/widgets/edge_limit_dialog.dart';
 import '../../../canvas/presentation/page/canvas_page.dart';
 import '../../../canvas/presentation/widgets/canvas_bench_actions.dart';
 import '../../../node/agent/domain/errors/agent_error.dart';
@@ -134,6 +135,7 @@ class WorkbenchCanvas extends StatelessWidget {
   }) => showNodeForm(
     context,
     workbenchId: bench.id,
+    benchName: bench.name,
     nodeId: nodeId,
     frame: frame,
     visible: visible,
@@ -328,43 +330,15 @@ Future<void> confirmClearAgent(
   if (confirmed ?? false) clear();
 }
 
-/// O texto do limite: vazio é "sem limite", e o que não é número não muda
-/// nada — interpretar lixo como "libera" seria o erro mais caro desse campo.
-({bool valid, int? limit}) parseEdgeLimit(String typed) {
-  final text = typed.trim();
-  if (text.isEmpty) return (valid: true, limit: null);
-  final number = int.tryParse(text);
-  if (number == null) return (valid: false, limit: null);
-  return (valid: true, limit: number < 1 ? 1 : number);
-}
-
-String edgeTitle(EdgeLink link) {
-  if (link.isBidirectional) return '${link.a} ↔ ${link.b}';
-  return link.aToB ? '${link.a} → ${link.b}' : '${link.b} → ${link.a}';
-}
-
 Future<void> editEdgeLimit(
   BuildContext context,
   String workbenchId,
   EdgeLink link,
 ) async {
   final links = inject<EditLinks>();
-  final typed = await promptDialog(
-    context,
-    title: edgeTitle(link),
-    message:
-        'Quantas vezes esta ligação pode disparar numa mesma conversa. Num '
-        'par ligado nos dois sentidos, é o número de idas e voltas.\n\n'
-        'Vazio = sem limite.',
-    confirmLabel: 'Salvar',
-    initial: link.maxSends?.toString() ?? '',
-    placeholder: 'sem limite',
-    allowEmpty: true,
-  );
-  if (typed == null || !context.mounted) return;
-  final parsed = parseEdgeLimit(typed);
-  if (!parsed.valid) return;
-  await _guard(context, () => links.setLimit(workbenchId, link, parsed.limit));
+  final asked = await askEdgeLimit(context, link);
+  if (asked == null || !context.mounted) return;
+  await _guard(context, () => links.setLimit(workbenchId, link, asked.limit));
 }
 
 /// O que remover este nó leva junto, por tipo.

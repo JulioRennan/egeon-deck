@@ -78,11 +78,9 @@ abstract interface class WorkbenchRepository {
     Map<String, String> repos = const {},
   });
 
-  /// O que salvar o canvas como template vai gravar, sem gravar. Sem [name],
-  /// o template de que a bancada nasceu.
-  Future<TemplatePlan> planTemplate(String id, {String? name});
+  /// O que atualizar o template de que a bancada nasceu vai gravar, sem gravar.
+  Future<TemplatePlan> planTemplate(String id);
 
-  /// Grava o canvas como template [name] (sem ele, regrava o de origem);
-  /// devolve o nome gravado.
-  Future<String> saveTemplate(String id, {String? name});
+  /// Regrava com o canvas o template de origem; devolve o nome dele.
+  Future<String> saveTemplate(String id);
 }

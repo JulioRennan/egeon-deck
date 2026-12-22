@@ -175,21 +175,13 @@ class SocketWorkbenchRepository implements WorkbenchRepository {
   );
 
   @override
-  Future<TemplatePlan> planTemplate(String id, {String? name}) async =>
-      TemplatePlan.fromMap(
-        await _command('save_template', {
-          'workbench': id,
-          'name': ?name,
-          'dry_run': true,
-        }),
-      );
+  Future<TemplatePlan> planTemplate(String id) async => TemplatePlan.fromMap(
+    await _command('save_template', {'workbench': id, 'dry_run': true}),
+  );
 
   @override
-  Future<String> saveTemplate(String id, {String? name}) async {
-    final reply = await _command('save_template', {
-      'workbench': id,
-      'name': ?name,
-    });
+  Future<String> saveTemplate(String id) async {
+    final reply = await _command('save_template', {'workbench': id});
     return reply['template']! as String;
   }
 }

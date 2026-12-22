@@ -22,6 +22,22 @@ class SelectOption<T> {
   final bool disabled;
 }
 
+/// O último item da lista, separado das opções: escolher algo que não está
+/// nela ("Escolher outra pasta…").
+class SelectExtra {
+  const SelectExtra(
+    this.label, {
+    required this.onSelected,
+    this.desc,
+    this.icon,
+  });
+
+  final String label;
+  final EgIconData? icon;
+  final String? desc;
+  final VoidCallback onSelected;
+}
+
 /// Lista de escolha única: o gatilho parece um campo e abre um menu (de vidro)
 /// com a opção atual marcada, na largura do gatilho.
 class Select<T> extends StatefulWidget {
@@ -37,6 +53,7 @@ class Select<T> extends StatefulWidget {
     this.enabled = true,
     this.mono = false,
     this.width,
+    this.action,
     super.key,
   });
 
@@ -55,6 +72,7 @@ class Select<T> extends StatefulWidget {
   /// O valor em mono (branch, caminho).
   final bool mono;
   final double? width;
+  final SelectExtra? action;
 
   @override
   State<Select<T>> createState() => _SelectState<T>();
@@ -83,6 +101,15 @@ class _SelectState<T> extends State<Select<T>> {
                 ? null
                 : () => widget.onChanged?.call(o.value),
           ),
+        if (widget.action case final action?) ...[
+          const MenuSeparator(),
+          MenuItem(
+            action.label,
+            desc: action.desc,
+            icon: action.icon,
+            onSelected: action.onSelected,
+          ),
+        ],
       ],
     );
   }

@@ -4,10 +4,14 @@ import 'dart:ui';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/domain/entities/workbench_node.dart';
 import '../../domain/entities/canvas_card.dart';
 import '../../domain/entities/canvas_tool.dart';
 import '../../domain/entities/canvas_viewport.dart';
+import '../../domain/entities/component_drag.dart';
+import '../../domain/entities/template_drag.dart';
 import '../../domain/errors/canvas_error.dart';
+import '../../domain/usecase/add_template.dart';
 import '../../domain/usecase/place_node.dart';
 import 'canvas_memory.dart';
 
@@ -22,6 +26,7 @@ class CanvasToolCubit extends Cubit<CanvasToolState> {
   CanvasToolCubit({
     required this.workbenchId,
     required this._placeNode,
+    required this._addTemplate,
     this.bannerTime = const Duration(seconds: 3),
     CanvasMemory? memory,
   }) : _memory = memory,
@@ -35,6 +40,7 @@ class CanvasToolCubit extends Cubit<CanvasToolState> {
 
   final String workbenchId;
   final PlaceNode _placeNode;
+  final AddTemplate _addTemplate;
 
   /// Quanto o aviso do componente escolhido fica na tela.
   final Duration bannerTime;
@@ -44,6 +50,11 @@ class CanvasToolCubit extends Cubit<CanvasToolState> {
   /// Terminal solto sem componente: qual é e onde vai nascer, para quem compõe
   /// a tela abrir o formulário dele.
   Stream<TerminalSpot> get configureTerminal => _configure.stream;
+
+  final _templateDrops = StreamController<TemplateDrop>.broadcast();
+
+  /// O que cada template solto deu, para o aviso na tela.
+  Stream<TemplateDrop> get templateDrops => _templateDrops.stream;
 
   /// A ferramenta que o próximo clique usa.
   CanvasTool get tool => switch (state) {
@@ -119,6 +130,48 @@ class CanvasToolCubit extends Cubit<CanvasToolState> {
     ).catchError((_) {}, test: (error) => error is CanvasError);
   }
 
+  /// Um componente arrastado até o canvas: nasce no tamanho padrão, com o
+  /// canto em [corner] (pixels do canvas).
+  Future<void> dropComponent(
+    ComponentDrag component,
+    Offset corner,
+    CanvasViewport viewport,
+  ) async {
+    final tool = component.kind == NodeKind.shell
+        ? CanvasTool.shell
+        : CanvasTool.agent;
+    final at = viewport.toDocument(corner);
+    await _placeNode(
+      workbenchId,
+      tool,
+      Offset(at.dx.roundToDouble(), at.dy.roundToDouble()) &
+          tool.defaultNodeSize,
+      component: component.name,
+    ).catchError((_) {}, test: (error) => error is CanvasError);
+  }
+
+  /// Um template arrastado até o canvas: os nós entram no arranjo dele, com o
+  /// canto do conjunto em [corner] (pixels do canvas).
+  Future<void> dropTemplate(
+    TemplateDrag template,
+    Offset corner,
+    CanvasViewport viewport,
+  ) async {
+    final at = viewport.toDocument(corner);
+    TemplateDrop drop;
+    try {
+      final nodes = await _addTemplate(
+        workbenchId,
+        template.name,
+        Offset(at.dx.roundToDouble(), at.dy.roundToDouble()),
+      );
+      drop = TemplateAdded(template.name, nodes);
+    } on CanvasError catch (error) {
+      drop = TemplateNotAdded(error);
+    }
+    if (!isClosed) _templateDrops.add(drop);
+  }
+
   @override
   Future<void> close() async {
     // A ferramenta armada fica armada na volta; o aviso, não.
@@ -129,6 +182,7 @@ class CanvasToolCubit extends Cubit<CanvasToolState> {
     );
     _bannerTimer?.cancel();
     await _configure.close();
+    await _templateDrops.close();
     return super.close();
   }
 }

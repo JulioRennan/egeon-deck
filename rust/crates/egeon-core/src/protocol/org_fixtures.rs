@@ -34,12 +34,14 @@ fn rect() -> Rect {
     }
 }
 
-fn draft() -> TemplateDraft {
+pub(super) fn draft() -> TemplateDraft {
     TemplateDraft {
         name: "revisor".into(),
         kind: NodeKind::Agent,
         agent: Some("claude".into()),
         maestro: None,
+        avatar: Some("mago".into()),
+        description: Some("Revisão de PR".into()),
         cwd: Some("api".into()),
         prompt: Some("revisa o core".into()),
         rules: None,
@@ -54,7 +56,7 @@ fn draft() -> TemplateDraft {
     }
 }
 
-fn shown() -> ShownFields {
+pub(super) fn shown() -> ShownFields {
     ShownFields {
         cli: "claude".into(),
         model: Some("claude-opus-5-5".into()),
@@ -65,7 +67,7 @@ fn shown() -> ShownFields {
     }
 }
 
-fn submit() -> NodeFormSubmit {
+pub(super) fn submit() -> NodeFormSubmit {
     NodeFormSubmit {
         template: draft(),
         fields: FormFields {
@@ -75,6 +77,8 @@ fn submit() -> NodeFormSubmit {
             cwd: "api".into(),
             cmd: None,
             maestro: true,
+            avatar: Some("mago".into()),
+            description: Some("Revisão de PR".into()),
         },
         shown: Some(shown()),
         save_component: true,
@@ -116,9 +120,42 @@ fn screen_view() -> NodeScreenView {
     }
 }
 
-fn component_view() -> ComponentView {
+pub(super) fn template_view() -> TemplateView {
+    TemplateView {
+        name: "dupla".into(),
+        nodes: 2,
+        agents: 1,
+        shells: 1,
+        base_path: Some("~/Documents/agro".into()),
+        view: Some(ViewMode::Chat),
+        cards: vec![
+            TemplateCard {
+                id: "claude".into(),
+                kind: NodeKind::Agent,
+                avatar: Some("mago".into()),
+                frame: rect(),
+            },
+            TemplateCard {
+                id: "sh".into(),
+                kind: NodeKind::Shell,
+                avatar: None,
+                frame: Rect { x: 900.0, ..rect() },
+            },
+        ],
+        links: vec![LinkView {
+            a: node("claude"),
+            b: node("sh"),
+            a_to_b: true,
+            b_to_a: true,
+            max_sends: Some(2),
+        }],
+    }
+}
+
+pub(super) fn component_view() -> ComponentView {
     ComponentView {
         name: "revisor".into(),
+        node: node("revisor"),
         kind: NodeKind::Agent,
         subtitle: "Claude Code".into(),
         prompt: Some("revisa o core".into()),
@@ -606,30 +643,17 @@ pub fn commands() -> Vec<(&'static str, Command)> {
                 163,
                 CommandKind::SaveTemplate(SaveTemplate {
                     workbench: wb(),
-                    name: Some("dupla".into()),
                     dry_run: true,
-                }),
-            ),
-        ),
-        (
-            "save_template",
-            c(
-                164,
-                CommandKind::SaveTemplate(SaveTemplate {
-                    workbench: wb(),
-                    name: Some("dupla".into()),
-                    dry_run: false,
                 }),
             ),
         ),
         ("copy_targets", c(166, CommandKind::CopyTargets)),
         (
-            "save_template_origem",
+            "save_template",
             c(
                 165,
                 CommandKind::SaveTemplate(SaveTemplate {
                     workbench: wb(),
-                    name: None,
                     dry_run: false,
                 }),
             ),
@@ -799,7 +823,7 @@ pub fn commands() -> Vec<(&'static str, Command)> {
             c(
                 152,
                 CommandKind::NodeFormScreen(Box::new(NodeFormScreen {
-                    workbench: wb(),
+                    workbench: Some(wb()),
                     node: None,
                     template: draft(),
                     shown: Some(shown()),
@@ -819,14 +843,23 @@ pub fn commands() -> Vec<(&'static str, Command)> {
             ),
         ),
         (
-            "shell_name",
+            "form_name",
             c(
                 169,
-                CommandKind::ShellName(ShellName {
-                    workbench: wb(),
+                CommandKind::FormName(FormName {
+                    workbench: Some(wb()),
+                    component: None,
                     node: None,
-                    name: String::new(),
-                    command: Some("npm run dev".into()),
+                    fields: FormFields {
+                        name: String::new(),
+                        kind: NodeKind::Shell,
+                        agent: None,
+                        cwd: String::new(),
+                        cmd: Some("npm run dev".into()),
+                        maestro: false,
+                        avatar: None,
+                        description: None,
+                    },
                 }),
             ),
         ),
@@ -1155,14 +1188,7 @@ pub fn replies() -> Vec<(&'static str, Reply)> {
             "templates",
             Reply::with(
                 139,
-                &json!({"templates": [TemplateView {
-                    name: "dupla".into(),
-                    nodes: 2,
-                    agents: 1,
-                    shells: 1,
-                    base_path: Some("~/Documents/agro".into()),
-                    view: Some(ViewMode::Chat),
-                }]}),
+                &json!({"templates": [template_view()]}),
             ),
         ),
         (
@@ -1343,10 +1369,12 @@ pub fn replies() -> Vec<(&'static str, Reply)> {
                         CliChoice {
                             key: "claude".into(),
                             name: "Claude Code".into(),
+                            command: "claude".into(),
                         },
                         CliChoice {
                             key: "codex".into(),
                             name: "Codex".into(),
+                            command: "codex".into(),
                         },
                     ],
                     folders: vec![
@@ -1360,6 +1388,7 @@ pub fn replies() -> Vec<(&'static str, Reply)> {
                         },
                     ],
                     components: vec![component_view()],
+                    origin: Some("revisor".into()),
                     screen: screen_view(),
                 },
             ),
@@ -1370,8 +1399,11 @@ pub fn replies() -> Vec<(&'static str, Reply)> {
             Reply::with(153, &json!({"cwd": "api", "shown": "api"})),
         ),
         (
-            "shell_name",
-            Reply::with(169, &json!({"name": "dev", "node": "dev-2"})),
+            "form_name",
+            Reply::with(
+                169,
+                &json!({"name": "dev", "node": "dev-2", "component": "dev"}),
+            ),
         ),
         ("no_aplicado", Reply::with(155, &json!({"node": "revisor"}))),
         (
@@ -1460,6 +1492,7 @@ pub fn events() -> Vec<(&'static str, Event)> {
         component: None,
         maestro: false,
         avatar: None,
+        description: None,
         frame: None,
         screen: Some(node("1a2b3c4d.sh")),
         alive: true,
@@ -1495,6 +1528,7 @@ pub fn events() -> Vec<(&'static str, Event)> {
         component: Some("core".into()),
         maestro: true,
         avatar: Some("mago".into()),
+        description: Some("Cuida do core".into()),
         frame: Some(rect()),
         screen: Some(node("1a2b3c4d.claude")),
         activity: Some(NodeActivity {

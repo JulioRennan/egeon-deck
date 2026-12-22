@@ -3,7 +3,7 @@
 
 use serde_json::{Value, json};
 
-use super::{Harness, TempHome, git_in, repo_with_env, saved_eventually};
+use super::{Harness, TempHome, git_in, repo_with_env};
 
 fn data_json(h: &Harness, file: &str) -> Value {
     let text = std::fs::read_to_string(h._home.0.join("data").join(file)).unwrap_or_default();
@@ -134,22 +134,27 @@ async fn multi_projeto_tem_formulario_proprio_e_branch_por_repositorio() {
 }
 
 #[tokio::test]
-async fn salvar_template_planeja_grava_e_atualiza_o_de_origem() {
+async fn atualizar_o_template_de_origem_planeja_e_grava() {
     let dir = TempHome::new();
     let benches = json!([
-        {"id": "1a2b3c4d", "name": "deck", "path": "~/deck",
+        {"id": "1a2b3c4d", "name": "deck", "path": "~/deck", "template": "dupla",
          "nodes": [{"type": "agent", "id": "rev", "agent": "claude", "conversationId": "VELHA"},
                    {"type": "web", "id": "w", "url": "http://localhost:3000/a/b"}]},
-        {"id": "5e6f7a8b", "name": "vazia", "path": dir.0.to_string_lossy(), "nodes": []}
+        {"id": "5e6f7a8b", "name": "vazia", "path": dir.0.to_string_lossy(),
+         "template": "dupla", "nodes": []},
+        {"id": "9c0d1e2f", "name": "solta", "path": dir.0.to_string_lossy(),
+         "nodes": [{"type": "shell", "id": "sh"}]}
     ]);
-    let h = Harness::start_with_files(&[("workbenches.json", benches.to_string())]).await;
+    let templates = json!({"dupla": {"nodes": [{"type": "shell", "id": "velho"}]}});
+    let h = Harness::start_with_files(&[
+        ("workbenches.json", benches.to_string()),
+        ("templates.json", templates.to_string()),
+    ])
+    .await;
     let mut ui = h.ui().await;
 
-    ui.send(
-        json!({"id": 1, "cmd": "save_template", "workbench": "1a2b3c4d",
-                   "name": "dupla", "dry_run": true}),
-    )
-    .await;
+    ui.send(json!({"id": 1, "cmd": "save_template", "workbench": "1a2b3c4d", "dry_run": true}))
+        .await;
     let plan = ui.reply(1).await;
     assert_eq!(
         plan["summary"],
@@ -157,20 +162,16 @@ async fn salvar_template_planeja_grava_e_atualiza_o_de_origem() {
     );
     assert_eq!(plan["nodes"], 2);
     assert_eq!(plan["template"], "dupla");
-    assert_eq!(plan["exists"], false);
-    assert_eq!(data_json(&h, "templates.json"), Value::Null, "só planeja");
-
-    // Atualizar sem origem não tem alvo.
-    ui.send(json!({"id": 2, "cmd": "save_template", "workbench": "1a2b3c4d"}))
-        .await;
+    assert_eq!(plan["exists"], true);
     assert_eq!(
-        ui.reply(2).await["error"],
-        "a bancada não nasceu de um template"
+        data_json(&h, "templates.json")["dupla"]["nodes"][0]["id"],
+        "velho",
+        "só planeja"
     );
 
-    ui.send(json!({"id": 3, "cmd": "save_template", "workbench": "1a2b3c4d", "name": " dupla "}))
+    ui.send(json!({"id": 2, "cmd": "save_template", "workbench": "1a2b3c4d"}))
         .await;
-    assert_eq!(ui.reply(3).await["template"], "dupla");
+    assert_eq!(ui.reply(2).await["template"], "dupla");
     let templates = data_json(&h, "templates.json");
     let nodes = &templates["dupla"]["nodes"];
     assert_eq!(nodes.as_array().unwrap().len(), 2);
@@ -180,20 +181,16 @@ async fn salvar_template_planeja_grava_e_atualiza_o_de_origem() {
     );
     assert_eq!(nodes[1]["url"], "http://localhost:3000");
     assert_eq!(templates["dupla"]["basePath"], "~/deck");
-    let saved = saved_eventually(&h, |v| v[0]["template"] == "dupla").await;
-    assert_eq!(
-        saved[0]["template"], "dupla",
-        "a bancada passa a ter origem"
-    );
 
-    ui.send(json!({"id": 4, "cmd": "save_template", "workbench": "1a2b3c4d", "dry_run": true}))
+    ui.send(json!({"id": 3, "cmd": "save_template", "workbench": "5e6f7a8b"}))
         .await;
-    let plan = ui.reply(4).await;
-    assert_eq!(plan["template"], "dupla");
-    assert_eq!(plan["exists"], true);
-    ui.send(json!({"id": 5, "cmd": "save_template", "workbench": "1a2b3c4d"}))
+    assert_eq!(ui.reply(3).await["error"], "canvas vazio");
+    ui.send(json!({"id": 4, "cmd": "save_template", "workbench": "9c0d1e2f"}))
         .await;
-    assert_eq!(ui.reply(5).await["template"], "dupla");
+    assert_eq!(
+        ui.reply(4).await["error"],
+        "a bancada não nasceu de um template"
+    );
 
     // O template apagado à mão: atualizar não vira "salvar como".
     std::fs::write(
@@ -203,19 +200,12 @@ async fn salvar_template_planeja_grava_e_atualiza_o_de_origem() {
         "{}",
     )
     .unwrap();
-    ui.send(json!({"id": 6, "cmd": "save_template", "workbench": "1a2b3c4d"}))
+    ui.send(json!({"id": 5, "cmd": "save_template", "workbench": "1a2b3c4d"}))
         .await;
     assert_eq!(
-        ui.reply(6).await["error"],
+        ui.reply(5).await["error"],
         "o template \"dupla\" não existe mais"
     );
-
-    ui.send(json!({"id": 7, "cmd": "save_template", "workbench": "5e6f7a8b", "name": "x"}))
-        .await;
-    assert_eq!(ui.reply(7).await["error"], "canvas vazio");
-    ui.send(json!({"id": 8, "cmd": "save_template", "workbench": "1a2b3c4d", "name": "  "}))
-        .await;
-    assert_eq!(ui.reply(8).await["error"], "o template pede um nome");
     h.stop().await.unwrap();
 }
 

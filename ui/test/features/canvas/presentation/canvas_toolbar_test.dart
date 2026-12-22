@@ -112,7 +112,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Componentes salvos'), findsOneWidget);
-    expect(find.text('Configurar novo terminal…'), findsOneWidget);
+    expect(find.text('Configurar novo agente…'), findsOneWidget);
   });
 
   testWidgets('segurar o agente mostra nome e a linha CLI · modelo · esforço', (
@@ -149,6 +149,13 @@ void main() {
     }
     expect(find.textContaining('⌘'), findsNothing);
     expectHandOnEveryClickable(tester);
+    // O anel do "+" dura enquanto o menu está aberto.
+    final ring = find.byKey(const ValueKey('tool-new-open'));
+    expect(ring, findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('new-shell')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(ring, findsNothing);
   });
 
   testWidgets('shell e agente são ferramentas distintas', (tester) async {

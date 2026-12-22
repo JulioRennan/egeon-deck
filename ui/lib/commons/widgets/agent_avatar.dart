@@ -20,3 +20,31 @@ class AgentAvatar extends StatelessWidget {
     semanticLabel: agentAvatars[sprite],
   );
 }
+
+/// O retrato redondo, sobre a cor do agente: no formulário e nos componentes
+/// salvos.
+class AgentPortrait extends StatelessWidget {
+  const AgentPortrait(
+    this.sprite, {
+    required this.size,
+    required this.color,
+    super.key,
+  });
+
+  final String sprite;
+  final double size;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    padding: const EdgeInsets.all(2),
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      color: color.withValues(alpha: 0.28),
+      border: Border.all(color: color.withValues(alpha: 0.5), width: 2),
+    ),
+    child: ClipOval(child: AgentAvatar(sprite, size: size)),
+  );
+}

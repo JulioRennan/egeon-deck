@@ -102,7 +102,8 @@ class CanvasCard {
       cliName: map['cli_name'] as String?,
       avatar: map['avatar'] as String?,
       description: switch (kind) {
-        NodeKind.agent => _firstLine(map['role'] as String?),
+        NodeKind.agent =>
+          map['description'] as String? ?? _firstLine(map['role'] as String?),
         NodeKind.shell => _firstLine(map['cmd'] as String?),
         NodeKind.web || NodeKind.queue => '',
       },

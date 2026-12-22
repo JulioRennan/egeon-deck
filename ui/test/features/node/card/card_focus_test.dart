@@ -5,6 +5,7 @@ import 'package:egeon_deck/theme/egeon_colors.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../support/card_border_of.dart';
 import '../../../support/eg_host.dart';
 
 /// O card em que você está digitando leva o `accent` na borda (decisão 111);
@@ -48,30 +49,20 @@ void main() {
     return node;
   }
 
-  Border border(WidgetTester tester) {
-    final box = tester
-        .widgetList<DecoratedBox>(
-          find.descendant(
-            of: find.byType(CardFrame),
-            matching: find.byType(DecoratedBox),
-          ),
-        )
-        .first;
-    return (box.decoration as BoxDecoration).border! as Border;
-  }
+  Color border(WidgetTester tester) => borderOf(tester, find.byType(CardFrame));
 
   testWidgets('foco dentro do card acende a borda em accent', (tester) async {
     final node = await mount(tester);
-    expect(border(tester).top.color, c.lineStrong);
+    expect(border(tester), c.lineStrong);
     node.requestFocus();
     await tester.pump();
     await tester.pump();
     expect(node.hasFocus, isTrue, reason: 'o teste deu o foco');
-    expect(border(tester).top.color, focused);
+    expect(border(tester), focused);
     node.unfocus();
     await tester.pump();
     await tester.pump();
-    expect(border(tester).top.color, c.lineStrong);
+    expect(border(tester), c.lineStrong);
   });
 
   testWidgets('alerta ganha de foco', (tester) async {
@@ -79,6 +70,6 @@ void main() {
     node.requestFocus();
     await tester.pump();
     await tester.pump();
-    expect(border(tester).top.color, c.attention.withValues(alpha: 0.5));
+    expect(border(tester), c.attention.withValues(alpha: 0.5));
   });
 }

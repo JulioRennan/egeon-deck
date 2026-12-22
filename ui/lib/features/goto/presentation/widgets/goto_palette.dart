@@ -16,9 +16,12 @@ import 'goto_search_field.dart';
 /// de vidro. O foco fica sempre na busca; as setas e o Enter agem na linha
 /// escolhida.
 class GotoPalette extends StatefulWidget {
-  const GotoPalette({required this.onClose, super.key});
+  const GotoPalette({required this.onClose, this.onPicked, super.key});
 
   final VoidCallback onClose;
+
+  /// Escolheu para onde ir.
+  final VoidCallback? onPicked;
 
   static const width = 600.0;
 
@@ -55,6 +58,7 @@ class _GotoPaletteState extends State<GotoPalette> {
   void _open(GotoEntry entry) {
     context.read<GotoCubit>().open(entry);
     widget.onClose();
+    widget.onPicked?.call();
   }
 
   static final _digits = {

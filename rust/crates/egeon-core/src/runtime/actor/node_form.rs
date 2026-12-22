@@ -3,7 +3,7 @@
 //! aplicar a um nó (`configureNewTerminal`, `place`, `editNode`).
 //!
 //! Comandos do `/ui` que chegam aqui: node_form, node_form_screen, node_folder,
-//! shell_name, apply_node e components; o `create_node` com `form` passa por
+//! form_name, apply_node e components; o `create_node` com `form` passa por
 //! [`Actor::form_component`]. As regras são de `features::node::form`.
 
 use std::collections::BTreeMap;
@@ -23,8 +23,8 @@ use crate::features::workspace::routes::OrgEffect;
 use crate::protocol::message::Reply;
 use crate::protocol::org::{
     ApplyNode, CliChoice, CliOverrides, ComponentView, ConfigOption, FolderOption, FormFields,
-    ModelOption, NodeFolder, NodeForm, NodeFormScreen, NodeFormSubmit, NodeFormView, NodeKind,
-    NodeScreenView, ScreenFields, ShellName, ShownFields, TemplateDraft,
+    FormName, ModelOption, NodeFolder, NodeForm, NodeFormScreen, NodeFormSubmit, NodeFormView,
+    NodeKind, NodeScreenView, ScreenFields, ShownFields, TemplateDraft,
 };
 use crate::runtime::org::screen_id;
 
@@ -34,6 +34,8 @@ pub(super) fn template_in(draft: TemplateDraft) -> NodeTemplate {
     let mut template = NodeTemplate::new(draft.name, kind);
     template.agent = draft.agent;
     template.maestro = draft.maestro;
+    template.avatar = draft.avatar;
+    template.description = draft.description;
     template.cwd = draft.cwd;
     template.prompt = draft.prompt;
     template.rules = draft.rules;
@@ -56,7 +58,7 @@ pub(super) fn template_in(draft: TemplateDraft) -> NodeTemplate {
     template
 }
 
-fn wire_kind(kind: ConfigKind) -> NodeKind {
+pub(super) fn wire_kind(kind: ConfigKind) -> NodeKind {
     match kind {
         ConfigKind::Shell => NodeKind::Shell,
         ConfigKind::Agent => NodeKind::Agent,
@@ -71,6 +73,8 @@ pub(super) fn template_out(template: &NodeTemplate) -> TemplateDraft {
         kind: wire_kind(template.kind),
         agent: template.agent.clone(),
         maestro: template.maestro,
+        avatar: template.avatar.clone(),
+        description: template.description.clone(),
         cwd: template.cwd.clone(),
         prompt: template.prompt.clone(),
         rules: template.rules.clone(),
@@ -102,7 +106,7 @@ fn named_id(name: &str, current: Option<&str>, bench: &WorkbenchConfig) -> Strin
     edit::next_id(wanted.as_str(), bench)
 }
 
-fn shown_in(shown: ShownFields) -> Shown {
+pub(super) fn shown_in(shown: ShownFields) -> Shown {
     Shown {
         cli: shown.cli,
         model: shown.model,
@@ -113,7 +117,7 @@ fn shown_in(shown: ShownFields) -> Shown {
     }
 }
 
-fn fields_in(fields: FormFields) -> Fields {
+pub(super) fn fields_in(fields: FormFields) -> Fields {
     Fields {
         name: fields.name,
         kind: config_kind(fields.kind),
@@ -121,6 +125,8 @@ fn fields_in(fields: FormFields) -> Fields {
         cwd: fields.cwd,
         cmd: fields.cmd,
         maestro: fields.maestro,
+        avatar: fields.avatar,
+        description: fields.description,
     }
 }
 
@@ -152,21 +158,19 @@ impl Actor {
 
     fn screen_view(
         &self,
-        bench: &WorkbenchConfig,
-        creating: bool,
+        suggested: &BTreeMap<String, String>,
         template: &NodeTemplate,
         shown: Option<&Shown>,
         cli: Option<&str>,
         picked_config: Option<&str>,
     ) -> NodeScreenView {
-        let suggested = self.suggested_configs(bench, creating);
         let screen = form::screen(
             ScreenRequest {
                 template,
                 shown,
                 cli,
                 picked_config,
-                suggested_configs: &suggested,
+                suggested_configs: suggested,
             },
             &self.org.profiles,
             &|profile| self.model_catalog(profile),
@@ -202,12 +206,13 @@ impl Actor {
         }
     }
 
-    fn component_views(&self) -> Vec<ComponentView> {
+    pub(super) fn component_views(&self) -> Vec<ComponentView> {
         let file = self.config.paths.config(components::FILE);
         components::load(&file)
             .into_values()
             .map(|component| ComponentView {
                 name: component.name.clone(),
+                node: NodeId::slug(&component.name),
                 kind: wire_kind(component.kind),
                 subtitle: form::subtitle(&component, &self.org.profiles),
                 prompt: component.prompt.clone(),
@@ -227,7 +232,7 @@ impl Actor {
                 let Some(node) = bench.nodes.iter().find(|n| n.id == id.as_str()) else {
                     return unknown_node(re, id.as_str());
                 };
-                node_service::capture(node, node.component.as_deref().unwrap_or(&node.id))
+                node_service::capture(node, form::shown_name(node))
             }
             None => {
                 let mut template = NodeTemplate::new("", ConfigKind::Agent);
@@ -238,63 +243,80 @@ impl Actor {
                 template
             }
         };
-        let keys: Vec<&String> = crate::features::agent::store::ordered(&self.org.profiles)
-            .into_iter()
-            .map(|(key, _)| key)
-            .collect();
-        let cli = template
-            .agent
-            .as_ref()
-            .filter(|a| keys.contains(a))
-            .or_else(|| keys.first().copied())
-            .cloned();
+        let suggested = self.suggested_configs(bench, f.node.is_none());
+        let mut view = self.form_view(&template, &suggested);
 
         let root = bench.url_path(&self.org.home);
         let suggestions = folders::list(&folders::repo_children(Path::new(&root)));
         let current = template.cwd.clone().unwrap_or_default();
-        let folders = folders::folder_options(&current, &suggestions)
+        view.folders = folders::folder_options(&current, &suggestions)
             .into_iter()
             .map(|value| FolderOption {
                 shown: folders::shown(Some(&value)).to_owned(),
                 value,
             })
             .collect();
+        view.origin = f
+            .node
+            .as_ref()
+            .and_then(|id| bench.nodes.iter().find(|n| n.id == id.as_str()))
+            .and_then(|node| node.component.clone())
+            .filter(|name| {
+                view.components
+                    .iter()
+                    .any(|c| c.kind == NodeKind::Agent && c.name == *name)
+            });
+        Reply::with(re, &view)
+    }
 
-        let screen = self.screen_view(
-            bench,
-            f.node.is_none(),
-            &template,
-            None,
-            cli.as_deref(),
-            None,
-        );
-        let view = NodeFormView {
-            template: template_out(&template),
+    /// O formulário aberto em `template`, sem o que é de uma bancada: as
+    /// pastas e o componente de origem.
+    pub(super) fn form_view(
+        &self,
+        template: &NodeTemplate,
+        suggested: &BTreeMap<String, String>,
+    ) -> NodeFormView {
+        let profiles = crate::features::agent::store::ordered(&self.org.profiles);
+        let keys: Vec<&String> = profiles.iter().map(|(key, _)| *key).collect();
+        let cli = template
+            .agent
+            .as_ref()
+            .filter(|a| keys.contains(a))
+            .or_else(|| keys.first().copied())
+            .cloned();
+        let screen = self.screen_view(suggested, template, None, cli.as_deref(), None);
+        NodeFormView {
+            template: template_out(template),
             cli,
-            clis: crate::features::agent::store::ordered(&self.org.profiles)
+            clis: profiles
                 .into_iter()
                 .map(|(key, p)| CliChoice {
                     key: key.clone(),
                     name: p.display_name.clone(),
+                    command: p.command.join(" "),
                 })
                 .collect(),
-            folders,
+            folders: Vec::new(),
             components: self.component_views(),
+            origin: None,
             screen,
-        };
-        Reply::with(re, &view)
+        }
     }
 
     /// A tela para um CLI: ao trocar de CLI e depois do + da configuração.
     pub(super) fn node_form_screen(&self, re: u64, s: NodeFormScreen) -> Reply {
-        let Some(index) = self.org.index_of(&s.workbench) else {
-            return unknown_bench(re, &s.workbench);
+        let suggested = match &s.workbench {
+            None => BTreeMap::new(),
+            Some(id) => {
+                let Some(index) = self.org.index_of(id) else {
+                    return unknown_bench(re, id);
+                };
+                self.suggested_configs(&self.org.state.workbenches[index], s.node.is_none())
+            }
         };
-        let bench = &self.org.state.workbenches[index];
         let shown = s.shown.map(shown_in);
         let view = self.screen_view(
-            bench,
-            s.node.is_none(),
+            &suggested,
             &template_in(s.template),
             shown.as_ref(),
             s.cli.as_deref(),
@@ -314,15 +336,42 @@ impl Actor {
         Reply::with(re, &json!({"cwd": cwd, "shown": shown}))
     }
 
-    /// O nome e o endereço do terminal comum, com o que está digitado agora.
-    pub(super) fn shell_name(&self, re: u64, s: &ShellName) -> Reply {
-        let Some(index) = self.org.index_of(&s.workbench) else {
-            return unknown_bench(re, &s.workbench);
+    /// O nome e o endereço do terminal, com o que está digitado agora.
+    pub(super) fn form_name(&self, re: u64, f: FormName) -> Reply {
+        let fields = fields_in(f.fields);
+        let name = form::name_of(&fields);
+        let (node, component) = match &f.workbench {
+            Some(id) => {
+                let Some(index) = self.org.index_of(id) else {
+                    return unknown_bench(re, id);
+                };
+                let bench = &self.org.state.workbenches[index];
+                let current = f.node.as_ref().map(NodeId::as_str);
+                (
+                    named_id(&name, current, bench),
+                    self.component_name(fields.kind, name.clone()),
+                )
+            }
+            None => {
+                let file = self.config.paths.config(components::FILE);
+                let component = components::name_for(&file, &name, f.component.as_deref());
+                // O terminal criado dele nasce com o nome que ficar.
+                (NodeId::slug(&component).as_str().to_owned(), component)
+            }
         };
-        let bench = &self.org.state.workbenches[index];
-        let name = form::shell_name(&s.name, s.command.as_deref());
-        let node = named_id(&name, s.node.as_ref().map(NodeId::as_str), bench);
-        Reply::with(re, &json!({"name": name, "node": node}))
+        Reply::with(
+            re,
+            &json!({"name": name, "node": node, "component": component}),
+        )
+    }
+
+    /// O nome com que o terminal vira componente. O comum salvo de novo com o
+    /// mesmo nome atualiza o dele.
+    fn component_name(&self, kind: ConfigKind, name: String) -> String {
+        if kind != ConfigKind::Agent {
+            return name;
+        }
+        components::free_name(&self.config.paths.config(components::FILE), &name)
     }
 
     pub(super) fn components(&self, re: u64) -> Reply {
@@ -332,12 +381,20 @@ impl Actor {
     /// O componente que sai do formulário confirmado: lembra a configuração no
     /// workspace e, se pedido, salva como componente. `current` é o nó em
     /// edição: ali só se lembra a configuração quando ela ou o CLI mudou.
+    ///
+    /// Junto vai o componente a que o nó fica ligado: o que acabou de ser
+    /// salvo, o que o nó já tinha ou aquele de onde o formulário partiu. Nulo
+    /// quando não há nenhum.
     pub(super) fn form_component(
         &mut self,
         index: usize,
         submit: NodeFormSubmit,
         current: Option<&crate::features::node::NodeConfig>,
-    ) -> NodeTemplate {
+    ) -> (NodeTemplate, Option<String>) {
+        let mut origin = match current {
+            Some(node) => node.component.clone(),
+            None => Some(submit.template.name.clone()).filter(|name| !name.is_empty()),
+        };
         let shown = submit.shown.map(shown_in);
         let component = form::finish(
             &template_in(submit.template),
@@ -347,11 +404,18 @@ impl Actor {
         self.remember_config(index, &component, current);
         if submit.save_component {
             let file = self.config.paths.config(components::FILE);
-            if let Err(error) = components::put(&file, component.clone()) {
-                crate::log!("componente \"{}\" não foi salvo: {error}", component.name);
+            let mut saved = component.clone();
+            saved.name = self.component_name(saved.kind, saved.name);
+            let name = saved.name.clone();
+            match components::put(&file, saved) {
+                Ok(()) => {
+                    origin = Some(name);
+                    self.publish_library();
+                }
+                Err(error) => crate::log!("componente \"{name}\" não foi salvo: {error}"),
             }
         }
-        component
+        (component, origin)
     }
 
     fn remember_config(
@@ -399,11 +463,12 @@ impl Actor {
             return unknown_node(re, a.node.as_str());
         };
         let current = self.org.state.workbenches[index].nodes[position].clone();
-        let component = self.form_component(index, a.form, Some(&current));
+        let (component, origin) = self.form_component(index, a.form, Some(&current));
 
         let bench = &self.org.state.workbenches[index];
         let new_id = named_id(&component.name, Some(&current.id), bench);
         let mut updated = node_service::instantiate(&component, &new_id).keeping_state(&current);
+        updated.component = origin;
         if let Some(frame) = current.frame() {
             updated.set_frame(frame);
         }

@@ -211,7 +211,16 @@ impl Actor {
         if !bench.auto_name {
             return;
         }
-        let Some(name) = name.or_else(|| naming::fallback(bench)) else {
+        // Fora da pasta do projeto dela, a bancada está numa worktree. A pasta
+        // decide, e não o git: a raiz de um multi-projeto não é um repositório.
+        let in_worktree = self
+            .org
+            .state
+            .workspaces
+            .iter()
+            .find_map(|w| w.project_with_id(bench.project.as_deref()?))
+            .is_some_and(|p| !p.owns(&bench.path, &self.org.home));
+        let Some(name) = name.or_else(|| naming::fallback(bench, in_worktree)) else {
             return;
         };
         self.rename(index, &name);

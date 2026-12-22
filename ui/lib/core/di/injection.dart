@@ -4,6 +4,8 @@ import '../../features/files/di/files_injection.dart';
 import '../../features/preview/di/preview_injection.dart';
 import '../../features/goto/di/goto_injection.dart';
 import '../../features/home/di/home_injection.dart';
+import '../../features/library/di/library_injection.dart';
+import '../../features/template/di/template_injection.dart';
 import '../../features/node/agent/di/agent_injection.dart';
 import '../../features/node/queue/di/queue_injection.dart';
 import '../../features/node/terminal/di/terminal_injection.dart';
@@ -86,6 +88,8 @@ void registerInfrastructure(Map<String, String> environment) {
   registerQueueRepositories();
   registerWebRepositories();
   registerSkillsRepositories();
+  registerLibraryRepositories();
+  registerTemplateRepositories();
   registerFilesRepositories();
   registerPreviewRepositories();
 }
@@ -135,6 +139,8 @@ void registerDomain() {
   registerQueueDomain();
   registerWebDomain();
   registerSkillsDomain();
+  registerLibraryDomain();
+  registerTemplateDomain();
   registerFilesDomain();
   registerPreviewDomain();
 }

@@ -64,6 +64,76 @@ const agentAvatars = <String, String>{
   'd-patrulheiro': 'Patrulheiro',
 };
 
+/// Os mesmos retratos na ordem em que aparecem para escolher.
+const agentAvatarGroups = <String, List<String>>{
+  'Artistas': [
+    'pintora',
+    'd-pintora-afro',
+    'ilustradora',
+    'd-violeiro',
+    'raposa',
+    'd-escultor-locs',
+    'fotografo',
+    'd-poeta',
+    'bardo',
+    'escultor',
+    'halfling',
+    'pintora-paleta',
+  ],
+  'Maestros e magos': [
+    'mago',
+    'd-feiticeira-trancas',
+    'druida',
+    'd-mago-anciao',
+    'astrologa',
+    'd-regente',
+    'bruxa',
+    'd-mago-estrelas',
+    'regente',
+    'feiticeira',
+    'mago-tempestade',
+    'maestro',
+  ],
+  'Artífices': [
+    'ferreiro',
+    'd-inventora',
+    'orc',
+    'd-operador',
+    'alquimista',
+    'd-ferreiro',
+    'golem',
+    'd-mecanica',
+    'inventora',
+    'operador',
+    'minerador',
+    'relojoeiro',
+  ],
+  'Pesquisa e revisão': [
+    'gnomo-lupa',
+    'd-investigador',
+    'gato-batedor',
+    'd-leitora',
+    'juiz',
+    'd-revisora',
+    'oraculo',
+    'd-patrulheiro',
+    'patrulheira',
+    'cartografa',
+    'revisor',
+    'leitora',
+  ],
+  'Bichinhos': [
+    'caranguejo',
+    'slime',
+    'agua-viva',
+    'nuvem-maga',
+    'besouro',
+    'cogumelo',
+    'fantasminha',
+    'dragaozinho',
+  ],
+};
+
 /// O retrato do agente: o escolhido ([chosen]) ou, sem escolha ou com um id que
 /// este app não conhece, um tirado do id do nó — o mesmo em toda sessão.
 String agentAvatar(String id, {String? chosen}) {

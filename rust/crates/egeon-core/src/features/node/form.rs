@@ -37,6 +37,9 @@ pub struct FormFields {
     pub cwd: String,
     pub cmd: Option<String>,
     pub maestro: bool,
+    /// Só de agente. Nulo mantém o do componente.
+    pub avatar: Option<String>,
+    pub description: Option<String>,
 }
 
 /// Um item do popup de modelo. `None` é o padrão do CLI.
@@ -293,8 +296,20 @@ fn command_name(cmd: &str) -> Option<&str> {
     if !RUNNERS.contains(&program) {
         return Some(program);
     }
-    let target = words.find(|w| !w.starts_with('-') && !matches!(*w, "run" | "exec" | "dlx"));
-    Some(target.map_or(program, bare))
+    let mut targets =
+        words.filter(|w| !w.starts_with('-') && !matches!(*w, "run" | "exec" | "dlx" | "task"));
+    let target = match targets.next() {
+        // `yarn workspace <pacote> <script>`: o que roda é o script.
+        Some("workspace") => targets.nth(1),
+        other => other,
+    };
+    // `go run .`: o alvo não dá nome, fica o do programa.
+    Some(
+        target
+            .map(bare)
+            .filter(|name| name.contains(char::is_alphanumeric))
+            .unwrap_or(program),
+    )
 }
 
 fn bare(word: &str) -> &str {
@@ -306,23 +321,37 @@ fn bare(word: &str) -> &str {
         .unwrap_or(file)
 }
 
-/// O componente que sai do formulário confirmado.
-///
-/// Nome em branco vira um padrão em vez de cancelar: confirmar e não ver nada
-/// acontecer é o pior desfecho de um formulário. Shell não tem CLI, papel nem
+/// O nome que sai do formulário. Em branco vira um padrão em vez de cancelar:
+/// confirmar e não ver nada acontecer é o pior desfecho de um formulário.
+pub fn name_of(fields: &FormFields) -> String {
+    if fields.kind != NodeKind::Agent {
+        return shell_name(&fields.name, fields.cmd.as_deref());
+    }
+    match fields.name.trim() {
+        "" => fields.agent.clone().unwrap_or_else(|| "agente".to_owned()),
+        typed => typed.to_owned(),
+    }
+}
+
+/// O nome que o formulário de um nó mostra: o do componente dele enquanto os
+/// dois dizem o mesmo (guarda as maiúsculas), senão o id. Mostrar o do
+/// componente num `revisor-2` mudava o endereço dele ao salvar.
+pub fn shown_name(node: &NodeConfig) -> &str {
+    node.component
+        .as_deref()
+        .filter(|name| NodeId::slug(name).as_str() == node.id)
+        .unwrap_or(&node.id)
+}
+
+/// O componente que sai do formulário confirmado. Shell não tem CLI, papel nem
 /// regra — e não pode carregar o mapa de um agente que deixou de ser.
 pub fn finish(template: &NodeTemplate, fields: &FormFields, shown: Option<&Shown>) -> NodeTemplate {
     let agent_kind = fields.kind == NodeKind::Agent;
-    let name = match fields.name.trim() {
-        typed if agent_kind && !typed.is_empty() => typed.to_owned(),
-        _ if agent_kind => fields.agent.clone().unwrap_or_else(|| "agente".to_owned()),
-        _ => shell_name(&fields.name, fields.cmd.as_deref()),
-    };
     let mut out = match shown {
         Some(shown) => remember_shown(template, shown),
         None => template.clone(),
     };
-    out.name = name;
+    out.name = name_of(fields);
     out.kind = if agent_kind {
         NodeKind::Agent
     } else {
@@ -345,7 +374,11 @@ pub fn finish(template: &NodeTemplate, fields: &FormFields, shown: Option<&Shown
     };
     if agent_kind {
         out.command = None;
+        out.avatar = fields.avatar.clone().or(out.avatar);
+        out.description = trimmed(fields.description.as_deref());
     } else {
+        out.avatar = None;
+        out.description = None;
         out.command = trimmed(fields.cmd.as_deref());
         out.prompt = None;
         out.rules = None;

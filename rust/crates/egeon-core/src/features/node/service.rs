@@ -41,6 +41,8 @@ pub fn capture(node: &NodeConfig, name: &str) -> NodeTemplate {
     } else {
         None
     };
+    template.avatar = node.avatar.clone();
+    template.description = node.description.clone();
     template.maestro = if node.is_maestro() { Some(true) } else { None };
     template
 }
@@ -68,6 +70,10 @@ pub fn instantiate(component: &NodeTemplate, id: &str) -> NodeConfig {
     // Claude Code depois de mexer no Codex devolver o que era.
     node.by_agent = component.by_agent.clone();
     node.component = Some(component.name.clone());
+    if component.kind == NodeKind::Agent {
+        node.avatar = component.avatar.clone();
+        node.description = component.description.clone();
+    }
     node.maestro = if component.kind == NodeKind::Agent && component.maestro == Some(true) {
         Some(true)
     } else {

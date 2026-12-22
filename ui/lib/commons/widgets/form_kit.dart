@@ -1,14 +1,9 @@
 import 'package:flutter/widgets.dart';
 
 import '../../theme/egeon_colors.dart';
-import '../../theme/egeon_tokens.dart';
 import '../../theme/egeon_type.dart';
 import 'eg/checkbox.dart';
-import 'eg/eg_icon.dart';
-import 'eg/icon_button.dart' as eg;
-import 'eg/pressable.dart';
 import 'eg/radio.dart';
-import 'eg/select.dart';
 import 'eg/text_area.dart';
 import 'eg/text_field.dart';
 
@@ -95,109 +90,22 @@ class FormTextField extends StatelessWidget {
   }
 }
 
-/// Abas lado a lado, uma marcada: o "Shell × Agente" e o "Criar do zero ×
-/// Começar de outro" (`SegmentedControl` do DS, com as abas chamadas
-/// `<prefixo>-<n>`).
-class SegmentedTabs extends StatelessWidget {
-  const SegmentedTabs({
-    required this.labels,
-    required this.selected,
-    required this.onSelect,
-    this.keyPrefix = 'segment',
-    super.key,
-  });
-
-  final List<String> labels;
-  final int selected;
-  final ValueChanged<int> onSelect;
-
-  /// As abas se chamam `<prefixo>-<n>`.
-  final String keyPrefix;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.eg;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: c.obsidian,
-        borderRadius: BorderRadius.circular(EgeonRadius.md),
-        border: Border.all(color: c.line),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(3),
-        child: Row(
-          children: [
-            for (var i = 0; i < labels.length; i++) ...[
-              if (i > 0) const SizedBox(width: 2),
-              Expanded(
-                child: Pressable(
-                  key: ValueKey('$keyPrefix-$i'),
-                  onPressed: () => onSelect(i),
-                  semanticLabel: labels[i],
-                  builder: (context, s) => DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: i == selected
-                          ? c.steelActive
-                          : s.pressed
-                          ? c.steel
-                          : null,
-                      borderRadius: BorderRadius.circular(EgeonRadius.sm),
-                    ),
-                    child: SizedBox(
-                      height: 28,
-                      child: Center(
-                        child: Text(
-                          labels[i],
-                          style: EgeonType.label.copyWith(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                            color: i == selected
-                                ? c.textPrimary
-                                : s.hovered
-                                ? c.textPrimary
-                                : c.textMuted,
-                            decoration: TextDecoration.none,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 /// Uma opção de um grupo: só uma marcada por vez (`Radio` do DS).
 class FormRadio extends StatelessWidget {
   const FormRadio({
     required this.label,
     required this.selected,
     required this.onTap,
-    this.monospace = false,
     super.key,
   });
 
   final String label;
   final bool selected;
   final VoidCallback onTap;
-  final bool monospace;
 
   @override
-  Widget build(BuildContext context) => Radio(
-    checked: selected,
-    onSelected: onTap,
-    label: Text(
-      label,
-      style: monospace
-          ? EgeonType.code.copyWith(decoration: TextDecoration.none)
-          : null,
-    ),
-  );
+  Widget build(BuildContext context) =>
+      Radio(checked: selected, onSelected: onTap, label: Text(label));
 }
 
 /// Uma opção marcável (`Checkbox` do DS).
@@ -216,43 +124,4 @@ class FormCheckbox extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       Checkbox(checked: on, onChanged: onChanged, label: Text(label));
-}
-
-/// Um popup: mostra o item escolhido e, no clique, a lista para trocar
-/// (`Select` do DS).
-class PopupField extends StatelessWidget {
-  const PopupField({
-    required this.items,
-    required this.selected,
-    required this.onSelect,
-    super.key,
-  });
-
-  final List<String> items;
-  final int selected;
-  final ValueChanged<int> onSelect;
-
-  @override
-  Widget build(BuildContext context) => Select<int>(
-    options: [for (var i = 0; i < items.length; i++) SelectOption(i, items[i])],
-    value: items.isEmpty ? null : selected.clamp(0, items.length - 1),
-    onChanged: onSelect,
-  );
-}
-
-/// O "escolher outro" de um campo: um + ao lado do título, igual em todos.
-class PlusButton extends StatelessWidget {
-  const PlusButton({required this.tooltip, required this.onTap, super.key});
-
-  /// O que o + escolhe ("Outra pasta").
-  final String tooltip;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => eg.IconButton(
-    icon: EgIcons.plus,
-    tooltip: tooltip,
-    compact: true,
-    onPressed: onTap,
-  );
 }

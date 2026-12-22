@@ -19,9 +19,11 @@ Layer showNewNodeMenu(
   BuildContext context, {
   required Rect anchor,
   required ValueChanged<CanvasTool> onPick,
+  VoidCallback? onClosed,
 }) => showPopover(
   context,
   anchor: anchor,
+  onClosed: onClosed,
   width: 330,
   padding: const EdgeInsets.all(6),
   builder: (context, close) => Column(
@@ -125,7 +127,7 @@ class _NewNodeRow extends StatelessWidget {
 }
 
 /// V3 — o menu de segurar o "+": "Componentes salvos" (nome e a
-/// linha "CLI · modelo · esforço") e "Configurar novo terminal…".
+/// linha "CLI · modelo · esforço") e "Configurar novo agente…".
 Layer showComponentsMenu(
   BuildContext context, {
   required Rect anchor,
@@ -175,7 +177,7 @@ Layer showComponentsMenu(
         ],
         _RowButton(
           icon: EgIcons.plus,
-          label: 'Configurar novo terminal…',
+          label: 'Configurar novo agente…',
           onPressed: onConfigure == null
               ? null
               : () {

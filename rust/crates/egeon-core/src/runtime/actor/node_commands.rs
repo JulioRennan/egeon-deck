@@ -121,7 +121,7 @@ impl Actor {
             }
             CommandKind::Templates => self.templates(re),
             CommandKind::WorktreeInfo(r) => return self.worktree_info(client, re, &r),
-            CommandKind::SaveTemplate(s) => self.save_template(re, s),
+            CommandKind::SaveTemplate(s) => self.save_template(re, &s),
             CommandKind::WorktreePlan(r) => return self.worktree_plan(client, re, r),
             CommandKind::WorkspaceFolders(r) => {
                 self.workspace_folders(client, re, r);
@@ -165,9 +165,20 @@ impl Actor {
             CommandKind::NodeForm(f) => self.node_form(re, f),
             CommandKind::NodeFormScreen(s) => self.node_form_screen(re, *s),
             CommandKind::NodeFolder(f) => self.node_folder(re, f),
-            CommandKind::ShellName(s) => self.shell_name(re, &s),
+            CommandKind::FormName(f) => self.form_name(re, f),
             CommandKind::ApplyNode(a) => self.apply_node(re, *a),
             CommandKind::Components => self.components(re),
+            CommandKind::ComponentForm(f) => self.component_form(re, &f),
+            CommandKind::SaveComponent(s) => self.save_component(re, *s),
+            CommandKind::DuplicateComponent(r) => self.duplicate_component(re, &r),
+            CommandKind::RemoveComponent(r) => self.remove_component(re, &r),
+            CommandKind::DuplicateTemplate(r) => self.duplicate_template(re, &r),
+            CommandKind::RemoveTemplate(r) => self.remove_template(re, &r),
+            CommandKind::TemplateOpen(o) => self.template_open(re, &o),
+            CommandKind::TemplateEdit(e) => self.template_edit(re, e),
+            CommandKind::TemplateSave(s) => self.template_save(re, &s),
+            CommandKind::TemplateClose(r) => self.template_close(re, &r),
+            CommandKind::AddTemplate(a) => self.add_template(re, &a),
             CommandKind::RemoveNode(r) => self.remove_node(re, r),
             CommandKind::Link(l) => self.link_nodes(re, l),
             other => Reply::err(re, format!("{} ainda não portado", other.name())),
@@ -220,10 +231,13 @@ impl Actor {
         let Some(index) = self.org.index_of(&c.workbench) else {
             return unknown_bench(re, &c.workbench);
         };
-        let formed = c
-            .form
-            .take()
-            .map(|submit| self.form_component(index, *submit, None));
+        let (formed, origin) = match c.form.take() {
+            Some(submit) => {
+                let (component, origin) = self.form_component(index, *submit, None);
+                (Some(component), origin)
+            }
+            None => (None, None),
+        };
         let bench = &self.org.state.workbenches[index];
         // O arrasto da tela vem como está, ajustado ao mínimo do cartão; sem
         // frame mas com o que está à vista, o primeiro lugar livre ali; sem
@@ -264,6 +278,9 @@ impl Actor {
                 let prefix = crate::commons::ids::NodeId::slug(&component.name);
                 let id = edit::next_id(prefix.as_str(), bench);
                 let mut node = node_service::instantiate(&component, &id);
+                if origin.is_some() {
+                    node.component = origin;
+                }
                 if let Some(frame) = frame {
                     node.set_frame(frame);
                 }
@@ -834,7 +851,8 @@ impl Actor {
         config.project = c.project.as_ref().map(ToString::to_string);
         config.auto_name = chosen.is_none();
         // O modo vem do preset: um template desenhado em chat abre em chat.
-        config.view = preset.and_then(|p| p.view);
+        config.view = preset.as_ref().and_then(|p| p.view);
+        config.edges = preset.and_then(|p| p.instantiate_edges());
         for node in &mut config.nodes {
             let profile = node.agent.as_ref().and_then(|a| self.org.profiles.get(a));
             edit::prepare_conversation(node, profile);
