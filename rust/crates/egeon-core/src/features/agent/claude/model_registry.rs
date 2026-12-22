@@ -15,7 +15,7 @@ use regex::Regex;
 
 use super::binary_source::Bytes;
 use super::{latin1, regex};
-use crate::features::agent::model_catalog::CatalogModel;
+use crate::features::agent::model_catalog::{CatalogModel, ModelCatalog};
 use crate::features::usage::ModelPrice;
 
 const ENTRY_START: &[u8] = br#"{id:"claude-"#;
@@ -62,6 +62,105 @@ pub fn parse_source(source: &mut impl Bytes) -> Vec<CatalogModel> {
         }
     }
     found
+}
+
+/// Do 2.1.338 em diante o JS vem compilado no binário e a tabela some: sobram
+/// os ids soltos na tabela de strings, sem família, nome nem capacidades.
+static LOOSE_ID: LazyLock<Regex> = LazyLock::new(|| {
+    regex(
+        r"^claude-(?:(fable|opus|sonnet|haiku|mythos)-([0-9]{1,2})(?:-([0-9]{1,2}))?|([0-9])-([0-9])-(sonnet|haiku|opus))",
+    )
+});
+
+/// Os ids de modelo soltos no binário, para quando não há tabela. Família e
+/// nome saem do próprio id; esforço e preço, de [`inherit`].
+pub fn loose_ids(source: &mut impl Bytes) -> Vec<CatalogModel> {
+    let mut found: Vec<CatalogModel> = Vec::new();
+    let mut cursor = 0;
+    while let Some(start) = source.find(b"claude-", cursor) {
+        cursor = start + 1;
+        let text = latin1(&source.slice(start, start + 32));
+        let Some(model) = loose_id(&text) else {
+            continue;
+        };
+        if !found.iter().any(|m| m.id == model.id) {
+            found.push(model);
+        }
+    }
+    // `claude-opus-4` é o prefixo de `claude-opus-4-0`, não outro modelo.
+    let ids: HashSet<String> = found.iter().map(|m| m.id.clone()).collect();
+    found.retain(|m| !ids.contains(&format!("{}-0", m.id)));
+    found
+}
+
+/// Um id no começo de `text`. `None` quando é data de snapshot
+/// (`claude-opus-4-20250514`) ou a ordem antiga escrita ao contrário
+/// (`claude-haiku-3-5`, que o CLI chama de `claude-3-5-haiku`).
+pub fn loose_id(text: &str) -> Option<CatalogModel> {
+    let found = LOOSE_ID.captures(text)?;
+    let whole = found.get(0)?;
+    if text[whole.end()..].starts_with(|c: char| c.is_ascii_digit()) {
+        return None;
+    }
+    let (family, major, minor) = match found.get(1) {
+        Some(family) => (family.as_str(), found.get(2)?.as_str(), found.get(3)),
+        None => (found.get(6)?.as_str(), found.get(4)?.as_str(), found.get(5)),
+    };
+    let major_number: u32 = major.parse().ok()?;
+    if found.get(1).is_some() && major_number < 4 {
+        return None;
+    }
+    let mut name = family.to_owned();
+    name[..1].make_ascii_uppercase();
+    let label = match minor.map(|m| m.as_str()).filter(|m| *m != "0") {
+        Some(minor) => format!("{name} {major}.{minor}"),
+        None => format!("{name} {major}"),
+    };
+    Some(CatalogModel::new(whole.as_str(), family, &label))
+}
+
+/// Esforço, contexto e preço vêm do catálogo anterior: do mesmo id, ou do
+/// irmão mais novo da família para o modelo que ainda não se conhecia.
+pub fn inherit(
+    models: &mut [CatalogModel],
+    previous: Option<&ModelCatalog>,
+) -> BTreeMap<String, ModelPrice> {
+    let mut prices = BTreeMap::new();
+    let Some(previous) = previous else {
+        return prices;
+    };
+    let old_prices = previous.prices.clone().unwrap_or_default();
+    for model in models.iter_mut() {
+        let source = previous
+            .models
+            .iter()
+            .find(|m| m.id == model.id)
+            .or_else(|| {
+                previous
+                    .models
+                    .iter()
+                    .filter(|m| m.family == model.family)
+                    .max_by_key(|m| m.version())
+            });
+        let Some(source) = source else { continue };
+        model.efforts = source.efforts.clone();
+        model.default_effort = source.default_effort.clone();
+        model.pricing = source.pricing.clone();
+        model.context_window = source.context_window;
+        if let Some(price) = old_prices.get(&source.id) {
+            let mut price = price.clone();
+            price.name = model.label.clone();
+            prices.insert(model.id.clone(), price);
+        }
+        if let Some(long) = old_prices.get(&format!("{}#long", source.id)) {
+            let mut long = long.clone();
+            if let Some(above) = long.long_above {
+                long.name = format!("{} (prompt > {}K)", model.label, above / 1000);
+            }
+            prices.insert(format!("{}#long", model.id), long);
+        }
+    }
+    prices
 }
 
 fn capture<'a>(re: &Regex, text: &'a str) -> Option<&'a str> {
