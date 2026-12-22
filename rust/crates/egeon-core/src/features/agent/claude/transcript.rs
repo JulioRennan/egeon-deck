@@ -419,7 +419,13 @@ fn step(block: &Value) -> ChatStep {
     match name {
         "Bash" => {
             let command = str_of(input, "command").unwrap_or("");
-            if let Some(target) = send_target(command) {
+            // Vários `egeon send` num comando só: fica o comando, e o
+            // `split_sends` da thread faz um envio por vizinho. Marcado como
+            // envio ao primeiro, os outros sumiam, e a resposta de cada um
+            // caía solta na linha do tempo, sem a bolha de quem pediu.
+            let several = crate::features::permission::egeon_command::sends(command)
+                .is_some_and(|s| s.len() > 1);
+            if !several && let Some(target) = send_target(command) {
                 let mut step = ChatStep::new("⇄", &format!("egeon send {target}"));
                 step.send_to = Some(target);
                 step.detail = heredoc_body(command);

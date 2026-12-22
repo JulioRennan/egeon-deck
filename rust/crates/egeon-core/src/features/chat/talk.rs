@@ -135,6 +135,19 @@ struct Builder<'a> {
     /// As respostas cujo `egeon send` está na janela como a mensagem que o outro
     /// recebeu, calculadas uma vez (ver [`echoes`]).
     echoed: BTreeSet<usize>,
+    /// Onde cada agente estava no turno mais recente: a mensagem dele sem
+    /// envio registrado cai ali, e não solta na linha do tempo.
+    latest: HashMap<String, Latest>,
+}
+
+/// O turno mais recente de um agente, para a mensagem dele que chega sem o
+/// `egeon send` de origem — o comando com vários envios gravado como um só, o
+/// passo perdido. A conversa é desse turno: se ele vinha de você, a bolha
+/// dele acolhe.
+#[derive(Clone)]
+enum Latest {
+    Host { key: String, agent: ChatParticipant },
+    Talk(usize),
 }
 
 impl Builder<'_> {
@@ -210,12 +223,27 @@ impl Builder<'_> {
         let Some(sender) = sender else {
             // Do usuário: a bolha acolhe a troca que os envios dela abrirem.
             if let Some((r, turn)) = reply_turn {
+                self.latest.insert(
+                    to.id.clone(),
+                    Latest::Host {
+                        key: messages[r].key(),
+                        agent: to.clone(),
+                    },
+                );
                 let host = self.hosted(&messages[r].key(), &to);
                 self.sends(&to.id, turn, host);
             }
             return;
         };
-        let talk = match self.find(&sender, &to.id) {
+        let found = self.find(&sender, &to.id).or_else(|| {
+            let talk = match self.latest.get(&sender).cloned()? {
+                Latest::Talk(talk) => talk,
+                Latest::Host { key, agent } => self.hosted(&key, &agent),
+            };
+            self.route(&sender, &to.id, talk);
+            Some(talk)
+        });
+        let talk = match found {
             Some(talk) => talk,
             None => {
                 // Ninguém da janela acionou: a troca vira bloco solto, no lugar
@@ -237,6 +265,7 @@ impl Builder<'_> {
                 talk
             }
         };
+        self.latest.insert(to.id.clone(), Latest::Talk(talk));
         if self.talks[talk].agent == to.id {
             // A volta: quem acionou recebe a resposta do que pediu. A mensagem é
             // da troca e o turno dele é bolha; o que ele mandar de novo continua
@@ -504,6 +533,7 @@ pub fn talks(messages: &[ChatMessage], live: &BTreeMap<String, LiveStatus>) -> T
         loose: Vec::new(),
         hidden: BTreeSet::new(),
         echoed: echoes(messages),
+        latest: HashMap::new(),
     };
     for (index, message) in messages.iter().enumerate() {
         match message {
