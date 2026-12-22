@@ -39,6 +39,7 @@ class ComponentInfo {
     required this.name,
     required this.kind,
     required this.subtitle,
+    this.model,
     required this.template,
     this.prompt,
     String? nodeId,
@@ -51,6 +52,9 @@ class ComponentInfo {
   final String nodeId;
   final NodeKind kind;
   final String subtitle;
+
+  /// O modelo com nome de gente (`Sonnet 4.6`); nulo, o padrão do CLI.
+  final String? model;
   final String? prompt;
   final NodeTemplate template;
 
@@ -59,6 +63,7 @@ class ComponentInfo {
     nodeId: map['node'] as String?,
     kind: NodeKind.fromWire(map['kind']),
     subtitle: map['subtitle'] as String? ?? '',
+    model: map['model'] as String?,
     prompt: map['prompt'] as String?,
     template: NodeTemplate.fromMap(map['template']! as Map<String, Object?>),
   );

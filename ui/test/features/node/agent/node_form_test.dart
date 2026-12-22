@@ -153,6 +153,7 @@ void main() {
     expect(fields.maestro, isTrue);
     expect(fields.description, 'Auditoria de PR');
     expect(fields.avatar, isNull, reason: 'sem escolha, sai do nome');
+    expect(fields.color, isNull, reason: 'sem escolha, sai do nome');
     expect(created.form.saveComponent, isTrue);
     expect(created.form.shown?.cli, 'claude');
     expect(result(), 'revisor');
@@ -183,6 +184,9 @@ void main() {
     await tester.ensureVisible(key('avatar-juiz'));
     await tester.tap(key('avatar-juiz'));
     await tester.pump();
+    expect(find.text('Cor do fundo'), findsOneWidget);
+    await tester.tap(key('tint-moss'));
+    await tester.pump();
     await tester.tap(button('Usar este avatar'));
     await settle(tester);
     expect(find.text('Escolher avatar'), findsNothing);
@@ -190,6 +194,7 @@ void main() {
     await tester.tap(button('Criar'));
     await settle(tester);
     expect(repository.created.single.form.fields.avatar, 'juiz');
+    expect(repository.created.single.form.fields.color, 'moss');
   });
 
   testWidgets('o select de esforço lista os níveis em português', (

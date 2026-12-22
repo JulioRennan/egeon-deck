@@ -1,7 +1,11 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 
 import '../../../../../commons/utils/path_names.dart';
 import '../../../../../commons/widgets/eg/eg_icon.dart';
+import '../../../../../commons/widgets/eg/field.dart';
 import '../../../../../commons/widgets/eg/pressable.dart';
 import '../../../../../commons/widgets/eg/toggle.dart';
 import '../../../../../theme/egeon_colors.dart';
@@ -44,7 +48,8 @@ class NodeFormErrorText extends StatelessWidget {
   );
 }
 
-/// Um passo do formulário; [number] nulo não numera.
+/// Um passo do formulário; [number] nulo não numera. Os campos de dentro
+/// afundam em `obsidian`, como no desenho.
 class FormBlock extends StatelessWidget {
   const FormBlock({
     required this.title,
@@ -63,60 +68,62 @@ class FormBlock extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.eg;
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: EgeonSpace.s4,
-        vertical: 14,
-      ),
+      padding: const EdgeInsets.all(EgeonSpace.s4),
       decoration: BoxDecoration(
         color: c.carbon,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(EgeonRadius.lg),
         border: Border.all(color: c.line),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              if (number != null) ...[
-                Container(
-                  width: 18,
-                  height: 18,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: c.steel,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Text(
-                    '$number',
-                    style: EgeonType.caption.copyWith(
-                      fontSize: 11,
-                      height: 1,
-                      letterSpacing: 0,
-                      fontWeight: FontWeight.w600,
-                      color: c.textSecondary,
-                      decoration: TextDecoration.none,
+      child: FieldSurface(
+        color: c.obsidian,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                if (number != null) ...[
+                  Container(
+                    width: 22,
+                    height: 22,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: c.steel,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Text(
+                      '$number',
+                      style: EgeonType.caption.copyWith(
+                        fontSize: 12,
+                        height: 1,
+                        letterSpacing: 0,
+                        fontWeight: FontWeight.w600,
+                        color: c.textSecondary,
+                        decoration: TextDecoration.none,
+                      ),
                     ),
                   ),
+                  const SizedBox(width: 10),
+                ],
+                Text(
+                  title,
+                  style: EgeonType.body.copyWith(
+                    fontSize: 14,
+                    height: 20 / 14,
+                    color: c.textPrimary,
+                    fontWeight: FontWeight.w600,
+                    decoration: TextDecoration.none,
+                  ),
                 ),
-                const SizedBox(width: EgeonSpace.s2),
+                const SizedBox(width: 10),
+                Flexible(child: Text(hint, style: formHint(context))),
               ],
-              Text(
-                title,
-                style: EgeonType.label.copyWith(
-                  color: c.textPrimary,
-                  fontWeight: FontWeight.w600,
-                  decoration: TextDecoration.none,
-                ),
-              ),
-              const SizedBox(width: EgeonSpace.s2),
-              Flexible(child: Text(hint, style: formHint(context))),
+            ),
+            for (final child in children) ...[
+              const SizedBox(height: 14),
+              child,
             ],
-          ),
-          for (final child in children) ...[
-            const SizedBox(height: EgeonSpace.s3),
-            child,
           ],
-        ],
+        ),
       ),
     );
   }
@@ -213,9 +220,10 @@ class _FolderChip extends StatelessWidget {
         : on
         ? c.textPrimary
         : c.textSecondary;
-    final style = add
-        ? EgeonType.caption.copyWith(letterSpacing: 0)
-        : EgeonType.monoMeta.copyWith(fontWeight: FontWeight.w400);
+    final style = EgeonType.monoMeta.copyWith(
+      fontSize: 12,
+      fontWeight: FontWeight.w500,
+    );
     return Semantics(
       selected: add ? null : on,
       child: Pressable(
@@ -225,14 +233,16 @@ class _FolderChip extends StatelessWidget {
           height: 28,
           padding: const EdgeInsets.symmetric(horizontal: 10),
           decoration: BoxDecoration(
-            color: on ? c.accentSoft : c.obsidian,
-            borderRadius: BorderRadius.circular(EgeonRadius.md),
+            color: on ? c.accent.withValues(alpha: 0.12) : c.obsidian,
+            borderRadius: BorderRadius.circular(EgeonRadius.full),
             border: Border.all(
-              color: on || state.focused
+              color: on
+                  ? c.accent.withValues(alpha: 0.5)
+                  : state.focused
                   ? c.accent
                   : state.hovered
                   ? c.lineHover
-                  : c.line,
+                  : c.lineStrong,
             ),
           ),
           child: Row(
@@ -263,21 +273,35 @@ class _FolderChip extends StatelessWidget {
   }
 }
 
-/// Um cartão que liga e desliga inteiro: o ícone, o que é, o estado numa
-/// etiqueta e o que muda. Ligado, acende em [color].
-class SwitchCard extends StatelessWidget {
+/// Como a arte do [SwitchCard] se mexe enquanto ele está ligado.
+enum SwitchArtMotion {
+  /// Balança de um lado a outro, como quem rege.
+  sway,
+
+  /// Sobe e desce devagar, como quem guarda.
+  bob,
+}
+
+/// Um cartão que liga e desliga inteiro: a arte, o que é, o estado numa
+/// etiqueta e o que muda. Ligado, a arte ganha cor e movimento e o cartão
+/// acende em [color].
+class SwitchCard extends StatefulWidget {
   const SwitchCard({
-    required this.icon,
+    required this.art,
+    required this.motion,
     required this.title,
     required this.tag,
     required this.hint,
     required this.color,
     required this.on,
     required this.onChanged,
+    this.glow = Alignment.center,
     super.key,
   });
 
-  final EgIconData icon;
+  /// O PNG em `assets/form/`.
+  final String art;
+  final SwitchArtMotion motion;
   final String title;
   final String tag;
   final String hint;
@@ -285,15 +309,100 @@ class SwitchCard extends StatelessWidget {
   final bool on;
   final ValueChanged<bool> onChanged;
 
+  /// De onde a luz da arte sai, quando ligado.
+  final Alignment glow;
+
+  @override
+  State<SwitchCard> createState() => _SwitchCardState();
+}
+
+class _SwitchCardState extends State<SwitchCard>
+    with SingleTickerProviderStateMixin {
+  late final _beat = AnimationController(
+    vsync: this,
+    duration: Duration(
+      milliseconds: widget.motion == SwitchArtMotion.sway ? 2400 : 2600,
+    ),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(SwitchCard old) {
+    super.didUpdateWidget(old);
+    _sync();
+  }
+
+  void _sync() {
+    final moving = widget.on && !MediaQuery.disableAnimationsOf(context);
+    if (moving && !_beat.isAnimating) {
+      unawaited(_beat.repeat());
+    } else if (!moving && _beat.isAnimating) {
+      _beat
+        ..stop()
+        ..value = 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _beat.dispose();
+    super.dispose();
+  }
+
+  Widget _art(BuildContext context) {
+    final image = Image.asset(
+      widget.art,
+      width: 44,
+      height: 44,
+      filterQuality: FilterQuality.medium,
+    );
+    if (!widget.on) {
+      // Desligada, a arte fica apagada: meio cinza e meio transparente.
+      return Opacity(
+        opacity: 0.75,
+        child: ColorFiltered(
+          colorFilter: const ColorFilter.matrix(_desaturate),
+          child: image,
+        ),
+      );
+    }
+    return AnimatedBuilder(
+      animation: _beat,
+      builder: (context, child) {
+        final wave = math.sin(_beat.value * 2 * math.pi);
+        return switch (widget.motion) {
+          SwitchArtMotion.sway => Transform.rotate(
+            angle: wave * 4 * math.pi / 180,
+            origin: const Offset(0, 18),
+            child: child,
+          ),
+          SwitchArtMotion.bob => Transform.translate(
+            offset: Offset(0, -1 - wave),
+            child: child,
+          ),
+        };
+      },
+      child: image,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.eg;
+    final on = widget.on;
+    final color = widget.color;
     return Semantics(
       toggled: on,
       child: Pressable(
-        onPressed: () => onChanged(!on),
-        semanticLabel: title,
-        builder: (context, state) => Container(
+        onPressed: () => widget.onChanged(!on),
+        semanticLabel: widget.title,
+        builder: (context, state) => AnimatedContainer(
+          duration: EgeonMotion.fast,
           padding: const EdgeInsets.symmetric(
             horizontal: EgeonSpace.s3,
             vertical: 10,
@@ -302,9 +411,18 @@ class SwitchCard extends StatelessWidget {
             color: on ? null : c.obsidian,
             gradient: on
                 ? LinearGradient(
+                    begin: const Alignment(-1, -0.2),
+                    end: const Alignment(1, 0.2),
+                    stops: const [0, 0.7],
+                    // Opaco sobre o bloco: no Flutter a sombra pinta também
+                    // por baixo do cartão, e um fundo translúcido a deixaria
+                    // vazar e clarear o texto (no CSS ela fica só por fora).
                     colors: [
-                      color.withValues(alpha: 0.12),
-                      c.accent.withValues(alpha: 0.04),
+                      Color.alphaBlend(color.withValues(alpha: 0.12), c.carbon),
+                      Color.alphaBlend(
+                        c.accent.withValues(alpha: 0.04),
+                        c.carbon,
+                      ),
                     ],
                   )
                 : null,
@@ -316,6 +434,15 @@ class SwitchCard extends StatelessWidget {
                   ? c.lineHover
                   : c.line,
             ),
+            boxShadow: on
+                ? [
+                    BoxShadow(
+                      color: color.withValues(alpha: 0.4),
+                      blurRadius: 24,
+                      spreadRadius: -8,
+                    ),
+                  ]
+                : null,
           ),
           child: Row(
             children: [
@@ -324,10 +451,23 @@ class SwitchCard extends StatelessWidget {
                 height: 48,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: on ? color.withValues(alpha: 0.2) : c.graphite,
+                  color: on ? null : c.graphite,
+                  gradient: on
+                      ? RadialGradient(
+                          center: widget.glow,
+                          radius: 0.7,
+                          colors: [
+                            Color.alphaBlend(
+                              color.withValues(alpha: 0.33),
+                              c.graphite,
+                            ),
+                            c.graphite,
+                          ],
+                        )
+                      : null,
                   borderRadius: BorderRadius.circular(EgeonRadius.lg),
                 ),
-                child: EgIcon(icon, size: 24, color: on ? color : c.textMuted),
+                child: ExcludeSemantics(child: _art(context)),
               ),
               const SizedBox(width: EgeonSpace.s3),
               Expanded(
@@ -338,7 +478,7 @@ class SwitchCard extends StatelessWidget {
                       children: [
                         Flexible(
                           child: Text(
-                            title,
+                            widget.title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: EgeonType.small.copyWith(
@@ -358,17 +498,21 @@ class SwitchCard extends StatelessWidget {
                             ),
                           ),
                           child: Text(
-                            tag,
+                            widget.tag,
                             style: formHint(context).copyWith(
                               fontSize: 11,
-                              color: on ? color : c.textSecondary,
+                              height: 16 / 11,
+                              fontWeight: FontWeight.w500,
+                              color: on
+                                  ? Color.lerp(color, c.textPrimary, 0.55)
+                                  : c.textSecondary,
                             ),
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: EgeonSpace.s05),
-                    Text(hint, style: formHint(context)),
+                    const SizedBox(height: 2),
+                    Text(widget.hint, style: formHint(context)),
                   ],
                 ),
               ),
@@ -377,7 +521,7 @@ class SwitchCard extends StatelessWidget {
               ExcludeSemantics(
                 child: ExcludeFocus(
                   child: IgnorePointer(
-                    child: Toggle(on: on, onChanged: onChanged),
+                    child: Toggle(on: on, onChanged: widget.onChanged),
                   ),
                 ),
               ),
@@ -388,3 +532,11 @@ class SwitchCard extends StatelessWidget {
     );
   }
 }
+
+/// Tira 60% da cor: a arte de um cartão desligado.
+const _desaturate = <double>[
+  0.6228, 0.4292, 0.0480, 0, 0, //
+  0.1276, 0.9244, 0.0480, 0, 0, //
+  0.1276, 0.4292, 0.4432, 0, 0, //
+  0, 0, 0, 1, 0,
+];

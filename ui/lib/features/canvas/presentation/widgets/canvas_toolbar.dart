@@ -70,6 +70,22 @@ class CanvasToolbar extends StatelessWidget {
   /// 36 do botão, 4 de respiro e a borda de 1px do vidro de cada lado.
   static const height = 46.0;
 
+  static EgIconData _icon(CanvasTool t) => switch (t) {
+    CanvasTool.cursor => EgIcons.pointer,
+    CanvasTool.shell => EgIcons.terminal,
+    CanvasTool.agent => EgIcons.agent,
+    CanvasTool.web => EgIcons.globe,
+    CanvasTool.queue => EgIcons.queue,
+  };
+
+  static String _name(CanvasTool t) => switch (t) {
+    CanvasTool.cursor => 'Cursor',
+    CanvasTool.shell => 'Shell',
+    CanvasTool.agent => 'Terminal de agente',
+    CanvasTool.web => 'Web',
+    CanvasTool.queue => 'Fila de prompts',
+  };
+
   @override
   Widget build(BuildContext context) {
     final actions = benchActions;
@@ -80,32 +96,24 @@ class CanvasToolbar extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          ToolButton(
-            key: const ValueKey('tool-cursor'),
-            icon: EgIcons.pointer,
-            tooltip: CanvasTool.cursor.label,
-            selected: tool == CanvasTool.cursor,
-            onPressed: () => onSelect(CanvasTool.cursor),
-          ),
-          const SizedBox(width: 2),
-          _NewButton(
-            armed: switch (tool) {
-              CanvasTool.agent || CanvasTool.shell || CanvasTool.web => true,
-              CanvasTool.cursor || CanvasTool.queue => false,
-            },
-            onSelect: onSelect,
-            components: components,
-            onPickComponent: onPickComponent,
-            onConfigureTerminal: onConfigureTerminal,
-          ),
-          const SizedBox(width: 2),
-          ToolButton(
-            key: const ValueKey('tool-queue'),
-            icon: EgIcons.queue,
-            tooltip: CanvasTool.queue.label,
-            selected: tool == CanvasTool.queue,
-            onPressed: () => onSelect(CanvasTool.queue),
-          ),
+          for (final t in CanvasTool.values) ...[
+            if (t != CanvasTool.cursor) const SizedBox(width: 2),
+            t == CanvasTool.agent
+                ? _AgentButton(
+                    selected: tool == t,
+                    onPressed: () => onSelect(t),
+                    components: components,
+                    onPickComponent: onPickComponent,
+                    onConfigureTerminal: onConfigureTerminal,
+                  )
+                : ToolButton(
+                    key: ValueKey('tool-${t.name}'),
+                    icon: _icon(t),
+                    tooltip: _name(t),
+                    selected: tool == t,
+                    onPressed: () => onSelect(t),
+                  ),
+          ],
           const _Separator(),
           ToolButton(
             key: const ValueKey('zoom-out'),
@@ -243,55 +251,37 @@ class _ZoomLabel extends StatelessWidget {
   }
 }
 
-/// O "+": clique abre o menu do que dá para criar; segurar (380 ms) ou o botão
-/// direito abre o de componentes. O canto ◢ avisa que há outro menu.
-class _NewButton extends StatefulWidget {
-  const _NewButton({
-    required this.armed,
-    required this.onSelect,
+/// A ferramenta de terminal de agente: clique liga; segurar (380 ms) ou o
+/// botão direito abre o menu de componentes. O canto ◢ avisa que há menu.
+class _AgentButton extends StatefulWidget {
+  const _AgentButton({
+    required this.selected,
+    required this.onPressed,
     this.components,
     this.onPickComponent,
     this.onConfigureTerminal,
   });
 
-  /// O próximo clique no canvas cria um dos itens do menu.
-  final bool armed;
-  final ValueChanged<CanvasTool> onSelect;
+  final bool selected;
+  final VoidCallback onPressed;
   final Future<List<CanvasComponent>> Function()? components;
   final ValueChanged<String?>? onPickComponent;
   final VoidCallback? onConfigureTerminal;
 
   @override
-  State<_NewButton> createState() => _NewButtonState();
+  State<_AgentButton> createState() => _AgentButtonState();
 }
 
-class _NewButtonState extends State<_NewButton> {
+class _AgentButtonState extends State<_AgentButton> {
   final _key = GlobalKey();
-  bool _open = false;
-
-  void _showNew() {
-    setState(() => _open = true);
-    showNewNodeMenu(
-      context,
-      anchor: _anchor,
-      onPick: widget.onSelect,
-      onClosed: () {
-        if (mounted) setState(() => _open = false);
-      },
-    );
-  }
-
-  Rect get _anchor {
-    final box = _key.currentContext!.findRenderObject()! as RenderBox;
-    return box.localToGlobal(Offset.zero) & box.size;
-  }
 
   Future<void> _menu() async {
     final components = await widget.components?.call() ?? const [];
     if (!mounted) return;
+    final box = _key.currentContext!.findRenderObject()! as RenderBox;
     showComponentsMenu(
       context,
-      anchor: _anchor,
+      anchor: box.localToGlobal(Offset.zero) & box.size,
       components: components,
       onPick: (name) => widget.onPickComponent?.call(name),
       onConfigure: widget.onConfigureTerminal,
@@ -319,42 +309,20 @@ class _NewButtonState extends State<_NewButton> {
       },
       child: Stack(
         children: [
-          // O zoom também tem um "+": o fundo cheio separa os dois.
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: c.steel,
-              borderRadius: BorderRadius.circular(EgeonRadius.md),
-            ),
-            child: ToolButton(
-              key: const ValueKey('tool-new'),
-              icon: EgIcons.plus,
-              tooltip: 'Novo',
-              selected: widget.armed,
-              onPressed: _showNew,
-            ),
+          ToolButton(
+            key: const ValueKey('tool-agent'),
+            icon: EgIcons.agent,
+            tooltip: 'Terminal de agente',
+            selected: widget.selected,
+            onPressed: widget.onPressed,
           ),
-          if (_open)
-            Positioned.fill(
-              child: IgnorePointer(
-                child: DecoratedBox(
-                  key: const ValueKey('tool-new-open'),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(EgeonRadius.md),
-                    border: Border.all(
-                      color: c.accent,
-                      width: EgeonBorder.focus,
-                    ),
-                  ),
-                ),
-              ),
-            ),
           Positioned(
             right: 4,
             bottom: 4,
             child: IgnorePointer(
               child: CustomPaint(
                 size: const Size(5, 5),
-                painter: _Corner(widget.armed ? c.accent : c.textSecondary),
+                painter: _Corner(widget.selected ? c.accent : c.textSecondary),
               ),
             ),
           ),

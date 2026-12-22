@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../../commons/utils/agent_avatar.dart';
 import '../../../../../commons/utils/agent_identity.dart';
+import '../../../../../commons/widgets/eg/identity.dart';
 import '../../../../../commons/utils/effort_names.dart';
 import '../../../../../commons/widgets/agent_avatar.dart';
 import '../../../../../commons/widgets/eg/button.dart';
@@ -35,6 +36,7 @@ import 'component_form_parts.dart';
 import 'component_picker.dart';
 import 'form_blocks.dart';
 import 'rules_field.dart';
+import 'saved_texts.dart';
 
 /// Abre o formulário do agente, o mesmo para criar e para editar; o terminal
 /// comum tem o dele, em `shell_form.dart`. Sem [nodeId], cria na bancada (em
@@ -110,6 +112,9 @@ class _NodeFormBodyState extends State<_NodeFormBody> {
 
   /// O retrato escolhido; nulo, ele sai do nome.
   String? _avatar;
+
+  /// A cor escolhida, pelo nome do DS; nula, ela sai do nome.
+  String? _color;
   var _folder = '';
   var _rules = '';
   var _maestro = false;
@@ -141,6 +146,7 @@ class _NodeFormBodyState extends State<_NodeFormBody> {
     // Quem vem de um componente fica com a cara que ele tinha na lista, mesmo
     // que o nome mude.
     _avatar = base == null ? template.avatar : componentAvatar(base);
+    _color = base == null ? template.color : componentIdentity(base).name;
     _folder = template.cwd ?? '';
     _maestro = template.maestro;
     _show(open.screen);
@@ -185,6 +191,7 @@ class _NodeFormBodyState extends State<_NodeFormBody> {
     cwd: _folder,
     maestro: _maestro,
     avatar: _avatar,
+    color: _color,
     description: _description.text,
   );
 
@@ -225,14 +232,19 @@ class _NodeFormBodyState extends State<_NodeFormBody> {
     if (path != null && mounted) await _cubit.pickConfig(path, _shown(open));
   }
 
-  Future<void> _pickAvatar(String sprite, String name, Color color) async {
+  Future<void> _pickAvatar(String sprite, String name, Identity color) async {
     final chosen = await showAvatarPicker(
       context,
       current: sprite,
       name: name,
       color: color,
     );
-    if (chosen != null && mounted) setState(() => _avatar = chosen);
+    if (chosen != null && mounted) {
+      setState(() {
+        _avatar = chosen.sprite;
+        _color = chosen.color.name;
+      });
+    }
   }
 
   void _choose(_Origin origin) => setState(() {
@@ -394,7 +406,7 @@ class _NodeFormBodyState extends State<_NodeFormBody> {
         ),
         const SizedBox(height: 14),
       ],
-      _texts(number: widget.bench == null ? 3 : 4),
+      _texts(open, known, number: widget.bench == null ? 3 : 4),
       if (widget.bench == null) ...[
         const SizedBox(height: 14),
         ComponentNote(folder: _folder),
@@ -414,7 +426,8 @@ class _NodeFormBodyState extends State<_NodeFormBody> {
         '';
     final bench = widget.bench;
     final sprite = agentAvatar(id, chosen: _avatar);
-    final color = agentIdentity(id).color(c);
+    final identity = agentIdentity(id, chosen: _color);
+    final color = identity.color(c);
     final from = _base?.name ?? open.view.origin;
     return FormBlock(
       number: 1,
@@ -428,7 +441,7 @@ class _NodeFormBodyState extends State<_NodeFormBody> {
             _AvatarButton(
               sprite: sprite,
               color: color,
-              onPressed: () => unawaited(_pickAvatar(sprite, id, color)),
+              onPressed: () => unawaited(_pickAvatar(sprite, id, identity)),
             ),
             const SizedBox(width: EgeonSpace.s5),
             Expanded(
@@ -456,7 +469,8 @@ class _NodeFormBodyState extends State<_NodeFormBody> {
                             '${bench.name}/${known?.nodeId ?? '…'}',
                           ),
                           const TextSpan(
-                            text: ' · é por ele que os outros agentes o chamam',
+                            text:
+                                ' · é por ele que os outros agentes te chamam',
                           ),
                         ],
                       ),
@@ -485,7 +499,9 @@ class _NodeFormBodyState extends State<_NodeFormBody> {
         if (bench != null)
           SwitchCard(
             key: const ValueKey('save-component'),
-            icon: EgIcons.component,
+            art: 'assets/form/componente.png',
+            motion: SwitchArtMotion.bob,
+            glow: const Alignment(0, -0.1),
             title: from == null
                 ? 'Salvar como componente'
                 : 'Salvar como componente novo',
@@ -496,8 +512,8 @@ class _NodeFormBodyState extends State<_NodeFormBody> {
                 : 'componente novo',
             hint: switch ((from, _save)) {
               (null, true) =>
-                'Fica em Componentes, na barra lateral, para usar em qualquer '
-                    'bancada',
+                'Aparece em Componentes na barra lateral, para arrastar para '
+                    'qualquer bancada',
               (null, false) => 'Fica só nesta bancada',
               (final from?, true) =>
                 'Guarda como um componente à parte; o $from fica como está',
@@ -510,7 +526,9 @@ class _NodeFormBodyState extends State<_NodeFormBody> {
           ),
         SwitchCard(
           key: const ValueKey('node-maestro'),
-          icon: EgIcons.maestro,
+          art: 'assets/form/maestro.png',
+          motion: SwitchArtMotion.sway,
+          glow: const Alignment(0.4, -0.4),
           title: 'Maestro',
           tag: _maestro ? 'rege a bancada' : 'desligado',
           hint: _maestro
@@ -632,44 +650,89 @@ class _NodeFormBodyState extends State<_NodeFormBody> {
 
   /// Papel antes, regras depois: é a ordem em que os dois entram no system
   /// prompt — e é ela que faz a regra valer sobre o papel (ADR-056).
-  Widget _texts({required int number}) => FormBlock(
-    number: number,
-    title: 'Papel e regras',
-    hint: 'o que este agente sabe de si',
-    children: [
-      TextArea(
-        key: const ValueKey('node-prompt'),
-        controller: _prompt,
-        label: 'Papel',
-        placeholder:
-            'Quem é, do que cuida e o que entrega. Ex.: revisa os PRs do '
-            'front antes do merge e devolve os problemas por ordem de '
-            'gravidade.',
-        maxRows: 12,
-      ),
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text.rich(
-            TextSpan(
-              text: 'Regras  ',
-              children: [
-                TextSpan(text: 'somam às da bancada', style: formHint(context)),
-              ],
+  Widget _texts(NodeFormOpen open, FormName? known, {required int number}) {
+    final roles = savedRoles(open.view.components);
+    final rules = savedRules(open.view.components);
+    final address = switch (widget.bench) {
+      final bench? => '${bench.name}/${known?.nodeId ?? '…'}',
+      null => _name.text.isEmpty ? 'componente' : _name.text,
+    };
+    return FormBlock(
+      number: number,
+      title: 'Papel e regras',
+      hint: 'o que este agente sabe de si',
+      children: [
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SavedTextsHeader(
+              label: 'Papel',
+              libraryLabel: 'Papéis salvos',
+              libraryKey: const ValueKey('saved-roles'),
+              count: roles.length,
+              expandLabel: 'Abrir o papel numa janela maior',
+              onLibrary: (anchor) => showSavedRoles(
+                context,
+                anchor: anchor,
+                roles: roles,
+                current: _prompt.text,
+                onPicked: (text) => setState(() => _prompt.text = text),
+              ),
+              onExpand: () => unawaited(
+                showRoleLarger(context, controller: _prompt, address: address),
+              ),
             ),
-            style: fieldText(context.eg.textSecondary, weight: FontWeight.w500),
-          ),
-          const SizedBox(height: 6),
-          RulesField(
-            key: const ValueKey('node-rules'),
-            rules: _rules,
-            draft: _newRule,
-            onChanged: (rules) => setState(() => _rules = rules),
-          ),
-        ],
-      ),
-    ],
-  );
+            const SizedBox(height: 6),
+            TextArea(
+              key: const ValueKey('node-prompt'),
+              controller: _prompt,
+              placeholder:
+                  'Quem é, do que cuida e o que entrega. Ex.: revisa os PRs do '
+                  'front antes do merge e devolve os problemas por ordem de '
+                  'gravidade.',
+              maxRows: 12,
+            ),
+          ],
+        ),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SavedTextsHeader(
+              label: 'Regras',
+              hint: 'somam às da bancada',
+              libraryLabel: 'Regras salvas',
+              libraryKey: const ValueKey('saved-rules'),
+              count: rules.length,
+              expandLabel: 'Abrir as regras numa janela maior',
+              onLibrary: (anchor) => showSavedRules(
+                context,
+                anchor: anchor,
+                rules: rules,
+                current: _rules,
+                onChanged: (next) => setState(() => _rules = next),
+              ),
+              onExpand: () => unawaited(
+                showRulesLarger(
+                  context,
+                  rules: _rules,
+                  draft: _newRule,
+                  address: address,
+                  onChanged: (next) => setState(() => _rules = next),
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            RulesField(
+              key: const ValueKey('node-rules'),
+              rules: _rules,
+              draft: _newRule,
+              onChanged: (rules) => setState(() => _rules = rules),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
 }
 
 /// O retrato grande, que abre os outros.
@@ -742,7 +805,7 @@ class _BaseCard extends StatelessWidget {
           AgentPortrait(
             componentAvatar(base),
             size: 40,
-            color: agentIdentity(base.nodeId).color(c),
+            color: componentIdentity(base).color(c),
           ),
           const SizedBox(width: EgeonSpace.s3),
           Expanded(

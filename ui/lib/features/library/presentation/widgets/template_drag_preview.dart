@@ -205,7 +205,10 @@ class _Ghost extends StatelessWidget {
                         style: EgeonType.monoMeta.copyWith(
                           fontSize: 11,
                           color: card.kind == NodeKind.agent
-                              ? agentIdentity(card.id).color(c)
+                              ? agentIdentity(
+                                  card.id,
+                                  chosen: card.color,
+                                ).color(c)
                               : c.textSecondary,
                           decoration: TextDecoration.none,
                         ),
@@ -239,7 +242,7 @@ class _Ghost extends StatelessWidget {
     NodeKind.agent => AgentPortrait(
       agentAvatar(card.id, chosen: card.avatar),
       size: size,
-      color: agentIdentity(card.id).color(c),
+      color: agentIdentity(card.id, chosen: card.color).color(c),
     ),
     NodeKind.shell => _icon(c, EgIcons.terminal, size),
     NodeKind.web => _icon(c, EgIcons.globe, size),

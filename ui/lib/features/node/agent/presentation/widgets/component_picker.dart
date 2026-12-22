@@ -2,8 +2,10 @@ import 'package:flutter/widgets.dart';
 
 import '../../../../../commons/utils/agent_avatar.dart';
 import '../../../../../commons/utils/agent_identity.dart';
+import '../../../../../commons/utils/effort_names.dart';
 import '../../../../../commons/widgets/agent_avatar.dart';
 import '../../../../../commons/widgets/cli_logo.dart';
+import '../../../../../commons/widgets/eg/identity.dart';
 import '../../../../../commons/widgets/eg/button.dart';
 import '../../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../../commons/widgets/eg/pressable.dart';
@@ -19,6 +21,10 @@ import 'rules_field.dart';
 /// do nome.
 String componentAvatar(ComponentInfo component) =>
     agentAvatar(component.nodeId, chosen: component.template.avatar);
+
+/// A cor de um componente salvo: a dele ou, sem uma, a que sai do nome.
+Identity componentIdentity(ComponentInfo component) =>
+    agentIdentity(component.nodeId, chosen: component.template.color);
 
 /// "De um componente": os agentes salvos, com busca. Escolher um preenche o
 /// formulário, e quase sempre você ainda ajusta o nome ou a pasta.
@@ -170,7 +176,7 @@ class _ComponentCard extends StatelessWidget {
                 AgentPortrait(
                   componentAvatar(component),
                   size: 50,
-                  color: agentIdentity(component.nodeId).color(c),
+                  color: componentIdentity(component).color(c),
                 ),
                 const SizedBox(width: EgeonSpace.s3),
                 Expanded(
@@ -225,15 +231,19 @@ class _ComponentCard extends StatelessWidget {
                   ],
                   Flexible(
                     child: Text(
-                      own?.model ?? component.subtitle,
+                      component.model ?? component.subtitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: meta.copyWith(
-                        fontFamily: own?.model == null ? null : EgeonType.mono,
+                        fontFamily: component.model == null
+                            ? null
+                            : EgeonType.mono,
                         color: c.textSecondary,
                       ),
                     ),
                   ),
+                  if (own?.effort case final effort?)
+                    Text(' · ${effortName(effort)}', style: meta),
                   if (rules > 0)
                     Text(
                       ' · ${rules == 1 ? '1 regra' : '$rules regras'}',

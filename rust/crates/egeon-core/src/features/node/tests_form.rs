@@ -116,6 +116,7 @@ fn fields(name: &str, kind: NodeKind, agent: Option<&str>) -> FormFields {
         cmd: None,
         maestro: false,
         avatar: None,
+        color: None,
         description: None,
     }
 }

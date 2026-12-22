@@ -14,9 +14,9 @@ enum CanvasTool {
   /// O nome do botão na barra.
   String get label => switch (this) {
     cursor => 'Cursor',
-    shell => 'Terminal comum',
-    agent => 'Agente',
-    web => 'Navegador',
+    shell => 'Shell',
+    agent => 'Terminal de agente',
+    web => 'Web',
     queue => 'Fila de prompts',
   };
 

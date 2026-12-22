@@ -126,6 +126,10 @@ pub struct NodeConfig {
     /// Ausente, a UI tira um do id do nó.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub avatar: Option<String>,
+    /// A cor de identidade do agente, pelo nome do DS (`iris`, `sand`…).
+    /// Ausente, a UI tira uma do id do nó.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
     /// O que ele faz, em poucas palavras (decisão 115). Ausente, a UI mostra o
     /// começo do papel.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -200,6 +204,7 @@ impl NodeConfig {
             rules: None,
             maestro: None,
             avatar: None,
+            color: None,
             description: None,
             by_agent: None,
             component: None,
@@ -281,6 +286,9 @@ impl NodeConfig {
         // Antes da conferência do CLI: o retrato é do agente, não do programa.
         if self.avatar.is_none() && self.kind == NodeKind::Agent {
             self.avatar = previous.avatar.clone();
+        }
+        if self.color.is_none() && self.kind == NodeKind::Agent {
+            self.color = previous.color.clone();
         }
         if self.kind != previous.kind || self.agent != previous.agent {
             return self;
@@ -391,8 +399,9 @@ pub struct NodeTemplate {
     pub agent: Option<String>,
     /// O terminal nasce maestro (ADR-066).
     pub maestro: Option<bool>,
-    /// O retrato e a descrição que o terminal herda (decisão 115).
+    /// O retrato, a cor e a descrição que o terminal herda (decisão 115).
     pub avatar: Option<String>,
+    pub color: Option<String>,
     pub description: Option<String>,
     /// O que muda de um CLI para outro, por chave do `agents.json`.
     pub by_agent: Option<BTreeMap<String, Overrides>>,
@@ -410,6 +419,7 @@ impl NodeTemplate {
             agent: None,
             maestro: None,
             avatar: None,
+            color: None,
             description: None,
             by_agent: None,
         }
@@ -524,6 +534,8 @@ struct TemplateWire {
     #[serde(default)]
     avatar: Option<String>,
     #[serde(default)]
+    color: Option<String>,
+    #[serde(default)]
     description: Option<String>,
     #[serde(default)]
     cmd: Option<String>,
@@ -571,6 +583,7 @@ impl<'de> Deserialize<'de> for NodeTemplate {
             agent: wire.agent,
             maestro: wire.maestro,
             avatar: wire.avatar,
+            color: wire.color,
             description: wire.description,
             by_agent,
         })
@@ -587,6 +600,8 @@ struct TemplateOut<'a> {
     maestro: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     avatar: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    color: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     description: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -615,6 +630,7 @@ impl Serialize for NodeTemplate {
                 None
             },
             avatar: self.avatar.as_deref(),
+            color: self.color.as_deref(),
             description: self.description.as_deref(),
             cwd: self.cwd.as_deref(),
             prompt: self.prompt.as_deref(),

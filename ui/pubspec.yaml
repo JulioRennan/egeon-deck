@@ -45,6 +45,7 @@ flutter:
     - assets/file_icons/icons/
     - assets/avatars/
     - assets/cli/
+    - assets/form/
   fonts:
     - family: Noto Sans
       fonts:

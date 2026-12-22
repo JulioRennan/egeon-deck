@@ -42,6 +42,7 @@ pub fn capture(node: &NodeConfig, name: &str) -> NodeTemplate {
         None
     };
     template.avatar = node.avatar.clone();
+    template.color = node.color.clone();
     template.description = node.description.clone();
     template.maestro = if node.is_maestro() { Some(true) } else { None };
     template
@@ -72,6 +73,7 @@ pub fn instantiate(component: &NodeTemplate, id: &str) -> NodeConfig {
     node.component = Some(component.name.clone());
     if component.kind == NodeKind::Agent {
         node.avatar = component.avatar.clone();
+        node.color = component.color.clone();
         node.description = component.description.clone();
     }
     node.maestro = if component.kind == NodeKind::Agent && component.maestro == Some(true) {

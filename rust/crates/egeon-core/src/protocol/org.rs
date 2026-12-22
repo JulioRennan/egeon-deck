@@ -293,6 +293,9 @@ pub struct NodeView {
     /// id do nó.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub avatar: Option<String>,
+    /// A cor de identidade, pelo nome do DS. Ausente, a UI tira uma do id.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
     /// Ausente, a UI mostra o começo do papel.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
@@ -953,6 +956,8 @@ pub struct TemplateCard {
     pub kind: NodeKind,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub avatar: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
     pub frame: Rect,
 }
 
@@ -997,6 +1002,8 @@ pub struct TemplateDraft {
     pub maestro: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub avatar: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1062,6 +1069,8 @@ pub struct FormFields {
     /// O retrato escolhido; ausente, fica o do componente.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub avatar: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
 }
@@ -1163,6 +1172,10 @@ pub struct ComponentView {
     pub node: NodeId,
     pub kind: NodeKind,
     pub subtitle: String,
+    /// O modelo dele com nome de gente (`Sonnet 4.6`), quando o catálogo do CLI
+    /// o conhece; senão, o que está gravado. Ausente, o padrão do CLI.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub prompt: Option<String>,
     /// O componente inteiro, para "De um componente" preencher o formulário.

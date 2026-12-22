@@ -570,6 +570,7 @@ impl Org {
             component: node.component.clone(),
             maestro: node.is_maestro(),
             avatar: node.avatar.clone(),
+            color: node.color.clone(),
             description: node.description.clone(),
             frame: node.frame().map(|f| Rect {
                 x: f.x,

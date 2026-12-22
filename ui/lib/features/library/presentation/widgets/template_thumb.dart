@@ -142,7 +142,10 @@ class _Dot extends StatelessWidget {
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         color: Color.alphaBlend(
-          agentIdentity(card.id).color(c).withValues(alpha: 0.33),
+          agentIdentity(
+            card.id,
+            chosen: card.color,
+          ).color(c).withValues(alpha: 0.33),
           c.obsidian,
         ),
         boxShadow: ring,

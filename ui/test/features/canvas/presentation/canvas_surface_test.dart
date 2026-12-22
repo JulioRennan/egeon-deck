@@ -419,7 +419,9 @@ void main() {
       await pumpCanvas(tester, repo);
       final clickable = <String, Finder>{
         'cursor': find.byKey(const ValueKey('tool-cursor')),
-        'novo': find.byKey(const ValueKey('tool-new')),
+        'shell': find.byKey(const ValueKey('tool-shell')),
+        'agente': find.byKey(const ValueKey('tool-agent')),
+        'web': find.byKey(const ValueKey('tool-web')),
         'fila': find.byKey(const ValueKey('tool-queue')),
         'zoom −': find.byKey(const ValueKey('zoom-out')),
         'zoom +': find.byKey(const ValueKey('zoom-in')),
@@ -486,7 +488,7 @@ void main() {
     testWidgets('com a ferramenta armada, o cursor é de mira', (tester) async {
       final repo = InMemoryCanvasRepository(cards: cards, links: const []);
       await pumpCanvas(tester, repo);
-      await pickNew(tester, 'web');
+      await pickTool(tester, 'web');
       await tester.pump();
       expect(
         await cursorOver(tester, const Offset(600, 500)),

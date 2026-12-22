@@ -65,6 +65,7 @@ class TemplateCard {
     required this.kind,
     required this.frame,
     this.avatar,
+    this.color,
   });
 
   factory TemplateCard.fromMap(Map<String, Object?> map) {
@@ -74,6 +75,7 @@ class TemplateCard {
       id: map['id']! as String,
       kind: NodeKind.fromWire(map['type']),
       avatar: map['avatar'] as String?,
+      color: map['color'] as String?,
       frame: Rect.fromLTWH(at('x'), at('y'), at('w'), at('h')),
     );
   }
@@ -81,5 +83,6 @@ class TemplateCard {
   final String id;
   final NodeKind kind;
   final String? avatar;
+  final String? color;
   final Rect frame;
 }

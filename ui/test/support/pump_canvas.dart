@@ -81,12 +81,8 @@ Future<void> pumpCanvas(
   await tester.pump();
 }
 
-/// Arma pelo menu do "+" a ferramenta [name]: `agent`, `shell` ou `web`.
-Future<void> pickNew(WidgetTester tester, String name) async {
-  await tester.tap(find.byKey(const ValueKey('tool-new')));
+/// Arma pelo botão da barra a ferramenta [name]: `agent`, `shell` ou `web`.
+Future<void> pickTool(WidgetTester tester, String name) async {
+  await tester.tap(find.byKey(ValueKey('tool-$name')));
   await tester.pump();
-  await tester.pump(const Duration(milliseconds: 300));
-  await tester.tap(find.byKey(ValueKey('new-$name')));
-  await tester.pump();
-  await tester.pump(const Duration(milliseconds: 300));
 }

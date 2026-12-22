@@ -1,6 +1,5 @@
 import 'package:flutter/widgets.dart';
 
-import '../../../../commons/utils/agent_identity.dart';
 import '../../../../commons/widgets/agent_avatar.dart';
 import '../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../commons/widgets/eg/glass_surface.dart';
@@ -101,7 +100,7 @@ class ComponentFigure extends StatelessWidget {
       return AgentPortrait(
         componentAvatar(component),
         size: size,
-        color: agentIdentity(component.nodeId).color(c),
+        color: componentIdentity(component).color(c),
       );
     }
     return Container(

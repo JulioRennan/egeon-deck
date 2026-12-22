@@ -40,6 +40,7 @@ class FormFields {
     this.cmd,
     this.maestro = false,
     this.avatar,
+    this.color,
     this.description,
   });
 
@@ -52,6 +53,7 @@ class FormFields {
 
   /// O retrato escolhido; nulo mantém o do componente.
   final String? avatar;
+  final String? color;
   final String? description;
 
   Map<String, Object?> toMap() => {
@@ -62,6 +64,7 @@ class FormFields {
     'cmd': ?cmd,
     'maestro': maestro,
     'avatar': ?avatar,
+    'color': ?color,
     'description': ?description,
   };
 }

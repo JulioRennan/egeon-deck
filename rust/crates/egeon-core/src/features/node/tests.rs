@@ -144,6 +144,27 @@ fn edicao_do_formulario_guarda_o_avatar_mesmo_trocando_o_cli() {
     assert_eq!(shell.avatar, None, "terminal comum não tem retrato");
 }
 
+// A cor escolhida vai do terminal ao componente e volta ao instanciar; o
+// arquivo de antes, sem ela, abre igual.
+#[test]
+fn a_cor_do_agente_vai_e_volta_com_o_componente() {
+    let chosen = r#"{"type":"agent","id":"dev","color":"iris"}"#;
+    let n = node(chosen);
+    assert_eq!(n.color.as_deref(), Some("iris"));
+    assert_eq!(serde_json::to_string(&n).unwrap(), chosen);
+    let template = service::capture(&n, "dev");
+    assert_eq!(template.color.as_deref(), Some("iris"));
+    let back: NodeTemplate =
+        serde_json::from_str(&serde_json::to_string(&template).unwrap()).unwrap();
+    assert_eq!(
+        service::instantiate(&back, "dev-2").color.as_deref(),
+        Some("iris")
+    );
+    let mut edited = NodeConfig::new(NodeKind::Agent, "dev");
+    edited.agent = some("codex");
+    assert_eq!(edited.keeping_state(&n).color.as_deref(), Some("iris"));
+}
+
 #[test]
 fn edicao_do_formulario_guarda_o_endereco_web() {
     let previous = node(r#"{"type":"web","id":"docs","url":"https://x.dev","profile":"p"}"#);

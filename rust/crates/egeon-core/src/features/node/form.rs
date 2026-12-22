@@ -39,6 +39,7 @@ pub struct FormFields {
     pub maestro: bool,
     /// Só de agente. Nulo mantém o do componente.
     pub avatar: Option<String>,
+    pub color: Option<String>,
     pub description: Option<String>,
 }
 
@@ -375,9 +376,11 @@ pub fn finish(template: &NodeTemplate, fields: &FormFields, shown: Option<&Shown
     if agent_kind {
         out.command = None;
         out.avatar = fields.avatar.clone().or(out.avatar);
+        out.color = fields.color.clone().or(out.color);
         out.description = trimmed(fields.description.as_deref());
     } else {
         out.avatar = None;
+        out.color = None;
         out.description = None;
         out.command = trimmed(fields.cmd.as_deref());
         out.prompt = None;

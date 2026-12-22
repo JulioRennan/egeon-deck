@@ -324,7 +324,7 @@ class _Face extends StatelessWidget {
               AgentPortrait(
                 agentAvatar(node.id, chosen: node.avatar),
                 size: 50,
-                color: agentIdentity(node.id).color(c),
+                color: agentIdentity(node.id, chosen: node.color).color(c),
               ),
               const SizedBox(width: EgeonSpace.s3),
               Expanded(

@@ -47,6 +47,7 @@ class NodeTemplate {
     this.agent,
     this.maestro = false,
     this.avatar,
+    this.color,
     this.description,
     this.cwd,
     this.prompt,
@@ -64,6 +65,7 @@ class NodeTemplate {
 
   /// O id de um dos retratos do app. Nulo: ele sai do nome.
   final String? avatar;
+  final String? color;
   final String? description;
   final String? cwd;
   final String? prompt;
@@ -79,6 +81,7 @@ class NodeTemplate {
     agent: map['agent'] as String?,
     maestro: map['maestro'] as bool? ?? false,
     avatar: map['avatar'] as String?,
+    color: map['color'] as String?,
     description: map['description'] as String?,
     cwd: map['cwd'] as String?,
     prompt: map['prompt'] as String?,
@@ -97,6 +100,7 @@ class NodeTemplate {
     'agent': ?agent,
     if (maestro) 'maestro': true,
     'avatar': ?avatar,
+    'color': ?color,
     'description': ?description,
     'cwd': ?cwd,
     'prompt': ?prompt,

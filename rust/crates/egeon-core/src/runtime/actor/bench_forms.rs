@@ -89,6 +89,7 @@ impl Actor {
                     kind: wire_kind(node.kind),
                     id: node.id,
                     avatar: node.avatar,
+                    color: node.color,
                     frame: Rect {
                         x: frame.x,
                         y: frame.y,

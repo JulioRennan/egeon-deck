@@ -38,7 +38,7 @@ void main() {
       componentNames: const ['revisor', 'build'],
       onConfigureTerminal: configured.add,
     );
-    await tester.longPress(find.byKey(const ValueKey('tool-new')));
+    await tester.longPress(find.byKey(const ValueKey('tool-agent')));
     await tester.pump();
     await tester.pump();
     expect(find.text('Componentes salvos'), findsOneWidget);
@@ -57,7 +57,7 @@ void main() {
     final repo = InMemoryCanvasRepository();
     await pumpCanvas(tester, repo, onConfigureTerminalAt: asked.add);
 
-    await pickNew(tester, 'shell');
+    await pickTool(tester, 'shell');
     await tester.pump();
     await tester.tapAt(const Offset(600, 600));
     await tester.pump();
@@ -77,7 +77,7 @@ void main() {
       componentNames: const ['revisor'],
     );
     await tester.tap(
-      find.byKey(const ValueKey('tool-new')),
+      find.byKey(const ValueKey('tool-agent')),
       buttons: kSecondaryButton,
     );
     await tester.pump();
@@ -94,10 +94,10 @@ void main() {
     await mouse.addPointer(location: Offset.zero);
     addTearDown(mouse.removePointer);
     await mouse.moveTo(
-      tester.getCenter(find.byKey(const ValueKey('tool-new'))),
+      tester.getCenter(find.byKey(const ValueKey('tool-agent'))),
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
-    expect(find.text('Novo'), findsOneWidget);
+    expect(find.text('Terminal de agente'), findsOneWidget);
   });
 }

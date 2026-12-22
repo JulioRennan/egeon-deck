@@ -35,6 +35,7 @@ pub(super) fn template_in(draft: TemplateDraft) -> NodeTemplate {
     template.agent = draft.agent;
     template.maestro = draft.maestro;
     template.avatar = draft.avatar;
+    template.color = draft.color;
     template.description = draft.description;
     template.cwd = draft.cwd;
     template.prompt = draft.prompt;
@@ -74,6 +75,7 @@ pub(super) fn template_out(template: &NodeTemplate) -> TemplateDraft {
         agent: template.agent.clone(),
         maestro: template.maestro,
         avatar: template.avatar.clone(),
+        color: template.color.clone(),
         description: template.description.clone(),
         cwd: template.cwd.clone(),
         prompt: template.prompt.clone(),
@@ -126,6 +128,7 @@ pub(super) fn fields_in(fields: FormFields) -> Fields {
         cmd: fields.cmd,
         maestro: fields.maestro,
         avatar: fields.avatar,
+        color: fields.color,
         description: fields.description,
     }
 }
@@ -215,10 +218,24 @@ impl Actor {
                 node: NodeId::slug(&component.name),
                 kind: wire_kind(component.kind),
                 subtitle: form::subtitle(&component, &self.org.profiles),
+                model: self.component_model(&component),
                 prompt: component.prompt.clone(),
                 template: template_out(&component),
             })
             .collect()
+    }
+
+    /// O modelo do componente no CLI dele, pelo nome que o catálogo dá.
+    fn component_model(&self, component: &NodeTemplate) -> Option<String> {
+        let agent = component.agent.as_deref()?;
+        let model = component.resolved(Some(agent)).model?;
+        let label = self
+            .org
+            .profiles
+            .get(agent)
+            .and_then(|profile| self.model_catalog(profile))
+            .and_then(|catalog| catalog.label_for(Some(&model)).map(str::to_owned));
+        Some(label.unwrap_or(model))
     }
 
     /// Abre o formulário: de terminal novo (agente, Claude Code) ou do nó.

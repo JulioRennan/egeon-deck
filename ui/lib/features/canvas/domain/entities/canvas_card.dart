@@ -16,6 +16,7 @@ class CanvasCard {
     this.cli,
     this.cliName,
     this.avatar,
+    this.color,
     this.description = '',
     this.subtitle = '',
     this.screen,
@@ -51,6 +52,7 @@ class CanvasCard {
 
   /// O retrato gravado no nó (decisão 111); nulo, sai um do id.
   final String? avatar;
+  final String? color;
 
   /// O que o terminal é, ao lado do nome: no agente, a primeira linha do papel;
   /// no shell, o comando.
@@ -101,6 +103,7 @@ class CanvasCard {
       cli: map['agent'] as String?,
       cliName: map['cli_name'] as String?,
       avatar: map['avatar'] as String?,
+      color: map['color'] as String?,
       description: switch (kind) {
         NodeKind.agent =>
           map['description'] as String? ?? _firstLine(map['role'] as String?),
@@ -150,6 +153,7 @@ class CanvasCard {
         cli: cli,
         cliName: cliName,
         avatar: avatar,
+        color: color,
         description: description,
         subtitle: subtitle,
         screen: screen,

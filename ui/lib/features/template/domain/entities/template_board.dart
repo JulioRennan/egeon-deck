@@ -85,6 +85,7 @@ class TemplateBoard {
               id: n.id,
               kind: n.kind,
               avatar: n.avatar,
+              color: n.color,
               frame: n.frame,
             ),
       ],
@@ -101,6 +102,7 @@ class TemplateNode {
     this.cli,
     this.cliName,
     this.avatar,
+    this.color,
     this.description,
     this.role,
     this.rules,
@@ -122,6 +124,7 @@ class TemplateNode {
       cli: map['agent'] as String?,
       cliName: map['cli_name'] as String?,
       avatar: map['avatar'] as String?,
+      color: map['color'] as String?,
       description: map['description'] as String?,
       role: map['role'] as String?,
       rules: map['rules'] as String?,
@@ -146,6 +149,7 @@ class TemplateNode {
   final String? cli;
   final String? cliName;
   final String? avatar;
+  final String? color;
   final String? description;
   final String? role;
   final String? rules;

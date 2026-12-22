@@ -218,6 +218,10 @@ abstract final class EgIcons {
     ),
     EgPath('M3.75 7.25a4.25 4.25 0 0 0 8.5 0M8 11.5v2.75M5.75 14.25h4.5'),
   ]);
+  static const checklist = EgIconData('checklist', [
+    EgPath('M3 2.5h7.5l2.5 2.5v8.5H3z'),
+    EgPath('M5.5 7l1.5 1.5 3-3M5.5 11h5'),
+  ]);
   static const maximize = EgIconData('maximize', [
     EgPath('M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5l-4.5 4.5M2.5 13.5L7 9'),
   ]);

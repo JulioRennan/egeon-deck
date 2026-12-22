@@ -438,7 +438,7 @@ class _CanvasSurfaceState extends State<CanvasSurface> {
           _card(
             card,
             identity: card.kind == NodeKind.agent
-                ? agentIdentity(card.id)
+                ? agentIdentity(card.id, chosen: card.color)
                 : null,
             live:
                 !moving && (webLiveAtAnyZoom || (view.zoom - 1).abs() < 0.001),

@@ -10,7 +10,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/hand_cursor.dart';
 import '../../../support/in_memory_canvas_repository.dart';
 import '../../../support/pump_canvas.dart';
 
@@ -27,7 +26,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.byType(BackdropFilter), findsOneWidget);
-      await pickNew(tester, 'web');
+      await tester.tap(find.byKey(const ValueKey('tool-web')));
       await tester.pump();
       expect(find.byType(BackdropFilter), findsNWidgets(2));
       final hint = tester.getRect(find.byType(ToolHint));
@@ -70,7 +69,7 @@ void main() {
 
   testWidgets('Esc devolve o cursor e a dica some', (tester) async {
     await pumpCanvas(tester, InMemoryCanvasRepository());
-    await pickNew(tester, 'web');
+    await tester.tap(find.byKey(const ValueKey('tool-web')));
     await tester.pump();
     expect(find.byType(ToolOverlay), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
@@ -91,11 +90,11 @@ void main() {
     expect(find.text('⌘='), findsOneWidget);
     // Os atalhos ⌘1–⌘4 da v3 não estão decididos: as ferramentas não os têm.
     await mouse.moveTo(
-      tester.getCenter(find.byKey(const ValueKey('tool-queue'))),
+      tester.getCenter(find.byKey(const ValueKey('tool-web'))),
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
-    expect(find.text('Fila de prompts'), findsOneWidget);
+    expect(find.text('Web'), findsOneWidget);
     expect(find.text('⌘4'), findsNothing);
   });
 
@@ -107,7 +106,7 @@ void main() {
       InMemoryCanvasRepository(),
       componentNames: const ['claude'],
     );
-    final button = find.byKey(const ValueKey('tool-new'));
+    final button = find.byKey(const ValueKey('tool-agent'));
     await tester.longPress(button);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
@@ -125,48 +124,22 @@ void main() {
         CanvasComponent('revisor', meta: 'Claude Code · opus · alto'),
       ],
     );
-    await tester.longPress(find.byKey(const ValueKey('tool-new')));
+    await tester.longPress(find.byKey(const ValueKey('tool-agent')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('revisor'), findsOneWidget);
     expect(find.text('Claude Code · opus · alto'), findsOneWidget);
   });
 
-  testWidgets('o + lista o que dá para criar, sem atalho', (tester) async {
-    await pumpCanvas(tester, InMemoryCanvasRepository());
-    await tester.tap(find.byKey(const ValueKey('tool-new')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-    for (final text in [
-      'Agente',
-      'De um componente ou do zero',
-      'Terminal comum',
-      'Servidor de dev, testes, logs',
-      'Navegador',
-      'Uma página ao lado dos terminais',
-    ]) {
-      expect(find.text(text), findsOneWidget, reason: text);
-    }
-    expect(find.textContaining('⌘'), findsNothing);
-    expectHandOnEveryClickable(tester);
-    // O anel do "+" dura enquanto o menu está aberto.
-    final ring = find.byKey(const ValueKey('tool-new-open'));
-    expect(ring, findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('new-shell')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(ring, findsNothing);
-  });
-
   testWidgets('shell e agente são ferramentas distintas', (tester) async {
     await pumpCanvas(tester, InMemoryCanvasRepository());
-    await pickNew(tester, 'shell');
+    await tester.tap(find.byKey(const ValueKey('tool-shell')));
     await tester.pump();
     expect(
       find.text('Clique ou arraste no canvas para criar um terminal comum'),
       findsOneWidget,
     );
-    await pickNew(tester, 'agent');
+    await tester.tap(find.byKey(const ValueKey('tool-agent')));
     await tester.pump();
     expect(
       find.text('Clique ou arraste no canvas para criar um terminal de agente'),
