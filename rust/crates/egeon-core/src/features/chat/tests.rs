@@ -5004,3 +5004,88 @@ fn leitura_do_fim_deixa_a_linha_pela_metade_para_depois() {
     assert_eq!(next, whole.len() as u64);
     assert!(read_from(&dir.path().join("nada.jsonl"), 0).is_none());
 }
+
+/// A mensagem de um agente sem o `egeon send` de origem gravado cai na troca
+/// de onde o remetente estava, e não solta na linha do tempo: o turno do maestro
+/// vinha de você, então a bolha dele acolhe, e a volta que só manda a próxima
+/// rodada some da linha do tempo.
+#[test]
+fn mensagem_sem_envio_gravado_entra_na_troca_de_quem_mandou() {
+    let thread = talk_thread(vec![
+        (
+            "maestro",
+            talk_turn(
+                "m1",
+                None,
+                1_000.0,
+                &[],
+                "Mandei ao back.",
+                Some(Marker::Wait),
+            ),
+        ),
+        (
+            "back",
+            talk_turn(
+                "b1",
+                Some("maestro"),
+                1_010.0,
+                &[],
+                "Feito.",
+                Some(Marker::Ok),
+            ),
+        ),
+        (
+            "maestro",
+            talk_turn(
+                "m2",
+                Some("back"),
+                1_020.0,
+                &[],
+                "Próxima rodada.",
+                Some(Marker::Wait),
+            ),
+        ),
+    ]);
+    let talks = super::talk::talks(&thread, &BTreeMap::new());
+    let index = |key: &str| thread.iter().position(|m| m.key() == key).unwrap();
+    let talk = talks.member_of[&index("p|b1")];
+    assert!(
+        talks.talks[talk].host.is_some(),
+        "a bolha do maestro acolhe"
+    );
+    assert_eq!(talks.member_of.get(&index("p|m2")), Some(&talk));
+    assert!(talks.hidden.contains(&index("r|m2")));
+}
+
+/// Um comando com vários `egeon send` vira um envio por vizinho na thread:
+/// gravado como envio só ao primeiro, a resposta dos outros caía solta.
+#[test]
+fn comando_com_varios_envios_vira_um_envio_por_vizinho() {
+    let command =
+        "egeon send deck/web <<'MB'\\nTela.\\nMB\\negeon send deck/back <<'MB'\\nAPI.\\nMB";
+    let jsonl = [
+        r#"{"type":"user","uuid":"u1","timestamp":"2026-08-24T23:13:27.000Z","message":{"content":"manda"}}"#.to_owned(),
+        format!(
+            r#"{{"type":"assistant","uuid":"a1","timestamp":"2026-08-24T23:13:28.000Z","message":{{"content":[{{"type":"tool_use","id":"t1","name":"Bash","input":{{"command":"{command}"}}}}]}}}}"#
+        ),
+    ]
+    .join("\n");
+    let mut turn = transcript::parse(&jsonl, &ctx()).remove(0);
+    turn.split_sends();
+    let sends: Vec<_> = turn
+        .steps
+        .iter()
+        .map(|s| (s.send_to.clone(), s.detail.clone()))
+        .collect();
+    assert_eq!(
+        sends,
+        vec![
+            (Some("deck/web".into()), Some("Tela.".into())),
+            (Some("deck/back".into()), Some("API.".into())),
+        ]
+    );
+    let one = "egeon send deck/web <<'MB'\\nTela.\\nMB";
+    let jsonl = jsonl.replace(command, one);
+    let turn = transcript::parse(&jsonl, &ctx()).remove(0);
+    assert_eq!(turn.steps[0].send_to.as_deref(), Some("deck/web"));
+}
