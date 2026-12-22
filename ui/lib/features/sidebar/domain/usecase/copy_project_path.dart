@@ -1,6 +1,7 @@
 import '../../../../core/adapters/clipboard_writer.dart';
 
-/// "Copiar caminho" do projeto: o caminho vai para a área de transferência.
+/// "Copiar caminho" do projeto e o "Endereço" do terminal: o caminho vai para a
+/// área de transferência.
 class CopyProjectPath {
   const CopyProjectPath(this._clipboard);
 

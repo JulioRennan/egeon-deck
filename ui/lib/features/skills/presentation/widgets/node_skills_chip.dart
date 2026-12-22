@@ -13,7 +13,7 @@ import '../cubit/skills_cubit.dart';
 import '../cubit/skills_panel_cubit.dart';
 import 'node_skills_popover.dart';
 
-/// A pastilha de skills no cabeçalho do card de agente: quantas valem ali. O
+/// A pastilha de skills na barra do card de agente: quantas valem ali. O
 /// clique abre o que vale no terminal, de onde veio, e o que dá para mudar.
 class NodeSkillsChip extends StatefulWidget {
   const NodeSkillsChip({
@@ -110,8 +110,8 @@ class _NodeSkillsChipState extends State<NodeSkillsChip> {
                   color: lit
                       ? c.accentSoft
                       : press.hovered
-                      ? c.steelActive
-                      : c.steel,
+                      ? c.steel
+                      : null,
                   borderRadius: BorderRadius.circular(EgeonRadius.sm),
                 ),
                 child: SizedBox(
@@ -124,14 +124,20 @@ class _NodeSkillsChipState extends State<NodeSkillsChip> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         EgIcon(
-                          EgIcons.skill,
+                          EgIcons.sparkle,
                           size: EgeonSize.iconSm - 2,
                           color: color,
                         ),
                         const SizedBox(width: EgeonSpace.s1),
                         Text(
-                          '${node.effective.length}',
-                          style: EgeonType.monoMeta.copyWith(color: color),
+                          node.effective.length == 1
+                              ? '1 skill'
+                              : '${node.effective.length} skills',
+                          style: EgeonType.caption.copyWith(
+                            color: color,
+                            fontWeight: FontWeight.w500,
+                            decoration: TextDecoration.none,
+                          ),
                         ),
                       ],
                     ),

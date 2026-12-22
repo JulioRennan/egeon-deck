@@ -123,9 +123,6 @@ bool isPrimaryModifierKey(LogicalKeyboardKey key) => usesCommandKey
     : key == LogicalKeyboardKey.controlLeft ||
           key == LogicalKeyboardKey.controlRight;
 
-/// Como o modificador simples se escreve numa dica (`⌘`, `Ctrl`).
-String get primaryModifierName => usesCommandKey ? '⌘' : 'Ctrl';
-
 /// As teclas que o app liga com Ctrl+Shift fora do macOS (as do `ShellShortcuts`).
 /// Só elas ficam com o app: as demais combinações com Ctrl+Shift chegam ao
 /// terminal (Ctrl+Shift+←/→ são seleção de palavra no PSReadLine; Ctrl+Shift+-

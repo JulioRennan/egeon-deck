@@ -121,7 +121,7 @@ struct View<'a> {
     profiles: &'a Profiles,
     authorized: bool,
     app_active: bool,
-    /// A bancada na tela (o `active_id` da faixa).
+    /// A bancada na tela.
     active: Option<&'a str>,
     focused: Option<&'a str>,
     home: &'a str,
@@ -432,7 +432,7 @@ impl Actor {
             profiles: &self.org.profiles,
             authorized: self.drivers.notifier.authorized(),
             app_active: self.app_active,
-            active: self.org.state.active_id.as_deref(),
+            active: self.bench_on_screen(),
             focused: self.focused.as_deref(),
             home: &self.org.home,
             data: self.config.paths.home(),
@@ -1725,6 +1725,67 @@ mod tests {
             .dispatcher
             .activity_summary();
         assert_eq!(summary.get("deck").map(|s| s.done), Some(0));
+    }
+
+    /// Um template aberto toma o lugar da bancada (decisão 117): com o app na
+    /// frente, ela não está à vista, e o "terminou" de lá conta e notifica.
+    #[tokio::test]
+    async fn com_um_template_na_frente_a_bancada_de_tras_nao_esta_a_vista() {
+        use crate::features::dispatch::coordination::World as _;
+        use crate::protocol::message::{Command, CommandKind, Topic};
+        use crate::protocol::template::TemplateOpen;
+        let (mut rig, bench) = deck();
+        let (line_tx, _lines) = tokio::sync::mpsc::channel(64);
+        let (alive, _kept) = tokio::sync::oneshot::channel();
+        rig.actor.clients.insert(
+            1,
+            super::super::Client {
+                queue: line_tx,
+                _alive: alive,
+                topics: std::collections::HashSet::new(),
+                resync: std::collections::HashSet::new(),
+            },
+        );
+        rig.actor.org.state.active_id = Some(bench);
+        rig.actor.app_active = true;
+        let badge = |rig: &mut Rig| rig.actor.workspaces_state().badge;
+        let in_view = |rig: &mut Rig| {
+            rig.actor
+                .with_coordination(|_, w| (w.in_view("deck/b"), Vec::new()))
+                .0
+        };
+        let send = |rig: &mut Rig, kind| rig.actor.command(1, Command { id: 1, kind });
+
+        hook(&mut rig, "deck/b", "event=prompt").await;
+        hook(&mut rig, "deck/b", "event=stop&last=[[ED:ok]]").await;
+        assert!(in_view(&mut rig));
+        assert_eq!(badge(&mut rig), 0);
+
+        send(
+            &mut rig,
+            CommandKind::TemplateOpen(TemplateOpen {
+                template: None,
+                workbench: None,
+            }),
+        );
+        let draft = rig.actor.drafts.keys().next().unwrap().clone();
+        let topic = Topic::Template(crate::commons::ids::WorkbenchId::new(draft).unwrap());
+        rig.actor.subscribe(1, 2, topic.clone());
+        assert!(!in_view(&mut rig));
+        assert_eq!(badge(&mut rig), 0, "o que você já tinha visto não volta");
+
+        // O "visto" só cai quando o terminal escreve de novo.
+        rig.actor.with_coordination(|c, w| {
+            c.output("deck/a", SystemTime::now(), w);
+            ((), Vec::new())
+        });
+        hook(&mut rig, "deck/a", "event=prompt").await;
+        hook(&mut rig, "deck/a", "event=stop&last=[[ED:ok]]").await;
+        assert_eq!(badge(&mut rig), 1);
+
+        send(&mut rig, CommandKind::Unsubscribe { topic });
+        assert!(in_view(&mut rig));
+        assert_eq!(badge(&mut rig), 0, "de volta à bancada, você está vendo");
     }
 
     /// O retrato de quem acabou de assinar vai só para ele: não pode dar o

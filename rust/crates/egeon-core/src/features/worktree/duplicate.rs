@@ -284,22 +284,22 @@ pub fn open_multi(
     }
 }
 
-/// A bancada de um multi-projeto em worktree. Os nós vêm da bancada de origem
-/// (reapontados) ou do template; sem nenhum dos dois, nasce vazia.
+/// A bancada de um multi-projeto em worktree, com os nós da de origem
+/// reapontados.
 pub fn multi_workbench(
     project_id: &str,
     branch: &str,
     root: &str,
-    origin: Option<&WorkbenchConfig>,
-    template: Option<(&str, Vec<NodeConfig>)>,
+    origin: &WorkbenchConfig,
     existing: &[WorkbenchConfig],
     home: &str,
 ) -> WorkbenchConfig {
-    let nodes = match (origin, &template) {
-        (Some(o), _) => repointed(&o.nodes, &o.url_path(home), &BTreeMap::new(), home),
-        (None, Some((_, nodes))) => nodes.clone(),
-        (None, None) => Vec::new(),
-    };
+    let nodes = repointed(
+        &origin.nodes,
+        &origin.url_path(home),
+        &BTreeMap::new(),
+        home,
+    );
     let taken: Vec<&str> = existing.iter().map(|w| w.name.as_str()).collect();
     let name = WorkbenchName::available(&sanitize(branch), &taken);
     let mut config = WorkbenchConfig::new(
@@ -307,12 +307,10 @@ pub fn multi_workbench(
         path_text::abbreviate_tilde(root, home),
         nodes,
     );
-    config.template = origin
-        .and_then(|o| o.template.clone())
-        .or_else(|| template.map(|(name, _)| name.to_owned()));
+    config.template = origin.template.clone();
     config.project = Some(project_id.to_owned());
-    config.edges = origin.and_then(|o| o.edges.clone());
-    config.rules = origin.and_then(|o| o.rules.clone());
-    config.view = origin.and_then(|o| o.view);
+    config.edges = origin.edges.clone();
+    config.rules = origin.rules.clone();
+    config.view = origin.view;
     colored_among(config, existing)
 }

@@ -11,10 +11,10 @@ import '../../../../commons/widgets/form_dialog.dart';
 import '../../../../core/adapters/injector.dart';
 import '../../../../core/domain/entities/workbench.dart';
 import '../../../../core/domain/entities/workbench_node.dart';
-import '../../../../theme/egeon_colors.dart';
-import '../../../../theme/egeon_tokens.dart';
 import '../../../canvas/domain/entities/canvas_card.dart';
 import '../../../canvas/domain/entities/canvas_component.dart';
+import '../../../canvas/domain/entities/canvas_tool.dart';
+import '../../../../theme/egeon_colors.dart';
 import '../../../canvas/domain/entities/canvas_probe.dart';
 import '../../../canvas/domain/entities/edge_link.dart';
 import '../../../canvas/domain/errors/canvas_error.dart';
@@ -23,6 +23,7 @@ import '../../../canvas/domain/usecase/open_in_editor.dart';
 import '../../../canvas/domain/usecase/open_node_folder.dart';
 import '../../../canvas/domain/usecase/remove_node.dart';
 import '../../../canvas/presentation/cubit/canvas_commands.dart';
+import '../../../canvas/presentation/widgets/edge_limit_dialog.dart';
 import '../../../canvas/presentation/page/canvas_page.dart';
 import '../../../canvas/presentation/widgets/canvas_bench_actions.dart';
 import '../../../node/agent/domain/errors/agent_error.dart';
@@ -31,10 +32,12 @@ import '../../../node/agent/domain/usecase/retry_agent.dart';
 import '../../../node/agent/presentation/widgets/acp_body.dart';
 import '../../../node/agent/presentation/widgets/agent_accessory.dart';
 import '../../../node/agent/presentation/widgets/node_form.dart';
+import '../../../node/agent/presentation/widgets/shell_form.dart';
 import '../../../node/queue/presentation/widgets/queue_body.dart';
 import '../../../node/terminal/presentation/widgets/terminal_body.dart';
 import '../../../node/web/presentation/cubit/web_capture_registry.dart';
 import '../../../node/web/presentation/widgets/web_body.dart';
+import '../../../sidebar/domain/usecase/copy_project_path.dart';
 import '../../../skills/presentation/page/skills_canvas_scope.dart';
 import '../../../skills/presentation/widgets/node_skills_chip.dart';
 import '../../../skills/presentation/widgets/skills_card_decorator.dart';
@@ -91,26 +94,38 @@ class WorkbenchCanvas extends StatelessWidget {
               child: AgentAccessory(
                 workbenchId: bench.id,
                 nodeId: card.id,
+                cli: card.cli,
+                skills: NodeSkillsChip(
+                  nodeId: card.id,
+                  benchName: bench.name,
+                  benchColor: bench.color == null
+                      ? null
+                      : BenchIdentity.of(bench.color).color(context.eg),
+                ),
                 onRequestClear: (clear) =>
                     unawaited(confirmClearAgent(context, card.id, clear)),
               ),
             ),
             ?fileBadge?.call(card.id),
-            Padding(
-              padding: const EdgeInsets.only(right: EgeonSpace.s2),
-              child: NodeSkillsChip(
-                nodeId: card.id,
-                benchName: bench.name,
-                benchColor: bench.color == null
-                    ? null
-                    : BenchIdentity.of(bench.color).color(context.eg),
-              ),
-            ),
           ],
         )
       : null;
 
-  /// O formulário de terminal: novo (no [frame], ou no primeiro lugar livre
+  /// O formulário do terminal comum: novo, no [frame], ou do nó [nodeId].
+  Future<void> _shellForm(
+    BuildContext context, {
+    String? nodeId,
+    Rect? frame,
+  }) => showShellForm(
+    context,
+    workbenchId: bench.id,
+    benchName: bench.name,
+    root: bench.path,
+    nodeId: nodeId,
+    frame: frame,
+  );
+
+  /// O formulário do agente: novo (no [frame], ou no primeiro lugar livre
   /// do que está à vista, [visible]) ou do nó [nodeId].
   Future<void> _nodeForm(
     BuildContext context, {
@@ -120,6 +135,7 @@ class WorkbenchCanvas extends StatelessWidget {
   }) => showNodeForm(
     context,
     workbenchId: bench.id,
+    benchName: bench.name,
     nodeId: nodeId,
     frame: frame,
     visible: visible,
@@ -152,9 +168,6 @@ class WorkbenchCanvas extends StatelessWidget {
     commands: inject<CanvasCommands>(),
     sidebarInset: sidebarInset,
     nativeCapture: inject<WebCaptureRegistry>().capture,
-    glow: bench.color == null
-        ? null
-        : BenchIdentity.of(bench.color).color(context.eg),
     bodyBuilder: _body,
     accessoryBuilder: _accessory,
     cardDecorator: (context, card, frame) => SkillsCardDecorator(
@@ -173,16 +186,23 @@ class WorkbenchCanvas extends StatelessWidget {
     ),
     onConfigureTerminal: (visible) =>
         unawaited(_nodeForm(context, visible: visible)),
-    onConfigureTerminalAt: (frame) =>
-        unawaited(_nodeForm(context, frame: frame)),
-    onRequestConfigure: (card) =>
-        unawaited(_nodeForm(context, nodeId: card.id)),
+    onConfigureTerminalAt: (spot) => unawaited(
+      spot.tool == CanvasTool.shell
+          ? _shellForm(context, frame: spot.frame)
+          : _nodeForm(context, frame: spot.frame),
+    ),
+    onRequestConfigure: (card) => unawaited(
+      card.kind == NodeKind.shell
+          ? _shellForm(context, nodeId: card.id)
+          : _nodeForm(context, nodeId: card.id),
+    ),
     onEditLimit: (link) => editEdgeLimit(context, bench.id, link),
     onRequestClose: (card) => confirmRemoveNode(context, bench, card),
     // Sem tentativa agendada (ela já disparou), o core recusa e o estado
     // novo já diz o que houve.
     onRequestWorktree: (card) =>
         unawaited(openNodeWorktree(context, bench.id, card)),
+    onCopyPath: (card) => unawaited(inject<CopyProjectPath>()(card.subtitle)),
     onOpenFolder: (card) => unawaited(
       inject<OpenNodeFolder>()(
         bench.id,
@@ -310,43 +330,15 @@ Future<void> confirmClearAgent(
   if (confirmed ?? false) clear();
 }
 
-/// O texto do limite: vazio é "sem limite", e o que não é número não muda
-/// nada — interpretar lixo como "libera" seria o erro mais caro desse campo.
-({bool valid, int? limit}) parseEdgeLimit(String typed) {
-  final text = typed.trim();
-  if (text.isEmpty) return (valid: true, limit: null);
-  final number = int.tryParse(text);
-  if (number == null) return (valid: false, limit: null);
-  return (valid: true, limit: number < 1 ? 1 : number);
-}
-
-String edgeTitle(EdgeLink link) {
-  if (link.isBidirectional) return '${link.a} ↔ ${link.b}';
-  return link.aToB ? '${link.a} → ${link.b}' : '${link.b} → ${link.a}';
-}
-
 Future<void> editEdgeLimit(
   BuildContext context,
   String workbenchId,
   EdgeLink link,
 ) async {
   final links = inject<EditLinks>();
-  final typed = await promptDialog(
-    context,
-    title: edgeTitle(link),
-    message:
-        'Quantas vezes esta ligação pode disparar numa mesma conversa. Num '
-        'par ligado nos dois sentidos, é o número de idas e voltas.\n\n'
-        'Vazio = sem limite.',
-    confirmLabel: 'Salvar',
-    initial: link.maxSends?.toString() ?? '',
-    placeholder: 'sem limite',
-    allowEmpty: true,
-  );
-  if (typed == null || !context.mounted) return;
-  final parsed = parseEdgeLimit(typed);
-  if (!parsed.valid) return;
-  await _guard(context, () => links.setLimit(workbenchId, link, parsed.limit));
+  final asked = await askEdgeLimit(context, link);
+  if (asked == null || !context.mounted) return;
+  await _guard(context, () => links.setLimit(workbenchId, link, asked.limit));
 }
 
 /// O que remover este nó leva junto, por tipo.

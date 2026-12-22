@@ -289,6 +289,16 @@ pub struct NodeView {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub component: Option<String>,
     pub maestro: bool,
+    /// O sprite escolhido para o agente (decisão 111). Ausente, a UI tira um do
+    /// id do nó.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub avatar: Option<String>,
+    /// A cor de identidade, pelo nome do DS. Ausente, a UI tira uma do id.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+    /// Ausente, a UI mostra o começo do papel.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
     /// Ausente até o primeiro arranjo: quem posiciona é o canvas, que grava
     /// com `move_node`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -486,6 +496,30 @@ pub struct MultiName {
     pub folders: Vec<String>,
 }
 
+/// As pastas do formulário de workspace: a resposta é `{folders}`, com um
+/// [`WorkspaceFolder`] por pasta, na ordem.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WorkspaceFolders {
+    /// Ausente enquanto o workspace não existe.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workspace: Option<WorkspaceId>,
+    pub folders: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WorkspaceFolder {
+    /// Como veio no pedido.
+    pub folder: String,
+    /// O nome do projeto; numa pasta que ainda não é um, o que ele teria.
+    pub name: String,
+    /// A branch de agora, ou o commit quando não há branch. Ausente: sem git.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub branch: Option<String>,
+    /// A pasta está no disco.
+    pub exists: bool,
+    pub benches: u32,
+}
+
 /// Um multi-projeto do formulário. Sem `id`, nasce.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MultiDraft {
@@ -649,19 +683,8 @@ pub struct RemoveWorkbench {
 /// mudar esta para ela. A resposta traz `{workbench}`: o id da bancada.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Worktree {
-    /// Ausente: bancada nova a partir de uma pasta, sem origem — `path` ou
-    /// `project` dizem de onde sai o repositório.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub workbench: Option<WorkbenchId>,
-    /// Sem `workbench`: a pasta do repositório (`~` aceito).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub path: Option<String>,
-    /// Sem `workbench`: o projeto da barra lateral em que a bancada nasce.
-    /// Sem `path`, o repositório é a pasta dele; multi-projeto abre uma
-    /// worktree por repositório.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub project: Option<ProjectId>,
-    /// Com `workbench`: leva só este terminal para a worktree (o
+    pub workbench: WorkbenchId,
+    /// Leva só este terminal para a worktree (o
     /// `NodeWorktreePlanner` do Swift). O nó é reapontado, não clonado.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub node: Option<NodeId>,
@@ -674,22 +697,14 @@ pub struct Worktree {
     pub repos: BTreeMap<String, String>,
     #[serde(default)]
     pub destination: WorktreeDestination,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub template: Option<String>,
 }
 
-/// De onde o formulário de worktree parte: a bancada que se duplica, ou, sem
-/// bancada de origem, a pasta escolhida ou o projeto da barra lateral.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+/// De onde o formulário de worktree parte: a bancada que se duplica.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WorktreeSource {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub workbench: Option<WorkbenchId>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub path: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub project: Option<ProjectId>,
-    /// Com `workbench`: o formulário de um terminal só, sobre o repositório
-    /// da pasta em que ele abre.
+    pub workbench: WorkbenchId,
+    /// O formulário de um terminal só, sobre o repositório da pasta em que ele
+    /// abre.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub node: Option<NodeId>,
 }
@@ -783,14 +798,118 @@ pub struct WorktreePlanRequest {
     pub branch: String,
 }
 
-/// Salva o canvas da bancada como template de bancada. Sem `name`, regrava o
-/// template de que ela nasceu ("Atualizar o template de origem"). Com
-/// `dry_run`, nada é gravado e a resposta é um [`TemplatePlan`]; sem, `{template}`.
+/// O projeto da janela "Nova bancada" (decisão 112).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NewBenchSource {
+    pub project: ProjectId,
+}
+
+/// O que o passo da worktree mostra ao abrir: resposta de `new_bench_info`. Sem
+/// `repos`, o projeto não é git e a bancada só abre na pasta dele.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NewBenchInfo {
+    /// A pasta do projeto; num multi-projeto, a que contém os repositórios.
+    pub folder: String,
+    /// Quantas bancadas já trabalham na pasta do projeto, sem worktree.
+    pub here: u32,
+    /// Uma branch que nenhum repositório do projeto tem.
+    pub suggested_branch: String,
+    /// De onde a branch pode sair: as que todos os repositórios têm.
+    pub bases: Vec<String>,
+    /// A branch em que todos estão; ausente, cada um está numa.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base: Option<String>,
+    pub repos: Vec<NewBenchRepo>,
+    /// Pastas de um multi-projeto que não são repositório: não ganham worktree.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub skipped: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NewBenchRepo {
+    pub name: String,
+    /// A branch em que a pasta do projeto está.
+    pub branch: String,
+    /// Arquivos alterados sem commit, que não vão para a worktree.
+    pub modified: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NewBenchBranchRequest {
+    pub project: ProjectId,
+    pub branch: String,
+}
+
+/// Se a branch escrita serve: resposta de `new_bench_branch`. Livre em todos os
+/// repositórios, só `invalid` vem, falso. `exists` e `reopens` não impedem de
+/// criar; `in_use` e `clash`, sim.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NewBenchBranch {
+    /// O git não aceita este nome.
+    #[serde(default)]
+    pub invalid: bool,
+    /// Os repositórios que já têm a branch, livre: a worktree abre nela.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub exists: Vec<String>,
+    /// Os que já têm uma worktree dela sem bancada nenhuma: a bancada abre nela.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub reopens: Vec<NewBenchReopen>,
+    /// Os que a têm em uso, por uma bancada ou na pasta do projeto: o git não a
+    /// abre em duas.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub in_use: Vec<String>,
+    /// A branch que só difere em maiúsculas: no disco do Mac o git as confunde.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub clash: Option<String>,
+    /// Um nome parecido que está livre em todos.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub available: Option<String>,
+}
+
+/// A worktree que ficou no disco, em `new_bench_branch`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NewBenchReopen {
+    pub repo: String,
+    pub path: String,
+}
+
+/// Cria a bancada numa worktree de cada repositório do projeto. Resposta:
+/// `{workbench}`; se um repositório recusou, `failure` com um
+/// [`NewBenchFailure`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NewBench {
+    pub project: ProjectId,
+    pub branch: String,
+    /// Ausente: cada repositório parte da branch em que está.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base: Option<String>,
+    /// Ausente ou em branco: a bancada leva o nome da branch até o primeiro
+    /// prompt dar um a ela.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub template: Option<String>,
+}
+
+/// O repositório que recusou a worktree e o que foi feito das outras.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NewBenchFailure {
+    pub repo: String,
+    /// O motivo, no texto do git.
+    pub output: String,
+    /// Os repositórios cuja worktree já existia e foi desfeita.
+    pub undone: Vec<String>,
+    /// O que não deu para desfazer, uma linha por pasta que ficou no disco.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub left: Vec<String>,
+}
+
+/// "Atualizar o template de origem": regrava, com o canvas da bancada, o
+/// template de que ela nasceu. Com `dry_run`, nada é gravado e a resposta é um
+/// [`TemplatePlan`]; sem, `{template}`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SaveTemplate {
     pub workbench: WorkbenchId,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub name: Option<String>,
     #[serde(default)]
     pub dry_run: bool,
 }
@@ -808,14 +927,38 @@ pub struct TemplatePlan {
 
 /// Um template de bancada (`templates.json`), para o formulário de bancada
 /// nova: resposta de `templates`, em `{templates:[…]}`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TemplateView {
     pub name: String,
     pub nodes: u32,
+    /// Quantos dos nós são agentes, e quantos são terminais comuns.
+    #[serde(default)]
+    pub agents: u32,
+    #[serde(default)]
+    pub shells: u32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub base_path: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub view: Option<ViewMode>,
+    /// Os nós no lugar deles, para a miniatura e a prévia do arrasto.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cards: Vec<TemplateCard>,
+    /// As ligações entre os nós (decisão 117).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub links: Vec<LinkView>,
+}
+
+/// Um nó do template, com o que a miniatura desenha.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TemplateCard {
+    pub id: String,
+    #[serde(rename = "type")]
+    pub kind: NodeKind,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub avatar: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+    pub frame: Rect,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -857,6 +1000,12 @@ pub struct TemplateDraft {
     pub agent: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub maestro: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub avatar: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cwd: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -917,6 +1066,13 @@ pub struct FormFields {
     pub cmd: Option<String>,
     #[serde(default)]
     pub maestro: bool,
+    /// O retrato escolhido; ausente, fica o do componente.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub avatar: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
 }
 
 /// O formulário confirmado, para `create_node` e `apply_node`.
@@ -943,7 +1099,9 @@ pub struct NodeForm {
 /// (`shown`). `config` é a escolhida agora no + do campo.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NodeFormScreen {
-    pub workbench: WorkbenchId,
+    /// Ausente, é o formulário de um componente, fora de bancada.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workbench: Option<WorkbenchId>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub node: Option<NodeId>,
     pub template: TemplateDraft,
@@ -962,6 +1120,24 @@ pub struct NodeFolder {
     pub path: String,
 }
 
+/// O nome e o endereço que o terminal vai ter com o que está no formulário
+/// agora. A resposta é `{name, node, component}`: `node` já sem repetir o de
+/// outro nó da bancada, `component` o nome com que ele seria salvo.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FormName {
+    /// Ausente, é o formulário de um componente: `node` é o id que um terminal
+    /// dele ganharia numa bancada vazia.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workbench: Option<WorkbenchId>,
+    /// O componente em edição, que pode ficar com o nome que já tem.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub component: Option<String>,
+    /// O nó em edição; ausente, é terminal novo.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub node: Option<NodeId>,
+    pub fields: FormFields,
+}
+
 /// Aplica o formulário a um nó existente: renomeia, e reinicia quando o
 /// processo muda. Responde `{node}` com o id final.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -976,6 +1152,9 @@ pub struct ApplyNode {
 pub struct CliChoice {
     pub key: String,
     pub name: String,
+    /// O que ele roda (`agy acp`).
+    #[serde(default)]
+    pub command: String,
 }
 
 /// Uma opção da lista de pasta: o valor gravado e o texto (`root` é a raiz).
@@ -985,15 +1164,25 @@ pub struct FolderOption {
     pub shown: String,
 }
 
-/// Um componente salvo, para o menu do Terminal e a aba "Começar de outro".
+/// Um componente salvo, para o menu do Terminal e a lista "De um componente".
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ComponentView {
     pub name: String,
+    /// O id de um terminal dele, quando a bancada não tem outro igual.
+    pub node: NodeId,
     pub kind: NodeKind,
     pub subtitle: String,
+    /// O modelo dele com nome de gente (`Sonnet 4.6`), quando o catálogo do CLI
+    /// o conhece; senão, o que está gravado. Ausente, o padrão do CLI.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
+    /// Os projetos com um terminal tirado dele, pelo nome, em ordem; sem
+    /// projeto, a bancada responde pelo nome dela.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub projects: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub prompt: Option<String>,
-    /// O componente inteiro, para "Começar de outro" preencher o formulário.
+    /// O componente inteiro, para "De um componente" preencher o formulário.
     pub template: TemplateDraft,
 }
 
@@ -1053,6 +1242,9 @@ pub struct NodeFormView {
     pub clis: Vec<CliChoice>,
     pub folders: Vec<FolderOption>,
     pub components: Vec<ComponentView>,
+    /// O componente salvo de onde veio o nó em edição.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<String>,
     pub screen: NodeScreenView,
 }
 

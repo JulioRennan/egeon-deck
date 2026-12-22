@@ -7,7 +7,7 @@ use std::path::Path;
 use serde_json::Value;
 
 use super::model::{WorkbenchConfig, WorkbenchTemplate};
-use crate::features::json_file::{PersistError, parse, read_bytes, write_pretty};
+use crate::features::json_file::{PersistError, free_key, parse, read_bytes, write_pretty};
 
 pub const FILE: &str = "workbenches.json";
 /// Onde o arquivo morava quando bancada se chamava sessão. Lido só quando o
@@ -139,6 +139,12 @@ pub fn template(path: &Path, name: &str) -> Option<WorkbenchTemplate> {
     load_templates(path).remove(name)
 }
 
+/// O nome livre mais perto de `name`, para a cópia.
+pub fn free_template_name(path: &Path, name: &str) -> String {
+    let map = load_templates(path);
+    free_key(name, |key| map.contains_key(key))
+}
+
 pub fn put_template(
     path: &Path,
     name: &str,
@@ -147,6 +153,45 @@ pub fn put_template(
     let mut map = load_templates(path);
     map.insert(name.to_owned(), template);
     save_templates(path, &map)
+}
+
+/// Grava `template` com `name`, no lugar do que se chamava `previous`: a troca
+/// de nome é uma gravação só.
+pub fn replace_template(
+    path: &Path,
+    previous: Option<&str>,
+    name: &str,
+    template: WorkbenchTemplate,
+) -> Result<(), PersistError> {
+    let mut map = load_templates(path);
+    if let Some(previous) = previous {
+        map.remove(previous);
+    }
+    map.insert(name.to_owned(), template);
+    save_templates(path, &map)
+}
+
+/// Os nós dos templates que saíram do componente `previous` seguem ligados a
+/// ele com o nome novo. Sem nenhum, não grava.
+pub fn relink_component(path: &Path, previous: &str, name: &str) -> Result<(), PersistError> {
+    if previous == name {
+        return Ok(());
+    }
+    let mut map = load_templates(path);
+    let mut changed = false;
+    for node in map
+        .values_mut()
+        .flat_map(|t| t.nodes.iter_mut())
+        .filter(|n| n.component.as_deref() == Some(previous))
+    {
+        node.component = Some(name.to_owned());
+        changed = true;
+    }
+    if changed {
+        save_templates(path, &map)
+    } else {
+        Ok(())
+    }
 }
 
 pub fn remove_template(path: &Path, name: &str) -> Result<(), PersistError> {

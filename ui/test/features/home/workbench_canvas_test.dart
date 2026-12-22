@@ -1,5 +1,6 @@
 import 'package:egeon_deck/core/domain/entities/workbench.dart';
 import 'package:egeon_deck/core/domain/entities/workbench_node.dart';
+import 'package:egeon_deck/features/canvas/presentation/widgets/edge_limit_dialog.dart';
 import 'package:egeon_deck/features/canvas/domain/entities/canvas_card.dart';
 import 'package:egeon_deck/features/canvas/presentation/cubit/canvas_cubit.dart';
 import 'package:egeon_deck/features/canvas/presentation/widgets/canvas_surface.dart';
@@ -9,6 +10,7 @@ import 'package:egeon_deck/features/node/web/presentation/widgets/web_body.dart'
 import 'package:egeon_deck/features/canvas/domain/entities/edge_link.dart';
 import 'package:egeon_deck/features/canvas/domain/repository/canvas_repository.dart';
 
+import '../../support/card_menu.dart';
 import '../../support/in_memory_canvas_repository.dart';
 
 import 'package:egeon_deck/features/home/presentation/widgets/workbench_canvas.dart';
@@ -344,12 +346,7 @@ void main() {
     ) async {
       final workbenches = FakeWorkbenchRepository();
       await mountCanvas(tester, bench, workbenches: workbenches);
-      final button = find.descendant(
-        of: find.byKey(const ValueKey('card-sh1')),
-        matching: find.byKey(const ValueKey('card-worktree')),
-      );
-      await tester.tap(button);
-      await tester.pump();
+      await chooseCardAction(tester, 'sh1', 'Branch e worktree…');
       await tester.pump();
       expect(find.text('Worktree para "sh1"'), findsOneWidget);
       expect(find.textContaining('sai de ~/projeto'), findsOneWidget);
@@ -365,12 +362,12 @@ void main() {
       ]);
     });
 
-    testWidgets('só terminal abre pasta: web e fila não ganham worktree', (
+    testWidgets('só terminal tem o ⋯: web e fila ficam com o ✕', (
       tester,
     ) async {
       await mountCanvas(tester, bench);
       expect(
-        find.byKey(const ValueKey('card-worktree')),
+        find.byKey(const ValueKey('card-more')),
         findsNWidgets(2),
         reason: 'o shell e o agente da bancada de exemplo',
       );

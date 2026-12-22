@@ -746,6 +746,8 @@ fn grava_fixtures_e_elas_voltam_iguais() {
         .chain(super::node_fixtures::commands())
         .chain(super::app_fixtures::commands())
         .chain(super::skills_fixtures::commands())
+        .chain(super::library_fixtures::commands())
+        .chain(super::template_fixtures::commands())
         .chain(super::files_fixtures::commands())
     {
         let value = serde_json::to_value(&cmd).unwrap();
@@ -761,6 +763,8 @@ fn grava_fixtures_e_elas_voltam_iguais() {
         .chain(super::org_fixtures::replies())
         .chain(super::node_fixtures::replies())
         .chain(super::skills_fixtures::replies())
+        .chain(super::library_fixtures::replies())
+        .chain(super::template_fixtures::replies())
         .chain(super::files_fixtures::replies())
     {
         let value = serde_json::to_value(&reply).unwrap();
@@ -780,6 +784,8 @@ fn grava_fixtures_e_elas_voltam_iguais() {
         .chain(super::node_fixtures::events())
         .chain(super::app_fixtures::events())
         .chain(super::skills_fixtures::events())
+        .chain(super::library_fixtures::events())
+        .chain(super::template_fixtures::events())
         .chain(super::files_fixtures::events())
     {
         let value = serde_json::to_value(&event).unwrap();

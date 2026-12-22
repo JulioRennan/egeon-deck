@@ -6,13 +6,11 @@ import '../../../../commons/widgets/form_kit.dart';
 import '../../../../core/adapters/injector.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_type.dart';
-import '../../domain/entities/bench_template.dart';
 import '../../domain/entities/worktree_info.dart';
 import '../../domain/entities/worktree_plan.dart';
 import '../../domain/entities/worktree_source.dart';
 import '../cubit/worktree_branch_cubit.dart';
 import '../cubit/worktree_form_cubit.dart';
-import 'template_pick_list.dart';
 
 /// O que o formulário de worktree devolve.
 class WorktreeInput {
@@ -20,28 +18,22 @@ class WorktreeInput {
     required this.branch,
     required this.destination,
     required this.nodes,
-    this.template,
   });
 
   final String branch;
   final WorktreeDestination destination;
   final Map<String, String> nodes;
-
-  /// Sem bancada de origem: o template da bancada nova, ou nenhum.
-  final String? template;
 }
 
-/// Abre o formulário de worktree: o resumo do repositório, a branch com o
-/// veredito do core e, duplicando uma bancada, o destino e uma linha por
-/// terminal; a partir de uma pasta, o template da bancada nova. [title] é o
-/// `Worktree de <repo>`; [info], quando já lido, poupa a segunda leitura.
+/// Abre o formulário que duplica uma bancada numa worktree: o resumo do
+/// repositório, a branch com o veredito do core, o destino e uma linha por
+/// terminal. [title] é o `Worktree de <repo>`; [info], quando já lido, poupa a
+/// segunda leitura.
 Future<WorktreeInput?> showWorktreeForm(
   BuildContext context, {
   required WorktreeSource source,
   required String title,
   WorktreeInfo? info,
-  List<BenchTemplate> templates = const [],
-  String? initialTemplate,
 }) => showFormDialog<WorktreeInput>(
   context,
   width: 460,
@@ -57,34 +49,14 @@ Future<WorktreeInput?> showWorktreeForm(
         )),
       ),
     ],
-    child: _Body(
-      title: title,
-      offersMove: source.hasOrigin,
-      templates: source.hasOrigin ? null : templates,
-      initialTemplate: initialTemplate,
-      close: close,
-    ),
+    child: _Body(title: title, close: close),
   ),
 );
 
 class _Body extends StatefulWidget {
-  const _Body({
-    required this.title,
-    required this.offersMove,
-    required this.templates,
-    required this.initialTemplate,
-    required this.close,
-  });
+  const _Body({required this.title, required this.close});
 
   final String title;
-
-  /// Duplicando há duas saídas; sem bancada de origem, só abrir uma nova.
-  final bool offersMove;
-
-  /// Sem bancada de origem, o seletor de template; duplicando, os nós vêm da
-  /// bancada e não há o que escolher.
-  final List<BenchTemplate>? templates;
-  final String? initialTemplate;
   final void Function([WorktreeInput? result]) close;
 
   @override
@@ -96,7 +68,6 @@ class _BodyState extends State<_Body> {
     text: context.read<WorktreeBranchCubit>().branch,
   );
   final _rows = <String, TextEditingController>{};
-  late String? _template = widget.initialTemplate;
 
   @override
   void dispose() {
@@ -114,7 +85,6 @@ class _BodyState extends State<_Body> {
         branch: branch,
         destination: state.destination,
         nodes: state.nodes(branch),
-        template: _template,
       ),
     );
   }
@@ -172,7 +142,6 @@ class _BodyState extends State<_Body> {
       WorktreeFormOpening() => null,
       WorktreeFormReady(:final info) => info,
     };
-    final templates = widget.templates;
     return FormDialogBody(
       title: widget.title,
       message: info?.summary,
@@ -189,30 +158,26 @@ class _BodyState extends State<_Body> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (widget.offersMove) ...[
-            const FormLabel('O QUE FAZER'),
-            _Radio(
-              key: const ValueKey('destination-new'),
-              title: 'Abrir uma bancada nova na worktree',
-              hint:
-                  'Nada aqui é reiniciado; você troca entre as duas na '
-                  'barra.',
-              selected: state.destination == WorktreeDestination.newWorkbench,
-              onTap: () =>
-                  cubit.setDestination(WorktreeDestination.newWorkbench),
-            ),
-            _Radio(
-              key: const ValueKey('destination-move'),
-              title: 'Mudar esta bancada para a worktree',
-              hint:
-                  'Os terminais reiniciam na pasta nova — o que estiver '
-                  'rodando neles para.',
-              selected: state.destination == WorktreeDestination.moveCurrent,
-              onTap: () =>
-                  cubit.setDestination(WorktreeDestination.moveCurrent),
-            ),
-            const SizedBox(height: 10),
-          ],
+          const FormLabel('O QUE FAZER'),
+          _Radio(
+            key: const ValueKey('destination-new'),
+            title: 'Abrir uma bancada nova na worktree',
+            hint:
+                'Nada aqui é reiniciado; você troca entre as duas na '
+                'barra.',
+            selected: state.destination == WorktreeDestination.newWorkbench,
+            onTap: () => cubit.setDestination(WorktreeDestination.newWorkbench),
+          ),
+          _Radio(
+            key: const ValueKey('destination-move'),
+            title: 'Mudar esta bancada para a worktree',
+            hint:
+                'Os terminais reiniciam na pasta nova — o que estiver '
+                'rodando neles para.',
+            selected: state.destination == WorktreeDestination.moveCurrent,
+            onTap: () => cubit.setDestination(WorktreeDestination.moveCurrent),
+          ),
+          const SizedBox(height: 10),
           const FormLabel('BRANCH DA BANCADA'),
           FormTextField(
             key: const ValueKey('worktree-branch'),
@@ -243,16 +208,6 @@ class _BodyState extends State<_Body> {
                     _row(cubit, state, node, branch),
                 ],
               ),
-            ),
-          ],
-          if (templates != null) ...[
-            const SizedBox(height: 10),
-            const FormLabel('TEMPLATE'),
-            TemplatePickList(
-              templates: templates,
-              chosen: _template,
-              height: 90,
-              onChoose: (name) => setState(() => _template = name),
             ),
           ],
         ],

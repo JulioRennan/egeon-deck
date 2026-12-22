@@ -1,3 +1,4 @@
+import 'package:egeon_deck/commons/widgets/dashed_ring.dart';
 import 'package:egeon_deck/commons/widgets/eg/eg_icon.dart';
 import 'package:egeon_deck/commons/widgets/shell_layers.dart';
 import 'package:egeon_deck/features/skills/presentation/cubit/skill_drag_cubit.dart';
@@ -192,7 +193,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('node-skills-claude')),
-        matching: find.text('4'),
+        matching: find.text('4 skills'),
       ),
       findsOneWidget,
     );
@@ -396,19 +397,19 @@ void main() {
                     .decoration
                 as BoxDecoration)
             .color;
-    expect(chip('claude'), c.steel);
+    expect(chip('claude'), isNull, reason: 'como as outras da barra');
     final icon = tester.widget<EgIcon>(
       find.descendant(
         of: find.byKey(const ValueKey('node-skills-claude')),
         matching: find.byType(EgIcon),
       ),
     );
-    expect(icon.icon, EgIcons.skill);
+    expect(icon.icon, EgIcons.sparkle);
     panel.showDetail('revisao-de-pr');
     await tester.pump();
     await tester.pump();
     expect(chip('claude'), c.accentSoft);
-    expect(chip('codex'), c.steel);
+    expect(chip('codex'), isNull);
   });
 
   testWidgets('ShellLayers: o painel lateral vai de cima a baixo na direita, '

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:egeon_deck/core/adapters/egeon_socket_client.dart';
 import 'package:egeon_deck/core/adapters/organization_feed.dart';
+import 'package:egeon_deck/features/workbench/domain/entities/new_bench.dart';
 import 'package:egeon_deck/features/workbench/domain/errors/workbench_error.dart';
 import 'package:egeon_deck/features/workspace/domain/errors/workspace_error.dart';
 import 'package:egeon_deck/core/domain/entities/bench_panels.dart';
@@ -516,6 +517,24 @@ void main() {
     expect(await future, 'nexus-backend + nexus-front');
   });
 
+  test('as pastas do formulário vêm do core, com branch e bancadas', () async {
+    final workspace = SocketWorkspaceRepository(feed);
+    final future = workspace.folders(ws, [
+      '~/Documents/agro/nexus-backend',
+      '~/Documents/agro/dados',
+    ]);
+    await pump();
+    final sent = connection.sent.last;
+    expectLike(withoutId(sent), 'workspace_folders');
+    connection.say({...replies['workspace_folders']!, 're': sent['id']});
+    final [repo, plain] = await future;
+    expect(
+      (repo.name, repo.branch, repo.benches),
+      ('nexus-backend', 'main', 2),
+    );
+    expect((plain.name, plain.branch, plain.benches), ('dados', null, 0));
+  });
+
   test('o destino sugerido para o projeto novo é a resposta do core', () async {
     final workspace = SocketWorkspaceRepository(feed);
     final future = workspace.suggestedParent(ws);
@@ -677,61 +696,82 @@ void main() {
     await made;
   });
 
-  test('worktree sem bancada de origem e multi-projeto', () async {
+  test('bancada nova: ler o projeto, conferir a branch e criar', () async {
     final bench = SocketWorkbenchRepository(feed);
 
-    final info = bench.worktreeInfo(
-      const WorktreeSource.folder(path: '~/Documents/agro/nexus-backend'),
-    );
-    expectSubsetOf(
+    final info = bench.newBenchInfo('m1');
+    expectLike(
       (await serve(
         info,
         answers: {
-          'worktree_info': [replies['worktree_info_multi']!],
+          'new_bench_info': [replies['new_bench_info']!],
         },
       )).single,
-      'worktree_info_de_pasta',
+      'new_bench_info',
     );
-    final multi = (await info).multi!;
-    expect(multi.project, 'Nexus');
-    expect(multi.repos, ['nexus-backend', 'nexus-front']);
+    final read = await info;
+    expect(read.repos.map((r) => r.modified), [0, 2]);
+    expect(read.bases, ['main', 'origin/release']);
+    expect(
+      (read.base, read.here, read.folder),
+      ('main', 2, '~/Documents/agro'),
+    );
+    expect(read.skipped, ['notas']);
 
-    final plan = bench.worktreePlan(
-      const WorktreeSource.folder(project: 'p1'),
-      'feature/PROJ-1234',
-    );
+    final branch = bench.newBenchBranch('m1', 'feat/login');
     expectLike(
       (await serve(
-        plan,
+        branch,
         answers: {
-          'worktree_plan': [replies['worktree_plan']!],
+          'new_bench_branch': [replies['new_bench_branch']!],
         },
       )).single,
-      'worktree_plan_de_pasta',
+      'new_bench_branch',
     );
+    expect((await branch).exists, ['nexus-front']);
+    expect((await branch).inUse, ['nexus-backend']);
+    expect((await branch).reopens.single.repo, 'nexus-app');
+    expect((await branch).available, 'feat/login-2');
 
-    final made = bench.createWorktree(
-      const WorktreeSource.folder(project: 'm1'),
-      'feat/login',
-      repos: {'nexus-front': 'fix/front'},
+    const request = NewBenchRequest(
+      project: 'm1',
+      branch: 'feat/login',
+      base: 'main',
+      name: 'Login',
       template: 'dupla',
     );
+    final made = bench.createInWorktree(request);
     expectLike(
       (await serve(
         made,
         answers: {
-          'worktree': [replies['worktree_criada']!],
+          'new_bench': [replies['worktree_criada']!],
         },
       )).single,
-      'worktree_multi',
+      'new_bench',
     );
-    expect((await made).failed, isEmpty);
+    expect(await made, isNotEmpty);
+
+    final refused = expectLater(
+      bench.createInWorktree(request),
+      throwsA(
+        isA<NewBenchRefused>()
+            .having((e) => e.failure.repo, 'repo', 'nexus-backend')
+            .having((e) => e.failure.undone, 'undone', ['nexus-front']),
+      ),
+    );
+    await serve(
+      refused,
+      answers: {
+        'new_bench': [replies['new_bench_recusada']!],
+      },
+    );
   });
 
-  test('salvar template: plano, salvar como e atualizar o de origem', () async {
+  test('atualizar o template de origem: plano e gravação', () async {
     final bench = SocketWorkbenchRepository(feed);
 
-    final plan = bench.planTemplate(deck, name: 'dupla');
+    final plan = bench.planTemplate(deck);
     expectLike(
       (await serve(
         plan,
@@ -747,7 +787,7 @@ void main() {
     expect(read.template, 'dupla');
     expect(read.summary, startsWith('2 agentes, 1 terminal'));
 
-    final saved = bench.saveTemplate(deck, name: 'dupla');
+    final saved = bench.saveTemplate(deck);
     expectSubsetOf(
       (await serve(
         saved,
@@ -758,16 +798,5 @@ void main() {
       'save_template',
     );
     expect(await saved, 'dupla');
-
-    final updated = bench.saveTemplate(deck);
-    expectSubsetOf(
-      (await serve(
-        updated,
-        answers: {
-          'save_template': [replies['template_salvo']!],
-        },
-      )).single,
-      'save_template_origem',
-    );
   });
 }

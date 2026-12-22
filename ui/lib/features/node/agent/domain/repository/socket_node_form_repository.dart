@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import '../../../../../core/adapters/egeon_socket_client.dart';
+import '../entities/form_name.dart';
 import '../entities/node_form_submit.dart';
 import '../entities/node_form_view.dart';
 import '../entities/node_screen.dart';
@@ -8,8 +9,9 @@ import '../entities/node_template.dart';
 import '../errors/agent_error.dart';
 import 'node_form_repository.dart';
 
-/// Os comandos `node_form`, `node_form_screen`, `node_folder`, `create_node`
-/// com `form`, `apply_node` e `components`.
+/// Os comandos `node_form`, `node_form_screen`, `node_folder`, `form_name`,
+/// `create_node` com `form`, `apply_node`, `component_form`, `save_component` e
+/// `components`.
 class SocketNodeFormRepository implements NodeFormRepository {
   const SocketNodeFormRepository(this._client);
 
@@ -31,8 +33,12 @@ class SocketNodeFormRepository implements NodeFormRepository {
       );
 
   @override
+  Future<NodeFormView> openComponent(String? name) async =>
+      NodeFormView.fromMap(await _request('component_form', {'name': ?name}));
+
+  @override
   Future<NodeScreen> screen(
-    String workbenchId, {
+    String? workbenchId, {
     required NodeTemplate template,
     String? nodeId,
     ShownFields? shown,
@@ -40,7 +46,7 @@ class SocketNodeFormRepository implements NodeFormRepository {
     String? config,
   }) async => NodeScreen.fromMap(
     await _request('node_form_screen', {
-      'workbench': workbenchId,
+      'workbench': ?workbenchId,
       'node': ?nodeId,
       'template': template.toMap(),
       if (shown != null) 'shown': shown.toMap(),
@@ -60,6 +66,30 @@ class SocketNodeFormRepository implements NodeFormRepository {
       shown: reply['shown'] as String? ?? '',
     );
   }
+
+  @override
+  Future<FormName> name(
+    String workbenchId,
+    FormFields fields, {
+    String? nodeId,
+  }) async => FormName.fromMap(
+    await _request('form_name', {
+      'workbench': workbenchId,
+      'node': ?nodeId,
+      'fields': fields.toMap(),
+    }),
+  );
+
+  @override
+  Future<FormName> componentName(
+    FormFields fields, {
+    String? component,
+  }) async => FormName.fromMap(
+    await _request('form_name', {
+      'component': ?component,
+      'fields': fields.toMap(),
+    }),
+  );
 
   @override
   Future<String> create(
@@ -102,6 +132,15 @@ class SocketNodeFormRepository implements NodeFormRepository {
       'form': form.toMap(),
     });
     return reply['node'] as String? ?? nodeId;
+  }
+
+  @override
+  Future<String> saveComponent(NodeFormSubmit form, {String? name}) async {
+    final reply = await _request('save_component', {
+      'name': ?name,
+      'form': form.toMap(),
+    });
+    return reply['name'] as String? ?? '';
   }
 
   @override

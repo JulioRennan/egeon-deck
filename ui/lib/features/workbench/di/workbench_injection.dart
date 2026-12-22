@@ -12,6 +12,8 @@ import '../domain/usecase/rename_workbench.dart';
 import '../domain/usecase/reset_clock.dart';
 import '../domain/usecase/save_bench_template.dart';
 import '../presentation/cubit/multi_worktree_form_cubit.dart';
+import '../presentation/cubit/new_bench_branch_cubit.dart';
+import '../presentation/cubit/new_bench_cubit.dart';
 import '../presentation/cubit/worktree_branch_cubit.dart';
 import '../presentation/cubit/worktree_form_cubit.dart';
 
@@ -22,9 +24,11 @@ void registerWorkbenchRepositories() {
 }
 
 void registerWorkbenchDomain() {
-  Injector.factory(() => ListTemplates(inject()));
-  Injector.factory(() => ListProjectGroups(inject()));
-  Injector.factory(() => CreateWorkbench(inject()));
+  Injector.factory(() => NewBenchActions(inject()));
+  Injector.factoryParam<NewBenchCubit, String?>(
+    (project) => NewBenchCubit(inject(), project: project),
+  );
+  Injector.factory(() => NewBenchBranchCubit(inject()));
   Injector.factory(() => WorktreeActions(inject()));
   Injector.factory(() => ChangeBenchColor(inject()));
   Injector.factory(() => RenameWorkbench(inject()));

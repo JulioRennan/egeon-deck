@@ -2,6 +2,7 @@ import '../../../core/adapters/injector.dart';
 import '../domain/entities/canvas_probe.dart';
 import '../domain/repository/canvas_repository.dart';
 import '../domain/repository/socket_canvas_repository.dart';
+import '../domain/usecase/add_template.dart';
 import '../domain/usecase/edit_links.dart';
 import '../domain/usecase/open_in_editor.dart';
 import '../domain/usecase/open_node_folder.dart';
@@ -10,6 +11,7 @@ import '../domain/usecase/remove_node.dart';
 import '../domain/usecase/save_frames.dart';
 import '../domain/usecase/set_ui_focus.dart';
 import '../domain/usecase/watch_canvas.dart';
+import '../presentation/cubit/canvas_arrivals_cubit.dart';
 import '../presentation/cubit/canvas_commands.dart';
 import '../presentation/cubit/canvas_cubit.dart';
 import '../presentation/cubit/canvas_memory.dart';
@@ -37,6 +39,7 @@ void registerCanvasDomain() {
   Injector.factory(() => WatchCanvas(inject()));
   Injector.factory(() => SaveFrames(inject()));
   Injector.factory(() => PlaceNode(inject()));
+  Injector.factory(() => AddTemplate(inject()));
   Injector.factory(() => EditLinks(inject()));
   Injector.factory(() => RemoveNode(inject()));
   Injector.factory(() => OpenNodeFolder(inject()));
@@ -57,6 +60,7 @@ void registerCanvasDomain() {
     (workbenchId) => CanvasToolCubit(
       workbenchId: workbenchId,
       placeNode: inject(),
+      addTemplate: inject(),
       memory: inject(),
     ),
   );
@@ -67,6 +71,7 @@ void registerCanvasDomain() {
       watch: inject(),
     ),
   );
+  Injector.factory(CanvasArrivalsCubit.new);
   // O movimento segue o canvas da mesma bancada: o stream é dele.
   Injector.factoryParam<CanvasMotionCubit, Stream<bool>>(CanvasMotionCubit.new);
 }

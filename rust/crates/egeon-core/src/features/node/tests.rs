@@ -119,6 +119,52 @@ fn edicao_largua_a_conversa_se_a_pasta_ou_o_cli_mudam() {
     assert_eq!(other.keeping_state(&previous).conversation_id, None);
 }
 
+// O avatar é opcional: o arquivo de antes abre sem ele e volta ao disco igual.
+#[test]
+fn avatar_e_opcional_no_arquivo() {
+    let old = r#"{"type":"agent","id":"dev"}"#;
+    assert_eq!(node(old).avatar, None);
+    assert_eq!(serde_json::to_string(&node(old)).unwrap(), old);
+    let chosen = r#"{"type":"agent","id":"dev","avatar":"mago"}"#;
+    assert_eq!(node(chosen).avatar.as_deref(), Some("mago"));
+    assert_eq!(serde_json::to_string(&node(chosen)).unwrap(), chosen);
+}
+
+// O formulário não mostra o avatar: sem devolvê-lo, editar o terminal o apagava.
+#[test]
+fn edicao_do_formulario_guarda_o_avatar_mesmo_trocando_o_cli() {
+    let previous = node(r#"{"type":"agent","id":"dev","agent":"claude","avatar":"mago"}"#);
+    let mut other = NodeConfig::new(NodeKind::Agent, "dev");
+    other.agent = some("codex");
+    assert_eq!(
+        other.keeping_state(&previous).avatar.as_deref(),
+        Some("mago")
+    );
+    let shell = NodeConfig::new(NodeKind::Shell, "dev").keeping_state(&previous);
+    assert_eq!(shell.avatar, None, "terminal comum não tem retrato");
+}
+
+// A cor escolhida vai do terminal ao componente e volta ao instanciar; o
+// arquivo de antes, sem ela, abre igual.
+#[test]
+fn a_cor_do_agente_vai_e_volta_com_o_componente() {
+    let chosen = r#"{"type":"agent","id":"dev","color":"iris"}"#;
+    let n = node(chosen);
+    assert_eq!(n.color.as_deref(), Some("iris"));
+    assert_eq!(serde_json::to_string(&n).unwrap(), chosen);
+    let template = service::capture(&n, "dev");
+    assert_eq!(template.color.as_deref(), Some("iris"));
+    let back: NodeTemplate =
+        serde_json::from_str(&serde_json::to_string(&template).unwrap()).unwrap();
+    assert_eq!(
+        service::instantiate(&back, "dev-2").color.as_deref(),
+        Some("iris")
+    );
+    let mut edited = NodeConfig::new(NodeKind::Agent, "dev");
+    edited.agent = some("codex");
+    assert_eq!(edited.keeping_state(&n).color.as_deref(), Some("iris"));
+}
+
 #[test]
 fn edicao_do_formulario_guarda_o_endereco_web() {
     let previous = node(r#"{"type":"web","id":"docs","url":"https://x.dev","profile":"p"}"#);

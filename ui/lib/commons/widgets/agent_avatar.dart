@@ -1,0 +1,50 @@
+import 'package:flutter/widgets.dart';
+
+import '../utils/agent_avatar.dart';
+
+/// O retrato de um agente em pixel art. [sprite] é um id de [agentAvatars].
+class AgentAvatar extends StatelessWidget {
+  const AgentAvatar(this.sprite, {this.size = 40, super.key});
+
+  final String sprite;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Image.asset(
+    'assets/avatars/$sprite.png',
+    width: size,
+    height: size,
+    // 128 px reduzidos a 40: sem isto o pixel art serrilha.
+    filterQuality: FilterQuality.medium,
+    gaplessPlayback: true,
+    semanticLabel: agentAvatars[sprite],
+  );
+}
+
+/// O retrato redondo, sobre a cor do agente: no formulário e nos componentes
+/// salvos.
+class AgentPortrait extends StatelessWidget {
+  const AgentPortrait(
+    this.sprite, {
+    required this.size,
+    required this.color,
+    super.key,
+  });
+
+  final String sprite;
+  final double size;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    padding: const EdgeInsets.all(2),
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      color: color.withValues(alpha: 0.28),
+      border: Border.all(color: color.withValues(alpha: 0.5), width: 2),
+    ),
+    child: ClipOval(child: AgentAvatar(sprite, size: size)),
+  );
+}

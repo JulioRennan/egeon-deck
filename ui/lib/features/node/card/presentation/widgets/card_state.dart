@@ -1,81 +1,138 @@
 import 'package:flutter/widgets.dart';
 
+import '../../../../../commons/widgets/eg/eg_icon.dart';
+import '../../../../../commons/widgets/eg/layer.dart';
 import '../../../../../commons/widgets/eg/menu.dart';
 import '../../../../../commons/widgets/eg/pressable.dart';
 import '../../../../../commons/widgets/eg/status.dart';
 import '../../../../../commons/widgets/eg/status_dot.dart';
 import '../../../../../commons/widgets/eg/tooltip.dart';
+import '../../../../../theme/egeon_colors.dart';
+import '../../../../../theme/egeon_tokens.dart';
+import '../../../../../theme/egeon_type.dart';
 import '../../domain/entities/card_activity.dart';
 
-/// O estado de um card, em seis, como o DS o desenha: o texto e o glifo vêm
-/// do core ([CardActivity]); aqui se escolhe só qual dos seis.
-enum CardState {
-  working('Trabalhando', Status.running),
-  background('Em segundo plano', Status.background),
-  attention('Precisa de você', Status.attention),
-  done('Concluído', Status.success),
-  idle('Parado', Status.idle),
-  error('Erro', Status.danger);
+/// O estado do DS para o que o core diz que o terminal está fazendo. Nome de
+/// estado que este app não conhece vale pela regra de atenção, que é do core.
+Status cardStatus(CardActivity activity) => switch (activity.state) {
+  'starting' || 'working' => Status.running,
+  'waiting' => Status.success,
+  'asking' => Status.attention,
+  'background' => Status.background,
+  'awaiting' => Status.waiting,
+  'retrying' => Status.retrying,
+  'failed' => Status.danger,
+  'dead' => Status.dead,
+  _ => activity.needsAttention ? Status.attention : Status.idle,
+};
 
-  const CardState(this.label, this.status);
+/// A cor do estado na etiqueta e na bolinha do avatar.
+Color cardStatusColor(EgeonColors c, Status status) => switch (status) {
+  Status.attention => c.attention,
+  Status.running || Status.retrying => c.running,
+  Status.success => c.success,
+  Status.background || Status.waiting => c.waiting,
+  Status.danger => c.danger,
+  Status.ready => c.textSecondary,
+  Status.idle => c.textDisabled,
+  Status.dead => c.lineStrong,
+};
 
-  final String label;
-  final Status status;
-
-  static CardState of(CardActivity activity) {
-    if (activity.needsAttention) return CardState.attention;
-    if (activity.tone == ActivityTone.red ||
-        activity.glyph == ActivityGlyph.cross) {
-      return CardState.error;
-    }
-    if (activity.glyph == ActivityGlyph.hourglass) return CardState.background;
-    if (activity.glyph == ActivityGlyph.spinner) return CardState.working;
-    if (activity.tone == ActivityTone.green) return CardState.done;
-    return CardState.idle;
-  }
-}
-
-/// O ponto de estado do cabeçalho (spinner quando trabalha, halo quando pede
-/// você). Com tentativa agendada vira botão: "Tentar agora" ou "Cancelar
-/// tentativa" (ADR-072). A dica diz o texto que o core mandou; sem ele, o nome
-/// do estado.
+/// Só o ponto de estado, para mostrar o terminal fora do card (os cabeçalhos
+/// dos painéis). A dica diz o texto que o core mandou; sem ele, o nome do
+/// estado.
 class CardStateDot extends StatelessWidget {
-  const CardStateDot({required this.activity, this.onRetry, super.key});
+  const CardStateDot({required this.activity, super.key});
 
   final CardActivity activity;
 
-  /// Só agente tem tentativa agendada; nulo, o ponto só mostra.
+  @override
+  Widget build(BuildContext context) {
+    final status = cardStatus(activity);
+    return Tooltip(
+      message: [
+        activity.label ?? status.label,
+        if (activity.pending > 0) '${activity.pending} na fila',
+      ].join('  ·  '),
+      child: StatusDot(status, animated: true),
+    );
+  }
+}
+
+/// A etiqueta de estado do cabeçalho: o glifo do DS e o nome do estado sobre a
+/// cor dele. Com tentativa agendada vira botão: "Tentar agora" ou "Cancelar
+/// tentativa" (ADR-072).
+class CardStatusPill extends StatelessWidget {
+  const CardStatusPill({required this.activity, this.onRetry, super.key});
+
+  final CardActivity activity;
+
+  /// Só agente tem tentativa agendada; nulo, a etiqueta só mostra.
   final void Function({required bool now})? onRetry;
 
   @override
   Widget build(BuildContext context) {
-    final state = CardState.of(activity);
-    final text = activity.text.isEmpty ? state.label : activity.text;
-    final dot = StatusDot(state.status, animated: true);
     final retry = onRetry;
     if (retry == null || activity.state != 'retrying') {
-      return Tooltip(message: text, child: dot);
+      // O arrasto do card passa por ela, como pelo resto do cabeçalho.
+      return IgnorePointer(child: _pill(context));
     }
     return Tooltip(
-      message: '$text — clique para tentar agora ou cancelar',
+      message: 'Clique para tentar agora ou cancelar',
       child: Pressable(
         key: const ValueKey('card-retry'),
         semanticLabel: 'Tentativa agendada',
-        onPressed: () {
-          final box = context.findRenderObject()! as RenderBox;
-          showMenu(
-            context,
-            anchor: box.localToGlobal(Offset.zero) & box.size,
-            items: [
-              MenuItem('Tentar agora', onSelected: () => retry(now: true)),
-              MenuItem(
-                'Cancelar tentativa',
-                onSelected: () => retry(now: false),
+        onPressed: () => showMenu(
+          context,
+          anchor: globalRectOf(context),
+          items: [
+            MenuItem('Tentar agora', onSelected: () => retry(now: true)),
+            MenuItem('Cancelar tentativa', onSelected: () => retry(now: false)),
+          ],
+        ),
+        builder: (context, s) => _pill(context),
+      ),
+    );
+  }
+
+  Widget _pill(BuildContext context) {
+    final c = context.eg;
+    final status = cardStatus(activity);
+    final color = cardStatusColor(c, status);
+    final quiet = status == Status.idle || status == Status.dead;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(EgeonRadius.full),
+      ),
+      child: SizedBox(
+        height: 20,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: EgeonSpace.s2),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (status == Status.retrying)
+                EgIcon(EgIcons.refresh, size: 12, color: color)
+              else
+                StatusDot(status, size: StatusDotSize.sm, animated: true),
+              const SizedBox(width: 5),
+              Flexible(
+                child: Text(
+                  status.label,
+                  key: const ValueKey('card-status'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: EgeonType.caption.copyWith(
+                    letterSpacing: 0,
+                    color: quiet ? c.textSecondary : color,
+                    decoration: TextDecoration.none,
+                  ),
+                ),
               ),
             ],
-          );
-        },
-        builder: (context, s) => dot,
+          ),
+        ),
       ),
     );
   }

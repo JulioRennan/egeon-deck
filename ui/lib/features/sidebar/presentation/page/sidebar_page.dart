@@ -15,6 +15,7 @@ import '../widgets/sidebar_panel.dart';
 class SidebarPage extends StatelessWidget {
   const SidebarPage({
     required this.commands,
+    this.onSelect,
     this.onCollapse,
     this.onAppMenu,
     this.conversations,
@@ -31,6 +32,10 @@ class SidebarPage extends StatelessWidget {
   final bool chat;
 
   final SidebarCommands commands;
+
+  /// Clicar numa bancada, quando a casca tem algo a fazer antes de ir; sem
+  /// isso, vai direto.
+  final ValueChanged<String>? onSelect;
 
   /// Recolher a gaveta: o último botão do cabeçalho.
   final VoidCallback? onCollapse;
@@ -61,7 +66,6 @@ class SidebarPage extends StatelessWidget {
             onToggleWorkspace: cubit.toggleWorkspace,
             onToggleProject: cubit.toggleProject,
             onCreateBench: commands.onCreateBenchIn,
-            onCreateBenchFromWorktree: commands.onCreateBenchFromWorktreeIn,
             onEditWorkspace: commands.onEditWorkspace,
             onCreateProject: commands.onCreateProject,
             onRemoveWorkspace: commands.onRemoveWorkspace,
@@ -70,7 +74,7 @@ class SidebarPage extends StatelessWidget {
             onToggleDrawer: cubit.toggleDrawer,
           ),
           benches: BenchActions(
-            onSelect: cubit.select,
+            onSelect: onSelect ?? cubit.select,
             onRename: commands.onRename,
             onDuplicateAsWorktree: commands.onDuplicateAsWorktree,
             onEditRules: commands.onEditRules,

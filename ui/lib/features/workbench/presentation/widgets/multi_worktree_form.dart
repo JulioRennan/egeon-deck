@@ -6,59 +6,37 @@ import '../../../../commons/widgets/form_kit.dart';
 import '../../../../core/adapters/injector.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_type.dart';
-import '../../domain/entities/bench_template.dart';
 import '../../domain/entities/worktree_info.dart';
 import '../cubit/multi_worktree_form_cubit.dart';
-import 'template_pick_list.dart';
 
 /// O que o formulário de multi-projeto devolve.
 class MultiWorktreeInput {
-  const MultiWorktreeInput({
-    required this.branch,
-    required this.repos,
-    this.template,
-  });
+  const MultiWorktreeInput({required this.branch, required this.repos});
 
   final String branch;
 
   /// Só os repositórios com branch diferente da da bancada.
   final Map<String, String> repos;
-  final String? template;
 }
 
-/// Branch da bancada e de cada repositório de um multi-projeto (ADR-065).
-/// [templates] nulo é duplicar uma bancada: os nós vêm dela. [initialTemplate]
-/// já vem marcado.
+/// Branch da bancada e de cada repositório ao duplicar uma bancada de
+/// multi-projeto (ADR-065).
 Future<MultiWorktreeInput?> showMultiWorktreeForm(
   BuildContext context, {
   required MultiWorktree multi,
-  List<BenchTemplate>? templates,
-  String? initialTemplate,
 }) => showFormDialog<MultiWorktreeInput>(
   context,
   width: 380,
   builder: (_, close) => BlocProvider(
     create: (_) => inject<MultiWorktreeFormCubit>(multi.repos),
-    child: _Body(
-      project: multi.project,
-      templates: templates,
-      initialTemplate: initialTemplate,
-      close: close,
-    ),
+    child: _Body(project: multi.project, close: close),
   ),
 );
 
 class _Body extends StatefulWidget {
-  const _Body({
-    required this.project,
-    required this.templates,
-    required this.initialTemplate,
-    required this.close,
-  });
+  const _Body({required this.project, required this.close});
 
   final String project;
-  final List<BenchTemplate>? templates;
-  final String? initialTemplate;
   final void Function([MultiWorktreeInput? result]) close;
 
   @override
@@ -68,7 +46,6 @@ class _Body extends StatefulWidget {
 class _BodyState extends State<_Body> {
   final _branch = TextEditingController();
   final _rows = <String, TextEditingController>{};
-  late String? _template = widget.initialTemplate;
 
   @override
   void dispose() {
@@ -85,11 +62,7 @@ class _BodyState extends State<_Body> {
   void _submit(MultiWorktreeFormState state) {
     if (!state.canOpen) return;
     widget.close(
-      MultiWorktreeInput(
-        branch: state.branch.trim(),
-        repos: state.overrides,
-        template: _template,
-      ),
+      MultiWorktreeInput(branch: state.branch.trim(), repos: state.overrides),
     );
   }
 
@@ -105,7 +78,6 @@ class _BodyState extends State<_Body> {
         },
         builder: (context, state) {
           final cubit = context.read<MultiWorktreeFormCubit>();
-          final templates = widget.templates;
           return FormDialogBody(
             title: 'Worktree de ${widget.project}',
             message:
@@ -174,16 +146,6 @@ class _BodyState extends State<_Body> {
                     ],
                   ),
                 ),
-                if (templates != null) ...[
-                  const SizedBox(height: 10),
-                  const FormLabel('TEMPLATE'),
-                  TemplatePickList(
-                    templates: templates,
-                    chosen: _template,
-                    height: 90,
-                    onChoose: (name) => setState(() => _template = name),
-                  ),
-                ],
               ],
             ),
           );

@@ -29,6 +29,14 @@ abstract interface class CanvasRepository {
     String? component,
   });
 
+  /// Soma os nós de um template aos da bancada, com o canto do conjunto em
+  /// [at] (coordenadas do documento), já ligados. Devolve os nomes que ficaram.
+  Future<List<String>> addTemplate(
+    String workbenchId,
+    String template,
+    Offset at,
+  );
+
   /// Cria a ligação dirigida `from → to`.
   Future<void> createLink(String workbenchId, String from, String to);
 

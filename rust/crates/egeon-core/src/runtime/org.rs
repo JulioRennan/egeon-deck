@@ -16,7 +16,7 @@ use crate::features::agent::model::{AgentProfile, TRANSPORT_ACP};
 use crate::features::agent::store::Profiles;
 use crate::features::canvas::edges::{has_port, linkable_from};
 use crate::features::dispatch::failure::MAX_ATTEMPTS;
-use crate::features::edge::model::EdgeLink;
+use crate::features::edge::model::{EdgeConfig, EdgeLink};
 use crate::features::node::model::{NodeConfig, NodeKind as ConfigKind};
 use crate::features::path_text::abbreviate_tilde;
 use crate::features::workbench::active::ActiveWorkbenches;
@@ -207,6 +207,22 @@ pub fn save_index(paths: &Paths, rows: &[bench_index::Row]) -> Option<String> {
 /// as bancadas e válido como [`NodeId`].
 pub fn screen_id(workbench: &str, node: &str) -> Option<NodeId> {
     NodeId::screen(workbench, node)
+}
+
+/// As ligações como a tela as mostra: uma por par.
+pub fn link_views(edges: &[EdgeConfig]) -> Vec<LinkView> {
+    EdgeLink::collapse(edges)
+        .into_iter()
+        .filter_map(|link| {
+            Some(LinkView {
+                a: NodeId::new(link.a).ok()?,
+                b: NodeId::new(link.b).ok()?,
+                a_to_b: link.a_to_b,
+                b_to_a: link.b_to_a,
+                max_sends: link.max_sends.and_then(|n| u32::try_from(n).ok()),
+            })
+        })
+        .collect()
 }
 
 impl Org {
@@ -487,28 +503,27 @@ impl Org {
         activity: impl Fn(&str) -> Option<(Activity, usize)>,
         offset: i64,
     ) -> Option<NodesState> {
-        let bench = self.state.workbenches.get(index)?;
+        self.bench_nodes(self.state.workbenches.get(index)?, alive, activity, offset)
+    }
+
+    /// Os nós e as ligações de `bench`, que pode não estar entre as bancadas:
+    /// o template em edição é uma (decisão 117).
+    pub fn bench_nodes(
+        &self,
+        bench: &WorkbenchConfig,
+        alive: impl Fn(&NodeId) -> bool,
+        activity: impl Fn(&str) -> Option<(Activity, usize)>,
+        offset: i64,
+    ) -> Option<NodesState> {
         let nodes = bench
             .nodes
             .iter()
             .filter_map(|node| self.node_view(bench, node, &alive, &activity, offset))
             .collect();
-        let links = EdgeLink::collapse(bench.edge_list())
-            .into_iter()
-            .filter_map(|link| {
-                Some(LinkView {
-                    a: NodeId::new(link.a).ok()?,
-                    b: NodeId::new(link.b).ok()?,
-                    a_to_b: link.a_to_b,
-                    b_to_a: link.b_to_a,
-                    max_sends: link.max_sends.and_then(|n| u32::try_from(n).ok()),
-                })
-            })
-            .collect();
         Some(NodesState {
             workbench: WorkbenchId::new(bench.id.clone()).ok()?,
             nodes,
-            links,
+            links: link_views(bench.edge_list()),
         })
     }
 
@@ -554,6 +569,9 @@ impl Org {
             rules: node.rules.clone(),
             component: node.component.clone(),
             maestro: node.is_maestro(),
+            avatar: node.avatar.clone(),
+            color: node.color.clone(),
+            description: node.description.clone(),
             frame: node.frame().map(|f| Rect {
                 x: f.x,
                 y: f.y,

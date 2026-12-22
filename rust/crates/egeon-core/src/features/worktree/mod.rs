@@ -5,10 +5,10 @@
 pub mod copy;
 pub mod duplicate;
 pub mod form;
-pub mod from_folder;
 pub mod git;
 pub mod merge;
 pub mod model;
+pub mod new_bench;
 pub mod node;
 pub mod removal_plan;
 pub mod routes;

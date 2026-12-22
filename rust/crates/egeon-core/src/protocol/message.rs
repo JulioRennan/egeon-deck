@@ -25,6 +25,7 @@ use super::files::{
     FileRef, FileState, FileSyntax, FileWrite, FilesFind, FilesLayout, FilesList, FilesSearch,
     FilesState, decode_segment, encode_segment,
 };
+use super::library::{ComponentForm, LibraryRef, LibraryState, SaveComponent};
 use super::node::{
     ClipboardReply, Drop, EffortMove, LinkHover, NodeDetail, NodeEffect, NodeLogin, NodeTarget,
     PointerAt, ProcessesKill, ProcessesReap, QueueAdd, QueueAttach, QueueDetach, QueueItemRef,
@@ -32,15 +33,19 @@ use super::node::{
     UiReply, UsageState, WebNavigate, WebNavigated, WebSetProfile,
 };
 use super::org::{
-    AddProject, ApplyNode, CreateNode, CreateProject, CreateWorkbench, CreateWorkspace, Link, Move,
-    MoveNode, MoveTab, MultiName, MultiProject, NodeFolder, NodeForm, NodeFormScreen, NodeRef,
-    NodesState, RemoveProject, RemoveWorkbench, RemoveWorkspace, SaveTemplate, SaveWorkspace,
-    SetEdge, SetNode, SetPanels, SetProject, SetWorkbench, SetWorkbenchRules, SetWorkspace,
-    SplitOpen, SplitPlace, Unlink, WorkbenchRef, WorkspaceRef, WorkspacesState, Worktree,
-    WorktreePlanRequest, WorktreeSource,
+    AddProject, ApplyNode, CreateNode, CreateProject, CreateWorkbench, CreateWorkspace, FormName,
+    Link, Move, MoveNode, MoveTab, MultiName, MultiProject, NewBench, NewBenchBranchRequest,
+    NewBenchSource, NodeFolder, NodeForm, NodeFormScreen, NodeRef, NodesState, RemoveProject,
+    RemoveWorkbench, RemoveWorkspace, SaveTemplate, SaveWorkspace, SetEdge, SetNode, SetPanels,
+    SetProject, SetWorkbench, SetWorkbenchRules, SetWorkspace, SplitOpen, SplitPlace, Unlink,
+    WorkbenchRef, WorkspaceFolders, WorkspaceRef, WorkspacesState, Worktree, WorktreePlanRequest,
+    WorktreeSource,
 };
 use super::screen::{Effect, Frame, KeyPress, Size};
 use super::skills::{SkillLink, SkillRef, SkillSave, SkillToggle, SkillsState};
+use super::template::{
+    AddTemplate, TemplateEdit, TemplateOpen, TemplateRef, TemplateSave, TemplateState,
+};
 
 pub use crate::commons::ids::NodeId;
 use crate::commons::ids::WorkbenchId;
@@ -67,6 +72,10 @@ pub enum Topic {
     Usage(WorkbenchId),
     /// `app`: a atualização, a limpeza de órfãos e os efeitos do app (decisão 34).
     App,
+    /// `library`: os componentes e os templates salvos (decisão 116).
+    Library,
+    /// `template/<id>`: um template aberto no modo canvas (decisão 117).
+    Template(WorkbenchId),
     /// `skills/<wb id>`: a biblioteca de skills e o que vale em cada agente da
     /// bancada (decisão 93).
     Skills(WorkbenchId),
@@ -84,6 +93,7 @@ impl Topic {
             "terminals" => return Ok(Self::Terminals),
             "workspaces" => return Ok(Self::Workspaces),
             "app" => return Ok(Self::App),
+            "library" => return Ok(Self::Library),
             _ => {}
         }
         if let Some(id) = raw.strip_prefix("screen/") {
@@ -94,6 +104,9 @@ impl Topic {
                 Some((bench, node)) => Self::NodeChat(WorkbenchId::new(bench)?, NodeId::new(node)?),
                 None => Self::Chat(WorkbenchId::new(rest)?),
             });
+        }
+        if let Some(id) = raw.strip_prefix("template/") {
+            return Ok(Self::Template(WorkbenchId::new(id)?));
         }
         if let Some(id) = raw.strip_prefix("skills/") {
             return Ok(Self::Skills(WorkbenchId::new(id)?));
@@ -140,6 +153,8 @@ impl From<Topic> for String {
             Topic::Node(bench, node) => format!("node/{bench}/{node}"),
             Topic::Usage(id) => format!("workbench/{id}/usage"),
             Topic::App => "app".to_owned(),
+            Topic::Library => "library".to_owned(),
+            Topic::Template(id) => format!("template/{id}"),
             Topic::Skills(id) => format!("skills/{id}"),
             Topic::Files(id) => format!("files/{id}"),
             Topic::File(id, path) => format!("file/{id}/{}", encode_segment(&path)),
@@ -219,13 +234,20 @@ pub enum CommandKind {
     RemoveProject(RemoveProject),
     MultiProject(MultiProject),
     MultiName(MultiName),
+    /// O nome, a branch e as bancadas de cada pasta do formulário de workspace.
+    WorkspaceFolders(WorkspaceFolders),
     /// Os templates de bancada: `{templates:[TemplateView]}`.
     Templates,
-    /// O formulário de worktree: `WorktreeInfo`. Sem `workbench`, parte de
-    /// `path` ou `project`.
+    /// O formulário de worktree de uma bancada: `WorktreeInfo`.
     WorktreeInfo(WorktreeSource),
     /// O veredito do nome da branch, sem criar: `WorktreePlan`.
     WorktreePlan(WorktreePlanRequest),
+    /// A janela "Nova bancada", no passo da worktree: `NewBenchInfo`.
+    NewBenchInfo(NewBenchSource),
+    /// Se a branch escrita nela serve: `NewBenchBranch`.
+    NewBenchBranch(NewBenchBranchRequest),
+    /// Cria a bancada dela numa worktree nova: `{workbench}`.
+    NewBench(NewBench),
     /// Salva o canvas como template de bancada: `{template}`, ou
     /// `TemplatePlan` com `dry_run`.
     SaveTemplate(SaveTemplate),
@@ -263,10 +285,32 @@ pub enum CommandKind {
     NodeFormScreen(Box<NodeFormScreen>),
     /// O + da pasta do formulário: `{cwd, shown}`.
     NodeFolder(NodeFolder),
+    /// O nome e o endereço do terminal enquanto se digita.
+    FormName(FormName),
     /// Aplica o formulário a um nó: `{node}` com o id final.
     ApplyNode(Box<ApplyNode>),
     /// Os componentes salvos: `{components:[ComponentView]}`.
     Components,
+    // A biblioteca (decisão 116): os payloads estão em `protocol::library`.
+    /// O formulário de um componente, sem bancada: `NodeFormView`.
+    ComponentForm(ComponentForm),
+    /// Cria ou edita um componente: `{name}` com o nome que ficou.
+    SaveComponent(Box<SaveComponent>),
+    /// Uma cópia, com o nome livre mais perto: `{name}`.
+    DuplicateComponent(LibraryRef),
+    RemoveComponent(LibraryRef),
+    DuplicateTemplate(LibraryRef),
+    RemoveTemplate(LibraryRef),
+    // O modo canvas do template (decisão 117): `protocol::template`.
+    /// Abre um template para montar: `{draft}`, o id do tópico `template/<id>`.
+    TemplateOpen(TemplateOpen),
+    TemplateEdit(TemplateEdit),
+    /// Grava em `templates.json`: um `TemplateSaved`.
+    TemplateSave(TemplateSave),
+    /// Joga fora o que não foi salvo.
+    TemplateClose(TemplateRef),
+    /// Soma os nós de um template a uma bancada: `{nodes}`.
+    AddTemplate(AddTemplate),
     MoveNode(MoveNode),
     RemoveNode(NodeRef),
     Link(Link),
@@ -526,6 +570,11 @@ pub enum EventBody {
     /// O tópico `skills/<wb id>`. Antes dos corpos de campos opcionais, pelo
     /// mesmo motivo da voz.
     Skills(SkillsState),
+    /// O tópico `library`, pelo mesmo motivo.
+    Library(LibraryState),
+    /// O tópico `template/<id>`. Antes dos nós da bancada: tem os mesmos
+    /// campos e mais o `template`.
+    Template(TemplateState),
     /// O tópico `files/<wb id>`, pelo mesmo motivo.
     Files(FilesState),
     /// O tópico `file/<wb id>/<caminho>`; em caixa porque leva o texto.

@@ -1,8 +1,7 @@
 import 'package:egeon_deck/core/adapters/egeon_paths.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-const installed =
-    '/Applications/EgeonDeck.app/Contents/MacOS/EgeonDeck';
+const installed = '/Applications/EgeonDeck.app/Contents/MacOS/EgeonDeck';
 
 EgeonPaths release(Map<String, String> env) =>
     EgeonPaths(env, release: true, executable: installed, windows: false);
@@ -66,8 +65,7 @@ void main() {
     final paths = EgeonPaths(
       {'HOME': '/Users/x'},
       release: true,
-      executable:
-          '/x/ui/build/EgeonDeck Dev.app/Contents/MacOS/EgeonDeck',
+      executable: '/x/ui/build/EgeonDeck Dev.app/Contents/MacOS/EgeonDeck',
       windows: false,
     );
     expect(paths.flavor, EgeonFlavor.dev);

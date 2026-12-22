@@ -54,9 +54,9 @@ List<MenuElement> benchMenu(
     ),
     if (project != null)
       MenuItem(
-        'Nova bancada numa worktree',
-        icon: EgIcons.worktree,
-        onSelected: () => commands.onCreateBenchFromWorktreeIn(project),
+        'Nova bancada neste projeto…',
+        icon: EgIcons.plus,
+        onSelected: () => commands.onCreateBenchIn(project),
       ),
     MenuItem(
       'Duplicar em nova worktree…',
@@ -88,16 +88,10 @@ List<MenuElement> projectMenu({
   required SidebarCommands commands,
 }) => [
   MenuHeader(project.name),
-  if (!project.isMulti)
-    MenuItem(
-      'Nova bancada',
-      icon: EgIcons.plus,
-      onSelected: () => actions.onCreateBench(project),
-    ),
   MenuItem(
-    'Nova bancada em worktree…',
-    icon: EgIcons.worktree,
-    onSelected: () => actions.onCreateBenchFromWorktree(project),
+    'Nova bancada…',
+    icon: EgIcons.plus,
+    onSelected: () => actions.onCreateBench(project),
   ),
   MenuItem(
     'Copiar caminho',

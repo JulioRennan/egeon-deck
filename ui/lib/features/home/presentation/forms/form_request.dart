@@ -46,21 +46,11 @@ class RemoveProject extends FormRequest {
   final String projectPath;
 }
 
-/// Bancada nova; sem [projectId] nem [path] a janela pergunta o projeto.
-/// [fromWorktree] abre o formulário de worktree em vez de criar na pasta.
+/// Bancada nova; com [projectId], já no projeto.
 class NewBench extends FormRequest {
-  const NewBench({this.projectId, this.path, this.fromWorktree = false});
+  const NewBench({this.projectId});
 
   final String? projectId;
-
-  /// A pasta do projeto, quando se cria dentro de um.
-  final String? path;
-  final bool fromWorktree;
-}
-
-/// Bancada nova de um template: a janela pergunta o projeto e depois o template.
-class NewBenchFromTemplate extends FormRequest {
-  const NewBenchFromTemplate();
 }
 
 /// Pedidos sobre uma bancada que já existe: o id e o nome que a janela cita.

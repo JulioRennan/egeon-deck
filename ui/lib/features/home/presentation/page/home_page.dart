@@ -69,6 +69,7 @@ class HomePage extends StatelessWidget {
                 showNodeForm(
                   context,
                   workbenchId: bench.id,
+                  benchName: bench.name,
                   nodeId: nodeId,
                   root: bench.path,
                 ),

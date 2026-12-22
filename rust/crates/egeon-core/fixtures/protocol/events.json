@@ -409,6 +409,74 @@
       "name": "pessoal"
     }
   },
+  "library": {
+    "components": [
+      {
+        "kind": "agent",
+        "name": "revisor",
+        "node": "revisor",
+        "prompt": "revisa o core",
+        "subtitle": "Claude Code",
+        "template": {
+          "agent": "claude",
+          "avatar": "mago",
+          "byAgent": {
+            "claude": {
+              "model": "claude-opus-5-5"
+            }
+          },
+          "cwd": "api",
+          "description": "Revisão de PR",
+          "kind": "agent",
+          "name": "revisor",
+          "prompt": "revisa o core"
+        }
+      }
+    ],
+    "templates": [
+      {
+        "agents": 1,
+        "base_path": "~/Documents/agro",
+        "cards": [
+          {
+            "avatar": "mago",
+            "frame": {
+              "h": 420.0,
+              "w": 640.0,
+              "x": 120.0,
+              "y": 80.5
+            },
+            "id": "claude",
+            "type": "agent"
+          },
+          {
+            "frame": {
+              "h": 420.0,
+              "w": 640.0,
+              "x": 900.0,
+              "y": 80.5
+            },
+            "id": "sh",
+            "type": "shell"
+          }
+        ],
+        "links": [
+          {
+            "a": "claude",
+            "a_to_b": true,
+            "b": "sh",
+            "b_to_a": true,
+            "max_sends": 2
+          }
+        ],
+        "name": "dupla",
+        "nodes": 2,
+        "shells": 1,
+        "view": "chat"
+      }
+    ],
+    "topic": "library"
+  },
   "node_agent": {
     "agent": {
       "clear_hint": "Conversa nova — a de agora fica no histórico",
@@ -630,8 +698,10 @@
         "address": "deck/claude",
         "agent": "claude",
         "alive": true,
+        "avatar": "mago",
         "cli_name": "Claude Code",
         "component": "core",
+        "description": "Cuida do core",
         "dir": "~/Documents/agro/deck",
         "effort": "high",
         "exists": true,
@@ -1021,6 +1091,109 @@
         "docs-pt-br"
       ]
     }
+  },
+  "template": {
+    "links": [
+      {
+        "a": "claude",
+        "a_to_b": true,
+        "b": "sh",
+        "b_to_a": false
+      },
+      {
+        "a": "claude",
+        "a_to_b": true,
+        "b": "docs",
+        "b_to_a": true,
+        "max_sends": 2
+      }
+    ],
+    "nodes": [
+      {
+        "activity": {
+          "glyph": "dot",
+          "label": "precisa de você",
+          "needs_attention": true,
+          "pending": 0,
+          "state": "asking",
+          "tone": "orange"
+        },
+        "address": "deck/claude",
+        "agent": "claude",
+        "alive": true,
+        "avatar": "mago",
+        "cli_name": "Claude Code",
+        "component": "core",
+        "description": "Cuida do core",
+        "dir": "~/Documents/agro/deck",
+        "effort": "high",
+        "exists": true,
+        "frame": {
+          "h": 420.0,
+          "w": 640.0,
+          "x": 120.0,
+          "y": 80.5
+        },
+        "id": "claude",
+        "linkable": [
+          "sh"
+        ],
+        "maestro": true,
+        "model": "opus",
+        "port": true,
+        "role": "dono do core",
+        "rules": "português",
+        "screen": "1a2b3c4d.claude",
+        "type": "agent",
+        "ultracode": false
+      },
+      {
+        "activity": {
+          "glyph": "spinner",
+          "label": "trabalhando",
+          "needs_attention": false,
+          "pending": 2,
+          "state": "working"
+        },
+        "address": "deck/sh",
+        "alive": true,
+        "cwd": "../nexus-backend",
+        "dir": "~/Documents/agro/deck",
+        "exists": false,
+        "id": "sh",
+        "linkable": [
+          "claude"
+        ],
+        "maestro": false,
+        "port": true,
+        "screen": "1a2b3c4d.sh",
+        "type": "shell"
+      },
+      {
+        "address": "deck/docs",
+        "alive": false,
+        "dir": "~/Documents/agro/deck",
+        "exists": true,
+        "frame": {
+          "h": 420.0,
+          "w": 640.0,
+          "x": 120.0,
+          "y": 80.5
+        },
+        "id": "docs",
+        "maestro": false,
+        "port": false,
+        "type": "web",
+        "url": "https://docs.rs"
+      }
+    ],
+    "template": {
+      "dirty": true,
+      "name": "dupla",
+      "origin": "dupla"
+    },
+    "topic": "template/7e3f0a11",
+    "workbench": "7e3f0a11"
   },
   "terminals": {
     "terminals": [

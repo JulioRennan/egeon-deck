@@ -11,7 +11,8 @@ class CanvasCommands {
 
   bool get attached => _cubit != null;
 
-  void attach(CanvasCubit cubit, CanvasToolCubit tools) {
+  /// Sem [tools] (o template), só o zoom.
+  void attach(CanvasCubit cubit, [CanvasToolCubit? tools]) {
     _cubit = cubit;
     _tools = tools;
   }

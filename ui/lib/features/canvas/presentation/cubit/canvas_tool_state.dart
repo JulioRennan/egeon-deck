@@ -31,3 +31,22 @@ final class CanvasComponentArmed extends CanvasToolState {
 
   final String? component;
 }
+
+/// No que deu soltar um template.
+sealed class TemplateDrop {
+  const TemplateDrop();
+}
+
+/// Entraram os [nodes], com os nomes que ficaram na bancada.
+final class TemplateAdded extends TemplateDrop {
+  const TemplateAdded(this.template, this.nodes);
+
+  final String template;
+  final List<String> nodes;
+}
+
+final class TemplateNotAdded extends TemplateDrop {
+  const TemplateNotAdded(this.error);
+
+  final CanvasError error;
+}

@@ -69,7 +69,21 @@ class Field extends StatelessWidget {
   }
 }
 
-/// O corpo de um campo: fundo `carbon`, raio 8 e uma borda só que muda de cor
+/// O fundo dos campos de dentro: sobre uma superfície `carbon` (os blocos do
+/// formulário), o campo `carbon` some; ali ele afunda em `obsidian`.
+class FieldSurface extends InheritedWidget {
+  const FieldSurface({required this.color, required super.child, super.key});
+
+  final Color color;
+
+  static Color? of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<FieldSurface>()?.color;
+
+  @override
+  bool updateShouldNotify(FieldSurface old) => old.color != color;
+}
+
+/// O corpo de um campo: fundo `carbon` (ou o do [FieldSurface]), raio 8 e uma borda só que muda de cor
 /// (`lineStrong` → `lineHover` no hover → `accent` 2px com foco; `danger` no
 /// erro). Desabilitado: sem fundo, borda `line`.
 class InputShell extends StatelessWidget {
@@ -111,7 +125,7 @@ class InputShell extends StatelessWidget {
     final width = focused && enabled ? EgeonBorder.focus : EgeonBorder.hairline;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: enabled ? c.carbon : null,
+        color: enabled ? FieldSurface.of(context) ?? c.carbon : null,
         borderRadius: BorderRadius.circular(EgeonRadius.md),
         border: Border.all(color: color, width: width),
       ),

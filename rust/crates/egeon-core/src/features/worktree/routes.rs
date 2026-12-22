@@ -24,7 +24,7 @@ use super::git::Git;
 use super::node::{self, NodeWorktree};
 use super::service;
 use crate::commons::ids::BranchName;
-use crate::features::workbench::model::{WorkbenchConfig, WorkbenchTemplate};
+use crate::features::workbench::model::WorkbenchConfig;
 use crate::features::workspace::model::WorkspaceConfig;
 use crate::protocol::handler::{RouteReply, RouteRequest};
 
@@ -60,15 +60,6 @@ pub enum WorktreeEffect {
         config: WorkbenchConfig,
         copies: Vec<(String, String)>,
     },
-}
-
-/// O que o formulário escolheu além da branch (decisão 37).
-#[derive(Debug, Clone, Default)]
-pub struct FormChoice {
-    pub destination: duplicate::Target,
-    /// A bancada nova nasce deste template (nome e conteúdo), e não dos nós da
-    /// origem — é o "Nova bancada em worktree" do formulário sem origem.
-    pub template: Option<(String, WorkbenchTemplate)>,
 }
 
 /// `deck/back` → (`deck`, `Some("back")`); `deck` e `deck/` → (`deck`, `None`).
@@ -125,10 +116,10 @@ pub fn worktree(
     git: &Git,
     make_link: &dyn Fn(&Path, &Path) -> io::Result<()>,
 ) -> (RouteReply, Vec<WorktreeEffect>) {
-    worktree_with(req, org, home, git, make_link, &FormChoice::default())
+    worktree_with(req, org, home, git, make_link, duplicate::Target::default())
 }
 
-/// A rota com as escolhas do formulário. `choice` só vale para a bancada de um
+/// A rota com o destino do formulário. `destination` só vale para a bancada de um
 /// repositório só: terminal e multi-projeto seguem o caminho deles.
 pub fn worktree_with(
     req: &RouteRequest,
@@ -136,7 +127,7 @@ pub fn worktree_with(
     home: &str,
     git: &Git,
     make_link: &dyn Fn(&Path, &Path) -> io::Result<()>,
-    choice: &FormChoice,
+    destination: duplicate::Target,
 ) -> (RouteReply, Vec<WorktreeEffect>) {
     let target = req.param("target").unwrap_or("");
     let branch = req.param("branch").unwrap_or("");
@@ -175,8 +166,7 @@ pub fn worktree_with(
                 &project.id,
                 branch,
                 &opened.root,
-                Some(origin),
-                None,
+                origin,
                 &org.workbenches,
                 home,
             );
@@ -191,7 +181,7 @@ pub fn worktree_with(
         return (RouteReply::with_status(status, json), effects);
     }
 
-    for_workbench(git, origin, org, branch, &nodes, home, choice)
+    for_workbench(git, origin, org, branch, &nodes, home, destination)
 }
 
 /// `ws/id`: o repositório é o da pasta em que o terminal abre, que pode ser
@@ -271,7 +261,7 @@ fn for_workbench(
     branch: &str,
     custom: &BTreeMap<String, String>,
     home: &str,
-    choice: &FormChoice,
+    destination: duplicate::Target,
 ) -> (RouteReply, Vec<WorktreeEffect>) {
     let origin_path = origin.url_path(home);
     let (Some(repo_root), Ok(status)) = (
@@ -290,7 +280,6 @@ fn for_workbench(
     // worktree própria sai daí, e não de uma marcação separada.
     let plans: Vec<NodeWorktree> = node::inspect(git, origin, &origin_path, &name, home)
         .into_iter()
-        .filter(|_| choice.template.is_none())
         .map(|mut plan| {
             if let Some(own) = custom.get(&plan.node_id) {
                 plan.branch.clone_from(own);
@@ -309,7 +298,7 @@ fn for_workbench(
         Err(error) => return (failed(error), vec![]),
     };
     let copies = done.pending_copies(&repo_root);
-    if choice.destination == duplicate::Target::MoveCurrent {
+    if destination == duplicate::Target::MoveCurrent {
         let config = duplicate::moved(origin, &done);
         let reply = RouteReply::ok(json!({
             "ok": true,
@@ -322,17 +311,7 @@ fn for_workbench(
             vec![WorktreeEffect::MoveWorkbench { config, copies }],
         );
     }
-    let mut done = done;
-    if let Some((_, template)) = &choice.template {
-        done.nodes = template.instantiate();
-    }
-    let mut config = duplicate::new_workbench(origin, &done, &org.workbenches);
-    if let Some((template_name, template)) = &choice.template {
-        // Nasce do molde, e não da origem: nem ligações nem modo vêm dela.
-        config.template = Some(template_name.clone());
-        config.edges = None;
-        config.view = template.view;
-    }
+    let config = duplicate::new_workbench(origin, &done, &org.workbenches);
     // A pasta vem da bancada que acabou de nascer, e não do caminho sugerido:
     // com branch que já existe a worktree pode ser outra, e é justamente isso que
     // quem chamou precisa poder conferir.

@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use super::model::{NodeTemplate, decode_components};
-use crate::features::json_file::{PersistError, read_bytes, write_pretty};
+use crate::features::json_file::{PersistError, free_key, read_bytes, write_pretty};
 
 pub const FILE: &str = "components.json";
 
@@ -34,6 +34,33 @@ pub fn component(path: &Path, name: &str) -> Option<NodeTemplate> {
 
 pub fn put(path: &Path, component: NodeTemplate) -> Result<(), PersistError> {
     let mut map = load(path);
+    map.insert(component.name.clone(), component);
+    save(path, &map)
+}
+
+/// O nome livre mais perto de `name`: `revisor`, `revisor-2`… Salvar um agente
+/// como componente cria outro, nunca troca o que já existe (decisão 115).
+pub fn free_name(path: &Path, name: &str) -> String {
+    name_for(path, name, None)
+}
+
+/// O mesmo para gravar por cima do componente `previous`, que não disputa o
+/// nome consigo.
+pub fn name_for(path: &Path, name: &str, previous: Option<&str>) -> String {
+    let map = load(path);
+    free_key(name, |key| Some(key) != previous && map.contains_key(key))
+}
+
+/// Troca `previous` por `component`, que pode ter outro nome, numa gravação só.
+pub fn replace(
+    path: &Path,
+    previous: Option<&str>,
+    component: NodeTemplate,
+) -> Result<(), PersistError> {
+    let mut map = load(path);
+    if let Some(previous) = previous {
+        map.remove(previous);
+    }
     map.insert(component.name.clone(), component);
     save(path, &map)
 }

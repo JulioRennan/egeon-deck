@@ -7,7 +7,7 @@ import 'top_bar.dart';
 
 /// A raiz (decisão 102): a faixa de cima e, embaixo, o trilho de 60 sempre à
 /// esquerda e, ao lado dele, no máximo um painel: a barra lateral aberta (a
-/// coluna fixa do tipo chat, no fundo) ou o painel de skills ([side]). O
+/// coluna fixa do tipo chat, no fundo), a biblioteca ou as skills ([side]). O
 /// painel empurra as bancadas.
 class RootLayout extends StatelessWidget {
   const RootLayout({
@@ -26,7 +26,7 @@ class RootLayout extends StatelessWidget {
   final Widget body;
   final Widget rail;
 
-  /// O painel de skills; nulo, fechado.
+  /// O painel da biblioteca ou o de skills; nulo, fechado.
   final Widget? side;
 
   /// A barra lateral aberta.
@@ -89,7 +89,7 @@ class RootLayout extends StatelessWidget {
                 ),
               if (side case final side?)
                 Padding(
-                  key: const ValueKey('skills-column'),
+                  key: const ValueKey('side-column'),
                   padding: const EdgeInsets.only(
                     top: EgeonSpace.s1,
                     bottom: EgeonSpace.s3,

@@ -1,16 +1,15 @@
 import 'dart:async';
 
-import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../commons/utils/agent_identity.dart';
-import '../../../../commons/utils/app_shortcut.dart';
+import '../../../../commons/utils/name_list.dart';
 import '../../../../commons/widgets/eg/identity.dart';
+import '../../../../commons/widgets/eg/toast.dart';
 import '../../../../commons/widgets/shell_layers.dart';
 import '../../../../core/domain/entities/workbench_node.dart';
-import '../../../../theme/egeon_colors.dart';
 import '../../../node/card/presentation/widgets/card_frame.dart';
 import '../../../node/card/presentation/widgets/card_motion.dart';
 import '../../domain/entities/canvas_card.dart';
@@ -19,16 +18,22 @@ import '../../domain/entities/canvas_probe.dart';
 import '../../domain/entities/canvas_tool.dart';
 import '../../domain/entities/canvas_viewport.dart';
 import '../../domain/entities/edge_link.dart';
+import '../../domain/errors/canvas_error.dart';
+import '../../../../commons/utils/agent_avatar.dart';
+import '../cubit/canvas_arrivals_cubit.dart';
 import '../cubit/canvas_commands.dart';
 import '../cubit/canvas_cubit.dart';
 import '../cubit/canvas_motion_cubit.dart';
 import '../cubit/canvas_tool_cubit.dart';
 import 'canvas_bench_actions.dart';
+import 'canvas_gestures.dart';
 import 'canvas_grid.dart';
 import 'canvas_toolbar.dart';
+import 'canvas_world.dart';
+import 'component_drop_area.dart';
 import 'edge_controls.dart';
-import 'edge_painter.dart';
 import 'surface_probe.dart';
+import 'template_drop_area.dart';
 import 'tool_overlay.dart';
 
 /// O corpo de um card, por tipo de nó. Quem compõe a tela decide o que mostrar
@@ -69,7 +74,6 @@ class CanvasSurface extends StatefulWidget {
     required this.bodyBuilder,
     this.accessoryBuilder,
     this.cardDecorator,
-    this.glow,
     this.components,
     this.benchName = '',
     this.benchColor,
@@ -82,6 +86,7 @@ class CanvasSurface extends StatefulWidget {
     this.onEditLimit,
     this.onRequestClose,
     this.onRetry,
+    this.onCopyPath,
     this.onOpenFolder,
     this.onOpenInEditor,
     this.onRequestWorktree,
@@ -96,9 +101,6 @@ class CanvasSurface extends StatefulWidget {
   final CardAccessoryBuilder? accessoryBuilder;
   final CardDecorator? cardDecorator;
 
-  /// A cor da bancada, esmaecida por dentro da borda (ADR-086).
-  final Color? glow;
-
   /// Os componentes salvos, pedidos na hora em que o menu do Terminal abre.
   final Future<List<CanvasComponent>> Function()? components;
 
@@ -107,13 +109,13 @@ class CanvasSurface extends StatefulWidget {
   final String? benchColor;
   final ValueChanged<String>? onPickColor;
 
-  /// "Configurar novo terminal…" do menu do Terminal.
-  /// "Configurar novo terminal…": recebe o que está à vista, no espaço do
+  /// "Configurar novo agente…" do menu do "+".
+  /// "Configurar novo agente…": recebe o que está à vista, no espaço do
   /// canvas, para o nó nascer ali.
   final ValueChanged<Rect>? onConfigureTerminal;
 
   /// Terminal solto sem componente: abre o formulário para aquele lugar.
-  final ValueChanged<Rect>? onConfigureTerminalAt;
+  final ValueChanged<TerminalSpot>? onConfigureTerminalAt;
 
   /// Os botões de template e worktree da barra.
   final CanvasBenchActions? benchActions;
@@ -121,7 +123,7 @@ class CanvasSurface extends StatefulWidget {
   /// A faixa informativa sob a barra de ações (ADR-085).
   final Widget? infoBar;
 
-  /// O lápis do card de terminal: configurar o nó.
+  /// "Editar…" de um terminal: configurar o nó.
   final ValueChanged<CanvasCard>? onRequestConfigure;
   final ValueChanged<EdgeLink>? onEditLimit;
 
@@ -131,13 +133,16 @@ class CanvasSurface extends StatefulWidget {
   /// "Tentar agora" / "Cancelar tentativa" no status de um agente.
   final void Function(CanvasCard card, {required bool now})? onRetry;
 
-  /// O ⌘-clique no subtítulo de um terminal: a pasta dele no Finder.
+  /// O caminho da pasta de um terminal, para a área de transferência.
+  final ValueChanged<CanvasCard>? onCopyPath;
+
+  /// "Abrir no Finder" de um terminal.
   final ValueChanged<CanvasCard>? onOpenFolder;
 
-  /// O botão de VS Code no cabeçalho do card (decisão 89).
+  /// "Abrir no VS Code" de um terminal (decisão 89).
   final ValueChanged<CanvasCard>? onOpenInEditor;
 
-  /// "Nova worktree para este terminal…" de um shell ou agente.
+  /// "Branch e worktree…" de um shell ou agente.
   final ValueChanged<CanvasCard>? onRequestWorktree;
 
   /// Os comandos que o menu da casca chama (ferramentas e zoom).
@@ -158,9 +163,6 @@ class CanvasSurface extends StatefulWidget {
 }
 
 class _CanvasSurfaceState extends State<CanvasSurface> {
-  int? _panPointer;
-  double _pinchFrom = 1;
-
   /// Uma chave por card, para fotografar o card inteiro (`/shot`).
   final _cardKeys = <String, GlobalKey>{};
   SurfaceProbe? _probe;
@@ -168,7 +170,8 @@ class _CanvasSurfaceState extends State<CanvasSurface> {
   /// O cubit a que os comandos do menu foram ligados: guardado, porque no
   /// `dispose` o contexto já não serve para lê-lo.
   CanvasCubit? _attached;
-  StreamSubscription<Rect>? _configure;
+  StreamSubscription<TerminalSpot>? _configure;
+  StreamSubscription<TemplateDrop>? _templateDrops;
   AppLifecycleListener? _lifecycle;
 
   @override
@@ -187,8 +190,9 @@ class _CanvasSurfaceState extends State<CanvasSurface> {
     );
     final tools = context.read<CanvasToolCubit>();
     _configure = tools.configureTerminal.listen(
-      (frame) => widget.onConfigureTerminalAt?.call(frame),
+      (spot) => widget.onConfigureTerminalAt?.call(spot),
     );
+    _templateDrops = tools.templateDrops.listen(_announce);
     cubit.setSidebarInset(widget.sidebarInset);
     widget.commands?.attach(cubit, tools);
     final registry = widget.probes;
@@ -217,11 +221,36 @@ class _CanvasSurfaceState extends State<CanvasSurface> {
   void dispose() {
     _lifecycle?.dispose();
     unawaited(_configure?.cancel());
+    unawaited(_templateDrops?.cancel());
     final attached = _attached;
     if (attached != null) widget.commands?.detach(attached);
     final probe = _probe;
     if (probe != null) widget.probes?.unregister(probe);
     super.dispose();
+  }
+
+  void _announce(TemplateDrop drop) {
+    if (!mounted) return;
+    switch (drop) {
+      case TemplateAdded(:final template, :final nodes):
+        context.read<CanvasArrivalsCubit>().show(nodes);
+        final names = nameList(nodes).map((part) => part.text).join();
+        showToast(
+          context,
+          tone: ToastTone.success,
+          title: '$template acrescentou $names à bancada',
+        );
+      case TemplateNotAdded(:final error):
+        showToast(
+          context,
+          tone: ToastTone.danger,
+          title: 'O template não entrou na bancada',
+          description: switch (error) {
+            CanvasRefused(:final message) => message,
+            CanvasOffline() => 'O app perdeu a conexão com o core.',
+          },
+        );
+    }
   }
 
   CanvasCubit get _cubit => context.read<CanvasCubit>();
@@ -230,18 +259,6 @@ class _CanvasSurfaceState extends State<CanvasSurface> {
 
   Offset _local(Offset global) =>
       (context.findRenderObject()! as RenderBox).globalToLocal(global);
-
-  void _beginPan(PointerDownEvent event) {
-    if (_panPointer != null) return;
-    _panPointer = event.pointer;
-    _cubit.beginPan(event.localPosition);
-  }
-
-  void _endPan(PointerEvent event) {
-    if (event.pointer != _panPointer) return;
-    _panPointer = null;
-    _cubit.endPan();
-  }
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -263,7 +280,26 @@ class _CanvasSurfaceState extends State<CanvasSurface> {
               CanvasStill() => false,
               CanvasMoving() => true,
             };
-            return _surface(context, state, tool, moving: moving);
+            return ComponentDropArea(
+              benchName: widget.benchName,
+              sizeOnScreen: (_) =>
+                  CanvasTool.agent.defaultNodeSize * _cubit.state.viewport.zoom,
+              onDrop: (component, corner) => unawaited(
+                _tools.dropComponent(component, corner, _cubit.state.viewport),
+              ),
+              child: TemplateDropArea(
+                onDrop: (template, corner) => unawaited(
+                  _tools.dropTemplate(template, corner, _cubit.state.viewport),
+                ),
+                // O primeiro clique em qualquer ponto do canvas tira o realce
+                // de quem chegou.
+                child: Listener(
+                  onPointerDown: (_) =>
+                      context.read<CanvasArrivalsCubit>().clear(),
+                  child: _surface(context, state, tool, moving: moving),
+                ),
+              ),
+            );
           },
         ),
       );
@@ -295,180 +331,96 @@ class _CanvasSurfaceState extends State<CanvasSurface> {
         'Clique ou arraste no canvas para criar ${component ?? 'um shell'}',
       CanvasArmed(:final tool) => switch (tool) {
         CanvasTool.cursor => null,
-        CanvasTool.shell => 'Clique ou arraste no canvas para criar um shell',
+        CanvasTool.shell =>
+          'Clique ou arraste no canvas para criar um terminal comum',
         CanvasTool.agent =>
           'Clique ou arraste no canvas para criar um terminal de agente',
         CanvasTool.web => 'Clique ou arraste no canvas para criar um navegador',
         CanvasTool.queue => 'Clique no canvas para criar uma fila de prompts',
       },
     };
-    return MouseRegion(
-      cursor: state is CanvasPanning
-          ? SystemMouseCursors.grabbing
-          : MouseCursor.defer,
-      onHover: (e) {
-        if (pointer) _cubit.hoverAt(e.localPosition);
-      },
-      onExit: (_) => _cubit.clearHover(),
-      child: Listener(
-        behavior: HitTestBehavior.translucent,
-        // ⌥ pana de qualquer lugar, inclusive por cima de um nó, e o botão do
-        // meio é o gesto de pan que não colide com nada. Modificador é lido do
-        // próprio evento e não tem como grudar.
-        onPointerDown: (e) {
-          final middle = e.buttons == kMiddleMouseButton;
-          final alt =
-              e.buttons == kPrimaryButton &&
-              HardwareKeyboard.instance.isAltPressed;
-          if (middle || alt) _beginPan(e);
-        },
-        onPointerMove: (e) {
-          if (e.pointer == _panPointer) _cubit.updatePan(e.localPosition);
-        },
-        onPointerUp: _endPan,
-        onPointerCancel: _endPan,
-        onPointerSignal: (event) {
-          // ⌘+scroll (Ctrl+scroll fora do macOS): zoom ancorado no cursor, como no
-          // Figma.
-          if (event is PointerScrollEvent &&
-              isPrimaryModifierPressed(HardwareKeyboard.instance)) {
-            GestureBinding.instance.pointerSignalResolver.register(event, (_) {
-              _cubit.wheelZoom(
-                event.scrollDelta.dy,
-                event.localPosition,
-                // Roda entrega passos grandes e discretos; trackpad, valores
-                // contínuos.
-                precise: event.kind == PointerDeviceKind.trackpad,
-              );
-            });
-          }
-        },
-        onPointerPanZoomStart: (_) => _pinchFrom = state.viewport.zoom,
-        onPointerPanZoomUpdate: (e) {
-          if (e.scale != 1) {
-            _cubit.pinchZoom(_pinchFrom, e.scale, e.localPosition);
-          } else if (isPrimaryModifierPressed(HardwareKeyboard.instance)) {
-            // ⌘ + dois dedos: o mesmo zoom no cursor da ⌘+roda, de qualquer
-            // ponto do canvas, inclusive sobre um terminal. O trackpad manda
-            // o deslocamento dos dedos, o contrário do da roda.
-            _cubit.wheelZoom(-e.panDelta.dy, e.localPosition);
-          }
-        },
-        child: ClipRect(
-          child: Stack(
-            children: [
-              Positioned.fill(child: CanvasGrid(viewport: view)),
-              Positioned.fill(child: _background(state)),
-              Positioned.fill(
-                child: _world(context, state, hovered, moving: moving),
-              ),
-              Positioned.fill(
-                child: EdgeLabelsLayer(
-                  links: state.links,
-                  frames: frames,
-                  viewport: view,
-                  hidden: hovered,
-                ),
-              ),
-              if (hovered != null && pointer)
-                Positioned.fill(
-                  child: EdgeControlsLayer(
-                    link: hovered,
-                    frames: frames,
-                    viewport: view,
-                    onCycle: () => _cubit.cycleDirection(hovered),
-                    onLimit: () => widget.onEditLimit?.call(hovered),
-                    onRemove: () => _cubit.removeLink(hovered),
-                  ),
-                ),
-              // Com ferramenta armada o overlay tapa o canvas para capturar o
-              // clique de criação (senão o terminal engoliria); a barra vem por
-              // cima dele para continuar clicável.
-              if (!pointer)
-                Positioned.fill(
-                  child: ToolOverlay(
-                    onPlace: (start, end) => _tools.placeByGesture(
-                      start,
-                      end,
-                      _cubit.state.viewport,
-                    ),
-                    onCancel: () => _tools.selectTool(CanvasTool.cursor),
-                  ),
-                ),
-              Positioned(
-                top: ShellLayers.canvasMargin,
-                left: 0,
-                right: 0,
-                child: ToolbarSlot(
-                  child: CanvasToolbar(
-                    tool: armed,
-                    zoom: view.zoom,
-                    components: widget.components,
-                    benchName: widget.benchName,
-                    benchColor: widget.benchColor,
-                    onPickColor: widget.onPickColor,
-                    onSelect: _tools.selectTool,
-                    onZoom: _cubit.stepZoom,
-                    onResetZoom: _cubit.resetZoom,
-                    onFitAll: _cubit.fitAll,
-                    onPickComponent: _tools.pickComponent,
-                    onConfigureTerminal: switch (widget.onConfigureTerminal) {
-                      final configure? => () => configure(
-                        _cubit.visibleDocument,
-                      ),
-                      null => null,
-                    },
-                    benchActions: widget.benchActions,
-                  ),
-                ),
-              ),
-              if (hint != null || widget.infoBar != null)
-                Positioned(
-                  top: ShellLayers.canvasMargin + CanvasToolbar.height + 10,
-                  left: 0,
-                  right: 0,
-                  child: Column(
-                    children: [
-                      if (hint != null) ToolHint(hint),
-                      if (hint != null && widget.infoBar != null)
-                        const SizedBox(height: 6),
-                      ?widget.infoBar,
-                    ],
-                  ),
-                ),
-            ],
+    return CanvasGestures(
+      hovering: pointer,
+      builder: (context, background) => Stack(
+        children: [
+          Positioned.fill(child: CanvasGrid(viewport: view)),
+          Positioned.fill(child: background),
+          Positioned.fill(
+            child: _world(context, state, hovered, moving: moving),
           ),
-        ),
+          Positioned.fill(
+            child: EdgeLabelsLayer(
+              links: state.links,
+              frames: frames,
+              viewport: view,
+              hidden: hovered,
+            ),
+          ),
+          if (hovered != null && pointer)
+            Positioned.fill(
+              child: EdgeControlsLayer(
+                link: hovered,
+                frames: frames,
+                viewport: view,
+                onCycle: () => _cubit.cycleDirection(hovered),
+                onLimit: () => widget.onEditLimit?.call(hovered),
+                onRemove: () => _cubit.removeLink(hovered),
+              ),
+            ),
+          // Com ferramenta armada o overlay tapa o canvas para capturar o
+          // clique de criação (senão o terminal engoliria); a barra vem por
+          // cima dele para continuar clicável.
+          if (!pointer)
+            Positioned.fill(
+              child: ToolOverlay(
+                onPlace: (start, end) =>
+                    _tools.placeByGesture(start, end, _cubit.state.viewport),
+                onCancel: () => _tools.selectTool(CanvasTool.cursor),
+              ),
+            ),
+          Positioned(
+            top: ShellLayers.canvasMargin,
+            left: 0,
+            right: 0,
+            child: ToolbarSlot(
+              child: CanvasToolbar(
+                tool: armed,
+                zoom: view.zoom,
+                components: widget.components,
+                benchName: widget.benchName,
+                benchColor: widget.benchColor,
+                onPickColor: widget.onPickColor,
+                onSelect: _tools.selectTool,
+                onZoom: _cubit.stepZoom,
+                onResetZoom: _cubit.resetZoom,
+                onFitAll: _cubit.fitAll,
+                onPickComponent: _tools.pickComponent,
+                onConfigureTerminal: switch (widget.onConfigureTerminal) {
+                  final configure? => () => configure(_cubit.visibleDocument),
+                  null => null,
+                },
+                benchActions: widget.benchActions,
+              ),
+            ),
+          ),
+          if (hint != null || widget.infoBar != null)
+            Positioned(
+              top: ShellLayers.canvasMargin + CanvasToolbar.height + 10,
+              left: 0,
+              right: 0,
+              child: Column(
+                children: [
+                  if (hint != null) ToolHint(hint),
+                  if (hint != null && widget.infoBar != null)
+                    const SizedBox(height: 6),
+                  ?widget.infoBar,
+                ],
+              ),
+            ),
+        ],
       ),
     );
   }
-
-  /// O fundo recebe o arrasto de pan; os nós ficam por cima e consomem o que é
-  /// deles. Rolar a roda aqui também anda a vista.
-  Widget _background(CanvasState state) => Listener(
-    behavior: HitTestBehavior.opaque,
-    onPointerDown: (e) {
-      if (e.buttons == kPrimaryButton &&
-          !HardwareKeyboard.instance.isAltPressed) {
-        _beginPan(e);
-      }
-    },
-    onPointerSignal: (event) {
-      if (event is PointerScrollEvent &&
-          !isPrimaryModifierPressed(HardwareKeyboard.instance)) {
-        GestureBinding.instance.pointerSignalResolver.register(event, (_) {
-          _cubit.scroll(event.scrollDelta);
-        });
-      }
-    },
-    onPointerPanZoomUpdate: (e) {
-      if (e.scale == 1 &&
-          !isPrimaryModifierPressed(HardwareKeyboard.instance)) {
-        _cubit.trackpadPan(e.panDelta);
-      }
-    },
-    child: const SizedBox.expand(),
-  );
 
   Widget _world(
     BuildContext context,
@@ -477,64 +429,23 @@ class _CanvasSurfaceState extends State<CanvasSurface> {
     required bool moving,
   }) {
     final view = state.viewport;
-    final matrix = Matrix4.diagonal3Values(view.zoom, view.zoom, 1)
-      ..translateByDouble(-view.origin.dx, -view.origin.dy, 0, 1);
-    // O hit test de cada caixa confere o ponto contra o tamanho DELA: o
-    // documento, e não a janela, tem de ser o tamanho da caixa que carrega os
-    // cards, senão um card além da janela (em coordenadas de documento) nunca
-    // recebe clique. Por isso o `OverflowBox` fica FORA da transformação.
-    return OverflowBox(
-      alignment: Alignment.topLeft,
-      minWidth: 0,
-      minHeight: 0,
-      maxWidth: view.document.width,
-      maxHeight: view.document.height,
-      child: Transform(
-        transform: matrix,
-        alignment: Alignment.topLeft,
-        child: SizedBox(
-          width: view.document.width,
-          height: view.document.height,
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              // Atrás dos nós: a curva passa por baixo dos cards e some sob
-              // eles em vez de riscar o terminal.
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: CustomPaint(
-                    painter: EdgePainter(
-                      links: state.links,
-                      frames: state.frames,
-                      zoom: view.zoom,
-                      colors: context.eg,
-                      hovered: hovered,
-                      pending: switch (state) {
-                        CanvasLinking(:final pending) => pending,
-                        CanvasIdle() ||
-                        CanvasPanning() ||
-                        CanvasDraggingCard() ||
-                        CanvasLinkHovered() => null,
-                      },
-                    ),
-                  ),
-                ),
-              ),
-              for (final card in state.cards)
-                _card(
-                  card,
-                  identity: card.kind == NodeKind.agent
-                      ? agentIdentity(card.id)
-                      : null,
-                  live:
-                      !moving &&
-                      (webLiveAtAnyZoom || (view.zoom - 1).abs() < 0.001),
-                  pace: paceOf(card.frame, view),
-                ),
-            ],
+    final arrivals = context.watch<CanvasArrivalsCubit>().state;
+    return CanvasWorld(
+      state: state,
+      hovered: hovered,
+      cards: [
+        for (final card in state.cards)
+          _card(
+            card,
+            identity: card.kind == NodeKind.agent
+                ? agentIdentity(card.id, chosen: card.color)
+                : null,
+            live:
+                !moving && (webLiveAtAnyZoom || (view.zoom - 1).abs() < 0.001),
+            pace: paceOf(card.frame, view),
+            arrival: arrivals.has(card.id) ? 1 / view.zoom : null,
           ),
-        ),
-      ),
+      ],
     );
   }
 
@@ -545,6 +456,7 @@ class _CanvasSurfaceState extends State<CanvasSurface> {
     CanvasCard card, {
     required bool live,
     required BodyPace pace,
+    required double? arrival,
     Identity? identity,
   }) => Positioned.fromRect(
     key: ValueKey('card-${card.id}'),
@@ -570,6 +482,17 @@ class _CanvasSurfaceState extends State<CanvasSurface> {
                   ? 'Fila de prompts'
                   : card.title,
               titleTooltip: card.titleTooltip,
+              description: card.description,
+              avatar: card.kind == NodeKind.agent
+                  ? agentAvatar(card.id, chosen: card.avatar)
+                  : null,
+              onCopyPath: switch (widget.onCopyPath) {
+                final copy?
+                    when card.kind == NodeKind.shell ||
+                        card.kind == NodeKind.agent =>
+                  () => copy(card),
+                _ => null,
+              },
               onWorktree: switch (widget.onRequestWorktree) {
                 final worktree?
                     when card.kind == NodeKind.shell ||
@@ -597,6 +520,7 @@ class _CanvasSurfaceState extends State<CanvasSurface> {
               maestro: card.maestro,
               identity: identity,
               activity: card.activity,
+              arrival: arrival,
               onRetry: switch (widget.onRetry) {
                 final retry? when card.kind == NodeKind.agent => ({
                   required now,
@@ -621,7 +545,6 @@ class _CanvasSurfaceState extends State<CanvasSurface> {
               onPortDrag: (p) => _cubit.portDrag(card.id, _local(p)),
               onPortRelease: (p) => _cubit.portRelease(card.id, _local(p)),
               onPortCancel: _cubit.portCancel,
-              focusColor: widget.glow,
               accessory: widget.accessoryBuilder?.call(context, card),
               child: CardMotion(
                 live: live,

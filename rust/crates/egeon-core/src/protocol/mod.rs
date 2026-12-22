@@ -7,23 +7,29 @@ pub mod chat;
 pub mod files;
 pub mod handler;
 pub mod http;
+pub mod library;
 pub mod message;
 pub mod node;
 pub mod org;
 pub mod routes;
 pub mod screen;
 pub mod skills;
+pub mod template;
 
 #[cfg(test)]
 mod app_fixtures;
 #[cfg(test)]
 pub(crate) mod files_fixtures;
 #[cfg(test)]
+mod library_fixtures;
+#[cfg(test)]
 mod node_fixtures;
 #[cfg(test)]
 mod org_fixtures;
 #[cfg(test)]
 mod skills_fixtures;
+#[cfg(test)]
+mod template_fixtures;
 #[cfg(test)]
 mod tests;
 
@@ -46,7 +52,7 @@ pub enum ProtocolError {
     #[error(transparent)]
     Id(#[from] crate::commons::ids::IdError),
     #[error(
-        "tópico desconhecido: {0:?} (use terminals, screen/<id>, workspaces, workbench/<id>/nodes, chat/<id>, node/<wb>/<nó>, skills/<wb>, files/<wb>, file/<wb>/<caminho> ou app)"
+        "tópico desconhecido: {0:?} (use terminals, screen/<id>, workspaces, workbench/<id>/nodes, chat/<id>, node/<wb>/<nó>, skills/<wb>, files/<wb>, file/<wb>/<caminho>, library, template/<id> ou app)"
     )]
     UnknownTopic(String),
     #[error("mensagem sem serializar: {0}")]

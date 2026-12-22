@@ -218,6 +218,10 @@ abstract final class EgIcons {
     ),
     EgPath('M3.75 7.25a4.25 4.25 0 0 0 8.5 0M8 11.5v2.75M5.75 14.25h4.5'),
   ]);
+  static const checklist = EgIconData('checklist', [
+    EgPath('M3 2.5h7.5l2.5 2.5v8.5H3z'),
+    EgPath('M5.5 7l1.5 1.5 3-3M5.5 11h5'),
+  ]);
   static const maximize = EgIconData('maximize', [
     EgPath('M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5l-4.5 4.5M2.5 13.5L7 9'),
   ]);
@@ -301,6 +305,28 @@ abstract final class EgIcons {
     EgRect(2, 2, 12, 12, 3),
     EgPath('M9.5 4.75l-3 6.5'),
   ]);
+
+  /// O agente pronto da biblioteca. Fora do DS publicado.
+  static const robot = EgIconData('robot', [
+    EgRect(3, 5, 10, 8, 2),
+    EgPath('M8 5V2.5M6 9h.01M10 9h.01'),
+  ]);
+
+  /// Os nós ligados de um template de bancada. Fora do DS publicado.
+  static const linkedNodes = EgIconData('linked-nodes', [
+    EgRect(1.5, 6, 4, 4, 1),
+    EgRect(10.5, 1.5, 4, 4, 1),
+    EgRect(10.5, 10.5, 4, 4, 1),
+    EgPath('M5.5 8H8M8 3.5v9M8 3.5h2.5M8 12.5h2.5'),
+  ]);
+
+  /// A coroa do maestro no canto do avatar. Fora do DS publicado.
+  static const crown = EgIconData(
+    'crown',
+    [EgPath('M2 12.5l1.2-7 3.3 3L8 3l1.5 5.5 3.3-3 1.2 7z')],
+    strokeWidth: 0,
+    filled: true,
+  );
   static const arrowRight = EgIconData('arrow-right', [
     EgPath('M3 8h10M9.5 4.5L13 8l-3.5 3.5'),
   ]);
@@ -330,6 +356,17 @@ abstract final class EgIcons {
     strokeWidth: 1.2,
     filled: true,
   );
+
+  /// Sem equivalente no DS: o selo de trocar a imagem do workspace.
+  static const camera = EgIconData('camera', [
+    EgPath('M2.5 5h2l1.2-1.8h4.6L11.5 5h2v7.5h-11z'),
+    EgCircle(8, 8.6, 2.2),
+  ]);
+
+  /// Sem equivalente no DS: o multi-projeto, uma pasta com outra atrás.
+  static const folders = EgIconData('folders', [
+    EgPath('M2 6h4l1.5 1.5H14v5.5H2zM4 3.5h3.5L9 5'),
+  ]);
 
   /// Os do editor de arquivos (decisão 94), do canvas "visualizador de
   /// arquivos": dois papéis (o modo Arquivos e o Explorador), o retângulo
@@ -375,6 +412,12 @@ abstract final class EgIcons {
   static const phone = EgIconData('phone', [
     EgRect(4.75, 1.75, 6.5, 12.5, 1.5),
     EgPath('M7.25 12h1.5'),
+  ]);
+
+  /// O que a IA faz por conta própria (o nome da bancada) e as skills do
+  /// agente, na pastilha do card.
+  static const sparkle = EgIconData('sparkle', [
+    EgPath('M8 1.5l1.6 4.2 4.2 1.6-4.2 1.6L8 13.1 6.4 8.9 2.2 7.3l4.2-1.6z'),
   ]);
 
   static const v3Overrides = <String>{
@@ -468,7 +511,12 @@ abstract final class EgIcons {
     worktree,
     code,
     component,
+    robot,
+    linkedNodes,
+    crown,
     arrowRight,
+    camera,
+    folders,
     skills,
     skill,
     drop,
@@ -480,6 +528,7 @@ abstract final class EgIcons {
     crosshair,
     desktop,
     tablet,
+    sparkle,
     phone,
   ];
 

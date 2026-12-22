@@ -1,4 +1,5 @@
 import '../../../../core/adapters/injector.dart';
+import '../domain/entities/node_form_target.dart';
 import '../domain/repository/agent_repository.dart';
 import '../domain/repository/node_form_repository.dart';
 import '../domain/repository/socket_agent_repository.dart';
@@ -14,6 +15,7 @@ import '../domain/usecase/retry_agent.dart';
 import '../domain/usecase/watch_agent.dart';
 import '../presentation/cubit/acp_cubit.dart';
 import '../presentation/cubit/agent_cubit.dart';
+import '../presentation/cubit/form_name_cubit.dart';
 import '../presentation/cubit/node_form_cubit.dart';
 
 /// Cada comando do agente leva a bancada: um repositório por bancada. O do
@@ -72,5 +74,8 @@ void registerAgentDomain() {
   Injector.factory(() => ListComponents(inject()));
   Injector.factoryParam<NodeFormCubit, NodeFormTarget>(
     (target) => NodeFormCubit(target: target, actions: inject()),
+  );
+  Injector.factoryParam<FormNameCubit, NodeFormTarget>(
+    (target) => FormNameCubit(target: target, actions: inject()),
   );
 }

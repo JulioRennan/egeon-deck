@@ -34,12 +34,15 @@ fn rect() -> Rect {
     }
 }
 
-fn draft() -> TemplateDraft {
+pub(super) fn draft() -> TemplateDraft {
     TemplateDraft {
         name: "revisor".into(),
         kind: NodeKind::Agent,
         agent: Some("claude".into()),
         maestro: None,
+        avatar: Some("mago".into()),
+        color: None,
+        description: Some("Revisão de PR".into()),
         cwd: Some("api".into()),
         prompt: Some("revisa o core".into()),
         rules: None,
@@ -54,7 +57,7 @@ fn draft() -> TemplateDraft {
     }
 }
 
-fn shown() -> ShownFields {
+pub(super) fn shown() -> ShownFields {
     ShownFields {
         cli: "claude".into(),
         model: Some("claude-opus-5-5".into()),
@@ -65,7 +68,7 @@ fn shown() -> ShownFields {
     }
 }
 
-fn submit() -> NodeFormSubmit {
+pub(super) fn submit() -> NodeFormSubmit {
     NodeFormSubmit {
         template: draft(),
         fields: FormFields {
@@ -75,6 +78,9 @@ fn submit() -> NodeFormSubmit {
             cwd: "api".into(),
             cmd: None,
             maestro: true,
+            avatar: Some("mago".into()),
+            color: None,
+            description: Some("Revisão de PR".into()),
         },
         shown: Some(shown()),
         save_component: true,
@@ -116,9 +122,46 @@ fn screen_view() -> NodeScreenView {
     }
 }
 
-fn component_view() -> ComponentView {
+pub(super) fn template_view() -> TemplateView {
+    TemplateView {
+        name: "dupla".into(),
+        nodes: 2,
+        agents: 1,
+        shells: 1,
+        base_path: Some("~/Documents/agro".into()),
+        view: Some(ViewMode::Chat),
+        cards: vec![
+            TemplateCard {
+                id: "claude".into(),
+                kind: NodeKind::Agent,
+                avatar: Some("mago".into()),
+                color: None,
+                frame: rect(),
+            },
+            TemplateCard {
+                id: "sh".into(),
+                kind: NodeKind::Shell,
+                avatar: None,
+                color: None,
+                frame: Rect { x: 900.0, ..rect() },
+            },
+        ],
+        links: vec![LinkView {
+            a: node("claude"),
+            b: node("sh"),
+            a_to_b: true,
+            b_to_a: true,
+            max_sends: Some(2),
+        }],
+    }
+}
+
+pub(super) fn component_view() -> ComponentView {
     ComponentView {
+        model: None,
+        projects: Vec::new(),
         name: "revisor".into(),
+        node: node("revisor"),
         kind: NodeKind::Agent,
         subtitle: "Claude Code".into(),
         prompt: Some("revisa o core".into()),
@@ -266,6 +309,19 @@ pub fn commands() -> Vec<(&'static str, Command)> {
                     folders: vec![
                         "~/Documents/agro/nexus-backend".into(),
                         "~/Documents/agro/nexus-front".into(),
+                    ],
+                }),
+            ),
+        ),
+        (
+            "workspace_folders",
+            c(
+                168,
+                CommandKind::WorkspaceFolders(WorkspaceFolders {
+                    workspace: Some(ws()),
+                    folders: vec![
+                        "~/Documents/agro/nexus-backend".into(),
+                        "~/Documents/agro/dados".into(),
                     ],
                 }),
             ),
@@ -484,9 +540,7 @@ pub fn commands() -> Vec<(&'static str, Command)> {
             c(
                 124,
                 CommandKind::Worktree(Worktree {
-                    workbench: Some(wb()),
-                    path: None,
-                    project: None,
+                    workbench: wb(),
                     node: None,
                     branch: "feature/PROJ-1234".into(),
                     nodes: BTreeMap::from([
@@ -495,41 +549,6 @@ pub fn commands() -> Vec<(&'static str, Command)> {
                     ]),
                     repos: BTreeMap::new(),
                     destination: WorktreeDestination::MoveCurrent,
-                    template: None,
-                }),
-            ),
-        ),
-        (
-            "worktree_de_pasta",
-            c(
-                145,
-                CommandKind::Worktree(Worktree {
-                    workbench: None,
-                    path: Some("~/Documents/agro/nexus-backend".into()),
-                    project: Some(pj("p1")),
-                    node: None,
-                    branch: "feature/PROJ-1234".into(),
-                    nodes: BTreeMap::new(),
-                    repos: BTreeMap::new(),
-                    destination: WorktreeDestination::NewWorkbench,
-                    template: Some("dupla".into()),
-                }),
-            ),
-        ),
-        (
-            "worktree_multi",
-            c(
-                162,
-                CommandKind::Worktree(Worktree {
-                    workbench: None,
-                    path: None,
-                    project: Some(pj("m1")),
-                    node: None,
-                    branch: "feat/login".into(),
-                    nodes: BTreeMap::new(),
-                    repos: BTreeMap::from([("nexus-front".to_owned(), "fix/front".to_owned())]),
-                    destination: WorktreeDestination::NewWorkbench,
-                    template: Some("dupla".into()),
                 }),
             ),
         ),
@@ -538,15 +557,12 @@ pub fn commands() -> Vec<(&'static str, Command)> {
             c(
                 332,
                 CommandKind::Worktree(Worktree {
-                    workbench: Some(wb()),
-                    path: None,
-                    project: None,
+                    workbench: wb(),
                     node: Some(node("back")),
                     branch: "fix/api".into(),
                     nodes: BTreeMap::new(),
                     repos: BTreeMap::new(),
                     destination: WorktreeDestination::NewWorkbench,
-                    template: None,
                 }),
             ),
         ),
@@ -555,9 +571,8 @@ pub fn commands() -> Vec<(&'static str, Command)> {
             c(
                 333,
                 CommandKind::WorktreeInfo(WorktreeSource {
-                    workbench: Some(wb()),
+                    workbench: wb(),
                     node: Some(node("back")),
-                    ..WorktreeSource::default()
                 }),
             ),
         ),
@@ -567,9 +582,8 @@ pub fn commands() -> Vec<(&'static str, Command)> {
                 334,
                 CommandKind::WorktreePlan(WorktreePlanRequest {
                     source: WorktreeSource {
-                        workbench: Some(wb()),
+                        workbench: wb(),
                         node: Some(node("back")),
-                        ..WorktreeSource::default()
                     },
                     branch: "fix/api".into(),
                 }),
@@ -581,8 +595,8 @@ pub fn commands() -> Vec<(&'static str, Command)> {
             c(
                 140,
                 CommandKind::WorktreeInfo(WorktreeSource {
-                    workbench: Some(wb()),
-                    ..WorktreeSource::default()
+                    workbench: wb(),
+                    node: None,
                 }),
             ),
         ),
@@ -592,34 +606,40 @@ pub fn commands() -> Vec<(&'static str, Command)> {
                 141,
                 CommandKind::WorktreePlan(WorktreePlanRequest {
                     source: WorktreeSource {
-                        workbench: Some(wb()),
-                        ..WorktreeSource::default()
+                        workbench: wb(),
+                        node: None,
                     },
                     branch: "feature/PROJ-1234".into(),
                 }),
             ),
         ),
         (
-            "worktree_info_de_pasta",
+            "new_bench_info",
             c(
-                160,
-                CommandKind::WorktreeInfo(WorktreeSource {
-                    path: Some("~/Documents/agro/nexus-backend".into()),
-                    project: Some(pj("p1")),
-                    ..WorktreeSource::default()
-                }),
+                145,
+                CommandKind::NewBenchInfo(NewBenchSource { project: pj("m1") }),
             ),
         ),
         (
-            "worktree_plan_de_pasta",
+            "new_bench_branch",
             c(
                 161,
-                CommandKind::WorktreePlan(WorktreePlanRequest {
-                    source: WorktreeSource {
-                        project: Some(pj("p1")),
-                        ..WorktreeSource::default()
-                    },
-                    branch: "feature/PROJ-1234".into(),
+                CommandKind::NewBenchBranch(NewBenchBranchRequest {
+                    project: pj("m1"),
+                    branch: "feat/login".into(),
+                }),
+            ),
+        ),
+        (
+            "new_bench",
+            c(
+                162,
+                CommandKind::NewBench(NewBench {
+                    project: pj("m1"),
+                    branch: "feat/login".into(),
+                    base: Some("main".into()),
+                    name: Some("Login".into()),
+                    template: Some("dupla".into()),
                 }),
             ),
         ),
@@ -629,30 +649,17 @@ pub fn commands() -> Vec<(&'static str, Command)> {
                 163,
                 CommandKind::SaveTemplate(SaveTemplate {
                     workbench: wb(),
-                    name: Some("dupla".into()),
                     dry_run: true,
-                }),
-            ),
-        ),
-        (
-            "save_template",
-            c(
-                164,
-                CommandKind::SaveTemplate(SaveTemplate {
-                    workbench: wb(),
-                    name: Some("dupla".into()),
-                    dry_run: false,
                 }),
             ),
         ),
         ("copy_targets", c(166, CommandKind::CopyTargets)),
         (
-            "save_template_origem",
+            "save_template",
             c(
                 165,
                 CommandKind::SaveTemplate(SaveTemplate {
                     workbench: wb(),
-                    name: None,
                     dry_run: false,
                 }),
             ),
@@ -822,7 +829,7 @@ pub fn commands() -> Vec<(&'static str, Command)> {
             c(
                 152,
                 CommandKind::NodeFormScreen(Box::new(NodeFormScreen {
-                    workbench: wb(),
+                    workbench: Some(wb()),
                     node: None,
                     template: draft(),
                     shown: Some(shown()),
@@ -838,6 +845,28 @@ pub fn commands() -> Vec<(&'static str, Command)> {
                 CommandKind::NodeFolder(NodeFolder {
                     workbench: wb(),
                     path: "/Users/voce/deck/api".into(),
+                }),
+            ),
+        ),
+        (
+            "form_name",
+            c(
+                169,
+                CommandKind::FormName(FormName {
+                    workbench: Some(wb()),
+                    component: None,
+                    node: None,
+                    fields: FormFields {
+                        name: String::new(),
+                        kind: NodeKind::Shell,
+                        agent: None,
+                        cwd: String::new(),
+                        cmd: Some("npm run dev".into()),
+                        maestro: false,
+                        avatar: None,
+                        color: None,
+                        description: None,
+                    },
                 }),
             ),
         ),
@@ -1105,6 +1134,28 @@ pub fn replies() -> Vec<(&'static str, Reply)> {
             ),
         ),
         (
+            "workspace_folders",
+            Reply::with(
+                168,
+                &json!({"folders": [
+                    WorkspaceFolder {
+                        folder: "~/Documents/agro/nexus-backend".into(),
+                        name: "nexus-backend".into(),
+                        branch: Some("main".into()),
+                        exists: true,
+                        benches: 2,
+                    },
+                    WorkspaceFolder {
+                        folder: "~/Documents/agro/dados".into(),
+                        name: "dados".into(),
+                        branch: None,
+                        exists: true,
+                        benches: 0,
+                    },
+                ]}),
+            ),
+        ),
+        (
             "multi_name",
             Reply::with(138, &json!({"name": "nexus-backend + nexus-front"})),
         ),
@@ -1144,12 +1195,7 @@ pub fn replies() -> Vec<(&'static str, Reply)> {
             "templates",
             Reply::with(
                 139,
-                &json!({"templates": [TemplateView {
-                    name: "dupla".into(),
-                    nodes: 2,
-                    base_path: Some("~/Documents/agro".into()),
-                    view: Some(ViewMode::Chat),
-                }]}),
+                &json!({"templates": [template_view()]}),
             ),
         ),
         (
@@ -1207,6 +1253,65 @@ pub fn replies() -> Vec<(&'static str, Reply)> {
                         repos: vec!["nexus-backend".into(), "nexus-front".into()],
                     }),
                 },
+            ),
+        ),
+        (
+            "new_bench_info",
+            Reply::with(
+                145,
+                &NewBenchInfo {
+                    folder: "~/Documents/agro".into(),
+                    here: 2,
+                    suggested_branch: "nova-bancada-21dez".into(),
+                    bases: vec!["main".into(), "origin/release".into()],
+                    base: Some("main".into()),
+                    repos: vec![
+                        NewBenchRepo {
+                            name: "nexus-front".into(),
+                            branch: "main".into(),
+                            modified: 0,
+                        },
+                        NewBenchRepo {
+                            name: "nexus-backend".into(),
+                            branch: "main".into(),
+                            modified: 2,
+                        },
+                    ],
+                    skipped: vec!["notas".into()],
+                },
+            ),
+        ),
+        (
+            "new_bench_branch",
+            Reply::with(
+                161,
+                &NewBenchBranch {
+                    invalid: false,
+                    exists: vec!["nexus-front".into()],
+                    reopens: vec![NewBenchReopen {
+                        repo: "nexus-app".into(),
+                        path: "~/worktrees/nexus/feat-login/nexus-app".into(),
+                    }],
+                    in_use: vec!["nexus-backend".into()],
+                    clash: None,
+                    available: Some("feat/login-2".into()),
+                },
+            ),
+        ),
+        (
+            "new_bench_recusada",
+            Reply::with(
+                162,
+                &json!({
+                    "ok": false,
+                    "error": "Não deu para criar a worktree em nexus-backend:\nfatal: cannot lock ref",
+                    "failure": NewBenchFailure {
+                        repo: "nexus-backend".into(),
+                        output: "fatal: cannot lock ref".into(),
+                        undone: vec!["nexus-front".into()],
+                        left: vec![],
+                    },
+                }),
             ),
         ),
         (
@@ -1271,10 +1376,12 @@ pub fn replies() -> Vec<(&'static str, Reply)> {
                         CliChoice {
                             key: "claude".into(),
                             name: "Claude Code".into(),
+                            command: "claude".into(),
                         },
                         CliChoice {
                             key: "codex".into(),
                             name: "Codex".into(),
+                            command: "codex".into(),
                         },
                     ],
                     folders: vec![
@@ -1288,6 +1395,7 @@ pub fn replies() -> Vec<(&'static str, Reply)> {
                         },
                     ],
                     components: vec![component_view()],
+                    origin: Some("revisor".into()),
                     screen: screen_view(),
                 },
             ),
@@ -1296,6 +1404,13 @@ pub fn replies() -> Vec<(&'static str, Reply)> {
         (
             "node_folder",
             Reply::with(153, &json!({"cwd": "api", "shown": "api"})),
+        ),
+        (
+            "form_name",
+            Reply::with(
+                169,
+                &json!({"name": "dev", "node": "dev-2", "component": "dev"}),
+            ),
         ),
         ("no_aplicado", Reply::with(155, &json!({"node": "revisor"}))),
         (
@@ -1383,6 +1498,9 @@ pub fn events() -> Vec<(&'static str, Event)> {
         rules: None,
         component: None,
         maestro: false,
+        avatar: None,
+        color: None,
+        description: None,
         frame: None,
         screen: Some(node("1a2b3c4d.sh")),
         alive: true,
@@ -1417,6 +1535,9 @@ pub fn events() -> Vec<(&'static str, Event)> {
         rules: Some("português".into()),
         component: Some("core".into()),
         maestro: true,
+        avatar: Some("mago".into()),
+        color: None,
+        description: Some("Cuida do core".into()),
         frame: Some(rect()),
         screen: Some(node("1a2b3c4d.claude")),
         activity: Some(NodeActivity {

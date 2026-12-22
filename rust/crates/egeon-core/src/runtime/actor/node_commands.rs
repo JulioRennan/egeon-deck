@@ -25,7 +25,7 @@ use crate::features::node::{service as node_service, store as components};
 use crate::features::path_text::{abbreviate_tilde, last_component, normalize};
 use crate::features::workbench::clock::WorkbenchClocks;
 use crate::features::workbench::frames;
-use crate::features::workbench::model::WorkbenchConfig;
+use crate::features::workbench::model::{WorkbenchConfig, WorkbenchTemplate};
 use crate::features::workbench::naming;
 use crate::features::workbench::removal::{Removal, RemovalTarget, purge, sweep};
 use crate::features::workbench::service::colored_among;
@@ -44,8 +44,8 @@ use crate::protocol::handler::{RouteReply, RouteRequest};
 use crate::protocol::message::{CommandKind, Reply};
 use crate::protocol::org::{
     AddProject, CreateNode, CreateProject, CreateWorkbench, CreateWorkspace, Link, MultiProject,
-    NodeKind, NodeRef, RemoveProject, RemoveWorkbench, RemoveWorkspace, SaveWorkspace, SetNode,
-    Worktree, WorktreeDestination,
+    NewBench, NodeKind, NodeRef, RemoveProject, RemoveWorkbench, RemoveWorkspace, SaveWorkspace,
+    SetNode, Worktree, WorktreeDestination,
 };
 use crate::protocol::routes::FeatureRoute;
 use crate::runtime::org::screen_id;
@@ -121,8 +121,21 @@ impl Actor {
             }
             CommandKind::Templates => self.templates(re),
             CommandKind::WorktreeInfo(r) => return self.worktree_info(client, re, &r),
-            CommandKind::SaveTemplate(s) => self.save_template(re, s),
+            CommandKind::SaveTemplate(s) => self.save_template(re, &s),
             CommandKind::WorktreePlan(r) => return self.worktree_plan(client, re, r),
+            CommandKind::WorkspaceFolders(r) => {
+                self.workspace_folders(client, re, r);
+                return None;
+            }
+            CommandKind::NewBenchInfo(r) => {
+                self.new_bench_info(client, re, &r);
+                return None;
+            }
+            CommandKind::NewBenchBranch(r) => {
+                self.new_bench_branch(client, re, r);
+                return None;
+            }
+            CommandKind::NewBench(n) => return self.new_bench(client, re, n),
             CommandKind::NodeClear(n) => {
                 let target = self
                     .org
@@ -152,8 +165,20 @@ impl Actor {
             CommandKind::NodeForm(f) => self.node_form(re, f),
             CommandKind::NodeFormScreen(s) => self.node_form_screen(re, *s),
             CommandKind::NodeFolder(f) => self.node_folder(re, f),
+            CommandKind::FormName(f) => self.form_name(re, f),
             CommandKind::ApplyNode(a) => self.apply_node(re, *a),
             CommandKind::Components => self.components(re),
+            CommandKind::ComponentForm(f) => self.component_form(re, &f),
+            CommandKind::SaveComponent(s) => self.save_component(re, *s),
+            CommandKind::DuplicateComponent(r) => self.duplicate_component(re, &r),
+            CommandKind::RemoveComponent(r) => self.remove_component(re, &r),
+            CommandKind::DuplicateTemplate(r) => self.duplicate_template(re, &r),
+            CommandKind::RemoveTemplate(r) => self.remove_template(re, &r),
+            CommandKind::TemplateOpen(o) => self.template_open(re, &o),
+            CommandKind::TemplateEdit(e) => self.template_edit(re, e),
+            CommandKind::TemplateSave(s) => self.template_save(re, &s),
+            CommandKind::TemplateClose(r) => self.template_close(re, &r),
+            CommandKind::AddTemplate(a) => self.add_template(re, &a),
             CommandKind::RemoveNode(r) => self.remove_node(re, r),
             CommandKind::Link(l) => self.link_nodes(re, l),
             other => Reply::err(re, format!("{} ainda não portado", other.name())),
@@ -206,10 +231,13 @@ impl Actor {
         let Some(index) = self.org.index_of(&c.workbench) else {
             return unknown_bench(re, &c.workbench);
         };
-        let formed = c
-            .form
-            .take()
-            .map(|submit| self.form_component(index, *submit, None));
+        let (formed, origin) = match c.form.take() {
+            Some(submit) => {
+                let (component, origin) = self.form_component(index, *submit, None);
+                (Some(component), origin)
+            }
+            None => (None, None),
+        };
         let bench = &self.org.state.workbenches[index];
         // O arrasto da tela vem como está, ajustado ao mínimo do cartão; sem
         // frame mas com o que está à vista, o primeiro lugar livre ali; sem
@@ -250,6 +278,9 @@ impl Actor {
                 let prefix = crate::commons::ids::NodeId::slug(&component.name);
                 let id = edit::next_id(prefix.as_str(), bench);
                 let mut node = node_service::instantiate(&component, &id);
+                if origin.is_some() {
+                    node.component = origin;
+                }
                 if let Some(frame) = frame {
                     node.set_frame(frame);
                 }
@@ -820,7 +851,8 @@ impl Actor {
         config.project = c.project.as_ref().map(ToString::to_string);
         config.auto_name = chosen.is_none();
         // O modo vem do preset: um template desenhado em chat abre em chat.
-        config.view = preset.and_then(|p| p.view);
+        config.view = preset.as_ref().and_then(|p| p.view);
+        config.edges = preset.and_then(|p| p.instantiate_edges());
         for node in &mut config.nodes {
             let profile = node.agent.as_ref().and_then(|a| self.org.profiles.get(a));
             edit::prepare_conversation(node, profile);
@@ -1521,19 +1553,17 @@ impl Actor {
 // ── Worktree, cópia do não versionado e links do multi-projeto ─────────────
 
 use crate::features::worktree::duplicate::Target;
-use crate::features::worktree::from_folder;
 use crate::features::worktree::merge;
+use crate::features::worktree::new_bench;
 use crate::features::worktree::routes::{
-    FormChoice, OrgSnapshot, WorktreeEffect, worktree_with as worktree_route,
+    OrgSnapshot, WorktreeEffect, worktree_with as worktree_route,
 };
 
 impl Actor {
     /// O comando `worktree` do `/ui` é a rota `/worktree` por dentro: a mesma
     /// regra e os mesmos textos de erro para a UI, o `egeon` e o `curl`.
     fn worktree_command(&mut self, client: ClientId, re: u64, w: Worktree) -> Option<Reply> {
-        let Some(workbench) = w.workbench.clone() else {
-            return self.worktree_from_folder(client, re, w);
-        };
+        let workbench = w.workbench.clone();
         let Some(name) = self.org.name_of(&workbench) else {
             return Some(unknown_bench(re, &workbench));
         };
@@ -1542,9 +1572,9 @@ impl Actor {
             Some(node) => format!("{name}/{node}"),
             None => name,
         };
-        let choice = match self.form_choice(&w) {
-            Ok(choice) => choice,
-            Err(error) => return Some(Reply::err(re, error)),
+        let destination = match w.destination {
+            WorktreeDestination::NewWorkbench => Target::NewWorkbench,
+            WorktreeDestination::MoveCurrent => Target::MoveCurrent,
         };
         // Na rota, `nodes` de bancada multi-projeto são os repositórios.
         let nodes: Vec<String> = w
@@ -1571,7 +1601,7 @@ impl Actor {
         };
         self.start_worktree(
             request,
-            choice,
+            destination,
             Box::new(move |actor, answer: RouteReply| {
                 actor.send_reply(client, &Reply::with(re, &actor.worktree_answer(answer)));
             }),
@@ -1579,36 +1609,25 @@ impl Actor {
         None
     }
 
-    /// Bancada nova numa worktree de uma pasta, sem bancada de origem
-    /// (`createWorkbenchFromWorktree`): o repositório vem de `path` ou da pasta
-    /// do `project`.
-    fn worktree_from_folder(&mut self, client: ClientId, re: u64, w: Worktree) -> Option<Reply> {
-        if w.destination == WorktreeDestination::MoveCurrent {
-            return Some(Reply::err(re, "não há bancada para mover"));
-        }
-        if w.path.is_none() && w.project.is_none() {
-            return Some(Reply::err(re, "pede a pasta do repositório"));
-        }
-        let choice = match self.form_choice(&w) {
-            Ok(choice) => choice,
+    /// A bancada da janela "Nova bancada", numa worktree nova de cada repositório
+    /// do projeto.
+    fn new_bench(&mut self, client: ClientId, re: u64, n: NewBench) -> Option<Reply> {
+        let template = match self.named_template(n.template.as_deref()) {
+            Ok(template) => template,
             Err(error) => return Some(Reply::err(re, error)),
         };
-        let (path, project, branch, repos) =
-            (w.path, w.project.map(|p| p.to_string()), w.branch, w.repos);
         self.run_worktree(
             move |snapshot, home, git, links| {
-                from_folder::from_folder(
+                new_bench::open(
                     git,
                     snapshot,
-                    from_folder::Source {
-                        path: path.as_deref(),
-                        project: project.as_deref(),
+                    new_bench::Request {
+                        project: n.project.as_str(),
+                        branch: &n.branch,
+                        base: n.base.as_deref(),
+                        name: n.name.as_deref(),
+                        template: template.as_ref(),
                     },
-                    from_folder::Branches {
-                        branch: &branch,
-                        repos: &repos,
-                    },
-                    choice.template.as_ref(),
                     home,
                     &|target, link| links.symlink(target, link),
                 )
@@ -1620,31 +1639,16 @@ impl Actor {
         None
     }
 
-    /// As escolhas do formulário: para onde vai a worktree e de que template a
-    /// bancada nova nasce.
-    fn form_choice(&self, w: &Worktree) -> Result<FormChoice, String> {
-        // No Swift o template só existe no formulário sem origem, que só cria
-        // bancada nova; mover a bancada atual para uma worktree não tem molde.
-        if w.destination == WorktreeDestination::MoveCurrent && w.template.is_some() {
-            return Err("template só vale para bancada nova".to_owned());
-        }
-        let template = match &w.template {
-            Some(name) => {
-                let file = self.config.paths.config(bench_store::TEMPLATES_FILE);
-                let Some(preset) = bench_store::template(&file, name) else {
-                    return Err(format!("template desconhecido '{name}'"));
-                };
-                Some((name.clone(), preset))
-            }
-            None => None,
-        };
-        Ok(FormChoice {
-            destination: match w.destination {
-                WorktreeDestination::NewWorkbench => Target::NewWorkbench,
-                WorktreeDestination::MoveCurrent => Target::MoveCurrent,
-            },
-            template,
-        })
+    /// O template pelo nome, para quem pediu um.
+    fn named_template(
+        &self,
+        name: Option<&str>,
+    ) -> Result<Option<(String, WorkbenchTemplate)>, String> {
+        let Some(name) = name else { return Ok(None) };
+        let file = self.config.paths.config(bench_store::TEMPLATES_FILE);
+        bench_store::template(&file, name)
+            .map(|preset| Some((name.to_owned(), preset)))
+            .ok_or_else(|| format!("template desconhecido '{name}'"))
     }
 
     /// A resposta do comando traz o id da bancada (`{workbench}`); a rota HTTP
@@ -1682,7 +1686,7 @@ impl Actor {
     pub(super) fn worktree_route(&mut self, request: RouteRequest, reply: Replier) {
         self.start_worktree(
             request,
-            FormChoice::default(),
+            Target::default(),
             Box::new(move |_, answer: RouteReply| {
                 let _ = reply.send(answer);
             }),
@@ -1696,7 +1700,7 @@ impl Actor {
     fn start_worktree(
         &mut self,
         request: RouteRequest,
-        choice: FormChoice,
+        destination: Target,
         finish: Then<RouteReply>,
     ) {
         self.run_worktree(
@@ -1707,7 +1711,7 @@ impl Actor {
                     home,
                     git,
                     &|target, link| links.symlink(target, link),
-                    &choice,
+                    destination,
                 )
             },
             finish,

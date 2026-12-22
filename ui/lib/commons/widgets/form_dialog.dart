@@ -26,8 +26,9 @@ class _DialogWidth extends InheritedWidget {
 
 /// Abre uma janela modal (o `Dialog` do DS) e devolve o que ela fechar com.
 /// Precisa de um `Overlay` acima de [context]. Esc e o clique fora cancelam
-/// (`null`). O ⌘ que ninguém dentro dela atendeu para aqui, como o `runModal`
-/// do Swift: não sobe ao menu para trocar de aba nem fechar a de baixo.
+/// (`null`), a não ser que [canDismiss] diga que não. O ⌘ que ninguém dentro
+/// dela atendeu para aqui, como o `runModal` do Swift: não sobe ao menu para
+/// trocar de aba nem fechar a de baixo.
 Future<T?> showFormDialog<T>(
   BuildContext context, {
   required Widget Function(
@@ -36,8 +37,10 @@ Future<T?> showFormDialog<T>(
   )
   builder,
   double width = 440,
+  bool Function()? canDismiss,
 }) => eg.showEgDialog<T>(
   context,
+  canDismiss: canDismiss,
   builder: (context, close) => _DialogWidth(
     width,
     child: Focus(

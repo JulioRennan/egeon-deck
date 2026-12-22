@@ -320,7 +320,8 @@ class AppMenu extends StatelessWidget {
             members: [
               for (final (label, tool) in [
                 ('Cursor', CanvasTool.cursor),
-                ('Novo terminal', CanvasTool.agent),
+                ('Novo agente', CanvasTool.agent),
+                ('Novo terminal comum', CanvasTool.shell),
                 ('Novo web', CanvasTool.web),
                 ('Nova fila', CanvasTool.queue),
               ])

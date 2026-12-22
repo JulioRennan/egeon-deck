@@ -35,6 +35,18 @@ pub fn status(git: &Git, path: &str) -> Result<Status, Failure> {
     })
 }
 
+/// A branch em que `folder` está, ou o commit curto quando o HEAD está solto.
+/// `None` fora do git. Vale também antes do primeiro commit, em que `rev-parse`
+/// falha.
+pub fn current_branch(git: &Git, folder: &str) -> Option<String> {
+    let dir = Path::new(folder);
+    git.run(&["symbolic-ref", "--short", "-q", "HEAD"], dir)
+        .or_else(|_| git.run(&["rev-parse", "--short", "HEAD"], dir))
+        .ok()
+        .map(|out| out.trim().to_owned())
+        .filter(|name| !name.is_empty())
+}
+
 /// Onde a worktree nasce: `<pai do repo>/worktrees/<repo>/<branch>` — a
 /// convenção de `BranchName::suggested_worktree_path`.
 ///
@@ -252,6 +264,85 @@ pub fn create(
         carried_tracked_changes: !stash.is_empty(),
         reused: false,
     })
+}
+
+/// O commit de `reference` (branch, `origin/x`, `HEAD`) visto de `folder`.
+pub fn commit_of(git: &Git, folder: &str, reference: &str) -> Result<String, Failure> {
+    let wanted = format!("{reference}^{{commit}}");
+    git.run(&["rev-parse", "--verify", &wanted], Path::new(folder))
+        .map(|sha| sha.trim().to_owned())
+}
+
+/// De onde sai a branch de uma worktree aberta por [`open_worktree`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum BranchStart {
+    /// Já existe local e está livre: a worktree abre nela.
+    Existing,
+    /// Não existe: nasce deste commit.
+    Commit(String),
+    /// Só existe no remoto: nasce seguindo `reference`, que está em `commit`.
+    Remote { reference: String, commit: String },
+}
+
+/// Abre a worktree de `branch` em `destination`. Se o git parar no meio, o que
+/// ele deixou é desfeito antes de o erro subir.
+pub fn open_worktree(
+    git: &Git,
+    repo_root: &str,
+    branch: &str,
+    destination: &str,
+    start: &BranchStart,
+) -> Result<(), Failure> {
+    let repo = Path::new(repo_root);
+    if let Some(parent) = Path::new(destination).parent() {
+        std::fs::create_dir_all(parent).map_err(|e| Failure::Git {
+            command: format!("mkdir {}", parent.display()),
+            output: e.to_string(),
+        })?;
+    }
+    // A branch num comando à parte: ele recusa a que já existe, então daqui para
+    // baixo ela é nossa e pode ser desfeita. Com o `worktree add -b` não dá para
+    // saber se quem falhou foi a branch, que seria de outra pessoa, ou a pasta.
+    match start {
+        BranchStart::Existing => {}
+        BranchStart::Commit(commit) => {
+            git.run(&["branch", "--no-track", branch, commit], repo)?;
+        }
+        BranchStart::Remote { reference, .. } => {
+            git.run(&["branch", "--track", branch, reference], repo)?;
+        }
+    }
+    if let Err(error) = git.run(&["worktree", "add", destination, branch], repo) {
+        if let Err(leftover) = undo_worktree(git, repo_root, branch, destination, start) {
+            crate::log!("worktree: {destination} ficou pela metade — {leftover}");
+        }
+        return Err(error);
+    }
+    crate::log!("worktree: {destination} aberta na branch {branch}");
+    Ok(())
+}
+
+/// Desfaz um [`open_worktree`] que deu certo, com o mesmo `start`: a pasta e, se
+/// foi ele que a criou, a branch. Com commit novo ela fica: alguém trabalhou
+/// nela.
+pub fn undo_worktree(
+    git: &Git,
+    repo_root: &str,
+    branch: &str,
+    destination: &str,
+    start: &BranchStart,
+) -> Result<(), Failure> {
+    if is_registered(git, destination, repo_root) {
+        remove(git, destination)?;
+    }
+    let (BranchStart::Commit(commit) | BranchStart::Remote { commit, .. }) = start else {
+        return Ok(());
+    };
+    let reference = format!("refs/heads/{branch}");
+    if commit_of(git, repo_root, &reference).is_ok_and(|sha| sha == *commit) {
+        git.run(&["branch", "-D", branch], Path::new(repo_root))?;
+    }
+    Ok(())
 }
 
 // ── Remoção ────────────────────────────────────────────────────────────────

@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../../../../../commons/widgets/cli_logo.dart';
 import '../../../../../commons/utils/effort_names.dart';
 import '../../../../../commons/widgets/eg/button.dart';
 import '../../../../../commons/widgets/eg/eg_icon.dart';
@@ -9,16 +10,17 @@ import '../../../../../commons/widgets/eg/popover.dart';
 import '../../../../../commons/widgets/eg/pressable.dart';
 import '../../../../../commons/widgets/eg/segmented_control.dart';
 import '../../../../../commons/widgets/eg/tooltip.dart';
+import '../../../../../commons/widgets/first_line.dart';
 import '../../../../../theme/egeon_colors.dart';
 import '../../../../../theme/egeon_tokens.dart';
 import '../../../../../theme/egeon_type.dart';
 import '../../domain/entities/agent_status.dart';
 import '../../domain/entities/context_reading.dart';
 
-/// A linha de controles do card de agente (36): pastilhas **modelo** ·
-/// **esforço** · **ultracode** à esquerda e **contexto** (+ limpar)
-/// à direita. Tudo o que ela mostra vem do [status] que o core manda — o nome do
-/// modelo, os níveis, se o ultracode existe, o contexto.
+/// A linha de controles do card de agente (24): as pastilhas do modelo (com o
+/// logo do CLI), do **esforço** e do **ultracode** à esquerda e a barra do
+/// contexto (+ limpar) à direita. Tudo o que ela mostra vem do [status] que o
+/// core manda — o nome do modelo, os níveis, se o ultracode existe, o contexto.
 class AgentStrip extends StatelessWidget {
   const AgentStrip({
     required this.status,
@@ -31,13 +33,21 @@ class AgentStrip extends StatelessWidget {
     required this.onUltracode,
     required this.onClear,
     required this.onRestart,
+    this.cli,
+    this.skills,
     this.compact = false,
     super.key,
   });
 
-  /// No composer do chat: só modelo, esforço e contexto, lado a lado, sem o
-  /// ultracode e sem o reiniciar.
+  /// No composer do chat: só modelo, esforço, modo e contexto, lado a lado e
+  /// com legenda, sem o ultracode e sem o reiniciar.
   final bool compact;
+
+  /// A chave do CLI, para o logo; nula ou sem logo no app, só o modelo.
+  final String? cli;
+
+  /// A pastilha das skills, depois do ultracode; no card estreito ela fica.
+  final Widget? skills;
 
   final AgentStatus status;
   final String agentName;
@@ -64,6 +74,8 @@ class AgentStrip extends StatelessWidget {
           key: const ValueKey('model-picker'),
           caption: 'modelo',
           value: status.modelTitle,
+          compact: compact,
+          logo: cliHasLogo(cli) ? cli : null,
           tooltip:
               status.modelHint ??
               'Modelo em uso: ${status.modelTitle} — escolher outro reinicia '
@@ -71,10 +83,11 @@ class AgentStrip extends StatelessWidget {
           open: (anchor, onClosed) => _modelMenu(context, anchor, onClosed),
         ),
       if (status.offersEffort) ...[
-        if (status.offersModel) const _Divider(),
+        if (status.offersModel && compact) const _Divider(),
         _MenuChip(
           key: const ValueKey('effort-picker'),
           caption: 'esforço',
+          compact: compact,
           value: dial.label.isEmpty ? '—' : effortName(dial.label),
           valueKey: const ValueKey('effort-label'),
           tooltip: dial.usable
@@ -88,9 +101,11 @@ class AgentStrip extends StatelessWidget {
         ),
       ],
       if (status.modes.isNotEmpty) ...[
-        if (status.offersModel || status.offersEffort) const _Divider(),
+        if ((status.offersModel || status.offersEffort) && compact)
+          const _Divider(),
         _MenuChip(
           key: const ValueKey('mode-picker'),
+          compact: compact,
           caption: 'modo',
           value:
               status.modes
@@ -125,6 +140,7 @@ class AgentStrip extends StatelessWidget {
           reading: status.context,
           agentName: agentName,
           clearable: status.clearable,
+          compact: compact,
           onClear: onClear,
         ),
       if (!compact)
@@ -171,31 +187,29 @@ class AgentStrip extends StatelessWidget {
         ),
       );
     }
-    // Num card estreito a linha encolhe em vez de estourar.
+    // Num card estreito, some primeiro o ultracode e depois o esforço: o que
+    // não cabe quebra para uma segunda linha, que o corte esconde.
     return Row(
       children: [
-        Flexible(
-          flex: 3,
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Row(mainAxisSize: MainAxisSize.min, children: groups),
-            ),
+        Expanded(
+          child: Row(
+            children: [
+              Flexible(
+                child: SizedBox(
+                  height: 24,
+                  child: FirstLine(
+                    children: [
+                      for (final group in groups)
+                        FittedBox(fit: BoxFit.scaleDown, child: group),
+                    ],
+                  ),
+                ),
+              ),
+              ?skills,
+            ],
           ),
         ),
-        Flexible(
-          flex: 2,
-          child: Align(
-            alignment: Alignment.centerRight,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerRight,
-              child: Row(mainAxisSize: MainAxisSize.min, children: right),
-            ),
-          ),
-        ),
+        ...right,
       ],
     );
   }
@@ -463,18 +477,24 @@ class _ChipBody extends StatelessWidget {
   }
 }
 
-/// Pastilha que abre um menu ou popover (modelo, esforço): "legenda  valor ▾".
-/// Fica ligada enquanto o menu está aberto. Sem [open], só mostra.
+/// Pastilha que abre um menu ou popover (modelo, esforço). No composer é
+/// "legenda  valor ▾"; no card, sem o ▾, e o logo do CLI faz as vezes da
+/// legenda do modelo. Fica ligada enquanto o menu está aberto. Sem [open], só
+/// mostra.
 class _MenuChip extends StatefulWidget {
   const _MenuChip({
     required this.caption,
     required this.value,
     required this.tooltip,
     required this.open,
+    required this.compact,
     this.valueKey,
+    this.logo,
     super.key,
   });
 
+  final bool compact;
+  final String? logo;
   final String caption;
   final String value;
   final Key? valueKey;
@@ -500,6 +520,7 @@ class _MenuChipState extends State<_MenuChip> {
   @override
   Widget build(BuildContext context) {
     final c = context.eg;
+    final logo = widget.logo;
     return Tooltip(
       message: widget.tooltip,
       child: Pressable(
@@ -511,22 +532,29 @@ class _MenuChipState extends State<_MenuChip> {
           on: _open,
           enabled: widget.open != null,
           children: [
-            Text(
-              widget.caption,
-              style: TextStyle(
-                color: c.textMuted,
-                fontWeight: FontWeight.w400,
-                decoration: TextDecoration.none,
+            if (logo != null)
+              CliLogo(logo)
+            else
+              Text(
+                widget.caption,
+                style: TextStyle(
+                  color: c.textMuted,
+                  fontWeight: widget.compact
+                      ? FontWeight.w400
+                      : FontWeight.w500,
+                  decoration: TextDecoration.none,
+                ),
               ),
-            ),
             const SizedBox(width: 6),
             Text(widget.value, key: widget.valueKey),
-            const SizedBox(width: 6),
-            EgIcon(
-              EgIcons.chevronDown,
-              size: 12,
-              color: _open ? c.accent : null,
-            ),
+            if (widget.compact) ...[
+              const SizedBox(width: 6),
+              EgIcon(
+                EgIcons.chevronDown,
+                size: 12,
+                color: _open ? c.accent : null,
+              ),
+            ],
           ],
         ),
       ),
@@ -534,7 +562,7 @@ class _MenuChipState extends State<_MenuChip> {
   }
 }
 
-/// Pastilha de interruptor (ultracode): o trilho de 26×16 e o nome.
+/// Pastilha de interruptor (ultracode): o trilho de 22×12 e o nome.
 class _SwitchChip extends StatelessWidget {
   const _SwitchChip({
     required this.label,
@@ -566,8 +594,8 @@ class _SwitchChip extends StatelessWidget {
             children: [
               AnimatedContainer(
                 duration: EgeonMotion.fast,
-                width: 26,
-                height: 16,
+                width: 22,
+                height: 12,
                 alignment: on ? Alignment.centerRight : Alignment.centerLeft,
                 padding: const EdgeInsets.all(2),
                 decoration: BoxDecoration(
@@ -579,11 +607,11 @@ class _SwitchChip extends StatelessWidget {
                     color: on ? c.textPrimary : c.textSecondary,
                     shape: BoxShape.circle,
                   ),
-                  child: const SizedBox(width: 12, height: 12),
+                  child: const SizedBox(width: 8, height: 8),
                 ),
               ),
               const SizedBox(width: 6),
-              Text(label),
+              Text(label, style: TextStyle(color: context.eg.textMuted)),
             ],
           ),
         ),
@@ -592,17 +620,19 @@ class _SwitchChip extends StatelessWidget {
   }
 }
 
-/// A pastilha do contexto: "contexto ▬▬▬ 18%". Abre o painel com os tokens, o
-/// aviso de compactação e "Limpar contexto…".
+/// A pastilha do contexto: "▬▬▬ 18%", com a legenda só no composer. Abre o
+/// painel com os tokens, o aviso de compactação e "Limpar contexto…".
 class _ContextChip extends StatefulWidget {
   const _ContextChip({
     required this.reading,
     required this.agentName,
     required this.clearable,
+    required this.compact,
     required this.onClear,
     super.key,
   });
 
+  final bool compact;
   final ContextReading? reading;
   final String agentName;
   final bool clearable;
@@ -661,17 +691,19 @@ class _ContextChipState extends State<_ContextChip> {
           state: s,
           on: _open,
           children: [
-            Text(
-              'contexto',
-              style: TextStyle(
-                color: c.textMuted,
-                fontWeight: FontWeight.w400,
-                decoration: TextDecoration.none,
+            if (widget.compact) ...[
+              Text(
+                'contexto',
+                style: TextStyle(
+                  color: c.textMuted,
+                  fontWeight: FontWeight.w400,
+                  decoration: TextDecoration.none,
+                ),
               ),
-            ),
-            const SizedBox(width: 6),
+              const SizedBox(width: 6),
+            ],
             SizedBox(
-              width: 56,
+              width: widget.compact ? 56 : 44,
               height: 4,
               child: DecoratedBox(
                 decoration: BoxDecoration(
@@ -683,6 +715,8 @@ class _ContextChipState extends State<_ContextChip> {
                     : Align(
                         alignment: Alignment.centerLeft,
                         child: FractionallySizedBox(
+                          key: const ValueKey('context-fill'),
+                          heightFactor: 1,
                           widthFactor: fraction < 0.02 ? 0.02 : fraction,
                           child: DecoratedBox(
                             decoration: BoxDecoration(
@@ -770,6 +804,7 @@ class _ContextPanel extends StatelessWidget {
                   : Align(
                       alignment: Alignment.centerLeft,
                       child: FractionallySizedBox(
+                        heightFactor: 1,
                         widthFactor: fraction < 0.02 ? 0.02 : fraction,
                         child: DecoratedBox(
                           decoration: BoxDecoration(

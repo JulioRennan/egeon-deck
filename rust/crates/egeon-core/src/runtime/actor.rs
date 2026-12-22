@@ -17,12 +17,14 @@ mod chat_queue;
 mod dispatch_commands;
 mod exists;
 mod launch;
+mod library_commands;
 mod menu_commands;
 mod node_clean;
 mod node_commands;
 mod node_detail;
 mod node_form;
 mod notices;
+mod template_commands;
 
 pub use node_detail::{WEB_PROFILES, load_web_profiles};
 mod files_commands;
@@ -217,6 +219,8 @@ pub struct Actor {
     next_generation: u64,
     org: Org,
     node: node_commands::NodeState,
+    /// Os templates abertos no modo canvas, pelo id (decisão 117).
+    drafts: BTreeMap<String, crate::features::workbench::draft::TemplateDraft>,
     saver: Option<watch::Sender<Option<Arc<Snapshot>>>>,
     saves: u64,
     trace_changes: u64,
@@ -226,6 +230,9 @@ pub struct Actor {
     detail: node_detail::DetailState,
     exists: exists::ExistsState,
     activity_watch: activity_watch::ActivityWatch,
+    /// Que bancada usa que componente, como a barra viu por último: muda
+    /// quando um terminal tirado de componente entra ou sai.
+    component_usage: Vec<(String, String)>,
     naming: crate::features::workbench::naming::Naming,
     voice: voice_commands::VoiceDesk,
     /// O app está na frente (decisão 33); sem a UI dizer, não está.
@@ -265,6 +272,7 @@ impl Actor {
             next_generation: 1,
             org: Org::default(),
             node: node_commands::NodeState::default(),
+            drafts: BTreeMap::new(),
             saver: None,
             saves: 0,
             trace_changes: 0,
@@ -274,6 +282,7 @@ impl Actor {
             detail: node_detail::DetailState::default(),
             exists: exists::ExistsState::default(),
             activity_watch: activity_watch::ActivityWatch::default(),
+            component_usage: Vec::new(),
             naming: crate::features::workbench::naming::Naming::default(),
             voice: voice_commands::VoiceDesk::default(),
             app_active: false,
@@ -566,6 +575,10 @@ impl Actor {
                 if let Some(c) = self.clients.get_mut(&client) {
                     c.topics.remove(&topic);
                 }
+                // O template saiu da frente: a bancada de trás volta à vista.
+                if matches!(topic, Topic::Template(_)) {
+                    self.activity_tick();
+                }
                 self.chat_release([topic]);
                 Reply::ok(re)
             }
@@ -695,8 +708,20 @@ impl Actor {
             | CommandKind::NodeForm(_)
             | CommandKind::NodeFormScreen(_)
             | CommandKind::NodeFolder(_)
+            | CommandKind::FormName(_)
             | CommandKind::ApplyNode(_)
             | CommandKind::Components
+            | CommandKind::ComponentForm(_)
+            | CommandKind::SaveComponent(_)
+            | CommandKind::DuplicateComponent(_)
+            | CommandKind::RemoveComponent(_)
+            | CommandKind::DuplicateTemplate(_)
+            | CommandKind::RemoveTemplate(_)
+            | CommandKind::TemplateOpen(_)
+            | CommandKind::TemplateEdit(_)
+            | CommandKind::TemplateSave(_)
+            | CommandKind::TemplateClose(_)
+            | CommandKind::AddTemplate(_)
             | CommandKind::Link(_)
             | CommandKind::NodeClear(_)
             | CommandKind::NodeRestart(_)
@@ -716,6 +741,10 @@ impl Actor {
             | CommandKind::Templates
             | CommandKind::WorktreeInfo(_)
             | CommandKind::WorktreePlan(_)
+            | CommandKind::WorkspaceFolders(_)
+            | CommandKind::NewBenchInfo(_)
+            | CommandKind::NewBenchBranch(_)
+            | CommandKind::NewBench(_)
             | CommandKind::SaveTemplate(_)) => match self.node_command(client, re, kind) {
                 Some(reply) => reply,
                 None => return,
@@ -790,6 +819,15 @@ impl Actor {
                 body: EventBody::Terminals {
                     terminals: self.infos(),
                 },
+            },
+            Topic::Library => self.library_event(),
+            Topic::Template(id) => match self.template_event(id) {
+                Some(event) => event,
+                None => {
+                    let reply = Reply::err(re, template_commands::NOT_OPEN);
+                    self.send_reply(client, &reply);
+                    return;
+                }
             },
             Topic::Skills(id) => match self.skills_event(id) {
                 Some(event) => event,
@@ -985,12 +1023,24 @@ impl Actor {
         state
     }
 
-    /// A bancada que você está vendo: a da aba ativa, com o app na frente.
+    /// A bancada na tela: a da aba ativa, a não ser que um template aberto
+    /// (decisão 117) esteja no lugar dela. Quem mostra um template assina o
+    /// tópico dele, e deixa de assinar ao sair.
+    pub(super) fn bench_on_screen(&self) -> Option<&str> {
+        let covered = self
+            .clients
+            .values()
+            .flat_map(|c| &c.topics)
+            .any(|t| matches!(t, Topic::Template(_)));
+        self.org.state.active_id.as_deref().filter(|_| !covered)
+    }
+
+    /// A bancada que você está vendo: a que está na tela, com o app na frente.
     pub(super) fn bench_in_view(&self) -> Option<String> {
         if !self.app_active {
             return None;
         }
-        let active = self.org.state.active_id.as_deref()?;
+        let active = self.bench_on_screen()?;
         self.org
             .state
             .workbenches
@@ -1035,10 +1085,33 @@ impl Actor {
         Some(state)
     }
 
+    /// A barra mostra em que bancadas cada componente está: quando isso muda,
+    /// a biblioteca sai de novo. Só compara memória; o arquivo só é lido se mudou.
+    fn library_usage_changed(&mut self) {
+        let mut usage: Vec<(String, String)> = self
+            .org
+            .state
+            .workbenches
+            .iter()
+            .flat_map(|b| {
+                b.nodes
+                    .iter()
+                    .filter_map(|n| n.component.clone().map(|c| (b.name.clone(), c)))
+            })
+            .collect();
+        usage.sort();
+        usage.dedup();
+        if usage != self.component_usage {
+            self.component_usage = usage;
+            self.publish_library();
+        }
+    }
+
     /// O estado novo da organização a quem assina: a árvore e os nós de cada
     /// bancada assinada. Só monta o que alguém está olhando.
     pub(super) fn publish_org(&mut self) {
         self.queue_sync();
+        self.library_usage_changed();
         self.skills_org_changed();
         self.files_org_changed();
         let watched: HashSet<Topic> = self

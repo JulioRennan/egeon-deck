@@ -8,6 +8,7 @@ import 'package:egeon_deck/features/canvas/domain/entities/edge_link.dart';
 import 'in_memory_canvas_repository.dart';
 
 import 'package:egeon_deck/features/canvas/domain/usecase/edit_links.dart';
+import 'package:egeon_deck/features/canvas/domain/usecase/add_template.dart';
 import 'package:egeon_deck/features/canvas/domain/usecase/place_node.dart';
 import 'package:egeon_deck/features/canvas/domain/usecase/remove_node.dart';
 import 'package:egeon_deck/features/canvas/domain/usecase/save_frames.dart';
@@ -59,4 +60,8 @@ canvasCubitFor({
 
 /// A ferramenta do canvas da mesma bancada, criando no mesmo repositório.
 CanvasToolCubit toolCubitFor(InMemoryCanvasRepository repository) =>
-    CanvasToolCubit(workbenchId: 'bancada', placeNode: PlaceNode(repository));
+    CanvasToolCubit(
+      workbenchId: 'bancada',
+      placeNode: PlaceNode(repository),
+      addTemplate: AddTemplate(repository),
+    );

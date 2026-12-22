@@ -111,7 +111,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Componentes salvos'), findsOneWidget);
-    expect(find.text('Configurar novo terminal…'), findsOneWidget);
+    expect(find.text('Configurar novo agente…'), findsOneWidget);
   });
 
   testWidgets('segurar o agente mostra nome e a linha CLI · modelo · esforço', (
@@ -136,7 +136,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('tool-shell')));
     await tester.pump();
     expect(
-      find.text('Clique ou arraste no canvas para criar um shell'),
+      find.text('Clique ou arraste no canvas para criar um terminal comum'),
       findsOneWidget,
     );
     await tester.tap(find.byKey(const ValueKey('tool-agent')));

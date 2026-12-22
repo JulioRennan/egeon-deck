@@ -13,7 +13,7 @@ import '../../../../theme/egeon_type.dart';
 import '../../domain/entities/canvas_component.dart';
 
 /// V3 — o menu do botão de terminal de agente: "Componentes salvos" (nome e a
-/// linha "CLI · modelo · esforço") e "Configurar novo terminal…".
+/// linha "CLI · modelo · esforço") e "Configurar novo agente…".
 Layer showComponentsMenu(
   BuildContext context, {
   required Rect anchor,
@@ -63,7 +63,7 @@ Layer showComponentsMenu(
         ],
         _RowButton(
           icon: EgIcons.plus,
-          label: 'Configurar novo terminal…',
+          label: 'Configurar novo agente…',
           onPressed: onConfigure == null
               ? null
               : () {

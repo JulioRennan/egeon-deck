@@ -3324,12 +3324,17 @@ async fn templates_lista_o_que_esta_salvo() {
     let h = Harness::start_with_files(&[("templates.json", templates.to_string())]).await;
     let mut ui = h.ui().await;
     ui.send(json!({"id": 1, "cmd": "templates"})).await;
-    let done = ui.reply(1).await;
+    let mut done = ui.reply(1).await;
+    // A miniatura tem o teste dela, na biblioteca.
+    let cards = done["templates"][0]
+        .as_object_mut()
+        .and_then(|t| t.remove("cards"));
+    assert_eq!(cards.and_then(|c| c.as_array().map(Vec::len)), Some(2));
     assert_eq!(
         done["templates"],
         json!([
-            {"name": "dupla", "nodes": 2, "base_path": "~/Documents/agro", "view": "chat"},
-            {"name": "vazio", "nodes": 0}
+            {"name": "dupla", "nodes": 2, "agents": 0, "shells": 2, "base_path": "~/Documents/agro", "view": "chat"},
+            {"name": "vazio", "nodes": 0, "agents": 0, "shells": 0}
         ])
     );
     drop(dir);
@@ -3432,52 +3437,6 @@ async fn worktree_move_current_reaponta_a_propria_bancada_e_responde_o_id() {
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
     assert!(wt.join(".env").exists());
-    h.stop().await.unwrap();
-}
-
-#[tokio::test]
-async fn worktree_com_template_nasce_do_molde_e_responde_o_id_da_nova() {
-    let dir = TempHome::new();
-    let repo = repo_with_env(&dir);
-    let benches = json!([{"id": "1a2b3c4d", "name": "deck", "path": repo.to_string_lossy(),
-                          "nodes": [{"type": "shell", "id": "origem"}]}]);
-    let templates = json!({"dupla": {"nodes": [{"type": "shell", "id": "a"}, {"type": "shell", "id": "b"}], "view": "chat"}});
-    let h = Harness::start_with_files(&[
-        ("workbenches.json", benches.to_string()),
-        ("templates.json", templates.to_string()),
-    ])
-    .await;
-    let mut ui = h.ui().await;
-    ui.send(json!({"id": 1, "cmd": "worktree", "workbench": "1a2b3c4d", "branch": "doida", "template": "dupla"})).await;
-    let done = ui.reply(1).await;
-    assert_eq!(done["ok"], true, "{done}");
-    let id = done["workbench"].as_str().unwrap().to_owned();
-    assert_ne!(id, "1a2b3c4d");
-    let saved = saved_eventually(&h, |v| v.as_array().is_some_and(|l| l.len() == 2)).await;
-    let nova = &saved[1];
-    assert_eq!(nova["id"], id.as_str());
-    let ids: Vec<&Value> = nova["nodes"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|n| &n["id"])
-        .collect();
-    assert_eq!(
-        ids,
-        [&json!("a"), &json!("b")],
-        "os nós são do molde, não da origem"
-    );
-    assert_eq!(nova["template"], "dupla");
-    assert_eq!(nova["view"], "chat");
-
-    ui.send(json!({"id": 2, "cmd": "worktree", "workbench": "1a2b3c4d", "branch": "x", "template": "nada"})).await;
-    assert_eq!(ui.reply(2).await["error"], "template desconhecido 'nada'");
-    // Mover a bancada atual não tem molde: recusa em vez de sumir com o pedido.
-    ui.send(json!({"id": 3, "cmd": "worktree", "workbench": "1a2b3c4d", "branch": "y", "template": "dupla", "destination": "move_current"})).await;
-    assert_eq!(
-        ui.reply(3).await["error"],
-        "template só vale para bancada nova"
-    );
     h.stop().await.unwrap();
 }
 
@@ -3739,32 +3698,163 @@ async fn o_estado_dos_nos_diz_com_quem_cada_no_pode_ligar() {
     h.stop().await.unwrap();
 }
 
-/// Bancada nova numa worktree de uma pasta, sem bancada de origem: o
-/// `createWorkbenchFromWorktree` do Swift, pelo comando `worktree` sem `workbench`.
+/// O formulário de workspace: o que ele mostra de cada pasta, e o que salvar
+/// faz com a bancada aberta — nada, mesmo tirando a pasta dela.
 #[tokio::test]
-async fn worktree_de_uma_pasta_sem_origem_abre_bancada_nova_com_o_template() {
+async fn formulario_de_workspace_le_as_pastas_e_nao_mexe_na_bancada() {
     let dir = TempHome::new();
     let repo = repo_with_env(&dir);
-    let templates =
-        json!({"dupla": {"nodes": [{"type": "shell", "id": "a"}, {"type": "shell", "id": "b"}]}});
-    let h = Harness::start_with_files(&[("templates.json", templates.to_string())]).await;
+    let (fresh, plain) = (dir.0.join("sem-commit"), dir.0.join("solta"));
+    std::fs::create_dir_all(&fresh).unwrap();
+    std::fs::create_dir_all(&plain).unwrap();
+    git_in(&fresh, &["init", "-q", "-b", "nova"]);
+    let spaces = json!([{"id": "9f8e7d6c", "name": "w", "projects": [
+        {"id": "aaaa0001", "name": "Meu repo", "path": repo.to_string_lossy()}
+    ]}]);
+    let benches = json!([{"id": "bbbb0001", "name": "b", "project": "aaaa0001",
+        "path": repo.to_string_lossy(), "nodes": []}]);
+    let h = Harness::start_with_files(&[
+        ("workspaces.json", spaces.to_string()),
+        ("workbenches.json", benches.to_string()),
+    ])
+    .await;
     let mut ui = h.ui().await;
-
+    let folders = json!([
+        repo.to_string_lossy(),
+        fresh.to_string_lossy(),
+        plain.to_string_lossy(),
+        dir.0.join("sumiu").to_string_lossy()
+    ]);
     ui.send(
-        json!({"id": 1, "cmd": "worktree", "path": repo.to_string_lossy(),
-                   "branch": "da-pasta", "template": "dupla"}),
+        json!({"id": 1, "cmd": "workspace_folders", "workspace": "9f8e7d6c",
+                   "folders": folders}),
     )
     .await;
-    let done = ui.reply(1).await;
+    let read = ui.reply(1).await["folders"].clone();
+    let row = |i: usize| {
+        (
+            read[i]["name"].clone(),
+            read[i]["branch"].clone(),
+            read[i]["benches"].clone(),
+        )
+    };
+    assert_eq!(row(0), (json!("Meu repo"), json!("main"), json!(1)));
+    assert_eq!(row(1), (json!("sem-commit"), json!("nova"), json!(0)));
+    assert_eq!(row(2), (json!("solta"), Value::Null, json!(0)));
+    let exists = [&read[2]["exists"], &read[3]["exists"]];
+    assert_eq!(exists, [&json!(true), &json!(false)]);
+
+    let before = saved_eventually(&h, |v| v.as_array().is_some_and(|l| l.len() == 1)).await;
+    ui.send(
+        json!({"id": 2, "cmd": "save_workspace", "workspace": "9f8e7d6c",
+                   "name": "Outro", "folders": [plain.to_string_lossy()]}),
+    )
+    .await;
+    assert_eq!(ui.reply(2).await["refused"], json!(["Meu repo"]));
+    spaces_eventually(&h, |v| v[0]["name"] == "Outro").await;
+    let after = saved_eventually(&h, |v| v.as_array().is_some_and(|l| l.len() == 1)).await;
+    assert_eq!(before, after);
+    h.stop().await.unwrap();
+}
+
+/// O terminal comum do formulário: o endereço que a tela promete é o que o nó
+/// ganha, e o comando fica gravado para rodar de novo.
+#[tokio::test]
+async fn terminal_comum_ganha_o_nome_do_comando() {
+    let dir = TempHome::new();
+    let benches = json!([{"id": "bbbb0001", "name": "b", "path": dir.0.to_string_lossy(),
+        "nodes": [{"id": "dev", "type": "shell"}]}]);
+    let h = Harness::start_with_files(&[("workbenches.json", benches.to_string())]).await;
+    let mut ui = h.ui().await;
+    ui.send(json!({"id": 1, "cmd": "form_name", "workbench": "bbbb0001",
+                   "fields": {"name": "", "kind": "shell", "cmd": "npm run dev"}}))
+        .await;
+    let asked = ui.reply(1).await;
+    assert_eq!(
+        (&asked["name"], &asked["node"]),
+        (&json!("dev"), &json!("dev-2"))
+    );
+    ui.send(
+        json!({"id": 2, "cmd": "form_name", "workbench": "bbbb0001", "node": "dev",
+                   "fields": {"name": "Dev", "kind": "shell"}}),
+    )
+    .await;
+    assert_eq!(ui.reply(2).await["node"], "dev", "em edição, o id é dele");
+
+    ui.send(
+        json!({"id": 3, "cmd": "create_node", "workbench": "bbbb0001", "type": "shell",
+        "form": {
+            "template": {"name": "", "kind": "agent", "agent": "claude", "maestro": true},
+            "fields": {"name": "", "kind": "shell", "cwd": "", "cmd": "npm run dev",
+                       "maestro": false},
+            "save_component": false}}),
+    )
+    .await;
+    assert_eq!(ui.reply(3).await["node"], "dev-2");
+    let saved = saved_eventually(&h, |v| {
+        v[0]["nodes"].as_array().is_some_and(|n| n.len() == 2)
+    })
+    .await;
+    let node = &saved[0]["nodes"][1];
+    assert_eq!(
+        (&node["type"], &node["cmd"]),
+        (&json!("shell"), &json!("npm run dev"))
+    );
+    assert_eq!(
+        (&node["agent"], &node["maestro"]),
+        (&Value::Null, &Value::Null)
+    );
+    h.stop().await.unwrap();
+}
+
+/// A janela "Nova bancada" pelos comandos dela: ler, conferir a branch e criar.
+#[tokio::test]
+async fn bancada_nova_numa_worktree_do_projeto_com_nome_e_template() {
+    let dir = TempHome::new();
+    let repo = repo_with_env(&dir);
+    let templates = json!({"dupla": {"nodes": [{"type": "agent", "id": "a", "agent": "claude"}, {"type": "shell", "id": "b"}]}});
+    let spaces = json!([{"id": "9f8e7d6c", "name": "w", "projects": [
+        {"id": "aaaa0001", "name": "repo", "path": repo.to_string_lossy()}
+    ]}]);
+    let h = Harness::start_with_files(&[
+        ("templates.json", templates.to_string()),
+        ("workspaces.json", spaces.to_string()),
+    ])
+    .await;
+    let mut ui = h.ui().await;
+
+    ui.send(json!({"id": 1, "cmd": "templates"})).await;
+    let template = ui.reply(1).await["templates"][0].clone();
+    assert_eq!(
+        (&template["agents"], &template["shells"]),
+        (&json!(1), &json!(1))
+    );
+    ui.send(json!({"id": 2, "cmd": "new_bench_info", "project": "aaaa0001"}))
+        .await;
+    let info = ui.reply(2).await;
+    assert_eq!(info["base"], "main", "{info}");
+    assert_eq!(info["repos"][0]["name"], "repo");
+    ui.send(json!({"id": 3, "cmd": "new_bench_branch", "project": "aaaa0001", "branch": "main"}))
+        .await;
+    let taken = ui.reply(3).await;
+    assert_eq!(taken["in_use"], json!(["repo"]), "{taken}");
+    assert_eq!(taken["available"], "main-2");
+
+    ui.send(
+        json!({"id": 4, "cmd": "new_bench", "project": "aaaa0001", "branch": "feat/login",
+                   "base": "main", "name": "Login", "template": "dupla"}),
+    )
+    .await;
+    let done = ui.reply(4).await;
     assert_eq!(done["ok"], true, "{done}");
-    let id = done["workbench"].as_str().unwrap().to_owned();
     let saved = saved_eventually(&h, |v| v.as_array().is_some_and(|l| l.len() == 1)).await;
-    assert_eq!(saved[0]["id"], id.as_str());
-    assert_eq!(saved[0]["name"], "da-pasta");
+    assert_eq!(saved[0]["id"], done["workbench"]);
+    assert_eq!(saved[0]["name"], "Login");
+    assert_eq!(saved[0]["project"], "aaaa0001");
     assert_eq!(saved[0]["template"], "dupla");
     assert_eq!(saved[0]["nodes"].as_array().unwrap().len(), 2);
     let wt = crate::commons::paths::canonicalize(&dir.0).unwrap().join(
-        crate::features::path_text::native("worktrees/repo/da-pasta"),
+        crate::features::path_text::native("worktrees/repo/feat-login"),
     );
     assert!(wt.join("a.txt").exists());
     for _ in 0..500 {
@@ -3775,21 +3865,30 @@ async fn worktree_de_uma_pasta_sem_origem_abre_bancada_nova_com_o_template() {
     }
     assert!(wt.join(".env").exists(), "o não versionado vem depois");
 
-    ui.send(json!({"id": 2, "cmd": "worktree", "branch": "x"}))
-        .await;
-    assert_eq!(ui.reply(2).await["error"], "pede a pasta do repositório");
+    // Sem nome: a branch empresta o dela até o primeiro prompt.
     ui.send(
-        json!({"id": 3, "cmd": "worktree", "path": repo.to_string_lossy(), "branch": "y",
-                   "destination": "move_current"}),
+        json!({"id": 7, "cmd": "new_bench", "project": "aaaa0001", "branch": "feat/x",
+                   "name": "  "}),
     )
     .await;
-    assert_eq!(ui.reply(3).await["error"], "não há bancada para mover");
-    ui.send(json!({"id": 4, "cmd": "worktree", "project": "fantasma", "branch": "z"}))
+    assert_eq!(ui.reply(7).await["ok"], true);
+    let saved = saved_eventually(&h, |v| v.as_array().is_some_and(|l| l.len() == 2)).await;
+    assert_eq!(saved[1]["name"], "feat-x");
+    assert_eq!(saved[1]["autoName"], true);
+    assert!(saved[0].get("autoName").is_none(), "nome escolhido fica");
+
+    ui.send(json!({"id": 5, "cmd": "new_bench", "project": "fantasma", "branch": "z"}))
         .await;
     assert_eq!(
-        ui.reply(4).await["error"],
+        ui.reply(5).await["error"],
         "projeto desconhecido 'fantasma'"
     );
+    ui.send(
+        json!({"id": 6, "cmd": "new_bench", "project": "aaaa0001", "branch": "z",
+                   "template": "nada"}),
+    )
+    .await;
+    assert_eq!(ui.reply(6).await["error"], "template desconhecido 'nada'");
     h.stop().await.unwrap();
 }
 
@@ -3896,6 +3995,54 @@ async fn formulario_de_terminal_novo_abre_com_o_claude_e_as_pastas() {
 
     ui.send(json!({"id": 4, "cmd": "components"})).await;
     assert_eq!(ui.reply(4).await["components"][0]["name"], "Revisor");
+    h.stop().await.unwrap();
+}
+
+/// A barra mostra em que projetos cada componente está: os das bancadas com
+/// um terminal tirado dele. A bancada solta ganha o projeto da pasta dela.
+#[tokio::test]
+async fn componente_diz_em_que_projetos_esta() {
+    let dir = TempHome::new();
+    let spaces = json!([{"id": "9f8e7d6c", "name": "w", "projects": [
+        {"id": "aaaa0001", "name": "nexus", "path": dir.0.to_string_lossy()}
+    ]}]);
+    let rev = json!([{"type": "agent", "id": "rev", "agent": "claude", "component": "Revisor"}]);
+    let benches = json!([
+        {"id": "1a2b3c4d", "name": "login", "project": "aaaa0001",
+         "path": dir.0.to_string_lossy(), "nodes": rev, "tabOrder": 0, "tabActive": true},
+        {"id": "2b3c4d5e", "name": "checkout", "project": "aaaa0001",
+         "path": dir.0.to_string_lossy(), "nodes": rev},
+        {"id": "5e6f7a8b", "name": "solta", "path": "/tmp", "nodes": rev}
+    ]);
+    let files = vec![
+        ("workspaces.json", spaces.to_string()),
+        ("workbenches.json", benches.to_string()),
+        (
+            "components.json",
+            json!({"Revisor": {"name": "Revisor", "kind": "agent", "agent": "claude"},
+                   "Solto": {"name": "Solto", "kind": "agent", "agent": "claude"}})
+            .to_string(),
+        ),
+    ];
+    let h = Harness::start_with_files(&files).await;
+    let mut ui = h.ui().await;
+    ui.send(json!({"id": 1, "cmd": "components"})).await;
+    let list = ui.reply(1).await;
+    let of = |name: &str| {
+        list["components"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["name"] == name)
+            .unwrap()["projects"]
+            .clone()
+    };
+    assert_eq!(
+        of("Revisor"),
+        json!(["nexus", "tmp"]),
+        "duas bancadas do mesmo projeto contam uma vez"
+    );
+    assert_eq!(of("Solto"), Value::Null, "sem uso, o campo nem vai");
     h.stop().await.unwrap();
 }
 
@@ -4024,6 +4171,446 @@ async fn criar_e_aplicar_pelo_formulario() {
     )
     .await;
     assert_eq!(ui.reply(3).await["error"], "nó desconhecido 'nada'");
+    h.stop().await.unwrap();
+}
+
+/// A biblioteca (decisão 116): criar, editar, duplicar e excluir um componente
+/// sem bancada, com o tópico inteiro a cada mudança.
+#[tokio::test]
+async fn a_biblioteca_mexe_nos_componentes_sem_bancada() {
+    let dir = TempHome::new();
+    let mut files = two_benches(&dir.0);
+    let mut benches: Value = serde_json::from_str(&files[0].1).unwrap();
+    benches[0]["nodes"][1]["component"] = json!("qa");
+    files[0].1 = benches.to_string();
+    files.push((
+        "components.json",
+        json!({
+            "qa": {"name": "qa", "kind": "agent", "agent": "claude", "cwd": "api"},
+            "dev": {"name": "dev", "kind": "shell", "cmd": "npm run dev"}
+        })
+        .to_string(),
+    ));
+    files.push((
+        "templates.json",
+        json!({"dupla": {"nodes": [
+            {"type": "agent", "id": "qa", "agent": "claude", "component": "qa"},
+            {"type": "shell", "id": "dev", "component": "dev"}]}})
+        .to_string(),
+    ));
+    let h = Harness::start_with_files(&files).await;
+    let mut ui = h.ui().await;
+    let library = |v: &Value| v["topic"] == "library";
+    let names = |v: &Value| -> Vec<String> {
+        v["components"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|c| c["name"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    ui.send(json!({"id": 1, "cmd": "subscribe", "topic": "library"}))
+        .await;
+    assert_eq!(names(&ui.until(library).await), ["dev", "qa"]);
+
+    ui.send(json!({"id": 2, "cmd": "component_form"})).await;
+    let new = ui.reply(2).await;
+    assert_eq!(new["cli"], "claude");
+    assert_eq!(new["folders"], json!([]));
+    assert_eq!(new["template"]["maestro"], Value::Null);
+    ui.send(json!({"id": 3, "cmd": "component_form", "name": "qa"}))
+        .await;
+    assert_eq!(ui.reply(3).await["template"]["cwd"], "api");
+    ui.send(json!({"id": 4, "cmd": "component_form", "name": "nada"}))
+        .await;
+    assert_eq!(ui.reply(4).await["error"], "componente desconhecido 'nada'");
+    ui.send(json!({"id": 5, "cmd": "node_form_screen", "cli": "claude",
+                   "template": {"name": "", "kind": "agent", "agent": "claude"}}))
+        .await;
+    assert!(ui.reply(5).await["models"].is_array());
+
+    let fields =
+        |name: &str| json!({"name": name, "kind": "agent", "agent": "claude", "cwd": "api"});
+    let form = |name: &str| {
+        json!({"template": {"name": "qa", "kind": "agent", "agent": "claude"},
+               "fields": fields(name)})
+    };
+    // Novo com nome usado sai com número; em edição o próprio nome é dele.
+    ui.send(json!({"id": 6, "cmd": "form_name", "fields": fields("qa")}))
+        .await;
+    let taken = ui.reply(6).await;
+    assert_eq!(
+        (&taken["component"], &taken["node"]),
+        (&json!("qa-2"), &json!("qa-2"))
+    );
+    ui.send(json!({"id": 7, "cmd": "form_name", "component": "qa", "fields": fields("qa")}))
+        .await;
+    let own = ui.reply(7).await;
+    assert_eq!(
+        (&own["component"], &own["node"]),
+        (&json!("qa"), &json!("qa"))
+    );
+
+    ui.send(json!({"id": 8, "cmd": "save_component", "form": form("qa")}))
+        .await;
+    assert_eq!(names(&ui.until(library).await), ["dev", "qa", "qa-2"]);
+    assert_eq!(ui.reply(8).await["name"], "qa-2");
+
+    // Renomear leva junto quem saiu dele.
+    ui.send(json!({"id": 9, "cmd": "save_component", "name": "qa", "form": form("Testes")}))
+        .await;
+    let state = ui.until(library).await;
+    assert_eq!(names(&state), ["Testes", "dev", "qa-2"]);
+    assert_eq!(state["components"][0]["node"], "testes");
+    assert_eq!(ui.reply(9).await["name"], "Testes");
+    let saved = saved_eventually(&h, |v| v[0]["nodes"][1]["component"] == "Testes").await;
+    assert_eq!(saved[0]["nodes"][1]["id"], "claude");
+    let templates = std::fs::read_to_string(h._home.0.join("data").join("templates.json")).unwrap();
+    let templates: Value = serde_json::from_str(&templates).unwrap();
+    assert_eq!(templates["dupla"]["nodes"][0]["component"], "Testes");
+    assert_eq!(templates["dupla"]["nodes"][1]["component"], "dev");
+
+    ui.send(json!({"id": 10, "cmd": "duplicate_component", "name": "dev"}))
+        .await;
+    assert_eq!(ui.reply(10).await["name"], "dev-2");
+    ui.send(json!({"id": 11, "cmd": "remove_component", "name": "dev"}))
+        .await;
+    assert_eq!(names(&ui.until(library).await), ["Testes", "dev-2", "qa-2"]);
+    ui.reply(11).await;
+
+    // Excluído com o formulário aberto: não volta calado.
+    ui.send(json!({"id": 12, "cmd": "save_component", "name": "dev", "form": form("dev")}))
+        .await;
+    assert_eq!(ui.reply(12).await["error"], "componente desconhecido 'dev'");
+    h.stop().await.unwrap();
+}
+
+/// Os templates na biblioteca: a miniatura traz os agentes e os terminais no
+/// lugar deles, e duplicar e excluir valem sem bancada (decisão 116).
+#[tokio::test]
+async fn a_biblioteca_mostra_duplica_e_exclui_templates() {
+    let dir = TempHome::new();
+    let mut files = two_benches(&dir.0);
+    files.push((
+        "templates.json",
+        json!({"dupla": {"nodes": [
+            {"type": "agent", "id": "rev", "agent": "claude", "avatar": "juiz",
+             "x": 10, "y": 20, "w": 720, "h": 460},
+            {"type": "web", "id": "web", "url": "http://localhost"},
+            {"type": "shell", "id": "sh"}]}})
+        .to_string(),
+    ));
+    let h = Harness::start_with_files(&files).await;
+    let mut ui = h.ui().await;
+    ui.send(json!({"id": 1, "cmd": "subscribe", "topic": "library"}))
+        .await;
+    let template = ui.until(|v| v["topic"] == "library").await["templates"][0].clone();
+    let cards = template["cards"].as_array().unwrap();
+    assert_eq!(cards.len(), 3, "{template}");
+    assert_eq!(cards[0]["avatar"], "juiz");
+    assert_eq!(cards[0]["frame"]["x"], 10.0);
+    assert!(
+        cards[1]["frame"]["w"].as_f64().unwrap() > 0.0,
+        "lugar padrão"
+    );
+
+    ui.send(json!({"id": 2, "cmd": "duplicate_template", "name": "dupla"}))
+        .await;
+    assert_eq!(ui.reply(2).await["name"], "dupla-2");
+    ui.send(json!({"id": 3, "cmd": "remove_template", "name": "dupla"}))
+        .await;
+    ui.reply(3).await;
+    ui.send(json!({"id": 4, "cmd": "templates"})).await;
+    let left = ui.reply(4).await;
+    assert_eq!(left["templates"].as_array().unwrap().len(), 1);
+    assert_eq!(left["templates"][0]["name"], "dupla-2");
+    ui.send(json!({"id": 5, "cmd": "remove_template", "name": "dupla"}))
+        .await;
+    assert_eq!(ui.reply(5).await["error"], "template desconhecido 'dupla'");
+    h.stop().await.unwrap();
+}
+
+/// O modo canvas do template (decisão 117): a bancada copiada vira um template
+/// com as ligações, sem nada subir; editar troca o nome dele e da origem das
+/// bancadas; e a bancada nova nasce ligada.
+#[tokio::test]
+async fn o_template_se_monta_no_modo_canvas_e_a_bancada_nova_nasce_ligada() {
+    let dir = TempHome::new();
+    let mut files = two_benches(&dir.0);
+    files.push((
+        "templates.json",
+        json!({"velho": {"nodes": []}}).to_string(),
+    ));
+    files.push((
+        "components.json",
+        json!({"qa": {"name": "qa", "kind": "agent", "agent": "claude"}}).to_string(),
+    ));
+    let h = Harness::start_with_files(&files).await;
+    let mut ui = h.ui().await;
+    ui.send(json!({"id": 1, "cmd": "template_open", "workbench": "1a2b3c4d"}))
+        .await;
+    let draft = ui.reply(1).await["draft"].as_str().unwrap().to_owned();
+    let topic = format!("template/{draft}");
+    ui.send(json!({"id": 2, "cmd": "subscribe", "topic": topic}))
+        .await;
+    let first = ui.until(|v| v["topic"] == topic).await;
+    let bench_nodes = first["nodes"].as_array().unwrap().len();
+    assert!(bench_nodes > 0, "{first}");
+    assert_eq!(first["template"]["dirty"], true);
+    assert!(first["template"].get("origin").is_none());
+
+    let edit = |id: u64, change: Value| json!({"id": id, "cmd": "template_edit", "draft": draft, "edit": change});
+    let spot = json!({"x": 900, "y": 40, "w": 720, "h": 460});
+    ui.send(edit(
+        3,
+        json!({"op": "add", "component": "qa", "frame": spot}),
+    ))
+    .await;
+    assert_eq!(ui.reply(3).await["node"], "qa");
+    ui.send(edit(4, json!({"op": "add", "frame": spot}))).await;
+    let shell = ui.reply(4).await["node"].as_str().unwrap().to_owned();
+    ui.send(edit(5, json!({"op": "link", "from": "qa", "to": shell})))
+        .await;
+    assert_eq!(ui.reply(5).await["ok"], true);
+    ui.send(edit(6, json!({"op": "link", "from": "qa", "to": "nada"})))
+        .await;
+    assert_eq!(ui.reply(6).await["error"], "nó desconhecido 'nada'");
+
+    // O nome de outro template não se toma sem dizer.
+    let save = |id: u64, replace: bool| json!({"id": id, "cmd": "template_save", "draft": draft, "replace": replace});
+    ui.send(edit(7, json!({"op": "rename", "name": "velho"})))
+        .await;
+    ui.reply(7).await;
+    ui.send(save(8, false)).await;
+    assert_eq!(ui.reply(8).await["exists"], true);
+    ui.send(edit(9, json!({"op": "rename", "name": "time"})))
+        .await;
+    ui.reply(9).await;
+    ui.send(save(10, false)).await;
+    let saved = ui.reply(10).await;
+    assert_eq!(
+        (&saved["exists"], &saved["template"]),
+        (&json!(false), &json!("time"))
+    );
+    saved_eventually(&h, |v| v[0]["template"] == "time").await;
+
+    // Editar e trocar o nome: o arquivo e a origem da bancada vão juntos.
+    ui.send(edit(11, json!({"op": "rename", "name": "equipe"})))
+        .await;
+    ui.reply(11).await;
+    ui.send(save(12, false)).await;
+    ui.reply(12).await;
+    let benches = saved_eventually(&h, |v| v[0]["template"] == "equipe").await;
+    assert_eq!(
+        benches[0]["nodes"].as_array().unwrap().len(),
+        bench_nodes,
+        "a bancada copiada não muda"
+    );
+    let raw = std::fs::read_to_string(h._home.0.join("data").join("templates.json")).unwrap();
+    let templates: Value = serde_json::from_str(&raw).unwrap();
+    assert!(templates.get("time").is_none(), "{raw}");
+    assert_eq!(
+        templates["equipe"]["nodes"].as_array().unwrap().len(),
+        bench_nodes + 2
+    );
+
+    ui.send(
+        json!({"id": 14, "cmd": "create_workbench", "path": dir.0.to_string_lossy(),
+                   "name": "nova", "template": "equipe"}),
+    )
+    .await;
+    ui.reply(14).await;
+    let benches = saved_eventually(&h, |v| {
+        v.as_array()
+            .is_some_and(|b| b.iter().any(|b| b["name"] == "nova"))
+    })
+    .await;
+    let new = benches
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|b| b["name"] == "nova")
+        .unwrap();
+    assert!(
+        new["edges"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|e| e["from"] == "qa" && e["to"] == shell.as_str()),
+        "{new}"
+    );
+
+    // Excluído com ele aberto: o que está na tela vira um template novo.
+    ui.send(json!({"id": 17, "cmd": "remove_template", "name": "equipe"}))
+        .await;
+    let orphan = ui
+        .until(|v| v["topic"] == topic && v["template"].get("origin").is_none())
+        .await;
+    assert_eq!(orphan["template"]["dirty"], true);
+
+    ui.send(json!({"id": 15, "cmd": "template_close", "draft": draft}))
+        .await;
+    ui.reply(15).await;
+    ui.send(save(16, false)).await;
+    assert_eq!(
+        ui.reply(16).await["error"],
+        "este template não está mais aberto"
+    );
+    h.stop().await.unwrap();
+}
+
+/// O template solto numa bancada soma os nós dele aos dela, ligados, e não
+/// mexe no que já havia (decisão 118).
+#[tokio::test]
+async fn o_template_solto_na_bancada_se_soma_ao_que_havia() {
+    let dir = TempHome::new();
+    let mut files = two_benches(&dir.0);
+    files.push((
+        "templates.json",
+        json!({
+            "vazio": {"nodes": []},
+            "dupla": {
+                "nodes": [
+                    {"type": "shell", "id": "novo", "x": 50, "y": 80, "w": 720, "h": 460},
+                    {"type": "shell", "id": "log", "x": 850, "y": 80, "w": 720, "h": 460}],
+                "edges": [{"from": "novo", "to": "log", "maxSends": 4}]}})
+        .to_string(),
+    ));
+    let h = Harness::start_with_files(&files).await;
+    let mut ui = h.ui().await;
+    let drop = |id: u64, template: &str| {
+        json!({"id": id, "cmd": "add_template", "workbench": "1a2b3c4d",
+               "template": template, "x": 3000, "y": 100})
+    };
+    let topic = "workbench/1a2b3c4d/nodes";
+    ui.send(json!({"id": 1, "cmd": "subscribe", "topic": topic}))
+        .await;
+    let before = ui.until(|v| v["topic"] == topic).await;
+    let had = before["nodes"].as_array().unwrap().len();
+
+    ui.send(drop(2, "dupla")).await;
+    assert_eq!(ui.reply(2).await["nodes"], json!(["novo", "log"]));
+    ui.send(drop(3, "dupla")).await;
+    assert_eq!(ui.reply(3).await["nodes"], json!(["novo-2", "log-2"]));
+
+    let count = had + 4;
+    let benches = saved_eventually(&h, |v| {
+        v[0]["nodes"].as_array().is_some_and(|n| n.len() == count)
+    })
+    .await;
+    let nodes = benches[0]["nodes"].as_array().unwrap();
+    assert_eq!(nodes[had]["x"], 3000.0);
+    assert_eq!(nodes[had + 1]["x"], 3800.0);
+    for (now, then) in nodes.iter().zip(before["nodes"].as_array().unwrap()) {
+        assert_eq!(now["id"], then["id"], "o que havia fica");
+        assert_eq!(now["x"].as_f64(), then["frame"]["x"].as_f64());
+    }
+    let edges = benches[0]["edges"].as_array().unwrap();
+    let last = edges.last().unwrap();
+    assert_eq!(
+        (&last["from"], &last["to"], &last["maxSends"]),
+        (&json!("novo-2"), &json!("log-2"), &json!(4))
+    );
+
+    ui.send(drop(4, "vazio")).await;
+    assert_eq!(ui.reply(4).await["error"], "este template não tem nós");
+    ui.send(drop(5, "nada")).await;
+    assert_eq!(ui.reply(5).await["error"], "template desconhecido 'nada'");
+    h.stop().await.unwrap();
+}
+
+/// O componente leva o retrato e a descrição, o terminal criado dele os herda,
+/// e salvar de novo com o mesmo nome cria outro (decisão 115).
+#[tokio::test]
+async fn componente_guarda_o_retrato_e_nunca_troca_o_que_existe() {
+    let dir = TempHome::new();
+    let mut files = two_benches(&dir.0);
+    // De antes do retrato: continua abrindo.
+    files.push((
+        "components.json",
+        json!({"qa": {"name": "qa", "kind": "agent", "agent": "claude"}}).to_string(),
+    ));
+    let h = Harness::start_with_files(&files).await;
+    let mut ui = h.ui().await;
+    let form = |name: &str, save: bool| {
+        json!({"template": {"name": "", "kind": "agent", "agent": "claude"},
+               "fields": {"name": name, "kind": "agent", "agent": "claude",
+                          "avatar": "juiz", "description": "Testes"},
+               "save_component": save})
+    };
+    ui.send(json!({"id": 1, "cmd": "form_name", "workbench": "1a2b3c4d",
+                   "fields": {"name": "qa", "kind": "agent"}}))
+        .await;
+    let asked = ui.reply(1).await;
+    assert_eq!(
+        (&asked["node"], &asked["component"]),
+        (&json!("qa"), &json!("qa-2"))
+    );
+    ui.send(
+        json!({"id": 2, "cmd": "create_node", "workbench": "1a2b3c4d", "type": "agent",
+                   "form": form("qa", true)}),
+    )
+    .await;
+    assert_eq!(ui.reply(2).await["node"], "qa");
+    let raw = std::fs::read_to_string(h._home.0.join("data").join("components.json")).unwrap();
+    let components: Value = serde_json::from_str(&raw).unwrap();
+    assert!(components["qa"].get("avatar").is_none(), "{raw}");
+    assert_eq!(components["qa-2"]["avatar"], "juiz");
+    assert_eq!(components["qa-2"]["name"], "qa-2");
+
+    ui.send(
+        json!({"id": 3, "cmd": "create_node", "workbench": "1a2b3c4d", "type": "agent",
+                   "component": "qa-2"}),
+    )
+    .await;
+    assert_eq!(ui.reply(3).await["node"], "qa-2");
+    let saved = saved_eventually(&h, |v| {
+        v[0]["nodes"].as_array().is_some_and(|n| n.len() == 4)
+    })
+    .await;
+    let heir = &saved[0]["nodes"][3];
+    assert_eq!(
+        (&heir["avatar"], &heir["description"]),
+        (&json!("juiz"), &json!("Testes"))
+    );
+    ui.send(json!({"id": 4, "cmd": "node_form", "workbench": "1a2b3c4d", "node": "qa-2"}))
+        .await;
+    let open = ui.reply(4).await;
+    assert_eq!(open["origin"], "qa-2");
+    assert_eq!(open["template"]["avatar"], "juiz");
+    assert_eq!(
+        saved[0]["nodes"][2]["component"], "qa-2",
+        "ligado ao que foi salvo, e não ao qa que já existia"
+    );
+
+    // Renomear não desfaz o vínculo; salvar na edição liga ao componente novo.
+    let edit = |id: u64, node: &str, form: Value| {
+        json!({"id": id, "cmd": "apply_node", "workbench": "1a2b3c4d", "node": node,
+               "form": form})
+    };
+    ui.send(edit(5, "qa-2", form("loja", false))).await;
+    assert_eq!(ui.reply(5).await["node"], "loja");
+    let saved = saved_eventually(&h, |v| v[0]["nodes"][3]["id"] == "loja").await;
+    assert_eq!(saved[0]["nodes"][3]["component"], "qa-2");
+    ui.send(edit(6, "loja", form("loja", true))).await;
+    ui.reply(6).await;
+    let saved = saved_eventually(&h, |v| v[0]["nodes"][3]["component"] == "loja").await;
+    assert_eq!(saved[0]["nodes"][3]["id"], "loja");
+
+    // Partir de um componente e trocar o nome guarda de onde veio.
+    let mut from_qa = form("vitrine", false);
+    from_qa["template"]["name"] = json!("qa");
+    ui.send(
+        json!({"id": 7, "cmd": "create_node", "workbench": "1a2b3c4d", "type": "agent",
+                   "form": from_qa}),
+    )
+    .await;
+    assert_eq!(ui.reply(7).await["node"], "vitrine");
+    let saved = saved_eventually(&h, |v| {
+        v[0]["nodes"].as_array().is_some_and(|n| n.len() == 5)
+    })
+    .await;
+    assert_eq!(saved[0]["nodes"][4]["component"], "qa");
     h.stop().await.unwrap();
 }
 

@@ -47,12 +47,10 @@ void main() {
 
   test('o modificador simples dos gestos: ⌘ no macOS, Ctrl fora dele', () {
     debugUsesCommandKey = true;
-    expect(primaryModifierName, '⌘');
     expect(isPrimaryModifierKey(LogicalKeyboardKey.metaLeft), isTrue);
     expect(isPrimaryModifierKey(LogicalKeyboardKey.controlLeft), isFalse);
 
     debugUsesCommandKey = false;
-    expect(primaryModifierName, 'Ctrl');
     expect(isPrimaryModifierKey(LogicalKeyboardKey.controlRight), isTrue);
     expect(isPrimaryModifierKey(LogicalKeyboardKey.metaLeft), isFalse);
     expect(isPrimaryModifierKey(LogicalKeyboardKey.shiftLeft), isFalse);

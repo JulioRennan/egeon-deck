@@ -3,6 +3,7 @@ import 'package:egeon_deck/features/canvas/domain/entities/canvas_component.dart
 import 'package:egeon_deck/features/canvas/domain/entities/canvas_probe.dart';
 import 'package:egeon_deck/features/canvas/domain/repository/canvas_repository.dart';
 import 'package:egeon_deck/features/canvas/presentation/cubit/canvas_commands.dart';
+import 'package:egeon_deck/features/canvas/presentation/cubit/canvas_tool_cubit.dart';
 import 'package:egeon_deck/features/canvas/presentation/page/canvas_page.dart';
 import 'package:egeon_deck/features/canvas/presentation/widgets/canvas_bench_actions.dart';
 
@@ -31,9 +32,10 @@ Future<void> pumpCanvas(
   double sidebarInset = 0,
   Future<Uint8List?> Function(String cardId)? nativeCapture,
   ValueChanged<Rect>? onConfigureTerminal,
-  ValueChanged<Rect>? onConfigureTerminalAt,
+  ValueChanged<TerminalSpot>? onConfigureTerminalAt,
   ValueChanged<CanvasCard>? onRequestConfigure,
   void Function(CanvasCard card, {required bool now})? onRetry,
+  ValueChanged<CanvasCard>? onCopyPath,
   ValueChanged<CanvasCard>? onOpenFolder,
   ValueChanged<CanvasCard>? onOpenInEditor,
   ValueChanged<CanvasCard>? onRequestWorktree,
@@ -64,6 +66,7 @@ Future<void> pumpCanvas(
         onConfigureTerminalAt: onConfigureTerminalAt,
         onRequestConfigure: onRequestConfigure,
         onRetry: onRetry,
+        onCopyPath: onCopyPath,
         onOpenFolder: onOpenFolder,
         onOpenInEditor: onOpenInEditor,
         onRequestWorktree: onRequestWorktree,
@@ -75,5 +78,11 @@ Future<void> pumpCanvas(
     ),
   );
   await tester.pump();
+  await tester.pump();
+}
+
+/// Arma pelo botão da barra a ferramenta [name]: `agent`, `shell` ou `web`.
+Future<void> pickTool(WidgetTester tester, String name) async {
+  await tester.tap(find.byKey(ValueKey('tool-$name')));
   await tester.pump();
 }

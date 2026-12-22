@@ -2,6 +2,7 @@ import 'dart:ui';
 
 import 'package:egeon_deck/features/canvas/domain/entities/canvas_tool.dart';
 import 'package:egeon_deck/features/canvas/domain/usecase/edit_links.dart';
+import 'package:egeon_deck/features/canvas/domain/usecase/add_template.dart';
 import 'package:egeon_deck/features/canvas/domain/usecase/place_node.dart';
 import 'package:egeon_deck/features/canvas/domain/usecase/remove_node.dart';
 import 'package:egeon_deck/features/canvas/domain/usecase/save_frames.dart';
@@ -70,6 +71,7 @@ void main() {
     CanvasToolCubit tools() => CanvasToolCubit(
       workbenchId: 'b1',
       placeNode: PlaceNode(repository),
+      addTemplate: AddTemplate(repository),
       memory: memory,
     );
     final first = tools()..selectTool(CanvasTool.web);
