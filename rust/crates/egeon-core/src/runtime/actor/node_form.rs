@@ -134,6 +134,22 @@ pub(super) fn fields_in(fields: FormFields) -> Fields {
 }
 
 impl Actor {
+    /// O nome do projeto da bancada; a solta responde pelo dela.
+    fn project_name(&self, bench: &WorkbenchConfig) -> String {
+        bench
+            .project
+            .as_deref()
+            .and_then(|id| {
+                self.org
+                    .state
+                    .workspaces
+                    .iter()
+                    .flat_map(|w| w.projects.iter())
+                    .find(|p| p.id == id)
+            })
+            .map_or_else(|| bench.name.clone(), |p| p.name.clone())
+    }
+
     /// O workspace da bancada, quando ela é de um projeto.
     fn workspace_of(&self, bench: &WorkbenchConfig) -> Option<usize> {
         let project = bench.project.as_deref()?;
@@ -219,10 +235,31 @@ impl Actor {
                 kind: wire_kind(component.kind),
                 subtitle: form::subtitle(&component, &self.org.profiles),
                 model: self.component_model(&component),
+                projects: self.projects_using(&component.name),
                 prompt: component.prompt.clone(),
                 template: template_out(&component),
             })
             .collect()
+    }
+
+    /// Onde o componente está em uso: os projetos das bancadas com um
+    /// terminal dele.
+    fn projects_using(&self, component: &str) -> Vec<String> {
+        let mut names: Vec<String> = self
+            .org
+            .state
+            .workbenches
+            .iter()
+            .filter(|b| {
+                b.nodes
+                    .iter()
+                    .any(|n| n.component.as_deref() == Some(component))
+            })
+            .map(|b| self.project_name(b))
+            .collect();
+        names.sort();
+        names.dedup();
+        names
     }
 
     /// O modelo do componente no CLI dele, pelo nome que o catálogo dá.

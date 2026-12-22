@@ -1176,6 +1176,10 @@ pub struct ComponentView {
     /// o conhece; senão, o que está gravado. Ausente, o padrão do CLI.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
+    /// Os projetos com um terminal tirado dele, pelo nome, em ordem; sem
+    /// projeto, a bancada responde pelo nome dela.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub projects: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub prompt: Option<String>,
     /// O componente inteiro, para "De um componente" preencher o formulário.

@@ -10,7 +10,10 @@ import '../widgets/library_panel.dart';
 /// O painel da biblioteca, na coluna à esquerda das bancadas. Vale com ou sem
 /// bancada aberta; a assinatura vive enquanto ele está à vista.
 class LibraryPanelPage extends StatelessWidget {
-  const LibraryPanelPage({required this.onTemplate, super.key});
+  const LibraryPanelPage({required this.onTemplate, this.project, super.key});
+
+  /// O nome do projeto aberto: a etiqueta dele vem primeiro e acesa.
+  final String? project;
 
   /// Abre um template no modo canvas; nulo, um novo.
   final ValueChanged<String?> onTemplate;
@@ -27,6 +30,7 @@ class LibraryPanelPage extends StatelessWidget {
             key: ValueKey(section),
             section: section,
             highlight: highlight,
+            project: project,
             onTemplate: onTemplate,
           ),
         },

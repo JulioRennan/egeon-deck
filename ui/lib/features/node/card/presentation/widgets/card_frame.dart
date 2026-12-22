@@ -150,7 +150,10 @@ class CardFrame extends StatefulWidget {
 
   /// A linha de controles do agente: a pastilha de 24 e o respiro embaixo.
   static const accessoryHeight = 32.0;
-  static const radius = EgeonRadius.lg - 2;
+  static const radius = EgeonRadius.lg;
+
+  /// O poço do terminal: recuado do card, com o respiro do texto dentro.
+  static const wellInset = 6.0;
   static const gripSize = 16.0;
   static const portSize = 18.0;
 
@@ -187,7 +190,7 @@ class _CardFrameState extends State<CardFrame> {
       return (failed ? c.danger : c.attention).withValues(alpha: 0.5);
     }
     if (widget.arrival != null) return c.accent.withValues(alpha: 0.7);
-    return _focused ? c.accent.withValues(alpha: 0.5) : c.lineStrong;
+    return _focused ? c.accent.withValues(alpha: 0.5) : EgeonColors.overlay12;
   }
 
   @override
@@ -215,9 +218,9 @@ class _CardFrameState extends State<CardFrame> {
                   else
                     BoxShadow(color: c.obsidian, spreadRadius: 1.5),
                   const BoxShadow(
-                    color: Color(0x66000000),
-                    blurRadius: 40,
-                    offset: Offset(0, 16),
+                    color: Color(0x40000000),
+                    blurRadius: 24,
+                    offset: Offset(0, 8),
                   ),
                 ],
         ),
@@ -231,7 +234,16 @@ class _CardFrameState extends State<CardFrame> {
             borderRadius: BorderRadius.circular(CardFrame.radius - 1),
             child: Stack(
               children: [
-                Positioned.fill(top: _headerExtent, child: widget.child),
+                if (_isTerminal)
+                  Positioned.fill(
+                    top: _headerExtent + CardFrame.wellInset,
+                    left: CardFrame.wellInset,
+                    right: CardFrame.wellInset,
+                    bottom: CardFrame.wellInset,
+                    child: _well(widget.child),
+                  )
+                else
+                  Positioned.fill(top: _headerExtent, child: widget.child),
                 Positioned(
                   left: 0,
                   right: 0,
@@ -266,6 +278,19 @@ class _CardFrameState extends State<CardFrame> {
       ),
     );
   }
+
+  /// O corpo do terminal num poço escuro, como no desenho: o fundo é o do
+  /// próprio terminal, então o respiro não se distingue do texto.
+  Widget _well(Widget child) => ClipRRect(
+    borderRadius: BorderRadius.circular(EgeonRadius.md),
+    child: ColoredBox(
+      color: context.eg.termBg,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: child,
+      ),
+    ),
+  );
 
   /// As ações do terminal: as do ⋯ e, iguais, as do botão direito no cabeçalho.
   List<MenuElement> _actions() => [

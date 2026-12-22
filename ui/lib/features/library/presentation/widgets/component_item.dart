@@ -20,12 +20,16 @@ class ComponentItem extends StatelessWidget {
     required this.component,
     required this.menu,
     this.fresh = false,
+    this.project,
     super.key,
   });
 
   final ComponentInfo component;
   final List<MenuElement> menu;
   final bool fresh;
+
+  /// O projeto aberto: a etiqueta dele vem primeiro e acesa.
+  final String? project;
 
   static const _figure = 42.0;
 
@@ -44,6 +48,12 @@ class ComponentItem extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: libraryText(context),
+          ),
+        if (component.projects.isNotEmpty)
+          _UsedIn(
+            component.projects,
+            here: project,
+            key: ValueKey('used-in-${component.name}'),
           ),
       ],
       menu: menu,
@@ -226,6 +236,82 @@ class _DragLabel extends StatelessWidget {
                   ],
                 ),
               ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Em que projetos o componente está: até duas etiquetas, o aberto primeiro e
+/// aceso, e o resto num "+N".
+class _UsedIn extends StatelessWidget {
+  const _UsedIn(this.projects, {this.here, super.key});
+
+  final List<String> projects;
+  final String? here;
+
+  static const _shown = 2;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.eg;
+    final sorted = [
+      ...projects.where((p) => p == here),
+      ...projects.where((p) => p != here),
+    ];
+    final rest = sorted.length - _shown;
+    Widget tag(String label, {bool lit = false, bool more = false}) {
+      final teal = c.idTeal;
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        decoration: BoxDecoration(
+          color: lit
+              ? teal.withValues(alpha: 0.12)
+              : more
+              ? null
+              : c.carbon,
+          borderRadius: BorderRadius.circular(EgeonRadius.full),
+          border: more
+              ? null
+              : Border.all(
+                  color: lit
+                      ? teal.withValues(alpha: 0.4)
+                      : EgeonColors.overlay6,
+                ),
+        ),
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: libraryMeta(context).copyWith(
+            fontFamily: EgeonType.mono,
+            fontFamilyFallback: EgeonType.monoFallback,
+            fontSize: 10,
+            height: 16 / 10,
+            fontWeight: FontWeight.w500,
+            color: lit
+                ? Color.lerp(teal, c.textPrimary, 0.45)
+                : more
+                ? c.textMuted
+                : c.textSecondary,
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 5),
+      child: Semantics(
+        label: 'Projetos onde está em uso: ${sorted.join(', ')}',
+        child: ExcludeSemantics(
+          child: Wrap(
+            spacing: 4,
+            runSpacing: 4,
+            children: [
+              for (final b in sorted.take(_shown)) tag(b, lit: b == here),
+              if (rest > 0) tag('+$rest', more: true),
             ],
           ),
         ),

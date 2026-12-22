@@ -53,7 +53,7 @@ void main() {
 
   testWidgets('foco dentro do card acende a borda em accent', (tester) async {
     final node = await mount(tester);
-    expect(border(tester), c.lineStrong);
+    expect(border(tester), EgeonColors.overlay12);
     node.requestFocus();
     await tester.pump();
     await tester.pump();
@@ -62,7 +62,7 @@ void main() {
     node.unfocus();
     await tester.pump();
     await tester.pump();
-    expect(border(tester), c.lineStrong);
+    expect(border(tester), EgeonColors.overlay12);
   });
 
   testWidgets('alerta ganha de foco', (tester) async {

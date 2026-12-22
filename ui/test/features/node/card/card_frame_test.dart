@@ -100,7 +100,7 @@ void main() {
   ) async {
     Color border() => borderOf(tester, find.byType(CardFrame));
     await tester.pumpWidget(host(frame(NodeKind.agent)));
-    expect(border(), EgeonColors.dark.lineStrong);
+    expect(border(), EgeonColors.overlay12);
     expect(
       tester
           .widgetList<DecoratedBox>(find.byType(DecoratedBox))
@@ -146,7 +146,7 @@ void main() {
   });
 
   testWidgets(
-    'a faixa de controles ocupa 24 sob o cabeçalho, e o corpo começa em 95',
+    'a faixa ocupa 24 sob o cabeçalho, e o corpo vem no poço: 6 abaixo, com 10 de respiro',
     (tester) async {
       await tester.pumpWidget(
         host(
@@ -162,7 +162,7 @@ void main() {
       expect(
         tester.getTopLeft(find.byKey(const ValueKey('body'))).dy -
             tester.getTopLeft(find.byType(CardFrame)).dy,
-        95,
+        95 + CardFrame.wellInset + 10,
       );
     },
   );

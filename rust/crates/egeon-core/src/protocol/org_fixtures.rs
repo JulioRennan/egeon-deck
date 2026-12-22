@@ -159,6 +159,7 @@ pub(super) fn template_view() -> TemplateView {
 pub(super) fn component_view() -> ComponentView {
     ComponentView {
         model: None,
+        projects: Vec::new(),
         name: "revisor".into(),
         node: node("revisor"),
         kind: NodeKind::Agent,

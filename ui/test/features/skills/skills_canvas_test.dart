@@ -404,7 +404,7 @@ void main() {
         matching: find.byType(EgIcon),
       ),
     );
-    expect(icon.icon, EgIcons.skill);
+    expect(icon.icon, EgIcons.sparkle);
     panel.showDetail('revisao-de-pr');
     await tester.pump();
     await tester.pump();

@@ -124,7 +124,7 @@ class _NodeSkillsChipState extends State<NodeSkillsChip> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         EgIcon(
-                          EgIcons.skill,
+                          EgIcons.sparkle,
                           size: EgeonSize.iconSm - 2,
                           color: color,
                         ),

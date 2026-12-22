@@ -8,6 +8,7 @@ import 'eg_icon.dart';
 import 'identity.dart';
 import 'kbd.dart';
 import 'layer.dart';
+import '../path_text.dart';
 import 'popover.dart';
 import 'pressable.dart';
 import 'tooltip.dart';
@@ -66,7 +67,8 @@ class MenuItem extends MenuElement {
   final bool danger;
 
   /// O que o rótulo é, em cima dele ("Endereço"). Com ela a linha tem duas
-  /// alturas e o rótulo sai em mono: é um dado, não o nome de uma ação.
+  /// alturas e o rótulo sai em mono: é um dado, não o nome de uma ação. Sem
+  /// espaço, perde o começo, e não o fim: é um caminho.
   final String? caption;
 
   /// Ícone à direita que diz o que o clique faz com o dado (copiar).
@@ -317,14 +319,12 @@ class _Row extends StatelessWidget {
                               decoration: TextDecoration.none,
                             ),
                           ),
-                          Text(
+                          PathText(
                             item.label,
                             style: EgeonType.monoMeta.copyWith(
                               color: foreground,
                               decoration: TextDecoration.none,
                             ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
                           ),
                         ],
                       ),

@@ -185,11 +185,7 @@ void main() {
     expect(inside('n', find.text('maestro')), findsNothing);
     expect(inside('n', crown), findsNothing);
     for (final id in ['m', 'n']) {
-      expect(
-        borderOf(tester, card(id)),
-        EgeonColors.dark.lineStrong,
-        reason: id,
-      );
+      expect(borderOf(tester, card(id)), EgeonColors.overlay12, reason: id);
     }
   });
 

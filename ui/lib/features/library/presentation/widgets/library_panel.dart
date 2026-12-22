@@ -31,6 +31,7 @@ class LibraryPanel extends StatefulWidget {
     required this.section,
     required this.onTemplate,
     this.highlight,
+    this.project,
     super.key,
   });
 
@@ -41,6 +42,9 @@ class LibraryPanel extends StatefulWidget {
 
   /// O item em destaque a pedido de quem abriu a barra.
   final String? highlight;
+
+  /// O projeto aberto, que acende nas etiquetas de uso.
+  final String? project;
 
   static const width = 320.0;
 
@@ -211,6 +215,7 @@ class _LibraryPanelState extends State<LibraryPanel> {
         ComponentItem(
           key: ValueKey('component-${component.name}'),
           component: component,
+          project: widget.project,
           fresh: state.isNew(widget.section, component.name),
           menu: [
             MenuItem(

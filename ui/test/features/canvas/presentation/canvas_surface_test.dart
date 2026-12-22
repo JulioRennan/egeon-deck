@@ -93,7 +93,7 @@ void main() {
 
     final attention = EgeonColors.dark.attention;
     expect(borderOf(tester, card('b')), attention.withValues(alpha: 0.5));
-    expect(borderOf(tester, card('a')), EgeonColors.dark.lineStrong);
+    expect(borderOf(tester, card('a')), EgeonColors.overlay12);
   });
 
   testWidgets('arrastar o cabeçalho move o card e grava só ao soltar', (

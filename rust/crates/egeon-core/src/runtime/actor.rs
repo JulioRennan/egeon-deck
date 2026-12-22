@@ -230,6 +230,9 @@ pub struct Actor {
     detail: node_detail::DetailState,
     exists: exists::ExistsState,
     activity_watch: activity_watch::ActivityWatch,
+    /// Que bancada usa que componente, como a barra viu por último: muda
+    /// quando um terminal tirado de componente entra ou sai.
+    component_usage: Vec<(String, String)>,
     naming: crate::features::workbench::naming::Naming,
     voice: voice_commands::VoiceDesk,
     /// O app está na frente (decisão 33); sem a UI dizer, não está.
@@ -279,6 +282,7 @@ impl Actor {
             detail: node_detail::DetailState::default(),
             exists: exists::ExistsState::default(),
             activity_watch: activity_watch::ActivityWatch::default(),
+            component_usage: Vec::new(),
             naming: crate::features::workbench::naming::Naming::default(),
             voice: voice_commands::VoiceDesk::default(),
             app_active: false,
@@ -1081,10 +1085,33 @@ impl Actor {
         Some(state)
     }
 
+    /// A barra mostra em que bancadas cada componente está: quando isso muda,
+    /// a biblioteca sai de novo. Só compara memória; o arquivo só é lido se mudou.
+    fn library_usage_changed(&mut self) {
+        let mut usage: Vec<(String, String)> = self
+            .org
+            .state
+            .workbenches
+            .iter()
+            .flat_map(|b| {
+                b.nodes
+                    .iter()
+                    .filter_map(|n| n.component.clone().map(|c| (b.name.clone(), c)))
+            })
+            .collect();
+        usage.sort();
+        usage.dedup();
+        if usage != self.component_usage {
+            self.component_usage = usage;
+            self.publish_library();
+        }
+    }
+
     /// O estado novo da organização a quem assina: a árvore e os nós de cada
     /// bancada assinada. Só monta o que alguém está olhando.
     pub(super) fn publish_org(&mut self) {
         self.queue_sync();
+        self.library_usage_changed();
         self.skills_org_changed();
         self.files_org_changed();
         let watched: HashSet<Topic> = self

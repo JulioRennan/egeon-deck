@@ -87,6 +87,7 @@ void main() {
     WidgetTester tester,
     LibrarySection section, {
     Library? library = _library,
+    String? project,
   }) async {
     dropped.clear();
     droppedTemplates.clear();
@@ -103,7 +104,7 @@ void main() {
           value: panel,
           child: Row(
             children: [
-              LibraryPanelPage(onTemplate: opened.add),
+              LibraryPanelPage(onTemplate: opened.add, project: project),
               Expanded(
                 child: DragTarget<ComponentDrag>(
                   onAcceptWithDetails: (d) => dropped.add(d.data),
@@ -125,6 +126,37 @@ void main() {
     await tester.tap(at, buttons: kSecondaryButton);
     await settle(tester);
   }
+
+  testEg('diz em que projetos cada um está, o aberto primeiro', (tester) async {
+    const usado = ComponentInfo(
+      name: 'front',
+      kind: NodeKind.agent,
+      subtitle: 'Claude Code',
+      projects: ['loja', 'nexus', 'site'],
+      template: NodeTemplate(name: 'front', kind: NodeKind.agent),
+    );
+    await mount(
+      tester,
+      LibrarySection.components,
+      library: const Library(components: [usado, _dev], templates: []),
+      project: 'site',
+    );
+    final tags = tester
+        .widgetList<Text>(
+          find.descendant(
+            of: find.byKey(const ValueKey('used-in-front')),
+            matching: find.byType(Text),
+          ),
+        )
+        .map((t) => t.data)
+        .toList();
+    expect(tags, ['site', 'loja', '+1']);
+    expect(
+      find.byKey(const ValueKey('used-in-dev')),
+      findsNothing,
+      reason: 'o terminal comum sem uso não leva etiqueta',
+    );
+  });
 
   testEg('lista o retrato, o CLI, o modelo e o que cada um faz', (
     tester,

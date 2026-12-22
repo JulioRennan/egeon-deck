@@ -3998,6 +3998,54 @@ async fn formulario_de_terminal_novo_abre_com_o_claude_e_as_pastas() {
     h.stop().await.unwrap();
 }
 
+/// A barra mostra em que projetos cada componente está: os das bancadas com
+/// um terminal tirado dele. A bancada solta ganha o projeto da pasta dela.
+#[tokio::test]
+async fn componente_diz_em_que_projetos_esta() {
+    let dir = TempHome::new();
+    let spaces = json!([{"id": "9f8e7d6c", "name": "w", "projects": [
+        {"id": "aaaa0001", "name": "nexus", "path": dir.0.to_string_lossy()}
+    ]}]);
+    let rev = json!([{"type": "agent", "id": "rev", "agent": "claude", "component": "Revisor"}]);
+    let benches = json!([
+        {"id": "1a2b3c4d", "name": "login", "project": "aaaa0001",
+         "path": dir.0.to_string_lossy(), "nodes": rev, "tabOrder": 0, "tabActive": true},
+        {"id": "2b3c4d5e", "name": "checkout", "project": "aaaa0001",
+         "path": dir.0.to_string_lossy(), "nodes": rev},
+        {"id": "5e6f7a8b", "name": "solta", "path": "/tmp", "nodes": rev}
+    ]);
+    let files = vec![
+        ("workspaces.json", spaces.to_string()),
+        ("workbenches.json", benches.to_string()),
+        (
+            "components.json",
+            json!({"Revisor": {"name": "Revisor", "kind": "agent", "agent": "claude"},
+                   "Solto": {"name": "Solto", "kind": "agent", "agent": "claude"}})
+            .to_string(),
+        ),
+    ];
+    let h = Harness::start_with_files(&files).await;
+    let mut ui = h.ui().await;
+    ui.send(json!({"id": 1, "cmd": "components"})).await;
+    let list = ui.reply(1).await;
+    let of = |name: &str| {
+        list["components"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["name"] == name)
+            .unwrap()["projects"]
+            .clone()
+    };
+    assert_eq!(
+        of("Revisor"),
+        json!(["nexus", "tmp"]),
+        "duas bancadas do mesmo projeto contam uma vez"
+    );
+    assert_eq!(of("Solto"), Value::Null, "sem uso, o campo nem vai");
+    h.stop().await.unwrap();
+}
+
 /// Trocar de CLI guarda o que estava na tela no CLI que saiu (ADR-057), e o
 /// + da pasta grava relativo dentro da bancada.
 #[tokio::test]

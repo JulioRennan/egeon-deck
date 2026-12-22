@@ -414,7 +414,8 @@ abstract final class EgIcons {
     EgPath('M7.25 12h1.5'),
   ]);
 
-  /// O que a IA faz por conta própria (o nome da bancada).
+  /// O que a IA faz por conta própria (o nome da bancada) e as skills do
+  /// agente, na pastilha do card.
   static const sparkle = EgIconData('sparkle', [
     EgPath('M8 1.5l1.6 4.2 4.2 1.6-4.2 1.6L8 13.1 6.4 8.9 2.2 7.3l4.2-1.6z'),
   ]);

@@ -504,6 +504,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
                 side: libraryOpen
                     ? _SideFrame(
                         child: LibraryPanelPage(
+                          project: snapshot.projectName,
                           onTemplate: (name) => unawaited(
                             openTemplate(
                               overlayContext,

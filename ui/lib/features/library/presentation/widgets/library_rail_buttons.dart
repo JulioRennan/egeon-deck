@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../commons/widgets/eg/eg_icon.dart';
+import '../../../../commons/widgets/eg/glass_surface.dart';
 import '../../../../commons/widgets/eg/tool_button.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../domain/entities/library.dart';
@@ -17,22 +18,28 @@ class LibraryRailButtons extends StatelessWidget {
     return BlocBuilder<LibraryPanelCubit, LibraryPanelState>(
       builder: (context, state) => Column(
         mainAxisSize: MainAxisSize.min,
-        spacing: EgeonSpace.s05,
+        spacing: EgeonSpace.s3,
         children: [
-          ToolButton(
-            key: const ValueKey('rail-components'),
-            icon: EgIcons.robot,
-            tooltip: 'Componentes',
-            selected: state.section == LibrarySection.components,
-            onPressed: () => panel.toggle(LibrarySection.components),
-          ),
-          ToolButton(
-            key: const ValueKey('rail-templates'),
-            icon: EgIcons.linkedNodes,
-            tooltip: 'Templates',
-            selected: state.section == LibrarySection.templates,
-            onPressed: () => panel.toggle(LibrarySection.templates),
-          ),
+          for (final button in [
+            ToolButton(
+              key: const ValueKey('rail-components'),
+              icon: EgIcons.robot,
+              tooltip: 'Componentes',
+              selected: state.section == LibrarySection.components,
+              onPressed: () => panel.toggle(LibrarySection.components),
+            ),
+            ToolButton(
+              key: const ValueKey('rail-templates'),
+              icon: EgIcons.linkedNodes,
+              tooltip: 'Templates',
+              selected: state.section == LibrarySection.templates,
+              onPressed: () => panel.toggle(LibrarySection.templates),
+            ),
+          ])
+            GlassSurface(
+              padding: const EdgeInsets.all(EgeonSpace.s1),
+              child: button,
+            ),
         ],
       ),
     );
