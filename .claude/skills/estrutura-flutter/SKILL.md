@@ -62,6 +62,8 @@ features/
 │  ├─ agent/      modelo, esforço, contexto, formulário do agente
 │  ├─ web/        nó web
 │  └─ queue/      fila de prompts
+├─ preview/     a prévia (markdown com revisão, html, endereço): o componente
+│              `PreviewView`, usado pela janela do agente e pelo editor
 ├─ goto/        a paleta "Ir para…" (⌘K): buscar bancadas e conversas
 ├─ usage/       consumo e custo
 ├─ processes/   janela Processos

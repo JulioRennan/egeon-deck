@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../domain/entities/sidebar_tab.dart';
 import '../../domain/entities/sidebar_tree.dart';
 import '../../domain/errors/sidebar_error.dart';
 import '../../domain/repository/sidebar_repository.dart' show MoveLanding;
@@ -11,7 +12,6 @@ import '../../domain/usecase/select_bench.dart';
 import '../../domain/usecase/set_project_stored.dart';
 import '../../domain/usecase/toggle_group.dart';
 import '../../domain/usecase/watch_sidebar.dart';
-import '../../domain/entities/sidebar_tab.dart';
 
 part 'sidebar_state.dart';
 
@@ -25,7 +25,7 @@ class SidebarCubit extends Cubit<SidebarState> {
     required this._setStored,
     required this._move,
     required this._plan,
-  }) : super(const SidebarAll()) {
+  }) : super(const SidebarActive()) {
     _subscription = watch().listen(_onTree);
   }
 

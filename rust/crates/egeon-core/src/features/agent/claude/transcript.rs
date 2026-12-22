@@ -23,7 +23,7 @@ use super::usage::entry_from_message;
 use super::{find, regex};
 use crate::features::chat::diff_hunk::DiffHunk;
 use crate::features::chat::image_cache::ImageCache;
-use crate::features::chat::model::{ChatPart, ChatStep, ChatTurn};
+use crate::features::chat::model::{ChatAnswer, ChatAnswers, ChatPart, ChatStep, ChatTurn};
 use crate::features::chat::time::{parse_iso, swift_double, unix_f64};
 use crate::features::dispatch::marker::{marker_in, stripping_markers};
 use crate::features::dispatch::request::TAG;
@@ -148,7 +148,7 @@ pub fn scan(data: &[u8], ctx: &Context) -> Scan {
                         .iter()
                         .filter(|b| str_of(b, "type") == Some("tool_result"))
                     {
-                        attach(block, entry.get("toolUseResult"), turn);
+                        attach(block, entry.get("toolUseResult"), at, turn);
                     }
                     continue;
                 }
@@ -401,6 +401,9 @@ fn thinking(text: &str) -> ChatStep {
     step
 }
 
+/// A ferramenta com que o Claude Code carrega uma skill (`input.skill`).
+const SKILL_TOOL: &str = "Skill";
+
 fn step(block: &Value) -> ChatStep {
     let name = str_of(block, "name").unwrap_or("?");
     let empty = Value::Object(serde_json::Map::new());
@@ -431,6 +434,7 @@ fn step(block: &Value) -> ChatStep {
         }
         "Edit" => {
             let mut step = ChatStep::new("±", &short_path(str_of(input, "file_path")));
+            step.path = absolute(str_of(input, "file_path"));
             step.diff = diff(
                 str_of(input, "old_string").unwrap_or(""),
                 str_of(input, "new_string").unwrap_or(""),
@@ -452,6 +456,7 @@ fn step(block: &Value) -> ChatStep {
                 })
                 .collect();
             let mut step = ChatStep::new("±", &short_path(str_of(input, "file_path")));
+            step.path = absolute(str_of(input, "file_path"));
             step.diff = capped_diff(lines);
             with_id(step)
         }
@@ -459,23 +464,55 @@ fn step(block: &Value) -> ChatStep {
             let content = str_of(input, "content").unwrap_or("");
             let lines: Vec<String> = content.split('\n').map(|l| format!("+{l}")).collect();
             let mut step = ChatStep::new("±", &short_path(str_of(input, "file_path")));
+            step.path = absolute(str_of(input, "file_path"));
+            step.write = true;
             step.diff = capped_diff(lines);
             with_id(step)
         }
-        "NotebookEdit" => with_id(ChatStep::new(
-            "±",
-            &short_path(str_of(input, "notebook_path")),
-        )),
-        "Read" => with_id(ChatStep::new(
-            "→",
-            &format!("read {}", short_path(str_of(input, "file_path"))),
-        )),
+        "NotebookEdit" => {
+            let mut step = ChatStep::new("±", &short_path(str_of(input, "notebook_path")));
+            step.path = absolute(str_of(input, "notebook_path"));
+            with_id(step)
+        }
+        SKILL_TOOL => match str_of(input, "skill").filter(|s| !s.trim().is_empty()) {
+            Some(skill) => with_id(ChatStep::used_skill(skill.trim())),
+            None => with_id(ChatStep::new("→", name)),
+        },
+        "Read" => {
+            let mut step = ChatStep::new(
+                "→",
+                &format!("read {}", short_path(str_of(input, "file_path"))),
+            );
+            step.path = absolute(str_of(input, "file_path"));
+            with_id(step)
+        }
+        // Uma pergunta por linha: é o que a bolha mostra se a resposta não
+        // trouxer as perguntas (recusada).
+        ASK_QUESTION_TOOL => {
+            let mut step = ChatStep::new("→", name);
+            let questions: Vec<&str> = input
+                .get("questions")
+                .and_then(object_array)
+                .into_iter()
+                .flatten()
+                .filter_map(|q| str_of(q, "question"))
+                .collect();
+            step.detail = (!questions.is_empty()).then(|| questions.join("\n"));
+            with_id(step)
+        }
         _ => {
             let mut step = ChatStep::new("→", name);
             step.detail = compact_input(input);
             with_id(step)
         }
     }
+}
+
+/// O caminho do arquivo da ferramenta, só se absoluto: relativo não diz a
+/// que pasta pertence.
+fn absolute(path: Option<&str>) -> Option<String> {
+    path.filter(|p| std::path::Path::new(p).has_root())
+        .map(str::to_owned)
 }
 
 /// Diff sem LCS: o `old_string` de um Edit é curto e localizado; `-` para o que
@@ -567,7 +604,7 @@ fn compact_input(input: &Value) -> Option<String> {
 /// `toolUseResult` estruturado vale mais que o texto: `stdout`/`stderr` do Bash
 /// sem a moldura, o `structuredPatch` do Edit com contexto, o número de linhas
 /// do Read em vez do arquivo inteiro.
-fn attach(block: &Value, structured: Option<&Value>, turn: &mut ChatTurn) {
+fn attach(block: &Value, structured: Option<&Value>, at: SystemTime, turn: &mut ChatTurn) {
     let Some(id) = str_of(block, "tool_use_id") else {
         return;
     };
@@ -582,6 +619,14 @@ fn attach(block: &Value, structured: Option<&Value>, turn: &mut ChatTurn) {
         return;
     };
     let is_error = block.get("is_error").and_then(Value::as_bool) == Some(true);
+    // A pergunta respondida é conversa, não ferramenta: fica à vista na bolha,
+    // com o que você escolheu, em vez de recolhida entre os passos.
+    if step.text == ASK_QUESTION_TOOL {
+        let answered = answered_questions(step.detail.as_deref(), structured, is_error, at);
+        turn.parts[index] = ChatPart::Answer(answered);
+        turn.steps.retain(|s| s.tool_id.as_deref() != Some(id));
+        return;
+    }
     let mut output: Option<String> = None;
     let payload = structured.filter(|p| p.is_object());
     if let Some(patch) = payload
@@ -686,6 +731,64 @@ fn attach(block: &Value, structured: Option<&Value>, turn: &mut ChatTurn) {
         .rposition(|s| s.tool_id.as_deref() == Some(id))
     {
         turn.steps[at] = updated;
+    }
+}
+
+const ASK_QUESTION_TOOL: &str = "AskUserQuestion";
+
+/// As perguntas e as respostas, na ordem das perguntas. A resposta vem do
+/// `toolUseResult` (`answers`, pergunta → escolha; a de múltipla escolha já
+/// vem com as opções separadas por vírgula). Recusada, ou sem `toolUseResult`,
+/// as perguntas saem do passo, sem resposta.
+fn answered_questions(
+    detail: Option<&str>,
+    structured: Option<&Value>,
+    refused: bool,
+    at: SystemTime,
+) -> ChatAnswers {
+    let payload = structured.filter(|p| p.is_object());
+    let answers = payload
+        .and_then(|p| p.get("answers"))
+        .and_then(Value::as_object);
+    let answer_of = |question: &str| {
+        answers
+            .and_then(|a| a.get(question))
+            .and_then(Value::as_str)
+            .filter(|a| !a.is_empty() && !refused)
+            .map(str::to_owned)
+    };
+    let mut items: Vec<ChatAnswer> = payload
+        .and_then(|p| p.get("questions"))
+        .and_then(object_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|q| {
+            let question = str_of(q, "question")?.to_owned();
+            Some(ChatAnswer {
+                answer: answer_of(&question),
+                header: str_of(q, "header").map(str::to_owned),
+                multi: q.get("multiSelect").and_then(Value::as_bool) == Some(true),
+                question,
+            })
+        })
+        .collect();
+    if items.is_empty() {
+        items = detail
+            .into_iter()
+            .flat_map(|d| d.split('\n'))
+            .filter(|q| !q.is_empty())
+            .map(|q| ChatAnswer {
+                question: q.to_owned(),
+                header: None,
+                multi: false,
+                answer: answer_of(q),
+            })
+            .collect();
+    }
+    ChatAnswers {
+        at,
+        refused: refused || answers.is_none(),
+        items,
     }
 }
 

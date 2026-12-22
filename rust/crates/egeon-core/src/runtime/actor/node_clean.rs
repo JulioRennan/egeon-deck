@@ -279,6 +279,33 @@ impl Actor {
         }
     }
 
+    /// A conversa da bancada de `address` (`nome/nó`) andou: ela sobe nos
+    /// Recentes (decisão 106).
+    pub(super) fn conversation_moved(&mut self, address: &str) {
+        let Some(name) = address.split_once('/').map(|(bench, _)| bench) else {
+            return;
+        };
+        let Some(id) = self
+            .org
+            .state
+            .workbenches
+            .iter()
+            .find(|b| b.name == name)
+            .map(|b| b.id.clone())
+        else {
+            return;
+        };
+        self.bench_moved(&id);
+    }
+
+    /// O mesmo, pelo id da bancada.
+    pub(super) fn bench_moved(&mut self, bench_id: &str) {
+        if let Err(error) = self.clocks().touch(bench_id, SystemTime::now()) {
+            crate::log!("cronômetro: não gravei — {error}");
+        }
+        self.publish_org();
+    }
+
     /// O cronômetro de uma bancada, para o tópico.
     pub(super) fn clock_of(&mut self, bench_id: &str) -> WorkbenchClock {
         self.clocks().clock(bench_id)

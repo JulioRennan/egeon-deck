@@ -1,11 +1,12 @@
 import 'dart:typed_data';
 
-import '../../../../core/adapters/window_frame.dart';
-import '../../../canvas/domain/entities/canvas_probe.dart' as canvas_probe;
-import '../../../../core/domain/entities/view_mode.dart';
 import '../../../../commons/widgets/screen_captures.dart';
-import '../../../sidebar/presentation/cubit/sidebar_cubit.dart';
+import '../../../../core/adapters/window_frame.dart';
+import '../../../../core/domain/entities/bench_panels.dart';
+import '../../../../core/domain/entities/view_mode.dart';
+import '../../../canvas/domain/entities/canvas_probe.dart' as canvas_probe;
 import '../../../sidebar/domain/entities/sidebar_tab.dart';
+import '../../../sidebar/presentation/cubit/sidebar_cubit.dart';
 import '../../domain/repository/screen_control.dart';
 import '../cubit/shell_cubit.dart';
 
@@ -35,7 +36,12 @@ class ShellScreenControl implements ScreenControl {
   String? setLayout(String mode) {
     final wanted = ViewMode.values.where((m) => m.wire == mode);
     if (wanted.isEmpty || shell.state.snapshot.bench == null) return null;
-    shell.setView(wanted.first);
+    // O `layout` de fora deixa só aquele painel aberto (decisão 102).
+    shell.togglePanel(switch (wanted.first) {
+      ViewMode.canvas => PanelKind.canvas,
+      ViewMode.chat => PanelKind.chat,
+      ViewMode.files => PanelKind.files,
+    }, solo: true);
     return wanted.first.wire;
   }
 

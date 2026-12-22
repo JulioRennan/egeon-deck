@@ -149,6 +149,10 @@ impl Actor {
                     },
                 }
             }
+            CommandKind::NodeRestart(n) => match self.node_restart(&n) {
+                Ok(()) => Reply::ok(re),
+                Err(error) => Reply::err(re, error),
+            },
             CommandKind::CreateWorkspace(c) => self.create_workspace(re, c),
             CommandKind::SaveWorkspace(s) => self.save_workspace(re, s),
             CommandKind::RemoveWorkspace(r) => self.remove_workspace(re, r),
@@ -329,6 +333,7 @@ impl Actor {
         let patch = NodePatch {
             model: s.model,
             effort: s.effort,
+            mode: s.mode,
             ultracode: s.ultracode,
             role: s.role,
             rules: s.rules,
@@ -339,7 +344,13 @@ impl Actor {
         let current = self.org.state.workbenches[index].nodes[position].clone();
         let (mut updated, restart) = edit::apply_patch(&current, &patch);
         let bench_id = self.org.state.workbenches[index].id.clone();
-        let restart = restart && !self.acp_reconfigure(&bench_id, &current, &mut updated);
+        // O modo não reinicia ninguém: só vale para o agente ACP, que o troca na
+        // conversa aberta.
+        let restart = if restart || updated.mode != current.mode {
+            !self.acp_reconfigure(&bench_id, &current, &mut updated) && restart
+        } else {
+            false
+        };
         self.org.state.workbenches[index].nodes[position] = updated.clone();
 
         if restart {
@@ -369,6 +380,24 @@ impl Actor {
             self.org.state.workbenches[index].name,
             updated.id
         );
+    }
+
+    /// O ↻ do card: o mesmo nó, gravado como está, recomeça.
+    fn node_restart(&mut self, target: &crate::protocol::node::NodeTarget) -> Result<(), String> {
+        let (bench_id, node) = (&target.workbench, target.node.as_str());
+        let index = self
+            .org
+            .index_of(bench_id)
+            .ok_or_else(|| format!("bancada desconhecida '{bench_id}'"))?;
+        let (position, config) = self.org.state.workbenches[index]
+            .nodes
+            .iter()
+            .enumerate()
+            .find(|(_, n)| n.id == node && matches!(n.kind, ConfigKind::Agent | ConfigKind::Shell))
+            .map(|(position, n)| (position, n.clone()))
+            .ok_or_else(|| format!("terminal desconhecido '{node}'"))?;
+        self.restart_node(index, position, config);
+        Ok(())
     }
 
     /// `GET /model?target=ws/id[&model=…][&effort=…][&ultracode=…]`: o mesmo que

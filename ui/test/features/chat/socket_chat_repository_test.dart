@@ -7,6 +7,7 @@ import 'package:egeon_deck/features/chat/domain/entities/chat_thread.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_update.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_voice.dart';
 import 'package:egeon_deck/features/chat/domain/repository/socket_chat_repository.dart';
+import 'package:egeon_deck/core/domain/entities/message_quote.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/chat_fixtures.dart';
@@ -229,6 +230,34 @@ void main() {
     expect(await answered(group), fixture('chat_step'));
   });
 
+  test('com nó: assina chat/<bancada>/<nó> e os gestos levam o node', () async {
+    final first = repository.watch(wb, node: 'agy').first;
+    await pump();
+    expect(connection.sent.single['topic'], 'chat/$wb/agy');
+    connection.say({
+      'topic': 'chat/$wb/agy',
+      'workbench': wb,
+      'rev': 1,
+      'ops': [
+        {
+          'op': 'reset',
+          'blocks': [prompt(1).raw],
+        },
+      ],
+    });
+    expect((await first).rev, 1);
+    expect(await answered(repository.toggleStep(wb, 'b|u1|2', node: 'agy')), {
+      ...fixture('chat_step'),
+      'node': 'agy',
+    });
+    expect(await answered(repository.loadMore(wb, node: 'agy')), {
+      ...fixture('chat_more'),
+      'node': 'agy',
+    });
+    // Sem nó, o comando segue o da fixture: a bancada.
+    expect(await answered(repository.loadMore(wb)), fixture('chat_more'));
+  });
+
   test('mais histórico, arquivar e instantâneo, como na fixture', () async {
     expect(await answered(repository.loadMore(wb)), fixture('chat_more'));
     expect(await answered(repository.clear(wb)), fixture('chat_clear'));
@@ -294,6 +323,32 @@ void main() {
       );
     },
   );
+
+  test('chat_reveal pede a janela até a mensagem, como na fixture', () async {
+    expect(
+      await answered(repository.reveal(wb, 'r|u1')),
+      fixture('chat_reveal'),
+    );
+  });
+
+  test('trechos de arquivo vão como quotes (decisão 94)', () async {
+    final sent = await answered(
+      repository.send(
+        '7f3c2a',
+        to: ['claude'],
+        text: 'isto não arredonda',
+        quotes: const [
+          MessageQuote(path: 'src/checkout/cart.ts', from: 14, to: 16),
+        ],
+      ),
+    );
+    expect(sent, fixture('chat_send_quotes'));
+    expect(
+      (await answered(repository.send(wb, to: ['claude'], text: 'oi')))
+          .containsKey('quotes'),
+      isFalse,
+    );
+  });
 
   test('a voz: apertar e soltar, com o privado só quando é', () async {
     expect(

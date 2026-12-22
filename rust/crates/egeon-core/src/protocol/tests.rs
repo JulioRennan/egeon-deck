@@ -745,6 +745,8 @@ fn grava_fixtures_e_elas_voltam_iguais() {
         .chain(super::org_fixtures::chat_commands())
         .chain(super::node_fixtures::commands())
         .chain(super::app_fixtures::commands())
+        .chain(super::skills_fixtures::commands())
+        .chain(super::files_fixtures::commands())
     {
         let value = serde_json::to_value(&cmd).unwrap();
         let line = serde_json::to_string(&value).unwrap();
@@ -758,6 +760,8 @@ fn grava_fixtures_e_elas_voltam_iguais() {
         .into_iter()
         .chain(super::org_fixtures::replies())
         .chain(super::node_fixtures::replies())
+        .chain(super::skills_fixtures::replies())
+        .chain(super::files_fixtures::replies())
     {
         let value = serde_json::to_value(&reply).unwrap();
         assert_eq!(
@@ -775,6 +779,8 @@ fn grava_fixtures_e_elas_voltam_iguais() {
         .chain(super::org_fixtures::events())
         .chain(super::node_fixtures::events())
         .chain(super::app_fixtures::events())
+        .chain(super::skills_fixtures::events())
+        .chain(super::files_fixtures::events())
     {
         let value = serde_json::to_value(&event).unwrap();
         assert_eq!(
@@ -785,6 +791,12 @@ fn grava_fixtures_e_elas_voltam_iguais() {
         map.insert(name.into(), value);
     }
     write_fixture("events.json", map);
+
+    let routes = super::files_fixtures::preview_routes()
+        .iter()
+        .map(|example| (example.name.to_owned(), example.to_json()))
+        .collect();
+    write_fixture("routes.json", routes);
 }
 
 #[test]

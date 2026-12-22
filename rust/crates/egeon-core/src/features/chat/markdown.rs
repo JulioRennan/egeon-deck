@@ -337,15 +337,9 @@ pub fn spans(text: &str) -> Vec<Span> {
             let code = &rest[..close];
             // O agente escreve a URL entre crases com frequência: ela inteira
             // ainda é link, para não ter de copiar e colar.
-            out.push(match linked(code).as_slice() {
-                [Span::Link { label, url }] if label == code => Span::Link {
-                    label: label.clone(),
-                    url: url.clone(),
-                },
-                _ => Span::Code {
-                    text: code.to_owned(),
-                },
-            });
+            out.push(whole_link(code).unwrap_or_else(|| Span::Code {
+                text: code.to_owned(),
+            }));
             index += 1 + close + 1;
         } else if c == '['
             && let Some((label, url, end)) = link(text, index)
@@ -361,9 +355,10 @@ pub fn spans(text: &str) -> Vec<Span> {
             && close > 0
         {
             flush(&mut out, &mut plain);
-            out.push(Span::Bold {
-                text: text[index + 2..index + 2 + close].to_owned(),
-            });
+            let bold = &text[index + 2..index + 2 + close];
+            out.push(whole_link(bold).unwrap_or_else(|| Span::Bold {
+                text: bold.to_owned(),
+            }));
             index += 2 + close + 2;
         } else {
             plain.push(c);
@@ -372,6 +367,17 @@ pub fn spans(text: &str) -> Vec<Span> {
     }
     flush(&mut out, &mut plain);
     out
+}
+
+/// O trecho inteiro é uma URL: vira link mesmo entre crases ou em negrito.
+fn whole_link(text: &str) -> Option<Span> {
+    match linked(text).as_slice() {
+        [Span::Link { label, url }] if label == text => Some(Span::Link {
+            label: label.clone(),
+            url: url.clone(),
+        }),
+        _ => None,
+    }
 }
 
 /// O texto com a URL solta virada link (decisão 90): o agente quase nunca
@@ -511,10 +517,14 @@ pub fn render(text: &str) -> (String, Vec<LinkRange>) {
     layout(&blocks(text))
 }
 
+const LOCAL_HOSTS: [&str; 3] = ["localhost", "127.0.0.1", "0.0.0.0"];
+
 /// URL solta no texto vira link — a do agente quase nunca vem em
 /// `[rótulo](url)`. Não mexe no que já é link: `existing` são os trechos que já
 /// levam um. Só `http` e `https` (um `www.` solto vira `http://www.…`, como o
-/// detector de links do sistema fazia).
+/// detector de links do sistema fazia). O servidor local com porta também
+/// (`localhost:3000`): é como o agente avisa onde o dev subiu, quase sempre sem
+/// o esquema.
 pub fn linkify(text: &str, existing: &[Utf16Range]) -> Vec<LinkRange> {
     let chars: Vec<char> = text.chars().collect();
     // Início de cada caractere em UTF-16, para devolver os offsets na moeda da UI.
@@ -547,12 +557,20 @@ pub fn linkify(text: &str, existing: &[Utf16Range]) -> Vec<LinkRange> {
             None
         } else if starts_with(i, "https://") || starts_with(i, "http://") {
             Some(false)
-        } else if starts_with(i, "www.") && chars.get(i + 4).is_some_and(|c| c.is_alphanumeric()) {
+        } else if (starts_with(i, "www.") && chars.get(i + 4).is_some_and(|c| c.is_alphanumeric()))
+            || LOCAL_HOSTS.iter().any(|host| {
+                starts_with(i, host)
+                    && chars.get(i + host.len()) == Some(&':')
+                    && chars
+                        .get(i + host.len() + 1)
+                        .is_some_and(char::is_ascii_digit)
+            })
+        {
             Some(true)
         } else {
             None
         };
-        let Some(bare_www) = scheme else {
+        let Some(bare) = scheme else {
             i += 1;
             continue;
         };
@@ -583,7 +601,7 @@ pub fn linkify(text: &str, existing: &[Utf16Range]) -> Vec<LinkRange> {
             length: unit_at[end] - unit_at[i],
         };
         // A URL de verdade precisa ter algo depois do esquema.
-        let useful = if bare_www {
+        let useful = if bare {
             end - i > 4
         } else {
             matched.find("//").is_some_and(|at| matched.len() > at + 2)
@@ -594,7 +612,7 @@ pub fn linkify(text: &str, existing: &[Utf16Range]) -> Vec<LinkRange> {
         if useful && !linked {
             out.push(LinkRange {
                 range,
-                url: if bare_www {
+                url: if bare {
                     format!("http://{matched}")
                 } else {
                     matched
@@ -674,6 +692,29 @@ mod tests {
                 .map(|(label, _)| label)
                 .collect::<Vec<_>>(),
             ["http://localhost:3000/x", "https://x.dev"]
+        );
+    }
+
+    #[test]
+    fn servidor_local_sem_esquema_e_url_em_negrito_viram_link() {
+        assert_eq!(
+            spans("subiu em localhost:3000/app e `127.0.0.1:8080`."),
+            [
+                text("subiu em "),
+                link_span("localhost:3000/app", "http://localhost:3000/app"),
+                text(" e "),
+                link_span("127.0.0.1:8080", "http://127.0.0.1:8080"),
+                text(".")
+            ]
+        );
+        assert_eq!(
+            spans("**http://localhost:5173**"),
+            [link_span("http://localhost:5173", "http://localhost:5173")]
+        );
+        // Sem porta, ou no meio de outra palavra, é só texto.
+        assert_eq!(
+            spans("o localhost: e mylocalhost:1"),
+            [text("o localhost: e mylocalhost:1")]
         );
     }
 

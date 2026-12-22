@@ -25,6 +25,7 @@ class AppMenuActions {
     required this.showCanvas,
     required this.showChat,
     required this.toggleSidebar,
+    this.showFiles,
     required this.goTo,
     required this.nextTab,
     required this.previousTab,
@@ -40,6 +41,9 @@ class AppMenuActions {
 
   final VoidCallback showCanvas;
   final VoidCallback showChat;
+
+  /// ⌥⌘3: o modo Arquivos (decisão 94).
+  final VoidCallback? showFiles;
   final VoidCallback toggleSidebar;
 
   /// ⌘K: a paleta "Ir para…".
@@ -294,6 +298,11 @@ class AppMenu extends StatelessWidget {
                 label: 'Ver como chat',
                 shortcut: _meta(LogicalKeyboardKey.digit2, alt: true),
                 onSelected: actions.showChat,
+              ),
+              PlatformMenuItem(
+                label: 'Ver os arquivos',
+                shortcut: _meta(LogicalKeyboardKey.digit3, alt: true),
+                onSelected: actions.showFiles,
               ),
               PlatformMenuItem(
                 label: 'Abrir ou fechar a gaveta de bancadas',

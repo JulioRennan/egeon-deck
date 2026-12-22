@@ -66,6 +66,10 @@ pub fn commands() -> Vec<(&'static str, Command)> {
         ),
         ("node_clear", c(304, CommandKind::NodeClear(at("claude")))),
         (
+            "node_restart",
+            c(305, CommandKind::NodeRestart(at("claude"))),
+        ),
+        (
             "open_node_folder",
             c(331, CommandKind::OpenNodeFolder(at("claude"))),
         ),
@@ -611,6 +615,8 @@ pub fn events() -> Vec<(&'static str, Event)> {
                             id: "4d95e5e6-9c11-4512-bd29-48866ad41d0b".into(),
                             started: true,
                         }),
+                        modes: Vec::new(),
+                        mode_hint: String::new(),
                     }),
                     queue: None,
                     web: None,
@@ -658,6 +664,8 @@ pub fn events() -> Vec<(&'static str, Event)> {
                         clearable: true,
                         clear_hint: "Conversa nova — a de agora fica no histórico".into(),
                         conversation: None,
+                        modes: Vec::new(),
+                        mode_hint: String::new(),
                     }),
                     queue: None,
                     web: None,

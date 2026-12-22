@@ -1,21 +1,32 @@
+import '../../../../core/domain/entities/message_quote.dart';
+import '../../../../core/domain/repository/web_previews.dart';
 import '../entities/chat_completion.dart';
 import '../repository/chat_repository.dart';
 
 /// Os gestos do chat: abrir passo, aprofundar capa, carregar histórico e
 /// mandar a mensagem do composer.
 class ChatActions {
-  const ChatActions(this._repository);
+  const ChatActions(this._repository, [this._previews]);
 
   final ChatRepository _repository;
+  final WebPreviews? _previews;
 
-  Future<void> toggleStep(String workbenchId, String blockId) =>
-      _repository.toggleStep(workbenchId, blockId);
+  /// ⌥-clique num link local de [opener]: a página na prévia web ao lado
+  /// (decisão 98), e não no navegador.
+  void previewLink(String workbenchId, String url, {String? opener}) =>
+      _previews?.ask(workbenchId, url, opener: opener);
 
-  Future<void> cycleGroup(String workbenchId, String blockId) =>
-      _repository.cycleGroup(workbenchId, blockId);
+  Future<void> toggleStep(String workbenchId, String blockId, {String? node}) =>
+      _repository.toggleStep(workbenchId, blockId, node: node);
 
-  Future<void> loadMore(String workbenchId) =>
-      _repository.loadMore(workbenchId);
+  Future<void> cycleGroup(String workbenchId, String blockId, {String? node}) =>
+      _repository.cycleGroup(workbenchId, blockId, node: node);
+
+  Future<void> reveal(String workbenchId, String messageKey, {String? node}) =>
+      _repository.reveal(workbenchId, messageKey, node: node);
+
+  Future<void> loadMore(String workbenchId, {String? node}) =>
+      _repository.loadMore(workbenchId, node: node);
 
   Future<void> answerPermission(
     String workbenchId,
@@ -50,12 +61,14 @@ class ChatActions {
     required List<String> to,
     required String text,
     String? quoteKey,
+    List<MessageQuote> quotes = const [],
     bool private = false,
   }) => _repository.send(
     workbenchId,
     to: to,
     text: text,
     quoteKey: quoteKey,
+    quotes: quotes,
     private: private,
   );
 

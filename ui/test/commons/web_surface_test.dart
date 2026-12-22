@@ -31,6 +31,15 @@ class _Fake implements WebSurfaceController {
   Future<void> reload() async {}
 
   @override
+  Stream<Map<String, Object?>> get messages => const Stream.empty();
+
+  @override
+  Future<void> inspect(String script) async {}
+
+  @override
+  Future<void> evaluate(String script) async {}
+
+  @override
   Future<Uint8List?> capture() async {
     captures++;
     return _png;

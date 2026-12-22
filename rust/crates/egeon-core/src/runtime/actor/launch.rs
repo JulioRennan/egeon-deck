@@ -14,7 +14,7 @@ use crate::features::agent::claude::trust_dialog::TrustDialog;
 use crate::features::agent::model::AgentProfile;
 use crate::features::node::edit::prepare_conversation;
 use crate::features::node::launch::{
-    ChildContext, catalog, launch_plan, node_environment, rules_for,
+    ChildContext, LaunchSkills, catalog, launch_plan, node_environment, rules_for,
 };
 use crate::features::node::model::{NodeConfig, NodeKind};
 use crate::features::terminal::shell::{BASH_DIR, Role};
@@ -128,17 +128,23 @@ impl Actor {
             self.persist();
         }
         let node = &node;
+        let skills = self.skills_launch(bench, node, profile.as_ref());
         let address = bench.address_of(node);
         let shell = self.launch_shell();
         let bash_dir = paths.config(BASH_DIR);
+        let catalog_text = with_index(catalog(node, shell.syntax()), skills.index.as_deref());
         let plan = launch_plan(
             node,
             profile.as_ref(),
-            catalog(node, shell.syntax()).as_deref(),
+            catalog_text.as_deref(),
             rules_for(node, bench.rules.as_deref()).as_deref(),
             &hook_file,
             &shell.interactive(Role::Shell, &bash_dir),
             shell.syntax(),
+            LaunchSkills {
+                dir: skills.dir.as_deref(),
+                denied: &skills.denied,
+            },
         );
         // Como o Swift ao criar o terminal (`main.swift`, `conversationStarted`):
         // a linha acima já leva a conversa, e da próxima subida em diante ela é
@@ -176,7 +182,7 @@ impl Actor {
             }
             let system_prompt = profile.system_prompt_text(
                 node.effective_prompt(),
-                catalog(node, shell.syntax()).as_deref(),
+                catalog_text.as_deref(),
                 rules_for(node, bench.rules.as_deref()).as_deref(),
             );
             let mut command = profile.command.clone();
@@ -214,6 +220,7 @@ impl Actor {
                 previous: node.conversation_id.clone(),
                 model: node.model.clone(),
                 effort: node.effort.clone(),
+                mode: node.mode.clone(),
             };
             self.launch_acp(launch);
             return;
@@ -261,7 +268,8 @@ impl Actor {
                         .map(|(_, v)| v.clone())
                 });
                 let cwd = launch.cwd.clone();
-                self.seed_trust_then(cwd, config_dir, move |actor| {
+                let extra: Vec<PathBuf> = skills.dir.iter().map(PathBuf::from).collect();
+                self.seed_trust_then(cwd, extra, config_dir, move |actor| {
                     actor.launch(launch);
                 });
             }
@@ -379,6 +387,16 @@ struct Launch {
     /// Roda o `claude`: a tela é vigiada pelo diálogo de confiança.
     claude: bool,
     role: Option<String>,
+}
+
+/// O índice das skills (decisão 93) entra depois do catálogo de vizinhos: os
+/// dois dizem o que o terminal tem à mão, antes do papel e das regras.
+fn with_index(catalog: Option<String>, index: Option<&str>) -> Option<String> {
+    match (catalog, index) {
+        (Some(catalog), Some(index)) => Some(format!("{catalog}\n\n{index}")),
+        (None, Some(index)) => Some(index.to_owned()),
+        (catalog, None) => catalog,
+    }
 }
 
 #[cfg(test)]

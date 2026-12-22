@@ -15,6 +15,11 @@ pub enum SlashSource {
     /// Do `.claude/` do diretório do terminal.
     Project,
     Plugin(String),
+    /// Skill que vale no agente (do Egeon, importada ou do repositório).
+    Skill,
+    /// Skill da biblioteca do Egeon que o agente ainda não tem: escolhida,
+    /// o core a vincula ao nó antes de mandar.
+    SkillLibrary,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -28,6 +33,17 @@ pub struct SlashCommand {
 }
 
 impl SlashCommand {
+    /// A lista do agente com as skills na frente: o que o CLI listou com o
+    /// mesmo nome de uma skill sai, para não aparecer duas vezes.
+    pub fn with_skills(skills: &[SlashCommand], cli: Vec<SlashCommand>) -> Vec<SlashCommand> {
+        let mut out = skills.to_vec();
+        out.extend(
+            cli.into_iter()
+                .filter(|c| !skills.iter().any(|s| s.name == c.name)),
+        );
+        out
+    }
+
     pub fn new(name: &str, detail: &str, source: SlashSource) -> Self {
         SlashCommand {
             name: name.to_owned(),

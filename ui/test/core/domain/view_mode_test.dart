@@ -16,6 +16,7 @@ void main() {
   test('modo desconhecido ou aposentado (mosaico) abre no canvas', () {
     expect(ViewMode.fromWire('holograma'), ViewMode.canvas);
     expect(ViewMode.fromWire('mosaic'), ViewMode.canvas);
-    expect(ViewMode.values, [ViewMode.canvas, ViewMode.chat]);
+    expect(ViewMode.values, [ViewMode.canvas, ViewMode.chat, ViewMode.files]);
+    expect(ViewMode.fromWire('files'), ViewMode.files);
   });
 }

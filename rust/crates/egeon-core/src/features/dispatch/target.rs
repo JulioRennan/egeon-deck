@@ -328,6 +328,10 @@ pub struct Target {
     /// O botão de voz do chat está com este terminal: a fila espera, senão o
     /// texto injetado se mistura com a transcrição no prompt.
     voice: bool,
+    /// O processo foi fechado por ociosidade (decisão 108): o alvo fica, para
+    /// os vizinhos o verem e a fila guardar o que chegar, mas não entrega nem
+    /// muda de estado até o agente subir de novo.
+    pub(super) suspended: bool,
     settles: Vec<PendingSettle>,
 
     activity: Activity,
@@ -370,6 +374,7 @@ impl Target {
             profile,
             queue: VecDeque::new(),
             chain: Vec::new(),
+            suspended: false,
             last_output: SystemTime::UNIX_EPOCH,
             started_at: now,
             saw_output: false,
@@ -1298,6 +1303,18 @@ impl Target {
         // espera mais (ADR-067). Antes do `handed_off`, que só cala o aviso.
         if next == Activity::Waiting && self.queue.is_empty() && self.unconfirmed.is_none() {
             out.settled.push(self.address.clone());
+        }
+        // Com mensagem ainda por entregar, o "terminou" não é parada: o próximo
+        // turno sai em seguida. Avisar a cada um apita a cada item da fila; o
+        // aviso fica para o turno que a esvazia.
+        if next == Activity::Waiting && self.next_deliverable().is_some() {
+            log!(
+                "atenção[{}]: terminou — por {via}, sem aviso: {} na fila",
+                self.address,
+                self.queue.len()
+            );
+            self.hold(Activity::Ready, out);
+            return;
         }
         // Fim de turno de quem acionou um vizinho não te chama. Pergunta é o
         // contrário: permissão não se delega (ADR-024).

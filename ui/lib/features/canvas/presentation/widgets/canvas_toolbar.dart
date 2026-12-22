@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../../../commons/utils/app_shortcut.dart';
 import '../../../../commons/utils/bench_identity.dart';
 import '../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../commons/widgets/eg/glass_surface.dart';
@@ -18,7 +19,6 @@ import '../../domain/entities/canvas_component.dart';
 import '../../domain/entities/canvas_tool.dart';
 import 'canvas_bench_actions.dart';
 import 'canvas_menus.dart';
-import '../../../../commons/utils/app_shortcut.dart';
 
 /// A barra de ações do canvas, em vidro, no topo e ao centro: ferramentas,
 /// zoom, a bancada (template e worktree) e enquadrar. É o único desfoque do
@@ -509,7 +509,12 @@ class ToolbarSlot extends StatelessWidget {
       delegate: _SlotDelegate(reserved),
       child: child,
     ),
-    child: child,
+    // Num canvas estreito (um painel da bancada, decisão 102) a barra rola
+    // em vez de estourar.
+    child: SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: child,
+    ),
   );
 }
 

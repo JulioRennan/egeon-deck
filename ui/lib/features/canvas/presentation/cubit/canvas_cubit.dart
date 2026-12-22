@@ -533,6 +533,7 @@ class CanvasCubit extends Cubit<CanvasState> {
   void focusNode(String id) {
     if (_focusedNode == id) return;
     _focusedNode = id;
+    _memory?.keepFocus(workbenchId, id);
     _sendFocus(id);
   }
 

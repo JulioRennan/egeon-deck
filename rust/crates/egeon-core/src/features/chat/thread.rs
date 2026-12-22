@@ -6,7 +6,7 @@ use std::time::SystemTime;
 
 use serde::{Deserialize, Serialize};
 
-use super::model::ChatTurn;
+use super::model::{ChatTurn, Quoted};
 use super::time::{iso, swift_double, unix_f64};
 use crate::commons::ids::NodeId;
 use crate::features::activity::model::Activity;
@@ -293,6 +293,8 @@ pub enum ChatMessage {
         from: Option<String>,
         /// [`ChatTurn::attachments`].
         attachments: Vec<String>,
+        /// [`ChatTurn::quoted`].
+        quoted: Option<Quoted>,
     },
     Reply {
         from: ChatParticipant,
@@ -306,6 +308,7 @@ pub enum ChatMessage {
         text: String,
         at: SystemTime,
         quote: Option<ChatQuote>,
+        quoted: Option<Quoted>,
     },
 }
 
@@ -319,6 +322,7 @@ impl ChatMessage {
             quote: None,
             from: None,
             attachments: Vec::new(),
+            quoted: None,
         }
     }
 
@@ -456,6 +460,7 @@ impl ChatMessage {
                     quote: None,
                     from,
                     attachments: turn.attachments.clone(),
+                    quoted: turn.quoted.clone(),
                 });
                 if turn.has_reply() {
                     messages.push(ChatMessage::reply(agent, turn));
@@ -615,6 +620,8 @@ pub struct Pending {
     pub known_turn_ids: BTreeSet<String>,
     /// Pelo chat privado do agente (decisão 63).
     pub private: bool,
+    /// As citações de arquivo do envio (decisão 98).
+    pub quoted: Option<Quoted>,
 }
 
 /// Monta a thread cruzando os transcripts de todos os agentes por tempo.
@@ -643,6 +650,7 @@ pub fn build_with_pending(
                 text: item.text.clone(),
                 at: item.sent_at,
                 quote: None,
+                quoted: item.quoted.clone(),
             })
         })
         .collect();

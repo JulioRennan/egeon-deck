@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 
 /// Os botões da bancada na barra do canvas (`CanvasToolbar` do Swift): salvar
 /// o canvas como template, atualizar o template de origem e abrir uma bancada

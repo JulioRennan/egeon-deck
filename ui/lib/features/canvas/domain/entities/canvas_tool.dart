@@ -1,6 +1,6 @@
-import '../../../../core/domain/entities/workbench_node.dart';
-
 import 'dart:ui';
+
+import '../../../../core/domain/entities/workbench_node.dart';
 
 /// Ferramentas da barra. `cursor` é o modo normal — navegar, arrastar nó,
 /// digitar no terminal. As outras armam o próximo clique no canvas.

@@ -1,0 +1,93 @@
+{
+  "preview": {
+    "from": "deck/claude",
+    "reply": {
+      "ok": true,
+      "tab": "preview:docs/plano.md"
+    },
+    "request": {
+      "body": "plano.md",
+      "method": "POST",
+      "target": "/preview?cwd=/Users/x/deck/docs"
+    },
+    "status": 200
+  },
+  "preview_fora": {
+    "from": "deck/claude",
+    "reply": {
+      "error": "../fora.md está fora da pasta da bancada (/Users/x/deck)",
+      "ok": false
+    },
+    "request": {
+      "body": "../fora.md",
+      "method": "POST",
+      "target": "/preview?cwd=/Users/x/deck"
+    },
+    "status": 400
+  },
+  "preview_fora_de_bancada": {
+    "from": null,
+    "reply": {
+      "error": "o egeon preview só abre de dentro de um terminal de bancada",
+      "ok": false
+    },
+    "request": {
+      "body": "docs/plano.md",
+      "method": "POST",
+      "target": "/preview?cwd=/Users/x/deck"
+    },
+    "status": 403
+  },
+  "preview_html": {
+    "from": "deck/claude",
+    "reply": {
+      "ok": true,
+      "tab": "preview:site/index.html"
+    },
+    "request": {
+      "body": "../site/index.html",
+      "method": "POST",
+      "target": "/preview?cwd=/Users/x/deck/src"
+    },
+    "status": 200
+  },
+  "preview_nao_existe": {
+    "from": "deck/claude",
+    "reply": {
+      "error": "rascunho.md não existe",
+      "ok": false
+    },
+    "request": {
+      "body": "rascunho.md",
+      "method": "POST",
+      "target": "/preview?cwd=/Users/x/deck/docs"
+    },
+    "status": 404
+  },
+  "preview_texto": {
+    "from": "deck/claude",
+    "reply": {
+      "ok": true,
+      "tab": "src/main.rs"
+    },
+    "request": {
+      "body": "src/main.rs",
+      "method": "POST",
+      "target": "/preview?cwd=/Users/x/deck"
+    },
+    "status": 200
+  },
+  "preview_url": {
+    "from": "deck/claude",
+    "reply": {
+      "ok": true,
+      "tab": "http://localhost:5173/"
+    },
+    "request": {
+      "body": "http://localhost:5173/",
+      "method": "POST",
+      "target": "/preview?cwd=/Users/x/deck"
+    },
+    "status": 200
+  }
+}

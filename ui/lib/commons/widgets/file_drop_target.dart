@@ -4,8 +4,8 @@ import 'dart:typed_data';
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/widgets.dart';
 
-import 'dragged_image.dart';
 import '../../theme/egeon_colors.dart';
+import 'dragged_image.dart';
 
 /// Recebe arquivos arrastados do Finder sobre [child]; entrega os caminhos e
 /// realça a borda enquanto o arquivo está por cima. É o único lugar que conhece

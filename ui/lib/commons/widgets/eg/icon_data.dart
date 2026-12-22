@@ -313,6 +313,22 @@ abstract final class EgIcons {
     EgPath('M3 8h10M9.5 4.5L13 8l-3.5 3.5'),
   ]);
 
+  /// A pastinha das skills com o traço do meio: o botão Skills da barra do
+  /// canvas.
+  static const skills = EgIconData('skills', [
+    EgPath('M3 3.5h4l1 1.5h5v7.5H3z'),
+    EgPath('M6 9h4'),
+  ]);
+
+  /// A pastinha sem o traço: uma skill (pastilha do card, botão do chat, a
+  /// linha do `/`).
+  static const skill = EgIconData('skill', [EgPath('M3 3.5h4l1 1.5h5v7.5H3z')]);
+
+  /// A seta que desce até a linha: soltar (o pé da biblioteca de skills).
+  static const drop = EgIconData('drop', [
+    EgPath('M8 2v9M5 8l3 3 3-3M3 14h10'),
+  ]);
+
   /// Os nomes do DS cujo caminho vem da v3 e não do `Icon` do DS.
   /// O aviãozinho deitado do botão de enviar do chat, cheio, como no
   /// mensageiro.
@@ -332,6 +348,52 @@ abstract final class EgIcons {
   /// Sem equivalente no DS: o multi-projeto, uma pasta com outra atrás.
   static const folders = EgIconData('folders', [
     EgPath('M2 6h4l1.5 1.5H14v5.5H2zM4 3.5h3.5L9 5'),
+  ]);
+
+  /// Os do editor de arquivos (decisão 94), do canvas "visualizador de
+  /// arquivos": dois papéis (o modo Arquivos e o Explorador), o retângulo
+  /// dividido (Arquivos ao lado, Dividir), o grafo de mudanças e o relógio do
+  /// histórico.
+  static const files = EgIconData('files', [
+    EgPath('M5.25 1.75h4.5l3 3v7.5h-7.5z'),
+    EgPath('M3.25 4.25v10h7'),
+  ]);
+  static const split = EgIconData('split', [
+    EgRect(2, 2.75, 12, 10.5, 1.5),
+    EgPath('M8 2.75v10.5'),
+  ]);
+  static const changes = EgIconData('changes', [
+    EgCircle(4.5, 3.5, 1.5),
+    EgCircle(4.5, 12.5, 1.5),
+    EgCircle(11.5, 5.5, 1.5),
+    EgPath('M4.5 5v6M11.5 7c0 3-7 2-7 4'),
+  ]);
+  static const history = EgIconData('history', [
+    EgCircle(8, 8, 6),
+    EgPath('M8 4.5V8l2.5 1.5'),
+  ]);
+
+  /// Os da prévia (decisão 98), do canvas "visualizador de arquivos": o olho
+  /// da aba de markdown, a mira do "Escolher elemento" e as larguras da web.
+  static const eye = EgIconData('eye', [
+    EgPath('M1.5 8s2.5-4.5 6.5-4.5S14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z'),
+    EgCircle(8, 8, 2),
+  ]);
+  static const crosshair = EgIconData('crosshair', [
+    EgCircle(8, 8, 5.25),
+    EgPath('M8 1v3M8 12v3M1 8h3M12 8h3'),
+  ]);
+  static const desktop = EgIconData('desktop', [
+    EgRect(1.75, 2.75, 12.5, 8.5, 1.5),
+    EgPath('M5.5 14h5M8 11.25V14'),
+  ]);
+  static const tablet = EgIconData('tablet', [
+    EgRect(3.25, 1.75, 9.5, 12.5, 1.5),
+    EgPath('M7 12h2'),
+  ]);
+  static const phone = EgIconData('phone', [
+    EgRect(4.75, 1.75, 6.5, 12.5, 1.5),
+    EgPath('M7.25 12h1.5'),
   ]);
 
   static const v3Overrides = <String>{
@@ -429,6 +491,18 @@ abstract final class EgIcons {
     arrowRight,
     camera,
     folders,
+    skills,
+    skill,
+    drop,
+    files,
+    split,
+    changes,
+    history,
+    eye,
+    crosshair,
+    desktop,
+    tablet,
+    phone,
   ];
 
   static final _byName = {for (final icon in all) icon.name: icon};

@@ -13,6 +13,8 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::commons::ids::{NodeId, ProjectId, WorkbenchId, WorkspaceId};
+use crate::features::files::model::EditorLayout;
+pub use crate::features::workbench::panels::{Panel, PanelsView};
 
 /// Campo que pode vir ausente (não mexe), `null` (volta ao padrão) ou com
 /// valor.
@@ -36,6 +38,13 @@ pub struct WorkspacesState {
     pub workbenches: Vec<WorkbenchView>,
     /// A lista "Ativas" da barra lateral.
     pub active: Vec<ActiveEntry>,
+    /// O número do ícone do app (decisão 92); zero, sem número.
+    #[serde(default)]
+    pub badge: u32,
+    /// As bancadas lado a lado na janela dividida, da esquerda para a
+    /// direita (decisão 102); a em foco é a da frente. Vazia, uma bancada só.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub split: Vec<WorkbenchId>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -79,6 +88,8 @@ pub enum ViewMode {
     #[default]
     Canvas,
     Chat,
+    /// O editor de arquivos em tela inteira (decisão 94).
+    Files,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -127,6 +138,14 @@ pub struct WorkbenchView {
     /// primeiro prompt de um agente dela.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub auto_name: bool,
+    /// O layout do editor de arquivos, o mesmo do `files/<bancada>`: a casca
+    /// sabe da barra lateral e das abas antes de assinar os arquivos. Ausente
+    /// é o padrão.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub editor: Option<EditorLayout>,
+    /// Os painéis da bancada (decisão 102), já resolvidos: a ordem inteira e
+    /// os abertos nela, nunca vazio.
+    pub panels: PanelsView,
 }
 
 /// Por que a bancada está travada: a pasta protegida do macOS, quando é uma
@@ -270,7 +289,7 @@ pub struct NodeView {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub component: Option<String>,
     pub maestro: bool,
-    /// O sprite escolhido para o agente (decisão 98). Ausente, a UI tira um do
+    /// O sprite escolhido para o agente (decisão 111). Ausente, a UI tira um do
     /// id do nó.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub avatar: Option<String>,
@@ -608,6 +627,35 @@ pub struct SetWorkbench {
     pub view: Option<ViewMode>,
 }
 
+/// Os painéis da bancada de uma vez (decisão 102): a tela calcula ligar,
+/// trocar e arrastar, o core confere e guarda. `open` vazio é recusado.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SetPanels {
+    pub workbench: WorkbenchId,
+    pub order: Vec<Panel>,
+    pub open: Vec<Panel>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chat_width: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub files_width: Option<f64>,
+}
+
+/// Mais uma divisão na janela (decisão 102). Sem `workbench`, a próxima
+/// bancada aberta que não está à vista.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SplitOpen {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workbench: Option<WorkbenchId>,
+}
+
+/// A bancada `workbench` na divisão `slot`, contando da esquerda: o tile
+/// solto numa divisão. Se ela já está noutra divisão, as duas trocam.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SplitPlace {
+    pub workbench: WorkbenchId,
+    pub slot: u32,
+}
+
 /// As regras da bancada; `null` apaga.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SetWorkbenchRules {
@@ -744,7 +792,7 @@ pub struct WorktreePlanRequest {
     pub branch: String,
 }
 
-/// O projeto da janela "Nova bancada" (decisão 99).
+/// O projeto da janela "Nova bancada" (decisão 112).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NewBenchSource {
     pub project: ProjectId,
@@ -1160,6 +1208,14 @@ pub struct SetNode {
         skip_serializing_if = "Option::is_none"
     )]
     pub effort: Patch<String>,
+    /// O modo da conversa de um agente ACP (`AgentDetail.modes`); `null`
+    /// deixa o agente no modo em que está.
+    #[serde(
+        default,
+        deserialize_with = "patch",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub mode: Patch<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ultracode: Option<bool>,
     #[serde(

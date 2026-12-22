@@ -1,6 +1,6 @@
 import 'agent_identity.dart';
 
-/// Os retratos de agente (decisão 98): o id que o core grava → o nome na
+/// Os retratos de agente (decisão 111): o id que o core grava → o nome na
 /// tela. Os PNGs estão em `assets/avatars/<id>.png`.
 ///
 /// A ordem conta: é dela que sai o retrato de quem não escolheu um. Retrato

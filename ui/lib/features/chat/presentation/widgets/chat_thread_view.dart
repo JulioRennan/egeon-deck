@@ -418,7 +418,7 @@ bool _continuesGroup(List<ChatBlock> blocks, int index) {
 /// O instante do bloco no relógio da máquina: o core manda UTC, e o dia que
 /// o usuário vê é o dele.
 DateTime? _stamp(ChatBlock b) => switch (b) {
-  PromptBlock(:final at) => at.toLocal(),
+  PromptBlock(:final at) || AnswerBlock(:final at) => at.toLocal(),
   HeaderBlock(:final at) => at?.toLocal(),
   _ => null,
 };

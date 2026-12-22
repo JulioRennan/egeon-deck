@@ -4821,7 +4821,7 @@ chat.
 item "O card com o foco do teclado": no app novo a borda dele acende em `accent`,
 igual em todas as bancadas. Quem precisa de você (laranja) ou falhou (vermelho)
 ganha do foco. A cor da bancada segue na moldura do canvas. Decidido com o Julio;
-o resto do card está na decisão 98 da migração.
+o resto do card está na decisão 111 da migração.
 - `GET /workbench/color?name=<bancada>&color=<cor>` troca de fora (nome do
   caso ou o rótulo, sem acento nem caixa); `?show=1` abre a grade na ativa.
 

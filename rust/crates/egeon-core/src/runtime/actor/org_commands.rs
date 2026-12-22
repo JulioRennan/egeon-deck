@@ -161,6 +161,7 @@ impl Actor {
                     let view = match view {
                         ViewMode::Canvas => ConfigView::Canvas,
                         ViewMode::Chat => ConfigView::Chat,
+                        ViewMode::Files => ConfigView::Files,
                     };
                     for bench in &mut self.org.state.workbenches {
                         bench.view = Some(view);
@@ -349,6 +350,10 @@ impl Actor {
                     &json!({"parent": suggested_parent(space, &self.org.home)}),
                 )
             }
+            kind @ (CommandKind::SetPanels(_)
+            | CommandKind::SplitOpen(_)
+            | CommandKind::SplitClose(_)
+            | CommandKind::SplitPlace(_)) => self.shell_command(re, kind),
             _ => Reply::err(re, format!("{name} ainda não portado")),
         }
     }
@@ -524,6 +529,16 @@ impl Actor {
                     {
                         bench.view = Some(view);
                     }
+                    // Na janela dividida, a bancada que não está à vista entra
+                    // na divisão em foco, no lugar da que estava lá.
+                    let split = &mut self.org.state.split;
+                    if !split.contains(&id)
+                        && let Some(slot) = previous
+                            .as_ref()
+                            .and_then(|p| split.iter().position(|s| s == p))
+                    {
+                        split[slot] = id.clone();
+                    }
                     self.org.state.active_id = Some(id);
                     persist = true;
                 }
@@ -536,6 +551,7 @@ impl Actor {
                 OrgEffect::ShowPalette => {}
             }
         }
+        self.org.state.reconcile_split();
         if persist {
             self.persist();
         }

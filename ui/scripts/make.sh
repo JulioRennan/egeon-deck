@@ -7,7 +7,7 @@
 # agentes; o dev é o que se derruba e reconstrói. Sem essa separação, todo
 # rebuild mata a sessão em que você está trabalhando.
 #
-# O Flutter compila um bundle só (`EgeonDeck Next.app`, com o core dentro pela
+# O Flutter compila um bundle só (`EgeonDeck.app`, com o core dentro pela
 # fase do rust/scripts/embed_core.sh); daqui sai a cópia de cada flavor, com
 # identificador, nome e ícone próprios. Quem diz ao app que ele é o dev é o
 # `EGEON_FLAVOR=dev` no `LSEnvironment` do Info.plist: a UI lê a variável e a
@@ -31,8 +31,8 @@ case "$CONFIG" in
 esac
 
 case "$FLAVOR" in
-  stable) APP_NAME="EgeonDeck Next";     DISPLAY="Egeon Deck Next";       BUNDLE_ID="dev.duckcoder.egeondeck.next" ;;
-  dev)    APP_NAME="EgeonDeck Next Dev"; DISPLAY="Egeon Deck Next (dev)"; BUNDLE_ID="dev.duckcoder.egeondeck.next.dev" ;;
+  stable) APP_NAME="EgeonDeck";     DISPLAY="Egeon Deck Next";       BUNDLE_ID="dev.duckcoder.egeondeck.next" ;;
+  dev)    APP_NAME="EgeonDeck Dev"; DISPLAY="Egeon Deck Next (dev)"; BUNDLE_ID="dev.duckcoder.egeondeck.next.dev" ;;
   *)      echo "flavor desconhecido: $FLAVOR (use stable ou dev)"; exit 1 ;;
 esac
 
@@ -41,7 +41,7 @@ if [ "${SKIP_BUILD:-}" != "1" ]; then
   fvm flutter build macos "--$CONFIG" ${DART_DEFINES:-}
 fi
 
-SRC="build/macos/Build/Products/$PRODUCTS/EgeonDeck Next.app"
+SRC="build/macos/Build/Products/$PRODUCTS/EgeonDeck.app"
 APP="build/$APP_NAME.app"
 [ -d "$SRC" ] || { echo "erro: $SRC não existe (compile sem SKIP_BUILD)"; exit 1; }
 

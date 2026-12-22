@@ -1,3 +1,4 @@
+import '../../../../core/adapters/egeon_socket_client.dart';
 import '../../../../core/adapters/organization_feed.dart';
 import '../../../../core/domain/entities/organization.dart';
 import '../entities/bench_template.dart';
@@ -8,9 +9,8 @@ import '../entities/template_plan.dart';
 import '../entities/worktree_info.dart';
 import '../entities/worktree_plan.dart';
 import '../entities/worktree_source.dart';
-import 'workbench_repository.dart';
-import '../../../../core/adapters/egeon_socket_client.dart';
 import '../errors/workbench_error.dart';
+import 'workbench_repository.dart';
 
 /// Os gestos sobre uma bancada, pelo core Rust. Número de agentes e regras
 /// já vêm na bancada do tópico `workspaces`: não há consulta a fazer.

@@ -34,8 +34,8 @@ use crate::features::workspace::store as space_store;
 use crate::features::workspace::tree::WorkspaceTree;
 use crate::protocol::org::{
     AccessLock, ActiveEntry, ActiveState, ActivityCounts, ClockState, LinkView, NodeActivity,
-    NodeKind, NodeView, NodesState, ProjectView, Rect, ViewMode, WorkbenchClock, WorkbenchView,
-    WorkspaceView, WorkspacesState,
+    NodeKind, NodeView, NodesState, PanelsView, ProjectView, Rect, ViewMode, WorkbenchClock,
+    WorkbenchView, WorkspaceView, WorkspacesState,
 };
 
 #[derive(Debug, Clone, Default)]
@@ -143,6 +143,7 @@ pub fn load(paths: &Paths, home: &str, main_repo: impl Fn(&str) -> Option<String
                     .iter()
                     .find(|w| w.tab_active == Some(true) && w.tab_order.is_some())
                     .map(|w| w.id.clone()),
+                split: split_to_reopen(&reconciled.workbenches),
                 workspaces: reconciled.workspaces,
                 workbenches: reconciled.workbenches,
             },
@@ -150,6 +151,20 @@ pub fn load(paths: &Paths, home: &str, main_repo: impl Fn(&str) -> Option<String
             ..Org::default()
         },
     }
+}
+
+/// As divisões da janela como o app fechou (decisão 102): só as bancadas que
+/// voltam para a faixa, pela ordem do `splitSlot`.
+fn split_to_reopen(workbenches: &[WorkbenchConfig]) -> Vec<String> {
+    let mut slots: Vec<(i64, String)> = tabs_to_reopen(workbenches)
+        .into_iter()
+        .filter_map(|w| Some((w.split_slot?, w.id.clone())))
+        .collect();
+    slots.sort();
+    if slots.len() < 2 {
+        return vec![];
+    }
+    slots.into_iter().map(|(_, id)| id).collect()
 }
 
 fn keep_broken(file: &Path) -> String {
@@ -288,6 +303,7 @@ impl Org {
             workbenches,
             open_tabs,
             active_id,
+            split,
             ..
         } = &mut self.state;
         for bench in workbenches.iter_mut() {
@@ -296,6 +312,7 @@ impl Org {
                 .position(|t| *t == bench.id)
                 .map(|n| n as i64);
             bench.tab_active = (active_id.as_deref() == Some(bench.id.as_str())).then_some(true);
+            bench.split_slot = split.iter().position(|t| *t == bench.id).map(|n| n as i64);
         }
     }
 
@@ -378,7 +395,7 @@ impl Org {
             .filter(|&i| self.live.contains(&self.state.workbenches[i].id))
             .collect();
         let last_active: HashMap<usize, SystemTime> = (0..self.state.workbenches.len())
-            .filter_map(|i| Some((i, live_of(&self.state.workbenches[i]).1?.last_active?)))
+            .filter_map(|i| Some((i, live_of(&self.state.workbenches[i]).1?.last_event?)))
             .collect();
         let active = ActiveWorkbenches::new(&live, &last_active, now);
         let entries = |indices: &[usize], state| {
@@ -401,6 +418,13 @@ impl Org {
                 .filter_map(|bench| self.workbench_view(bench, live_of(bench)))
                 .collect(),
             active: active_list,
+            badge: 0,
+            split: self
+                .state
+                .split
+                .iter()
+                .filter_map(|id| WorkbenchId::new(id.clone()).ok())
+                .collect(),
         }
     }
 
@@ -421,6 +445,7 @@ impl Org {
             color: bench.color.map(|c| c.raw().to_owned()),
             view: match bench.view_mode().raw() {
                 "chat" => ViewMode::Chat,
+                "files" => ViewMode::Files,
                 _ => ViewMode::Canvas,
             },
             tab_order: bench.tab_order.and_then(|n| u32::try_from(n).ok()),
@@ -444,6 +469,12 @@ impl Org {
             }),
             banner: self.banners.get(&bench.id).cloned(),
             auto_name: bench.auto_name,
+            editor: bench.editor.clone(),
+            panels: PanelsView::resolve(
+                bench.panels.as_ref(),
+                bench.view_mode(),
+                bench.editor.as_ref().is_some_and(|e| e.side),
+            ),
         })
     }
 

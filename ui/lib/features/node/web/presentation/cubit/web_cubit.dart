@@ -12,11 +12,8 @@ import 'web_capture_registry.dart';
 
 part 'web_state.dart';
 
-/// A fábrica da página nativa: o nome do perfil e o UUID do data store dele.
-typedef WebControllerFactory = WebSurfaceController Function(
-  String profile,
-  String profileId,
-);
+/// A fábrica da página nativa (a mesma da prévia web do editor).
+typedef WebControllerFactory = WebSurfaceFactory;
 
 /// Um cubit por nó web. É dono da assinatura do core e da página nativa: abre
 /// ao nascer e solta tudo no `close()`.

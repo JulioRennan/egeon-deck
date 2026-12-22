@@ -2,8 +2,8 @@ import 'dart:async';
 
 import '../entities/chat_thread.dart';
 import '../entities/chat_update.dart';
-import '../repository/chat_repository.dart';
 import '../errors/chat_error.dart';
+import '../repository/chat_repository.dart';
 
 /// A thread de uma bancada, sempre inteira. Aplica o diff do core e, se uma
 /// revisão se perdeu pelo caminho, pede a thread de novo em vez de seguir com
@@ -15,7 +15,7 @@ class WatchChat {
 
   /// Controller em vez de `async*`: cancelar um gerador parado num `await for`
   /// só termina quando ele acorda, e o `close()` do cubit esperaria.
-  Stream<ChatThread> call(String workbenchId) {
+  Stream<ChatThread> call(String workbenchId, {String? node}) {
     late final StreamController<ChatThread> out;
     StreamSubscription<ChatUpdate>? updates;
     var thread = const ChatThread();
@@ -25,7 +25,7 @@ class WatchChat {
       if (healing) return;
       healing = true;
       try {
-        thread = await _repository.snapshot(workbenchId);
+        thread = await _repository.snapshot(workbenchId, node: node);
         if (!out.isClosed) out.add(thread);
       } on ChatError {
         // O próximo evento tenta de novo.
@@ -61,7 +61,7 @@ class WatchChat {
 
     out = StreamController<ChatThread>(
       onListen: () => updates = _repository
-          .watch(workbenchId)
+          .watch(workbenchId, node: node)
           .listen(onUpdate, onError: out.addError),
       onCancel: () => updates?.cancel(),
     );

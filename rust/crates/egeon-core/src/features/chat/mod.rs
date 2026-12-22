@@ -9,6 +9,7 @@ pub mod images;
 pub mod layout;
 pub mod markdown;
 pub mod model;
+pub mod notes;
 pub mod parsers;
 pub mod routes;
 pub mod runtime;

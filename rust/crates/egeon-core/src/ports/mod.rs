@@ -5,6 +5,7 @@
 
 pub mod file_clone;
 pub mod folder_access;
+pub mod fs_watch;
 pub mod installer;
 pub mod links;
 pub mod local_conn;

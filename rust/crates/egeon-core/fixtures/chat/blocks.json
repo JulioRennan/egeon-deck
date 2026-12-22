@@ -126,6 +126,13 @@
       "bubble": 1,
       "count": 2,
       "depth": 0,
+      "files": [
+        {
+          "added": 1,
+          "path": "app/a.swift",
+          "removed": 1
+        }
+      ],
       "first": true,
       "from": {
         "address": "deck/front",
@@ -614,6 +621,98 @@
       "kind": "prose",
       "last": true,
       "messageKey": "r|q1"
+    },
+    {
+      "at": "1970-01-01T00:17:20.000Z",
+      "bubble": 1,
+      "depth": 0,
+      "first": true,
+      "id": "b|u9|1",
+      "items": [
+        {
+          "answer": "SQLite",
+          "header": "Banco",
+          "multi": false,
+          "question": "Qual banco?"
+        },
+        {
+          "multi": true,
+          "question": "Quais telas?"
+        }
+      ],
+      "kind": "answer",
+      "last": true,
+      "messageKey": "r|u9",
+      "refused": false,
+      "to": {
+        "address": "deck/front",
+        "id": "front",
+        "isAgent": true,
+        "role": null
+      }
+    },
+    {
+      "bubble": 1,
+      "depth": 0,
+      "first": false,
+      "from": {
+        "address": "deck/front",
+        "id": "front",
+        "isAgent": true,
+        "role": null
+      },
+      "id": "b|u9|2",
+      "kind": "skill",
+      "last": true,
+      "messageKey": "r|u9",
+      "name": "revisao-de-pr"
+    },
+    {
+      "action": "added",
+      "at": "1970-01-01T00:17:30.000Z",
+      "depth": 0,
+      "first": true,
+      "id": "n|1",
+      "kind": "skillsNote",
+      "last": true,
+      "messageKey": "n|1",
+      "node": "front",
+      "skills": [
+        "revisao-de-pr"
+      ],
+      "text": "você adicionou revisao-de-pr a front · vale na próxima mensagem dele"
+    },
+    {
+      "at": "1970-01-01T00:17:40.000Z",
+      "depth": 0,
+      "first": true,
+      "from": null,
+      "id": "p|u10",
+      "kind": "prompt",
+      "last": true,
+      "mention": false,
+      "messageKey": "p|u10",
+      "pending": false,
+      "quote": null,
+      "quotes": [
+        {
+          "comment": "acima de R$ 200 não é grátis?",
+          "from": 7,
+          "label": "spec-checkout.md › Regras de frete",
+          "path": "docs/spec-checkout.md",
+          "to": 9
+        },
+        {
+          "label": "button.pagar · html"
+        }
+      ],
+      "text": "confere as duas",
+      "to": {
+        "address": "deck/front",
+        "id": "front",
+        "isAgent": true,
+        "role": null
+      }
     }
   ]
 }

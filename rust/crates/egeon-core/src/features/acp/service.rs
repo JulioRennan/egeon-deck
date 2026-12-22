@@ -564,6 +564,15 @@ impl AcpClient {
                     if let Some(modes) = session.modes.as_mut() {
                         modes.current_mode_id = Some(mode.clone());
                     }
+                    // O seletor de modo é o que o cabeçalho lê: o modo que o
+                    // agente trocou sozinho (o fim de um plano) chega só aqui.
+                    if let Some(selector) = session
+                        .config
+                        .iter_mut()
+                        .find(|o| o.category.as_deref() == Some(super::catalog::MODE))
+                    {
+                        selector.current_value = Some(mode.clone());
+                    }
                 }
                 SessionUpdate::Usage { used, size } => {
                     session.usage = Some(ContextUsage {

@@ -15,7 +15,7 @@ benches=${EGEON_CARGA_BANCADAS:-3}
 kind=${EGEON_CARGA_TIPO:-shell}
 claude_config=${EGEON_CARGA_CLAUDE:-}
 [ "$kind" = agente ] && [ -z "$claude_config" ] && { echo "EGEON_CARGA_TIPO=agente pede EGEON_CARGA_CLAUDE" >&2; exit 1; }
-ui_pattern="EgeonDeck Next Dev.app/Contents/MacOS/EgeonDeck Next"
+ui_pattern="EgeonDeck Dev.app/Contents/MacOS/EgeonDeck"
 
 cd "$ui"
 fvm flutter build macos --profile -t integration_test/load_main.dart
@@ -26,7 +26,7 @@ running() { ps -axo command= | grep -F "$1" | grep -v grep >/dev/null; }
 # O core grava o workbenches.json: só se mexe nele com o dev fechado.
 if running "$ui_pattern"; then
   pkill -TERM -f "$ui_pattern" || true
-  while running "EgeonDeck Next Dev.app/Contents/MacOS/"; do sleep 0.3; done
+  while running "EgeonDeck Dev.app/Contents/MacOS/"; do sleep 0.3; done
 fi
 
 mkdir -p "$home/carga-proj"
@@ -57,5 +57,5 @@ PY
 SKIP_BUILD=1 scripts/make.sh profile dev
 rm -f "$home/carga-$label.json" "$home/carga-$label.log"
 open -W --env EGEON_CARGA_ROTULO="$label" --env EGEON_CARGA_TIPO="$kind" --env EGEON_CARGA_BANCADAS="$benches" \
-  --env EGEON_CARGA_N="$((count * benches))" "build/EgeonDeck Next Dev.app"
+  --env EGEON_CARGA_N="$((count * benches))" "build/EgeonDeck Dev.app"
 cat "$home/carga-$label.json"

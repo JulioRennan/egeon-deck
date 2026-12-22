@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../../../../../commons/widgets/cli_logo.dart';
+import '../../../../../commons/utils/effort_names.dart';
 import '../../../../../commons/widgets/eg/button.dart';
 import '../../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../../commons/widgets/eg/layer.dart';
@@ -15,7 +16,6 @@ import '../../../../../theme/egeon_tokens.dart';
 import '../../../../../theme/egeon_type.dart';
 import '../../domain/entities/agent_status.dart';
 import '../../domain/entities/context_reading.dart';
-import '../../../../../commons/utils/effort_names.dart';
 
 /// A linha de controles do card de agente (24): as pastilhas do modelo (com o
 /// logo do CLI), do **esforço** e do **ultracode** à esquerda e a barra do
@@ -26,31 +26,42 @@ class AgentStrip extends StatelessWidget {
     required this.status,
     required this.agentName,
     required this.onModel,
+    required this.onMode,
     required this.onEffortMove,
     required this.onEffortAuto,
     required this.onEffortSettle,
     required this.onUltracode,
     required this.onClear,
+    required this.onRestart,
     this.cli,
+    this.skills,
     this.compact = false,
     super.key,
   });
 
-  /// No composer do chat: só modelo, esforço e contexto, lado a lado e com
-  /// legenda, sem o ultracode e sem o limpar (que segue no painel do contexto).
+  /// No composer do chat: só modelo, esforço, modo e contexto, lado a lado e
+  /// com legenda, sem o ultracode e sem o reiniciar.
   final bool compact;
 
   /// A chave do CLI, para o logo; nula ou sem logo no app, só o modelo.
   final String? cli;
 
+  /// A pastilha das skills, depois do ultracode; no card estreito ela fica.
+  final Widget? skills;
+
   final AgentStatus status;
   final String agentName;
   final ValueChanged<String?> onModel;
+  final ValueChanged<String?> onMode;
   final ValueChanged<int> onEffortMove;
   final VoidCallback onEffortAuto;
   final VoidCallback onEffortSettle;
   final ValueChanged<bool> onUltracode;
   final VoidCallback onClear;
+
+  /// O ↻: o terminal cai e sobe de novo na MESMA conversa. Limpar o contexto
+  /// é outra coisa e mora no painel do contexto.
+  final VoidCallback onRestart;
 
   @override
   Widget build(BuildContext context) {
@@ -89,6 +100,24 @@ class AgentStrip extends StatelessWidget {
               : null,
         ),
       ],
+      if (status.modes.isNotEmpty) ...[
+        if ((status.offersModel || status.offersEffort) && compact)
+          const _Divider(),
+        _MenuChip(
+          key: const ValueKey('mode-picker'),
+          compact: compact,
+          caption: 'modo',
+          value:
+              status.modes
+                  .where((m) => m.selected)
+                  .map((m) => m.label)
+                  .firstOrNull ??
+              '—',
+          valueKey: const ValueKey('mode-label'),
+          tooltip: status.modeHint ?? 'Modo de permissão do agente',
+          open: (anchor, onClosed) => _modeMenu(context, anchor, onClosed),
+        ),
+      ],
       if (ultra != null && status.offersEffort && !compact)
         _SwitchChip(
           key: const ValueKey('ultracode'),
@@ -114,15 +143,15 @@ class AgentStrip extends StatelessWidget {
           compact: compact,
           onClear: onClear,
         ),
-      if (status.clearable && !compact)
+      if (!compact)
         Padding(
           padding: const EdgeInsets.only(left: 2),
           child: Tooltip(
-            message: 'Limpar contexto',
+            message: 'Reiniciar o terminal (a conversa continua)',
             child: Pressable(
-              key: const ValueKey('agent-clear'),
-              onPressed: onClear,
-              semanticLabel: 'Limpar contexto',
+              key: const ValueKey('agent-restart'),
+              onPressed: onRestart,
+              semanticLabel: 'Reiniciar o terminal',
               builder: (context, s) => DecoratedBox(
                 decoration: BoxDecoration(
                   color: s.hovered ? c.steel : null,
@@ -163,20 +192,46 @@ class AgentStrip extends StatelessWidget {
     return Row(
       children: [
         Expanded(
-          child: SizedBox(
-            height: 24,
-            child: FirstLine(
-              children: [
-                for (final group in groups)
-                  FittedBox(fit: BoxFit.scaleDown, child: group),
-              ],
-            ),
+          child: Row(
+            children: [
+              Flexible(
+                child: SizedBox(
+                  height: 24,
+                  child: FirstLine(
+                    children: [
+                      for (final group in groups)
+                        FittedBox(fit: BoxFit.scaleDown, child: group),
+                    ],
+                  ),
+                ),
+              ),
+              ?skills,
+            ],
           ),
         ),
         ...right,
       ],
     );
   }
+
+  /// Os modos de permissão, cada um com o que faz (a `description` do agente).
+  Layer _modeMenu(BuildContext context, Rect anchor, VoidCallback onClosed) =>
+      showMenu(
+        context,
+        anchor: anchor,
+        width: 300,
+        onClosed: onClosed,
+        items: [
+          const MenuHeader('Modo'),
+          for (final mode in status.modes)
+            MenuItem(
+              mode.label,
+              tooltip: mode.description,
+              checked: mode.selected,
+              onSelected: () => onMode(mode.value),
+            ),
+        ],
+      );
 
   /// O menu: o mais novo de cada família com o nome de gente, as versões
   /// anteriores, os apelidos ("sempre o mais recente") e o padrão — em blocos,
@@ -424,7 +479,8 @@ class _ChipBody extends StatelessWidget {
 
 /// Pastilha que abre um menu ou popover (modelo, esforço). No composer é
 /// "legenda  valor ▾"; no card, sem o ▾, e o logo do CLI faz as vezes da
-/// legenda do modelo. Fica ligada enquanto o menu está aberto. Sem [open], só mostra.
+/// legenda do modelo. Fica ligada enquanto o menu está aberto. Sem [open], só
+/// mostra.
 class _MenuChip extends StatefulWidget {
   const _MenuChip({
     required this.caption,

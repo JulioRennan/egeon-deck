@@ -99,6 +99,7 @@ List<MenuElement> appOverflowItems({
     const MenuSeparator(),
     item('Ver no canvas', actions.showCanvas),
     item('Ver como chat', actions.showChat),
+    if (actions.showFiles case final files?) item('Ver os arquivos', files),
     item(
       'Abrir ou fechar a gaveta de bancadas',
       actions.toggleSidebar,

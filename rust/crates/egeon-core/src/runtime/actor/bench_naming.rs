@@ -91,7 +91,9 @@ impl Actor {
             },
             _ => return None,
         };
-        self.awaits_name(&prompted.address).then_some(prompted)
+        // Sem filtrar por nome pendente: o `bench_prompted` também diz às
+        // skills que o agente recebeu mensagem.
+        Some(prompted)
     }
 
     pub(super) fn naming_delivered(&mut self, prompted: Prompted) {
@@ -121,6 +123,7 @@ impl Actor {
     /// provisório, o CLI dele resume o pedido num job; sem texto, ou sem como
     /// rodar o CLI, vale a reserva.
     pub(super) fn bench_prompted(&mut self, address: &str, prompt: Option<&str>) {
+        self.skills_prompted(address);
         // Comando de barra não é o pedido: espera o próximo prompt.
         if !self.awaits_name(address) || prompt.is_some_and(naming::is_command) {
             return;

@@ -1,9 +1,9 @@
-import '../../../../../core/adapters/event_parsing.dart';
 import '../../../../../core/adapters/egeon_socket_client.dart';
+import '../../../../../core/adapters/event_parsing.dart';
 import '../entities/agent_status.dart';
 import '../entities/model_choice.dart';
-import 'agent_repository.dart';
 import '../errors/agent_error.dart';
+import 'agent_repository.dart';
 
 /// O agente de uma bancada falando com o core Rust. O tópico é
 /// `node/<bancada>/<nó>`: o estado inteiro a cada mudança. Um repositório por
@@ -40,6 +40,7 @@ class SocketAgentRepository implements AgentRepository {
   /// seletor, cuja regra é do core.
   @override
   Future<void> choose(String nodeId, ModelChoice choice) => switch (choice) {
+    ModePick(:final mode) => _send('set_node', nodeId, {'mode': mode}),
     ModelPick(:final model) => _send('set_node', nodeId, {'model': model}),
     UltracodePick(:final on) => _send('set_node', nodeId, {'ultracode': on}),
     EffortMove(:final index) => _send('effort_move', nodeId, {'index': index}),
@@ -49,6 +50,9 @@ class SocketAgentRepository implements AgentRepository {
 
   @override
   Future<void> clear(String nodeId) => _send('node_clear', nodeId);
+
+  @override
+  Future<void> restart(String nodeId) => _send('node_restart', nodeId);
 
   @override
   Future<void> retry(String nodeId, {required bool now}) =>

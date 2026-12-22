@@ -1,17 +1,16 @@
-import '../../../../../commons/utils/effort_names.dart';
-
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../../commons/utils/effort_names.dart';
+import '../../../../../commons/widgets/eg/eg_icon.dart';
+import '../../../../../commons/widgets/eg/pressable.dart';
 import '../../../../../commons/widgets/form_dialog.dart';
 import '../../../../../commons/widgets/form_kit.dart';
 import '../../../../../core/adapters/injector.dart';
 import '../../../../../core/adapters/path_picker.dart';
 import '../../../../../core/domain/entities/workbench_node.dart';
-import '../../../../../commons/widgets/eg/eg_icon.dart';
-import '../../../../../commons/widgets/eg/pressable.dart';
 import '../../../../../theme/egeon_colors.dart';
 import '../../../../../theme/egeon_tokens.dart';
 import '../../../../../theme/egeon_type.dart';

@@ -1,14 +1,15 @@
 import '../../../../core/adapters/injector.dart';
 import '../domain/repository/agent_repository.dart';
 import '../domain/repository/node_form_repository.dart';
-import '../domain/repository/socket_node_form_repository.dart';
-import '../domain/usecase/list_components.dart';
-import '../domain/usecase/node_form_actions.dart';
 import '../domain/repository/socket_agent_repository.dart';
-import '../domain/usecase/choose_agent_option.dart';
+import '../domain/repository/socket_node_form_repository.dart';
 import '../domain/usecase/cancel_agent_turn.dart';
+import '../domain/usecase/choose_agent_option.dart';
 import '../domain/usecase/clear_agent.dart';
+import '../domain/usecase/list_components.dart';
 import '../domain/usecase/login_agent.dart';
+import '../domain/usecase/node_form_actions.dart';
+import '../domain/usecase/restart_agent.dart';
 import '../domain/usecase/retry_agent.dart';
 import '../domain/usecase/watch_agent.dart';
 import '../presentation/cubit/acp_cubit.dart';
@@ -38,6 +39,9 @@ void registerAgentDomain() {
   Injector.factoryParam<ClearAgent, String>(
     (workbenchId) => ClearAgent(inject(workbenchId)),
   );
+  Injector.factoryParam<RestartAgent, String>(
+    (workbenchId) => RestartAgent(inject(workbenchId)),
+  );
   Injector.factoryParam<CancelAgentTurn, String>(
     (workbenchId) => CancelAgentTurn(inject(workbenchId)),
   );
@@ -53,6 +57,7 @@ void registerAgentDomain() {
       watch: inject(node.workbenchId),
       choose: inject(node.workbenchId),
       clear: inject(node.workbenchId),
+      restart: inject(node.workbenchId),
     ),
   );
 

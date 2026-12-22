@@ -25,10 +25,15 @@ mod node_form;
 mod notices;
 
 pub use node_detail::{WEB_PROFILES, load_web_profiles};
+mod files_commands;
 mod org_commands;
+mod preview_commands;
 mod processes_commands;
 mod processes_ui;
 mod queue_commands;
+mod shell_commands;
+mod skills_commands;
+mod suspend;
 mod terminal_commands;
 mod trace_commands;
 mod trust_commands;
@@ -225,6 +230,8 @@ pub struct Actor {
     voice: voice_commands::VoiceDesk,
     /// O app está na frente (decisão 33); sem a UI dizer, não está.
     pub(super) app_active: bool,
+    /// A última conferência de agentes ociosos (decisão 108).
+    suspension_checked: Option<SystemTime>,
     /// O terminal com o foco, como `bancada/nó`.
     pub(super) focused: Option<String>,
     /// O tamanho do canvas que a UI mandou no `ui_focus`.
@@ -241,6 +248,8 @@ pub struct Actor {
     // O `cli` liga o corpo; até lá o campo só existe.
     #[allow(dead_code)]
     update: update_commands::UpdateState,
+    skills: skills_commands::SkillsState,
+    files: files_commands::FilesDesk,
 }
 
 impl Actor {
@@ -268,12 +277,15 @@ impl Actor {
             naming: crate::features::workbench::naming::Naming::default(),
             voice: voice_commands::VoiceDesk::default(),
             app_active: false,
+            suspension_checked: None,
             focused: None,
             window: None,
             processes: processes_commands::ProcessesState::default(),
             trace: trace_commands::TraceState::default(),
             queue: queue_commands::QueueState::default(),
             update: update_commands::UpdateState::default(),
+            skills: skills_commands::SkillsState::default(),
+            files: files_commands::FilesDesk::default(),
         }
     }
 
@@ -390,6 +402,7 @@ impl Actor {
             | PermissionPoll | Activity | Retry | Message | Maestro | MaestroGuide | Peers
             | Status | Peek | Dispatch => self.dispatch_route(route, request, reply),
             Trace => self.trace_route(route, request, reply),
+            Preview => self.preview_route(request, reply),
             Worktree | NodeClear | WorkbenchClear | Remove | Model => {
                 self.node_route(route, request, reply);
             }
@@ -414,6 +427,7 @@ impl Actor {
     /// injeta primeiro, a fila depois.
     fn tick(&mut self, now: SystemTime) {
         self.dispatch_tick(now);
+        self.suspend_tick(now);
         self.acp_settle();
         self.queue_tick(now);
         self.processes_tick(now);
@@ -422,6 +436,7 @@ impl Actor {
         self.node_tick(now);
         self.detail_tick(now);
         self.exists_tick(now);
+        self.files_tick(now);
         self.activity_tick();
     }
 
@@ -475,7 +490,9 @@ impl Actor {
             Msg::UiCommand { client, command } => self.command(client, command),
             Msg::UiReply { client, reply } => self.send_reply(client, &reply),
             Msg::UiClose { client } => {
-                self.clients.remove(&client);
+                let gone = self.clients.remove(&client).map(|c| c.topics);
+                self.chat_release(gone.into_iter().flatten());
+                self.files_client_gone(client);
                 self.voice_client_gone(client, SystemTime::now());
             }
             Msg::Pty {
@@ -549,6 +566,7 @@ impl Actor {
                 if let Some(c) = self.clients.get_mut(&client) {
                     c.topics.remove(&topic);
                 }
+                self.chat_release([topic]);
                 Reply::ok(re)
             }
             CommandKind::CreateTerminal(spec) => match self.create(spec) {
@@ -594,6 +612,7 @@ impl Actor {
             kind @ (CommandKind::ChatSnapshot(_)
             | CommandKind::ChatStep(_)
             | CommandKind::ChatMore(_)
+            | CommandKind::ChatReveal(_)
             | CommandKind::ChatClear(_)
             | CommandKind::ChatSeen(_)
             | CommandKind::ChatSend(_)) => match self.chat_command(client, re, kind) {
@@ -643,6 +662,15 @@ impl Actor {
                 None => return,
             },
             CommandKind::UiFocus(f) => {
+                // Sair do app com uma bancada na tela é sair dela: o "terminou"
+                // que você estava vendo não volta como número no ícone
+                // (decisão 92), como trocar de bancada.
+                if self.app_active
+                    && !f.app_active
+                    && let Some(name) = self.bench_in_view()
+                {
+                    self.dispatch_workbench_opened(&name);
+                }
                 self.app_active = f.app_active;
                 if let Some(size) = f.window {
                     self.window = Some((size.w, size.h));
@@ -651,6 +679,7 @@ impl Actor {
                     let name = self.org.name_of(&n.workbench)?;
                     Some(format!("{name}/{}", n.node))
                 });
+                self.activity_tick();
                 Reply::ok(re)
             }
             kind @ (CommandKind::CreateWorkbench(_)
@@ -671,6 +700,7 @@ impl Actor {
             | CommandKind::Components
             | CommandKind::Link(_)
             | CommandKind::NodeClear(_)
+            | CommandKind::NodeRestart(_)
             | CommandKind::Retry(_)
             | CommandKind::NodeCancel(_)
             | CommandKind::NodeLogin(_)
@@ -712,6 +742,7 @@ impl Actor {
                     caret: c.caret,
                     to: c.to.map(|n| n.to_string()),
                     search: c.search,
+                    skills: self.skills_for_complete(&c.workbench),
                 };
                 match self.chat_complete(client, re, request) {
                     Some(reply) => reply,
@@ -724,6 +755,24 @@ impl Actor {
             | CommandKind::ReaperEnabled(_)) => self.app_command(re, kind),
             CommandKind::CopyTargets => self.copy_targets(re),
             CommandKind::OpenUrl(open) => self.open_url(re, open),
+            kind @ (CommandKind::SkillRead(_)
+            | CommandKind::SkillSave(_)
+            | CommandKind::SkillDelete(_)
+            | CommandKind::SkillLink(_)
+            | CommandKind::SkillUnlink(_)
+            | CommandKind::SkillToggle(_)) => self.skills_command(re, kind),
+            kind @ (CommandKind::FilesList(_)
+            | CommandKind::FilesFind(_)
+            | CommandKind::FilesSearch(_)
+            | CommandKind::FileWrite(_)
+            | CommandKind::FileSymbols(_)
+            | CommandKind::FileSyntax(_)
+            | CommandKind::FileSyntaxClose(_)
+            | CommandKind::FilesLayout(_)
+            | CommandKind::FileServe(_)) => match self.files_command(client, re, kind) {
+                Some(reply) => reply,
+                None => return,
+            },
             kind @ (CommandKind::VoiceHold(_) | CommandKind::VoiceRelease(_)) => {
                 self.voice_command(client, re, kind)
             }
@@ -747,6 +796,18 @@ impl Actor {
                     terminals: self.infos(),
                 },
             },
+            Topic::Skills(id) => match self.skills_event(id) {
+                Some(event) => event,
+                None => {
+                    let reply = Reply::err(re, format!("bancada desconhecida '{id}'"));
+                    self.send_reply(client, &reply);
+                    return;
+                }
+            },
+            Topic::Files(_) | Topic::File(..) => {
+                self.files_subscribe(client, re, topic);
+                return;
+            }
             Topic::Usage(id) => match self.usage_event(id) {
                 Some(event) => event,
                 None => {
@@ -770,20 +831,32 @@ impl Actor {
             },
             // O `reset` do chat sai para quem assina, e o cliente novo tem de
             // estar na lista antes: a resposta vai primeiro, o estado depois.
-            Topic::Chat(id) => {
+            Topic::Chat(_) | Topic::NodeChat(..) => {
+                let (id, node) = match &topic {
+                    Topic::NodeChat(id, node) => (id.clone(), Some(node.clone())),
+                    Topic::Chat(id) => (id.clone(), None),
+                    _ => return,
+                };
+                let (id, node) = (&id, node.as_ref());
                 if let Some(c) = self.clients.get_mut(&client) {
                     c.topics.insert(topic.clone());
                 }
-                if self.org.index_of(id).is_none() {
+                let unknown = match (self.org.index_of(id), node) {
+                    (None, _) => Some(format!("bancada desconhecida '{id}'")),
+                    (Some(_), Some(node)) if self.config_of(id, node).is_none() => {
+                        Some(format!("nó desconhecido '{id}/{node}'"))
+                    }
+                    _ => None,
+                };
+                if let Some(error) = unknown {
                     if let Some(c) = self.clients.get_mut(&client) {
                         c.topics.remove(&topic);
                     }
-                    let reply = Reply::err(re, format!("bancada desconhecida '{id}'"));
-                    self.send_reply(client, &reply);
+                    self.send_reply(client, &Reply::err(re, error));
                     return;
                 }
                 self.send_reply(client, &Reply::ok(re));
-                if !self.chat_subscribe(id) {
+                if !self.chat_subscribe(id, node) {
                     crate::log!("chat[{id}]: assinatura sem estado");
                 }
                 return;
@@ -864,7 +937,9 @@ impl Actor {
             Err(mpsc::error::TrySendError::Full(_)) if droppable => false,
             Err(_) => {
                 crate::log!("ui: cliente {client} não lê a fila; desligado");
-                self.clients.remove(&client);
+                let gone = self.clients.remove(&client).map(|c| c.topics);
+                self.chat_release(gone.into_iter().flatten());
+                self.files_client_gone(client);
                 false
             }
         }
@@ -905,12 +980,32 @@ impl Actor {
                 (id, clock)
             })
             .collect();
-        self.org.workspaces_state(SystemTime::now(), |bench| {
+        let mut state = self.org.workspaces_state(SystemTime::now(), |bench| {
             (
                 summaries.get(&bench.name).copied(),
                 clocks.get(&bench.id).cloned(),
             )
-        })
+        });
+        state.badge = self.badge_of(summaries);
+        state
+    }
+
+    /// A bancada que você está vendo: a da aba ativa, com o app na frente.
+    pub(super) fn bench_in_view(&self) -> Option<String> {
+        if !self.app_active {
+            return None;
+        }
+        let active = self.org.state.active_id.as_deref()?;
+        self.org
+            .state
+            .workbenches
+            .iter()
+            .find(|w| w.id == active)
+            .map(|w| w.name.clone())
+    }
+
+    pub(super) fn badge_of(&self, summaries: &BTreeMap<String, ActivitySummary>) -> u32 {
+        crate::features::activity::model::badge(summaries, self.bench_in_view().as_deref())
     }
 
     /// Os nós da bancada. As filas têm de estar criadas (`queue_sync`): quem
@@ -949,6 +1044,8 @@ impl Actor {
     /// bancada assinada. Só monta o que alguém está olhando.
     pub(super) fn publish_org(&mut self) {
         self.queue_sync();
+        self.skills_org_changed();
+        self.files_org_changed();
         let watched: HashSet<Topic> = self
             .clients
             .values()
@@ -964,6 +1061,7 @@ impl Actor {
                     // árvore nova.
                     let summaries = self.dispatch.coordination.dispatcher.activity_summary();
                     self.activity_watch.published = summaries.clone();
+                    self.activity_watch.badge = self.badge_of(&summaries);
                     EventBody::Workspaces(self.workspaces_state_with(&summaries))
                 }
                 Topic::Nodes(id) => {

@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:egeon_deck/core/domain/entities/view_mode.dart';
+import 'package:egeon_deck/core/domain/entities/bench_panels.dart';
 import 'package:egeon_deck/features/home/domain/entities/shell_snapshot.dart';
 import 'package:egeon_deck/features/home/domain/errors/home_error.dart';
 import 'package:egeon_deck/features/home/domain/repository/shell_repository.dart';
@@ -8,7 +8,10 @@ import 'package:egeon_deck/features/home/domain/repository/shell_repository.dart
 /// A casca falsa: o teste empurra estados e lê os gestos que a UI mandou.
 class FakeShellRepository implements ShellRepository {
   final _states = StreamController<ShellSnapshot>.broadcast();
-  final views = <ViewMode>[];
+
+  /// Os painéis que a UI mandou, por bancada, na ordem.
+  final panels = <(String, BenchPanels, double?)>[];
+  final splits = <String>[];
   final activated = <String>[];
 
   /// Faz `activate` ser recusado, como o core que não aceita a troca.
@@ -37,7 +40,22 @@ class FakeShellRepository implements ShellRepository {
   }
 
   @override
-  Future<void> setView(ViewMode mode) async => views.add(mode);
+  Future<void> setPanels(
+    String benchId,
+    BenchPanels panels, {
+    double? filesWidth,
+  }) async => this.panels.add((benchId, panels, filesWidth));
+
+  @override
+  Future<void> splitOpen([String? benchId]) async =>
+      splits.add('open:${benchId ?? ''}');
+
+  @override
+  Future<void> splitClose(String benchId) async => splits.add('close:$benchId');
+
+  @override
+  Future<void> splitPlace(String benchId, int slot) async =>
+      splits.add('place:$benchId:$slot');
 
   @override
   Future<void> activate(String benchId) async {
@@ -50,4 +68,10 @@ class FakeShellRepository implements ShellRepository {
 
   @override
   Future<void> askAccessAgain() async => askedAgain++;
+
+  /// Cada número que foi ao ícone, na ordem.
+  final badges = <int>[];
+
+  @override
+  Future<void> showBadge(int count) async => badges.add(count);
 }

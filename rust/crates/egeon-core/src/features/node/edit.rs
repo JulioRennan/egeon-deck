@@ -72,6 +72,7 @@ pub type Patch<T> = Option<Option<T>>;
 pub struct NodePatch {
     pub model: Patch<String>,
     pub effort: Patch<String>,
+    pub mode: Patch<String>,
     pub ultracode: Option<bool>,
     pub role: Patch<String>,
     pub rules: Patch<String>,
@@ -128,6 +129,7 @@ pub fn apply_patch(current: &NodeConfig, patch: &NodePatch) -> (NodeConfig, bool
     let mut updated = current.clone();
     apply(&mut updated.model, &patch.model);
     apply(&mut updated.effort, &patch.effort);
+    apply(&mut updated.mode, &patch.mode);
     apply(&mut updated.cwd, &patch.cwd);
     apply(&mut updated.cmd, &patch.cmd);
     if let Some(ultracode) = patch.ultracode {

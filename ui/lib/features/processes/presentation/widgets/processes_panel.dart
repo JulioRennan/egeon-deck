@@ -4,8 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../../commons/widgets/form_dialog.dart';
 import '../../../../commons/widgets/eg/segmented_control.dart';
+import '../../../../commons/widgets/form_dialog.dart';
 import '../../../../core/adapters/app_windows.dart';
 import '../../../../core/adapters/injector.dart';
 import '../../../../theme/egeon_colors.dart';

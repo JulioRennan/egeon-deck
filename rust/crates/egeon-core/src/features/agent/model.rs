@@ -172,6 +172,18 @@ pub struct AgentProfile {
     /// se dilui depois de vinte mensagens.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub system_prompt: Option<Vec<String>>,
+    /// Como entregar a pasta de skills do terminal (decisão 93), com `{dir}`
+    /// substituído por `mounts/<bancada>/<nó>`. O CLI relê a pasta sozinho,
+    /// então vincular uma skill chega no próximo turno. Sem ele, o terminal
+    /// recebe um índice das skills no system prompt.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub skills_dir: Option<Vec<String>>,
+    /// Como proibir uma skill na subida: as partes com `{name}` se repetem uma
+    /// vez por skill, as outras entram uma vez só. É o que faz desligar no nó a
+    /// importada ou a do repositório valer de verdade, porque o CLI as acha
+    /// sozinho; só pega quando o terminal reinicia.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub skill_deny: Option<Vec<String>>,
     /// Como rodar o CLI sem TUI para uma resposta só, com `{prompt}`
     /// substituído (`claude -p`, `codex exec`). É o que dá nome à bancada pelo
     /// primeiro pedido; sem ele, a bancada fica com o nome do primeiro terminal.
@@ -227,6 +239,12 @@ pub struct AgentProfile {
     /// terminal — o `command` é o que sobe o servidor (`agy acp`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub transport: Option<String>,
+    /// Os prefixos dos ids de modelo do próprio fornecedor (`gemini-` no
+    /// `agy`, que também roda Claude): o maestro só escolhe entre eles, e
+    /// quem quer Claude escolhe o CLI do Claude (pergunta 92). Ausente:
+    /// qualquer modelo. O cabeçalho do nó, escolha do usuário, lista todos.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub native_models: Option<Vec<String>>,
 }
 
 /// O valor de [`AgentProfile::transport`] do Agent Client Protocol.
@@ -369,6 +387,9 @@ impl AgentProfile {
     /// A mesma linha para quem fala ACP: no `agy` a ferramenta é a
     /// `ask_question`, e a resposta volta como a mensagem seguinte.
     pub const QUESTION_TOOL_LINE_ACP: &'static str = "Para perguntar algo ao usuário — escolha entre opções, confirmação —, prefira a ferramenta ask_question: no Egeon ela aparece no chat com as opções como botões, e a escolha dele chega como a mensagem seguinte.";
+    /// O `agy` pede permissão a cada comando; só o `egeon` que vai como está
+    /// passa sem o usuário (decisão 88, pergunta 94). Com pipe, o agente para.
+    pub const EGEON_LINE_ACP: &'static str = "Rode cada comando egeon como está, sem pipe nem python (o `egeon bench` já traz o id e o state de cada nó): assim ele passa sem pedir ao usuário (só o egeon apply ainda pede); com pipe, o usuário tem de aprovar e você fica parado esperando.";
 
     /// Fala o Agent Client Protocol em vez de rodar num terminal.
     pub fn speaks_acp(&self) -> bool {
@@ -399,6 +420,8 @@ impl AgentProfile {
             if self.speaks_acp() {
                 text.push('\n');
                 text.push_str(Self::QUESTION_TOOL_LINE_ACP);
+                text.push('\n');
+                text.push_str(Self::EGEON_LINE_ACP);
             } else if asks_by_tool {
                 text.push('\n');
                 text.push_str(Self::QUESTION_TOOL_LINE);
@@ -417,6 +440,34 @@ impl AgentProfile {
     /// quando o CLI não sabe recebê-lo no arranque — aí o texto vira mensagem.
     pub fn system_prompt_arguments(&self, prompt: &str) -> Option<Vec<String>> {
         non_empty(&self.system_prompt).map(|t| substitute(t, "{prompt}", prompt))
+    }
+
+    /// A pasta de skills na linha de comando, com `{dir}` substituído. `None`
+    /// quando o CLI não a recebe.
+    pub fn skills_dir_arguments(&self, dir: &str) -> Option<Vec<String>> {
+        non_empty(&self.skills_dir).map(|t| substitute(t, "{dir}", dir))
+    }
+
+    /// Se o perfil sabe proibir uma skill na linha de comando.
+    pub fn blocks_skills(&self) -> bool {
+        non_empty(&self.skill_deny).is_some()
+    }
+
+    /// As flags que proíbem `names`; `None` sem nome ou sem `skill_deny`.
+    pub fn skill_deny_arguments(&self, names: &[String]) -> Option<Vec<String>> {
+        let template = non_empty(&self.skill_deny)?;
+        if names.is_empty() {
+            return None;
+        }
+        let mut out = Vec::new();
+        for part in template {
+            if part.contains("{name}") {
+                out.extend(names.iter().map(|n| part.replace("{name}", n)));
+            } else {
+                out.push(part.clone());
+            }
+        }
+        Some(out)
     }
 
     /// A linha inteira de uma resposta só: o comando do perfil e os argumentos
@@ -473,6 +524,43 @@ impl AgentProfile {
         self.offers_efforts() || self.speaks_acp()
     }
 
+    /// O modelo (pelo id ou pela família) é do fornecedor do CLI. Sem
+    /// `nativeModels`, todos são.
+    pub fn is_native_model(&self, id: &str, family: &str) -> bool {
+        self.native_models.as_ref().is_none_or(|prefixes| {
+            prefixes.iter().any(|p| {
+                !p.is_empty() && (id.starts_with(p.as_str()) || family.starts_with(p.as_str()))
+            })
+        })
+    }
+
+    /// Só os CLIs que declaram fornecedor: o que serve de dica ao maestro.
+    pub fn claims_model(&self, id: &str, family: &str) -> bool {
+        self.native_models.is_some() && self.is_native_model(id, family)
+    }
+
+    /// O binário do perfil está na máquina: o `command[0]` achado no `PATH`
+    /// dos terminais, ou o próprio caminho quando o comando traz um (com o `~`
+    /// expandido, como o shell do terminal faz).
+    pub fn is_installed(
+        &self,
+        path: &str,
+        home: &str,
+        is_executable: crate::features::agent::claude::catalog::Executable,
+    ) -> bool {
+        let Some(program) = self.command.first().filter(|p| !p.is_empty()) else {
+            return false;
+        };
+        if program
+            .chars()
+            .any(crate::features::path_text::is_separator)
+        {
+            let program = crate::features::path_text::expand_tilde(program, home);
+            return is_executable(std::path::Path::new(&program));
+        }
+        crate::features::agent::claude::catalog::resolve(program, path, is_executable).is_some()
+    }
+
     /// Há modelo para escolher no cabeçalho: a flag sozinha não basta — com a
     /// lista vazia (Codex e Antigravity de fábrica) o menu teria só "padrão do CLI".
     /// Modelo escrito à mão no nó ainda conta: esconder seria esconder o que
@@ -517,6 +605,13 @@ impl AgentProfile {
     /// O `settings.json` da pasta de config em uso: a do nó (`config`), senão a
     /// do ambiente do perfil, senão a padrão do CLI.
     pub fn settings_file(&self, config: Option<&str>, home: &Path) -> Option<PathBuf> {
+        self.config_directory(config, home)
+            .map(|d| d.join("settings.json"))
+    }
+
+    /// A pasta de config em uso: a do nó (`config`), senão a do ambiente do
+    /// perfil, senão a padrão do CLI.
+    pub fn config_directory(&self, config: Option<&str>, home: &Path) -> Option<PathBuf> {
         let directory: String = config
             .map(str::to_owned)
             .or_else(|| {
@@ -528,7 +623,7 @@ impl AgentProfile {
         if directory.is_empty() {
             return None;
         }
-        Some(expand_tilde(&directory, home).join("settings.json"))
+        Some(expand_tilde(&directory, home))
     }
 
     /// O que "padrão" significa para este CLI nesta configuração: o `model` do

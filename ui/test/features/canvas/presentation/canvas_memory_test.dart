@@ -87,4 +87,17 @@ void main() {
     );
     await again.close();
   });
+
+  test(
+    'o último nó com o foco fica para o painel do terminal, por bancada',
+    () async {
+      final cubit = await mount('b1');
+      cubit
+        ..focusNode('a')
+        ..focusNode('b');
+      await cubit.close();
+      expect(memory.focused('b1'), 'b');
+      expect(memory.focused('b2'), isNull);
+    },
+  );
 }

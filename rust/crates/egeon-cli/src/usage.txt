@@ -4,6 +4,7 @@ Egeon Deck — falar com os outros terminais desta bancada.
   egeon send <endereço>    manda o stdin para ele
   egeon peek <endereço>    o que ele mostra agora, sem interromper
   egeon trace [texto]      registra na trilha da bancada (texto ou stdin)
+  egeon preview <arquivo|url>   abre na prévia ao lado do usuário
   egeon status             quem você é e como está este terminal
   egeon tasks              as tarefas das filas ligadas a você
   egeon task done <id> [nota]   marca a tarefa como feita

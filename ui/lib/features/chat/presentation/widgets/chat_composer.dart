@@ -10,18 +10,20 @@ import '../../../../commons/widgets/eg/menu.dart';
 import '../../../../commons/widgets/eg/pressable.dart';
 import '../../../../commons/widgets/eg/segmented_control.dart';
 import '../../../../commons/widgets/eg/tooltip.dart';
+import '../../../../core/domain/entities/message_quote.dart';
+import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
 import '../../domain/entities/chat_block.dart';
-import '../../domain/entities/chat_room.dart';
 import '../../domain/entities/chat_completion.dart';
 import '../../domain/entities/chat_participant.dart';
-import '../../../../theme/egeon_colors.dart';
+import '../../domain/entities/chat_room.dart';
 import '../cubit/chat_send_mode_cubit.dart';
 import '../cubit/chat_voice_cubit.dart';
 import 'attachment_previews.dart';
 import 'chat_palette.dart';
 import 'completion_menu.dart';
+import 'file_quote_chips.dart';
 import 'voice_button.dart';
 
 /// A caixa de mensagem: para quem vai (os agentes da conversa), o texto e,
@@ -33,6 +35,7 @@ class ChatComposer extends StatefulWidget {
     required this.onSend,
     this.onNextTarget,
     this.onComplete,
+    this.onPeekSkill,
     this.quote,
     this.onClearQuote,
     this.focusNode,
@@ -49,8 +52,11 @@ class ChatComposer extends StatefulWidget {
     this.onQueueMode,
     this.onCancelEdit,
     this.drafts,
+    this.returned,
     this.attachments = const [],
     this.onRemoveAttachment,
+    this.fileQuotes = const [],
+    this.onRemoveFileQuote,
     this.onTyped,
     this.voice = const VoiceHidden(),
     this.onVoiceHold,
@@ -70,6 +76,11 @@ class ChatComposer extends StatefulWidget {
   /// enviar vale mesmo sem texto.
   final List<String> attachments;
   final ValueChanged<String>? onRemoveAttachment;
+
+  /// Os trechos de arquivo citados pelo editor (decisão 94): chips acima do
+  /// campo, que saem com a mensagem.
+  final List<MessageQuote> fileQuotes;
+  final ValueChanged<MessageQuote>? onRemoveFileQuote;
 
   /// Para todos os agentes da Geral: no lugar do agente, "todos".
   final bool toAll;
@@ -94,6 +105,10 @@ class ChatComposer extends StatefulWidget {
   /// edição; vazio ao cancelar).
   final Stream<String>? drafts;
 
+  /// O texto de uma mensagem que o core recusou: volta ao campo, na frente
+  /// do que já se digitou depois.
+  final Stream<String>? returned;
+
   /// "modelo · esforço" do destinatário, ao lado do enviar; vem de fora porque
   /// o estado do agente é de outra feature.
   final Widget? traits;
@@ -109,6 +124,9 @@ class ChatComposer extends StatefulWidget {
 
   /// Pergunta ao core as sugestões para o texto e o cursor.
   final Future<ChatCompletion> Function(String text, int caret)? onComplete;
+
+  /// Tab numa skill do menu /: abre o SKILL.md dela em vez de completar.
+  final ValueChanged<String>? onPeekSkill;
   final ChatBlock? quote;
   final VoidCallback? onClearQuote;
 
@@ -146,18 +164,33 @@ class _ChatComposerState extends State<ChatComposer> {
   String _lastAsked = '';
 
   StreamSubscription<String>? _drafts;
+  StreamSubscription<String>? _returned;
 
   @override
   void initState() {
     super.initState();
     _text.addListener(_onEdit);
     _listenDrafts();
+    _listenReturned();
   }
 
   @override
   void didUpdateWidget(ChatComposer old) {
     super.didUpdateWidget(old);
     if (old.drafts != widget.drafts) _listenDrafts();
+    if (old.returned != widget.returned) _listenReturned();
+  }
+
+  void _listenReturned() {
+    unawaited(_returned?.cancel());
+    _returned = widget.returned?.listen((text) {
+      final now = _text.text;
+      final back = now.trim().isEmpty ? text : '$text\n\n$now';
+      _text.value = TextEditingValue(
+        text: back,
+        selection: TextSelection.collapsed(offset: back.length),
+      );
+    });
   }
 
   void _listenDrafts() {
@@ -238,6 +271,13 @@ class _ChatComposerState extends State<ChatComposer> {
       }
       if (key == LogicalKeyboardKey.arrowUp) {
         setState(() => _picked = (_picked - 1 + count) % count);
+        return KeyEventResult.handled;
+      }
+      final peek = widget.onPeekSkill;
+      final item = _completion.items[_picked];
+      if (key == LogicalKeyboardKey.tab && peek != null && item.isSkill) {
+        _close();
+        peek(item.label);
         return KeyEventResult.handled;
       }
       if (key == LogicalKeyboardKey.enter ||
@@ -358,6 +398,7 @@ class _ChatComposerState extends State<ChatComposer> {
                     items: _completion.items,
                     selected: _picked,
                     targetName: target?.id,
+                    canPeek: widget.onPeekSkill != null,
                     onPick: (item) => setState(() => _insert(item)),
                   ),
                 if (VoiceStatusLine.shows(widget.voice))
@@ -366,6 +407,11 @@ class _ChatComposerState extends State<ChatComposer> {
                     child: VoiceStatusLine(state: widget.voice),
                   ),
                 if (widget.quote != null) _quote(widget.quote!),
+                if (widget.fileQuotes.isNotEmpty)
+                  FileQuoteChips(
+                    quotes: widget.fileQuotes,
+                    onRemove: widget.onRemoveFileQuote ?? (_) {},
+                  ),
                 if (widget.attachments.isNotEmpty)
                   AttachmentPreviews(
                     paths: widget.attachments,
@@ -531,6 +577,7 @@ class _ChatComposerState extends State<ChatComposer> {
 
   @override
   void dispose() {
+    unawaited(_returned?.cancel());
     unawaited(_drafts?.cancel());
     _ownFocus?.dispose();
     _text.dispose();

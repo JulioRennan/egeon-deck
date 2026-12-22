@@ -15,7 +15,7 @@ import '../../../../../theme/egeon_type.dart';
 import '../../../card/presentation/widgets/card_motion.dart';
 import '../../domain/entities/web_node.dart';
 import '../cubit/web_cubit.dart';
-import 'address_field.dart';
+import '../../../../../commons/widgets/address_field.dart';
 
 /// O corpo de um card web: a barra de navegação em cima e a página embaixo. Um
 /// cubit por nó, que é também o dono da página nativa.

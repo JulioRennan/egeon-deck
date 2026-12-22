@@ -2,7 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:egeon_deck/features/chat/domain/entities/chat_block.dart';
-import 'package:egeon_deck/features/chat/domain/entities/chat_markdown.dart';
+import 'package:egeon_deck/features/chat/domain/entities/chat_room.dart';
+import 'package:egeon_deck/commons/utils/markdown.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_update.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -31,7 +32,52 @@ void main() {
       'DiffBlock',
       'ConversationBlock',
       'TypingBlock',
+      'AnswerBlock',
+      'SkillUseBlock',
+      'SkillsNoteBlock',
     });
+  });
+
+  test('a mensagem guarda as citações para o chip da bolha (decisão 98)', () {
+    final prompt = blocks.whereType<PromptBlock>().singleWhere(
+      (b) => b.quotes.isNotEmpty,
+    );
+    expect(prompt.text, 'confere as duas', reason: 'só o que se digitou');
+    expect(
+      [for (final q in prompt.quotes) q.chip],
+      ['spec-checkout.md › Regras de frete', 'button.pagar · html'],
+    );
+    final first = prompt.quotes.first;
+    expect((first.path, first.from, first.to), ('docs/spec-checkout.md', 7, 9));
+    expect(first.comment, 'acima de R\$ 200 não é grátis?');
+    expect(prompt.quotes.last.path, isNull);
+  });
+
+  test('o uso de skill e o aviso de mudança (decisão 93)', () {
+    final use = blocks.whereType<SkillUseBlock>().single;
+    expect(use.from.id, 'front');
+    expect(use.name, 'revisao-de-pr');
+    expect(use.bubble, 1);
+    final note = blocks.whereType<SkillsNoteBlock>().single;
+    expect(note.action, SkillsNoteAction.added);
+    expect(note.skills, ['revisao-de-pr']);
+    expect(note.node, 'front');
+    expect(note.text, startsWith('você adicionou revisao-de-pr a front'));
+    expect(note.at, DateTime.utc(1970, 1, 1, 0, 17, 30));
+    // Não é de ninguém no balão; no privado, aparece no do agente citado.
+    expect(roomBlocks([note], 'front'), [note]);
+    expect(roomBlocks([note], 'back'), isEmpty);
+  });
+
+  test('a resposta a uma pergunta vem com quem perguntou e cada escolha', () {
+    final answer = blocks.whereType<AnswerBlock>().single;
+    expect(answer.to.id, 'front');
+    expect(answer.refused, isFalse);
+    expect(answer.bubble, 1, reason: 'corta a bolha do agente');
+    expect(answer.items.map((i) => (i.header, i.question, i.multi, i.answer)), [
+      ('Banco', 'Qual banco?', false, 'SQLite'),
+      (null, 'Quais telas?', true, null),
+    ]);
   });
 
   test('a linha da conversa privada vem marcada; as outras não', () {
@@ -128,6 +174,17 @@ void main() {
     );
   });
 
+  test('a capa traz os arquivos que o trecho editou (decisão 94)', () {
+    final group = blocks.whereType<GroupBlock>().firstWhere(
+      (g) => g.id == 'g|u1|3',
+    );
+    expect(group.files, [(path: 'app/a.swift', added: 1, removed: 1)]);
+    final other = blocks.whereType<GroupBlock>().firstWhere(
+      (g) => g.id == 'g|u1|0',
+    );
+    expect(other.files, isEmpty, reason: 'omitido quando vazio');
+  });
+
   test('o passo traz glifo, comando e se está aberto', () {
     final step = blocks.whereType<StepBlock>().first;
     expect(step.step.glyph, r'$');
@@ -210,5 +267,15 @@ void main() {
     expect(update.rev, 7);
     expect(update.ops.first, isA<RemoveOp>());
     expect(update.ops.last, isA<InsertOp>());
+  });
+
+  test('as contas do passo saem do diff dele, como o core soma as da capa', () {
+    const step = ChatStep(
+      glyph: '±',
+      text: 'cart.ts',
+      diff: ['@@ -1,2 +1,3 @@', ' a', '-b', '+c', '+d'],
+    );
+    expect(step.diffCounts, (added: 2, removed: 1));
+    expect(const ChatStep(glyph: '±', text: 'x').diffCounts, isNull);
   });
 }

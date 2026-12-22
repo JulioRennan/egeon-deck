@@ -33,9 +33,31 @@ Color cardStatusColor(EgeonColors c, Status status) => switch (status) {
   Status.success => c.success,
   Status.background || Status.waiting => c.waiting,
   Status.danger => c.danger,
+  Status.ready => c.textSecondary,
   Status.idle => c.textDisabled,
   Status.dead => c.lineStrong,
 };
+
+/// Só o ponto de estado, para mostrar o terminal fora do card (os cabeçalhos
+/// dos painéis). A dica diz o texto que o core mandou; sem ele, o nome do
+/// estado.
+class CardStateDot extends StatelessWidget {
+  const CardStateDot({required this.activity, super.key});
+
+  final CardActivity activity;
+
+  @override
+  Widget build(BuildContext context) {
+    final status = cardStatus(activity);
+    return Tooltip(
+      message: [
+        activity.label ?? status.label,
+        if (activity.pending > 0) '${activity.pending} na fila',
+      ].join('  ·  '),
+      child: StatusDot(status, animated: true),
+    );
+  }
+}
 
 /// A etiqueta de estado do cabeçalho: o glifo do DS e o nome do estado sobre a
 /// cor dele. Com tentativa agendada vira botão: "Tentar agora" ou "Cancelar

@@ -10,6 +10,7 @@ import 'package:egeon_deck/features/chat/domain/entities/chat_update.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_voice.dart';
 import 'package:egeon_deck/features/chat/domain/errors/chat_error.dart';
 import 'package:egeon_deck/features/chat/domain/repository/chat_repository.dart';
+import 'package:egeon_deck/core/domain/entities/message_quote.dart';
 
 /// O chat falso: o teste empurra eventos e lê os gestos da UI.
 class FakeChatRepository implements ChatRepository {
@@ -49,14 +50,36 @@ class FakeChatRepository implements ChatRepository {
     ),
   );
 
+  /// As conversas de nó (`chat/<bancada>/<nó>`), cada uma com o seu fluxo.
+  final _nodeUpdates = <String, StreamController<ChatUpdate>>{};
+
+  /// Os nós cujo tópico foi assinado, na ordem.
+  final nodesWatched = <String>[];
+
+  /// Os gestos feitos na conversa de um nó: `nó/bloco` e `nó` do histórico.
+  final nodeSteps = <String>[];
+  final nodeMore = <String>[];
+
+  void pushNode(String node, ChatUpdate update) => (_nodeUpdates.putIfAbsent(
+    node,
+    StreamController<ChatUpdate>.broadcast,
+  )).add(update);
+
   @override
-  Stream<ChatUpdate> watch(String workbenchId) {
+  Stream<ChatUpdate> watch(String workbenchId, {String? node}) {
     late StreamController<ChatUpdate> controller;
     StreamSubscription<ChatUpdate>? inner;
+    final source = node == null
+        ? _updates
+        : _nodeUpdates.putIfAbsent(
+            node,
+            StreamController<ChatUpdate>.broadcast,
+          );
     controller = StreamController<ChatUpdate>(
       onListen: () {
+        if (node != null) nodesWatched.add(node);
         watchers++;
-        inner = _updates.stream.listen(controller.add);
+        inner = source.stream.listen(controller.add);
       },
       onCancel: () {
         watchers--;
@@ -67,21 +90,43 @@ class FakeChatRepository implements ChatRepository {
   }
 
   @override
-  Future<ChatThread> snapshot(String workbenchId) async {
+  Future<ChatThread> snapshot(String workbenchId, {String? node}) async {
     snapshots++;
     return thread;
   }
 
   @override
-  Future<void> toggleStep(String workbenchId, String blockId) async =>
-      steps.add(blockId);
+  Future<void> toggleStep(
+    String workbenchId,
+    String blockId, {
+    String? node,
+  }) async =>
+      node == null ? steps.add(blockId) : nodeSteps.add('$node/$blockId');
 
   @override
-  Future<void> cycleGroup(String workbenchId, String blockId) async =>
-      groups.add(blockId);
+  Future<void> cycleGroup(
+    String workbenchId,
+    String blockId, {
+    String? node,
+  }) async => groups.add(blockId);
+
+  /// As chaves pedidas pelo `chat_reveal`; [refuseReveal] faz recusar.
+  final reveals = <String>[];
+  ChatError? refuseReveal;
 
   @override
-  Future<void> loadMore(String workbenchId) async {
+  Future<void> reveal(
+    String workbenchId,
+    String messageKey, {
+    String? node,
+  }) async {
+    reveals.add(messageKey);
+    if (refuseReveal case final error?) throw error;
+  }
+
+  @override
+  Future<void> loadMore(String workbenchId, {String? node}) async {
+    if (node != null) nodeMore.add(node);
     more++;
     if (failMore) throw StateError('falhou');
   }
@@ -139,11 +184,20 @@ class FakeChatRepository implements ChatRepository {
     required List<String> to,
     required String text,
     String? quoteKey,
+    List<MessageQuote> quotes = const [],
     bool private = false,
   }) async {
     sent.add((to: to, text: text, quote: quoteKey));
+    if (refuseSend case final error?) throw error;
+    if (quotes.isNotEmpty) fileQuotes.add(quotes);
     if (private) privateSends.add(text);
   }
+
+  /// Faz o `chat_send` ser recusado com este erro.
+  ChatError? refuseSend;
+
+  /// Os trechos de arquivo de cada envio que os levou.
+  final fileQuotes = <List<MessageQuote>>[];
 
   /// Os textos mandados pelo chat privado de um agente.
   final privateSends = <String>[];

@@ -133,7 +133,7 @@ struct ActorHost<'a> {
 }
 
 /// Sem arestas: quem manda "de você" não passa pelas guardas de cadeia.
-struct NoTopology;
+pub(super) struct NoTopology;
 
 impl Topology for NoTopology {
     fn edges(&self, _workbench: &str) -> Vec<EdgeConfig> {

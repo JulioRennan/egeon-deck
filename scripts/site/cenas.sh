@@ -49,7 +49,7 @@ dispatch() {
 shot() { eg "shot?target=window" >/dev/null; cp "$HOME_DIR/shots/window.png" "$OUT/telas/$1.png"; }
 # A janela da demo, e não o dev de quem trabalha: o mesmo bundle pode estar
 # aberto com ~/.egeon-next-dev, e gravar ou redimensionar esse expõe a bancada real.
-APP_BIN=$(cd "$HERE/../../ui/build" && pwd)"/EgeonDeck Next Dev.app/Contents/MacOS/EgeonDeck Next"
+APP_BIN=$(cd "$HERE/../../ui/build" && pwd)"/EgeonDeck Dev.app/Contents/MacOS/EgeonDeck"
 pid() {
   local p
   for p in $(pgrep -f "$APP_BIN" || true); do

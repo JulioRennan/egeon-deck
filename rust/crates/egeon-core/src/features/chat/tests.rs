@@ -18,8 +18,11 @@ use serde_json::{Value, json};
 use super::blocks::{self, BlockKind, BuildInput, ChatBlock, ChatGroupLevel, ChatLive, LiveStatus};
 use super::image_cache::{ImageCache, ImageError, MAX_IMAGE_BYTES};
 use super::layout;
-use super::model::{ChatPart, ChatRecord, ChatStep, ChatTurn};
-use super::store::{ChatHistory, read as read_history};
+use super::model::{
+    ChatAnswer, ChatAnswers, ChatPart, ChatRecord, ChatSendMark, ChatStep, ChatTurn, FileQuote,
+    Quoted,
+};
+use super::store::{ChatHistory, read as read_history, read_from};
 use super::thread::{
     ChatMessage, ChatParticipant, Pending, build, build_with_pending, still_pending,
 };
@@ -133,13 +136,15 @@ fn cadeia_guarda_prosa_e_passos_em_ordem() {
     // O pensamento entra na cadeia como passo, com o texto para abrir.
     let mut thought = ChatStep::new(ChatStep::THINKING, "Pensou");
     thought.output = Some("hmm".into());
+    let mut read = ChatStep::new("→", "read a/b.swift");
+    read.path = Some("/a/b.swift".into());
     assert_eq!(
         turn.parts,
         [
             ChatPart::Text("Vou olhar.".into()),
             ChatPart::Step(thought),
             ChatPart::Step(ls),
-            ChatPart::Step(ChatStep::new("→", "read a/b.swift")),
+            ChatPart::Step(read),
             ChatPart::Text("Achei.".into()),
         ]
     );
@@ -296,6 +301,113 @@ fn mensagem_de_agente_colada_ainda_e_do_agente() {
         turns[0].prompt.starts_with("<pasted_content"),
         "dois embrulhos ficam"
     );
+}
+
+/// A pergunta do AskUserQuestion respondida aparece na bolha com o que você
+/// escolheu, e não como um passo recolhido.
+#[test]
+fn pergunta_respondida_fica_a_vista_com_a_resposta() {
+    let jsonl = [
+        r#"{"type":"user","uuid":"u1","timestamp":"2026-12-11T10:00:00.000Z","message":{"content":"monta"}}"#,
+        r#"{"type":"assistant","timestamp":"2026-12-11T10:00:01.000Z","message":{"id":"m1","content":[{"type":"tool_use","id":"q1","name":"AskUserQuestion","input":{"questions":[{"question":"Qual banco?","options":[{"label":"Postgres"},{"label":"SQLite"}]},{"question":"Quais telas?","multiSelect":true,"options":[{"label":"Login"},{"label":"Home"}]}]}}]}}"#,
+        r#"{"type":"user","timestamp":"2026-12-11T10:00:09.000Z","message":{"content":[{"type":"tool_result","tool_use_id":"q1","content":"User has answered your questions"}]},"toolUseResult":{"questions":[{"question":"Qual banco?","multiSelect":false},{"question":"Quais telas?","multiSelect":true}],"answers":{"Qual banco?":"SQLite","Quais telas?":"Login, Home"}}}"#,
+        r#"{"type":"assistant","timestamp":"2026-12-11T10:00:10.000Z","message":{"id":"m2","content":[{"type":"text","text":"Fechado."}]}}"#,
+    ]
+    .join("\n");
+    let turns = transcript::parse(&jsonl, &ctx());
+    let turn = &turns[0];
+    assert!(turn.steps.is_empty(), "não conta como ferramenta");
+    let ChatPart::Answer(answered) = &turn.parts[0] else {
+        panic!("a pergunta virou resposta: {:?}", turn.parts[0]);
+    };
+    assert!(!answered.refused);
+    let got: Vec<(&str, bool, Option<&str>)> = answered
+        .items
+        .iter()
+        .map(|a| (a.question.as_str(), a.multi, a.answer.as_deref()))
+        .collect();
+    assert_eq!(
+        got,
+        [
+            ("Qual banco?", false, Some("SQLite")),
+            ("Quais telas?", true, Some("Login, Home")),
+        ]
+    );
+    assert_eq!(
+        turn.reply_text, "Fechado.",
+        "a fala do agente fica só a dele"
+    );
+
+    let refused = jsonl.replace(
+        r#""content":"User has answered your questions"}]},"toolUseResult":{"questions":[{"question":"Qual banco?","multiSelect":false},{"question":"Quais telas?","multiSelect":true}],"answers":{"Qual banco?":"SQLite","Quais telas?":"Login, Home"}}"#,
+        r#""content":"The user doesn't want to proceed","is_error":true}]}"#,
+    );
+    let turns = transcript::parse(&refused, &ctx());
+    let ChatPart::Answer(answered) = &turns[0].parts[0] else {
+        panic!("recusada também é resposta");
+    };
+    assert!(answered.refused);
+    let questions: Vec<&str> = answered.items.iter().map(|a| a.question.as_str()).collect();
+    assert_eq!(
+        questions,
+        ["Qual banco?", "Quais telas?"],
+        "do próprio passo"
+    );
+    assert!(answered.items.iter().all(|a| a.answer.is_none()));
+}
+
+/// A resposta é balão seu no meio do turno dele: a pergunta fica na bolha do
+/// agente, a resposta à direita, e o que ele diz depois abre outra bolha.
+#[test]
+fn resposta_a_pergunta_e_balao_seu_entre_as_falas_do_agente() {
+    let front = agent("front", Activity::Ready);
+    let mut turn = ChatTurn::new("u1", "monta", at(1_000.0), None);
+    turn.parts = vec![
+        ChatPart::Answer(ChatAnswers {
+            at: at(1_005.0),
+            refused: false,
+            items: vec![ChatAnswer {
+                question: "Qual banco?".into(),
+                header: Some("Banco".into()),
+                multi: false,
+                answer: Some("SQLite".into()),
+            }],
+        }),
+        ChatPart::Text("Fechado.".into()),
+    ];
+    turn.reply_at = Some(at(1_009.0));
+    let messages = vec![
+        ChatMessage::prompt(&front, "u1", "monta", at(1_000.0)),
+        ChatMessage::reply(&front, turn),
+    ];
+    let rows = plain(&messages);
+    let kinds: Vec<(&str, u16, bool)> = rows
+        .iter()
+        .map(|b| {
+            let kind = match &b.kind {
+                BlockKind::Prompt { .. } => "prompt",
+                BlockKind::Header { .. } => "header",
+                BlockKind::Prose { .. } => "prose",
+                BlockKind::Answer { .. } => "answer",
+                _ => "outro",
+            };
+            (kind, b.bubble, b.aligns_right())
+        })
+        .collect();
+    assert_eq!(
+        kinds,
+        [
+            ("prompt", 0, true),
+            ("header", 0, false),
+            ("prose", 0, false),
+            ("answer", 1, true),
+            ("prose", 2, false),
+        ]
+    );
+    let BlockKind::Prose { blocks: asked, .. } = &rows[2].kind else {
+        unreachable!()
+    };
+    assert_eq!(asked.len(), 2, "a abertura e a pergunta: {asked:?}");
 }
 
 /// O Claude Code mais novo fecha o embrulho repetindo o id: sem reconhecer esse
@@ -815,6 +927,8 @@ fn edicao_mostra_o_diff_no_uso_e_o_patch_quando_o_resultado_chega() {
     );
     // Edição não mostra "The file has been updated": o diff já diz.
     assert_eq!(step.output, None);
+    assert_eq!(step.path.as_deref(), Some("/x/app/A.swift"));
+    assert!(!step.write);
     assert_eq!(step.diff_counts(), Some((2, 1)));
     // Recolhido, a linha do passo ainda diz o tamanho da mudança.
     assert!(layout::step(step, false).ends_with("+2 −1"));
@@ -834,7 +948,12 @@ fn write_e_tudo_adicionado_e_read_conta_linhas() {
     let turns = transcript::parse(&jsonl, &ctx());
     let turn = &turns[0];
     assert_eq!(turn.steps[0].diff, Some(vec!["+a".into(), "+b".into()]));
+    assert_eq!(turn.steps[0].path.as_deref(), Some("/x/N.swift"));
+    assert!(turn.steps[0].write);
     assert_eq!(turn.steps[1].output.as_deref(), Some("2 linhas"));
+    assert_eq!(turn.steps[1].path.as_deref(), Some("/x/N.swift"));
+    assert!(!turn.steps[1].write);
+    assert_eq!(turn.steps[2].path, None);
     assert_eq!(turn.steps[2].text, "Grep");
     assert_eq!(
         turn.steps[2].detail.as_deref(),
@@ -1022,6 +1141,130 @@ fn prompt_intercalado_cita_a_ultima_resposta_do_agente() {
     );
 }
 
+/// O prompt mandado com duas citações: as linhas de um arquivo com o rótulo e
+/// o comentário, e o trecho de uma prévia web.
+fn quoted_prompt() -> ChatMessage {
+    let quoted = Quoted {
+        quotes: vec![
+            FileQuote {
+                path: Some("docs/spec-checkout.md".into()),
+                from: Some(7),
+                to: Some(9),
+                label: Some("spec-checkout.md › Regras de frete".into()),
+                comment: Some("acima de R$ 200 não é grátis?".into()),
+            },
+            FileQuote {
+                label: Some("button.pagar · html".into()),
+                ..FileQuote::default()
+            },
+        ],
+        text: "confere as duas".into(),
+    };
+    ChatMessage::Prompt {
+        to: agent("front", Activity::Ready),
+        turn_id: "u10".into(),
+        text: "Em `docs/spec-checkout.md` (linhas 7–9):\n```markdown\n- frete grátis\n```\n\nacima de R$ 200 não é grátis?\n\nNa prévia web:\n```html\n<button class=\"pagar\">\n```\n\nconfere as duas".into(),
+        at: at(1_060.0),
+        quote: None,
+        from: None,
+        attachments: Vec::new(),
+        quoted: Some(quoted),
+    }
+}
+
+#[test]
+fn prompt_com_citacoes_vira_chips() {
+    let rows = build_blocks(
+        &[quoted_prompt()],
+        &BTreeMap::new(),
+        &[],
+        &BTreeSet::new(),
+        &BTreeMap::new(),
+    );
+    let wire = serde_json::to_value(&rows[0]).unwrap();
+    assert_eq!(wire["kind"], "prompt");
+    assert_eq!(wire["text"], "confere as duas");
+    assert_eq!(wire["quotes"][0]["path"], "docs/spec-checkout.md");
+    assert_eq!(wire["quotes"][0]["from"], 7);
+    assert_eq!(wire["quotes"][1]["label"], "button.pagar · html");
+    assert!(wire["quotes"][1].get("path").is_none());
+    // Sem citação, a bolha não ganha a chave.
+    let plain = build_blocks(
+        &[ChatMessage::prompt(
+            &agent("front", Activity::Ready),
+            "u1",
+            "oi",
+            at(1.0),
+        )],
+        &BTreeMap::new(),
+        &[],
+        &BTreeSet::new(),
+        &BTreeMap::new(),
+    );
+    assert!(
+        serde_json::to_value(&plain[0])
+            .unwrap()
+            .get("quotes")
+            .is_none()
+    );
+}
+
+#[test]
+fn turno_leva_as_citacoes_do_envio_e_as_grava() {
+    let quoted = Quoted {
+        quotes: vec![FileQuote {
+            path: Some("a.ts".into()),
+            from: Some(1),
+            to: Some(2),
+            ..FileQuote::default()
+        }],
+        text: "olha".into(),
+    };
+    let sends = [
+        ChatSendMark {
+            text: "outro".into(),
+            private: false,
+            quoted: None,
+        },
+        ChatSendMark {
+            text: "Em `a.ts`…\n\nolha".into(),
+            private: true,
+            quoted: Some(quoted.clone()),
+        },
+    ];
+    let mut turn = ChatTurn::new("u1", " Em `a.ts`…\n\nolha ", at(1.0), None);
+    assert_eq!(turn.quoted_by(&sends), Some(quoted.clone()));
+    assert!(turn.private_by(&sends));
+    turn.quoted = turn.quoted_by(&sends);
+    let line = serde_json::to_string(&turn).unwrap();
+    let back: ChatTurn = serde_json::from_str(&line).unwrap();
+    assert_eq!(back.quoted.as_ref(), Some(&quoted));
+    // Linha antiga, ou com o campo ilegível, abre sem chips.
+    let mut raw: serde_json::Value = serde_json::from_str(&line).unwrap();
+    raw["quoted"] = json!("lixo");
+    let back: ChatTurn = serde_json::from_value(raw).unwrap();
+    assert_eq!(back.quoted, None);
+    // O envio registrado antes de sair marca o eco e a marca do agente.
+    let mut view = ChatView::new("w1");
+    view.will_send("Em `a.ts`…\n\nolha", quoted.clone());
+    view.sent(
+        "Em `a.ts`…\n\nolha",
+        "front",
+        at(2.0),
+        BTreeSet::new(),
+        false,
+    );
+    view.sent("outro", "front", at(3.0), BTreeSet::new(), false);
+    let marks = view.sends_to("front");
+    assert_eq!(
+        (marks[0].quoted.as_ref(), marks[1].quoted.as_ref()),
+        (Some(&quoted), None)
+    );
+    // De outro agente não vem do seu envio.
+    let relayed = ChatTurn::new("u2", "Em `a.ts`…\n\nolha", at(1.0), Some("w/back".into()));
+    assert_eq!(relayed.quoted_by(&sends), None);
+}
+
 fn pending(text: &str, target: &str, sent: SystemTime, known: &[&str]) -> Pending {
     Pending {
         text: text.to_owned(),
@@ -1029,6 +1272,7 @@ fn pending(text: &str, target: &str, sent: SystemTime, known: &[&str]) -> Pendin
         sent_at: sent,
         known_turn_ids: known.iter().map(|s| (*s).to_owned()).collect(),
         private: false,
+        quoted: None,
     }
 }
 
@@ -1344,6 +1588,7 @@ fn block_turn() -> ChatTurn {
     run.detail = Some("swift test".into());
     let mut edit = ChatStep::new("±", "a.swift");
     edit.diff = Some(vec!["@@ -1 +1 @@".into(), "-a".into(), "+b".into()]);
+    edit.path = Some("/repo/app/a.swift".into());
     turn.parts = vec![
         ChatPart::Text("Vou olhar.\n\n```swift\nlet a = 1\n```\n\nDepois disso.".into()),
         ChatPart::Step(run),
@@ -1369,10 +1614,13 @@ fn build_blocks(
         groups,
         prices: &PRICES,
         private: &NO_PRIVATE,
+        talks: true,
+        roots: REPO.as_slice(),
     })
 }
 
 static NO_PRIVATE: LazyLock<BTreeSet<String>> = LazyLock::new(BTreeSet::new);
+static REPO: LazyLock<[String; 1]> = LazyLock::new(|| ["/repo".to_owned()]);
 
 fn plain(messages: &[ChatMessage]) -> Vec<ChatBlock> {
     build_blocks(
@@ -1670,8 +1918,8 @@ fn digitando_e_prompt_de_agente_para_agente() {
         !rows[0].aligns_right(),
         "mensagem de agente fica à esquerda"
     );
-    assert_eq!(rows[0].participant().id, "back");
-    assert_eq!(rows[1].participant().id, "front");
+    assert_eq!(rows[0].participant().unwrap().id, "back");
+    assert_eq!(rows[1].participant().unwrap().id, "front");
 }
 
 /// Consecutivo é limpo, intercalado é marcado: o `@` só entra quando a mensagem
@@ -2073,6 +2321,8 @@ fn view_input<'a>(
         records,
         live,
         prices: &PRICES,
+        notes: &[],
+        roots: &[],
     }
 }
 
@@ -2090,8 +2340,8 @@ fn rebuild(
 /// (decisão 68).
 #[test]
 fn o_canal_do_turno_sai_de_quem_mandou() {
-    use super::model::ChatSendMark;
     let mark = |text: &str, private: bool| ChatSendMark {
+        quoted: None,
         text: text.into(),
         private,
     };
@@ -2291,6 +2541,22 @@ fn mensagem_nova_alarga_a_janela_em_vez_de_empurrar() {
         "o topo do que está carregado fica"
     );
     assert!(view.blocks().iter().any(|b| b.id == "p|u100"));
+}
+
+/// A janela que as mensagens novas alargam tem teto: um passo além do que o
+/// usuário pediu. Sem ele, um chat aberto o dia inteiro carregava a conversa
+/// toda a cada remontagem.
+#[test]
+fn mensagens_novas_alargam_a_janela_ate_um_passo_alem_do_pedido() {
+    let participants = vec![ready("front")];
+    let mut records: Vec<ChatRecord> = (0..100).map(|i| turn_record("front", i)).collect();
+    let mut view = ChatView::new("w");
+    rebuild(&mut view, &participants, &records);
+    for i in 100..400 {
+        records.push(turn_record("front", i));
+        rebuild(&mut view, &participants, &records);
+    }
+    assert_eq!(view.loaded_messages(), 2 * WINDOW_STEP);
 }
 
 /// A thread é preguiçosa: o histórico entra em janelas — o fim primeiro, o resto
@@ -2655,6 +2921,7 @@ fn sample_blocks() -> Vec<ChatBlock> {
             text: "eco\n\n'/tmp/Captura de Tela às 15.04.53.png'".into(),
             at: at(1_030.0),
             quote: None,
+            quoted: None,
         },
     ];
     messages = ChatMessage::quoting(&messages);
@@ -2691,6 +2958,8 @@ fn sample_blocks() -> Vec<ChatBlock> {
         groups: &BTreeMap::new(),
         prices: &PRICES,
         private: &BTreeSet::from(["p|s1".to_owned()]),
+        talks: true,
+        roots: REPO.as_slice(),
     }));
     // O front pediu ao back: a troca recolhida na bolha do front, aberta, com
     // o "ver mais" de uma mensagem; a entrega do back é bolha, com o `to`.
@@ -3558,7 +3827,77 @@ fn fixtures_do_contrato_do_dart() {
         scenario("ordem trocada recarrega", &rows, &reordered),
         scenario("limpar a conversa", &rows, &[]),
     ]});
-    let blocks = json!({"blocks": rows});
+    // A resposta a uma pergunta só existe num turno com AskUserQuestion: entra
+    // no fim da lista para a UI ler o kind, sem mexer nos diffs.
+    let mut with_answer = rows.clone();
+    with_answer.push(ChatBlock {
+        id: "b|u9|1".into(),
+        message_key: "r|u9".into(),
+        kind: BlockKind::Answer {
+            to: agent("front", Activity::Ready).who(),
+            at: at(1_040.0),
+            refused: false,
+            items: vec![
+                ChatAnswer {
+                    question: "Qual banco?".into(),
+                    header: Some("Banco".into()),
+                    multi: false,
+                    answer: Some("SQLite".into()),
+                },
+                ChatAnswer {
+                    question: "Quais telas?".into(),
+                    header: None,
+                    multi: true,
+                    answer: None,
+                },
+            ],
+        },
+        first: true,
+        last: true,
+        depth: 0,
+        private: false,
+        bubble: 1,
+    });
+    // O passo de usar uma skill e o aviso de mudança de skills (decisão 93).
+    with_answer.push(ChatBlock {
+        id: "b|u9|2".into(),
+        message_key: "r|u9".into(),
+        kind: BlockKind::Skill {
+            from: agent("front", Activity::Ready).who(),
+            name: "revisao-de-pr".into(),
+        },
+        first: false,
+        last: true,
+        depth: 0,
+        private: false,
+        bubble: 1,
+    });
+    with_answer.push(ChatBlock {
+        id: "n|1".into(),
+        message_key: "n|1".into(),
+        kind: BlockKind::SkillsNote {
+            text: "você adicionou revisao-de-pr a front · vale na próxima mensagem dele".into(),
+            action: crate::features::chat::notes::SkillsAction::Added,
+            skills: vec!["revisao-de-pr".into()],
+            node: Some("front".into()),
+            at: at(1_050.0),
+        },
+        first: true,
+        last: true,
+        depth: 0,
+        private: false,
+        bubble: 0,
+    });
+    // O prompt com citações de arquivo: chips no lugar dos blocos de código, e
+    // o texto só com o que foi digitado (decisão 98).
+    with_answer.extend(build_blocks(
+        &[quoted_prompt()],
+        &BTreeMap::new(),
+        &[],
+        &BTreeSet::new(),
+        &BTreeMap::new(),
+    ));
+    let blocks = json!({"blocks": with_answer});
     let mut envelope = ChatView::new("w1");
     let bar = envelope
         .set_participants(vec![
@@ -3756,7 +4095,7 @@ fn comandos_do_canal_chegam_aos_handlers() {
     );
 
     // chat_step / chat_more só pedem remontagem quando mudam algo.
-    assert!(routes.step("w1", "nao existe").is_empty());
+    assert!(routes.step("w1", None, "nao existe").is_empty());
     {
         let live = BTreeMap::new();
         let records = vec![step_record_for("front")];
@@ -3766,23 +4105,26 @@ fn comandos_do_canal_chegam_aos_handlers() {
             .rebuild(&view_input(&participants, &records, &live));
     }
     assert_eq!(
-        routes.step("w1", "g|u1|0"),
+        routes.step("w1", None, "g|u1|0"),
         [ChatEffect::Rebuild {
             workbench: "w1".into()
         }]
     );
     assert!(
-        routes.more("w1").is_empty(),
+        routes.more("w1", None).is_empty(),
         "não há mais histórico que a janela"
     );
 
     // chat_snapshot e a assinatura.
     assert_eq!(
-        routes.snapshot_of("w1").expect("retrato")["rev"],
+        routes.snapshot_of("w1", None).expect("retrato")["rev"],
         routes.view("w1").expect("view").rev()
     );
-    assert!(routes.snapshot_of("w9").is_none());
-    assert_eq!(routes.reset_update("w1").expect("reset").topic, "chat/w1");
+    assert!(routes.snapshot_of("w9", None).is_none());
+    assert_eq!(
+        routes.reset_update("w1", None).expect("reset").topic,
+        "chat/w1"
+    );
 
     // chat_clear: arquiva (aqui não havia conversa) e esvazia a thread.
     let (archived, effects) = routes.clear("w1", at(9_000.0)).expect("bancada");
@@ -3836,7 +4178,7 @@ fn o_relogio_do_nome_usa_o_fuso_de_cada_data() {
 #[test]
 fn o_que_ele_faz_agora_no_gerundio() {
     let step = |glyph: &str, text: &str| ChatLive::Step {
-        step: ChatStep::new(glyph, text),
+        step: Box::new(ChatStep::new(glyph, text)),
     };
     let mut send = ChatStep::new("⇄", "egeon send deck/revisor");
     send.send_to = Some("deck/revisor".into());
@@ -3844,7 +4186,10 @@ fn o_que_ele_faz_agora_no_gerundio() {
     assert_eq!(ChatLive::Working.doing(), "trabalhando…");
     assert_eq!(step(ChatStep::THINKING, "Pensou").doing(), "pensando…");
     assert_eq!(
-        ChatLive::Step { step: send }.doing(),
+        ChatLive::Step {
+            step: Box::new(send)
+        }
+        .doing(),
         "consultando o revisor…"
     );
     assert_eq!(step("$", "cargo test").doing(), "executando cargo test…");
@@ -3952,6 +4297,7 @@ fn eco_com_imagem_casa_com_o_image_n_do_transcript() {
         text: echo,
         at: sent,
         quote: None,
+        quoted: None,
     };
     assert_eq!(
         bubble(echoed.clone()),
@@ -4308,4 +4654,353 @@ fn entrega_cujo_envio_ja_esta_na_troca_nao_se_repete() {
         rows.iter().any(|b| b.id == "h|f2"),
         "o fim do front é bolha"
     );
+}
+
+/// O turno do `agy` que manda a dois vizinhos e registra num comando só,
+/// gravado como passo `$` (o envio múltiplo não tinha `sendTo`).
+fn acp_multi_send(id: &str, from: Option<&str>, end: Option<Marker>) -> ChatTurn {
+    let mut turn = ChatTurn::new(
+        id,
+        &format!("pedido {id}"),
+        at(1_000.0),
+        from.map(|f| format!("deck/{f}")),
+    );
+    let command = "egeon send dev <<'MB'\ncrie ola.txt\nMB\n\negeon send qa <<'MB'\nconte as linhas\nMB\negeon trace <<'MB'\npedido: x — entrega: y\nMB";
+    let step = ChatStep::new("$", command);
+    turn.steps.push(step.clone());
+    turn.parts.push(ChatPart::Step(step));
+    turn.reply_text = "Mandei ao dev e ao qa.".into();
+    turn.parts.push(ChatPart::Text(turn.reply_text.clone()));
+    turn.reply_at = Some(at(1_001.0));
+    turn.end = end;
+    turn
+}
+
+/// Com o maestro `agy`, a troca abre na bolha dele como no Claude: o envio
+/// múltiplo vira um envio por vizinho, a troca reúne o pedido e o trabalho de
+/// cada consultado (ACP, com o pensamento e os passos), ao vivo e fechada.
+#[test]
+fn envio_multiplo_do_agy_abre_a_troca_na_bolha_do_maestro() {
+    let consulted = |id: &str, who: &str, at_secs: f64, end| {
+        let mut turn = talk_turn(id, Some("m"), at_secs, &["m"], "Feito.", end);
+        let mut thought = ChatStep::new(ChatStep::THINKING, "Pensou");
+        thought.output = Some(format!("o {who} pensa"));
+        turn.parts.insert(0, ChatPart::Step(thought.clone()));
+        turn.steps.insert(0, thought);
+        turn.prompt = format!(
+            "[ED] mensagem de deck/m\n\n{}",
+            if who == "dev" {
+                "crie ola.txt"
+            } else {
+                "conte as linhas"
+            }
+        );
+        turn
+    };
+    let records = vec![
+        ChatRecord::new("m", acp_multi_send("m1", None, Some(Marker::Wait))),
+        ChatRecord::new("dev", consulted("d1", "dev", 1_002.0, Some(Marker::Ok))),
+    ];
+    // O qa ainda trabalha: o turno dele está ao vivo.
+    let mut live_turn = consulted("q1", "qa", 1_003.0, None);
+    live_turn.reply_at = None;
+    let live = BTreeMap::from([(
+        "qa".to_owned(),
+        LiveTurn {
+            turn: live_turn,
+            last: Some(LastBlock::Thinking),
+            prompt_offset: 0,
+        },
+    )]);
+    let participants = vec![ready("m"), ready("dev"), agent("qa", Activity::Working)];
+    let mut view = ChatView::new("w");
+    view.rebuild(&view_input(&participants, &records, &live));
+    let rows = view.blocks().to_vec();
+
+    let sends: Vec<String> = rows
+        .iter()
+        .filter(|b| b.message_key == "r|m1")
+        .filter_map(|b| match &b.kind {
+            BlockKind::Group { summary, .. } => Some(summary.clone()),
+            _ => None,
+        })
+        .collect();
+    assert!(
+        sends.iter().any(|s| s.contains("2 mensagens")),
+        "os dois envios na bolha do maestro: {sends:?}"
+    );
+    let (keys, ongoing, _) = conversation(&rows, "c|r|m1");
+    assert_eq!(keys, ["p|d1", "r|d1", "p|q1", "r|q1"], "{:?}", ids(&rows));
+    assert!(ongoing, "o qa ainda não entregou");
+    let block = rows.iter().find(|b| b.id == "c|r|m1").expect("bloco");
+    assert_eq!((block.message_key.as_str(), block.depth), ("r|m1", 1));
+    assert!(
+        matches!(&block.kind, BlockKind::Conversation { live: Some(_), live_by: Some(by), .. } if by == "qa"),
+        "ao vivo, o que o qa faz: {:?}",
+        block.kind
+    );
+    for gone in ["h|d1", "h|q1"] {
+        assert!(
+            !rows.iter().any(|b| b.id == gone),
+            "{gone}: dentro da troca"
+        );
+    }
+
+    // Fechado, a troca continua na bolha do maestro, entregue.
+    let mut records = records;
+    records.push(ChatRecord::new(
+        "qa",
+        consulted("q1", "qa", 1_003.0, Some(Marker::Ok)),
+    ));
+    let mut view = ChatView::new("w");
+    rebuild(
+        &mut view,
+        &[ready("m"), ready("dev"), ready("qa")],
+        &records,
+    );
+    let (keys, ongoing, _) = conversation(view.blocks(), "c|r|m1");
+    assert_eq!(keys, ["p|d1", "r|d1", "p|q1", "r|q1"]);
+    assert!(!ongoing, "os dois entregaram");
+}
+
+/// O card do agente sem terminal (o `agy`) mostra a conversa dele inteira, como
+/// o terminal do Claude mostra: o pedido que o maestro mandou, o pensamento e
+/// os passos do turno, ao vivo e gravado. Na Geral o mesmo turno fica recolhido
+/// na troca da bolha do maestro, e o card, que filtrava a Geral, ficava vazio.
+#[test]
+fn a_conversa_do_no_consultado_mostra_o_pedido_e_o_turno_inteiro() {
+    let consulted = |id: &str, at_secs: f64, end| {
+        let mut turn = talk_turn(id, Some("m"), at_secs, &["m"], "Feito.", end);
+        let mut thought = ChatStep::new(ChatStep::THINKING, "Pensou");
+        thought.output = Some("vou criar o arquivo".into());
+        turn.parts.insert(0, ChatPart::Step(thought.clone()));
+        turn.steps.insert(0, thought);
+        turn
+    };
+    let records = vec![
+        ChatRecord::new("m", acp_multi_send("m1", None, Some(Marker::Wait))),
+        ChatRecord::new("dev", consulted("d1", 1_002.0, Some(Marker::Ok))),
+    ];
+    let mut live_turn = consulted("d2", 1_010.0, None);
+    live_turn.reply_at = None;
+    let live = BTreeMap::from([(
+        "dev".to_owned(),
+        LiveTurn {
+            turn: live_turn,
+            last: Some(LastBlock::Thinking),
+            prompt_offset: 0,
+        },
+    )]);
+    let participants = vec![ready("m"), agent("dev", Activity::Working), ready("qa")];
+    let input = view_input(&participants, &records, &live);
+
+    let mut bench = ChatView::new("w");
+    bench.rebuild(&input);
+    assert!(
+        !bench.blocks().iter().any(|b| b.id == "h|d1"),
+        "na Geral, o turno do dev mora na troca do maestro"
+    );
+
+    let mut card = ChatView::for_node("w", "dev");
+    assert_eq!(card.topic(), "chat/w/dev");
+    card.rebuild(&input);
+    let rows = card.blocks();
+    let shown: Vec<&str> = rows.iter().map(|b| b.id.as_str()).collect();
+    for wanted in ["p|d1", "h|d1", "p|d2", "h|d2"] {
+        assert!(shown.contains(&wanted), "{wanted} no card: {shown:?}");
+    }
+    assert!(
+        !rows
+            .iter()
+            .any(|b| matches!(b.kind, BlockKind::Conversation { .. })),
+        "o card não recolhe a troca: {shown:?}"
+    );
+    assert!(
+        !rows.iter().any(|b| b.message_key.ends_with("m1")),
+        "só os turnos do dev: {shown:?}"
+    );
+    let asked = rows.iter().find(|b| b.id == "p|d1").expect("pedido");
+    assert!(
+        matches!(&asked.kind, BlockKind::Prompt { from: Some(f), .. } if f == "deck/m"),
+        "o pedido diz quem mandou: {:?}",
+        asked.kind
+    );
+    assert!(
+        rows.iter().any(|b| b.message_key == "r|d1"
+            && matches!(&b.kind, BlockKind::Group { summary, .. } if summary.contains("ensou"))),
+        "o pensamento e os passos do turno gravado: {shown:?}"
+    );
+}
+
+// ===========================================================================
+// O uso de uma skill (decisão 93)
+// ===========================================================================
+
+#[test]
+fn a_ferramenta_skill_vira_passo_proprio_fora_da_capa() {
+    let jsonl = r#"{"type":"user","uuid":"u1","timestamp":"2026-08-24T23:13:27.000Z","message":{"content":"revisa"}}
+{"type":"assistant","timestamp":"2026-08-24T23:13:28.000Z","message":{"content":[{"type":"tool_use","id":"t1","name":"Read","input":{"file_path":"/a/b.rs"}}]}}
+{"type":"assistant","timestamp":"2026-08-24T23:13:29.000Z","message":{"content":[{"type":"tool_use","id":"t2","name":"Skill","input":{"skill":"revisao-de-pr"}}]}}
+{"type":"assistant","timestamp":"2026-08-24T23:13:30.000Z","message":{"content":[{"type":"text","text":"Revisado."}]}}"#;
+    let turns = transcript::parse(jsonl, &ctx());
+    let step = &turns[0].steps[1];
+    assert_eq!(step.glyph, ChatStep::SKILL);
+    assert_eq!(step.text, "Usou a skill revisao-de-pr");
+    assert_eq!(step.skill.as_deref(), Some("revisao-de-pr"));
+    assert_eq!(step.tool_id.as_deref(), Some("t2"));
+
+    let front = agent("front", Activity::Ready);
+    let messages = vec![ChatMessage::reply(&front, turns[0].clone())];
+    let rows = plain(&messages);
+    let kinds: Vec<Value> = rows
+        .iter()
+        .map(|b| serde_json::to_value(b).unwrap()["kind"].clone())
+        .collect();
+    assert_eq!(
+        kinds,
+        [
+            json!("header"),
+            json!("group"),
+            json!("skill"),
+            json!("prose")
+        ]
+    );
+    let skill = serde_json::to_value(&rows[2]).unwrap();
+    assert_eq!(skill["name"], "revisao-de-pr");
+    assert_eq!(skill["from"]["id"], "front");
+
+    // Sem `input.skill`, é uma ferramenta como as outras.
+    let blank = r#"{"type":"user","uuid":"u1","timestamp":"2026-08-24T23:13:27.000Z","message":{"content":"x"}}
+{"type":"assistant","timestamp":"2026-08-24T23:13:28.000Z","message":{"content":[{"type":"tool_use","name":"Skill","input":{}}]}}"#;
+    let turns = transcript::parse(blank, &ctx());
+    assert!(turns[0].steps[0].skill.is_none());
+}
+
+#[test]
+fn aviso_de_skills_entra_pela_hora() {
+    use super::notes::{ChatNote, SkillsAction, place};
+    let front = agent("front", Activity::Ready);
+    let messages = vec![
+        ChatMessage::prompt(&front, "u1", "faz", at(1_000.0)),
+        ChatMessage::prompt(&front, "u2", "mais", at(1_100.0)),
+    ];
+    let rows = plain(&messages);
+    let note = |id: u64, secs: f64, node: Option<&str>| ChatNote {
+        id,
+        at: at(secs),
+        text: format!("aviso {id}"),
+        action: SkillsAction::Added,
+        skills: vec!["x".into()],
+        node: node.map(str::to_owned),
+    };
+    let notes = [
+        note(1, 1_050.0, None),
+        note(2, 1_200.0, Some("back")),
+        note(3, 900.0, None),
+    ];
+    let placed = place(rows.clone(), &messages, &notes[..2], None);
+    assert_eq!(ids(&placed), ["p|u1", "n|1", "p|u2", "n|2"]);
+    // Na conversa de um nó, só os dele e os da bancada.
+    let solo = place(rows.clone(), &messages, &notes[..2], Some("front"));
+    assert_eq!(ids(&solo), ["p|u1", "n|1", "p|u2"]);
+    // Mais velho que a janela carregada: fica de fora.
+    let old = place(rows, &messages, &notes[2..], None);
+    assert_eq!(ids(&old), ["p|u1", "p|u2"]);
+}
+
+/// A capa do trecho diz os arquivos da bancada que ele editou (decisão 94):
+/// só edição, dentro da raiz, relativa a ela, somada por arquivo na ordem do
+/// primeiro toque.
+#[test]
+fn capa_lista_os_arquivos_editados() {
+    let step = |glyph: &str, path: &str, diff: &[&str]| {
+        let mut s = ChatStep::new(glyph, "x");
+        s.path = Some(path.into());
+        s.diff = Some(diff.iter().map(|l| (*l).to_owned()).collect());
+        s
+    };
+    let mut failed = step("±", "/repo/falhou.ts", &["+x"]);
+    failed.is_error = true;
+    let steps = [
+        step("±", "/repo/src/b.ts", &["+1", "+2", "-3"]),
+        step("→", "/repo/src/lido.ts", &[]),
+        step("±", "/repo/src/a.ts", &["+1"]),
+        step("±", "/fora/c.ts", &["+1"]),
+        failed,
+        step("±", "/repo/src/b.ts", &["-1"]),
+    ];
+    let refs: Vec<&ChatStep> = steps.iter().collect();
+    let files = blocks::edited_files(&refs, &["/repo".to_owned()]);
+    let got: Vec<(&str, usize, usize)> = files
+        .iter()
+        .map(|f| (f.path.as_str(), f.added, f.removed))
+        .collect();
+    assert_eq!(got, [("src/b.ts", 2, 2), ("src/a.ts", 1, 0)]);
+    assert!(blocks::edited_files(&refs, &[]).is_empty());
+    // O agente escreve o caminho real (/private/var) e a bancada foi dada
+    // pelo link (/var): a raiz real também conta.
+    let real = [step("±", "/private/var/r/x.ts", &["+1"])];
+    let real: Vec<&ChatStep> = real.iter().collect();
+    let both = ["/var/r".to_owned(), "/private/var/r".to_owned()];
+    assert_eq!(blocks::edited_files(&real, &both)[0].path, "x.ts");
+
+    let rows = build_blocks(
+        &[ChatMessage::reply(
+            &agent("front", Activity::Ready),
+            block_turn(),
+        )],
+        &BTreeMap::new(),
+        &[],
+        &BTreeSet::new(),
+        &BTreeMap::new(),
+    );
+    let group = rows.iter().find(|b| b.id == "g|u1|3").unwrap();
+    let value = serde_json::to_value(group).unwrap();
+    assert_eq!(
+        value["files"],
+        json!([{"path": "app/a.swift", "added": 1, "removed": 1}])
+    );
+    // Trecho sem edição não leva o campo.
+    let plain_group = build_blocks(
+        &[ChatMessage::reply(
+            &agent("front", Activity::Ready),
+            group_turn(),
+        )],
+        &BTreeMap::new(),
+        &[],
+        &BTreeSet::new(),
+        &BTreeMap::new(),
+    );
+    let first = plain_group.iter().find(|b| b.id.starts_with("g|")).unwrap();
+    assert!(serde_json::to_value(first).unwrap().get("files").is_none());
+}
+
+/// A leitura a partir de um byte pega só as linhas inteiras: a que ainda está
+/// sendo escrita fica para a próxima, que começa nela.
+#[test]
+fn leitura_do_fim_deixa_a_linha_pela_metade_para_depois() {
+    let dir = temp();
+    let mut history = ChatHistory::new(dir.path().to_path_buf(), utc);
+    history.append(&turn_record("front", 1), "w");
+    let file = dir.path().join("w").join(super::store::CURRENT_NAME);
+    let first = std::fs::metadata(&file).expect("arquivo").len();
+    history.append(&turn_record("front", 2), "w");
+    let whole = std::fs::read_to_string(&file).expect("lê");
+    let half = &whole[first as usize..whole.len() - 10];
+    std::fs::write(&file, format!("{}{half}", &whole[..first as usize])).expect("grava");
+
+    let (records, next) = read_from(&file, 0).expect("abre");
+    assert_eq!(records.len(), 1);
+    assert_eq!(next, first, "para no fim da última linha inteira");
+    std::fs::write(&file, &whole).expect("grava");
+    let (records, next) = read_from(&file, next).expect("abre");
+    assert_eq!(
+        records
+            .iter()
+            .map(|r| r.turn.id.as_str())
+            .collect::<Vec<_>>(),
+        ["u2"]
+    );
+    assert_eq!(next, whole.len() as u64);
+    assert!(read_from(&dir.path().join("nada.jsonl"), 0).is_none());
 }

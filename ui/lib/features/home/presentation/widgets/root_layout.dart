@@ -2,92 +2,106 @@ import 'package:flutter/widgets.dart';
 
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
-import 'bench_drawer.dart';
 import 'bench_rail.dart';
 import 'top_bar.dart';
 
-/// A raiz: a faixa de cima e, embaixo, a bancada. No canvas (decisão 64) o
-/// conteúdo vai de borda a borda e o trilho e a gaveta flutuam DENTRO dele, a
-/// 12 da faixa e da borda; a gaveta abre ao lado do trilho, também por cima
-/// do canvas. Não há fixar: a gaveta só abre e fecha. No chat não há trilho
-/// nem gaveta: as bancadas moram na coluna fixa do próprio chat (v4).
+/// A raiz (decisão 102): a faixa de cima e, embaixo, o trilho de 60 sempre à
+/// esquerda e, ao lado dele, no máximo um painel: a barra lateral aberta (a
+/// coluna fixa do tipo chat, no fundo) ou o painel de skills ([side]). O
+/// painel empurra as bancadas.
 class RootLayout extends StatelessWidget {
   const RootLayout({
-    required this.shell,
+    required this.header,
+    required this.body,
     required this.rail,
-    required this.drawer,
+    required this.column,
     required this.collapsed,
-    required this.beside,
+    this.headerHeight = TopBar.height,
+    this.side,
     super.key,
   });
 
-  final Widget shell;
+  final Widget header;
+  final double headerHeight;
+  final Widget body;
   final Widget rail;
 
-  /// A gaveta; cuida sozinha de aparecer ou não.
-  final Widget drawer;
+  /// O painel de skills; nulo, fechado.
+  final Widget? side;
 
-  /// A gaveta está fechada.
+  /// A barra lateral aberta.
+  final Widget column;
+
+  /// A barra lateral está recolhida: só o trilho.
   final bool collapsed;
 
-  /// O chat: só a bancada, sem trilho nem gaveta.
-  final bool beside;
-
-  /// O vão entre a gaveta e a moldura que ela empurra.
-  static const gap = EgeonSpace.s3;
-
   /// O menor tamanho de janela que o app aceita (o `contentMinSize` do runner
-  /// macOS repete estes números): no chat ainda cabem a coluna das bancadas e
-  /// uma conversa legível. Mudou aqui, mude em
+  /// macOS repete estes números). Mudou aqui, mude em
   /// `macos/Runner/MainFlutterWindow.swift`.
   static const minWindow = Size(1000, 600);
 
-  /// O respiro do trilho e da gaveta dentro do canvas: da faixa e da borda.
-  static const canvasInset = EgeonSpace.s3;
+  /// A coluna da barra de bancadas recolhida.
+  static const railColumn = 60.0;
 
-  /// Onde a gaveta começa no canvas: ao lado do trilho, com o mesmo vão.
-  static const canvasDrawerLeft = canvasInset + BenchRail.width + gap;
+  /// A coluna da barra lateral aberta.
+  static const sidebarColumn = 324.0;
 
-  /// O do pé da gaveta no canvas: a altura do composer, que fica a 24.
-  static const canvasBottom = EgeonSpace.s6;
+  /// O respiro das teclas dentro da coluna.
+  static const canvasInset = (railColumn - BenchRail.width) / 2;
 
-  /// Quanto da borda esquerda do canvas o trilho ou a gaveta cobrem agora. O
-  /// enquadramento de nós desconta isto, lido na hora porque abrir e fechar
-  /// muda o número; no chat nada flutua por cima.
-  static double floatingInset({required bool collapsed, required bool beside}) {
-    if (beside) return 0;
-    final rail = canvasInset + BenchRail.width + gap;
-    return collapsed ? rail : rail + BenchDrawer.width + gap;
-  }
+  /// A largura que a barra lateral ocupa agora.
+  static double leftColumn({required bool collapsed}) =>
+      collapsed ? railColumn : railColumn + sidebarColumn;
 
   @override
-  Widget build(BuildContext context) {
-    return ColoredBox(
-      color: context.eg.obsidian,
-      child: Stack(
-        children: [
-          Positioned.fill(key: const ValueKey('shell'), child: shell),
-          if (!beside) ...[
-            // Só a coluna das teclas: o resto é canvas, e o canvas é dele.
-            Positioned(
-              key: const ValueKey('rail'),
-              left: 0,
-              top: TopBar.height + canvasInset,
-              bottom: canvasBottom,
-              width: canvasInset + BenchRail.width,
-              child: rail,
-            ),
-            Positioned(
-              key: const ValueKey('drawer'),
-              left: canvasDrawerLeft,
-              top: TopBar.height + canvasInset,
-              bottom: canvasBottom,
-              width: BenchDrawer.width,
-              child: drawer,
-            ),
-          ],
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => ColoredBox(
+    color: context.eg.obsidian,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(height: headerHeight, child: header),
+        Expanded(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(
+                key: const ValueKey('rail'),
+                width: railColumn,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: EgeonSpace.s1),
+                  child: rail,
+                ),
+              ),
+              // A coluna do chat: no `obsidian`, sem caixa nem vidro.
+              if (!collapsed)
+                SizedBox(
+                  width: sidebarColumn,
+                  child: Padding(
+                    key: const ValueKey('sidebar-column'),
+                    padding: const EdgeInsets.fromLTRB(
+                      0,
+                      EgeonSpace.s1,
+                      EgeonSpace.s3,
+                      EgeonSpace.s3,
+                    ),
+                    child: column,
+                  ),
+                ),
+              if (side case final side?)
+                Padding(
+                  key: const ValueKey('skills-column'),
+                  padding: const EdgeInsets.only(
+                    top: EgeonSpace.s1,
+                    bottom: EgeonSpace.s3,
+                    right: EgeonSpace.s1,
+                  ),
+                  child: side,
+                ),
+              Expanded(key: const ValueKey('shell'), child: body),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
 }

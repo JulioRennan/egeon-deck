@@ -13,15 +13,20 @@ use crate::features::activity::model::ActivitySummary;
 pub(super) struct ActivityWatch {
     /// O resumo da última árvore publicada, por bancada.
     pub(super) published: BTreeMap<String, ActivitySummary>,
+    /// O número do ícone que foi junto (decisão 92): ele muda também com o
+    /// app indo e voltando da frente, sem o resumo mudar.
+    pub(super) badge: u32,
 }
 
 impl Actor {
     pub(super) fn activity_tick(&mut self) {
         let now = self.dispatch.coordination.dispatcher.activity_summary();
-        if now == self.activity_watch.published {
+        let badge = self.badge_of(&now);
+        if now == self.activity_watch.published && badge == self.activity_watch.badge {
             return;
         }
         self.activity_watch.published = now;
+        self.activity_watch.badge = badge;
         self.publish_org();
     }
 }

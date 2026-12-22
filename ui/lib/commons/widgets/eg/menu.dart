@@ -10,6 +10,7 @@ import 'kbd.dart';
 import 'layer.dart';
 import 'popover.dart';
 import 'pressable.dart';
+import 'tooltip.dart';
 
 /// Uma linha do menu: [MenuItem], [MenuSeparator] ou [MenuHeader].
 sealed class MenuElement {
@@ -30,9 +31,14 @@ class MenuItem extends MenuElement {
     this.danger = false,
     this.caption,
     this.trailing,
+    this.tooltip,
   });
 
   final String label;
+
+  /// O que a linha faz, quando é longo demais para o [desc] da direita: vira a
+  /// dica da linha.
+  final String? tooltip;
 
   /// Nulo desabilita a linha.
   final VoidCallback? onSelected;
@@ -146,7 +152,8 @@ class Menu extends StatelessWidget {
             onInvoke: (_) => scope.previousFocus(),
           ),
         },
-        // Lista maior que a janela (as branches de um repositório) rola.
+        // Menu mais alto que a janela (o ☰ fora do macOS numa janela baixa)
+        // rola em vez de cortar os últimos itens.
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -230,7 +237,7 @@ class _Row extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.eg;
     final action = item.onSelected;
-    return Pressable(
+    final row = Pressable(
       autofocus: autofocus,
       showsFocus: true,
       semanticLabel: item.label,
@@ -375,5 +382,7 @@ class _Row extends StatelessWidget {
         );
       },
     );
+    final tip = item.tooltip;
+    return tip == null ? row : Tooltip(message: tip, child: row);
   }
 }

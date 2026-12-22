@@ -1,9 +1,9 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../../theme/egeon_colors.dart';
 import '../../../theme/egeon_tokens.dart';
 import 'motion.dart';
-import '../../../theme/egeon_colors.dart';
 
 /// Uma camada aberta sobre a tela (popover, menu, diálogo). Fecha por [close].
 class Layer {

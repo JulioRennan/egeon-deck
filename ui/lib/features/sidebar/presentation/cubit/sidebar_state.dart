@@ -13,7 +13,7 @@ final class SidebarAll extends SidebarState {
   const SidebarAll([super.tree = const SidebarTree()]);
 }
 
-/// A aba "Ativas".
+/// A aba "Recentes": a que a barra abre.
 final class SidebarActive extends SidebarState {
-  const SidebarActive(super.tree);
+  const SidebarActive([super.tree = const SidebarTree()]);
 }

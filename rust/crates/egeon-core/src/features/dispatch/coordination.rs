@@ -79,6 +79,9 @@ pub enum Outward {
         transcript: Option<PathBuf>,
         started_at: Option<SystemTime>,
     },
+    /// O turno fechou com uma fala para você — o "terminou" ou o "precisa de
+    /// você" que avisam: a bancada sobe nos Recentes (decisão 106).
+    Spoke { address: String },
     /// O CLI relatou a conversa aberta (`AppControl.recordConversation`).
     Conversation {
         address: String,
@@ -244,6 +247,11 @@ impl Coordination {
                     sound,
                     volume,
                 } => {
+                    if matches!(activity, Activity::Waiting | Activity::Asking) {
+                        out.push(Outward::Spoke {
+                            address: address.clone(),
+                        });
+                    }
                     let detail = (activity == Activity::Asking)
                         .then(|| self.desk.last_summary(&address, now))
                         .flatten();

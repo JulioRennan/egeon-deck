@@ -28,6 +28,8 @@ struct Harness {
     local: Arc<FakeLocal>,
     opener: Arc<FakeOpener>,
     runner: Arc<FakeRunner>,
+    /// As vigias do servidor da prévia (decisão 99).
+    fs_watch: Arc<crate::runtime::fakes::FakeFsWatch>,
     stop: Option<oneshot::Sender<()>>,
     task: tokio::task::JoinHandle<Result<(), RuntimeError>>,
     _home: TempHome,
@@ -140,6 +142,7 @@ impl Harness {
         let procs = Arc::new(FakeProcs::sharing(pty.journal.clone()));
         let opener = Arc::new(FakeOpener::default());
         let runner = Arc::new(FakeRunner::default());
+        let fs_watch = Arc::new(crate::runtime::fakes::FakeFsWatch::default());
         let drivers = Drivers {
             pty: pty.clone(),
             pipes: pipes.clone(),
@@ -155,6 +158,7 @@ impl Harness {
             is_executable: fake_executable,
             folders: Arc::new(FakeFolders::default()),
             runner: runner.clone(),
+            fs_watch: fs_watch.clone(),
         };
         let (stop, stopped) = oneshot::channel::<()>();
         let config = Config {
@@ -172,6 +176,7 @@ impl Harness {
             local,
             opener,
             runner,
+            fs_watch,
             stop: Some(stop),
             task,
             _home: home,
@@ -817,6 +822,7 @@ async fn cliente_lento_perde_deltas_e_recebe_a_tela_inteira() {
         is_executable: fake_executable,
         folders: Arc::new(FakeFolders::default()),
         runner: Arc::new(FakeRunner::default()),
+        fs_watch: Arc::new(crate::runtime::fakes::FakeFsWatch::default()),
     };
     let (inbox, _rx) = mpsc::channel(64);
     let mut actor = Actor::new(config(&home), drivers, inbox);
@@ -1788,6 +1794,41 @@ async fn mover_na_arvore_e_planejar_sem_mexer() {
     h.stop().await.unwrap();
 }
 
+/// Decisão 94: o terceiro modo, Arquivos, passa pelo mesmo `set_workbench`,
+/// vale para todas as bancadas e reabre em "files".
+#[tokio::test]
+async fn modo_arquivos_grava_e_reabre() {
+    let dir = TempHome::new();
+    let h = Harness::start_with_files(&two_benches(&dir.0)).await;
+    let mut ui = h.ui().await;
+    ui.send(json!({"id": 1, "cmd": "set_workbench", "workbench": "1a2b3c4d", "view": "files"}))
+        .await;
+    assert_eq!(ui.reply(1).await["ok"], true);
+    let saved = saved_eventually(&h, |v| v[0]["view"] == "files").await;
+    assert_eq!(saved[1]["view"], "files", "a outra também: {saved}");
+    h.stop().await.unwrap();
+
+    let dir = TempHome::new();
+    let mut files = two_benches(&dir.0);
+    files[0].1 = files[0]
+        .1
+        .replace(r#""tabActive":true"#, r#""tabActive":true,"view":"files""#);
+    let h = Harness::start_with_files(&files).await;
+    let mut ui = h.ui().await;
+    ui.send(json!({"id": 1, "cmd": "subscribe", "topic": "workspaces"}))
+        .await;
+    let tree = ui.until(|v| v["topic"] == "workspaces").await;
+    assert_eq!(bench(&tree, "1a2b3c4d")["view"], "files", "{tree}");
+    // A que entra na frente abre no modo da que estava.
+    ui.send(json!({"id": 2, "cmd": "open_workbench", "workbench": "5e6f7a8b"}))
+        .await;
+    let tree = ui
+        .until(|v| v["topic"] == "workspaces" && bench(v, "5e6f7a8b")["tab_active"] == true)
+        .await;
+    assert_eq!(bench(&tree, "5e6f7a8b")["view"], "files", "{tree}");
+    h.stop().await.unwrap();
+}
+
 /// Erro quer dizer que nada mudou: a cor recusada não deixa o modo entrar, e
 /// nome em branco é ignorado sem erro, como o `renameWorkbench` do Swift.
 /// Decisão 74: o modo chat/canvas é do app. Trocar numa bancada troca em
@@ -2119,6 +2160,26 @@ async fn configurar_o_no_aplica_o_formulario_e_remover_leva_as_ligacoes() {
     ui.send(json!({"id": 6, "cmd": "remove_node", "workbench": "1a2b3c4d", "node": "claude"}))
         .await;
     assert_eq!(ui.reply(6).await["error"], "nó desconhecido 'claude'");
+    h.stop().await.unwrap();
+}
+
+#[tokio::test]
+async fn o_refresh_do_card_reinicia_o_terminal_sem_mexer_na_configuracao() {
+    let dir = TempHome::new();
+    let h = Harness::start_with_files(&two_benches(&dir.0)).await;
+    let mut ui = h.ui().await;
+    ui.send(json!({"id": 1, "cmd": "node_restart", "workbench": "1a2b3c4d", "node": "claude"}))
+        .await;
+    assert_eq!(ui.reply(1).await["ok"], true);
+    ui.send(json!({"id": 2, "cmd": "node_restart", "workbench": "1a2b3c4d", "node": "nada"}))
+        .await;
+    assert_eq!(ui.reply(2).await["error"], "terminal desconhecido 'nada'");
+    ui.send(json!({"id": 3, "cmd": "node_restart", "workbench": "ffffffff", "node": "claude"}))
+        .await;
+    assert_eq!(
+        ui.reply(3).await["error"],
+        "bancada desconhecida 'ffffffff'"
+    );
     h.stop().await.unwrap();
 }
 
@@ -3088,6 +3149,57 @@ async fn no_de_agente_por_dentro_e_o_dial_que_assenta() {
         .await;
     assert_eq!(ui.reply(3).await["ok"], true);
     saved_eventually(&h, |v| v[0]["nodes"][0]["effort"] == first.as_str()).await;
+    h.stop().await.unwrap();
+}
+
+/// O `files/<bancada>` leva o perfil web da prévia: o mesmo UUID do nó web
+/// "pessoal", criado e gravado na primeira assinatura, ou o que já está no
+/// `web-profiles.json` (decisão 99).
+#[tokio::test]
+async fn files_leva_o_perfil_web_do_no_pessoal_e_grava() {
+    let dir = TempHome::new();
+    let h = Harness::start_with_files(&agent_and_web(&dir.0)).await;
+    let mut ui = h.ui().await;
+    ui.send(json!({"id": 1, "cmd": "subscribe", "topic": "files/1a2b3c4d"}))
+        .await;
+    assert_eq!(ui.reply(1).await["ok"], true);
+    let files = ui
+        .until(|v| v["topic"] == "files/1a2b3c4d" && v["webProfile"].is_object())
+        .await;
+    assert_eq!(files["webProfile"]["name"], "pessoal");
+    let id = files["webProfile"]["id"].as_str().unwrap().to_owned();
+    assert_eq!(id.len(), 36, "UUID: {id}");
+
+    ui.send(json!({"id": 2, "cmd": "subscribe", "topic": "node/1a2b3c4d/docs"}))
+        .await;
+    let web = ui.until(|v| v["topic"] == "node/1a2b3c4d/docs").await;
+    assert_eq!(web["web"]["profile"], "pessoal");
+    assert_eq!(web["web"]["profile_id"], json!(id));
+
+    let profiles = h._home.0.join("data").join("web-profiles.json");
+    let mut saved = Value::Null;
+    for _ in 0..200 {
+        if let Ok(text) = std::fs::read_to_string(&profiles) {
+            saved = serde_json::from_str(&text).unwrap();
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    assert_eq!(saved["pessoal"], json!(id));
+    h.stop().await.unwrap();
+
+    // Com o perfil já gravado, o `files/` usa o dele.
+    let known = "0D3E8B4C-7A21-4F6E-9B15-2C8D4A6E1F70";
+    let mut start = agent_and_web(&dir.0);
+    start.push(("web-profiles.json", json!({"pessoal": known}).to_string()));
+    let h = Harness::start_with_files(&start).await;
+    let mut ui = h.ui().await;
+    ui.send(json!({"id": 1, "cmd": "subscribe", "topic": "files/1a2b3c4d"}))
+        .await;
+    let files = ui
+        .until(|v| v["topic"] == "files/1a2b3c4d" && v["webProfile"].is_object())
+        .await;
+    assert_eq!(files["webProfile"], json!({"name": "pessoal", "id": known}));
     h.stop().await.unwrap();
 }
 
@@ -4336,3 +4448,12 @@ async fn subir_o_agente_marca_a_conversa_e_a_proxima_subida_retoma() {
     );
     h.stop().await.unwrap();
 }
+
+#[path = "tests_skills.rs"]
+mod skills;
+
+#[path = "tests_files.rs"]
+mod files;
+
+#[path = "tests_shell.rs"]
+mod shell;

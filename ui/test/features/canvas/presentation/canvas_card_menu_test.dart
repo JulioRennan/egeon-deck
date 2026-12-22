@@ -9,7 +9,7 @@ import '../../../support/card_menu.dart';
 import '../../../support/in_memory_canvas_repository.dart';
 import '../../../support/pump_canvas.dart';
 
-/// O ⋯ do card de terminal (decisão 98): todas as ações num menu só, e o mesmo
+/// O ⋯ do card de terminal (decisão 111): todas as ações num menu só, e o mesmo
 /// no botão direito do cabeçalho. Web e fila não o têm.
 void main() {
   const shell = CanvasCard(

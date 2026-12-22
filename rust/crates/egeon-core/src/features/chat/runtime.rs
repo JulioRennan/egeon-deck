@@ -22,7 +22,7 @@
 //! e, enquanto algum agente do chat trabalha, o job compara tamanho e data do
 //! transcript — o que o Swift também fazia (e limitava a 0,3 s por leitura).
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs;
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
@@ -30,7 +30,8 @@ use std::time::{Duration, SystemTime};
 use serde_json::{Value, json};
 
 use super::image_cache::ImageCache;
-use super::model::{ChatRecord, ChatSendMark, ChatTurn};
+use super::model::{ChatRecord, ChatSendMark, ChatTurn, Quoted};
+use super::notes::ChatNote;
 use super::parsers::{mention, slash};
 use super::routes::{ChatEffect, ChatRoutes};
 use super::store::{self, ChatHistory};
@@ -73,6 +74,10 @@ pub struct BenchInfo {
     /// `canvas` ou `chat`.
     pub mode: String,
     pub nodes: Vec<NodeConfig>,
+    /// A pasta da bancada como foi dada e a real (sem link), quando são
+    /// diferentes: a capa do trecho diz os arquivos dela que ele editou,
+    /// relativos a ela (decisão 94), e o agente escreve qualquer das duas.
+    pub roots: Vec<String>,
 }
 
 /// Onde mora a conversa de um agente: o transcript que o gancho `/conversation`
@@ -236,7 +241,8 @@ pub struct RefreshJob {
     images: ImageCache,
     workbench: String,
     history: PathBuf,
-    history_stamp: Option<Stamp>,
+    /// O carimbo e até onde o histórico já foi lido; `None` lê do começo.
+    history_known: Option<(Option<Stamp>, u64)>,
     lives: Vec<LiveRead>,
     prices: PriceTable,
     now: SystemTime,
@@ -251,10 +257,20 @@ pub struct LiveDone {
     unchanged: bool,
 }
 
+/// O que a leitura trouxe do histórico: de `from` (0 é o arquivo inteiro) até
+/// `next`.
+#[derive(Debug)]
+pub struct HistoryRead {
+    stamp: Option<Stamp>,
+    from: u64,
+    next: u64,
+    records: Vec<ChatRecord>,
+}
+
 #[derive(Debug)]
 pub struct RefreshResult {
     workbench: String,
-    history: Option<(Option<Stamp>, Vec<ChatRecord>)>,
+    history: Option<HistoryRead>,
     lives: Vec<LiveDone>,
 }
 
@@ -262,14 +278,28 @@ impl RefreshJob {
     fn run(self) -> RefreshResult {
         let history = {
             let now = stamp_of(&self.history);
-            if now.is_some() && now == self.history_stamp {
-                None
-            } else {
-                let records = store::read(&self.history);
-                for file in records.iter().flat_map(|r| &r.turn.attachments) {
-                    self.images.touch(std::path::Path::new(file), self.now);
+            match self.history_known {
+                // Igual, ou ausente das duas vezes.
+                Some((stamp, _)) if now == stamp => None,
+                known => {
+                    // Arquivo menor que o já lido não é o mesmo: relê inteiro.
+                    let from = known
+                        .map(|(_, offset)| offset)
+                        .filter(|offset| now.as_ref().is_some_and(|n| n.size >= *offset))
+                        .unwrap_or(0);
+                    let (records, next) =
+                        store::read_from(&self.history, from).unwrap_or((Vec::new(), 0));
+                    let from = if next == 0 { 0 } else { from };
+                    for file in records.iter().flat_map(|r| &r.turn.attachments) {
+                        self.images.touch(std::path::Path::new(file), self.now);
+                    }
+                    Some(HistoryRead {
+                        stamp: now,
+                        from,
+                        next,
+                        records,
+                    })
                 }
-                Some((now, records))
             }
         };
         let ctx = Context {
@@ -372,9 +402,9 @@ impl RecordJob {
         for mut turn in turns {
             // O turno já gravado fica no canal em que nasceu: os envios
             // recentes não dizem mais de onde ele veio.
-            turn.private = match &since {
-                Some(old) if old.id == turn.id => old.private,
-                _ => turn.private_by(&self.sends),
+            (turn.private, turn.quoted) = match &since {
+                Some(old) if old.id == turn.id => (old.private, old.quoted.clone()),
+                _ => (turn.private_by(&self.sends), turn.quoted_by(&self.sends)),
             };
             let record = ChatRecord {
                 node: self.node.clone(),
@@ -427,6 +457,7 @@ pub struct UsageJob {
 #[derive(Debug)]
 pub struct CompleteJob {
     inputs: SlashInputs,
+    skills: Vec<SlashCommand>,
     query: String,
     search: String,
     range: (usize, usize),
@@ -562,6 +593,7 @@ impl ChatJob {
                     )
                     .unwrap_or_default(),
                 };
+                let all = SlashCommand::with_skills(&job.skills, all);
                 let found =
                     SlashCommand::searching(&SlashCommand::matching(&all, &job.query), &job.search);
                 ChatDone::Complete {
@@ -579,7 +611,39 @@ impl ChatJob {
 
 struct HistoryCache {
     stamp: Option<Stamp>,
+    /// Até onde o arquivo foi lido: a próxima leitura pega só o que veio
+    /// depois. O histórico só cresce no fim; arquivar troca o arquivo e
+    /// esquece o cache.
+    offset: u64,
     records: Vec<ChatRecord>,
+    /// A posição de cada turno em `records`, pela chave.
+    index: HashMap<String, usize>,
+}
+
+impl HistoryCache {
+    fn new() -> HistoryCache {
+        HistoryCache {
+            stamp: None,
+            offset: 0,
+            records: Vec::new(),
+            index: HashMap::new(),
+        }
+    }
+
+    /// O turno regravado vale pela última versão, no lugar da primeira, como
+    /// no [`store::read`].
+    fn merge(&mut self, records: Vec<ChatRecord>) {
+        for record in records {
+            let key = record.key();
+            match self.index.get(&key) {
+                Some(&at) => self.records[at] = record,
+                None => {
+                    self.index.insert(key, self.records.len());
+                    self.records.push(record);
+                }
+            }
+        }
+    }
 }
 
 struct LiveEntry {
@@ -600,6 +664,10 @@ pub struct Complete {
     pub to: Option<String>,
     /// A barra de busca da lista de `/`.
     pub search: Option<String>,
+    /// As skills de cada agente da bancada para a lista de `/`, por id do nó:
+    /// as que valem nele (`skill`) e as da biblioteca que ele não tem
+    /// (`skill:library`). O ator lê do disco antes; o runtime não lê.
+    pub skills: BTreeMap<String, Vec<SlashCommand>>,
 }
 
 fn complete_answer(items: &[Value], range: (usize, usize)) -> Value {
@@ -618,6 +686,9 @@ fn slash_item(command: &SlashCommand) -> Value {
 }
 
 pub struct ChatRuntime {
+    /// Quantas vezes uma thread foi remontada: o custo que os testes medem.
+    #[cfg(test)]
+    pub rebuilds: usize,
     routes: ChatRoutes,
     usage: Option<UsageStore>,
     usage_dirs: (PathBuf, PathBuf),
@@ -636,6 +707,13 @@ pub struct ChatRuntime {
     dirty: BTreeSet<String>,
     /// Turnos a reler por `(bancada, nó)`: quando, e a tentativa seguinte.
     rerecords: BTreeMap<(String, String), (SystemTime, u8)>,
+    /// Os avisos soltos de cada bancada ([`ChatNote`]), na ordem.
+    notes: BTreeMap<String, Vec<ChatNote>>,
+    next_note: u64,
+    /// As bancadas com o editor de arquivos aberto (decisão 94): o histórico
+    /// e o turno ao vivo delas são lidos como os da bancada em modo chat,
+    /// porque é deles que sai quem mexeu em quê.
+    files_watch: BTreeSet<String>,
 }
 
 impl ChatRuntime {
@@ -649,6 +727,8 @@ impl ChatRuntime {
         usage: UsageStore,
     ) -> ChatRuntime {
         ChatRuntime {
+            #[cfg(test)]
+            rebuilds: 0,
             routes: ChatRoutes::new(ChatHistory::new(workbenches_dir.clone(), clock_offset)),
             usage_routes: UsageRoutes {
                 ledgers: BTreeMap::new(),
@@ -669,6 +749,9 @@ impl ChatRuntime {
             flying: BTreeSet::new(),
             dirty: BTreeSet::new(),
             rerecords: BTreeMap::new(),
+            notes: BTreeMap::new(),
+            next_note: 0,
+            files_watch: BTreeSet::new(),
         }
     }
 
@@ -736,20 +819,27 @@ impl ChatRuntime {
         }
     }
 
-    /// A UI assinou `chat/<id>`: o `reset` com tudo, e uma leitura para trazer o
-    /// histórico se ainda não está na memória. `None` é bancada desconhecida.
+    /// A UI assinou `chat/<id>` (ou `chat/<id>/<nó>`, o card do nó): o `reset`
+    /// com tudo, e uma leitura para trazer o histórico se ainda não está na
+    /// memória. `None` é bancada desconhecida.
     pub fn subscribe(
         &mut self,
         host: &dyn ChatHost,
         workbench: &str,
+        node: Option<&str>,
         now: SystemTime,
     ) -> Option<Out> {
         let mut out = Out::default();
         self.sync(host, &mut out);
         self.routes.view(workbench)?;
+        if let Some(node) = node
+            && !self.routes.open_node(workbench, node)
+        {
+            return None;
+        }
         self.dirty.insert(workbench.to_owned());
         self.settle(host, now, &mut out);
-        let update = self.routes.reset_update(workbench)?;
+        let update = self.routes.reset_update(workbench, node)?;
         // O assinante recebe só o reset, não os eventos de sync acima — que eram
         // para quem já assinava.
         out.publish.retain(|(topic, _)| *topic != update.topic);
@@ -758,9 +848,14 @@ impl ChatRuntime {
         Some(out)
     }
 
+    /// Ninguém mais assina `chat/<id>/<nó>`.
+    pub fn close_node(&mut self, workbench: &str, node: &str) {
+        self.routes.close_node(workbench, node);
+    }
+
     /// `chat_snapshot`.
-    pub fn snapshot(&self, workbench: &str) -> Option<Value> {
-        self.routes.snapshot_of(workbench)
+    pub fn snapshot(&self, workbench: &str, node: Option<&str>) -> Option<Value> {
+        self.routes.snapshot_of(workbench, node)
     }
 
     /// `chat_step`.
@@ -768,21 +863,50 @@ impl ChatRuntime {
         &mut self,
         host: &dyn ChatHost,
         workbench: &str,
+        node: Option<&str>,
         block: &str,
         now: SystemTime,
     ) -> Out {
         let mut out = Out::default();
-        let effects = self.routes.step(workbench, block);
+        let effects = self.routes.step(workbench, node, block);
         self.apply_effects(host, effects, now, &mut out);
         out
     }
 
     /// `chat_more`: o usuário rolou até o topo.
-    pub fn more(&mut self, host: &dyn ChatHost, workbench: &str, now: SystemTime) -> Out {
+    pub fn more(
+        &mut self,
+        host: &dyn ChatHost,
+        workbench: &str,
+        node: Option<&str>,
+        now: SystemTime,
+    ) -> Out {
         let mut out = Out::default();
-        let effects = self.routes.more(workbench);
+        let effects = self.routes.more(workbench, node);
         self.apply_effects(host, effects, now, &mut out);
         out
+    }
+
+    /// A bancada se remonta no próximo tique: algo que a montagem lê do host
+    /// mudou fora do chat (a raiz real da pasta chegou).
+    pub fn refresh(&mut self, workbench: &str) {
+        self.dirty.insert(workbench.to_owned());
+    }
+
+    /// `chat_reveal`: a janela vai até a mensagem `key`. `None` quando a
+    /// conversa não tem essa mensagem.
+    pub fn reveal(
+        &mut self,
+        host: &dyn ChatHost,
+        workbench: &str,
+        node: Option<&str>,
+        key: &str,
+        now: SystemTime,
+    ) -> Option<Out> {
+        let mut out = Out::default();
+        let effects = self.routes.reveal(workbench, node, key)?;
+        self.apply_effects(host, effects, now, &mut out);
+        Some(out)
     }
 
     /// Os efeitos que um handler de rota devolveu (`/chat`, `/compose`): remonta o
@@ -812,6 +936,12 @@ impl ChatRuntime {
         out
     }
 
+    /// O envio de `text` que vai sair leva estas citações de arquivo: o eco e o
+    /// turno as pegam pelo texto (decisão 98).
+    pub fn will_send(&mut self, workbench: &str, text: &str, quoted: Quoted) {
+        self.routes.will_send(workbench, text, quoted);
+    }
+
     /// O ator entregou: o eco entra na thread até o transcript confirmar.
     pub fn sent(
         &mut self,
@@ -828,6 +958,113 @@ impl ChatRuntime {
         let mut out = Out::default();
         self.settle(host, now, &mut out);
         out
+    }
+
+    /// Um aviso solto na conversa da bancada (a mudança de skills que você
+    /// fez); `id` e `at` o runtime põe.
+    pub fn note(
+        &mut self,
+        host: &dyn ChatHost,
+        workbench: &str,
+        mut note: ChatNote,
+        now: SystemTime,
+    ) -> Out {
+        self.next_note += 1;
+        note.id = self.next_note;
+        note.at = now;
+        self.notes
+            .entry(workbench.to_owned())
+            .or_default()
+            .push(note);
+        self.dirty.insert(workbench.to_owned());
+        let mut out = Out::default();
+        self.settle(host, now, &mut out);
+        out
+    }
+
+    /// As skills que o agente usou na conversa `conversation` (a de agora):
+    /// pelos turnos já lidos e pelo turno ao vivo, na ordem do primeiro uso.
+    pub fn skills_used(
+        &self,
+        workbench: &str,
+        node: &str,
+        conversation: Option<&str>,
+    ) -> Vec<String> {
+        let recorded = self
+            .histories
+            .get(workbench)
+            .into_iter()
+            .flat_map(|h| &h.records)
+            .filter(|r| r.node == node && r.conversation.as_deref() == conversation)
+            .map(|r| &r.turn);
+        let live = self
+            .lives
+            .get(&(workbench.to_owned(), node.to_owned()))
+            .and_then(|e| e.live.as_ref())
+            .map(|l| &l.turn);
+        let mut out: Vec<String> = Vec::new();
+        for turn in recorded.chain(live) {
+            for name in turn.steps.iter().filter_map(|s| s.skill.as_ref()) {
+                if !out.contains(name) {
+                    out.push(name.clone());
+                }
+            }
+        }
+        out
+    }
+
+    /// As bancadas com o editor de arquivos aberto. A que entra agora tem o
+    /// histórico lido já.
+    pub fn watch_files(
+        &mut self,
+        host: &dyn ChatHost,
+        ids: BTreeSet<String>,
+        now: SystemTime,
+    ) -> Out {
+        let mut out = Out::default();
+        let fresh: Vec<String> = ids.difference(&self.files_watch).cloned().collect();
+        self.files_watch = ids;
+        if !fresh.is_empty() {
+            self.sync(host, &mut out);
+        }
+        for id in fresh {
+            self.plan_refresh(host, &id, now, &mut out);
+        }
+        out
+    }
+
+    /// Os turnos do agente na conversa `conversation` (a de agora): os
+    /// gravados, do mais antigo ao mais novo, e o ao vivo que o histórico
+    /// ainda não trouxe.
+    pub fn agent_turns(
+        &self,
+        workbench: &str,
+        node: &str,
+        conversation: Option<&str>,
+    ) -> (Vec<&ChatTurn>, Option<&ChatTurn>) {
+        let recorded: Vec<&ChatTurn> = self
+            .histories
+            .get(workbench)
+            .into_iter()
+            .flat_map(|h| &h.records)
+            .filter(|r| r.node == node && r.conversation.as_deref() == conversation)
+            .map(|r| &r.turn)
+            .collect();
+        let live = self
+            .lives
+            .get(&(workbench.to_owned(), node.to_owned()))
+            .and_then(|e| e.live.as_ref())
+            .map(|l| &l.turn)
+            .filter(|t| !recorded.iter().any(|r| r.id == t.id));
+        (recorded, live)
+    }
+
+    /// O agente está no meio de um turno (trabalhando ou perguntando).
+    pub fn working(&self, workbench: &str, node: &str) -> bool {
+        self.routes
+            .participants(workbench)
+            .iter()
+            .any(|p| p.id == node && matches!(p.activity, Activity::Working | Activity::Asking))
     }
 
     /// `chat_clear` e `/chat/clear`: arquivar a conversa corrente. A resposta sai
@@ -870,6 +1107,7 @@ impl ChatRuntime {
     pub fn cleared(&mut self, workbench: &str) -> Out {
         let mut out = Out::default();
         self.histories.remove(workbench);
+        self.notes.remove(workbench);
         self.lives.retain(|(wb, _), _| wb != workbench);
         let effects = self.routes.cleared(workbench);
         let mut want = BTreeSet::new();
@@ -911,21 +1149,33 @@ impl ChatRuntime {
                 .clone()
                 .or_else(|| self.routes.focused(&request.workbench))
                 .or_else(|| alive.first().map(|p| p.id.clone()));
+            let skills = target
+                .as_ref()
+                .and_then(|node| request.skills.get(node))
+                .cloned()
+                .unwrap_or_default();
+            let search = request.search.clone().unwrap_or_default().trim().to_owned();
             let inputs = target.and_then(|node| host.slash(&request.workbench, &node));
             match inputs {
                 Some(inputs) => out.jobs.push((
                     token,
                     ChatJob::Complete(Box::new(CompleteJob {
                         inputs,
+                        skills,
                         query,
-                        search: request.search.clone().unwrap_or_default().trim().to_owned(),
+                        search,
                         range,
                     })),
                 )),
-                // Terminal sem lista de `/` (outro CLI): vazio, como o Swift.
-                None => out
-                    .replies
-                    .push((token, Answer::Ok(complete_answer(&[], range)))),
+                // Terminal sem lista de `/` (outro CLI): só as skills, que o
+                // core manda como "use a skill …".
+                None => {
+                    let found =
+                        SlashCommand::searching(&SlashCommand::matching(&skills, &query), &search);
+                    let list: Vec<Value> = found.iter().map(slash_item).collect();
+                    out.replies
+                        .push((token, Answer::Ok(complete_answer(&list, range))));
+                }
             }
             return out;
         }
@@ -1024,6 +1274,7 @@ impl ChatRuntime {
             .map(|v| v.sends_to(node))
             .unwrap_or_default();
         turn.private = turn.private_by(&sends);
+        turn.quoted = turn.quoted_by(&sends);
         let identity = host.identity(workbench, node);
         out.jobs.push((
             0,
@@ -1087,7 +1338,7 @@ impl ChatRuntime {
         let chat_benches: Vec<BenchInfo> = host
             .benches()
             .into_iter()
-            .filter(|b| b.mode == "chat")
+            .filter(|b| b.mode == "chat" || self.files_watch.contains(&b.id))
             .collect();
         for bench in &chat_benches {
             let working =
@@ -1233,8 +1484,7 @@ impl ChatRuntime {
                     );
                 }
                 if wrote {
-                    // O histórico mudou em disco: relê.
-                    self.histories.remove(&workbench);
+                    // O histórico cresceu em disco: a releitura pega só o fim.
                     self.plan_refresh(host, &workbench, now, &mut out);
                 }
             }
@@ -1321,13 +1571,21 @@ impl ChatRuntime {
     fn settle(&mut self, host: &dyn ChatHost, now: SystemTime, out: &mut Out) {
         let dirty: Vec<String> = std::mem::take(&mut self.dirty).into_iter().collect();
         let prices = host.prices();
+        let roots: BTreeMap<String, Vec<String>> = host
+            .benches()
+            .into_iter()
+            .map(|b| (b.id, b.roots))
+            .collect();
         for workbench in dirty {
+            #[cfg(test)]
+            {
+                self.rebuilds += 1;
+            }
             let participants = self.routes.participants(&workbench).to_vec();
-            let records: Vec<ChatRecord> = self
+            let records: &[ChatRecord] = self
                 .histories
                 .get(&workbench)
-                .map(|h| h.records.clone())
-                .unwrap_or_default();
+                .map_or(&[], |h| h.records.as_slice());
             let recorded: BTreeSet<(String, String)> = records
                 .iter()
                 .map(|r| (r.node.clone(), r.turn.id.clone()))
@@ -1359,15 +1617,23 @@ impl ChatRuntime {
             for key in stale {
                 self.lives.remove(&key);
             }
+            let input = ThreadInput {
+                participants: &participants,
+                records,
+                live: &live,
+                prices: &prices,
+                notes: self.notes.get(&workbench).map_or(&[], Vec::as_slice),
+                roots: roots.get(&workbench).map_or(&[], Vec::as_slice),
+            };
             if let Some(view) = self.routes.view_mut(&workbench)
-                && let Some(update) = view.rebuild(&ThreadInput {
-                    participants: &participants,
-                    records: &records,
-                    live: &live,
-                    prices: &prices,
-                })
+                && let Some(update) = view.rebuild(&input)
             {
                 out.publish_update(&update);
+            }
+            for view in self.routes.node_views_mut(&workbench) {
+                if let Some(update) = view.rebuild(&input) {
+                    out.publish_update(&update);
+                }
             }
         }
     }
@@ -1415,8 +1681,7 @@ impl ChatRuntime {
                     .map(|l| (l.turn.id.clone(), l.turn.attachments.clone())),
             });
         }
-        let history_stamp = self.histories.get(workbench).and_then(|h| h.stamp);
-        let history_known = self.histories.contains_key(workbench);
+        let history_known = self.histories.get(workbench).map(|h| (h.stamp, h.offset));
         self.refreshed.insert(workbench.to_owned(), now);
         self.flying.insert(workbench.to_owned());
         out.jobs.push((
@@ -1428,7 +1693,7 @@ impl ChatRuntime {
                     .workbenches_dir
                     .join(workbench)
                     .join(store::CURRENT_NAME),
-                history_stamp: if history_known { history_stamp } else { None },
+                history_known,
                 lives,
                 prices: host.prices(),
                 now,
@@ -1445,9 +1710,23 @@ impl ChatRuntime {
     ) {
         let workbench = result.workbench;
         self.flying.remove(&workbench);
-        if let Some((stamp, records)) = result.history {
-            self.histories
-                .insert(workbench.clone(), HistoryCache { stamp, records });
+        let mut changed = result
+            .history
+            .as_ref()
+            .is_some_and(|h| h.from == 0 || !h.records.is_empty())
+            || result.lives.iter().any(|d| !d.unchanged);
+        if let Some(read) = result.history {
+            if read.from == 0 {
+                self.histories
+                    .insert(workbench.clone(), HistoryCache::new());
+            }
+            // Pedaço do meio de um cache que sumiu (a conversa foi arquivada
+            // durante a leitura): a próxima leitura começa do zero.
+            if let Some(cache) = self.histories.get_mut(&workbench) {
+                cache.merge(read.records);
+                cache.stamp = read.stamp;
+                cache.offset = read.next;
+            }
         }
         for done in result.lives {
             let key = (workbench.clone(), done.node);
@@ -1466,8 +1745,28 @@ impl ChatRuntime {
                 },
             );
         }
-        self.dirty.insert(workbench);
+        // A leitura que não trouxe nada novo não remonta: com histórico grande a
+        // remontagem custa mais que o intervalo das leituras, e o core não fazia
+        // outra coisa. O turno ao vivo de quem parou ainda precisa do settle
+        // para sair na hora certa.
+        changed |= self.lingering(&workbench);
+        if changed {
+            self.dirty.insert(workbench);
+        }
         self.settle(host, now, out);
+    }
+
+    /// Há turno ao vivo de agente que já parou, esperando o gravado (ou o
+    /// prazo) para sair.
+    fn lingering(&self, workbench: &str) -> bool {
+        let participants = self.routes.participants(workbench);
+        self.lives.iter().any(|((wb, node), entry)| {
+            wb == workbench
+                && entry.live.is_some()
+                && !participants.iter().any(|p| {
+                    &p.id == node && matches!(p.activity, Activity::Working | Activity::Asking)
+                })
+        })
     }
 
     /// O gasto de um turno que o agente relatou pronto (o fim do prompt ACP):
@@ -1541,6 +1840,8 @@ fn source_name(source: &SlashSource) -> String {
         SlashSource::User => "user".to_owned(),
         SlashSource::Project => "project".to_owned(),
         SlashSource::Plugin(name) => format!("plugin:{name}"),
+        SlashSource::Skill => "skill".to_owned(),
+        SlashSource::SkillLibrary => "skill:library".to_owned(),
     }
 }
 

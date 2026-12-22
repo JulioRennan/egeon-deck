@@ -1,10 +1,10 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../domain/entities/sidebar_tab.dart';
 import '../cubit/sidebar_cubit.dart';
 import '../widgets/bench_actions.dart';
 import '../widgets/group_actions.dart';
-import '../../domain/entities/sidebar_tab.dart';
 import '../widgets/sidebar_commands.dart';
 import '../widgets/sidebar_drop.dart';
 import '../widgets/sidebar_panel.dart';
@@ -18,12 +18,17 @@ class SidebarPage extends StatelessWidget {
     this.onCollapse,
     this.onAppMenu,
     this.conversations,
+    this.chat = false,
     super.key,
   });
 
   /// Tipo chat: a coluna fixa do modo chat, com as conversas da bancada na
   /// tela abertas embaixo dela.
   final Widget? conversations;
+
+  /// Tipo chat: as bancadas em linhas de chat, sem o fio da árvore (a
+  /// barra lateral é a coluna fixa ao lado das bancadas).
+  final bool chat;
 
   final SidebarCommands commands;
 
@@ -49,6 +54,7 @@ class SidebarPage extends StatelessWidget {
           onCollapse: onCollapse,
           onAppMenu: onAppMenu,
           conversations: conversations,
+          chat: chat,
           onDrop: (item, target) => _drop(cubit, item, target),
           onPlan: cubit.planMove,
           groups: GroupActions(

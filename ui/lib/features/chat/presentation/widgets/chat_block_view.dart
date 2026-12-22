@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../../../commons/widgets/eg/diff_view.dart';
@@ -7,15 +8,24 @@ import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
 import '../../domain/entities/chat_block.dart';
+import 'chat_file_links.dart';
 import 'chat_meta.dart';
 import 'chat_palette.dart';
 import 'conversation_view.dart';
 import 'diff_rows.dart';
+import '../../../../commons/widgets/web_surface.dart';
+import '../../../../core/domain/repository/web_previews.dart';
 import 'md_text.dart';
 import 'message_frame.dart';
 import 'message_images.dart';
+import 'message_quote_chips.dart';
+import 'skill_chat_lines.dart';
 import 'status_line.dart';
 import 'step_rail.dart';
+
+/// O tamanho das duas bolhas de pedido (a sua e a de outro agente).
+const _bubbleMaxWidth = 520.0;
+const _bubblePadding = EdgeInsets.symmetric(horizontal: 14, vertical: 10);
 
 /// O que uma linha da thread pede à tela que a hospeda.
 class ChatRowActions {
@@ -24,8 +34,12 @@ class ChatRowActions {
     required this.onCycleGroup,
     required this.onQuote,
     this.onLink,
+    this.onPreview,
     this.onReply,
   });
+
+  /// ⌥-clique num link local: a prévia web ao lado, com quem o escreveu.
+  final void Function(String url, String? from)? onPreview;
 
   /// "Responder" no hover da mensagem: ela vai citada no composer.
   final ValueChanged<ChatBlock>? onReply;
@@ -69,7 +83,11 @@ class ChatBlockView extends StatelessWidget {
     final row = _row(context);
     // A resposta de um agente é um balão, como num grupo de mensageiro: toda
     // linha dela (e a conversa com outros agentes que ela acolhe) é uma fatia.
-    if (block is PromptBlock) return row;
+    if (block is PromptBlock ||
+        block is AnswerBlock ||
+        block is SkillsNoteBlock) {
+      return row;
+    }
     final who = speakerOf(block);
     final c = context.eg;
     final color = who == null ? c.textMuted : ChatPalette.of(c, who);
@@ -103,20 +121,52 @@ class ChatBlockView extends StatelessWidget {
   Widget _row(BuildContext context) {
     return switch (block) {
       PromptBlock() => _prompt(context, block as PromptBlock),
+      AnswerBlock() => _answer(context, block as AnswerBlock),
       HeaderBlock() => _header(context, block as HeaderBlock),
-      ProseBlock(:final blocks) => _piece(
-        MdColumn(blocks: blocks, onLink: actions.onLink, mentions: mentions),
+      ProseBlock(:final blocks, :final from) => _piece(
+        MdColumn(
+          blocks: blocks,
+          onLink: (url) => switch (actions.onPreview) {
+            // Sem página nativa (Windows, Linux), o navegador mesmo.
+            final preview?
+                when hasWebSurface &&
+                    HardwareKeyboard.instance.isAltPressed &&
+                    isLocalUrl(url) =>
+              preview(url, from.id),
+            _ => actions.onLink?.call(url),
+          },
+          plain: mentionPainter(context.eg, mentions),
+        ),
       ),
       CodeBlock(:final code, :final lines) => _piece(
-        CodeBox(code: code, lines: lines),
+        CodeBox(
+          code: code,
+          spans: lines == null ? null : codeTokenSpans(lines, context.eg),
+        ),
       ),
       StepBlock() => _inGroup(
         context,
         StepTile(block: block as StepBlock, onToggle: actions.onToggleStep),
       ),
-      GroupBlock() => _piece(
-        GroupCover(block: block as GroupBlock, onCycle: actions.onCycleGroup),
-      ),
+      GroupBlock(:final files) => _piece(switch (files.isEmpty
+          ? null
+          : ChatFileLinks.maybeOf(context)?.turn(files)) {
+        null => GroupCover(
+          block: block as GroupBlock,
+          onCycle: actions.onCycleGroup,
+        ),
+        final chips => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            GroupCover(
+              block: block as GroupBlock,
+              onCycle: actions.onCycleGroup,
+            ),
+            chips,
+          ],
+        ),
+      }),
       // A edição aberta dentro da capa: o título fecha, o diff vem embaixo.
       DiffBlock(depth: > 0) => _inGroup(
         context,
@@ -150,6 +200,9 @@ class ChatBlockView extends StatelessWidget {
       TypingBlock(:final from) => _piece(
         StatusLine(live: const LiveWorking(), name: from, mentions: mentions),
       ),
+      SkillUseBlock() => _piece(SkillUseLine(block: block as SkillUseBlock)),
+      // Fora de qualquer balão: é um aviso da conversa, não fala de alguém.
+      SkillsNoteBlock() => SkillsNoteLine(block: block as SkillsNoteBlock),
     };
   }
 
@@ -164,8 +217,9 @@ class ChatBlockView extends StatelessWidget {
     DiffBlock(:final from) ||
     ConversationBlock(:final from) ||
     StatusBlock(:final from) ||
+    SkillUseBlock(:final from) ||
     TypingBlock(:final from) => from,
-    PromptBlock() => null,
+    PromptBlock() || AnswerBlock() || SkillsNoteBlock() => null,
   };
 
   /// Uma peça da resposta, colada ao cabeçalho com 8 e às outras com 10; o
@@ -189,20 +243,179 @@ class ChatBlockView extends StatelessWidget {
     child: StepRail(bottom: groupTail ? 6 : 2, child: child),
   );
 
+  /// O pedido de outro agente a este nó (na conversa do card): do lado dele, no
+  /// `carbon`, com "mensagem de" e o nome de quem pediu no alto.
+  Widget _incoming(BuildContext context, PromptBlock b, String who) {
+    final c = context.eg;
+    return MessageFrame(
+      first: block.first,
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: _bubbleMaxWidth),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: c.carbon,
+              borderRadius: BorderRadius.circular(EgeonRadius.lg),
+            ),
+            child: Padding(
+              padding: _bubblePadding,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(text: '[ED] mensagem de ', style: metaMono(c)),
+                        TextSpan(
+                          text: who,
+                          style: speakerStyle(ChatPalette.ofId(c, who)),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (b.quotes.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: EgeonSpace.s1),
+                      child: MessageQuoteChips(
+                        quotes: b.quotes,
+                        color: c.textPrimary,
+                        veil: c.steel,
+                      ),
+                    ),
+                  if (b.text.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: EgeonSpace.s1),
+                      child: Text(
+                        b.text,
+                        style: mdBase(c).copyWith(color: c.textPrimary),
+                      ),
+                    ),
+                  if (block.last)
+                    Padding(
+                      padding: const EdgeInsets.only(top: EgeonSpace.s1),
+                      child: Text(
+                        '$who · ${clockOf(b.at)}',
+                        textAlign: TextAlign.end,
+                        style: metaMono(c),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _prompt(BuildContext context, PromptBlock b) {
+    final from = b.fromName;
+    if (from != null) return _incoming(context, b, from);
     final c = context.eg;
     final mention = b.mention ? '@${b.to.id} ' : '';
-    // A sua mensagem no azul do Telegram ([EgeonColors.outgoing]); a dos
-    // agentes fica no `carbon`: de relance se sabe de quem é cada balão.
+    return _outgoing(
+      context,
+      at: b.at,
+      pending: b.pending,
+      children: [
+        if (b.quote != null)
+          QuoteView(
+            quote: b.quote!,
+            onTap: () => actions.onQuote(b.quote!.targetKey),
+          ),
+        if (b.quotes.isNotEmpty)
+          MessageQuoteChips(
+            quotes: b.quotes,
+            color: c.onPrimary,
+            veil: EgeonColors.overlay12,
+            below: b.imageCount > 0 || mention.isNotEmpty || b.text.isNotEmpty,
+          ),
+        if (b.imageCount > 0)
+          MessageImages(
+            paths: b.imagePaths,
+            count: b.imageCount,
+            below: mention.isNotEmpty || b.text.isNotEmpty,
+          ),
+        if (mention.isNotEmpty || b.text.isNotEmpty)
+          Text.rich(
+            TextSpan(
+              children: [
+                if (mention.isNotEmpty)
+                  TextSpan(
+                    text: mention,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                TextSpan(text: b.text),
+              ],
+            ),
+            style: mdBase(c).copyWith(color: c.onPrimary),
+          ),
+      ],
+    );
+  }
+
+  /// A sua resposta a uma pergunta: cada pergunta em letra menor e, embaixo,
+  /// o que você escolheu.
+  Widget _answer(BuildContext context, AnswerBlock b) {
+    final c = context.eg;
+    final base = mdBase(c).copyWith(color: c.onPrimary);
+    final muted = base.copyWith(
+      fontSize: (base.fontSize ?? 14) - 1.5,
+      color: c.onPrimary.withValues(alpha: 0.72),
+    );
+    return _outgoing(
+      context,
+      at: b.at,
+      children: [
+        for (final (index, item) in b.items.indexed)
+          Padding(
+            key: ValueKey('answer-item-$index'),
+            padding: EdgeInsets.only(top: index == 0 ? 0 : 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  item.header == null
+                      ? item.question
+                      : '${item.header} · ${item.question}',
+                  style: muted,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  item.answer ??
+                      (b.refused ? 'Recusei responder' : 'Sem resposta'),
+                  style: item.answer == null
+                      ? base.copyWith(fontStyle: FontStyle.italic)
+                      : base.copyWith(fontWeight: FontWeight.w600),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// O balão seu, à direita: o azul do Telegram ([EgeonColors.outgoing]); o dos
+  /// agentes fica no `carbon`, e de relance se sabe de quem é cada um.
+  Widget _outgoing(
+    BuildContext context, {
+    required DateTime at,
+    required List<Widget> children,
+    bool pending = false,
+  }) {
+    final c = context.eg;
     const blue = EgeonColors.outgoing;
     return MessageFrame(
       first: block.first,
       child: Align(
         alignment: Alignment.centerRight,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 520),
+          constraints: const BoxConstraints(maxWidth: _bubbleMaxWidth),
           child: Opacity(
-            opacity: b.pending ? 0.6 : 1,
+            opacity: pending ? 0.6 : 1,
             child: BubbleTail(
               show: true,
               right: true,
@@ -212,55 +425,26 @@ class ChatBlockView extends StatelessWidget {
                 blue,
                 true,
                 DecoratedBox(
-                  decoration: BoxDecoration(
+                  decoration: const BoxDecoration(
                     color: blue,
-                    borderRadius: const BorderRadius.only(
+                    borderRadius: BorderRadius.only(
                       topLeft: Radius.circular(12),
                       bottomLeft: Radius.circular(12),
                       bottomRight: Radius.circular(12),
                     ),
                   ),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 10,
-                    ),
+                    padding: _bubblePadding,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        if (b.quote != null)
-                          QuoteView(
-                            quote: b.quote!,
-                            onTap: () => actions.onQuote(b.quote!.targetKey),
-                          ),
-                        if (b.imageCount > 0)
-                          MessageImages(
-                            paths: b.imagePaths,
-                            count: b.imageCount,
-                            below: mention.isNotEmpty || b.text.isNotEmpty,
-                          ),
-                        if (mention.isNotEmpty || b.text.isNotEmpty)
-                          Text.rich(
-                            TextSpan(
-                              children: [
-                                if (mention.isNotEmpty)
-                                  TextSpan(
-                                    text: mention,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                TextSpan(text: b.text),
-                              ],
-                            ),
-                            style: mdBase(c).copyWith(color: c.onPrimary),
-                          ),
+                        ...children,
                         if (block.last)
                           Padding(
-                            padding: const EdgeInsets.only(top: 4),
+                            padding: const EdgeInsets.only(top: EgeonSpace.s1),
                             child: Text(
-                              'você · ${clockOf(b.at)}',
+                              'você · ${clockOf(at)}',
                               textAlign: TextAlign.end,
                               style: metaMono(
                                 c,
@@ -478,6 +662,17 @@ class StepTile extends StatelessWidget {
     final c = context.eg;
     final step = block.step;
     final open = block.expanded && step.isExpandable;
+    // Dentro de uma capa, os arquivos vêm somados embaixo dela.
+    final chip = switch (block.depth == 0 ? step.path : null) {
+      final path? => ChatFileLinks.maybeOf(context)?.chip(
+        block.from.id,
+        path,
+        counts: step.glyph == '±'
+            ? step.diffCounts ?? (added: 0, removed: 0)
+            : null,
+      ),
+      null => null,
+    };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -487,6 +682,7 @@ class StepTile extends StatelessWidget {
           error: step.isError,
           onTap: step.isExpandable ? () => onToggle(block.id) : null,
         ),
+        ?chip,
         if (open && step.sendTo != null)
           Padding(
             key: const ValueKey('step-body'),

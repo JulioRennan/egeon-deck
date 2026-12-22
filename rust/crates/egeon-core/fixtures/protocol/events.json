@@ -82,6 +82,333 @@
       "text": "abre o arquivo de rotas"
     }
   },
+  "file": {
+    "binary": false,
+    "exists": true,
+    "history": [
+      {
+        "added": 3,
+        "at": "2026-12-14T14:02:11.000Z",
+        "from": 11,
+        "kind": "edit",
+        "message": "r|u9",
+        "node": "claude",
+        "removed": 1,
+        "to": 15
+      },
+      {
+        "at": "2026-12-14T14:04:00.000Z",
+        "kind": "read",
+        "message": "r|u12",
+        "node": "revisor"
+      },
+      {
+        "at": "2026-12-11T10:00:00.000Z",
+        "author": "Julio",
+        "kind": "commit",
+        "mine": true,
+        "sha": "a41f9c2",
+        "subject": "carrinho: subtotal em Money"
+      }
+    ],
+    "language": "typescript",
+    "last": {
+      "at": "2026-12-14T14:02:11.000Z",
+      "kind": "edit",
+      "node": "claude"
+    },
+    "lines": [
+      {
+        "from": 11,
+        "node": "claude",
+        "to": 12
+      },
+      {
+        "from": 14,
+        "node": "claude",
+        "to": 16
+      },
+      {
+        "from": 19,
+        "node": "revisor",
+        "to": 20
+      }
+    ],
+    "lockedBy": null,
+    "path": "src/checkout/cart.ts",
+    "syntax": {
+      "spans": [
+        1,
+        0,
+        6,
+        1,
+        1,
+        7,
+        1,
+        15,
+        1,
+        9,
+        5,
+        7,
+        1,
+        15,
+        1,
+        15,
+        1,
+        17,
+        4,
+        1,
+        1,
+        22,
+        14,
+        2,
+        1,
+        36,
+        1,
+        15,
+        2,
+        0,
+        1,
+        8
+      ]
+    },
+    "text": "import { Money } from '../lib/money';\n…",
+    "tooLarge": false,
+    "topic": "file/7f3c2a/src%2Fcheckout%2Fcart.ts",
+    "version": "1797297477123-812"
+  },
+  "file_apagado": {
+    "binary": false,
+    "exists": false,
+    "history": [],
+    "language": "typescript",
+    "last": null,
+    "lines": [],
+    "lockedBy": null,
+    "path": "src/old.ts",
+    "syntax": null,
+    "tooLarge": false,
+    "topic": "file/7f3c2a/src%2Fold.ts"
+  },
+  "file_binario": {
+    "binary": true,
+    "exists": true,
+    "history": [],
+    "language": "plaintext",
+    "last": null,
+    "lines": [],
+    "lockedBy": null,
+    "path": "assets/logo.png",
+    "syntax": null,
+    "tooLarge": false,
+    "topic": "file/7f3c2a/assets%2Flogo.png",
+    "version": "1797297400000-20480"
+  },
+  "file_travado": {
+    "binary": false,
+    "exists": true,
+    "history": [],
+    "language": "typescript",
+    "last": {
+      "at": "2026-12-14T14:02:40.000Z",
+      "kind": "edit",
+      "node": "claude"
+    },
+    "lines": [
+      {
+        "from": 1,
+        "node": "claude",
+        "to": 2
+      }
+    ],
+    "lockedBy": "claude",
+    "path": "src/checkout/cart.test.ts",
+    "syntax": {
+      "spans": [
+        1,
+        0,
+        4,
+        6,
+        1,
+        4,
+        1,
+        15,
+        1,
+        5,
+        19,
+        2,
+        1,
+        24,
+        1,
+        15,
+        1,
+        26,
+        2,
+        15,
+        1,
+        29,
+        2,
+        14,
+        1,
+        32,
+        1,
+        15,
+        2,
+        0,
+        3,
+        15
+      ]
+    },
+    "text": "test('subtotal em Money', () => {\n});\n",
+    "tooLarge": false,
+    "topic": "file/7f3c2a/src%2Fcheckout%2Fcart.test.ts",
+    "version": "1797297480500-40"
+  },
+  "files": {
+    "agents": [
+      "claude",
+      "codex",
+      "revisor"
+    ],
+    "branch": "deck-frete",
+    "changes": [
+      {
+        "files": [
+          {
+            "added": 3,
+            "at": "2026-12-14T14:02:11.000Z",
+            "path": "src/checkout/cart.ts",
+            "removed": 1
+          },
+          {
+            "added": 18,
+            "at": "2026-12-14T14:02:40.000Z",
+            "path": "src/checkout/cart.test.ts",
+            "removed": 0
+          }
+        ],
+        "node": "claude"
+      },
+      {
+        "files": [
+          {
+            "added": 40,
+            "at": "2026-12-14T13:52:00.000Z",
+            "path": "src/frete/calc.ts",
+            "removed": 0
+          },
+          {
+            "added": 2,
+            "at": "2026-12-14T13:40:00.000Z",
+            "path": "README.md",
+            "removed": 0
+          }
+        ],
+        "node": "codex"
+      }
+    ],
+    "layout": {
+      "focused": 0,
+      "groups": [
+        {
+          "active": "src/checkout/cart.ts",
+          "tabs": [
+            "src/checkout/cart.ts",
+            "src/checkout/cart.test.ts"
+          ]
+        },
+        {
+          "active": "preview:docs/frete.md",
+          "tabs": [
+            "src/checkout/types.ts",
+            "preview:docs/frete.md",
+            "http://localhost:5173/checkout"
+          ]
+        }
+      ],
+      "history": false,
+      "openedBy": {
+        "http://localhost:4173/": "claude",
+        "http://localhost:5173/checkout": "claude",
+        "preview:docs/plano.md": "revisor"
+      },
+      "pane": "preview",
+      "preview": {
+        "active": "preview:docs/plano.md",
+        "tabs": [
+          "preview:docs/plano.md",
+          "http://localhost:4173/"
+        ]
+      },
+      "previewWidth": 560.0,
+      "side": true,
+      "sideWidth": 940.0
+    },
+    "readOnly": [
+      {
+        "files": [
+          "src/checkout/types.ts",
+          "src/checkout/cart.ts"
+        ],
+        "node": "revisor"
+      }
+    ],
+    "root": "/Users/x/loja/deck",
+    "status": {
+      "README.md": "M",
+      "src/checkout/cart.test.ts": "A",
+      "src/checkout/cart.ts": "M",
+      "src/frete/": "A",
+      "src/old.ts": "D"
+    },
+    "topic": "files/7f3c2a",
+    "touched": {
+      "README.md": [
+        "codex"
+      ],
+      "src/checkout/cart.test.ts": [
+        "claude"
+      ],
+      "src/checkout/cart.ts": [
+        "claude",
+        "revisor"
+      ],
+      "src/checkout/types.ts": [
+        "revisor"
+      ]
+    },
+    "webProfile": {
+      "id": "6F1C2A9E-3B7D-4E21-9C58-0A4B7D2E91F3",
+      "name": "pessoal"
+    }
+  },
+  "files_fora_do_git": {
+    "agents": [],
+    "branch": null,
+    "changes": [],
+    "layout": {
+      "focused": 0,
+      "groups": [
+        {
+          "active": null,
+          "tabs": []
+        }
+      ],
+      "history": false,
+      "previewWidth": 560.0,
+      "side": false,
+      "sideWidth": 760.0
+    },
+    "readOnly": [],
+    "root": "/Users/x/notas",
+    "status": {},
+    "topic": "files/7f3c2a",
+    "touched": {},
+    "webProfile": {
+      "id": "6F1C2A9E-3B7D-4E21-9C58-0A4B7D2E91F3",
+      "name": "pessoal"
+    }
+  },
   "node_agent": {
     "agent": {
       "clear_hint": "Conversa nova — a de agora fica no histórico",
@@ -507,6 +834,195 @@
     "rows": 24,
     "topic": "screen/t1"
   },
+  "skills": {
+    "library": [
+      {
+        "description": "Mensagens de commit no padrão",
+        "elsewhere": [],
+        "files": [
+          "SKILL.md"
+        ],
+        "global": true,
+        "name": "commits-convencionais",
+        "source": "egeon"
+      },
+      {
+        "description": "Docs em português",
+        "elsewhere": [],
+        "files": [
+          "SKILL.md"
+        ],
+        "global": true,
+        "name": "docs-pt-br",
+        "source": "egeon"
+      },
+      {
+        "description": "Widgets do Egeon",
+        "elsewhere": [],
+        "files": [
+          "SKILL.md"
+        ],
+        "global": false,
+        "name": "flutter-widgets-egeon",
+        "source": "egeon"
+      },
+      {
+        "description": "Revisa diffs antes de abrir PR…",
+        "elsewhere": [
+          "egeon-site",
+          "api/claude"
+        ],
+        "files": [
+          "SKILL.md",
+          "checklist.md"
+        ],
+        "global": false,
+        "name": "revisao-de-pr",
+        "source": "egeon"
+      },
+      {
+        "config": "/Users/x/.claude-personal",
+        "description": "Testes primeiro…",
+        "elsewhere": [],
+        "files": [
+          "SKILL.md"
+        ],
+        "global": true,
+        "name": "escrever-testes",
+        "source": "imported"
+      },
+      {
+        "config": "/Users/x/.claude-personal",
+        "description": "A versão pessoal",
+        "elsewhere": [],
+        "files": [
+          "SKILL.md"
+        ],
+        "global": true,
+        "name": "revisao-de-pr",
+        "source": "imported"
+      },
+      {
+        "description": "FFI no Rust",
+        "elsewhere": [],
+        "files": [
+          "SKILL.md"
+        ],
+        "global": false,
+        "name": "rust-ffi",
+        "source": "repo"
+      }
+    ],
+    "nodes": [
+      {
+        "conflicts": [
+          "revisao-de-pr"
+        ],
+        "delivery": "live",
+        "effective": [
+          {
+            "from": "node",
+            "name": "revisao-de-pr"
+          },
+          {
+            "from": "workbench",
+            "name": "flutter-widgets-egeon"
+          },
+          {
+            "from": "global",
+            "name": "commits-convencionais"
+          },
+          {
+            "from": "repo",
+            "name": "rust-ffi"
+          },
+          {
+            "from": "imported",
+            "name": "revisao-de-pr"
+          }
+        ],
+        "kind": "agent",
+        "linked": [
+          "revisao-de-pr"
+        ],
+        "node": "claude",
+        "off": [
+          "escrever-testes"
+        ],
+        "pending": [
+          "revisao-de-pr"
+        ],
+        "restart": [
+          "escrever-testes"
+        ],
+        "used": [
+          "commits-convencionais"
+        ]
+      },
+      {
+        "conflicts": [],
+        "delivery": "index",
+        "effective": [],
+        "kind": "agent",
+        "linked": [],
+        "node": "codex",
+        "off": [
+          "commits-convencionais",
+          "flutter-widgets-egeon",
+          "rust-ffi"
+        ],
+        "pending": [],
+        "restart": [],
+        "used": []
+      },
+      {
+        "conflicts": [],
+        "delivery": "none",
+        "effective": [
+          {
+            "from": "workbench",
+            "name": "flutter-widgets-egeon"
+          },
+          {
+            "from": "global",
+            "name": "commits-convencionais"
+          },
+          {
+            "from": "repo",
+            "name": "rust-ffi"
+          }
+        ],
+        "kind": "agent",
+        "linked": [],
+        "node": "script",
+        "off": [],
+        "pending": [],
+        "restart": [],
+        "used": []
+      },
+      {
+        "conflicts": [],
+        "delivery": "none",
+        "effective": [],
+        "kind": "shell",
+        "linked": [],
+        "node": "sh",
+        "off": [],
+        "pending": [],
+        "restart": [],
+        "used": []
+      }
+    ],
+    "topic": "skills/7f3c2a",
+    "workbench": {
+      "linked": [
+        "flutter-widgets-egeon"
+      ],
+      "off": [
+        "docs-pt-br"
+      ]
+    }
+  },
   "terminals": {
     "terminals": [
       {
@@ -632,8 +1148,13 @@
         "workbench": "0c0c0c0c"
       }
     ],
+    "badge": 2,
     "orphans": [
       "0c0c0c0c"
+    ],
+    "split": [
+      "1a2b3c4d",
+      "5e6f7a8b"
     ],
     "topic": "workspaces",
     "workbenches": [
@@ -647,10 +1168,59 @@
         },
         "agents": 2,
         "color": "teal",
+        "editor": {
+          "focused": 0,
+          "groups": [
+            {
+              "active": "src/checkout/cart.ts",
+              "tabs": [
+                "src/checkout/cart.ts",
+                "src/checkout/cart.test.ts"
+              ]
+            },
+            {
+              "active": "preview:docs/frete.md",
+              "tabs": [
+                "src/checkout/types.ts",
+                "preview:docs/frete.md",
+                "http://localhost:5173/checkout"
+              ]
+            }
+          ],
+          "history": false,
+          "openedBy": {
+            "http://localhost:4173/": "claude",
+            "http://localhost:5173/checkout": "claude",
+            "preview:docs/plano.md": "revisor"
+          },
+          "pane": "preview",
+          "preview": {
+            "active": "preview:docs/plano.md",
+            "tabs": [
+              "preview:docs/plano.md",
+              "http://localhost:4173/"
+            ]
+          },
+          "previewWidth": 560.0,
+          "side": true,
+          "sideWidth": 940.0
+        },
         "exists": true,
         "id": "1a2b3c4d",
         "live": true,
         "name": "deck",
+        "panels": {
+          "chat_width": 420.0,
+          "open": [
+            "canvas",
+            "files"
+          ],
+          "order": [
+            "canvas",
+            "chat",
+            "files"
+          ]
+        },
         "path": "~/Documents/agro/deck",
         "project": "p1",
         "removing": false,
@@ -672,6 +1242,16 @@
         "id": "5e6f7a8b",
         "live": true,
         "name": "deck-2",
+        "panels": {
+          "open": [
+            "canvas"
+          ],
+          "order": [
+            "canvas",
+            "chat",
+            "files"
+          ]
+        },
         "path": "~/Documents/agro/deck-2",
         "project": "p1",
         "removing": false,
@@ -707,6 +1287,16 @@
         "id": "0c0c0c0c",
         "live": false,
         "name": "solta",
+        "panels": {
+          "open": [
+            "canvas"
+          ],
+          "order": [
+            "canvas",
+            "chat",
+            "files"
+          ]
+        },
         "path": "~/Documents/agro/solta",
         "removing": true,
         "rules": "só leitura",

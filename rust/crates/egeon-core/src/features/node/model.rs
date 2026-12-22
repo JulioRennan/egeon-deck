@@ -11,6 +11,8 @@ use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 
+use crate::features::skills::model::SkillLinks;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum NodeKind {
@@ -97,6 +99,10 @@ pub struct NodeConfig {
     /// Esforço pedido ao CLI.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub effort: Option<String>,
+    /// O modo da conversa de um agente ACP (no `agy`: `default`,
+    /// `accept-edits`, `plan`). Nulo é o que o agente abre.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mode: Option<String>,
     /// Ultracode ligado: vale em qualquer esforço, por isso campo à parte.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ultracode: Option<bool>,
@@ -116,7 +122,7 @@ pub struct NodeConfig {
     /// `egeon` (ADR-066). Só o usuário liga, no formulário.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub maestro: Option<bool>,
-    /// O retrato do agente no card: o id de um dos sprites da UI (decisão 98).
+    /// O retrato do agente no card: o id de um dos sprites da UI (decisão 111).
     /// Ausente, a UI tira um do id do nó.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub avatar: Option<String>,
@@ -157,6 +163,9 @@ pub struct NodeConfig {
         skip_serializing_if = "Option::is_none"
     )]
     pub session_started: Option<bool>,
+    /// As skills somadas e as globais desligadas neste agente (decisão 93).
+    #[serde(default, skip_serializing_if = "SkillLinks::is_empty")]
+    pub skills: SkillLinks,
     /// Posição e tamanho no canvas; ausentes na primeira vez.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub x: Option<f64>,
@@ -179,6 +188,7 @@ impl NodeConfig {
             config: None,
             model: None,
             effort: None,
+            mode: None,
             ultracode: None,
             url: None,
             profile: None,
@@ -193,6 +203,7 @@ impl NodeConfig {
             conversation_started: None,
             session_id: None,
             session_started: None,
+            skills: SkillLinks::default(),
             x: None,
             y: None,
             w: None,

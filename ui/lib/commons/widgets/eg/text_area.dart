@@ -16,6 +16,7 @@ class TextArea extends StatefulWidget {
     this.hint,
     this.error,
     this.rows = 3,
+    this.maxRows,
     this.enabled = true,
     this.autofocus = false,
     this.focusNode,
@@ -31,6 +32,9 @@ class TextArea extends StatefulWidget {
   final String? hint;
   final String? error;
   final int rows;
+
+  /// Até quantas linhas o campo cresce antes de rolar; nulo, sem limite.
+  final int? maxRows;
   final bool enabled;
   final bool autofocus;
   final FocusNode? focusNode;
@@ -117,7 +121,7 @@ class _TextAreaState extends State<TextArea> {
                     style: style,
                     cursorColor: c.accent,
                     selectionColor: c.termSelection,
-                    maxLines: null,
+                    maxLines: widget.maxRows,
                     minLines: widget.rows,
                     readOnly: !widget.enabled,
                     onChanged: widget.onChanged,

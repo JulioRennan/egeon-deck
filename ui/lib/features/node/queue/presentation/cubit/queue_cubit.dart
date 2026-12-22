@@ -3,8 +3,8 @@ import 'dart:typed_data';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../../../commons/widgets/pasted_image.dart';
 import '../../../../../commons/utils/path_names.dart';
+import '../../../../../commons/widgets/pasted_image.dart';
 import '../../domain/entities/prompt_queue.dart';
 import '../../domain/entities/queue_effect.dart';
 import '../../domain/errors/queue_error.dart';

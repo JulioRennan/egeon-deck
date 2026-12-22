@@ -76,6 +76,9 @@ pub enum FeatureRoute {
     Sidebar,
     Shot,
     Dispatch,
+    /// `POST /preview?cwd=<pasta>`, o `egeon preview` (decisão 100): o corpo
+    /// é o caminho ou a URL. Rota nova, sem par no Swift.
+    Preview,
 }
 
 /// O `switch` de `ControlSocket.handle` (ControlSocket.swift:205-967), caso
@@ -88,7 +91,10 @@ pub fn swift_route(method: &str, target: &str) -> Option<FeatureRoute> {
     let (get, post) = (method == "GET", method == "POST");
     let has = |needle: &str| target.contains(needle);
     let ends = |suffix: &str| bare.ends_with(suffix);
-    let cases: [(bool, FeatureRoute); 45] = [
+    let cases: [(bool, FeatureRoute); 46] = [
+        // Rota nova, pelo caminho exato e antes de todas: a pasta na query
+        // (`?cwd=/…/message`) casaria com os `contains` do Swift.
+        (post && bare == "/preview", Preview),
         (get && ends("/targets"), Targets),
         (
             post && (has("/conversation") || has("/session")),

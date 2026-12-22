@@ -1,0 +1,229 @@
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../../../../commons/utils/app_shortcut.dart';
+import '../../../../commons/widgets/eg/eg_icon.dart';
+import '../../../../commons/widgets/eg/icon_button.dart';
+import '../../../../commons/widgets/eg/menu.dart';
+import '../../../../commons/widgets/preview_slot.dart';
+import '../../../../core/adapters/injector.dart';
+import '../../../../theme/egeon_colors.dart';
+import '../../../../theme/egeon_editor.dart';
+import '../../../../theme/egeon_tokens.dart';
+import '../../../../theme/egeon_type.dart';
+import '../../domain/entities/editor_layout.dart';
+import '../cubit/file_cubit.dart';
+import '../cubit/file_syntax_cubit.dart';
+import '../cubit/files_cubit.dart';
+import '../cubit/files_session.dart';
+import 'close_file_tab.dart';
+import 'file_editor.dart';
+import 'editor_tab_chip.dart';
+import 'file_status_bar.dart';
+
+/// Um grupo de editores: a faixa de abas de 36 (Dividir e Mais à direita) e o
+/// arquivo da aba ativa. Clicar em qualquer parte dá o foco ao grupo.
+class EditorGroupView extends StatelessWidget {
+  const EditorGroupView({
+    required this.index,
+    required this.group,
+    required this.focused,
+    required this.full,
+    super.key,
+  });
+
+  final int index;
+  final EditorGroup group;
+  final bool focused;
+  final bool full;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.eg;
+    final files = context.read<FilesCubit>();
+    final active = group.active;
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: (_) => files.focus(index),
+      child: ColoredBox(
+        color: c.obsidian,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _TabStrip(index: index, group: group),
+            Expanded(
+              child: switch (active == null ? null : EditorTab.of(active)) {
+                null => const _Empty(),
+                FileTab(:final path) => MultiBlocProvider(
+                  key: ValueKey('file-$path'),
+                  providers: [
+                    BlocProvider(
+                      create: (_) => inject<FileCubit>((
+                        workbenchId: files.workbenchId,
+                        path: path,
+                      )),
+                    ),
+                    BlocProvider(
+                      create: (_) => inject<FileSyntaxCubit>((
+                        workbenchId: files.workbenchId,
+                        path: path,
+                      )),
+                    ),
+                  ],
+                  child: FileEditor(full: full, focused: focused),
+                ),
+                PreviewTab(:final path) => Column(
+                  key: ValueKey('preview-$active'),
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(child: _preview(context, files, active!)),
+                    if (!isHtmlPath(path))
+                      const FileStatusBar(language: 'markdown'),
+                  ],
+                ),
+                WebTab(:final url) => KeyedSubtree(
+                  key: ValueKey('web-$url'),
+                  child: _preview(context, files, url),
+                ),
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// A prévia é de outra feature: a casca a põe aqui pelo [PreviewSlot],
+  /// com o que o editor sabe da aba.
+  Widget _preview(BuildContext context, FilesCubit files, String tab) =>
+      PreviewSlot.build(context, (
+        workbenchId: files.workbenchId,
+        tab: tab,
+        opener: files.openerOf(tab),
+        onNavigate: (target) => files.retab(tab, target),
+        onMissing: () => files.forget(tab),
+        onOpenFile: (path, line) {
+          files.open(path, beside: true);
+          if (line != null) files.reveal(path, line);
+        },
+      ));
+}
+
+class _Empty extends StatelessWidget {
+  const _Empty();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.eg;
+    return Center(
+      child: Text(
+        'Abra um arquivo pela árvore ou com ${editorShortcutLabel('P')}.',
+        style: EgeonType.small.copyWith(color: c.textMuted),
+      ),
+    );
+  }
+}
+
+class _TabStrip extends StatelessWidget {
+  const _TabStrip({required this.index, required this.group});
+
+  final int index;
+  final EditorGroup group;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.eg;
+    final files = context.read<FilesCubit>();
+    final board = context.select((FilesCubit f) => f.state.board);
+    final session = inject<FilesSession>();
+    return Container(
+      height: EgeonEditorSize.tabBar,
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: c.lineSubtle)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: ValueListenableBuilder(
+              valueListenable: session.unsaved,
+              builder: (context, _, _) {
+                final dirty = session.dirty(files.workbenchId);
+                return ListView(
+                  scrollDirection: Axis.horizontal,
+                  children: [
+                    for (final path in group.tabs)
+                      EditorTabChip(
+                        key: ValueKey('tab-$index-$path'),
+                        path: path,
+                        active: path == group.active,
+                        unsaved: dirty.contains(path),
+                        agent: switch (EditorTab.of(path).filePath) {
+                          final file? => board?.touched[file]?.firstOrNull,
+                          null => null,
+                        },
+                        onPressed: () => files.activate(index, path),
+                        onClose: () => closeFileTab(context, index, path),
+                      ),
+                  ],
+                );
+              },
+            ),
+          ),
+          IconButton(
+            key: ValueKey('split-$index'),
+            icon: EgIcons.split,
+            tooltip: files.layout.split ? 'Juntar' : 'Dividir',
+            shortcut: appShortcutLabel(r'\'),
+            compact: true,
+            onPressed: files.toggleSplit,
+          ),
+          Builder(
+            builder: (context) => IconButton(
+              key: ValueKey('more-$index'),
+              icon: EgIcons.more,
+              tooltip: 'Mais',
+              compact: true,
+              onPressed: group.active == null
+                  ? null
+                  : () => _more(context, group.active!),
+            ),
+          ),
+          const SizedBox(width: EgeonSpace.s1),
+        ],
+      ),
+    );
+  }
+
+  void _more(BuildContext context, String path) {
+    final box = context.findRenderObject()! as RenderBox;
+    final anchor = box.localToGlobal(Offset.zero) & box.size;
+    showMenu(
+      context,
+      anchor: anchor,
+      items: [
+        MenuItem(
+          'Copiar o caminho',
+          icon: EgIcons.copy,
+          onSelected: () => Clipboard.setData(
+            ClipboardData(text: EditorTab.of(path).filePath ?? path),
+          ),
+        ),
+        MenuItem(
+          'Fechar as outras abas',
+          onSelected: () async {
+            for (final other in [...group.tabs]) {
+              if (other == path || !context.mounted) continue;
+              await closeFileTab(context, index, other);
+            }
+          },
+        ),
+        MenuItem(
+          'Fechar a aba',
+          icon: EgIcons.x,
+          onSelected: () => closeFileTab(context, index, path),
+        ),
+      ],
+    );
+  }
+}

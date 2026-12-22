@@ -3,7 +3,7 @@
 
 use std::time::{Duration, SystemTime};
 
-use super::model::{Activity, ActivitySummary, RingTone};
+use super::model::{Activity, ActivitySummary, RingTone, badge};
 use super::notice::{Announcer, SOUND_INTERVAL, system_notice};
 
 #[test]
@@ -348,4 +348,21 @@ fn unknown_sound_does_not_silence_the_next() {
         .sound
         .is_some()
     );
+}
+
+#[test]
+fn o_numero_do_icone_soma_atencao_e_terminou_menos_o_que_esta_na_tela() {
+    let mut deck = ActivitySummary::default();
+    deck.count(&Activity::Asking);
+    deck.count(&Activity::Waiting);
+    deck.count(&Activity::Working);
+    let mut api = ActivitySummary::default();
+    api.count(&Activity::Waiting);
+    api.count(&Activity::Failed("x".into()));
+    let all =
+        std::collections::BTreeMap::from([("deck".to_owned(), deck), ("api".to_owned(), api)]);
+    assert_eq!(badge(&all, None), 4);
+    // O "terminou" da bancada na tela sai; a pergunta dela continua.
+    assert_eq!(badge(&all, Some("deck")), 3);
+    assert_eq!(badge(&std::collections::BTreeMap::new(), None), 0);
 }

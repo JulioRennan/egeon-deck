@@ -57,6 +57,7 @@ fn state() -> OrgState {
         ],
         open_tabs: vec!["b3".into(), "b1".into(), "b2".into()],
         active_id: Some("b1".into()),
+        split: vec![],
     }
 }
 

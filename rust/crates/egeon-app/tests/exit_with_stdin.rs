@@ -85,6 +85,9 @@ fn launch_with(home: &TempHome, exit_with_stdin: bool, stdout: Stdio, stderr: St
         cmd.arg("--exit-with-stdin");
     }
     cmd.env("EGEON_HOME", &home.0)
+        // A pasta pessoal também é a do teste: o app grava nela a config dos
+        // CLIs (o plugin do `agy` em `~/.gemini`) e lê o histórico do Claude.
+        .env("HOME", &home.0)
         // Sem herdar a config do Claude do shell que roda o teste: o app
         // isolado não tem por que escrever nela.
         .env_remove("CLAUDE_CONFIG_DIR")

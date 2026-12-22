@@ -14,6 +14,7 @@ class AgentAccessory extends StatelessWidget {
     required this.workbenchId,
     required this.nodeId,
     this.cli,
+    this.skills,
     this.onRequestClear,
     super.key,
   });
@@ -24,6 +25,9 @@ class AgentAccessory extends StatelessWidget {
 
   /// A chave do CLI, para o logo ao lado do modelo.
   final String? cli;
+
+  /// A pastilha das skills do terminal: quem compõe a tela a monta.
+  final Widget? skills;
 
   /// Limpar apaga a conversa: quem compõe a tela confirma antes de chamar
   /// `confirm`. Sem ouvinte, limpa direto.
@@ -54,7 +58,9 @@ class AgentAccessory extends StatelessWidget {
     status: status,
     agentName: nodeId,
     cli: cli,
+    skills: skills,
     onModel: cubit.chooseModel,
+    onMode: cubit.chooseMode,
     onEffortMove: cubit.moveEffort,
     onEffortAuto: cubit.toggleEffortAuto,
     onEffortSettle: cubit.settleEffort,
@@ -62,5 +68,6 @@ class AgentAccessory extends StatelessWidget {
     onClear: () => onRequestClear != null
         ? onRequestClear!(cubit.clearConversation)
         : cubit.clearConversation(),
+    onRestart: cubit.restartTerminal,
   );
 }

@@ -100,6 +100,23 @@ fn trace_junta_os_argumentos_ou_le_o_stdin() {
 }
 
 #[test]
+fn preview_leva_o_caminho_no_corpo_e_a_pasta_de_quem_chama() {
+    let server = FakeServer::ok("{\"ok\":true,\"tab\":\"preview:docs/a b.md\"}\n");
+    let outcome = egeon(&server, &["preview", "docs/a b.md"], b"nao lido");
+    assert_eq!(outcome.code, 0);
+    let cwd = std::env::current_dir().unwrap();
+    let cwd = egeon_cli::encode::enc(cwd.to_string_lossy().as_bytes());
+    assert_post(&server, &format!("/preview?cwd={cwd}"), "docs/a b.md");
+
+    let missing = egeon(&server, &["preview"], b"");
+    assert_eq!(
+        (missing.code, missing.err.clone()),
+        (2, "uso: egeon preview <arquivo|url>\n".into())
+    );
+    assert!(server.seen().is_empty());
+}
+
+#[test]
 fn task_done_nao_espera_o_stdin() {
     let server = FakeServer::ok("{}");
     egeon(&server, &["task", "done", "T 1"], b"nao lido");
@@ -307,7 +324,8 @@ fn a_ajuda_impressa_lista_os_dez_comandos() {
 }
 
 // O que o script instalado imprimia sem argumento: as linhas 2 a 25 dele, que
-// terminam no `allow` — o `deny` e o último parágrafo ficam de fora.
+// terminam no `allow` — o `deny` e o último parágrafo ficam de fora —, mais o
+// `preview` (decisão 100).
 #[test]
 fn sem_argumento_ou_comando_desconhecido_imprime_o_uso_e_sai_com_2() {
     let usage = egeon_cli::commands::USAGE;
@@ -315,7 +333,8 @@ fn sem_argumento_ou_comando_desconhecido_imprime_o_uso_e_sai_com_2() {
     assert!(
         usage.ends_with("  egeon allow <id> [--always]  permite (--always: não pergunta mais)\n")
     );
-    assert_eq!(usage.lines().count(), 24);
+    assert_eq!(usage.lines().count(), 25);
+    assert!(usage.contains("\n  egeon preview <arquivo|url>"));
     assert!(!usage.contains("deny"));
     let server = FakeServer::ok("{}");
     for args in [&[][..], &["nada"][..], &["hook-nao"][..], &[""][..]] {

@@ -273,7 +273,7 @@ pub fn commands() -> Vec<(&'static str, Command)> {
         (
             "workspace_folders",
             c(
-                164,
+                168,
                 CommandKind::WorkspaceFolders(WorkspaceFolders {
                     workspace: Some(ws()),
                     folders: vec![
@@ -423,6 +423,43 @@ pub fn commands() -> Vec<(&'static str, Command)> {
                 CommandKind::SetWorkbenchRules(SetWorkbenchRules {
                     workbench: wb(),
                     rules: None,
+                }),
+            ),
+        ),
+        (
+            "set_panels",
+            c(
+                940,
+                CommandKind::SetPanels(SetPanels {
+                    workbench: wb(),
+                    order: vec![Panel::Canvas, Panel::Files, Panel::Chat],
+                    open: vec![Panel::Canvas, Panel::Files],
+                    chat_width: None,
+                    files_width: Some(560.0),
+                }),
+            ),
+        ),
+        (
+            "split_open",
+            c(941, CommandKind::SplitOpen(SplitOpen { workbench: None })),
+        ),
+        (
+            "split_open_bancada",
+            c(
+                942,
+                CommandKind::SplitOpen(SplitOpen {
+                    workbench: Some(WorkbenchId::new("5e6f7a8b").unwrap()),
+                }),
+            ),
+        ),
+        ("split_close", c(943, CommandKind::SplitClose(here()))),
+        (
+            "split_place",
+            c(
+                944,
+                CommandKind::SplitPlace(SplitPlace {
+                    workbench: wb(),
+                    slot: 1,
                 }),
             ),
         ),
@@ -642,6 +679,7 @@ pub fn commands() -> Vec<(&'static str, Command)> {
                     node: node("claude"),
                     model: Some(Some("sonnet".into())),
                     effort: Some(None),
+                    mode: None,
                     ultracode: None,
                     role: Some(Some("revisor do lado Rust".into())),
                     rules: None,
@@ -783,7 +821,7 @@ pub fn commands() -> Vec<(&'static str, Command)> {
         (
             "shell_name",
             c(
-                165,
+                169,
                 CommandKind::ShellName(ShellName {
                     workbench: wb(),
                     node: None,
@@ -848,7 +886,10 @@ pub fn commands() -> Vec<(&'static str, Command)> {
 pub fn chat_commands() -> Vec<(&'static str, Command)> {
     use super::chat::*;
     let c = |id, kind| Command { id, kind };
-    let here = || ChatRef { workbench: wb() };
+    let here = || ChatRef {
+        workbench: wb(),
+        node: None,
+    };
     vec![
         (
             "subscribe_chat",
@@ -866,11 +907,23 @@ pub fn chat_commands() -> Vec<(&'static str, Command)> {
                 202,
                 CommandKind::ChatStep(ChatStep {
                     workbench: wb(),
+                    node: None,
                     block: "b|u1|2".into(),
                 }),
             ),
         ),
         ("chat_more", c(203, CommandKind::ChatMore(here()))),
+        (
+            "chat_reveal",
+            c(
+                214,
+                CommandKind::ChatReveal(ChatReveal {
+                    workbench: wb(),
+                    node: None,
+                    message_key: "r|u1".into(),
+                }),
+            ),
+        ),
         ("chat_clear", c(204, CommandKind::ChatClear(here()))),
         ("chat_seen", c(213, CommandKind::ChatSeen(here()))),
         (
@@ -883,6 +936,7 @@ pub fn chat_commands() -> Vec<(&'static str, Command)> {
                     text: "revisa o delta da US-105".into(),
                     quote: Some("r|u1".into()),
                     private: false,
+                    quotes: Vec::new(),
                 }),
             ),
         ),
@@ -1042,7 +1096,7 @@ pub fn replies() -> Vec<(&'static str, Reply)> {
         (
             "workspace_folders",
             Reply::with(
-                164,
+                168,
                 &json!({"folders": [
                     WorkspaceFolder {
                         folder: "~/Documents/agro/nexus-backend".into(),
@@ -1317,7 +1371,7 @@ pub fn replies() -> Vec<(&'static str, Reply)> {
         ),
         (
             "shell_name",
-            Reply::with(165, &json!({"name": "dev", "node": "dev-2"})),
+            Reply::with(169, &json!({"name": "dev", "node": "dev-2"})),
         ),
         ("no_aplicado", Reply::with(155, &json!({"node": "revisor"}))),
         (
@@ -1349,6 +1403,8 @@ fn bench(id: &str, name: &str, tab_order: Option<u32>, tab_active: bool) -> Work
         busy: None,
         banner: None,
         auto_name: false,
+        editor: None,
+        panels: PanelsView::resolve(None, crate::features::workbench::ViewMode::Canvas, false),
     }
 }
 
@@ -1524,10 +1580,20 @@ pub fn events() -> Vec<(&'static str, Event)> {
                     }],
                     orphans: vec![WorkbenchId::new("0c0c0c0c").unwrap()],
                     workbenches: vec![
-                        bench("1a2b3c4d", "deck", Some(0), true),
+                        WorkbenchView {
+                            editor: Some(super::files_fixtures::layout()),
+                            panels: PanelsView {
+                                order: vec![Panel::Canvas, Panel::Chat, Panel::Files],
+                                open: vec![Panel::Canvas, Panel::Files],
+                                chat_width: Some(420.0),
+                            },
+                            ..bench("1a2b3c4d", "deck", Some(0), true)
+                        },
                         bench("5e6f7a8b", "deck-2", Some(1), false),
                         orphan,
                     ],
+                    badge: 2,
+                    split: vec![wb(), WorkbenchId::new("5e6f7a8b").unwrap()],
                     active: vec![
                         ActiveEntry {
                             workbench: wb(),
@@ -1604,7 +1670,12 @@ pub fn events() -> Vec<(&'static str, Event)> {
 
 #[test]
 fn topicos_de_organizacao_vao_e_voltam_pelo_texto() {
-    for raw in ["workspaces", "workbench/1a2b3c4d/nodes"] {
+    for raw in [
+        "workspaces",
+        "workbench/1a2b3c4d/nodes",
+        "chat/1a2b3c4d",
+        "chat/1a2b3c4d/dev",
+    ] {
         assert_eq!(String::from(Topic::parse(raw).unwrap()), raw);
     }
     assert_eq!(

@@ -31,7 +31,7 @@ use crate::protocol::org::{
 
 /// De onde o formulário de worktree parte, já resolvido contra a organização.
 enum Origin {
-    Bench(WorkbenchConfig),
+    Bench(Box<WorkbenchConfig>),
     /// A pasta de um terminal, expandida e como a tela a mostra.
     Folder {
         path: String,
@@ -60,6 +60,7 @@ impl Actor {
                 view: template.view.map(|view| match view {
                     ConfigView::Canvas => ViewMode::Canvas,
                     ConfigView::Chat => ViewMode::Chat,
+                    ConfigView::Files => ViewMode::Files,
                 }),
             })
             .collect();
@@ -173,7 +174,7 @@ impl Actor {
         r: WorktreePlanRequest,
     ) -> Option<Reply> {
         let (path, shown) = match self.worktree_origin(&r.source) {
-            Ok(Origin::Bench(bench)) => (bench.url_path(&self.org.home), bench.path),
+            Ok(Origin::Bench(bench)) => (bench.url_path(&self.org.home), bench.path.clone()),
             Ok(Origin::Folder { path, shown }) => (path, shown),
             // O formulário do multi-projeto não mostra veredito.
             Ok(Origin::Multi(_)) => {
@@ -208,7 +209,7 @@ impl Actor {
         if let Some(multi) = bench.project.as_deref().and_then(|p| self.multi_info(p)) {
             return Ok(Origin::Multi(multi));
         }
-        Ok(Origin::Bench(bench))
+        Ok(Origin::Bench(Box::new(bench)))
     }
 
     /// A janela "Nova bancada", ao entrar no passo da worktree.

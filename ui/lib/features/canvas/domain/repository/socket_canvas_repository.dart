@@ -1,14 +1,13 @@
-import '../../../../core/adapters/event_parsing.dart';
-
 import 'dart:async';
 import 'dart:ui';
 
 import '../../../../core/adapters/egeon_socket_client.dart';
+import '../../../../core/adapters/event_parsing.dart';
 import '../entities/canvas_card.dart';
 import '../entities/canvas_tool.dart';
 import '../entities/edge_link.dart';
-import 'canvas_repository.dart';
 import '../errors/canvas_error.dart';
+import 'canvas_repository.dart';
 
 /// O canvas falando com o core Rust pelo cliente único do socket: o tópico
 /// `workbench/<id>/nodes` traz o estado inteiro a cada mudança, e os gestos

@@ -5,6 +5,7 @@
 #include <desktop_multi_window/desktop_multi_window_plugin.h>
 
 #include "flutter/generated_plugin_registrant.h"
+#include "dock_channel.h"
 #include "window_channel.h"
 
 struct _MyApplication {
@@ -81,6 +82,7 @@ static void my_application_activate(GApplication* application) {
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
   egeon_window_channel_attach(FL_PLUGIN_REGISTRY(view));
+  egeon_dock_channel_attach(FL_PLUGIN_REGISTRY(view));
   desktop_multi_window_plugin_set_window_created_callback(
       secondary_window_created_cb);
 

@@ -1,3 +1,4 @@
+import '../../../../core/domain/entities/message_quote.dart';
 import '../entities/chat_completion.dart';
 import '../entities/chat_thread.dart';
 import '../entities/chat_update.dart';
@@ -5,20 +6,27 @@ import '../entities/chat_update.dart';
 /// O chat de uma bancada. As linhas, o que está aberto e o histórico carregado
 /// são do core Rust; aqui se escuta o diff e se manda o gesto.
 abstract interface class ChatRepository {
-  /// O que mudou a cada evento; a primeira entrega traz tudo num `reset`.
-  Stream<ChatUpdate> watch(String workbenchId);
+  /// O que mudou a cada evento; a primeira entrega traz tudo num `reset`. Com
+  /// [node], a conversa só daquele nó (`chat/<bancada>/<nó>`): todos os turnos
+  /// dele, inclusive os pedidos por outro agente.
+  Stream<ChatUpdate> watch(String workbenchId, {String? node});
 
   /// A thread inteira, para quem perdeu uma revisão.
-  Future<ChatThread> snapshot(String workbenchId);
+  Future<ChatThread> snapshot(String workbenchId, {String? node});
 
   /// Abre ou fecha um passo (o clique no título dele).
-  Future<void> toggleStep(String workbenchId, String blockId);
+  Future<void> toggleStep(String workbenchId, String blockId, {String? node});
 
   /// Avança o nível da capa de uma sequência de passos.
-  Future<void> cycleGroup(String workbenchId, String blockId);
+  Future<void> cycleGroup(String workbenchId, String blockId, {String? node});
 
   /// Carrega mais histórico (a janela cresce).
-  Future<void> loadMore(String workbenchId);
+  /// Alarga a janela da conversa até a mensagem [messageKey]; os blocos
+  /// chegam pelo tópico antes da resposta. Recusa quando a conversa não tem a
+  /// chave.
+  Future<void> reveal(String workbenchId, String messageKey, {String? node});
+
+  Future<void> loadMore(String workbenchId, {String? node});
 
   /// As sugestões do menu do composer (@menção e /slash) para o [text] e o
   /// [caret] (em UTF-16). Sem gatilho antes do cursor, a lista vem vazia.
@@ -51,12 +59,14 @@ abstract interface class ChatRepository {
   });
 
   /// Manda a mensagem do composer para [to] (ids dos participantes), citando a
-  /// linha de [quoteKey] se houver.
+  /// linha de [quoteKey] se houver. [quotes] são trechos de arquivo: o core
+  /// lê as linhas do disco e as põe antes do texto (decisão 94).
   Future<void> send(
     String workbenchId, {
     required List<String> to,
     required String text,
     String? quoteKey,
+    List<MessageQuote> quotes = const [],
 
     /// Pelo chat privado do agente: fica fora da Geral (decisão 63).
     bool private = false,

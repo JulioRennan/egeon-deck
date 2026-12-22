@@ -11,7 +11,8 @@ import 'message_frame.dart';
 
 /// O topo da conversa (56): na Geral, "Geral" e quem está nela; no privado, o
 /// avatar, o nome na cor do agente e embaixo `bancada/agente · estado`. À
-/// direita a Fila N, o papel e regras (só no privado) e abrir no canvas.
+/// direita a Fila N, as Skills (quem as monta é a home), o papel e regras (só
+/// no privado) e abrir no canvas.
 class ChatHeader extends StatelessWidget {
   const ChatHeader({
     required this.participants,
@@ -21,10 +22,14 @@ class ChatHeader extends StatelessWidget {
     this.room,
     this.onEditAgent,
     this.onShowCanvas,
+    this.skills,
     super.key,
   });
 
   static const height = 56.0;
+
+  /// O botão Skills: do agente no privado, da bancada na Geral.
+  final Widget? skills;
 
   final List<ChatParticipantInfo> participants;
 
@@ -127,6 +132,7 @@ class ChatHeader extends StatelessWidget {
             selected: queueOpen,
             onPressed: onToggleQueue,
           ),
+          ?skills,
           if (room != null && room.isAgent && onEditAgent != null)
             eg.IconButton(
               key: const ValueKey('chat-edit-agent'),

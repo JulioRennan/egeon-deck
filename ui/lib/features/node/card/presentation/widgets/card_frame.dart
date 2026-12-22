@@ -24,7 +24,7 @@ import 'card_subtitle.dart';
 /// A moldura de todo nó do canvas: cabeçalho (área de arrasto), corpo, alça de
 /// resize e, nos terminais, o `+` de onde sai a ligação.
 ///
-/// O terminal (comum ou de agente) leva o cabeçalho da decisão 98: avatar com a
+/// O terminal (comum ou de agente) leva o cabeçalho da decisão 111: avatar com a
 /// bolinha de estado, nome e o que ele é, a etiqueta de estado e um ⋯ com as
 /// ações. Web e fila seguem com ícone, subtítulo e o ✕.
 ///

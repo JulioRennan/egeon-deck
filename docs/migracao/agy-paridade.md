@@ -410,3 +410,51 @@ Dois fatos novos para o desenho: o comando longo vira **assíncrono** sozinho
 (`WaitMsBeforeAsync`, `NotificationTimeoutSeconds` nos `args` do
 `run_command`), e o agente pode reportar o fim depois. E o tipo de passo
 `CHECKPOINT` entra no leitor do transcript.
+
+## Modo automático e regras de permissão, medidos
+
+Rodados em 2026-12-06 com o `agy` 1.5.24 pelo `agy acp`, um `HOME`
+temporário por cenário (nada no `~/.gemini` real), Linux x86_64. Em cada
+cenário, dois turnos: um comando inofensivo (`echo sonda-ok`) e um arriscado
+(`rm lixo.txt` de um arquivo da pasta). O script aprovava o que fosse pedido e
+anotava cada `session/request_permission`.
+
+| Cenário | Modo anunciado | Pediu permissão? |
+|---|---|---|
+| Nada configurado | `default` (lista: `default`, `accept-edits`, `plan`) | `echo` e `rm` |
+| `"agentMode": "auto"` no `~/.gemini/antigravity-cli/settings.json` | `default`, sem `auto` na lista | `echo` e `rm` |
+| O mesmo, com `agy acp --sandbox` | `default`, sem `auto` | `echo` e `rm` |
+| `session/set_mode` `auto` e `session/set_config_option` `mode=auto` | — | erro `-32602` *"Auto mode is not available: it needs the OS terminal sandbox and may not be rolled out to you yet"* |
+| `set_config_option` `mode=accept-edits` | `accept-edits` (vem `current_mode_update` e `config_option_update`) | `echo` e `rm` |
+| `set_config_option` `mode=plan` e de volta a `default` | aceitos | — |
+| `"permissions": {"allow": ["command(echo)"]}` | `default` | `echo` e `rm`: a regra não valeu |
+| Outras grafias (`command(echo *)`, `command(echo:*)`, `command(echo sonda-ok)`, `run_command(…)`), também com `"toolPermission": "request-review"` | `default` | `echo` e `rm` |
+| `"toolPermission": "always-proceed"` | `default` | nada: os dois rodaram |
+| `agy acp --dangerously-skip-permissions` | `default` | nada: os dois rodaram |
+
+O que isso diz:
+
+- **O `auto` não existe para esta conta**, nem pelo settings, nem pelo
+  protocolo. O erro do agy aponta duas causas: o sandbox de terminal do
+  sistema e um lançamento gradual. Nesta máquina o sandbox também não subiria:
+  o kernel restringe user namespaces sem privilégio
+  (`kernel.apparmor_restrict_unprivileged_userns = 1`, o padrão do Ubuntu), e
+  `unshare -Ur` falha. Quando a conta e o sistema tiverem o `auto`, ele chega
+  na lista do seletor `mode` e o Egeon o mostra sem mudança.
+- **As regras `permissions.allow` do settings não valem pelo ACP** no 1.5.24,
+  ao contrário do que a documentação diz. O settings é lido (o
+  `toolPermission` vale), mas a regra não.
+- **O que tira as perguntas hoje aprova tudo**: `toolPermission:
+  always-proceed` ou `--dangerously-skip-permissions`, os dois sem distinção
+  entre `echo` e `rm`. Usar um deles é decisão do usuário (proposta nova), e
+  o Egeon não grava no settings dele.
+- **`accept-edits` não muda os comandos**: continua perguntando `echo` e
+  `rm`. Aprova só edição de arquivo na pasta.
+
+No Egeon, o seletor de modo do nó ACP mostra os modos que o agente anuncia
+(com a descrição de cada um), troca por `session/set_config_option` na mesma
+conversa e grava a escolha no nó, que a reaplica ao retomar. O modo que o
+agente troca sozinho (`current_mode_update`, o fim de um plano) aparece no
+seletor. Agente que só anunciasse `modes`, sem o seletor `mode` nos
+`configOptions` (o `session/set_mode` do ACP), fica sem seletor: o `agy` traz
+os dois.

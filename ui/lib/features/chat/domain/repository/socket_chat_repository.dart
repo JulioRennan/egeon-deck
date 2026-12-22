@@ -1,6 +1,7 @@
-import '../../../../core/adapters/event_parsing.dart';
 import '../../../../commons/utils/wire.dart';
 import '../../../../core/adapters/egeon_socket_client.dart';
+import '../../../../core/adapters/event_parsing.dart';
+import '../../../../core/domain/entities/message_quote.dart';
 import '../entities/chat_block.dart';
 import '../entities/chat_completion.dart';
 import '../entities/chat_participant.dart';
@@ -8,8 +9,8 @@ import '../entities/chat_queue.dart';
 import '../entities/chat_thread.dart';
 import '../entities/chat_update.dart';
 import '../entities/permission_request.dart';
-import 'chat_repository.dart';
 import '../errors/chat_error.dart';
+import 'chat_repository.dart';
 
 /// O chat falando com o core Rust pelo cliente único do socket: o tópico
 /// `chat/<bancada>` traz o diff de linhas, e os gestos viram `chat_step`,
@@ -28,21 +29,29 @@ class SocketChatRepository implements ChatRepository {
           .failingAs(refused: ChatRefused.new, offline: ChatOffline.new);
 
   @override
-  Stream<ChatUpdate> watch(String workbenchId) => _client
-      .subscribe('chat/$workbenchId')
-      .parsed(
-        'chat/$workbenchId',
-        ChatUpdate.fromMap,
-        fallback: (_) => ChatUpdate.unreadable(workbenchId),
-        fallbackAfterFirst: true,
-      );
+  Stream<ChatUpdate> watch(String workbenchId, {String? node}) {
+    final topic = node == null
+        ? 'chat/$workbenchId'
+        : 'chat/$workbenchId/$node';
+    return _client
+        .subscribe(topic)
+        .parsed(
+          topic,
+          ChatUpdate.fromMap,
+          fallback: (_) => ChatUpdate.unreadable(workbenchId),
+          fallbackAfterFirst: true,
+        );
+  }
 
   /// A thread inteira: linhas, coluna, filas e bandeja. Sem as três últimas,
   /// a recuperação de um `rev` perdido esvaziaria a coluna e travaria o envio
   /// até o próximo evento.
   @override
-  Future<ChatThread> snapshot(String workbenchId) async {
-    final reply = await _request('chat_snapshot', {'workbench': workbenchId});
+  Future<ChatThread> snapshot(String workbenchId, {String? node}) async {
+    final reply = await _request('chat_snapshot', {
+      'workbench': workbenchId,
+      'node': ?node,
+    });
     return ChatThread(
       rev: reply['rev']! as int,
       blocks: mapList(reply['blocks'], ChatBlock.fromMap),
@@ -55,16 +64,28 @@ class SocketChatRepository implements ChatRepository {
   /// Passo e capa são o mesmo comando: o core sabe o que cada linha faz ao
   /// clique.
   @override
-  Future<void> toggleStep(String workbenchId, String blockId) => _client
-      .request('chat_step', {'workbench': workbenchId, 'block': blockId});
+  Future<void> toggleStep(String workbenchId, String blockId, {String? node}) =>
+      _client.request('chat_step', {
+        'workbench': workbenchId,
+        'node': ?node,
+        'block': blockId,
+      });
 
   @override
-  Future<void> cycleGroup(String workbenchId, String blockId) =>
-      toggleStep(workbenchId, blockId);
+  Future<void> cycleGroup(String workbenchId, String blockId, {String? node}) =>
+      toggleStep(workbenchId, blockId, node: node);
 
   @override
-  Future<void> loadMore(String workbenchId) =>
-      _request('chat_more', {'workbench': workbenchId});
+  Future<void> reveal(String workbenchId, String messageKey, {String? node}) =>
+      _request('chat_reveal', {
+        'workbench': workbenchId,
+        'node': ?node,
+        'messageKey': messageKey,
+      });
+
+  @override
+  Future<void> loadMore(String workbenchId, {String? node}) =>
+      _request('chat_more', {'workbench': workbenchId, 'node': ?node});
 
   @override
   Future<ChatCompletion> complete(
@@ -115,12 +136,14 @@ class SocketChatRepository implements ChatRepository {
     required List<String> to,
     required String text,
     String? quoteKey,
+    List<MessageQuote> quotes = const [],
     bool private = false,
   }) => _request('chat_send', {
     'workbench': workbenchId,
     'to': to,
     'text': text,
     'quote': ?quoteKey,
+    if (quotes.isNotEmpty) 'quotes': [for (final q in quotes) q.toMap()],
     if (private) 'private': true,
   });
 

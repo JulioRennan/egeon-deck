@@ -49,7 +49,7 @@ class CanvasCard {
   /// A chave do CLI do agente no core (`claude`, `codex`…): escolhe o logo.
   final String? cli;
 
-  /// O retrato gravado no nó (decisão 98); nulo, sai um do id.
+  /// O retrato gravado no nó (decisão 111); nulo, sai um do id.
   final String? avatar;
 
   /// O que o terminal é, ao lado do nome: no agente, a primeira linha do papel;

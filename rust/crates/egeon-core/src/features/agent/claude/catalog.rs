@@ -83,18 +83,42 @@ impl Cache {
 /// PATH já enriquecido pelo ambiente do app.
 ///
 /// `is_executable` é de quem conhece o sistema (o bit de execução é de unix): o
-/// core não tem `cfg` por plataforma, então o driver entrega a checagem. O
-/// nome com o sufixo de executável do sistema vem depois do nome puro: no
-/// Windows o binário do instalador nativo é o `claude.exe`, e o driver só
-/// aceita o que tem extensão do `PATHEXT`. No unix o sufixo é vazio.
+/// core não tem `cfg` por plataforma, então o driver entrega a checagem. Os
+/// nomes com as extensões de [`executable_extensions`] vêm depois do nome puro.
 pub fn resolve(name: &str, path: &str, is_executable: Executable) -> Option<PathBuf> {
+    resolve_with(name, path, is_executable, &executable_extensions())
+}
+
+/// As extensões que o sistema roda sem que se digite: no Windows o binário do
+/// instalador nativo é o `claude.exe`, o do npm é `codex.cmd`, e o driver só
+/// aceita o que tem extensão do `PATHEXT`. No unix não há `PATHEXT` e o sufixo
+/// do sistema é vazio: sobra só o nome puro.
+pub fn executable_extensions() -> Vec<String> {
+    let mut out: Vec<String> = std::env::var("PATHEXT")
+        .map(|v| {
+            v.split(';')
+                .filter(|e| !e.is_empty())
+                .map(str::to_owned)
+                .collect()
+        })
+        .unwrap_or_default();
     let suffix = std::env::consts::EXE_SUFFIX;
-    let suffixed = format!("{name}{suffix}");
-    let names = if suffix.is_empty() {
-        vec![name]
-    } else {
-        vec![name, suffixed.as_str()]
-    };
+    if !suffix.is_empty() && !out.iter().any(|e| e.eq_ignore_ascii_case(suffix)) {
+        out.insert(0, suffix.to_owned());
+    }
+    out
+}
+
+/// [`resolve`] com as extensões dadas, para o teste não depender do ambiente.
+pub fn resolve_with(
+    name: &str,
+    path: &str,
+    is_executable: Executable,
+    extensions: &[String],
+) -> Option<PathBuf> {
+    let names: Vec<String> = std::iter::once(name.to_owned())
+        .chain(extensions.iter().map(|e| format!("{name}{e}")))
+        .collect();
     std::env::split_paths(path)
         .filter(|d| !d.as_os_str().is_empty())
         .flat_map(|d| names.iter().map(move |n| d.join(n)))

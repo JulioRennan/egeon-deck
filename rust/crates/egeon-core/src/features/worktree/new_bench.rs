@@ -1,4 +1,4 @@
-//! A janela "Nova bancada" (decisão 99): uma bancada de um projeto, numa
+//! A janela "Nova bancada" (decisão 112): uma bancada de um projeto, numa
 //! worktree nova de cada repositório dele, todas na mesma branch.
 //!
 //! A branch que já existe é usada como está, e a worktree dela que ficou no

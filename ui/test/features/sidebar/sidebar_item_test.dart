@@ -263,6 +263,19 @@ void main() {
 
       await tester.pumpWidget(item(ActivitySummary.none));
       expect(find.text('Parada'), findsOneWidget);
+
+      // De pé e sem nada a fazer: pronta, com a luz acesa.
+      await tester.pumpWidget(
+        _host(
+          SidebarItem.bench(
+            bench: bench('a', live: true),
+            onPressed: () {},
+            onMenu: (_) {},
+          ),
+        ),
+      );
+      expect(find.text('Pronta'), findsOneWidget);
+      expect(find.text('Parada'), findsNothing);
     },
   );
 

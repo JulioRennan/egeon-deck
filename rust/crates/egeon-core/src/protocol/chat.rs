@@ -15,6 +15,10 @@ use crate::commons::ids::{NodeId, WorkbenchId};
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ChatRef {
     pub workbench: WorkbenchId,
+    /// A conversa de um nó (`chat/<wb>/<nó>`), em vez da bancada. O
+    /// `chat_clear` limpa a bancada inteira e o ignora.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub node: Option<NodeId>,
 }
 
 /// "+ Nova fila" (ADR-088): cria o nó de fila já ligado a `agent` (o
@@ -33,7 +37,22 @@ pub struct ChatNewQueue {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ChatStep {
     pub workbench: WorkbenchId,
+    /// O passo da conversa de um nó, como em [`ChatRef::node`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub node: Option<NodeId>,
     pub block: String,
+}
+
+/// Traz para a janela do chat a mensagem `messageKey` e as de depois dela: o
+/// "Ver turno na conversa" do editor rola até um turno que já saiu da janela
+/// carregada. Os blocos chegam pelo tópico antes da resposta.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChatReveal {
+    pub workbench: WorkbenchId,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub node: Option<NodeId>,
+    pub message_key: String,
 }
 
 /// O composer: `to` são os agentes que recebem, e `quote` cita uma mensagem
@@ -48,6 +67,10 @@ pub struct ChatSend {
     pub quote: Option<String>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub private: bool,
+    /// Trechos de arquivo citados (decisão 94): o core lê as linhas do disco e
+    /// põe um bloco por citação antes do texto.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub quotes: Vec<super::files::Quote>,
 }
 
 /// O menu do composer: o core acha o gatilho (`@` ou `/`) antes do cursor e

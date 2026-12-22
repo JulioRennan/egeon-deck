@@ -8,14 +8,18 @@ import '../domain/repository/socket_ui_request_repository.dart';
 import '../domain/repository/ui_request_repository.dart';
 import '../domain/usecase/answer_ui_request.dart';
 import '../domain/usecase/copy_dispatch_targets.dart';
+import '../domain/usecase/edit_panels.dart';
 import '../domain/usecase/go_to_bench.dart';
 import '../domain/usecase/reply_ui_request.dart';
 import '../domain/usecase/resolve_access_lock.dart';
-import '../domain/usecase/set_view_mode.dart';
+import '../domain/usecase/show_badge.dart';
+import '../domain/usecase/split_window.dart';
 import '../domain/usecase/watch_shell.dart';
 import '../domain/usecase/watch_ui_requests.dart';
 import '../presentation/cubit/navigation_cubit.dart';
 import '../presentation/cubit/shell_cubit.dart';
+import '../presentation/cubit/terminal_dock_cubit.dart';
+import '../presentation/cubit/terminal_dock_memory.dart';
 import '../presentation/cubit/ui_request_cubit.dart';
 
 /// O que a casca entrega ao cubit dos pedidos de tela: quem os atende e como
@@ -27,7 +31,9 @@ typedef UiRequestHost = ({
 
 /// A casca falando com o core Rust: a vista da bancada e os pedidos de tela.
 void registerHomeRepositories() {
-  Injector.factory<ShellRepository>(() => SocketShellRepository(inject()));
+  Injector.factory<ShellRepository>(
+    () => SocketShellRepository(inject(), inject()),
+  );
   Injector.factory<MenuRepository>(() => SocketMenuRepository(inject()));
   Injector.factory<UiRequestRepository>(
     () => SocketUiRequestRepository(inject()),
@@ -37,14 +43,18 @@ void registerHomeRepositories() {
 void registerHomeDomain() {
   Injector.factory(() => WatchShell(inject()));
   Injector.factory(() => CopyDispatchTargets(inject(), inject()));
-  Injector.factory(() => SetViewMode(inject()));
+  Injector.factory(() => EditPanels(inject()));
+  Injector.factory(() => SplitWindow(inject()));
   Injector.factory(() => ResolveAccessLock(inject()));
+  Injector.factory(() => ShowBadge(inject()));
   Injector.factory(
     () => ShellCubit(
       watch: inject(),
-      setView: inject(),
+      panels: inject(),
+      split: inject(),
       access: inject(),
       copyTargets: inject(),
+      showBadge: inject(),
     ),
   );
 
@@ -62,6 +72,17 @@ void registerHomeDomain() {
       reply: inject(),
       activate: host.activate,
       activations: inject<UiRequestRepository>().activations(),
+    ),
+  );
+
+  // Única: o painel do terminal de cada bancada sobrevive à troca de aba.
+  Injector.lazySingleton(TerminalDockMemory.new);
+  Injector.factoryParam<TerminalDockCubit, String>(
+    (workbenchId) => TerminalDockCubit(
+      workbenchId: workbenchId,
+      watch: inject(),
+      memory: inject(),
+      canvas: inject(),
     ),
   );
 }

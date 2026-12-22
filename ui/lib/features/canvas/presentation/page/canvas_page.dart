@@ -3,11 +3,11 @@ import 'dart:typed_data';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/adapters/injector.dart';
 import '../../domain/entities/canvas_card.dart';
 import '../../domain/entities/canvas_component.dart';
 import '../../domain/entities/canvas_probe.dart';
 import '../../domain/entities/edge_link.dart';
-import '../../../../core/adapters/injector.dart';
 import '../cubit/canvas_commands.dart';
 import '../cubit/canvas_cubit.dart';
 import '../cubit/canvas_motion_cubit.dart';
@@ -25,6 +25,7 @@ class CanvasPage extends StatelessWidget {
     required this.workbenchId,
     required this.bodyBuilder,
     this.accessoryBuilder,
+    this.cardDecorator,
     this.components,
     this.benchName = '',
     this.benchColor,
@@ -51,6 +52,9 @@ class CanvasPage extends StatelessWidget {
   final String workbenchId;
   final CardBodyBuilder bodyBuilder;
   final CardAccessoryBuilder? accessoryBuilder;
+
+  /// O que envolve cada card (as skills: soltar e destacar).
+  final CardDecorator? cardDecorator;
 
   /// Os componentes salvos, pedidos quando o menu do Terminal abre.
   final Future<List<CanvasComponent>> Function()? components;
@@ -120,6 +124,7 @@ class CanvasPage extends StatelessWidget {
       child: CanvasSurface(
         bodyBuilder: bodyBuilder,
         accessoryBuilder: accessoryBuilder,
+        cardDecorator: cardDecorator,
         components: components,
         benchName: benchName,
         benchColor: benchColor,

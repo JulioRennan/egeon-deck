@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/eg_host.dart';
 
-/// O card em que você está digitando leva o `accent` na borda (decisão 98);
+/// O card em que você está digitando leva o `accent` na borda (decisão 111);
 /// alerta ganha de foco.
 void main() {
   final c = EgeonColors.dark;

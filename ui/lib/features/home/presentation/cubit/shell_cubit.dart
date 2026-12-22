@@ -2,12 +2,14 @@ import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../../core/domain/entities/view_mode.dart';
+import '../../../../core/domain/entities/bench_panels.dart';
 import '../../domain/entities/shell_snapshot.dart';
 import '../../domain/errors/home_error.dart';
 import '../../domain/usecase/copy_dispatch_targets.dart';
 import '../../domain/usecase/resolve_access_lock.dart';
-import '../../domain/usecase/set_view_mode.dart';
+import '../../domain/usecase/edit_panels.dart';
+import '../../domain/usecase/show_badge.dart';
+import '../../domain/usecase/split_window.dart';
 import '../../domain/usecase/watch_shell.dart';
 
 part 'shell_state.dart';
@@ -16,14 +18,28 @@ part 'shell_state.dart';
 class ShellCubit extends Cubit<ShellState> {
   ShellCubit({
     required WatchShell watch,
-    required this._setView,
+    required this._panels,
+    required this._split,
     required this._access,
     required this._copyTargets,
+    required this._showBadge,
   }) : super(const ShellCollapsed()) {
-    _subscription = watch().listen((snapshot) => emit(_withSnapshot(snapshot)));
+    _subscription = watch().listen((snapshot) {
+      // O número do ícone só vai ao Dock quando muda: a árvore chega a cada
+      // mudança de qualquer bancada.
+      if (snapshot.badge != _badge) {
+        _badge = snapshot.badge;
+        unawaited(_showBadge(snapshot.badge));
+      }
+      if (snapshot == state.snapshot) return;
+      emit(_withSnapshot(snapshot));
+    });
   }
 
-  final SetViewMode _setView;
+  final EditPanels _panels;
+  final SplitWindow _split;
+  final ShowBadge _showBadge;
+  int _badge = 0;
   final ResolveAccessLock _access;
   final CopyDispatchTargets _copyTargets;
   StreamSubscription<ShellSnapshot>? _subscription;
@@ -69,7 +85,62 @@ class ShellCubit extends Cubit<ShellState> {
     }
   }
 
-  void setView(ViewMode mode) => _fire(_setView(mode));
+  /// A divisão da bancada [benchId]; sem ele, a em foco.
+  ShellDivision? _division(String? benchId) {
+    final snapshot = state.snapshot;
+    if (benchId == null) return snapshot.focused;
+    for (final d in snapshot.divisions) {
+      if (d.bench.id == benchId) return d;
+    }
+    return null;
+  }
+
+  /// O ícone do painel (⌥⌘1/2/3): liga ou desliga; com ⌥, só ele.
+  void togglePanel(PanelKind panel, {String? benchId, bool solo = false}) {
+    final bench = _division(benchId)?.bench;
+    if (bench == null) return;
+    _fire(_panels.toggle(bench.id, bench.panels, panel, solo: solo));
+  }
+
+  /// O painel fica aberto (abrir um arquivo de fora, por exemplo).
+  void showPanel(PanelKind panel, {String? benchId}) {
+    final bench = _division(benchId)?.bench;
+    if (bench == null) return;
+    _fire(_panels.show(bench.id, bench.panels, panel));
+  }
+
+  void swapPanels(String benchId, PanelKind a, PanelKind b) {
+    final bench = _division(benchId)?.bench;
+    if (bench == null) return;
+    _fire(_panels.swap(bench.id, bench.panels, a, b));
+  }
+
+  void placePanel(String benchId, PanelKind panel, int slot) {
+    final bench = _division(benchId)?.bench;
+    if (bench == null) return;
+    _fire(_panels.place(bench.id, bench.panels, panel, slot));
+  }
+
+  void resizePanels(String benchId, {double? chat, double? files}) {
+    final bench = _division(benchId)?.bench;
+    if (bench == null) return;
+    _fire(_panels.resize(bench.id, bench.panels, chat: chat, files: files));
+  }
+
+  /// ⌥⌘\: mais uma divisão com a próxima bancada aberta.
+  void splitOpen([String? benchId]) => _fire(_split.open(benchId));
+
+  void splitClose(String benchId) => _fire(_split.close(benchId));
+
+  /// O tile solto numa divisão: a bancada abre lá.
+  void splitPlace(String benchId, int slot) =>
+      _fire(_split.place(benchId, slot));
+
+  /// Clicar numa divisão a põe em foco.
+  void focus(String benchId) {
+    if (state.snapshot.focusId == benchId) return;
+    _fire(_split.focus(benchId));
+  }
 
   void openSettings() => _fire(_access.openSettings());
 

@@ -63,6 +63,7 @@ class Badge extends StatelessWidget {
         Status.danger => (c.dangerSoft, c.danger),
         Status.background || Status.waiting => (c.waitingSoft, c.waiting),
         Status.retrying ||
+        Status.ready ||
         Status.idle ||
         Status.dead => (c.steel, c.textSecondary),
       },
@@ -94,7 +95,7 @@ class Badge extends StatelessWidget {
             size: 12,
             color: iconColor,
           ),
-          Status.idle || Status.dead => null,
+          Status.ready || Status.idle || Status.dead => null,
         };
       }
     }
