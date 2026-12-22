@@ -6,7 +6,6 @@ class GroupActions {
     required this.onToggleWorkspace,
     required this.onToggleProject,
     required this.onCreateBench,
-    required this.onCreateBenchFromWorktree,
     required this.onEditWorkspace,
     required this.onCreateProject,
     required this.onRemoveWorkspace,
@@ -18,7 +17,6 @@ class GroupActions {
   final void Function(String workspaceId) onToggleWorkspace;
   final void Function(String workspaceId, String projectId) onToggleProject;
   final void Function(SidebarProject project) onCreateBench;
-  final void Function(SidebarProject project) onCreateBenchFromWorktree;
   final void Function(SidebarWorkspace workspace) onEditWorkspace;
   final void Function(SidebarWorkspace workspace) onCreateProject;
   final void Function(SidebarWorkspace workspace) onRemoveWorkspace;

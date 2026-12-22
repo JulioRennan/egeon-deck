@@ -1,37 +1,48 @@
 //! Dono: `org`. Os formulários de bancada (decisão 37): os templates de
 //! bancada (listar e salvar o canvas como um) e as leituras do formulário de
-//! worktree, com ou sem bancada de origem.
+//! worktree e da janela "Nova bancada".
 //!
-//! Comandos do `/ui` que chegam aqui: templates, save_template, worktree_info e
-//! worktree_plan.
+//! Comandos do `/ui` que chegam aqui: templates, save_template, worktree_info,
+//! worktree_plan, new_bench_info e new_bench_branch.
+
+use std::time::SystemTime;
 
 use serde_json::json;
 
 use super::node_commands::unknown_bench;
 use super::{Actor, ClientId};
+use crate::commons::clock::local_month_day;
 use crate::commons::ids::WorkbenchId;
+use crate::features::node::model::{NodeConfig, NodeKind};
 use crate::features::path_text;
 use crate::features::workbench::model::{ViewMode as ConfigView, WorkbenchConfig};
 use crate::features::workbench::service::{capture_template, template_summary};
 use crate::features::workbench::store as bench_store;
 use crate::features::workspace::model::ProjectConfig;
 use crate::features::workspace::routes::OrgEffect;
-use crate::features::worktree::form;
+use crate::features::workspace::tree::WorkspaceTree;
+use crate::features::worktree::routes::OrgSnapshot;
+use crate::features::worktree::{form, new_bench, service};
 use crate::protocol::message::Reply;
 use crate::protocol::org::{
-    SaveTemplate, TemplatePlan, TemplateView, ViewMode, WorktreeInfo, WorktreePlanRequest,
-    WorktreeSource,
+    NewBenchBranchRequest, NewBenchSource, SaveTemplate, TemplatePlan, TemplateView, ViewMode,
+    WorkspaceFolder, WorkspaceFolders, WorktreeInfo, WorktreePlanRequest, WorktreeSource,
 };
 
 /// De onde o formulário de worktree parte, já resolvido contra a organização.
 enum Origin {
     Bench(WorkbenchConfig),
-    /// Sem bancada: a pasta expandida e como o usuário a escreveu.
+    /// A pasta de um terminal, expandida e como a tela a mostra.
     Folder {
         path: String,
         shown: String,
     },
     Multi(Result<WorktreeInfo, String>),
+}
+
+fn count(nodes: &[NodeConfig], kind: NodeKind) -> u32 {
+    let found = nodes.iter().filter(|n| n.kind == kind).count();
+    u32::try_from(found).unwrap_or(u32::MAX)
 }
 
 impl Actor {
@@ -43,6 +54,8 @@ impl Actor {
             .map(|(name, template)| TemplateView {
                 name,
                 nodes: u32::try_from(template.nodes.len()).unwrap_or(u32::MAX),
+                agents: count(&template.nodes, NodeKind::Agent),
+                shells: count(&template.nodes, NodeKind::Shell),
                 base_path: template.base_path,
                 view: template.view.map(|view| match view {
                     ConfigView::Canvas => ViewMode::Canvas,
@@ -176,65 +189,94 @@ impl Actor {
     }
 
     /// A bancada (multi-projeto vai ao formulário de um campo por repositório,
-    /// como o `duplicateWorkbenchAsWorktree`), ou o projeto (multi idem), ou a
-    /// pasta escolhida.
+    /// como o `duplicateWorkbenchAsWorktree`), ou a pasta de um terminal dela.
     fn worktree_origin(&self, source: &WorktreeSource) -> Result<Origin, String> {
         let home = &self.org.home;
+        let id = &source.workbench;
+        let unknown = || format!("bancada desconhecida '{id}'");
         // Um terminal só: o repositório é o da pasta em que ele abre, que pode
         // ser vizinho ao da bancada.
-        if let (Some(id), Some(node)) = (&source.workbench, &source.node) {
-            let index = self
-                .org
-                .index_of(id)
-                .ok_or_else(|| format!("bancada desconhecida '{id}'"))?;
+        if let Some(node) = &source.node {
+            let index = self.org.index_of(id).ok_or_else(unknown)?;
             let path = self.org.node_directory(index, node.as_str())?;
             return Ok(Origin::Folder {
                 shown: path_text::abbreviate_tilde(&path, home),
                 path,
             });
         }
-        if let Some(id) = &source.workbench {
-            let bench = self
-                .bench_by_id(id)
-                .ok_or_else(|| format!("bancada desconhecida '{id}'"))?;
-            if let Some(multi) = bench.project.as_deref().and_then(|p| self.multi_info(p)) {
-                return Ok(Origin::Multi(multi));
-            }
-            return Ok(Origin::Bench(bench));
-        }
-        let project = match &source.project {
-            Some(id) => Some(
-                self.project(id.as_str())
-                    .ok_or_else(|| format!("projeto desconhecido '{id}'"))?,
-            ),
-            None => None,
-        };
-        if let Some(multi) = source
-            .project
-            .as_ref()
-            .and_then(|p| self.multi_info(p.as_str()))
-        {
+        let bench = self.bench_by_id(id).ok_or_else(unknown)?;
+        if let Some(multi) = bench.project.as_deref().and_then(|p| self.multi_info(p)) {
             return Ok(Origin::Multi(multi));
         }
-        match (&source.path, project) {
-            (Some(path), _) => Ok(Origin::Folder {
-                path: path_text::normalize(path, home),
-                shown: path.clone(),
-            }),
-            (None, Some(project)) => Ok(Origin::Folder {
-                path: project.url_path(home),
-                shown: project.path.clone(),
-            }),
-            (None, None) => Err("pede a pasta do repositório".to_owned()),
-        }
+        Ok(Origin::Bench(bench))
     }
 
-    fn project(&self, id: &str) -> Option<&ProjectConfig> {
-        self.org
-            .state
-            .workspaces
-            .iter()
-            .find_map(|w| w.project_with_id(id))
+    /// A janela "Nova bancada", ao entrar no passo da worktree.
+    pub(super) fn new_bench_info(&self, client: ClientId, re: u64, source: &NewBenchSource) {
+        let (git, home) = (self.user_git(), self.org.home.clone());
+        let org = OrgSnapshot {
+            workbenches: self.org.state.workbenches.clone(),
+            workspaces: self.org.state.workspaces.clone(),
+        };
+        let project = source.project.to_string();
+        let today = local_month_day(SystemTime::now());
+        self.answer_form(client, re, move || {
+            new_bench::info(&git, &org, &project, &home, today)
+        });
+    }
+
+    /// A branch escrita na janela "Nova bancada".
+    pub(super) fn new_bench_branch(&self, client: ClientId, re: u64, r: NewBenchBranchRequest) {
+        let (git, home) = (self.user_git(), self.org.home.clone());
+        let org = OrgSnapshot {
+            workbenches: self.org.state.workbenches.clone(),
+            workspaces: self.org.state.workspaces.clone(),
+        };
+        self.answer_form(client, re, move || {
+            new_bench::check(&git, &org, r.project.as_str(), &r.branch, &home)
+        });
+    }
+
+    /// O que o formulário de workspace mostra de cada pasta. O git fica fora do
+    /// ator; o nome e as bancadas saem da organização.
+    pub(super) fn workspace_folders(&self, client: ClientId, re: u64, r: WorkspaceFolders) {
+        let (git, home) = (self.user_git(), self.org.home.clone());
+        let tree = WorkspaceTree::new(&self.org.state.workspaces, &self.org.state.workbenches);
+        let projects = r.workspace.as_ref().map_or(&[][..], |id| {
+            let spaces = &self.org.state.workspaces;
+            let space = spaces.iter().find(|w| w.id == id.as_str());
+            space.map_or(&[][..], |w| w.projects.as_slice())
+        });
+        let mut folders: Vec<WorkspaceFolder> = r
+            .folders
+            .into_iter()
+            .map(|folder| {
+                let project = projects
+                    .iter()
+                    .find(|p| !p.is_multi() && p.owns(&folder, &home));
+                let benches = project.map_or(0, |p| tree.indices_in_project(&p.id).len());
+                WorkspaceFolder {
+                    name: project.map_or_else(
+                        || ProjectConfig::for_folder(&folder, &home).name,
+                        |p| p.name.clone(),
+                    ),
+                    benches: u32::try_from(benches).unwrap_or(u32::MAX),
+                    branch: None,
+                    exists: false,
+                    folder,
+                }
+            })
+            .collect();
+        self.answer_form(client, re, move || {
+            for item in &mut folders {
+                let path = path_text::normalize(&item.folder, &home);
+                item.exists = std::path::Path::new(&path).is_dir();
+                if item.exists {
+                    item.branch = service::current_branch(&git, &path);
+                }
+            }
+            Ok(json!({ "folders": folders }))
+        });
     }
 
     /// O formulário de multi-projeto, quando o projeto é um.

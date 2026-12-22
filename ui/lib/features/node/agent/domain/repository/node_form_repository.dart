@@ -4,6 +4,7 @@ import '../entities/node_form_submit.dart';
 import '../entities/node_form_view.dart';
 import '../entities/node_screen.dart';
 import '../entities/node_template.dart';
+import '../entities/shell_name.dart';
 import '../errors/agent_error.dart';
 
 /// O formulário de terminal falando com o core Rust: quem decide o que a tela
@@ -25,6 +26,14 @@ abstract interface class NodeFormRepository {
 
   /// O + da pasta: como o nó grava [path].
   Future<FolderOption> folder(String workbenchId, String path);
+
+  /// O nome e o endereço do terminal comum com o que está digitado agora.
+  Future<ShellName> shellName(
+    String workbenchId, {
+    required String name,
+    required String command,
+    String? nodeId,
+  });
 
   /// Cria o terminal; sem [frame], no primeiro lugar livre do que está à
   /// vista ([visible], no espaço do canvas). Devolve o id.

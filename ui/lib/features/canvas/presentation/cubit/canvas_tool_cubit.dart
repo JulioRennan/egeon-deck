@@ -13,6 +13,9 @@ import 'canvas_memory.dart';
 
 part 'canvas_tool_state.dart';
 
+/// Um terminal por configurar: a ferramenta que o pediu e onde ele nasce.
+typedef TerminalSpot = ({CanvasTool tool, Rect frame});
+
 /// A ferramenta armada de um canvas e o aviso do componente escolhido. Solta
 /// o nó onde o gesto cai; sem componente, o terminal pede o formulário.
 class CanvasToolCubit extends Cubit<CanvasToolState> {
@@ -36,11 +39,11 @@ class CanvasToolCubit extends Cubit<CanvasToolState> {
   /// Quanto o aviso do componente escolhido fica na tela.
   final Duration bannerTime;
   Timer? _bannerTimer;
-  final _configure = StreamController<Rect>.broadcast();
+  final _configure = StreamController<TerminalSpot>.broadcast();
 
-  /// Terminal solto sem componente: onde ele vai nascer, para quem compõe a
-  /// tela abrir o formulário.
-  Stream<Rect> get configureTerminal => _configure.stream;
+  /// Terminal solto sem componente: qual é e onde vai nascer, para quem compõe
+  /// a tela abrir o formulário dele.
+  Stream<TerminalSpot> get configureTerminal => _configure.stream;
 
   /// A ferramenta que o próximo clique usa.
   CanvasTool get tool => switch (state) {
@@ -101,10 +104,11 @@ class CanvasToolCubit extends Cubit<CanvasToolState> {
     // sem você ter pedido.
     _bannerTimer?.cancel();
     emit(const CanvasPointer());
-    // Sem componente, o terminal de agente é configurado antes de existir: o retângulo
+    // Sem componente, o terminal é configurado antes de existir: o retângulo
     // marcado vai junto, e o formulário não custa a posição nem o tamanho.
-    if (tool == CanvasTool.agent && component == null) {
-      _configure.add(frame);
+    if ((tool == CanvasTool.agent || tool == CanvasTool.shell) &&
+        component == null) {
+      _configure.add((tool: tool, frame: frame));
       return;
     }
     await _placeNode(

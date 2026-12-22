@@ -3,7 +3,7 @@
 //! aplicar a um nó (`configureNewTerminal`, `place`, `editNode`).
 //!
 //! Comandos do `/ui` que chegam aqui: node_form, node_form_screen, node_folder,
-//! apply_node e components; o `create_node` com `form` passa por
+//! shell_name, apply_node e components; o `create_node` com `form` passa por
 //! [`Actor::form_component`]. As regras são de `features::node::form`.
 
 use std::collections::BTreeMap;
@@ -24,7 +24,7 @@ use crate::protocol::message::Reply;
 use crate::protocol::org::{
     ApplyNode, CliChoice, CliOverrides, ComponentView, ConfigOption, FolderOption, FormFields,
     ModelOption, NodeFolder, NodeForm, NodeFormScreen, NodeFormSubmit, NodeFormView, NodeKind,
-    NodeScreenView, ScreenFields, ShownFields, TemplateDraft,
+    NodeScreenView, ScreenFields, ShellName, ShownFields, TemplateDraft,
 };
 use crate::runtime::org::screen_id;
 
@@ -91,6 +91,15 @@ pub(super) fn template_out(template: &NodeTemplate) -> TemplateDraft {
         }),
         cmd: template.command.clone(),
     }
+}
+
+/// O id de um nó chamado `name`. Em edição, o que ele já tem continua dele.
+fn named_id(name: &str, current: Option<&str>, bench: &WorkbenchConfig) -> String {
+    let wanted = NodeId::slug(name);
+    if current == Some(wanted.as_str()) {
+        return wanted.as_str().to_owned();
+    }
+    edit::next_id(wanted.as_str(), bench)
 }
 
 fn shown_in(shown: ShownFields) -> Shown {
@@ -305,6 +314,17 @@ impl Actor {
         Reply::with(re, &json!({"cwd": cwd, "shown": shown}))
     }
 
+    /// O nome e o endereço do terminal comum, com o que está digitado agora.
+    pub(super) fn shell_name(&self, re: u64, s: &ShellName) -> Reply {
+        let Some(index) = self.org.index_of(&s.workbench) else {
+            return unknown_bench(re, &s.workbench);
+        };
+        let bench = &self.org.state.workbenches[index];
+        let name = form::shell_name(&s.name, s.command.as_deref());
+        let node = named_id(&name, s.node.as_ref().map(NodeId::as_str), bench);
+        Reply::with(re, &json!({"name": name, "node": node}))
+    }
+
     pub(super) fn components(&self, re: u64) -> Reply {
         Reply::with(re, &json!({"components": self.component_views()}))
     }
@@ -381,12 +401,8 @@ impl Actor {
         let current = self.org.state.workbenches[index].nodes[position].clone();
         let component = self.form_component(index, a.form, Some(&current));
 
-        let renamed = NodeId::slug(&component.name);
-        let new_id = if renamed.as_str() == current.id {
-            current.id.clone()
-        } else {
-            edit::next_id(renamed.as_str(), &self.org.state.workbenches[index])
-        };
+        let bench = &self.org.state.workbenches[index];
+        let new_id = named_id(&component.name, Some(&current.id), bench);
         let mut updated = node_service::instantiate(&component, &new_id).keeping_state(&current);
         if let Some(frame) = current.frame() {
             updated.set_frame(frame);

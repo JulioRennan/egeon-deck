@@ -355,11 +355,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
   ) => SidebarCommands(
     onCreateWorkspace: () => onForm(const NewWorkspace()),
     onCreateBench: () => onForm(const NewBench()),
-    onCreateBenchFromTemplate: () => onForm(const NewBenchFromTemplate()),
-    onCreateBenchFromWorktree: () => onForm(const NewBench(fromWorktree: true)),
-    onCreateBenchIn: (p) => onForm(NewBench(projectId: p.id, path: p.path)),
-    onCreateBenchFromWorktreeIn: (p) =>
-        onForm(NewBench(projectId: p.id, path: p.path, fromWorktree: true)),
+    onCreateBenchIn: (p) => onForm(NewBench(projectId: p.id)),
     onEditWorkspace: (ws) => onForm(EditWorkspace(ws.id, ws.name)),
     onCreateProject: (ws) => onForm(NewProject(ws.id, ws.name)),
     onRemoveWorkspace: (ws) => onForm(RemoveWorkspace(ws.id, ws.name)),

@@ -1,10 +1,12 @@
 import '../entities/bench_template.dart';
+import '../entities/new_bench.dart';
 import '../entities/project_choice.dart';
 import '../entities/removal_plan.dart';
 import '../entities/template_plan.dart';
 import '../entities/worktree_info.dart';
 import '../entities/worktree_plan.dart';
 import '../entities/worktree_source.dart';
+import '../errors/workbench_error.dart';
 
 /// Os gestos sobre uma bancada que já existe. Quem decide se vale (nome livre,
 /// terminais, worktrees) é o core Rust; recusa chega como `CommandFailed`.
@@ -40,13 +42,24 @@ abstract interface class WorkbenchRepository {
   /// Os projetos de cada workspace, na ordem da barra lateral.
   Future<List<ProjectGroup>> projectGroups();
 
-  /// Cria a bancada em [path], abre-a e devolve o id. Vai sem nome: quem a
-  /// nomeia é o core.
+  /// Cria a bancada em [path], abre-a e devolve o id. Sem [name], quem a nomeia
+  /// é o core.
   Future<String> create({
     required String path,
     String? project,
+    String? name,
     String? template,
   });
+
+  /// O que a janela da bancada nova mostra no passo da worktree.
+  Future<NewBenchInfo> newBenchInfo(String project);
+
+  /// Se a [branch] escrita nela serve para o projeto.
+  Future<NewBenchBranch> newBenchBranch(String project, String branch);
+
+  /// Cria a bancada numa worktree nova de cada repositório do projeto e devolve
+  /// o id. É tudo ou nada: recusada por um deles, sai [NewBenchRefused].
+  Future<String> createInWorktree(NewBenchRequest request);
 
   /// O que o formulário de worktree mostra ao abrir.
   Future<WorktreeInfo> worktreeInfo(WorktreeSource source);
@@ -56,15 +69,13 @@ abstract interface class WorkbenchRepository {
 
   /// Cria a worktree; devolve a bancada que a tem. [nodes] leva a branch de
   /// cada terminal que difere da da bancada (vazia, fica onde está); [repos],
-  /// a de cada repositório de um multi-projeto. [template] só vale sem bancada
-  /// de origem.
+  /// a de cada repositório de um multi-projeto.
   Future<WorktreeCreated> createWorktree(
     WorktreeSource source,
     String branch, {
     WorktreeDestination destination = WorktreeDestination.newWorkbench,
     Map<String, String> nodes = const {},
     Map<String, String> repos = const {},
-    String? template,
   });
 
   /// O que salvar o canvas como template vai gravar, sem gravar. Sem [name],

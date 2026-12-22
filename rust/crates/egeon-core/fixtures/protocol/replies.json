@@ -130,6 +130,63 @@
     "ok": true,
     "re": 138
   },
+  "new_bench_branch": {
+    "available": "feat/login-2",
+    "exists": [
+      "nexus-front"
+    ],
+    "in_use": [
+      "nexus-backend"
+    ],
+    "invalid": false,
+    "ok": true,
+    "re": 161,
+    "reopens": [
+      {
+        "path": "~/worktrees/nexus/feat-login/nexus-app",
+        "repo": "nexus-app"
+      }
+    ]
+  },
+  "new_bench_info": {
+    "base": "main",
+    "bases": [
+      "main",
+      "origin/release"
+    ],
+    "folder": "~/Documents/agro",
+    "here": 2,
+    "ok": true,
+    "re": 145,
+    "repos": [
+      {
+        "branch": "main",
+        "modified": 0,
+        "name": "nexus-front"
+      },
+      {
+        "branch": "main",
+        "modified": 2,
+        "name": "nexus-backend"
+      }
+    ],
+    "skipped": [
+      "notas"
+    ],
+    "suggested_branch": "nova-bancada-21dez"
+  },
+  "new_bench_recusada": {
+    "error": "Não deu para criar a worktree em nexus-backend:\nfatal: cannot lock ref",
+    "failure": {
+      "output": "fatal: cannot lock ref",
+      "repo": "nexus-backend",
+      "undone": [
+        "nexus-front"
+      ]
+    },
+    "ok": false,
+    "re": 162
+  },
   "no_aplicado": {
     "node": "revisor",
     "ok": true,
@@ -383,6 +440,12 @@
     "ok": true,
     "re": 167
   },
+  "shell_name": {
+    "name": "dev",
+    "node": "dev-2",
+    "ok": true,
+    "re": 165
+  },
   "suggest_parent": {
     "ok": true,
     "parent": "~/Documents/agro",
@@ -406,9 +469,11 @@
     "re": 139,
     "templates": [
       {
+        "agents": 1,
         "base_path": "~/Documents/agro",
         "name": "dupla",
         "nodes": 2,
+        "shells": 1,
         "view": "chat"
       }
     ]
@@ -427,6 +492,25 @@
     "ok": true,
     "re": 110,
     "workspace": "9f8e7d6c"
+  },
+  "workspace_folders": {
+    "folders": [
+      {
+        "benches": 2,
+        "branch": "main",
+        "exists": true,
+        "folder": "~/Documents/agro/nexus-backend",
+        "name": "nexus-backend"
+      },
+      {
+        "benches": 0,
+        "exists": true,
+        "folder": "~/Documents/agro/dados",
+        "name": "dados"
+      }
+    ],
+    "ok": true,
+    "re": 164
   },
   "worktree_criada": {
     "ok": true,

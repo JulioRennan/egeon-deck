@@ -523,6 +523,7 @@ impl Org {
             rules: node.rules.clone(),
             component: node.component.clone(),
             maestro: node.is_maestro(),
+            avatar: node.avatar.clone(),
             frame: node.frame().map(|f| Rect {
                 x: f.x,
                 y: f.y,

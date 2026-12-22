@@ -4,6 +4,7 @@ import '../entities/node_form_submit.dart';
 import '../entities/node_form_view.dart';
 import '../entities/node_screen.dart';
 import '../entities/node_template.dart';
+import '../entities/shell_name.dart';
 import '../repository/node_form_repository.dart';
 
 /// O formulário de terminal de uma bancada: abrir, trocar de CLI, escolher
@@ -34,6 +35,18 @@ class NodeFormActions {
 
   Future<FolderOption> folder(String workbenchId, String path) =>
       _repository.folder(workbenchId, path);
+
+  Future<ShellName> shellName(
+    String workbenchId, {
+    required String name,
+    required String command,
+    String? nodeId,
+  }) => _repository.shellName(
+    workbenchId,
+    name: name,
+    command: command,
+    nodeId: nodeId,
+  );
 
   /// Cria o terminal ou aplica ao nó, conforme [nodeId]. Devolve o id final.
   Future<String> confirm(

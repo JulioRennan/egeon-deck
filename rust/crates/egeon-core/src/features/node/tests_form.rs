@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use super::form::{
     self, DEFAULT_MODEL_OPTION, FormFields, ScreenRequest, Shown, effort_items, finish,
-    model_items, normalized_folder, same_process, stored_folder,
+    model_items, normalized_folder, same_process, shell_name, stored_folder,
 };
 use super::model::{NodeConfig, NodeKind, NodeTemplate, Overrides};
 use super::service::instantiate;
@@ -309,4 +309,26 @@ fn o_subtitulo_do_card_e_o_nome_do_cli() {
     assert_eq!(form::subtitle(&component, &profiles()), "sumido");
     let shell = NodeTemplate::new("sh", NodeKind::Shell);
     assert_eq!(form::subtitle(&shell, &profiles()), "Shell");
+}
+
+#[test]
+fn o_nome_do_terminal_comum_sai_do_comando() {
+    for (cmd, name) in [
+        ("npm run dev", "dev"),
+        ("npm test -- --watch", "test"),
+        ("docker compose up", "docker"),
+        ("tail -f logs/api.log", "tail"),
+        ("cd web && PORT=3000 pnpm dev", "dev"),
+        ("./scripts/dev.sh --fast | tee log", "dev"),
+        ("npm run dev:web", "dev-web"),
+        ("cargo run", "cargo"),
+        ("npx vite", "vite"),
+        ("yarn", "yarn"),
+        ("&&", "sh"),
+        ("  ", "sh"),
+    ] {
+        assert_eq!(shell_name(" ", Some(cmd)), name, "{cmd}");
+    }
+    assert_eq!(shell_name("", None), "sh");
+    assert_eq!(shell_name(" API ", Some("npm run dev")), "API");
 }

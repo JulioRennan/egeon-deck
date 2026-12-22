@@ -1,43 +1,44 @@
 import '../entities/bench_template.dart';
+import '../entities/new_bench.dart';
 import '../entities/project_choice.dart';
 import '../entities/worktree_info.dart';
 import '../entities/worktree_plan.dart';
 import '../entities/worktree_source.dart';
 import '../repository/workbench_repository.dart';
 
-/// Os templates de bancada que se oferecem ao criar uma.
-class ListTemplates {
-  const ListTemplates(this._repository);
+/// O que a janela da bancada nova pergunta e os dois jeitos de criar.
+class NewBenchActions {
+  const NewBenchActions(this._repository);
 
   final WorkbenchRepository _repository;
 
-  Future<List<BenchTemplate>> call() => _repository.templates();
-}
+  Future<List<ProjectGroup>> groups() => _repository.projectGroups();
 
-/// Os projetos que a janela da bancada nova oferece, por workspace.
-class ListProjectGroups {
-  const ListProjectGroups(this._repository);
+  Future<List<BenchTemplate>> templates() => _repository.templates();
 
-  final WorkbenchRepository _repository;
+  Future<NewBenchInfo> info(String project) =>
+      _repository.newBenchInfo(project);
 
-  Future<List<ProjectGroup>> call() => _repository.projectGroups();
-}
+  Future<NewBenchBranch> branch(String project, String branch) =>
+      _repository.newBenchBranch(project, branch);
 
-/// Cria a bancada na pasta; o nome é o core que dá.
-class CreateWorkbench {
-  const CreateWorkbench(this._repository);
-
-  final WorkbenchRepository _repository;
-
-  Future<String> call({
-    required String path,
-    String? project,
+  /// Na pasta do projeto, nas branches de agora.
+  Future<void> inFolder(
+    ProjectChoice project, {
+    String? name,
     String? template,
-  }) => _repository.create(path: path, project: project, template: template);
+  }) => _repository.create(
+    path: project.path,
+    project: project.id,
+    name: name,
+    template: template,
+  );
+
+  Future<void> inWorktree(NewBenchRequest request) =>
+      _repository.createInWorktree(request);
 }
 
-/// As três perguntas e o gesto do formulário de worktree, com ou sem bancada
-/// de origem.
+/// As duas perguntas e o gesto do formulário de worktree de uma bancada.
 class WorktreeActions {
   const WorktreeActions(this._repository);
 
@@ -55,13 +56,11 @@ class WorktreeActions {
     WorktreeDestination destination = WorktreeDestination.newWorkbench,
     Map<String, String> nodes = const {},
     Map<String, String> repos = const {},
-    String? template,
   }) => _repository.createWorktree(
     source,
     branch,
     destination: destination,
     nodes: nodes,
     repos: repos,
-    template: template,
   );
 }

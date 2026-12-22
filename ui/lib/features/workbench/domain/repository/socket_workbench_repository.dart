@@ -1,6 +1,7 @@
 import '../../../../core/adapters/organization_feed.dart';
 import '../../../../core/domain/entities/organization.dart';
 import '../entities/bench_template.dart';
+import '../entities/new_bench.dart';
 import '../entities/project_choice.dart';
 import '../entities/removal_plan.dart';
 import '../entities/template_plan.dart';
@@ -101,14 +102,47 @@ class SocketWorkbenchRepository implements WorkbenchRepository {
   Future<String> create({
     required String path,
     String? project,
+    String? name,
     String? template,
   }) async {
     final reply = await _command('create_workbench', {
       'path': path,
       'project': ?project,
+      'name': ?name,
       'template': ?template,
     });
     return reply['workbench']! as String;
+  }
+
+  @override
+  Future<NewBenchInfo> newBenchInfo(String project) async =>
+      NewBenchInfo.fromMap(
+        await _command('new_bench_info', {'project': project}),
+      );
+
+  @override
+  Future<NewBenchBranch> newBenchBranch(String project, String branch) async =>
+      NewBenchBranch.fromMap(
+        await _command('new_bench_branch', {
+          'project': project,
+          'branch': branch,
+        }),
+      );
+
+  /// A recusa daqui traz, além do texto, o repositório e o que foi desfeito.
+  @override
+  Future<String> createInWorktree(NewBenchRequest request) async {
+    try {
+      final reply = await _feed.command('new_bench', request.toMap());
+      return reply['workbench']! as String;
+    } on EgeonCommandError catch (error) {
+      final failure = error.reply['failure'];
+      throw failure is Map<String, Object?>
+          ? NewBenchRefused(error.message, NewBenchFailure.fromMap(failure))
+          : WorkbenchRefused(error.message);
+    } on EgeonDisconnected {
+      throw const WorkbenchOffline();
+    }
   }
 
   @override
@@ -130,7 +164,6 @@ class SocketWorkbenchRepository implements WorkbenchRepository {
     WorktreeDestination destination = WorktreeDestination.newWorkbench,
     Map<String, String> nodes = const {},
     Map<String, String> repos = const {},
-    String? template,
   }) async => WorktreeCreated.fromMap(
     await _command('worktree', {
       ...source.toMap(),
@@ -138,7 +171,6 @@ class SocketWorkbenchRepository implements WorkbenchRepository {
       'destination': destination.wire,
       if (nodes.isNotEmpty) 'nodes': nodes,
       if (repos.isNotEmpty) 'repos': repos,
-      'template': ?template,
     }),
   );
 

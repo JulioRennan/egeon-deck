@@ -2,7 +2,6 @@ import 'package:flutter/widgets.dart';
 
 import '../../../../commons/widgets/form_dialog.dart';
 import '../../../../core/adapters/injector.dart';
-import '../../../workbench/domain/entities/bench_template.dart';
 import '../../../workbench/domain/errors/workbench_error.dart';
 import '../../../workspace/domain/errors/workspace_error.dart';
 import '../../../workbench/domain/entities/removal_plan.dart';
@@ -12,8 +11,7 @@ import '../../../workbench/domain/entities/worktree_source.dart';
 import '../../../workbench/domain/usecase/save_bench_template.dart';
 import '../../../workbench/presentation/widgets/multi_worktree_form.dart';
 import '../../../workbench/domain/usecase/bench_creation.dart';
-import '../../../workbench/presentation/widgets/project_picker.dart';
-import '../../../workbench/presentation/widgets/template_picker.dart';
+import '../../../workbench/presentation/widgets/new_bench_dialog.dart';
 import '../../../workbench/presentation/widgets/worktree_form.dart';
 import '../../../workbench/domain/usecase/change_bench_color.dart';
 import '../../../workbench/domain/usecase/clear_workbench.dart';
@@ -57,12 +55,8 @@ Future<void> handleForm(BuildContext context, FormRequest request) async {
       return _workspaceForm(context, request);
     case NewProject():
       return _newProject(context, request);
-    case NewBench(fromWorktree: false):
-      return _newBench(context, request);
     case NewBench():
-      return _benchFromWorktree(context, request);
-    case NewBenchFromTemplate():
-      return _benchFromTemplate(context);
+      return showNewBenchDialog(context, projectId: request.projectId);
     case DuplicateBench():
       return _openWorktree(
         context,
@@ -104,145 +98,32 @@ Future<void> _guard(
 
 const _offline = 'Sem conexão com o core. Tente de novo.';
 
-/// Bancada nova: dentro de um projeto, nasce direto nele; sem projeto, a janela
-/// pergunta qual. Não há nome a pedir — o core nomeia pelo primeiro prompt.
-Future<void> _newBench(BuildContext context, NewBench request) async {
-  final path = request.path;
-  if (path != null) {
-    return _createBench(context, path: path, project: request.projectId);
-  }
-  return _createWhereAsked(context);
-}
-
-/// Sem template salvo, avisa já, antes de perguntar o projeto.
-Future<void> _benchFromTemplate(BuildContext context) async {
-  List<BenchTemplate>? read;
-  await _guard(context, () async => read = await inject<ListTemplates>()());
-  final templates = read;
-  if (templates == null || !context.mounted) return;
-  if (templates.isEmpty) {
-    return messageDialog(
-      context,
-      title: 'Nenhum template salvo',
-      message:
-          'Salve o canvas de uma bancada pelo menu Template da barra dela.',
-    );
-  }
-  return _createWhereAsked(context, templates: templates);
-}
-
-/// Pergunta o projeto (ou a pasta solta) e cria lá. Com [templates], pergunta
-/// depois de qual deles. Multi-projeto segue para o formulário de worktree, com
-/// o escolhido já marcado.
-Future<void> _createWhereAsked(
-  BuildContext context, {
-  List<BenchTemplate>? templates,
-}) async {
-  final groups = await inject<ListProjectGroups>()();
-  if (!context.mounted) return;
-  final pick = await showProjectPicker(
-    context,
-    groups: groups,
-    title: templates == null ? 'Nova bancada' : 'Nova bancada de template',
-  );
-  if (!context.mounted) return;
-  if (pick == null) return;
-  String? folder;
-  if (pick is PickedFolder) {
-    folder = await inject<PathPicker>().folder(prompt: 'Escolher');
-    if (folder == null || !context.mounted) return;
-  }
-  String? template;
-  if (templates != null) {
-    template = await showTemplatePicker(context, templates: templates);
-    if (template == null || !context.mounted) return;
-  }
-  switch (pick) {
-    case PickedProject(:final project) when project.isMulti:
-      return _openWorktree(
-        context,
-        WorktreeSource.folder(project: project.id),
-        initialTemplate: template,
-      );
-    case PickedProject(:final project):
-      return _createBench(
-        context,
-        path: project.path,
-        project: project.id,
-        template: template,
-      );
-    case PickedFolder():
-      return _createBench(context, path: folder!, template: template);
-  }
-}
-
-Future<void> _createBench(
-  BuildContext context, {
-  required String path,
-  String? project,
-  String? template,
-}) => _guard(
-  context,
-  () => inject<CreateWorkbench>()(
-    path: path,
-    project: project,
-    template: template,
-  ),
-);
-
-/// "Nova bancada a partir de worktree…": do projeto, ou de um repositório
-/// escolhido na hora (`createWorkbenchFromWorktree`).
-Future<void> _benchFromWorktree(BuildContext context, NewBench request) async {
-  final project = request.projectId;
-  if (project != null) {
-    return _openWorktree(context, WorktreeSource.folder(project: project));
-  }
-  final path = await inject<PathPicker>().folder(
-    prompt: 'Usar este repositório',
-  );
-  if (path == null || !context.mounted) return;
-  return _openWorktree(context, WorktreeSource.folder(path: path));
-}
-
 /// O formulário de worktree certo para a origem: o de um campo por
 /// repositório em multi-projeto, o comum no resto. O core lê o repositório
 /// antes de abrir: pasta fora do git avisa já, não no "Abrir".
 Future<void> _openWorktree(
   BuildContext context,
   WorktreeSource source, {
-  String? benchName,
-  String? initialTemplate,
+  required String benchName,
 }) async {
   final actions = inject<WorktreeActions>();
   WorktreeInfo? read;
   await _guard(
     context,
     () async => read = await actions.info(source),
-    title: benchName == null
-        ? 'Não consegui ler o repositório'
-        : '"$benchName" não é um repositório git',
+    title: '"$benchName" não é um repositório git',
   );
   final info = read;
   if (info == null || !context.mounted) return;
-  var templates = const <BenchTemplate>[];
-  if (!source.hasOrigin) {
-    await _guard(
-      context,
-      () async => templates = await inject<ListTemplates>()(),
-    );
-    if (!context.mounted) return;
-  }
   final multi = info.multi;
   if (multi != null) {
-    return _multiWorktree(context, source, multi, templates, initialTemplate);
+    return _multiWorktree(context, source, multi);
   }
   final input = await showWorktreeForm(
     context,
     source: source,
-    title: 'Worktree de ${info.repo.isEmpty ? benchName ?? '' : info.repo}',
+    title: 'Worktree de ${info.repo.isEmpty ? benchName : info.repo}',
     info: info,
-    templates: templates,
-    initialTemplate: initialTemplate,
   );
   if (input == null || !context.mounted) return;
   await _guard(
@@ -252,7 +133,6 @@ Future<void> _openWorktree(
       input.branch,
       destination: input.destination,
       nodes: input.nodes,
-      template: input.template,
     ),
     title: 'Não consegui criar a worktree',
   );
@@ -264,15 +144,8 @@ Future<void> _multiWorktree(
   BuildContext context,
   WorktreeSource source,
   MultiWorktree multi,
-  List<BenchTemplate> templates,
-  String? initialTemplate,
 ) async {
-  final input = await showMultiWorktreeForm(
-    context,
-    multi: multi,
-    templates: source.hasOrigin ? null : templates,
-    initialTemplate: initialTemplate,
-  );
+  final input = await showMultiWorktreeForm(context, multi: multi);
   if (input == null || !context.mounted) return;
   WorktreeCreated? made;
   await _guard(
@@ -281,7 +154,6 @@ Future<void> _multiWorktree(
       source,
       input.branch,
       repos: input.repos,
-      template: input.template,
     ),
     title: 'Nenhuma worktree foi criada',
   );
@@ -633,7 +505,7 @@ Future<void> _workspaceForm(BuildContext context, EditWorkspace? edit) async {
   final draft = await showWorkspaceForm(
     context,
     initial: initial,
-    editing: edit != null,
+    workspaceId: edit?.workspaceId,
     picker: inject<PathPicker>(),
     suggestName: (folders) => save.multiName(edit?.workspaceId, folders),
   );

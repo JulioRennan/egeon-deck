@@ -25,7 +25,6 @@ class CanvasPage extends StatelessWidget {
     required this.workbenchId,
     required this.bodyBuilder,
     this.accessoryBuilder,
-    this.glow,
     this.components,
     this.benchName = '',
     this.benchColor,
@@ -38,6 +37,7 @@ class CanvasPage extends StatelessWidget {
     this.onEditLimit,
     this.onRequestClose,
     this.onRetry,
+    this.onCopyPath,
     this.onOpenFolder,
     this.onOpenInEditor,
     this.onRequestWorktree,
@@ -51,7 +51,6 @@ class CanvasPage extends StatelessWidget {
   final String workbenchId;
   final CardBodyBuilder bodyBuilder;
   final CardAccessoryBuilder? accessoryBuilder;
-  final Color? glow;
 
   /// Os componentes salvos, pedidos quando o menu do Terminal abre.
   final Future<List<CanvasComponent>> Function()? components;
@@ -65,7 +64,7 @@ class CanvasPage extends StatelessWidget {
   final ValueChanged<Rect>? onConfigureTerminal;
 
   /// Terminal solto sem componente: o formulário para aquele lugar.
-  final ValueChanged<Rect>? onConfigureTerminalAt;
+  final ValueChanged<TerminalSpot>? onConfigureTerminalAt;
 
   /// Os botões de template e worktree da barra.
   final CanvasBenchActions? benchActions;
@@ -82,7 +81,10 @@ class CanvasPage extends StatelessWidget {
   /// "Tentar agora" / "Cancelar tentativa" no status de um agente.
   final void Function(CanvasCard card, {required bool now})? onRetry;
 
-  /// O ⌘-clique no subtítulo de um terminal: a pasta dele no Finder.
+  /// O caminho da pasta de um terminal, para a área de transferência.
+  final ValueChanged<CanvasCard>? onCopyPath;
+
+  /// "Abrir no Finder" de um terminal.
   final ValueChanged<CanvasCard>? onOpenFolder;
   final ValueChanged<CanvasCard>? onOpenInEditor;
 
@@ -118,7 +120,6 @@ class CanvasPage extends StatelessWidget {
       child: CanvasSurface(
         bodyBuilder: bodyBuilder,
         accessoryBuilder: accessoryBuilder,
-        glow: glow,
         components: components,
         benchName: benchName,
         benchColor: benchColor,
@@ -131,6 +132,7 @@ class CanvasPage extends StatelessWidget {
         onEditLimit: onEditLimit,
         onRequestClose: onRequestClose,
         onRetry: onRetry,
+        onCopyPath: onCopyPath,
         onOpenFolder: onOpenFolder,
         onOpenInEditor: onOpenInEditor,
         onRequestWorktree: onRequestWorktree,

@@ -93,6 +93,13 @@ void main() {
     );
     expect(
       await harness.sent(
+        () => repository.shellName(wb, name: '', command: 'npm run dev'),
+        reply: body('shell_name'),
+      ),
+      withoutId(commands['shell_name']!),
+    );
+    expect(
+      await harness.sent(
         () => repository.create(
           wb,
           submit('create_node_form'),

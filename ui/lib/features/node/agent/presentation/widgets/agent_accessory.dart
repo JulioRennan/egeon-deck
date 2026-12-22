@@ -13,6 +13,7 @@ class AgentAccessory extends StatelessWidget {
   const AgentAccessory({
     required this.workbenchId,
     required this.nodeId,
+    this.cli,
     this.onRequestClear,
     super.key,
   });
@@ -20,6 +21,9 @@ class AgentAccessory extends StatelessWidget {
   /// A bancada do nó: os comandos do agente vão por ela.
   final String workbenchId;
   final String nodeId;
+
+  /// A chave do CLI, para o logo ao lado do modelo.
+  final String? cli;
 
   /// Limpar apaga a conversa: quem compõe a tela confirma antes de chamar
   /// `confirm`. Sem ouvinte, limpa direto.
@@ -49,6 +53,7 @@ class AgentAccessory extends StatelessWidget {
   Widget _strip(AgentCubit cubit, AgentStatus status) => AgentStrip(
     status: status,
     agentName: nodeId,
+    cli: cli,
     onModel: cubit.chooseModel,
     onEffortMove: cubit.moveEffort,
     onEffortAuto: cubit.toggleEffortAuto,

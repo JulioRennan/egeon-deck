@@ -11,8 +11,120 @@ import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_type.dart';
 import '../../../../commons/widgets/bench_color_grid.dart';
 import '../../domain/entities/canvas_component.dart';
+import '../../domain/entities/canvas_tool.dart';
 
-/// V3 — o menu do botão de terminal de agente: "Componentes salvos" (nome e a
+/// O menu do "+": o que dá para pôr no canvas. Escolher arma a ferramenta, e o
+/// próximo clique diz onde o nó nasce.
+Layer showNewNodeMenu(
+  BuildContext context, {
+  required Rect anchor,
+  required ValueChanged<CanvasTool> onPick,
+}) => showPopover(
+  context,
+  anchor: anchor,
+  width: 330,
+  padding: const EdgeInsets.all(6),
+  builder: (context, close) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      for (final (tool, icon, meta) in [
+        (CanvasTool.agent, EgIcons.agent, 'De um componente ou do zero'),
+        (CanvasTool.shell, EgIcons.terminal, 'Servidor de dev, testes, logs'),
+        (CanvasTool.web, EgIcons.globe, 'Uma página ao lado dos terminais'),
+      ]) ...[
+        if (tool != CanvasTool.agent) const SizedBox(height: 2),
+        _NewNodeRow(
+          key: ValueKey('new-${tool.name}'),
+          tool: tool,
+          icon: icon,
+          meta: meta,
+          onPressed: () {
+            close();
+            onPick(tool);
+          },
+        ),
+      ],
+    ],
+  ),
+);
+
+class _NewNodeRow extends StatelessWidget {
+  const _NewNodeRow({
+    required this.tool,
+    required this.icon,
+    required this.meta,
+    required this.onPressed,
+    super.key,
+  });
+
+  final CanvasTool tool;
+  final EgIconData icon;
+  final String meta;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.eg;
+    final agent = tool == CanvasTool.agent;
+    final sand = Identity.sand.color(c);
+    return Pressable(
+      onPressed: onPressed,
+      semanticLabel: tool.label,
+      builder: (context, s) => Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: s.hovered || s.focused ? c.steel : null,
+          borderRadius: BorderRadius.circular(9),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 34,
+              height: 34,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: agent ? sand.withValues(alpha: 0.14) : c.steel,
+                borderRadius: BorderRadius.circular(9),
+              ),
+              child: EgIcon(
+                icon,
+                size: 18,
+                color: agent ? sand : c.textSecondary,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    tool.label,
+                    style: EgeonType.label.copyWith(
+                      color: c.textPrimary,
+                      fontWeight: FontWeight.w600,
+                      decoration: TextDecoration.none,
+                    ),
+                  ),
+                  Text(
+                    meta,
+                    style: EgeonType.caption.copyWith(
+                      letterSpacing: 0,
+                      color: c.textMuted,
+                      decoration: TextDecoration.none,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// V3 — o menu de segurar o "+": "Componentes salvos" (nome e a
 /// linha "CLI · modelo · esforço") e "Configurar novo terminal…".
 Layer showComponentsMenu(
   BuildContext context, {

@@ -328,9 +328,9 @@ class _SidebarTreeViewState extends State<SidebarTreeView> {
                 project: project,
                 owner: ws,
                 onPressed: () => project.benches.isEmpty
-                    ? _createIn(project)
+                    ? widget.commands.onCreateBenchIn(project)
                     : widget.groups.onToggleProject(ws.id, project.id),
-                onAdd: () => _createIn(project),
+                onAdd: () => widget.commands.onCreateBenchIn(project),
                 onMenu: (anchor) => _menu(
                   anchor,
                   projectMenu(
@@ -369,12 +369,6 @@ class _SidebarTreeViewState extends State<SidebarTreeView> {
       ),
     );
   }
-
-  /// Projeto vazio: o clique cria; multi-projeto só nasce em worktree, e vai
-  /// direto. Os outros abrem o menu de criar.
-  void _createIn(SidebarProject project) => project.isMulti
-      ? widget.commands.onCreateBenchFromWorktreeIn(project)
-      : widget.commands.onCreateBenchIn(project);
 
   /// Entre uma bancada e outra: um vão de 4, sem fio (a v3).
   List<Widget> _spaced(List<Widget> items) => [

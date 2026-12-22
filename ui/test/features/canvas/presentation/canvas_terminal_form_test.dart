@@ -1,57 +1,32 @@
 import 'package:egeon_deck/features/canvas/domain/entities/canvas_card.dart';
+import 'package:egeon_deck/features/canvas/domain/entities/canvas_tool.dart';
+import 'package:egeon_deck/features/canvas/presentation/cubit/canvas_tool_cubit.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind, kSecondaryButton;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../support/card_menu.dart';
 import '../../../support/in_memory_canvas_repository.dart';
 import '../../../support/pump_canvas.dart';
 
-/// Onde o formulário de terminal se abre a partir do canvas: o lápis do card,
+/// Onde o formulário de terminal se abre a partir do canvas: o ⋯ do card,
 /// o menu do botão Terminal e o terminal solto sem componente.
 void main() {
-  testWidgets('só o card de terminal tem o lápis, e ele pede o formulário', (
-    tester,
-  ) async {
-    final asked = <String>[];
-    await pumpCanvas(
-      tester,
-      InMemoryCanvasRepository(),
-      onRequestConfigure: (CanvasCard card) => asked.add(card.id),
-    );
-    Finder pencil(String id) => find.descendant(
-      of: find.byKey(ValueKey('card-$id')),
-      matching: find.byKey(const ValueKey('card-configure')),
-    );
-    expect(pencil('sh1'), findsOneWidget);
-    expect(pencil('claude'), findsOneWidget);
-    expect(pencil('web1'), findsNothing);
-
-    await tester.tap(pencil('claude'));
-    await tester.pump();
-    expect(asked, ['claude']);
-  });
-
-  testWidgets('o botão direito no cabeçalho oferece configurar e remover', (
-    tester,
-  ) async {
-    final asked = <String>[];
-    await pumpCanvas(
-      tester,
-      InMemoryCanvasRepository(),
-      onRequestConfigure: (CanvasCard card) => asked.add(card.id),
-    );
-    final header = tester.getTopLeft(find.byKey(const ValueKey('card-sh1')));
-    await tester.tapAt(
-      header + const Offset(40, 12),
-      buttons: kSecondaryButton,
-    );
-    await tester.pump();
-    expect(find.text('Configurar sh1…'), findsOneWidget);
-    expect(find.text('Remover sh1…'), findsOneWidget);
-    await tester.tap(find.text('Configurar sh1…'));
-    await tester.pump();
-    expect(asked, ['sh1']);
-  });
+  testWidgets(
+    '"Editar…" do card de terminal pede o formulário; o web não tem',
+    (tester) async {
+      final asked = <String>[];
+      await pumpCanvas(
+        tester,
+        InMemoryCanvasRepository(),
+        onRequestConfigure: (CanvasCard card) => asked.add(card.id),
+      );
+      expect(cardMore('web1'), findsNothing);
+      await chooseCardAction(tester, 'sh1', 'Editar…');
+      await chooseCardAction(tester, 'claude', 'Editar…');
+      expect(asked, ['sh1', 'claude']);
+    },
+  );
 
   testWidgets('segurar o Terminal lista os componentes salvos na hora', (
     tester,
@@ -63,7 +38,7 @@ void main() {
       componentNames: const ['revisor', 'build'],
       onConfigureTerminal: configured.add,
     );
-    await tester.longPress(find.byKey(const ValueKey('tool-agent')));
+    await tester.longPress(find.byKey(const ValueKey('tool-new')));
     await tester.pump();
     await tester.pump();
     expect(find.text('Componentes salvos'), findsOneWidget);
@@ -78,17 +53,17 @@ void main() {
   testWidgets('terminal solto sem componente abre o formulário naquele lugar', (
     tester,
   ) async {
-    final asked = <Rect>[];
+    final asked = <TerminalSpot>[];
     final repo = InMemoryCanvasRepository();
     await pumpCanvas(tester, repo, onConfigureTerminalAt: asked.add);
 
-    await tester.tap(find.byKey(const ValueKey('tool-agent')));
+    await pickNew(tester, 'shell');
     await tester.pump();
     await tester.tapAt(const Offset(600, 600));
     await tester.pump();
     await tester.pump();
 
-    expect(asked, hasLength(1));
+    expect(asked.single.tool, CanvasTool.shell);
     // O repositório falso chama o terminal novo de `sh`: ele não nasceu.
     expect(find.byKey(const ValueKey('card-sh')), findsNothing);
   });
@@ -102,7 +77,7 @@ void main() {
       componentNames: const ['revisor'],
     );
     await tester.tap(
-      find.byKey(const ValueKey('tool-agent')),
+      find.byKey(const ValueKey('tool-new')),
       buttons: kSecondaryButton,
     );
     await tester.pump();
@@ -119,10 +94,10 @@ void main() {
     await mouse.addPointer(location: Offset.zero);
     addTearDown(mouse.removePointer);
     await mouse.moveTo(
-      tester.getCenter(find.byKey(const ValueKey('tool-agent'))),
+      tester.getCenter(find.byKey(const ValueKey('tool-new'))),
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
-    expect(find.text('Terminal de agente'), findsOneWidget);
+    expect(find.text('Novo'), findsOneWidget);
   });
 }

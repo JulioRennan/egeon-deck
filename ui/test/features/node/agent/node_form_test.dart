@@ -11,7 +11,7 @@ import '../../../support/hand_cursor.dart';
 import '../../../support/inject_fakes.dart';
 import '../../../support/overlay_host.dart';
 
-/// O formulário de terminal: o mesmo para criar e para editar.
+/// O formulário do terminal de agente: o mesmo para criar e para editar.
 void main() {
   late FakeNodeFormRepository repository;
   late FakePathPicker picker;
@@ -82,7 +82,7 @@ void main() {
     expect(find.text('ESFORÇO'), findsOneWidget);
     expect(find.text('CONFIGURAÇÃO — CLAUDE_CONFIG_DIR'), findsOneWidget);
     expect(find.text('PAPEL — quem este terminal é'), findsOneWidget);
-    expect(find.text('COMANDO — vazio abre o zsh'), findsNothing);
+    expect(find.text('Shell'), findsNothing);
 
     await tester.enterText(
       find.descendant(
@@ -123,34 +123,6 @@ void main() {
       expect(find.text(name), findsWidgets, reason: name);
     }
     expect(find.text('medium'), findsNothing);
-  });
-
-  testWidgets('shell é nome, comando e pasta; o resto some', (tester) async {
-    await mount(tester);
-    open(tester);
-    await settle(tester);
-    await tester.tap(find.byKey(const ValueKey('node-kind-0')));
-    await tester.pump();
-
-    expect(find.text('COMANDO — vazio abre o zsh'), findsOneWidget);
-    expect(find.text('CLI'), findsNothing);
-    expect(find.text('MODELO'), findsNothing);
-    expect(find.text('PAPEL — quem este terminal é'), findsNothing);
-    expect(find.byKey(const ValueKey('node-maestro')), findsNothing);
-
-    await tester.enterText(
-      find.descendant(
-        of: find.byKey(const ValueKey('node-cmd')),
-        matching: find.byType(EditableText),
-      ),
-      'npm run dev',
-    );
-    await tester.tap(find.text('Criar'));
-    await settle(tester);
-    final fields = repository.created.single.form.fields;
-    expect(fields.kind, NodeKind.shell);
-    expect(fields.agent, isNull);
-    expect(fields.cmd, 'npm run dev');
   });
 
   testWidgets('trocar de CLI guarda a tela e esconde o que o CLI não tem', (
@@ -219,10 +191,17 @@ void main() {
           name: 'build',
           kind: NodeKind.shell,
           subtitle: 'Shell',
+          template: NodeTemplate(name: 'build', kind: NodeKind.shell),
+        ),
+        ComponentInfo(
+          name: 'qa',
+          kind: NodeKind.agent,
+          subtitle: 'Claude Code',
           template: NodeTemplate(
-            name: 'build',
-            kind: NodeKind.shell,
-            cmd: 'make',
+            name: 'qa',
+            kind: NodeKind.agent,
+            agent: 'claude',
+            prompt: 'testa tudo',
           ),
         ),
       ],
@@ -232,12 +211,13 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('form-tab-1')));
     await tester.pump();
     expectHandOnEveryClickable(tester);
-    await tester.tap(find.byKey(const ValueKey('component-build')));
+    // Shell salvo não começa um agente: ele está no menu de segurar o "+".
+    expect(find.byKey(const ValueKey('component-build')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('component-qa')));
     await settle(tester);
 
-    expect(find.text('COMANDO — vazio abre o zsh'), findsOneWidget);
-    expect(find.text('make'), findsOneWidget);
-    expect(find.text('build'), findsOneWidget);
+    expect(find.text('qa'), findsOneWidget);
+    expect(find.text('testa tudo'), findsOneWidget);
   });
 
   testWidgets('editar: o título é o nó e confirmar aplica', (tester) async {

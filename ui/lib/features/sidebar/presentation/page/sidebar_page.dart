@@ -55,7 +55,6 @@ class SidebarPage extends StatelessWidget {
             onToggleWorkspace: cubit.toggleWorkspace,
             onToggleProject: cubit.toggleProject,
             onCreateBench: commands.onCreateBenchIn,
-            onCreateBenchFromWorktree: commands.onCreateBenchFromWorktreeIn,
             onEditWorkspace: commands.onEditWorkspace,
             onCreateProject: commands.onCreateProject,
             onRemoveWorkspace: commands.onRemoveWorkspace,

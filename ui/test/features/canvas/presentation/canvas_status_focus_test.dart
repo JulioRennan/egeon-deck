@@ -4,8 +4,7 @@ import 'package:egeon_deck/features/canvas/domain/entities/canvas_card.dart';
 import '../../../support/in_memory_canvas_repository.dart';
 
 import 'package:egeon_deck/features/node/card/domain/entities/card_activity.dart';
-import 'package:egeon_deck/commons/utils/agent_identity.dart';
-import 'package:egeon_deck/commons/widgets/eg/identity.dart';
+import 'package:egeon_deck/commons/widgets/eg/eg_icon.dart';
 import 'package:egeon_deck/commons/widgets/eg/spinner.dart';
 import 'package:egeon_deck/commons/widgets/eg/status.dart';
 import 'package:egeon_deck/commons/widgets/eg/status_dot.dart';
@@ -35,18 +34,44 @@ void main() {
     maestro: maestro,
   );
 
-  group('o texto de estado do cabeçalho', () {
-    test('junta como o Swift: rótulo e fila separados por "·"', () {
+  group('o que o cabeçalho diz ao lado da etiqueta', () {
+    test('só o que a etiqueta não diz', () {
       expect(
-        const CardActivity(label: 'trabalhando', pending: 2).text,
-        'trabalhando  ·  2 na fila',
+        const CardActivity(
+          state: 'working',
+          label: 'trabalhando',
+          pending: 2,
+        ).detail,
+        '2 na fila',
       );
       expect(
-        const CardActivity(label: 'precisa de você').text,
-        'precisa de você',
+        const CardActivity(state: 'asking', label: 'precisa de você').detail,
+        isEmpty,
       );
-      expect(const CardActivity(pending: 1).text, '1 na fila');
-      expect(CardActivity.none.text, isEmpty);
+      expect(
+        const CardActivity(
+          state: 'awaiting',
+          label: 'aguardando back, painel',
+          waitingOn: ['back', 'painel'],
+        ).detail,
+        'esperando back, painel',
+      );
+      expect(
+        const CardActivity(
+          state: 'retrying',
+          label: 'tentando de novo às 14:05 (2/3)',
+        ).detail,
+        'às 14:05 (2/3)',
+      );
+      expect(
+        const CardActivity(
+          state: 'failed',
+          label: 'falhou — 529',
+          error: '529',
+        ).detail,
+        '529',
+      );
+      expect(CardActivity.none.detail, isEmpty);
     });
 
     test('lê glifo, tom e fila da fixture do core', () {
@@ -66,7 +91,7 @@ void main() {
       expect(working.glyph, ActivityGlyph.spinner);
       expect(working.tone, isNull);
       expect(working.pending, 2);
-      expect(working.text, 'trabalhando  ·  2 na fila');
+      expect(working.detail, '2 na fila');
     });
 
     test('glifo ou tom desconhecido não derruba a tela', () {
@@ -77,41 +102,27 @@ void main() {
   });
 
   group('o ponto de estado do cabeçalho', () {
-    test('o core diz o glifo e o tom; a UI escolhe um dos seis estados', () {
-      CardState of(CardActivity a) => CardState.of(a);
-      expect(of(CardActivity.none), CardState.idle);
-      expect(of(const CardActivity(needsAttention: true)), CardState.attention);
+    test('cada estado do core tem o seu no DS', () {
+      Status of(String state) => cardStatus(CardActivity(state: state));
+      expect(of('starting'), Status.running);
+      expect(of('working'), Status.running);
+      expect(of('waiting'), Status.success);
+      expect(of('asking'), Status.attention);
+      expect(of('background'), Status.background);
+      expect(of('awaiting'), Status.waiting);
+      expect(of('retrying'), Status.retrying);
+      expect(of('failed'), Status.danger);
+      expect(of('dead'), Status.dead);
+      expect(of('ready'), Status.idle);
+      expect(cardStatus(CardActivity.none), Status.idle);
+      // Estado que este app não conhece: a regra de atenção é do core.
       expect(
-        of(const CardActivity(glyph: ActivityGlyph.spinner)),
-        CardState.working,
-      );
-      expect(
-        of(const CardActivity(glyph: ActivityGlyph.hourglass)),
-        CardState.background,
-        reason: 'segundo plano é a ampulheta, não o spinner',
-      );
-      expect(of(const CardActivity(tone: ActivityTone.green)), CardState.done);
-      expect(of(const CardActivity(tone: ActivityTone.red)), CardState.error);
-      expect(
-        of(const CardActivity(glyph: ActivityGlyph.cross)),
-        CardState.error,
-      );
-      // Pedir você ganha de qualquer outro tom.
-      expect(
-        of(
-          const CardActivity(
-            needsAttention: true,
-            tone: ActivityTone.red,
-            glyph: ActivityGlyph.spinner,
-          ),
-        ),
-        CardState.attention,
+        cardStatus(const CardActivity(state: 'novo', needsAttention: true)),
+        Status.attention,
       );
     });
 
-    testWidgets('cada card mostra o estado dele; o nome leva a identidade', (
-      tester,
-    ) async {
+    testWidgets('cada card mostra o estado dele', (tester) async {
       final repo = InMemoryCanvasRepository(
         cards: [
           agent(
@@ -152,124 +163,42 @@ void main() {
         findsOneWidget,
         reason: 'trabalhando gira',
       );
-
-      // Cada agente, na ordem em que aparecem, leva uma cor de identidade.
-      Color? titleColor(String id) => tester
-          .widget<Text>(find.descendant(of: card(id), matching: find.text(id)))
-          .style!
-          .color;
-      final c = EgeonColors.dark;
-      expect(titleColor('a'), agentIdentity('a').color(c));
-      expect(titleColor('b'), agentIdentity('b').color(c));
     });
   });
 
-  testWidgets(
-    'o maestro leva a faixa, a etiqueta e o anel de 4 (sempre em sand, e não na cor do agente)',
-    (tester) async {
-      final repo = InMemoryCanvasRepository(
-        cards: [
-          agent(
-            'm',
-            200,
-            maestro: true,
-            activity: const CardActivity(glyph: ActivityGlyph.spinner),
-          ),
-          agent('n', 1100),
-        ],
-        links: const [],
-      );
-      await pumpCanvas(tester, repo);
-      final c = EgeonColors.dark;
-      expect(
-        tester
-            .widget<Text>(
-              find.descendant(of: card('m'), matching: find.text('m')),
-            )
-            .style!
-            .color,
-        Identity.sand.color(c),
-      );
-      expect(
-        find.descendant(of: card('m'), matching: find.text('maestro')),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(of: card('n'), matching: find.text('maestro')),
-        findsNothing,
-      );
-      BoxDecoration frame(String id) =>
-          tester
-                  .widgetList<DecoratedBox>(
-                    find.descendant(
-                      of: card(id),
-                      matching: find.byType(DecoratedBox),
-                    ),
-                  )
-                  .first
-                  .decoration
-              as BoxDecoration;
-      expect(
-        (frame('m').border! as Border).top.color,
-        Identity.sand.color(c).withValues(alpha: 0.9),
-      );
-      expect(
-        frame('m').boxShadow!.any((s) => s.spreadRadius == 4),
-        isTrue,
-        reason: 'anel de 4px',
-      );
-      expect(
-        frame('n').boxShadow!.any((s) => s.spreadRadius == 3),
-        isTrue,
-        reason: 'anel de 3px',
-      );
-    },
-  );
-
-  testWidgets(
-    'o maestro que precisa de você: a borda laranja vence a sand, a etiqueta fica',
-    (tester) async {
-      final repo = InMemoryCanvasRepository(
-        cards: [
-          agent(
-            'm',
-            200,
-            maestro: true,
-            activity: const CardActivity(needsAttention: true),
-          ),
-        ],
-        links: const [],
-      );
-      await pumpCanvas(tester, repo);
-      final c = EgeonColors.dark;
+  testWidgets('o maestro leva a coroa e a etiqueta; a borda é a de todos', (
+    tester,
+  ) async {
+    final repo = InMemoryCanvasRepository(
+      cards: [agent('m', 200, maestro: true), agent('n', 1100)],
+      links: const [],
+    );
+    await pumpCanvas(tester, repo);
+    Finder inside(String id, Finder what) =>
+        find.descendant(of: card(id), matching: what);
+    final crown = find.byWidgetPredicate(
+      (w) => w is EgIcon && w.icon == EgIcons.crown,
+    );
+    expect(inside('m', find.text('maestro')), findsOneWidget);
+    expect(inside('m', crown), findsOneWidget);
+    expect(inside('n', find.text('maestro')), findsNothing);
+    expect(inside('n', crown), findsNothing);
+    for (final id in ['m', 'n']) {
       final frame =
           tester
                   .widgetList<DecoratedBox>(
-                    find.descendant(
-                      of: card('m'),
-                      matching: find.byType(DecoratedBox),
-                    ),
+                    inside(id, find.byType(DecoratedBox)),
                   )
                   .first
                   .decoration
               as BoxDecoration;
       expect(
         (frame.border! as Border).top.color,
-        c.attention.withValues(alpha: 0.7),
+        EgeonColors.dark.lineStrong,
+        reason: id,
       );
-      expect(
-        frame.boxShadow!.any(
-          (s) => s.color == c.attention.withValues(alpha: 0.14),
-        ),
-        isTrue,
-        reason: 'o anel é o do "precisa de você"',
-      );
-      expect(
-        find.descendant(of: card('m'), matching: find.text('maestro')),
-        findsOneWidget,
-      );
-    },
-  );
+    }
+  });
 
   group('foco da interface (ui_focus)', () {
     testWidgets(

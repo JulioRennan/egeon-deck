@@ -20,10 +20,9 @@ import '../../../../commons/widgets/eg/toast.dart';
 import '../../../node/agent/domain/errors/agent_error.dart';
 import '../../../node/agent/domain/usecase/retry_agent.dart';
 import '../../../../core/domain/entities/workbench_node.dart';
-import '../../../../commons/utils/bench_identity.dart';
-import '../../../../theme/egeon_colors.dart';
 import '../../../canvas/domain/entities/canvas_card.dart';
 import '../../../canvas/domain/entities/canvas_component.dart';
+import '../../../canvas/domain/entities/canvas_tool.dart';
 import '../../../canvas/domain/entities/edge_link.dart';
 import '../../../canvas/domain/errors/canvas_error.dart';
 import '../../../canvas/domain/usecase/edit_links.dart';
@@ -37,10 +36,12 @@ import '../../../canvas/presentation/cubit/canvas_commands.dart';
 import '../../../node/agent/domain/usecase/list_components.dart';
 import '../../../node/agent/presentation/widgets/agent_accessory.dart';
 import '../../../node/agent/presentation/widgets/node_form.dart';
+import '../../../node/agent/presentation/widgets/shell_form.dart';
 import '../../../node/queue/presentation/widgets/queue_body.dart';
 import '../../../node/terminal/presentation/widgets/terminal_body.dart';
 import '../../../node/web/presentation/cubit/web_capture_registry.dart';
 import '../../../node/web/presentation/widgets/web_body.dart';
+import '../../../sidebar/domain/usecase/copy_project_path.dart';
 import '../../../node/agent/presentation/widgets/acp_body.dart';
 
 /// O canvas da bancada na tela: o terminal no corpo de cada card de terminal e
@@ -78,12 +79,27 @@ class WorkbenchCanvas extends StatelessWidget {
       ? AgentAccessory(
           workbenchId: bench.id,
           nodeId: card.id,
+          cli: card.cli,
           onRequestClear: (clear) =>
               unawaited(confirmClearAgent(context, card.id, clear)),
         )
       : null;
 
-  /// O formulário de terminal: novo (no [frame], ou no primeiro lugar livre
+  /// O formulário do terminal comum: novo, no [frame], ou do nó [nodeId].
+  Future<void> _shellForm(
+    BuildContext context, {
+    String? nodeId,
+    Rect? frame,
+  }) => showShellForm(
+    context,
+    workbenchId: bench.id,
+    benchName: bench.name,
+    root: bench.path,
+    nodeId: nodeId,
+    frame: frame,
+  );
+
+  /// O formulário do agente: novo (no [frame], ou no primeiro lugar livre
   /// do que está à vista, [visible]) ou do nó [nodeId].
   Future<void> _nodeForm(
     BuildContext context, {
@@ -118,9 +134,6 @@ class WorkbenchCanvas extends StatelessWidget {
     commands: inject<CanvasCommands>(),
     sidebarInset: sidebarInset,
     nativeCapture: inject<WebCaptureRegistry>().capture,
-    glow: bench.color == null
-        ? null
-        : BenchIdentity.of(bench.color).color(context.eg),
     bodyBuilder: _body,
     accessoryBuilder: _accessory,
     components: _components,
@@ -134,16 +147,23 @@ class WorkbenchCanvas extends StatelessWidget {
     ),
     onConfigureTerminal: (visible) =>
         unawaited(_nodeForm(context, visible: visible)),
-    onConfigureTerminalAt: (frame) =>
-        unawaited(_nodeForm(context, frame: frame)),
-    onRequestConfigure: (card) =>
-        unawaited(_nodeForm(context, nodeId: card.id)),
+    onConfigureTerminalAt: (spot) => unawaited(
+      spot.tool == CanvasTool.shell
+          ? _shellForm(context, frame: spot.frame)
+          : _nodeForm(context, frame: spot.frame),
+    ),
+    onRequestConfigure: (card) => unawaited(
+      card.kind == NodeKind.shell
+          ? _shellForm(context, nodeId: card.id)
+          : _nodeForm(context, nodeId: card.id),
+    ),
     onEditLimit: (link) => editEdgeLimit(context, bench.id, link),
     onRequestClose: (card) => confirmRemoveNode(context, bench, card),
     // Sem tentativa agendada (ela já disparou), o core recusa e o estado
     // novo já diz o que houve.
     onRequestWorktree: (card) =>
         unawaited(openNodeWorktree(context, bench.id, card)),
+    onCopyPath: (card) => unawaited(inject<CopyProjectPath>()(card.subtitle)),
     onOpenFolder: (card) => unawaited(
       inject<OpenNodeFolder>()(
         bench.id,

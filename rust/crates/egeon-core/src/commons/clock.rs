@@ -21,6 +21,13 @@ pub fn offset_in(zone: &TimeZone, at: SystemTime) -> i64 {
     Timestamp::try_from(at).map_or(0, |instant| i64::from(zone.to_offset(instant).seconds()))
 }
 
+/// O `(mês, dia)` de `at` no fuso do sistema.
+pub fn local_month_day(at: SystemTime) -> (u8, u8) {
+    let instant = Timestamp::try_from(at).unwrap_or_default();
+    let date = instant.to_zoned(TimeZone::system()).date();
+    (date.month().unsigned_abs(), date.day().unsigned_abs())
+}
+
 #[cfg(test)]
 mod tests {
     use std::time::{Duration, UNIX_EPOCH};

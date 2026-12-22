@@ -9,6 +9,7 @@ use std::path::Path;
 
 use super::model::{NodeConfig, NodeKind, NodeTemplate, Resolved};
 use super::service::{ConfigItem, config_items};
+use crate::commons::ids::NodeId;
 use crate::features::agent::model::AgentProfile;
 use crate::features::agent::model_catalog::ModelCatalog;
 use crate::features::path_text::{self, abbreviate_tilde, expand_tilde, standardize};
@@ -256,6 +257,55 @@ pub fn normalized_folder(path: &str, home: &str) -> String {
     abbreviate_tilde(&expand_tilde(path, home), home)
 }
 
+/// Programas que rodam outra coisa: o nome que interessa vem depois deles.
+const RUNNERS: [&str; 12] = [
+    "npm", "pnpm", "yarn", "bun", "npx", "pnpx", "bunx", "deno", "make", "just", "cargo", "go",
+];
+
+/// O nome do terminal comum: o digitado ou, sem ele, o que o comando roda
+/// (`npm run dev` → `dev`); sem comando, `sh`.
+pub fn shell_name(typed: &str, cmd: Option<&str>) -> String {
+    let typed = typed.trim();
+    if !typed.is_empty() {
+        return typed.to_owned();
+    }
+    cmd.and_then(command_name).map_or_else(
+        || "sh".to_owned(),
+        |name| NodeId::slug(name).as_str().to_owned(),
+    )
+}
+
+/// O que o comando roda, sem o caminho nem a extensão de script. De vários em
+/// sequência vale o último, que é o que fica no ar (`cd web && npm run dev`).
+fn command_name(cmd: &str) -> Option<&str> {
+    let last = cmd
+        .split("&&")
+        .flat_map(|part| part.split(';'))
+        .map(str::trim)
+        .filter(|part| !part.is_empty())
+        .last()?;
+    let mut words = last
+        .split('|')
+        .next()?
+        .split_whitespace()
+        .skip_while(|w| w.contains('=') || matches!(*w, "sudo" | "env" | "exec" | "nohup"));
+    let program = bare(words.next()?);
+    if !RUNNERS.contains(&program) {
+        return Some(program);
+    }
+    let target = words.find(|w| !w.starts_with('-') && !matches!(*w, "run" | "exec" | "dlx"));
+    Some(target.map_or(program, bare))
+}
+
+fn bare(word: &str) -> &str {
+    let word = word.trim_matches(['"', '\'']);
+    let file = word.rsplit(['/', '\\']).next().unwrap_or(word);
+    [".sh", ".py", ".js", ".mjs", ".ts"]
+        .iter()
+        .find_map(|ext| file.strip_suffix(ext))
+        .unwrap_or(file)
+}
+
 /// O componente que sai do formulário confirmado.
 ///
 /// Nome em branco vira um padrão em vez de cancelar: confirmar e não ver nada
@@ -264,9 +314,9 @@ pub fn normalized_folder(path: &str, home: &str) -> String {
 pub fn finish(template: &NodeTemplate, fields: &FormFields, shown: Option<&Shown>) -> NodeTemplate {
     let agent_kind = fields.kind == NodeKind::Agent;
     let name = match fields.name.trim() {
-        "" if agent_kind => fields.agent.clone().unwrap_or_else(|| "agente".to_owned()),
-        "" => "sh".to_owned(),
-        typed => typed.to_owned(),
+        typed if agent_kind && !typed.is_empty() => typed.to_owned(),
+        _ if agent_kind => fields.agent.clone().unwrap_or_else(|| "agente".to_owned()),
+        _ => shell_name(&fields.name, fields.cmd.as_deref()),
     };
     let mut out = match shown {
         Some(shown) => remember_shown(template, shown),

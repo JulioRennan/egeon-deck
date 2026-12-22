@@ -21,10 +21,11 @@ import '../../domain/entities/node_screen.dart';
 import '../../domain/errors/agent_error.dart';
 import '../cubit/node_form_cubit.dart';
 
-/// Abre o formulário de terminal — o mesmo para criar e para editar. Sem
-/// [nodeId], cria um terminal na bancada (em [frame], ou no primeiro lugar
-/// livre); com, configura o nó. [root] é a pasta da bancada, onde o + da pasta
-/// começa. Devolve o id final do nó, ou nulo se cancelou.
+/// Abre o formulário do terminal de agente, o mesmo para criar e para editar;
+/// o terminal comum tem o dele, em `shell_form.dart`. Sem [nodeId], cria na
+/// bancada (em [frame], ou no primeiro lugar livre); com, configura o nó.
+/// [root] é a pasta da bancada, onde o + da pasta começa. Devolve o id final
+/// do nó, ou nulo se cancelou.
 Future<String?> showNodeForm(
   BuildContext context, {
   required String workbenchId,
@@ -60,13 +61,11 @@ class NodeFormBody extends StatefulWidget {
 
 class _NodeFormBodyState extends State<NodeFormBody> {
   final _name = TextEditingController();
-  final _cmd = TextEditingController();
   final _prompt = TextEditingController();
   final _rules = TextEditingController();
 
   /// "Criar do zero" (0) ou "Começar de outro" (1).
   var _tab = 0;
-  var _agent = true;
   var _folder = '';
   var _maestro = false;
   var _save = false;
@@ -79,7 +78,6 @@ class _NodeFormBodyState extends State<NodeFormBody> {
   @override
   void dispose() {
     _name.dispose();
-    _cmd.dispose();
     _prompt.dispose();
     _rules.dispose();
     super.dispose();
@@ -88,9 +86,7 @@ class _NodeFormBodyState extends State<NodeFormBody> {
   /// Os campos de cima voltam aos do componente que entrou.
   void _load(NodeFormOpen open) {
     final template = open.template;
-    _agent = template.kind == NodeKind.agent;
     _name.text = template.name;
-    _cmd.text = template.cmd ?? '';
     _folder = template.cwd ?? '';
     _maestro = template.maestro;
     _show(open.screen);
@@ -142,10 +138,9 @@ class _NodeFormBodyState extends State<NodeFormBody> {
     _cubit.confirm(
       FormFields(
         name: _name.text,
-        kind: _agent ? NodeKind.agent : NodeKind.shell,
-        agent: _agent ? open.cli : null,
+        kind: NodeKind.agent,
+        agent: open.cli,
         cwd: _folder,
-        cmd: _cmd.text,
         maestro: _maestro,
       ),
       shown: _shown(open),
@@ -232,13 +227,6 @@ class _NodeFormBodyState extends State<NodeFormBody> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SegmentedTabs(
-          keyPrefix: 'node-kind',
-          labels: const ['Shell', 'Agente'],
-          selected: _agent ? 1 : 0,
-          onSelect: (i) => setState(() => _agent = i == 1),
-        ),
-        const SizedBox(height: 14),
         const FormLabel('NOME'),
         FormTextField(
           key: const ValueKey('node-name'),
@@ -248,9 +236,10 @@ class _NodeFormBodyState extends State<NodeFormBody> {
           maxLines: 1,
         ),
         const SizedBox(height: 14),
-        if (_agent) ..._agentFields(open, screen) else ..._shellFields(),
+        ..._agentFields(open, screen),
         _folders(open),
-        if (_agent) ...[const SizedBox(height: 14), _texts()],
+        const SizedBox(height: 14),
+        _texts(),
         const SizedBox(height: 14),
         FormCheckbox(
           key: const ValueKey('save-component'),
@@ -261,17 +250,6 @@ class _NodeFormBodyState extends State<NodeFormBody> {
       ],
     );
   }
-
-  List<Widget> _shellFields() => [
-    const FormLabel('COMANDO — vazio abre o zsh'),
-    FormTextField(
-      key: const ValueKey('node-cmd'),
-      controller: _cmd,
-      placeholder: 'ex: npm run dev',
-      maxLines: 1,
-    ),
-    const SizedBox(height: 14),
-  ];
 
   List<Widget> _agentFields(NodeFormOpen open, NodeScreen screen) {
     final clis = open.view.clis;
@@ -450,7 +428,10 @@ class _NodeFormBodyState extends State<NodeFormBody> {
   /// atrás de uma pressão longa, salvar funcionava e ninguém achava o
   /// resultado.
   Widget _presets(NodeFormOpen open) {
-    final saved = open.view.components;
+    final saved = [
+      for (final component in open.view.components)
+        if (component.kind == NodeKind.agent) component,
+    ];
     if (saved.isEmpty) {
       return SizedBox(
         height: 200,
@@ -552,9 +533,7 @@ class _ComponentCardState extends State<_ComponentCard> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 EgIcon(
-                  component.kind == NodeKind.agent
-                      ? EgIcons.agent
-                      : EgIcons.terminal,
+                  EgIcons.agent,
                   size: 20,
                   color: s.hovered ? c.accent : c.textSecondary,
                 ),

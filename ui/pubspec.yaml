@@ -29,6 +29,9 @@ dev_dependencies:
 # O app tem de abrir offline: as fontes do design system vão embutidas
 # (variáveis, normal e itálico; licença OFL em assets/fonts).
 flutter:
+  assets:
+    - assets/avatars/
+    - assets/cli/
   fonts:
     - family: Noto Sans
       fonts:

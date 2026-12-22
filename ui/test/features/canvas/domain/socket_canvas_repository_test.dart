@@ -95,6 +95,10 @@ void main() {
       expect(claude.subtitle, '~/Documents/agro/deck');
       expect(claude.screen, '1a2b3c4d.claude');
       expect(claude.maestro, isTrue);
+      expect(claude.cli, 'claude');
+      expect(claude.avatar, 'mago');
+      expect(claude.description, 'dono do core', reason: 'o papel');
+      expect(snapshot.cards[1].avatar, isNull);
       expect(
         claude.titleTooltip,
         'deck/claude · Claude Code',

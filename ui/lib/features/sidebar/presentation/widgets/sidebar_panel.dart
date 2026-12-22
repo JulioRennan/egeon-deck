@@ -145,16 +145,6 @@ class _SidebarPanelState extends State<SidebarPanel> {
         icon: EgIcons.plus,
         onSelected: widget.commands.onCreateBench,
       ),
-      MenuItem(
-        'Nova bancada de template…',
-        icon: EgIcons.template,
-        onSelected: widget.commands.onCreateBenchFromTemplate,
-      ),
-      MenuItem(
-        'Nova bancada a partir de worktree…',
-        icon: EgIcons.worktree,
-        onSelected: widget.commands.onCreateBenchFromWorktree,
-      ),
     ],
   );
 

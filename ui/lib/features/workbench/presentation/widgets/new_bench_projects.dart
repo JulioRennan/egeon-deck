@@ -4,67 +4,55 @@ import 'package:flutter/widgets.dart';
 import '../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../commons/widgets/eg/pressable.dart';
 import '../../../../commons/widgets/eg/text_field.dart';
-import '../../../../commons/widgets/form_dialog.dart';
 import '../../../../commons/widgets/workspace_mark.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
 import '../../domain/entities/project_choice.dart';
 
-/// Onde a bancada nova vai nascer.
-sealed class ProjectPick {
-  const ProjectPick();
-}
+const _markSide = 30.0;
 
-class PickedProject extends ProjectPick {
-  const PickedProject(this.project);
+/// O fio dos projetos desce sob a marca do workspace.
+const _threadInset = 18.0;
 
-  final ProjectChoice project;
-}
+/// O passo 1 da bancada nova: a busca e os projetos sob o workspace deles. A
+/// busca tem o teclado desde que abre; setas andam, Enter e o clique escolhem.
+class NewBenchProjects extends StatefulWidget {
+  const NewBenchProjects({
+    required this.groups,
+    required this.onPick,
+    this.selected,
+    super.key,
+  });
 
-/// Uma pasta solta, fora de qualquer projeto: quem abriu a janela a pergunta.
-class PickedFolder extends ProjectPick {
-  const PickedFolder();
-}
-
-/// A altura a partir da qual a lista rola.
-const _listHeight = 320.0;
-
-const _markSide = 20.0;
-
-/// O fio dos projetos desce do meio da marca do workspace.
-const _threadInset = _markSide / 2 - 1;
-
-/// A janela da bancada nova: só escolher o projeto, agrupado por workspace. A
-/// busca tem o teclado desde que abre; setas andam e Enter escolhe. Não pede
-/// nome: o core nomeia a bancada pelo primeiro prompt.
-Future<ProjectPick?> showProjectPicker(
-  BuildContext context, {
-  required List<ProjectGroup> groups,
-  String title = 'Nova bancada',
-}) => showFormDialog<ProjectPick>(
-  context,
-  builder: (_, close) => _Body(title: title, groups: groups, close: close),
-);
-
-class _Body extends StatefulWidget {
-  const _Body({required this.title, required this.groups, required this.close});
-
-  final String title;
   final List<ProjectGroup> groups;
-  final void Function([ProjectPick? result]) close;
+  final ValueChanged<ProjectChoice> onPick;
+
+  /// O projeto de antes, ao voltar do passo 2: já abre marcado.
+  final ProjectChoice? selected;
 
   @override
-  State<_Body> createState() => _BodyState();
+  State<NewBenchProjects> createState() => _NewBenchProjectsState();
 }
 
-class _BodyState extends State<_Body> {
+class _NewBenchProjectsState extends State<NewBenchProjects> {
   final _query = TextEditingController();
   final _highlightedRow = GlobalKey();
 
   /// A posição marcada entre os projetos que se pode escolher, de cima a
   /// baixo.
-  var _highlighted = 0;
+  late var _highlighted = _initial();
+
+  int _initial() {
+    final at = _choosable.indexWhere((p) => p.id == widget.selected?.id);
+    return at < 0 ? 0 : at;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    if (_highlighted > 0) _reveal();
+  }
 
   @override
   void dispose() {
@@ -84,12 +72,14 @@ class _BodyState extends State<_Body> {
         if (project.exists) project,
   ];
 
-  void _pick(ProjectChoice project) => widget.close(PickedProject(project));
-
   void _move(int step) {
     final count = _choosable.length;
     if (count == 0) return;
     setState(() => _highlighted = (_highlighted + step) % count);
+    _reveal();
+  }
+
+  void _reveal() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final row = _highlightedRow.currentContext;
       if (row == null || !row.mounted) return;
@@ -119,7 +109,7 @@ class _BodyState extends State<_Body> {
       case LogicalKeyboardKey.enter || LogicalKeyboardKey.numpadEnter:
         final choosable = _choosable;
         if (event is KeyDownEvent && _highlighted < choosable.length) {
-          _pick(choosable[_highlighted]);
+          widget.onPick(choosable[_highlighted]);
         }
       default:
         return KeyEventResult.ignored;
@@ -131,20 +121,17 @@ class _BodyState extends State<_Body> {
   Widget build(BuildContext context) {
     final shown = _shown;
     var next = 0;
-    return FormDialogBody(
-      title: widget.title,
-      actions: [
-        FormDialogButton(
-          'Outra pasta…',
-          onTap: () => widget.close(const PickedFolder()),
-        ),
-        FormDialogButton('Cancelar', onTap: widget.close),
-      ],
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Focus(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            EgeonSpace.s6,
+            EgeonSpace.s4,
+            EgeonSpace.s6,
+            EgeonSpace.s3,
+          ),
+          child: Focus(
             canRequestFocus: false,
             skipTraversal: true,
             onKeyEvent: (_, event) => _onKey(event),
@@ -156,32 +143,33 @@ class _BodyState extends State<_Body> {
               onChanged: (_) => setState(() => _highlighted = 0),
             ),
           ),
-          const SizedBox(height: EgeonSpace.s3),
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: _listHeight),
-            child: shown.isEmpty
-                ? _Empty(query: _query.text.trim())
-                : SingleChildScrollView(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        for (final (i, group) in shown.indexed) ...[
-                          if (i > 0) const SizedBox(height: EgeonSpace.s3),
-                          _WorkspaceHeader(group),
-                          _Indented(
-                            children: [
-                              for (final project in group.projects)
-                                _row(project, project.exists ? next++ : null),
-                            ],
-                          ),
-                        ],
-                      ],
-                    ),
+        ),
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(
+              EgeonSpace.s6,
+              0,
+              EgeonSpace.s6,
+              EgeonSpace.s4,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (shown.isEmpty) _Empty(query: _query.text.trim()),
+                for (final group in shown) ...[
+                  _WorkspaceHeader(group),
+                  _Indented(
+                    children: [
+                      for (final project in group.projects)
+                        _row(project, project.exists ? next++ : null),
+                    ],
                   ),
+                ],
+              ],
+            ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -202,7 +190,7 @@ class _BodyState extends State<_Body> {
           key: ValueKey('project-${project.id}'),
           project: project,
           highlighted: highlighted,
-          onPressed: index == null ? null : () => _pick(project),
+          onPressed: index == null ? null : () => widget.onPick(project),
         ),
       ),
     );
@@ -218,7 +206,10 @@ class _WorkspaceHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     key: ValueKey('workspace-${group.workspaceId}'),
-    padding: const EdgeInsets.symmetric(vertical: EgeonSpace.s1),
+    padding: const EdgeInsets.symmetric(
+      horizontal: EgeonSpace.s1,
+      vertical: EgeonSpace.s2,
+    ),
     child: Row(
       children: [
         WorkspaceMark(
@@ -226,17 +217,32 @@ class _WorkspaceHeader extends StatelessWidget {
           iconPath: group.icon,
           side: _markSide,
         ),
-        const SizedBox(width: EgeonSpace.s2),
+        const SizedBox(width: 10),
         Expanded(
-          child: Text(
-            group.workspaceName,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: EgeonType.label.copyWith(
-              color: context.eg.textPrimary,
-              fontWeight: FontWeight.w600,
-              decoration: TextDecoration.none,
-            ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                group.workspaceName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: EgeonType.label.copyWith(
+                  color: context.eg.textPrimary,
+                  fontWeight: FontWeight.w600,
+                  decoration: TextDecoration.none,
+                ),
+              ),
+              Text(
+                group.projects.length == 1
+                    ? '1 projeto'
+                    : '${group.projects.length} projetos',
+                style: EgeonType.caption.copyWith(
+                  letterSpacing: 0,
+                  color: context.eg.textMuted,
+                  decoration: TextDecoration.none,
+                ),
+              ),
+            ],
           ),
         ),
       ],
@@ -253,9 +259,9 @@ class _Indented extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     margin: const EdgeInsets.only(left: _threadInset),
-    padding: const EdgeInsets.only(left: EgeonSpace.s2),
+    padding: const EdgeInsets.only(left: EgeonSpace.s05),
     decoration: BoxDecoration(
-      border: Border(left: BorderSide(color: context.eg.lineSubtle)),
+      border: Border(left: BorderSide(color: context.eg.line)),
     ),
     child: Column(
       mainAxisSize: MainAxisSize.min,
@@ -282,16 +288,14 @@ class _ProjectRow extends StatelessWidget {
     final c = context.eg;
     final meta = EgeonType.monoMeta.copyWith(
       fontWeight: FontWeight.w400,
-      color: c.textMuted,
       decoration: TextDecoration.none,
     );
-    final note = !project.exists
-        ? 'pasta ausente'
-        : project.isMulti
-        ? 'multi · worktree'
+    // Sem a pasta no disco não há onde criar: o motivo no lugar da conta.
+    final (note, noteColor) = !project.exists
+        ? ('pasta ausente', c.danger)
         : project.stored
-        ? 'na gaveta'
-        : null;
+        ? ('na gaveta', c.textMuted)
+        : ('${project.benches}', c.textMuted);
     return Semantics(
       selected: highlighted,
       child: Pressable(
@@ -299,57 +303,38 @@ class _ProjectRow extends StatelessWidget {
         // O teclado fica na busca: quem anda pela lista são as setas.
         canRequestFocus: false,
         semanticLabel: project.name,
-        builder: (context, _) => DecoratedBox(
+        builder: (context, _) => Container(
+          margin: const EdgeInsets.only(bottom: EgeonSpace.s05),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
           decoration: BoxDecoration(
             color: highlighted ? c.accentSoft : null,
-            borderRadius: BorderRadius.circular(EgeonRadius.sm),
+            borderRadius: BorderRadius.circular(EgeonRadius.md),
+            border: Border.all(
+              color: highlighted ? c.accent : EgeonColors.clear,
+            ),
           ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: EgeonSpace.s2,
-              vertical: EgeonSpace.s1,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        project.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: EgeonType.small.copyWith(
-                          color: highlighted
-                              ? c.accent
-                              : project.exists
-                              ? c.textPrimary
-                              : c.textDisabled,
-                          decoration: TextDecoration.none,
-                        ),
-                      ),
-                    ),
-                    if (note != null) ...[
-                      const SizedBox(width: EgeonSpace.s2),
-                      Text(
-                        note,
-                        style: project.exists
-                            ? meta
-                            : meta.copyWith(color: c.danger),
-                      ),
-                    ],
-                  ],
-                ),
-                if (project.path.isNotEmpty)
-                  Text(
-                    project.path,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: meta,
+          child: Row(
+            children: [
+              EgIcon(
+                EgIcons.folder,
+                color: project.exists ? c.textSecondary : c.textDisabled,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  project.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: EgeonType.small.copyWith(
+                    fontWeight: FontWeight.w500,
+                    color: project.exists ? c.textPrimary : c.textDisabled,
+                    decoration: TextDecoration.none,
                   ),
-              ],
-            ),
+                ),
+              ),
+              const SizedBox(width: EgeonSpace.s2),
+              Text(note, style: meta.copyWith(color: noteColor)),
+            ],
           ),
         ),
       ),
@@ -367,7 +352,8 @@ class _Empty extends StatelessWidget {
     padding: const EdgeInsets.symmetric(vertical: EgeonSpace.s3),
     child: Text(
       query.isEmpty
-          ? 'Nenhum projeto cadastrado.'
+          ? 'Nenhum projeto ainda. Crie um workspace com a pasta dele pelo + da '
+                'barra lateral.'
           : 'Nenhum projeto com "$query".',
       style: EgeonType.small.copyWith(
         color: context.eg.textMuted,

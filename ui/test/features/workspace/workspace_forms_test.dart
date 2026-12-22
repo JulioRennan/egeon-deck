@@ -1,6 +1,8 @@
+import 'package:egeon_deck/commons/widgets/eg/button.dart';
 import 'package:egeon_deck/features/home/presentation/forms/app_forms.dart';
 import 'package:egeon_deck/features/home/presentation/forms/form_request.dart';
 import 'package:egeon_deck/features/workspace/domain/entities/workspace_draft.dart';
+import 'package:egeon_deck/features/workspace/domain/entities/workspace_folder.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -53,125 +55,232 @@ Future<void> settle(WidgetTester tester) async {
 
 void main() {
   group('workspace', () {
+    const egeon = '/Users/x/code/egeon';
+    const nexus = '/Users/x/code/nexus';
+    const pair = WorkspaceDraft(
+      name: 'Duck',
+      folders: [egeon, nexus],
+      multis: [
+        MultiDraft(id: 'm1', name: 'junto', folders: [egeon, nexus]),
+      ],
+    );
+    final create = find.widgetWithText(Button, 'Criar workspace');
+    final save = find.widgetWithText(Button, 'Salvar');
+    bool enabled(WidgetTester tester, Finder button) =>
+        tester.widget<Button>(button).onPressed != null;
+    Finder key(String value) => find.byKey(ValueKey(value));
+
     testWidgets('criar: nome, pastas e multi-projeto vão juntos ao core', (
       tester,
     ) async {
       final env = await mount(tester);
       await env.ask(tester, const NewWorkspace());
       expect(find.text('Novo workspace'), findsOneWidget);
-      expect(find.text('Criar'), findsOneWidget);
+      expect(find.text('Novo multi-projeto'), findsNothing);
 
       tester.testTextInput.enterText('Duck');
       await tester.pump();
+      expect(enabled(tester, create), isFalse, reason: 'falta a pasta');
 
-      env.picker.nextFolders = ['/Users/x/code/egeon', '/Users/x/code/nexus'];
+      env.picker.nextFolders = ['$egeon/', nexus, egeon];
       await tester.tap(find.text('Adicionar pastas…'));
       await settle(tester);
-      expect(find.text('/Users/x/code/egeon'), findsOneWidget);
+      expect(find.text(egeon), findsOneWidget);
+      expect(find.text('2 pastas'), findsOneWidget);
 
-      await tester.tap(find.text('Novo multi-projeto…'));
+      await tester.tap(find.text('Novo multi-projeto'));
       await settle(tester);
-      expect(find.text('Novo multi-projeto'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('multi-/Users/x/code/egeon')));
-      await tester.tap(find.byKey(const ValueKey('multi-/Users/x/code/nexus')));
+      expect(find.text('Marque os projetos do multi-projeto.'), findsOneWidget);
+      expect(enabled(tester, create), isFalse);
+      // Marcados fora de ordem: vale a ordem das pastas.
+      await tester.tap(key('multi-pick-$nexus'));
       await tester.pump();
-      await tester.tap(find.text('OK'));
+      await tester.tap(key('multi-pick-$egeon'));
+      await tester.pump();
+      await tester.tap(key('multi-edit-0'));
       await settle(tester);
-      expect(find.text('egeon + nexus — egeon + nexus'), findsOneWidget);
+      expect(find.text('egeon + nexus'), findsOneWidget);
+      expect(env.workspace.multiNames, ['null:$egeon,$nexus']);
 
-      await tester.tap(find.text('Criar'));
+      await tester.tap(create);
       await settle(tester);
-
       final (id, draft) = env.workspace.saved.single;
       expect(id, isNull);
       expect(draft.name, 'Duck');
-      expect(draft.folders, ['/Users/x/code/egeon', '/Users/x/code/nexus']);
-      expect(draft.multis.single.folders, hasLength(2));
-      expect(
-        draft.multis.single.name,
-        'egeon + nexus',
-        reason: 'sem nome digitado, o nome é o que o core sugeriu',
-      );
-      expect(env.workspace.multiNames, [
-        'null:/Users/x/code/egeon,/Users/x/code/nexus',
-      ]);
+      expect(draft.folders, [egeon, nexus]);
+      expect(draft.multis.single.folders, [egeon, nexus]);
+      expect(draft.multis.single.name, 'egeon + nexus');
     });
 
     testWidgets('sem nome o botão fica desligado', (tester) async {
       final env = await mount(tester);
       await env.ask(tester, const NewWorkspace());
-      await tester.tap(find.text('Criar'));
+      env.picker.nextFolders = [egeon];
+      await tester.tap(find.text('Adicionar pastas…'));
+      await settle(tester);
+      expect(enabled(tester, create), isFalse);
+      await tester.tap(create);
       await settle(tester);
       expect(env.workspace.saved, isEmpty);
       expect(find.text('Novo workspace'), findsOneWidget);
     });
 
+    testWidgets('a linha da pasta diz a branch e as bancadas', (tester) async {
+      final env = await mount(tester);
+      env.workspace.existing = pair;
+      env.workspace.knownFolders = const [
+        WorkspaceFolder(
+          folder: egeon,
+          name: 'Meu Egeon',
+          branch: 'main',
+          benches: 1,
+        ),
+      ];
+      await env.ask(tester, const EditWorkspace('w1', 'Duck'));
+      await settle(tester);
+      expect(find.text('Meu Egeon'), findsNWidgets(2), reason: 'linha e chip');
+      expect(find.text('main'), findsOneWidget);
+      expect(find.text('1 bancada'), findsOneWidget);
+      // O core não disse nada da outra: a linha não inventa "sem git".
+      expect(find.text('nexus'), findsNWidgets(2));
+      expect(find.text('sem git'), findsNothing);
+
+      env.workspace.knownFolders = const [
+        WorkspaceFolder(folder: '/solta', name: 'solta'),
+        WorkspaceFolder(folder: '/sumiu', name: 'sumiu', exists: false),
+      ];
+      env.picker.nextFolders = ['/solta', '/sumiu'];
+      await tester.tap(find.text('Adicionar pastas…'));
+      await settle(tester);
+      expect(find.text('sem git'), findsOneWidget);
+      expect(find.text('pasta ausente'), findsOneWidget);
+      expect(find.text('0 bancadas'), findsNWidgets(2));
+      expect(env.workspace.foldersAsked.last, 'w1:$nexus,/solta,/sumiu');
+    });
+
+    testWidgets('sem resposta do core sobre as pastas, dá para salvar', (
+      tester,
+    ) async {
+      final env = await mount(tester);
+      await env.ask(tester, const NewWorkspace());
+      env.workspace.refuse = 'fora do ar';
+      tester.testTextInput.enterText('Duck');
+      env.picker.nextFolders = [egeon];
+      await tester.tap(find.text('Adicionar pastas…'));
+      await settle(tester);
+      expect(find.text('egeon'), findsOneWidget);
+      expect(enabled(tester, create), isTrue);
+    });
+
     testWidgets('editar abre com o que o workspace já tem', (tester) async {
       final env = await mount(tester);
-      env.workspace.existing = const WorkspaceDraft(
-        name: 'Duck',
-        folders: ['/a/egeon'],
-        multis: [
-          MultiDraft(id: 'm1', name: 'junto', folders: ['/a/egeon']),
-        ],
-      );
+      env.workspace.existing = pair;
       await env.ask(tester, const EditWorkspace('w1', 'Duck'));
       expect(find.text('Editar workspace'), findsOneWidget);
-      expect(find.text('Salvar'), findsOneWidget);
       expect(find.text('Duck'), findsWidgets);
-      expect(find.text('/a/egeon'), findsOneWidget);
-      expect(find.text('junto — egeon'), findsOneWidget);
+      expect(find.text(egeon), findsOneWidget);
+      expect(find.text('junto'), findsOneWidget);
+      expect(find.text('As bancadas abertas não mudam.'), findsOneWidget);
 
-      await tester.tap(find.text('Salvar'));
+      await tester.tap(save);
       await settle(tester);
       expect(env.workspace.log, ['carregar:w1', 'salvar:w1']);
       expect(env.workspace.saved.single.$1, 'w1');
       expect(env.workspace.saved.single.$2.multis.single.id, 'm1');
     });
 
+    testWidgets('o multi-projeto se edita e se tira na própria linha', (
+      tester,
+    ) async {
+      final env = await mount(tester);
+      env.workspace.existing = pair;
+      await env.ask(tester, const EditWorkspace('w1', 'Duck'));
+      await tester.tap(key('multi-edit-0'));
+      await settle(tester);
+      expect(
+        find.textContaining('projects/m1/', findRichText: true),
+        findsOneWidget,
+      );
+      await tester.enterText(key('multi-name'), 'par');
+      await tester.pump();
+      await tester.tap(key('multi-pick-$nexus'));
+      await tester.pump();
+      await tester.tap(save);
+      await settle(tester);
+      final multi = env.workspace.saved.single.$2.multis.single;
+      expect((multi.id, multi.name), ('m1', 'par'));
+      expect(multi.folders, [egeon]);
+
+      await env.ask(tester, const EditWorkspace('w1', 'Duck'));
+      await tester.tap(key('multi-remove-0'));
+      await tester.pump();
+      await tester.tap(save);
+      await settle(tester);
+      expect(env.workspace.saved.last.$2.multis, isEmpty);
+    });
+
     testWidgets('tirar uma pasta tira também dos multi-projetos', (
       tester,
     ) async {
       final env = await mount(tester);
-      env.workspace.existing = const WorkspaceDraft(
-        name: 'Duck',
-        folders: ['/a/egeon', '/a/nexus'],
-        multis: [
-          MultiDraft(
-            id: 'm1',
-            name: 'junto',
-            folders: ['/a/egeon', '/a/nexus'],
-          ),
-        ],
-      );
+      env.workspace.existing = pair;
       await env.ask(tester, const EditWorkspace('w1', 'Duck'));
-      await tester.tap(find.byKey(const ValueKey('folder-0')));
+      await tester.tap(key('remove-$egeon'));
       await tester.pump();
-      await tester.tap(find.text('Tirar selecionadas'));
-      await tester.pump();
-      expect(find.text('/a/egeon'), findsNothing);
-      expect(find.text('junto — nexus'), findsOneWidget);
+      expect(find.text(egeon), findsNothing);
+      expect(find.text('1 pasta'), findsOneWidget);
 
-      await tester.tap(find.text('Salvar'));
+      await tester.tap(save);
       await settle(tester);
       final draft = env.workspace.saved.single.$2;
-      expect(draft.folders, ['/a/nexus']);
-      expect(draft.multis.single.folders, ['/a/nexus']);
+      expect(draft.folders, [nexus]);
+      expect(draft.multis.single.folders, [nexus]);
     });
 
-    testWidgets('a imagem escolhida vai no rascunho; "sem imagem" a tira', (
+    testWidgets('workspace que já estava sem pasta troca de nome', (
+      tester,
+    ) async {
+      final env = await mount(tester);
+      await env.ask(tester, const EditWorkspace('w1', 'Duck'));
+      await tester.enterText(key('workspace-name'), 'Pato');
+      await tester.pump();
+      await tester.tap(save);
+      await settle(tester);
+      expect(env.workspace.saved.single.$2.name, 'Pato');
+    });
+
+    testWidgets('tirar a última pasta ao editar diz por que não salva', (
       tester,
     ) async {
       final env = await mount(tester);
       env.workspace.existing = const WorkspaceDraft(
         name: 'Duck',
-        icon: '/i.png',
+        folders: [egeon],
       );
       await env.ask(tester, const EditWorkspace('w1', 'Duck'));
-
-      await tester.tap(find.text('Sem imagem'));
+      expect(enabled(tester, save), isTrue);
+      await tester.tap(key('remove-$egeon'));
       await tester.pump();
-      await tester.tap(find.text('Salvar'));
+      expect(enabled(tester, save), isFalse);
+      expect(
+        find.text('Adicione ao menos uma pasta para salvar.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a imagem se troca e se tira pelo ícone', (tester) async {
+      final env = await mount(tester);
+      env.workspace.existing = const WorkspaceDraft(
+        name: 'Duck',
+        icon: '/i.png',
+        folders: [egeon],
+      );
+      await env.ask(tester, const EditWorkspace('w1', 'Duck'));
+      await tester.tap(key('workspace-icon'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Tirar imagem'));
+      await tester.pumpAndSettle();
+      await tester.tap(save);
       await settle(tester);
       var draft = env.workspace.saved.last.$2;
       expect(draft.clearIcon, isTrue);
@@ -179,31 +288,36 @@ void main() {
 
       await env.ask(tester, const EditWorkspace('w1', 'Duck'));
       env.picker.nextImage = '/nova.png';
-      await tester.tap(find.text('Imagem…'));
-      await settle(tester);
-      await tester.tap(find.text('Salvar'));
+      await tester.tap(key('workspace-icon'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Trocar imagem…'));
+      await tester.pumpAndSettle();
+      await tester.tap(save);
       await settle(tester);
       draft = env.workspace.saved.last.$2;
       expect(draft.iconSource, '/nova.png');
       expect(draft.clearIcon, isFalse);
     });
 
-    testWidgets('multi-projeto sem pastas no workspace avisa e não abre', (
-      tester,
-    ) async {
+    testWidgets('sem imagem, o ícone abre direto o seletor', (tester) async {
       final env = await mount(tester);
       await env.ask(tester, const NewWorkspace());
-      await tester.tap(find.text('Novo multi-projeto…'));
+      await tester.tap(key('workspace-icon'));
       await settle(tester);
-      expect(find.textContaining('Adicione antes as pastas'), findsOneWidget);
-      await tester.tap(find.text('Entendi'));
-      await settle(tester);
-      expect(find.text('Novo workspace'), findsOneWidget);
+      expect(env.picker.asked, ['imagem']);
     });
 
     testWidgets('onde se clica, o ponteiro diz', (tester) async {
       final env = await mount(tester);
       await env.ask(tester, const NewWorkspace());
+      expectHandOnEveryClickable(tester);
+      await tester.tap(find.text('Cancelar'));
+      await settle(tester);
+
+      env.workspace.existing = pair;
+      await env.ask(tester, const EditWorkspace('w1', 'Duck'));
+      await tester.tap(key('multi-edit-0'));
+      await settle(tester);
       expectHandOnEveryClickable(tester);
     });
   });

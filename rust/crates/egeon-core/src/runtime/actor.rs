@@ -666,6 +666,7 @@ impl Actor {
             | CommandKind::NodeForm(_)
             | CommandKind::NodeFormScreen(_)
             | CommandKind::NodeFolder(_)
+            | CommandKind::ShellName(_)
             | CommandKind::ApplyNode(_)
             | CommandKind::Components
             | CommandKind::Link(_)
@@ -686,6 +687,10 @@ impl Actor {
             | CommandKind::Templates
             | CommandKind::WorktreeInfo(_)
             | CommandKind::WorktreePlan(_)
+            | CommandKind::WorkspaceFolders(_)
+            | CommandKind::NewBenchInfo(_)
+            | CommandKind::NewBenchBranch(_)
+            | CommandKind::NewBench(_)
             | CommandKind::SaveTemplate(_)) => match self.node_command(client, re, kind) {
                 Some(reply) => reply,
                 None => return,

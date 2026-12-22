@@ -71,64 +71,8 @@ async fn plano_de_remocao_lista_as_worktrees_e_o_que_se_perde() {
     h.stop().await.unwrap();
 }
 
-#[tokio::test]
-async fn formulario_de_worktree_sem_bancada_le_a_pasta_ou_o_projeto() {
-    let dir = TempHome::new();
-    let repo = repo_with_env(&dir);
-    let spaces = json!([{"id": "9f8e7d6c", "name": "w", "projects": [
-        {"id": "aaaa0001", "name": "repo", "path": repo.to_string_lossy()}
-    ]}]);
-    let h = Harness::start_with_files(&[("workspaces.json", spaces.to_string())]).await;
-    let mut ui = h.ui().await;
-
-    ui.send(json!({"id": 1, "cmd": "worktree_info", "path": repo.to_string_lossy()}))
-        .await;
-    let info = ui.reply(1).await;
-    assert_eq!(info["suggested_branch"], "main-2", "{info}");
-    assert_eq!(info["repo"], "repo");
-    assert_eq!(info["nodes"], json!([]));
-
-    ui.send(json!({"id": 2, "cmd": "worktree_info", "project": "aaaa0001"}))
-        .await;
-    assert_eq!(ui.reply(2).await["repo"], "repo");
-
-    ui.send(json!({"id": 3, "cmd": "worktree_plan", "project": "aaaa0001", "branch": "nova"}))
-        .await;
-    let plan = ui.reply(3).await;
-    assert_eq!(plan["verdict"], "create", "{plan}");
-
-    ui.send(json!({"id": 4, "cmd": "worktree_info"})).await;
-    assert_eq!(ui.reply(4).await["error"], "pede a pasta do repositório");
-    ui.send(json!({"id": 5, "cmd": "worktree_info", "project": "ffffffff"}))
-        .await;
-    assert_eq!(
-        ui.reply(5).await["error"],
-        "projeto desconhecido 'ffffffff'"
-    );
-    let plain = dir.0.join("solta");
-    std::fs::create_dir_all(&plain).unwrap();
-    ui.send(json!({"id": 6, "cmd": "worktree_info", "path": plain.to_string_lossy()}))
-        .await;
-    assert!(
-        ui.reply(6).await["error"]
-            .as_str()
-            .unwrap()
-            .ends_with("não é repositório git")
-    );
-
-    // Criar a partir do projeto: a bancada nasce no projeto, na worktree.
-    ui.send(json!({"id": 7, "cmd": "worktree", "project": "aaaa0001", "branch": "nova"}))
-        .await;
-    let done = ui.reply(7).await;
-    assert_eq!(done["ok"], true, "{done}");
-    let saved = saved_eventually(&h, |v| v.as_array().is_some_and(|l| l.len() == 1)).await;
-    assert_eq!(saved[0]["project"], "aaaa0001");
-    assert_eq!(saved[0]["id"], done["workbench"]);
-    h.stop().await.unwrap();
-}
-
-/// Multi-projeto: o formulário é o de um campo por repositório, e a branch de
-/// cada um vale na criação.
+/// Multi-projeto: duplicar uma bancada dele tem um campo por repositório, e a
+/// branch de cada um vale na criação.
 #[tokio::test]
 async fn multi_projeto_tem_formulario_proprio_e_branch_por_repositorio() {
     let dir = TempHome::new();
@@ -154,21 +98,26 @@ async fn multi_projeto_tem_formulario_proprio_e_branch_por_repositorio() {
     let h = Harness::start_with_files(&[("workspaces.json", spaces.to_string())]).await;
     let mut ui = h.ui().await;
 
-    ui.send(json!({"id": 1, "cmd": "worktree_info", "project": "aaaa0003"}))
+    ui.send(json!({"id": 1, "cmd": "new_bench", "project": "aaaa0003", "branch": "origem"}))
         .await;
-    let info = ui.reply(1).await;
+    let first = ui.reply(1).await;
+    assert_eq!(first["ok"], true, "{first}");
+    let id = first["workbench"].as_str().unwrap().to_owned();
+
+    ui.send(json!({"id": 2, "cmd": "worktree_info", "workbench": id}))
+        .await;
+    let info = ui.reply(2).await;
     assert_eq!(
         info["multi"],
         json!({"project": "Nexus", "repos": ["api", "web"]}),
         "{info}"
     );
-
     ui.send(
-        json!({"id": 2, "cmd": "worktree", "project": "aaaa0003", "branch": "frente",
+        json!({"id": 3, "cmd": "worktree", "workbench": id, "branch": "frente",
                    "repos": {"web": "fix/web"}}),
     )
     .await;
-    let done = ui.reply(2).await;
+    let done = ui.reply(3).await;
     assert_eq!(done["ok"], true, "{done}");
     let path = std::path::PathBuf::from(done["path"].as_str().unwrap());
     let branch_of = |repo: &str| {
@@ -181,13 +130,6 @@ async fn multi_projeto_tem_formulario_proprio_e_branch_por_repositorio() {
     };
     assert_eq!(branch_of("api"), "frente");
     assert_eq!(branch_of("web"), "fix/web");
-
-    // A bancada multi que nasceu dali duplica pelo mesmo formulário.
-    let id = done["workbench"].as_str().unwrap().to_owned();
-    saved_eventually(&h, |v| v.as_array().is_some_and(|l| l.len() == 1)).await;
-    ui.send(json!({"id": 3, "cmd": "worktree_info", "workbench": id}))
-        .await;
-    assert_eq!(ui.reply(3).await["multi"]["project"], "Nexus");
     h.stop().await.unwrap();
 }
 

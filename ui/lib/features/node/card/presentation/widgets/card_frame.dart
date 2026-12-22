@@ -2,10 +2,14 @@ import 'package:flutter/gestures.dart' show kPrimaryButton, kSecondaryButton;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../../../../commons/utils/app_shortcut.dart';
 import '../../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../../commons/widgets/eg/identity.dart';
+import '../../../../../commons/widgets/eg/layer.dart';
 import '../../../../../commons/widgets/eg/menu.dart';
+import '../../../../../commons/widgets/eg/popover.dart';
 import '../../../../../commons/widgets/eg/pressable.dart';
+import '../../../../../commons/widgets/eg/status.dart';
 import '../../../../../commons/widgets/eg/status_dot.dart';
 import '../../../../../commons/widgets/eg/tooltip.dart';
 import '../../../../../core/domain/entities/workbench_node.dart';
@@ -13,16 +17,20 @@ import '../../../../../theme/egeon_colors.dart';
 import '../../../../../theme/egeon_tokens.dart';
 import '../../../../../theme/egeon_type.dart';
 import '../../domain/entities/card_activity.dart';
+import 'card_avatar.dart';
 import 'card_state.dart';
-import 'subtitle_link.dart';
+import 'card_subtitle.dart';
 
 /// A moldura de todo nó do canvas: cabeçalho (área de arrasto), corpo, alça de
 /// resize e, nos terminais, o `+` de onde sai a ligação.
 ///
-/// Os três estados da moldura se distinguem sem depender só da cor: o agente
-/// que **precisa de você** troca a borda e o anel para `attention` (e o ponto
-/// pulsa), o **maestro** ganha, em `sand`, a faixa no topo, a etiqueta e o anel de 4, e o
-/// arrastado leva a sombra de arrasto.
+/// O terminal (comum ou de agente) leva o cabeçalho da decisão 98: avatar com a
+/// bolinha de estado, nome e o que ele é, a etiqueta de estado e um ⋯ com as
+/// ações. Web e fila seguem com ícone, subtítulo e o ✕.
+///
+/// A borda só acende por dois motivos: laranja no agente que **precisa de
+/// você** (vermelha se ele falhou) e `accent` no card em que se digita. A cor
+/// do agente fica no cabeçalho e no anel do avatar; a do **maestro** é `sand`.
 ///
 /// Todos os pontos que sobem são GLOBAIS (pixels de tela): o card vive num
 /// documento magnificado, e quem divide pelo zoom é o canvas.
@@ -45,6 +53,9 @@ class CardFrame extends StatefulWidget {
     required this.onPortRelease,
     required this.onPortCancel,
     this.titleTooltip,
+    this.description = '',
+    this.avatar,
+    this.onCopyPath,
     this.onOpenFolder,
     this.onOpenInEditor,
     this.activity = CardActivity.none,
@@ -54,7 +65,6 @@ class CardFrame extends StatefulWidget {
     this.accessory,
     this.onConfigure,
     this.onWorktree,
-    this.focusColor,
     super.key,
   });
 
@@ -65,11 +75,22 @@ class CardFrame extends StatefulWidget {
   /// A dica do título: o endereço e, no agente, o nome do CLI.
   final String? titleTooltip;
 
-  /// O ⌘-clique no subtítulo abre a pasta; nulo onde o subtítulo não é pasta.
+  /// O que o terminal é, em cinza ao lado do nome. Vazio, só o nome.
+  final String description;
+
+  /// O retrato do agente, um id de `agentAvatars`; nulo no que não é agente.
+  final String? avatar;
+
+  /// Copia o caminho da pasta do terminal; nulo onde não há pasta.
+  final VoidCallback? onCopyPath;
+
+  /// Abre a pasta do terminal; nulo onde não há pasta.
   final VoidCallback? onOpenFolder;
 
   /// A pasta do terminal no VS Code (decisão 89); nulo onde não há pasta.
   final VoidCallback? onOpenInEditor;
+
+  /// A pasta do terminal (no ⋯), a página do web ou o resumo da fila.
   final String subtitle;
 
   /// Altura do card no documento: a porta fica no meio dela.
@@ -79,16 +100,16 @@ class CardFrame extends StatefulWidget {
   final bool linkable;
   final Widget child;
 
-  /// O que o agente está fazendo, como o core diz: o ponto do cabeçalho, a
-  /// borda e o anel. Só agente tem tentativa agendada ([onRetry]).
+  /// O que o agente está fazendo, como o core diz: a etiqueta, a bolinha do
+  /// avatar e a borda. Só agente tem tentativa agendada ([onRetry]).
   final CardActivity activity;
   final void Function({required bool now})? onRetry;
 
-  /// A cor de identidade do agente (`agentIdentity`, a mesma do chat): o nome,
-  /// a borda e o anel. O maestro não usa a dele: o card inteiro fica em `sand`.
+  /// A cor de identidade do agente (`agentIdentity`, a mesma do chat): o fundo
+  /// do cabeçalho e o anel do avatar. O maestro não usa a dele: fica em `sand`.
   final Identity? identity;
 
-  /// O maestro se distingue no card inteiro (ADR-066), sempre em `sand`.
+  /// O maestro leva a coroa no avatar e a etiqueta (ADR-066), em `sand`.
   final bool maestro;
 
   /// A linha de controles embaixo do cabeçalho do agente (modelo, esforço,
@@ -104,27 +125,23 @@ class CardFrame extends StatefulWidget {
   final VoidCallback onResizeEnd;
   final VoidCallback onClose;
 
-  /// A cor da bancada: a borda do card em que você está digitando a leva
-  /// (ADR-086). Sem ela, o foco não muda a borda.
-  final Color? focusColor;
-
-  /// O lápis do cabeçalho: configurar este nó (no agente, "Editar papel e
-  /// regras"; no shell, "Editar nome e comando").
+  /// "Editar…": o formulário deste terminal.
   final VoidCallback? onConfigure;
 
-  /// "Nova worktree para este terminal…": só quem abre pasta (shell e
-  /// agente).
+  /// "Branch e worktree…": só quem abre pasta (shell e agente).
   final VoidCallback? onWorktree;
   final ValueChanged<Offset> onPortDrag;
   final ValueChanged<Offset> onPortRelease;
   final VoidCallback onPortCancel;
 
-  /// O cabeçalho do agente (56) é maior que o dos outros nós (50).
-  static double headerHeightOf(NodeKind kind) =>
-      kind == NodeKind.agent ? 56 : 50;
+  /// O cabeçalho do terminal, com o avatar, é maior que o dos outros nós.
+  static double headerHeightOf(NodeKind kind) => switch (kind) {
+    NodeKind.shell || NodeKind.agent => 63,
+    NodeKind.web || NodeKind.queue => 50,
+  };
 
-  /// A linha de controles do agente.
-  static const accessoryHeight = 36.0;
+  /// A linha de controles do agente: a pastilha de 24 e o respiro embaixo.
+  static const accessoryHeight = 32.0;
   static const radius = EgeonRadius.lg - 2;
   static const gripSize = 16.0;
   static const portSize = 18.0;
@@ -141,6 +158,10 @@ class _CardFrameState extends State<CardFrame> {
 
   bool get _isAgent => widget.kind == NodeKind.agent;
 
+  bool get _isTerminal => _isAgent || widget.kind == NodeKind.shell;
+
+  bool get _isMaestro => _isAgent && widget.maestro;
+
   double get _headerHeight => CardFrame.headerHeightOf(widget.kind);
 
   /// Onde o cabeçalho acaba: a linha do nome mais a faixa, quando há.
@@ -148,49 +169,21 @@ class _CardFrameState extends State<CardFrame> {
       _headerHeight +
       (widget.accessory == null ? 0 : CardFrame.accessoryHeight);
 
-  Identity get _identity => widget.identity ?? Identity.slate;
+  /// A cor do agente: a do maestro é sempre `sand`, e não a que o id dele daria.
+  Color _agentColor(EgeonColors c) =>
+      (_isMaestro ? Identity.sand : widget.identity ?? Identity.slate).color(c);
+
+  Color _border(EgeonColors c) {
+    if (widget.activity.needsAttention) {
+      final failed = cardStatus(widget.activity) == Status.danger;
+      return (failed ? c.danger : c.attention).withValues(alpha: 0.5);
+    }
+    return _focused ? c.accent.withValues(alpha: 0.5) : c.lineStrong;
+  }
 
   @override
   Widget build(BuildContext context) {
     final c = context.eg;
-    final state = CardState.of(widget.activity);
-    final alert = state == CardState.attention;
-    // O maestro é amarelo (`sand`) sempre, e não na cor do agente: o destaque
-    // do cabeçalho, a borda e o anel são dele.
-    final id = _isAgent && widget.maestro
-        ? Identity.sand.color(c)
-        : _identity.color(c);
-    final focus = _focused ? widget.focusColor : null;
-
-    Color border;
-    Color? ring;
-    double ringWidth = 3;
-    Color? glow;
-    var shadowAlpha = 0x66;
-    var lift = 16.0;
-    var blur = 40.0;
-    if (alert) {
-      border = c.attention.withValues(alpha: 0.7);
-      ring = c.attention.withValues(alpha: 0.14);
-    } else if (_isAgent && widget.maestro) {
-      border = id.withValues(alpha: 0.9);
-      ring = id.withValues(alpha: 0.17);
-      ringWidth = 4;
-      glow = id.withValues(alpha: 0.12);
-      shadowAlpha = 0x80;
-      lift = 20;
-      blur = 48;
-    } else if (_isAgent) {
-      border = id.withValues(alpha: 0.5);
-      ring = id.withValues(alpha: 0.08);
-    } else if (state == CardState.error) {
-      border = c.danger.withValues(alpha: 0.4);
-    } else {
-      border = EgeonColors.overlay10;
-    }
-    final focused = focus != null && !alert;
-    if (focused) border = focus.withValues(alpha: 0.95);
-
     return Focus(
       canRequestFocus: false,
       skipTraversal: true,
@@ -200,17 +193,17 @@ class _CardFrameState extends State<CardFrame> {
         decoration: BoxDecoration(
           color: c.graphite,
           borderRadius: BorderRadius.circular(CardFrame.radius),
-          border: Border.all(color: border, width: focused ? 2 : 1),
+          border: Border.all(color: _border(c)),
           boxShadow: _dragging
               ? EgeonShadow.drag
               : [
-                  if (ring != null)
-                    BoxShadow(color: ring, spreadRadius: ringWidth),
-                  if (glow != null) BoxShadow(color: glow, blurRadius: 48),
-                  BoxShadow(
-                    color: Color(shadowAlpha << 24),
-                    blurRadius: blur,
-                    offset: Offset(0, lift),
+                  // Contorno escuro por fora da borda: dois cards encostados
+                  // ficam com um vão visível entre as bordas, e não uma só.
+                  BoxShadow(color: c.obsidian, spreadRadius: 1.5),
+                  const BoxShadow(
+                    color: Color(0x66000000),
+                    blurRadius: 40,
+                    offset: Offset(0, 16),
                   ),
                 ],
         ),
@@ -224,7 +217,7 @@ class _CardFrameState extends State<CardFrame> {
                 right: 0,
                 top: 0,
                 height: _headerExtent,
-                child: _header(c, id, state),
+                child: _header(c),
               ),
               Positioned(
                 right: 0,
@@ -253,28 +246,52 @@ class _CardFrameState extends State<CardFrame> {
     );
   }
 
+  /// As ações do terminal: as do ⋯ e, iguais, as do botão direito no cabeçalho.
+  List<MenuElement> _actions() => [
+    if (widget.onCopyPath case final copy?) ...[
+      MenuItem(
+        widget.subtitle,
+        caption: 'Endereço',
+        icon: EgIcons.folder,
+        trailing: EgIcons.copy,
+        onSelected: copy,
+      ),
+      const MenuSeparator(),
+    ],
+    if (widget.onOpenFolder case final open?)
+      MenuItem(
+        usesCommandKey ? 'Abrir no Finder' : 'Abrir a pasta',
+        icon: EgIcons.folder,
+        onSelected: open,
+      ),
+    if (widget.onOpenInEditor case final open?)
+      MenuItem('Abrir no VS Code', icon: EgIcons.code, onSelected: open),
+    if (widget.onWorktree case final worktree?)
+      MenuItem(
+        'Branch e worktree…',
+        icon: EgIcons.worktree,
+        onSelected: worktree,
+      ),
+    if (widget.onConfigure case final configure?)
+      MenuItem('Editar…', icon: EgIcons.edit, onSelected: configure),
+    const MenuSeparator(),
+    MenuItem(
+      'Fechar terminal',
+      icon: EgIcons.x,
+      danger: true,
+      onSelected: widget.onClose,
+    ),
+  ];
+
   /// O botão direito no cabeçalho, e só nele: o corpo é do terminal e da
   /// página, cada um com o menu dele.
   void _headerMenu(Offset position) {
-    final configure = widget.onConfigure;
-    final worktree = widget.onWorktree;
-    if (configure == null && worktree == null) return;
+    if (!_isTerminal) return;
     showMenu(
       context,
-      anchor: Rect.fromLTWH(position.dx, position.dy, 0, 0),
-      width: 280,
-      items: [
-        if (configure != null)
-          MenuItem('Configurar ${widget.id}…', onSelected: configure),
-        if (worktree != null)
-          MenuItem('Nova worktree para este terminal…', onSelected: worktree),
-        const MenuSeparator(),
-        MenuItem(
-          'Remover ${widget.id}…',
-          danger: true,
-          onSelected: widget.onClose,
-        ),
-      ],
+      anchor: position & Size.zero,
+      width: _MoreButton.menuWidth,
+      items: _actions(),
     );
   }
 
@@ -285,8 +302,7 @@ class _CardFrameState extends State<CardFrame> {
   /// A camada de arrasto fica ATRÁS do conteúdo, e não em volta: o Listener de um
   /// ancestral veria também o gesto dos controles da faixa (o slider arrastaria o
   /// card junto). Atrás, só o que nenhum controle pegou chega nela.
-  Widget _header(EgeonColors c, Color id, CardState state) {
-    final maestro = _isAgent && widget.maestro;
+  Widget _header(EgeonColors c) {
     return MouseRegion(
       // Seta onde se arrasta (ADR-048): a mão é de quem responde a clique.
       cursor: SystemMouseCursors.basic,
@@ -312,102 +328,57 @@ class _CardFrameState extends State<CardFrame> {
               },
               onPointerUp: (_) => _endDrag(),
               onPointerCancel: (_) => _endDrag(),
-              child: Column(
-                children: [
-                  SizedBox(
-                    height: _headerHeight,
-                    width: double.infinity,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: maestro
-                            ? LinearGradient(
-                                stops: const [0, 0.7, 1],
-                                colors: [
-                                  id.withValues(alpha: 0.14),
-                                  id.withValues(alpha: 0.03),
-                                  id.withValues(alpha: 0),
-                                ],
-                              )
-                            : null,
-                        border: _isAgent
-                            ? null
-                            : Border(bottom: BorderSide(color: c.lineSubtle)),
-                      ),
-                      child: maestro
-                          ? Align(
-                              alignment: Alignment.topCenter,
-                              child: SizedBox(
-                                height: 2,
-                                width: double.infinity,
-                                child: ColoredBox(color: id),
-                              ),
-                            )
-                          : null,
-                    ),
-                  ),
-                  if (widget.accessory != null)
-                    Expanded(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          border: Border(top: BorderSide(color: c.lineSubtle)),
-                        ),
-                        child: const SizedBox(width: double.infinity),
-                      ),
-                    ),
-                ],
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: _isAgent
+                      ? _agentColor(c).withValues(alpha: 0.1)
+                      : null,
+                  border: _isTerminal
+                      ? null
+                      : Border(bottom: BorderSide(color: c.lineSubtle)),
+                ),
               ),
             ),
           ),
-          Positioned(
-            left: 14,
-            right: 8,
-            top: 0,
-            height: _headerHeight,
-            child: Row(
-              children: [
-                Expanded(child: _titles(c, id)),
-                if (widget.onOpenInEditor != null)
+          if (_isTerminal)
+            Positioned(
+              left: 14,
+              right: 10,
+              top: 12,
+              height: 41,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: _terminalTitles(c)),
+                  const SizedBox(width: 12),
+                  _MoreButton(items: _actions),
+                ],
+              ),
+            )
+          else
+            Positioned(
+              left: 14,
+              right: 8,
+              top: 0,
+              height: _headerHeight,
+              child: Row(
+                children: [
+                  Expanded(child: _titles(c)),
                   _HeaderButton(
-                    key: const ValueKey('card-open-in-editor'),
-                    icon: EgIcons.code,
-                    tooltip: 'Abrir a pasta no VS Code',
-                    onTap: widget.onOpenInEditor!,
+                    key: const ValueKey('card-close'),
+                    icon: EgIcons.x,
+                    tooltip: 'Remover nó',
+                    onTap: widget.onClose,
                   ),
-                if (widget.onWorktree != null)
-                  _HeaderButton(
-                    key: const ValueKey('card-worktree'),
-                    icon: EgIcons.worktree,
-                    tooltip: _isAgent
-                        ? 'Rodar numa worktree'
-                        : 'Nova worktree para este terminal…',
-                    onTap: widget.onWorktree!,
-                  ),
-                if (widget.onConfigure != null)
-                  _HeaderButton(
-                    key: const ValueKey('card-configure'),
-                    icon: EgIcons.edit,
-                    tooltip: switch (widget.kind) {
-                      NodeKind.agent => 'Editar papel e regras',
-                      NodeKind.shell => 'Editar nome e comando',
-                      NodeKind.web || NodeKind.queue => 'Configurar este nó',
-                    },
-                    onTap: widget.onConfigure!,
-                  ),
-                _HeaderButton(
-                  key: const ValueKey('card-close'),
-                  icon: EgIcons.x,
-                  tooltip: _isAgent ? 'Fechar' : 'Remover nó',
-                  onTap: widget.onClose,
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
           if (widget.accessory != null)
             Positioned(
               left: 8,
-              right: 8,
+              right: 10,
               top: _headerHeight,
-              height: CardFrame.accessoryHeight,
+              height: 24,
               child: widget.accessory!,
             ),
         ],
@@ -415,75 +386,161 @@ class _CardFrameState extends State<CardFrame> {
     );
   }
 
-  Widget _stateDot() => CardStateDot(
-    activity: widget.activity,
-    onRetry: _isAgent ? widget.onRetry : null,
+  Widget _title(EgeonColors c, double size, double height) => _passive(
+    widget.titleTooltip,
+    Text(
+      widget.title,
+      key: const ValueKey('card-title'),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: EgeonType.label.copyWith(
+        fontSize: size,
+        height: height / size,
+        fontWeight: FontWeight.w600,
+        color: c.textPrimary,
+        decoration: TextDecoration.none,
+      ),
+    ),
   );
 
-  Widget _titles(EgeonColors c, Color id) {
-    final maestro = _isAgent && widget.maestro;
-    final title = _passive(
-      widget.titleTooltip,
-      Text(
-        widget.title,
-        key: const ValueKey('card-title'),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: EgeonType.label.copyWith(
-          fontSize: _isAgent ? 14 : 13,
-          height: 18 / (_isAgent ? 14 : 13),
-          fontWeight: FontWeight.w600,
-          color: _isAgent ? id : c.textPrimary,
-          decoration: TextDecoration.none,
-        ),
-      ),
+  /// O cabeçalho do terminal: quem é, o que é e o que está fazendo.
+  Widget _terminalTitles(EgeonColors c) {
+    final color = _agentColor(c);
+    final detail = widget.activity.detail;
+    final grey = EgeonType.caption.copyWith(
+      fontWeight: FontWeight.w400,
+      letterSpacing: 0,
+      color: c.textMuted,
+      decoration: TextDecoration.none,
     );
-    final lines = Column(
-      mainAxisAlignment: MainAxisAlignment.center,
+    return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Flexible(child: title),
-            if (maestro) ...[
-              const SizedBox(width: 8),
-              Tooltip(
-                message:
-                    'Maestro: monta o time, define quem fala com quem e '
-                    'aprova as permissões',
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: id.withValues(alpha: 0.16),
-                    borderRadius: BorderRadius.circular(5),
-                  ),
-                  child: SizedBox(
-                    height: 20,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 7),
-                      child: Center(
-                        child: Text(
-                          'maestro',
-                          style: EgeonType.caption.copyWith(
-                            color: id,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            decoration: TextDecoration.none,
-                          ),
+        IgnorePointer(
+          child: CardAvatar(
+            sprite: _isAgent ? widget.avatar : null,
+            status: cardStatus(widget.activity),
+            color: color,
+            maestro: _isMaestro,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, box) => Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  height: 19,
+                  child: Row(
+                    children: [
+                      Flexible(child: _nameAndDescription(c, grey)),
+                      if (_isMaestro)
+                        Padding(
+                          padding: const EdgeInsets.only(left: 8),
+                          child: _maestroTag(color),
                         ),
-                      ),
-                    ),
+                    ],
                   ),
                 ),
-              ),
-            ],
-          ],
+                const SizedBox(height: 2),
+                SizedBox(
+                  height: 20,
+                  child: Row(
+                    children: [
+                      ConstrainedBox(
+                        constraints: BoxConstraints(maxWidth: box.maxWidth),
+                        child: CardStatusPill(
+                          activity: widget.activity,
+                          onRetry: _isAgent ? widget.onRetry : null,
+                        ),
+                      ),
+                      if (detail.isNotEmpty)
+                        Flexible(
+                          child: Padding(
+                            padding: const EdgeInsets.only(left: 6),
+                            child: _passive(
+                              detail,
+                              Text(
+                                detail,
+                                key: const ValueKey('card-detail'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: grey.copyWith(color: c.textSecondary),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
-        SubtitleLink(text: widget.subtitle, onOpen: widget.onOpenFolder),
       ],
     );
-    final lead = _isAgent
-        ? _stateDot()
-        : widget.kind == NodeKind.queue
+  }
+
+  /// O nome não cede lugar à descrição: ela é que encolhe, até sumir.
+  Widget _nameAndDescription(EgeonColors c, TextStyle style) => LayoutBuilder(
+    builder: (context, box) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: box.maxWidth),
+          child: _title(c, 14, 19),
+        ),
+        if (widget.description.isNotEmpty)
+          Flexible(
+            child: Padding(
+              padding: const EdgeInsets.only(left: 8),
+              child: _passive(
+                widget.description,
+                Text(
+                  widget.description,
+                  key: const ValueKey('card-description'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: style,
+                ),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
+
+  Widget _maestroTag(Color color) => Tooltip(
+    message:
+        'Maestro: monta o time, define quem fala com quem e aprova as '
+        'permissões',
+    child: IgnorePointer(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.11),
+          borderRadius: BorderRadius.circular(EgeonRadius.full),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 7),
+          child: Text(
+            'maestro',
+            style: EgeonType.caption.copyWith(
+              color: color,
+              fontSize: 11,
+              height: 18 / 11,
+              letterSpacing: 0,
+              decoration: TextDecoration.none,
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  /// O cabeçalho de web e fila: ícone, nome e subtítulo.
+  Widget _titles(EgeonColors c) {
+    final lead = widget.kind == NodeKind.queue
         // A fila não tem estado de terminal: só o ícone da lista (14).
         ? EgIcon(_kindIcon(widget.kind), size: 14, color: c.textSecondary)
         : Stack(
@@ -499,7 +556,7 @@ class _CardFrameState extends State<CardFrame> {
                     boxShadow: [BoxShadow(color: c.graphite, spreadRadius: 2)],
                   ),
                   child: StatusDot(
-                    CardState.of(widget.activity).status,
+                    cardStatus(widget.activity),
                     size: StatusDotSize.sm,
                     animated: true,
                   ),
@@ -511,7 +568,13 @@ class _CardFrameState extends State<CardFrame> {
       children: [
         lead,
         const SizedBox(width: 10),
-        Expanded(child: lines),
+        Expanded(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [_title(c, 13, 18), CardSubtitle(widget.subtitle)],
+          ),
+        ),
       ],
     );
   }
@@ -576,6 +639,46 @@ class _GripPainter extends CustomPainter {
   bool shouldRepaint(_GripPainter old) => old.color != color;
 }
 
+/// O ⋯ do terminal: abre as ações dele e fica aceso enquanto o menu está
+/// aberto.
+class _MoreButton extends StatefulWidget {
+  const _MoreButton({required this.items});
+
+  final List<MenuElement> Function() items;
+
+  static const menuWidth = 260.0;
+
+  @override
+  State<_MoreButton> createState() => _MoreButtonState();
+}
+
+class _MoreButtonState extends State<_MoreButton> {
+  var _open = false;
+
+  void _show() {
+    setState(() => _open = true);
+    showMenu(
+      context,
+      anchor: globalRectOf(context),
+      placement: PopoverPlacement.bottomEnd,
+      width: _MoreButton.menuWidth,
+      items: widget.items(),
+      onClosed: () {
+        if (mounted) setState(() => _open = false);
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => _HeaderButton(
+    key: const ValueKey('card-more'),
+    icon: EgIcons.more,
+    tooltip: 'Mais ações',
+    active: _open,
+    onTap: _show,
+  );
+}
+
 /// Um botão do cabeçalho (`.nb` do DS): 26, raio 6, ícone de 14 em `textMuted`
 /// que acende no hover.
 class _HeaderButton extends StatelessWidget {
@@ -583,8 +686,12 @@ class _HeaderButton extends StatelessWidget {
     required this.icon,
     required this.tooltip,
     required this.onTap,
+    this.active = false,
     super.key,
   });
+
+  /// O menu dele está aberto.
+  final bool active;
 
   final EgIconData icon;
   final String tooltip;
@@ -593,18 +700,18 @@ class _HeaderButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.eg;
-    return Padding(
-      padding: const EdgeInsets.only(left: 2),
-      child: Tooltip(
-        message: tooltip,
-        child: Pressable(
-          onPressed: onTap,
-          semanticLabel: tooltip,
-          builder: (context, s) => DecoratedBox(
+    return Tooltip(
+      message: tooltip,
+      child: Pressable(
+        onPressed: onTap,
+        semanticLabel: tooltip,
+        builder: (context, s) {
+          final lit = s.hovered || active;
+          return DecoratedBox(
             decoration: BoxDecoration(
               color: s.pressed
                   ? c.steelActive
-                  : s.hovered
+                  : lit
                   ? c.steel
                   : null,
               borderRadius: BorderRadius.circular(6),
@@ -616,12 +723,12 @@ class _HeaderButton extends StatelessWidget {
                 child: EgIcon(
                   icon,
                   size: 14,
-                  color: s.hovered || s.pressed ? c.textPrimary : c.textMuted,
+                  color: lit || s.pressed ? c.textPrimary : c.textMuted,
                 ),
               ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }

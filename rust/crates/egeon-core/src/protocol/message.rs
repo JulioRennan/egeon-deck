@@ -29,10 +29,11 @@ use super::node::{
 };
 use super::org::{
     AddProject, ApplyNode, CreateNode, CreateProject, CreateWorkbench, CreateWorkspace, Link, Move,
-    MoveNode, MoveTab, MultiName, MultiProject, NodeFolder, NodeForm, NodeFormScreen, NodeRef,
-    NodesState, RemoveProject, RemoveWorkbench, RemoveWorkspace, SaveTemplate, SaveWorkspace,
-    SetEdge, SetNode, SetProject, SetWorkbench, SetWorkbenchRules, SetWorkspace, Unlink,
-    WorkbenchRef, WorkspaceRef, WorkspacesState, Worktree, WorktreePlanRequest, WorktreeSource,
+    MoveNode, MoveTab, MultiName, MultiProject, NewBench, NewBenchBranchRequest, NewBenchSource,
+    NodeFolder, NodeForm, NodeFormScreen, NodeRef, NodesState, RemoveProject, RemoveWorkbench,
+    RemoveWorkspace, SaveTemplate, SaveWorkspace, SetEdge, SetNode, SetProject, SetWorkbench,
+    SetWorkbenchRules, SetWorkspace, ShellName, Unlink, WorkbenchRef, WorkspaceFolders,
+    WorkspaceRef, WorkspacesState, Worktree, WorktreePlanRequest, WorktreeSource,
 };
 use super::screen::{Effect, Frame, KeyPress, Size};
 
@@ -181,13 +182,20 @@ pub enum CommandKind {
     RemoveProject(RemoveProject),
     MultiProject(MultiProject),
     MultiName(MultiName),
+    /// O nome, a branch e as bancadas de cada pasta do formulário de workspace.
+    WorkspaceFolders(WorkspaceFolders),
     /// Os templates de bancada: `{templates:[TemplateView]}`.
     Templates,
-    /// O formulário de worktree: `WorktreeInfo`. Sem `workbench`, parte de
-    /// `path` ou `project`.
+    /// O formulário de worktree de uma bancada: `WorktreeInfo`.
     WorktreeInfo(WorktreeSource),
     /// O veredito do nome da branch, sem criar: `WorktreePlan`.
     WorktreePlan(WorktreePlanRequest),
+    /// A janela "Nova bancada", no passo da worktree: `NewBenchInfo`.
+    NewBenchInfo(NewBenchSource),
+    /// Se a branch escrita nela serve: `NewBenchBranch`.
+    NewBenchBranch(NewBenchBranchRequest),
+    /// Cria a bancada dela numa worktree nova: `{workbench}`.
+    NewBench(NewBench),
     /// Salva o canvas como template de bancada: `{template}`, ou
     /// `TemplatePlan` com `dry_run`.
     SaveTemplate(SaveTemplate),
@@ -218,6 +226,8 @@ pub enum CommandKind {
     NodeFormScreen(Box<NodeFormScreen>),
     /// O + da pasta do formulário: `{cwd, shown}`.
     NodeFolder(NodeFolder),
+    /// O nome e o endereço do terminal comum enquanto se digita.
+    ShellName(ShellName),
     /// Aplica o formulário a um nó: `{node}` com o id final.
     ApplyNode(Box<ApplyNode>),
     /// Os componentes salvos: `{components:[ComponentView]}`.

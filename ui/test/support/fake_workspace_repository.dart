@@ -1,6 +1,7 @@
 import 'package:egeon_deck/features/workspace/domain/entities/workspace_saved.dart';
 import 'package:egeon_deck/features/workspace/domain/errors/workspace_error.dart';
 import 'package:egeon_deck/features/workspace/domain/entities/workspace_draft.dart';
+import 'package:egeon_deck/features/workspace/domain/entities/workspace_folder.dart';
 import 'package:egeon_deck/features/workspace/domain/repository/workspace_repository.dart';
 
 /// O workspace falso: guarda os gestos; `refuse` recusa o próximo.
@@ -56,6 +57,24 @@ class FakeWorkspaceRepository implements WorkspaceRepository {
   Future<String> multiName(String? workspaceId, List<String> folders) async {
     multiNames.add('$workspaceId:${folders.join(',')}');
     return multiNameAnswer;
+  }
+
+  /// O que o "core" sabe das pastas; as outras não entram na resposta.
+  List<WorkspaceFolder> knownFolders = const [];
+  final foldersAsked = <String>[];
+
+  @override
+  Future<List<WorkspaceFolder>> folders(
+    String? workspaceId,
+    List<String> folders,
+  ) async {
+    final reason = refuse;
+    if (reason != null) throw WorkspaceRefused(reason);
+    foldersAsked.add('$workspaceId:${folders.join(',')}');
+    return [
+      for (final item in knownFolders)
+        if (folders.contains(item.folder)) item,
+    ];
   }
 
   @override

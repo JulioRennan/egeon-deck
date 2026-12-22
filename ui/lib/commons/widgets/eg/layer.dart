@@ -38,7 +38,8 @@ class Layer {
 /// [barrierColor] pinta o véu atrás (o `scrim` do diálogo); sem ele a barreira
 /// é invisível mas ainda captura o clique fora. Com [passThrough] (o aviso
 /// passageiro) a camada não tem barreira, não prende o foco e deixa o clique
-/// passar para o que está por baixo.
+/// passar para o que está por baixo. [canDismiss] é perguntado a cada Esc ou
+/// clique fora: falso, a camada fica.
 Layer showLayer(
   BuildContext context, {
   required Widget Function(BuildContext context, Layer layer) builder,
@@ -46,6 +47,7 @@ Layer showLayer(
   bool dismissOnOutside = true,
   bool dismissOnEscape = true,
   bool passThrough = false,
+  bool Function()? canDismiss,
   VoidCallback? onClosed,
 }) {
   final overlay = Overlay.of(context);
@@ -57,6 +59,7 @@ Layer showLayer(
       dismissOnOutside: dismissOnOutside,
       dismissOnEscape: dismissOnEscape,
       passThrough: passThrough,
+      canDismiss: canDismiss,
       child: builder(context, layer),
     ),
   );
@@ -73,6 +76,7 @@ class _LayerHost extends StatefulWidget {
     required this.dismissOnOutside,
     required this.dismissOnEscape,
     required this.passThrough,
+    required this.canDismiss,
     required this.child,
   });
 
@@ -81,7 +85,12 @@ class _LayerHost extends StatefulWidget {
   final bool dismissOnOutside;
   final bool dismissOnEscape;
   final bool passThrough;
+  final bool Function()? canDismiss;
   final Widget child;
+
+  void dismiss() {
+    if (canDismiss?.call() ?? true) layer.close();
+  }
 
   @override
   State<_LayerHost> createState() => _LayerHostState();
@@ -132,7 +141,7 @@ class _LayerHostState extends State<_LayerHost> {
         actions: {
           DismissIntent: CallbackAction<DismissIntent>(
             onInvoke: (_) {
-              widget.layer.close();
+              widget.dismiss();
               return null;
             },
           ),
@@ -146,7 +155,7 @@ class _LayerHostState extends State<_LayerHost> {
                   child: Listener(
                     behavior: HitTestBehavior.opaque,
                     onPointerDown: widget.dismissOnOutside
-                        ? (_) => widget.layer.close()
+                        ? (_) => widget.dismiss()
                         : null,
                     child: ColoredBox(
                       color: widget.barrierColor ?? EgeonColors.clear,
@@ -205,8 +214,12 @@ class LayerEntrance extends StatelessWidget {
   }
 }
 
-/// O retângulo de [target] em coordenadas globais, para ancorar uma camada.
+/// O retângulo de [target] em coordenadas globais, para ancorar uma camada. Os
+/// dois cantos são convertidos porque o zoom do canvas muda o tamanho também.
 Rect globalRectOf(BuildContext target) {
   final box = target.findRenderObject()! as RenderBox;
-  return box.localToGlobal(Offset.zero) & box.size;
+  return Rect.fromPoints(
+    box.localToGlobal(Offset.zero),
+    box.localToGlobal(box.size.bottomRight(Offset.zero)),
+  );
 }

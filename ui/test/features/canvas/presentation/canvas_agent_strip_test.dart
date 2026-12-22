@@ -55,11 +55,11 @@ void main() {
 
     final cardFinder = find.byKey(const ValueKey('card-claude'));
     final topBefore = tester.getTopLeft(cardFinder);
-    // O corpo começa depois da faixa: 56 do cabeçalho + 36 da faixa, vezes o zoom.
+    // O corpo começa depois da faixa: 63 do cabeçalho + 32 da faixa, vezes o zoom.
     final zoom = (tester.getBottomRight(cardFinder).dx - topBefore.dx) / 800;
     expect(
       tester.getTopLeft(find.byKey(const ValueKey('body'))).dy - topBefore.dy,
-      closeTo(92 * zoom, 0.5),
+      closeTo(95 * zoom, 0.5),
     );
 
     // Arrastar a partir de uma pastilha da faixa não leva o card junto.

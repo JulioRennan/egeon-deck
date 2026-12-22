@@ -116,6 +116,10 @@ pub struct NodeConfig {
     /// `egeon` (ADR-066). Só o usuário liga, no formulário.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub maestro: Option<bool>,
+    /// O retrato do agente no card: o id de um dos sprites da UI (decisão 98).
+    /// Ausente, a UI tira um do id do nó.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub avatar: Option<String>,
     /// O que você configurou para CADA CLI neste terminal (ADR-057).
     #[serde(default, rename = "byAgent", skip_serializing_if = "Option::is_none")]
     pub by_agent: Option<BTreeMap<String, Overrides>>,
@@ -181,6 +185,7 @@ impl NodeConfig {
             prompt: None,
             rules: None,
             maestro: None,
+            avatar: None,
             by_agent: None,
             component: None,
             conversation_id: None,
@@ -256,6 +261,10 @@ impl NodeConfig {
         }
         if self.profile.is_none() {
             self.profile = previous.profile.clone();
+        }
+        // Antes da conferência do CLI: o retrato é do agente, não do programa.
+        if self.avatar.is_none() && self.kind == NodeKind::Agent {
+            self.avatar = previous.avatar.clone();
         }
         if self.kind != previous.kind || self.agent != previous.agent {
             return self;

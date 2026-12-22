@@ -1,6 +1,6 @@
 import 'package:egeon_deck/commons/widgets/workspace_mark.dart';
 import 'package:egeon_deck/features/workbench/domain/entities/project_choice.dart';
-import 'package:egeon_deck/features/workbench/presentation/widgets/project_picker.dart';
+import 'package:egeon_deck/features/workbench/presentation/widgets/new_bench_projects.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,7 +14,7 @@ const _groups = [
     workspaceId: 'w1',
     workspaceName: 'Duck',
     projects: [
-      ProjectChoice(id: 'p1', name: 'egeon', path: '~/code/egeon'),
+      ProjectChoice(id: 'p1', name: 'egeon', path: '~/code/egeon', benches: 7),
       ProjectChoice(id: 'p2', name: 'site', path: '~/code/site'),
       ProjectChoice(
         id: 'p3',
@@ -40,38 +40,32 @@ const _groups = [
   ProjectGroup(workspaceId: 'w3', workspaceName: 'Vazio', projects: []),
 ];
 
-/// A janela aberta e o que ela devolveu.
 class _Picker {
-  ProjectPick? picked;
-  var closed = false;
-
-  String? get id => switch (picked) {
-    PickedProject(:final project) => project.id,
-    _ => null,
-  };
+  final picked = <String>[];
 }
 
 Future<_Picker> _open(
   WidgetTester tester, {
   List<ProjectGroup> groups = _groups,
+  ProjectChoice? selected,
 }) async {
   final picker = _Picker();
-  late BuildContext context;
   await tester.pumpWidget(
     overlayHost(
-      Builder(
-        builder: (c) {
-          context = c;
-          return const SizedBox();
-        },
+      Align(
+        alignment: Alignment.topLeft,
+        child: SizedBox(
+          width: 640,
+          height: 500,
+          child: NewBenchProjects(
+            groups: groups,
+            selected: selected,
+            onPick: (project) => picker.picked.add(project.id),
+          ),
+        ),
       ),
     ),
   );
-  showProjectPicker(context, groups: groups).then((pick) {
-    picker
-      ..picked = pick
-      ..closed = true;
-  });
   await tester.pumpAndSettle();
   return picker;
 }
@@ -127,6 +121,8 @@ void main() {
     );
     expect(_project('p3'), findsNothing, reason: 'guardado só pela busca');
     expect(find.text('pasta ausente'), findsOneWidget);
+    expect(find.text('2 projetos'), findsNWidgets(2));
+    expect(find.text('7'), findsOneWidget, reason: 'as bancadas do projeto');
     expectHandOnEveryClickable(tester);
   });
 
@@ -152,8 +148,7 @@ void main() {
     final picker = await _open(tester);
     await tester.tap(_project('p4'));
     await tester.pumpAndSettle();
-    expect(picker.id, 'p4');
-    expect(find.text('Nova bancada'), findsNothing);
+    expect(picker.picked, ['p4']);
   });
 
   testEg('as setas andam entre os grupos, dão a volta e o Enter escolhe', (
@@ -173,7 +168,7 @@ void main() {
     expect(_highlighted(tester, 'p4'), isTrue, reason: 'do topo vai ao fim');
 
     await _press(tester, LogicalKeyboardKey.enter);
-    expect(picker.id, 'p4');
+    expect(picker.picked, ['p4']);
   });
 
   testEg('o projeto de pasta ausente aparece, mas não se escolhe', (
@@ -182,13 +177,13 @@ void main() {
     final picker = await _open(tester);
     await tester.tap(_project('p5'));
     await tester.pumpAndSettle();
-    expect(picker.closed, isFalse);
+    expect(picker.picked, isEmpty);
 
     await _type(tester, 'sumido');
     expect(_project('p5'), findsOneWidget);
     await _press(tester, LogicalKeyboardKey.arrowDown);
     await _press(tester, LogicalKeyboardKey.enter);
-    expect(picker.closed, isFalse);
+    expect(picker.picked, isEmpty);
     expect(_highlighted(tester, 'p5'), isFalse);
   });
 
@@ -197,18 +192,15 @@ void main() {
     await _press(tester, LogicalKeyboardKey.arrowDown);
     await _type(tester, 'agro');
     await _press(tester, LogicalKeyboardKey.numpadEnter);
-    expect(picker.id, 'p4');
+    expect(picker.picked, ['p4']);
   });
 
-  testEg('Enter sem resultado não escolhe; Esc cancela', (tester) async {
+  testEg('Enter sem resultado não escolhe', (tester) async {
     final picker = await _open(tester);
     await _type(tester, 'zzz');
     await _press(tester, LogicalKeyboardKey.arrowDown);
     await _press(tester, LogicalKeyboardKey.enter);
-    expect(picker.closed, isFalse);
-    await _press(tester, LogicalKeyboardKey.escape);
-    expect(picker.closed, isTrue);
-    expect(picker.picked, isNull);
+    expect(picker.picked, isEmpty);
   });
 
   testEg('a lista comprida rola atrás da marca', (tester) async {
@@ -244,16 +236,18 @@ void main() {
     }
     expect(visible('n15'), isTrue);
     await _press(tester, LogicalKeyboardKey.enter);
-    expect(picker.id, 'n15');
+    expect(picker.picked, ['n15']);
   });
 
-  testEg('sem projeto nenhum, avisa e ainda oferece outra pasta', (
+  testEg('ao voltar, o projeto de antes já vem marcado e à vista', (
     tester,
   ) async {
-    final picker = await _open(tester, groups: const []);
-    expect(find.text('Nenhum projeto cadastrado.'), findsOneWidget);
-    await tester.tap(find.text('Outra pasta…'));
-    await tester.pumpAndSettle();
-    expect(picker.picked, isA<PickedFolder>());
+    await _open(tester, selected: _groups[1].projects.first);
+    expect(_highlighted(tester, 'p4'), isTrue);
+  });
+
+  testEg('sem projeto nenhum, ensina onde criar', (tester) async {
+    await _open(tester, groups: const []);
+    expect(find.textContaining('Nenhum projeto ainda.'), findsOneWidget);
   });
 }

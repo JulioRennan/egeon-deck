@@ -9,6 +9,34 @@ citados entre parênteses.
 
 ## [Unreleased]
 
+### Adicionado
+
+- Ao criar uma bancada você pode dar um nome a ela, escolher de que branch a worktree sai e partir de um template, tudo na mesma janela (decisão 99).
+- A janela da bancada nova avisa antes: se a branch já existe, a worktree abre nela e um botão oferece um nome livre; se há uma worktree dela no disco sem bancada, a bancada abre naquela pasta; se ela está em uso, só dá para criar com outro nome; se o repositório tem alterações sem commit, lembra que elas não vão para a worktree; e se já há bancadas na pasta do projeto, diz quantas (decisão 99).
+
+### Alterado
+
+- Os cards do canvas têm borda mais clara e um contorno escuro por fora: cards encostados deixam de se fundir e dá para ver onde cada um termina (decisão 44).
+- O card do terminal tem cabeçalho novo: cada agente ganha um retrato em pixel art com o anel e o fundo na cor dele, a descrição ao lado do nome e uma etiqueta que diz o estado por extenso ("Trabalhando", "Precisa de você", "Terminou"…). O maestro leva uma coroa no retrato, no lugar da faixa dourada (decisão 98).
+- Os botões do cabeçalho do terminal viraram um só, o ⋯, com copiar o endereço, abrir no Finder ou no VS Code, branch e worktree, editar e fechar. O caminho da pasta saiu do cabeçalho e o ⌘-clique nele deu lugar ao "Abrir no Finder" (decisão 98).
+- A barra do agente ficou mais limpa e mostra o logo do CLI ao lado do modelo; num card estreito, esconde o ultracode e depois o esforço (decisão 98).
+- A borda do card só acende quando importa: azul-gelo no terminal em que você digita, laranja em quem precisa de você e vermelha em quem falhou (decisão 98).
+- "Nova bancada" virou uma janela de dois passos, o projeto e a worktree, e cria numa worktree nova por padrão. Se um repositório de um multi-projeto recusa, nada fica pela metade: as worktrees dos outros são desfeitas e dá para tentar de novo (decisão 99).
+- A worktree de uma bancada nova sai limpa da branch escolhida: as alterações sem commit, que antes iam junto, ficam na pasta do projeto. Duplicar uma bancada continua levando (decisão 99).
+- Criar e editar workspace ganhou uma janela nova: a imagem se troca clicando nela, cada pasta mostra a branch em que está e quantas bancadas tem, e o multi-projeto se edita na própria linha, sem abrir outra janela. Para criar um workspace é preciso ter nome e ao menos uma pasta (decisão 100).
+- A barra do canvas ganhou um "+" no lugar dos botões Shell, Agente e Web: ele lista o que dá para criar, e segurar nele mostra os componentes salvos (decisão 101).
+- O terminal comum tem formulário próprio, ao criar e ao editar: comando, nome e pasta. Sem nome, ele sai do comando ("npm run dev" vira "dev"), e o endereço aparece enquanto você digita (decisão 101).
+
+### Removido
+
+- "Nova bancada de template…" e "Nova bancada a partir de worktree…" no menu +: as duas escolhas agora estão na janela da bancada nova. Também saiu dela a opção "Outra pasta…" (decisão 99).
+- Abrir uma segunda bancada na worktree de uma bancada aberta, escrevendo a branch dela: a janela diz que a branch está em uso e oferece outro nome (decisão 99).
+- Transformar um terminal comum em agente, ou o contrário, ao editar: cada um tem agora o seu formulário (decisão 101).
+
+### Corrigido
+
+- A barra de contexto do agente se enche até a porcentagem lida: aparecia sempre vazia (decisão 98).
+
 ## [2.0.0-alpha.6] - 2026-12-09
 
 ### Adicionado

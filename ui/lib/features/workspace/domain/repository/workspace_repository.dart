@@ -1,5 +1,6 @@
 import '../entities/workspace_saved.dart';
 import '../entities/workspace_draft.dart';
+import '../entities/workspace_folder.dart';
 
 /// Os gestos sobre workspaces e projetos. Quem decide se vale é o core Rust;
 /// a recusa chega como `CommandFailed`, com o texto dele.
@@ -25,6 +26,12 @@ abstract interface class WorkspaceRepository {
 
   /// O nome que o core daria a um multi-projeto sem nome, para estas pastas.
   Future<String> multiName(String? workspaceId, List<String> folders);
+
+  /// O nome, a branch e as bancadas de cada pasta do formulário, na ordem.
+  Future<List<WorkspaceFolder>> folders(
+    String? workspaceId,
+    List<String> folders,
+  );
 
   Future<void> createProject(
     String workspaceId, {

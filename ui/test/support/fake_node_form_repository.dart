@@ -5,6 +5,7 @@ import 'package:egeon_deck/features/node/agent/domain/entities/node_form_submit.
 import 'package:egeon_deck/features/node/agent/domain/entities/node_form_view.dart';
 import 'package:egeon_deck/features/node/agent/domain/entities/node_screen.dart';
 import 'package:egeon_deck/features/node/agent/domain/entities/node_template.dart';
+import 'package:egeon_deck/features/node/agent/domain/entities/shell_name.dart';
 import 'package:egeon_deck/features/node/agent/domain/errors/agent_error.dart';
 import 'package:egeon_deck/features/node/agent/domain/repository/node_form_repository.dart';
 
@@ -117,6 +118,23 @@ class FakeNodeFormRepository implements NodeFormRepository {
     await _gate();
     final value = path.split('/').last;
     return FolderOption(value: value, shown: value);
+  }
+
+  final namesAsked = <({String? nodeId, String name, String command})>[];
+
+  /// O que o "core" dá de nome a cada comando; fora daqui, `sh`.
+  Map<String, String> commandNames = const {'npm run dev': 'dev'};
+
+  @override
+  Future<ShellName> shellName(
+    String workbenchId, {
+    required String name,
+    required String command,
+    String? nodeId,
+  }) async {
+    namesAsked.add((nodeId: nodeId, name: name, command: command));
+    final given = name.isEmpty ? commandNames[command] ?? 'sh' : name;
+    return ShellName(name: given, nodeId: given);
   }
 
   @override

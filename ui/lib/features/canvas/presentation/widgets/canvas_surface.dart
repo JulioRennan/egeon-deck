@@ -13,6 +13,7 @@ import '../../domain/entities/canvas_component.dart';
 import '../../domain/entities/canvas_probe.dart';
 import '../../domain/entities/canvas_viewport.dart';
 import '../../domain/entities/edge_link.dart';
+import '../../../../commons/utils/agent_avatar.dart';
 import '../../../../commons/utils/agent_identity.dart';
 import '../../../../commons/widgets/eg/identity.dart';
 import '../../../../commons/widgets/shell_layers.dart';
@@ -60,7 +61,6 @@ class CanvasSurface extends StatefulWidget {
   const CanvasSurface({
     required this.bodyBuilder,
     this.accessoryBuilder,
-    this.glow,
     this.components,
     this.benchName = '',
     this.benchColor,
@@ -73,6 +73,7 @@ class CanvasSurface extends StatefulWidget {
     this.onEditLimit,
     this.onRequestClose,
     this.onRetry,
+    this.onCopyPath,
     this.onOpenFolder,
     this.onOpenInEditor,
     this.onRequestWorktree,
@@ -85,9 +86,6 @@ class CanvasSurface extends StatefulWidget {
 
   final CardBodyBuilder bodyBuilder;
   final CardAccessoryBuilder? accessoryBuilder;
-
-  /// A cor da bancada, esmaecida por dentro da borda (ADR-086).
-  final Color? glow;
 
   /// Os componentes salvos, pedidos na hora em que o menu do Terminal abre.
   final Future<List<CanvasComponent>> Function()? components;
@@ -103,7 +101,7 @@ class CanvasSurface extends StatefulWidget {
   final ValueChanged<Rect>? onConfigureTerminal;
 
   /// Terminal solto sem componente: abre o formulário para aquele lugar.
-  final ValueChanged<Rect>? onConfigureTerminalAt;
+  final ValueChanged<TerminalSpot>? onConfigureTerminalAt;
 
   /// Os botões de template e worktree da barra.
   final CanvasBenchActions? benchActions;
@@ -111,7 +109,7 @@ class CanvasSurface extends StatefulWidget {
   /// A faixa informativa sob a barra de ações (ADR-085).
   final Widget? infoBar;
 
-  /// O lápis do card de terminal: configurar o nó.
+  /// "Editar…" de um terminal: configurar o nó.
   final ValueChanged<CanvasCard>? onRequestConfigure;
   final ValueChanged<EdgeLink>? onEditLimit;
 
@@ -121,13 +119,16 @@ class CanvasSurface extends StatefulWidget {
   /// "Tentar agora" / "Cancelar tentativa" no status de um agente.
   final void Function(CanvasCard card, {required bool now})? onRetry;
 
-  /// O ⌘-clique no subtítulo de um terminal: a pasta dele no Finder.
+  /// O caminho da pasta de um terminal, para a área de transferência.
+  final ValueChanged<CanvasCard>? onCopyPath;
+
+  /// "Abrir no Finder" de um terminal.
   final ValueChanged<CanvasCard>? onOpenFolder;
 
-  /// O botão de VS Code no cabeçalho do card (decisão 89).
+  /// "Abrir no VS Code" de um terminal (decisão 89).
   final ValueChanged<CanvasCard>? onOpenInEditor;
 
-  /// "Nova worktree para este terminal…" de um shell ou agente.
+  /// "Branch e worktree…" de um shell ou agente.
   final ValueChanged<CanvasCard>? onRequestWorktree;
 
   /// Os comandos que o menu da casca chama (ferramentas e zoom).
@@ -158,7 +159,7 @@ class _CanvasSurfaceState extends State<CanvasSurface> {
   /// O cubit a que os comandos do menu foram ligados: guardado, porque no
   /// `dispose` o contexto já não serve para lê-lo.
   CanvasCubit? _attached;
-  StreamSubscription<Rect>? _configure;
+  StreamSubscription<TerminalSpot>? _configure;
   AppLifecycleListener? _lifecycle;
 
   @override
@@ -177,7 +178,7 @@ class _CanvasSurfaceState extends State<CanvasSurface> {
     );
     final tools = context.read<CanvasToolCubit>();
     _configure = tools.configureTerminal.listen(
-      (frame) => widget.onConfigureTerminalAt?.call(frame),
+      (spot) => widget.onConfigureTerminalAt?.call(spot),
     );
     cubit.setSidebarInset(widget.sidebarInset);
     widget.commands?.attach(cubit, tools);
@@ -285,7 +286,8 @@ class _CanvasSurfaceState extends State<CanvasSurface> {
         'Clique ou arraste no canvas para criar ${component ?? 'um shell'}',
       CanvasArmed(:final tool) => switch (tool) {
         CanvasTool.cursor => null,
-        CanvasTool.shell => 'Clique ou arraste no canvas para criar um shell',
+        CanvasTool.shell =>
+          'Clique ou arraste no canvas para criar um terminal comum',
         CanvasTool.agent =>
           'Clique ou arraste no canvas para criar um terminal de agente',
         CanvasTool.web => 'Clique ou arraste no canvas para criar um navegador',
@@ -553,6 +555,17 @@ class _CanvasSurfaceState extends State<CanvasSurface> {
             kind: card.kind,
             title: card.kind == NodeKind.queue ? 'Fila de prompts' : card.title,
             titleTooltip: card.titleTooltip,
+            description: card.description,
+            avatar: card.kind == NodeKind.agent
+                ? agentAvatar(card.id, chosen: card.avatar)
+                : null,
+            onCopyPath: switch (widget.onCopyPath) {
+              final copy?
+                  when card.kind == NodeKind.shell ||
+                      card.kind == NodeKind.agent =>
+                () => copy(card),
+              _ => null,
+            },
             onWorktree: switch (widget.onRequestWorktree) {
               final worktree?
                   when card.kind == NodeKind.shell ||
@@ -603,7 +616,6 @@ class _CanvasSurfaceState extends State<CanvasSurface> {
             onPortDrag: (p) => _cubit.portDrag(card.id, _local(p)),
             onPortRelease: (p) => _cubit.portRelease(card.id, _local(p)),
             onPortCancel: _cubit.portCancel,
-            focusColor: widget.glow,
             accessory: widget.accessoryBuilder?.call(context, card),
             child: CardMotion(
               live: live,

@@ -72,6 +72,9 @@ abstract final class EgeonSize {
   /// Linhas de lista: item da barra lateral, opção de menu, passo do chat.
   static const double row = 32.0;
 
+  /// Linha de menu de duas alturas: o que é, em cima, e o dado embaixo.
+  static const double rowTall = 45.0;
+
   /// Altura da barra de abas de bancada (abas de 32px).
   static const double tab = 40.0;
 

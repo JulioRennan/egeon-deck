@@ -448,6 +448,26 @@
     "name": "nexus",
     "workspace": "9f8e7d6c"
   },
+  "new_bench": {
+    "base": "main",
+    "branch": "feat/login",
+    "cmd": "new_bench",
+    "id": 162,
+    "name": "Login",
+    "project": "m1",
+    "template": "dupla"
+  },
+  "new_bench_branch": {
+    "branch": "feat/login",
+    "cmd": "new_bench_branch",
+    "id": 161,
+    "project": "m1"
+  },
+  "new_bench_info": {
+    "cmd": "new_bench_info",
+    "id": 145,
+    "project": "m1"
+  },
   "node_clear": {
     "cmd": "node_clear",
     "id": 304,
@@ -916,6 +936,13 @@
     "name": "Agro e afins",
     "workspace": "9f8e7d6c"
   },
+  "shell_name": {
+    "cmd": "shell_name",
+    "command": "npm run dev",
+    "id": 165,
+    "name": "",
+    "workbench": "1a2b3c4d"
+  },
   "subscribe_app": {
     "cmd": "subscribe",
     "id": 400,
@@ -1053,6 +1080,15 @@
     "profile": "trabalho",
     "workbench": "1a2b3c4d"
   },
+  "workspace_folders": {
+    "cmd": "workspace_folders",
+    "folders": [
+      "~/Documents/agro/nexus-backend",
+      "~/Documents/agro/dados"
+    ],
+    "id": 164,
+    "workspace": "9f8e7d6c"
+  },
   "worktree": {
     "branch": "feature/PROJ-1234",
     "cmd": "worktree",
@@ -1064,42 +1100,16 @@
     },
     "workbench": "1a2b3c4d"
   },
-  "worktree_de_pasta": {
-    "branch": "feature/PROJ-1234",
-    "cmd": "worktree",
-    "destination": "new_workbench",
-    "id": 145,
-    "path": "~/Documents/agro/nexus-backend",
-    "project": "p1",
-    "template": "dupla"
-  },
   "worktree_info": {
     "cmd": "worktree_info",
     "id": 140,
     "workbench": "1a2b3c4d"
-  },
-  "worktree_info_de_pasta": {
-    "cmd": "worktree_info",
-    "id": 160,
-    "path": "~/Documents/agro/nexus-backend",
-    "project": "p1"
   },
   "worktree_info_no": {
     "cmd": "worktree_info",
     "id": 333,
     "node": "back",
     "workbench": "1a2b3c4d"
-  },
-  "worktree_multi": {
-    "branch": "feat/login",
-    "cmd": "worktree",
-    "destination": "new_workbench",
-    "id": 162,
-    "project": "m1",
-    "repos": {
-      "nexus-front": "fix/front"
-    },
-    "template": "dupla"
   },
   "worktree_no": {
     "branch": "fix/api",
@@ -1114,12 +1124,6 @@
     "cmd": "worktree_plan",
     "id": 141,
     "workbench": "1a2b3c4d"
-  },
-  "worktree_plan_de_pasta": {
-    "branch": "feature/PROJ-1234",
-    "cmd": "worktree_plan",
-    "id": 161,
-    "project": "p1"
   },
   "worktree_plan_no": {
     "branch": "fix/api",

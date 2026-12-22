@@ -5,11 +5,12 @@ import '../entities/node_form_submit.dart';
 import '../entities/node_form_view.dart';
 import '../entities/node_screen.dart';
 import '../entities/node_template.dart';
+import '../entities/shell_name.dart';
 import '../errors/agent_error.dart';
 import 'node_form_repository.dart';
 
-/// Os comandos `node_form`, `node_form_screen`, `node_folder`, `create_node`
-/// com `form`, `apply_node` e `components`.
+/// Os comandos `node_form`, `node_form_screen`, `node_folder`, `shell_name`,
+/// `create_node` com `form`, `apply_node` e `components`.
 class SocketNodeFormRepository implements NodeFormRepository {
   const SocketNodeFormRepository(this._client);
 
@@ -60,6 +61,21 @@ class SocketNodeFormRepository implements NodeFormRepository {
       shown: reply['shown'] as String? ?? '',
     );
   }
+
+  @override
+  Future<ShellName> shellName(
+    String workbenchId, {
+    required String name,
+    required String command,
+    String? nodeId,
+  }) async => ShellName.fromMap(
+    await _request('shell_name', {
+      'workbench': workbenchId,
+      'node': ?nodeId,
+      'name': name,
+      'command': command,
+    }),
+  );
 
   @override
   Future<String> create(

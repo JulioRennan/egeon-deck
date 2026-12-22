@@ -35,6 +35,7 @@ class Select<T> extends StatefulWidget {
     this.error,
     this.hint,
     this.enabled = true,
+    this.mono = false,
     this.width,
     super.key,
   });
@@ -50,6 +51,9 @@ class Select<T> extends StatefulWidget {
   final String? error;
   final String? hint;
   final bool enabled;
+
+  /// O valor em mono (branch, caminho).
+  final bool mono;
   final double? width;
 
   @override
@@ -119,15 +123,16 @@ class _SelectState<T> extends State<Select<T>> {
                     current?.label ?? widget.placeholder,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: EgeonType.body.copyWith(
-                      height: 20 / 14,
-                      color: !enabled
-                          ? c.textDisabled
-                          : current == null
-                          ? c.textMuted
-                          : c.textPrimary,
-                      decoration: TextDecoration.none,
-                    ),
+                    style: (widget.mono ? EgeonType.code : EgeonType.body)
+                        .copyWith(
+                          height: 20 / (widget.mono ? 13 : 14),
+                          color: !enabled
+                              ? c.textDisabled
+                              : current == null
+                              ? c.textMuted
+                              : c.textPrimary,
+                          decoration: TextDecoration.none,
+                        ),
                   ),
                 ),
                 const SizedBox(width: EgeonSpace.s2),

@@ -303,6 +303,7 @@
         "address": "deck/claude",
         "agent": "claude",
         "alive": true,
+        "avatar": "mago",
         "cli_name": "Claude Code",
         "component": "core",
         "dir": "~/Documents/agro/deck",

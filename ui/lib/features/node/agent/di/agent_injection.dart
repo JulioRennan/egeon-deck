@@ -14,6 +14,7 @@ import '../domain/usecase/watch_agent.dart';
 import '../presentation/cubit/acp_cubit.dart';
 import '../presentation/cubit/agent_cubit.dart';
 import '../presentation/cubit/node_form_cubit.dart';
+import '../presentation/cubit/shell_name_cubit.dart';
 
 /// Cada comando do agente leva a bancada: um repositório por bancada. O do
 /// formulário de terminal manda a bancada em cada pedido: um só.
@@ -67,5 +68,8 @@ void registerAgentDomain() {
   Injector.factory(() => ListComponents(inject()));
   Injector.factoryParam<NodeFormCubit, NodeFormTarget>(
     (target) => NodeFormCubit(target: target, actions: inject()),
+  );
+  Injector.factoryParam<ShellNameCubit, NodeFormTarget>(
+    (target) => ShellNameCubit(target: target, actions: inject()),
   );
 }

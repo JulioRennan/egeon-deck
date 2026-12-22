@@ -16,6 +16,7 @@ class NoticeBanner extends StatelessWidget {
   const NoticeBanner({
     required this.child,
     this.tone = BannerTone.info,
+    this.icon,
     this.action,
     this.onDismiss,
     super.key,
@@ -23,6 +24,9 @@ class NoticeBanner extends StatelessWidget {
 
   final Widget child;
   final BannerTone tone;
+
+  /// Troca o ícone do tom.
+  final EgIconData? icon;
   final Widget? action;
 
   /// Nulo esconde o "Fechar".
@@ -31,7 +35,7 @@ class NoticeBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.eg;
-    final (icon, color, background, border) = switch (tone) {
+    final (toneIcon, color, background, border) = switch (tone) {
       BannerTone.info => (EgIcons.info, c.textSecondary, c.carbon, c.line),
       BannerTone.attention => (
         EgIcons.hand,
@@ -66,7 +70,7 @@ class NoticeBanner extends StatelessWidget {
             ),
             child: Row(
               children: [
-                EgIcon(icon, color: color),
+                EgIcon(icon ?? toneIcon, color: color),
                 const SizedBox(width: EgeonSpace.s3),
                 Expanded(
                   child: DefaultTextStyle(

@@ -301,6 +301,14 @@ abstract final class EgIcons {
     EgRect(2, 2, 12, 12, 3),
     EgPath('M9.5 4.75l-3 6.5'),
   ]);
+
+  /// A coroa do maestro no canto do avatar. Fora do DS publicado.
+  static const crown = EgIconData(
+    'crown',
+    [EgPath('M2 12.5l1.2-7 3.3 3L8 3l1.5 5.5 3.3-3 1.2 7z')],
+    strokeWidth: 0,
+    filled: true,
+  );
   static const arrowRight = EgIconData('arrow-right', [
     EgPath('M3 8h10M9.5 4.5L13 8l-3.5 3.5'),
   ]);
@@ -314,6 +322,17 @@ abstract final class EgIcons {
     strokeWidth: 1.2,
     filled: true,
   );
+
+  /// Sem equivalente no DS: o selo de trocar a imagem do workspace.
+  static const camera = EgIconData('camera', [
+    EgPath('M2.5 5h2l1.2-1.8h4.6L11.5 5h2v7.5h-11z'),
+    EgCircle(8, 8.6, 2.2),
+  ]);
+
+  /// Sem equivalente no DS: o multi-projeto, uma pasta com outra atrás.
+  static const folders = EgIconData('folders', [
+    EgPath('M2 6h4l1.5 1.5H14v5.5H2zM4 3.5h3.5L9 5'),
+  ]);
 
   static const v3Overrides = <String>{
     'terminal',
@@ -406,7 +425,10 @@ abstract final class EgIcons {
     worktree,
     code,
     component,
+    crown,
     arrowRight,
+    camera,
+    folders,
   ];
 
   static final _byName = {for (final icon in all) icon.name: icon};

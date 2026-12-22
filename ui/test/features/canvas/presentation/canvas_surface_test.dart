@@ -11,6 +11,7 @@ import 'package:egeon_deck/features/node/card/domain/entities/card_activity.dart
 import 'package:egeon_deck/features/canvas/domain/entities/edge_link.dart';
 import 'package:egeon_deck/features/canvas/domain/repository/canvas_repository.dart';
 
+import '../../../support/card_menu.dart';
 import '../../../support/in_memory_canvas_repository.dart';
 
 import 'package:egeon_deck/features/canvas/presentation/widgets/edge_painter.dart';
@@ -73,9 +74,7 @@ void main() {
     expect(find.text('a'), findsWidgets);
   });
 
-  testWidgets('quem espera você troca a borda e o anel para attention', (
-    tester,
-  ) async {
+  testWidgets('quem espera você troca a borda para attention', (tester) async {
     final repo = InMemoryCanvasRepository(
       cards: [
         cards[0].copyWith(),
@@ -105,19 +104,11 @@ void main() {
     final attention = EgeonColors.dark.attention;
     expect(
       (frame('b').border! as Border).top.color,
-      attention.withValues(alpha: 0.7),
-    );
-    expect(
-      frame('b').boxShadow!.any(
-        (s) =>
-            s.color == attention.withValues(alpha: 0.14) && s.spreadRadius == 3,
-      ),
-      isTrue,
-      reason: 'o anel de 3px',
+      attention.withValues(alpha: 0.5),
     );
     expect(
       (frame('a').border! as Border).top.color,
-      isNot(attention.withValues(alpha: 0.7)),
+      EgeonColors.dark.lineStrong,
     );
   });
 
@@ -169,14 +160,10 @@ void main() {
     },
   );
 
-  testWidgets('apertar o X não arrasta o card', (tester) async {
+  testWidgets('apertar o ⋯ não arrasta o card', (tester) async {
     final repo = InMemoryCanvasRepository(cards: cards, links: const []);
     await pumpCanvas(tester, repo);
-    final close = find.descendant(
-      of: card('b'),
-      matching: find.byKey(const ValueKey('card-close')),
-    );
-    final gesture = await tester.startGesture(tester.getCenter(close));
+    final gesture = await tester.startGesture(tester.getCenter(cardMore('b')));
     await gesture.moveBy(const Offset(3, 2));
     await gesture.cancel();
     await tester.pump();
@@ -353,20 +340,16 @@ void main() {
     },
   );
 
-  testWidgets('o X remove o card e as ligações dele', (tester) async {
+  testWidgets('fechar o terminal remove o card e as ligações dele', (
+    tester,
+  ) async {
     final repo = InMemoryCanvasRepository(
       cards: cards,
       links: const [EdgeLink(a: 'a', b: 'b')],
     );
     await pumpCanvas(tester, repo);
 
-    await tester.tap(
-      find.descendant(
-        of: card('a'),
-        matching: find.byKey(const ValueKey('card-close')),
-      ),
-    );
-    await tester.pump();
+    await chooseCardAction(tester, 'a', 'Fechar terminal');
     await tester.pump();
 
     expect(card('a'), findsNothing);
@@ -452,18 +435,13 @@ void main() {
       await pumpCanvas(tester, repo);
       final clickable = <String, Finder>{
         'cursor': find.byKey(const ValueKey('tool-cursor')),
-        'shell': find.byKey(const ValueKey('tool-shell')),
-        'agente': find.byKey(const ValueKey('tool-agent')),
-        'web': find.byKey(const ValueKey('tool-web')),
+        'novo': find.byKey(const ValueKey('tool-new')),
         'fila': find.byKey(const ValueKey('tool-queue')),
         'zoom −': find.byKey(const ValueKey('zoom-out')),
         'zoom +': find.byKey(const ValueKey('zoom-in')),
         'número do zoom': find.byKey(const ValueKey('zoom-label')),
         'enquadrar': find.byKey(const ValueKey('fit-all')),
-        'fechar card': find.descendant(
-          of: card('a'),
-          matching: find.byKey(const ValueKey('card-close')),
-        ),
+        'ações do card': cardMore('a'),
         'porta +': find.descendant(
           of: card('a'),
           matching: find.byKey(const ValueKey('card-port')),
@@ -524,7 +502,7 @@ void main() {
     testWidgets('com a ferramenta armada, o cursor é de mira', (tester) async {
       final repo = InMemoryCanvasRepository(cards: cards, links: const []);
       await pumpCanvas(tester, repo);
-      await tester.tap(find.byKey(const ValueKey('tool-web')));
+      await pickNew(tester, 'web');
       await tester.pump();
       expect(
         await cursorOver(tester, const Offset(600, 500)),
