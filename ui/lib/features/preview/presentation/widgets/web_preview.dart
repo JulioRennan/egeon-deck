@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -5,7 +7,10 @@ import '../../../../commons/widgets/eg/button.dart';
 import '../../../../commons/widgets/web_preview/web_preview_pane.dart';
 import '../../domain/entities/picked_quote.dart';
 import '../../domain/entities/preview_source.dart';
+import '../../../../core/adapters/injector.dart';
+import '../cubit/chrome_logins_cubit.dart';
 import '../cubit/web_preview_cubit.dart';
+import 'chrome_logins_button.dart';
 
 /// A prévia web (decisão 98): a página de commons com o que a prévia sabe —
 /// o endereço novo vai a quem a abriu, o `.html` mostra o caminho e o
@@ -35,7 +40,7 @@ class WebPreview extends StatelessWidget {
     final file = cubit.file;
     final onOpenFile = this.onOpenFile;
     return BlocBuilder<WebPreviewCubit, WebPreviewState>(
-      buildWhen: (a, b) => a.agent != b.agent,
+      buildWhen: (a, b) => a.agent != b.agent || a.profileId != b.profileId,
       builder: (context, state) {
         final agent = state.agent;
         return WebPreviewPane(
@@ -49,6 +54,16 @@ class WebPreview extends StatelessWidget {
             (null, final agent?) => 'recarrega quando $agent salva',
           },
           onNavigate: onNavigate,
+          trailing: switch (state.profileId) {
+            final profileId? => BlocProvider(
+              key: ValueKey(profileId),
+              create: (_) => inject<ChromeLoginsCubit>(profileId),
+              child: ChromeLoginsButton(
+                onImported: () => unawaited(cubit.reload()),
+              ),
+            ),
+            null => null,
+          },
           pickActions: (element) => [
             WebPickAction(
               key: const ValueKey('web-cite'),

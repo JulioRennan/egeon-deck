@@ -122,6 +122,10 @@ pub trait ChatHost {
     fn slash(&self, workbench: &str, node: &str) -> Option<SlashInputs>;
     /// A tabela de preços em vigor.
     fn prices(&self) -> PriceTable;
+    /// O que você mandou a `address` e espera o turno em curso acabar.
+    fn held(&self, _address: &str) -> Vec<String> {
+        Vec::new()
+    }
     /// As filas da bancada, para a seção FILAS da coluna. Sem filas por padrão.
     fn queues(&self, _workbench: &str) -> Vec<ChatQueue> {
         Vec::new()
@@ -352,6 +356,14 @@ impl RefreshJob {
     }
 }
 
+/// O que leva um turno ao histórico.
+enum RecordWhy {
+    /// O `Stop`, e quantas vezes já se releu à espera do fim gravado.
+    Stop(u8),
+    /// Uma mensagem sua partiu este turno no meio.
+    Split(String),
+}
+
 /// No `Stop`: o último turno do transcript vira uma linha do histórico. A leitura
 /// chega a MB, por isso é job.
 #[derive(Debug)]
@@ -369,6 +381,9 @@ pub struct RecordJob {
     attempt: u8,
     /// Os envios recentes pelo chat a este agente: o canal do turno.
     sends: Vec<ChatSendMark>,
+    /// O turno que uma mensagem sua partiu no meio: grava dele até o penúltimo,
+    /// e o último, ainda aberto, fica para o `Stop`.
+    split: Option<String>,
 }
 
 impl RecordJob {
@@ -389,15 +404,28 @@ impl RecordJob {
             .map(|r| r.turn);
         // Só o Claude Code grava transcript hoje; outro CLI entra pelo leitor do
         // perfil dele, quando existir.
-        let Some((turns, ended)) = transcript::turns_since(
-            &self.transcript,
-            self.not_before,
-            since.as_ref().map(|t| t.id.as_str()),
-            transcript::LAST_TURN_TAIL_BYTES,
-            &ctx,
-        ) else {
+        let read = |since: Option<&str>| {
+            transcript::turns_since(
+                &self.transcript,
+                self.not_before,
+                since,
+                transcript::LAST_TURN_TAIL_BYTES,
+                &ctx,
+            )
+        };
+        let Some((mut turns, mut ended)) = read(since.as_ref().map(|t| t.id.as_str())) else {
             return (false, false);
         };
+        if let Some(split) = &self.split {
+            // Sem nada gravado antes nesta conversa, a leitura traz só o último.
+            if turns.len() < 2
+                && let Some((again, _)) = read(Some(split))
+            {
+                turns = again;
+            }
+            turns.pop();
+            ended = true;
+        }
         let mut wrote = false;
         for mut turn in turns {
             // O turno já gravado fica no canal em que nasceu: os envios
@@ -632,6 +660,13 @@ impl HistoryCache {
 
     /// O turno regravado vale pela última versão, no lugar da primeira, como
     /// no [`store::read`].
+    fn has(&self, node: &str, turn: &str) -> bool {
+        self.records
+            .iter()
+            .rev()
+            .any(|r| r.node == node && r.turn.id == turn)
+    }
+
     fn merge(&mut self, records: Vec<ChatRecord>) {
         for record in records {
             let key = record.key();
@@ -1223,7 +1258,7 @@ impl ChatRuntime {
         }
         // Um `Stop` novo recomeça a contagem de quem ainda relia o turno anterior.
         self.rerecords.remove(&(bench.id.clone(), node.to_owned()));
-        self.plan_record(host, &bench.id, node, now, 0, &mut out);
+        self.plan_record(host, &bench.id, node, now, RecordWhy::Stop(0), &mut out);
         self.plan_usage(host, now, true, &mut out);
         out
     }
@@ -1301,11 +1336,15 @@ impl ChatRuntime {
         workbench: &str,
         node: &str,
         now: SystemTime,
-        attempt: u8,
+        why: RecordWhy,
         out: &mut Out,
     ) {
         let Some(source) = host.source(workbench, node) else {
             return;
+        };
+        let (attempt, split) = match why {
+            RecordWhy::Stop(attempt) => (attempt, None),
+            RecordWhy::Split(turn) => (0, Some(turn)),
         };
         out.jobs.push((
             0,
@@ -1326,6 +1365,7 @@ impl ChatRuntime {
                     .view(workbench)
                     .map(|v| v.sends_to(node))
                     .unwrap_or_default(),
+                split,
             }),
         ));
     }
@@ -1361,11 +1401,54 @@ impl ChatRuntime {
             .collect();
         for ((workbench, node), attempt) in due {
             self.rerecords.remove(&(workbench.clone(), node.clone()));
-            self.plan_record(host, &workbench, &node, now, attempt, &mut out);
+            self.plan_record(
+                host,
+                &workbench,
+                &node,
+                now,
+                RecordWhy::Stop(attempt),
+                &mut out,
+            );
+        }
+        for bench in host.benches() {
+            if self.sync_held(host, &bench) {
+                self.dirty.insert(bench.id);
+            }
         }
         self.settle(host, now, &mut out);
         self.plan_usage(host, now, false, &mut out);
         out
+    }
+
+    /// Relê da fila de entrega os envios que esperam o turno acabar.
+    fn sync_held(&mut self, host: &dyn ChatHost, bench: &BenchInfo) -> bool {
+        let read = |view: &mut super::view::ChatView| {
+            let held = view
+                .awaiting()
+                .into_iter()
+                .flat_map(|node| {
+                    host.held(&format!("{}/{node}", bench.name))
+                        .into_iter()
+                        .map(move |text| (node.clone(), text))
+                })
+                .collect();
+            view.set_held(&held)
+        };
+        let mut changed = self.routes.view_mut(&bench.id).is_some_and(read);
+        for view in self.routes.node_views_mut(&bench.id) {
+            changed |= read(view);
+        }
+        changed
+    }
+
+    /// O agente e o texto do envio de chave `key` que ainda espera.
+    pub fn pending_of(&mut self, workbench: &str, key: &str) -> Option<(String, String)> {
+        if let Some(found) = self.routes.view(workbench).and_then(|v| v.pending_of(key)) {
+            return Some(found);
+        }
+        self.routes
+            .node_views_mut(workbench)
+            .find_map(|v| v.pending_of(key))
     }
 
     /// A rota `/usage`.
@@ -1728,13 +1811,46 @@ impl ChatRuntime {
                 cache.offset = read.next;
             }
         }
-        for done in result.lives {
+        for mut done in result.lives {
             let key = (workbench.clone(), done.node);
             if done.unchanged {
                 if let Some(entry) = self.lives.get_mut(&key) {
                     entry.read_at = now;
                 }
                 continue;
+            }
+            // A releitura parte da linha do prompt e não vê o que veio antes: a
+            // mensagem do meio do turno voltava à hora do envio e subia na
+            // conversa, acima da fala que ela interrompeu.
+            if let (Some(new), Some(old)) = (
+                done.live.as_mut(),
+                self.lives.get(&key).and_then(|e| e.live.as_ref()),
+            ) && new.turn.id == old.turn.id
+            {
+                new.turn.prompt_at = new.turn.prompt_at.max(old.turn.prompt_at);
+            }
+            // O gancho do prompt novo chega antes de a linha dele estar no
+            // arquivo: até lá a leitura não acha turno, e largar o que se
+            // conhecia o perdia, porque só o seguinte o leva ao histórico.
+            if done.live.is_none() && self.unrecorded(&key).is_some() {
+                if let Some(entry) = self.lives.get_mut(&key) {
+                    entry.stamp = done.stamp;
+                    entry.read_at = now;
+                }
+                continue;
+            }
+            // Você falou no meio do turno: a parte de antes não terá `Stop`
+            // próprio, e sem ir já para o histórico sumia da conversa até o fim.
+            if let Some(before) = self.split_by(&key, done.live.as_ref()) {
+                self.plan_record(
+                    host,
+                    &key.0,
+                    &key.1,
+                    now,
+                    RecordWhy::Split(before.turn.id.clone()),
+                    out,
+                );
+                self.keep_split(host, &key, before.turn);
             }
             self.lives.insert(
                 key,
@@ -1754,6 +1870,46 @@ impl ChatRuntime {
             self.dirty.insert(workbench);
         }
         self.settle(host, now, out);
+    }
+
+    /// O turno ao vivo conhecido, se ainda não foi para o histórico.
+    fn unrecorded(&self, key: &(String, String)) -> Option<&LiveTurn> {
+        let live = self.lives.get(key)?.live.as_ref()?;
+        let recorded = self
+            .histories
+            .get(&key.0)
+            .is_some_and(|h| h.has(&key.1, &live.turn.id));
+        (!recorded).then_some(live)
+    }
+
+    /// O turno ao vivo que deu lugar a outro sem ter ido para o histórico.
+    fn split_by(&self, key: &(String, String), next: Option<&LiveTurn>) -> Option<LiveTurn> {
+        let next = next?;
+        self.unrecorded(key)
+            .filter(|before| before.turn.id != next.turn.id)
+            .cloned()
+    }
+
+    /// Guarda o turno partido na memória até a gravação dele ser relida.
+    fn keep_split(&mut self, host: &dyn ChatHost, key: &(String, String), mut turn: ChatTurn) {
+        let (workbench, node) = key;
+        let sends = self
+            .routes
+            .view(workbench)
+            .map(|v| v.sends_to(node))
+            .unwrap_or_default();
+        turn.private = turn.private_by(&sends);
+        turn.quoted = turn.quoted_by(&sends);
+        let identity = host.identity(workbench, node);
+        if let Some(history) = self.histories.get_mut(workbench) {
+            history.merge(vec![ChatRecord {
+                node: node.clone(),
+                conversation: identity.conversation,
+                cli: identity.cli,
+                model: identity.model,
+                turn,
+            }]);
+        }
     }
 
     /// Há turno ao vivo de agente que já parou, esperando o gravado (ou o

@@ -262,6 +262,10 @@ void main() {
     expect(await answered(repository.loadMore(wb)), fixture('chat_more'));
     expect(await answered(repository.clear(wb)), fixture('chat_clear'));
     expect(
+      await answered(repository.sendNow(wb, 'e|claude|1.5')),
+      fixture('chat_send_now'),
+    );
+    expect(
       await answered(repository.openLink('https://example.com/docs')),
       fixture('open_url'),
     );

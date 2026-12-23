@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import '../../../../commons/widgets/eg/diff_view.dart';
 import '../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../commons/widgets/eg/pressable.dart';
+import '../../../../commons/widgets/eg/tooltip.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
@@ -27,6 +28,9 @@ import 'step_rail.dart';
 const _bubbleMaxWidth = 520.0;
 const _bubblePadding = EdgeInsets.symmetric(horizontal: 14, vertical: 10);
 
+/// A mensagem que ainda não chegou ao agente.
+const _pendingOpacity = 0.6;
+
 /// O que uma linha da thread pede à tela que a hospeda.
 class ChatRowActions {
   const ChatRowActions({
@@ -36,6 +40,7 @@ class ChatRowActions {
     this.onLink,
     this.onPreview,
     this.onReply,
+    this.onSendNow,
   });
 
   /// ⌥-clique num link local: a prévia web ao lado, com quem o escreveu.
@@ -43,6 +48,9 @@ class ChatRowActions {
 
   /// "Responder" no hover da mensagem: ela vai citada no composer.
   final ValueChanged<ChatBlock>? onReply;
+
+  /// "Enviar agora" na mensagem que espera o agente, pela `messageKey`.
+  final ValueChanged<String>? onSendNow;
 
   final ValueChanged<String> onToggleStep;
   final ValueChanged<String> onCycleGroup;
@@ -319,6 +327,10 @@ class ChatBlockView extends StatelessWidget {
       context,
       at: b.at,
       pending: b.pending,
+      onSendNow: switch (actions.onSendNow) {
+        final send? when b.held => () => send(b.messageKey),
+        _ => null,
+      },
       children: [
         if (b.quote != null)
           QuoteView(
@@ -405,6 +417,7 @@ class ChatBlockView extends StatelessWidget {
     required DateTime at,
     required List<Widget> children,
     bool pending = false,
+    VoidCallback? onSendNow,
   }) {
     final c = context.eg;
     const blue = EgeonColors.outgoing;
@@ -415,7 +428,8 @@ class ChatBlockView extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: _bubbleMaxWidth),
           child: Opacity(
-            opacity: pending ? 0.6 : 1,
+            // Com o botão, só o texto apaga: ele é o que se clica ali.
+            opacity: pending && onSendNow == null ? _pendingOpacity : 1,
             child: BubbleTail(
               show: true,
               right: true,
@@ -439,17 +453,35 @@ class ChatBlockView extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        ...children,
-                        if (block.last)
+                        if (onSendNow == null)
+                          ...children
+                        else
+                          for (final child in children)
+                            Opacity(opacity: _pendingOpacity, child: child),
+                        if (block.last || onSendNow != null)
                           Padding(
-                            padding: const EdgeInsets.only(top: EgeonSpace.s1),
-                            child: Text(
-                              'você · ${clockOf(at)}',
-                              textAlign: TextAlign.end,
-                              style: metaMono(
-                                c,
-                                color: c.onPrimary.withValues(alpha: 0.72),
-                              ),
+                            padding: EdgeInsets.only(
+                              top: onSendNow == null
+                                  ? EgeonSpace.s1
+                                  : EgeonSpace.s2,
+                            ),
+                            child: Row(
+                              children: [
+                                if (onSendNow != null)
+                                  _SendNowButton(onPressed: onSendNow),
+                                Expanded(
+                                  child: Text(
+                                    'você · ${clockOf(at)}',
+                                    textAlign: TextAlign.end,
+                                    style: metaMono(
+                                      c,
+                                      color: c.onPrimary.withValues(
+                                        alpha: 0.72,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                       ],
@@ -505,6 +537,51 @@ class ChatBlockView extends StatelessWidget {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// O botão da sua mensagem que espera o agente acabar o turno.
+class _SendNowButton extends StatelessWidget {
+  const _SendNowButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = context.eg.onPrimary;
+    return Tooltip(
+      message: 'O agente lê sem esperar o turno acabar',
+      child: Pressable(
+        key: const ValueKey('message-send-now'),
+        semanticLabel: 'Enviar agora',
+        onPressed: onPressed,
+        builder: (context, state) => Container(
+          height: 24,
+          padding: const EdgeInsets.symmetric(horizontal: EgeonSpace.s2),
+          decoration: BoxDecoration(
+            color: state.hovered || state.pressed
+                ? EgeonColors.overlay18
+                : EgeonColors.overlay12,
+            borderRadius: BorderRadius.circular(EgeonRadius.sm),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 6,
+            children: [
+              EgIcon(EgIcons.send, size: 12, color: color),
+              Text(
+                'Enviar agora',
+                style: EgeonType.caption.copyWith(
+                  color: color,
+                  fontWeight: FontWeight.w600,
+                  decoration: TextDecoration.none,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

@@ -193,6 +193,12 @@ abstract final class EgIcons {
       'M2.75 4.5h10.5M6.25 4.5V3h3.5v1.5M4.25 4.5l.6 8.5a1 1 0 0 0 1 1h4.3a1 1 0 0 0 1-1l.6-8.5',
     ),
   ]);
+
+  /// Uma chave: login trazido de outro lugar.
+  static const importLogins = EgIconData('import-logins', [
+    EgCircle(5.25, 10.75, 2.5),
+    EgPath('M7.1 8.9l5.4-5.4M10.25 5.75l1.75 1.75'),
+  ]);
   static const refresh = EgIconData('refresh', [
     EgPath('M13.25 8a5.25 5.25 0 1 1-1.6-3.8'),
     EgPath('M13.25 2.75v2.5h-2.5'),

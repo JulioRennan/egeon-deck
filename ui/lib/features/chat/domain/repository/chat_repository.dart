@@ -72,6 +72,10 @@ abstract interface class ChatRepository {
     bool private = false,
   });
 
+  /// A mensagem [messageKey], que espera o turno do agente acabar, entra já no
+  /// turno em curso. Recusa quando ela não espera mais.
+  Future<void> sendNow(String workbenchId, String messageKey);
+
   /// Começa a gravar pela voz do CLI de [to] (o id do participante): é segurar
   /// a tecla dele. O que acontece depois chega por evento, no tópico do chat.
   Future<void> holdVoice(String workbenchId, String to);

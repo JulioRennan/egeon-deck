@@ -79,6 +79,7 @@ class WebPreviewCubit extends Cubit<WebPreviewState> {
   StreamSubscription<PreviewBench>? _boards;
   Timer? _reload;
   String? _agent;
+  String? _profileId;
 
   /// O que cada agente mudou em cada arquivo no último quadro: o que muda de
   /// um quadro ao outro é gravação nova.
@@ -87,11 +88,13 @@ class WebPreviewCubit extends Cubit<WebPreviewState> {
 
   void _mount(PreviewProfile? profile) {
     if (preview.surface != null || isClosed) return;
+    _profileId = profile?.id ?? webPreviewProfileId;
     preview.attach(
       profile == null
           ? _create(webPreviewProfile, webPreviewProfileId)
           : _create(profile.name, profile.id),
     );
+    _sync();
     unawaited(_open());
   }
 
@@ -195,6 +198,7 @@ class WebPreviewCubit extends Cubit<WebPreviewState> {
         console: v.console,
         reloaded: v.reloaded,
         agent: _agent,
+        profileId: _profileId,
       ),
       WebPickArmed() => WebPicking(
         url: url,
@@ -202,6 +206,7 @@ class WebPreviewCubit extends Cubit<WebPreviewState> {
         console: v.console,
         reloaded: v.reloaded,
         agent: _agent,
+        profileId: _profileId,
       ),
       WebPickChosen(:final element) => WebPicked(
         element,
@@ -210,6 +215,7 @@ class WebPreviewCubit extends Cubit<WebPreviewState> {
         console: v.console,
         reloaded: v.reloaded,
         agent: _agent,
+        profileId: _profileId,
       ),
     });
   }

@@ -141,6 +141,11 @@ class ChatConversationCubit extends Cubit<ChatConversationState> {
     if (done) _fire(_actions.seen(workbenchId));
   }
 
+  /// "Enviar agora" na bolha que espera o agente. Se ela já foi, a thread que
+  /// o core manda em seguida mostra.
+  void sendNow(String messageKey) =>
+      _fire(_actions.sendNow(workbenchId, messageKey));
+
   /// O link da resposta, no navegador; recusa do sistema não tem o que mostrar.
   void openLink(String url) => _fire(_actions.openLink(url));
 
