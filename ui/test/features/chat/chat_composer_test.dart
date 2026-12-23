@@ -1,7 +1,6 @@
 import 'package:egeon_deck/features/chat/presentation/widgets/chat_face.dart';
 import 'package:egeon_deck/commons/widgets/eg/eg_icon.dart';
 import 'package:egeon_deck/commons/widgets/eg/icon_button.dart';
-import 'package:egeon_deck/commons/widgets/eg/glass_surface.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_participant.dart';
 import 'package:egeon_deck/features/chat/domain/entities/permission_request.dart';
 import 'package:egeon_deck/features/chat/presentation/widgets/chat_composer.dart';
@@ -71,35 +70,37 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('o composer é um cartão de vidro de 720, com o convite', (
+  testWidgets('o composer é um cartão sólido de 720, com o convite', (
     tester,
   ) async {
-    await mount(tester);
-    expect(find.byType(GlassSurface), findsOneWidget);
+    await mount(tester, onPick: (_) {});
+    final card = find.byKey(const ValueKey('composer-card'));
     expect(
-      tester.getSize(find.byType(GlassSurface)).width,
-      lessThanOrEqualTo(720),
+      (tester.widget<DecoratedBox>(card).decoration as BoxDecoration).color,
+      EgeonColors.dark.carbon,
     );
+    expect(tester.getSize(card).width, lessThanOrEqualTo(720));
     expect(find.textContaining('Mensagem para '), findsOneWidget);
     expect(find.text('para'), findsOneWidget);
     expect(find.byKey(const ValueKey('composer-target')), findsOneWidget);
   });
 
-  testWidgets('enviar fica a 40% sem texto e manda com Enter', (tester) async {
+  testWidgets('a pílula do enviar é cinza sem texto e azul com ele', (
+    tester,
+  ) async {
     final sent = await mount(tester);
+    Color pill() => tester
+        .widget<ColoredBox>(find.byKey(const ValueKey('composer-send-pill')))
+        .color;
+    expect(pill(), EgeonColors.dark.steel);
     expect(
-      tester
-          .widget<Opacity>(
-            find.descendant(
-              of: find.byKey(const ValueKey('composer-send')),
-              matching: find.byType(Opacity),
-            ),
-          )
-          .opacity,
-      lessThan(1),
+      find.byWidgetPredicate((w) => w is EgIcon && w.icon == EgIcons.sendPlane),
+      findsOneWidget,
+      reason: 'o aviãozinho é o ícone de enviar',
     );
     await tester.enterText(find.byType(EditableText), 'oi');
     await tester.pump();
+    expect(pill(), EgeonColors.dark.primary);
     await tester.tap(find.byKey(const ValueKey('composer-send')));
     await tester.pump();
     expect(sent, ['oi']);
@@ -117,7 +118,7 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 300));
       expect(
-        find.text('Anexar arquivos'),
+        find.text('Anexar arquivo'),
         findsNothing,
         reason: 'sem quem anexe, não oferece',
       );
@@ -125,8 +126,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
     }
 
-    await pick('Comandos e skills');
-    await pick('Mencionar um agente');
+    await pick('Comando ou skill');
+    await pick('Mencionar agente');
     expect(
       tester.widget<EditableText>(find.byType(EditableText)).controller.text,
       '/@',
@@ -141,7 +142,6 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('composer-target')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Mandar para'), findsOneWidget);
     await tester.tap(find.text('back'));
     await tester.pump();
     expect(picked, ['back']);
@@ -162,7 +162,7 @@ void main() {
       onAnswerAll: (id, a) => log.add('$id:$a'),
     );
 
-    testWidgets('Permitir · Sempre · Negar, em attention', (tester) async {
+    testWidgets('Permitir · Sempre · Negar, sem caixa própria', (tester) async {
       final log = <String>[];
       await mount(
         tester,
@@ -193,7 +193,7 @@ void main() {
                   )
                   .decoration
               as BoxDecoration;
-      expect(box.color, EgeonColors.dark.attention.withValues(alpha: 0.08));
+      expect(box.color, isNull, reason: 'é o topo do campo, não um aviso');
       await tester.tap(find.text('Sempre'));
       await tester.tap(find.text('Negar'));
       await tester.tap(find.text('Permitir'));

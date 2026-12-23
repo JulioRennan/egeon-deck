@@ -26,8 +26,21 @@ String toolVerb(String tool) => switch (tool) {
   _ => 'usar $tool',
 };
 
-/// A bandeja de permissão: o agente quer usar uma ferramenta, ou faz perguntas.
-/// Laranja, sem spinner — não há trabalho andando, há você para decidir.
+/// O que se pede, dito inteiro: o comando ou o arquivo vai na linha de baixo.
+String toolAsk(String tool) => switch (tool) {
+  'Edit' || 'MultiEdit' || 'NotebookEdit' || 'edit_file' => 'editar um arquivo',
+  'Write' || 'write_file' => 'escrever um arquivo',
+  'Read' => 'ler um arquivo',
+  'Bash' || 'BashOutput' || 'run_command' => 'rodar um comando',
+  'Glob' || 'Grep' || 'LS' => 'buscar em arquivos',
+  'WebFetch' => 'abrir uma página',
+  'WebSearch' => 'pesquisar na web',
+  'Task' => 'delegar uma tarefa',
+  _ => toolVerb(tool),
+};
+
+/// O pedido de permissão: o agente quer usar uma ferramenta, ou faz perguntas.
+/// No topo do campo de mensagem; com [framed], numa caixa só dele.
 class PermissionTray extends StatefulWidget {
   const PermissionTray({
     required this.request,
@@ -35,8 +48,11 @@ class PermissionTray extends StatefulWidget {
     required this.onAnswer,
     required this.onChoose,
     required this.onAnswerAll,
+    this.framed = false,
     super.key,
   });
+
+  final bool framed;
 
   final PermissionRequest request;
 
@@ -91,80 +107,104 @@ class _PermissionTrayState extends State<PermissionTray> {
   @override
   Widget build(BuildContext context) {
     final c = context.eg;
-    final verb = _ask.isQuestion ? ' pergunta' : ' quer ${toolVerb(_ask.tool)}';
+    final verb = _ask.isQuestion ? ' pergunta' : ' quer ${toolAsk(_ask.tool)}';
     final who = ChatPalette.ofId(context, widget.agentName);
     return DecoratedBox(
       key: const ValueKey('permission-tray'),
-      decoration: BoxDecoration(
-        // A pergunta fica neutra: os cards dela já chamam o olho, e o laranja
-        // de fundo brigava com eles. O pedido de ferramenta mantém o tom.
-        color: _ask.isQuestion ? c.carbon : c.attention.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: _ask.isQuestion ? c.line : c.attention.withValues(alpha: 0.2),
-        ),
-      ),
+      decoration: widget.framed
+          ? BoxDecoration(
+              color: c.carbon,
+              borderRadius: BorderRadius.circular(EgeonRadius.lg),
+              border: Border.all(color: c.lineStrong),
+            )
+          : const BoxDecoration(),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+        padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Row(
-              children: [
-                ChatFace(
-                  widget.agentName,
-                  size: 32,
-                  activity: 'asking',
-                  surface: c.carbon,
-                ),
-                const SizedBox(width: EgeonSpace.s3),
-                Expanded(
-                  child: Tooltip(
-                    key: const ValueKey('permission-summary-tip'),
-                    message: _ask.summary,
-                    child: Text.rich(
-                      TextSpan(
-                        children: [
-                          TextSpan(
-                            text: widget.agentName,
-                            style: TextStyle(
-                              color: who,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          TextSpan(text: verb),
-                          // O que se aprova (arquivo, comando, URL) na mesma
-                          // linha, em mono.
-                          if (!_ask.isQuestion && _ask.summary.isNotEmpty)
-                            TextSpan(
-                              text: ' ${_ask.summary.replaceAll('\n', ' ⏎ ')}',
-                              style: EgeonType.monoMeta.copyWith(
-                                fontSize: 12,
-                                color: c.textSecondary,
+            LayoutBuilder(
+              builder: (context, box) {
+                // Estreito, os botões descem: o comando não pode sumir.
+                final beside = box.maxWidth >= _besideFrom;
+                final row = Row(
+                  children: [
+                    ChatFace(
+                      widget.agentName,
+                      size: 36,
+                      activity: 'asking',
+                      surface: c.carbon,
+                    ),
+                    const SizedBox(width: EgeonSpace.s3),
+                    Expanded(
+                      child: Tooltip(
+                        key: const ValueKey('permission-summary-tip'),
+                        message: _ask.summary,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          spacing: EgeonSpace.s05,
+                          children: [
+                            Text.rich(
+                              TextSpan(
+                                children: [
+                                  TextSpan(
+                                    text: widget.agentName,
+                                    style: TextStyle(
+                                      color: who,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  TextSpan(text: verb),
+                                ],
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: EgeonType.small.copyWith(
+                                color: c.textPrimary,
                                 decoration: TextDecoration.none,
                               ),
                             ),
-                        ],
-                      ),
-                      // Um comando longo quebra em até 3 linhas antes de cortar,
-                      // e a dica traz o texto inteiro: não se aprova o que não
-                      // se lê.
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                      style: EgeonType.small.copyWith(
-                        color: c.textPrimary,
-                        decoration: TextDecoration.none,
+                            // O que se aprova (arquivo, comando, URL). Longo, quebra
+                            // em até 3 linhas antes de cortar, e a dica traz o texto
+                            // inteiro: não se aprova o que não se lê.
+                            if (!_ask.isQuestion && _ask.summary.isNotEmpty)
+                              Text(
+                                _ask.summary.replaceAll('\n', ' ⏎ '),
+                                key: const ValueKey('permission-summary'),
+                                maxLines: 3,
+                                overflow: TextOverflow.ellipsis,
+                                style: EgeonType.monoMeta.copyWith(
+                                  fontSize: 12,
+                                  color: c.textSecondary,
+                                  decoration: TextDecoration.none,
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                ),
-                if (!_ask.isQuestion) ..._tool(),
-              ],
+                    if (!_ask.isQuestion && beside) ..._tool(),
+                  ],
+                );
+                if (_ask.isQuestion || beside) return row;
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: EgeonSpace.s3,
+                  children: [
+                    row,
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: _tool(),
+                    ),
+                  ],
+                );
+              },
             ),
             if (!_ask.isQuestion && _ask.detail != null)
               Padding(
-                padding: const EdgeInsets.only(left: 44, top: 4),
+                padding: const EdgeInsets.only(left: 48, top: 4),
                 child: Text(
                   _ask.detail!,
                   maxLines: 1,
@@ -188,6 +228,8 @@ class _PermissionTrayState extends State<PermissionTray> {
       ),
     );
   }
+
+  static const _besideFrom = 520.0;
 
   /// Permitir · Sempre · Negar: o texto fixo do DS.
   List<Widget> _tool() => [

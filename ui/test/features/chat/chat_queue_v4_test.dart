@@ -191,11 +191,17 @@ void main() {
   });
 
   group('painel da fila', () {
-    testWidgets('o botão Fila N abre Agora, Próximos e Feitos, e fecha', (
+    testWidgets('o botão da fila abre Agora, Próximos e Feitos, e fecha', (
       tester,
     ) async {
       await mount(tester);
-      expect(find.text('Fila 2'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('chat-queue-toggle')),
+          matching: find.text('2'),
+        ),
+        findsOneWidget,
+      );
       expect(find.byKey(const ValueKey('chat-queue-panel')), findsNothing);
       await tester.tap(find.byKey(const ValueKey('chat-queue-toggle')));
       await settle(tester);
@@ -274,7 +280,7 @@ void main() {
       );
       await tester.tap(find.byKey(const ValueKey('composer-mode')));
       await settle(tester);
-      await tester.tap(find.text('Na fila'));
+      await tester.tap(find.text('Pôr na fila').last);
       await settle(tester);
       expect(
         find.byKey(const ValueKey('composer-send-SendToQueue')),
@@ -286,7 +292,7 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('composer-mode')));
       await settle(tester);
-      await tester.tap(find.text('Agora'));
+      await tester.tap(find.text('Enviar agora'));
       await settle(tester);
       await typeAndEnter(tester, 'oi');
       expect(h.chat.sent.single.text, 'oi');
@@ -302,7 +308,7 @@ void main() {
       );
       await tester.tap(find.byKey(const ValueKey('composer-mode')));
       await settle(tester);
-      await tester.tap(find.text('Na fila'));
+      await tester.tap(find.text('Pôr na fila').last);
       await settle(tester);
       await typeAndEnter(tester, 'primeira tarefa');
       expect(h.chat.newQueues, ['front'], reason: 'ligada ao agente em foco');
@@ -374,14 +380,16 @@ void main() {
   });
 
   group('composer v4', () {
-    testWidgets('com destino agente, as pastilhas modelo, esforço e contexto', (
-      tester,
-    ) async {
+    testWidgets('com destino agente, só o modelo e o esforço', (tester) async {
       await mount(tester);
       expect(find.byKey(const ValueKey('composer-traits')), findsOneWidget);
       expect(find.byKey(const ValueKey('model-picker')), findsOneWidget);
       expect(find.byKey(const ValueKey('effort-picker')), findsOneWidget);
-      expect(find.byKey(const ValueKey('context-chip')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('context-chip')),
+        findsNothing,
+        reason: 'o contexto fica na ficha do agente',
+      );
       expect(find.byKey(const ValueKey('ultracode')), findsNothing);
       expect(find.byKey(const ValueKey('agent-restart')), findsNothing);
     });
@@ -395,19 +403,30 @@ void main() {
       expect(h.agent.choices, isNotEmpty);
     });
 
-    testWidgets('"todos" manda a cada agente e troca as pastilhas pelo aviso', (
+    testWidgets('"todos" manda a cada agente e tira o modelo e o esforço', (
       tester,
     ) async {
       final h = await mount(tester);
       await tester.tap(find.byKey(const ValueKey('composer-target')));
       await settle(tester);
-      await tester.tap(find.text('todos'));
+      await tester.tap(find.text('Todos').last);
       await settle(tester);
-      expect(find.byKey(const ValueKey('composer-all-label')), findsOneWidget);
       expect(find.byKey(const ValueKey('composer-traits')), findsNothing);
       await typeAndEnter(tester, 'bom dia');
       expect(h.chat.sent.single.to, ['front', 'back']);
     });
+
+    testWidgets('⌘↵ põe esta na fila e o modo continua Agora', (tester) async {
+      final h = await mount(tester);
+      await tester.enterText(find.byType(EditableText), 'depois veja');
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      await settle(tester);
+      expect(h.chat.sent, isEmpty);
+      await typeAndEnter(tester, 'agora');
+      expect(h.chat.sent.single.text, 'agora');
+    }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
     testWidgets('o + reúne anexo, comandos e menção', (tester) async {
       await mount(tester);
@@ -417,8 +436,8 @@ void main() {
         ),
       );
       await settle(tester);
-      expect(find.text('Anexar arquivos'), findsOneWidget);
-      await tester.tap(find.text('Mencionar um agente'));
+      expect(find.text('Anexar arquivo'), findsOneWidget);
+      await tester.tap(find.text('Mencionar agente'));
       await settle(tester);
       expect(composerText('@'), findsOneWidget);
     });
@@ -495,7 +514,7 @@ void main() {
           needsAttention: true,
         ),
       ),
-      'precisa de você',
+      'Precisa de você',
     );
   });
 

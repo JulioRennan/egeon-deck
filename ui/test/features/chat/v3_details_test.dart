@@ -181,7 +181,7 @@ void main() {
       final text = tester.widget<Text>(
         find.descendant(
           of: find.byKey(const ValueKey('permission-summary-tip')),
-          matching: find.byType(Text),
+          matching: find.byKey(const ValueKey('permission-summary')),
         ),
       );
       expect(text.maxLines, 3);

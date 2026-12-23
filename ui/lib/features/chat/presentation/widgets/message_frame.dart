@@ -5,7 +5,7 @@ import '../../../../theme/egeon_type.dart';
 import 'chat_face.dart';
 
 /// O vão e a coluna de uma linha da conversa: a coluna de 760 centrada com 32 de
-/// respiro, 28 entre mensagens e 10 entre as peças de uma mesma mensagem. A
+/// respiro, 18 entre mensagens e 4 entre as peças de uma mesma mensagem. A
 /// primeira linha de uma mensagem abre o vão; as outras só encostam.
 ///
 /// Dentro de um [BubbleSlice], a linha é uma fatia do balão do agente: o fundo
@@ -28,8 +28,15 @@ class MessageFrame extends StatelessWidget {
 
   static const maxWidth = 760.0;
   static const side = 32.0;
-  static const messageGap = 28.0;
-  static const pieceGap = 10.0;
+  static const messageGap = 18.0;
+  static const pieceGap = 4.0;
+
+  /// O respiro do balão em cima e embaixo, e o a mais em volta de um código ou
+  /// diff, que é uma caixa dentro dele.
+  static const bubbleEdge = 10.0;
+  static const boxGap = 6.0;
+
+  static const corner = 14.0;
 
   /// Entre dois balões do mesmo turno.
   static const continuedGap = 4.0;
@@ -40,7 +47,7 @@ class MessageFrame extends StatelessWidget {
 
   /// O balão: o mais largo, o mais estreito e o respiro dos lados.
   static const maxBubble = 600.0;
-  static const minBubble = 200.0;
+  static const minBubble = 180.0;
   static const bubbleSide = 14.0;
 
   @override
@@ -58,7 +65,7 @@ class MessageFrame extends StatelessWidget {
       ),
     );
     if (slice == null) return column(gap, child);
-    const corner = Radius.circular(12);
+    const corner = Radius.circular(MessageFrame.corner);
     final fill = context.eg.carbon;
     final opens = slice.first && !slice.continued;
     final box = BubbleCorner.wrap(
@@ -78,9 +85,9 @@ class MessageFrame extends StatelessWidget {
         child: Padding(
           padding: EdgeInsets.fromLTRB(
             14,
-            slice.first ? pieceGap : gap,
+            slice.first ? bubbleEdge : gap,
             14,
-            slice.last ? pieceGap : 0,
+            slice.last ? bubbleEdge : 0,
           ),
           child: child,
         ),

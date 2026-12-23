@@ -43,7 +43,6 @@ class ChatFace extends StatelessWidget {
     final activity = this.activity;
     final badge = activity == null ? null : _state(c, activity);
     final cut = surface ?? c.graphite;
-    final small = size * 0.4;
     return SizedBox.square(
       key: const ValueKey('chat-avatar'),
       dimension: size,
@@ -54,30 +53,26 @@ class ChatFace extends StatelessWidget {
             agentAvatar(id, chosen: person?.avatar),
             size: size,
             color: ChatPalette.ofId(context, id),
+            full: true,
           ),
           if (crown)
             Positioned(
-              left: -4,
-              top: -4,
+              left: -6,
+              top: -6,
               child: _Badge(
-                size: small,
                 fill: Identity.sand.color(c),
                 cut: cut,
-                child: EgIcon(
-                  EgIcons.crown,
-                  size: small * 0.62,
-                  color: c.graphite,
-                ),
+                child: EgIcon(EgIcons.crown, size: 10, color: c.graphite),
               ),
             ),
           if (badge != null)
             Positioned(
-              right: -4,
-              bottom: -4,
+              right: -5,
+              bottom: -5,
               child: _Badge(
-                size: small,
-                fill: badge.$1,
+                fill: badge.$1 ?? cut,
                 cut: cut,
+                halo: activity == 'asking' ? c.attentionSoft : null,
                 child: badge.$2,
               ),
             ),
@@ -86,14 +81,14 @@ class ChatFace extends StatelessWidget {
     );
   }
 
-  (Color, Widget)? _state(EgeonColors c, String activity) {
+  /// A cor do selo (nula, a de trás) e o desenho dele.
+  (Color?, Widget)? _state(EgeonColors c, String activity) {
     final status = cardStatus(CardActivity(state: activity));
     final color = cardStatusColor(c, status);
     Widget icon(EgIconData data) =>
-        EgIcon(data, size: size * 0.26, strokeWidth: 2.5, color: c.graphite);
+        EgIcon(data, size: 10, strokeWidth: 2.5, color: c.graphite);
     return switch (status) {
-      Status.running ||
-      Status.retrying => (c.steel, Spinner(size: size * 0.26)),
+      Status.running || Status.retrying => (null, const Spinner(size: 12)),
       Status.background || Status.waiting => (color, icon(EgIcons.hourglass)),
       Status.success => (color, icon(EgIcons.check)),
       Status.danger => (color, icon(EgIcons.x)),
@@ -102,10 +97,10 @@ class ChatFace extends StatelessWidget {
         Text(
           '!',
           style: EgeonType.label.copyWith(
-            fontSize: size * 0.3,
+            fontSize: 12,
             height: 1,
             fontWeight: FontWeight.w700,
-            color: c.graphite,
+            color: c.onAttention,
             decoration: TextDecoration.none,
           ),
         ),
@@ -118,25 +113,37 @@ class ChatFace extends StatelessWidget {
 
 /// Os rostos de uma conversa entre agentes, um por cima do outro.
 class ChatFaces extends StatelessWidget {
-  const ChatFaces(this.ids, {this.size = 22, super.key});
+  const ChatFaces(this.ids, {required this.surface, super.key});
 
   final List<String> ids;
-  final double size;
+
+  /// A cor de trás, que separa um rosto do outro.
+  final Color surface;
+  static const size = 24.0;
+  static const _ring = 2.0;
   static const _most = 4;
 
   @override
   Widget build(BuildContext context) {
     final shown = ids.take(_most).toList();
-    final step = size * 0.72;
+    const step = size - 6;
     return SizedBox(
       width: size + step * (shown.length - 1),
       height: size,
       child: Stack(
+        clipBehavior: Clip.none,
         children: [
           for (final (i, id) in shown.indexed)
             Positioned(
               left: step * i,
-              child: ChatFace(id, size: size),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: surface,
+                  boxShadow: [BoxShadow(color: surface, spreadRadius: _ring)],
+                ),
+                child: ChatFace(id, size: size),
+              ),
             ),
         ],
       ),
@@ -144,15 +151,44 @@ class ChatFaces extends StatelessWidget {
   }
 }
 
+/// Para todos: dois rostos em diagonal, no espaço de um.
+class ChatFacePair extends StatelessWidget {
+  const ChatFacePair(this.ids, {required this.surface, super.key});
+
+  final List<String> ids;
+  final Color surface;
+  static const size = 36.0;
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: size,
+    child: Stack(
+      clipBehavior: Clip.none,
+      children: [
+        if (ids.firstOrNull case final id?) ChatFace(id, size: ChatFaces.size),
+        if (ids.length > 1)
+          Positioned(
+            right: 0,
+            bottom: 0,
+            child: ChatFaces([ids[1]], surface: surface),
+          ),
+      ],
+    ),
+  );
+}
+
 class _Badge extends StatelessWidget {
   const _Badge({
-    required this.size,
     required this.fill,
     required this.cut,
     required this.child,
+    this.halo,
   });
 
-  final double size;
+  static const size = 16.0;
+
+  /// O brilho em volta de quem pede você.
+  final Color? halo;
   final Color fill;
   final Color cut;
   final Widget child;
@@ -166,6 +202,9 @@ class _Badge extends StatelessWidget {
       shape: BoxShape.circle,
       color: fill,
       border: Border.all(color: cut, width: 2),
+      boxShadow: [
+        if (halo case final halo?) BoxShadow(color: halo, spreadRadius: 3),
+      ],
     ),
     child: child,
   );

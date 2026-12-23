@@ -110,7 +110,7 @@ void main() {
     expect(find.byType(ChatActivityBubble), findsNothing, reason: 'parado');
   });
 
-  testWidgets('quem terminou fecha o balão da última fala com "terminou", '
+  testWidgets('quem terminou fecha o balão da última fala com "Terminou", '
       'dentro dele; o clique no chat o dá por visto', (tester) async {
     final repository = await mount(tester, size: const Size(1100, 700));
     await deliver(
@@ -130,7 +130,7 @@ void main() {
     final mark = find.byKey(const ValueKey('chat-waiting-waiting'));
     expect(
       tester.widget<Text>(mark).data,
-      'terminou',
+      'Terminou',
       reason: 'como no canvas',
     );
     expect(find.byType(ChatActivityBubble), findsNothing, reason: 'não solta');

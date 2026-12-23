@@ -51,13 +51,13 @@ class FilesStepChip extends StatelessWidget {
   }
 }
 
-/// Como abrir o arquivo de um chip: a legenda embaixo dos chips da resposta.
+/// Como abrir o arquivo de um chip: a dica dele.
 String get filesChipHint =>
     'Clique abre ao lado · ${usesCommandKey ? '⌘' : 'Ctrl'} clique abre numa '
     'nova divisão';
 
 /// Os arquivos que um trecho do agente editou, embaixo da capa no chat:
-/// um chip por arquivo, na ordem do primeiro toque, e a legenda.
+/// um chip por arquivo, na ordem do primeiro toque.
 class FilesTurnChips extends StatelessWidget {
   const FilesTurnChips({required this.files, super.key});
 
@@ -66,23 +66,18 @@ class FilesTurnChips extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.eg;
     return Padding(
-      padding: const EdgeInsets.only(top: EgeonSpace.s2),
+      padding: const EdgeInsets.only(top: EgeonSpace.s1),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         spacing: EgeonSpace.s2,
         children: [
           for (final f in files)
-            FileChip(path: f.path, added: f.added, removed: f.removed),
-          Text(
-            filesChipHint,
-            style: EgeonType.caption.copyWith(
-              color: c.textMuted,
-              fontWeight: FontWeight.w400,
+            Tooltip(
+              message: filesChipHint,
+              child: FileChip(path: f.path, added: f.added, removed: f.removed),
             ),
-          ),
         ],
       ),
     );
@@ -121,11 +116,12 @@ class FileChip extends StatelessWidget {
               ? c.accentSoft
               : s.hovered
               ? c.steel
-              : c.carbon,
-          borderRadius: BorderRadius.circular(EgeonRadius.sm),
-          border: Border.all(
-            color: open ? c.accent.withValues(alpha: 0.33) : c.line,
-          ),
+              // Um tom abaixo do balão, como tudo que mora dentro dele.
+              : c.graphite,
+          borderRadius: BorderRadius.circular(EgeonRadius.md),
+          border: open
+              ? Border.all(color: c.accent.withValues(alpha: 0.33))
+              : null,
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,

@@ -1,3 +1,4 @@
+import 'package:egeon_deck/features/chat/presentation/widgets/message_frame.dart';
 import 'package:egeon_deck/features/chat/presentation/widgets/chat_face.dart';
 import 'package:egeon_deck/commons/utils/agent_identity.dart';
 import 'package:egeon_deck/commons/widgets/eg/info_pill.dart';
@@ -270,7 +271,7 @@ void main() {
     expect(find.byType(Spinner), findsOneWidget);
   });
 
-  testWidgets('no balão de quem puxou, uma fatia; sem ele, balão próprio', (
+  testWidgets('no balão de quem puxou, uma fatia; sem ele, uma pílula solta', (
     tester,
   ) async {
     await show(tester, conversationMap());
@@ -278,12 +279,9 @@ void main() {
     expect(find.byType(ChatFaces), findsOneWidget, reason: 'quem conversa');
     expect(find.text('front'), findsNothing);
     await show(tester, conversationMap(own: true));
-    expect(find.byKey(const ValueKey('bubble-tail')), findsOneWidget);
-    expect(find.text('front'), findsOneWidget, reason: 'de quem é o balão');
-    expect(
-      tester.getTopLeft(find.text('front')).dy,
-      lessThan(tester.getTopLeft(pair(_summary)).dy),
-    );
+    expect(find.byKey(const ValueKey('bubble-tail')), findsNothing);
+    expect(find.byType(BubbleSlice), findsNothing, reason: 'fora de balão');
+    expect(pair(_summary), findsOneWidget);
   });
 
   testWidgets('a entrega de quem trabalhou para outro diz para quem foi', (

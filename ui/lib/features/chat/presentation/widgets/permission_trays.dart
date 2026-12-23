@@ -5,15 +5,17 @@ import 'permission_tray.dart';
 
 /// Uma faixa por pedido de permissão em aberto, na ordem do core (dois agentes
 /// pedindo ao mesmo tempo): é o que o composer, do chat e do canvas, leva acima
-/// do campo.
+/// do campo. [framed] é a faixa solta, fora dele.
 List<Widget> permissionTrays(
   ChatConversationState state,
-  ChatConversationCubit cubit,
-) => [
+  ChatConversationCubit cubit, {
+  bool framed = false,
+}) => [
   for (final permission in state.permissions)
     PermissionTray(
       key: ValueKey('permission-${permission.id}'),
       request: permission,
+      framed: framed,
       // Quem pediu, pelo endereço que o core manda; sem participante com ele,
       // o próprio endereço.
       agentName:

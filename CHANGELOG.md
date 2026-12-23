@@ -50,8 +50,11 @@ citados entre parênteses.
 - Criar e editar um agente ganhou uma janela nova: o avatar grande, os CLIs com logo, a conta, as pastas e as regras em lista (Enter acrescenta, clicar edita, × tira). "De um componente" tem busca e mostra o papel, o modelo e as regras de cada um (decisão 115).
 - Salvar um agente como componente cria sempre um componente novo: se o nome já existe, ele sai com "-2" e a janela avisa, em vez de trocar o que estava salvo (decisão 115).
 - "Salvar como template" abre o canvas do template já preenchido com a bancada, para você ajustar e dar o nome antes de salvar (decisão 117).
-- As mensagens do chat têm o retrato do agente, a função ao lado do nome e o estado e a hora no pé do balão; o custo fica na dica da hora. Mensagem curta tem balão curto (decisão 121).
-- O campo do chat ficou mais simples: mostra para quem vai, junta anexo, comandos e menção num "+", e "Agora" ou "Na fila" fica na seta ao lado do enviar (decisão 121).
+- As mensagens do chat têm o retrato do agente, a função ao lado do nome e o estado e a hora no pé do balão; o custo fica na dica da hora (decisão 121).
+- O campo do chat ficou mais simples: mostra para quem vai e junta anexo, comandos e menção num "+" (decisão 121).
+- A ficha do agente no chat mostra também o modelo, o esforço e quanto do contexto ele já usou; no campo de mensagem ficam só o modelo e o esforço (decisão 121).
+- O botão de enviar do chat virou uma pílula com o aviãozinho e a seta que escolhe entre enviar agora e pôr na fila; ⌘↵ põe na fila só aquela mensagem e ⌘U anexa um arquivo (decisão 121).
+- No chat os balões ficam do tamanho do texto, a conversa entre agentes vira uma pílula com os rostos de quem participou, e o pedido de permissão aparece no topo do campo de mensagem, com o comando na linha de baixo (decisão 121).
 
 ### Corrigido
 

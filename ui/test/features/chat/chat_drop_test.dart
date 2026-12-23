@@ -147,7 +147,7 @@ void main() {
     final h = await mount(tester);
     await tester.tap(find.byKey(const ValueKey('composer-mode')));
     await settle(tester);
-    await tester.tap(find.text('Na fila'));
+    await tester.tap(find.text('Pôr na fila'));
     await settle(tester);
     await drop(tester, ['/tmp/a.png']);
     await tester.enterText(find.byType(EditableText), 'depois veja');

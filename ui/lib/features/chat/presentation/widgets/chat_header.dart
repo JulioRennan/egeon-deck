@@ -6,9 +6,11 @@ import '../../../../commons/widgets/eg/button.dart';
 import '../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../commons/widgets/eg/icon_button.dart' as eg;
 import '../../../../commons/widgets/eg/layer.dart';
+import '../../../../commons/widgets/eg/menu.dart';
 import '../../../../commons/widgets/eg/popover.dart';
 import '../../../../commons/widgets/eg/pressable.dart';
 import '../../../../commons/widgets/eg/tooltip.dart';
+import '../../../../commons/widgets/eg/view_switch.dart';
 import '../../../../commons/widgets/path_text.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
@@ -31,6 +33,7 @@ class ChatHeader extends StatelessWidget {
     required this.onPick,
     this.title = '',
     this.path,
+    this.project,
     this.selected,
     this.toAll = false,
     this.onPickAll,
@@ -42,9 +45,10 @@ class ChatHeader extends StatelessWidget {
 
   static const height = 64.0;
 
-  /// O nome da bancada e a pasta dela.
+  /// O nome da bancada e o do projeto; sem projeto, a pasta dela.
   final String title;
   final String? path;
+  final String? project;
 
   final List<ChatParticipantInfo> participants;
 
@@ -71,12 +75,31 @@ class ChatHeader extends StatelessWidget {
   /// O estado em palavras: a linha que o core manda ou, sem ela, o que o
   /// participante faz.
   static String stateOf(ChatParticipantInfo p) {
-    if (p.activity == 'waiting' && !p.needsAttention) return 'terminou';
-    if (p.status.isNotEmpty && p.status != p.role) return p.status;
-    if (p.needsAttention) return 'precisa de você';
-    if (p.isWorking) return 'trabalhando';
-    return p.isDead ? 'terminal fechado' : 'pronto';
+    if (p.activity == 'waiting' && !p.needsAttention) return 'Terminou';
+    if (p.status.isNotEmpty && p.status != p.role) {
+      // As reticências do texto padrão do core ("trabalhando…") só cabem com
+      // o giro ao lado; aqui o estado é uma palavra.
+      final said = p.status == 'trabalhando…' ? 'trabalhando' : p.status;
+      return said[0].toUpperCase() + said.substring(1);
+    }
+    if (p.needsAttention) return 'Precisa de você';
+    if (p.isWorking) return 'Trabalhando';
+    if (p.activity == 'background' || p.activity == 'awaiting') {
+      return 'Em segundo plano';
+    }
+    if (p.activity == 'failed') return 'Falhou';
+    return p.isDead ? 'Terminal fechado' : 'Pronto';
   }
+
+  /// A cor do estado: só o que pede você, falhou ou terminou sai do cinza.
+  static Color toneOf(EgeonColors c, ChatParticipantInfo p) =>
+      p.needsAttention || p.activity == 'asking'
+      ? c.attention
+      : p.activity == 'failed'
+      ? c.danger
+      : p.activity == 'waiting'
+      ? c.success
+      : c.textSecondary;
 
   @override
   Widget build(BuildContext context) {
@@ -100,7 +123,7 @@ class ChatHeader extends StatelessWidget {
             children: [
               if (title.isNotEmpty && box.maxWidth >= 480) ...[
                 ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: narrow ? 92 : 220),
+                  constraints: BoxConstraints(maxWidth: narrow ? 92 : 240),
                   child: _bench(c),
                 ),
                 Container(
@@ -118,19 +141,21 @@ class ChatHeader extends StatelessWidget {
               ),
               const SizedBox(width: EgeonSpace.s2),
               ?skills,
-              Button(
-                key: const ValueKey('chat-queue-toggle'),
-                label: narrow ? '$queueCount' : 'Fila $queueCount',
-                icon: EgIcons.queue,
-                size: ButtonSize.sm,
-                kind: ButtonKind.ghost,
-                selected: queueOpen,
-                onPressed: onToggleQueue,
+              Tooltip(
+                message: 'Fila de prompts',
+                child: Button(
+                  key: const ValueKey('chat-queue-toggle'),
+                  label: '$queueCount',
+                  icon: EgIcons.queue,
+                  kind: ButtonKind.ghost,
+                  selected: queueOpen,
+                  onPressed: onToggleQueue,
+                ),
               ),
               if (onShowCanvas != null)
                 eg.IconButton(
                   key: const ValueKey('chat-show-canvas'),
-                  icon: EgIcons.canvas,
+                  icon: viewCanvasIcon,
                   tooltip: 'Ver a bancada no canvas',
                   onPressed: onShowCanvas,
                 ),
@@ -158,11 +183,24 @@ class ChatHeader extends StatelessWidget {
           decoration: TextDecoration.none,
         ),
       ),
-      if (path case final path?)
+      if (project case final project?)
+        Text(
+          project,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: EgeonType.caption.copyWith(
+            letterSpacing: 0,
+            fontWeight: FontWeight.w400,
+            color: c.textSecondary,
+            decoration: TextDecoration.none,
+          ),
+        )
+      else if (path case final path?)
         PathText(
           path,
           style: EgeonType.caption.copyWith(
             letterSpacing: 0,
+            fontWeight: FontWeight.w400,
             color: c.textSecondary,
             decoration: TextDecoration.none,
           ),
@@ -284,9 +322,13 @@ class _FaceButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.eg;
-    final tip = '${person.id}  ·  ${ChatHeader.stateOf(person)}';
+    final state = ChatHeader.stateOf(person);
     return Tooltip(
-      message: tip,
+      message: person.id,
+      tone: ChatPalette.ofId(context, person.id),
+      detail: state,
+      detailTone: ChatHeader.toneOf(c, person),
+      instant: true,
       child: Pressable(
         onPressed: selected
             ? () => showAgentSheet(
@@ -298,7 +340,7 @@ class _FaceButton extends StatelessWidget {
             : onPick,
         semanticLabel: selected
             ? 'Abrir a ficha de ${person.id}'
-            : 'Falar com $tip',
+            : 'Falar com ${person.id} · $state',
         builder: (context, s) => Container(
           width: ChatHeader._face,
           height: ChatHeader._face,
@@ -338,14 +380,28 @@ class _RestButton extends StatelessWidget {
         context,
         anchor: globalRectOf(context),
         width: 320,
-        padding: const EdgeInsets.all(6),
+        padding: const EdgeInsets.fromLTRB(6, 4, 6, 6),
+        surface: MenuLook.card.surface(context.eg),
         // A camada nasce fora da conversa: o rosto precisa de quem está nela.
         builder: (context, close) => ChatPeople(
           participants: rest,
           child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
+                  child: Text(
+                    'Agentes',
+                    style: EgeonType.caption.copyWith(
+                      letterSpacing: 0,
+                      fontWeight: FontWeight.w400,
+                      color: context.eg.textSecondary,
+                      decoration: TextDecoration.none,
+                    ),
+                  ),
+                ),
                 for (final p in rest)
                   _RestRow(
                     person: p,
@@ -391,6 +447,7 @@ class _RestRow extends StatelessWidget {
     final c = context.eg;
     final small = EgeonType.caption.copyWith(
       letterSpacing: 0,
+      fontWeight: FontWeight.w400,
       color: c.textSecondary,
       decoration: TextDecoration.none,
     );
@@ -446,7 +503,7 @@ class _RestRow extends StatelessWidget {
                 ChatHeader.stateOf(person),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: small,
+                style: small.copyWith(color: ChatHeader.toneOf(c, person)),
               ),
             ),
           ],

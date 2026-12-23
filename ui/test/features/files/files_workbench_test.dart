@@ -1,3 +1,4 @@
+import 'package:egeon_deck/commons/widgets/eg/tooltip.dart';
 import 'package:egeon_deck/commons/utils/code_highlights.dart';
 import 'package:egeon_deck/commons/widgets/code_editor.dart';
 import 'package:egeon_deck/commons/widgets/file_type_icon.dart';
@@ -474,7 +475,7 @@ void main() {
   );
 
   testWidgets(
-    'os chips do trecho: um por arquivo, com as contas do core e a legenda',
+    'os chips do trecho: um por arquivo, com as contas do core e a dica',
     (tester) async {
       final repo = FakeFilesRepository(board: board());
       injectFakes(files: repo);
@@ -495,7 +496,12 @@ void main() {
       expect(find.text('+18'), findsOne);
       expect(find.text('−0'), findsOne);
       expect(find.byKey(const ValueKey('step-file-open')), findsOne);
-      expect(find.textContaining('Clique abre ao lado'), findsOne);
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is Tooltip && w.message.startsWith('Clique abre ao lado'),
+        ),
+        findsNWidgets(2),
+      );
       await tester.tap(
         find.byKey(const ValueKey('step-file-src/checkout/cart.test.ts')),
       );

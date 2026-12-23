@@ -1,7 +1,6 @@
 import 'package:flutter/widgets.dart';
 
 import '../../../../theme/egeon_colors.dart';
-import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
 import '../../domain/entities/chat_block.dart';
 import '../../domain/entities/chat_participant.dart';
@@ -12,8 +11,8 @@ import 'md_text.dart';
 import 'message_frame.dart';
 
 /// O agente ocupado ou esperando você, no fim da conversa, onde viria a resposta: uma linha só,
-/// numa pastilha — o retrato com o sinal do estado e "claude está trabalhando" ou "claude
-/// está esperando você" e, depois de um ponto, o que ele faz agora.
+/// numa pastilha — o retrato com o sinal do estado e o que ele faz ("claude está
+/// executando cargo test…") ou, sem isso, "claude está trabalhando".
 class ChatActivityBubble extends StatelessWidget {
   const ChatActivityBubble({
     required this.participant,
@@ -62,9 +61,13 @@ class ChatActivityBubble extends StatelessWidget {
     final status = participant.status.trim();
     final extra = _generic.contains(status) ? '' : status;
     final id = participant.id;
+    // "executando cargo test…" completa a frase sozinho; o resto ("compilou em
+    // 3 s") vai depois do verbo do estado.
+    final says =
+        participant.isWorking &&
+        RegExp(r'^\p{L}+ndo\b', unicode: true).hasMatch(extra);
     return MessageFrame(
       first: true,
-      top: MessageFrame.pieceGap,
       child: Row(
         children: [
           SizedBox(
@@ -80,12 +83,12 @@ class ChatActivityBubble extends StatelessWidget {
           Flexible(
             child: Container(
               padding: const EdgeInsets.symmetric(
-                horizontal: EgeonSpace.s3,
-                vertical: EgeonSpace.s2,
+                horizontal: MessageFrame.bubbleSide,
+                vertical: 7,
               ),
               decoration: BoxDecoration(
                 color: c.carbon,
-                borderRadius: BorderRadius.circular(EgeonRadius.full),
+                borderRadius: BorderRadius.circular(MessageFrame.corner),
               ),
               child: Text.rich(
                 key: ValueKey('chat-activity-${participant.activity}'),
@@ -98,9 +101,9 @@ class ChatActivityBubble extends StatelessWidget {
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    TextSpan(text: ' $_doing'),
+                    TextSpan(text: says ? ' está ' : ' $_doing'),
                     if (extra.isNotEmpty) ...[
-                      const TextSpan(text: ' · '),
+                      if (!says) const TextSpan(text: ' · '),
                       ...mentionSpans(
                         extra,
                         const TextStyle(),
@@ -114,6 +117,7 @@ class ChatActivityBubble extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: EgeonType.small.copyWith(
+                  height: 18 / 13,
                   color: participant.activity == 'asking'
                       ? c.attention
                       : c.textSecondary,
@@ -129,8 +133,8 @@ class ChatActivityBubble extends StatelessWidget {
 }
 
 /// Quem terminou ou pergunta: a última linha do balão da última fala dele,
-/// dentro dele — o ponto verde e "terminou" (some no primeiro clique no chat,
-/// como no canvas) ou o laranja e "precisa de você".
+/// dentro dele — "Terminou" em verde (some no primeiro clique no chat,
+/// como no canvas) ou "Precisa de você" em laranja.
 class ChatWaitingMark extends StatelessWidget {
   const ChatWaitingMark({required this.participant, super.key});
 
@@ -142,34 +146,24 @@ class ChatWaitingMark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.eg;
-    final signal = activitySignal(c, participant);
-    if (signal == null) return const SizedBox.shrink();
-    final (glyph, _, _, _) = signal;
     final asking = participant.activity == 'asking';
     final status = participant.status.trim();
     final extra = !asking || ChatActivityBubble._generic.contains(status)
         ? ''
         : status;
-    return Row(
-      children: [
-        SizedBox(width: 12, height: 12, child: Center(child: glyph)),
-        const SizedBox(width: 8),
-        Flexible(
-          child: Text(
-            asking
-                ? 'precisa de você${extra.isEmpty ? '' : ' · $extra'}'
-                : 'terminou',
-            key: ValueKey('chat-waiting-${participant.activity}'),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: EgeonType.small.copyWith(
-              color: asking ? c.attention : c.success,
-              fontWeight: FontWeight.w500,
-              decoration: TextDecoration.none,
-            ),
-          ),
-        ),
-      ],
+    return Text(
+      asking
+          ? 'Precisa de você${extra.isEmpty ? '' : ' · $extra'}'
+          : 'Terminou',
+      key: ValueKey('chat-waiting-${participant.activity}'),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: EgeonType.caption.copyWith(
+        letterSpacing: 0,
+        color: asking ? c.attention : c.success,
+        fontWeight: FontWeight.w500,
+        decoration: TextDecoration.none,
+      ),
     );
   }
 }

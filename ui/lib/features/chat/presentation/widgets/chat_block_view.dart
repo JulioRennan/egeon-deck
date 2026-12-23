@@ -27,7 +27,7 @@ import 'step_rail.dart';
 
 /// O tamanho das duas bolhas de pedido (a sua e a de outro agente).
 const _bubbleMaxWidth = 520.0;
-const _bubblePadding = EdgeInsets.symmetric(horizontal: 14, vertical: 10);
+const _bubblePadding = EdgeInsets.symmetric(horizontal: 14, vertical: 8);
 
 /// O que uma linha da thread pede à tela que a hospeda.
 class ChatRowActions {
@@ -94,18 +94,27 @@ class ChatBlockView extends StatelessWidget {
         block is SkillsNoteBlock) {
       return row;
     }
+    // A conversa entre agentes solta fica fora de balão: é um evento da
+    // bancada, não a fala de um deles.
+    final loose = switch (block) {
+      ConversationBlock(:final ownBubble) => ownBubble,
+      _ => false,
+    };
+    if (loose && this.footer == null) return row;
     final who = speakerOf(block);
     final c = context.eg;
     final color = who == null ? c.textMuted : ChatPalette.of(context, who);
-    final slice = BubbleSlice(
-      first: block.first,
-      last: block.last && this.footer == null,
-      continued: block.bubble > 0,
-      who: who?.id,
-      width: width,
-      color: color,
-      child: row,
-    );
+    final slice = loose
+        ? row
+        : BubbleSlice(
+            first: block.first,
+            last: block.last && this.footer == null,
+            continued: block.bubble > 0,
+            who: who?.id,
+            width: width,
+            color: color,
+            child: row,
+          );
     final footer = this.footer;
     if (footer == null) return slice;
     return Column(
@@ -114,9 +123,9 @@ class ChatBlockView extends StatelessWidget {
       children: [
         slice,
         BubbleSlice(
-          first: false,
+          first: loose,
           last: true,
-          continued: block.bubble > 0,
+          continued: loose || block.bubble > 0,
           who: who?.id,
           width: width,
           color: color,
@@ -147,9 +156,11 @@ class ChatBlockView extends StatelessWidget {
         ),
       ),
       CodeBlock(:final code, :final lines) => _piece(
-        CodeBox(
-          code: code,
-          spans: lines == null ? null : codeTokenSpans(lines, context.eg),
+        _boxed(
+          CodeBox(
+            code: code,
+            spans: lines == null ? null : codeTokenSpans(lines, context.eg),
+          ),
         ),
       ),
       StepBlock() => _inGroup(
@@ -192,14 +203,19 @@ class ChatBlockView extends StatelessWidget {
           ],
         ),
       ),
-      DiffBlock() => _piece(DiffBox(block: block as DiffBlock)),
+      DiffBlock() => _piece(_boxed(DiffBox(block: block as DiffBlock))),
       // Fora do trilho dos passos: a conversa tem o dela, quando aberta.
-      ConversationBlock() => MessageFrame(
+      ConversationBlock(:final ownBubble) => MessageFrame(
         first: block.first,
-        child: ConversationView(
-          block: block as ConversationBlock,
-          onToggle: actions.onToggleStep,
-          mentions: mentions,
+        child: Padding(
+          padding: EdgeInsets.only(
+            left: ownBubble ? MessageFrame.avatar + MessageFrame.avatarGap : 0,
+          ),
+          child: ConversationView(
+            block: block as ConversationBlock,
+            onToggle: actions.onToggleStep,
+            mentions: mentions,
+          ),
         ),
       ),
       StatusBlock(:final live) => _piece(
@@ -230,18 +246,22 @@ class ChatBlockView extends StatelessWidget {
     PromptBlock() || AnswerBlock() || SkillsNoteBlock() => null,
   };
 
-  /// Uma peça da resposta, colada ao cabeçalho com 8 e às outras com 10; o
-  /// passo de uma capa entra um degrau.
+  Widget _boxed(Widget child) => Padding(
+    padding: EdgeInsets.only(
+      top: MessageFrame.boxGap,
+      bottom: block.last ? 0 : MessageFrame.boxGap,
+    ),
+    child: child,
+  );
+
+  /// Uma peça da resposta; o passo de uma capa entra um degrau.
   Widget _piece(Widget child) => MessageFrame(
     first: block.first,
-    top: _afterHeader ? 8 : null,
     child: Padding(
       padding: EdgeInsets.only(left: block.depth * 18.0),
       child: child,
     ),
   );
-
-  bool get _afterHeader => false;
 
   /// Um passo da capa aberta, como no Claude desktop: sem caixa, num trilho
   /// fino à esquerda que desce da capa até o último passo.
@@ -418,6 +438,13 @@ class ChatBlockView extends StatelessWidget {
   }) {
     final c = context.eg;
     const blue = EgeonColors.outgoing;
+    final clock = block.last
+        ? Text(
+            clockOf(at),
+            textAlign: TextAlign.end,
+            style: clockStyle(c, color: c.onPrimary.withValues(alpha: 0.72)),
+          )
+        : null;
     return MessageFrame(
       first: block.first,
       child: Align(
@@ -438,37 +465,27 @@ class ChatBlockView extends StatelessWidget {
                   decoration: const BoxDecoration(
                     color: blue,
                     borderRadius: BorderRadius.only(
-                      topLeft: Radius.circular(12),
-                      bottomLeft: Radius.circular(12),
-                      bottomRight: Radius.circular(12),
+                      topLeft: Radius.circular(MessageFrame.corner),
+                      bottomLeft: Radius.circular(MessageFrame.corner),
+                      bottomRight: Radius.circular(MessageFrame.corner),
                     ),
                   ),
                   child: Padding(
                     padding: _bubblePadding,
-                    child: _Hug(
-                      on: hug,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          ...children,
-                          if (block.last)
-                            Padding(
-                              padding: const EdgeInsets.only(
-                                top: EgeonSpace.s1,
-                              ),
-                              child: Text(
-                                clockOf(at),
-                                textAlign: TextAlign.end,
-                                style: metaMono(
-                                  c,
-                                  color: c.onPrimary.withValues(alpha: 0.72),
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
+                    child: hug
+                        // A hora na linha do texto quando cabe; senão, embaixo
+                        // dele, à direita.
+                        ? Wrap(
+                            alignment: WrapAlignment.end,
+                            crossAxisAlignment: WrapCrossAlignment.end,
+                            spacing: EgeonSpace.s3,
+                            children: [...children, ?clock],
+                          )
+                        : Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [...children, ?clock],
+                          ),
                   ),
                 ),
               ),
@@ -499,7 +516,7 @@ class ChatBlockView extends StatelessWidget {
                 b.from.id,
                 style: speakerStyle(ChatPalette.of(context, b.from)),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: EgeonSpace.s2),
               Flexible(
                 child: Text(
                   meta,
@@ -508,6 +525,7 @@ class ChatBlockView extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: EgeonType.caption.copyWith(
                     letterSpacing: 0,
+                    fontWeight: FontWeight.w400,
                     color: c.textSecondary,
                     decoration: TextDecoration.none,
                   ),
@@ -529,19 +547,6 @@ class ChatBlockView extends StatelessWidget {
   }
 }
 
-/// O balão do tamanho do texto. Só no que é texto: imagem e citação medem pelo
-/// espaço que há e não sabem dizer a própria largura.
-class _Hug extends StatelessWidget {
-  const _Hug({required this.on, required this.child});
-
-  final bool on;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) =>
-      on ? IntrinsicWidth(child: child) : child;
-}
-
 /// O pé do balão de um agente: como ele parou (quando espera você), à
 /// esquerda, e a hora, à direita; o custo fica na dica da hora.
 class MessageClose extends StatelessWidget {
@@ -560,9 +565,10 @@ class MessageClose extends StatelessWidget {
         : Text(
             clockOf(at),
             key: const ValueKey('message-time'),
-            style: metaMono(context.eg),
+            style: clockStyle(context.eg),
           );
     return Row(
+      spacing: EgeonSpace.s5,
       children: [
         Expanded(child: mark ?? const SizedBox.shrink()),
         if (clock != null)
@@ -827,7 +833,7 @@ class GroupCover extends StatelessWidget {
       builder: (context, s) {
         final color = s.hovered ? c.textPrimary : c.textSecondary;
         return Padding(
-          padding: const EdgeInsets.symmetric(vertical: 2),
+          padding: const EdgeInsets.symmetric(vertical: EgeonSpace.s1),
           child: Row(
             children: [
               Flexible(
@@ -836,17 +842,18 @@ class GroupCover extends StatelessWidget {
                   key: const ValueKey('group-summary'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: EgeonType.body.copyWith(
+                  style: EgeonType.small.copyWith(
+                    height: 18 / 13,
                     color: color,
                     decoration: TextDecoration.none,
                   ),
                 ),
               ),
-              const SizedBox(width: 4),
+              const SizedBox(width: EgeonSpace.s2),
               AnimatedRotation(
                 turns: open ? 0.25 : 0,
                 duration: const Duration(milliseconds: 140),
-                child: EgIcon(EgIcons.chevronRight, size: 14, color: color),
+                child: EgIcon(EgIcons.chevronRight, size: 12, color: color),
               ),
             ],
           ),

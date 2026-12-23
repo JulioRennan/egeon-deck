@@ -39,7 +39,7 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(find.byType(ChatComposer), findsOneWidget);
-    expect(find.text('front'), findsOneWidget);
+    expect(find.text('Mensagem para front…'), findsOneWidget);
     await tester.enterText(find.byType(EditableText), 'rode os testes');
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('composer-send')));

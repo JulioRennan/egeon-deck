@@ -119,10 +119,14 @@ void main() {
           .firstWhere((d) => d.color == EgeonColors.outgoing);
       final r = bubble.borderRadius! as BorderRadius;
       expect(r.topRight, Radius.zero, reason: 'o canto do bico é reto');
-      expect(r.topLeft, const Radius.circular(12));
+      expect(r.topLeft, const Radius.circular(14));
       expect(find.byKey(const ValueKey('bubble-tail')), findsOneWidget);
       expect(find.text('Monte o time'), findsOneWidget);
-      expect(find.text('22:40'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('22:40')).dx,
+        greaterThan(tester.getTopRight(find.text('Monte o time')).dx),
+        reason: 'curta, a hora fica na linha do texto',
+      );
       expect(
         tester.getSize(find.byKey(const ValueKey('bubble-tail'))).height,
         12,
@@ -320,11 +324,11 @@ void main() {
     expect(find.text('3 passos'), findsOneWidget);
   });
 
-  test('a coluna da conversa: 760 com 32 de respiro, 28 e 10 de vão', () {
+  test('a coluna da conversa: 760 com 32 de respiro, 18 e 4 de vão', () {
     expect(MessageFrame.maxWidth, 760);
     expect(MessageFrame.side, 32);
-    expect(MessageFrame.messageGap, 28);
-    expect(MessageFrame.pieceGap, 10);
+    expect(MessageFrame.messageGap, 18);
+    expect(MessageFrame.pieceGap, 4);
   });
 
   testWidgets('o diff usa o DiffView do DS com +n −n', (tester) async {

@@ -704,22 +704,28 @@ void main() {
       final repository = await mount(tester);
       await deliver(tester, repository, 1, conversation(30, start: 10));
       final controller = controllerOf(tester);
-      // Lendo a pergunta 12, perto do começo do que está carregado.
+      // Lendo uma pergunta perto do começo do que está carregado.
       controller.jumpTo(controller.position.maxScrollExtent - 300);
       await tester.pump();
-      final before = tester.getTopLeft(find.text('pergunta 12')).dy;
+      final reading = [for (var i = 10; i < 25; i++) find.text('pergunta $i')]
+          .firstWhere(
+            (f) =>
+                f.evaluate().isNotEmpty &&
+                tester.getTopLeft(f).dy > ChatHeader.height,
+          );
+      final before = tester.getTopLeft(reading).dy;
 
       await deliver(tester, repository, 2, conversation(40, start: 0));
       for (var i = 0; i < 6; i++) {
         await tester.pump();
       }
       expect(
-        find.text('pergunta 12'),
+        reading,
         findsOneWidget,
         reason: 'a linha que se lia continua na tela',
       );
       expect(
-        tester.getTopLeft(find.text('pergunta 12')).dy,
+        tester.getTopLeft(reading).dy,
         closeTo(before, 2),
         reason: 'e no mesmo ponto da tela',
       );
@@ -848,7 +854,6 @@ void main() {
       tester,
     ) async {
       final repository = await ready(tester);
-      expect(find.byKey(const ValueKey('composer-target')), findsOneWidget);
       await tester.tap(find.byType(EditableText));
       await tester.pump();
       await tester.enterText(find.byType(EditableText), 'oi');

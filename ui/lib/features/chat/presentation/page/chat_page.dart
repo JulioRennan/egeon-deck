@@ -59,12 +59,18 @@ class ChatPage extends StatelessWidget {
     this.terminal,
     this.title = '',
     this.path,
+    this.project,
+    this.factsFor,
     super.key,
   });
 
-  /// O nome da bancada e a pasta dela, no topo da conversa.
+  /// O nome da bancada e, embaixo, o do projeto; sem projeto, a pasta dela.
   final String title;
   final String? path;
+  final String? project;
+
+  /// O modelo e o contexto na ficha do agente, que são de outra feature.
+  final Widget Function(String nodeId)? factsFor;
 
   /// O painel do terminal embaixo da conversa (decisão 94), que é de outra
   /// feature: quem o monta é a home.
@@ -136,6 +142,8 @@ class ChatPage extends StatelessWidget {
         terminal: terminal,
         title: title,
         path: path,
+        project: project,
+        factsFor: factsFor,
       ),
     ),
   );
@@ -185,10 +193,14 @@ class _Chat extends StatefulWidget {
     this.terminal,
     this.title = '',
     this.path,
+    this.project,
+    this.factsFor,
   });
 
   final String title;
   final String? path;
+  final String? project;
+  final Widget Function(String nodeId)? factsFor;
 
   final ChatSkills? skills;
   final ChatTerminal? terminal;
@@ -560,11 +572,13 @@ class _ChatState extends State<_Chat> {
                   participants: state.participants,
                   title: widget.title,
                   path: widget.path,
+                  project: widget.project,
                   selected: target?.id,
                   toAll: composer.state is ComposerToAll,
                   onPick: (id) => _pick(composer, id),
                   onPickAll: () => _pick(composer, null),
                   sheet: AgentSheetActions(
+                    facts: widget.factsFor,
                     only: _only,
                     onOnly: _show,
                     onTerminal: switch (widget.terminal) {
@@ -735,7 +749,7 @@ class _ChatState extends State<_Chat> {
     );
     final terminal = widget.terminal;
     if (terminal == null) return target;
-    final asks = permissionTrays(state, cubit);
+    final asks = permissionTrays(state, cubit, framed: true);
     return terminal.panel(
       notice: asks.isEmpty
           ? null

@@ -13,6 +13,7 @@ import '../../../chat/presentation/widgets/chat_file_links.dart';
 import '../../../files/presentation/page/files_panel_page.dart';
 import '../../../files/presentation/widgets/files_card_badge.dart';
 import '../../../files/presentation/widgets/files_step_chip.dart';
+import '../../../node/agent/presentation/widgets/agent_facts.dart';
 import '../../../node/agent/presentation/widgets/agent_traits.dart';
 import '../../../node/agent/presentation/widgets/node_form.dart';
 import '../../../skills/presentation/page/skills_scope.dart';
@@ -67,6 +68,7 @@ class HomePage extends StatelessWidget {
               skills: _chatSkills(context, bench),
               title: bench.name,
               path: bench.path,
+              project: bench.project,
               terminal: ChatTerminal(
                 panel: ({required child, notice}) =>
                     TerminalDock(notice: notice, child: child),
@@ -78,6 +80,8 @@ class HomePage extends StatelessWidget {
               colorName: bench.color,
               traitsFor: (nodeId) =>
                   AgentTraits(workbenchId: bench.id, nodeId: nodeId),
+              factsFor: (nodeId) =>
+                  AgentFacts(workbenchId: bench.id, nodeId: nodeId),
               onEditAgent: (nodeId) => unawaited(
                 showNodeForm(
                   context,

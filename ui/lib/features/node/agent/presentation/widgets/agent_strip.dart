@@ -39,8 +39,8 @@ class AgentStrip extends StatelessWidget {
     super.key,
   });
 
-  /// No composer do chat: só modelo, esforço, modo e contexto, lado a lado e
-  /// com legenda, sem o ultracode e sem o reiniciar.
+  /// No composer do chat: "modelo · esforço" (e o modo, se houver) discretos,
+  /// só os valores. O contexto fica na ficha do agente ([ContextChip]).
   final bool compact;
 
   /// A chave do CLI, para o logo; nula ou sem logo no app, só o modelo.
@@ -135,7 +135,7 @@ class AgentStrip extends StatelessWidget {
     final right = <Widget>[
       // Só o catálogo sabe o tamanho da janela: sem ele o grupo nem aparece.
       if (status.context != null || status.offersModel)
-        _ContextChip(
+        ContextChip(
           key: const ValueKey('context-chip'),
           reading: status.context,
           agentName: agentName,
@@ -176,15 +176,8 @@ class AgentStrip extends StatelessWidget {
     if (compact) {
       return FittedBox(
         fit: BoxFit.scaleDown,
-        alignment: Alignment.centerRight,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ...groups,
-            if (right.isNotEmpty) const _Divider(),
-            ...right,
-          ],
-        ),
+        alignment: Alignment.centerLeft,
+        child: Row(mainAxisSize: MainAxisSize.min, children: [...groups]),
       );
     }
     // Num card estreito, some primeiro o ultracode e depois o esforço: o que
@@ -409,16 +402,16 @@ class _Label extends StatelessWidget {
   );
 }
 
+/// O ponto entre o modelo e o esforço no composer.
 class _Divider extends StatelessWidget {
   const _Divider();
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 4),
-    child: SizedBox(
-      width: 1,
-      height: 14,
-      child: ColoredBox(color: EgeonColors.overlay6),
+  Widget build(BuildContext context) => Text(
+    '·',
+    style: EgeonType.caption.copyWith(
+      color: context.eg.textSecondary,
+      decoration: TextDecoration.none,
     ),
   );
 }
@@ -430,7 +423,11 @@ class _ChipBody extends StatelessWidget {
     required this.on,
     required this.children,
     this.enabled = true,
+    this.quiet = false,
   });
+
+  /// Discreta: menos respiro e peso normal.
+  final bool quiet;
 
   final PressState state;
   final bool on;
@@ -455,7 +452,7 @@ class _ChipBody extends StatelessWidget {
         child: SizedBox(
           height: 24,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
+            padding: EdgeInsets.symmetric(horizontal: quiet ? 4 : 8),
             child: DefaultTextStyle(
               style: EgeonType.caption.copyWith(
                 color: on
@@ -465,7 +462,7 @@ class _ChipBody extends StatelessWidget {
                     : c.textSecondary,
                 fontSize: 12,
                 height: 16 / 12,
-                fontWeight: FontWeight.w500,
+                fontWeight: quiet ? FontWeight.w400 : FontWeight.w500,
                 decoration: TextDecoration.none,
               ),
               child: Row(mainAxisSize: MainAxisSize.min, children: children),
@@ -477,9 +474,9 @@ class _ChipBody extends StatelessWidget {
   }
 }
 
-/// Pastilha que abre um menu ou popover (modelo, esforço). No composer é
-/// "legenda  valor ▾"; no card, sem o ▾, e o logo do CLI faz as vezes da
-/// legenda do modelo. Fica ligada enquanto o menu está aberto. Sem [open], só
+/// Pastilha que abre um menu ou popover (modelo, esforço). No composer é só o
+/// valor; no card, "legenda  valor", e o logo do CLI faz as vezes da legenda
+/// do modelo. Fica ligada enquanto o menu está aberto. Sem [open], só
 /// mostra.
 class _MenuChip extends StatefulWidget {
   const _MenuChip({
@@ -531,30 +528,23 @@ class _MenuChipState extends State<_MenuChip> {
           state: s,
           on: _open,
           enabled: widget.open != null,
+          quiet: widget.compact,
           children: [
-            if (logo != null)
-              CliLogo(logo)
-            else
-              Text(
-                widget.caption,
-                style: TextStyle(
-                  color: c.textMuted,
-                  fontWeight: widget.compact
-                      ? FontWeight.w400
-                      : FontWeight.w500,
-                  decoration: TextDecoration.none,
+            if (!widget.compact) ...[
+              if (logo != null)
+                CliLogo(logo)
+              else
+                Text(
+                  widget.caption,
+                  style: TextStyle(
+                    color: c.textMuted,
+                    fontWeight: FontWeight.w500,
+                    decoration: TextDecoration.none,
+                  ),
                 ),
-              ),
-            const SizedBox(width: 6),
-            Text(widget.value, key: widget.valueKey),
-            if (widget.compact) ...[
               const SizedBox(width: 6),
-              EgIcon(
-                EgIcons.chevronDown,
-                size: 12,
-                color: _open ? c.accent : null,
-              ),
             ],
+            Text(widget.value, key: widget.valueKey),
           ],
         ),
       ),
@@ -620,10 +610,10 @@ class _SwitchChip extends StatelessWidget {
   }
 }
 
-/// A pastilha do contexto: "▬▬▬ 18%", com a legenda só no composer. Abre o
+/// A pastilha do contexto: "▬▬▬ 18%", mais larga na ficha do chat. Abre o
 /// painel com os tokens, o aviso de compactação e "Limpar contexto…".
-class _ContextChip extends StatefulWidget {
-  const _ContextChip({
+class ContextChip extends StatefulWidget {
+  const ContextChip({
     required this.reading,
     required this.agentName,
     required this.clearable,
@@ -639,10 +629,10 @@ class _ContextChip extends StatefulWidget {
   final VoidCallback onClear;
 
   @override
-  State<_ContextChip> createState() => _ContextChipState();
+  State<ContextChip> createState() => _ContextChipState();
 }
 
-class _ContextChipState extends State<_ContextChip> {
+class _ContextChipState extends State<ContextChip> {
   final _box = GlobalKey();
   bool _open = false;
 
@@ -691,19 +681,8 @@ class _ContextChipState extends State<_ContextChip> {
           state: s,
           on: _open,
           children: [
-            if (widget.compact) ...[
-              Text(
-                'contexto',
-                style: TextStyle(
-                  color: c.textMuted,
-                  fontWeight: FontWeight.w400,
-                  decoration: TextDecoration.none,
-                ),
-              ),
-              const SizedBox(width: 6),
-            ],
             SizedBox(
-              width: widget.compact ? 56 : 44,
+              width: widget.compact ? 72 : 44,
               height: 4,
               child: DecoratedBox(
                 decoration: BoxDecoration(
