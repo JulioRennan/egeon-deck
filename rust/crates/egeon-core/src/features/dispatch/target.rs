@@ -63,6 +63,8 @@ pub enum Effect {
     Withdraw { address: String },
     /// Fecha os pedidos de permissão abertos deste terminal.
     DropPermissions { address: String, why: &'static str },
+    /// O agente recebeu um prompt.
+    TurnStarted { address: String },
     /// O turno fechou e o transcript está em dia: o histórico do chat lê.
     TurnEnded {
         address: String,
@@ -961,7 +963,7 @@ impl Target {
                 // O CLI aceitou um prompt: a pergunta foi respondida (ou
                 // abandonada por você).
                 self.question_closed();
-                self.begin_turn(now);
+                self.begin_turn(now, out);
             }
             HookEvent::Ask => {
                 // `Notification` é o pedido de permissão e o "você sumiu há
@@ -994,7 +996,10 @@ impl Target {
     }
 
     /// O agente recebeu um prompt: o turno abriu.
-    fn begin_turn(&mut self, now: SystemTime) {
+    fn begin_turn(&mut self, now: SystemTime, out: &mut Out) {
+        out.effects.push(Effect::TurnStarted {
+            address: self.address.clone(),
+        });
         self.session_up = true;
         self.turn_in_flight = true;
         self.turn_started_at = Some(now);
@@ -1473,7 +1478,7 @@ impl Target {
         self.chain = item.chain;
         if self.protocol() {
             // O protocolo confirma pela resposta: não há o que reenviar.
-            self.begin_turn(now);
+            self.begin_turn(now, out);
             out.effects.push(Effect::Prompt {
                 address: self.address.clone(),
                 text: item.prompt,

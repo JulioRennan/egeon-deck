@@ -12,12 +12,18 @@ abstract interface class PreviewRepository {
   /// A `url` do servidor da bancada para o `.html` [path] (decisão 99).
   Future<String> serveFile(String workbenchId, String path);
 
-  /// A revisão vai pelo chat da bancada, numa mensagem só.
+  /// A revisão vai pelo chat da bancada, numa mensagem só; [private], pela
+  /// conversa só com o agente.
   Future<void> sendReview(
     String workbenchId, {
     required String to,
     required List<MessageQuote> quotes,
+    bool private = false,
   });
+
+  /// O que [node] faz agora (`working`, `asking`, `waiting`…), como o core o
+  /// nomeia; `dead` quando ele saiu da bancada.
+  Stream<String> watchAgent(String workbenchId, String node);
 
   Future<void> openInBrowser(String url);
 }

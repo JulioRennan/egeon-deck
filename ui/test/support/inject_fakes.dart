@@ -33,6 +33,7 @@ import 'fake_chat_repository.dart';
 import 'fake_goto_repository.dart';
 import 'fake_library_repository.dart';
 import 'fake_menu.dart';
+import 'fake_node_form_repository.dart';
 import 'fake_files_repository.dart';
 import 'fake_skills_repository.dart';
 import 'fake_template_repository.dart';
@@ -111,7 +112,8 @@ void injectFakes({
     put<PreviewRepository>(FakeFilesRepository());
   }
   put(createWebController);
-  put(nodeForms);
+  // O + do painel do terminal cria nós: sem falso dado, um em memória.
+  put<NodeFormRepository>(nodeForms ?? FakeNodeFormRepository());
   // A casca sempre os pede (⇧⌘T): sem falso dado, um que não copia nada.
   put<MenuRepository>(menu ?? FakeMenuRepository());
   put<ClipboardWriter>(clipboard ?? FakeClipboard());

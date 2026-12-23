@@ -4,6 +4,7 @@ import '../../../../commons/utils/text_edit.dart';
 import '../../../../core/adapters/egeon_socket_client.dart';
 import '../../../../core/adapters/event_parsing.dart';
 import '../../../../core/adapters/organization_feed.dart';
+import '../entities/change_set.dart';
 import '../entities/editor_layout.dart';
 import '../entities/file_document.dart';
 import '../entities/file_queries.dart';
@@ -207,4 +208,29 @@ class SocketFilesRepository implements FilesRepository {
 
   @override
   Future<void> openInBrowser(String url) => _request('open_url', {'url': url});
+
+  @override
+  Future<List<ChangedPath>> changes(
+    String workbenchId,
+    ChangesRange range,
+  ) async {
+    final reply = await _request('files_changes', {
+      'workbench': workbenchId,
+      'range': range.toMap(),
+    });
+    return [
+      for (final f in reply['files'] as List<Object?>? ?? const [])
+        ChangedPath.fromMap(f! as Map<String, Object?>),
+    ];
+  }
+
+  @override
+  Future<CommitLog> commits(String workbenchId) async => CommitLog.fromMap(
+    await _request('files_commits', {'workbench': workbenchId}),
+  );
+
+  @override
+  Future<TurnLog> turns(String workbenchId) async => TurnLog.fromMap(
+    await _request('files_turns', {'workbench': workbenchId}),
+  );
 }

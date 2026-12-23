@@ -10,20 +10,26 @@ import '../../../../commons/widgets/code_editor.dart';
 import '../../../../commons/widgets/eg/banner.dart';
 import '../../../../commons/widgets/eg/button.dart';
 import '../../../../commons/widgets/eg/eg_icon.dart';
-import '../../../../commons/widgets/eg/glass_surface.dart';
 import '../../../../commons/widgets/eg/icon_button.dart';
-import '../../../../commons/widgets/eg/pressable.dart';
-import '../../../../core/domain/entities/message_quote.dart';
+import '../../../../commons/widgets/eg/toast.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_editor.dart';
+import '../../../../theme/egeon_preview.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
 import '../../domain/entities/editor_layout.dart';
+import '../../../preview/domain/errors/preview_error.dart';
+import '../../../preview/presentation/cubit/preview_review_cubit.dart';
+import '../../../preview/presentation/widgets/preview_comment_box.dart';
+import '../../../preview/presentation/widgets/preview_review_bar.dart';
+import '../../../preview/presentation/widgets/review_failure.dart';
+import '../../../preview/presentation/widgets/review_notes.dart';
 import '../../domain/entities/file_document.dart';
 import '../cubit/file_cubit.dart';
 import '../cubit/file_syntax_cubit.dart';
 import '../cubit/files_cubit.dart';
 import 'file_status_bar.dart';
+import 'ask_change_pill.dart';
 import 'files_actions.dart';
 import 'files_rows.dart';
 
@@ -66,6 +72,12 @@ class _FileEditorState extends State<FileEditor> {
   final _focus = FocusNode(debugLabel: 'file-editor');
   StreamSubscription<FileReveal>? _reveals;
   StreamSubscription<void>? _saves;
+  StreamSubscription<PreviewError>? _failures;
+  StreamSubscription<PreviewReviewState>? _reviews;
+  var _writing = false;
+
+  /// Os pedidos do arquivo, juntados e enviados.
+  var _asked = 0;
 
   FileCubit get _file => context.read<FileCubit>();
 
@@ -77,6 +89,24 @@ class _FileEditorState extends State<FileEditor> {
     });
     _saves = context.read<FilesCubit>().saves.listen((_) {
       if (widget.focused) unawaited(_file.save());
+    });
+    final review = context.read<PreviewReviewCubit>();
+    _asked = review.state.pending.length + review.state.sent.length;
+    _failures = review.failures.listen((error) {
+      if (mounted) showReviewFailure(context, error);
+    });
+    // Fechada a caixa, o teclado volta ao código.
+    _reviews = review.stream.listen((state) {
+      final writing = state.writing != null;
+      final asked = state.pending.length + state.sent.length;
+      if (_writing && !writing && mounted) {
+        // O pedido foi feito: a seleção já serviu. Cancelar a mantém.
+        if (asked > _asked) _controller?.clearSelection();
+        _focus.requestFocus();
+      }
+      _writing = writing;
+      // O envio conta antes de a caixa fechar.
+      if (!writing) _asked = asked;
     });
     _sync(_file.state);
     if (_controller case final controller?) {
@@ -103,6 +133,8 @@ class _FileEditorState extends State<FileEditor> {
   void dispose() {
     unawaited(_reveals?.cancel());
     unawaited(_saves?.cancel());
+    unawaited(_failures?.cancel());
+    unawaited(_reviews?.cancel());
     _controller?.removeListener(_onEdit);
     _controller?.dispose();
     _focus.dispose();
@@ -126,6 +158,8 @@ class _FileEditorState extends State<FileEditor> {
     if (controller == null) {
       final created = CodeEditorController(text)..addListener(_onEdit);
       _controller = created;
+      // Fora da construção: as marcas que andarem avisam outras telas.
+      WidgetsBinding.instance.addPostFrameCallback((_) => _carry());
       _revision = created.textRevision;
       final line = context.read<FilesCubit>().takeReveal(_file.path);
       if (line != null) {
@@ -138,6 +172,7 @@ class _FileEditorState extends State<FileEditor> {
     if (controller.text != text) {
       controller.replaceText(text);
       _revision = controller.textRevision;
+      _carry();
     }
   }
 
@@ -148,7 +183,15 @@ class _FileEditorState extends State<FileEditor> {
       final text = _sentText = controller.text;
       _file.edit(text);
       _color(_file.state, text);
+      _carry();
     }
+  }
+
+  /// As marcas dos pedidos andam com o texto.
+  void _carry() {
+    final controller = _controller;
+    if (!mounted || controller == null) return;
+    context.read<PreviewReviewCubit>().carry(controller.lines);
   }
 
   @override
@@ -212,7 +255,6 @@ class _FileEditorState extends State<FileEditor> {
                 cursor: _controller?.cursor,
                 selected: _controller?.selectedLines,
                 language: document?.language,
-                lockedBy: document?.lockedBy,
               ),
             ),
           ],
@@ -257,12 +299,70 @@ class _FileEditorState extends State<FileEditor> {
       child: ColoredBox(
         color: c.obsidian,
         child: BlocBuilder<FileSyntaxCubit, FileSyntaxState>(
-          builder: (context, syntax) => CodeEditorView(
+          builder: (context, syntax) => _LockHint(
+            agent: document.lockedBy,
+            child: BlocBuilder<PreviewReviewCubit, PreviewReviewState>(
+              builder: (context, review) => _code(
+                document,
+                controller,
+                type,
+                syntax: syntax,
+                review: review,
+                locked: state.locked,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// O código com os pedidos por cima (decisão 125): as linhas marcadas, a
+  /// etiqueta de cada um, a caixa aberta e a barra da revisão.
+  Widget _code(
+    FileDocument document,
+    CodeEditorController controller,
+    TextStyle type, {
+    required FileSyntaxState syntax,
+    required PreviewReviewState review,
+    required bool locked,
+  }) {
+    final c = context.eg;
+    final cubit = context.read<PreviewReviewCubit>();
+    final draft = review.writing;
+    final marks = <({int from, int to, Color color})>[
+      if (draft != null)
+        (from: draft.from, to: draft.to, color: c.editorSelection),
+      for (final p in review.pending)
+        (from: p.from, to: p.to, color: c.previewMark),
+      for (final s in review.sent)
+        if (reviewTint(c, s) case final color?)
+          (from: s.from, to: s.to, color: color),
+    ];
+    Color? band(int line) {
+      for (final m in marks) {
+        if (line >= m.from && line <= m.to) return m.color;
+      }
+      return widget.full && document.authorOf(line) != null
+          ? c.editorNewLine
+          : null;
+    }
+
+    final last = controller.lines.length;
+    int at(int line) => line.clamp(1, last);
+    final noted = {
+      for (final p in review.pending) at(p.from),
+      for (final s in review.sent) at(s.from),
+    };
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: CodeEditorView(
             key: ValueKey('code-${_file.path}'),
             controller: controller,
             focusNode: _focus,
             language: document.language,
-            readOnly: state.locked,
+            readOnly: locked,
             fontSize: type.fontSize!,
             lineHeight: type.fontSize! * type.height!,
             highlights: syntax.highlights,
@@ -270,18 +370,68 @@ class _FileEditorState extends State<FileEditor> {
               final node? => agentColor(c, node),
               null => null,
             },
-            lineColor: widget.full
-                ? (line) =>
-                      document.authorOf(line) == null ? null : c.editorNewLine
-                : null,
-            selectionOverlay: (lines) => _QuotePill(
-              path: _file.path,
-              lines: lines,
-              author: _authorIn(document, lines),
-            ),
+            lineColor: widget.full || marks.isNotEmpty ? band : null,
+            selectionOverlay: draft != null
+                ? null
+                : (lines) => AskChangePill(
+                    onPressed: () {
+                      cubit
+                        ..author(
+                          _authorIn(document, lines) ?? document.last?.node,
+                        )
+                        ..start(ReviewDraft.lines(lines.from, lines.to));
+                    },
+                  ),
+            panel: draft == null
+                ? null
+                : (
+                    lines: (from: draft.from, to: draft.to),
+                    child: SizedBox(
+                      width: EgeonPreviewSize.commentWidth,
+                      child: PreviewCommentBox(
+                        key: ObjectKey(draft.id),
+                        draft: draft,
+                        state: review,
+                      ),
+                    ),
+                  ),
+            notes: [
+              for (final line in noted)
+                (
+                  line: line,
+                  child: ReviewNotes(
+                    pending: [
+                      for (final (i, p) in review.pending.indexed)
+                        if (at(p.from) == line) (i + 1, p),
+                    ],
+                    sent: [
+                      for (final s in review.sent)
+                        if (at(s.from) == line) s,
+                    ],
+                    onReopen: cubit.reopen,
+                    onDismiss: cubit.dismiss,
+                    onTalkTo: FilesActions.maybeOf(context)?.onTalkTo,
+                  ),
+                ),
+            ],
           ),
         ),
-      ),
+        if (review.pending.isNotEmpty && review.agent != null)
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: EgeonSpace.s3,
+            child: Center(
+              child: PreviewReviewBar(
+                state: review,
+                onShow: (comment) {
+                  controller.revealLine(comment.from);
+                  cubit.reopen(comment);
+                },
+              ),
+            ),
+          ),
+      ],
     );
   }
 
@@ -291,6 +441,52 @@ class _FileEditorState extends State<FileEditor> {
     }
     return null;
   }
+}
+
+/// Com um agente editando o arquivo, a aba não aceita texto (decisão 94). Nada
+/// fica escrito na tela: o aviso só aparece para quem tenta digitar.
+class _LockHint extends StatefulWidget {
+  const _LockHint({required this.agent, required this.child});
+
+  final String? agent;
+  final Widget child;
+
+  @override
+  State<_LockHint> createState() => _LockHintState();
+}
+
+class _LockHintState extends State<_LockHint> {
+  static const _quiet = Duration(seconds: 4);
+  DateTime? _said;
+
+  KeyEventResult _onKey(FocusNode _, KeyEvent event) {
+    final agent = widget.agent;
+    final typed = event.character;
+    final keys = HardwareKeyboard.instance;
+    if (agent == null ||
+        event is! KeyDownEvent ||
+        typed == null ||
+        typed.isEmpty ||
+        keys.isMetaPressed ||
+        keys.isControlPressed) {
+      return KeyEventResult.ignored;
+    }
+    final now = DateTime.now();
+    final said = _said;
+    if (said == null || now.difference(said) > _quiet) {
+      _said = now;
+      showToast(context, title: '$agent está editando este arquivo');
+    }
+    return KeyEventResult.ignored;
+  }
+
+  @override
+  Widget build(BuildContext context) => Focus(
+    canRequestFocus: false,
+    skipTraversal: true,
+    onKeyEvent: _onKey,
+    child: widget.child,
+  );
 }
 
 /// "src › checkout › cart.ts  editado por claude há 2 min".
@@ -393,94 +589,4 @@ class _Message extends StatelessWidget {
       ],
     ),
   );
-}
-
-/// A pastilha de vidro sob a seleção: "Citar no composer" · "Mandar para
-/// claude".
-class _QuotePill extends StatelessWidget {
-  const _QuotePill({
-    required this.path,
-    required this.lines,
-    required this.author,
-  });
-
-  final String path;
-  final LineRange lines;
-  final String? author;
-
-  @override
-  Widget build(BuildContext context) {
-    final actions = FilesActions.maybeOf(context);
-    final quote = MessageQuote(path: path, from: lines.from, to: lines.to);
-    final target =
-        author ?? context.select<FilesCubit, String?>((f) => f.defaultAgent);
-    final quoteIt = actions?.onQuote;
-    final send = actions?.onSendTo;
-    if (quoteIt == null && (send == null || target == null)) {
-      return const SizedBox();
-    }
-    final c = context.eg;
-    return GlassSurface(
-      radius: EgeonRadius.lg,
-      padding: const EdgeInsets.all(EgeonSpace.s1),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        spacing: EgeonSpace.s05,
-        children: [
-          if (quoteIt != null)
-            _PillButton(
-              key: const ValueKey('quote-cite'),
-              onPressed: () => quoteIt(quote),
-              child: const Text('Citar no composer'),
-            ),
-          if (send != null && target != null)
-            _PillButton(
-              key: const ValueKey('quote-send'),
-              onPressed: () => send(target, quote),
-              child: Text.rich(
-                TextSpan(
-                  children: [
-                    const TextSpan(text: 'Mandar para '),
-                    TextSpan(
-                      text: target,
-                      style: TextStyle(color: agentColor(c, target)),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _PillButton extends StatelessWidget {
-  const _PillButton({required this.onPressed, required this.child, super.key});
-
-  final VoidCallback onPressed;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.eg;
-    return Pressable(
-      onPressed: onPressed,
-      builder: (context, s) => Container(
-        height: EgeonEditorSize.row,
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: s.hovered ? EgeonColors.overlay6 : EgeonColors.clear,
-          borderRadius: BorderRadius.circular(EgeonRadius.sm),
-        ),
-        child: DefaultTextStyle.merge(
-          style: EgeonType.small.copyWith(
-            color: s.hovered ? c.textPrimary : c.textSecondary,
-          ),
-          child: child,
-        ),
-      ),
-    );
-  }
 }

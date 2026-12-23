@@ -8,25 +8,24 @@ import '../../../../theme/egeon_editor.dart';
 import '../../../../theme/egeon_tokens.dart';
 
 /// O que a lateral dos arquivos mostra.
-enum FilesPane { explorer, search, changes }
+enum FilesPane { explorer, search, changes, turns }
 
-/// O trilho de 44 dos arquivos: Explorador, Buscar, Mudanças da bancada (com
-/// o contador) e Histórico do arquivo.
+/// O trilho de 44 dos arquivos: o Explorador, os commits, com o contador do que
+/// não foi commitado, e os turnos (decisão 124). A busca (⌘⇧F) e o histórico do arquivo não têm botão aqui
+/// (decisão 123).
 class FilesRail extends StatelessWidget {
   const FilesRail({
     required this.pane,
     required this.onPane,
     required this.changeCount,
-    required this.historyOpen,
-    required this.onHistory,
     super.key,
   });
 
   final FilesPane? pane;
   final ValueChanged<FilesPane> onPane;
+
+  /// Quantos arquivos o `git status` mostra, de quem quer que seja a mudança.
   final int changeCount;
-  final bool historyOpen;
-  final VoidCallback onHistory;
 
   static const width = EgeonEditorSize.rail;
 
@@ -61,21 +60,10 @@ class FilesRail extends StatelessWidget {
                 'Explorador',
                 appShortcutLabel('E', shift: true),
               ),
-              button(
-                FilesPane.search,
-                EgIcons.search,
-                'Buscar',
-                appShortcutLabel('F', shift: true),
-              ),
               Stack(
                 clipBehavior: Clip.none,
                 children: [
-                  button(
-                    FilesPane.changes,
-                    EgIcons.changes,
-                    'Mudanças da bancada',
-                    null,
-                  ),
+                  button(FilesPane.changes, EgIcons.changes, 'Commits', null),
                   if (changeCount > 0)
                     Positioned(
                       right: EgeonSpace.s05,
@@ -105,14 +93,7 @@ class FilesRail extends StatelessWidget {
                     ),
                 ],
               ),
-              SquareButton(
-                key: const ValueKey('files-rail-history'),
-                icon: EgIcons.history,
-                tooltip: 'Histórico do arquivo',
-                size: EgeonSpace.s8,
-                selected: historyOpen,
-                onPressed: onHistory,
-              ),
+              button(FilesPane.turns, EgIcons.layers, 'Turnos', null),
             ],
           ),
         ),

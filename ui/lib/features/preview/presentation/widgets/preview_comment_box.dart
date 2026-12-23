@@ -12,6 +12,7 @@ import '../../../../commons/widgets/eg/icon_button.dart';
 import '../../../../commons/widgets/eg/menu.dart';
 import '../../../../commons/widgets/eg/pressable.dart';
 import '../../../../commons/widgets/eg/text_area.dart';
+import '../../../../commons/widgets/eg/tooltip.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_preview.dart';
 import '../../../../theme/egeon_tokens.dart';
@@ -61,6 +62,12 @@ class _PreviewCommentBoxState extends State<PreviewCommentBox> {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
     if (event.logicalKey == LogicalKeyboardKey.escape) {
       _review.cancel();
+      return KeyEventResult.handled;
+    }
+    if (event.logicalKey == LogicalKeyboardKey.tab &&
+        !HardwareKeyboard.instance.isShiftPressed &&
+        widget.state.agents.length > 1) {
+      _review.nextAgent();
       return KeyEventResult.handled;
     }
     final enter =
@@ -118,6 +125,7 @@ class _PreviewCommentBoxState extends State<PreviewCommentBox> {
       radius: EgeonRadius.lg,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 10,
         children: [
@@ -156,27 +164,47 @@ class _PreviewCommentBoxState extends State<PreviewCommentBox> {
                 ),
               if (agent != null)
                 Builder(
-                  builder: (anchor) => Pressable(
-                    key: const ValueKey('comment-agent'),
-                    onPressed: widget.state.agents.length > 1
-                        ? () => _pickAgent(anchor)
-                        : null,
-                    builder: (context, s) => Text.rich(
-                      TextSpan(
+                  builder: (anchor) {
+                    final many = widget.state.agents.length > 1;
+                    final target = Pressable(
+                      key: const ValueKey('comment-agent'),
+                      onPressed: many ? () => _pickAgent(anchor) : null,
+                      builder: (context, s) => Row(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: EgeonSpace.s1,
                         children: [
-                          const TextSpan(text: 'para '),
-                          TextSpan(
-                            text: agent,
-                            style: TextStyle(
-                              color: agentIdentity(agent).color(c),
-                              fontWeight: FontWeight.w500,
+                          Text.rich(
+                            TextSpan(
+                              children: [
+                                const TextSpan(text: 'para '),
+                                TextSpan(
+                                  text: agent,
+                                  style: TextStyle(
+                                    color: agentIdentity(agent).color(c),
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ],
                             ),
+                            style: meta,
                           ),
+                          if (many)
+                            EgIcon(
+                              EgIcons.chevronDown,
+                              size: 12,
+                              color: s.hovered ? c.textPrimary : c.textMuted,
+                            ),
                         ],
                       ),
-                      style: meta,
-                    ),
-                  ),
+                    );
+                    return many
+                        ? Tooltip(
+                            message: 'Trocar de agente',
+                            shortcut: 'Tab',
+                            child: target,
+                          )
+                        : target;
+                  },
                 ),
               // O comentário já juntado sai sozinho; o Descartar da barra
               // leva a revisão inteira.

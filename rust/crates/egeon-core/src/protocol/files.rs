@@ -312,6 +312,135 @@ pub struct FilesSearchReply {
     pub truncated: bool,
 }
 
+/// O que comparar no `files_changes` (decisão 124).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+pub enum ChangesRange {
+    /// A pasta como está contra o último commit, com os arquivos novos.
+    Pending,
+    /// O que a branch tem a mais que a base dela, já commitado.
+    Branch,
+    Commit {
+        sha: String,
+    },
+    /// Do começo do turno `from` ao fim do `to`; um turno só é ele nos dois.
+    Turns {
+        from: String,
+        to: String,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FilesChanges {
+    pub workbench: WorkbenchId,
+    pub range: ChangesRange,
+}
+
+/// `files_commits` e `files_turns`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FilesOf {
+    pub workbench: WorkbenchId,
+}
+
+/// Um trecho do diff.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DiffHunk {
+    /// A primeira linha de cada lado, 1-based (0 no arquivo que não existia).
+    pub old: usize,
+    pub new: usize,
+    /// O contexto que o git acha (`fn main()`), ou vazio.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub about: String,
+    /// Cada linha com o sinal na frente: ` `, `+` ou `-`.
+    pub lines: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ChangedPath {
+    pub path: String,
+    /// O nome de antes, no renomeado.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from: Option<String>,
+    pub status: GitStatus,
+    pub added: usize,
+    pub removed: usize,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub binary: bool,
+    /// O diff não coube inteiro.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub truncated: bool,
+    pub hunks: Vec<DiffHunk>,
+}
+
+impl ChangedPath {
+    pub fn new(path: String, status: GitStatus) -> Self {
+        Self {
+            path,
+            from: None,
+            status,
+            added: 0,
+            removed: 0,
+            binary: false,
+            truncated: false,
+            hunks: Vec::new(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FilesChangesReply {
+    pub files: Vec<ChangedPath>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CommitEntry {
+    pub sha: String,
+    pub author: String,
+    /// O e-mail é o do `git config` daqui.
+    pub mine: bool,
+    pub at: String,
+    pub subject: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FilesCommitsReply {
+    /// `false` fora do git.
+    pub repo: bool,
+    pub branch: Option<String>,
+    /// De onde a branch saiu; `null` quando ela é a própria base.
+    pub base: Option<String>,
+    /// Os commits que a base não tem.
+    pub ahead: Vec<CommitEntry>,
+    /// Os últimos de antes.
+    pub before: Vec<CommitEntry>,
+}
+
+/// Um turno na progressão da bancada.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TurnEntry {
+    pub id: String,
+    pub node: String,
+    pub started_at: String,
+    /// `null` com o turno em curso.
+    pub ended_at: Option<String>,
+    /// Quantos arquivos mudaram; `null` com o turno em curso.
+    pub files: Option<usize>,
+    pub added: usize,
+    pub removed: usize,
+    /// O que foi pedido, se o histórico do chat ainda tem.
+    pub prompt: Option<String>,
+    /// Os agentes que trabalhavam ao mesmo tempo na pasta: as mudanças deles
+    /// entram no mesmo diff.
+    pub together: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FilesTurnsReply {
+    pub repo: bool,
+    pub turns: Vec<TurnEntry>,
+}
+
 /// A resposta do `file_serve`: `http://127.0.0.1:<porta>/<caminho>`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FileServeReply {

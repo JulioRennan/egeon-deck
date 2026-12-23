@@ -10,7 +10,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use crate::features::chat::time::format_iso;
 use crate::features::worktree::git::Git;
-use crate::protocol::files::{FileHistory, GitStatus};
+use crate::protocol::files::{CommitEntry, FileHistory, GitStatus};
 
 /// O `git status` da raiz. Fora do git: sem branch e sem nada.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -184,25 +184,53 @@ pub fn last_commit_at(git: &Git, root: &Path, rel: &str) -> Option<SystemTime> {
 
 /// Os 20 últimos commits que tocaram `rel`, seguindo renomeação.
 pub fn log(git: &Git, root: &Path, rel: &str) -> Vec<(SystemTime, FileHistory)> {
-    let email = git
-        .stdout_bytes(&["config", "user.email"], root)
-        .map(|b| String::from_utf8_lossy(&b).trim().to_lowercase())
-        .unwrap_or_default();
+    let email = user_email(git, root);
     let Some(raw) = git.stdout_bytes(
-        &[
-            "log",
-            "--follow",
-            "-n",
-            "20",
-            "--format=%h%x1f%an%x1f%ae%x1f%at%x1f%s%x1e",
-            "--",
-            rel,
-        ],
+        &["log", "--follow", "-n", "20", LOG_FORMAT, "--", rel],
         root,
     ) else {
         return Vec::new();
     };
     parse_log(&String::from_utf8_lossy(&raw), &email)
+}
+
+/// Os commits de um `git log` com estes argumentos, o mais novo primeiro.
+pub fn commits(git: &Git, root: &Path, args: &[&str]) -> Vec<CommitEntry> {
+    let email = user_email(git, root);
+    let mut all = vec!["log", LOG_FORMAT];
+    all.extend_from_slice(args);
+    // Na subpasta do repositório, só os commits que mexeram nela.
+    all.extend(["--", "."]);
+    let Some(raw) = git.stdout_bytes(&all, root) else {
+        return Vec::new();
+    };
+    parse_log(&String::from_utf8_lossy(&raw), &email)
+        .into_iter()
+        .filter_map(|(_, entry)| match entry {
+            FileHistory::Commit {
+                sha,
+                author,
+                mine,
+                at,
+                subject,
+            } => Some(CommitEntry {
+                sha,
+                author,
+                mine,
+                at,
+                subject,
+            }),
+            _ => None,
+        })
+        .collect()
+}
+
+const LOG_FORMAT: &str = "--format=%h%x1f%an%x1f%ae%x1f%at%x1f%s%x1e";
+
+fn user_email(git: &Git, root: &Path) -> String {
+    git.stdout_bytes(&["config", "user.email"], root)
+        .map(|b| String::from_utf8_lossy(&b).trim().to_lowercase())
+        .unwrap_or_default()
 }
 
 pub fn parse_log(text: &str, email: &str) -> Vec<(SystemTime, FileHistory)> {

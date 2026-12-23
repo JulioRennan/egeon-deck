@@ -7,10 +7,13 @@ import '../../../../commons/utils/bench_identity.dart';
 import '../../../../core/domain/entities/bench_panels.dart';
 import '../../../../core/domain/entities/workbench.dart';
 import '../../../../theme/egeon_colors.dart';
+import '../../../canvas/presentation/page/node_face.dart';
 import '../../../canvas/presentation/page/node_status_dot.dart';
 import '../../../chat/presentation/page/chat_page.dart';
+import '../../../chat/presentation/widgets/bench_agents.dart';
 import '../../../chat/presentation/widgets/chat_file_links.dart';
 import '../../../files/presentation/page/files_panel_page.dart';
+import '../../../files/presentation/widgets/files_actions.dart';
 import '../../../files/presentation/widgets/files_card_badge.dart';
 import '../../../files/presentation/widgets/files_step_chip.dart';
 import '../../../node/agent/presentation/widgets/agent_traits.dart';
@@ -21,6 +24,7 @@ import '../../../skills/presentation/cubit/skills_panel_cubit.dart';
 import '../cubit/shell_cubit.dart';
 import '../widgets/home_content.dart';
 import '../widgets/terminal_dock.dart';
+import '../widgets/terminal_dock_scope.dart';
 import '../widgets/workbench_canvas.dart';
 import 'home_shell_page.dart';
 
@@ -49,8 +53,15 @@ class HomePage extends StatelessWidget {
         canvas: (context, bench) => bench == null
             ? const HomeContent()
             : _fileLinks(_BenchCanvas(bench: bench)),
-        files: (context, bench) =>
-            FilesPanelPage(panel: (editors) => TerminalDock(child: editors)),
+        files: (context, bench) => _fileLinks(
+          BenchAgents(
+            workbenchId: bench.id,
+            quiet: bench.panels.isOpen(PanelKind.chat),
+            face: (node, size) =>
+                NodePortrait(workbenchId: bench.id, nodeId: node, size: size),
+            child: const _BenchFiles(),
+          ),
+        ),
         chat: (context, bench) => SkillsScope(
           workbenchId: bench.id,
           child: _fileLinks(
@@ -111,6 +122,23 @@ class HomePage extends StatelessWidget {
       onBenchDetail: context.read<SkillsPanelCubit>().showDetail,
     );
   }
+}
+
+/// Os arquivos com os agentes na lateral: a marca de um pedido abre o mini chat do
+/// agente dele (decisão 125).
+class _BenchFiles extends StatelessWidget {
+  const _BenchFiles();
+
+  @override
+  Widget build(BuildContext context) => FilesActions(
+    onTalkTo: (node) => BenchAgents.open(context, node),
+    onShowTurn: FilesActions.maybeOf(context)?.onShowTurn,
+    child: FilesPanelPage(
+      agents: const AgentsStrip(),
+      actions: const [TerminalDockButton()],
+      panel: (editors) => TerminalDock(shellsOnly: true, child: editors),
+    ),
+  );
 }
 
 /// O canvas da bancada na tela, com a pastilha dos arquivos nos cards.

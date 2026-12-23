@@ -8,6 +8,7 @@ import 'package:egeon_deck/features/preview/domain/entities/preview_bench.dart';
 import 'package:egeon_deck/features/preview/domain/entities/preview_file.dart';
 import 'package:egeon_deck/features/preview/domain/errors/preview_error.dart';
 import 'package:egeon_deck/features/preview/domain/repository/preview_repository.dart';
+import 'package:egeon_deck/features/files/domain/entities/change_set.dart';
 import 'package:egeon_deck/features/files/domain/entities/editor_layout.dart';
 import 'package:egeon_deck/features/files/domain/entities/file_document.dart';
 import 'package:egeon_deck/features/files/domain/entities/file_queries.dart';
@@ -253,13 +254,25 @@ class FakeFilesRepository implements FilesRepository, PreviewRepository {
     String workbenchId, {
     required String to,
     required List<MessageQuote> quotes,
+    bool private = false,
   }) async {
     if (refuseReview case final error?) {
       refuseReview = null;
       throw _asPreview(error);
     }
     reviews.add((to: to, text: '', quotes: quotes));
+    if (private) privateReviews++;
   }
+
+  /// Quantas revisões foram pela conversa só com o agente.
+  int privateReviews = 0;
+
+  /// O que cada agente faz: `agentStates.add((node, 'working'))`.
+  final agentStates = StreamController<(String, String)>.broadcast(sync: true);
+
+  @override
+  Stream<String> watchAgent(String workbenchId, String node) =>
+      agentStates.stream.where((e) => e.$1 == node).map((e) => e.$2);
 
   /// A prévia lê os mesmos tópicos, com as entidades dela.
   @override
@@ -297,4 +310,27 @@ class FakeFilesRepository implements FilesRepository, PreviewRepository {
     return 'http://127.0.0.1:43127/'
         '${path.split('/').map(Uri.encodeComponent).join('/')}';
   }
+
+  /// O diff, os commits e os turnos que o core responde, e o que foi pedido.
+  List<ChangedPath> changed = const [];
+  CommitLog commitLog = const CommitLog();
+  TurnLog turnLog = const TurnLog();
+  FilesError? refuseChanges;
+  final ranges = <Map<String, Object?>>[];
+
+  @override
+  Future<List<ChangedPath>> changes(
+    String workbenchId,
+    ChangesRange range,
+  ) async {
+    ranges.add(range.toMap());
+    if (refuseChanges case final error?) throw error;
+    return changed;
+  }
+
+  @override
+  Future<CommitLog> commits(String workbenchId) async => commitLog;
+
+  @override
+  Future<TurnLog> turns(String workbenchId) async => turnLog;
 }

@@ -35,6 +35,7 @@ Future<FakeTerminalRepository> _mount(
   String? follow,
   ValueListenable<String?>? following,
   String? shownAbove,
+  bool shellsOnly = false,
 }) async {
   final terminals = FakeTerminalRepository();
   injectFakes(
@@ -60,6 +61,7 @@ Future<FakeTerminalRepository> _mount(
                 builder: (context, follow, _) => TerminalDock(
                   follow: follow,
                   shownAbove: shownAbove,
+                  shellsOnly: shellsOnly,
                   child: const Focus(
                     autofocus: true,
                     child: SizedBox.expand(key: ValueKey('main')),
@@ -169,6 +171,30 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('terminal-dock-close')));
     await tester.pump();
     expect(find.byType(TerminalBody), findsNothing);
+  });
+
+  testWidgets('nos arquivos: só terminais comuns, + e aumentar', (
+    tester,
+  ) async {
+    await _mount(tester, shellsOnly: true);
+    await tester.tap(find.byKey(const ValueKey('terminal-dock-button')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('terminal-dock-tab-sh1')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('terminal-dock-tab-claude')),
+      findsNothing,
+      reason: 'com o agente se fala pela cabecinha',
+    );
+    expect(find.byKey(const ValueKey('terminal-dock-add')), findsOneWidget);
+    double height() =>
+        tester.getSize(find.byKey(const ValueKey('terminal-dock'))).height;
+    final normal = height();
+    await tester.tap(find.byKey(const ValueKey('terminal-dock-tall')));
+    await tester.pump();
+    expect(height(), greaterThan(normal));
+    await tester.tap(find.byKey(const ValueKey('terminal-dock-tall')));
+    await tester.pump();
+    expect(height(), normal);
   });
 
   testWidgets('mudar de conversa leva o painel ao agente dela', (tester) async {

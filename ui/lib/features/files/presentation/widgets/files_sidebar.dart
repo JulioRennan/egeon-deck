@@ -13,25 +13,30 @@ import '../../../../theme/egeon_editor.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
 import '../../domain/entities/files_board.dart';
+import '../../domain/entities/file_queries.dart';
+import '../cubit/changes_cubit.dart';
 import '../cubit/files_cubit.dart';
 import '../cubit/files_tree_cubit.dart';
+import 'changes_pane.dart';
 import 'files_rail.dart';
 import 'files_rows.dart';
 import 'files_search_pane.dart';
 
 /// A lateral dos arquivos: "Ir para arquivo ⌘P" no alto e, embaixo, o que o
-/// trilho escolheu — as mudanças e a árvore, só as mudanças, ou a busca.
+/// trilho escolheu — a árvore, os commits, os turnos, ou a busca (⌘⇧F).
 class FilesSidebar extends StatelessWidget {
   const FilesSidebar({
     required this.pane,
     required this.width,
     required this.onGoTo,
+    this.agents,
     super.key,
   });
 
   final FilesPane pane;
   final double width;
   final VoidCallback onGoTo;
+  final Widget? agents;
 
   @override
   Widget build(BuildContext context) {
@@ -52,15 +57,12 @@ class FilesSidebar extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (pane != FilesPane.search) _GoToField(onPressed: onGoTo),
+          ?agents,
           Expanded(
             child: switch (pane) {
               FilesPane.search => const FilesSearchPane(),
-              FilesPane.changes => ListView(
-                children: const [
-                  BenchChanges(),
-                  SizedBox(height: EgeonSpace.s3),
-                ],
-              ),
+              FilesPane.changes => const CommitsPane(),
+              FilesPane.turns => const TurnsPane(),
               FilesPane.explorer => const _Explorer(),
             },
           ),
@@ -132,8 +134,7 @@ class _Explorer extends StatelessWidget {
   @override
   Widget build(BuildContext context) => const CustomScrollView(
     slivers: [
-      SliverToBoxAdapter(child: BenchChanges()),
-      SliverToBoxAdapter(child: _SectionTitle('Projeto', top: 16)),
+      SliverToBoxAdapter(child: _SectionTitle('Projeto')),
       ProjectTree(),
       SliverToBoxAdapter(child: SizedBox(height: EgeonSpace.s3)),
     ],
@@ -141,14 +142,18 @@ class _Explorer extends StatelessWidget {
 }
 
 class _SectionTitle extends StatelessWidget {
-  const _SectionTitle(this.text, {this.top = 4});
+  const _SectionTitle(this.text);
 
   final String text;
-  final double top;
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.fromLTRB(EgeonSpace.s2, top, EgeonSpace.s2, 6),
+    padding: const EdgeInsets.fromLTRB(
+      EgeonSpace.s2,
+      EgeonSpace.s1,
+      EgeonSpace.s2,
+      6,
+    ),
     child: Text(
       text,
       style: EgeonType.caption.copyWith(color: context.eg.textSecondary),
@@ -156,108 +161,98 @@ class _SectionTitle extends StatelessWidget {
   );
 }
 
-/// "Mudanças da bancada": as mudanças pendentes agrupadas por agente, com o
-/// nome na cor dele, e a linha de quem só leu.
-class BenchChanges extends StatefulWidget {
-  const BenchChanges({super.key});
-
-  @override
-  State<BenchChanges> createState() => _BenchChangesState();
-}
-
-class _BenchChangesState extends State<BenchChanges> {
-  final _closed = <String>{};
+/// Os arquivos por commitar, de quem quer que tenha mexido — agente, comando
+/// de shell ou você. O clique mostra o diff no arquivo; com ⌘ ou ⌥, abre o
+/// arquivo. A pasta nova vem numa chave só do `git status` e abre no lugar.
+class PendingFiles extends StatelessWidget {
+  const PendingFiles({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final c = context.eg;
-    final cubit = context.read<FilesCubit>();
     final board = context.select((FilesCubit f) => f.state.board);
     if (board == null) return const SizedBox();
-    final active = board.layout.activeDocument;
-    if (board.changes.isEmpty && board.readOnly.isEmpty) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const _SectionTitle('Mudanças da bancada'),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: EgeonSpace.s2),
-            child: Text(
-              'Nenhum agente mexeu em arquivo nesta conversa.',
-              style: EgeonType.small.copyWith(color: c.textMuted),
-            ),
-          ),
-        ],
-      );
-    }
+    final tree = context.watch<FilesTreeCubit>().state;
+    final paths = board.status.keys.toList()..sort();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const _SectionTitle('Mudanças da bancada'),
-        for (final agent in board.changes) ...[
-          FilesRow(
-            key: ValueKey('changes-${agent.node}'),
-            onPressed: () => setState(() {
-              if (!_closed.remove(agent.node)) _closed.add(agent.node);
-            }),
-            children: [
-              RowIcon(
-                _closed.contains(agent.node)
-                    ? EgIcons.chevronRight
-                    : EgIcons.chevronDown,
-              ),
-              RowName(
-                agent.node,
-                color: agentColor(c, agent.node),
-                weight: FontWeight.w500,
-              ),
-              Text(
-                '${agent.files.length}',
-                style: EgeonEditorType.tag.copyWith(color: c.textMuted),
-              ),
-            ],
-          ),
-          if (!_closed.contains(agent.node))
-            for (final f in agent.files)
-              FilesRow(
-                key: ValueKey('change-${agent.node}-${f.path}'),
-                indent: 26,
-                selected: f.path == active,
-                semanticLabel: f.path,
-                onPressed: () => cubit.openFile(
-                  f.path,
-                  beside: besidePressed,
-                  text: textPressed,
-                ),
-                children: [
-                  FileTypeIcon(f.path),
-                  RowName(f.path.split('/').last),
-                  AddedRemoved(added: f.added, removed: f.removed),
-                ],
-              ),
-        ],
-        for (final r in board.readOnly)
-          Container(
-            height: filesRowHeight,
-            padding: const EdgeInsets.only(left: 26, right: EgeonSpace.s2),
-            alignment: Alignment.centerLeft,
-            child: Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(
-                    text: r.node,
-                    style: TextStyle(color: agentColor(c, r.node)),
-                  ),
-                  const TextSpan(text: ' só leu'),
-                ],
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: EgeonType.small.copyWith(color: c.textMuted),
-            ),
-          ),
+        for (final path in paths)
+          ..._rows(context, board, tree, path, board.status[path], 0),
       ],
     );
+  }
+
+  Iterable<Widget> _rows(
+    BuildContext context,
+    FilesBoard board,
+    FilesTreeState tree,
+    String path,
+    GitMark? mark,
+    int depth,
+  ) sync* {
+    final c = context.eg;
+    final folder = path.endsWith('/');
+    final bare = folder ? path.substring(0, path.length - 1) : path;
+    final cut = bare.lastIndexOf('/');
+    final open =
+        folder && tree is FilesTreeShown && tree.expanded.contains(bare);
+    yield FilesRow(
+      key: ValueKey('pending-$path'),
+      indent: EgeonSpace.s2 + depth * 14,
+      semanticLabel: path,
+      onPressed: () {
+        if (folder) {
+          unawaited(context.read<FilesTreeCubit>().toggle(bare));
+        } else if (mark != GitMark.deleted && (besidePressed || textPressed)) {
+          context.read<FilesCubit>().openFile(
+            path,
+            beside: besidePressed,
+            text: textPressed,
+          );
+        } else {
+          unawaited(
+            context.read<ChangesCubit>().open(const PendingView(), focus: path),
+          );
+        }
+      },
+      children: [
+        if (folder)
+          RowIcon(open ? EgIcons.chevronDown : EgIcons.chevronRight)
+        else if (depth > 0)
+          const SizedBox(width: EgeonSpace.s3),
+        FileTypeIcon(bare, folder: folder, open: open),
+        Expanded(
+          child: Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(text: bare.substring(cut + 1)),
+                if (cut > 0 && depth == 0)
+                  TextSpan(
+                    text: '  ${bare.substring(0, cut)}',
+                    style: TextStyle(color: c.textMuted),
+                  ),
+              ],
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: EgeonType.small.copyWith(color: c.textPrimary),
+          ),
+        ),
+        AgentSquares(board.touched[path] ?? const []),
+        GitLetter(mark),
+      ],
+    );
+    if (!open) return;
+    for (final e in tree.entries[bare] ?? const <FileEntry>[]) {
+      yield* _rows(
+        context,
+        board,
+        tree,
+        '$bare/${e.name}${e.dir ? '/' : ''}',
+        mark,
+        depth + 1,
+      );
+    }
   }
 }
 

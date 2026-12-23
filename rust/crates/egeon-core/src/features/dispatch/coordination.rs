@@ -73,6 +73,8 @@ pub enum Outward {
     Sound { name: String, volume: f64 },
     /// Tira da central o aviso deste identificador.
     Withdraw { identifier: String },
+    /// O agente recebeu um prompt: a foto da pasta antes dele.
+    TurnStarted { address: String },
     /// O turno fechou e o transcript está em dia: o histórico do chat lê.
     TurnEnded {
         address: String,
@@ -232,6 +234,7 @@ impl Coordination {
                 Effect::Withdraw { address } => out.push(Outward::Withdraw {
                     identifier: identifier(&address),
                 }),
+                Effect::TurnStarted { address } => out.push(Outward::TurnStarted { address }),
                 Effect::TurnEnded {
                     address,
                     transcript,

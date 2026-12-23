@@ -17,7 +17,7 @@ class PendingReviewLine extends StatelessWidget {
 
   static String text(PendingReview review) {
     final n = review.comments.length;
-    final name = review.path.split('/').last;
+    final name = review.title;
     return n == 1
         ? '1 comentário esperando na revisão de $name'
         : '$n comentários esperando na revisão de $name';

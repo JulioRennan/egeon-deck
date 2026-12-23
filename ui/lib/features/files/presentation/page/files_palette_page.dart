@@ -31,8 +31,7 @@ Layer showFilesPalette(
           activePath: files.layout.activeFile,
         )),
         child: FilesActions(
-          onQuote: actions?.onQuote,
-          onSendTo: actions?.onSendTo,
+          onTalkTo: actions?.onTalkTo,
           onShowTurn: actions?.onShowTurn,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(

@@ -183,6 +183,15 @@ class CodeEditorController extends ChangeNotifier {
     _inner.makeCursorCenterIfInvisible();
   }
 
+  /// Solta a seleção, com o cursor onde ela terminava.
+  void clearSelection() {
+    final s = _inner.selection;
+    _inner.selection = re.CodeLineSelection.collapsed(
+      index: s.extentIndex,
+      offset: s.extentOffset,
+    );
+  }
+
   void selectLines(LineRange lines) {
     final last = math.max(0, _inner.lineCount - 1);
     _inner.selectLines(
@@ -272,6 +281,8 @@ class CodeEditorView extends StatefulWidget {
     this.barColor,
     this.lineColor,
     this.selectionOverlay,
+    this.panel,
+    this.notes = const [],
     this.focusNode,
     this.highlights,
     super.key,
@@ -296,6 +307,13 @@ class CodeEditorView extends StatefulWidget {
 
   /// O que flutua logo abaixo da seleção (a pastilha de citar).
   final Widget? Function(LineRange lines)? selectionOverlay;
+
+  /// Uma caixa presa às linhas dadas: fica embaixo delas e, sem lugar, em
+  /// cima; rolando para longe, encosta na borda em vez de sumir.
+  final ({LineRange lines, Widget child})? panel;
+
+  /// O que fica na ponta direita de uma linha.
+  final List<({int line, Widget child})> notes;
   final FocusNode? focusNode;
 
   /// Número (44) + barra (2) + folga (14).
@@ -307,6 +325,10 @@ class CodeEditorView extends StatefulWidget {
 
 class _CodeEditorViewState extends State<CodeEditorView> {
   final _visible = ValueNotifier<re.CodeIndicatorValue?>(null);
+
+  /// O mesmo, para o que se monta em cima das linhas: o re_editor avisa no meio
+  /// do layout dele, quando já não se pode pedir construção.
+  final _placed = ValueNotifier<re.CodeIndicatorValue?>(null);
   re.CodeIndicatorValueNotifier? _source;
   LineRange? _selected;
 
@@ -333,6 +355,7 @@ class _CodeEditorViewState extends State<CodeEditorView> {
     widget.controller.removeListener(_onController);
     _source?.removeListener(_relay);
     _visible.dispose();
+    _placed.dispose();
     super.dispose();
   }
 
@@ -351,7 +374,17 @@ class _CodeEditorViewState extends State<CodeEditorView> {
     setState(() => _selected = next);
   }
 
-  void _relay() => _visible.value = _source?.value;
+  void _relay() {
+    _visible.value = _source?.value;
+    if (SchedulerBinding.instance.schedulerPhase !=
+        SchedulerPhase.persistentCallbacks) {
+      _placed.value = _visible.value;
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _placed.value = _visible.value;
+    });
+  }
 
   /// O `re_editor` entrega as linhas visíveis só ao construtor da margem: a
   /// faixa de fundo e a pastilha leem a mesma lista daqui.
@@ -415,7 +448,7 @@ class _CodeEditorViewState extends State<CodeEditorView> {
         ),
         if (overlay != null)
           ValueListenableBuilder(
-            valueListenable: _visible,
+            valueListenable: _placed,
             builder: (context, value, child) {
               final lines = _selected;
               if (lines == null || value == null) return const SizedBox();
@@ -432,9 +465,101 @@ class _CodeEditorViewState extends State<CodeEditorView> {
             },
             child: overlay,
           ),
+        if (widget.notes.isNotEmpty)
+          Positioned.fill(
+            child: ValueListenableBuilder(
+              valueListenable: _placed,
+              builder: (context, value, _) => Stack(
+                children: [
+                  for (final note in widget.notes)
+                    for (final p
+                        in value?.paragraphs ??
+                            const <re.CodeLineRenderParagraph>[])
+                      if (p.index == note.line - 1)
+                        Positioned(
+                          key: ValueKey('note-line-${note.line}'),
+                          right: 16,
+                          top: p.offset.dy,
+                          height: p.height,
+                          child: OverflowBox(
+                            fit: OverflowBoxFit.deferToChild,
+                            maxHeight: double.infinity,
+                            child: note.child,
+                          ),
+                        ),
+                ],
+              ),
+            ),
+          ),
+        if (widget.panel case final panel?)
+          Positioned.fill(
+            child: ValueListenableBuilder(
+              valueListenable: _placed,
+              builder: (context, value, child) => CustomSingleChildLayout(
+                delegate: _PanelPlace(_edges(value, panel.lines)),
+                child: child,
+              ),
+              child: panel.child,
+            ),
+          ),
       ],
     );
   }
+}
+
+/// O topo da primeira linha de [lines] e o pé da última na vista; o que está
+/// fora dela conta como a borda.
+({double top, double bottom}) _edges(
+  re.CodeIndicatorValue? value,
+  LineRange lines,
+) {
+  final shown = value?.paragraphs ?? const <re.CodeLineRenderParagraph>[];
+  if (shown.isEmpty) return (top: 0, bottom: 0);
+  double edge(int line, {required bool foot}) {
+    for (final p in shown) {
+      if (p.index == line - 1) return p.offset.dy + (foot ? p.height : 0);
+    }
+    return line - 1 < shown.first.index ? 0 : double.infinity;
+  }
+
+  return (
+    top: edge(lines.from, foot: false),
+    bottom: edge(lines.to, foot: true),
+  );
+}
+
+class _PanelPlace extends SingleChildLayoutDelegate {
+  const _PanelPlace(this.lines);
+
+  final ({double top, double bottom}) lines;
+
+  static const _gap = 6.0;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
+      BoxConstraints(
+        maxWidth: math.max(
+          0,
+          constraints.maxWidth - CodeEditorView.gutterWidth - 16,
+        ),
+        maxHeight: constraints.maxHeight,
+      );
+
+  @override
+  Offset getPositionForChild(Size size, Size child) {
+    final below = lines.bottom + _gap;
+    final above = lines.top - _gap - child.height;
+    final top = below + child.height <= size.height || above < 0
+        ? below
+        : above;
+    return Offset(
+      CodeEditorView.gutterWidth,
+      top.clamp(0, math.max(0, size.height - child.height)),
+    );
+  }
+
+  @override
+  bool shouldRelayout(_PanelPlace old) => old.lines != lines;
 }
 
 class _LineBands extends CustomPainter {

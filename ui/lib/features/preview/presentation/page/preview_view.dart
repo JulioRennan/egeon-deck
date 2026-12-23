@@ -63,6 +63,7 @@ class PreviewView extends StatelessWidget {
           create: (_) => inject<PreviewReviewCubit>((
             workbenchId: workbenchId,
             path: path,
+            private: false,
           )),
         ),
       ],
