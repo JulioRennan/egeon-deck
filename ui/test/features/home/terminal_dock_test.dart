@@ -1,3 +1,4 @@
+import 'package:egeon_deck/commons/widgets/eg/toast.dart';
 import 'package:egeon_deck/core/domain/entities/workbench_node.dart';
 import 'package:egeon_deck/features/canvas/domain/entities/canvas_card.dart';
 import 'package:egeon_deck/features/home/presentation/cubit/terminal_dock_cubit.dart';
@@ -31,6 +32,7 @@ const _cards = [
 Future<FakeTerminalRepository> _mount(
   WidgetTester tester, {
   bool enabled = true,
+  bool shown = true,
   Widget? notice,
 }) async {
   final terminals = FakeTerminalRepository();
@@ -44,23 +46,13 @@ Future<FakeTerminalRepository> _mount(
       TerminalDockScope(
         workbenchId: 'b1',
         enabled: enabled,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Align(
-              alignment: Alignment.centerRight,
-              child: TerminalDockButton(),
-            ),
-            Expanded(
-              child: TerminalDock(
-                notice: notice,
-                child: const Focus(
-                  autofocus: true,
-                  child: SizedBox.expand(key: ValueKey('main')),
-                ),
-              ),
-            ),
-          ],
+        child: TerminalDock(
+          shown: shown,
+          notice: notice,
+          child: const Focus(
+            autofocus: true,
+            child: SizedBox.expand(key: ValueKey('main')),
+          ),
         ),
       ),
     ),
@@ -86,10 +78,8 @@ Future<void> _ctrlBackquote(
   await tester.pump();
 }
 
-TerminalDockCubit _dock(WidgetTester tester) => BlocProvider.of(
-  tester.element(find.byType(TerminalDockButton)),
-  listen: false,
-);
+TerminalDockCubit _dock(WidgetTester tester) =>
+    BlocProvider.of(tester.element(find.byType(TerminalDock)), listen: false);
 
 void main() {
   testWidgets('⌃` abre o terminal com o teclado nele, e com o '
@@ -166,6 +156,47 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('terminal-dock-close')));
     await tester.pump();
     expect(find.byType(TerminalBody), findsNothing);
+  });
+
+  testWidgets('fechado, a faixa fica no rodapé com as abas; clicar numa abre '
+      'o painel nela', (tester) async {
+    await _mount(tester);
+    final strip = find.byKey(const ValueKey('terminal-dock'));
+    final main = find.byKey(const ValueKey('main'));
+    final bottom = tester.getBottomLeft(strip).dy;
+    expect(tester.getSize(strip).height, lessThan(40));
+    expect(tester.getRect(main).bottom, lessThan(tester.getRect(strip).top));
+    expect(find.text('Terminal'), findsOneWidget);
+    expect(find.byKey(const ValueKey('terminal-dock-close')), findsNothing);
+    expect(find.byKey(const ValueKey('terminal-dock-divider')), findsNothing);
+    expect(toastFloor.value, tester.getSize(strip).height + 1);
+
+    await tester.tap(find.byKey(const ValueKey('terminal-dock-tab-sh1')));
+    await tester.pump();
+    await tester.pump();
+    expect(
+      tester.widget<TerminalBody>(find.byType(TerminalBody)).nodeId,
+      'sh1',
+    );
+    expect(tester.getBottomLeft(strip).dy, bottom, reason: 'sobe do rodapé');
+
+    await tester.tap(find.byKey(const ValueKey('terminal-dock-button')));
+    await tester.pump();
+    expect(find.byType(TerminalBody), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('terminal-dock-open')));
+    await tester.pump();
+    expect(find.byType(TerminalBody), findsOneWidget);
+  });
+
+  testWidgets('com o terminal em outro lugar da tela, nem faixa nem painel', (
+    tester,
+  ) async {
+    await _mount(tester, shown: false);
+    _dock(tester).toggle();
+    await tester.pump();
+    expect(find.byKey(const ValueKey('terminal-dock')), findsNothing);
+    expect(find.byType(TerminalBody), findsNothing);
+    expect(toastFloor.value, 0);
   });
 
   testWidgets('maximizado cobre a conversa sem remontá-la nem o terminal, e o '

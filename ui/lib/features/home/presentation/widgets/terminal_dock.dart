@@ -6,12 +6,14 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../commons/utils/agent_identity.dart';
 import '../../../../commons/utils/app_shortcut.dart';
+import '../../../../commons/widgets/eg/button.dart';
 import '../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../commons/widgets/eg/glass_surface.dart';
 import '../../../../commons/widgets/eg/icon_button.dart';
 import '../../../../commons/widgets/eg/layer.dart';
 import '../../../../commons/widgets/eg/menu.dart';
 import '../../../../commons/widgets/eg/pressable.dart';
+import '../../../../commons/widgets/eg/toast.dart';
 import '../../../../core/domain/entities/workbench_node.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_editor.dart';
@@ -21,19 +23,24 @@ import '../../../canvas/domain/entities/canvas_card.dart';
 import '../../../node/terminal/presentation/widgets/terminal_body.dart';
 import '../cubit/terminal_dock_cubit.dart';
 
-/// [child] com o painel do terminal embaixo, como o do VS Code (decisão 94):
-/// o terminal vivo de um nó da bancada, com teclado, e as abas dos outros.
+/// [child] com o terminal embaixo, como o do VS Code (decisões 94 e 121):
+/// fechado, uma faixa no rodapé com as abas; aberto, a faixa é o topo do
+/// painel, com o terminal vivo de um nó da bancada.
 /// [child] fica sempre no mesmo lugar da árvore: abrir, fechar e maximizar o
 /// painel não remontam a conversa nem o editor.
 class TerminalDock extends StatefulWidget {
   const TerminalDock({
     required this.child,
+    this.shown = true,
     this.followCanvas = false,
     this.notice,
     super.key,
   });
 
   final Widget child;
+
+  /// Falso quando o terminal da bancada já está em outro lugar da tela.
+  final bool shown;
 
   /// Abre no último nó com o foco no canvas (os arquivos).
   final bool followCanvas;
@@ -49,6 +56,9 @@ class TerminalDock extends StatefulWidget {
 class _TerminalDockState extends State<TerminalDock> {
   final _focus = FocusNode(debugLabel: 'terminal-dock');
   StreamSubscription<void>? _focusRequests;
+
+  /// A faixa e o fio em cima dela.
+  static const _strip = EgeonEditorSize.tabBar + EgeonBorder.hairline;
 
   /// A altura enquanto arrasta; solta, vai ao cubit.
   double? _dragging;
@@ -69,8 +79,25 @@ class _TerminalDockState extends State<TerminalDock> {
     );
   }
 
+  /// Quem publicou o último [toastFloor]: só ele o zera ao sair, para a
+  /// bancada que entra não ter o valor apagado pela que sai.
+  static _TerminalDockState? _floorOwner;
+
+  /// Fora da montagem: quem ouve pode estar na mesma árvore.
+  void _floor(double value) =>
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !widget.shown && !identical(_floorOwner, this)) return;
+        _floorOwner = this;
+        toastFloor.value = value;
+      });
+
   @override
   void dispose() {
+    Future.microtask(() {
+      if (!identical(_floorOwner, this)) return;
+      _floorOwner = null;
+      toastFloor.value = 0;
+    });
     unawaited(_focusRequests?.cancel());
     _focus.dispose();
     super.dispose();
@@ -80,7 +107,7 @@ class _TerminalDockState extends State<TerminalDock> {
   Widget build(BuildContext context) {
     final state = context.watch<TerminalDockCubit>().state;
     final open = state is! TerminalDockClosed;
-    final full = state is TerminalDockMaximized;
+    final full = widget.shown && state is TerminalDockMaximized;
     return LayoutBuilder(
       builder: (context, box) {
         final room = box.maxHeight - EgeonEditorSize.panelAbove;
@@ -88,29 +115,41 @@ class _TerminalDockState extends State<TerminalDock> {
           math.min(_dragging ?? state.height, room),
           TerminalDockCubit.minHeight,
         );
+        final below = !widget.shown
+            ? 0.0
+            : open
+            ? height + EgeonEditorSize.divider
+            : _strip;
+        _floor(full ? 0 : below);
         return Stack(
           children: [
             Positioned(
               top: 0,
               left: 0,
               right: 0,
-              bottom: open ? height + EgeonEditorSize.divider : 0,
+              bottom: below,
               child: Offstage(
                 offstage: full,
                 child: ExcludeFocus(excluding: full, child: widget.child),
               ),
             ),
-            if (open)
+            if (widget.shown)
               Positioned(
                 left: 0,
                 right: 0,
                 top: full ? 0 : null,
                 bottom: 0,
-                height: full ? null : height + EgeonEditorSize.divider,
+                height: full ? null : below,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (!full) _divider(context, box.maxHeight, height),
+                    if (!open)
+                      SizedBox(
+                        height: EgeonBorder.hairline,
+                        child: ColoredBox(color: context.eg.line),
+                      )
+                    else if (!full)
+                      _divider(context, box.maxHeight, height),
                     Expanded(
                       // A chave segura o terminal: sem ela, tirar o divisor ao
                       // maximizar o remontaria.
@@ -174,6 +213,7 @@ class _TerminalDockState extends State<TerminalDock> {
   Widget _panel(BuildContext context, TerminalDockState state) {
     final c = context.eg;
     final dock = context.read<TerminalDockCubit>();
+    final open = state is! TerminalDockClosed;
     final full = state is TerminalDockMaximized;
     final shown = switch (state) {
       TerminalDockShowing(:final terminal) => terminal.id,
@@ -192,6 +232,22 @@ class _TerminalDockState extends State<TerminalDock> {
               child: Row(
                 spacing: EgeonSpace.s05,
                 children: [
+                  Button(
+                    key: const ValueKey('terminal-dock-button'),
+                    label: 'Terminal',
+                    icon: EgIcons.terminal,
+                    size: ButtonSize.sm,
+                    kind: ButtonKind.ghost,
+                    onPressed: dock.toggle,
+                  ),
+                  Container(
+                    width: EgeonBorder.hairline,
+                    height: EgeonSpace.s4,
+                    margin: const EdgeInsets.symmetric(
+                      horizontal: EgeonSpace.s1,
+                    ),
+                    color: c.line,
+                  ),
                   Expanded(
                     child: SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
@@ -223,19 +279,29 @@ class _TerminalDockState extends State<TerminalDock> {
                       compact: true,
                       onPressed: dock.toggleMaximized,
                     ),
-                  IconButton(
-                    key: const ValueKey('terminal-dock-close'),
-                    icon: EgIcons.x,
-                    tooltip: 'Fechar o painel',
-                    shortcut: terminalPanelShortcutLabel,
-                    compact: true,
-                    onPressed: dock.hide,
-                  ),
+                  if (open)
+                    IconButton(
+                      key: const ValueKey('terminal-dock-close'),
+                      icon: EgIcons.x,
+                      tooltip: 'Fechar o painel',
+                      shortcut: terminalPanelShortcutLabel,
+                      compact: true,
+                      onPressed: dock.hide,
+                    )
+                  else
+                    IconButton(
+                      key: const ValueKey('terminal-dock-open'),
+                      icon: EgIcons.chevronUp,
+                      tooltip: 'Abrir o terminal',
+                      shortcut: terminalPanelShortcutLabel,
+                      compact: true,
+                      onPressed: dock.toggle,
+                    ),
                 ],
               ),
             ),
           ),
-          Expanded(child: _body(state)),
+          if (open) Expanded(child: _body(state)),
         ],
       ),
     );

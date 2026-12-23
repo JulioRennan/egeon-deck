@@ -22,7 +22,6 @@ import '../cubit/shell_cubit.dart';
 import '../cubit/terminal_dock_cubit.dart';
 import '../widgets/home_content.dart';
 import '../widgets/terminal_dock.dart';
-import '../widgets/terminal_dock_scope.dart';
 import '../widgets/workbench_canvas.dart';
 import 'home_shell_page.dart';
 
@@ -52,7 +51,13 @@ class HomePage extends StatelessWidget {
             ? const HomeContent()
             : _fileLinks(_BenchCanvas(bench: bench)),
         files: (context, bench) => FilesPanelPage(
-          panel: (editors) => TerminalDock(followCanvas: true, child: editors),
+          // Com o chat aberto, o terminal é o do pé dele: o mesmo terminal em
+          // dois lugares teria dois donos de tamanho.
+          panel: (editors) => TerminalDock(
+            shown: !bench.panels.isOpen(PanelKind.chat),
+            followCanvas: true,
+            child: editors,
+          ),
         ),
         chat: (context, bench) => SkillsScope(
           workbenchId: bench.id,
@@ -63,7 +68,6 @@ class HomePage extends StatelessWidget {
               title: bench.name,
               path: bench.path,
               terminal: ChatTerminal(
-                button: const TerminalDockButton(),
                 panel: ({required child, notice}) =>
                     TerminalDock(notice: notice, child: child),
                 onOpen: (context, agent) =>

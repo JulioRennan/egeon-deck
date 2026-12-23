@@ -69,7 +69,7 @@ class TerminalDockCubit extends Cubit<TerminalDockState> {
   static const defaultHeight = EgeonEditorSize.panel;
   static const minHeight = EgeonEditorSize.panelMin;
 
-  /// O usuário pediu o painel (o atalho, o botão, uma aba dele): o teclado vai
+  /// O usuário pediu o painel (o atalho, a faixa, uma aba dela): o teclado vai
   /// ao terminal.
   Stream<void> get focusRequests => _focus.stream;
 
@@ -95,6 +95,7 @@ class TerminalDockCubit extends Cubit<TerminalDockState> {
           .firstOrNull;
       if (created != null) {
         _creating = false;
+        _open = true;
         _selected = created.id;
         _focus.add(null);
       }
@@ -117,8 +118,9 @@ class TerminalDockCubit extends Cubit<TerminalDockState> {
     _emit();
   }
 
-  /// Uma aba do painel: a escolha fica para a próxima vez.
+  /// Uma aba: abre o painel nela, e a escolha fica para a próxima vez.
   void pick(String nodeId) {
+    _open = true;
     _selected = nodeId;
     _emit();
     _focus.add(null);
@@ -127,7 +129,6 @@ class TerminalDockCubit extends Cubit<TerminalDockState> {
   /// O terminal de um agente ganha uma aba, e o painel abre nela.
   void openAgent(String nodeId) {
     _agents.add(nodeId);
-    _open = true;
     pick(nodeId);
   }
 
