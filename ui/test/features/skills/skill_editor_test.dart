@@ -1,3 +1,4 @@
+import 'package:egeon_deck/commons/utils/skill_items.dart';
 import 'package:egeon_deck/features/skills/domain/entities/skill_document.dart';
 import 'package:egeon_deck/features/skills/presentation/cubit/skill_drag_cubit.dart';
 import 'package:egeon_deck/features/skills/presentation/cubit/skills_panel_cubit.dart';
@@ -85,17 +86,6 @@ void main() {
     await mount(tester);
     await tester.tap(find.byKey(const ValueKey('skills-new')));
     await settle(tester);
-    expect(
-      find.text(
-        'Entra na biblioteca. Aberta a partir da bancada deck.',
-        findRichText: true,
-      ),
-      findsOneWidget,
-    );
-    expect(
-      find.textContaining('Codex e Gemini recebem um índice'),
-      findsOneWidget,
-    );
     await tester.enterText(field('skill-name'), 'migracoes-supabase');
     await tester.pump();
     expect(find.textContaining('/migracoes-supabase'), findsOneWidget);
@@ -111,6 +101,7 @@ void main() {
     expect(saved.skill.description, 'Ao criar tabelas');
     expect(saved.skill.global, isTrue);
     expect(saved.skill.files.single.text, '# Migrações');
+    expect(skillItems, contains(saved.skill.look?.item), reason: 'já com item');
     expect(saved.previous, isNull);
     expect(find.byKey(const ValueKey('skill-save')), findsNothing);
   });
@@ -157,14 +148,14 @@ void main() {
     expect(find.byKey(const ValueKey('skill-save')), findsOneWidget);
   });
 
-  testWidgets('apagar pergunta antes', (tester) async {
+  testWidgets('excluir pergunta antes', (tester) async {
     await mount(tester);
     await tester.tap(find.byKey(const ValueKey('skill-revisao-de-pr')));
     await settle(tester);
     await tester.tap(find.byKey(const ValueKey('skill-delete')));
     await settle(tester);
     expect(repo.calls, isEmpty);
-    await tester.tap(find.text('Apagar').last);
+    await tester.tap(find.text('Excluir').last);
     await settle(tester);
     expect(repo.calls, ['delete revisao-de-pr']);
   });
@@ -176,13 +167,28 @@ void main() {
     await settle(tester);
     expect(find.text('escrever-testes'), findsWidgets);
     expect(find.textContaining('Testes primeiro'), findsWidgets);
-    expect(find.textContaining('Importada de ~/.claude'), findsOneWidget);
+    expect(
+      find.textContaining('Instalada no Claude, em ~/.claude'),
+      findsOneWidget,
+    );
     expect(find.byKey(const ValueKey('skill-save')), findsNothing);
     await tester.tap(find.text('OK'));
     await settle(tester);
+    tester
+        .state<ScrollableState>(
+          find
+              .descendant(
+                of: find.byType(ListView),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        )
+        .position
+        .jumpTo(400);
+    await tester.pump();
     await tester.tap(find.byKey(const ValueKey('skill-rust-ffi')));
     await settle(tester);
-    expect(find.textContaining('Do repositório da bancada'), findsOneWidget);
+    expect(find.textContaining('Do projeto (.claude/skills)'), findsOneWidget);
     expect(repo.reads, isEmpty);
   });
 
@@ -200,6 +206,28 @@ void main() {
     expect(saved.skill.name, 'revisao-de-pr');
     expect(saved.previous, 'revisao-de-pr');
     expect(saved.skill.description, 'Revisa diffs e PRs');
+    expect(saved.skill.look, isNull, reason: 'o item não foi trocado');
+  });
+
+  testWidgets('trocar o item no editor vai junto ao salvar', (tester) async {
+    await mount(tester);
+    await tester.tap(find.byKey(const ValueKey('skill-revisao-de-pr')));
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('skill-item')));
+    await settle(tester);
+    await tester.enterText(field('item-search'), 'lupa');
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('item-lupa')));
+    await tester.tap(find.byKey(const ValueKey('tint-sand')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('item-use')));
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('skill-save')));
+    await settle(tester);
+    expect(repo.saved.single.skill.look?.toMap(), {
+      'item': 'lupa',
+      'color': 'sand',
+    });
   });
 
   testWidgets('skill que o core não acha: o motivo, e só OK', (tester) async {
@@ -245,6 +273,6 @@ void main() {
     final title = span.children!.whereType<TextSpan>().firstWhere(
       (s) => s.text == '# Título',
     );
-    expect(title.style?.fontWeight, FontWeight.w500);
+    expect(title.style?.fontWeight, isNull, reason: 'o título não engrossa');
   });
 }

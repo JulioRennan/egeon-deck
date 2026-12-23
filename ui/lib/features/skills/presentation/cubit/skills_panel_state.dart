@@ -8,17 +8,12 @@ final class SkillsPanelClosed extends SkillsPanelState {
   const SkillsPanelClosed();
 }
 
-/// A aba "Biblioteca".
+/// A biblioteca, com a porta para as skills da bancada.
 final class SkillsPanelLibrary extends SkillsPanelState {
   const SkillsPanelLibrary();
 }
 
-/// A aba "Nesta bancada".
-final class SkillsPanelBench extends SkillsPanelState {
-  const SkillsPanelBench();
-}
-
-/// Uma skill aberta a partir de "Nesta bancada": os cards que a vinculam
+/// Uma skill aberta a partir do card ou do chat: os cards em que ela vale
 /// ficam em destaque no canvas.
 final class SkillsPanelDetail extends SkillsPanelState {
   const SkillsPanelDetail(this.name);

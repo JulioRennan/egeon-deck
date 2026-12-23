@@ -557,6 +557,7 @@ impl Actor {
             CommandKind::SkillRead(r) => {
                 let (description, files) = library.read(&r.name)?;
                 let detail = SkillDetail {
+                    look: library.index().looks.remove(&r.name),
                     global: library.is_global(&r.name),
                     name: r.name,
                     description,
@@ -574,6 +575,9 @@ impl Actor {
                     save.global,
                     &save.files,
                 )?;
+                if let Some(look) = save.look {
+                    library.set_look(name.as_str(), look)?;
+                }
                 let mut refresh = vec![name.to_string()];
                 if let Some(from) = save.previous.filter(|p| p != name.as_str()) {
                     if service::rename_everywhere(
@@ -586,6 +590,12 @@ impl Actor {
                     refresh.push(from);
                 }
                 self.skills_sync(&refresh);
+                Ok(Reply::ok(re))
+            }
+            CommandKind::SkillLook(l) => {
+                library.set_look(&l.name, l.look)?;
+                let watched = self.skills_watched();
+                self.skills_publish(&watched, &Catalog::load(&library));
                 Ok(Reply::ok(re))
             }
             CommandKind::SkillDelete(r) => {

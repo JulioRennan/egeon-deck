@@ -1,11 +1,11 @@
 import 'package:egeon_deck/commons/widgets/dashed_ring.dart';
-import 'package:egeon_deck/commons/widgets/eg/eg_icon.dart';
 import 'package:egeon_deck/commons/widgets/shell_layers.dart';
 import 'package:egeon_deck/features/skills/presentation/cubit/skill_drag_cubit.dart';
 import 'package:egeon_deck/features/skills/presentation/cubit/skills_panel_cubit.dart';
 import 'package:egeon_deck/features/skills/presentation/page/skills_canvas_scope.dart';
 import 'package:egeon_deck/features/skills/presentation/widgets/node_skills_chip.dart';
 import 'package:egeon_deck/features/skills/presentation/widgets/skill_drag.dart';
+import 'package:egeon_deck/features/skills/presentation/widgets/skill_item.dart';
 import 'package:egeon_deck/features/skills/presentation/widgets/skills_card_decorator.dart';
 import 'package:egeon_deck/theme/egeon_colors.dart';
 import 'package:egeon_deck/theme/egeon_tokens.dart';
@@ -106,7 +106,7 @@ void main() {
     await tester.pump();
     await gesture.moveTo(to);
     await tester.pump();
-    if (label != null) expect(find.text('→ $label'), findsOneWidget);
+    if (label != null) expect(find.text('Soltar: $label'), findsOneWidget);
     await gesture.up();
     await tester.pump();
     await tester.pump();
@@ -116,7 +116,7 @@ void main() {
     tester,
   ) async {
     await mount(tester);
-    await dragTo(tester, const Offset(660, 220), label: 'deck/claude');
+    await dragTo(tester, const Offset(660, 220), label: 'só para o claude');
     expect(repo.calls, ['link b1 release-macos claude']);
     expect(find.text('release-macos vinculada a deck/claude'), findsOneWidget);
     await tester.tap(find.text('Desfazer'));
@@ -172,7 +172,11 @@ void main() {
 
   testWidgets('soltar no canvas vincula a bancada inteira', (tester) async {
     await mount(tester);
-    await dragTo(tester, const Offset(200, 600), label: 'bancada deck');
+    await dragTo(
+      tester,
+      const Offset(200, 600),
+      label: 'para todos os agentes',
+    );
     expect(repo.calls, ['link b1 release-macos *']);
     await tester.pump(const Duration(seconds: 5));
   });
@@ -193,7 +197,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('node-skills-claude')),
-        matching: find.text('4 skills'),
+        matching: find.text('4'),
       ),
       findsOneWidget,
     );
@@ -201,26 +205,23 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('node-skills-claude')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('4 ativas'), findsOneWidget);
+    expect(find.text('Skills do claude'), findsOneWidget);
     expect(find.byKey(const ValueKey('node-own-revisao-de-pr')), findsOne);
     Finder subtitle(String key, String text) => find.descendant(
       of: find.byKey(ValueKey(key)),
       matching: find.text(text),
     );
     expect(
-      subtitle('node-inherited-flutter-widgets-egeon', 'Bancada deck'),
+      subtitle('node-inherited-flutter-widgets-egeon', 'Da bancada'),
       findsOne,
     );
-    expect(subtitle('node-inherited-rust-ffi', 'Do repositório'), findsOne);
+    expect(subtitle('node-inherited-rust-ffi', 'Do projeto'), findsOne);
     expect(
-      subtitle('node-inherited-escrever-testes', 'Importada · ~/.claude'),
+      subtitle('node-inherited-escrever-testes', 'Instalada no Claude'),
       findsOne,
     );
     expect(
-      subtitle(
-        'node-off-commits-convencionais',
-        'Global · desligada neste terminal',
-      ),
+      subtitle('node-off-commits-convencionais', 'Desligada neste terminal'),
       findsOne,
     );
     expectHandOnEveryClickable(tester);
@@ -267,14 +268,14 @@ void main() {
             find.byKey(const ValueKey('node-restart-escrever-testes')),
           )
           .data,
-      'Importada · vale quando reiniciar',
+      'Instalada no Claude · vale quando reiniciar',
     );
     // A religada segue nas herdadas, ligada, com o mesmo aviso.
     expect(
       tester
           .widget<Text>(find.byKey(const ValueKey('node-restart-rust-ffi')))
           .data,
-      'Do repositório · vale quando reiniciar',
+      'Do projeto · vale quando reiniciar',
     );
     expect(find.byKey(const ValueKey('node-inherited-rust-ffi')), findsOne);
     await tester.tap(find.byKey(const ValueKey('node-toggle-escrever-testes')));
@@ -288,7 +289,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('node-skills-claude')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    await tester.tap(find.text('Adicionar a este terminal…'));
+    await tester.tap(find.byKey(const ValueKey('node-add-skill')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     // A global desligada aqui se liga pelo interruptor, não pelo menu.
@@ -312,7 +313,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('node-off-rust-ffi')),
-        matching: find.text('Do repositório · desligada neste terminal'),
+        matching: find.text('Desligada neste terminal'),
       ),
       findsOne,
     );
@@ -398,17 +399,18 @@ void main() {
                 as BoxDecoration)
             .color;
     expect(chip('claude'), isNull, reason: 'como as outras da barra');
-    final icon = tester.widget<EgIcon>(
+    expect(
       find.descendant(
         of: find.byKey(const ValueKey('node-skills-claude')),
-        matching: find.byType(EgIcon),
+        matching: find.byType(SkillItemImage),
       ),
+      findsNWidgets(3),
+      reason: 'os itens das três primeiras',
     );
-    expect(icon.icon, EgIcons.sparkle);
     panel.showDetail('revisao-de-pr');
     await tester.pump();
     await tester.pump();
-    expect(chip('claude'), c.accentSoft);
+    expect(chip('claude'), c.steel);
     expect(chip('codex'), isNull);
   });
 

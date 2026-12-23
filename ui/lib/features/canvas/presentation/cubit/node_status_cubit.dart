@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../node/card/domain/entities/card_activity.dart';
+import '../../domain/entities/canvas_card.dart';
 import '../../domain/errors/canvas_error.dart';
 import '../../domain/usecase/watch_canvas.dart';
 
@@ -18,11 +19,7 @@ class NodeStatusCubit extends Cubit<NodeStatusState> {
   }) : super(const NodeStatusUnknown()) {
     _sub = watch(workbenchId).listen((snapshot) {
       final card = snapshot.cards.where((c) => c.id == nodeId).firstOrNull;
-      emit(
-        card == null
-            ? const NodeStatusUnknown()
-            : NodeStatusShown(card.activity),
-      );
+      emit(card == null ? const NodeStatusUnknown() : NodeStatusShown(card));
       // A conexão caiu: o próximo estado do core corrige o ponto.
     }, onError: (Object e) => e is CanvasError ? null : throw e);
   }

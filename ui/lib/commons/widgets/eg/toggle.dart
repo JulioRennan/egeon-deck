@@ -6,10 +6,9 @@ import 'checkbox.dart';
 import 'motion.dart';
 import 'pressable.dart';
 
-/// Interruptor, como o `.eg-toggle` do DS: trilho 30×18 em `steelActive` com
-/// borda `lineStrong` (hover `controlBorder`); ligado, `accent` (hover
-/// `accentHover`). A bolinha de 12 desliza 12px em 140 ms e alarga para 14 ao
-/// pressionar. Foco desligado: borda `accent` de 2px; ligado: anel `textPrimary`
+/// Interruptor: trilho 30×18 sem borda, `track` desligado (hover `lineHover`) e
+/// `primary` ligado (hover `primaryHover`), com a bolinha de 12 sempre clara.
+/// Ela desliza 12px em 140 ms e alarga para 14 ao pressionar. Foco desligado: borda `accent` de 2px; ligado: anel `textPrimary`
 /// por fora. Desabilitado: trilho sem fundo, borda `line`, bolinha `textDisabled`.
 class Toggle extends StatelessWidget {
   const Toggle({
@@ -48,22 +47,14 @@ class Toggle extends StatelessWidget {
             fill = EgeonColors.clear;
             border = c.line;
           } else if (on) {
-            fill = s.hovered ? c.accentHover : c.accent;
+            fill = s.hovered ? c.primaryHover : c.primary;
             border = fill;
           } else {
-            fill = c.steelActive;
-            border = s.focused
-                ? c.accent
-                : s.hovered
-                ? c.controlBorder
-                : c.lineStrong;
+            fill = s.hovered ? c.lineHover : EgeonColors.track;
+            border = s.focused ? c.accent : fill;
             if (s.focused) width = EgeonBorder.focus;
           }
-          final thumbColor = !enabled
-              ? c.textDisabled
-              : on
-              ? c.onAccent
-              : c.textSecondary;
+          final thumbColor = enabled ? c.textPrimary : c.textDisabled;
           final duration = egDuration(context, EgeonMotion.fast);
           final track = SizedBox(
             width: trackWidth,
@@ -82,7 +73,6 @@ class Toggle extends StatelessWidget {
                     ),
                   ),
                 ),
-                // 1px da borda + 2px de respiro; ligado, 12px adiante.
                 AnimatedPositioned(
                   duration: duration,
                   curve: EgeonMotion.easeStandard,

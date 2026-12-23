@@ -5,12 +5,12 @@
 //! sozinho: entram na conta (menos as desligadas no nó) para o painel mostrar
 //! e avisar de nome repetido.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use super::model::{OWN_PUBLISHED, SKILL_FILE, SkillLinks, SkillsError};
+use super::model::{OWN_PUBLISHED, SKILL_FILE, SkillLinks, SkillLook, SkillsError};
 use super::store::{FoundSkill, Library, scan};
 use crate::commons::ids::NodeId;
 use crate::features::agent::model::{AgentProfile, expand_tilde};
@@ -27,18 +27,23 @@ use crate::protocol::skills::{
 pub struct Catalog {
     pub skills: Vec<FoundSkill>,
     pub global: Vec<String>,
+    pub looks: BTreeMap<String, SkillLook>,
 }
 
 impl Catalog {
     pub fn load(library: &Library) -> Self {
         let skills = library.list();
-        let global = library
-            .index()
+        let index = library.index();
+        let global = index
             .global
             .into_iter()
             .filter(|g| skills.iter().any(|s| &s.name == g))
             .collect();
-        Self { skills, global }
+        Self {
+            skills,
+            global,
+            looks: index.looks,
+        }
     }
 
     pub fn has(&self, name: &str) -> bool {
@@ -271,6 +276,7 @@ fn view(skill: &FoundSkill, source: SkillSource, global: bool, config: Option<&P
         config: config.map(|c| c.to_string_lossy().into_owned()),
         files: skill.files.clone(),
         elsewhere: Vec::new(),
+        look: None,
     }
 }
 
@@ -297,6 +303,7 @@ pub fn state(
         .map(|s| {
             let mut line = view(s, SkillSource::Egeon, catalog.is_global(&s.name), None);
             line.elsewhere = elsewhere(benches, &bench.id, &s.name);
+            line.look = catalog.looks.get(&s.name).cloned();
             line
         })
         .collect();

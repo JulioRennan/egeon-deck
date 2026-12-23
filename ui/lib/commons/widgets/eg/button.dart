@@ -126,8 +126,13 @@ class Button extends StatelessWidget {
     this.selected = false,
     this.loading = false,
     this.autofocus = false,
+    this.flat = false,
     super.key,
   });
+
+  /// O botão das telas novas: letra sem aperto, ícone de 14, sem fio de luz;
+  /// desabilitado, `steel` em vez de esmaecido. O de perigo fica só no texto.
+  final bool flat;
 
   final String label;
 
@@ -158,6 +163,21 @@ class Button extends StatelessWidget {
       semanticLabel: label,
       builder: (context, state) {
         var paint = buttonPaint(c, kind, state);
+        if (flat && (disabled || kind == ButtonKind.danger)) {
+          paint = disabled && kind == ButtonKind.primary
+              ? ButtonPaint(
+                  background: c.steel,
+                  border: c.steel,
+                  foreground: EgeonColors.label,
+                )
+              : ButtonPaint(
+                  background: state.hovered || state.pressed
+                      ? c.dangerSoft
+                      : EgeonColors.clear,
+                  border: state.focused ? c.accent : EgeonColors.clear,
+                  foreground: EgeonColors.dangerText,
+                );
+        }
         if (selected && !state.hovered && !state.pressed) {
           paint = ButtonPaint(
             background: c.accentSoft,
@@ -169,10 +189,10 @@ class Button extends StatelessWidget {
         final textStyle = EgeonType.label.copyWith(
           color: paint.foreground,
           fontSize: size.fontSize,
-          letterSpacing: -0.005 * size.fontSize,
+          letterSpacing: flat ? 0 : -0.005 * size.fontSize,
           decoration: TextDecoration.none,
         );
-        final iconSize = size == ButtonSize.sm
+        final iconSize = flat || size == ButtonSize.sm
             ? EgeonSize.iconSm
             : EgeonSize.icon;
         Widget content = Row(
@@ -221,13 +241,16 @@ class Button extends StatelessWidget {
         // O `inset 0 1px 0` do DS: branco puro a 10% no primário e a 4% nos
         // outros (os mesmos valores do `EgeonGlass.highlight`).
         final highlight = switch (kind) {
+          _ when flat => null,
           ButtonKind.primary => EgeonColors.overlay10,
           ButtonKind.secondary ||
           ButtonKind.danger => state.pressed ? null : EgeonColors.overlay4,
           _ => null,
         };
         return Opacity(
-          opacity: disabled ? EgeonOpacity.disabled : 1,
+          opacity: disabled && !(flat && kind == ButtonKind.primary)
+              ? EgeonOpacity.disabled
+              : 1,
           child: AnimatedScale(
             scale: state.pressed ? 0.98 : 1,
             duration: egDuration(context, EgeonMotion.instant),
@@ -237,7 +260,10 @@ class Button extends StatelessWidget {
                   duration: egDuration(context, EgeonMotion.instant),
                   height: size.height,
                   padding: EdgeInsets.symmetric(
-                    horizontal: size.padding - border + 1,
+                    horizontal: flat
+                        ? (kind == ButtonKind.danger ? 8 : size.padding) -
+                              border
+                        : size.padding - border + 1,
                   ),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(

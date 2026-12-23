@@ -146,7 +146,10 @@ struct Builder<'a> {
 /// dele acolhe.
 #[derive(Clone)]
 enum Latest {
-    Host { key: String, agent: Box<ChatParticipant> },
+    Host {
+        key: String,
+        agent: Box<ChatParticipant>,
+    },
     Talk(usize),
 }
 

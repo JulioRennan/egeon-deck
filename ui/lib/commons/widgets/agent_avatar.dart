@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../../theme/egeon_tokens.dart';
 import '../utils/agent_avatar.dart';
 
 /// O retrato de um agente em pixel art. [sprite] é um id de [agentAvatars].
@@ -28,6 +29,7 @@ class AgentPortrait extends StatelessWidget {
     this.sprite, {
     required this.size,
     required this.color,
+    this.full = false,
     super.key,
   });
 
@@ -35,8 +37,32 @@ class AgentPortrait extends StatelessWidget {
   final double size;
   final Color color;
 
+  /// O desenho ocupa o disco inteiro e cobre o aro, que é fino: nas telas de
+  /// skills.
+  final bool full;
+
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) => full ? _full() : _framed();
+
+  Widget _full() => Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      color: color.withValues(alpha: 0.28),
+      border: Border.all(
+        color: color.withValues(alpha: 0.45),
+        width: EgeonBorder.state,
+      ),
+    ),
+    child: OverflowBox(
+      maxWidth: size,
+      maxHeight: size,
+      child: ClipOval(child: AgentAvatar(sprite, size: size)),
+    ),
+  );
+
+  Widget _framed() => Container(
     width: size,
     height: size,
     padding: const EdgeInsets.all(2),

@@ -95,13 +95,7 @@ class WorkbenchCanvas extends StatelessWidget {
                 workbenchId: bench.id,
                 nodeId: card.id,
                 cli: card.cli,
-                skills: NodeSkillsChip(
-                  nodeId: card.id,
-                  benchName: bench.name,
-                  benchColor: bench.color == null
-                      ? null
-                      : BenchIdentity.of(bench.color).color(context.eg),
-                ),
+                skills: NodeSkillsChip(nodeId: card.id, benchName: bench.name),
                 onRequestClear: (clear) =>
                     unawaited(confirmClearAgent(context, card.id, clear)),
               ),

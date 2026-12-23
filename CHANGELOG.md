@@ -22,11 +22,16 @@ citados entre parênteses.
 - Template de bancada se monta e se edita num canvas próprio, onde nada roda: arraste componentes da barra lateral, ponha terminais com o comando que rodam ao abrir, puxe de um card a outro para ligar e salve. Abre pelo "+" da lista de templates ou por "Editar template…" no botão direito (decisão 117).
 - O template guarda as ligações entre os terminais: a bancada criada dele já nasce com quem aciona quem, e a miniatura as mostra (decisão 117).
 - Arraste um template da barra lateral para uma bancada aberta e os agentes e terminais dele entram onde você soltar, no mesmo arranjo e já ligados, somados ao que já estava lá; uma prévia mostra o conjunto durante o arrasto. Nome que já existe na bancada ganha número, como `qa-2`. Quem acabou de entrar fica realçado por alguns segundos, ou até você clicar no canvas (decisão 118).
+- Cada skill tem um item em pixel art, entre 100 armas, ferramentas, livros e poções, numa cor à sua escolha; ele aparece na biblioteca, no card do terminal, no chat e no arrasto. Skill sem item escolhido ganha um automático, sem repetir na bancada (decisão 120).
+- Janela "Skills da bancada": cada agente com as skills dele e, ao lado, as que valem para todos. Arraste uma skill de um agente para outro ou para todos, adicione várias da biblioteca de uma vez e tire com um clique; as globais levam um globo. As que o Claude já tinha instaladas ficam recolhidas, com um interruptor para desligar todas na bancada (decisão 120).
 - O topo do chat mostra os agentes da bancada pelo retrato, com um selo do estado (trabalhando, precisa de você, terminou): um clique fala com ele; outro abre a ficha, com ver só a conversa com ele, abrir o terminal, ir ao card no canvas e editar o papel. Os que não cabem ficam no "+N" (decisão 121).
 - O painel de terminal do chat abre embaixo da conversa, como no VS Code, com botão de maximizar e um "+" que cria um terminal ou abre o de um agente. Maximizado, o pedido de permissão continua à vista (decisão 121).
 
 ### Alterado
 
+- Os interruptores do app inteiro ficam azuis quando ligados e cinza quando desligados, com a bolinha sempre clara (decisão 120).
+- O painel de skills virou só a biblioteca, separada em suas, já instaladas no Claude e do projeto; o que vale na bancada saiu da aba dele para a janela "Skills da bancada" (decisão 120).
+- O card do terminal mostra os itens das primeiras skills e quantas valem ali, no lugar do ícone único (decisão 120).
 - Bancada parada há 30 minutos fora da tela tem os agentes Claude Code e Antigravity fechados para devolver memória; cada um volta na mesma conversa quando você abre a bancada ou chega mensagem para ele, e o que for mandado enquanto isso espera ele subir. Terminais que não são agente continuam de pé (decisão 108).
 - Na barra lateral, a bancada aberta sem nada a fazer diz "Pronta", com a luz acesa; "Parada", apagada, fica só para a bancada fechada. Nenhuma bancada de "Atuais" fica esmaecida (decisão 107).
 - A aba Recentes se ordena pela conversa, como no WhatsApp: a bancada sobe quando você manda mensagem (pelo chat ou no terminal de um agente) e quando um agente termina ou pergunta algo para você. Ficar trabalhando ou esperando não mexe mais na ordem (decisão 106).
