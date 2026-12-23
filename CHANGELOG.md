@@ -24,6 +24,7 @@ citados entre parênteses.
 - Arraste um template da barra lateral para uma bancada aberta e os agentes e terminais dele entram onde você soltar, no mesmo arranjo e já ligados, somados ao que já estava lá; uma prévia mostra o conjunto durante o arrasto. Nome que já existe na bancada ganha número, como `qa-2`. Quem acabou de entrar fica realçado por alguns segundos, ou até você clicar no canvas (decisão 118).
 - Cada skill tem um item em pixel art, entre 100 armas, ferramentas, livros e poções, numa cor à sua escolha; ele aparece na biblioteca, no card do terminal, no chat e no arrasto. Skill sem item escolhido ganha um automático, sem repetir na bancada (decisão 120).
 - Janela "Skills da bancada": cada agente com as skills dele e, ao lado, as que valem para todos. Arraste uma skill de um agente para outro ou para todos, adicione várias da biblioteca de uma vez e tire com um clique; as globais levam um globo. As que o Claude já tinha instaladas ficam recolhidas, com um interruptor para desligar todas na bancada (decisão 120).
+- A prévia web importa os logins de um perfil do Chrome, por um botão na barra dela, e os mantém em dia a cada 5 minutos, sempre do Chrome para a prévia. Dá para parar de sincronizar e limpar o que veio. Só no macOS (decisão 121).
 
 ### Alterado
 

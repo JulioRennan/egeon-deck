@@ -122,6 +122,8 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
     // O nó web: WKWebView com perfil isolado e captura, atrás do canal egeon/web.
     EgeonWebPlugin.register(
       with: flutterViewController.registrar(forPlugin: "EgeonWebPlugin"))
+    EgeonChromePlugin.register(
+      with: flutterViewController.registrar(forPlugin: "EgeonChromePlugin"))
     // Imagem arrastada sem arquivo (o PNG do pasteboard), para o drop no terminal.
     EgeonImageDropPlugin.register(
       with: flutterViewController.registrar(forPlugin: "EgeonImageDropPlugin"))
