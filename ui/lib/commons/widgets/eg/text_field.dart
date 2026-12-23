@@ -20,11 +20,13 @@ class TextField extends StatefulWidget {
     this.placeholder,
     this.hint,
     this.error,
+    this.invalid = false,
     this.icon,
     this.suffix,
     this.mono = false,
     this.loading = false,
     this.enabled = true,
+    this.readOnly = false,
     this.obscureText = false,
     this.autofocus = false,
     this.focusNode,
@@ -42,11 +44,17 @@ class TextField extends StatefulWidget {
   final String? placeholder;
   final String? hint;
   final String? error;
+
+  /// A borda de erro sem a frase, para quem a mostra em outro lugar.
+  final bool invalid;
   final EgIconData? icon;
   final String? suffix;
   final bool mono;
   final bool loading;
   final bool enabled;
+
+  /// Mostra o texto como um campo ativo, sem deixar editar.
+  final bool readOnly;
   final bool obscureText;
   final bool autofocus;
   final FocusNode? focusNode;
@@ -114,7 +122,7 @@ class _TextFieldState extends State<TextField> {
             child: InputShell(
               hovered: _hovered,
               focused: _focus.hasFocus,
-              error: widget.error != null,
+              error: widget.invalid || widget.error != null,
               enabled: widget.enabled,
               child: Row(
                 children: [
@@ -150,7 +158,7 @@ class _TextFieldState extends State<TextField> {
                           cursorColor: c.accent,
                           selectionColor: c.termSelection,
                           obscureText: widget.obscureText,
-                          readOnly: !widget.enabled,
+                          readOnly: !widget.enabled || widget.readOnly,
                           inputFormatters: widget.inputFormatters,
                           onChanged: widget.onChanged,
                           onSubmitted: widget.onSubmitted,

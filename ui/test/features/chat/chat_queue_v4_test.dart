@@ -1,3 +1,4 @@
+import 'package:egeon_deck/features/chat/domain/entities/chat_completion.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_participant.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_queue.dart';
 import 'package:egeon_deck/features/chat/presentation/page/chat_page.dart';
@@ -60,6 +61,7 @@ Future<Harness> mount(
   PromptQueue? queue,
   bool withQueue = true,
   Size size = size,
+  ChatSkills? skills,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -82,6 +84,7 @@ Future<Harness> mount(
         traitsFor: (id) => AgentTraits(workbenchId: 'b1', nodeId: id),
         onEditAgent: h.edited.add,
         onShowCanvas: () => h.canvas++,
+        skills: skills,
       ),
       size: size,
     ),
@@ -371,7 +374,7 @@ void main() {
       expect(find.byKey(const ValueKey('effort-picker')), findsOneWidget);
       expect(find.byKey(const ValueKey('context-chip')), findsOneWidget);
       expect(find.byKey(const ValueKey('ultracode')), findsNothing);
-      expect(find.byKey(const ValueKey('agent-clear')), findsNothing);
+      expect(find.byKey(const ValueKey('agent-restart')), findsNothing);
     });
 
     testWidgets('trocar o modelo pelo chip vai ao agente', (tester) async {
@@ -441,5 +444,115 @@ void main() {
       ),
       'esperando você',
     );
+  });
+
+  group('skills no chat (decisão 93)', () {
+    final details = <String>[];
+    final skills = ChatSkills(
+      agentButton: (id, _) =>
+          Text('skills de $id', key: ValueKey('skills-$id')),
+      onBenchDetail: details.add,
+    );
+
+    testWidgets('na Geral não há botão de skills: elas ficam à esquerda', (
+      tester,
+    ) async {
+      await mount(tester, skills: skills);
+      expect(find.byKey(const ValueKey('skills-back')), findsNothing);
+      expect(find.textContaining('skills de'), findsNothing);
+    });
+
+    testWidgets('no privado, o botão do agente', (tester) async {
+      await mount(tester, skills: skills);
+      await tester.tap(find.text('back').first);
+      await settle(tester);
+      expect(find.byKey(const ValueKey('skills-back')), findsOneWidget);
+    });
+
+    group('⇥ numa skill do menu / abre o SKILL.md sem sair do chat', () {
+      final peeked = <String>[];
+      final peeking = ChatSkills(
+        agentButton: (id, peeks) => StreamBuilder<String>(
+          stream: peeks,
+          builder: (_, snap) => Text('peek ${snap.data ?? '-'}'),
+        ),
+        onBenchDetail: peeked.add,
+      );
+
+      Future<void> slash(WidgetTester tester, Harness h) async {
+        h.chat.completer = (text, caret) => ChatCompletion(
+          items: const [
+            CompletionItem(
+              label: 'revisao-de-pr',
+              insert: '/revisao-de-pr ',
+              kind: 'skill',
+              detail: 'Revisa diffs',
+            ),
+            CompletionItem(
+              label: 'retomar',
+              insert: '/retomar ',
+              kind: 'builtin',
+            ),
+          ],
+          start: 0,
+          end: caret,
+        );
+        await tester.tap(find.byType(EditableText));
+        await tester.pump();
+        await tester.enterText(find.byType(EditableText), '/rev');
+        await settle(tester);
+      }
+
+      String field(WidgetTester tester) => tester
+          .widget<EditableText>(find.byType(EditableText))
+          .controller
+          .text;
+
+      testWidgets('na Geral, pede o detalhe ao painel de skills', (
+        tester,
+      ) async {
+        final h = await mount(tester, skills: peeking);
+        await slash(tester, h);
+        expect(
+          find.byKey(const ValueKey('completion-skills-peek')),
+          findsOneWidget,
+        );
+        expect(
+          find.text('⇥ ver o SKILL.md', findRichText: true),
+          findsOneWidget,
+        );
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await settle(tester);
+        expect(peeked, ['revisao-de-pr']);
+        expect(find.byKey(const ValueKey('completion-menu')), findsNothing);
+        expect(field(tester), '/rev', reason: 'o ⇥ não completa');
+      });
+
+      testWidgets('no privado, manda a skill ao botão do agente', (
+        tester,
+      ) async {
+        final h = await mount(tester, skills: peeking);
+        await tester.tap(find.text('back').first);
+        await settle(tester);
+        expect(find.text('peek -'), findsOneWidget);
+        await slash(tester, h);
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await settle(tester);
+        expect(find.text('peek revisao-de-pr'), findsOneWidget);
+        expect(field(tester), '/rev');
+      });
+
+      testWidgets('num comando, o ⇥ completa como antes', (tester) async {
+        peeked.clear();
+        final h = await mount(tester, skills: peeking);
+        await slash(tester, h);
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await settle(tester);
+        expect(field(tester), '/retomar ');
+        expect(peeked, isEmpty);
+      });
+    });
   });
 }

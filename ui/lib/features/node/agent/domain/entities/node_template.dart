@@ -46,6 +46,9 @@ class NodeTemplate {
     required this.kind,
     this.agent,
     this.maestro = false,
+    this.avatar,
+    this.color,
+    this.description,
     this.cwd,
     this.prompt,
     this.rules,
@@ -59,6 +62,11 @@ class NodeTemplate {
   final NodeKind kind;
   final String? agent;
   final bool maestro;
+
+  /// O id de um dos retratos do app. Nulo: ele sai do nome.
+  final String? avatar;
+  final String? color;
+  final String? description;
   final String? cwd;
   final String? prompt;
   final String? rules;
@@ -72,6 +80,9 @@ class NodeTemplate {
     kind: NodeKind.fromWire(map['kind']),
     agent: map['agent'] as String?,
     maestro: map['maestro'] as bool? ?? false,
+    avatar: map['avatar'] as String?,
+    color: map['color'] as String?,
+    description: map['description'] as String?,
     cwd: map['cwd'] as String?,
     prompt: map['prompt'] as String?,
     rules: map['rules'] as String?,
@@ -88,6 +99,9 @@ class NodeTemplate {
     'kind': kind.wire,
     'agent': ?agent,
     if (maestro) 'maestro': true,
+    'avatar': ?avatar,
+    'color': ?color,
+    'description': ?description,
     'cwd': ?cwd,
     'prompt': ?prompt,
     'rules': ?rules,

@@ -1,5 +1,4 @@
 import 'package:egeon_deck/features/home/presentation/forms/app_forms.dart';
-import 'package:egeon_deck/features/workbench/domain/entities/bench_template.dart';
 import 'package:egeon_deck/features/workbench/domain/entities/project_choice.dart';
 import 'package:egeon_deck/features/workbench/domain/entities/worktree_info.dart';
 import 'package:egeon_deck/features/workbench/domain/entities/worktree_plan.dart';
@@ -7,11 +6,14 @@ import 'package:egeon_deck/features/home/presentation/forms/form_request.dart';
 import 'package:egeon_deck/features/workbench/domain/entities/removal_plan.dart';
 import 'package:egeon_deck/features/workbench/domain/entities/template_plan.dart';
 import 'package:egeon_deck/features/workspace/domain/entities/workspace_saved.dart';
-import 'package:flutter/services.dart';
+import 'package:egeon_deck/core/adapters/injector.dart';
+import 'package:egeon_deck/features/template/presentation/cubit/template_cubit.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/fake_path_picker.dart';
+import '../../support/fake_template_repository.dart';
 import '../../support/fake_workbench_repository.dart';
 import '../../support/fake_workspace_repository.dart';
 import '../../support/inject_fakes.dart';
@@ -21,6 +23,7 @@ class Forms {
   final bench = FakeWorkbenchRepository();
   final workspace = FakeWorkspaceRepository();
   final picker = FakePathPicker();
+  final templates = FakeTemplateRepository();
   late BuildContext context;
 
   Future<void> mount(WidgetTester tester) {
@@ -29,14 +32,22 @@ class Forms {
       ..physicalSize = const Size(1000, 1400)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    injectFakes(workbenches: bench, workspaces: workspace, paths: picker);
+    injectFakes(
+      workbenches: bench,
+      workspaces: workspace,
+      paths: picker,
+      templates: templates,
+    );
     return tester.pumpWidget(
       overlayHost(
-        Builder(
-          builder: (c) {
-            context = c;
-            return const SizedBox();
-          },
+        BlocProvider(
+          create: (_) => inject<TemplateCubit>(),
+          child: Builder(
+            builder: (c) {
+              context = c;
+              return const SizedBox();
+            },
+          ),
         ),
       ),
     );
@@ -411,213 +422,27 @@ void main() {
     expect(f.workspace.log.last, 'remover-projeto:w1/p1');
   });
 
-  group('bancada nova', () {
-    const groups = [
+  testWidgets('bancada nova abre a janela dela; num projeto, já no passo 2', (
+    tester,
+  ) async {
+    final f = await mount(tester);
+    f.bench.groups = const [
       ProjectGroup(
         workspaceId: 'w1',
         workspaceName: 'Duck',
-        projects: [
-          ProjectChoice(id: 'p1', name: 'egeon', path: '~/code/egeon'),
-          ProjectChoice(
-            id: 'm1',
-            name: 'nexus',
-            path: '~/code/nexus',
-            isMulti: true,
-          ),
-        ],
+        projects: [ProjectChoice(id: 'p1', name: 'egeon', path: '~/egeon')],
       ),
     ];
+    await f.ask(tester, const NewBench());
+    expect(find.text('Clique num projeto para seguir'), findsOneWidget);
+    await tester.tap(find.text('Cancelar'));
+    await settle(tester);
+    expect(find.text('Nova bancada'), findsNothing);
 
-    testWidgets('escolher o projeto cria nele, sem pedir nome', (tester) async {
-      final f = await mount(tester);
-      f.bench.groups = groups;
-      await f.ask(tester, const NewBench());
-
-      expect(find.text('Nova bancada'), findsOneWidget);
-      expect(f.bench.log, isEmpty, reason: 'nada se cria antes da escolha');
-      await tester.tap(find.text('egeon'));
-      await settle(tester);
-
-      expect(f.bench.log, ['criar:~/code/egeon:p1:']);
-      expect(f.picker.asked, isEmpty);
-      expect(find.text('Nova bancada'), findsNothing);
-    });
-
-    testWidgets('multi-projeto segue para o formulário de worktree', (
-      tester,
-    ) async {
-      final f = await mount(tester);
-      f.bench.groups = groups;
-      await f.ask(tester, const NewBench());
-      await tester.tap(find.text('nexus'));
-      await settle(tester);
-
-      expect(f.bench.log.first, 'worktree_info:projeto=m1');
-      expect(f.bench.log.where((e) => e.startsWith('criar')), isEmpty);
-    });
-
-    testWidgets('"Outra pasta…" pergunta a pasta e cria sem projeto', (
-      tester,
-    ) async {
-      final f = await mount(tester);
-      f.picker.nextFolder = '/Users/eu/code/solta';
-      await f.ask(tester, const NewBench());
-      await tester.tap(find.text('Outra pasta…'));
-      await settle(tester);
-
-      expect(f.bench.log, ['criar:/Users/eu/code/solta::']);
-    });
-
-    testWidgets('dentro de um projeto cria direto, sem janela', (tester) async {
-      final f = await mount(tester);
-      await f.ask(tester, const NewBench(projectId: 'p1', path: '~/code/api'));
-
-      expect(f.bench.log, ['criar:~/code/api:p1:']);
-      expect(f.picker.asked, isEmpty, reason: 'a pasta já é a do projeto');
-      expect(find.text('Nova bancada'), findsNothing);
-    });
-
-    testWidgets('cancelar a janela ou a pasta não cria nada', (tester) async {
-      final f = await mount(tester);
-      f.bench.groups = groups;
-      await f.ask(tester, const NewBench());
-      await tester.tap(find.text('Cancelar'));
-      await settle(tester);
-      await f.ask(tester, const NewBench());
-      await tester.tap(find.text('Outra pasta…'));
-      await settle(tester);
-
-      expect(f.picker.asked, hasLength(1));
-      expect(f.bench.log, isEmpty);
-    });
-
-    testWidgets('a recusa do core aparece com o texto dele', (tester) async {
-      final f = await mount(tester);
-      f.bench.refuse = 'pasta sem acesso';
-      await f.ask(tester, const NewBench(path: '~/x'));
-      expect(find.text('pasta sem acesso'), findsOneWidget);
-    });
-  });
-
-  group('bancada nova de template', () {
-    const templates = [
-      BenchTemplate(name: 'dupla', nodes: 2),
-      BenchTemplate(name: 'solo', nodes: 1),
-    ];
-    const groups = [
-      ProjectGroup(
-        workspaceId: 'w1',
-        workspaceName: 'Duck',
-        projects: [
-          ProjectChoice(id: 'p1', name: 'egeon', path: '~/code/egeon'),
-          ProjectChoice(
-            id: 'm1',
-            name: 'nexus',
-            path: '~/code/nexus',
-            isMulti: true,
-          ),
-        ],
-      ),
-    ];
-
-    Future<Forms> open(WidgetTester tester) async {
-      final f = await mount(tester);
-      f.bench
-        ..templateList = templates
-        ..groups = groups;
-      await f.ask(tester, const NewBenchFromTemplate());
-      expect(find.text('Nova bancada de template'), findsOneWidget);
-      return f;
-    }
-
-    testWidgets('escolhe o projeto, depois o template, e cria', (tester) async {
-      final f = await open(tester);
-      await tester.tap(find.text('egeon'));
-      await settle(tester);
-
-      expect(find.text('Escolher template'), findsOneWidget);
-      expect(find.text('Começar vazia'), findsNothing);
-      expect(f.bench.log, ['templates'], reason: 'nada criado ainda');
-      await tester.tap(find.text('solo · 1 nó'));
-      await tester.pump();
-      await tester.tap(find.text('Criar'));
-      await settle(tester);
-
-      expect(f.bench.log.last, 'criar:~/code/egeon:p1:solo');
-    });
-
-    testWidgets('em pasta solta, com o primeiro já marcado', (tester) async {
-      final f = await open(tester);
-      f.picker.nextFolder = '/Users/eu/code/solta';
-      await tester.tap(find.text('Outra pasta…'));
-      await settle(tester);
-      await tester.tap(find.text('Criar'));
-      await settle(tester);
-
-      expect(f.bench.log.last, 'criar:/Users/eu/code/solta::dupla');
-    });
-
-    testWidgets('multi-projeto leva o template escolhido ao worktree', (
-      tester,
-    ) async {
-      final f = await open(tester);
-      f.bench.info = const WorktreeInfo(
-        summary: '',
-        suggestedBranch: '',
-        multi: MultiWorktree(project: 'Nexus', repos: ['api']),
-      );
-      await tester.tap(find.text('nexus'));
-      await settle(tester);
-      await tester.tap(find.text('solo · 1 nó'));
-      await tester.pump();
-      await tester.tap(find.text('Criar'));
-      await settle(tester);
-      await tester.pump();
-
-      expect(find.text('Worktree de Nexus'), findsOneWidget);
-      await tester.enterText(
-        find.byKey(const ValueKey('multi-branch')),
-        'feat/x',
-      );
-      await tester.pump();
-      await tester.tap(find.text('Abrir'));
-      await settle(tester);
-
-      expect(
-        f.bench.log.last,
-        'worktree:projeto=m1:feat/x:new_workbench:{}:template=solo',
-      );
-    });
-
-    testWidgets('o Enter cria com o template marcado', (tester) async {
-      final f = await open(tester);
-      await tester.tap(find.text('egeon'));
-      await settle(tester);
-      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-      await settle(tester);
-
-      expect(f.bench.log.last, 'criar:~/code/egeon:p1:dupla');
-    });
-
-    testWidgets('cancelar o template não cria nada', (tester) async {
-      final f = await open(tester);
-      await tester.tap(find.text('egeon'));
-      await settle(tester);
-      await tester.tap(find.text('Cancelar'));
-      await settle(tester);
-
-      expect(f.bench.log, ['templates']);
-    });
-
-    testWidgets('sem template salvo avisa antes de perguntar o projeto', (
-      tester,
-    ) async {
-      final f = await mount(tester);
-      await f.ask(tester, const NewBenchFromTemplate());
-
-      expect(find.text('Nenhum template salvo'), findsOneWidget);
-      expect(find.text('Nova bancada de template'), findsNothing);
-    });
+    await f.ask(tester, const NewBench(projectId: 'p1'));
+    await settle(tester);
+    expect(find.text('Trocar'), findsOneWidget);
+    expect(find.text('Criar bancada'), findsOneWidget);
   });
 
   group('worktree da bancada', () {
@@ -785,85 +610,12 @@ void main() {
     });
   });
 
-  group('bancada em worktree sem origem', () {
-    testWidgets('do projeto: sem destino nem terminais, com template', (
-      tester,
-    ) async {
-      final f = await mount(tester);
-      f.bench.info = const WorktreeInfo(
-        summary: 'Quando a worktree nasce…',
-        suggestedBranch: 'main-2',
-        repo: 'nexus-backend',
-      );
-      f.bench.templateList = const [BenchTemplate(name: 'dupla', nodes: 2)];
-      await f.ask(
-        tester,
-        const NewBench(
-          projectId: 'p1',
-          path: '~/code/nexus-backend',
-          fromWorktree: true,
-        ),
-      );
-      await tester.pump();
-      expect(f.bench.log.first, 'worktree_info:projeto=p1');
-      expect(find.text('Worktree de nexus-backend'), findsOneWidget);
-      expect(find.byKey(const ValueKey('destination-move')), findsNothing);
-      expect(find.text('Começar vazia'), findsOneWidget);
-      await tester.tap(find.text('dupla · 2 nós'));
-      await tester.pump();
-      await tester.tap(find.text('Abrir'));
-      await settle(tester);
-      expect(
-        f.bench.log.last,
-        'worktree:projeto=p1:main-2:new_workbench:{}:template=dupla',
-      );
-    });
-
-    testWidgets('do + do topo: escolhe o repositório; cancelar não faz nada', (
-      tester,
-    ) async {
-      final f = await mount(tester);
-      await f.ask(tester, const NewBench(fromWorktree: true));
-      expect(f.picker.asked, isNotEmpty);
-      expect(f.bench.log, isEmpty);
-
-      f.picker.nextFolder = '~/code/api';
-      f.bench.info = const WorktreeInfo(
-        summary: '',
-        suggestedBranch: 'main-2',
-        repo: 'api',
-      );
-      await f.ask(tester, const NewBench(fromWorktree: true));
-      await tester.pump();
-      expect(f.bench.log.first, 'worktree_info:pasta=~/code/api');
-      await tester.tap(find.text('Abrir'));
-      await settle(tester);
-      expect(
-        f.bench.log.last,
-        'worktree:pasta=~/code/api:main-2:new_workbench:{}',
-      );
-    });
-
-    testWidgets('pasta fora do git avisa antes de abrir o formulário', (
-      tester,
-    ) async {
-      final f = await mount(tester);
-      f.picker.nextFolder = '~/solta';
-      f.bench.refuse = '~/solta não é repositório git';
-      await f.ask(tester, const NewBench(fromWorktree: true));
-      await tester.pump();
-      expect(find.text('Não consegui ler o repositório'), findsOneWidget);
-      expect(find.text('~/solta não é repositório git'), findsOneWidget);
-      expect(find.text('Abrir'), findsNothing);
-    });
-
-    testWidgets('duplicar fora do git diz o nome da bancada', (tester) async {
-      final f = await mount(tester);
-      f.bench.refuse = '~/deck não é repositório git';
-      await f.ask(tester, const DuplicateBench('b1', 'deck'));
-      await tester.pump();
-      expect(find.text('"deck" não é um repositório git'), findsOneWidget);
-    });
+  testWidgets('duplicar fora do git diz o nome da bancada', (tester) async {
+    final f = await mount(tester);
+    f.bench.refuse = '~/deck não é repositório git';
+    await f.ask(tester, const DuplicateBench('b1', 'deck'));
+    await tester.pump();
+    expect(find.text('"deck" não é um repositório git'), findsOneWidget);
   });
 
   group('multi-projeto', () {
@@ -876,12 +628,10 @@ void main() {
     testWidgets('as linhas seguem a branch até serem editadas', (tester) async {
       final f = await mount(tester);
       f.bench.info = multi;
-      f.bench.templateList = const [BenchTemplate(name: 'dupla', nodes: 2)];
-      await f.ask(tester, const NewBench(projectId: 'm1', fromWorktree: true));
+      await f.ask(tester, const DuplicateBench('b1', 'nexus-x'));
       await tester.pump();
       expect(find.text('Worktree de Nexus'), findsOneWidget);
       expect(find.text('POR REPOSITÓRIO'), findsOneWidget);
-      expect(find.text('Começar vazia'), findsOneWidget);
 
       await tester.enterText(
         find.byKey(const ValueKey('multi-branch')),
@@ -909,18 +659,8 @@ void main() {
       await settle(tester);
       expect(
         f.bench.log.last,
-        'worktree:projeto=m1:feat/y:new_workbench:{}:repos={web: fix/web}',
+        'worktree:b1:feat/y:new_workbench:{}:repos={web: fix/web}',
       );
-    });
-
-    testWidgets('duplicar bancada multi não oferece template', (tester) async {
-      final f = await mount(tester);
-      f.bench.info = multi;
-      await f.ask(tester, const DuplicateBench('b1', 'nexus-x'));
-      await tester.pump();
-      expect(find.text('Worktree de Nexus'), findsOneWidget);
-      expect(find.text('Começar vazia'), findsNothing);
-      expect(f.bench.log, ['worktree_info:b1'], reason: 'nem pede templates');
     });
 
     testWidgets('repositório que recusa vira aviso, sem derrubar a bancada', (
@@ -929,7 +669,7 @@ void main() {
       final f = await mount(tester);
       f.bench.info = multi;
       f.bench.failedRepos = ['web: branch inválida'];
-      await f.ask(tester, const NewBench(projectId: 'm1', fromWorktree: true));
+      await f.ask(tester, const DuplicateBench('b1', 'nexus-x'));
       await tester.pump();
       await tester.enterText(find.byKey(const ValueKey('multi-branch')), 'x');
       await tester.pump();
@@ -944,8 +684,6 @@ void main() {
     testWidgets('projeto com bancadas que ficou e imagem que não copiou', (
       tester,
     ) async {
-      // O formulário de workspace é alto: na tela padrão do teste o botão
-      // ficaria fora dela.
       tester.view.physicalSize = const Size(1000, 1000);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -956,8 +694,10 @@ void main() {
       );
       await f.ask(tester, const NewWorkspace());
       await tester.enterText(find.byType(EditableText).first, 'Agro');
-      await tester.pump();
-      await tester.tap(find.text('Criar'));
+      f.picker.nextFolders = ['/a/nexus'];
+      await tester.tap(find.text('Adicionar pastas…'));
+      await settle(tester);
+      await tester.tap(find.text('Criar workspace'));
       await settle(tester);
 
       expect(find.text('Não consegui copiar a imagem'), findsOneWidget);
@@ -972,60 +712,13 @@ void main() {
   });
 
   group('templates de bancada', () {
-    testWidgets('canvas vazio não pede nome', (tester) async {
+    testWidgets('salvar como abre o modo canvas com a bancada copiada', (
+      tester,
+    ) async {
       final f = await mount(tester);
-      f.bench.templatePlan = const TemplatePlan(summary: '');
       await f.ask(tester, const SaveAsTemplate('b1', 'deck'));
-      expect(find.text('Canvas vazio'), findsOneWidget);
-      expect(f.bench.log, ['template?:b1:deck']);
-    });
-
-    testWidgets('salvar como: nome da bancada, resumo e grava', (tester) async {
-      final f = await mount(tester);
-      f.bench.templatePlan = const TemplatePlan(
-        summary: '2 agentes — com posição',
-        nodes: 2,
-      );
-      await f.ask(tester, const SaveAsTemplate('b1', 'deck'));
-      expect(find.text('Salvar como template'), findsOneWidget);
-      expect(find.text('2 agentes — com posição'), findsOneWidget);
-      expect(find.text('deck'), findsOneWidget, reason: 'nome sugerido');
-      await tester.tap(find.text('Salvar'));
-      await settle(tester);
-      expect(f.bench.log, [
-        'template?:b1:deck',
-        'template?:b1:deck',
-        'template:b1:deck',
-      ]);
-    });
-
-    testWidgets('nome que já existe pede para substituir', (tester) async {
-      final f = await mount(tester);
-      f.bench.templatePlan = const TemplatePlan(summary: 's', nodes: 1);
-      f.bench.templatePlans['dupla'] = const TemplatePlan(
-        summary: 's',
-        nodes: 1,
-        template: 'dupla',
-        exists: true,
-      );
-      await f.ask(tester, const SaveAsTemplate('b1', 'deck'));
-      tester.testTextInput.enterText('dupla');
-      await tester.pump();
-      await tester.tap(find.text('Salvar'));
-      await settle(tester);
-      expect(find.text('Já existe um template "dupla"'), findsOneWidget);
-      await tester.tap(find.text('Cancelar'));
-      await settle(tester);
-      expect(f.bench.log.where((e) => e.startsWith('template:')), isEmpty);
-
-      await f.ask(tester, const SaveAsTemplate('b1', 'deck'));
-      tester.testTextInput.enterText('dupla');
-      await tester.pump();
-      await tester.tap(find.text('Salvar'));
-      await settle(tester);
-      await tester.tap(find.text('Substituir'));
-      await settle(tester);
-      expect(f.bench.log.last, 'template:b1:dupla');
+      expect(f.templates.calls, ['open bench b1']);
+      expect(f.bench.log, isEmpty, reason: 'nada se grava ainda');
     });
 
     testWidgets('atualizar o de origem confirma e regrava', (tester) async {
@@ -1044,7 +737,7 @@ void main() {
       );
       await tester.tap(find.text('Atualizar'));
       await settle(tester);
-      expect(f.bench.log, ['template?:b1:', 'template:b1:']);
+      expect(f.bench.log, ['template?:b1', 'template:b1']);
     });
 
     testWidgets('template de origem apagado não vira salvar como', (
@@ -1058,7 +751,7 @@ void main() {
       );
       await f.ask(tester, const UpdateOriginTemplate('b1', 'deck'));
       expect(find.text('O template "dupla" não existe mais'), findsOneWidget);
-      expect(f.bench.log, ['template?:b1:']);
+      expect(f.bench.log, ['template?:b1']);
     });
   });
 }

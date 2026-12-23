@@ -32,3 +32,9 @@ class UltracodePick extends ModelChoice {
   const UltracodePick({required this.on});
   final bool on;
 }
+
+/// O modo de permissão escolhido; nulo tira a escolha gravada.
+class ModePick extends ModelChoice {
+  const ModePick(this.mode);
+  final String? mode;
+}

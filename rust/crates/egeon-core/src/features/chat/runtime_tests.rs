@@ -54,6 +54,7 @@ impl ChatHost for Fake {
             name: "deck".into(),
             mode: self.mode.into(),
             nodes,
+            roots: vec!["/repo".into()],
         }]
     }
 
@@ -135,9 +136,9 @@ fn assinar_bancada_desconhecida_e_none_e_a_conhecida_recebe_o_reset() {
     let dir = tempfile::tempdir().expect("pasta");
     let mut rt = runtime(dir.path());
     let host = Fake::new("chat");
-    assert!(rt.subscribe(&host, "nao-existe", at(10)).is_none());
+    assert!(rt.subscribe(&host, "nao-existe", None, at(10)).is_none());
 
-    let out = rt.subscribe(&host, "w1", at(10)).expect("bancada");
+    let out = rt.subscribe(&host, "w1", None, at(10)).expect("bancada");
     let lines: Vec<&(String, String)> =
         out.publish.iter().filter(|(t, _)| t == "chat/w1").collect();
     assert_eq!(lines.len(), 1, "um reset, sem os eventos de sincronização");
@@ -159,11 +160,11 @@ fn o_historico_do_disco_entra_pelo_job_de_leitura() {
     history.append(&record("front", "u1"), "w1");
     let mut rt = runtime(dir.path());
     let host = Fake::new("chat");
-    let out = rt.subscribe(&host, "w1", at(2_000)).expect("bancada");
+    let out = rt.subscribe(&host, "w1", None, at(2_000)).expect("bancada");
     let after = run_jobs(&mut rt, &host, out, 2_000);
     let last: Value = serde_json::from_str(&after.publish.last().expect("evento").1).expect("json");
     assert_eq!(last["topic"], "chat/w1");
-    let snapshot = rt.snapshot("w1").expect("retrato");
+    let snapshot = rt.snapshot("w1", None).expect("retrato");
     let ids: Vec<&str> = snapshot["blocks"]
         .as_array()
         .expect("blocos")
@@ -180,7 +181,7 @@ fn limpar_arquiva_e_responde_so_quando_o_job_termina() {
     history.append(&record("front", "u1"), "w1");
     let mut rt = runtime(dir.path());
     let host = Fake::new("chat");
-    let out = rt.subscribe(&host, "w1", at(2_000)).expect("bancada");
+    let out = rt.subscribe(&host, "w1", None, at(2_000)).expect("bancada");
     run_jobs(&mut rt, &host, out, 2_000);
 
     let out = rt.clear(7, true, "deck", at(3_000));
@@ -198,7 +199,7 @@ fn limpar_arquiva_e_responde_so_quando_o_job_termina() {
             .is_some_and(|p| p.contains("chat-archive"))
     );
     assert!(
-        rt.snapshot("w1").expect("retrato")["blocks"]
+        rt.snapshot("w1", None).expect("retrato")["blocks"]
             .as_array()
             .is_some_and(Vec::is_empty)
     );
@@ -251,6 +252,7 @@ fn completar_arroba_responde_na_hora_com_os_agentes_vivos() {
         caret: 13,
         to: None,
         search: None,
+        skills: Default::default(),
     };
     let out = rt.complete(&host, 3, &request);
     let [(3, Answer::Ok(body))] = out.replies.as_slice() else {
@@ -296,6 +298,34 @@ fn completar_arroba_responde_na_hora_com_os_agentes_vivos() {
     assert!(out.jobs.is_empty());
     assert!(matches!(out.replies.as_slice(),
         [(6, Answer::Ok(b))] if b["items"] == json!([]) && b["range"] == json!([0, 4])));
+
+    // Mesmo sem a lista do CLI, as skills do agente vêm (decisão 93).
+    use crate::features::agent::slash::{SlashCommand, SlashSource};
+    let skills = Complete {
+        text: "/rev".into(),
+        caret: 4,
+        skills: [(
+            "front".to_owned(),
+            vec![
+                SlashCommand::new("revisao", "revisa", SlashSource::Skill),
+                SlashCommand::new("docs", "docs", SlashSource::SkillLibrary),
+                SlashCommand::new("rever-tudo", "tudo", SlashSource::SkillLibrary),
+            ],
+        )]
+        .into(),
+        ..slash
+    };
+    let out = rt.complete(&host, 7, &skills);
+    let [(7, Answer::Ok(body))] = out.replies.as_slice() else {
+        panic!("esperava resposta")
+    };
+    assert_eq!(
+        body["items"],
+        json!([
+            {"label": "revisao", "insert": "/revisao ", "detail": "revisa", "kind": "skill"},
+            {"label": "rever-tudo", "insert": "/rever-tudo ", "detail": "tudo", "kind": "skill:library"}
+        ])
+    );
 }
 
 #[test]
@@ -329,7 +359,7 @@ fn o_tique_so_le_a_cauda_enquanto_um_agente_trabalha_e_no_modo_chat() {
     let out = rt.tick(&host, at(101));
     assert_eq!(refreshes(&out), 1);
     let after = run_jobs(&mut rt, &host, out, 101);
-    let blocks = rt.snapshot("w1").expect("retrato");
+    let blocks = rt.snapshot("w1", None).expect("retrato");
     let ids: Vec<&str> = blocks["blocks"]
         .as_array()
         .expect("blocos")
@@ -626,7 +656,7 @@ fn job_que_da_panico_nao_trava_a_bancada_nem_deixa_ninguem_esperando() {
     let host = Fake::new("chat");
 
     // O Refresh em voo segura novos pedidos; se morre, a bancada é liberada.
-    let first = rt.subscribe(&host, "w1", at(10)).expect("bancada");
+    let first = rt.subscribe(&host, "w1", None, at(10)).expect("bancada");
     let (_, job) = first.jobs.into_iter().next().expect("job de leitura");
     let kind = job.kind();
     assert_eq!(
@@ -635,7 +665,7 @@ fn job_que_da_panico_nao_trava_a_bancada_nem_deixa_ninguem_esperando() {
             workbench: "w1".into()
         }
     );
-    let again = rt.subscribe(&host, "w1", at(11)).expect("bancada");
+    let again = rt.subscribe(&host, "w1", None, at(11)).expect("bancada");
     assert!(
         again.jobs.is_empty(),
         "com um Refresh em voo não se pede outro"
@@ -644,7 +674,7 @@ fn job_que_da_panico_nao_trava_a_bancada_nem_deixa_ninguem_esperando() {
     assert!(caught.is_err(), "o job de mentira dá pânico");
     let out = rt.failed(&host, 0, &kind, at(12));
     assert!(out.replies.is_empty());
-    let later = rt.subscribe(&host, "w1", at(13)).expect("bancada");
+    let later = rt.subscribe(&host, "w1", None, at(13)).expect("bancada");
     assert!(
         later
             .jobs
@@ -692,7 +722,7 @@ fn arquivar_e_esvaziar_pelo_caminho_do_clear_workbench() {
     let mut rt = runtime(dir.path());
     let mut host = Fake::new("chat");
     host.activity.insert("deck/front".into(), Activity::Waiting);
-    let out = rt.subscribe(&host, "w1", at(2_000)).expect("bancada");
+    let out = rt.subscribe(&host, "w1", None, at(2_000)).expect("bancada");
     run_jobs(&mut rt, &host, out, 2_000);
     rt.sent(&host, "w1", "front", "eco", false, at(2_001));
     assert_eq!(rt.routes().view("w1").map(|v| v.pending_count()), Some(1));
@@ -993,5 +1023,92 @@ fn turno_sem_stop_proprio_entra_no_stop_do_seguinte() {
         ids,
         ["u1", "u2", "u3", "u4"],
         "a marca do Esc não vira turno"
+    );
+}
+
+fn block_ids(rt: &ChatRuntime) -> Vec<String> {
+    rt.snapshot("w1", None).expect("retrato")["blocks"]
+        .as_array()
+        .expect("blocos")
+        .iter()
+        .filter_map(|b| b["id"].as_str().map(str::to_owned))
+        .collect()
+}
+
+/// O histórico que cresce é lido só do ponto em que parou: o começo do arquivo
+/// não passa de novo pelo parser. O turno regravado fica no lugar do primeiro,
+/// com o texto novo.
+#[test]
+fn o_historico_que_cresce_e_lido_so_do_fim_e_o_regravado_fica_no_lugar() {
+    let dir = tempfile::tempdir().expect("pasta");
+    let mut history = ChatHistory::new(dir.path().join("workbenches"), utc);
+    history.append(&record("front", "u1"), "w1");
+    let mut rt = runtime(dir.path());
+    let host = Fake::new("chat");
+    let out = rt.subscribe(&host, "w1", None, at(2_000)).expect("bancada");
+    run_jobs(&mut rt, &host, out, 2_000);
+    assert_eq!(block_ids(&rt), ["p|u1", "h|u1", "b|u1|0"]);
+
+    // O começo do arquivo vira lixo do mesmo tamanho: quem relesse tudo
+    // perderia o u1.
+    let file = dir.path().join("workbenches/w1/chat.jsonl");
+    let size = std::fs::metadata(&file).expect("arquivo").len() as usize;
+    std::fs::write(&file, format!("{}\n", "x".repeat(size - 1))).expect("grava");
+    let mut history = ChatHistory::new(dir.path().join("workbenches"), utc);
+    let mut again = record("front", "u1");
+    again.turn.reply_text = "refeito".into();
+    history.append(&again, "w1");
+    history.append(&record("back", "u2"), "w1");
+
+    let out = rt.subscribe(&host, "w1", None, at(2_010)).expect("bancada");
+    run_jobs(&mut rt, &host, out, 2_010);
+    let ids = block_ids(&rt);
+    assert_eq!(ids.first().map(String::as_str), Some("p|u1"), "{ids:?}");
+    assert!(ids.contains(&"p|u2".to_owned()), "{ids:?}");
+    let snapshot = rt.snapshot("w1", None).expect("retrato");
+    assert!(
+        snapshot.to_string().contains("refeito"),
+        "vale a última versão do u1"
+    );
+}
+
+/// A leitura que volta igual não remonta a thread nem manda nada à UI: com
+/// histórico grande, remontar a cada tique ocupava o core inteiro.
+#[test]
+fn leitura_sem_novidade_nao_remonta_nem_publica() {
+    let dir = tempfile::tempdir().expect("pasta");
+    let transcript: PathBuf = dir.path().join("t.jsonl");
+    std::fs::write(
+        &transcript,
+        format!(
+            "{}\n{}\n",
+            r#"{"type":"user","uuid":"u1","timestamp":"2026-08-25T17:00:00.000Z","message":{"content":"faz"}}"#,
+            r#"{"type":"assistant","timestamp":"2026-08-25T17:00:01.000Z","message":{"content":[{"type":"text","text":"Vou olhar."}]}}"#
+        ),
+    )
+    .expect("grava");
+    let mut rt = runtime(dir.path());
+    let mut host = Fake::new("chat");
+    host.sources.insert(
+        "front".into(),
+        Source {
+            path: transcript,
+            not_before: None,
+        },
+    );
+    host.activity.insert("deck/front".into(), Activity::Working);
+    let out = rt.tick(&host, at(101));
+    let first = run_jobs(&mut rt, &host, out, 101);
+    assert!(first.publish.iter().any(|(t, _)| t == "chat/w1"));
+
+    let before = rt.rebuilds;
+    let out = rt.tick(&host, at(102));
+    assert_eq!(refreshes(&out), 1, "o agente trabalha: a leitura acontece");
+    let second = run_jobs(&mut rt, &host, out, 102);
+    assert_eq!(rt.rebuilds, before, "a thread não foi remontada");
+    assert!(
+        !second.publish.iter().any(|(t, _)| t == "chat/w1"),
+        "nada mudou: {:?}",
+        second.publish
     );
 }

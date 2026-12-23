@@ -39,7 +39,8 @@ use serde_json::{Value, json};
 use super::blocks::{
     BlockKind, BuildInput, ChatBlock, ChatGroupLevel, ChatLive, LiveStatus, build as build_blocks,
 };
-use super::model::{ChatPart, ChatRecord, ChatSendMark, ChatTurn};
+use super::model::{ChatPart, ChatRecord, ChatSendMark, ChatTurn, Quoted};
+use super::notes::{self, ChatNote};
 use super::thread::{
     ChatMessage, ChatParticipant, ParticipantInfo, Pending, QueueInfo, build_with_pending,
 };
@@ -104,12 +105,24 @@ pub struct ThreadInput<'a> {
     /// O turno em curso de cada agente, lido da cauda do transcript.
     pub live: &'a BTreeMap<String, LiveTurn>,
     pub prices: &'a PriceTable,
+    /// Os avisos soltos da bancada (mudança de skills), por hora.
+    pub notes: &'a [ChatNote],
+    /// A pasta da bancada (a dada e a real); vazia, a capa não lista
+    /// arquivos.
+    pub roots: &'a [String],
 }
 
 pub struct ChatView {
     workbench: String,
+    /// A conversa de um nó só (o card do agente sem terminal): os turnos dele,
+    /// de quem quer que tenha pedido, sem recolher a troca entre agentes. O
+    /// tópico é `chat/<bancada>/<nó>`.
+    solo: Option<String>,
     rev: u64,
     loaded_messages: usize,
+    /// A janela que o usuário pediu, rolando ou indo a uma mensagem. A que as
+    /// mensagens novas alargam passa dela no máximo um [`WINDOW_STEP`].
+    requested: usize,
     loading_more: bool,
     expanded: BTreeSet<String>,
     groups: BTreeMap<String, ChatGroupLevel>,
@@ -126,14 +139,19 @@ pub struct ChatView {
     permissions: Vec<Value>,
     /// Os envios recentes pelo chat, por agente: o canal do turno ao vivo.
     sends: BTreeMap<String, Vec<ChatSendMark>>,
+    /// As citações dos envios que vão sair, pelo texto: a entrega diz só o
+    /// texto, e o eco e a marca as pegam daqui.
+    quoted: Vec<(String, Quoted)>,
 }
 
 impl ChatView {
     pub fn new(workbench: &str) -> ChatView {
         ChatView {
             workbench: workbench.to_owned(),
+            solo: None,
             rev: 0,
             loaded_messages: WINDOW_STEP,
+            requested: WINDOW_STEP,
             loading_more: false,
             expanded: BTreeSet::new(),
             groups: BTreeMap::new(),
@@ -146,12 +164,24 @@ impl ChatView {
             queues: Vec::new(),
             permissions: Vec::new(),
             sends: BTreeMap::new(),
+            quoted: Vec::new(),
         }
     }
 
-    /// O tópico do canal desta bancada.
+    /// A conversa do nó `node`, para o card dele.
+    pub fn for_node(workbench: &str, node: &str) -> ChatView {
+        ChatView {
+            solo: Some(node.to_owned()),
+            ..ChatView::new(workbench)
+        }
+    }
+
+    /// O tópico do canal desta bancada, ou do nó.
     pub fn topic(&self) -> String {
-        format!("chat/{}", self.workbench)
+        match &self.solo {
+            Some(node) => format!("chat/{}/{node}", self.workbench),
+            None => format!("chat/{}", self.workbench),
+        }
     }
 
     fn update(&mut self, ops: Vec<BlockOp>) -> ChatUpdate {
@@ -259,6 +289,25 @@ impl ChatView {
     /// desde a última vez; `None` quando nada mudou — o tique de 1 s sem mudança
     /// não monta nem manda nada.
     pub fn rebuild(&mut self, input: &ThreadInput) -> Option<ChatUpdate> {
+        // Só a lista de participantes é cortada: registros e turnos ao vivo
+        // são lidos por agente, e cloná-los a cada remontagem pesaria com o
+        // histórico longo.
+        if let Some(node) = &self.solo {
+            let participants: Vec<ChatParticipant> = input
+                .participants
+                .iter()
+                .filter(|p| &p.id == node)
+                .cloned()
+                .collect();
+            return self.assemble(&ThreadInput {
+                participants: &participants,
+                ..*input
+            });
+        }
+        self.assemble(input)
+    }
+
+    fn assemble(&mut self, input: &ThreadInput) -> Option<ChatUpdate> {
         let recorded: BTreeSet<String> = input.records.iter().map(ChatRecord::key).collect();
         let sends = &self.sends;
         let turns = |agent: &ChatParticipant| {
@@ -334,10 +383,13 @@ impl ChatView {
         // carregado não some debaixo de quem está lendo lá em cima.
         // Conta só o que entrou depois da última de antes: o histórico que chega
         // do disco por baixo dela é passado, e esse espera o usuário rolar.
+        // Até um passo além do pedido: sem teto, a janela de um chat aberto o
+        // dia inteiro cobria a conversa toda, e cada remontagem passava por ela.
         if let Some(last) = self.messages.last().map(ChatMessage::key)
             && let Some(at) = messages.iter().rposition(|m| m.key() == last)
         {
-            self.loaded_messages += messages.len() - at - 1;
+            self.loaded_messages =
+                (self.loaded_messages + messages.len() - at - 1).min(self.requested + WINDOW_STEP);
         }
         let window_start = messages.len().saturating_sub(self.loaded_messages);
         let blocks = build_blocks(&BuildInput {
@@ -348,7 +400,15 @@ impl ChatView {
             groups: &self.groups,
             prices: input.prices,
             private: &private,
+            talks: self.solo.is_none(),
+            roots: input.roots,
         });
+        let blocks = notes::place(
+            blocks,
+            &messages[window_start..],
+            input.notes,
+            self.solo.as_deref(),
+        );
         self.messages = messages;
         self.pending = pending;
         self.loading_more = false;
@@ -461,22 +521,38 @@ impl ChatView {
         known_turn_ids: BTreeSet<String>,
         private: bool,
     ) {
+        let quoted = self
+            .quoted
+            .iter()
+            .rev()
+            .find(|(t, _)| t.trim() == text.trim())
+            .map(|(_, q)| q.clone());
         self.pending.push(Pending {
             text: text.to_owned(),
             target: target.to_owned(),
             sent_at: at,
             known_turn_ids,
             private,
+            quoted: quoted.clone(),
         });
         let marks = self.sends.entry(target.to_owned()).or_default();
         marks.push(ChatSendMark {
             text: text.to_owned(),
             private,
+            quoted,
         });
         // Só os envios recentes decidem o canal de um turno que ainda não foi
         // gravado; o gravado leva o canal consigo.
         if marks.len() > SEND_MARKS {
             marks.remove(0);
+        }
+    }
+
+    /// O envio de `text` leva estas citações (decisão 98).
+    pub fn will_send(&mut self, text: &str, quoted: Quoted) {
+        self.quoted.push((text.to_owned(), quoted));
+        if self.quoted.len() > SEND_MARKS {
+            self.quoted.remove(0);
         }
     }
 
@@ -518,7 +594,22 @@ impl ChatView {
         }
         self.loading_more = true;
         self.loaded_messages += WINDOW_STEP;
+        self.requested = self.loaded_messages;
         true
+    }
+
+    /// Alarga a janela até a mensagem `key`, em passos de [`WINDOW_STEP`] para
+    /// sobrar contexto acima dela. `Some(true)` quando cresceu; `None` quando
+    /// a conversa não a tem.
+    pub fn reveal(&mut self, key: &str) -> Option<bool> {
+        let at = self.messages.iter().position(|m| m.key() == key)?;
+        let needed = self.messages.len() - at;
+        if needed <= self.loaded_messages {
+            return Some(false);
+        }
+        self.loaded_messages = needed.div_ceil(WINDOW_STEP) * WINDOW_STEP;
+        self.requested = self.loaded_messages;
+        Some(true)
     }
 
     /// A conversa foi arquivada: o que a thread guardava em memória vai junto.
@@ -534,6 +625,7 @@ impl ChatView {
         self.expanded.clear();
         self.groups.clear();
         self.loaded_messages = WINDOW_STEP;
+        self.requested = WINDOW_STEP;
         self.loading_more = false;
         if self.blocks.is_empty() {
             return None;
@@ -554,12 +646,15 @@ impl ChatView {
             .map(|block| {
                 let (kind, expanded) = match &block.kind {
                     BlockKind::Prompt { .. } => ("prompt".to_owned(), true),
+                    BlockKind::Answer { .. } => ("answer".to_owned(), true),
                     BlockKind::Header { .. } => ("header".to_owned(), true),
                     BlockKind::Prose { .. } => ("prose".to_owned(), true),
                     BlockKind::Code { .. } => ("code".to_owned(), true),
                     BlockKind::Status { .. } => ("status".to_owned(), true),
                     BlockKind::Typing { .. } => ("typing".to_owned(), true),
                     BlockKind::Diff { .. } => ("diff".to_owned(), true),
+                    BlockKind::Skill { .. } => ("skill".to_owned(), true),
+                    BlockKind::SkillsNote { .. } => ("skillsNote".to_owned(), true),
                     BlockKind::Conversation { open, .. } => ("conversation".to_owned(), *open),
                     BlockKind::Step { step, expanded, .. } => {
                         ("step".to_owned(), *expanded || !step.is_expandable())
@@ -612,6 +707,15 @@ impl ChatView {
 fn chain_line(part: &ChatPart) -> String {
     match part {
         ChatPart::Text(text) => format!("¶ {text}"),
+        ChatPart::Answer(answers) => format!(
+            "↩ {}",
+            answers
+                .items
+                .iter()
+                .map(|a| format!("{} = {}", a.question, a.answer.as_deref().unwrap_or("—")))
+                .collect::<Vec<_>>()
+                .join("; ")
+        ),
         ChatPart::Step(step) => {
             let mut line = format!("{} {}", step.glyph, step.text);
             if let Some((added, removed)) = step.diff_counts() {
@@ -644,10 +748,12 @@ fn turns_of(agent: &ChatParticipant, input: &ThreadInput, sends: &[ChatSendMark]
         // Ainda não gravado: o canal sai dos envios recentes.
         let mut turn = live.turn.clone();
         turn.private = turn.private_by(sends);
+        turn.quoted = turn.quoted_by(sends);
         turns.push(turn);
     }
     for turn in &mut turns {
         turn.settle(input.prices);
+        turn.split_sends();
     }
     turns
 }
@@ -663,8 +769,10 @@ pub fn live_status(live: &LiveTurn) -> ChatLive {
             .into_iter()
             .rev()
             .find_map(|part| match part {
-                ChatPart::Step(step) => Some(ChatLive::Step { step }),
-                ChatPart::Text(_) => None,
+                ChatPart::Step(step) => Some(ChatLive::Step {
+                    step: Box::new(step),
+                }),
+                ChatPart::Text(_) | ChatPart::Answer(_) => None,
             })
             .unwrap_or(ChatLive::Working),
         _ => ChatLive::Working,

@@ -1,5 +1,6 @@
 import 'package:egeon_deck/core/domain/entities/workbench.dart';
 import 'package:egeon_deck/core/domain/entities/workbench_node.dart';
+import 'package:egeon_deck/features/canvas/presentation/widgets/edge_limit_dialog.dart';
 import 'package:egeon_deck/features/canvas/domain/entities/canvas_card.dart';
 import 'package:egeon_deck/features/canvas/presentation/cubit/canvas_cubit.dart';
 import 'package:egeon_deck/features/canvas/presentation/widgets/canvas_surface.dart';
@@ -9,9 +10,12 @@ import 'package:egeon_deck/features/node/web/presentation/widgets/web_body.dart'
 import 'package:egeon_deck/features/canvas/domain/entities/edge_link.dart';
 import 'package:egeon_deck/features/canvas/domain/repository/canvas_repository.dart';
 
+import '../../support/card_menu.dart';
 import '../../support/in_memory_canvas_repository.dart';
 
 import 'package:egeon_deck/features/home/presentation/widgets/workbench_canvas.dart';
+import 'package:egeon_deck/features/skills/presentation/cubit/skill_drag_cubit.dart';
+import 'package:egeon_deck/features/skills/presentation/cubit/skills_panel_cubit.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -23,14 +27,26 @@ import '../../support/in_memory_queue_repository.dart';
 import '../../support/in_memory_web_repository.dart';
 import '../../support/fake_workbench_repository.dart';
 import '../../support/inject_fakes.dart';
+import '../../support/fake_skills_repository.dart';
+import '../../support/skills_fixtures.dart';
 import '../../support/eg_host.dart';
 
 const bench = Workbench(id: 'b1', name: 'deck', path: '~/deck');
 const link = EdgeLink(a: 'claude', b: 'sh1', aToB: false, bToA: true);
 
 /// O canvas leva o tema do design system (a grade e a barra o leem).
-Widget overlayHost(Widget child, {Size size = const Size(1000, 800)}) =>
-    egHost(child, size: size, fill: true);
+/// O painel de skills é da casca: aqui, um só para o canvas sozinho.
+Widget overlayHost(Widget child, {Size size = const Size(1000, 800)}) => egHost(
+  MultiBlocProvider(
+    providers: [
+      BlocProvider(create: (_) => SkillsPanelCubit()),
+      BlocProvider(create: (_) => SkillDragCubit()),
+    ],
+    child: child,
+  ),
+  size: size,
+  fill: true,
+);
 
 void main() {
   group('o limite da ligação', () {
@@ -180,11 +196,15 @@ void main() {
     /// de agente pedido.
     final agents = <FakeAgentRepository>[];
 
-    List<String> injectCanvas({FakeWorkbenchRepository? workbenches}) {
+    List<String> injectCanvas({
+      FakeWorkbenchRepository? workbenches,
+      FakeSkillsRepository? skills,
+    }) {
       final benches = <String>[];
       agents.clear();
       injectFakes(
         workbenches: workbenches,
+        skills: skills,
         canvas: InMemoryCanvasRepository(),
         terminals: FakeTerminalRepository(),
         agent: (workbenchId) {
@@ -203,11 +223,12 @@ void main() {
       WidgetTester tester,
       Workbench shown, {
       FakeWorkbenchRepository? workbenches,
+      FakeSkillsRepository? skills,
     }) async {
       tester.view.physicalSize = const Size(1400, 900);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      injectCanvas(workbenches: workbenches);
+      injectCanvas(workbenches: workbenches, skills: skills);
       await tester.pumpWidget(
         overlayHost(WorkbenchCanvas(bench: shown), size: const Size(1400, 900)),
       );
@@ -275,21 +296,49 @@ void main() {
       },
     );
 
+    testWidgets('skills: sem botão na barra (fica no trilho), a pastilha só '
+        'no agente', (tester) async {
+      await mountCanvas(
+        tester,
+        bench,
+        skills: FakeSkillsRepository(board: sampleBoard()),
+      );
+      expect(find.byKey(const ValueKey('skills-button')), findsNothing);
+      expect(find.byKey(const ValueKey('node-skills-claude')), findsOneWidget);
+      expect(find.byKey(const ValueKey('node-skills-sh1')), findsNothing);
+    });
+
     testWidgets('limpar a conversa do agente pergunta antes', (tester) async {
       await mountCanvas(tester, bench);
-      await tester.tap(find.byKey(const ValueKey('agent-clear')));
-      await tester.pump();
+      Future<void> askClear() async {
+        await tester.tap(find.byKey(const ValueKey('context-chip')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('context-clear')));
+        await tester.pumpAndSettle();
+      }
+
+      await askClear();
       expect(find.text('Limpar o contexto de claude?'), findsOneWidget);
       await tester.tap(find.text('Cancelar'));
       await tester.pump();
       expect(agents.single.cleared, 0, reason: 'cancelar não limpa');
 
-      await tester.tap(find.byKey(const ValueKey('agent-clear')));
-      await tester.pump();
+      await askClear();
       await tester.tap(find.text('Limpar'));
       await tester.pump();
       await tester.pump();
       expect(agents.single.cleared, 1);
+    });
+
+    testWidgets('o ↻ do agente reinicia o terminal sem perguntar', (
+      tester,
+    ) async {
+      await mountCanvas(tester, bench);
+      await tester.tap(find.byKey(const ValueKey('agent-restart')));
+      await tester.pump();
+      expect(find.text('Limpar o contexto de claude?'), findsNothing);
+      expect(agents.single.restarted, 1);
+      expect(agents.single.cleared, 0);
     });
 
     testWidgets('worktree de um terminal: o formulário dele reaponta só ele', (
@@ -297,12 +346,7 @@ void main() {
     ) async {
       final workbenches = FakeWorkbenchRepository();
       await mountCanvas(tester, bench, workbenches: workbenches);
-      final button = find.descendant(
-        of: find.byKey(const ValueKey('card-sh1')),
-        matching: find.byKey(const ValueKey('card-worktree')),
-      );
-      await tester.tap(button);
-      await tester.pump();
+      await chooseCardAction(tester, 'sh1', 'Branch e worktree…');
       await tester.pump();
       expect(find.text('Worktree para "sh1"'), findsOneWidget);
       expect(find.textContaining('sai de ~/projeto'), findsOneWidget);
@@ -318,12 +362,12 @@ void main() {
       ]);
     });
 
-    testWidgets('só terminal abre pasta: web e fila não ganham worktree', (
+    testWidgets('só terminal tem o ⋯: web e fila ficam com o ✕', (
       tester,
     ) async {
       await mountCanvas(tester, bench);
       expect(
-        find.byKey(const ValueKey('card-worktree')),
+        find.byKey(const ValueKey('card-more')),
         findsNWidgets(2),
         reason: 'o shell e o agente da bancada de exemplo',
       );

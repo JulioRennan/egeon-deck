@@ -91,7 +91,9 @@ impl Actor {
             },
             _ => return None,
         };
-        self.awaits_name(&prompted.address).then_some(prompted)
+        // Sem filtrar por nome pendente: o `bench_prompted` também diz às
+        // skills que o agente recebeu mensagem.
+        Some(prompted)
     }
 
     pub(super) fn naming_delivered(&mut self, prompted: Prompted) {
@@ -121,6 +123,7 @@ impl Actor {
     /// provisório, o CLI dele resume o pedido num job; sem texto, ou sem como
     /// rodar o CLI, vale a reserva.
     pub(super) fn bench_prompted(&mut self, address: &str, prompt: Option<&str>) {
+        self.skills_prompted(address);
         // Comando de barra não é o pedido: espera o próximo prompt.
         if !self.awaits_name(address) || prompt.is_some_and(naming::is_command) {
             return;
@@ -208,7 +211,16 @@ impl Actor {
         if !bench.auto_name {
             return;
         }
-        let Some(name) = name.or_else(|| naming::fallback(bench)) else {
+        // Fora da pasta do projeto dela, a bancada está numa worktree. A pasta
+        // decide, e não o git: a raiz de um multi-projeto não é um repositório.
+        let in_worktree = self
+            .org
+            .state
+            .workspaces
+            .iter()
+            .find_map(|w| w.project_with_id(bench.project.as_deref()?))
+            .is_some_and(|p| !p.owns(&bench.path, &self.org.home));
+        let Some(name) = name.or_else(|| naming::fallback(bench, in_worktree)) else {
             return;
         };
         self.rename(index, &name);

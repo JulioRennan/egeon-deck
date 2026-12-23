@@ -22,6 +22,7 @@ import '../../../support/eg_host.dart';
 import '../../../support/fake_terminal_repository.dart';
 
 import 'package:egeon_deck/commons/utils/app_shortcut.dart';
+import 'package:egeon_deck/commons/utils/wheel_smoother.dart';
 
 /// Mouse, seleção, rolagem, cópia e efeitos (US-405, lado UI). A UI manda tudo
 /// cru; quem decide é o core.
@@ -191,6 +192,36 @@ void main() {
       mouse.scroll(Offset(0, cell.cellHeight * 3.2)),
     );
     expect(repository.pointers.last.lines, -3);
+  });
+
+  testWidgets('a roda em deslize dá as mesmas linhas, em mais de um passo', (
+    tester,
+  ) async {
+    await pumpTerminal(tester);
+    final smoother = WheelSmoother(
+      dispatch: tester.binding.handlePointerEvent,
+      zooming: () => false,
+    );
+    final at = cellAt(5, 5);
+    await tester.sendEventToBinding(
+      TestPointer(1, PointerDeviceKind.mouse).hover(at),
+    );
+    smoother.handle(
+      PointerScrollEvent(
+        kind: PointerDeviceKind.mouse,
+        position: at,
+        scrollDelta: Offset(0, cell.cellHeight * 3.2),
+      ),
+    );
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(repository.pointers.length, greaterThan(1), reason: 'picado');
+    expect(
+      repository.pointers.every((p) => p.kind == PointerKind.wheel),
+      isTrue,
+    );
+    expect(repository.pointers.fold<int>(0, (n, p) => n + p.lines!), -3);
   });
 
   testWidgets('⌘+scroll é zoom do canvas: o terminal o ignora', (tester) async {

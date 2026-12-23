@@ -6,7 +6,7 @@ members = ["crates/*"]
 exclude = ["crates/.omc", "crates/target"]
 
 [workspace.package]
-version = "2.0.0-alpha.6"
+version = "2.0.0-alpha.7"
 edition = "2024"
 license = "AGPL-3.0-only"
 publish = false
@@ -16,7 +16,8 @@ publish = false
 egeon-core = { path = "crates/egeon-core" }
 egeon-driver = { path = "crates/egeon-driver" }
 egeon-terminal = { path = "crates/egeon-terminal" }
-serde = { version = "1", features = ["derive"] }
+# `rc`: as cores do editor vão num `Arc`, sem copiar a lista a cada publicação.
+serde = { version = "1", features = ["derive", "rc"] }
 serde_json = "1"
 libc = "0.2"
 # Só o egeon-driver, no macOS: apps abertos, notificação e som.
@@ -34,6 +35,10 @@ futures-util = { version = "0.3", default-features = false }
 # que o std e o tokio não têm lá, o ConPTY e as chamadas do Win32.
 uds_windows = "1.2"
 windows-sys = "0.61"
+# Só o egeon-driver: o aviso de arquivo alterado que recarrega a prévia do
+# `.html` (decisão 99), sobre FSEvents, inotify e ReadDirectoryChangesW
+# (CC0-1.0).
+notify = "9"
 # Info.plist do app baixado, na troca do app.
 plist = "1"
 tempfile = "3"
@@ -44,9 +49,35 @@ zip = { version = "9", default-features = false, features = ["deflate-flate2-zli
 thiserror = "2"
 # Leitura do catálogo de modelos e comandos dentro do binário do Claude Code.
 regex = "1"
+# Listagem e busca do editor de arquivos (decisão 94) respeitando o
+# `.gitignore`, como o ripgrep (MIT/Unlicense).
+ignore = "0.4"
 # Padrões de atenção do agents.json: o Swift usava ICU, com lookaround e retrorreferência.
 fancy-regex = "0.14"
 memchr = "2"
+# Cores do editor de arquivos (decisão 96): o tree-sitter e uma gramática por
+# linguagem, todas MIT; a pintura é do core, sobre a árvore guardada por aba.
+# As gramáticas dependem só do `tree-sitter-language`, então a versão de cada
+# uma não precisa casar com a do `tree-sitter`.
+tree-sitter = "0.27"
+tree-sitter-bash = "0.25"
+tree-sitter-c = "0.24"
+tree-sitter-cpp = "0.23"
+tree-sitter-css = "0.25"
+tree-sitter-dart = "0.3"
+tree-sitter-go = "0.25"
+tree-sitter-html = "0.23"
+tree-sitter-java = "0.23"
+tree-sitter-javascript = "0.25"
+tree-sitter-json = "0.24"
+tree-sitter-kotlin-ng = "1.1"
+tree-sitter-md = "0.5"
+tree-sitter-python = "0.25"
+tree-sitter-rust = "0.24"
+tree-sitter-swift = "0.7"
+tree-sitter-toml-ng = "0.7"
+tree-sitter-typescript = "0.23"
+tree-sitter-yaml = "0.7"
 # Busca da barra do composer sem acento (SlashCommand.searching).
 unicode-normalization = "0.1"
 uuid = { version = "1", features = ["v4"] }

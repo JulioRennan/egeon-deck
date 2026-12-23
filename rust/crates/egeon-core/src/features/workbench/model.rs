@@ -14,6 +14,7 @@ use crate::commons::ids::WorkbenchId;
 use crate::features::edge::EdgeConfig;
 use crate::features::node::model::{NodeConfig, decode_nodes};
 use crate::features::path_text;
+use crate::features::skills::model::SkillLinks;
 
 /// Oito hex de um UUID: único o bastante para uma máquina, curto o bastante
 /// para ser nome de pasta (`WorkbenchConfig.newID`).
@@ -41,16 +42,19 @@ pub enum ViewMode {
     Canvas,
     /// A bancada como conversa: participantes, thread e composer.
     Chat,
+    /// O editor de arquivos da bancada em tela inteira (decisão 94).
+    Files,
 }
 
 impl ViewMode {
-    /// Os modos na ordem em que aparecem na barra e nas teclas ⌥⌘1 e ⌥⌘2.
-    pub const ALL: [ViewMode; 2] = [ViewMode::Canvas, ViewMode::Chat];
+    /// Os modos na ordem em que aparecem na barra e nas teclas ⌥⌘1 a ⌥⌘3.
+    pub const ALL: [ViewMode; 3] = [ViewMode::Canvas, ViewMode::Chat, ViewMode::Files];
 
     pub fn raw(self) -> &'static str {
         match self {
             ViewMode::Canvas => "canvas",
             ViewMode::Chat => "chat",
+            ViewMode::Files => "files",
         }
     }
 
@@ -59,6 +63,7 @@ impl ViewMode {
     pub fn from_raw(raw: &str) -> ViewMode {
         match raw {
             "chat" => ViewMode::Chat,
+            "files" => ViewMode::Files,
             _ => ViewMode::Canvas,
         }
     }
@@ -318,14 +323,47 @@ pub struct WorkbenchConfig {
         skip_serializing_if = "Option::is_none"
     )]
     pub color: Option<WorkbenchColor>,
-    /// O nome é provisório (o da pasta): a bancada nasceu sem nome escolhido e
-    /// ganha um pelo primeiro prompt de um agente dela. Renomear à mão desliga.
+    /// O nome é provisório (o da pasta ou o da branch): a bancada nasceu sem
+    /// nome escolhido e ganha um pelo primeiro prompt de um agente dela.
+    /// Renomear à mão desliga.
     #[serde(
         default,
         rename = "autoName",
         skip_serializing_if = "std::ops::Not::not"
     )]
     pub auto_name: bool,
+    /// As skills somadas e as globais desligadas na bancada inteira
+    /// (decisão 93).
+    #[serde(default, skip_serializing_if = "SkillLinks::is_empty")]
+    pub skills: SkillLinks,
+    /// O grupo de editores do editor de arquivos (decisão 94), o mesmo ao
+    /// lado do canvas, ao lado do chat e em tela inteira. Ausente ou ilegível
+    /// é o padrão.
+    #[serde(
+        default,
+        deserialize_with = "crate::features::files::model::lenient_layout",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub editor: Option<crate::features::files::model::EditorLayout>,
+    /// Os painéis desta bancada (decisão 102). Ausente, abre pelo `view`.
+    #[serde(
+        default,
+        deserialize_with = "lenient_panels_config",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub panels: Option<super::panels::Panels>,
+    /// A divisão da janela em que a bancada estava quando o app fechou
+    /// (decisão 102). Nulo = fora da janela dividida.
+    #[serde(default, rename = "splitSlot", skip_serializing_if = "Option::is_none")]
+    pub split_slot: Option<i64>,
+}
+
+/// `panels` ilegível vira ausente: a bancada abre pelo `view`.
+fn lenient_panels_config<'de, D: Deserializer<'de>>(
+    de: D,
+) -> Result<Option<super::panels::Panels>, D::Error> {
+    let raw = Option::<Value>::deserialize(de)?;
+    Ok(raw.and_then(|v| serde_json::from_value(v).ok()))
 }
 
 /// Onde o processo de um nó é lançado, e o aviso quando o `cwd` pedido não
@@ -357,6 +395,10 @@ impl WorkbenchConfig {
             tab_active: None,
             color: None,
             auto_name: false,
+            skills: SkillLinks::default(),
+            editor: None,
+            panels: None,
+            split_slot: None,
         }
     }
 
@@ -486,9 +528,36 @@ pub struct WorkbenchTemplate {
     /// dos nós.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub view: Option<ViewMode>,
+    /// Quem aciona quem (decisão 117). Os templates de antes não têm.
+    #[serde(
+        default,
+        deserialize_with = "lenient_edges",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub edges: Option<Vec<EdgeConfig>>,
+}
+
+/// `edges` ilegível vira ausente: um template estragado à mão não pode levar
+/// os outros do arquivo junto.
+fn lenient_edges<'de, D: Deserializer<'de>>(de: D) -> Result<Option<Vec<EdgeConfig>>, D::Error> {
+    let raw = Option::<Value>::deserialize(de)?;
+    Ok(raw.and_then(|v| serde_json::from_value(v).ok()))
 }
 
 impl WorkbenchTemplate {
+    /// As ligações para uma bancada nova: só entre nós que o template tem.
+    pub fn instantiate_edges(&self) -> Option<Vec<EdgeConfig>> {
+        let known = |id: &str| self.nodes.iter().any(|n| n.id == id);
+        let edges: Vec<EdgeConfig> = self
+            .edges
+            .iter()
+            .flatten()
+            .filter(|e| e.from != e.to && known(&e.from) && known(&e.to))
+            .cloned()
+            .collect();
+        (!edges.is_empty()).then_some(edges)
+    }
+
     /// Instancia os nós para uma bancada nova.
     ///
     /// A conversa é zerada de novo, embora `capture` já não a guarde:

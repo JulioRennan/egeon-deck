@@ -13,7 +13,7 @@ use crate::http::{self, HttpError, Limit};
 
 /// As linhas 2 a 25 do script, sem os dois primeiros caracteres: o que o
 /// `egeon` sem argumento imprimia (por defeito do script, o `deny` e o último
-/// parágrafo ficam de fora — porte fiel).
+/// parágrafo ficam de fora — porte fiel), mais o `preview` (decisão 100).
 pub const USAGE: &str = include_str!("usage.txt");
 
 /// O manual do maestro, embutido: um CLI sem skill precisa dele mesmo quando o
@@ -82,6 +82,7 @@ pub fn run(args: &[Vec<u8>], sock: &Path, io: &mut Streams) -> i32 {
             post(io, sock, b"/trace".to_vec(), body)
         }
         b"status" => get(io, sock, b"/status".to_vec()),
+        b"preview" => preview(args, sock, io),
         b"tasks" => get(io, sock, b"/tasks".to_vec()),
         b"task" => task(args, sock, io),
         b"ps" => ps(args, sock, io),
@@ -100,6 +101,20 @@ pub fn run(args: &[Vec<u8>], sock: &Path, io: &mut Streams) -> i32 {
             2
         }
     }
+}
+
+/// O caminho vai como veio, no corpo; a pasta de quem chama vai junto, e o
+/// core resolve o relativo e confere se cai na bancada (decisão 100).
+fn preview(args: &[Vec<u8>], sock: &Path, io: &mut Streams) -> i32 {
+    let Some(target) = args.get(1).filter(|t| !t.is_empty()) else {
+        return usage_error(io, "uso: egeon preview <arquivo|url>");
+    };
+    let mut path = b"/preview".to_vec();
+    if let Ok(cwd) = std::env::current_dir() {
+        path.extend_from_slice(b"?cwd=");
+        path.extend_from_slice(enc(cwd.to_string_lossy().as_bytes()).as_bytes());
+    }
+    post(io, sock, path, Body::Bytes(target.clone()))
 }
 
 fn task(args: &[Vec<u8>], sock: &Path, io: &mut Streams) -> i32 {

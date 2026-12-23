@@ -156,7 +156,7 @@ impl Actor {
 
     /// O UUID do perfil, criado e gravado na primeira vez, como o
     /// `WebProfileStore.identifier(for:)` do Swift.
-    fn web_profile_id(&mut self, profile: &str) -> String {
+    pub(super) fn web_profile_id(&mut self, profile: &str) -> String {
         if let Some(id) = self.detail.web_profiles.get(profile) {
             return id.clone();
         }
@@ -217,6 +217,7 @@ impl Actor {
                         node: node.clone(),
                         model: None,
                         effort: Some(value),
+                        mode: None,
                         ultracode: None,
                         role: None,
                         rules: None,
@@ -324,10 +325,11 @@ impl Actor {
         let inbox = self.inbox.clone();
         tokio::spawn(async move {
             let job = refresh.clone();
-            let read =
-                tokio::task::spawn_blocking(move || catalog::read_binary(&job.binary, job.stamp))
-                    .await
-                    .unwrap_or(None);
+            let read = tokio::task::spawn_blocking(move || {
+                catalog::read_binary(&job.binary, job.stamp, job.previous.as_ref())
+            })
+            .await
+            .unwrap_or(None);
             let apply = move |actor: &mut Actor| {
                 let file = catalog::cache_file(actor.config.paths.home());
                 if let Some(memo) = actor.detail.memo.as_mut() {

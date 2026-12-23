@@ -443,7 +443,14 @@ fn o_tique_soma_grava_e_zera() {
 
     clocks.flush(plus(3.0)).unwrap();
     let mut reloaded = WorkbenchClocks::new(dir.path().to_path_buf());
-    assert_eq!(reloaded.clock("a"), clocks.clock("a"));
+    // Sem conversa gravada, a ordem dos Recentes começa de onde ela rodou.
+    assert_eq!(
+        reloaded.clock("a"),
+        WorkbenchClock {
+            last_event: Some(plus(1.5)),
+            ..clocks.clock("a")
+        }
+    );
 
     clocks.reset("a", plus(4.0)).unwrap();
     // Zerar começa outro período, mas não apaga quando ela rodou.
@@ -452,6 +459,7 @@ fn o_tique_soma_grava_e_zera() {
         again.clock("a"),
         WorkbenchClock {
             last_active: Some(plus(1.5)),
+            last_event: Some(plus(1.5)),
             ..WorkbenchClock::default()
         }
     );
@@ -511,6 +519,36 @@ fn arquivo_antigo_tira_o_last_active_da_data_de_modificacao() {
     std::fs::create_dir_all(clocks.file("c").parent().unwrap()).unwrap();
     std::fs::write(clocks.file("c"), "{quebrado").unwrap();
     assert_eq!(clocks.clock("c").running, 0.0);
+}
+
+/// Trabalhar ou esperar não move a bancada nos Recentes; a conversa move, e
+/// sobrevive ao "zerar" e a reabrir o app (decisão 106). O arquivo de antes
+/// começa a ordem de onde a bancada rodou por último.
+#[test]
+fn so_a_conversa_move_o_last_event() {
+    let dir = tempfile::tempdir().unwrap();
+    let start = SystemTime::UNIX_EPOCH + Duration::from_secs(1_790_000_000);
+    let mut clocks = WorkbenchClocks::new(dir.path().to_path_buf());
+    clocks.tick(&map(&[("a", &[Running])]), start).unwrap();
+    clocks.touch("a", start + secs(1)).unwrap();
+    clocks
+        .tick(&map(&[("a", &[Running, Waiting])]), start + secs(60))
+        .unwrap();
+    assert_eq!(clocks.clock("a").last_event, Some(start + secs(1)));
+    assert_eq!(clocks.clock("a").last_active, Some(start + secs(60)));
+    clocks.reset("a", start + secs(61)).unwrap();
+    let reopened = WorkbenchClocks::new(dir.path().to_path_buf()).clock("a");
+    assert_eq!(reopened.last_event, Some(start + secs(1)));
+
+    let file = clocks.file("b");
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::write(
+        &file,
+        br#"{"running":1,"waiting":0,"failed":0,"lastActive":800000000}"#,
+    )
+    .unwrap();
+    let old = WorkbenchClocks::new(dir.path().to_path_buf()).clock("b");
+    assert_eq!(old.last_event, old.last_active);
 }
 
 // ── FolderAccessTests ──────────────────────────────────────────────────────

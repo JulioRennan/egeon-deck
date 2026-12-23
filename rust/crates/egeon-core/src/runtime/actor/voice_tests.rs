@@ -299,7 +299,7 @@ async fn soltar_no_privado_marca_o_eco() {
     let mut d = deck();
     d.settings(json!({"voice": {"enabled": true}}));
     let wb = WorkbenchId::new(&d.bench).unwrap();
-    d.rig.actor.chat_subscribe(&wb);
+    d.rig.actor.chat_subscribe(&wb, None);
     d.show("", "? for shortcuts");
     let start = SystemTime::now();
     let at = |ms: u64| start + Duration::from_millis(ms);
@@ -331,7 +331,7 @@ async fn soltar_no_privado_marca_o_eco() {
 async fn o_participante_diz_quem_tem_voz() {
     let mut d = deck();
     let wb = WorkbenchId::new(&d.bench).unwrap();
-    d.rig.actor.chat_subscribe(&wb);
+    d.rig.actor.chat_subscribe(&wb, None);
     let mut found: Vec<(String, Value)> = Vec::new();
     fn walk(v: &Value, out: &mut Vec<(String, Value)>) {
         match v {

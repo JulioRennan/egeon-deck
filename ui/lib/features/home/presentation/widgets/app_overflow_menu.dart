@@ -99,6 +99,7 @@ List<MenuElement> appOverflowItems({
     const MenuSeparator(),
     item('Ver no canvas', actions.showCanvas),
     item('Ver como chat', actions.showChat),
+    if (actions.showFiles case final files?) item('Ver os arquivos', files),
     item(
       'Abrir ou fechar a gaveta de bancadas',
       actions.toggleSidebar,
@@ -108,7 +109,8 @@ List<MenuElement> appOverflowItems({
     const MenuSeparator(),
     for (final (label, tool) in [
       ('Cursor', CanvasTool.cursor),
-      ('Novo terminal', CanvasTool.agent),
+      ('Novo agente', CanvasTool.agent),
+      ('Novo terminal comum', CanvasTool.shell),
       ('Novo web', CanvasTool.web),
       ('Nova fila', CanvasTool.queue),
     ])

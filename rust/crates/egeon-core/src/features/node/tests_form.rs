@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use super::form::{
     self, DEFAULT_MODEL_OPTION, FormFields, ScreenRequest, Shown, effort_items, finish,
-    model_items, normalized_folder, same_process, stored_folder,
+    model_items, normalized_folder, same_process, shell_name, stored_folder,
 };
 use super::model::{NodeConfig, NodeKind, NodeTemplate, Overrides};
 use super::service::instantiate;
@@ -115,6 +115,9 @@ fn fields(name: &str, kind: NodeKind, agent: Option<&str>) -> FormFields {
         cwd: String::new(),
         cmd: None,
         maestro: false,
+        avatar: None,
+        color: None,
+        description: None,
     }
 }
 
@@ -125,6 +128,39 @@ fn nome_em_branco_vira_o_cli_ou_sh() {
     assert_eq!(agent.name, "codex");
     let shell = finish(&base, &fields("", NodeKind::Shell, None), None);
     assert_eq!(shell.name, "sh");
+}
+
+/// Um `revisor-2` saído do componente `revisor` aparece como `revisor-2`: com o
+/// nome do componente, salvar sem mexer em nada mudava o endereço dele.
+#[test]
+fn o_nome_na_edicao_e_o_do_no() {
+    let mut node = NodeConfig::new(NodeKind::Agent, "revisor-2");
+    node.component = Some("revisor".into());
+    assert_eq!(form::shown_name(&node), "revisor-2");
+    node.id = "revisor-rust".into();
+    node.component = Some("Revisor Rust".into());
+    assert_eq!(form::shown_name(&node), "Revisor Rust");
+    node.component = None;
+    assert_eq!(form::shown_name(&node), "revisor-rust");
+}
+
+#[test]
+fn o_retrato_escolhido_ganha_do_componente_e_o_comum_nao_tem() {
+    let mut base = NodeTemplate::new("rev", NodeKind::Agent);
+    base.avatar = Some("mago".into());
+    base.description = Some("antiga".into());
+    let mut f = fields("rev", NodeKind::Agent, Some("claude"));
+    f.description = Some("  Revisão de PR ".into());
+    let kept = finish(&base, &f, None);
+    assert_eq!(kept.avatar.as_deref(), Some("mago"));
+    assert_eq!(kept.description.as_deref(), Some("Revisão de PR"));
+    f.avatar = Some("juiz".into());
+    f.description = Some(" ".into());
+    let chosen = finish(&base, &f, None);
+    assert_eq!(chosen.avatar.as_deref(), Some("juiz"));
+    assert_eq!(chosen.description, None, "apagar a descrição apaga");
+    let shell = finish(&base, &fields("sh", NodeKind::Shell, None), None);
+    assert_eq!((shell.avatar, shell.description), (None, None));
 }
 
 #[test]
@@ -309,4 +345,30 @@ fn o_subtitulo_do_card_e_o_nome_do_cli() {
     assert_eq!(form::subtitle(&component, &profiles()), "sumido");
     let shell = NodeTemplate::new("sh", NodeKind::Shell);
     assert_eq!(form::subtitle(&shell, &profiles()), "Shell");
+}
+
+#[test]
+fn o_nome_do_terminal_comum_sai_do_comando() {
+    for (cmd, name) in [
+        ("npm run dev", "dev"),
+        ("npm test -- --watch", "test"),
+        ("docker compose up", "docker"),
+        ("tail -f logs/api.log", "tail"),
+        ("cd web && PORT=3000 pnpm dev", "dev"),
+        ("./scripts/dev.sh --fast | tee log", "dev"),
+        ("npm run dev:web", "dev-web"),
+        ("cargo run", "cargo"),
+        ("npx vite", "vite"),
+        ("yarn", "yarn"),
+        ("yarn workspace web dev", "dev"),
+        ("deno task dev", "dev"),
+        ("go run .", "go"),
+        ("go run ./cmd/api", "api"),
+        ("&&", "sh"),
+        ("  ", "sh"),
+    ] {
+        assert_eq!(shell_name(" ", Some(cmd)), name, "{cmd}");
+    }
+    assert_eq!(shell_name("", None), "sh");
+    assert_eq!(shell_name(" API ", Some("npm run dev")), "API");
 }

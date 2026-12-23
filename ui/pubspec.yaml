@@ -2,13 +2,14 @@ name: egeon_deck
 description: "Egeon Deck"
 publish_to: 'none'
 
-version: 2.0.0-alpha.6+6
+version: 2.0.0-alpha.7+7
 
 environment:
   sdk: ^3.14.0
 
 dependencies:
-  desktop_drop: ^0.8.4
+  desktop_drop:
+    path: third_party/desktop_drop
   # Cópia do 0.3.1 com um ajuste no Windows (third_party/.../EGEON.md).
   desktop_multi_window:
     path: third_party/desktop_multi_window
@@ -16,8 +17,16 @@ dependencies:
   flutter:
     sdk: flutter
   flutter_bloc: ^9.1.1
+  # Os ícones de arquivo e pasta (decisão 97); MIT. Só
+  # commons/widgets/file_type_icon.dart o importa.
+  flutter_svg: ^2.6.0
   get_it: ^9.3.0
   material_ui: ^1.11.1
+  # O editor de arquivos (decisão 94): linhas virtualizadas, IME por deltas
+  # (tecla morta) e margem por linha; MIT. Só commons/widgets/code_editor.dart
+  # os importa.
+  re_editor: ^0.10.0
+  re_highlight: ^0.0.3
 
 dev_dependencies:
   flutter_test:
@@ -29,6 +38,14 @@ dev_dependencies:
 # O app tem de abrir offline: as fontes do design system vão embutidas
 # (variáveis, normal e itálico; licença OFL em assets/fonts).
 flutter:
+  # Os ícones do Material Icon Theme (MIT, third_party/material-icon-theme):
+  # gerados por generate.py, lidos pelo manifesto em tempo de execução.
+  assets:
+    - assets/file_icons/
+    - assets/file_icons/icons/
+    - assets/avatars/
+    - assets/cli/
+    - assets/form/
   fonts:
     - family: Noto Sans
       fonts:

@@ -1,3 +1,5 @@
+import '../../../../commons/widgets/file_type_icon.dart';
+
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
@@ -141,7 +143,7 @@ class _Chip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          EgIcon(EgIcons.file, size: EgeonSize.icon, color: c.textSecondary),
+          FileTypeIcon(name, size: EgeonSize.icon),
           const SizedBox(width: EgeonSpace.s2),
           Flexible(
             child: Text(

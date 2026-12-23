@@ -5,6 +5,7 @@ import 'package:egeon_deck/features/node/agent/domain/entities/effort_dial_view.
 import 'package:egeon_deck/features/node/agent/domain/entities/model_choice.dart';
 import 'package:egeon_deck/features/node/agent/presentation/widgets/agent_accessory.dart';
 import 'package:egeon_deck/commons/utils/effort_names.dart';
+import 'package:egeon_deck/commons/widgets/cli_logo.dart';
 import 'package:egeon_deck/theme/egeon_colors.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
@@ -19,6 +20,8 @@ Future<FakeAgentRepository> pumpStrip(
   WidgetTester tester, {
   FakeAgentRepository? repository,
   void Function(VoidCallback)? onRequestClear,
+  ValueNotifier<double>? width,
+  Widget? skills,
 }) async {
   tester.view
     ..physicalSize = const Size(2000, 800)
@@ -29,12 +32,15 @@ Future<FakeAgentRepository> pumpStrip(
   await tester.pumpWidget(
     egHost(
       size: const Size(2000, 800),
-      SizedBox(
-        width: 1900,
-        height: 36,
+      ValueListenableBuilder(
+        valueListenable: width ?? ValueNotifier(1900.0),
+        builder: (_, width, child) =>
+            SizedBox(width: width, height: 24, child: child),
         child: AgentAccessory(
           workbenchId: 'bancada',
           nodeId: 'claude',
+          cli: 'claude',
+          skills: skills,
           onRequestClear: onRequestClear,
         ),
       ),
@@ -68,27 +74,118 @@ AgentStatus withDial(EffortDialView dial, {ContextReading? context}) =>
 const levels = ['low', 'medium', 'high', 'xhigh', 'max'];
 
 void main() {
-  testWidgets('mostra modelo, esforço como o core mandou, contexto e limpar', (
+  testWidgets(
+    'mostra modelo, esforço como o core mandou, contexto e reiniciar',
+    (tester) async {
+      await pumpStrip(tester);
+      expect(
+        find.text('modelo'),
+        findsNothing,
+        reason: 'o logo do CLI faz as vezes da legenda',
+      );
+      expect(find.byType(CliLogo), findsOneWidget);
+      expect(find.text('Opus 5.5'), findsOneWidget);
+      expect(find.text('esforço'), findsOneWidget);
+      expect(effortLabel(tester), 'médio');
+      expect(find.text('18%'), findsOneWidget);
+      expect(find.text('ultracode'), findsOneWidget);
+      expect(find.byKey(const ValueKey('agent-restart')), findsOneWidget);
+    },
+  );
+
+  testWidgets('as skills vêm depois do ultracode e ficam no card estreito', (
     tester,
   ) async {
-    await pumpStrip(tester);
-    expect(find.text('modelo'), findsOneWidget);
-    expect(find.text('Opus 5.5'), findsOneWidget);
-    expect(find.text('esforço'), findsOneWidget);
-    expect(effortLabel(tester), 'médio');
-    expect(find.text('contexto'), findsOneWidget);
-    expect(find.text('18%'), findsOneWidget);
-    expect(find.text('ultracode'), findsOneWidget);
-    expect(find.byKey(const ValueKey('agent-clear')), findsOneWidget);
+    final width = ValueNotifier(1900.0);
+    const skills = SizedBox(key: ValueKey('skills'), width: 60, height: 22);
+    await pumpStrip(tester, width: width, skills: skills);
+    Rect rect(String key) => tester.getRect(find.byKey(ValueKey(key)));
+    expect(rect('skills').left, closeTo(rect('ultracode').right, 1));
+
+    width.value = 380;
+    await tester.pump();
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(find.byKey(const ValueKey('ultracode')).hitTestable(), findsNothing);
+    expect(rect('skills').width, 60);
+    expect(rect('skills').right, lessThan(rect('context-chip').left + 1));
   });
 
-  testWidgets('a linha tem 36 de altura e o contexto fica na ponta direita', (
+  testWidgets('no card estreito somem o ultracode e depois o esforço', (
+    tester,
+  ) async {
+    final width = ValueNotifier(1900.0);
+    await pumpStrip(tester, width: width);
+    Future<void> at(double value) async {
+      width.value = value;
+      await tester.pump();
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+    }
+
+    bool focusable(String key) => Focus.of(
+      tester.element(
+        find
+            .descendant(
+              of: find.byKey(ValueKey(key)),
+              matching: find.byType(Text),
+            )
+            .first,
+      ),
+    ).canRequestFocus;
+
+    Finder shown(String key) => find.byKey(ValueKey(key)).hitTestable();
+    double w(String key) => tester.getSize(find.byKey(ValueKey(key))).width;
+    final model = w('model-picker');
+    final effort = w('effort-picker');
+    final ultra = w('ultracode');
+    final right =
+        tester.getRect(find.byType(AgentAccessory)).right -
+        tester.getRect(find.byKey(const ValueKey('context-chip'))).left;
+    final full = tester.getSize(find.byKey(const ValueKey('model-picker')));
+
+    await at(right + model + effort + ultra + 1);
+    expect(shown('effort-picker'), findsOneWidget);
+    expect(shown('ultracode'), findsOneWidget);
+    await at(right + model + effort + ultra - 2);
+    expect(shown('effort-picker'), findsOneWidget);
+    expect(shown('ultracode'), findsNothing);
+    expect(focusable('effort-picker'), isTrue);
+    expect(focusable('ultracode'), isFalse, reason: 'nem pelo Tab');
+    await at(right + model + effort - 2);
+    expect(shown('effort-picker'), findsNothing);
+    expect(shown('ultracode'), findsNothing);
+    expect(shown('model-picker'), findsOneWidget);
+    expect(shown('context-chip'), findsOneWidget);
+    expect(
+      tester.getSize(find.byKey(const ValueKey('model-picker'))),
+      full,
+      reason: 'esconde em vez de encolher',
+    );
+    await at(1900);
+    expect(shown('ultracode'), findsOneWidget);
+    expect(focusable('ultracode'), isTrue, reason: 'volta com o espaço');
+  });
+
+  testWidgets('a barra do contexto se enche até a leitura', (tester) async {
+    await pumpStrip(tester);
+    final fill = tester.getSize(
+      find.descendant(
+        of: find.byKey(const ValueKey('context-fill')),
+        matching: find.byType(DecoratedBox),
+      ),
+    );
+    expect(fill.height, 4);
+    expect(fill.width, closeTo(44 * 0.18, 0.5));
+  });
+
+  testWidgets('a linha tem 24 de altura e o contexto fica na ponta direita', (
     tester,
   ) async {
     await pumpStrip(tester);
     final strip = tester.getRect(find.byType(AgentAccessory));
     final chip = tester.getRect(find.byKey(const ValueKey('context-chip')));
-    expect(strip.height, 36);
+    expect(strip.height, 24);
     expect(chip.right, lessThan(strip.right));
     expect(chip.left, greaterThan(strip.center.dx));
   });
@@ -270,14 +367,16 @@ void main() {
       expect(repo.cleared, 1);
     });
 
-    testWidgets('a vassoura também limpa, com confirmação', (tester) async {
+    testWidgets('o ↻ reinicia o terminal e não limpa a conversa', (
+      tester,
+    ) async {
       VoidCallback? confirm;
       final repo = await pumpStrip(tester, onRequestClear: (c) => confirm = c);
-      await tester.tap(find.byKey(const ValueKey('agent-clear')));
+      await tester.tap(find.byKey(const ValueKey('agent-restart')));
       await tester.pump();
+      expect(repo.restarted, 1);
       expect(repo.cleared, 0);
-      confirm!();
-      expect(repo.cleared, 1);
+      expect(confirm, isNull, reason: 'reiniciar não pede confirmação');
     });
 
     testWidgets('sem leitura: travessão e "sem resposta"', (tester) async {
@@ -308,7 +407,7 @@ void main() {
       'effort-picker',
       'ultracode',
       'context-chip',
-      'agent-clear',
+      'agent-restart',
     ]) {
       await mouse.moveTo(tester.getCenter(find.byKey(ValueKey(key))));
       await tester.pump();
@@ -339,11 +438,6 @@ void main() {
       final repo = FakeAgentRepository()..failure = const AgentOffline();
       await pumpStrip(tester, repository: repo);
       expect(find.text('esforço'), findsOneWidget);
-      expect(
-        find.byKey(const ValueKey('agent-clear')),
-        findsNothing,
-        reason: 'limpar espera o core dizer que dá',
-      );
 
       // O estado bom que vier depois substitui o provisório.
       repo

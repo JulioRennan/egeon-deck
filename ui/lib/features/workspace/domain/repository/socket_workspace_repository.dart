@@ -1,9 +1,10 @@
+import '../../../../core/adapters/egeon_socket_client.dart';
 import '../../../../core/adapters/organization_feed.dart';
 import '../entities/workspace_draft.dart';
+import '../entities/workspace_folder.dart';
 import '../entities/workspace_saved.dart';
-import 'workspace_repository.dart';
-import '../../../../core/adapters/egeon_socket_client.dart';
 import '../errors/workspace_error.dart';
+import 'workspace_repository.dart';
 
 /// Workspaces e projetos falando com o core Rust.
 class SocketWorkspaceRepository implements WorkspaceRepository {
@@ -96,6 +97,21 @@ class SocketWorkspaceRepository implements WorkspaceRepository {
       'folders': folders,
     });
     return reply['name']! as String;
+  }
+
+  @override
+  Future<List<WorkspaceFolder>> folders(
+    String? workspaceId,
+    List<String> folders,
+  ) async {
+    final reply = await _command('workspace_folders', {
+      'workspace': ?workspaceId,
+      'folders': folders,
+    });
+    return [
+      for (final item in reply['folders'] as List<Object?>? ?? const [])
+        WorkspaceFolder.fromMap(item! as Map<String, Object?>),
+    ];
   }
 
   @override

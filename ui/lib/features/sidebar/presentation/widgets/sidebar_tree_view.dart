@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 
+import '../../../../commons/widgets/eg/menu.dart';
+import '../../../../commons/widgets/eg/popover.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
@@ -10,14 +12,12 @@ import '../../domain/entities/sidebar_tree.dart';
 import '../../domain/repository/sidebar_repository.dart';
 import 'bench_actions.dart';
 import 'chat_bench_row.dart';
-import 'sidebar_commands.dart';
-import 'sidebar_item.dart';
-import 'sidebar_menus.dart';
-import '../../../../commons/widgets/eg/menu.dart';
-import '../../../../commons/widgets/eg/popover.dart';
 import 'drag_hooks.dart';
 import 'group_actions.dart';
+import 'sidebar_commands.dart';
 import 'sidebar_drop.dart';
+import 'sidebar_item.dart';
+import 'sidebar_menus.dart';
 
 /// A aba Todas: workspace → projeto → bancada. Arrastar uma linha mostra uma
 /// guia de inserção onde ela vai cair; soltar avisa por [onDrop].
@@ -38,12 +38,17 @@ class SidebarTreeView extends StatefulWidget {
     required this.onPlan,
     required this.commands,
     this.conversations,
+    this.chat = false,
     super.key,
   });
 
   /// Tipo chat: as bancadas viram linhas de chat, e a da tela abre com estas
   /// conversas embaixo.
   final Widget? conversations;
+
+  /// Tipo chat: as bancadas em linhas de chat, sem o fio da árvore (a
+  /// barra lateral é a coluna fixa ao lado das bancadas).
+  final bool chat;
 
   final SidebarTree tree;
   final GroupActions groups;
@@ -328,9 +333,9 @@ class _SidebarTreeViewState extends State<SidebarTreeView> {
                 project: project,
                 owner: ws,
                 onPressed: () => project.benches.isEmpty
-                    ? _createIn(project)
+                    ? widget.commands.onCreateBenchIn(project)
                     : widget.groups.onToggleProject(ws.id, project.id),
-                onAdd: () => _createIn(project),
+                onAdd: () => widget.commands.onCreateBenchIn(project),
                 onMenu: (anchor) => _menu(
                   anchor,
                   projectMenu(
@@ -370,12 +375,6 @@ class _SidebarTreeViewState extends State<SidebarTreeView> {
     );
   }
 
-  /// Projeto vazio: o clique cria; multi-projeto só nasce em worktree, e vai
-  /// direto. Os outros abrem o menu de criar.
-  void _createIn(SidebarProject project) => project.isMulti
-      ? widget.commands.onCreateBenchFromWorktreeIn(project)
-      : widget.commands.onCreateBenchIn(project);
-
   /// Entre uma bancada e outra: um vão de 4, sem fio (a v3).
   List<Widget> _spaced(List<Widget> items) => [
     for (var i = 0; i < items.length; i++) ...[
@@ -400,7 +399,7 @@ class _SidebarTreeViewState extends State<SidebarTreeView> {
       padding: EdgeInsets.zero,
       child: KeyedSubtree(
         key: _key('bench:${bench.id}'),
-        child: widget.conversations == null
+        child: !widget.chat
             ? SidebarItem.bench(
                 bench: bench,
                 onPressed: () => widget.benches.onSelect(bench.id),

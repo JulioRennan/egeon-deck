@@ -1,4 +1,4 @@
-import 'package:egeon_deck/features/chat/domain/entities/chat_markdown.dart';
+import 'package:egeon_deck/commons/utils/markdown.dart';
 import 'package:egeon_deck/features/chat/presentation/widgets/md_text.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';

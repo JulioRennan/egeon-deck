@@ -6,8 +6,9 @@ import 'eg/toast.dart';
 /// O lugar fixo de cada coisa que flutua sobre o canvas e o chat, numa pilha só
 /// para nada se cobrir: a barra de ações no topo (centro), o chip de consumo no
 /// canto de cima (direita), e embaixo, de cima para baixo, os pedidos de
-/// permissão e o composer. Quem monta cada peça é o módulo dela (canvas, usage,
-/// chat); aqui só fica o lugar.
+/// permissão e o composer. Por cima de todas, de cima a baixo na direita, o
+/// painel lateral. Quem monta cada peça é o módulo dela (canvas, usage, chat,
+/// skills); aqui só fica o lugar.
 /// O que o canto de cima à direita (o chip de consumo) toma da largura, medido
 /// por [ShellLayers]: a largura dele, a margem e um respiro. A barra de ações
 /// do canvas lê isto para não passar por baixo; sem peça no canto, vale 0.
@@ -19,6 +20,7 @@ class ShellLayers extends StatefulWidget {
     this.corner,
     this.permissions,
     this.composer,
+    this.side,
     this.inset = margin,
     super.key,
   });
@@ -33,6 +35,11 @@ class ShellLayers extends StatefulWidget {
   final Widget? permissions;
 
   final Widget? composer;
+
+  /// O painel lateral (as skills): de cima a baixo na direita, dentro das
+  /// margens, e na camada mais alta: passa por cima do canto e do pé sem
+  /// empurrá-los.
+  final Widget? side;
 
   /// O respiro entre as camadas de cima e a borda da moldura.
   static const margin = EgeonSpace.s4;
@@ -65,10 +72,14 @@ class _ShellLayersState extends State<ShellLayers> {
   /// O respiro entre a barra de ações e o canto.
   static const _cornerGap = EgeonSpace.s2;
 
+  static double _widthOf(GlobalKey key) {
+    final box = key.currentContext?.findRenderObject();
+    return box is RenderBox && box.hasSize ? box.size.width : 0.0;
+  }
+
   void _measure() {
     if (widget.corner != null) {
-      final box = _cornerKey.currentContext?.findRenderObject();
-      final width = box is RenderBox && box.hasSize ? box.size.width : 0.0;
+      final width = _widthOf(_cornerKey);
       _cornerOwner = this;
       cornerInset.value = width == 0 ? 0 : width + widget.inset + _cornerGap;
     }
@@ -149,6 +160,9 @@ class _ShellLayersState extends State<ShellLayers> {
                 ],
               ),
             ),
+          // Por último: a camada mais alta.
+          if (widget.side != null)
+            Positioned(top: 0, right: 0, bottom: 0, child: widget.side!),
         ],
       ),
     );

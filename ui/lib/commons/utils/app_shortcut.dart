@@ -71,6 +71,24 @@ SingleActivator get gotoActivator => SingleActivator(
   includeRepeats: false,
 );
 
+/// Os atalhos do editor de arquivos que são de editor (⌘P, ⌘S): Ctrl+P e
+/// Ctrl+S fora do macOS, como nos editores. O Ctrl+Shift do app não serve: o
+/// Alt cai fora do macOS e Ctrl+Shift+P já é Processos. Eles valem fora do
+/// terminal, que consome o Ctrl+letra antes de ele subir.
+SingleActivator editorActivator(
+  LogicalKeyboardKey key, {
+  bool repeats = true,
+}) => SingleActivator(
+  key,
+  meta: usesCommandKey,
+  control: !usesCommandKey,
+  includeRepeats: repeats,
+);
+
+/// O texto de [editorActivator] (`⌘P`, `Ctrl+P`).
+String editorShortcutLabel(String key) =>
+    usesCommandKey ? '⌘$key' : 'Ctrl+$key';
+
 /// O atalho da paleta como a UI o escreve.
 String get gotoShortcutLabel => usesCommandKey ? '⌘K' : 'Ctrl+K';
 
@@ -105,14 +123,12 @@ bool isPrimaryModifierKey(LogicalKeyboardKey key) => usesCommandKey
     : key == LogicalKeyboardKey.controlLeft ||
           key == LogicalKeyboardKey.controlRight;
 
-/// Como o modificador simples se escreve numa dica (`⌘`, `Ctrl`).
-String get primaryModifierName => usesCommandKey ? '⌘' : 'Ctrl';
-
 /// As teclas que o app liga com Ctrl+Shift fora do macOS (as do `ShellShortcuts`).
 /// Só elas ficam com o app: as demais combinações com Ctrl+Shift chegam ao
 /// terminal (Ctrl+Shift+←/→ são seleção de palavra no PSReadLine; Ctrl+Shift+-
 /// vira ^_). O conjunto repete as teclas do `ShellShortcuts` (o `commons` não
-/// pode importar a feature): um teste confere que os dois andam juntos.
+/// pode importar a feature), mais as do `FilesScope`: um teste confere que
+/// andam juntos.
 @visibleForTesting
 final appCtrlShiftKeys = <LogicalKeyboardKey>{
   LogicalKeyboardKey.slash,
@@ -122,6 +138,10 @@ final appCtrlShiftKeys = <LogicalKeyboardKey>{
   LogicalKeyboardKey.keyW,
   LogicalKeyboardKey.keyT,
   LogicalKeyboardKey.keyP,
+  // O editor de arquivos (decisão 94): ao lado, buscar e dividir.
+  LogicalKeyboardKey.keyE,
+  LogicalKeyboardKey.keyF,
+  LogicalKeyboardKey.backslash,
   LogicalKeyboardKey.digit1,
   LogicalKeyboardKey.digit2,
   LogicalKeyboardKey.digit3,
@@ -155,3 +175,35 @@ bool isAppShortcutPressed(HardwareKeyboard keyboard, LogicalKeyboardKey key) =>
 /// O texto do atalho de trocar de aba (`⌘→`, `Ctrl+Tab`), para a dica e o menu.
 String get nextTabShortcutLabel => usesCommandKey ? '⌘→' : 'Ctrl+Tab';
 String get previousTabShortcutLabel => usesCommandKey ? '⌘←' : 'Ctrl+Shift+Tab';
+
+/// ⌃` abre e fecha o painel do terminal no chat e nos arquivos, como no VS Code:
+/// Ctrl+` nas três plataformas (o ⌘` do macOS troca de janela). Vale também
+/// a tecla física da crase: em teclado sem ela solta (o ABNT2, onde é tecla
+/// morta), o rótulo lógico muda e o lugar não.
+bool isTerminalPanelKey(KeyEvent event, HardwareKeyboard keyboard) =>
+    keyboard.isControlPressed &&
+    !keyboard.isMetaPressed &&
+    !keyboard.isAltPressed &&
+    !keyboard.isShiftPressed &&
+    (event.logicalKey == LogicalKeyboardKey.backquote ||
+        event.physicalKey == PhysicalKeyboardKey.backquote);
+
+/// O atalho de [isTerminalPanelKey] para um `CallbackShortcuts`.
+const ShortcutActivator terminalPanelActivator = _TerminalPanelActivator();
+
+class _TerminalPanelActivator extends ShortcutActivator {
+  const _TerminalPanelActivator();
+
+  @override
+  Iterable<LogicalKeyboardKey>? get triggers => null;
+
+  @override
+  bool accepts(KeyEvent event, HardwareKeyboard state) =>
+      event is KeyDownEvent && isTerminalPanelKey(event, state);
+
+  @override
+  String debugDescribeKeys() => 'Ctrl+`';
+}
+
+/// O texto do atalho do painel do terminal (`⌃``, `Ctrl+``).
+String get terminalPanelShortcutLabel => usesCommandKey ? '⌃`' : 'Ctrl+`';

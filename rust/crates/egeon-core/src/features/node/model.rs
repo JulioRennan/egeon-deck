@@ -11,6 +11,8 @@ use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 
+use crate::features::skills::model::SkillLinks;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum NodeKind {
@@ -97,6 +99,10 @@ pub struct NodeConfig {
     /// Esforço pedido ao CLI.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub effort: Option<String>,
+    /// O modo da conversa de um agente ACP (no `agy`: `default`,
+    /// `accept-edits`, `plan`). Nulo é o que o agente abre.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mode: Option<String>,
     /// Ultracode ligado: vale em qualquer esforço, por isso campo à parte.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ultracode: Option<bool>,
@@ -116,6 +122,18 @@ pub struct NodeConfig {
     /// `egeon` (ADR-066). Só o usuário liga, no formulário.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub maestro: Option<bool>,
+    /// O retrato do agente no card: o id de um dos sprites da UI (decisão 111).
+    /// Ausente, a UI tira um do id do nó.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub avatar: Option<String>,
+    /// A cor de identidade do agente, pelo nome do DS (`iris`, `sand`…).
+    /// Ausente, a UI tira uma do id do nó.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+    /// O que ele faz, em poucas palavras (decisão 115). Ausente, a UI mostra o
+    /// começo do papel.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
     /// O que você configurou para CADA CLI neste terminal (ADR-057).
     #[serde(default, rename = "byAgent", skip_serializing_if = "Option::is_none")]
     pub by_agent: Option<BTreeMap<String, Overrides>>,
@@ -153,6 +171,9 @@ pub struct NodeConfig {
         skip_serializing_if = "Option::is_none"
     )]
     pub session_started: Option<bool>,
+    /// As skills somadas e as globais desligadas neste agente (decisão 93).
+    #[serde(default, skip_serializing_if = "SkillLinks::is_empty")]
+    pub skills: SkillLinks,
     /// Posição e tamanho no canvas; ausentes na primeira vez.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub x: Option<f64>,
@@ -175,12 +196,16 @@ impl NodeConfig {
             config: None,
             model: None,
             effort: None,
+            mode: None,
             ultracode: None,
             url: None,
             profile: None,
             prompt: None,
             rules: None,
             maestro: None,
+            avatar: None,
+            color: None,
+            description: None,
             by_agent: None,
             component: None,
             conversation_id: None,
@@ -188,6 +213,7 @@ impl NodeConfig {
             conversation_started: None,
             session_id: None,
             session_started: None,
+            skills: SkillLinks::default(),
             x: None,
             y: None,
             w: None,
@@ -256,6 +282,13 @@ impl NodeConfig {
         }
         if self.profile.is_none() {
             self.profile = previous.profile.clone();
+        }
+        // Antes da conferência do CLI: o retrato é do agente, não do programa.
+        if self.avatar.is_none() && self.kind == NodeKind::Agent {
+            self.avatar = previous.avatar.clone();
+        }
+        if self.color.is_none() && self.kind == NodeKind::Agent {
+            self.color = previous.color.clone();
         }
         if self.kind != previous.kind || self.agent != previous.agent {
             return self;
@@ -366,6 +399,10 @@ pub struct NodeTemplate {
     pub agent: Option<String>,
     /// O terminal nasce maestro (ADR-066).
     pub maestro: Option<bool>,
+    /// O retrato, a cor e a descrição que o terminal herda (decisão 115).
+    pub avatar: Option<String>,
+    pub color: Option<String>,
+    pub description: Option<String>,
     /// O que muda de um CLI para outro, por chave do `agents.json`.
     pub by_agent: Option<BTreeMap<String, Overrides>>,
 }
@@ -381,6 +418,9 @@ impl NodeTemplate {
             command: None,
             agent: None,
             maestro: None,
+            avatar: None,
+            color: None,
+            description: None,
             by_agent: None,
         }
     }
@@ -492,6 +532,12 @@ struct TemplateWire {
     #[serde(default)]
     maestro: Option<bool>,
     #[serde(default)]
+    avatar: Option<String>,
+    #[serde(default)]
+    color: Option<String>,
+    #[serde(default)]
+    description: Option<String>,
+    #[serde(default)]
     cmd: Option<String>,
     #[serde(default)]
     config: Option<String>,
@@ -536,6 +582,9 @@ impl<'de> Deserialize<'de> for NodeTemplate {
             command,
             agent: wire.agent,
             maestro: wire.maestro,
+            avatar: wire.avatar,
+            color: wire.color,
+            description: wire.description,
             by_agent,
         })
     }
@@ -549,6 +598,12 @@ struct TemplateOut<'a> {
     agent: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     maestro: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    avatar: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    color: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    description: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     cwd: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -574,6 +629,9 @@ impl Serialize for NodeTemplate {
             } else {
                 None
             },
+            avatar: self.avatar.as_deref(),
+            color: self.color.as_deref(),
+            description: self.description.as_deref(),
             cwd: self.cwd.as_deref(),
             prompt: self.prompt.as_deref(),
             rules: self.rules.as_deref(),

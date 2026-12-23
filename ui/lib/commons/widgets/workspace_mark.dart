@@ -11,12 +11,14 @@ class WorkspaceMark extends StatelessWidget {
     required this.name,
     this.iconPath,
     this.side = 26,
+    this.radius = 7,
     super.key,
   });
 
   final String name;
   final String? iconPath;
   final double side;
+  final double radius;
 
   @override
   Widget build(BuildContext context) {
@@ -43,10 +45,10 @@ class WorkspaceMark extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: c.steelActive,
-          borderRadius: BorderRadius.circular(7),
+          borderRadius: BorderRadius.circular(radius),
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(7),
+          borderRadius: BorderRadius.circular(radius),
           // A inicial fica por baixo: aparece enquanto a foto carrega e se ela
           // não abre.
           child: Stack(

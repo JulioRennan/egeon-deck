@@ -7,6 +7,7 @@ import 'package:egeon_deck/features/sidebar/domain/entities/sidebar_bench.dart';
 import 'package:egeon_deck/features/sidebar/domain/entities/sidebar_tree.dart';
 import 'package:egeon_deck/features/sidebar/domain/repository/sidebar_repository.dart'
     show MoveLanding;
+import 'package:egeon_deck/features/sidebar/domain/entities/sidebar_tab.dart';
 import 'package:egeon_deck/features/sidebar/presentation/cubit/sidebar_cubit.dart';
 import 'package:egeon_deck/features/sidebar/presentation/page/sidebar_page.dart';
 import 'package:egeon_deck/features/sidebar/presentation/widgets/sidebar_commands.dart';
@@ -32,10 +33,7 @@ class Calls {
   SidebarCommands get commands => SidebarCommands(
     onCreateWorkspace: () => log.add('novo-workspace'),
     onCreateBench: () => log.add('nova-bancada'),
-    onCreateBenchFromTemplate: () => log.add('nova-template'),
-    onCreateBenchFromWorktree: () => log.add('nova-worktree'),
     onCreateBenchIn: (p) => log.add('nova-em:${p.id}'),
-    onCreateBenchFromWorktreeIn: (p) => log.add('worktree-em:${p.id}'),
     onEditWorkspace: (ws) => log.add('editar-ws:${ws.id}'),
     onCreateProject: (ws) => log.add('novo-projeto:${ws.id}'),
     onRemoveWorkspace: (ws) => log.add('remover-ws:${ws.id}'),
@@ -57,6 +55,8 @@ Future<SidebarCubit> mount(
   Calls calls, {
   SidebarTree? tree,
   FakeUsageRepository? usage,
+  // A barra abre na Recentes; quase todo teste daqui olha a árvore inteira.
+  SidebarTab? tab = SidebarTab.all,
 }) async {
   tester.view.physicalSize = const Size(340, 900);
   tester.view.devicePixelRatio = 1;
@@ -75,6 +75,12 @@ Future<SidebarCubit> mount(
   );
   repository.push(tree ?? sampleTree());
   await tester.pump();
+  if (tab != null) {
+    cubit.showTab(tab);
+    await tester.pump();
+    // A troca de aba é animada.
+    await tester.pump(const Duration(milliseconds: 400));
+  }
   await tester.pump();
   return cubit;
 }
@@ -105,6 +111,16 @@ void main() {
   setUp(() {
     repository = FakeSidebarRepository();
     calls = Calls();
+  });
+
+  testWidgets('a barra abre na aba Recentes', (tester) async {
+    final cubit = await mount(
+      tester,
+      FakeSidebarRepository(),
+      Calls(),
+      tab: null,
+    );
+    expect(cubit.state, isA<SidebarActive>());
   });
 
   testWidgets('mostra workspaces, projetos e bancadas, com as contagens', (
@@ -314,7 +330,7 @@ void main() {
         'Mudar cor…',
         'Salvar como template',
         'Regras da bancada…',
-        'Nova bancada numa worktree',
+        'Nova bancada neste projeto…',
         'Duplicar em nova worktree…',
         'Limpar bancada…',
         'Remover bancada…',
@@ -338,7 +354,7 @@ void main() {
         'Renomear…',
         'Mudar cor…',
         'Salvar como template',
-        'Nova bancada numa worktree',
+        'Nova bancada neste projeto…',
         'Regras da bancada…',
         'Duplicar em nova worktree…',
         'Remover bancada…',
@@ -351,7 +367,7 @@ void main() {
         'renomear:nexus',
         'cor:nexus:pink',
         'template:nexus',
-        'worktree-em:p1',
+        'nova-em:p1',
         'regras:nexus',
         'duplicar:nexus',
         'remover:nexus',
@@ -379,7 +395,7 @@ void main() {
       await chooseMenu(tester, 'Editar nome e foto…');
 
       await rightClick(tester, find.text('egeon'));
-      expect(find.text('Nova bancada'), findsOneWidget);
+      expect(find.text('Nova bancada…'), findsOneWidget);
       expect(find.text('Abrir no Finder'), findsNothing);
       await chooseMenu(tester, 'Copiar caminho');
       await rightClick(tester, find.text('egeon'));
@@ -462,13 +478,9 @@ void main() {
       await tester.tap(find.bySemanticsLabel('Novo'));
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('Novo workspace…'), findsOneWidget);
-      await chooseMenu(tester, 'Nova bancada a partir de worktree…');
-      expect(calls.log, ['nova-worktree']);
-
-      await tester.tap(find.bySemanticsLabel('Novo'));
-      await tester.pump(const Duration(milliseconds: 300));
-      await chooseMenu(tester, 'Nova bancada de template…');
-      expect(calls.log, ['nova-worktree', 'nova-template']);
+      expect(find.textContaining('template'), findsNothing);
+      await chooseMenu(tester, 'Nova bancada…');
+      expect(calls.log, ['nova-bancada']);
     });
   });
 
@@ -561,7 +573,38 @@ void main() {
       );
     });
 
-    testWidgets('o menu da Ativas não oferece worktree no projeto', (
+    testWidgets('no chat, a bancada fechada só apaga fora de Atuais', (
+      tester,
+    ) async {
+      injectFakes(sidebar: repository);
+      double opacity() => tester
+          .widget<Opacity>(
+            find
+                .ancestor(of: find.text('deck'), matching: find.byType(Opacity))
+                .last,
+          )
+          .opacity;
+      Future<void> show({required bool fadeClosed}) => tester.pumpWidget(
+        egHost(
+          SizedBox(
+            width: 300,
+            child: ChatBenchRow(
+              bench: bench('deck'),
+              fadeClosed: fadeClosed,
+              onPressed: () {},
+              onMenu: (_) {},
+            ),
+          ),
+        ),
+      );
+      await show(fadeClosed: true);
+      expect(opacity(), 0.6);
+      await show(fadeClosed: false);
+      expect(opacity(), 1);
+      expect(find.text('Parada'), findsOneWidget, reason: 'o estado diz');
+    });
+
+    testWidgets('o menu da Ativas não oferece bancada no projeto', (
       tester,
     ) async {
       await mount(
@@ -574,7 +617,7 @@ void main() {
       await tester.pump();
       await rightClick(tester, find.text('deck'));
       expect(find.text('Renomear…'), findsOneWidget);
-      expect(find.text('Nova bancada numa worktree'), findsNothing);
+      expect(find.text('Nova bancada neste projeto…'), findsNothing);
     });
   });
 

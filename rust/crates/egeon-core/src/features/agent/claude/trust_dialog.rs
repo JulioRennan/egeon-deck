@@ -33,12 +33,15 @@ pub enum TrustDialog {
 
 /// As teclas que levam ao "sim" e confirmam, ou `None` sem o diálogo na tela.
 pub fn dialog_keys(rows: &[String]) -> Option<Vec<TrustKey>> {
-    let confirm = rows.iter().rposition(|r| r.contains("Enter to confirm"))?;
+    // O Claude Code 2.1.35x escreve "enter to confirm" em minúsculas.
+    let confirm = rows
+        .iter()
+        .rposition(|r| r.to_lowercase().contains("enter to confirm"))?;
     let asks = rows[..confirm].iter().any(|r| {
         let lower = r.to_lowercase();
         lower.contains("trust this folder") || lower.contains("trust the files")
     });
-    if !asks {
+    if !asks && !adds_skills_dir(&rows[..confirm]) {
         return None;
     }
     let mut count = 0;
@@ -80,6 +83,15 @@ pub fn dialog_keys(rows: &[String]) -> Option<Vec<TrustKey>> {
     let mut keys = vec![arrow; steps];
     keys.push(TrustKey::Enter);
     Some(keys)
+}
+
+/// O diálogo de pasta de `--add-dir` nunca aceita, só quando a pasta é a
+/// `mounts/` das skills do Egeon (decisão 93): outra pasta adicionada fica
+/// com quem usa. O "não" padrão subiria o agente sem as skills.
+fn adds_skills_dir(rows: &[String]) -> bool {
+    rows.iter()
+        .any(|r| r.to_lowercase().contains("adding a new directory"))
+        && rows.iter().any(|r| r.contains("/skills/mounts/"))
 }
 
 /// O próximo estado e o que escrever no terminal, dada a tela de agora.
@@ -166,6 +178,40 @@ mod tests {
             step(TrustDialog::Answered, &rows),
             (TrustDialog::Idle, None)
         );
+    }
+
+    fn add_dir_screen(dir: &str, options: &[&str]) -> Vec<String> {
+        let mut rows: Vec<String> = [
+            "Adding a new directory:",
+            dir,
+            "This session hasn't worked here before. Is this a directory you created or one you",
+            "trust?",
+            "Learn more",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+        rows.extend(options.iter().map(|s| s.to_string()));
+        rows.push("enter to confirm · esc to exit".into());
+        rows
+    }
+
+    #[test]
+    fn pasta_de_skills_adicionada_desce_ate_o_sim() {
+        let rows = add_dir_screen(
+            "/Users/x/.egeon-next/skills/mounts/fc7b10e5/claude",
+            &["❯ No, start without it", "  Yes, add it"],
+        );
+        assert_eq!(dialog_keys(&rows), Some(vec![Down, Enter]));
+    }
+
+    #[test]
+    fn outra_pasta_adicionada_fica_com_quem_usa() {
+        let rows = add_dir_screen(
+            "/Users/x/Documents/outro",
+            &["❯ No, start without it", "  Yes, add it"],
+        );
+        assert_eq!(dialog_keys(&rows), None);
     }
 
     /// Move uma vez, confirma quando a tela mostra o "sim" marcado, e não

@@ -20,6 +20,13 @@ pub fn claude_code() -> AgentProfile {
         new_session: args(&["--session-id", "{sessionId}"]),
         report_session: args(&["--settings", "{file}"]),
         system_prompt: args(&["--append-system-prompt", "{prompt}"]),
+        // Uma pasta por terminal, só de links: o Claude Code lê o
+        // `.claude/skills` de toda pasta de `--add-dir` e a relê a cada turno
+        // (medido no 2.1.346).
+        skills_dir: args(&["--add-dir", "{dir}"]),
+        // `Skill(<nome>)` barra a ferramenta naquela skill e só nela (medido no
+        // 2.1.346); o `/<nome>` digitado no terminal ainda passa.
+        skill_deny: args(&["--disallowedTools", "Skill({name})"]),
         // Sem ferramenta nenhuma: com `--dangerously-skip-permissions` no
         // comando ou um modo que libera tudo na config, o pedido rodaria de
         // verdade na pasta. E sem sessão gravada, para não aparecer no
@@ -38,6 +45,7 @@ pub fn claude_code() -> AgentProfile {
         // escrever no agents.json.
         model: args(&["--model", "{model}"]),
         models: args(&["fable", "opus", "sonnet", "haiku", "opusplan"]),
+        native_models: args(&["claude-", "fable", "opus", "sonnet", "haiku", "mythos"]),
         // Os níveis do `claude --help` — o teto. Quais valem para cada modelo vem
         // do catálogo lido do binário.
         effort: args(&["--effort", "{effort}"]),

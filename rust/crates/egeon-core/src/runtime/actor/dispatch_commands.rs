@@ -121,12 +121,34 @@ struct View<'a> {
     profiles: &'a Profiles,
     authorized: bool,
     app_active: bool,
-    /// A bancada na tela (o `active_id` da faixa).
+    /// A bancada na tela.
     active: Option<&'a str>,
     focused: Option<&'a str>,
     home: &'a str,
     data: &'a Path,
     activities: HashMap<String, Activity>,
+    /// O `PATH` dos terminais, para dizer se um CLI está na máquina. Montado
+    /// só quando o maestro pergunta: a vista nasce a cada tique.
+    path: std::cell::OnceCell<String>,
+    pty: &'a dyn crate::ports::pty::PtyDriver,
+    cli_dir: std::path::PathBuf,
+    is_executable: crate::features::agent::claude::catalog::Executable,
+}
+
+impl View<'_> {
+    fn path(&self) -> &str {
+        self.path.get_or_init(|| {
+            crate::features::terminal::environment::for_child(
+                self.pty,
+                &self.cli_dir,
+                &crate::features::processes::mark::inherited(),
+            )
+            .into_iter()
+            .find(|(k, _)| k == "PATH")
+            .map(|(_, v)| v)
+            .unwrap_or_default()
+        })
+    }
 }
 
 impl Surface for View<'_> {
@@ -184,6 +206,8 @@ impl MaestroWiring for View<'_> {
         let mut context = MaestroContext::new(caller, self.profiles.clone(), self.home);
         let data = self.data.to_path_buf();
         context.catalog = Box::new(move |profile| catalog(&data, profile));
+        context.installed =
+            Box::new(|profile| profile.is_installed(self.path(), self.home, self.is_executable));
         let state = |id: &str| self.activities.get(&format!("{}/{id}", bench.name));
         let shells: HashSet<&str> = bench
             .nodes
@@ -230,6 +254,10 @@ impl MaestroWiring for View<'_> {
 
     fn catalog(&self, profile: &AgentProfile) -> Option<ModelCatalog> {
         catalog(self.data, profile)
+    }
+
+    fn installed(&self, profile: &AgentProfile) -> bool {
+        profile.is_installed(self.path(), self.home, self.is_executable)
     }
 
     fn home(&self) -> String {
@@ -319,10 +347,12 @@ impl Actor {
             Some((old, _)) => {
                 let old = old.clone();
                 self.dispatch.registered.remove(node);
-                let out = self
-                    .with_coordination(|c, w| ((), c.unregister(&old, now, w)))
-                    .1;
-                self.dispatch_apply(out);
+                if !self.dispatch.coordination.dispatcher.is_suspended(&old) {
+                    let out = self
+                        .with_coordination(|c, w| ((), c.unregister(&old, now, w)))
+                        .1;
+                    self.dispatch_apply(out);
+                }
                 self.dispatch_register(node, now);
             }
             None => self.dispatch_register(node, now),
@@ -402,11 +432,15 @@ impl Actor {
             profiles: &self.org.profiles,
             authorized: self.drivers.notifier.authorized(),
             app_active: self.app_active,
-            active: self.org.state.active_id.as_deref(),
+            active: self.bench_on_screen(),
             focused: self.focused.as_deref(),
             home: &self.org.home,
             data: self.config.paths.home(),
             activities,
+            path: std::cell::OnceCell::new(),
+            pty: &*self.drivers.pty,
+            cli_dir: self.config.paths.cli_dir(),
+            is_executable: self.drivers.is_executable,
         };
         let result = run(&mut coordination, &view);
         self.dispatch.coordination = coordination;
@@ -437,7 +471,7 @@ impl Actor {
     }
 
     /// Registra os terminais de nó novos e tira os que saíram.
-    fn dispatch_sync(&mut self, now: SystemTime) {
+    pub(super) fn dispatch_sync(&mut self, now: SystemTime) {
         let live: HashMap<NodeId, (String, u64)> = self
             .nodes
             .iter()
@@ -453,6 +487,21 @@ impl Actor {
             .map(|(id, (address, _))| (id.clone(), address.clone()))
             .collect();
         for (id, address) in gone {
+            // Suspenso (decisão 108): o alvo fica congelado; quando o agente
+            // acorda, o registro novo herda a fila dele.
+            let bench_open = address.split_once('/').is_some_and(|(name, _)| {
+                self.org
+                    .state
+                    .workbenches
+                    .iter()
+                    .any(|b| b.name == name && self.org.live.contains(&b.id))
+            });
+            if bench_open && self.dispatch.coordination.dispatcher.is_suspended(&address) {
+                if live.contains_key(&id) {
+                    self.dispatch.registered.remove(&id);
+                }
+                continue;
+            }
             self.dispatch.registered.remove(&id);
             let out = self
                 .with_coordination(|c, w| ((), c.unregister(&address, now, w)))
@@ -530,10 +579,14 @@ impl Actor {
             return;
         };
         let now = SystemTime::now();
+        let submit = key == crate::features::dispatch::Keystroke::Submit;
         let out = self
             .with_coordination(|c, w| ((), c.user_typed(&address, key, now, w)))
             .1;
         self.dispatch_apply(out);
+        if submit {
+            self.conversation_moved(&address);
+        }
     }
 
     /// A bancada `name` ficou na frente (ou saiu dela): o "terminou" dos
@@ -612,6 +665,7 @@ impl Actor {
                 // Depois das releituras do `Stop`: a resposta inteira já está no
                 // transcript quando o histórico a lê (`AppControl.turnEnded`).
                 Outward::TurnEnded { address, .. } => self.chat_turn_ended(&address),
+                Outward::Spoke { address } => self.conversation_moved(&address),
             }
         }
     }
@@ -672,7 +726,7 @@ impl Actor {
                     .iter_mut()
                     .find(|b| b.id == next.id)
                 {
-                    *slot = next;
+                    *slot = *next;
                 }
             }
             MaestroEffect::Persist => self.persist(),
@@ -1174,6 +1228,116 @@ mod tests {
         (rig, id)
     }
 
+    /// O agente ocioso é fechado, mas o alvo fica para os vizinhos e guarda
+    /// o que chegar; a mensagem o acorda, e o processo novo recebe a fila
+    /// (decisão 108).
+    #[tokio::test]
+    async fn suspenso_guarda_a_fila_e_acorda_com_a_mensagem() {
+        use crate::features::dispatch::request::DispatchRequest;
+        let mut rig = Rig::new();
+        let mut a = NodeConfig::new(NodeKind::Agent, "a");
+        a.agent = Some("fake".into());
+        a.conversation_id = Some("c1".into());
+        let bench = WorkbenchConfig::new("deck", rig.dir.path().to_string_lossy(), vec![a.clone()]);
+        let id = bench.id.clone();
+        rig.actor.org.state.workbenches.push(bench.clone());
+        let mut profile = AgentProfile::new("Fake", &["/bin/sh"]);
+        profile.resume = Some(vec!["-c".into(), "sleep 30 # {sessionId}".into()]);
+        profile.new_session = Some(vec!["-c".into(), "sleep 30 # {sessionId}".into()]);
+        rig.actor.org.profiles.insert("fake".into(), profile);
+        rig.actor.open_terminals(&id);
+        rig.actor.dispatch_tick(SystemTime::now());
+        let before = generation(&rig, &id, "a");
+
+        rig.actor.suspend(&bench, &a);
+        let terminal = screen_id(&id, "a").unwrap();
+        assert!(
+            !rig.actor.nodes.contains_key(&terminal),
+            "o processo fechou"
+        );
+        rig.actor.dispatch_tick(SystemTime::now());
+        assert!(
+            rig.actor
+                .dispatch
+                .coordination
+                .dispatcher
+                .is_suspended("deck/a"),
+            "o alvo fica"
+        );
+        assert!(
+            rig.actor
+                .dispatch
+                .coordination
+                .dispatcher
+                .addresses()
+                .contains(&"deck/a".to_owned())
+        );
+
+        // Ninguém chamou: continua suspenso.
+        rig.actor.suspend_tick(SystemTime::now());
+        assert!(!rig.actor.nodes.contains_key(&terminal));
+
+        rig.actor
+            .dispatch
+            .coordination
+            .dispatcher
+            .dispatch(
+                &DispatchRequest {
+                    target: "deck/a".into(),
+                    text: Some("oi".into()),
+                    ..DispatchRequest::default()
+                },
+                None,
+                &super::super::queue_commands::NoTopology,
+            )
+            .unwrap();
+        rig.actor.suspend_tick(SystemTime::now());
+        assert!(
+            rig.actor.nodes.contains_key(&terminal),
+            "a mensagem acordou"
+        );
+        assert_ne!(generation(&rig, &id, "a"), before, "processo novo");
+        assert!(
+            !rig.actor
+                .dispatch
+                .coordination
+                .dispatcher
+                .is_suspended("deck/a")
+        );
+        assert_eq!(
+            rig.actor
+                .dispatch
+                .coordination
+                .dispatcher
+                .target("deck/a")
+                .unwrap()
+                .pending(),
+            1,
+            "a mensagem passou para o alvo novo"
+        );
+
+        // Abrir a bancada acorda quem está suspenso nela.
+        rig.actor.suspend(&bench, &a);
+        assert!(!rig.actor.nodes.contains_key(&terminal));
+        rig.actor.org.state.active_id = Some(id.clone());
+        rig.actor.suspend_tick(SystemTime::now());
+        assert!(rig.actor.nodes.contains_key(&terminal), "na tela, acorda");
+
+        // Fechar a bancada leva o alvo congelado junto.
+        rig.actor.org.state.active_id = None;
+        rig.actor.suspend(&bench, &a);
+        rig.actor.org.live.remove(&id);
+        rig.actor.dispatch_tick(SystemTime::now());
+        assert!(
+            !rig.actor
+                .dispatch
+                .coordination
+                .dispatcher
+                .addresses()
+                .contains(&"deck/a".to_owned())
+        );
+    }
+
     fn generation(rig: &Rig, bench: &str, node: &str) -> u64 {
         let id = screen_id(bench, node).unwrap();
         rig.actor.nodes[&id].generation
@@ -1457,9 +1621,14 @@ mod tests {
         assert_eq!(activity(&rig), Some(Activity::Waiting));
         let id = rig.actor.org.state.workbenches[0].id.clone();
         let workbench = crate::commons::ids::WorkbenchId::new(&id).expect("id");
-        let reply = rig
-            .actor
-            .chat_command(1, 7, CommandKind::ChatSeen(ChatRef { workbench }));
+        let reply = rig.actor.chat_command(
+            1,
+            7,
+            CommandKind::ChatSeen(ChatRef {
+                workbench,
+                node: None,
+            }),
+        );
         assert!(reply.is_some(), "responde na hora");
         assert_eq!(activity(&rig), Some(Activity::Ready));
     }
@@ -1511,6 +1680,112 @@ mod tests {
         assert_eq!(activity["done"], 1, "{activity}");
         rig.actor.activity_tick();
         assert!(published(&mut lines).is_empty());
+    }
+
+    /// O número do ícone (decisão 92): o "terminou" conta fora da sua vista,
+    /// some com a bancada na tela e o app na frente, e sair do app com ela na
+    /// tela a dá por vista.
+    #[tokio::test]
+    async fn o_numero_do_icone_conta_o_terminou_que_voce_nao_viu() {
+        use crate::protocol::message::{Command, CommandKind};
+        use crate::protocol::node::UiFocus;
+        let (mut rig, bench) = deck();
+        let focus = |rig: &mut Rig, app_active: bool| {
+            rig.actor.command(
+                1,
+                Command {
+                    id: 1,
+                    kind: CommandKind::UiFocus(UiFocus {
+                        app_active,
+                        node: None,
+                        window: None,
+                    }),
+                },
+            );
+        };
+        let badge = |rig: &mut Rig| rig.actor.workspaces_state().badge;
+
+        hook(&mut rig, "deck/b", "event=prompt").await;
+        hook(&mut rig, "deck/b", "event=stop&last=[[ED:ok]]").await;
+        // App fora da frente: o "terminou" conta.
+        assert_eq!(badge(&mut rig), 1);
+        // A bancada na tela, mas o app atrás: ainda conta.
+        rig.actor.org.state.active_id = Some(bench.clone());
+        assert_eq!(badge(&mut rig), 1);
+        // O app na frente com ela na tela: você está olhando.
+        focus(&mut rig, true);
+        assert_eq!(badge(&mut rig), 0);
+        // Sair do app com ela na tela é dar por visto: não volta como número.
+        focus(&mut rig, false);
+        assert_eq!(badge(&mut rig), 0);
+        let summary = rig
+            .actor
+            .dispatch
+            .coordination
+            .dispatcher
+            .activity_summary();
+        assert_eq!(summary.get("deck").map(|s| s.done), Some(0));
+    }
+
+    /// Um template aberto toma o lugar da bancada (decisão 117): com o app na
+    /// frente, ela não está à vista, e o "terminou" de lá conta e notifica.
+    #[tokio::test]
+    async fn com_um_template_na_frente_a_bancada_de_tras_nao_esta_a_vista() {
+        use crate::features::dispatch::coordination::World as _;
+        use crate::protocol::message::{Command, CommandKind, Topic};
+        use crate::protocol::template::TemplateOpen;
+        let (mut rig, bench) = deck();
+        let (line_tx, _lines) = tokio::sync::mpsc::channel(64);
+        let (alive, _kept) = tokio::sync::oneshot::channel();
+        rig.actor.clients.insert(
+            1,
+            super::super::Client {
+                queue: line_tx,
+                _alive: alive,
+                topics: std::collections::HashSet::new(),
+                resync: std::collections::HashSet::new(),
+            },
+        );
+        rig.actor.org.state.active_id = Some(bench);
+        rig.actor.app_active = true;
+        let badge = |rig: &mut Rig| rig.actor.workspaces_state().badge;
+        let in_view = |rig: &mut Rig| {
+            rig.actor
+                .with_coordination(|_, w| (w.in_view("deck/b"), Vec::new()))
+                .0
+        };
+        let send = |rig: &mut Rig, kind| rig.actor.command(1, Command { id: 1, kind });
+
+        hook(&mut rig, "deck/b", "event=prompt").await;
+        hook(&mut rig, "deck/b", "event=stop&last=[[ED:ok]]").await;
+        assert!(in_view(&mut rig));
+        assert_eq!(badge(&mut rig), 0);
+
+        send(
+            &mut rig,
+            CommandKind::TemplateOpen(TemplateOpen {
+                template: None,
+                workbench: None,
+            }),
+        );
+        let draft = rig.actor.drafts.keys().next().unwrap().clone();
+        let topic = Topic::Template(crate::commons::ids::WorkbenchId::new(draft).unwrap());
+        rig.actor.subscribe(1, 2, topic.clone());
+        assert!(!in_view(&mut rig));
+        assert_eq!(badge(&mut rig), 0, "o que você já tinha visto não volta");
+
+        // O "visto" só cai quando o terminal escreve de novo.
+        rig.actor.with_coordination(|c, w| {
+            c.output("deck/a", SystemTime::now(), w);
+            ((), Vec::new())
+        });
+        hook(&mut rig, "deck/a", "event=prompt").await;
+        hook(&mut rig, "deck/a", "event=stop&last=[[ED:ok]]").await;
+        assert_eq!(badge(&mut rig), 1);
+
+        send(&mut rig, CommandKind::Unsubscribe { topic });
+        assert!(in_view(&mut rig));
+        assert_eq!(badge(&mut rig), 0, "de volta à bancada, você está vendo");
     }
 
     /// O retrato de quem acabou de assinar vai só para ele: não pode dar o
@@ -1845,6 +2120,48 @@ mod tests {
     /// Com o app na frente e a bancada do nó na tela, a parada não vira
     /// notificação — a borda já diz tudo; noutra bancada, vira. E o foco é dele
     /// só com o app na frente.
+    /// A bancada sobe nos Recentes com a sua mensagem e com a fala final para
+    /// você; digitar sem enviar não a move (decisão 106).
+    #[tokio::test]
+    async fn a_conversa_sobe_a_bancada_nos_recentes() {
+        use crate::features::dispatch::Hook;
+        use crate::features::dispatch::Keystroke;
+        use crate::features::dispatch::coordination::Outward;
+        use crate::features::dispatch::marker::HookEvent;
+        let (mut rig, _) = deck();
+        let bench = rig.actor.org.state.workbenches[0].id.clone();
+        let node = screen_id(&bench, "a").unwrap();
+        let event = |rig: &mut Rig| rig.actor.clock_of(&bench).last_event;
+        let before = event(&mut rig);
+
+        rig.actor.dispatch_user_typed(&node, Keystroke::Typing);
+        assert_eq!(event(&mut rig), before, "digitar não é mandar");
+        rig.actor.dispatch_user_typed(&node, Keystroke::Submit);
+        let sent = event(&mut rig);
+        assert!(sent > before, "o Enter manda");
+
+        let now = SystemTime::now() + std::time::Duration::from_secs(5);
+        let out = rig
+            .actor
+            .with_coordination(|c, w| {
+                c.hook("deck/a", Hook::new(HookEvent::Prompt), now, w);
+                (
+                    (),
+                    c.hook("deck/a", Hook::new(HookEvent::Ask), now, w)
+                        .unwrap_or_default(),
+                )
+            })
+            .1;
+        assert!(
+            out.iter()
+                .any(|o| matches!(o, Outward::Spoke { address } if address == "deck/a")),
+            "a pergunta é fala para você"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        rig.actor.dispatch_apply(out);
+        assert!(event(&mut rig) > sent);
+    }
+
     #[tokio::test]
     async fn no_focado_com_o_app_na_frente_nao_notifica() {
         use crate::features::dispatch::Hook;

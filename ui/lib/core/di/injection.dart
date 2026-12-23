@@ -1,21 +1,26 @@
-import '../adapters/app_windows.dart';
-import '../domain/usecase/join_core.dart';
 import '../../features/canvas/di/canvas_injection.dart';
 import '../../features/chat/di/chat_injection.dart';
+import '../../features/files/di/files_injection.dart';
+import '../../features/preview/di/preview_injection.dart';
 import '../../features/goto/di/goto_injection.dart';
 import '../../features/home/di/home_injection.dart';
+import '../../features/library/di/library_injection.dart';
+import '../../features/template/di/template_injection.dart';
 import '../../features/node/agent/di/agent_injection.dart';
 import '../../features/node/queue/di/queue_injection.dart';
 import '../../features/node/terminal/di/terminal_injection.dart';
 import '../../features/node/web/di/web_injection.dart';
 import '../../features/processes/di/processes_injection.dart';
 import '../../features/sidebar/di/sidebar_injection.dart';
+import '../../features/skills/di/skills_injection.dart';
 import '../../features/tabs/di/tabs_injection.dart';
 import '../../features/update/di/update_injection.dart';
 import '../../features/usage/di/usage_injection.dart';
 import '../../features/workbench/di/workbench_injection.dart';
 import '../../features/workspace/di/workspace_injection.dart';
+import '../adapters/app_windows.dart';
 import '../adapters/clipboard_writer.dart';
+import '../adapters/dock_badge.dart';
 import '../adapters/egeon_app_launcher.dart';
 import '../adapters/egeon_paths.dart';
 import '../adapters/egeon_socket_client.dart';
@@ -24,8 +29,15 @@ import '../adapters/injector.dart';
 import '../adapters/organization_feed.dart';
 import '../adapters/path_picker.dart';
 import '../cubits/connection_cubit.dart';
+import '../domain/repository/conversation_requests.dart';
 import '../domain/repository/core_repository.dart';
+import '../domain/repository/composer_focus.dart';
+import '../domain/repository/file_quotes.dart';
+import '../domain/repository/message_reveals.dart';
+import '../domain/repository/preview_reviews.dart';
+import '../domain/repository/web_previews.dart';
 import '../domain/repository/socket_core_repository.dart';
+import '../domain/usecase/join_core.dart';
 import '../domain/usecase/relaunch_core.dart';
 import '../domain/usecase/start_core.dart';
 import '../domain/usecase/stop_core.dart';
@@ -58,6 +70,7 @@ void registerInfrastructure(Map<String, String> environment) {
   Injector.factory<ClipboardWriter>(SystemClipboard.new);
   Injector.factory<AppWindows>(MultiWindowAppWindows.new);
   Injector.factory<CurrentWindow>(ChannelCurrentWindow.new);
+  Injector.factory<DockBadge>(ChannelDockBadge.new);
 
   registerHomeRepositories();
   registerGotoRepositories();
@@ -74,6 +87,11 @@ void registerInfrastructure(Map<String, String> environment) {
   registerAgentRepositories();
   registerQueueRepositories();
   registerWebRepositories();
+  registerSkillsRepositories();
+  registerLibraryRepositories();
+  registerTemplateRepositories();
+  registerFilesRepositories();
+  registerPreviewRepositories();
 }
 
 /// Usecases, cubits e registros de cada módulo, sobre os repositórios que
@@ -82,6 +100,15 @@ void registerInfrastructure(Map<String, String> environment) {
 /// Único aqui: o [ConnectionCubit] — a conexão com o core Rust é uma só, e a
 /// raiz a fecha ao sair.
 void registerDomain() {
+  // Únicas e repartidas entre módulos: quem pede a conversa (goto, editor),
+  // as citações de arquivo e o "Ver turno" saem de uma tela e o chat, outra,
+  // atende.
+  Injector.lazySingleton(ConversationRequests.new);
+  Injector.lazySingleton(FileQuotes.new);
+  Injector.lazySingleton(MessageReveals.new);
+  Injector.lazySingleton(PreviewReviews.new);
+  Injector.lazySingleton(ComposerFocus.new);
+  Injector.lazySingleton(WebPreviews.new);
   Injector.factory(() => StartCore(inject()));
   Injector.factory(() => JoinCore(inject()));
   Injector.factory(() => WatchCoreLink(inject()));
@@ -111,4 +138,9 @@ void registerDomain() {
   registerAgentDomain();
   registerQueueDomain();
   registerWebDomain();
+  registerSkillsDomain();
+  registerLibraryDomain();
+  registerTemplateDomain();
+  registerFilesDomain();
+  registerPreviewDomain();
 }

@@ -72,6 +72,19 @@ pub struct ModelCatalog {
     /// cache continuaria valendo sem ele. `None` é cache de antes deste número.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub schema: Option<u32>,
+    /// Os modos de um agente ACP (no `agy`: `default`, `accept-edits`,
+    /// `plan`), do seletor da conversa. Vazio no Claude Code.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub modes: Vec<CatalogMode>,
+}
+
+/// Um modo que o agente ACP oferece.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CatalogMode {
+    pub id: String,
+    pub label: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
 }
 
 impl ModelCatalog {
@@ -88,6 +101,7 @@ impl ModelCatalog {
             models,
             prices,
             schema: Some(Self::CURRENT_SCHEMA),
+            modes: Vec::new(),
         }
     }
 

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:egeon_deck/features/workbench/domain/errors/workbench_error.dart';
 import 'package:egeon_deck/features/workbench/domain/entities/bench_template.dart';
+import 'package:egeon_deck/features/workbench/domain/entities/new_bench.dart';
 import 'package:egeon_deck/features/workbench/domain/entities/project_choice.dart';
 import 'package:egeon_deck/features/workbench/domain/entities/removal_plan.dart';
 import 'package:egeon_deck/features/workbench/domain/entities/template_plan.dart';
@@ -85,16 +86,47 @@ class FakeWorkbenchRepository implements WorkbenchRepository {
   Future<String> create({
     required String path,
     String? project,
+    String? name,
     String? template,
-  }) => _run('criar:$path:${project ?? ''}:${template ?? ''}', 'nova');
+  }) => _run(
+    'criar:$path:${project ?? ''}:${name ?? ''}:${template ?? ''}',
+    'nova',
+  );
 
-  /// Como a origem aparece no registro: o id da bancada, ou `pasta=`/`projeto=`.
-  static String _of(WorktreeSource source) =>
-      (source.nodeId == null ? null : '${source.benchId}/${source.nodeId}') ??
-      source.benchId ??
-      (source.project != null
-          ? 'projeto=${source.project}'
-          : 'pasta=${source.path}');
+  /// O que a janela da bancada nova lê do projeto.
+  var newBench = const NewBenchInfo(suggestedBranch: 'nova-bancada-21dez');
+
+  /// O veredito por branch; a que não está aqui está livre.
+  final newBranches = <String, NewBenchBranch>{};
+
+  /// Se preenchida, criar numa worktree é recusado por ela.
+  NewBenchFailure? newBenchFailure;
+
+  /// Segura o `create` numa worktree até o teste liberar.
+  Completer<void>? creating;
+
+  @override
+  Future<NewBenchInfo> newBenchInfo(String project) =>
+      _run('nova?:$project', newBench);
+
+  @override
+  Future<NewBenchBranch> newBenchBranch(String project, String branch) => _run(
+    'branch?:$project:$branch',
+    newBranches[branch] ?? const NewBenchBranch(),
+  );
+
+  @override
+  Future<String> createInWorktree(NewBenchRequest request) async {
+    await creating?.future;
+    final failure = newBenchFailure;
+    if (failure != null) throw NewBenchRefused('recusada', failure);
+    return _run('nova:${request.toMap()}', 'nova');
+  }
+
+  /// Como a origem aparece no registro: a bancada, ou `bancada/terminal`.
+  static String _of(WorktreeSource source) => source.nodeId == null
+      ? source.benchId
+      : '${source.benchId}/${source.nodeId}';
 
   @override
   Future<WorktreeInfo> worktreeInfo(WorktreeSource source) =>
@@ -127,25 +159,18 @@ class FakeWorkbenchRepository implements WorkbenchRepository {
     WorktreeDestination destination = WorktreeDestination.newWorkbench,
     Map<String, String> nodes = const {},
     Map<String, String> repos = const {},
-    String? template,
   }) => _run(
     'worktree:${_of(source)}:$branch:${destination.wire}:$nodes'
-    '${repos.isEmpty ? '' : ':repos=$repos'}'
-    '${template == null ? '' : ':template=$template'}',
+    '${repos.isEmpty ? '' : ':repos=$repos'}',
     WorktreeCreated(workbench: 'nova', failed: failedRepos),
   );
 
   var templatePlan = const TemplatePlan(summary: '1 agente', nodes: 1);
 
-  /// O plano por nome pedido (nulo é o de origem); o que não está aqui é
-  /// [templatePlan].
-  final templatePlans = <String?, TemplatePlan>{};
+  @override
+  Future<TemplatePlan> planTemplate(String id) =>
+      _run('template?:$id', templatePlan);
 
   @override
-  Future<TemplatePlan> planTemplate(String id, {String? name}) =>
-      _run('template?:$id:${name ?? ''}', templatePlans[name] ?? templatePlan);
-
-  @override
-  Future<String> saveTemplate(String id, {String? name}) =>
-      _run('template:$id:${name ?? ''}', name ?? 'origem');
+  Future<String> saveTemplate(String id) => _run('template:$id', 'origem');
 }

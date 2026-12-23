@@ -1,12 +1,12 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../../../commons/utils/agent_identity.dart';
 import '../../../../commons/widgets/eg/agent_name.dart';
 import '../../../../commons/widgets/eg/badge.dart';
 import '../../../../commons/widgets/eg/pressable.dart';
 import '../../../../commons/widgets/eg/status.dart';
 import '../../../../commons/widgets/eg/status_dot.dart';
-import '../../../../commons/utils/agent_identity.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';

@@ -11,8 +11,7 @@ void main() {
   final paths = EgeonPaths(
     {'HOME': '/Users/x', 'EGEON_HOME': '/tmp/h'},
     release: true,
-    executable:
-        '/Applications/EgeonDeck Next.app/Contents/MacOS/EgeonDeck Next',
+    executable: '/Applications/EgeonDeck.app/Contents/MacOS/EgeonDeck',
     windows: false,
   );
 

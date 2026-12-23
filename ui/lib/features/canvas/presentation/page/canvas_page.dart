@@ -3,11 +3,12 @@ import 'dart:typed_data';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/adapters/injector.dart';
 import '../../domain/entities/canvas_card.dart';
 import '../../domain/entities/canvas_component.dart';
 import '../../domain/entities/canvas_probe.dart';
 import '../../domain/entities/edge_link.dart';
-import '../../../../core/adapters/injector.dart';
+import '../cubit/canvas_arrivals_cubit.dart';
 import '../cubit/canvas_commands.dart';
 import '../cubit/canvas_cubit.dart';
 import '../cubit/canvas_motion_cubit.dart';
@@ -25,7 +26,7 @@ class CanvasPage extends StatelessWidget {
     required this.workbenchId,
     required this.bodyBuilder,
     this.accessoryBuilder,
-    this.glow,
+    this.cardDecorator,
     this.components,
     this.benchName = '',
     this.benchColor,
@@ -38,6 +39,7 @@ class CanvasPage extends StatelessWidget {
     this.onEditLimit,
     this.onRequestClose,
     this.onRetry,
+    this.onCopyPath,
     this.onOpenFolder,
     this.onOpenInEditor,
     this.onRequestWorktree,
@@ -51,7 +53,9 @@ class CanvasPage extends StatelessWidget {
   final String workbenchId;
   final CardBodyBuilder bodyBuilder;
   final CardAccessoryBuilder? accessoryBuilder;
-  final Color? glow;
+
+  /// O que envolve cada card (as skills: soltar e destacar).
+  final CardDecorator? cardDecorator;
 
   /// Os componentes salvos, pedidos quando o menu do Terminal abre.
   final Future<List<CanvasComponent>> Function()? components;
@@ -61,11 +65,11 @@ class CanvasPage extends StatelessWidget {
   final String? benchColor;
   final ValueChanged<String>? onPickColor;
 
-  /// "Configurar novo terminal…", com o que está à vista no canvas.
+  /// "Configurar novo agente…", com o que está à vista no canvas.
   final ValueChanged<Rect>? onConfigureTerminal;
 
   /// Terminal solto sem componente: o formulário para aquele lugar.
-  final ValueChanged<Rect>? onConfigureTerminalAt;
+  final ValueChanged<TerminalSpot>? onConfigureTerminalAt;
 
   /// Os botões de template e worktree da barra.
   final CanvasBenchActions? benchActions;
@@ -82,7 +86,10 @@ class CanvasPage extends StatelessWidget {
   /// "Tentar agora" / "Cancelar tentativa" no status de um agente.
   final void Function(CanvasCard card, {required bool now})? onRetry;
 
-  /// O ⌘-clique no subtítulo de um terminal: a pasta dele no Finder.
+  /// O caminho da pasta de um terminal, para a área de transferência.
+  final ValueChanged<CanvasCard>? onCopyPath;
+
+  /// "Abrir no Finder" de um terminal.
   final ValueChanged<CanvasCard>? onOpenFolder;
   final ValueChanged<CanvasCard>? onOpenInEditor;
 
@@ -103,13 +110,15 @@ class CanvasPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Três assuntos, três cubits: o que a mão faz no canvas, a ferramenta
-    // armada e o movimento (o realce de uma ligação convive com o zoom).
+    // Um cubit por assunto: o que a mão faz no canvas, a ferramenta armada, o
+    // realce de quem chegou e o movimento (o realce de uma ligação convive com
+    // o zoom).
     return MultiBlocProvider(
       key: ValueKey(workbenchId),
       providers: [
         BlocProvider(create: (_) => inject<CanvasCubit>(workbenchId)),
         BlocProvider(create: (_) => inject<CanvasToolCubit>(workbenchId)),
+        BlocProvider(create: (_) => inject<CanvasArrivalsCubit>()),
         BlocProvider(
           create: (context) =>
               inject<CanvasMotionCubit>(context.read<CanvasCubit>().motion),
@@ -118,7 +127,7 @@ class CanvasPage extends StatelessWidget {
       child: CanvasSurface(
         bodyBuilder: bodyBuilder,
         accessoryBuilder: accessoryBuilder,
-        glow: glow,
+        cardDecorator: cardDecorator,
         components: components,
         benchName: benchName,
         benchColor: benchColor,
@@ -131,6 +140,7 @@ class CanvasPage extends StatelessWidget {
         onEditLimit: onEditLimit,
         onRequestClose: onRequestClose,
         onRetry: onRetry,
+        onCopyPath: onCopyPath,
         onOpenFolder: onOpenFolder,
         onOpenInEditor: onOpenInEditor,
         onRequestWorktree: onRequestWorktree,

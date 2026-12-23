@@ -92,8 +92,7 @@ pub fn info(
     })
 }
 
-/// `worktree_info` sem bancada de origem (`createWorkbenchFromWorktree`): o
-/// repositório da pasta, sem terminais — a bancada nasce vazia ou de template.
+/// `worktree_info` de um terminal só: o repositório da pasta em que ele abre.
 pub fn info_at(
     git: &Git,
     folder: &str,
@@ -147,7 +146,7 @@ pub fn plan(
     plan_at(git, &origin.url_path(home), &origin.path, branch, home)
 }
 
-/// `worktree_plan` de uma pasta, com ou sem bancada de origem.
+/// `worktree_plan` de uma pasta: a da bancada ou a de um terminal.
 pub fn plan_at(
     git: &Git,
     folder: &str,

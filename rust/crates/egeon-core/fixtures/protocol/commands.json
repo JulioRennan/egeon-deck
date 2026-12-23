@@ -20,12 +20,22 @@
     "path": "~/Documents/agro/nexus-backend",
     "workspace": "9f8e7d6c"
   },
+  "add_template": {
+    "cmd": "add_template",
+    "id": 716,
+    "template": "dupla",
+    "workbench": "1a2b3c4d",
+    "x": 900.0,
+    "y": 120.0
+  },
   "apply_node": {
     "cmd": "apply_node",
     "form": {
       "fields": {
         "agent": "claude",
+        "avatar": "mago",
         "cwd": "api",
+        "description": "Revisão de PR",
         "kind": "agent",
         "maestro": true,
         "name": "revisor"
@@ -39,12 +49,14 @@
       },
       "template": {
         "agent": "claude",
+        "avatar": "mago",
         "byAgent": {
           "claude": {
             "model": "claude-opus-5-5"
           }
         },
         "cwd": "api",
+        "description": "Revisão de PR",
         "kind": "agent",
         "name": "revisor",
         "prompt": "revisa o core"
@@ -77,6 +89,12 @@
     "id": 405,
     "workbench": "1a2b3c4d"
   },
+  "chat_reveal": {
+    "cmd": "chat_reveal",
+    "id": 214,
+    "messageKey": "r|u1",
+    "workbench": "1a2b3c4d"
+  },
   "chat_seen": {
     "cmd": "chat_seen",
     "id": 213,
@@ -92,6 +110,54 @@
       "rev"
     ],
     "workbench": "1a2b3c4d"
+  },
+  "chat_send_quotes": {
+    "cmd": "chat_send",
+    "id": 609,
+    "quotes": [
+      {
+        "from": 14,
+        "path": "src/checkout/cart.ts",
+        "to": 16
+      }
+    ],
+    "text": "isto não arredonda",
+    "to": [
+      "claude"
+    ],
+    "workbench": "7f3c2a"
+  },
+  "chat_send_quotes_comentario": {
+    "cmd": "chat_send",
+    "id": 614,
+    "quotes": [
+      {
+        "comment": "acima de R$ 200 não é grátis?",
+        "from": 7,
+        "label": "spec-checkout.md › Regras de frete",
+        "path": "docs/spec-checkout.md",
+        "to": 9
+      },
+      {
+        "comment": "este botão some no celular",
+        "label": "button.pagar · html",
+        "language": "html",
+        "snippet": "button.pagar\n<button class=\"pagar\">Pagar</button>"
+      },
+      {
+        "from": 12,
+        "label": "Pay.tsx:12",
+        "language": "html",
+        "path": "src/checkout/Pay.tsx",
+        "snippet": "<button class=\"pagar\">",
+        "to": 12
+      }
+    ],
+    "text": "",
+    "to": [
+      "claude"
+    ],
+    "workbench": "7f3c2a"
   },
   "chat_snapshot": {
     "cmd": "chat_snapshot",
@@ -125,6 +191,54 @@
     "id": 104,
     "workbench": "1a2b3c4d"
   },
+  "component_form": {
+    "cmd": "component_form",
+    "id": 602,
+    "name": "revisor"
+  },
+  "component_form_name": {
+    "cmd": "form_name",
+    "component": "revisor",
+    "fields": {
+      "agent": "claude",
+      "avatar": "mago",
+      "cwd": "api",
+      "description": "Revisão de PR",
+      "kind": "agent",
+      "maestro": true,
+      "name": "revisor"
+    },
+    "id": 604
+  },
+  "component_form_novo": {
+    "cmd": "component_form",
+    "id": 601
+  },
+  "component_form_screen": {
+    "cli": "codex",
+    "cmd": "node_form_screen",
+    "id": 603,
+    "shown": {
+      "cli": "claude",
+      "effort": "high",
+      "model": "claude-opus-5-5",
+      "prompt": "revisa o core"
+    },
+    "template": {
+      "agent": "claude",
+      "avatar": "mago",
+      "byAgent": {
+        "claude": {
+          "model": "claude-opus-5-5"
+        }
+      },
+      "cwd": "api",
+      "description": "Revisão de PR",
+      "kind": "agent",
+      "name": "revisor",
+      "prompt": "revisa o core"
+    }
+  },
   "components": {
     "cmd": "components",
     "id": 156
@@ -157,7 +271,9 @@
     "form": {
       "fields": {
         "agent": "claude",
+        "avatar": "mago",
         "cwd": "api",
+        "description": "Revisão de PR",
         "kind": "agent",
         "maestro": true,
         "name": "revisor"
@@ -171,12 +287,14 @@
       },
       "template": {
         "agent": "claude",
+        "avatar": "mago",
         "byAgent": {
           "claude": {
             "model": "claude-opus-5-5"
           }
         },
         "cwd": "api",
+        "description": "Revisão de PR",
         "kind": "agent",
         "name": "revisor",
         "prompt": "revisa o core"
@@ -197,7 +315,9 @@
     "form": {
       "fields": {
         "agent": "claude",
+        "avatar": "mago",
         "cwd": "api",
+        "description": "Revisão de PR",
         "kind": "agent",
         "maestro": true,
         "name": "revisor"
@@ -211,12 +331,14 @@
       },
       "template": {
         "agent": "claude",
+        "avatar": "mago",
         "byAgent": {
           "claude": {
             "model": "claude-opus-5-5"
           }
         },
         "cwd": "api",
+        "description": "Revisão de PR",
         "kind": "agent",
         "name": "revisor",
         "prompt": "revisa o core"
@@ -291,6 +413,16 @@
     "node": "1a2b3c4d.claude",
     "png": "iVBORw0KGgo="
   },
+  "duplicate_component": {
+    "cmd": "duplicate_component",
+    "id": 607,
+    "name": "revisor"
+  },
+  "duplicate_template": {
+    "cmd": "duplicate_template",
+    "id": 609,
+    "name": "dupla"
+  },
   "effort_move": {
     "cmd": "effort_move",
     "id": 301,
@@ -308,6 +440,153 @@
     "cmd": "effort_toggle_auto",
     "id": 302,
     "node": "claude",
+    "workbench": "1a2b3c4d"
+  },
+  "file_serve": {
+    "cmd": "file_serve",
+    "id": 615,
+    "path": "site/página inicial.html",
+    "workbench": "7f3c2a"
+  },
+  "file_symbols": {
+    "cmd": "file_symbols",
+    "id": 607,
+    "path": "src/checkout/cart.ts",
+    "workbench": "7f3c2a"
+  },
+  "file_syntax": {
+    "cmd": "file_syntax",
+    "id": 610,
+    "path": "src/checkout/cart.ts",
+    "rev": 17,
+    "text": "import { Money } from '../lib/money';\n\nexport const MAX_ITEMS = 10;\n",
+    "workbench": "7f3c2a"
+  },
+  "file_syntax_close": {
+    "cmd": "file_syntax_close",
+    "id": 613,
+    "path": "src/checkout/cart.ts",
+    "workbench": "7f3c2a"
+  },
+  "file_syntax_edits": {
+    "base": 17,
+    "cmd": "file_syntax",
+    "edits": [
+      {
+        "from": [
+          3,
+          13
+        ],
+        "text": "LIMITE",
+        "to": [
+          3,
+          22
+        ]
+      }
+    ],
+    "id": 612,
+    "path": "src/checkout/cart.ts",
+    "rev": 18,
+    "workbench": "7f3c2a"
+  },
+  "file_syntax_sem_gramatica": {
+    "cmd": "file_syntax",
+    "id": 611,
+    "path": "notas.txt",
+    "rev": 3,
+    "text": "lembrar do arredondamento\n",
+    "workbench": "7f3c2a"
+  },
+  "file_write": {
+    "cmd": "file_write",
+    "id": 605,
+    "path": "src/checkout/cart.ts",
+    "text": "import { Money } from '../lib/money';\n",
+    "version": "1797297477123-812",
+    "workbench": "7f3c2a"
+  },
+  "file_write_force": {
+    "cmd": "file_write",
+    "force": true,
+    "id": 606,
+    "path": "src/checkout/cart.ts",
+    "text": "import { Money } from '../lib/money';\n",
+    "version": "1797297477123-812",
+    "workbench": "7f3c2a"
+  },
+  "files_find": {
+    "cmd": "files_find",
+    "id": 603,
+    "limit": 50,
+    "query": "cart",
+    "workbench": "7f3c2a"
+  },
+  "files_layout": {
+    "cmd": "files_layout",
+    "id": 608,
+    "layout": {
+      "focused": 0,
+      "groups": [
+        {
+          "active": "src/checkout/cart.ts",
+          "tabs": [
+            "src/checkout/cart.ts",
+            "src/checkout/cart.test.ts"
+          ]
+        },
+        {
+          "active": "preview:docs/frete.md",
+          "tabs": [
+            "src/checkout/types.ts",
+            "preview:docs/frete.md",
+            "http://localhost:5173/checkout"
+          ]
+        }
+      ],
+      "history": false,
+      "openedBy": {
+        "http://localhost:4173/": "claude",
+        "http://localhost:5173/checkout": "claude",
+        "preview:docs/plano.md": "revisor"
+      },
+      "pane": "preview",
+      "preview": {
+        "active": "preview:docs/plano.md",
+        "tabs": [
+          "preview:docs/plano.md",
+          "http://localhost:4173/"
+        ]
+      },
+      "previewWidth": 560.0,
+      "side": true,
+      "sideWidth": 940.0
+    },
+    "workbench": "7f3c2a"
+  },
+  "files_list": {
+    "cmd": "files_list",
+    "dir": "src/checkout",
+    "id": 602,
+    "workbench": "7f3c2a"
+  },
+  "files_search": {
+    "caseSensitive": true,
+    "cmd": "files_search",
+    "id": 604,
+    "limit": 500,
+    "query": "subtotal",
+    "workbench": "7f3c2a"
+  },
+  "form_name": {
+    "cmd": "form_name",
+    "fields": {
+      "cmd": "npm run dev",
+      "cwd": "",
+      "kind": "shell",
+      "maestro": false,
+      "name": ""
+    },
+    "id": 169,
     "workbench": "1a2b3c4d"
   },
   "input": {
@@ -448,6 +727,26 @@
     "name": "nexus",
     "workspace": "9f8e7d6c"
   },
+  "new_bench": {
+    "base": "main",
+    "branch": "feat/login",
+    "cmd": "new_bench",
+    "id": 162,
+    "name": "Login",
+    "project": "m1",
+    "template": "dupla"
+  },
+  "new_bench_branch": {
+    "branch": "feat/login",
+    "cmd": "new_bench_branch",
+    "id": 161,
+    "project": "m1"
+  },
+  "new_bench_info": {
+    "cmd": "new_bench_info",
+    "id": 145,
+    "project": "m1"
+  },
   "node_clear": {
     "cmd": "node_clear",
     "id": 304,
@@ -484,16 +783,24 @@
     },
     "template": {
       "agent": "claude",
+      "avatar": "mago",
       "byAgent": {
         "claude": {
           "model": "claude-opus-5-5"
         }
       },
       "cwd": "api",
+      "description": "Revisão de PR",
       "kind": "agent",
       "name": "revisor",
       "prompt": "revisa o core"
     },
+    "workbench": "1a2b3c4d"
+  },
+  "node_restart": {
+    "cmd": "node_restart",
+    "id": 305,
+    "node": "claude",
     "workbench": "1a2b3c4d"
   },
   "open_node_folder": {
@@ -736,6 +1043,11 @@
     "id": 167,
     "workbench": "1a2b3c4d"
   },
+  "remove_component": {
+    "cmd": "remove_component",
+    "id": 608,
+    "name": "revisor"
+  },
   "remove_node": {
     "cmd": "remove_node",
     "id": 129,
@@ -747,6 +1059,11 @@
     "dry_run": false,
     "id": 116,
     "project": "p2"
+  },
+  "remove_template": {
+    "cmd": "remove_template",
+    "id": 610,
+    "name": "dupla"
   },
   "remove_workbench": {
     "cmd": "remove_workbench",
@@ -779,24 +1096,89 @@
     "now": true,
     "workbench": "1a2b3c4d"
   },
+  "save_component": {
+    "cmd": "save_component",
+    "form": {
+      "fields": {
+        "agent": "claude",
+        "avatar": "mago",
+        "cwd": "api",
+        "description": "Revisão de PR",
+        "kind": "agent",
+        "maestro": true,
+        "name": "revisor"
+      },
+      "save_component": true,
+      "shown": {
+        "cli": "claude",
+        "effort": "high",
+        "model": "claude-opus-5-5",
+        "prompt": "revisa o core"
+      },
+      "template": {
+        "agent": "claude",
+        "avatar": "mago",
+        "byAgent": {
+          "claude": {
+            "model": "claude-opus-5-5"
+          }
+        },
+        "cwd": "api",
+        "description": "Revisão de PR",
+        "kind": "agent",
+        "name": "revisor",
+        "prompt": "revisa o core"
+      }
+    },
+    "id": 606,
+    "name": "revisor"
+  },
+  "save_component_novo": {
+    "cmd": "save_component",
+    "form": {
+      "fields": {
+        "agent": "claude",
+        "avatar": "mago",
+        "cwd": "api",
+        "description": "Revisão de PR",
+        "kind": "agent",
+        "maestro": true,
+        "name": "revisor"
+      },
+      "save_component": true,
+      "shown": {
+        "cli": "claude",
+        "effort": "high",
+        "model": "claude-opus-5-5",
+        "prompt": "revisa o core"
+      },
+      "template": {
+        "agent": "claude",
+        "avatar": "mago",
+        "byAgent": {
+          "claude": {
+            "model": "claude-opus-5-5"
+          }
+        },
+        "cwd": "api",
+        "description": "Revisão de PR",
+        "kind": "agent",
+        "name": "revisor",
+        "prompt": "revisa o core"
+      }
+    },
+    "id": 605
+  },
   "save_template": {
     "cmd": "save_template",
     "dry_run": false,
-    "id": 164,
-    "name": "dupla",
+    "id": 165,
     "workbench": "1a2b3c4d"
   },
   "save_template_dry_run": {
     "cmd": "save_template",
     "dry_run": true,
     "id": 163,
-    "name": "dupla",
-    "workbench": "1a2b3c4d"
-  },
-  "save_template_origem": {
-    "cmd": "save_template",
-    "dry_run": false,
-    "id": 165,
     "workbench": "1a2b3c4d"
   },
   "save_workspace": {
@@ -882,6 +1264,21 @@
     "role": "revisor do lado Rust",
     "workbench": "1a2b3c4d"
   },
+  "set_panels": {
+    "cmd": "set_panels",
+    "files_width": 560.0,
+    "id": 940,
+    "open": [
+      "canvas",
+      "files"
+    ],
+    "order": [
+      "canvas",
+      "files",
+      "chat"
+    ],
+    "workbench": "1a2b3c4d"
+  },
   "set_project": {
     "cmd": "set_project",
     "collapsed": false,
@@ -916,6 +1313,102 @@
     "name": "Agro e afins",
     "workspace": "9f8e7d6c"
   },
+  "skill_delete": {
+    "cmd": "skill_delete",
+    "id": 504,
+    "name": "revisao-de-pr"
+  },
+  "skill_link_bancada": {
+    "cmd": "skill_link",
+    "id": 505,
+    "name": "flutter-widgets-egeon",
+    "workbench": "7f3c2a"
+  },
+  "skill_link_no": {
+    "cmd": "skill_link",
+    "id": 506,
+    "name": "revisao-de-pr",
+    "node": "claude",
+    "workbench": "7f3c2a"
+  },
+  "skill_read": {
+    "cmd": "skill_read",
+    "id": 501,
+    "name": "revisao-de-pr"
+  },
+  "skill_save": {
+    "cmd": "skill_save",
+    "description": "Revisa diffs antes de abrir PR",
+    "files": [
+      {
+        "path": "SKILL.md",
+        "text": "# Revisão de PR\n\nSiga o checklist.md.\n"
+      },
+      {
+        "path": "checklist.md",
+        "text": "- testes\n- changelog\n"
+      }
+    ],
+    "global": false,
+    "id": 502,
+    "name": "revisao-de-pr"
+  },
+  "skill_save_renomeia": {
+    "cmd": "skill_save",
+    "description": "Revisa diffs antes de abrir PR",
+    "files": [
+      {
+        "path": "SKILL.md",
+        "text": "# Revisão de PR\n"
+      }
+    ],
+    "global": true,
+    "id": 503,
+    "name": "revisar-pr",
+    "previous": "revisao-de-pr"
+  },
+  "skill_toggle_bancada": {
+    "cmd": "skill_toggle",
+    "id": 508,
+    "name": "docs-pt-br",
+    "on": false,
+    "workbench": "7f3c2a"
+  },
+  "skill_toggle_no": {
+    "cmd": "skill_toggle",
+    "id": 509,
+    "name": "commits-convencionais",
+    "node": "claude",
+    "on": true,
+    "workbench": "7f3c2a"
+  },
+  "skill_unlink": {
+    "cmd": "skill_unlink",
+    "id": 507,
+    "name": "revisao-de-pr",
+    "node": "claude",
+    "workbench": "7f3c2a"
+  },
+  "split_close": {
+    "cmd": "split_close",
+    "id": 943,
+    "workbench": "1a2b3c4d"
+  },
+  "split_open": {
+    "cmd": "split_open",
+    "id": 941
+  },
+  "split_open_bancada": {
+    "cmd": "split_open",
+    "id": 942,
+    "workbench": "5e6f7a8b"
+  },
+  "split_place": {
+    "cmd": "split_place",
+    "id": 944,
+    "slot": 1,
+    "workbench": "1a2b3c4d"
+  },
   "subscribe_app": {
     "cmd": "subscribe",
     "id": 400,
@@ -925,6 +1418,21 @@
     "cmd": "subscribe",
     "id": 200,
     "topic": "chat/1a2b3c4d"
+  },
+  "subscribe_file": {
+    "cmd": "subscribe",
+    "id": 601,
+    "topic": "file/7f3c2a/src%2Fcheckout%2Fcart.ts"
+  },
+  "subscribe_files": {
+    "cmd": "subscribe",
+    "id": 600,
+    "topic": "files/7f3c2a"
+  },
+  "subscribe_library": {
+    "cmd": "subscribe",
+    "id": 600,
+    "topic": "library"
   },
   "subscribe_node": {
     "cmd": "subscribe",
@@ -941,6 +1449,16 @@
     "id": 1,
     "topic": "screen/t1"
   },
+  "subscribe_skills": {
+    "cmd": "subscribe",
+    "id": 500,
+    "topic": "skills/7f3c2a"
+  },
+  "subscribe_template": {
+    "cmd": "subscribe",
+    "id": 700,
+    "topic": "template/7e3f0a11"
+  },
   "subscribe_terminals": {
     "cmd": "subscribe",
     "id": 2,
@@ -955,6 +1473,150 @@
     "cmd": "suggest_parent",
     "id": 137,
     "workspace": "9f8e7d6c"
+  },
+  "template_close": {
+    "cmd": "template_close",
+    "draft": "7e3f0a11",
+    "id": 715
+  },
+  "template_edit_add": {
+    "cmd": "template_edit",
+    "draft": "7e3f0a11",
+    "edit": {
+      "component": "revisor",
+      "frame": {
+        "h": 460.0,
+        "w": 720.0,
+        "x": 40.0,
+        "y": 60.0
+      },
+      "op": "add"
+    },
+    "id": 705
+  },
+  "template_edit_add_terminal": {
+    "cmd": "template_edit",
+    "draft": "7e3f0a11",
+    "edit": {
+      "frame": {
+        "h": 460.0,
+        "w": 720.0,
+        "x": 40.0,
+        "y": 60.0
+      },
+      "op": "add"
+    },
+    "id": 706
+  },
+  "template_edit_limit": {
+    "cmd": "template_edit",
+    "draft": "7e3f0a11",
+    "edit": {
+      "from": "claude",
+      "max_sends": 5,
+      "op": "limit",
+      "to": "sh"
+    },
+    "id": 713
+  },
+  "template_edit_link": {
+    "cmd": "template_edit",
+    "draft": "7e3f0a11",
+    "edit": {
+      "from": "claude",
+      "op": "link",
+      "to": "sh"
+    },
+    "id": 710
+  },
+  "template_edit_place": {
+    "cmd": "template_edit",
+    "draft": "7e3f0a11",
+    "edit": {
+      "frames": [
+        {
+          "frame": {
+            "h": 460.0,
+            "w": 720.0,
+            "x": 40.0,
+            "y": 60.0
+          },
+          "node": "sh"
+        }
+      ],
+      "op": "place"
+    },
+    "id": 708
+  },
+  "template_edit_remove": {
+    "cmd": "template_edit",
+    "draft": "7e3f0a11",
+    "edit": {
+      "node": "sh",
+      "op": "remove"
+    },
+    "id": 709
+  },
+  "template_edit_rename": {
+    "cmd": "template_edit",
+    "draft": "7e3f0a11",
+    "edit": {
+      "name": "dupla",
+      "op": "rename"
+    },
+    "id": 704
+  },
+  "template_edit_set_shell": {
+    "cmd": "template_edit",
+    "draft": "7e3f0a11",
+    "edit": {
+      "command": "pnpm dev",
+      "cwd": "web",
+      "name": "dev",
+      "node": "sh",
+      "op": "set_shell"
+    },
+    "id": 707
+  },
+  "template_edit_turn": {
+    "cmd": "template_edit",
+    "draft": "7e3f0a11",
+    "edit": {
+      "from": "claude",
+      "op": "turn",
+      "to": "sh"
+    },
+    "id": 712
+  },
+  "template_edit_unlink": {
+    "cmd": "template_edit",
+    "draft": "7e3f0a11",
+    "edit": {
+      "from": "claude",
+      "op": "unlink",
+      "to": "sh"
+    },
+    "id": 711
+  },
+  "template_open": {
+    "cmd": "template_open",
+    "id": 702,
+    "template": "dupla"
+  },
+  "template_open_bancada": {
+    "cmd": "template_open",
+    "id": 703,
+    "workbench": "1a2b3c4d"
+  },
+  "template_open_novo": {
+    "cmd": "template_open",
+    "id": 701
+  },
+  "template_save": {
+    "cmd": "template_save",
+    "draft": "7e3f0a11",
+    "id": 714,
+    "replace": true
   },
   "templates": {
     "cmd": "templates",
@@ -1053,6 +1715,15 @@
     "profile": "trabalho",
     "workbench": "1a2b3c4d"
   },
+  "workspace_folders": {
+    "cmd": "workspace_folders",
+    "folders": [
+      "~/Documents/agro/nexus-backend",
+      "~/Documents/agro/dados"
+    ],
+    "id": 168,
+    "workspace": "9f8e7d6c"
+  },
   "worktree": {
     "branch": "feature/PROJ-1234",
     "cmd": "worktree",
@@ -1064,42 +1735,16 @@
     },
     "workbench": "1a2b3c4d"
   },
-  "worktree_de_pasta": {
-    "branch": "feature/PROJ-1234",
-    "cmd": "worktree",
-    "destination": "new_workbench",
-    "id": 145,
-    "path": "~/Documents/agro/nexus-backend",
-    "project": "p1",
-    "template": "dupla"
-  },
   "worktree_info": {
     "cmd": "worktree_info",
     "id": 140,
     "workbench": "1a2b3c4d"
-  },
-  "worktree_info_de_pasta": {
-    "cmd": "worktree_info",
-    "id": 160,
-    "path": "~/Documents/agro/nexus-backend",
-    "project": "p1"
   },
   "worktree_info_no": {
     "cmd": "worktree_info",
     "id": 333,
     "node": "back",
     "workbench": "1a2b3c4d"
-  },
-  "worktree_multi": {
-    "branch": "feat/login",
-    "cmd": "worktree",
-    "destination": "new_workbench",
-    "id": 162,
-    "project": "m1",
-    "repos": {
-      "nexus-front": "fix/front"
-    },
-    "template": "dupla"
   },
   "worktree_no": {
     "branch": "fix/api",
@@ -1114,12 +1759,6 @@
     "cmd": "worktree_plan",
     "id": 141,
     "workbench": "1a2b3c4d"
-  },
-  "worktree_plan_de_pasta": {
-    "branch": "feature/PROJ-1234",
-    "cmd": "worktree_plan",
-    "id": 161,
-    "project": "p1"
   },
   "worktree_plan_no": {
     "branch": "fix/api",

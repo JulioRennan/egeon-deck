@@ -1,5 +1,5 @@
 import 'chat_block.dart';
-import 'chat_markdown.dart';
+import '../../../../commons/utils/markdown.dart';
 import 'chat_participant.dart';
 
 /// De quem é cada mensagem da thread: a sua é do agente a quem você mandou; a
@@ -10,7 +10,7 @@ Map<String, Set<String>> ownersByMessage(List<ChatBlock> blocks) {
   for (final block in blocks) {
     if (owners.containsKey(block.messageKey)) continue;
     owners[block.messageKey] = switch (block) {
-      PromptBlock(:final to) => {to.id},
+      PromptBlock(:final to) || AnswerBlock(:final to) => {to.id},
       ConversationBlock(:final from, :final peers) => {from.id, ...peers},
       HeaderBlock(:final from) ||
       ProseBlock(:final from) ||
@@ -19,7 +19,10 @@ Map<String, Set<String>> ownersByMessage(List<ChatBlock> blocks) {
       GroupBlock(:final from) ||
       DiffBlock(:final from) ||
       StatusBlock(:final from) ||
+      SkillUseBlock(:final from) ||
       TypingBlock(:final from) => {from.id},
+      // Da bancada inteira: não é de um agente só.
+      SkillsNoteBlock(:final node) => {?node},
     };
   }
   return owners;
@@ -32,7 +35,12 @@ List<ChatBlock> roomBlocks(List<ChatBlock> blocks, String agent) {
   final owners = ownersByMessage(blocks);
   return [
     for (final block in blocks)
-      if (block.private && (owners[block.messageKey]?.contains(agent) ?? false))
+      if (switch (block) {
+        // Os avisos dele e os da bancada.
+        SkillsNoteBlock(:final node) => node == null || node == agent,
+        _ =>
+          block.private && (owners[block.messageKey]?.contains(agent) ?? false),
+      })
         block,
   ];
 }

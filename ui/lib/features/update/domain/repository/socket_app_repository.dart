@@ -1,8 +1,8 @@
 import '../../../../core/adapters/egeon_socket_client.dart';
 import '../entities/app_effect.dart';
 import '../entities/app_snapshot.dart';
-import 'app_repository.dart';
 import '../errors/update_error.dart';
+import 'app_repository.dart';
 
 /// O app falando com o core Rust pelo tópico `app` (decisão 34): o estado vem
 /// inteiro sem `effect`, e os efeitos chegam no mesmo tópico.

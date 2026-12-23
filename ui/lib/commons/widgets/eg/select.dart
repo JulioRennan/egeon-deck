@@ -22,6 +22,22 @@ class SelectOption<T> {
   final bool disabled;
 }
 
+/// O último item da lista, separado das opções: escolher algo que não está
+/// nela ("Escolher outra pasta…").
+class SelectExtra {
+  const SelectExtra(
+    this.label, {
+    required this.onSelected,
+    this.desc,
+    this.icon,
+  });
+
+  final String label;
+  final EgIconData? icon;
+  final String? desc;
+  final VoidCallback onSelected;
+}
+
 /// Lista de escolha única: o gatilho parece um campo e abre um menu (de vidro)
 /// com a opção atual marcada, na largura do gatilho.
 class Select<T> extends StatefulWidget {
@@ -35,7 +51,9 @@ class Select<T> extends StatefulWidget {
     this.error,
     this.hint,
     this.enabled = true,
+    this.mono = false,
     this.width,
+    this.action,
     super.key,
   });
 
@@ -50,7 +68,11 @@ class Select<T> extends StatefulWidget {
   final String? error;
   final String? hint;
   final bool enabled;
+
+  /// O valor em mono (branch, caminho).
+  final bool mono;
   final double? width;
+  final SelectExtra? action;
 
   @override
   State<Select<T>> createState() => _SelectState<T>();
@@ -79,6 +101,15 @@ class _SelectState<T> extends State<Select<T>> {
                 ? null
                 : () => widget.onChanged?.call(o.value),
           ),
+        if (widget.action case final action?) ...[
+          const MenuSeparator(),
+          MenuItem(
+            action.label,
+            desc: action.desc,
+            icon: action.icon,
+            onSelected: action.onSelected,
+          ),
+        ],
       ],
     );
   }
@@ -119,15 +150,16 @@ class _SelectState<T> extends State<Select<T>> {
                     current?.label ?? widget.placeholder,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: EgeonType.body.copyWith(
-                      height: 20 / 14,
-                      color: !enabled
-                          ? c.textDisabled
-                          : current == null
-                          ? c.textMuted
-                          : c.textPrimary,
-                      decoration: TextDecoration.none,
-                    ),
+                    style: (widget.mono ? EgeonType.code : EgeonType.body)
+                        .copyWith(
+                          height: 20 / (widget.mono ? 13 : 14),
+                          color: !enabled
+                              ? c.textDisabled
+                              : current == null
+                              ? c.textMuted
+                              : c.textPrimary,
+                          decoration: TextDecoration.none,
+                        ),
                   ),
                 ),
                 const SizedBox(width: EgeonSpace.s2),

@@ -17,9 +17,9 @@ ROOT=/Users/Shared/egeon-demo
 HOME_DIR="$ROOT/home"
 PROJ="$ROOT/projetos"
 UI_DIR=$(cd "$(dirname "$0")/../../ui" && pwd)
-APP="$UI_DIR/build/EgeonDeck Next Dev.app"
+APP="$UI_DIR/build/EgeonDeck Dev.app"
 CLAUDE_CONFIG=${CLAUDE_CONFIG:-$HOME/.claude}
-BIN="$APP/Contents/MacOS/EgeonDeck Next"
+BIN="$APP/Contents/MacOS/EgeonDeck"
 CORE="$APP/Contents/MacOS/egeon-app"
 
 [ -d "$APP" ] || { echo "erro: $APP não existe (rode ui/scripts/make.sh profile dev)"; exit 1; }

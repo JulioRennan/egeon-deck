@@ -1,10 +1,10 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../domain/entities/sidebar_tab.dart';
 import '../cubit/sidebar_cubit.dart';
 import '../widgets/bench_actions.dart';
 import '../widgets/group_actions.dart';
-import '../../domain/entities/sidebar_tab.dart';
 import '../widgets/sidebar_commands.dart';
 import '../widgets/sidebar_drop.dart';
 import '../widgets/sidebar_panel.dart';
@@ -15,9 +15,11 @@ import '../widgets/sidebar_panel.dart';
 class SidebarPage extends StatelessWidget {
   const SidebarPage({
     required this.commands,
+    this.onSelect,
     this.onCollapse,
     this.onAppMenu,
     this.conversations,
+    this.chat = false,
     super.key,
   });
 
@@ -25,7 +27,15 @@ class SidebarPage extends StatelessWidget {
   /// tela abertas embaixo dela.
   final Widget? conversations;
 
+  /// Tipo chat: as bancadas em linhas de chat, sem o fio da árvore (a
+  /// barra lateral é a coluna fixa ao lado das bancadas).
+  final bool chat;
+
   final SidebarCommands commands;
+
+  /// Clicar numa bancada, quando a casca tem algo a fazer antes de ir; sem
+  /// isso, vai direto.
+  final ValueChanged<String>? onSelect;
 
   /// Recolher a gaveta: o último botão do cabeçalho.
   final VoidCallback? onCollapse;
@@ -49,13 +59,13 @@ class SidebarPage extends StatelessWidget {
           onCollapse: onCollapse,
           onAppMenu: onAppMenu,
           conversations: conversations,
+          chat: chat,
           onDrop: (item, target) => _drop(cubit, item, target),
           onPlan: cubit.planMove,
           groups: GroupActions(
             onToggleWorkspace: cubit.toggleWorkspace,
             onToggleProject: cubit.toggleProject,
             onCreateBench: commands.onCreateBenchIn,
-            onCreateBenchFromWorktree: commands.onCreateBenchFromWorktreeIn,
             onEditWorkspace: commands.onEditWorkspace,
             onCreateProject: commands.onCreateProject,
             onRemoveWorkspace: commands.onRemoveWorkspace,
@@ -64,7 +74,7 @@ class SidebarPage extends StatelessWidget {
             onToggleDrawer: cubit.toggleDrawer,
           ),
           benches: BenchActions(
-            onSelect: cubit.select,
+            onSelect: onSelect ?? cubit.select,
             onRename: commands.onRename,
             onDuplicateAsWorktree: commands.onDuplicateAsWorktree,
             onEditRules: commands.onEditRules,

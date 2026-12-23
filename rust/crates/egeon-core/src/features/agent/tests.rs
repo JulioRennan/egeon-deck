@@ -339,6 +339,14 @@ fn migracao_preenche_campos_novos_com_a_trava_de_comando() {
     assert_eq!(claude.clear.as_deref(), Some("/clear"));
     assert_eq!(claude.config_env.as_deref(), Some("CLAUDE_CONFIG_DIR"));
     assert!(claude.attention.is_some());
+    assert!(
+        claude
+            .native_models
+            .as_ref()
+            .is_some_and(|p| p.contains(&"claude-".to_owned())),
+        "{:?}",
+        claude.native_models
+    );
     // A primeira lista de fábrica é trocada pela atual.
     assert_eq!(
         claude.models,
@@ -346,6 +354,7 @@ fn migracao_preenche_campos_novos_com_a_trava_de_comando() {
     );
     // Comando trocado pode ser outro binário: não ganha flag nenhuma.
     let outro = &profiles["outro"];
+    assert_eq!(outro.native_models, None);
     assert_eq!(outro.new_session, None);
     assert_eq!(outro.system_prompt, None);
     assert_eq!(outro.clear, None);
@@ -354,6 +363,34 @@ fn migracao_preenche_campos_novos_com_a_trava_de_comando() {
     // E foi gravado.
     let again = store::load(home.path());
     assert_eq!(again, profiles);
+}
+
+/// O OpenCode de fábrica ganha a flag de modelo (`provider/model`, texto
+/// livre); o de comando trocado, não.
+#[test]
+fn migracao_da_flag_de_modelo_ao_opencode_de_fabrica() {
+    let home = fresh_dir("agents-");
+    write(
+        &store::config_path(home.path()),
+        r#"{"opencode": {"displayName":"OpenCode","command":["opencode"]}}"#,
+    );
+    let profiles = store::load(home.path());
+    assert_eq!(
+        profiles["opencode"].model,
+        Some(strings(&["--model", "{model}"]))
+    );
+    assert_eq!(profiles["opencode"].models, Some(Vec::new()));
+    assert_eq!(profiles["opencode"].native_models, None);
+
+    // A mesma chave com o comando trocado pode ser outro binário: nada muda.
+    let edited = fresh_dir("agents-");
+    write(
+        &store::config_path(edited.path()),
+        r#"{"opencode": {"displayName":"OpenCode","command":["opencode","--port","9"]}}"#,
+    );
+    let profiles = store::load(edited.path());
+    assert_eq!(profiles["opencode"].model, None);
+    assert_eq!(profiles["opencode"].models, None);
 }
 
 /// O Antigravity CLI tomou o lugar do Gemini CLI: o arquivo antigo ganha o
@@ -680,7 +717,7 @@ fn catalogo_em_cache_vai_e_volta_do_disco() {
     let binary = dir.path().join("claude");
     fs::write(&binary, format!("{OPUS55}{HAIKU}")).expect("binário");
     let stamp = super::claude::catalog::stamp_of(&binary).expect("stamp");
-    let cache = super::claude::catalog::read_binary(&binary, stamp).expect("lê");
+    let cache = super::claude::catalog::read_binary(&binary, stamp, None).expect("lê");
     assert_eq!(cache.catalog.models.len(), 2);
     assert!(cache.is_fresh(&binary, stamp));
     let file = dir.path().join("claude-models.json");
@@ -843,7 +880,7 @@ fn binario_grande_le_com_memoria_constante_e_acha_o_que_cruza_o_bloco() {
     drop(out);
 
     let stamp = super::claude::catalog::stamp_of(&binary).expect("stamp");
-    let cache = super::claude::catalog::read_binary(&binary, stamp).expect("lê");
+    let cache = super::claude::catalog::read_binary(&binary, stamp, None).expect("lê");
     let ids: Vec<_> = cache.catalog.models.iter().map(|m| m.id.as_str()).collect();
     assert_eq!(
         ids,
@@ -2158,13 +2195,51 @@ fn resolve_acha_o_binario_com_o_sufixo_de_executavel_do_sistema() {
     let with_suffix: super::claude::catalog::Executable = |p| {
         p.is_file()
             && p.file_name()
-                .is_some_and(|n| n.to_string_lossy().ends_with(std::env::consts::EXE_SUFFIX))
+                // O `PATHEXT` do Windows vem em maiúsculas (`.EXE`), e o
+                // disco não distingue: compara sem caixa.
+                .is_some_and(|n| {
+                    n.to_string_lossy()
+                        .to_ascii_lowercase()
+                        .ends_with(std::env::consts::EXE_SUFFIX)
+                })
     };
     let found = super::claude::catalog::resolve("claude", &path, with_suffix);
     assert_eq!(
         found.as_deref().and_then(Path::file_name),
         Some(std::ffi::OsStr::new(&exe))
     );
+}
+
+/// No Windows o CLI instalado pelo npm é um `codex.cmd`: as extensões do
+/// `PATHEXT` entram como candidatas, e o perfil conta como instalado.
+#[test]
+fn resolve_acha_o_binario_com_as_extensoes_do_pathext() {
+    let dir = fresh_dir("cmd-");
+    write(&dir.path().join("codex.CMD"), "x");
+    let path = dir.path().to_string_lossy().into_owned();
+    let only_cmd: super::claude::catalog::Executable =
+        |p| p.is_file() && p.extension().is_some_and(|e| e == "CMD");
+    let extensions = [".COM".to_owned(), ".EXE".to_owned(), ".CMD".to_owned()];
+    let found = super::claude::catalog::resolve_with("codex", &path, only_cmd, &extensions);
+    assert_eq!(
+        found.as_deref().and_then(Path::file_name),
+        Some(std::ffi::OsStr::new("codex.CMD"))
+    );
+    assert!(super::claude::catalog::resolve_with("codex", &path, only_cmd, &[]).is_none());
+}
+
+/// Comando com caminho vale como está, com o `~` expandido como o shell faz.
+#[test]
+fn perfil_instalado_pelo_caminho_com_til() {
+    let home = fresh_dir("home-");
+    std::fs::create_dir_all(home.path().join("bin")).expect("bin");
+    write(&home.path().join("bin/agy"), "x");
+    let any_file: super::claude::catalog::Executable = |p| p.is_file();
+    let mut profile = AgentProfile::new("Antigravity CLI", &["~/bin/agy", "acp"]);
+    let home_text = home.path().to_string_lossy().into_owned();
+    assert!(profile.is_installed("", &home_text, any_file));
+    profile.command = vec!["~/bin/nada".to_owned()];
+    assert!(!profile.is_installed("", &home_text, any_file));
 }
 
 /// O manual do maestro passa pela mesma régua de YAML da skill dos vizinhos, e diz
@@ -2228,7 +2303,8 @@ fn clis_de_fabrica_primeiro_e_os_do_usuario_em_ordem_alfabetica() {
         ["claude", "antigravity", "codex", "opencode", "aider", "zed"]
     );
 
-    let listed = crate::features::maestro::snapshot::models(&profiles, &|_| None, "/tmp");
+    let listed =
+        crate::features::maestro::snapshot::models(&profiles, &|_| None, &|_| true, "/tmp", None);
     let clis: Vec<&str> = listed["clis"]
         .as_array()
         .unwrap()
@@ -2236,4 +2312,150 @@ fn clis_de_fabrica_primeiro_e_os_do_usuario_em_ordem_alfabetica() {
         .filter_map(|c| c["cli"].as_str())
         .collect();
     assert_eq!(clis, keys);
+}
+
+/// O nó ACP aprende a rodar o `egeon` sem pipe: com pipe o pedido vai ao
+/// usuário e o agente fica parado (pergunta 94). O terminal não leva a linha.
+#[test]
+fn protocolo_acp_pede_egeon_sem_pipe_e_o_do_terminal_nao() {
+    let profiles = store::default_profiles();
+    let acp = profiles["antigravity"]
+        .system_prompt_text(None, None, None)
+        .unwrap_or_default();
+    assert!(acp.contains(AgentProfile::EGEON_LINE_ACP), "{acp}");
+    assert!(acp.contains("ask_question"));
+    let claude = profiles["claude"]
+        .system_prompt_text(None, None, None)
+        .unwrap_or_default();
+    assert!(!claude.contains(AgentProfile::EGEON_LINE_ACP));
+}
+
+/// A pasta `mounts/` das skills (decisão 93) entra por `--add-dir`, e o Claude
+/// Code pergunta por ela se nunca foi aceita: o lançamento a aceita junto.
+#[test]
+fn lancamento_aceita_a_pasta_de_skills_do_add_dir() {
+    let base = fresh_dir("skills-trust-");
+    let mount = base.path().join("skills/mounts/bench/node");
+    fs::create_dir_all(&mount).expect("pasta");
+    let config = base.path().join("cfg");
+    fs::create_dir_all(&config).expect("pasta");
+    write(
+        &config.join(".claude.json"),
+        &json!({"numStartups": 1, "projects": {}}).to_string(),
+    );
+    let accept = || {
+        trust_seeder::accept_extra_dirs(std::slice::from_ref(&mount), config.to_str(), base.path())
+    };
+    assert!(!trust_seeder::accept_extra_dirs(
+        &[],
+        config.to_str(),
+        base.path()
+    ));
+    assert!(accept(), "aceita a pasta de skills");
+    let read: Value =
+        serde_json::from_str(&fs::read_to_string(config.join(".claude.json")).expect("lê"))
+            .expect("json");
+    assert_eq!(
+        read["projects"][&trust_seeder::real(&mount)]["hasTrustDialogAccepted"],
+        true
+    );
+    assert_eq!(read["numStartups"], 1, "o resto do arquivo fica");
+    assert!(!accept(), "já aceita, não grava de novo");
+}
+
+/// Os nós de uma bancada sobem juntos e gravam no mesmo `.claude.json`: o
+/// arquivo continua JSON válido e nenhuma gravação desfaz a outra.
+#[test]
+fn nos_subindo_juntos_nao_quebram_o_claude_json() {
+    let base = fresh_dir("skills-race-");
+    let config = base.path().join("cfg");
+    fs::create_dir_all(&config).expect("pasta");
+    write(
+        &config.join(".claude.json"),
+        &json!({"numStartups": 1, "projects": {}}).to_string(),
+    );
+    let mounts: Vec<PathBuf> = (0..16)
+        .map(|i| {
+            let dir = base.path().join(format!("skills/mounts/b/n{i}"));
+            fs::create_dir_all(&dir).expect("pasta");
+            dir
+        })
+        .collect();
+    std::thread::scope(|scope| {
+        for mount in &mounts {
+            let config = &config;
+            let home = base.path();
+            scope.spawn(move || {
+                trust_seeder::accept_extra_dirs(std::slice::from_ref(mount), config.to_str(), home)
+            });
+        }
+    });
+    let read: Value =
+        serde_json::from_str(&fs::read_to_string(config.join(".claude.json")).expect("lê"))
+            .expect("continua JSON válido");
+    for mount in &mounts {
+        assert_eq!(
+            read["projects"][&trust_seeder::real(mount)]["hasTrustDialogAccepted"],
+            true
+        );
+    }
+    let leftovers = fs::read_dir(&config).expect("lista").count();
+    assert_eq!(leftovers, 1, "nenhum temporário sobra");
+}
+
+#[test]
+fn binario_sem_tabela_le_os_ids_e_herda_do_catalogo_anterior() {
+    use super::claude::catalog::Stamp;
+    use super::model_catalog::{CatalogModel, ModelCatalog};
+    let dir = fresh_dir("cat-solto-");
+    let binary = dir.path().join("claude");
+    // A tabela de strings do JS compilado: ids colados, datas de snapshot, a
+    // ordem antiga e o prefixo sem minor.
+    fs::write(
+        &binary,
+        "\0claude-opus-5-5 claude-opus-5-6claude-opus-4-0\0claude-opus-4 \
+         claude-opus-4-20250514\0claude-3-5-haiku\0claude-haiku-3-5\0claude-code\0",
+    )
+    .expect("binário");
+    let mut opus = CatalogModel::new("claude-opus-5-5", "opus", "Opus 5.5");
+    opus.efforts = vec!["low".into(), "high".into()];
+    opus.default_effort = Some("high".into());
+    let mut price = crate::features::usage::ModelPrice::new("Opus 5.5", 4.0, 20.0, 0.2);
+    price.long_above = None;
+    let previous = ModelCatalog::new(
+        vec![opus],
+        Some(
+            [("claude-opus-5-5".to_owned(), price)]
+                .into_iter()
+                .collect(),
+        ),
+    );
+    let stamp = Stamp {
+        size: 1,
+        modified: 1.0,
+    };
+    let cache = super::claude::catalog::read_binary(&binary, stamp, Some(&previous)).expect("lê");
+    let ids: Vec<&str> = cache.catalog.models.iter().map(|m| m.id.as_str()).collect();
+    assert_eq!(
+        ids,
+        [
+            "claude-opus-5-5",
+            "claude-opus-5-6",
+            "claude-opus-4-0",
+            "claude-3-5-haiku"
+        ]
+    );
+    let novo = &cache.catalog.models[1];
+    assert_eq!(novo.label, "Opus 5.6");
+    assert_eq!(novo.efforts, ["low", "high"], "herda do irmão mais novo");
+    assert_eq!(novo.default_effort.as_deref(), Some("high"));
+    assert_eq!(cache.catalog.models[2].label, "Opus 4");
+    assert_eq!(cache.catalog.models[3].label, "Haiku 3.5");
+    assert!(
+        cache.catalog.models[3].efforts.is_empty(),
+        "sem irmão, sem esforço"
+    );
+    let prices = cache.catalog.prices.expect("preços");
+    assert_eq!(prices["claude-opus-5-6"].name, "Opus 5.6");
+    assert_eq!(prices["claude-opus-5-6"].input, 4.0);
 }

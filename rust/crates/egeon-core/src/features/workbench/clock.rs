@@ -84,6 +84,17 @@ pub struct WorkbenchClock {
         skip_serializing_if = "Option::is_none"
     )]
     pub last_active: Option<SystemTime>,
+    /// A última vez que a conversa andou para você: uma mensagem sua ou um fim
+    /// de turno endereçado a você. É o que ordena a aba Recentes (decisão
+    /// 106): trabalhar ou esperar não muda a ordem, como numa conversa do
+    /// WhatsApp.
+    #[serde(
+        default,
+        rename = "lastEvent",
+        with = "date_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub last_event: Option<SystemTime>,
 }
 
 impl WorkbenchClock {
@@ -197,6 +208,11 @@ impl WorkbenchClocks {
         if loaded.last_active.is_none() {
             loaded.last_active = modified(&path);
         }
+        // Arquivo de antes do `lastEvent`: a ordem começa de onde a bancada
+        // estava, e daí em diante só a conversa a move.
+        if loaded.last_event.is_none() {
+            loaded.last_event = loaded.last_active;
+        }
         self.clocks.insert(id.to_owned(), loaded);
         loaded
     }
@@ -235,14 +251,29 @@ impl WorkbenchClocks {
         Ok(())
     }
 
+    /// A conversa da bancada andou: ela sobe na aba Recentes. Grava na hora —
+    /// é raro, e a ordem tem de sobreviver a fechar o app.
+    pub fn touch(&mut self, id: &str, now: SystemTime) -> Result<(), PersistError> {
+        let mut clock = self.clock(id);
+        clock.last_event = Some(now);
+        self.clocks.insert(id.to_owned(), clock);
+        self.dirty.insert(id.to_owned());
+        self.flush(now)
+    }
+
     /// "Limpar a bancada" e o menu do cronômetro: começa outro período, sem
     /// apagar quando ela rodou.
     pub fn reset(&mut self, id: &str, now: SystemTime) -> Result<(), PersistError> {
-        let last_active = self.clock(id).last_active;
+        let WorkbenchClock {
+            last_active,
+            last_event,
+            ..
+        } = self.clock(id);
         self.clocks.insert(
             id.to_owned(),
             WorkbenchClock {
                 last_active,
+                last_event,
                 ..WorkbenchClock::default()
             },
         );

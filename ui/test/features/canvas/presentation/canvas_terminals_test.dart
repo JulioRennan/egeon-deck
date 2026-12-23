@@ -1,6 +1,7 @@
 import 'package:egeon_deck/core/domain/entities/workbench_node.dart';
 import 'package:egeon_deck/features/canvas/domain/entities/canvas_card.dart';
 
+import '../../../support/card_menu.dart';
 import '../../../support/in_memory_canvas_repository.dart';
 
 import 'package:egeon_deck/features/canvas/presentation/page/canvas_page.dart';
@@ -64,18 +65,8 @@ void main() {
     expect(find.byType(TerminalView), findsNWidgets(2));
     expect(terminals.watchers, 2);
 
-    // ignore: avoid_print
-    print(
-      'POS ${tester.getTopLeft(find.byKey(const ValueKey('card-t2')))} close ${tester.getCenter(find.descendant(of: find.byKey(const ValueKey('card-t2')), matching: find.byKey(const ValueKey('card-close'))))}',
-    );
-    // O X do card tira o terminal da tela e solta a assinatura dele.
-    await tester.tap(
-      find.descendant(
-        of: find.byKey(const ValueKey('card-t2')),
-        matching: find.byKey(const ValueKey('card-close')),
-      ),
-    );
-    await tester.pump();
+    // Fechar o terminal tira o card da tela e solta a assinatura dele.
+    await chooseCardAction(tester, 't2', 'Fechar terminal');
     await tester.pump();
     expect(find.byKey(const ValueKey('card-t2')), findsNothing);
     expect(find.byType(TerminalView), findsOneWidget);

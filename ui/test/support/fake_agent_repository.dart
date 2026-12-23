@@ -47,6 +47,7 @@ class FakeAgentRepository implements AgentRepository {
   final _changes = StreamController<void>.broadcast();
   final choices = <ModelChoice>[];
   var cleared = 0;
+  var restarted = 0;
 
   /// O core mandou um estado novo.
   void push(AgentStatus status) {
@@ -78,6 +79,9 @@ class FakeAgentRepository implements AgentRepository {
 
   @override
   Future<void> clear(String nodeId) async => cleared++;
+
+  @override
+  Future<void> restart(String nodeId) async => restarted++;
 
   /// Os pedidos de "tentar agora" (true) e "cancelar tentativa" (false).
   final retries = <bool>[];

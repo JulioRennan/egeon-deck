@@ -4,6 +4,7 @@ import 'package:egeon_deck/core/adapters/clipboard_writer.dart';
 import 'package:egeon_deck/core/adapters/path_picker.dart';
 import 'package:egeon_deck/features/goto/domain/repository/goto_repository.dart';
 import 'package:egeon_deck/features/home/domain/repository/menu_repository.dart';
+import 'package:egeon_deck/features/library/domain/repository/library_repository.dart';
 import 'package:egeon_deck/features/canvas/domain/repository/canvas_repository.dart';
 import 'package:egeon_deck/features/chat/domain/repository/chat_repository.dart';
 import 'package:egeon_deck/features/home/domain/repository/shell_repository.dart';
@@ -16,7 +17,11 @@ import 'package:egeon_deck/features/node/web/domain/repository/web_repository.da
 import 'package:egeon_deck/features/node/web/presentation/cubit/web_cubit.dart';
 import 'package:egeon_deck/features/processes/domain/repository/processes_repository.dart';
 import 'package:egeon_deck/features/sidebar/domain/repository/sidebar_repository.dart';
+import 'package:egeon_deck/features/preview/domain/repository/preview_repository.dart';
+import 'package:egeon_deck/features/files/domain/repository/files_repository.dart';
+import 'package:egeon_deck/features/skills/domain/repository/skills_repository.dart';
 import 'package:egeon_deck/features/tabs/domain/repository/tabs_repository.dart';
+import 'package:egeon_deck/features/template/domain/repository/template_repository.dart';
 import 'package:egeon_deck/features/update/domain/repository/app_repository.dart';
 import 'package:egeon_deck/features/usage/domain/repository/usage_repository.dart';
 import 'package:egeon_deck/features/workbench/domain/repository/workbench_repository.dart';
@@ -26,8 +31,13 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'fake_chat_repository.dart';
 import 'fake_goto_repository.dart';
+import 'fake_library_repository.dart';
 import 'fake_menu.dart';
+import 'fake_files_repository.dart';
+import 'fake_skills_repository.dart';
+import 'fake_template_repository.dart';
 import 'fake_usage_repository.dart';
+import 'in_memory_canvas_repository.dart';
 import 'in_memory_queue_repository.dart';
 
 /// Registra o domínio do app (usecases, cubits, registros da casca) sobre os
@@ -48,6 +58,10 @@ void injectFakes({
   AppRepository? app,
   UsageRepository? usage,
   ProcessesRepository? processes,
+  SkillsRepository? skills,
+  LibraryRepository? library,
+  TemplateRepository? templates,
+  FilesRepository? files,
   AgentRepository Function(String workbenchId)? agent,
   QueueRepository Function(String workbenchId)? queue,
   WebRepository Function(String workbenchId)? web,
@@ -69,7 +83,11 @@ void injectFakes({
   put(workbenches);
   put(workspaces);
   put(paths);
-  put(canvas);
+  // O painel do terminal do chat e dos arquivos lê os nós da bancada: sem
+  // falso dado, um canvas vazio.
+  put<CanvasRepository>(
+    canvas ?? InMemoryCanvasRepository(cards: const [], links: const []),
+  );
   put<ChatRepository>(chat ?? FakeChatRepository());
   put<GotoRepository>(goto ?? FakeGotoRepository());
   put(uiRequests);
@@ -78,6 +96,20 @@ void injectFakes({
   // dado, um que nunca entrega nada.
   put<UsageRepository>(usage ?? FakeUsageRepository());
   put(processes);
+  // Todo canvas assina as skills da bancada: sem falso dado, um sem quadro.
+  put<SkillsRepository>(skills ?? FakeSkillsRepository());
+  put<LibraryRepository>(library ?? FakeLibraryRepository());
+  put<TemplateRepository>(templates ?? FakeTemplateRepository());
+  // O canvas e o chat assinam os arquivos da bancada: sem falso dado, um sem
+  // quadro.
+  final filesRepo = files ?? FakeFilesRepository();
+  put<FilesRepository>(filesRepo);
+  // A prévia lê os mesmos tópicos: o falso dos arquivos serve aos dois.
+  if (filesRepo is PreviewRepository) {
+    put<PreviewRepository>(filesRepo as PreviewRepository);
+  } else {
+    put<PreviewRepository>(FakeFilesRepository());
+  }
   put(createWebController);
   put(nodeForms);
   // A casca sempre os pede (⇧⌘T): sem falso dado, um que não copia nada.

@@ -1,13 +1,12 @@
-import '../../../../../core/adapters/event_parsing.dart';
-
 import 'dart:async';
 import 'dart:convert';
 
 import '../../../../../core/adapters/egeon_socket_client.dart';
+import '../../../../../core/adapters/event_parsing.dart';
 import '../entities/prompt_queue.dart';
 import '../entities/queue_effect.dart';
-import 'queue_repository.dart';
 import '../errors/queue_error.dart';
+import 'queue_repository.dart';
 
 /// A fila de uma bancada falando com o core Rust. O tópico é
 /// `node/<bancada>/<nó>`: o estado inteiro a cada mudança, mais os efeitos

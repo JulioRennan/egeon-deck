@@ -18,9 +18,14 @@ use serde_json::{Map, Value};
 use super::ProtocolError;
 use super::app::{AppEffect, AppState, OpenUrl, ReaperEnabled, UpdateAnswer, UpdateAuto};
 use super::chat::{
-    ChatComplete, ChatNewQueue, ChatRef, ChatSend, ChatStep, PermissionAnswer, VoiceNotice,
-    VoiceTarget,
+    ChatComplete, ChatNewQueue, ChatRef, ChatReveal, ChatSend, ChatStep, PermissionAnswer,
+    VoiceNotice, VoiceTarget,
 };
+use super::files::{
+    FileRef, FileState, FileSyntax, FileWrite, FilesFind, FilesLayout, FilesList, FilesSearch,
+    FilesState, decode_segment, encode_segment,
+};
+use super::library::{ComponentForm, LibraryRef, LibraryState, SaveComponent};
 use super::node::{
     ClipboardReply, Drop, EffortMove, LinkHover, NodeDetail, NodeEffect, NodeLogin, NodeTarget,
     PointerAt, ProcessesKill, ProcessesReap, QueueAdd, QueueAttach, QueueDetach, QueueItemRef,
@@ -28,13 +33,19 @@ use super::node::{
     UiReply, UsageState, WebNavigate, WebNavigated, WebSetProfile,
 };
 use super::org::{
-    AddProject, ApplyNode, CreateNode, CreateProject, CreateWorkbench, CreateWorkspace, Link, Move,
-    MoveNode, MoveTab, MultiName, MultiProject, NodeFolder, NodeForm, NodeFormScreen, NodeRef,
-    NodesState, RemoveProject, RemoveWorkbench, RemoveWorkspace, SaveTemplate, SaveWorkspace,
-    SetEdge, SetNode, SetProject, SetWorkbench, SetWorkbenchRules, SetWorkspace, Unlink,
-    WorkbenchRef, WorkspaceRef, WorkspacesState, Worktree, WorktreePlanRequest, WorktreeSource,
+    AddProject, ApplyNode, CreateNode, CreateProject, CreateWorkbench, CreateWorkspace, FormName,
+    Link, Move, MoveNode, MoveTab, MultiName, MultiProject, NewBench, NewBenchBranchRequest,
+    NewBenchSource, NodeFolder, NodeForm, NodeFormScreen, NodeRef, NodesState, RemoveProject,
+    RemoveWorkbench, RemoveWorkspace, SaveTemplate, SaveWorkspace, SetEdge, SetNode, SetPanels,
+    SetProject, SetWorkbench, SetWorkbenchRules, SetWorkspace, SplitOpen, SplitPlace, Unlink,
+    WorkbenchRef, WorkspaceFolders, WorkspaceRef, WorkspacesState, Worktree, WorktreePlanRequest,
+    WorktreeSource,
 };
 use super::screen::{Effect, Frame, KeyPress, Size};
+use super::skills::{SkillLink, SkillRef, SkillSave, SkillToggle, SkillsState};
+use super::template::{
+    AddTemplate, TemplateEdit, TemplateOpen, TemplateRef, TemplateSave, TemplateState,
+};
 
 pub use crate::commons::ids::NodeId;
 use crate::commons::ids::WorkbenchId;
@@ -51,12 +62,29 @@ pub enum Topic {
     Nodes(WorkbenchId),
     /// `chat/<wb id>`: o chat de uma bancada (decisão 29).
     Chat(WorkbenchId),
+    /// `chat/<wb id>/<node id>`: a conversa de um nó só, para o card do agente
+    /// sem terminal — os turnos dele, de quem quer que tenha pedido, sem
+    /// recolher a troca entre agentes (pergunta 95).
+    NodeChat(WorkbenchId, NodeId),
     /// `node/<wb id>/<node id>`: o nó por dentro (decisão 31).
     Node(WorkbenchId, NodeId),
     /// `workbench/<wb id>/usage`: o consumo da bancada (decisão 37).
     Usage(WorkbenchId),
     /// `app`: a atualização, a limpeza de órfãos e os efeitos do app (decisão 34).
     App,
+    /// `library`: os componentes e os templates salvos (decisão 116).
+    Library,
+    /// `template/<id>`: um template aberto no modo canvas (decisão 117).
+    Template(WorkbenchId),
+    /// `skills/<wb id>`: a biblioteca de skills e o que vale em cada agente da
+    /// bancada (decisão 93).
+    Skills(WorkbenchId),
+    /// `files/<wb id>`: o git, a atividade dos agentes e o layout do editor de
+    /// arquivos da bancada (decisão 94).
+    Files(WorkbenchId),
+    /// `file/<wb id>/<caminho>`: um arquivo aberto numa aba, com o caminho
+    /// relativo à raiz da bancada codificado como segmento de URL.
+    File(WorkbenchId, String),
 }
 
 impl Topic {
@@ -65,13 +93,32 @@ impl Topic {
             "terminals" => return Ok(Self::Terminals),
             "workspaces" => return Ok(Self::Workspaces),
             "app" => return Ok(Self::App),
+            "library" => return Ok(Self::Library),
             _ => {}
         }
         if let Some(id) = raw.strip_prefix("screen/") {
             return Ok(Self::Screen(NodeId::new(id)?));
         }
-        if let Some(id) = raw.strip_prefix("chat/") {
-            return Ok(Self::Chat(WorkbenchId::new(id)?));
+        if let Some(rest) = raw.strip_prefix("chat/") {
+            return Ok(match rest.split_once('/') {
+                Some((bench, node)) => Self::NodeChat(WorkbenchId::new(bench)?, NodeId::new(node)?),
+                None => Self::Chat(WorkbenchId::new(rest)?),
+            });
+        }
+        if let Some(id) = raw.strip_prefix("template/") {
+            return Ok(Self::Template(WorkbenchId::new(id)?));
+        }
+        if let Some(id) = raw.strip_prefix("skills/") {
+            return Ok(Self::Skills(WorkbenchId::new(id)?));
+        }
+        if let Some(id) = raw.strip_prefix("files/") {
+            return Ok(Self::Files(WorkbenchId::new(id)?));
+        }
+        if let Some((bench, path)) = raw.strip_prefix("file/").and_then(|r| r.split_once('/')) {
+            return match decode_segment(path).filter(|p| !p.is_empty()) {
+                Some(path) => Ok(Self::File(WorkbenchId::new(bench)?, path)),
+                None => Err(ProtocolError::UnknownTopic(raw.to_owned())),
+            };
         }
         if let Some((bench, node)) = raw.strip_prefix("node/").and_then(|r| r.split_once('/')) {
             return Ok(Self::Node(WorkbenchId::new(bench)?, NodeId::new(node)?));
@@ -102,9 +149,15 @@ impl From<Topic> for String {
             Topic::Workspaces => "workspaces".to_owned(),
             Topic::Nodes(id) => format!("workbench/{id}/nodes"),
             Topic::Chat(id) => format!("chat/{id}"),
+            Topic::NodeChat(bench, node) => format!("chat/{bench}/{node}"),
             Topic::Node(bench, node) => format!("node/{bench}/{node}"),
             Topic::Usage(id) => format!("workbench/{id}/usage"),
             Topic::App => "app".to_owned(),
+            Topic::Library => "library".to_owned(),
+            Topic::Template(id) => format!("template/{id}"),
+            Topic::Skills(id) => format!("skills/{id}"),
+            Topic::Files(id) => format!("files/{id}"),
+            Topic::File(id, path) => format!("file/{id}/{}", encode_segment(&path)),
         }
     }
 }
@@ -181,13 +234,20 @@ pub enum CommandKind {
     RemoveProject(RemoveProject),
     MultiProject(MultiProject),
     MultiName(MultiName),
+    /// O nome, a branch e as bancadas de cada pasta do formulário de workspace.
+    WorkspaceFolders(WorkspaceFolders),
     /// Os templates de bancada: `{templates:[TemplateView]}`.
     Templates,
-    /// O formulário de worktree: `WorktreeInfo`. Sem `workbench`, parte de
-    /// `path` ou `project`.
+    /// O formulário de worktree de uma bancada: `WorktreeInfo`.
     WorktreeInfo(WorktreeSource),
     /// O veredito do nome da branch, sem criar: `WorktreePlan`.
     WorktreePlan(WorktreePlanRequest),
+    /// A janela "Nova bancada", no passo da worktree: `NewBenchInfo`.
+    NewBenchInfo(NewBenchSource),
+    /// Se a branch escrita nela serve: `NewBenchBranch`.
+    NewBenchBranch(NewBenchBranchRequest),
+    /// Cria a bancada dela numa worktree nova: `{workbench}`.
+    NewBench(NewBench),
     /// Salva o canvas como template de bancada: `{template}`, ou
     /// `TemplatePlan` com `dry_run`.
     SaveTemplate(SaveTemplate),
@@ -199,6 +259,13 @@ pub enum CommandKind {
     CreateWorkbench(CreateWorkbench),
     SetWorkbench(SetWorkbench),
     SetWorkbenchRules(SetWorkbenchRules),
+    /// Os painéis da bancada (decisão 102).
+    SetPanels(SetPanels),
+    /// Divide a janela com mais uma bancada (decisão 102).
+    SplitOpen(SplitOpen),
+    /// Fecha a divisão da bancada; a bancada continua na faixa.
+    SplitClose(WorkbenchRef),
+    SplitPlace(SplitPlace),
     /// O que a remoção vai levar, para o diálogo: `{live, worktrees}`.
     PlanRemoveWorkbench(WorkbenchRef),
     /// O texto da 2ª confirmação, com a caixa de apagar marcada: `{losses}`.
@@ -218,10 +285,32 @@ pub enum CommandKind {
     NodeFormScreen(Box<NodeFormScreen>),
     /// O + da pasta do formulário: `{cwd, shown}`.
     NodeFolder(NodeFolder),
+    /// O nome e o endereço do terminal enquanto se digita.
+    FormName(FormName),
     /// Aplica o formulário a um nó: `{node}` com o id final.
     ApplyNode(Box<ApplyNode>),
     /// Os componentes salvos: `{components:[ComponentView]}`.
     Components,
+    // A biblioteca (decisão 116): os payloads estão em `protocol::library`.
+    /// O formulário de um componente, sem bancada: `NodeFormView`.
+    ComponentForm(ComponentForm),
+    /// Cria ou edita um componente: `{name}` com o nome que ficou.
+    SaveComponent(Box<SaveComponent>),
+    /// Uma cópia, com o nome livre mais perto: `{name}`.
+    DuplicateComponent(LibraryRef),
+    RemoveComponent(LibraryRef),
+    DuplicateTemplate(LibraryRef),
+    RemoveTemplate(LibraryRef),
+    // O modo canvas do template (decisão 117): `protocol::template`.
+    /// Abre um template para montar: `{draft}`, o id do tópico `template/<id>`.
+    TemplateOpen(TemplateOpen),
+    TemplateEdit(TemplateEdit),
+    /// Grava em `templates.json`: um `TemplateSaved`.
+    TemplateSave(TemplateSave),
+    /// Joga fora o que não foi salvo.
+    TemplateClose(TemplateRef),
+    /// Soma os nós de um template a uma bancada: `{nodes}`.
+    AddTemplate(AddTemplate),
     MoveNode(MoveNode),
     RemoveNode(NodeRef),
     Link(Link),
@@ -233,6 +322,8 @@ pub enum CommandKind {
     ChatStep(ChatStep),
     /// Mais 60 mensagens para trás.
     ChatMore(ChatRef),
+    /// Alarga a janela até a mensagem dada (decisão 94).
+    ChatReveal(ChatReveal),
     /// Arquiva a conversa (`chat.jsonl` → `chat-archive/`); não é o limpar
     /// dos agentes.
     ChatClear(ChatRef),
@@ -248,6 +339,9 @@ pub enum CommandKind {
     EffortSettle(NodeTarget),
     /// O `/node/clear` do Swift: conversa nova no agente.
     NodeClear(NodeTarget),
+    /// O ↻ do card: o processo do terminal morre e sobe de novo, e o agente
+    /// retoma a MESMA conversa. Só reabre se a bancada está de pé.
+    NodeRestart(NodeTarget),
     /// "Tentar agora" / "Cancelar tentativa": `{ok}`, ou erro sem tentativa
     /// agendada nesse nó.
     Retry(RetryNode),
@@ -317,6 +411,34 @@ pub enum CommandKind {
     /// O botão solto: o CLI transcreve e o core manda o Enter quando o texto
     /// aparece no prompt.
     VoiceRelease(VoiceTarget),
+    // Skills (decisão 93): os payloads estão em `protocol::skills`.
+    /// `SkillDetail`: a skill da biblioteca, com os arquivos.
+    SkillRead(SkillRef),
+    SkillSave(SkillSave),
+    SkillDelete(SkillRef),
+    SkillLink(SkillLink),
+    SkillUnlink(SkillLink),
+    SkillToggle(SkillToggle),
+    // O editor de arquivos (decisão 94): os payloads estão em `protocol::files`.
+    /// `{entries:[{name, dir}]}`: pastas primeiro, sem o que o `.gitignore` ignora.
+    FilesList(FilesList),
+    /// `{items:[{path, hits}]}`: a busca difusa do ⌘P.
+    FilesFind(FilesFind),
+    /// `{matches:[{path, line, column, text}], truncated}`: a busca do ⌘⇧F.
+    FilesSearch(FilesSearch),
+    /// `{version}`: a versão nova, ou erro de conflito.
+    FileWrite(FileWrite),
+    /// `{symbols:[{name, kind, line}]}`: o `#` do ⌘P.
+    FileSymbols(FileRef),
+    /// `{rev, spans, from?, to?}`: as cores do texto da aba (decisão 96), ou
+    /// `resync` quando o core não tem a `base`.
+    FileSyntax(FileSyntax),
+    /// Solta a cópia da aba que fechou.
+    FileSyntaxClose(FileRef),
+    FilesLayout(FilesLayout),
+    /// `{url}`: o arquivo servido por HTTP em 127.0.0.1, com o recarregar
+    /// (decisão 99). Sobe o servidor da bancada se ainda não houver.
+    FileServe(FileRef),
 }
 
 impl CommandKind {
@@ -445,6 +567,18 @@ pub enum EventBody {
     Voice {
         voice: VoiceNotice,
     },
+    /// O tópico `skills/<wb id>`. Antes dos corpos de campos opcionais, pelo
+    /// mesmo motivo da voz.
+    Skills(SkillsState),
+    /// O tópico `library`, pelo mesmo motivo.
+    Library(LibraryState),
+    /// O tópico `template/<id>`. Antes dos nós da bancada: tem os mesmos
+    /// campos e mais o `template`.
+    Template(TemplateState),
+    /// O tópico `files/<wb id>`, pelo mesmo motivo.
+    Files(FilesState),
+    /// O tópico `file/<wb id>/<caminho>`; em caixa porque leva o texto.
+    File(Box<FileState>),
     Screen(Frame),
     Terminals {
         terminals: Vec<TerminalInfo>,

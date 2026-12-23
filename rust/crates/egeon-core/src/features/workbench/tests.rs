@@ -299,6 +299,15 @@ fn modo_desconhecido_vira_canvas() {
         ViewMode::Canvas
     );
     assert_eq!(
+        workbench(r#"{"name":"a","path":"/t","view":"files"}"#).view_mode(),
+        ViewMode::Files
+    );
+    assert_eq!(ViewMode::Files.raw(), "files");
+    assert_eq!(
+        ViewMode::ALL.map(ViewMode::raw),
+        ["canvas", "chat", "files"]
+    );
+    assert_eq!(
         workbench(r#"{"name":"a","path":"/t","view":null}"#).view,
         None
     );

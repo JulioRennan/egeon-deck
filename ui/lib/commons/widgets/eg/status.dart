@@ -8,6 +8,9 @@ enum Status {
   waiting('Aguardando vizinho'),
   retrying('Tentando de novo'),
   danger('Falhou'),
+
+  /// De pé, sem nada a fazer: os terminais estão abertos e esperam um prompt.
+  ready('Pronto'),
   idle('Parado'),
   dead('Encerrado');
 

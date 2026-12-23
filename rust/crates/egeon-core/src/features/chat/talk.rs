@@ -4,7 +4,7 @@
 //! recibos, os turnos que pararam no meio) vai para um bloco recolhido na bolha
 //! de quem acionou.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::time::SystemTime;
 
 use serde::{Deserialize, Serialize};
@@ -132,6 +132,22 @@ struct Builder<'a> {
     /// As mensagens do turno que não é trabalho (a volta), já na troca.
     loose: Vec<(usize, usize)>,
     hidden: BTreeSet<usize>,
+    /// As respostas cujo `egeon send` está na janela como a mensagem que o outro
+    /// recebeu, calculadas uma vez (ver [`echoes`]).
+    echoed: BTreeSet<usize>,
+    /// Onde cada agente estava no turno mais recente: a mensagem dele sem
+    /// envio registrado cai ali, e não solta na linha do tempo.
+    latest: HashMap<String, Latest>,
+}
+
+/// O turno mais recente de um agente, para a mensagem dele que chega sem o
+/// `egeon send` de origem — o comando com vários envios gravado como um só, o
+/// passo perdido. A conversa é desse turno: se ele vinha de você, a bolha
+/// dele acolhe.
+#[derive(Clone)]
+enum Latest {
+    Host { key: String, agent: ChatParticipant },
+    Talk(usize),
 }
 
 impl Builder<'_> {
@@ -207,12 +223,27 @@ impl Builder<'_> {
         let Some(sender) = sender else {
             // Do usuário: a bolha acolhe a troca que os envios dela abrirem.
             if let Some((r, turn)) = reply_turn {
+                self.latest.insert(
+                    to.id.clone(),
+                    Latest::Host {
+                        key: messages[r].key(),
+                        agent: to.clone(),
+                    },
+                );
                 let host = self.hosted(&messages[r].key(), &to);
                 self.sends(&to.id, turn, host);
             }
             return;
         };
-        let talk = match self.find(&sender, &to.id) {
+        let found = self.find(&sender, &to.id).or_else(|| {
+            let talk = match self.latest.get(&sender).cloned()? {
+                Latest::Talk(talk) => talk,
+                Latest::Host { key, agent } => self.hosted(&key, &agent),
+            };
+            self.route(&sender, &to.id, talk);
+            Some(talk)
+        });
+        let talk = match found {
             Some(talk) => talk,
             None => {
                 // Ninguém da janela acionou: a troca vira bloco solto, no lugar
@@ -234,6 +265,7 @@ impl Builder<'_> {
                 talk
             }
         };
+        self.latest.insert(to.id.clone(), Latest::Talk(talk));
         if self.talks[talk].agent == to.id {
             // A volta: quem acionou recebe a resposta do que pediu. A mensagem é
             // da troca e o turno dele é bolha; o que ele mandar de novo continua
@@ -395,30 +427,82 @@ impl Builder<'_> {
         out
     }
 
-    /// A resposta cujo `egeon send` está na janela como a mensagem que o outro
-    /// recebeu: na troca, ela só repetiria o que ele mandou, com o texto de
-    /// fecho para você no lugar.
     fn echoed(&self, reply: usize) -> bool {
-        let ChatMessage::Reply { from, turn, .. } = &self.messages[reply] else {
-            return false;
-        };
-        let Some(to) = turn.from.as_deref().map(id_of) else {
-            return false;
-        };
-        self.messages.iter().any(|m| match m {
-            ChatMessage::Prompt {
-                to: p,
-                from: f,
-                text,
-                ..
-            } if p.id == to && f.as_deref().map(id_of) == Some(from.id.as_str()) => {
-                let (text, _) = images::split(text);
-                source_turn(self.messages, &from.id, to, &text)
-                    .is_some_and(|t| std::ptr::eq(t, turn.as_ref()))
-            }
-            _ => false,
-        })
+        self.echoed.contains(&reply)
     }
+}
+
+/// Os `egeon send` da thread por par (quem mandou, para quem), na ordem dela:
+/// achar o turno de origem de uma mensagem olha só os envios entre os dois.
+/// Buscar na thread inteira a cada mensagem fazia a remontagem crescer com o
+/// quadrado das trocas entre agentes, e numa bancada de milhares delas o core
+/// ficava preso nisso.
+struct Sources<'a> {
+    by_pair: HashMap<(&'a str, &'a str), Vec<(usize, &'a str)>>,
+}
+
+impl<'a> Sources<'a> {
+    fn new(thread: &'a [ChatMessage]) -> Self {
+        let mut by_pair: HashMap<(&str, &str), Vec<(usize, &str)>> = HashMap::new();
+        for (index, message) in thread.iter().enumerate() {
+            let ChatMessage::Reply { from, turn, .. } = message else {
+                continue;
+            };
+            for step in &turn.steps {
+                if let (Some(to), Some(detail)) = (step.send_to.as_deref(), step.detail.as_deref())
+                {
+                    by_pair
+                        .entry((from.id.as_str(), id_of(to)))
+                        .or_default()
+                        .push((index, detail.trim()));
+                }
+            }
+        }
+        Sources { by_pair }
+    }
+
+    /// A resposta mais recente de [sender] com um envio a [to] deste texto.
+    fn find(&self, sender: &str, to: &str, text: &str) -> Option<usize> {
+        if sender.is_empty() {
+            return None;
+        }
+        let text = text.trim();
+        self.by_pair
+            .get(&(sender, to))?
+            .iter()
+            .rev()
+            .find(|(_, detail)| sent_as(detail, text))
+            .map(|(index, _)| *index)
+    }
+}
+
+/// A resposta cujo `egeon send` está na janela como a mensagem que o outro
+/// recebeu: na troca, ela só repetiria o que ele mandou, com o texto de fecho
+/// para você no lugar.
+fn echoes(messages: &[ChatMessage]) -> BTreeSet<usize> {
+    let sources = Sources::new(messages);
+    let mut out = BTreeSet::new();
+    for message in messages {
+        let ChatMessage::Prompt {
+            to,
+            from: Some(from),
+            text,
+            ..
+        } = message
+        else {
+            continue;
+        };
+        let (text, _) = images::split(text);
+        let Some(reply) = sources.find(id_of(from), &to.id, &text) else {
+            continue;
+        };
+        if let ChatMessage::Reply { turn, .. } = &messages[reply]
+            && turn.from.as_deref().map(id_of) == Some(to.id.as_str())
+        {
+            out.insert(reply);
+        }
+    }
+    out
 }
 
 /// Quem acolhe cada troca, o que é entrega e o que fica recolhido. Os turnos
@@ -448,6 +532,8 @@ pub fn talks(messages: &[ChatMessage], live: &BTreeMap<String, LiveStatus>) -> T
         work: Vec::new(),
         loose: Vec::new(),
         hidden: BTreeSet::new(),
+        echoed: echoes(messages),
+        latest: HashMap::new(),
     };
     for (index, message) in messages.iter().enumerate() {
         match message {
@@ -547,16 +633,24 @@ fn source_turn<'a>(
             .steps
             .iter()
             .any(|s| {
-                // O detalhe gravado antes da correção do heredoc traz o
-                // `egeon trace` colado depois do texto.
                 s.send_to.as_deref().map(id_of) == Some(to)
-                    && s.detail.as_deref().map(str::trim).is_some_and(|d| {
-                        d == text || d.strip_prefix(text).is_some_and(|r| r.starts_with('\n'))
-                    })
+                    && s.detail
+                        .as_deref()
+                        .map(str::trim)
+                        .is_some_and(|d| sent_as(d, text))
             })
             .then_some(&**turn),
         _ => None,
     })
+}
+
+/// O detalhe de um envio é a mensagem [text]. O detalhe gravado antes da
+/// correção do heredoc traz o `egeon trace` colado depois do texto.
+fn sent_as(detail: &str, text: &str) -> bool {
+    detail == text
+        || detail
+            .strip_prefix(text)
+            .is_some_and(|r| r.starts_with('\n'))
 }
 
 /// O rastro de um turno: o resumo dos passos e, aberto, cada um.

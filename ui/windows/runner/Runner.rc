@@ -90,12 +90,12 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "Duck Coder" "\0"
-            VALUE "FileDescription", "EgeonDeck Next" "\0"
+            VALUE "FileDescription", "EgeonDeck" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "egeon_deck" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 Duck Coder. AGPL-3.0-only." "\0"
             VALUE "OriginalFilename", "egeon_deck.exe" "\0"
-            VALUE "ProductName", "EgeonDeck Next" "\0"
+            VALUE "ProductName", "EgeonDeck" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

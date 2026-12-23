@@ -7,8 +7,8 @@ import '../entities/terminal_frame.dart';
 import '../entities/terminal_info.dart';
 import '../entities/terminal_key.dart';
 import '../entities/terminal_pointer.dart';
-import 'terminal_repository.dart';
 import '../errors/terminal_error.dart';
+import 'terminal_repository.dart';
 
 /// O terminal falando com o core Rust pelo cliente único do socket.
 class SocketTerminalRepository implements TerminalRepository {

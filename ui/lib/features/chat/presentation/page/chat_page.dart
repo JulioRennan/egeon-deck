@@ -3,38 +3,44 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../node/terminal/presentation/widgets/terminal_body.dart';
+import '../../../../commons/widgets/bench_conversation_scope.dart';
+import '../../../../commons/widgets/bench_glow.dart';
+import '../../../../commons/widgets/eg/toast.dart';
+import '../../../../commons/widgets/file_drop_target.dart';
+import '../../../../commons/widgets/shell_layers.dart';
 import '../../../../core/adapters/injector.dart';
+import '../../../../theme/egeon_colors.dart';
+import '../../../../theme/egeon_tokens.dart';
+import '../../../node/queue/domain/entities/queue_panel.dart';
+import '../../../node/terminal/presentation/widgets/terminal_body.dart';
+import '../../di/chat_injection.dart';
 import '../../domain/entities/chat_block.dart';
 import '../../domain/entities/chat_participant.dart';
 import '../../domain/entities/chat_room.dart';
-import '../../di/chat_injection.dart';
+import '../../domain/errors/chat_error.dart';
 import '../cubit/chat_attachments_cubit.dart';
 import '../cubit/chat_composer_cubit.dart';
 import '../cubit/chat_conversation_cubit.dart';
+import '../cubit/chat_file_quotes_cubit.dart';
+import '../cubit/chat_pending_reviews_cubit.dart';
 import '../cubit/chat_queue_cubit.dart';
 import '../cubit/chat_send_mode_cubit.dart';
 import '../cubit/chat_voice_cubit.dart';
-import '../../../node/queue/domain/entities/queue_panel.dart';
-import '../widgets/chat_header.dart';
-import '../widgets/chat_queue_panel.dart';
-import '../widgets/queue_edit_bar.dart';
-import '../widgets/queue_strip.dart';
 import '../widgets/chat_block_view.dart';
 import '../widgets/chat_composer.dart';
 import '../widgets/chat_drop_overlay.dart';
+import '../widgets/chat_header.dart';
+import '../widgets/chat_queue_panel.dart';
+import '../widgets/chat_rooms.dart';
+import '../widgets/pending_review_line.dart';
 import '../widgets/chat_thread_view.dart';
 import '../widgets/chat_wallpaper.dart';
-import '../widgets/voice_button.dart';
-import '../widgets/chat_rooms.dart';
+import '../widgets/composer_refusals.dart';
 import '../widgets/permission_trays.dart';
+import '../widgets/queue_edit_bar.dart';
+import '../widgets/queue_strip.dart';
 import '../widgets/size_reporter.dart';
-import '../../../../commons/widgets/bench_conversation_scope.dart';
-import '../../../../commons/widgets/bench_glow.dart';
-import '../../../../commons/widgets/file_drop_target.dart';
-import '../../../../commons/widgets/shell_layers.dart';
-import '../../../../theme/egeon_colors.dart';
-import '../../../../theme/egeon_tokens.dart';
+import '../widgets/voice_button.dart';
 
 /// O chat de uma bancada: à esquerda a coluna das bancadas com as conversas
 /// desta embaixo dela, à direita a thread e o composer. Só compõe; o cubit
@@ -47,8 +53,18 @@ class ChatPage extends StatelessWidget {
     this.column,
     this.onEditAgent,
     this.onShowCanvas,
+    this.skills,
+    this.panel,
     super.key,
   });
+
+  /// O painel embaixo da conversa (o terminal, decisão 94), que é de outra
+  /// feature: quem o monta é a home. Recebe a conversa, o agente dela e a tela
+  /// de terminal que a conversa já mostra (o shell no lugar da thread).
+  final ChatPanel? panel;
+
+  /// As skills no chat, que são de outra feature: quem as monta é a home.
+  final ChatSkills? skills;
 
   /// O papel e as regras do agente da conversa privada: o formulário do card,
   /// que é de outra feature; quem o abre é a home.
@@ -59,6 +75,9 @@ class ChatPage extends StatelessWidget {
 
   /// A largura da coluna das bancadas: a conversa começa depois dela.
   static const columnWidth = 324.0;
+
+  /// A conversa mais estreita que ainda divide a largura com a coluna.
+  static const minThread = 420.0;
 
   /// A coluna das bancadas, que recebe as conversas desta bancada para pôr
   /// embaixo dela: quem a monta é a casca. As conversas moram nos cubits
@@ -96,15 +115,43 @@ class ChatPage extends StatelessWidget {
       BlocProvider(create: (context) => inject<ChatQueueCubit>(_feed(context))),
       BlocProvider(create: (_) => inject<ChatSendModeCubit>()),
       BlocProvider(create: (_) => inject<ChatAttachmentsCubit>()),
+      BlocProvider(create: (_) => inject<ChatFileQuotesCubit>(workbenchId)),
+      BlocProvider(create: (_) => inject<ChatPendingReviewsCubit>(workbenchId)),
     ],
-    child: _Chat(
-      traitsFor: traitsFor,
-      colorName: colorName,
-      column: column,
-      onEditAgent: onEditAgent,
-      onShowCanvas: onShowCanvas,
+    child: ComposerRefusals(
+      child: _Chat(
+        traitsFor: traitsFor,
+        colorName: colorName,
+        column: column,
+        onEditAgent: onEditAgent,
+        onShowCanvas: onShowCanvas,
+        skills: skills,
+        panel: panel,
+      ),
     ),
   );
+}
+
+/// O painel embaixo da conversa: [agent] é o agente da conversa aberta (ou o
+/// que recebe na Geral), [shownAbove] a tela de terminal que a conversa já
+/// mostra.
+typedef ChatPanel = Widget Function({
+  required Widget child,
+  String? agent,
+  String? shownAbove,
+});
+
+/// O que o chat mostra das skills (decisão 93): no privado, o botão do agente
+/// (com o que ele recebe). As da bancada ficam no painel à esquerda da casca.
+class ChatSkills {
+  const ChatSkills({required this.agentButton, required this.onBenchDetail});
+
+  /// O botão do agente; [peeks] é o ⇥ do menu / numa skill, que abre o
+  /// popover já no detalhe dela.
+  final Widget Function(String agentId, Stream<String> peeks) agentButton;
+
+  /// O ⇥ do menu / numa skill na Geral: o detalhe dela no painel de skills.
+  final ValueChanged<String> onBenchDetail;
 }
 
 class _Chat extends StatefulWidget {
@@ -114,8 +161,12 @@ class _Chat extends StatefulWidget {
     this.column,
     this.onEditAgent,
     this.onShowCanvas,
+    this.skills,
+    this.panel,
   });
 
+  final ChatSkills? skills;
+  final ChatPanel? panel;
   final Widget Function(String nodeId)? traitsFor;
   final String? colorName;
   final Widget Function(Widget conversations)? column;
@@ -135,9 +186,23 @@ class _ChatState extends State<_Chat> {
   final _composer = FocusNode(debugLabel: 'composer');
   StreamSubscription<void>? _sent;
   StreamSubscription<void>? _arrivals;
+  StreamSubscription<String>? _revealed;
+  StreamSubscription<ChatError>? _revealFailures;
 
   /// O painel da fila ao lado da conversa.
   var _queueOpen = false;
+
+  /// O ⇥ numa conversa privada: vai ao botão do agente, que abre o popover.
+  final _peeks = StreamController<String>.broadcast();
+
+  /// O ⇥ do menu / numa skill: o detalhe dela sem sair do chat.
+  void _peek(String name, String? room) {
+    if (room != null) {
+      _peeks.add(name);
+      return;
+    }
+    widget.skills?.onBenchDetail(name);
+  }
 
   /// A conversa aberta, filtrada da thread uma vez por mudança: refiltrar a
   /// cada quadro daria à lista uma lista nova e ela tentaria segurar a leitura.
@@ -163,6 +228,29 @@ class _ChatState extends State<_Chat> {
     _sent = composer.sent.listen((_) => _thread.currentState?.jumpToEnd());
     _arrivals = composer.arrivals.listen((_) => _arrive(composer));
     _arrive(composer);
+    // "Ver turno na conversa" (decisão 94): os blocos chegam antes do ok;
+    // rola depois do quadro que os monta.
+    final conversation = context.read<ChatConversationCubit>();
+    _revealed = conversation.revealed.listen(
+      (key) => WidgetsBinding.instance
+        ..addPostFrameCallback((_) {
+          if (mounted) _thread.currentState?.revealMessage(key);
+        })
+        ..ensureVisualUpdate(),
+    );
+    _revealFailures = conversation.revealFailures.listen((error) {
+      if (!mounted) return;
+      showToast(
+        context,
+        tone: ToastTone.attention,
+        title: 'Turno não encontrado',
+        description: switch (error) {
+          ChatRefused(:final message) => message,
+          ChatOffline() => 'O app perdeu a conexão com o core.',
+        },
+      );
+    });
+    conversation.followReveals();
   }
 
   /// A conversa pedida de fora (a paleta): depois do quadro, que a camada que
@@ -217,7 +305,10 @@ class _ChatState extends State<_Chat> {
           queue.add(text, agent: target?.isAgent == true ? target!.id : null),
         );
       case SendNow():
-        composer.send(text);
+        composer.send(
+          text,
+          takeQuotes: context.read<ChatFileQuotesCubit>().take,
+        );
     }
   }
 
@@ -247,6 +338,9 @@ class _ChatState extends State<_Chat> {
   void dispose() {
     unawaited(_sent?.cancel());
     unawaited(_arrivals?.cancel());
+    unawaited(_revealed?.cancel());
+    unawaited(_revealFailures?.cancel());
+    unawaited(_peeks.close());
     _composer.dispose();
     _selection.dispose();
     _composerHeight.dispose();
@@ -329,6 +423,7 @@ class _ChatState extends State<_Chat> {
                           onQuote: (key) =>
                               _thread.currentState?.revealMessage(key),
                           onLink: cubit.openLink,
+                          onPreview: cubit.previewLink,
                           onReply: (block) {
                             composer.quote(block);
                             _composer.requestFocus();
@@ -345,6 +440,7 @@ class _ChatState extends State<_Chat> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
+                          PendingReviewLine(room: room),
                           QueueStrip(
                             state: queue,
                             gestures: gestures,
@@ -374,14 +470,24 @@ class _ChatState extends State<_Chat> {
                             target: target,
                             quote: composer.state.quote,
                             onClearQuote: composer.clearQuote,
+                            fileQuotes: context
+                                .watch<ChatFileQuotesCubit>()
+                                .state,
+                            onRemoveFileQuote: context
+                                .read<ChatFileQuotesCubit>()
+                                .remove,
                             onNextTarget: composer.focusNext,
                             onComplete: composer.complete,
+                            onPeekSkill: widget.skills == null
+                                ? null
+                                : (name) => _peek(name, room),
                             onSend: _send,
                             mode: mode,
                             onQueueMode: (queued) =>
                                 queued ? modeCubit.queue() : modeCubit.now(),
                             onCancelEdit: modeCubit.cancel,
                             drafts: modeCubit.drafts,
+                            returned: composer.returned,
                             attachments: attached,
                             onRemoveAttachment: attachments.remove,
                             voice: voice,
@@ -416,13 +522,22 @@ class _ChatState extends State<_Chat> {
                   queueCount: queue.next.length,
                   queueOpen: _queueOpen,
                   onToggleQueue: () => setState(() => _queueOpen = !_queueOpen),
+                  skills: switch ((widget.skills, room)) {
+                    (null, _) || (_, null) => null,
+                    (final skills?, final agent?)
+                        when state.participants.any(
+                          (p) => p.id == agent && p.isAgent,
+                        ) =>
+                      skills.agentButton(agent, _peeks.stream),
+                    _ => null,
+                  },
                   onEditAgent: widget.onEditAgent,
                   onShowCanvas: widget.onShowCanvas,
                 ),
                 Expanded(
                   child: LayoutBuilder(
                     builder: (context, box) {
-                      final panel = _queueOpen
+                      final panel = (_queueOpen
                           ? ChatQueuePanel(
                               state: queue,
                               gestures: gestures,
@@ -436,7 +551,7 @@ class _ChatState extends State<_Chat> {
                                 _composer.requestFocus();
                               },
                             )
-                          : null;
+                          : null);
                       // Em janela estreita o painel cobre a conversa em vez
                       // de espremê-la abaixo do que o composer precisa.
                       final beside =
@@ -484,55 +599,81 @@ class _ChatState extends State<_Chat> {
         // encosta no topo e nas bordas, só com o canto de cima à esquerda.
         return ColoredBox(
           color: context.eg.obsidian,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Sozinho (sem a casca), o chat só abre a coluna quando há com
-              // quem conversar.
-              if (widget.column != null || state.participants.isNotEmpty)
-                SizedBox(
-                  key: const ValueKey('chat-column'),
-                  width: ChatPage.columnWidth,
-                  child:
-                      _benchScope(composer, widget.column?.call(rooms)) ??
-                      SingleChildScrollView(
-                        padding: const EdgeInsets.all(EgeonSpace.s3),
-                        child: rooms,
-                      ),
-                ),
-              Expanded(
-                child: ClipRRect(
-                  key: const ValueKey('chat-conversation'),
-                  borderRadius: corner,
-                  // Solto em qualquer ponto da conversa, o arquivo vai para o
-                  // composer da conversa aberta.
-                  child: FileDropTarget(
-                    enabled: !terminalShown,
-                    onFiles: attachments.add,
-                    onImage: (png) => unawaited(attachments.addPng(png)),
-                    overlay: const ChatDropOverlay(),
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        Listener(
-                          behavior: HitTestBehavior.translucent,
-                          onPointerDown: (_) => cubit.seen(),
-                          child: conversation,
+          child: LayoutBuilder(
+            builder: (context, box) => Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Só com as conversas privadas ligadas: sem elas a coluna
+                // teria só a Geral, que já é a aberta (ela vai ser
+                // reformulada). Num painel estreito (decisão 102) ela sai e a
+                // conversa fica com a largura toda.
+                if (privateRooms &&
+                    (widget.column != null || state.participants.isNotEmpty) &&
+                    box.maxWidth >= ChatPage.columnWidth + ChatPage.minThread)
+                  SizedBox(
+                    key: const ValueKey('chat-column'),
+                    width: ChatPage.columnWidth,
+                    child:
+                        _benchScope(composer, widget.column?.call(rooms)) ??
+                        SingleChildScrollView(
+                          padding: const EdgeInsets.all(EgeonSpace.s3),
+                          child: rooms,
                         ),
-                        if (widget.colorName != null)
-                          BenchGlow(
-                            colorName: widget.colorName,
-                            corners: corner,
-                          ),
-                      ],
+                  ),
+                Expanded(
+                  child: _panel(
+                    composer.state,
+                    ClipRRect(
+                      key: const ValueKey('chat-conversation'),
+                      borderRadius: corner,
+                      // Solto em qualquer ponto da conversa, o arquivo vai para o
+                      // composer da conversa aberta.
+                      child: FileDropTarget(
+                        enabled: !terminalShown,
+                        onFiles: attachments.add,
+                        onImage: (png) => unawaited(attachments.addPng(png)),
+                        overlay: const ChatDropOverlay(),
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            Listener(
+                              behavior: HitTestBehavior.translucent,
+                              onPointerDown: (_) => cubit.seen(),
+                              child: conversation,
+                            ),
+                            if (widget.colorName != null)
+                              BenchGlow(
+                                colorName: widget.colorName,
+                                corners: corner,
+                              ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         );
       },
+    );
+  }
+
+  /// A conversa com o painel da home embaixo, se houver.
+  Widget _panel(ChatComposerState composer, Widget conversation) {
+    final panel = widget.panel;
+    if (panel == null) return conversation;
+    return panel(
+      agent: switch (composer) {
+        ComposerToAgent(target: ChatParticipantInfo(:final id)) => id,
+        _ => composer.room,
+      },
+      shownAbove: switch (composer) {
+        ComposerToShell(target: ChatParticipantInfo(:final screen)) => screen,
+        _ => null,
+      },
+      child: conversation,
     );
   }
 }

@@ -4,14 +4,21 @@ import 'dart:ui';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/domain/entities/workbench_node.dart';
 import '../../domain/entities/canvas_card.dart';
 import '../../domain/entities/canvas_tool.dart';
 import '../../domain/entities/canvas_viewport.dart';
+import '../../domain/entities/component_drag.dart';
+import '../../domain/entities/template_drag.dart';
 import '../../domain/errors/canvas_error.dart';
+import '../../domain/usecase/add_template.dart';
 import '../../domain/usecase/place_node.dart';
 import 'canvas_memory.dart';
 
 part 'canvas_tool_state.dart';
+
+/// Um terminal por configurar: a ferramenta que o pediu e onde ele nasce.
+typedef TerminalSpot = ({CanvasTool tool, Rect frame});
 
 /// A ferramenta armada de um canvas e o aviso do componente escolhido. Solta
 /// o nó onde o gesto cai; sem componente, o terminal pede o formulário.
@@ -19,6 +26,7 @@ class CanvasToolCubit extends Cubit<CanvasToolState> {
   CanvasToolCubit({
     required this.workbenchId,
     required this._placeNode,
+    required this._addTemplate,
     this.bannerTime = const Duration(seconds: 3),
     CanvasMemory? memory,
   }) : _memory = memory,
@@ -32,15 +40,21 @@ class CanvasToolCubit extends Cubit<CanvasToolState> {
 
   final String workbenchId;
   final PlaceNode _placeNode;
+  final AddTemplate _addTemplate;
 
   /// Quanto o aviso do componente escolhido fica na tela.
   final Duration bannerTime;
   Timer? _bannerTimer;
-  final _configure = StreamController<Rect>.broadcast();
+  final _configure = StreamController<TerminalSpot>.broadcast();
 
-  /// Terminal solto sem componente: onde ele vai nascer, para quem compõe a
-  /// tela abrir o formulário.
-  Stream<Rect> get configureTerminal => _configure.stream;
+  /// Terminal solto sem componente: qual é e onde vai nascer, para quem compõe
+  /// a tela abrir o formulário dele.
+  Stream<TerminalSpot> get configureTerminal => _configure.stream;
+
+  final _templateDrops = StreamController<TemplateDrop>.broadcast();
+
+  /// O que cada template solto deu, para o aviso na tela.
+  Stream<TemplateDrop> get templateDrops => _templateDrops.stream;
 
   /// A ferramenta que o próximo clique usa.
   CanvasTool get tool => switch (state) {
@@ -101,10 +115,11 @@ class CanvasToolCubit extends Cubit<CanvasToolState> {
     // sem você ter pedido.
     _bannerTimer?.cancel();
     emit(const CanvasPointer());
-    // Sem componente, o terminal de agente é configurado antes de existir: o retângulo
+    // Sem componente, o terminal é configurado antes de existir: o retângulo
     // marcado vai junto, e o formulário não custa a posição nem o tamanho.
-    if (tool == CanvasTool.agent && component == null) {
-      _configure.add(frame);
+    if ((tool == CanvasTool.agent || tool == CanvasTool.shell) &&
+        component == null) {
+      _configure.add((tool: tool, frame: frame));
       return;
     }
     await _placeNode(
@@ -113,6 +128,48 @@ class CanvasToolCubit extends Cubit<CanvasToolState> {
       frame,
       component: component,
     ).catchError((_) {}, test: (error) => error is CanvasError);
+  }
+
+  /// Um componente arrastado até o canvas: nasce no tamanho padrão, com o
+  /// canto em [corner] (pixels do canvas).
+  Future<void> dropComponent(
+    ComponentDrag component,
+    Offset corner,
+    CanvasViewport viewport,
+  ) async {
+    final tool = component.kind == NodeKind.shell
+        ? CanvasTool.shell
+        : CanvasTool.agent;
+    final at = viewport.toDocument(corner);
+    await _placeNode(
+      workbenchId,
+      tool,
+      Offset(at.dx.roundToDouble(), at.dy.roundToDouble()) &
+          tool.defaultNodeSize,
+      component: component.name,
+    ).catchError((_) {}, test: (error) => error is CanvasError);
+  }
+
+  /// Um template arrastado até o canvas: os nós entram no arranjo dele, com o
+  /// canto do conjunto em [corner] (pixels do canvas).
+  Future<void> dropTemplate(
+    TemplateDrag template,
+    Offset corner,
+    CanvasViewport viewport,
+  ) async {
+    final at = viewport.toDocument(corner);
+    TemplateDrop drop;
+    try {
+      final nodes = await _addTemplate(
+        workbenchId,
+        template.name,
+        Offset(at.dx.roundToDouble(), at.dy.roundToDouble()),
+      );
+      drop = TemplateAdded(template.name, nodes);
+    } on CanvasError catch (error) {
+      drop = TemplateNotAdded(error);
+    }
+    if (!isClosed) _templateDrops.add(drop);
   }
 
   @override
@@ -125,6 +182,7 @@ class CanvasToolCubit extends Cubit<CanvasToolState> {
     );
     _bannerTimer?.cancel();
     await _configure.close();
+    await _templateDrops.close();
     return super.close();
   }
 }

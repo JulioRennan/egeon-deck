@@ -81,8 +81,18 @@ class CardActivity {
           attempt: (map['attempt'] as num?)?.toInt(),
         );
 
-  /// O texto do cabeçalho, como o Swift o junta: "rótulo  ·  N na fila". Vazio
-  /// quando não há o que dizer.
-  String get text =>
-      [?label, if (pending > 0) '$pending na fila'].join('  ·  ');
+  /// O que a etiqueta de estado não diz, ao lado dela: por quem espera, a hora
+  /// da nova tentativa, o erro, quantos prompts na fila. Vazio quando o core não
+  /// sabe mais que o estado.
+  String get detail => [
+    ?switch (state) {
+      'starting' => label,
+      'awaiting' when waitingOn.isNotEmpty =>
+        'esperando ${waitingOn.join(', ')}',
+      'retrying' => label?.replaceFirst('tentando de novo ', ''),
+      'failed' => error,
+      _ => null,
+    },
+    if (pending > 0) '$pending na fila',
+  ].join(' · ');
 }

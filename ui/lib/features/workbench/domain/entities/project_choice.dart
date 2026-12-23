@@ -10,6 +10,7 @@ class ProjectChoice {
     this.exists = true,
     this.isMulti = false,
     this.stored = false,
+    this.benches = 0,
   });
 
   factory ProjectChoice.fromOrg(OrgProject project) => ProjectChoice(
@@ -19,6 +20,7 @@ class ProjectChoice {
     exists: project.exists,
     isMulti: project.isMulti,
     stored: project.stored,
+    benches: project.benches.length,
   );
 
   final String id;
@@ -33,6 +35,9 @@ class ProjectChoice {
 
   /// Guardado na gaveta do workspace.
   final bool stored;
+
+  /// Quantas bancadas ele já tem.
+  final int benches;
 }
 
 /// Os projetos de um workspace, na ordem em que o core os manda.

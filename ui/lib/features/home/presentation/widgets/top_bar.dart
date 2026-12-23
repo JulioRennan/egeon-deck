@@ -1,48 +1,42 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../../../commons/utils/app_shortcut.dart';
 import '../../../../commons/utils/bench_identity.dart';
 import '../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../commons/widgets/eg/icon_button.dart';
 import '../../../../commons/widgets/eg/pressable.dart';
-import '../../../../commons/widgets/eg/view_switch.dart';
 import '../../../../core/adapters/window_chrome.dart';
-import '../../../../core/domain/entities/view_mode.dart';
 import '../../../../core/domain/entities/workbench.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
-import '../../../../commons/utils/app_shortcut.dart';
 
-/// A faixa de cima da janela (44, o `size.titlebar`): voltar e avançar
-/// (⌘[ ⌘]), Canvas | Chat só ícones (⌥⌘1 ⌥⌘2) e a trilha `projeto / bancada` com o nome
-/// da bancada na cor dela; clicar na trilha abre o "Ir para…". Arrasta a janela
-/// pela parte vazia e maximiza com duplo clique. No macOS deixa o recuo dos
-/// semáforos à esquerda; o runner centra os semáforos nesta mesma altura
-/// (`MainFlutterWindow.titlebarHeight`, 44).
+/// A faixa de cima da janela (44, o `size.titlebar`, decisão 102): os
+/// semáforos, o botão de dividir a janela (⌥⌘\), os ícones dos painéis e a
+/// trilha `projeto / bancada ⌄` com o nome na cor dela, e o consumo à
+/// direita. Na janela dividida vira o cabeçalho de 36, só com os semáforos,
+/// o dividir e "N bancadas lado a lado": o resto desce para a barra de cada
+/// divisão. Arrasta a janela pela parte vazia e maximiza com duplo clique. No
+/// macOS deixa o recuo dos semáforos à esquerda; o runner centra os semáforos
+/// em 44 (`MainFlutterWindow.titlebarHeight`).
 class TopBar extends StatelessWidget {
   const TopBar({
     required this.bench,
     required this.chrome,
-    required this.canGoBack,
-    required this.canGoForward,
-    required this.onBack,
-    required this.onForward,
-    required this.onSelectView,
     required this.onPickBench,
     this.projectName,
     this.trailing,
+    this.panels,
+    this.splitCount = 1,
+    this.onSplit,
+    this.splitBlocked,
     super.key,
   });
 
   final Workbench? bench;
   final String? projectName;
   final WindowChrome chrome;
-  final bool canGoBack;
-  final bool canGoForward;
-  final VoidCallback onBack;
-  final VoidCallback onForward;
-  final ValueChanged<ViewMode> onSelectView;
 
   /// Clicar na trilha: abre a paleta "Ir para…".
   final VoidCallback onPickBench;
@@ -50,7 +44,23 @@ class TopBar extends StatelessWidget {
   /// O canto direito (a pastilha de consumo).
   final Widget? trailing;
 
+  /// Os ícones dos painéis da bancada; ausente na janela dividida.
+  final Widget? panels;
+
+  /// Quantas bancadas lado a lado; mais de uma é a janela dividida.
+  final int splitCount;
+
+  /// Divide a janela com mais uma bancada; nulo, sem outra bancada.
+  final VoidCallback? onSplit;
+
+  /// Por que não divide mais (a janela não comporta): o botão fica apagado
+  /// com o motivo na dica.
+  final String? splitBlocked;
+
   static const height = EgeonSize.titlebar;
+
+  /// A faixa da janela dividida.
+  static const splitHeight = 36.0;
 
   /// O espaço dos três semáforos do macOS até o primeiro botão: 24 de margem (a
   /// linha da borda do trilho, onde o runner põe o primeiro), os três botões
@@ -64,8 +74,9 @@ class TopBar extends StatelessWidget {
     final bench = this.bench;
     final mac = defaultTargetPlatform == TargetPlatform.macOS;
     final drag = _DragZone(chrome);
+    final split = splitCount > 1;
     return SizedBox(
-      height: height,
+      height: split ? splitHeight : height,
       child: Padding(
         padding: const EdgeInsets.only(right: EgeonSpace.s4),
         child: Row(
@@ -73,66 +84,61 @@ class TopBar extends StatelessWidget {
             // À esquerda, o lugar dos semáforos (macOS) também arrasta.
             SizedBox(width: mac ? trafficLights : EgeonSpace.s4, child: drag),
             IconButton(
-              icon: EgIcons.chevronLeft,
-              tooltip: 'Voltar',
-              shortcut: appShortcutLabel('['),
-              onPressed: canGoBack ? onBack : null,
+              key: const ValueKey('split-window'),
+              icon: EgIcons.split,
+              tooltip: splitBlocked ?? 'Dividir a janela com outra bancada',
+              shortcut: splitBlocked == null
+                  ? appShortcutLabel('\\', alt: true)
+                  : null,
+              onPressed: splitBlocked == null ? onSplit : null,
             ),
-            const SizedBox(width: EgeonSpace.s1),
-            IconButton(
-              icon: EgIcons.chevronRight,
-              tooltip: 'Avançar',
-              shortcut: appShortcutLabel(']'),
-              onPressed: canGoForward ? onForward : null,
-            ),
-            const SizedBox(width: EgeonSpace.s2),
-            ViewSwitch(
-              value: switch (bench?.view ?? ViewMode.canvas) {
-                ViewMode.canvas => ViewSwitchMode.canvas,
-                ViewMode.chat => ViewSwitchMode.chat,
-              },
-              onChanged: bench == null
-                  ? null
-                  : (mode) => onSelectView(switch (mode) {
-                      ViewSwitchMode.canvas => ViewMode.canvas,
-                      ViewSwitchMode.chat => ViewMode.chat,
-                    }),
-            ),
-            if (bench != null) ...[
-              SizedBox(
-                width: 1 + 2 * 14,
-                height: 18,
-                child: Center(
-                  child: SizedBox(
-                    width: 1,
-                    height: 18,
-                    child: ColoredBox(color: c.line),
+            if (split) ...[
+              const SizedBox(width: EgeonSpace.s2),
+              Text(
+                '$splitCount bancadas lado a lado',
+                style: EgeonType.caption.copyWith(color: c.textSecondary),
+              ),
+              Expanded(child: drag),
+            ] else ...[
+              if (panels != null) ...[
+                const SizedBox(width: EgeonSpace.s2),
+                panels!,
+              ],
+              if (bench != null)
+                SizedBox(
+                  width: 1 + 2 * 14,
+                  height: 18,
+                  child: Center(
+                    child: SizedBox(
+                      width: 1,
+                      height: 18,
+                      child: ColoredBox(color: c.line),
+                    ),
                   ),
                 ),
-              ),
-            ],
-            // A parte vazia da faixa arrasta a janela e maximiza no duplo clique.
-            // A trilha mora no mesmo espaço, por cima: num `Flexible` ao lado
-            // do vazio, ela ficava com metade da sobra e o resto da metade
-            // virava um buraco antes do consumo.
-            Expanded(
-              child: Stack(
-                children: [
-                  Positioned.fill(child: drag),
-                  if (bench != null)
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Breadcrumb(
-                        projectName: projectName,
-                        benchName: bench.name,
-                        colorName: bench.color,
-                        onPressed: onPickBench,
+              // A parte vazia da faixa arrasta a janela e maximiza no duplo
+              // clique. A trilha mora no mesmo espaço, por cima: num
+              // `Flexible` ao lado do vazio, ela ficava com metade da sobra e
+              // o resto virava um buraco antes do consumo.
+              Expanded(
+                child: Stack(
+                  children: [
+                    Positioned.fill(child: drag),
+                    if (bench != null)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Breadcrumb(
+                          projectName: projectName,
+                          benchName: bench.name,
+                          colorName: bench.color,
+                          onPressed: onPickBench,
+                        ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
-            ),
-            ?trailing,
+              ?trailing,
+            ],
           ],
         ),
       ),

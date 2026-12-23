@@ -19,10 +19,12 @@ use serde_json::Value;
 use super::super::org::Org;
 use super::dispatch_commands::DispatchState;
 use super::{Actor, ClientId, Replier, WireLine, not_ported};
-use crate::commons::ids::WorkbenchId;
+use crate::commons::ids::{NodeId, WorkbenchId};
 use crate::features::activity::model::Activity;
 use crate::features::agent::claude::command_registry::CommandRegistry;
 use crate::features::agent::slash::SlashCommand;
+use crate::features::chat::model::Quoted;
+use crate::features::chat::notes::ChatNote;
 use crate::features::chat::routes::{chat_compose, chat_get};
 use crate::features::chat::runtime::{
     Answer, BenchInfo, ChatDone, ChatHost, ChatJob, ChatRuntime, Complete, Identity, JobKind, Out,
@@ -66,6 +68,8 @@ struct OrgHost<'a> {
     announced: HashMap<(String, String), Vec<SlashCommand>>,
     prices: PriceTable,
     now: SystemTime,
+    /// A pasta real (sem link) de cada pasta de bancada, lida fora do ator.
+    real_roots: &'a HashMap<String, Option<String>>,
 }
 
 impl OrgHost<'_> {
@@ -85,6 +89,13 @@ impl ChatHost for OrgHost<'_> {
                 name: b.name.clone(),
                 mode: b.view_mode().raw().to_owned(),
                 nodes: b.nodes.clone(),
+                roots: {
+                    let given = b.url_path(&self.org.home);
+                    let real = self.real_roots.get(&given).cloned().flatten();
+                    let mut roots = vec![given];
+                    roots.extend(real.filter(|r| !roots.contains(r)));
+                    roots
+                },
             })
             .collect()
     }
@@ -217,16 +228,36 @@ impl Actor {
     /// A UI assinou `chat/<id>`. `false` é bancada desconhecida. O `reset` sai
     /// para quem assina o tópico, o novo cliente inclusive — por isso o tópico
     /// já tem de estar na lista dele.
-    pub(super) fn chat_subscribe(&mut self, workbench: &WorkbenchId) -> bool {
+    pub(super) fn chat_subscribe(
+        &mut self,
+        workbench: &WorkbenchId,
+        node: Option<&NodeId>,
+    ) -> bool {
         let now = SystemTime::now();
         let id = workbench.to_string();
-        let out = self.chat_with(|rt, host| rt.subscribe(host, &id, now));
+        let node = node.map(NodeId::to_string);
+        let out = self.chat_with(|rt, host| rt.subscribe(host, &id, node.as_deref(), now));
         match out {
             Some(out) => {
                 self.chat_out(out);
                 true
             }
             None => false,
+        }
+    }
+
+    /// Um cliente largou estes tópicos (deixou de assinar ou caiu): a conversa
+    /// de nó que ficou sem assinante sai, para não ser remontada à toa.
+    pub(super) fn chat_release(&mut self, topics: impl IntoIterator<Item = Topic>) {
+        for topic in topics {
+            let Topic::NodeChat(bench, node) = &topic else {
+                continue;
+            };
+            if self.clients.values().any(|c| c.topics.contains(&topic)) {
+                continue;
+            }
+            let (bench, node) = (bench.to_string(), node.to_string());
+            self.chat_with(|rt, _| rt.close_node(&bench, &node));
         }
     }
 
@@ -243,10 +274,11 @@ impl Actor {
         match kind {
             CommandKind::ChatSnapshot(r) => {
                 let id = r.workbench.to_string();
+                let node = r.node.as_ref().map(NodeId::to_string);
                 self.chat_with(|rt, host| {
                     let mut sink = Out::default();
                     rt.sync(host, &mut sink);
-                    Some(match rt.snapshot(&id) {
+                    Some(match rt.snapshot(&id, node.as_deref()) {
                         Some(snapshot) => Reply::with(re, &snapshot),
                         None => Reply::err(re, format!("bancada desconhecida '{id}'")),
                     })
@@ -254,15 +286,35 @@ impl Actor {
             }
             CommandKind::ChatStep(s) => {
                 let id = s.workbench.to_string();
-                let out = self.chat_with(|rt, host| rt.step(host, &id, &s.block, now));
+                let node = s.node.as_ref().map(NodeId::to_string);
+                let out =
+                    self.chat_with(|rt, host| rt.step(host, &id, node.as_deref(), &s.block, now));
                 self.chat_out(out);
                 Some(Reply::ok(re))
             }
             CommandKind::ChatMore(r) => {
                 let id = r.workbench.to_string();
-                let out = self.chat_with(|rt, host| rt.more(host, &id, now));
+                let node = r.node.as_ref().map(NodeId::to_string);
+                let out = self.chat_with(|rt, host| rt.more(host, &id, node.as_deref(), now));
                 self.chat_out(out);
                 Some(Reply::ok(re))
+            }
+            CommandKind::ChatReveal(r) => {
+                let id = r.workbench.to_string();
+                let node = r.node.as_ref().map(NodeId::to_string);
+                let out = self.chat_with(|rt, host| {
+                    rt.reveal(host, &id, node.as_deref(), &r.message_key, now)
+                });
+                match out {
+                    Some(out) => {
+                        self.chat_out(out);
+                        Some(Reply::ok(re))
+                    }
+                    None => Some(Reply::err(
+                        re,
+                        format!("a mensagem '{}' não está nesta conversa", r.message_key),
+                    )),
+                }
             }
             CommandKind::ChatClear(r) => {
                 let id = r.workbench.to_string();
@@ -285,15 +337,30 @@ impl Actor {
                 }
                 Some(Reply::ok(re))
             }
-            CommandKind::ChatSend(s) => {
-                let id = s.workbench.to_string();
+            CommandKind::ChatSend(mut s) => {
                 let to: Vec<String> = s.to.iter().map(ToString::to_string).collect();
-                let out = self.chat_with(|rt, _| {
-                    let text = rt.quoted(&id, s.quote.as_deref(), &s.text);
-                    rt.send(&id, &to, &text, s.private)
+                s.text = self.skills_rewrite(&s.workbench, &to, &s.text);
+                if s.quotes.is_empty() {
+                    self.chat_send_now(&s, &to);
+                    return Some(Reply::ok(re));
+                }
+                // Os trechos citados saem do disco, fora do ator; o envio
+                // segue quando eles voltam.
+                let quotes = std::mem::take(&mut s.quotes);
+                let text = std::mem::take(&mut s.text);
+                let workbench = s.workbench.clone();
+                self.files_quotes(&workbench, quotes, text, move |actor, done| {
+                    let reply = match done {
+                        Ok((text, quoted)) => {
+                            s.text = text;
+                            actor.chat_send_quoted(&s, &to, Some(quoted));
+                            Reply::ok(re)
+                        }
+                        Err(error) => Reply::err(re, error),
+                    };
+                    actor.send_reply(client, &reply);
                 });
-                self.chat_out(out);
-                Some(Reply::ok(re))
+                None
             }
             _ => None,
         }
@@ -424,8 +491,66 @@ impl Actor {
             announced,
             prices,
             now: SystemTime::now(),
+            real_roots: &self.files.real_roots,
         };
         f(runtime, &host)
+    }
+
+    fn chat_send_now(&mut self, s: &crate::protocol::chat::ChatSend, to: &[String]) {
+        self.chat_send_quoted(s, to, None);
+    }
+
+    /// Com citações de arquivo, a bolha mostra os chips no lugar dos blocos
+    /// (decisão 98); o texto ao agente é o mesmo.
+    fn chat_send_quoted(
+        &mut self,
+        s: &crate::protocol::chat::ChatSend,
+        to: &[String],
+        quoted: Option<Quoted>,
+    ) {
+        let id = s.workbench.to_string();
+        let out = self.chat_with(|rt, _| {
+            let text = rt.quoted(&id, s.quote.as_deref(), &s.text);
+            if let Some(quoted) = quoted {
+                rt.will_send(&id, &text, quoted);
+            }
+            rt.send(&id, to, &text, s.private)
+        });
+        self.chat_out(out);
+        self.bench_moved(&id);
+    }
+
+    /// A bancada se remonta no próximo tique do chat.
+    pub(super) fn chat_refresh(&mut self, id: &str) {
+        if let Some(rt) = self.chat.runtime.as_mut() {
+            rt.refresh(id);
+        }
+    }
+
+    /// O runtime do chat, se já nasceu: o editor de arquivos lê dele os turnos.
+    pub(super) fn chat_runtime(&self) -> Option<&ChatRuntime> {
+        self.chat.runtime.as_ref()
+    }
+
+    /// Um aviso solto na conversa da bancada (a mudança de skills).
+    pub(super) fn chat_note(&mut self, workbench: &str, note: ChatNote) {
+        let now = SystemTime::now();
+        let out = self.chat_with(|rt, host| rt.note(host, workbench, note, now));
+        self.chat_out(out);
+    }
+
+    /// As skills que o agente usou na conversa atual, pelo que o chat já leu.
+    pub(super) fn chat_skills_used(
+        &self,
+        workbench: &str,
+        node: &str,
+        conversation: Option<&str>,
+    ) -> Vec<String> {
+        self.chat
+            .runtime
+            .as_ref()
+            .map(|rt| rt.skills_used(workbench, node, conversation))
+            .unwrap_or_default()
     }
 
     /// O que você mandou sem passar pelo dispatch (a voz, que o próprio CLI
@@ -442,14 +567,11 @@ impl Actor {
         for (token, answer) in out.replies {
             self.chat_reply(token, answer);
         }
+        let published = !out.publish.is_empty();
         for (topic, line) in out.publish {
-            let Some(id) = topic.strip_prefix("chat/") else {
+            let Ok(wanted @ (Topic::Chat(_) | Topic::NodeChat(..))) = Topic::parse(&topic) else {
                 continue;
             };
-            let Ok(id) = WorkbenchId::new(id) else {
-                continue;
-            };
-            let wanted = Topic::Chat(id);
             let line: WireLine = line.into_bytes().into();
             let targets: Vec<ClientId> = self
                 .clients
@@ -504,6 +626,9 @@ impl Actor {
         }
         for (token, job) in out.jobs {
             self.chat_spawn(token, job);
+        }
+        if published {
+            self.skills_used_changed();
         }
     }
 

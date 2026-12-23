@@ -88,6 +88,9 @@ pub struct Drivers {
     /// O CLI de um agente rodado sem TUI, para uma resposta só: é o que dá
     /// nome à bancada pelo primeiro pedido.
     pub runner: Arc<dyn crate::ports::runner::CommandRunner>,
+    /// O aviso de arquivo alterado que recarrega a prévia do `.html`
+    /// servida pela bancada (decisão 99).
+    pub fs_watch: Arc<dyn crate::ports::fs_watch::FsWatchDriver>,
 }
 
 #[derive(Debug, Clone)]

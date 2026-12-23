@@ -11,7 +11,8 @@ use crate::features::agent::model::AgentProfile;
 use crate::features::agent::model_catalog::{CatalogModel, ModelCatalog};
 use crate::features::node::model::NodeConfig;
 use crate::protocol::node::{
-    AgentDetail, ContextUse, Conversation, Dial, ModelChoice, ModelGroup, Ultracode, WebDetail,
+    AgentDetail, ContextUse, Conversation, Dial, ModeChoice, ModelChoice, ModelGroup, Ultracode,
+    WebDetail,
 };
 
 /// O que o agente respondeu por último, lido do transcript: o modelo
@@ -216,6 +217,8 @@ pub fn agent_detail(
             id: id.clone(),
             started: node.has_started_conversation(),
         }),
+        modes: Vec::new(),
+        mode_hint: String::new(),
     }
 }
 
@@ -313,6 +316,30 @@ pub fn acp_detail(
         conversation: node.conversation_id.as_ref().map(|id| Conversation {
             id: id.clone(),
             started: node.has_started_conversation(),
+        }),
+        modes: {
+            // O em uso, não o gravado: o agente troca de modo sozinho (o fim
+            // de um plano), e o seletor mostra onde a conversa está.
+            let shown = catalog
+                .mode
+                .as_deref()
+                .or(node.mode.as_deref().filter(|m| !m.is_empty()));
+            catalog
+                .modes
+                .iter()
+                .map(|m| ModeChoice {
+                    value: m.id.clone(),
+                    label: m.label.clone(),
+                    description: m.description.clone(),
+                    selected: shown == Some(m.id.as_str()),
+                })
+                .collect()
+        },
+        mode_hint: catalog.mode.as_deref().map_or_else(String::new, |mode| {
+            format!(
+                "Modo em uso: {} — escolher outro vale já, na mesma conversa",
+                catalog.mode_label(mode)
+            )
         }),
     }
 }

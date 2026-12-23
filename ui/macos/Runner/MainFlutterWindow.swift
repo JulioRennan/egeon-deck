@@ -164,6 +164,18 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
 
     ScreenSleepRelay.attach(to: flutterViewController.engine.binaryMessenger)
 
+    // O número no ícone do Dock (decisão 92): o core conta, aqui só se escreve.
+    let dockChannel = FlutterMethodChannel(
+      name: "egeon/dock",
+      binaryMessenger: flutterViewController.engine.binaryMessenger)
+    dockChannel.setMethodCallHandler { call, result in
+      guard call.method == "badge", let count = call.arguments as? Int else {
+        return result(FlutterMethodNotImplemented)
+      }
+      NSApp.dockTile.badgeLabel = count > 0 ? String(count) : nil
+      result(nil)
+    }
+
     // O menu Editar do Flutter não tem os itens do sistema; a página web copia e
     // cola pela cadeia de responders, então o item manda a ação para ela.
     let editChannel = FlutterMethodChannel(

@@ -297,7 +297,7 @@ JSON</pre>
       </div>
       <div class="btns"><a class="btn" data-asset="EgeonDeck-macos-arm64.zip" href="https://github.com/JulioRennan/egeon-deck/releases">Baixar .zip</a></div>
       <p>O app ainda não tem assinatura da Apple. Sem este passo o macOS diz que ele está "danificado", o que não é verdade. Mova para Aplicativos e rode uma vez:</p>
-<pre class="inline">xattr -dr com.apple.quarantine "/Applications/EgeonDeck Next.app"</pre>
+<pre class="inline">xattr -dr com.apple.quarantine "/Applications/EgeonDeck.app"</pre>
     </div>
     <div class="card os" data-os="linux">
       <div class="os-head">
@@ -350,7 +350,7 @@ A versão: o Egeon 2 ainda é pré-release, então não use o "latest" do GitHub
 No macOS, autorização obrigatória antes de baixar: o app ainda não tem assinatura da Apple (é assinado ad-hoc e não é notarizado). Para abrir, ele precisa passar por cima do Gatekeeper, removendo a marca de quarentena só deste app. Me explique isso com as suas palavras, pergunte se eu autorizo e espere a resposta, mesmo que o seu modo de permissões deixe executar sem perguntar. Se eu não autorizar, pare sem baixar nada.
 
 Instalação:
-- macOS: descompacte com ditto (preserva a assinatura), copie "EgeonDeck Next.app" para /Applications e, com a minha autorização, rode xattr -dr com.apple.quarantine "/Applications/EgeonDeck Next.app". Depois abra o app.
+- macOS: descompacte com ditto (preserva a assinatura), copie "EgeonDeck.app" para /Applications e, com a minha autorização, rode xattr -dr com.apple.quarantine "/Applications/EgeonDeck.app". Depois abra o app.
 - Linux (AppImage): salve em ~/Applications (crie se não existir), dê chmod +x e abra. Com .deb: sudo apt install ./arquivo.deb, e só depois de me perguntar, porque usa sudo.
 - Windows: descompacte numa pasta minha (por exemplo %LOCALAPPDATA%\EgeonDeck) e abra egeon_deck.exe. Avise que o SmartScreen pode pedir "Executar assim mesmo".
 

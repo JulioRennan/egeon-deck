@@ -93,7 +93,7 @@ O Egeon estável instalado (`/Applications/Egeon Deck.app`, `~/.egeon/`) é o qu
 está em uso: não tocar no bundle nem nos arquivos dele.
 
 Reinstalar o app novo (`ui/scripts/install.sh`, que fecha e reabre o
-`/Applications/EgeonDeck Next.app`) **só quando o Julio pedir**: ele trabalha
+`/Applications/EgeonDeck.app`) **só quando o Julio pedir**: ele trabalha
 dentro desse app, e terminar uma mudança não é motivo para reinstalar. O dev
 (`ui/scripts/dev.sh`), ao contrário, se reconstrói e reabre ao fim de toda
 mudança, para ele testar.

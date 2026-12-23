@@ -60,11 +60,6 @@ class PermissionRequest {
   /// Pergunta, e não permissão de ferramenta.
   bool get isQuestion => questions.isNotEmpty;
 
-  /// As respostas só se enviam juntas, com "Responder": mais de uma pergunta ou
-  /// alguma de múltipla escolha.
-  bool get collects =>
-      questions.length > 1 || questions.any((q) => q.multiSelect);
-
   factory PermissionRequest.fromMap(Map<String, Object?> map) =>
       PermissionRequest(
         id: map['id']! as String,

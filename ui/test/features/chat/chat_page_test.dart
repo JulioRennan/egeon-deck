@@ -4,7 +4,7 @@ import 'package:egeon_deck/features/chat/domain/entities/chat_block.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_completion.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_participant.dart';
 import 'package:egeon_deck/features/chat/domain/entities/permission_request.dart';
-import 'package:egeon_deck/features/chat/domain/repository/conversation_requests.dart';
+import 'package:egeon_deck/core/domain/repository/conversation_requests.dart';
 import 'package:egeon_deck/core/adapters/injector.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_thread.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_update.dart';
@@ -16,6 +16,7 @@ import 'package:flutter/foundation.dart'
 import 'package:egeon_deck/commons/widgets/eg/diff_view.dart';
 import 'package:egeon_deck/commons/widgets/shell_layers.dart';
 import 'package:egeon_deck/features/chat/presentation/widgets/chat_composer.dart';
+import 'package:egeon_deck/features/chat/presentation/widgets/permission_tray.dart';
 import 'package:egeon_deck/features/chat/presentation/widgets/chat_header.dart';
 import 'package:egeon_deck/commons/widgets/eg/status_dot.dart';
 import 'package:egeon_deck/theme/egeon_colors.dart';
@@ -32,6 +33,9 @@ import '../../support/inject_fakes.dart';
 import '../../support/overlay_host.dart';
 
 import 'package:egeon_deck/features/chat/domain/entities/chat_room.dart';
+import 'package:egeon_deck/core/domain/entities/message_quote.dart';
+import 'package:egeon_deck/core/domain/repository/file_quotes.dart';
+import 'package:egeon_deck/features/chat/domain/errors/chat_error.dart';
 
 Map<String, Object?> blockMap(Map<String, Object?> extra) => {
   'messageKey': 'r|u1',
@@ -46,6 +50,7 @@ Future<FakeChatRepository> mount(
   WidgetTester tester, {
   Size size = const Size(800, 500),
   String? colorName,
+  ChatPanel? panel,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -58,7 +63,7 @@ Future<FakeChatRepository> mount(
   );
   await tester.pumpWidget(
     overlayHost(
-      ChatPage(workbenchId: 'b1', colorName: colorName),
+      ChatPage(workbenchId: 'b1', colorName: colorName, panel: panel),
       size: size,
     ),
   );
@@ -137,6 +142,63 @@ void main() {
       find.textContaining('Resposta 1 com texto', findRichText: true),
       findsOneWidget,
     );
+  });
+
+  testWidgets('o uso de skill vira passo; a mudança, linha fora do balão', (
+    tester,
+  ) async {
+    final repository = await mount(tester);
+    final use = ChatBlock.fromMap(
+      blockMap({'id': 'b|u1|2', 'kind': 'skill', 'name': 'revisao-de-pr'}),
+    );
+    final note = ChatBlock.fromMap({
+      'id': 'n|1',
+      'messageKey': 'n|1',
+      'kind': 'skillsNote',
+      'text':
+          'você adicionou revisao-de-pr a front · vale na próxima mensagem '
+          'dele',
+      'action': 'added',
+      'skills': ['revisao-de-pr'],
+      'node': 'front',
+      'at': '1970-01-01T00:17:30.000Z',
+      'first': true,
+      'last': true,
+      'depth': 0,
+    });
+    await deliver(tester, repository, 1, [header(1), use, prose(1), note]);
+    final step = find.byKey(const ValueKey('chat-skill-use-b|u1|2'));
+    expect(step, findsOneWidget);
+    expect(
+      find.descendant(
+        of: step,
+        matching: find.text('Usou a skill revisao-de-pr', findRichText: true),
+      ),
+      findsOneWidget,
+    );
+    final line = find.byKey(const ValueKey('chat-skills-note-n|1'));
+    expect(line, findsOneWidget);
+    final text = tester.widget<RichText>(
+      find.descendant(of: line, matching: find.byType(RichText)),
+    );
+    expect(
+      text.text.toPlainText(),
+      'você adicionou revisao-de-pr a front · vale na próxima mensagem dele',
+    );
+    // A skill em mono; o resto, o texto do core como veio.
+    final spans = <TextSpan>[];
+    text.text.visitChildren((span) {
+      if (span is TextSpan && span.text != null) spans.add(span);
+      return true;
+    });
+    expect(spans.map((s) => s.text), [
+      'você adicionou ',
+      'revisao-de-pr',
+      ' a ',
+      'front',
+      ' · vale na próxima mensagem dele',
+    ]);
+    expect(spans[1].style?.fontFamily, isNot(spans[0].style?.fontFamily));
   });
 
   testWidgets('o código é pintado pelo tipo de cada trecho', (tester) async {
@@ -798,6 +860,40 @@ void main() {
       );
     });
 
+    testWidgets(
+      'recusado pelo core: o texto e o chip voltam e o aviso diz o porquê',
+      (tester) async {
+        final repository = await ready(tester);
+        const cart = MessageQuote(path: 'src/cart.ts', from: 14, to: 16);
+        inject<FileQuotes>().add('b1', cart);
+        await tester.pump();
+        await tester.pump();
+        expect(
+          find.byKey(const ValueKey('file-quote-cart.ts:14–16')),
+          findsOne,
+        );
+        repository.refuseSend = const ChatRefused('o arquivo não existe mais');
+        await tester.tap(find.byType(EditableText));
+        await tester.pump();
+        await tester.enterText(find.byType(EditableText), 'olha isto');
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pump();
+        await tester.pump();
+        expect(
+          tester
+              .widget<EditableText>(find.byType(EditableText))
+              .controller
+              .text,
+          'olha isto',
+        );
+        expect(find.text('cart.ts:14–16'), findsOne);
+        expect(find.text('A mensagem não foi enviada'), findsOne);
+        expect(find.text('o arquivo não existe mais'), findsOne);
+        await tester.pump(const Duration(seconds: 10));
+      },
+    );
+
     testWidgets('Shift+Enter não manda', (tester) async {
       final repository = await ready(tester);
       await tester.tap(find.byType(EditableText));
@@ -895,6 +991,45 @@ void main() {
         await tester.pump();
         expect(find.byType(TerminalBody), findsNothing);
         expect(find.byType(ChatThreadView), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'o painel de baixo sabe o agente da conversa e o terminal já mostrado '
+      'nela',
+      (tester) async {
+        final seen = <(String?, String?)>[];
+        final repository = await mount(
+          tester,
+          panel: ({required child, agent, shownAbove}) {
+            seen.add((agent, shownAbove));
+            return Column(
+              children: [
+                Expanded(child: child),
+                const SizedBox(key: ValueKey('panel'), height: 40),
+              ],
+            );
+          },
+        );
+        await deliver(
+          tester,
+          repository,
+          1,
+          conversation(2),
+          participants: const [frontInfo, backInfo, liveShell],
+        );
+        expect(find.byKey(const ValueKey('panel')), findsOneWidget);
+        expect(seen.last, ('front', null));
+
+        await tester.tap(find.byKey(const ValueKey('participant-back')));
+        await tester.pump();
+        expect(seen.last, ('back', null));
+
+        // O shell no lugar da thread: o painel sabe que a tela dele já está
+        // na conversa e não abre a segunda vista.
+        await tester.tap(find.byKey(const ValueKey('participant-sh1')));
+        await tester.pump();
+        expect(seen.last, ('sh1', 'deck.sh1'));
       },
     );
 
@@ -1172,6 +1307,72 @@ void main() {
       },
     );
 
+    testWidgets('com skills, o / separa as do agente, as da biblioteca e os '
+        'comandos, e a mensagem vai crua ao core', (tester) async {
+      final repository = await ready(tester, size: const Size(800, 760));
+      // Como o core manda (contrato das skills): as do agente, as da
+      // biblioteca que ele não tem e os comandos, nessa ordem.
+      repository.completer = (text, caret) => ChatCompletion(
+        items: const [
+          CompletionItem(
+            label: 'revisao-de-pr',
+            insert: '/revisao-de-pr ',
+            kind: 'skill',
+            detail: 'Revisa diffs antes de abrir PR',
+          ),
+          CompletionItem(
+            label: 'release-macos',
+            insert: '/release-macos ',
+            kind: 'skill:library',
+            detail: 'Assinar e publicar o .dmg',
+          ),
+          CompletionItem(
+            label: 'retomar',
+            insert: '/retomar ',
+            kind: 'builtin',
+            detail: 'Retomar a conversa',
+          ),
+        ],
+        start: 0,
+        end: caret,
+      );
+      await type(tester, '/re');
+      Finder inMenu(String text) => find.descendant(
+        of: find.byKey(const ValueKey('completion-menu')),
+        matching: find.text(text),
+      );
+      expect(inMenu('Skills de front'), findsOneWidget);
+      expect(inMenu('Na biblioteca, fora de front'), findsOneWidget);
+      expect(inMenu('Comandos'), findsOneWidget);
+      expect(inMenu('/revisao-de-pr'), findsOneWidget);
+      expect(inMenu('deste agente'), findsOneWidget);
+      expect(inMenu('adicionar e usar'), findsOneWidget);
+      expect(inMenu('retomar'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('completion-skills-footer')),
+        findsOneWidget,
+      );
+      // Sem quem mostre as skills, o ⇥ não tem o que abrir: o rodapé cala.
+      expect(
+        find.byKey(const ValueKey('completion-skills-peek')),
+        findsNothing,
+      );
+      // Com seções, o título dos comandos sai.
+      expect(find.textContaining('COMANDOS DE'), findsNothing);
+      expectHandOnEveryClickable(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(fieldText(tester), '/release-macos ');
+      // A tradução para "use a skill …" é do core: vai o texto como está.
+      repository.completer = (text, caret) => ChatCompletion.none(caret);
+      await type(tester, '/release-macos sobe a 2.1');
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(repository.sent.single.text, '/release-macos sobe a 2.1');
+    });
+
     testWidgets('a menção tem título próprio', (tester) async {
       await ready(tester);
       await type(tester, 'pede ao @re');
@@ -1422,34 +1623,41 @@ void main() {
       expect(find.byKey(const ValueKey('permission-tray')), findsNothing);
     });
 
-    testWidgets('uma pergunta de uma só escolha responde na hora', (
-      tester,
-    ) async {
-      final repository = await mount(tester);
-      await deliver(
-        tester,
-        repository,
-        1,
-        conversation(1),
-        permission: const PermissionRequest(
-          id: 'p8',
-          tool: 'AskUserQuestion',
-          questions: [
-            PermissionQuestion(
-              question: 'Qual cor?',
-              header: 'Cor',
-              options: ['azul', 'verde'],
-            ),
-          ],
-        ),
-      );
-      expect(find.text('Cor · Qual cor?'), findsOneWidget);
-      await tester.tap(find.text('verde'));
-      await tester.pump();
-      expect(repository.answers, [
-        {'request': 'p8', 'choice': 'verde'},
-      ]);
-    });
+    testWidgets(
+      'uma pergunta de uma só escolha: círculo, e envia no "Responder"',
+      (tester) async {
+        final repository = await mount(tester);
+        await deliver(
+          tester,
+          repository,
+          1,
+          conversation(1),
+          permission: const PermissionRequest(
+            id: 'p8',
+            tool: 'AskUserQuestion',
+            questions: [
+              PermissionQuestion(
+                question: 'Qual cor?',
+                header: 'Cor',
+                options: ['azul', 'verde'],
+              ),
+            ],
+          ),
+        );
+        expect(find.text('Cor · Qual cor?'), findsOneWidget);
+        expect(find.text('escolha uma'), findsOneWidget);
+        expect(chips(multi: false), findsNWidgets(2));
+        await tester.tap(find.text('azul'));
+        await tester.tap(find.text('verde'));
+        await tester.pump();
+        expect(repository.answers, isEmpty, reason: 'escolher não envia');
+        await tester.tap(find.text('Responder'));
+        await tester.pump();
+        expect(repository.answers, [
+          {'request': 'p8', 'choice': 'verde'},
+        ]);
+      },
+    );
 
     testWidgets('"Recusar" nega a pergunta: o agente segue sem a resposta', (
       tester,
@@ -1509,6 +1717,14 @@ void main() {
           findsOneWidget,
           reason: 'junto do "Responder"',
         );
+        expect(
+          find.text('1 de 2 · escolha uma'),
+          findsOneWidget,
+          reason: 'cada pergunta diz qual é e de que tipo',
+        );
+        expect(find.text('2 de 2 · escolha uma ou mais'), findsOneWidget);
+        expect(chips(multi: false), findsNWidgets(2));
+        expect(chips(multi: true), findsNWidgets(3));
         await tester.tap(find.text('Responder'));
         await tester.pump();
         expect(repository.answers, isEmpty, reason: 'falta responder tudo');
@@ -1530,6 +1746,10 @@ void main() {
     );
   });
 }
+
+/// As opções da bandeja: círculo (uma escolha) ou quadrado (várias).
+Finder chips({required bool multi}) =>
+    find.byWidgetPredicate((w) => w is OptionTile && w.multi == multi);
 
 const liveShell = ChatParticipantInfo(
   id: 'sh1',

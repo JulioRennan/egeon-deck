@@ -15,14 +15,15 @@ const TRUST_RETRY: Duration = Duration::from_millis(1500);
 const TRUST_RETRIES: u8 = 5;
 
 impl Actor {
-    /// Grava a herança fora do laço do ator — o `git` é processo filho — e só
-    /// então roda `then`, que sobe o terminal: o Claude lê o arquivo ao
+    /// Grava a herança e aceita as pastas de `--add-dir` em `extra` fora do
+    /// laço do ator (o `git` é processo filho), e só então roda `then`, que sobe o terminal: o Claude lê o arquivo ao
     /// começar, então a gravação tem de vir antes. Se o job morrer, `then`
     /// roda assim mesmo: um terminal que pergunta de novo é melhor que um que
     /// não sobe.
     pub(super) fn seed_trust_then(
         &self,
         cwd: PathBuf,
+        extra: Vec<PathBuf>,
         config_dir: Option<String>,
         then: impl FnOnce(&mut Actor) + Send + 'static,
     ) {
@@ -30,7 +31,8 @@ impl Actor {
         let user_home = PathBuf::from(&self.org.home);
         tokio::spawn(async move {
             let seeded = tokio::task::spawn_blocking(move || {
-                trust_seeder::prepare_for_launch(&cwd, config_dir.as_deref(), &user_home, &GitCli)
+                trust_seeder::prepare_for_launch(&cwd, config_dir.as_deref(), &user_home, &GitCli);
+                trust_seeder::accept_extra_dirs(&extra, config_dir.as_deref(), &user_home);
             })
             .await;
             if seeded.is_err() {

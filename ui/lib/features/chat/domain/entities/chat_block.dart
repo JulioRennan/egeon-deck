@@ -1,7 +1,8 @@
 import 'dart:math' as math;
 
 import '../../../../commons/utils/wire.dart';
-import 'chat_markdown.dart';
+import '../../../../commons/utils/markdown.dart';
+import '../../../../core/domain/entities/message_quote.dart';
 
 /// Um pedaço de uma linha de código, classificado pelo core.
 class CodeToken {
@@ -51,6 +52,8 @@ class ChatStep {
     this.diff,
     this.output,
     this.isError = false,
+    this.path,
+    this.write = false,
   });
 
   /// `$` comando · `±` edição · `→` outra ferramenta · `⇄` egeon send ·
@@ -63,11 +66,32 @@ class ChatStep {
   final String? output;
   final bool isError;
 
+  /// O caminho absoluto do arquivo que o passo editou ou leu (decisão 94);
+  /// linha antiga não tem.
+  final String? path;
+
+  /// A edição reescreveu o arquivo inteiro.
+  final bool write;
+
   static const thinking = '✻';
 
   bool get isThinking => glyph == thinking;
 
   bool get hasDiff => diff?.isNotEmpty ?? false;
+
+  /// As linhas a mais e a menos do [diff], contadas como o core conta as do
+  /// `GroupBlock.files` (`ChatStep::diff_counts`); nulo sem diff.
+  ({int added, int removed})? get diffCounts {
+    final lines = diff;
+    if (lines == null || lines.isEmpty) return null;
+    var added = 0;
+    var removed = 0;
+    for (final l in lines) {
+      if (l.startsWith('+')) added++;
+      if (l.startsWith('-')) removed++;
+    }
+    return (added: added, removed: removed);
+  }
 
   /// Tem mais que o título: comando, saída ou diff.
   bool get isExpandable => detail != null || output != null || hasDiff;
@@ -82,6 +106,8 @@ class ChatStep {
         : [for (final l in map['diff']! as List<Object?>) l! as String],
     output: map['output'] as String?,
     isError: map['isError'] as bool? ?? false,
+    path: map['path'] as String?,
+    write: map['write'] as bool? ?? false,
   );
 }
 
@@ -350,6 +376,7 @@ sealed class ChatBlock {
           depth: depth,
           raw: map,
           to: who('to')!,
+          from: map['from'] is String ? map['from']! as String : null,
           text: map['text']! as String,
           at: DateTime.parse(map['at']! as String),
           quote: quote,
@@ -357,6 +384,7 @@ sealed class ChatBlock {
           mention: map['mention'] as bool? ?? false,
           images: map['images'] as int? ?? 0,
           attachments: mapList(map['attachments'], ChatAttachment.fromMap),
+          quotes: mapList(map['quotes'], MessageQuote.fromMap),
         );
       case 'header':
         return HeaderBlock(
@@ -428,6 +456,15 @@ sealed class ChatBlock {
           summary: map['summary'] as String? ?? '',
           lastStep: map['lastStep'] as String? ?? '',
           level: GroupLevel.fromWire(map['level']),
+          files: [
+            for (final f in map['files'] as List<Object?>? ?? const [])
+              if (f case {'path': final String path})
+                (
+                  path: path,
+                  added: (f['added'] as num?)?.toInt() ?? 0,
+                  removed: (f['removed'] as num?)?.toInt() ?? 0,
+                ),
+          ],
         );
       case 'diff':
         return DiffBlock(
@@ -473,6 +510,47 @@ sealed class ChatBlock {
           from: who('from')!,
           live: ChatLive.fromMap(map['live']! as Map<String, Object?>),
         );
+      case 'answer':
+        return AnswerBlock(
+          id: id,
+          messageKey: key,
+          first: first,
+          last: last,
+          depth: depth,
+          raw: map,
+          to: who('to')!,
+          at: DateTime.parse(map['at']! as String),
+          refused: map['refused'] as bool? ?? false,
+          items: [
+            for (final item in (map['items'] as List<Object?>? ?? const []))
+              ChatAnswerItem.fromMap(item! as Map<String, Object?>),
+          ],
+        );
+      case 'skill':
+        return SkillUseBlock(
+          id: id,
+          messageKey: key,
+          first: first,
+          last: last,
+          depth: depth,
+          raw: map,
+          from: who('from')!,
+          name: map['name']! as String,
+        );
+      case 'skillsNote':
+        return SkillsNoteBlock(
+          id: id,
+          messageKey: key,
+          first: first,
+          last: last,
+          depth: depth,
+          raw: map,
+          text: map['text']! as String,
+          action: SkillsNoteAction.fromWire(map['action']),
+          skills: [for (final s in map['skills'] as List<Object?>? ?? []) '$s'],
+          node: map['node'] as String?,
+          at: DateTime.parse(map['at']! as String),
+        );
       case 'typing':
         return TypingBlock(
           id: id,
@@ -486,6 +564,52 @@ sealed class ChatBlock {
     }
     throw FormatException('bloco de chat desconhecido: ${map['kind']}');
   }
+}
+
+/// Uma pergunta do agente e o que você escolheu (`null`: sem resposta).
+class ChatAnswerItem {
+  const ChatAnswerItem({
+    required this.question,
+    this.header,
+    this.multi = false,
+    this.answer,
+  });
+
+  final String question;
+  final String? header;
+  final bool multi;
+  final String? answer;
+
+  factory ChatAnswerItem.fromMap(Map<String, Object?> map) => ChatAnswerItem(
+    question: map['question']! as String,
+    header: map['header'] as String?,
+    multi: map['multi'] as bool? ?? false,
+    answer: map['answer'] as String?,
+  );
+}
+
+/// O que você respondeu a uma pergunta do agente: balão seu, no meio do turno
+/// dele. [to] é quem perguntou.
+class AnswerBlock extends ChatBlock {
+  const AnswerBlock({
+    required super.id,
+    required super.messageKey,
+    required super.first,
+    required super.last,
+    required super.depth,
+    required super.raw,
+    required this.to,
+    required this.at,
+    required this.refused,
+    required this.items,
+  });
+
+  final ChatWho to;
+  final DateTime at;
+
+  /// Você recusou: o agente seguiu sem resposta.
+  final bool refused;
+  final List<ChatAnswerItem> items;
 }
 
 /// Prompt seu. O que um agente manda a outro vem num [ConversationBlock].
@@ -502,12 +626,18 @@ class PromptBlock extends ChatBlock {
     required this.at,
     required this.pending,
     required this.mention,
+    this.from,
     this.quote,
     this.images = 0,
     this.attachments = const [],
+    this.quotes = const [],
   });
 
   final ChatWho to;
+
+  /// O endereço (`bancada/quem`) de quem pediu, quando foi outro agente; nulo é
+  /// você. Só chega na conversa de um nó.
+  final String? from;
   final String text;
   final DateTime at;
   final ChatQuote? quote;
@@ -524,6 +654,10 @@ class PromptBlock extends ChatBlock {
 
   /// Os anexos de que o core sabe o caminho.
   final List<ChatAttachment> attachments;
+
+  /// Os trechos citados (arquivo, revisão da prévia, elemento da página),
+  /// que a bolha mostra como chip; o [text] vem só com o que se digitou.
+  final List<MessageQuote> quotes;
 
   List<String> get imagePaths => [
     for (final a in attachments)
@@ -542,8 +676,21 @@ class PromptBlock extends ChatBlock {
 
   String? get imagesLabel => labelOfImages(imageCount);
 
+  /// O nome de quem pediu (o que vem depois da última `/`), ou nulo.
+  String? get fromName {
+    final value = from;
+    if (value == null || value.isEmpty) return null;
+    return value.substring(value.lastIndexOf('/') + 1);
+  }
+
   /// O que a mensagem diz onde só cabe texto: sem ele, as imagens.
-  String get summary => text.isEmpty ? imagesLabel ?? '' : text;
+  /// A linha da lista de conversas: o texto, senão as imagens, senão os
+  /// chips citados (a revisão vai só com eles).
+  String get summary => switch ((text, imagesLabel)) {
+    (final t, _) when t.isNotEmpty => t,
+    (_, final images?) => images,
+    _ => [for (final q in quotes) q.chip].join(', '),
+  };
 }
 
 /// Cabeçalho da resposta: nome, endereço, hora (`null` é "agora"), a citação e
@@ -628,6 +775,10 @@ class StepBlock extends ChatBlock {
   final bool expanded;
 }
 
+/// Um arquivo editado num trecho de passos: o caminho relativo à raiz e as
+/// linhas a mais e a menos.
+typedef GroupFile = ({String path, int added, int removed});
+
 /// A capa de uma sequência de passos, recolhida numa linha: "Pensou e executou
 /// 3 comandos".
 class GroupBlock extends ChatBlock {
@@ -643,10 +794,15 @@ class GroupBlock extends ChatBlock {
     required this.summary,
     required this.lastStep,
     required this.level,
+    this.files = const [],
   });
 
   final ChatWho from;
   final int count;
+
+  /// Os arquivos que o trecho editou (`±`), relativos à raiz da bancada e
+  /// somados por arquivo, na ordem do primeiro toque (decisão 94).
+  final List<GroupFile> files;
 
   /// O que o trecho fez, por tipo, pronto do core.
   final String summary;
@@ -753,4 +909,58 @@ class TypingBlock extends ChatBlock {
   });
 
   final ChatWho from;
+}
+
+/// O agente usou uma skill no turno: um passo próprio, fora da capa que
+/// recolhe os outros (decisão 93).
+class SkillUseBlock extends ChatBlock {
+  const SkillUseBlock({
+    required super.id,
+    required super.messageKey,
+    required super.first,
+    required super.last,
+    required super.depth,
+    required super.raw,
+    required this.from,
+    required this.name,
+  });
+
+  final ChatWho from;
+  final String name;
+}
+
+enum SkillsNoteAction {
+  added,
+  removed,
+  on,
+  off;
+
+  static SkillsNoteAction fromWire(Object? raw) =>
+      values.firstWhere((a) => a.name == raw, orElse: () => added);
+}
+
+/// Uma mudança de skills na conversa, numa linha discreta com o texto pronto
+/// do core: "você adicionou X a codex · vale na próxima mensagem dele".
+class SkillsNoteBlock extends ChatBlock {
+  const SkillsNoteBlock({
+    required super.id,
+    required super.messageKey,
+    required super.first,
+    required super.last,
+    required super.depth,
+    required super.raw,
+    required this.text,
+    required this.action,
+    required this.skills,
+    required this.at,
+    this.node,
+  });
+
+  final String text;
+  final SkillsNoteAction action;
+  final List<String> skills;
+
+  /// Ausente: a bancada inteira.
+  final String? node;
+  final DateTime at;
 }

@@ -1,16 +1,15 @@
-import 'package:egeon_deck/commons/widgets/eg/eg_icon.dart';
+import 'package:egeon_deck/commons/widgets/agent_avatar.dart';
 import 'package:egeon_deck/commons/widgets/eg/identity.dart';
-import 'package:egeon_deck/commons/widgets/eg/status_dot.dart';
 import 'package:egeon_deck/core/domain/entities/workbench_node.dart';
 import 'package:egeon_deck/features/node/card/domain/entities/card_activity.dart';
 import 'package:egeon_deck/features/node/card/presentation/widgets/card_frame.dart';
-import 'package:egeon_deck/features/node/card/presentation/widgets/subtitle_link.dart';
 import 'package:egeon_deck/features/node/terminal/presentation/widgets/terminal_metrics.dart';
 import 'package:egeon_deck/theme/egeon_colors.dart';
 import 'package:egeon_deck/theme/egeon_tokens.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../support/card_border_of.dart';
 import '../../../support/eg_host.dart';
 
 CardFrame frame(
@@ -19,10 +18,14 @@ CardFrame frame(
   bool maestro = false,
   Widget? accessory,
   VoidCallback? onDragStart,
+  String title = 'x',
+  Identity? identity,
 }) => CardFrame(
   id: 'x',
   kind: kind,
-  title: 'x',
+  title: title,
+  avatar: 'mago',
+  identity: identity,
   subtitle: '~/Documents/a/b/c',
   height: 400,
   linkable: false,
@@ -40,67 +43,84 @@ CardFrame frame(
   onPortDrag: (_) {},
   onPortRelease: (_) {},
   onPortCancel: () {},
-  child: const SizedBox.expand(),
+  child: const SizedBox.expand(key: ValueKey('body')),
 );
 
 Widget host(Widget child) =>
     egHost(SizedBox(width: 600, height: 400, child: child));
 
 void main() {
-  test('o caminho curto fica com as duas últimas partes', () {
-    expect(shortPath('~/Documents/a/b/c'), '~/…/b/c');
-    expect(shortPath('/Users/x/a/b'), '~/…/a/b');
-    expect(shortPath('~/a/b'), '~/a/b');
-    expect(
-      shortPath('https://example.com/a/b/c/d'),
-      'https://example.com/a/b/c/d',
-    );
+  testWidgets('o cabeçalho do terminal tem 63 e o dos outros nós, 50', (
+    tester,
+  ) async {
+    expect(CardFrame.headerHeightOf(NodeKind.agent), 63);
+    expect(CardFrame.headerHeightOf(NodeKind.shell), 63);
+    expect(CardFrame.headerHeightOf(NodeKind.web), 50);
+    expect(CardFrame.headerHeightOf(NodeKind.queue), 50);
   });
 
-  testWidgets('o cabeçalho do agente tem 56 e o do shell, 50', (tester) async {
+  testWidgets('o agente leva o retrato; o shell, o >_, e os dois a etiqueta', (
+    tester,
+  ) async {
     await tester.pumpWidget(host(frame(NodeKind.agent)));
-    expect(CardFrame.headerHeightOf(NodeKind.agent), 56);
-    expect(CardFrame.headerHeightOf(NodeKind.shell), 50);
-    expect(find.text('~/…/b/c'), findsOneWidget);
+    expect(tester.widget<AgentAvatar>(find.byType(AgentAvatar)).sprite, 'mago');
+    expect(find.text('Parado'), findsOneWidget);
+    await tester.pumpWidget(host(frame(NodeKind.shell)));
+    expect(find.byType(AgentAvatar), findsNothing);
+    expect(find.text('>_'), findsOneWidget);
+    expect(find.text('Parado'), findsOneWidget);
   });
 
-  testWidgets('o shell leva o ícone do terminal com o ponto de estado', (
+  testWidgets('nome comprido não estoura o cabeçalho do card mínimo', (
     tester,
   ) async {
-    await tester.pumpWidget(host(frame(NodeKind.shell)));
-    expect(
-      tester.widgetList<EgIcon>(find.byType(EgIcon)).map((i) => i.icon),
-      contains(EgIcons.terminal),
-    );
-    expect(find.byType(StatusDot), findsOneWidget);
-    expect(find.byKey(const ValueKey('card-configure')), findsOneWidget);
-  });
-
-  testWidgets('o card do shell é neutro; o erro troca a borda para danger', (
-    tester,
-  ) async {
-    await tester.pumpWidget(host(frame(NodeKind.shell)));
-    BoxDecoration deco() =>
-        tester
-                .widgetList<DecoratedBox>(find.byType(DecoratedBox))
-                .firstWhere(
-                  (d) => (d.decoration as BoxDecoration).boxShadow != null,
-                )
-                .decoration
-            as BoxDecoration;
-    expect((deco().border! as Border).top.color, const Color(0x1AFFFFFF));
     await tester.pumpWidget(
-      host(
-        frame(
-          NodeKind.shell,
-          activity: const CardActivity(tone: ActivityTone.red),
+      egHost(
+        SizedBox(
+          width: 280,
+          height: 180,
+          child: frame(
+            NodeKind.agent,
+            title: 'implementacao-do-login-com-google',
+            maestro: true,
+            activity: const CardActivity(
+              state: 'awaiting',
+              waitingOn: ['back', 'painel'],
+            ),
+          ),
         ),
       ),
     );
+    expect(tester.takeException(), isNull);
+    expect(find.text('maestro'), findsOneWidget);
+  });
+
+  testWidgets('a borda é neutra; quem falhou a troca para danger', (
+    tester,
+  ) async {
+    Color border() => borderOf(tester, find.byType(CardFrame));
+    await tester.pumpWidget(host(frame(NodeKind.agent)));
+    expect(border(), EgeonColors.overlay12);
     expect(
-      (deco().border! as Border).top.color,
-      EgeonColors.dark.danger.withValues(alpha: 0.4),
+      tester
+          .widgetList<DecoratedBox>(find.byType(DecoratedBox))
+          .map((d) => (d.decoration as BoxDecoration).boxShadow)
+          .nonNulls
+          .first
+          .first
+          .color,
+      EgeonColors.dark.obsidian,
+      reason: 'o contorno que separa cards encostados',
     );
+    await tester.pumpWidget(
+      host(
+        frame(
+          NodeKind.agent,
+          activity: const CardActivity(state: 'failed', needsAttention: true),
+        ),
+      ),
+    );
+    expect(border(), EgeonColors.dark.danger.withValues(alpha: 0.5));
   });
 
   testWidgets('arrastado, o card leva a sombra de arrasto', (tester) async {
@@ -125,70 +145,51 @@ void main() {
     expect(shadows(), isNot(EgeonShadow.drag));
   });
 
-  testWidgets('a faixa de controles ocupa 36 sob o cabeçalho', (tester) async {
-    await tester.pumpWidget(
-      host(
-        frame(
-          NodeKind.agent,
-          accessory: const SizedBox(key: ValueKey('strip')),
-        ),
-      ),
-    );
-    final strip = tester.getRect(find.byKey(const ValueKey('strip')));
-    expect(strip.height, 36);
-    expect(strip.top - tester.getTopLeft(find.byType(CardFrame)).dy, 56);
-  });
-
   testWidgets(
-    'o maestro é sand em tudo — faixa, gradiente, nome, etiqueta — e leva a '
-    'mesma faixa de controles',
+    'a faixa ocupa 24 sob o cabeçalho, e o corpo vem no poço: 6 abaixo, com 10 de respiro',
     (tester) async {
       await tester.pumpWidget(
         host(
           frame(
             NodeKind.agent,
-            maestro: true,
             accessory: const SizedBox(key: ValueKey('strip')),
           ),
         ),
       );
-      final sand = Identity.sand.color(EgeonColors.dark);
-      expect(find.byKey(const ValueKey('strip')), findsOneWidget);
+      final strip = tester.getRect(find.byKey(const ValueKey('strip')));
+      expect(strip.height, 24);
+      expect(strip.top - tester.getTopLeft(find.byType(CardFrame)).dy, 63);
       expect(
-        tester
-            .widget<Text>(find.byKey(const ValueKey('card-title')))
-            .style!
-            .color,
-        sand,
-      );
-      final decorations = tester
-          .widgetList<DecoratedBox>(find.byType(DecoratedBox))
-          .map((d) => d.decoration)
-          .whereType<BoxDecoration>();
-      final gradient = decorations
-          .map((d) => d.gradient)
-          .whereType<LinearGradient>()
-          .single;
-      expect(gradient.colors, [
-        sand.withValues(alpha: 0.14),
-        sand.withValues(alpha: 0.03),
-        sand.withValues(alpha: 0),
-      ]);
-      expect(gradient.stops, [0, 0.7, 1]);
-      expect(
-        decorations.any((d) => d.color == sand.withValues(alpha: 0.16)),
-        isTrue,
-        reason: 'fundo da etiqueta',
-      );
-      expect(
-        tester
-            .widgetList<ColoredBox>(find.byType(ColoredBox))
-            .any((b) => b.color == sand),
-        isTrue,
-        reason: 'faixa de 2px no topo',
+        tester.getTopLeft(find.byKey(const ValueKey('body'))).dy -
+            tester.getTopLeft(find.byType(CardFrame)).dy,
+        95 + CardFrame.wellInset + 10,
       );
     },
   );
+
+  testWidgets('o fundo do cabeçalho leva a cor do agente; o maestro é sand', (
+    tester,
+  ) async {
+    bool tinted(Identity identity) => tester
+        .widgetList<DecoratedBox>(find.byType(DecoratedBox))
+        .map((d) => d.decoration)
+        .whereType<BoxDecoration>()
+        .any(
+          (d) =>
+              d.color ==
+              identity.color(EgeonColors.dark).withValues(alpha: 0.1),
+        );
+    await tester.pumpWidget(
+      host(frame(NodeKind.agent, identity: Identity.teal)),
+    );
+    expect(tinted(Identity.teal), isTrue);
+    await tester.pumpWidget(
+      host(frame(NodeKind.agent, identity: Identity.teal, maestro: true)),
+    );
+    expect(tinted(Identity.sand), isTrue);
+    await tester.pumpWidget(host(frame(NodeKind.shell)));
+    expect(tinted(Identity.slate), isFalse, reason: 'o shell não tem cor');
+  });
 
   test('o terminal usa JetBrains Mono 14/20 e a paleta nova', () {
     expect(TerminalMetrics.baseStyle.fontFamily, 'JetBrains Mono');

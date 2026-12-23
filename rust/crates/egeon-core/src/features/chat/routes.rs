@@ -34,6 +34,9 @@ struct Bench {
     /// `canvas` ou `chat` (o `rawValue` do `ViewMode` do Swift).
     mode: String,
     view: ChatView,
+    /// A conversa de cada nó cujo card está aberto (`chat/<id>/<nó>`): nasce na
+    /// assinatura e é remontada junto com a da bancada.
+    nodes: BTreeMap<String, ChatView>,
     participants: Vec<ChatParticipant>,
     /// O participante em foco; sem escolha do usuário, o primeiro agente vivo.
     focused: Option<String>,
@@ -81,6 +84,7 @@ impl ChatRoutes {
             name: name.to_owned(),
             mode: mode.to_owned(),
             view: ChatView::new(id),
+            nodes: BTreeMap::new(),
             participants: Vec::new(),
             focused: None,
             user_chose_focus: false,
@@ -163,22 +167,68 @@ impl ChatRoutes {
     // ---- comandos do canal `/ui` (protocol/chat.rs) --------------------------
 
     /// `chat_snapshot{workbench}` → `{rev, blocks, participants, queues, permissions}`.
-    pub fn snapshot_of(&self, id: &str) -> Option<Value> {
-        self.benches.get(id).map(|b| b.view.snapshot())
+    pub fn snapshot_of(&self, id: &str, node: Option<&str>) -> Option<Value> {
+        self.chosen(id, node).map(ChatView::snapshot)
     }
 
-    /// A assinatura do tópico `chat/<id>` — e o `rev` perdido: o `reset` com tudo.
-    pub fn reset_update(&self, id: &str) -> Option<ChatUpdate> {
-        self.benches.get(id).map(|b| b.view.reset_update())
+    /// A assinatura do tópico `chat/<id>` (ou `chat/<id>/<nó>`) — e o `rev`
+    /// perdido: o `reset` com tudo.
+    pub fn reset_update(&self, id: &str, node: Option<&str>) -> Option<ChatUpdate> {
+        self.chosen(id, node).map(ChatView::reset_update)
     }
 
-    /// `chat_step{workbench, block}`: abre ou recolhe um passo, ou sobe o nível da
-    /// capa. O core refaz a montagem em seguida (efeito `Rebuild`).
-    pub fn step(&mut self, id: &str, block: &str) -> Vec<ChatEffect> {
+    /// A conversa da bancada, ou a de um nó dela já aberta.
+    fn chosen(&self, id: &str, node: Option<&str>) -> Option<&ChatView> {
+        let bench = self.benches.get(id)?;
+        match node {
+            Some(node) => bench.nodes.get(node),
+            None => Some(&bench.view),
+        }
+    }
+
+    fn chosen_mut(&mut self, id: &str, node: Option<&str>) -> Option<&mut ChatView> {
+        let bench = self.benches.get_mut(id)?;
+        match node {
+            Some(node) => bench.nodes.get_mut(node),
+            None => Some(&mut bench.view),
+        }
+    }
+
+    /// Abre a conversa do nó `node` da bancada (a assinatura do card). `false`
+    /// quando a bancada não tem chat.
+    pub fn open_node(&mut self, id: &str, node: &str) -> bool {
         let Some(bench) = self.benches.get_mut(id) else {
+            return false;
+        };
+        bench
+            .nodes
+            .entry(node.to_owned())
+            .or_insert_with(|| ChatView::for_node(id, node));
+        true
+    }
+
+    /// O último card do nó fechou: a conversa dele sai e deixa de ser remontada.
+    pub fn close_node(&mut self, id: &str, node: &str) {
+        if let Some(bench) = self.benches.get_mut(id) {
+            bench.nodes.remove(node);
+        }
+    }
+
+    /// As conversas de nó abertas na bancada.
+    pub fn node_views_mut(&mut self, id: &str) -> impl Iterator<Item = &mut ChatView> {
+        self.benches
+            .get_mut(id)
+            .into_iter()
+            .flat_map(|b| b.nodes.values_mut())
+    }
+
+    /// `chat_step{workbench, node?, block}`: abre ou recolhe um passo, ou sobe o
+    /// nível da capa. O core refaz a montagem em seguida (efeito `Rebuild`).
+    pub fn step(&mut self, id: &str, node: Option<&str>, block: &str) -> Vec<ChatEffect> {
+        let Some(view) = self.chosen_mut(id, node) else {
             return Vec::new();
         };
-        if !bench.view.toggle_step(block) {
+        if !view.toggle_step(block) {
             return Vec::new();
         }
         vec![ChatEffect::Rebuild {
@@ -186,17 +236,30 @@ impl ChatRoutes {
         }]
     }
 
-    /// `chat_more{workbench}`: o usuário rolou até o começo do que há.
-    pub fn more(&mut self, id: &str) -> Vec<ChatEffect> {
-        let Some(bench) = self.benches.get_mut(id) else {
+    /// `chat_more{workbench, node?}`: o usuário rolou até o começo do que há.
+    pub fn more(&mut self, id: &str, node: Option<&str>) -> Vec<ChatEffect> {
+        let Some(view) = self.chosen_mut(id, node) else {
             return Vec::new();
         };
-        if !bench.view.load_more(true, false) {
+        if !view.load_more(true, false) {
             return Vec::new();
         }
         vec![ChatEffect::Rebuild {
             workbench: id.to_owned(),
         }]
+    }
+
+    /// `chat_reveal{workbench, node?, messageKey}`. `None` quando a conversa
+    /// não tem a mensagem; sem efeito quando ela já está na janela.
+    pub fn reveal(&mut self, id: &str, node: Option<&str>, key: &str) -> Option<Vec<ChatEffect>> {
+        let view = self.chosen_mut(id, node)?;
+        Some(if view.reveal(key)? {
+            vec![ChatEffect::Rebuild {
+                workbench: id.to_owned(),
+            }]
+        } else {
+            Vec::new()
+        })
     }
 
     /// `chat_clear{workbench}`: arquiva a conversa corrente e começa outra.
@@ -327,7 +390,20 @@ impl ChatRoutes {
         private: bool,
     ) {
         if let Some(bench) = self.benches.get_mut(id) {
+            if let Some(node) = bench.nodes.get_mut(target) {
+                node.sent(text, target, at, known_turn_ids.clone(), private);
+            }
             bench.view.sent(text, target, at, known_turn_ids, private);
+        }
+    }
+
+    /// [`ChatView::will_send`] na conversa da bancada e na de cada nó.
+    pub fn will_send(&mut self, id: &str, text: &str, quoted: super::model::Quoted) {
+        if let Some(bench) = self.benches.get_mut(id) {
+            for node in bench.nodes.values_mut() {
+                node.will_send(text, quoted.clone());
+            }
+            bench.view.will_send(text, quoted);
         }
     }
 
@@ -570,6 +646,8 @@ mod tests {
             records,
             live: &live,
             prices: &prices,
+            notes: &[],
+            roots: &[],
         });
     }
 
@@ -804,6 +882,39 @@ mod tests {
             reply.json,
             json!({"ok": false, "error": "bancada sem chat montado 'deck'"})
         );
+    }
+
+    /// "Ver turno na conversa" (decisão 94): a janela vai até o turno pedido,
+    /// em passos de 60; o que já está nela não remonta; o que não existe é
+    /// `None`.
+    #[test]
+    fn reveal_alarga_a_janela_ate_a_mensagem() {
+        let dir = tempfile::tempdir().expect("pasta");
+        let mut routes = routes(dir.path());
+        let records: Vec<ChatRecord> = (0..100)
+            .map(|i| {
+                let mut turn =
+                    ChatTurn::new(&format!("u{i}"), "p", at(1_000.0 + i as f64 * 60.0), None);
+                turn.reply_text = "r".into();
+                turn.reply_at = Some(at(1_005.0 + i as f64 * 60.0));
+                ChatRecord::new("front", turn)
+            })
+            .collect();
+        rebuild(&mut routes, &records);
+        assert_eq!(routes.reveal("w1", None, "r|u99"), Some(Vec::new()));
+        assert_eq!(routes.reveal("w1", None, "r|nada"), None);
+        assert_eq!(routes.reveal("w9", None, "r|u1"), None);
+        // 100 turnos são 200 mensagens: a resposta do u5 é a 12ª.
+        assert_eq!(
+            routes.reveal("w1", None, "r|u5"),
+            Some(vec![ChatEffect::Rebuild {
+                workbench: "w1".into()
+            }])
+        );
+        assert_eq!(routes.view("w1").expect("view").loaded_messages(), 240);
+        rebuild(&mut routes, &records);
+        let view = routes.view("w1").expect("view");
+        assert!(view.blocks().iter().any(|b| b.message_key == "r|u5"));
     }
 
     #[test]

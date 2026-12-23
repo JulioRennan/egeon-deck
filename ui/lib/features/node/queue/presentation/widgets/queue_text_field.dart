@@ -3,9 +3,9 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../../../../commons/utils/app_shortcut.dart';
 import '../../../../../commons/widgets/pasted_image.dart';
 import '../../../../../theme/egeon_colors.dart';
-import '../../../../../commons/utils/app_shortcut.dart';
 
 /// Campo de texto corrido da fila: várias linhas, Enter confirma e ⇧Enter
 /// quebra a linha, Esc sai, e ⌘V com imagem na área de transferência vira print

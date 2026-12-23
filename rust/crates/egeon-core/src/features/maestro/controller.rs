@@ -36,6 +36,8 @@ pub trait MaestroWiring {
     fn activity(&self, address: &str) -> Option<Activity>;
     fn profiles(&self) -> BTreeMap<String, AgentProfile>;
     fn catalog(&self, profile: &AgentProfile) -> Option<ModelCatalog>;
+    /// O binário do CLI está na máquina.
+    fn installed(&self, profile: &AgentProfile) -> bool;
     fn home(&self) -> String;
 }
 
@@ -43,7 +45,7 @@ pub trait MaestroWiring {
 #[derive(Debug, Clone, PartialEq)]
 pub enum MaestroEffect {
     /// Grava a bancada seguinte no lugar da atual, pelo id.
-    Commit(WorkbenchConfig),
+    Commit(Box<WorkbenchConfig>),
     Dispose {
         bench: String,
         node: String,
@@ -205,6 +207,7 @@ pub fn answer_permission(
     if !permissions::delegable(&ask) {
         return Reply::refuse(403, "pergunta ao usuário não é sua para responder");
     }
+    let answer = ask.effective(answer);
     if !desk.answer(id, answer, &answered_by(&me.id), now) {
         return Reply::refuse(404, &format!("pedido {id} já acabou"));
     }
@@ -250,12 +253,17 @@ pub fn bench(wiring: &dyn MaestroWiring, caller: Option<&str>) -> Reply {
 pub fn models(wiring: &dyn MaestroWiring, caller: Option<&str>) -> Reply {
     match authorize(wiring, caller) {
         Err(refusal) => refusal,
-        Ok(_) => {
+        Ok((bench, me)) => {
             let catalog = |p: &AgentProfile| wiring.catalog(p);
+            let installed = |p: &AgentProfile| wiring.installed(p);
+            let profiles = wiring.profiles();
+            let default = planner::default_cli(&bench, &me.id, &profiles);
             Reply::ok(snapshot::models(
-                &wiring.profiles(),
+                &profiles,
                 &catalog,
+                &installed,
                 &wiring.home(),
+                default.as_deref(),
             ))
         }
     }
@@ -313,6 +321,9 @@ pub fn apply(wiring: &dyn MaestroWiring, body: &[u8], caller: Option<&str>, dry:
             map.insert(key.to_owned(), value);
         }
     };
+    if !outcome.warnings.is_empty() {
+        put(&mut payload, "warnings", json!(outcome.warnings));
+    }
     if dry {
         let result = snapshot::bench(&outcome.next, &me.id, &|_| None);
         put(&mut payload, "result", result);
@@ -334,7 +345,7 @@ pub fn apply(wiring: &dyn MaestroWiring, body: &[u8], caller: Option<&str>, dry:
 
     let name = bench.name.clone();
     let address = format!("{name}/{}", me.id);
-    let mut effects = vec![MaestroEffect::Commit(outcome.next.clone())];
+    let mut effects = vec![MaestroEffect::Commit(Box::new(outcome.next.clone()))];
     let each = |ids: &[String], make: fn(String, String) -> MaestroEffect| {
         ids.iter()
             .map(|id| make(name.clone(), id.clone()))

@@ -1,3 +1,4 @@
+import 'bench_panels.dart';
 import 'view_mode.dart';
 
 /// A bancada na tela, como o core Rust a conta. Lida pela casca, pela faixa de
@@ -10,6 +11,7 @@ class Workbench {
     this.color,
     this.view = ViewMode.canvas,
     this.template,
+    this.panels = const BenchPanels(),
   });
 
   final String id;
@@ -24,4 +26,24 @@ class Workbench {
 
   /// O template de bancada de que ela nasceu; ausente, nenhum.
   final String? template;
+
+  /// Os painéis abertos e a ordem deles (decisão 102).
+  final BenchPanels panels;
+
+  // Por valor: a casca devolve o mesmo painel enquanto a bancada for igual,
+  // e a árvore chega inteira a cada mudança de qualquer bancada.
+  @override
+  bool operator ==(Object other) =>
+      other is Workbench &&
+      other.id == id &&
+      other.name == name &&
+      other.path == path &&
+      other.color == color &&
+      other.view == view &&
+      other.template == template &&
+      other.panels == panels;
+
+  @override
+  int get hashCode =>
+      Object.hash(id, name, path, color, view, template, panels);
 }

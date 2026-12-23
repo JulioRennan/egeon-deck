@@ -8,8 +8,10 @@ import 'eg_icon.dart';
 import 'identity.dart';
 import 'kbd.dart';
 import 'layer.dart';
+import '../path_text.dart';
 import 'popover.dart';
 import 'pressable.dart';
+import 'tooltip.dart';
 
 /// Uma linha do menu: [MenuItem], [MenuSeparator] ou [MenuHeader].
 sealed class MenuElement {
@@ -28,9 +30,16 @@ class MenuItem extends MenuElement {
     this.submenu = false,
     this.identity,
     this.danger = false,
+    this.caption,
+    this.trailing,
+    this.tooltip,
   });
 
   final String label;
+
+  /// O que a linha faz, quando é longo demais para o [desc] da direita: vira a
+  /// dica da linha.
+  final String? tooltip;
 
   /// Nulo desabilita a linha.
   final VoidCallback? onSelected;
@@ -56,6 +65,14 @@ class MenuItem extends MenuElement {
 
   /// Ação destrutiva: texto `danger`, hover `dangerSoft`.
   final bool danger;
+
+  /// O que o rótulo é, em cima dele ("Endereço"). Com ela a linha tem duas
+  /// alturas e o rótulo sai em mono: é um dado, não o nome de uma ação. Sem
+  /// espaço, perde o começo, e não o fim: é um caminho.
+  final String? caption;
+
+  /// Ícone à direita que diz o que o clique faz com o dado (copiar).
+  final EgIconData? trailing;
 }
 
 class MenuSeparator extends MenuElement {
@@ -137,10 +154,14 @@ class Menu extends StatelessWidget {
             onInvoke: (_) => scope.previousFocus(),
           ),
         },
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: children,
+        // Menu mais alto que a janela (o ☰ fora do macOS numa janela baixa)
+        // rola em vez de cortar os últimos itens.
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: children,
+          ),
         ),
       ),
     );
@@ -218,7 +239,7 @@ class _Row extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.eg;
     final action = item.onSelected;
-    return Pressable(
+    final row = Pressable(
       autofocus: autofocus,
       showsFocus: true,
       semanticLabel: item.label,
@@ -248,7 +269,7 @@ class _Row extends StatelessWidget {
             borderRadius: BorderRadius.circular(EgeonRadius.sm),
           ),
           child: SizedBox(
-            height: EgeonSize.row,
+            height: item.caption == null ? EgeonSize.row : EgeonSize.rowTall,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 10),
               child: Row(
@@ -283,20 +304,53 @@ class _Row extends StatelessWidget {
                     const SizedBox(width: 10),
                   ],
                   Expanded(
-                    child: Text(
-                      item.label,
-                      style: item.identity == null
-                          ? style
-                          : style.copyWith(
-                              color: s.enabled
-                                  ? identityColor(c, item.identity)
-                                  : c.textDisabled,
-                              fontWeight: FontWeight.w600,
+                    child: switch (item.caption) {
+                      final caption? => Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            caption,
+                            style: EgeonType.caption.copyWith(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w400,
+                              letterSpacing: 0,
+                              color: c.textMuted,
+                              decoration: TextDecoration.none,
                             ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                          ),
+                          PathText(
+                            item.label,
+                            style: EgeonType.monoMeta.copyWith(
+                              color: foreground,
+                              decoration: TextDecoration.none,
+                            ),
+                          ),
+                        ],
+                      ),
+                      null => Text(
+                        item.label,
+                        style: item.identity == null
+                            ? style
+                            : style.copyWith(
+                                color: s.enabled
+                                    ? identityColor(c, item.identity)
+                                    : c.textDisabled,
+                                fontWeight: FontWeight.w600,
+                              ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    },
                   ),
+                  if (item.trailing != null) ...[
+                    const SizedBox(width: 10),
+                    EgIcon(
+                      item.trailing!,
+                      size: EgeonSize.iconSm,
+                      color: active ? c.textSecondary : c.textMuted,
+                    ),
+                  ],
                   if (item.desc != null) ...[
                     const SizedBox(width: EgeonSpace.s3),
                     Text(
@@ -328,5 +382,7 @@ class _Row extends StatelessWidget {
         );
       },
     );
+    final tip = item.tooltip;
+    return tip == null ? row : Tooltip(message: tip, child: row);
   }
 }

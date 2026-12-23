@@ -2,16 +2,21 @@ import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/domain/entities/message_quote.dart';
+import '../../../../core/domain/repository/composer_focus.dart';
+import '../../../../core/domain/repository/conversation_requests.dart';
 import '../../domain/entities/chat_block.dart';
 import '../../domain/entities/chat_completion.dart';
 import '../../domain/entities/chat_participant.dart';
 import '../../domain/entities/chat_room.dart';
 import '../../domain/entities/chat_thread.dart';
 import '../../domain/errors/chat_error.dart';
-import '../../domain/repository/conversation_requests.dart';
 import '../../domain/usecase/chat_actions.dart';
 
 part 'chat_composer_state.dart';
+
+/// Um envio recusado: os trechos de arquivo que iam nele e o erro do core.
+typedef ComposerRefusal = ({List<MessageQuote> quotes, ChatError error});
 
 /// O composer do chat: para quem ele manda e o que está citando. O foco e a
 /// citação são o que a pessoa escolheu; o destino é derivado deles e de quem
@@ -22,7 +27,9 @@ class ChatComposerCubit extends Cubit<ChatComposerState> {
     required Stream<ChatThread> threads,
     required this._actions,
     required this._requests,
-  }) : super(const ComposerNobody()) {
+    ComposerFocus? focus,
+  }) : _published = focus,
+       super(const ComposerNobody()) {
     _subscription = threads.listen((thread) {
       _participants = thread.participants;
       _known |= thread.participants.isNotEmpty;
@@ -35,10 +42,15 @@ class ChatComposerCubit extends Cubit<ChatComposerState> {
   final String workbenchId;
   final ChatActions _actions;
   final ConversationRequests _requests;
+
+  /// Onde o composer conta para quem fala (a revisão da prévia lê).
+  final ComposerFocus? _published;
   StreamSubscription<ChatThread>? _subscription;
   StreamSubscription<void>? _asking;
   final _sent = StreamController<void>.broadcast();
   final _arrivals = StreamController<void>.broadcast();
+  final _refusals = StreamController<ComposerRefusal>.broadcast();
+  final _returned = StreamController<String>.broadcast();
   var _arrived = false;
 
   var _participants = const <ChatParticipantInfo>[];
@@ -64,6 +76,13 @@ class ChatComposerCubit extends Cubit<ChatComposerState> {
   /// Cada conversa aberta a pedido de fora: o teclado vai ao composer e a
   /// thread ao fim.
   Stream<void> get arrivals => _arrivals.stream;
+
+  /// A mensagem que o core recusou, com os trechos de arquivo que iam nela:
+  /// a tela devolve os chips e mostra o porquê.
+  Stream<ComposerRefusal> get refusals => _refusals.stream;
+
+  /// O texto da mensagem recusada, de volta ao campo.
+  Stream<String> get returned => _returned.stream;
 
   /// O chat que acabou de nascer busca a chegada de antes de ele ouvir
   /// [arrivals]: devolve se havia uma e a dá por atendida.
@@ -193,13 +212,17 @@ class ChatComposerCubit extends Cubit<ChatComposerState> {
           );
 
   /// Manda a mensagem. Texto vazio não vai; a citação sai junto e se esvazia.
-  void send(String text) {
+  /// [takeQuotes] entrega os trechos de arquivo dos chips (decisão 94), só
+  /// quando a mensagem vai mesmo: sem destino, os chips ficam.
+  void send(String text, {List<MessageQuote> Function()? takeQuotes}) {
     final typed = text.trim();
     final to = switch (state) {
       ComposerToAll(:final agents) => [for (final a in agents) a.id],
       final s => [?s.target?.id],
     };
     if (typed.isEmpty || to.isEmpty) return;
+    final quotes = takeQuotes?.call() ?? const <MessageQuote>[];
+    final quoted = _quote;
     unawaited(
       _actions
           .send(
@@ -207,14 +230,34 @@ class ChatComposerCubit extends Cubit<ChatComposerState> {
             to: to,
             text: typed,
             quoteKey: _quote?.messageKey,
+            quotes: quotes,
             // Da conversa de um agente sai privado; da Geral, para todos.
             private: _room != null,
           )
-          .catchError((_) {}, test: (error) => error is ChatError),
+          .catchError((Object error) {
+            if (_refusals.isClosed) return;
+            if (_quote == null && quoted != null) {
+              _quote = quoted;
+              _derive();
+            }
+            _returned.add(typed);
+            _refusals.add((quotes: quotes, error: error as ChatError));
+          }, test: (error) => error is ChatError),
     );
     _quote = null;
     _derive();
     _sent.add(null);
+  }
+
+  @override
+  void onChange(Change<ChatComposerState> change) {
+    super.onChange(change);
+    final target = change.nextState.target;
+    _published?.publish(
+      workbenchId,
+      agent: target != null && target.isAgent ? target.id : null,
+      agents: [for (final p in _cycleable) p.id],
+    );
   }
 
   @override
@@ -223,6 +266,8 @@ class ChatComposerCubit extends Cubit<ChatComposerState> {
     await _asking?.cancel();
     await _sent.close();
     await _arrivals.close();
+    await _refusals.close();
+    await _returned.close();
     return super.close();
   }
 }

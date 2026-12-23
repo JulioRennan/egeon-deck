@@ -1,9 +1,9 @@
+import '../../../../core/adapters/egeon_socket_client.dart';
 import '../../../../core/adapters/organization_feed.dart';
 import '../../../../core/domain/entities/organization.dart';
 import '../entities/workbench_tab.dart';
-import 'tabs_repository.dart';
-import '../../../../core/adapters/egeon_socket_client.dart';
 import '../errors/tabs_error.dart';
+import 'tabs_repository.dart';
 
 /// As abas falando com o core Rust: saem do tópico `workspaces`, das bancadas
 /// que têm posição de aba.

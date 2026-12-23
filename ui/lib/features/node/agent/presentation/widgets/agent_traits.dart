@@ -36,11 +36,13 @@ class AgentTraits extends StatelessWidget {
             status: state.status,
             agentName: nodeId,
             onModel: cubit.chooseModel,
+            onMode: cubit.chooseMode,
             onEffortMove: cubit.moveEffort,
             onEffortAuto: cubit.toggleEffortAuto,
             onEffortSettle: cubit.settleEffort,
             onUltracode: (on) => cubit.setUltracode(on: on),
             onClear: cubit.clearConversation,
+            onRestart: cubit.restartTerminal,
           ),
         );
       },

@@ -13,7 +13,11 @@ class CanvasCard {
     required this.frame,
     this.title = '',
     this.address = '',
+    this.cli,
     this.cliName,
+    this.avatar,
+    this.color,
+    this.description = '',
     this.subtitle = '',
     this.screen,
     this.url,
@@ -42,6 +46,17 @@ class CanvasCard {
 
   /// `bancada/nó`, o endereço de dispatch, como o core o monta.
   final String address;
+
+  /// A chave do CLI do agente no core (`claude`, `codex`…): escolhe o logo.
+  final String? cli;
+
+  /// O retrato gravado no nó (decisão 111); nulo, sai um do id.
+  final String? avatar;
+  final String? color;
+
+  /// O que o terminal é, ao lado do nome: no agente, a primeira linha do papel;
+  /// no shell, o comando.
+  final String description;
 
   /// O nome do CLI do agente; nulo em shell, web e fila.
   final String? cliName;
@@ -85,7 +100,16 @@ class CanvasCard {
       kind: kind,
       title: id,
       address: map['address'] as String? ?? '',
+      cli: map['agent'] as String?,
       cliName: map['cli_name'] as String?,
+      avatar: map['avatar'] as String?,
+      color: map['color'] as String?,
+      description: switch (kind) {
+        NodeKind.agent =>
+          map['description'] as String? ?? _firstLine(map['role'] as String?),
+        NodeKind.shell => _firstLine(map['cmd'] as String?),
+        NodeKind.web || NodeKind.queue => '',
+      },
       subtitle: switch (kind) {
         NodeKind.web => map['url'] as String? ?? '',
         // A fila diz quantas tarefas esperam, no lugar da pasta.
@@ -109,6 +133,9 @@ class CanvasCard {
     );
   }
 
+  static String _firstLine(String? text) =>
+      (text ?? '').trim().split('\n').first.trim();
+
   static Rect _rect(Map<String, Object?> f) => Rect.fromLTWH(
     (f['x']! as num).toDouble(),
     (f['y']! as num).toDouble(),
@@ -123,7 +150,11 @@ class CanvasCard {
         frame: frame ?? this.frame,
         title: title,
         address: address,
+        cli: cli,
         cliName: cliName,
+        avatar: avatar,
+        color: color,
+        description: description,
         subtitle: subtitle,
         screen: screen,
         url: url,

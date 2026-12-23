@@ -40,10 +40,20 @@ pub struct LaunchPlan {
     pub notes: Vec<String>,
 }
 
+/// As skills na linha de comando do nó: a pasta `mounts/` dele, quando o
+/// perfil a recebe, e as skills desligadas nele, que o perfil proíbe.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct LaunchSkills<'a> {
+    pub dir: Option<&'a str>,
+    pub denied: &'a [String],
+}
+
 /// A linha de comando do nó. `catalog` é [`catalog`], `rules` o bloco de
 /// [`agent_rules_block`], `hook_file` o `claude-hooks.json`, `default_shell`
 /// o que sobe no nó sem comando ([`DEFAULT_SHELL`] no macOS) e `syntax` a do
-/// shell que vai rodar a linha (as aspas dos argumentos).
+/// shell que vai rodar a linha (as aspas dos argumentos). `skills` diz o que
+/// sobe das skills do nó (decisão 93).
+#[allow(clippy::too_many_arguments)]
 pub fn launch_plan(
     node: &NodeConfig,
     profile: Option<&AgentProfile>,
@@ -52,6 +62,7 @@ pub fn launch_plan(
     hook_file: &str,
     default_shell: &str,
     syntax: ShellSyntax,
+    skills: LaunchSkills<'_>,
 ) -> LaunchPlan {
     let plain = |command: String| LaunchPlan {
         command,
@@ -79,6 +90,17 @@ pub fn launch_plan(
             profile
                 .effort_launch(node.effort.as_deref(), node.ultracode == Some(true))
                 .arguments,
+        );
+        flags.extend(
+            skills
+                .dir
+                .and_then(|dir| profile.skills_dir_arguments(dir))
+                .unwrap_or_default(),
+        );
+        flags.extend(
+            profile
+                .skill_deny_arguments(skills.denied)
+                .unwrap_or_default(),
         );
         flags
     } else {
@@ -238,7 +260,8 @@ const COMMANDS: &str = "  egeon peers                     quem você pode aciona
   MB
   egeon trace <<'MB'              registra na trilha da bancada
   pedido: … — entrega: …
-  MB";
+  MB
+  egeon preview <arquivo|url>     abre na prévia ao lado do usuário";
 
 /// O padrão do PowerShell 5.1 para o que vai a um programa pelo pipe é
 /// ASCII, que troca acento por `?`; o `'@` que fecha o here-string só vale
@@ -248,6 +271,7 @@ const POWERSHELL_COMMANDS: &str = "  egeon peers                     quem você 
   egeon peek <endereço> [linhas]  o que ele mostra agora, sem interromper
   egeon send <endereço>           manda para ele o texto do stdin
   egeon trace                     registra o texto do stdin na trilha da bancada
+  egeon preview <arquivo|url>     abre na prévia ao lado do usuário
 
 No PowerShell, defina o UTF-8 sem BOM antes de passar texto ao `egeon` (o padrão troca \
 acento por `?`) e mande o texto por here-string, com o `'@` que fecha no começo da linha:
@@ -259,6 +283,13 @@ $OutputEncoding = [Text.UTF8Encoding]::new($false)
 @'
 pedido: … — entrega: …
 '@ | egeon trace";
+
+/// Decisão 100: o usuário lê o documento enquanto o agente escreve, sem o
+/// agente reabrir a prévia a cada gravação.
+const PREVIEW_RULE: &str = "Ao redigir um documento ou uma página para o usuário, escreva num \
+     arquivo da bancada e chame `egeon preview <arquivo>` uma vez, no começo: a prévia abre ao \
+     lado dele e acompanha cada gravação, então depois só grave. Para um servidor de dev, \
+     `egeon preview http://localhost:<porta>`.";
 
 static CATALOG: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| catalog_with(COMMANDS));
 
@@ -285,6 +316,7 @@ fn catalog_with(commands: &str) -> String {
          do marcador final, rode `egeon trace` com uma ou duas linhas — o que foi pedido e o \
          que você entregou (ou onde parou). Quem escreveu, CLI, modelo e conversa são \
          carimbados pelo app; não os repita.",
+        PREVIEW_RULE,
     ])
 }
 

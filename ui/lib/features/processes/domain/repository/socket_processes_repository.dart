@@ -1,7 +1,7 @@
 import '../../../../core/adapters/egeon_socket_client.dart';
 import '../entities/processes_view.dart';
-import 'processes_repository.dart';
 import '../errors/processes_error.dart';
+import 'processes_repository.dart';
 
 /// Os processos falando com o core Rust: `processes` varre, e encerrar tem
 /// ensaio (`dry_run`) que devolve a pergunta escrita e o gesto de verdade.

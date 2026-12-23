@@ -17,18 +17,25 @@ mod chat_queue;
 mod dispatch_commands;
 mod exists;
 mod launch;
+mod library_commands;
 mod menu_commands;
 mod node_clean;
 mod node_commands;
 mod node_detail;
 mod node_form;
 mod notices;
+mod template_commands;
 
 pub use node_detail::{WEB_PROFILES, load_web_profiles};
+mod files_commands;
 mod org_commands;
+mod preview_commands;
 mod processes_commands;
 mod processes_ui;
 mod queue_commands;
+mod shell_commands;
+mod skills_commands;
+mod suspend;
 mod terminal_commands;
 mod trace_commands;
 mod trust_commands;
@@ -212,6 +219,8 @@ pub struct Actor {
     next_generation: u64,
     org: Org,
     node: node_commands::NodeState,
+    /// Os templates abertos no modo canvas, pelo id (decisão 117).
+    drafts: BTreeMap<String, crate::features::workbench::draft::TemplateDraft>,
     saver: Option<watch::Sender<Option<Arc<Snapshot>>>>,
     saves: u64,
     trace_changes: u64,
@@ -221,10 +230,15 @@ pub struct Actor {
     detail: node_detail::DetailState,
     exists: exists::ExistsState,
     activity_watch: activity_watch::ActivityWatch,
+    /// Que bancada usa que componente, como a barra viu por último: muda
+    /// quando um terminal tirado de componente entra ou sai.
+    component_usage: Vec<(String, String)>,
     naming: crate::features::workbench::naming::Naming,
     voice: voice_commands::VoiceDesk,
     /// O app está na frente (decisão 33); sem a UI dizer, não está.
     pub(super) app_active: bool,
+    /// A última conferência de agentes ociosos (decisão 108).
+    suspension_checked: Option<SystemTime>,
     /// O terminal com o foco, como `bancada/nó`.
     pub(super) focused: Option<String>,
     /// O tamanho do canvas que a UI mandou no `ui_focus`.
@@ -241,6 +255,8 @@ pub struct Actor {
     // O `cli` liga o corpo; até lá o campo só existe.
     #[allow(dead_code)]
     update: update_commands::UpdateState,
+    skills: skills_commands::SkillsState,
+    files: files_commands::FilesDesk,
 }
 
 impl Actor {
@@ -256,6 +272,7 @@ impl Actor {
             next_generation: 1,
             org: Org::default(),
             node: node_commands::NodeState::default(),
+            drafts: BTreeMap::new(),
             saver: None,
             saves: 0,
             trace_changes: 0,
@@ -265,15 +282,19 @@ impl Actor {
             detail: node_detail::DetailState::default(),
             exists: exists::ExistsState::default(),
             activity_watch: activity_watch::ActivityWatch::default(),
+            component_usage: Vec::new(),
             naming: crate::features::workbench::naming::Naming::default(),
             voice: voice_commands::VoiceDesk::default(),
             app_active: false,
+            suspension_checked: None,
             focused: None,
             window: None,
             processes: processes_commands::ProcessesState::default(),
             trace: trace_commands::TraceState::default(),
             queue: queue_commands::QueueState::default(),
             update: update_commands::UpdateState::default(),
+            skills: skills_commands::SkillsState::default(),
+            files: files_commands::FilesDesk::default(),
         }
     }
 
@@ -390,6 +411,7 @@ impl Actor {
             | PermissionPoll | Activity | Retry | Message | Maestro | MaestroGuide | Peers
             | Status | Peek | Dispatch => self.dispatch_route(route, request, reply),
             Trace => self.trace_route(route, request, reply),
+            Preview => self.preview_route(request, reply),
             Worktree | NodeClear | WorkbenchClear | Remove | Model => {
                 self.node_route(route, request, reply);
             }
@@ -414,6 +436,7 @@ impl Actor {
     /// injeta primeiro, a fila depois.
     fn tick(&mut self, now: SystemTime) {
         self.dispatch_tick(now);
+        self.suspend_tick(now);
         self.acp_settle();
         self.queue_tick(now);
         self.processes_tick(now);
@@ -422,6 +445,7 @@ impl Actor {
         self.node_tick(now);
         self.detail_tick(now);
         self.exists_tick(now);
+        self.files_tick(now);
         self.activity_tick();
     }
 
@@ -475,7 +499,9 @@ impl Actor {
             Msg::UiCommand { client, command } => self.command(client, command),
             Msg::UiReply { client, reply } => self.send_reply(client, &reply),
             Msg::UiClose { client } => {
-                self.clients.remove(&client);
+                let gone = self.clients.remove(&client).map(|c| c.topics);
+                self.chat_release(gone.into_iter().flatten());
+                self.files_client_gone(client);
                 self.voice_client_gone(client, SystemTime::now());
             }
             Msg::Pty {
@@ -549,6 +575,11 @@ impl Actor {
                 if let Some(c) = self.clients.get_mut(&client) {
                     c.topics.remove(&topic);
                 }
+                // O template saiu da frente: a bancada de trás volta à vista.
+                if matches!(topic, Topic::Template(_)) {
+                    self.activity_tick();
+                }
+                self.chat_release([topic]);
                 Reply::ok(re)
             }
             CommandKind::CreateTerminal(spec) => match self.create(spec) {
@@ -594,6 +625,7 @@ impl Actor {
             kind @ (CommandKind::ChatSnapshot(_)
             | CommandKind::ChatStep(_)
             | CommandKind::ChatMore(_)
+            | CommandKind::ChatReveal(_)
             | CommandKind::ChatClear(_)
             | CommandKind::ChatSeen(_)
             | CommandKind::ChatSend(_)) => match self.chat_command(client, re, kind) {
@@ -643,6 +675,15 @@ impl Actor {
                 None => return,
             },
             CommandKind::UiFocus(f) => {
+                // Sair do app com uma bancada na tela é sair dela: o "terminou"
+                // que você estava vendo não volta como número no ícone
+                // (decisão 92), como trocar de bancada.
+                if self.app_active
+                    && !f.app_active
+                    && let Some(name) = self.bench_in_view()
+                {
+                    self.dispatch_workbench_opened(&name);
+                }
                 self.app_active = f.app_active;
                 if let Some(size) = f.window {
                     self.window = Some((size.w, size.h));
@@ -651,6 +692,7 @@ impl Actor {
                     let name = self.org.name_of(&n.workbench)?;
                     Some(format!("{name}/{}", n.node))
                 });
+                self.activity_tick();
                 Reply::ok(re)
             }
             kind @ (CommandKind::CreateWorkbench(_)
@@ -666,10 +708,23 @@ impl Actor {
             | CommandKind::NodeForm(_)
             | CommandKind::NodeFormScreen(_)
             | CommandKind::NodeFolder(_)
+            | CommandKind::FormName(_)
             | CommandKind::ApplyNode(_)
             | CommandKind::Components
+            | CommandKind::ComponentForm(_)
+            | CommandKind::SaveComponent(_)
+            | CommandKind::DuplicateComponent(_)
+            | CommandKind::RemoveComponent(_)
+            | CommandKind::DuplicateTemplate(_)
+            | CommandKind::RemoveTemplate(_)
+            | CommandKind::TemplateOpen(_)
+            | CommandKind::TemplateEdit(_)
+            | CommandKind::TemplateSave(_)
+            | CommandKind::TemplateClose(_)
+            | CommandKind::AddTemplate(_)
             | CommandKind::Link(_)
             | CommandKind::NodeClear(_)
+            | CommandKind::NodeRestart(_)
             | CommandKind::Retry(_)
             | CommandKind::NodeCancel(_)
             | CommandKind::NodeLogin(_)
@@ -686,6 +741,10 @@ impl Actor {
             | CommandKind::Templates
             | CommandKind::WorktreeInfo(_)
             | CommandKind::WorktreePlan(_)
+            | CommandKind::WorkspaceFolders(_)
+            | CommandKind::NewBenchInfo(_)
+            | CommandKind::NewBenchBranch(_)
+            | CommandKind::NewBench(_)
             | CommandKind::SaveTemplate(_)) => match self.node_command(client, re, kind) {
                 Some(reply) => reply,
                 None => return,
@@ -707,6 +766,7 @@ impl Actor {
                     caret: c.caret,
                     to: c.to.map(|n| n.to_string()),
                     search: c.search,
+                    skills: self.skills_for_complete(&c.workbench),
                 };
                 match self.chat_complete(client, re, request) {
                     Some(reply) => reply,
@@ -719,6 +779,24 @@ impl Actor {
             | CommandKind::ReaperEnabled(_)) => self.app_command(re, kind),
             CommandKind::CopyTargets => self.copy_targets(re),
             CommandKind::OpenUrl(open) => self.open_url(re, open),
+            kind @ (CommandKind::SkillRead(_)
+            | CommandKind::SkillSave(_)
+            | CommandKind::SkillDelete(_)
+            | CommandKind::SkillLink(_)
+            | CommandKind::SkillUnlink(_)
+            | CommandKind::SkillToggle(_)) => self.skills_command(re, kind),
+            kind @ (CommandKind::FilesList(_)
+            | CommandKind::FilesFind(_)
+            | CommandKind::FilesSearch(_)
+            | CommandKind::FileWrite(_)
+            | CommandKind::FileSymbols(_)
+            | CommandKind::FileSyntax(_)
+            | CommandKind::FileSyntaxClose(_)
+            | CommandKind::FilesLayout(_)
+            | CommandKind::FileServe(_)) => match self.files_command(client, re, kind) {
+                Some(reply) => reply,
+                None => return,
+            },
             kind @ (CommandKind::VoiceHold(_) | CommandKind::VoiceRelease(_)) => {
                 self.voice_command(client, re, kind)
             }
@@ -742,6 +820,27 @@ impl Actor {
                     terminals: self.infos(),
                 },
             },
+            Topic::Library => self.library_event(),
+            Topic::Template(id) => match self.template_event(id) {
+                Some(event) => event,
+                None => {
+                    let reply = Reply::err(re, template_commands::NOT_OPEN);
+                    self.send_reply(client, &reply);
+                    return;
+                }
+            },
+            Topic::Skills(id) => match self.skills_event(id) {
+                Some(event) => event,
+                None => {
+                    let reply = Reply::err(re, format!("bancada desconhecida '{id}'"));
+                    self.send_reply(client, &reply);
+                    return;
+                }
+            },
+            Topic::Files(_) | Topic::File(..) => {
+                self.files_subscribe(client, re, topic);
+                return;
+            }
             Topic::Usage(id) => match self.usage_event(id) {
                 Some(event) => event,
                 None => {
@@ -765,20 +864,32 @@ impl Actor {
             },
             // O `reset` do chat sai para quem assina, e o cliente novo tem de
             // estar na lista antes: a resposta vai primeiro, o estado depois.
-            Topic::Chat(id) => {
+            Topic::Chat(_) | Topic::NodeChat(..) => {
+                let (id, node) = match &topic {
+                    Topic::NodeChat(id, node) => (id.clone(), Some(node.clone())),
+                    Topic::Chat(id) => (id.clone(), None),
+                    _ => return,
+                };
+                let (id, node) = (&id, node.as_ref());
                 if let Some(c) = self.clients.get_mut(&client) {
                     c.topics.insert(topic.clone());
                 }
-                if self.org.index_of(id).is_none() {
+                let unknown = match (self.org.index_of(id), node) {
+                    (None, _) => Some(format!("bancada desconhecida '{id}'")),
+                    (Some(_), Some(node)) if self.config_of(id, node).is_none() => {
+                        Some(format!("nó desconhecido '{id}/{node}'"))
+                    }
+                    _ => None,
+                };
+                if let Some(error) = unknown {
                     if let Some(c) = self.clients.get_mut(&client) {
                         c.topics.remove(&topic);
                     }
-                    let reply = Reply::err(re, format!("bancada desconhecida '{id}'"));
-                    self.send_reply(client, &reply);
+                    self.send_reply(client, &Reply::err(re, error));
                     return;
                 }
                 self.send_reply(client, &Reply::ok(re));
-                if !self.chat_subscribe(id) {
+                if !self.chat_subscribe(id, node) {
                     crate::log!("chat[{id}]: assinatura sem estado");
                 }
                 return;
@@ -859,7 +970,9 @@ impl Actor {
             Err(mpsc::error::TrySendError::Full(_)) if droppable => false,
             Err(_) => {
                 crate::log!("ui: cliente {client} não lê a fila; desligado");
-                self.clients.remove(&client);
+                let gone = self.clients.remove(&client).map(|c| c.topics);
+                self.chat_release(gone.into_iter().flatten());
+                self.files_client_gone(client);
                 false
             }
         }
@@ -900,12 +1013,44 @@ impl Actor {
                 (id, clock)
             })
             .collect();
-        self.org.workspaces_state(SystemTime::now(), |bench| {
+        let mut state = self.org.workspaces_state(SystemTime::now(), |bench| {
             (
                 summaries.get(&bench.name).copied(),
                 clocks.get(&bench.id).cloned(),
             )
-        })
+        });
+        state.badge = self.badge_of(summaries);
+        state
+    }
+
+    /// A bancada na tela: a da aba ativa, a não ser que um template aberto
+    /// (decisão 117) esteja no lugar dela. Quem mostra um template assina o
+    /// tópico dele, e deixa de assinar ao sair.
+    pub(super) fn bench_on_screen(&self) -> Option<&str> {
+        let covered = self
+            .clients
+            .values()
+            .flat_map(|c| &c.topics)
+            .any(|t| matches!(t, Topic::Template(_)));
+        self.org.state.active_id.as_deref().filter(|_| !covered)
+    }
+
+    /// A bancada que você está vendo: a que está na tela, com o app na frente.
+    pub(super) fn bench_in_view(&self) -> Option<String> {
+        if !self.app_active {
+            return None;
+        }
+        let active = self.bench_on_screen()?;
+        self.org
+            .state
+            .workbenches
+            .iter()
+            .find(|w| w.id == active)
+            .map(|w| w.name.clone())
+    }
+
+    pub(super) fn badge_of(&self, summaries: &BTreeMap<String, ActivitySummary>) -> u32 {
+        crate::features::activity::model::badge(summaries, self.bench_in_view().as_deref())
     }
 
     /// Os nós da bancada. As filas têm de estar criadas (`queue_sync`): quem
@@ -940,10 +1085,35 @@ impl Actor {
         Some(state)
     }
 
+    /// A barra mostra em que bancadas cada componente está: quando isso muda,
+    /// a biblioteca sai de novo. Só compara memória; o arquivo só é lido se mudou.
+    fn library_usage_changed(&mut self) {
+        let mut usage: Vec<(String, String)> = self
+            .org
+            .state
+            .workbenches
+            .iter()
+            .flat_map(|b| {
+                b.nodes
+                    .iter()
+                    .filter_map(|n| n.component.clone().map(|c| (b.name.clone(), c)))
+            })
+            .collect();
+        usage.sort();
+        usage.dedup();
+        if usage != self.component_usage {
+            self.component_usage = usage;
+            self.publish_library();
+        }
+    }
+
     /// O estado novo da organização a quem assina: a árvore e os nós de cada
     /// bancada assinada. Só monta o que alguém está olhando.
     pub(super) fn publish_org(&mut self) {
         self.queue_sync();
+        self.library_usage_changed();
+        self.skills_org_changed();
+        self.files_org_changed();
         let watched: HashSet<Topic> = self
             .clients
             .values()
@@ -959,6 +1129,7 @@ impl Actor {
                     // árvore nova.
                     let summaries = self.dispatch.coordination.dispatcher.activity_summary();
                     self.activity_watch.published = summaries.clone();
+                    self.activity_watch.badge = self.badge_of(&summaries);
                     EventBody::Workspaces(self.workspaces_state_with(&summaries))
                 }
                 Topic::Nodes(id) => {

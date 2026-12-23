@@ -155,8 +155,13 @@ impl Center {
                 }
             );
         });
+        // O `Badge` não é para o aviso: o macOS só desenha o número do ícone
+        // no Dock (decisão 92) com "Número no ícone" ligado nos Ajustes de
+        // Notificações, e o ajuste só existe para quem o pediu aqui.
         center.requestAuthorizationWithOptions_completionHandler(
-            UNAuthorizationOptions::Alert | UNAuthorizationOptions::Sound,
+            UNAuthorizationOptions::Alert
+                | UNAuthorizationOptions::Sound
+                | UNAuthorizationOptions::Badge,
             &handler,
         );
     }

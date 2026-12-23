@@ -43,6 +43,19 @@ pub struct ChatStep {
     pub output: Option<String>,
     #[serde(default)]
     pub is_error: bool,
+    /// O nome da skill quando o passo foi o agente usá-la (a ferramenta
+    /// `Skill` do Claude): a bolha o mostra como passo próprio, fora da capa.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub skill: Option<String>,
+    /// O caminho absoluto do arquivo que o passo editou ou leu (decisão 94):
+    /// é dele que o editor de arquivos tira quem mexeu em quê. Linha antiga
+    /// não tem.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
+    /// A edição reescreveu o arquivo inteiro (o `Write`, o arquivo novo do
+    /// ACP): o editor marca todas as linhas, em vez de procurar as do diff.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub write: bool,
 }
 
 fn default_glyph() -> String {
@@ -65,6 +78,8 @@ impl ChatStep {
     /// O passo de quando o agente ACP compactou a conversa (o `/compact` do
     /// `agy` fecha o turno sem uma palavra).
     pub const COMPACTED: &'static str = "Conversa compactada";
+    /// O glifo do passo de usar uma skill.
+    pub const SKILL: &'static str = "✦";
 
     pub fn new(glyph: &str, text: &str) -> Self {
         ChatStep {
@@ -76,7 +91,17 @@ impl ChatStep {
             diff: None,
             output: None,
             is_error: false,
+            skill: None,
+            path: None,
+            write: false,
         }
+    }
+
+    /// O agente usou a skill `name`.
+    pub fn used_skill(name: &str) -> Self {
+        let mut step = Self::new(Self::SKILL, &format!("Usou a skill {name}"));
+        step.skill = Some(name.to_owned());
+        step
     }
 
     /// Tem mais que o título: comando, saída ou diff. Na bolha o passo nasce
@@ -144,6 +169,35 @@ impl ChatStep {
 pub enum ChatPart {
     Text(String),
     Step(ChatStep),
+    /// O que você respondeu a uma pergunta do agente (AskUserQuestion): é fala
+    /// sua, e o chat a mostra como tal, no meio do turno dele.
+    Answer(ChatAnswers),
+}
+
+/// As respostas de uma pergunta do agente, na ordem das perguntas.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChatAnswers {
+    #[serde(with = "iso")]
+    pub at: SystemTime,
+    /// Você recusou: o agente seguiu sem resposta.
+    #[serde(default)]
+    pub refused: bool,
+    pub items: Vec<ChatAnswer>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChatAnswer {
+    pub question: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub header: Option<String>,
+    /// Múltipla escolha: o CLI junta as opções numa linha, separadas por vírgula.
+    #[serde(default)]
+    pub multi: bool,
+    /// `None` é sem resposta.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub answer: Option<String>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -158,6 +212,8 @@ struct PartWire {
     glyph: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     send_to: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    answer: Option<ChatAnswers>,
 }
 
 impl Serialize for ChatPart {
@@ -169,6 +225,7 @@ impl Serialize for ChatPart {
                 step: None,
                 glyph: None,
                 send_to: None,
+                answer: None,
             },
             ChatPart::Step(step) => PartWire {
                 kind: "step".into(),
@@ -176,6 +233,15 @@ impl Serialize for ChatPart {
                 step: Some(step.clone()),
                 glyph: None,
                 send_to: None,
+                answer: None,
+            },
+            ChatPart::Answer(answer) => PartWire {
+                kind: "answer".into(),
+                text: None,
+                step: None,
+                glyph: None,
+                send_to: None,
+                answer: Some(answer.clone()),
             },
         };
         wire.serialize(s)
@@ -197,6 +263,10 @@ impl<'de> Deserialize<'de> for ChatPart {
                     step.send_to = wire.send_to;
                     ChatPart::Step(step)
                 }
+            },
+            "answer" => match wire.answer {
+                Some(answer) => ChatPart::Answer(answer),
+                None => ChatPart::Text(text),
             },
             _ => ChatPart::Text(text),
         })
@@ -232,10 +302,36 @@ pub struct ChatTurn {
     /// Os arquivos das imagens do prompt no cache do core, na ordem do
     /// transcript. Vazio sem imagem, e em turno gravado antes do cache.
     pub attachments: Vec<String>,
+    /// As citações de arquivo do prompt mandado pelo chat (decisão 98). `None`
+    /// sem citação, e em turno gravado antes disso.
+    pub quoted: Option<Quoted>,
     /// O marcador com que a última fala do turno fechou (`[[ED:ok]]`…). É ele
     /// que separa a entrega de quem trabalhava para outro agente das idas e
     /// vindas da troca (decisão 83). `None` em turno gravado antes disso.
     pub end: Option<Marker>,
+}
+
+/// Os envios de um passo de comando que é só `egeon send` e `egeon trace`, um
+/// passo `⇄` por vizinho; `None` no resto.
+fn sent(step: &ChatStep) -> Option<Vec<ChatStep>> {
+    if step.glyph != "$" || step.send_to.is_some() {
+        return None;
+    }
+    let command = step.detail.as_deref().unwrap_or(&step.text);
+    let sends = crate::features::permission::egeon_command::sends(command)?;
+    Some(
+        sends
+            .into_iter()
+            .map(|send| {
+                let mut out = ChatStep::new("⇄", &format!("egeon send {}", send.target));
+                out.send_to = Some(send.target);
+                out.detail = send.body;
+                out.tool_id.clone_from(&step.tool_id);
+                out.is_error = step.is_error;
+                out
+            })
+            .collect(),
+    )
 }
 
 /// Um envio seu pelo chat a um agente: o texto e o canal. É por ele que o turno
@@ -244,6 +340,33 @@ pub struct ChatTurn {
 pub struct ChatSendMark {
     pub text: String,
     pub private: bool,
+    /// As citações de arquivo do envio (decisão 98).
+    pub quoted: Option<Quoted>,
+}
+
+/// Um trecho citado num envio (decisão 98): a bolha mostra o chip (`label`, ou
+/// `caminho:from–to`) no lugar do bloco de código. Sem `path`, é da prévia web.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FileQuote {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub to: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    /// O comentário daquele trecho, que ao agente vai logo depois dele.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub comment: Option<String>,
+}
+
+/// As citações de um envio e o texto que a bolha mostra: o que foi digitado,
+/// sem os blocos que o core montou para o agente.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Quoted {
+    pub quotes: Vec<FileQuote>,
+    pub text: String,
 }
 
 impl ChatTurn {
@@ -253,15 +376,20 @@ impl ChatTurn {
     /// pelo chat, é da Geral — o privado só existe quando nasce no chat
     /// (decisão 68).
     pub fn private_by(&self, sends: &[ChatSendMark]) -> bool {
+        self.send_of(sends).is_some_and(|s| s.private)
+    }
+
+    /// As citações do envio que virou este turno.
+    pub fn quoted_by(&self, sends: &[ChatSendMark]) -> Option<Quoted> {
+        self.send_of(sends).and_then(|s| s.quoted.clone())
+    }
+
+    fn send_of<'s>(&self, sends: &'s [ChatSendMark]) -> Option<&'s ChatSendMark> {
         if self.from.is_some() {
-            return false;
+            return None;
         }
         let prompt = self.prompt.trim();
-        sends
-            .iter()
-            .rev()
-            .find(|s| s.text.trim() == prompt)
-            .is_some_and(|s| s.private)
+        sends.iter().rev().find(|s| s.text.trim() == prompt)
     }
 
     pub fn new(id: &str, prompt: &str, prompt_at: SystemTime, from: Option<String>) -> Self {
@@ -277,6 +405,7 @@ impl ChatTurn {
             usage: UsageByPrice::new(),
             private: false,
             attachments: Vec::new(),
+            quoted: None,
             end: None,
         }
     }
@@ -284,6 +413,47 @@ impl ChatTurn {
     /// Congela o consumo que entrou sem preço, se a tabela já o tiver.
     pub fn settle(&mut self, prices: &PriceTable) {
         self.usage = settled(&self.usage, prices);
+    }
+
+    /// O comando que manda a vários vizinhos de uma vez (o `agy` junta os
+    /// `egeon send` e o `trace` do fim do turno num pedido só) vira um envio
+    /// por vizinho, como o Claude grava: é pelo envio que a resposta de cada
+    /// um encontra a bolha de quem pediu (decisão 83). Vale para o histórico
+    /// já gravado, que guardou o pedido como comando.
+    pub fn split_sends(&mut self) {
+        let split = |steps: &[ChatStep]| -> Option<Vec<ChatStep>> {
+            let mut changed = false;
+            let mut out = Vec::with_capacity(steps.len());
+            for step in steps {
+                match sent(step) {
+                    Some(sends) => {
+                        changed = true;
+                        out.extend(sends);
+                    }
+                    None => out.push(step.clone()),
+                }
+            }
+            changed.then_some(out)
+        };
+        if let Some(steps) = split(&self.steps) {
+            self.steps = steps;
+        }
+        if self
+            .parts
+            .iter()
+            .any(|p| matches!(p, ChatPart::Step(s) if sent(s).is_some()))
+        {
+            self.parts = std::mem::take(&mut self.parts)
+                .into_iter()
+                .flat_map(|part| match part {
+                    ChatPart::Step(step) => match sent(&step) {
+                        Some(sends) => sends.into_iter().map(ChatPart::Step).collect(),
+                        None => vec![ChatPart::Step(step)],
+                    },
+                    other => vec![other],
+                })
+                .collect();
+        }
     }
 
     pub fn has_reply(&self) -> bool {
@@ -307,7 +477,7 @@ impl ChatTurn {
     pub fn last_text(&self) -> Option<String> {
         self.chain().into_iter().rev().find_map(|part| match part {
             ChatPart::Text(text) => Some(text),
-            ChatPart::Step(_) => None,
+            ChatPart::Step(_) | ChatPart::Answer(_) => None,
         })
     }
 }
@@ -333,6 +503,8 @@ struct TurnOut<'a> {
     #[serde(skip_serializing_if = "<[String]>::is_empty")]
     attachments: &'a [String],
     #[serde(skip_serializing_if = "Option::is_none")]
+    quoted: &'a Option<Quoted>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     end: Option<&'static str>,
 }
 
@@ -350,6 +522,7 @@ impl Serialize for ChatTurn {
             usage: &self.usage,
             private: self.private,
             attachments: &self.attachments,
+            quoted: &self.quoted,
             end: self.end.map(Marker::as_str),
         }
         .serialize(s)
@@ -379,8 +552,16 @@ struct TurnIn {
     private: bool,
     #[serde(default)]
     attachments: Vec<String>,
+    /// Ilegível não derruba a linha: o turno fica sem os chips.
+    #[serde(default, deserialize_with = "lenient_quoted")]
+    quoted: Option<Quoted>,
     #[serde(default)]
     end: Option<String>,
+}
+
+fn lenient_quoted<'de, D: Deserializer<'de>>(d: D) -> Result<Option<Quoted>, D::Error> {
+    let value = serde_json::Value::deserialize(d)?;
+    Ok(serde_json::from_value(value).ok())
 }
 
 impl<'de> Deserialize<'de> for ChatTurn {
@@ -418,11 +599,13 @@ impl<'de> Deserialize<'de> for ChatTurn {
                 .filter(|p| match p {
                     ChatPart::Text(t) => !t.is_empty(),
                     ChatPart::Step(s) => !s.blank_thinking(),
+                    ChatPart::Answer(_) => true,
                 })
                 .collect(),
             usage: raw.usage,
             private: raw.private,
             attachments: raw.attachments,
+            quoted: raw.quoted,
             // Nome desconhecido não derruba a linha: vira turno sem marcador.
             end: raw.end.as_deref().and_then(Marker::named),
         })

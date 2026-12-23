@@ -226,6 +226,44 @@ async fn cli_que_falha_deixa_o_nome_do_primeiro_terminal() {
     h.stop().await.unwrap();
 }
 
+/// Na bancada de worktree a reserva é o nome que ela já tem, o da branch; na
+/// da pasta do projeto segue o do primeiro terminal (decisão 77, revista).
+#[tokio::test]
+async fn cli_que_falha_numa_worktree_deixa_o_nome_da_branch() {
+    let dir = TempHome::new();
+    let project = dir.0.join("repo");
+    let worktree = dir.0.join("worktrees").join("feat-login");
+    for folder in [&project, &worktree] {
+        std::fs::create_dir_all(folder).unwrap();
+    }
+    let spaces = json!([{"id": "9f8e7d6c", "name": "w", "projects": [
+        {"id": "aaaa0001", "name": "repo", "path": project.to_string_lossy()}
+    ]}]);
+    for (folder, before, after) in [
+        (&worktree, "feat-login", "feat-login"),
+        (&project, "repo", "dev"),
+    ] {
+        let benches = json!([
+            {"id": "1a2b3c4d", "name": before, "path": folder.to_string_lossy(),
+             "autoName": true, "project": "aaaa0001", "tabOrder": 0, "tabActive": true,
+             "nodes": [{"type": "shell", "id": "dev"},
+                       {"type": "agent", "id": "back", "agent": "claude"}]}
+        ]);
+        let h = Harness::start_with_files(&[
+            ("workbenches.json", benches.to_string()),
+            ("workspaces.json", spaces.to_string()),
+        ])
+        .await;
+        terminals_up(&h).await;
+        let target = format!("/message?target={before}/back");
+        post_until_ok(&h, &target, "revisa o core").await;
+        let saved = saved_eventually(&h, |v| first(v).get("autoName").is_none()).await;
+        assert_eq!(first(&saved)["name"], after);
+        assert_eq!(h.runner.ran.lock().unwrap().len(), 1, "tentou o CLI antes");
+        h.stop().await.unwrap();
+    }
+}
+
 /// O gancho do Claude avisa que houve prompt sem dizer qual (digitado por
 /// fora do que o app vê): sem texto não há o que resumir, vale a reserva sem
 /// rodar CLI nenhum.

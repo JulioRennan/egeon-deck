@@ -10,20 +10,23 @@ use std::path::{Path, PathBuf};
 use super::copy;
 use super::duplicate::{self, Target};
 use super::form;
-use super::from_folder;
 use super::git::Git;
 use super::merge;
 use super::model::{BranchPlan, Failure};
+use super::new_bench;
 use super::node::{self, NodeWorktree};
 use super::routes::{OrgSnapshot, WorktreeEffect};
-use super::service;
+use super::service::{self, BranchStart};
 use crate::commons::ids::BranchName;
+use crate::features::edge::EdgeConfig;
 use crate::features::node::model::{NodeConfig, NodeKind};
 use crate::features::path_text;
 use crate::features::workbench::model::WorkbenchConfig;
 use crate::features::workbench::model::WorkbenchTemplate;
 use crate::features::workspace::model::{ProjectConfig, WorkspaceConfig};
 use crate::ports::file_clone::FileCloner;
+use crate::protocol::handler::RouteReply;
+use crate::protocol::org::{NewBenchBranch, NewBenchInfo};
 
 /// O ambiente do processo sem as variáveis do git: um `GIT_DIR` herdado de um
 /// gancho mandaria o teste mexer no repositório de quem o rodou.
@@ -1096,8 +1099,7 @@ fn bancada_do_multi_projeto_leva_origem_ou_template() {
         "m",
         "feat/x",
         "/Users/eu/w/Nexus/feat-x",
-        Some(&origin),
-        None,
+        &origin,
         &[],
         home,
     );
@@ -1111,21 +1113,6 @@ fn bancada_do_multi_projeto_leva_origem_ou_template() {
         "o multi herda as regras, a duplicação simples não"
     );
     assert_eq!(from_origin.nodes[0].cwd.as_deref(), Some("web"));
-
-    let nodes = vec![NodeConfig::new(NodeKind::Shell, "sh")];
-    let from_template = duplicate::multi_workbench(
-        "m",
-        "x",
-        "/r",
-        None,
-        Some(("modelo", nodes.clone())),
-        &[],
-        home,
-    );
-    assert_eq!(from_template.template.as_deref(), Some("modelo"));
-    assert_eq!(from_template.nodes, nodes);
-    let empty = duplicate::multi_workbench("m", "x", "/r", None, None, &[], home);
-    assert!(empty.nodes.is_empty() && empty.template.is_none());
 }
 
 // ── A rota /worktree ───────────────────────────────────────────────────────
@@ -1732,6 +1719,10 @@ fn dupla() -> (String, WorkbenchTemplate) {
         ],
         base_path: None,
         view: None,
+        edges: Some(vec![
+            EdgeConfig::with_default_limit("a", "b"),
+            EdgeConfig::with_default_limit("a", "sumiu"),
+        ]),
     };
     preset.view = Some(crate::features::workbench::model::ViewMode::Chat);
     ("dupla".to_owned(), preset)
@@ -1741,187 +1732,509 @@ fn no_link(_: &Path, _: &Path) -> io::Result<()> {
     Ok(())
 }
 
+// ── A janela "Nova bancada" ────────────────────────────────────────────────
+
+/// Um projeto de pasta e um multi-projeto (`api` e `web`), no mesmo workspace.
+struct Projects {
+    s: Sandbox,
+    org: OrgSnapshot,
+    api: String,
+    web: String,
+    single: String,
+    multi: String,
+}
+
+impl Projects {
+    fn new() -> Projects {
+        let s = Sandbox::new();
+        let (api, web) = (s.repo("api"), s.repo("web"));
+        let (pa, pb) = (
+            ProjectConfig::new("api", api.clone()),
+            ProjectConfig::new("web", web.clone()),
+        );
+        let mut multi = ProjectConfig::new("Nexus", s.path("links"));
+        multi.members = Some(vec![pa.id.clone(), pb.id.clone()]);
+        let mut space = WorkspaceConfig::new("w");
+        let (single, multi_id) = (pa.id.clone(), multi.id.clone());
+        space.projects = vec![pa, pb, multi];
+        Projects {
+            org: snapshot(vec![space]),
+            s,
+            api,
+            web,
+            single,
+            multi: multi_id,
+        }
+    }
+
+    fn open(&self, request: new_bench::Request<'_>) -> (RouteReply, Vec<WorktreeEffect>) {
+        new_bench::open(&git(), &self.org, request, &self.s.home(), &no_link)
+    }
+
+    fn info(&self, project: &str) -> NewBenchInfo {
+        new_bench::info(&git(), &self.org, project, &self.s.home(), (12, 21)).unwrap()
+    }
+
+    fn check(&self, project: &str, branch: &str) -> NewBenchBranch {
+        new_bench::check(&git(), &self.org, project, branch, &self.s.home()).unwrap()
+    }
+
+    fn branches(&self, repo: &str) -> Vec<String> {
+        self.s
+            .git(&["branch", "--format=%(refname:short)"], repo)
+            .lines()
+            .map(str::to_owned)
+            .collect()
+    }
+}
+
+fn request<'a>(project: &'a str, branch: &'a str) -> new_bench::Request<'a> {
+    new_bench::Request {
+        project,
+        branch,
+        base: None,
+        name: None,
+        template: None,
+    }
+}
+
 #[test]
-fn pasta_escolhida_vira_bancada_nova_com_os_nos_do_template() {
-    let s = Sandbox::new();
-    let repo = s.repo("repo");
-    fs::write(Path::new(&repo).join(".env"), "x").unwrap();
-    let org = snapshot(vec![]);
-    let source = from_folder::Source {
-        path: Some(&repo),
-        project: None,
-    };
-    let template = dupla();
-    let (reply, effects) = from_folder::from_folder(
-        &git(),
-        &org,
-        source,
-        from_folder::Branches {
-            branch: "feature/x",
-            repos: &BTreeMap::new(),
-        },
-        Some(&template),
-        &s.home(),
-        &no_link,
-    );
-    assert_eq!(reply.status, 200, "{}", reply.json);
-    assert_eq!(reply.json["workbench"], "feature-x");
-    assert_eq!(reply.json["branch"], "feature/x");
-    let WorktreeEffect::AddWorkbench { config, copies } = &effects[0] else {
-        panic!("{effects:?}");
-    };
-    assert_eq!(config.name, "feature-x");
-    assert_eq!(config.path, path_text::native("~/worktrees/repo/feature-x"));
-    assert_eq!(config.template.as_deref(), Some("dupla"));
-    assert_eq!(config.view, template.1.view);
-    assert!(config.project.is_none());
-    assert!(config.color.is_some());
-    let ids: Vec<_> = config.nodes.iter().map(|n| n.id.as_str()).collect();
-    assert_eq!(ids, ["a", "b"]);
+fn bancada_nova_le_os_repositorios_e_sugere_uma_branch_livre_em_todos() {
+    let p = Projects::new();
+    p.s.git(&["branch", "nova-bancada-21dez"], &p.web);
+    p.s.git(&["branch", "so-na-web"], &p.web);
+    for repo in [&p.api, &p.web] {
+        p.s.git(&["branch", "develop"], repo);
+    }
+    fs::write(Path::new(&p.web).join("a.txt"), "mudou").unwrap();
+    fs::write(Path::new(&p.web).join("novo.txt"), "x").unwrap();
+
+    let info = p.info(&p.multi);
+    assert_eq!(info.suggested_branch, "nova-bancada-21dez-2");
+    assert_eq!(info.folder, "~", "a pasta que contém os dois");
+    assert_eq!(info.base.as_deref(), Some("main"));
+    assert_eq!(info.bases, ["main", "develop"], "só as que os dois têm");
+    let repos: Vec<_> = info
+        .repos
+        .iter()
+        .map(|r| (r.name.as_str(), r.branch.as_str(), r.modified))
+        .collect();
     assert_eq!(
-        copies,
-        &[(
-            repo.clone(),
-            reply.json["path"].as_str().unwrap().to_owned()
-        )]
+        repos,
+        [("api", "main", 0), ("web", "main", 1)],
+        "o arquivo novo não conta: ele vai junto, na cópia"
     );
-    assert!(
-        Path::new(&reply.json["path"].as_str().unwrap())
-            .join("a.txt")
-            .exists()
+
+    p.s.git(&["checkout", "-q", "so-na-web"], &p.web);
+    assert_eq!(p.info(&p.multi).base, None, "cada um está numa branch");
+}
+
+#[test]
+fn bancada_nova_conta_quem_ja_trabalha_na_pasta_do_projeto() {
+    let mut p = Projects::new();
+    for path in ["~/api", "~/worktrees/api/x", &p.api.clone()] {
+        let bench = WorkbenchConfig::new("b", path, vec![]);
+        p.org.workbenches.push(bench);
+    }
+    let info = p.info(&p.single);
+    assert_eq!(info.here, 2, "a de worktree não mexe nos mesmos arquivos");
+    assert_eq!(info.folder, path_text::native("~/api"));
+}
+
+#[test]
+fn bancada_nova_de_projeto_sem_git_nao_tem_repositorio() {
+    let s = Sandbox::new();
+    let plain = s.path("solta");
+    fs::create_dir_all(&plain).unwrap();
+    let project = ProjectConfig::new("solta", plain);
+    let id = project.id.clone();
+    let mut space = WorkspaceConfig::new("w");
+    space.projects.push(project);
+    let org = snapshot(vec![space]);
+    let info = new_bench::info(&git(), &org, &id, &s.home(), (1, 2)).unwrap();
+    assert!(info.repos.is_empty());
+    assert_eq!(info.skipped, ["solta"]);
+    let (reply, effects) = new_bench::open(&git(), &org, request(&id, "x"), &s.home(), &no_link);
+    assert_eq!(reply.json["error"], "\"solta\" não é repositório git");
+    assert!(effects.is_empty());
+}
+
+#[test]
+fn branch_que_ja_existe_diz_onde_e_qual_esta_livre() {
+    let p = Projects::new();
+    p.s.git(&["branch", "feat/x"], &p.web);
+    p.s.git(&["branch", "feat/x-2"], &p.api);
+    let judged = p.check(&p.multi, " feat/x ");
+    assert_eq!(judged.exists, ["web"]);
+    assert!(judged.in_use.is_empty());
+    assert_eq!(judged.available.as_deref(), Some("feat/x-3"));
+    let free = p.check(&p.multi, "livre");
+    assert!(free.exists.is_empty() && free.available.is_none());
+    assert!(p.check(&p.multi, "com espaço").invalid);
+    assert!(p.check(&p.multi, "-x").invalid);
+}
+
+/// Um commit a mais em `branch`, sem deixá-la aberta em pasta nenhuma.
+fn advance(s: &Sandbox, repo: &str, branch: &str) -> String {
+    s.git(&["checkout", "-qb", branch], repo);
+    s.git(&["commit", "-q", "--allow-empty", "-m", "dela"], repo);
+    s.git(&["checkout", "-q", "main"], repo);
+    service::commit_of(&git(), repo, branch).unwrap()
+}
+
+#[test]
+fn a_worktree_abre_na_branch_que_ja_existe_e_nasce_nos_outros() {
+    let p = Projects::new();
+    let theirs = advance(&p.s, &p.web, "frente");
+    let (reply, effects) = p.open(request(&p.multi, "frente"));
+    assert_eq!(reply.json["ok"], true, "{}", reply.json);
+    assert_eq!(effects.len(), 1);
+    let root = p.s.path("worktrees/Nexus/frente");
+    let head = |name: &str| {
+        let path = format!("{root}/{name}");
+        assert_eq!(
+            p.s.git(&["branch", "--show-current"], &path).trim(),
+            "frente"
+        );
+        service::commit_of(&git(), &path, "HEAD").unwrap()
+    };
+    assert_eq!(head("web"), theirs);
+    assert_eq!(
+        head("api"),
+        service::commit_of(&git(), &p.api, "main").unwrap()
     );
 }
 
 #[test]
-fn projeto_de_pasta_da_o_repositorio_e_a_bancada_fica_nele() {
-    let s = Sandbox::new();
-    let repo = s.repo("repo");
-    let project = ProjectConfig::new("repo", repo.clone());
-    let project_id = project.id.clone();
-    let mut space = WorkspaceConfig::new("w");
-    space.projects.push(project);
-    let org = snapshot(vec![space]);
-    let (reply, effects) = from_folder::from_folder(
-        &git(),
-        &org,
-        from_folder::Source {
-            path: None,
-            project: Some(&project_id),
-        },
-        from_folder::Branches {
-            branch: "",
-            repos: &BTreeMap::new(),
-        },
-        None,
-        &s.home(),
-        &no_link,
+fn a_que_so_existe_no_remoto_nasce_seguindo_a_ref_dele() {
+    let p = Projects::new();
+    let theirs = advance(&p.s, &p.web, "pr");
+    p.s.git(&["remote", "add", "origin", &p.web], &p.api);
+    p.s.git(&["fetch", "-q", "origin"], &p.api);
+    assert_eq!(p.check(&p.single, "pr").exists, ["api"]);
+    let (reply, _) = p.open(request(&p.single, "pr"));
+    assert_eq!(reply.json["ok"], true, "{}", reply.json);
+    assert_eq!(
+        service::commit_of(&git(), &p.api, "refs/heads/pr").unwrap(),
+        theirs
     );
-    // Sem branch, o app sugere uma livre a partir da atual.
+    let upstream = ["rev-parse", "--abbrev-ref", "pr@{upstream}"];
+    assert_eq!(p.s.git(&upstream, &p.api).trim(), "origin/pr");
+}
+
+fn link(target: &Path, at: &Path) -> io::Result<()> {
+    #[cfg(unix)]
+    return std::os::unix::fs::symlink(target, at);
+    #[cfg(windows)]
+    return std::os::windows::fs::symlink_dir(target, at);
+}
+
+/// Abre a bancada e a põe (ou não) na lista, como o ator faria.
+fn opened(p: &mut Projects, project: &str, branch: &str, keep: bool) -> WorkbenchConfig {
+    let (reply, mut effects) =
+        new_bench::open(&git(), &p.org, request(project, branch), &p.s.home(), &link);
+    assert_eq!(reply.json["ok"], true, "{}", reply.json);
+    let Some(WorktreeEffect::AddWorkbench { config, .. }) = effects.pop() else {
+        panic!("sem bancada");
+    };
+    if keep {
+        p.org.workbenches.push(config.clone());
+    }
+    config
+}
+
+#[test]
+fn a_worktree_que_sobrou_de_uma_bancada_fechada_e_reaberta_como_esta() {
+    let mut p = Projects::new();
+    let single = p.single.clone();
+    let first = opened(&mut p, &single, "frente", true);
+    let folder = first.url_path(&p.s.home());
+    let judged = p.check(&single, "frente");
+    assert_eq!(judged.in_use, ["api"], "com a bancada aberta");
+    assert!(judged.reopens.is_empty());
+    let (reply, _) = p.open(request(&single, "frente"));
+    assert_eq!(
+        reply.json["error"],
+        "A branch frente já está em uso em api."
+    );
+
+    p.org.workbenches.pop();
+    fs::write(Path::new(&folder).join("a.txt"), "trabalho").unwrap();
+    let judged = p.check(&single, "frente");
+    assert!(judged.in_use.is_empty());
+    assert_eq!(judged.reopens.len(), 1);
+    assert_eq!(judged.available.as_deref(), Some("frente-2"));
+    let (reply, effects) = p.open(request(&single, "frente"));
+    assert_eq!(reply.json["ok"], true, "{}", reply.json);
+    let [WorktreeEffect::AddWorkbench { config, copies }] = effects.as_slice() else {
+        panic!("{effects:?}");
+    };
+    assert_eq!(
+        fs::canonicalize(config.url_path(&p.s.home())).unwrap(),
+        fs::canonicalize(&folder).unwrap()
+    );
+    assert!(copies.is_empty(), "o que ela tem não é sobrescrito");
+    let kept = fs::read_to_string(Path::new(&folder).join("a.txt")).unwrap();
+    assert_eq!(kept, "trabalho");
+}
+
+#[test]
+fn a_worktree_de_um_terminal_conta_como_em_uso() {
+    let mut p = Projects::new();
+    let single = p.single.clone();
+    let folder = opened(&mut p, &single, "frente", false).url_path(&p.s.home());
+    let mut node = NodeConfig::new(NodeKind::Shell, "dev");
+    node.cwd = Some(folder);
+    p.org.workbenches[0].nodes.push(node);
+    assert_eq!(p.check(&single, "frente").in_use, ["api"]);
+}
+
+#[test]
+fn a_branch_da_pasta_do_projeto_continua_em_uso() {
+    let p = Projects::new();
+    let judged = p.check(&p.single, "main");
+    assert_eq!(judged.in_use, ["api"]);
+    assert!(judged.reopens.is_empty());
+}
+
+#[test]
+fn a_pasta_inteira_de_um_multi_projeto_e_reaberta() {
+    let mut p = Projects::new();
+    let multi = p.multi.clone();
+    let first = opened(&mut p, &multi, "frente", true);
+    assert_eq!(p.check(&multi, "frente").in_use, ["api", "web"]);
+    p.org.workbenches.pop();
+    assert_eq!(p.check(&multi, "frente").reopens.len(), 2);
+    assert_eq!(opened(&mut p, &multi, "frente", false).path, first.path);
+}
+
+#[test]
+fn a_reaberta_que_esta_em_outro_lugar_entra_por_link_e_o_uso_dela_conta() {
+    let mut p = Projects::new();
+    let (single, multi) = (p.single.clone(), p.multi.clone());
+    let folder = opened(&mut p, &single, "frente", false).url_path(&p.s.home());
+    let bench = opened(&mut p, &multi, "frente", true);
+    let root = PathBuf::from(bench.url_path(&p.s.home()));
+    assert_eq!(
+        fs::canonicalize(root.join("api")).unwrap(),
+        fs::canonicalize(&folder).unwrap()
+    );
+    assert!(root.join("web").join("a.txt").exists());
+    assert_eq!(p.check(&single, "frente").in_use, ["api"], "pelo link");
+}
+
+#[test]
+fn a_falha_tira_o_link_e_deixa_a_reaberta() {
+    let mut p = Projects::new();
+    let single = p.single.clone();
+    let folder = opened(&mut p, &single, "frente", false).url_path(&p.s.home());
+    p.s.git(&["branch", "frente/x"], &p.web);
+    // A pasta da bancada já existe, com algo da pessoa dentro.
+    let root = PathBuf::from(p.s.path("worktrees/Nexus/frente"));
+    fs::create_dir_all(&root).unwrap();
+    fs::write(root.join("nota.txt"), "minha").unwrap();
+    let (reply, _) = new_bench::open(
+        &git(),
+        &p.org,
+        request(&p.multi, "frente"),
+        &p.s.home(),
+        &link,
+    );
+    let failure = &reply.json["failure"];
+    assert_eq!(failure["repo"], "web");
+    assert_eq!(failure["undone"], serde_json::json!([]), "nada foi criado");
+    assert!(fs::symlink_metadata(root.join("api")).is_err());
+    assert!(root.join("nota.txt").exists());
+    assert!(Path::new(&folder).join("a.txt").exists());
+}
+
+#[test]
+fn desfazer_deixa_a_branch_que_ja_existia() {
+    let p = Projects::new();
+    // A `api` já tem a branch, parada no commit da `main`; a `web` recusa.
+    p.s.git(&["branch", "frente"], &p.api);
+    p.s.git(&["branch", "frente/x"], &p.web);
+    let (reply, _) = p.open(request(&p.multi, "frente"));
+    let failure = &reply.json["failure"];
+    assert_eq!(failure["repo"], "web");
+    assert_eq!(failure["undone"], serde_json::json!(["api"]));
+    assert_eq!(p.branches(&p.api), ["frente", "main"]);
+    assert!(!Path::new(&p.s.path("worktrees/Nexus/frente")).exists());
+}
+
+#[test]
+fn bancada_nova_sai_da_base_com_o_nome_e_o_template_e_sem_o_que_esta_alterado() {
+    let p = Projects::new();
+    p.s.git(&["branch", "develop"], &p.api);
+    fs::write(Path::new(&p.api).join("a.txt"), "depois").unwrap();
+    p.s.git(&["commit", "-qam", "na main"], &p.api);
+    fs::write(Path::new(&p.api).join("a.txt"), "sem commit").unwrap();
+
+    let template = dupla();
+    let (reply, effects) = p.open(new_bench::Request {
+        base: Some("develop"),
+        name: Some(" Login "),
+        template: Some(&template),
+        ..request(&p.single, "feat/x")
+    });
     assert_eq!(reply.status, 200, "{}", reply.json);
-    assert_eq!(reply.json["branch"], "main-2");
+    let WorktreeEffect::AddWorkbench { config, copies } = &effects[0] else {
+        panic!("{effects:?}");
+    };
+    assert_eq!(config.name, "Login");
+    assert!(!config.auto_name, "nome escolhido não muda sozinho");
+    assert_eq!(config.path, path_text::native("~/worktrees/api/feat-x"));
+    assert_eq!(config.project.as_deref(), Some(p.single.as_str()));
+    assert_eq!(config.template.as_deref(), Some("dupla"));
+    assert_eq!(config.view, template.1.view);
+    // Só a ligação entre nós que o template tem.
+    assert_eq!(
+        config.edges,
+        Some(vec![EdgeConfig::with_default_limit("a", "b")])
+    );
+    assert_eq!(config.nodes.len(), 2);
+    let path = reply.json["path"].as_str().unwrap().to_owned();
+    assert_eq!(copies, &[(p.api.clone(), path.clone())]);
+    let text = |folder: &str| fs::read_to_string(Path::new(folder).join("a.txt")).unwrap();
+    assert_eq!(text(&path), "a", "o arquivo como está em develop");
+    assert_eq!(
+        text(&p.api),
+        "sem commit",
+        "a pasta do projeto não é tocada"
+    );
+
+    let (_, effects) = p.open(request(&p.single, "fix/y"));
     let WorktreeEffect::AddWorkbench { config, .. } = &effects[0] else {
         panic!("{effects:?}");
     };
-    assert_eq!(config.project.as_deref(), Some(project_id.as_str()));
+    assert_eq!(config.name, "fix-y", "sem nome, o da branch");
+    assert!(config.auto_name, "até o primeiro prompt dar um nome");
     assert!(config.nodes.is_empty(), "sem template nasce vazia");
 }
 
 #[test]
-fn multi_projeto_sem_origem_abre_uma_worktree_por_repo_e_usa_o_template() {
-    let s = Sandbox::new();
-    let (a, b) = (s.repo("api"), s.repo("web"));
-    let (pa, pb) = (ProjectConfig::new("api", a), ProjectConfig::new("web", b));
-    let mut multi = ProjectConfig::new("Nexus", s.path("links"));
-    multi.members = Some(vec![pa.id.clone(), pb.id.clone()]);
-    let multi_id = multi.id.clone();
-    let mut space = WorkspaceConfig::new("w");
-    space.projects = vec![pa, pb, multi];
-    let org = snapshot(vec![space]);
-    let template = dupla();
-    let source = from_folder::Source {
-        path: None,
-        project: Some(&multi_id),
-    };
-
-    let (refused, _) = from_folder::from_folder(
-        &git(),
-        &org,
-        source,
-        from_folder::Branches {
-            branch: "",
-            repos: &BTreeMap::new(),
-        },
-        None,
-        &s.home(),
-        &no_link,
-    );
-    assert_eq!(refused.json["error"], "multi-projeto pede branch");
-
-    let (reply, effects) = from_folder::from_folder(
-        &git(),
-        &org,
-        source,
-        from_folder::Branches {
-            branch: "frente",
-            repos: &BTreeMap::new(),
-        },
-        Some(&template),
-        &s.home(),
-        &no_link,
-    );
+fn multi_projeto_abre_uma_worktree_por_repositorio_na_mesma_branch() {
+    let p = Projects::new();
+    let (reply, effects) = p.open(request(&p.multi, "frente"));
     assert_eq!(reply.status, 200, "{}", reply.json);
     let WorktreeEffect::AddWorkbench { config, copies } = &effects[0] else {
         panic!("{effects:?}");
     };
-    assert_eq!(config.project.as_deref(), Some(multi_id.as_str()));
-    assert_eq!(config.template.as_deref(), Some("dupla"));
-    assert_eq!(config.nodes.len(), 2);
+    assert_eq!(config.project.as_deref(), Some(p.multi.as_str()));
     assert_eq!(copies.len(), 2, "uma cópia por repositório");
+    let root = reply.json["path"].as_str().unwrap();
+    for repo in ["api", "web"] {
+        let folder = path_text::join(root, repo);
+        assert_eq!(
+            p.s.git(&["branch", "--show-current"], &folder).trim(),
+            "frente"
+        );
+    }
 }
 
 #[test]
-fn pasta_sem_git_projeto_ou_pasta_ausentes_sao_recusados() {
+fn repositorio_que_recusa_desfaz_os_outros_e_a_segunda_tentativa_passa() {
+    let p = Projects::new();
+    // `frente/x` ocupa a pasta em que o git guardaria a `frente`: só dá para
+    // saber ao criar.
+    p.s.git(&["branch", "frente/x"], &p.web);
+    let (reply, effects) = p.open(request(&p.multi, "frente"));
+    assert_eq!(reply.json["ok"], false);
+    assert!(effects.is_empty(), "nenhuma bancada nasce pela metade");
+    let failure = &reply.json["failure"];
+    assert_eq!(failure["repo"], "web");
+    assert_eq!(failure["undone"], serde_json::json!(["api"]));
+    assert!(failure.get("left").is_none(), "{failure}");
+    assert!(
+        failure["output"].as_str().unwrap().starts_with("fatal:"),
+        "{failure}"
+    );
+    assert_eq!(p.branches(&p.api), ["main"]);
+    assert_eq!(p.branches(&p.web), ["frente/x", "main"]);
+    assert!(!Path::new(&p.s.path("worktrees/Nexus/frente")).exists());
+
+    p.s.git(&["branch", "-D", "frente/x"], &p.web);
+    let (reply, _) = p.open(request(&p.multi, "frente"));
+    assert_eq!(reply.json["ok"], true, "{}", reply.json);
+}
+
+#[test]
+fn pasta_ocupada_e_recusada_antes_de_criar_a_primeira_worktree() {
+    let p = Projects::new();
+    let busy = p.s.path("worktrees/Nexus/frente/web");
+    fs::create_dir_all(&busy).unwrap();
+    let (reply, _) = p.open(request(&p.multi, "frente"));
+    let failure = &reply.json["failure"];
+    assert_eq!(failure["repo"], "web");
+    assert_eq!(failure["undone"], serde_json::json!([]));
+    assert_eq!(p.branches(&p.api), ["main"]);
+    assert!(Path::new(&busy).exists(), "o que já estava lá fica");
+}
+
+#[test]
+fn branch_que_so_difere_em_maiusculas_conta_como_existente() {
+    let p = Projects::new();
+    let judged = p.check(&p.single, "Main");
+    assert_eq!(judged.clash.as_deref(), Some("main"));
+    assert_eq!(judged.available.as_deref(), Some("Main-2"));
+    let (reply, effects) = p.open(request(&p.single, "Main"));
+    assert_eq!(reply.json["ok"], false);
+    assert!(effects.is_empty());
+    assert_eq!(p.branches(&p.api), ["main"]);
+}
+
+#[test]
+fn criar_sobre_uma_branch_que_ja_existe_falha_sem_apagar_a_dela() {
     let s = Sandbox::new();
-    let org = snapshot(vec![]);
-    let run = |source: from_folder::Source<'_>| {
-        from_folder::from_folder(
-            &git(),
-            &org,
-            source,
-            from_folder::Branches {
-                branch: "x",
-                repos: &BTreeMap::new(),
-            },
-            None,
-            &s.home(),
-            &no_link,
-        )
-        .0
-        .json["error"]
-            .as_str()
-            .unwrap()
-            .to_owned()
+    let repo = s.repo("repo");
+    let start = service::commit_of(&git(), &repo, "main").unwrap();
+    let from = BranchStart::Commit(start.clone());
+    s.git(&["branch", "login"], &repo);
+    // Só o disco que não diferencia maiúsculas recusa a `Main`.
+    let folds = Path::new(&repo).join(".GIT").exists();
+    let names: &[&str] = if folds {
+        &["main", "Main", "login", "Login"]
+    } else {
+        &["main", "login"]
     };
-    let plain = s.path("solta");
-    fs::create_dir_all(&plain).unwrap();
-    assert_eq!(
-        run(from_folder::Source {
-            path: Some(&plain),
-            project: None
-        }),
-        format!("{plain} não é repositório git")
-    );
-    assert_eq!(
-        run(from_folder::Source {
-            path: None,
-            project: Some("fantasma")
-        }),
-        "projeto desconhecido 'fantasma'"
-    );
-    assert_eq!(
-        run(from_folder::Source::default()),
-        "pede a pasta do repositório"
-    );
+    for name in names {
+        let path = s.path("wt");
+        assert!(service::open_worktree(&git(), &repo, name, &path, &from).is_err());
+        assert!(!Path::new(&path).exists(), "{name}");
+        for kept in ["main", "login"] {
+            let sha = service::commit_of(&git(), &repo, &format!("refs/heads/{kept}"));
+            assert_eq!(sha.ok().as_ref(), Some(&start), "{name} apagou {kept}");
+        }
+    }
+}
+
+#[test]
+fn pasta_que_o_git_recusa_nao_deixa_a_branch_para_tras() {
+    let s = Sandbox::new();
+    let repo = s.repo("repo");
+    let start = service::commit_of(&git(), &repo, "main").unwrap();
+    let from = BranchStart::Commit(start.clone());
+    let path = s.path("wt");
+    fs::create_dir_all(&path).unwrap();
+    fs::write(Path::new(&path).join("meu.txt"), "meu").unwrap();
+    assert!(service::open_worktree(&git(), &repo, "nova", &path, &from).is_err());
+    assert!(service::commit_of(&git(), &repo, "refs/heads/nova").is_err());
+    assert!(Path::new(&path).join("meu.txt").exists());
+}
+
+#[test]
+fn desfazer_nao_apaga_branch_com_commit_novo() {
+    let s = Sandbox::new();
+    let repo = s.repo("repo");
+    let start = service::commit_of(&git(), &repo, "main").unwrap();
+    let from = BranchStart::Commit(start.clone());
+    let path = s.path("wt");
+    service::open_worktree(&git(), &repo, "nova", &path, &from).unwrap();
+    fs::write(Path::new(&path).join("a.txt"), "trabalho").unwrap();
+    s.git(&["commit", "-qam", "trabalho"], &path);
+    service::undo_worktree(&git(), &repo, "nova", &path, &from).unwrap();
+    assert!(!Path::new(&path).exists());
+    assert!(service::commit_of(&git(), &repo, "nova").is_ok());
 }
 
 // ── O que o git decidiu, sobre o estado de agora ───────────────────────────
@@ -1977,52 +2290,13 @@ fn mover_a_bancada_viva_guarda_o_que_mudou_e_o_que_nasceu_durante_o_git() {
 }
 
 #[test]
-fn multi_projeto_sem_origem_respeita_a_branch_de_cada_repositorio() {
-    let s = Sandbox::new();
-    let (a, b) = (s.repo("api"), s.repo("web"));
-    let (pa, pb) = (ProjectConfig::new("api", a), ProjectConfig::new("web", b));
-    let mut multi = ProjectConfig::new("Nexus", s.path("links"));
-    multi.members = Some(vec![pa.id.clone(), pb.id.clone()]);
-    let multi_id = multi.id.clone();
-    let mut space = WorkspaceConfig::new("w");
-    space.projects = vec![pa, pb, multi];
-    let org = snapshot(vec![space]);
-    let repos = BTreeMap::from([("web".to_owned(), "fix/web".to_owned())]);
-    let (reply, effects) = from_folder::from_folder(
-        &git(),
-        &org,
-        from_folder::Source {
-            path: None,
-            project: Some(&multi_id),
-        },
-        from_folder::Branches {
-            branch: "frente",
-            repos: &repos,
-        },
-        None,
-        &s.home(),
-        &no_link,
-    );
-    assert_eq!(reply.status, 200, "{}", reply.json);
-    assert!(matches!(effects[0], WorktreeEffect::AddWorkbench { .. }));
-    let root = reply.json["path"].as_str().unwrap().to_owned();
-    let branch_of = |repo: &str| s.git(&["branch", "--show-current"], &format!("{root}/{repo}"));
-    assert_eq!(branch_of("api").trim(), "frente");
-    assert_eq!(branch_of("web").trim(), "fix/web", "a do repositório vence");
-    assert!(
-        root.ends_with("frente"),
-        "a raiz é da branch da bancada: {root}"
-    );
-}
-
-#[test]
-fn formulario_sem_origem_le_a_pasta_e_da_o_nome_do_repositorio() {
+fn formulario_de_um_terminal_le_a_pasta_e_da_o_nome_do_repositorio() {
     let s = Sandbox::new();
     let repo = s.repo("repo");
     let info = form::info_at(&git(), &repo, "~/repo", "copia.sh").unwrap();
     assert_eq!(info.suggested_branch, "main-2");
     assert_eq!(info.repo, "repo");
-    assert!(info.nodes.is_empty(), "sem bancada não há terminais");
+    assert!(info.nodes.is_empty(), "é a pasta, não a bancada");
     assert!(info.multi.is_none());
     let plan = form::plan_at(&git(), &repo, "~/repo", "nova", &s.home()).unwrap();
     assert_eq!(plan.verdict, crate::protocol::org::BranchVerdict::Create);

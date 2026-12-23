@@ -229,6 +229,33 @@ pub fn read(url: &Path) -> Vec<ChatRecord> {
     out
 }
 
+/// As linhas inteiras a partir do byte [from], na ordem do arquivo (o turno
+/// regravado aparece de novo; quem junta fica com a última), e o byte em que a
+/// próxima leitura começa. Linha pela metade — o anexo ainda sendo escrito —
+/// fica para a próxima. `None` quando o arquivo não abre.
+pub fn read_from(url: &Path, from: u64) -> Option<(Vec<ChatRecord>, u64)> {
+    use std::io::{Read, Seek, SeekFrom};
+    let mut file = fs::File::open(url).ok()?;
+    file.seek(SeekFrom::Start(from)).ok()?;
+    let mut bytes = Vec::new();
+    file.read_to_end(&mut bytes).ok()?;
+    let whole = bytes
+        .iter()
+        .rposition(|b| *b == b'\n')
+        .map_or(0, |at| at + 1);
+    let next = from + whole as u64;
+    // Como o [`read`]: um byte inválido derruba o trecho todo.
+    let Ok(text) = std::str::from_utf8(&bytes[..whole]) else {
+        return Some((Vec::new(), next));
+    };
+    let records = text
+        .split('\n')
+        .filter(|l| !l.is_empty())
+        .filter_map(|line| crate::features::json_file::parse::<ChatRecord>(line.as_bytes()).ok())
+        .collect();
+    Some((records, next))
+}
+
 fn is_empty(path: &Path) -> bool {
     fs::metadata(path).map_or(true, |m| m.len() == 0)
 }

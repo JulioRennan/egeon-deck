@@ -61,6 +61,11 @@ pub fn default_profiles() -> Profiles {
     codex.inject = Some(InjectConfig::default());
     codex.model = Some(vec!["--model".into(), "{model}".into()]);
     codex.models = Some(Vec::new());
+    codex.native_models = Some(
+        ["gpt-", "codex-", "o1", "o3", "o4"]
+            .map(String::from)
+            .to_vec(),
+    );
     codex.attention = Some(AttentionConfig::default());
     codex.config_env = Some("CODEX_HOME".into());
     codex.config_glob = Some("~/.codex*".into());
@@ -81,6 +86,11 @@ pub fn default_profiles() -> Profiles {
         ..IdleConfig::default()
     });
     opencode.inject = Some(InjectConfig::default());
+    // `provider/model` (`anthropic/…`, `google/…`, `ollama/…`), como a doc do
+    // opencode descreve; a lista fica vazia porque o modelo é texto livre.
+    // Não conferido com o binário: o opencode não estava instalado aqui.
+    opencode.model = Some(vec!["--model".into(), "{model}".into()]);
+    opencode.models = Some(Vec::new());
     opencode.attention = Some(AttentionConfig::default());
     // O `run` libera as ferramentas por padrão; o agente `plan` não edita.
     opencode.one_shot = Some(vec![
@@ -96,6 +106,7 @@ pub fn default_profiles() -> Profiles {
     let mut antigravity = AgentProfile::new("Antigravity CLI", &["agy", "acp"]);
     antigravity.transport = Some(TRANSPORT_ACP.into());
     antigravity.models = Some(Vec::new());
+    antigravity.native_models = Some(vec!["gemini-".to_owned()]);
     antigravity.attention = Some(AttentionConfig::default());
 
     BTreeMap::from([
@@ -166,6 +177,9 @@ fn migrated(home: &Path, mut map: Profiles) -> Profiles {
     let mut updated = map.clone();
 
     fill!(map, updated, defaults, changed, system_prompt, []);
+    // A pasta de skills (decisão 93) é flag DAQUELE CLI: mesma trava de comando.
+    fill!(map, updated, defaults, changed, skills_dir, []);
+    fill!(map, updated, defaults, changed, skill_deny, []);
     // `new_session` é o par de `resume`, e sem ele o app não sabe CRIAR uma
     // conversa com id próprio — só retomar, que na estreia não existe.
     fill!(map, updated, defaults, changed, new_session, []);
@@ -176,6 +190,8 @@ fn migrated(home: &Path, mut map: Profiles) -> Profiles {
     fill!(map, updated, defaults, changed, config_glob, []);
     // `model`/`models` descrevem a flag DAQUELE CLI, como `resume`.
     fill!(map, updated, defaults, changed, model, [models]);
+    // O fornecedor é DAQUELE binário: mesma trava de comando.
+    fill!(map, updated, defaults, changed, native_models, []);
 
     // A primeira lista de fábrica saiu sem `fable`; quem ainda tem exatamente ela
     // ganha a atual. Lista editada à mão não é tocada.

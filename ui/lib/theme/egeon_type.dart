@@ -105,6 +105,17 @@ abstract final class EgeonType {
     leadingDistribution: TextLeadingDistribution.even,
   );
 
+  /// O nome de uma skill aberta no painel: mono 16/24, 500.
+  static const codeTitle = TextStyle(
+    fontFamily: mono,
+    fontFamilyFallback: monoFallback,
+    fontSize: 16.0,
+    height: 1.5,
+    fontWeight: FontWeight.w500,
+    fontFeatures: _tab,
+    leadingDistribution: TextLeadingDistribution.even,
+  );
+
   /// Números tabulares: cronômetro, custo, contexto, endereço do nó, PID.
   static const monoMeta = TextStyle(
     fontFamily: mono,

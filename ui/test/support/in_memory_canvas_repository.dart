@@ -5,6 +5,7 @@ import 'package:egeon_deck/core/domain/entities/workbench_node.dart';
 import 'package:egeon_deck/features/canvas/domain/entities/canvas_card.dart';
 import 'package:egeon_deck/features/canvas/domain/entities/canvas_tool.dart';
 import 'package:egeon_deck/features/canvas/domain/entities/edge_link.dart';
+import 'package:egeon_deck/features/canvas/domain/errors/canvas_error.dart';
 import 'package:egeon_deck/features/canvas/domain/repository/canvas_repository.dart';
 
 /// Canvas em memória, com dados falsos. Vale até o core Rust expor o contrato
@@ -123,6 +124,23 @@ class InMemoryCanvasRepository implements CanvasRepository {
       CanvasCard(id: id, kind: kind, title: component ?? id, frame: frame),
     );
     _publish();
+  }
+
+  /// Os templates soltos, e onde.
+  final droppedTemplates = <(String, Offset)>[];
+
+  /// O que o core recusa; nulo, os nós entram.
+  CanvasError? templateError;
+
+  @override
+  Future<List<String>> addTemplate(
+    String workbenchId,
+    String template,
+    Offset at,
+  ) async {
+    if (templateError case final error?) throw error;
+    droppedTemplates.add((template, at));
+    return const ['revisor', 'qa-2'];
   }
 
   @override

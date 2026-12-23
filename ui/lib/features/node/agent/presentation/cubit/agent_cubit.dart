@@ -7,6 +7,7 @@ import '../../domain/entities/model_choice.dart';
 import '../../domain/errors/agent_error.dart';
 import '../../domain/usecase/choose_agent_option.dart';
 import '../../domain/usecase/clear_agent.dart';
+import '../../domain/usecase/restart_agent.dart';
 import '../../domain/usecase/watch_agent.dart';
 
 part 'agent_state.dart';
@@ -20,6 +21,7 @@ class AgentCubit extends Cubit<AgentState> {
     required WatchAgent watch,
     required this._choose,
     required this._clear,
+    required this._restart,
   }) : super(const AgentWaiting()) {
     _subscription = watch(nodeId).listen(_onStatus, onError: _onUnreadable);
   }
@@ -27,6 +29,7 @@ class AgentCubit extends Cubit<AgentState> {
   final String nodeId;
   final ChooseAgentOption _choose;
   final ClearAgent _clear;
+  final RestartAgent _restart;
   StreamSubscription<AgentStatus>? _subscription;
 
   void _onStatus(AgentStatus status) => emit(AgentShown(status));
@@ -44,6 +47,8 @@ class AgentCubit extends Cubit<AgentState> {
 
   void chooseModel(String? model) => _fire(_choose(nodeId, ModelPick(model)));
 
+  void chooseMode(String? mode) => _fire(_choose(nodeId, ModePick(mode)));
+
   void moveEffort(int index) => _fire(_choose(nodeId, EffortMove(index)));
 
   void toggleEffortAuto() => _fire(_choose(nodeId, const EffortToggleAuto()));
@@ -54,6 +59,8 @@ class AgentCubit extends Cubit<AgentState> {
       _fire(_choose(nodeId, UltracodePick(on: on)));
 
   void clearConversation() => _fire(_clear(nodeId));
+
+  void restartTerminal() => _fire(_restart(nodeId));
 
   /// Comando é "mande e siga": o estado que o core mandar a seguir já
   /// corrige a tela se ele recusar.

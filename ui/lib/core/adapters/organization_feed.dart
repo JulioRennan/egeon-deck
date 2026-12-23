@@ -1,9 +1,8 @@
-import 'event_parsing.dart';
-
 import 'dart:async';
 
 import '../domain/entities/organization.dart';
 import 'egeon_socket_client.dart';
+import 'event_parsing.dart';
 
 /// A assinatura única do tópico `workspaces`, repartida entre a barra lateral,
 /// as abas e a casca. O core manda o estado inteiro só ao primeiro assinante;

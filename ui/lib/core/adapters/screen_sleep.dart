@@ -3,7 +3,10 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
-/// O binding do app, com a trava da tela dormindo: enquanto a tela está
+import '../../commons/utils/wheel_smoother.dart';
+
+/// O binding do app, com a roda do mouse em deslize ([WheelSmoother]) e a
+/// trava da tela dormindo: enquanto a tela está
 /// apagada, o app fica `hidden` e não pede quadro; ao acordar, espera
 /// [wakeDelay] antes de voltar a desenhar.
 ///
@@ -26,6 +29,14 @@ class EgeonBinding extends WidgetsFlutterBinding {
   @override
   void handleAppLifecycleStateChanged(AppLifecycleState state) {
     if (gate.pass(state)) super.handleAppLifecycleStateChanged(state);
+  }
+
+  /// A roda do mouse desliza no app todo; o resto segue direto.
+  late final _wheel = WheelSmoother(dispatch: super.handlePointerEvent);
+
+  @override
+  void handlePointerEvent(PointerEvent event) {
+    if (!_wheel.handle(event)) super.handlePointerEvent(event);
   }
 }
 

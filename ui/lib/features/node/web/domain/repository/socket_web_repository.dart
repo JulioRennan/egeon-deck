@@ -1,8 +1,8 @@
-import '../../../../../core/adapters/event_parsing.dart';
 import '../../../../../core/adapters/egeon_socket_client.dart';
+import '../../../../../core/adapters/event_parsing.dart';
 import '../entities/web_node.dart';
-import 'web_repository.dart';
 import '../errors/web_error.dart';
+import 'web_repository.dart';
 
 /// O nó web de uma bancada falando com o core Rust. O tópico é
 /// `node/<bancada>/<nó>`; o endereço digitado vai cru e o core o normaliza.

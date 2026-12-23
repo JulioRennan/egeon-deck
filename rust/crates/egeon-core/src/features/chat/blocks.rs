@@ -13,12 +13,50 @@ use serde::{Deserialize, Serialize};
 
 use super::images::{self, Attachment};
 use super::markdown::{self, Block as MdBlock};
-use super::model::{ChatPart, ChatStep};
+use super::model::{ChatAnswer, ChatPart, ChatStep, FileQuote, Quoted};
+use super::notes::SkillsAction;
 use super::syntax::{Language, Token, tokens};
 use super::talk::{self, TalkMessage, Talks};
 use super::thread::{ChatMessage, ChatParticipant, ChatQuote, Who};
 use super::time::{iso, iso_opt};
 use crate::features::usage::{PriceTable, UsageByPrice, text as usage_text, total_usage};
+
+/// Um arquivo que o trecho editou: o caminho relativo à raiz da bancada e a
+/// soma do `+a −b` das edições dele.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ChatFile {
+    pub path: String,
+    pub added: usize,
+    pub removed: usize,
+}
+
+/// Os arquivos que os passos editaram dentro de `root`, na ordem do primeiro
+/// toque. Edição que falhou não conta.
+pub fn edited_files(steps: &[&ChatStep], roots: &[String]) -> Vec<ChatFile> {
+    if roots.is_empty() {
+        return Vec::new();
+    }
+    let roots = crate::features::files::attribution::Roots(roots.to_vec());
+    let mut out: Vec<ChatFile> = Vec::new();
+    for step in steps.iter().filter(|s| s.glyph == "±" && !s.is_error) {
+        let Some(path) = step.path.as_deref().and_then(|p| roots.relative(p)) else {
+            continue;
+        };
+        let (added, removed) = step.diff_counts().unwrap_or((0, 0));
+        match out.iter_mut().find(|f| f.path == path) {
+            Some(file) => {
+                file.added += added;
+                file.removed += removed;
+            }
+            None => out.push(ChatFile {
+                path,
+                added,
+                removed,
+            }),
+        }
+    }
+    out
+}
 
 /// O que a bolha ao vivo diz que o agente está fazendo agora.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -26,8 +64,9 @@ use crate::features::usage::{PriceTable, UsageByPrice, text as usage_text, total
 pub enum ChatLive {
     Working,
     Thinking,
+    /// Em caixa: o passo é grande, e os outros estados não levam nada.
     Step {
-        step: ChatStep,
+        step: Box<ChatStep>,
     },
     /// Permissão pedida no meio do turno: laranja, sem spinner — não há trabalho
     /// andando, há o usuário para decidir.
@@ -157,6 +196,10 @@ pub enum BlockKind {
         /// `images`: a grande demais, ou de turno antigo, não tem arquivo.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         attachments: Vec<Attachment>,
+        /// Os trechos de arquivo citados (decisão 98): a bolha mostra um chip
+        /// por citação, e o `text` vem sem os blocos de código delas.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        quotes: Vec<FileQuote>,
     },
     /// Cabeçalho da resposta: nome, endereço, hora (`None` é "agora"), a citação e
     /// o custo do turno (ADR-085).
@@ -205,6 +248,10 @@ pub enum BlockKind {
         #[serde(rename = "lastStep")]
         last: String,
         level: ChatGroupLevel,
+        /// Os arquivos da bancada que o trecho editou, os chips embaixo da
+        /// resposta (decisão 94).
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        files: Vec<ChatFile>,
     },
     Diff {
         from: Who,
@@ -233,6 +280,29 @@ pub enum BlockKind {
         open: bool,
         /// Vazio fechado.
         messages: Vec<TalkMessage>,
+    },
+    /// O que você respondeu a uma pergunta do agente: bolha sua, à direita,
+    /// no meio do turno dele. `to` é o agente que perguntou.
+    #[serde(rename_all = "camelCase")]
+    Answer {
+        to: Who,
+        #[serde(with = "iso")]
+        at: SystemTime,
+        refused: bool,
+        items: Vec<ChatAnswer>,
+    },
+    /// O agente usou uma skill: passo próprio, fora da capa dos outros.
+    Skill { from: Who, name: String },
+    /// Uma mudança de skills que você fez, como linha discreta na conversa
+    /// (`skills_note`). `node` é o agente de que se trata; sem ele, a bancada.
+    #[serde(rename_all = "camelCase")]
+    SkillsNote {
+        text: String,
+        action: SkillsAction,
+        skills: Vec<String>,
+        node: Option<String>,
+        #[serde(with = "iso")]
+        at: SystemTime,
     },
     /// A linha de status no fim da bolha ao vivo.
     Status { from: Who, live: ChatLive },
@@ -286,9 +356,16 @@ impl ChatBlock {
         }
     }
 
-    pub fn participant(&self) -> &Who {
+    /// Uma linha solta, que é a sua própria mensagem.
+    pub(super) fn note(id: String, kind: BlockKind) -> ChatBlock {
+        let key = id.clone();
+        ChatBlock::new(id, &key, kind, 0)
+    }
+
+    /// De quem é a linha; o aviso de skills não é de ninguém.
+    pub fn participant(&self) -> Option<&Who> {
         match &self.kind {
-            BlockKind::Prompt { to, .. } => to,
+            BlockKind::Prompt { to, .. } | BlockKind::Answer { to, .. } => Some(to),
             BlockKind::Header { from, .. }
             | BlockKind::Prose { from, .. }
             | BlockKind::Code { from, .. }
@@ -296,14 +373,19 @@ impl ChatBlock {
             | BlockKind::Group { from, .. }
             | BlockKind::Diff { from, .. }
             | BlockKind::Conversation { from, .. }
+            | BlockKind::Skill { from, .. }
             | BlockKind::Status { from, .. }
-            | BlockKind::Typing { from } => from,
+            | BlockKind::Typing { from } => Some(from),
+            BlockKind::SkillsNote { .. } => None,
         }
     }
 
     /// Bolha do usuário fica à direita; a de qualquer agente, à esquerda.
     pub fn aligns_right(&self) -> bool {
-        matches!(&self.kind, BlockKind::Prompt { from: None, .. })
+        matches!(
+            &self.kind,
+            BlockKind::Prompt { from: None, .. } | BlockKind::Answer { .. }
+        )
     }
 }
 
@@ -329,6 +411,13 @@ pub struct BuildInput<'a> {
     pub prices: &'a PriceTable,
     /// As `message_key` da conversa privada com algum agente (decisão 63).
     pub private: &'a BTreeSet<String>,
+    /// Recolher a conversa entre agentes na bolha de quem acionou (decisão
+    /// 83). A conversa de um nó só não recolhe: lá o pedido do outro agente e
+    /// o turno inteiro dele são o assunto.
+    pub talks: bool,
+    /// A pasta da bancada, a dada e a real: a capa diz os arquivos dela que
+    /// o trecho editou. Vazia, não diz nenhum.
+    pub roots: &'a [String],
 }
 
 /// A troca entra na bolha de quem acionou, um degrau para dentro, e logo depois
@@ -449,7 +538,11 @@ fn talk_block(input: &BuildInput, talks: &Talks, at: usize) -> ChatBlock {
 /// A thread inteira em linhas.
 pub fn build(input: &BuildInput) -> Vec<ChatBlock> {
     let mut out: Vec<ChatBlock> = Vec::new();
-    let talks = talk::talks(input.messages, input.live);
+    let talks = if input.talks {
+        talk::talks(input.messages, input.live)
+    } else {
+        talk::Talks::default()
+    };
     for (index, message) in input.messages.iter().enumerate() {
         if talks.hidden.contains(&index) {
             continue;
@@ -473,10 +566,12 @@ pub fn build(input: &BuildInput) -> Vec<ChatBlock> {
                 quote,
                 from,
                 attachments: cached,
+                quoted,
                 ..
             } => {
                 let attachments = images::attachments(text, cached);
-                let (text, images) = images::split(text);
+                let (text, quotes) = shown(text, quoted.as_ref());
+                let (text, images) = images::split(&text);
                 out.push(ChatBlock::new(
                     key.clone(),
                     &key,
@@ -490,6 +585,7 @@ pub fn build(input: &BuildInput) -> Vec<ChatBlock> {
                         mention,
                         images: images.max(attachments.len()),
                         attachments,
+                        quotes,
                     },
                     0,
                 ));
@@ -499,9 +595,11 @@ pub fn build(input: &BuildInput) -> Vec<ChatBlock> {
                 text,
                 at,
                 quote,
+                quoted,
             } => {
                 let attachments = images::attachments(text, &[]);
-                let (text, images) = images::split(text);
+                let (text, quotes) = shown(text, quoted.as_ref());
+                let (text, images) = images::split(&text);
                 out.push(ChatBlock::new(
                     key.clone(),
                     &key,
@@ -515,6 +613,7 @@ pub fn build(input: &BuildInput) -> Vec<ChatBlock> {
                         mention,
                         images,
                         attachments,
+                        quotes,
                     },
                     0,
                 ));
@@ -598,6 +697,7 @@ impl Rows<'_> {
                 summary: summary(&steps),
                 last,
                 level,
+                files: edited_files(&steps, input.roots),
             },
             Some(group_id),
             0,
@@ -678,6 +778,28 @@ fn reply_rows(
                 }
                 rows.spoke = true;
             }
+            // A sua resposta corta a bolha dele: ela entra como balão seu, e o
+            // que ele disser depois abre outro.
+            ChatPart::Answer(answers) => {
+                rows.flush_run(input);
+                // A pergunta é fala dele; a resposta, sua.
+                for kind in split(&asked(&answers.items), &agent) {
+                    rows.add(kind, None, 0);
+                }
+                rows.bubble += 1;
+                rows.add(
+                    BlockKind::Answer {
+                        to: agent.clone(),
+                        at: answers.at,
+                        refused: answers.refused,
+                        items: answers.items,
+                    },
+                    None,
+                    0,
+                );
+                rows.bubble += 1;
+                rows.spoke = false;
+            }
             ChatPart::Step(step) => {
                 let step = send_titled(step, turn);
                 if rows.spoke {
@@ -685,6 +807,19 @@ fn reply_rows(
                     rows.spoke = false;
                 }
                 let id = format!("b|{}|{}", turn.id, rows.index);
+                if let Some(name) = step.skill.clone() {
+                    rows.flush_run(input);
+                    rows.add(
+                        BlockKind::Skill {
+                            from: agent.clone(),
+                            name,
+                        },
+                        Some(id),
+                        0,
+                    );
+                    rows.index += 1;
+                    continue;
+                }
                 rows.run.push((step, id));
                 rows.index += 1;
             }
@@ -702,6 +837,41 @@ fn reply_rows(
     }
     rows.flush_run(input);
     out.extend(rows.rows);
+}
+
+/// As perguntas, como o agente as fez: uma linha cada, com o tipo da escolha.
+fn asked(items: &[ChatAnswer]) -> String {
+    let lines: Vec<String> = items
+        .iter()
+        .map(|item| {
+            let header = item
+                .header
+                .as_deref()
+                .map(|h| format!("**{h}** · "))
+                .unwrap_or_default();
+            let kind = if item.multi {
+                "escolha uma ou mais"
+            } else {
+                "escolha uma"
+            };
+            format!("- {header}{} ({kind})", item.question)
+        })
+        .collect();
+    let lead = if items.len() == 1 {
+        "Perguntou:"
+    } else {
+        "Fez estas perguntas:"
+    };
+    format!("{lead}\n\n{}", lines.join("\n"))
+}
+
+/// O texto da bolha do prompt: com citações de arquivo, só o que foi digitado
+/// (os blocos de código delas viram chips); sem, o texto como veio.
+fn shown(text: &str, quoted: Option<&Quoted>) -> (String, Vec<FileQuote>) {
+    match quoted {
+        Some(q) => (q.text.clone(), q.quotes.clone()),
+        None => (text.to_owned(), Vec::new()),
+    }
 }
 
 /// O `egeon send` na bolha diz o que foi na conversa (decisão 83): "Pediu ao

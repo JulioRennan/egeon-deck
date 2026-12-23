@@ -19,6 +19,8 @@ class ShellShortcutActions {
     required this.closeTab,
     required this.pickTab,
     this.copyTargets,
+    this.splitWindow,
+    this.nextWaiting,
     this.showProcesses,
     this.zoomIn,
     this.zoomOut,
@@ -43,6 +45,12 @@ class ShellShortcutActions {
 
   /// ⇧⌘T: copia os alvos de dispatch.
   final VoidCallback? copyTargets;
+
+  /// ⌥⌘\: divide a janela com mais uma bancada (decisão 102).
+  final VoidCallback? splitWindow;
+
+  /// ⌘J: a próxima bancada que espera você.
+  final VoidCallback? nextWaiting;
 
   /// ⌥⌘P: a janela Processos.
   final VoidCallback? showProcesses;
@@ -170,14 +178,18 @@ class ShellShortcuts extends StatelessWidget {
     appActivator(LogicalKeyboardKey.keyK, repeats: false): actions.goTo,
     // O terminal focado consome o Ctrl+K antes de ele subir até aqui.
     if (!usesCommandKey) gotoActivator: actions.goTo,
-    // ⌥⌘1 e ⌥⌘2 só no macOS: fora dele Ctrl+Shift+1…9 são as abas, e o
+    // ⌥⌘1, ⌥⌘2 e ⌥⌘3 só no macOS: fora dele Ctrl+Shift+1…9 são as abas, e o
     // canvas e o chat ficam no botão da barra de cima e no menu ☰.
     if (usesCommandKey) ...{
       appActivator(LogicalKeyboardKey.digit1, alt: true): () =>
           actions.showView(ViewMode.canvas),
       appActivator(LogicalKeyboardKey.digit2, alt: true): () =>
           actions.showView(ViewMode.chat),
+      appActivator(LogicalKeyboardKey.digit3, alt: true): () =>
+          actions.showView(ViewMode.files),
     },
+    appActivator(LogicalKeyboardKey.backslash, alt: true): ?actions.splitWindow,
+    appActivator(LogicalKeyboardKey.keyJ, repeats: false): ?actions.nextWaiting,
     appActivator(LogicalKeyboardKey.bracketRight): actions.forward,
     appActivator(LogicalKeyboardKey.bracketLeft): actions.back,
     appActivator(LogicalKeyboardKey.keyW): actions.closeTab,

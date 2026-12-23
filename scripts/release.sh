@@ -7,7 +7,7 @@
 #                                      com o certificado local, assina cada
 #                                      arquivo que o app instala sozinho e publica
 #   scripts/release.sh install X.Y.Z   instala a versão publicada do macOS por
-#                                      cima de /Applications/EgeonDeck Next.app
+#                                      cima de /Applications/EgeonDeck.app
 #
 # A assinatura acontece aqui, e não no CI, porque a chave das atualizações mora
 # só no Keychain desta máquina (scripts/release-key.swift). Cada passo que sai
@@ -110,16 +110,18 @@ publish)
   ;;
 
 install)
-  APP="/Applications/EgeonDeck Next.app"
+  APP="/Applications/EgeonDeck.app"
   WORK=$(mktemp -d)
   trap 'rm -rf "$WORK"' EXIT
   gh release download "$TAG" -D "$WORK" -p EgeonDeck-macos-arm64.zip
   ditto -x -k "$WORK/EgeonDeck-macos-arm64.zip" "$WORK/app"
-  codesign --verify --deep "$WORK/app/EgeonDeck Next.app"
+  codesign --verify --deep "$WORK/app/EgeonDeck.app"
   # Com o app aberto, troca o bundle e deixa o processo de pé: quem roda dentro
   # dele (este terminal, os agentes) não cai. A versão nova vale ao reabrir.
   rm -rf "$APP"
-  ditto "$WORK/app/EgeonDeck Next.app" "$APP"
+  ditto "$WORK/app/EgeonDeck.app" "$APP"
+  # Até a 2.0.0-alpha.7 o app se chamava "EgeonDeck Next".
+  rm -rf "/Applications/EgeonDeck Next.app"
   xattr -dr com.apple.quarantine "$APP" 2>/dev/null || true
   echo "$TAG instalada em $APP"
   # O grep da linha de comando também casa com o padrão: fica de fora.

@@ -3,14 +3,15 @@ import 'package:flutter/widgets.dart';
 import '../../../../commons/utils/bench_identity.dart';
 import '../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../commons/widgets/eg/icon_button.dart';
+import '../../../../commons/widgets/eg/live_dot.dart';
 import '../../../../commons/widgets/eg/motion.dart';
 import '../../../../commons/widgets/eg/pressable.dart';
 import '../../../../commons/widgets/eg/spinner.dart';
-import '../../../../commons/widgets/eg/status_dot.dart';
 import '../../../../commons/widgets/eg/status.dart';
+import '../../../../commons/widgets/eg/status_dot.dart';
 import '../../../../commons/widgets/eg/tooltip.dart';
 import '../../../../commons/widgets/press_drag.dart';
-import '../../../../commons/widgets/eg/live_dot.dart';
+import '../../../../commons/widgets/workspace_mark.dart';
 import '../../../../core/domain/entities/activity_summary.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
@@ -19,7 +20,6 @@ import '../../domain/entities/sidebar_bench.dart';
 import '../../domain/entities/sidebar_tree.dart';
 import 'bench_cost_label.dart';
 import 'bench_origin.dart';
-import '../../../../commons/widgets/workspace_mark.dart';
 import 'drag_hooks.dart';
 import 'stack_badges.dart';
 
@@ -524,7 +524,8 @@ class _BenchBody extends StatelessWidget {
 /// A linha de baixo da bancada: os estados que ela tem, todos de uma vez
 /// ("1 terminou", "2 em trabalho"…), e o custo na ponta. Pedido esperando você
 /// em laranja, "terminou" em verde,
-/// trabalhando com o giro, e "Parada" só quando nada disso se aplica.
+/// trabalhando com o giro. Sem nada disso, "Pronta" (luz acesa) com os
+/// terminais de pé, e "Parada" (apagada) só quando ela não está aberta.
 class BenchStatusLine extends StatelessWidget {
   const BenchStatusLine({required this.bench, this.showCost = true, super.key});
 
@@ -622,12 +623,19 @@ class BenchStatusLine extends StatelessWidget {
       }
       if (states.isEmpty) {
         states.add(
-          status(
-            const StatusDot(Status.idle, size: StatusDotSize.sm),
-            'Parada',
-            c.textSecondary,
-            key: const ValueKey('state-idle'),
-          ),
+          bench.live
+              ? status(
+                  const StatusDot(Status.ready, size: StatusDotSize.sm),
+                  'Pronta',
+                  c.textSecondary,
+                  key: const ValueKey('state-ready'),
+                )
+              : status(
+                  const StatusDot(Status.idle, size: StatusDotSize.sm),
+                  'Parada',
+                  c.textSecondary,
+                  key: const ValueKey('state-idle'),
+                ),
         );
       }
     }

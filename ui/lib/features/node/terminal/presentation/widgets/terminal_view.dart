@@ -5,7 +5,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../../../../commons/utils/app_shortcut.dart';
+import '../../../../../theme/egeon_colors.dart';
 import '../../../../../theme/egeon_terminal_palette.dart';
+import '../../../card/presentation/widgets/card_motion.dart';
 import '../../domain/entities/terminal_cursor.dart';
 import '../../domain/entities/terminal_effect.dart';
 import '../../domain/entities/terminal_frame.dart';
@@ -13,13 +15,11 @@ import '../../domain/entities/terminal_key.dart';
 import '../../domain/entities/terminal_pointer.dart';
 import '../../domain/entities/terminal_scrollbar.dart';
 import 'terminal_buffer.dart';
-import 'terminal_key_mapper.dart';
 import 'terminal_grid_painter.dart';
+import 'terminal_key_mapper.dart';
 import 'terminal_metrics.dart';
 import 'terminal_repaint.dart';
 import 'terminal_text_input.dart';
-import '../../../../../theme/egeon_colors.dart';
-import '../../../card/presentation/widgets/card_motion.dart';
 
 /// Pinta a grade do terminal a partir de um stream de quadros, captura o
 /// teclado e informa colunas × linhas quando o espaço muda. Não sabe de
@@ -176,6 +176,8 @@ class _TerminalViewState extends State<TerminalView> {
     if (isTabSwitchKey(event.logicalKey, keyboard)) {
       return KeyEventResult.ignored;
     }
+    // ⌃` abre e fecha o painel do terminal (decisão 94), mesmo com o foco nele.
+    if (isTerminalPanelKey(event, keyboard)) return KeyEventResult.ignored;
     if (isAppModifierPressed(keyboard) && event is! KeyUpEvent) {
       final key = event.logicalKey;
       if (key == LogicalKeyboardKey.keyV) {

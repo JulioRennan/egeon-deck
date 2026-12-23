@@ -1,9 +1,9 @@
 import 'dart:async';
-import 'dart:ui';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../domain/entities/node_form_submit.dart';
+import '../../domain/entities/node_form_target.dart';
 import '../../domain/entities/node_form_view.dart';
 import '../../domain/entities/node_screen.dart';
 import '../../domain/entities/node_template.dart';
@@ -11,17 +11,6 @@ import '../../domain/errors/agent_error.dart';
 import '../../domain/usecase/node_form_actions.dart';
 
 part 'node_form_state.dart';
-
-/// Para onde o formulário vai: a bancada, o nó em edição (nulo é terminal
-/// novo) e onde o terminal novo nasce (nulo é o primeiro lugar livre).
-/// Onde o terminal novo nasce: no [frame] desenhado ou, sem ele, no primeiro
-/// lugar livre do que está à vista ([visible]).
-typedef NodeFormTarget = ({
-  String workbenchId,
-  String? nodeId,
-  Rect? frame,
-  Rect? visible,
-});
 
 /// Um cubit por formulário aberto. Pergunta ao core o que mostrar e devolve o
 /// que está na tela; os campos digitados são do widget.
@@ -34,14 +23,11 @@ class NodeFormCubit extends Cubit<NodeFormState> {
   final NodeFormTarget target;
   final NodeFormActions _actions;
 
-  String get _bench => target.workbenchId;
-
-  /// Editar um nó (e não criar um).
-  bool get editing => target.nodeId != null;
+  bool get editing => target.editing;
 
   Future<void> _open() async {
     try {
-      final view = await _actions.open(_bench, nodeId: target.nodeId);
+      final view = await _actions.open(target);
       if (isClosed) return;
       emit(
         NodeFormLoaded(
@@ -60,8 +46,7 @@ class NodeFormCubit extends Cubit<NodeFormState> {
   /// que mostrar no que entra (ADR-057).
   Future<void> switchCli(String cli, ShownFields? shown) => _screen(
     (open) => _actions.screen(
-      _bench,
-      nodeId: target.nodeId,
+      target,
       template: open.template,
       shown: shown,
       cli: cli,
@@ -72,8 +57,7 @@ class NodeFormCubit extends Cubit<NodeFormState> {
   /// O + da configuração: a pasta escolhida entra na lista, marcada.
   Future<void> pickConfig(String path, ShownFields? shown) => _screen(
     (open) => _actions.screen(
-      _bench,
-      nodeId: target.nodeId,
+      target,
       template: open.template,
       shown: shown,
       cli: open.cli,
@@ -81,7 +65,7 @@ class NodeFormCubit extends Cubit<NodeFormState> {
     ),
   );
 
-  /// "Começar de outro": o componente salvo preenche o formulário inteiro.
+  /// "De um componente": o componente salvo preenche o formulário inteiro.
   Future<void> startFrom(ComponentInfo component) async {
     final open = state;
     if (open is! NodeFormOpen) return;
@@ -90,8 +74,7 @@ class NodeFormCubit extends Cubit<NodeFormState> {
     final cli = keys.contains(agent) ? agent : keys.firstOrNull;
     try {
       final screen = await _actions.screen(
-        _bench,
-        nodeId: target.nodeId,
+        target,
         template: component.template,
         cli: cli,
       );
@@ -108,6 +91,7 @@ class NodeFormCubit extends Cubit<NodeFormState> {
             open.folders,
             FolderOption(value: cwd, shown: cwd),
           ),
+          base: component,
         ),
       );
     } on AgentError catch (error) {
@@ -118,9 +102,11 @@ class NodeFormCubit extends Cubit<NodeFormState> {
   /// O + da pasta: o core diz como o nó grava a escolhida.
   Future<void> addFolder(String path) async {
     final open = state;
-    if (open is! NodeFormOpen) return;
+    final target = this.target;
+    // O componente não escolhe pasta: ela é de cada bancada.
+    if (open is! NodeFormOpen || target is! BenchNodeTarget) return;
     try {
-      final folder = await _actions.folder(_bench, path);
+      final folder = await _actions.folder(target, path);
       if (isClosed) return;
       emit(
         NodeFormFolderAdded(
@@ -154,16 +140,13 @@ class NodeFormCubit extends Cubit<NodeFormState> {
     );
     try {
       final id = await _actions.confirm(
-        _bench,
+        target,
         NodeFormSubmit(
           template: open.template,
           fields: fields,
           shown: shown,
           saveComponent: saveComponent,
         ),
-        nodeId: target.nodeId,
-        frame: target.frame,
-        visible: target.visible,
       );
       if (!isClosed) emit(NodeFormDone(id));
     } on AgentError catch (error) {

@@ -16,8 +16,25 @@ class FakeWebSurface implements WebSurfaceController {
   var reloads = 0;
   var disposed = false;
   final _states = StreamController<WebPageState>.broadcast();
+  final _messages = StreamController<Map<String, Object?>>.broadcast();
+
+  /// Os scripts que a UI injetou ([inspect]) e rodou ([evaluate]).
+  final inspected = <String>[];
+  final evaluated = <String>[];
 
   void navigate(WebPageState state) => _states.add(state);
+
+  /// A página mandando uma mensagem pelo script injetado.
+  void say(Map<String, Object?> message) => _messages.add(message);
+
+  @override
+  Stream<Map<String, Object?>> get messages => _messages.stream;
+
+  @override
+  Future<void> inspect(String script) async => inspected.add(script);
+
+  @override
+  Future<void> evaluate(String script) async => evaluated.add(script);
 
   @override
   Stream<WebPageState> get states => _states.stream;
@@ -45,6 +62,7 @@ class FakeWebSurface implements WebSurfaceController {
   void dispose() {
     disposed = true;
     unawaited(_states.close());
+    unawaited(_messages.close());
   }
 }
 

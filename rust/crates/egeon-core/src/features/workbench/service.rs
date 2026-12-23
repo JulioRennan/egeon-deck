@@ -100,6 +100,7 @@ pub fn capture_template(workbench: &WorkbenchConfig) -> WorkbenchTemplate {
         nodes,
         base_path: Some(workbench.path.clone()),
         view: workbench.view,
+        edges: workbench.edges.clone().filter(|e| !e.is_empty()),
     }
 }
 
