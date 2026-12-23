@@ -18,8 +18,8 @@ use serde_json::{Map, Value};
 use super::ProtocolError;
 use super::app::{AppEffect, AppState, OpenUrl, ReaperEnabled, UpdateAnswer, UpdateAuto};
 use super::chat::{
-    ChatComplete, ChatNewQueue, ChatRef, ChatReveal, ChatSend, ChatStep, PermissionAnswer,
-    VoiceNotice, VoiceTarget,
+    ChatComplete, ChatNewQueue, ChatRef, ChatReveal, ChatSend, ChatSendNow, ChatStep,
+    PermissionAnswer, VoiceNotice, VoiceTarget,
 };
 use super::files::{
     FileRef, FileState, FileSyntax, FileWrite, FilesFind, FilesLayout, FilesList, FilesSearch,
@@ -331,6 +331,8 @@ pub enum CommandKind {
     /// como ao abrir a bancada (decisão 70).
     ChatSeen(ChatRef),
     ChatSend(ChatSend),
+    /// A mensagem que espera o agente vai já, no turno em curso (decisão 122).
+    ChatSendNow(ChatSendNow),
     ChatComplete(ChatComplete),
     // O nó por dentro (decisão 31): os payloads estão em `protocol::node`.
     EffortMove(EffortMove),

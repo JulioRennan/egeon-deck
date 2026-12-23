@@ -27,6 +27,7 @@ struct Fake {
     mode: &'static str,
     activity: BTreeMap<String, Activity>,
     sources: BTreeMap<String, Source>,
+    held: Vec<String>,
 }
 
 impl Fake {
@@ -36,6 +37,7 @@ impl Fake {
             mode,
             activity: BTreeMap::new(),
             sources: BTreeMap::new(),
+            held: Vec::new(),
         }
     }
 }
@@ -56,6 +58,10 @@ impl ChatHost for Fake {
             nodes,
             roots: vec!["/repo".into()],
         }]
+    }
+
+    fn held(&self, _address: &str) -> Vec<String> {
+        self.held.clone()
     }
 
     fn activity(&self, address: &str) -> Option<Activity> {
@@ -1110,5 +1116,116 @@ fn leitura_sem_novidade_nao_remonta_nem_publica() {
         !second.publish.iter().any(|(t, _)| t == "chat/w1"),
         "nada mudou: {:?}",
         second.publish
+    );
+}
+
+/// Você manda com o agente trabalhando e pede "enviar agora": a bolha que
+/// espera diz que pode ir, a mensagem lida no meio do turno a confirma, e a
+/// fala de antes continua na conversa, acima dela.
+#[test]
+fn a_mensagem_no_meio_do_turno_confirma_o_eco_e_parte_a_resposta() {
+    let dir = tempfile::tempdir().expect("pasta");
+    let transcript = dir.path().join("t.jsonl");
+    let first = r#"{"type":"user","uuid":"u1","timestamp":"2026-08-25T17:00:00.000Z","message":{"content":"faz"}}
+{"type":"assistant","timestamp":"2026-08-25T17:00:09.000Z","message":{"content":[{"type":"text","text":"primeira parte"}]}}
+"#;
+    // A hora é a do envio, anterior à fala que já estava no arquivo.
+    let queued = r#"{"type":"attachment","uuid":"q1","timestamp":"2026-08-25T17:00:05.000Z","attachment":{"type":"queued_command","prompt":"muda isso","commandMode":"prompt","origin":{"kind":"human"}}}
+{"type":"attachment","uuid":"q2","timestamp":"2026-08-25T17:00:06.000Z","attachment":{"type":"queued_command","prompt":"<task-notification>x</task-notification>","commandMode":"task-notification"}}
+"#;
+    let second = r#"{"type":"assistant","timestamp":"2026-08-25T17:00:12.000Z","message":{"content":[{"type":"text","text":"mudei"}]}}
+{"type":"system","subtype":"stop_hook_summary","timestamp":"2026-08-25T17:00:13.000Z"}
+"#;
+    let mut rt = runtime(dir.path());
+    let mut host = Fake::new("chat");
+    host.activity.insert("deck/front".into(), Activity::Working);
+    host.sources.insert(
+        "front".into(),
+        Source {
+            path: transcript.clone(),
+            not_before: None,
+        },
+    );
+    let mut sink = Out::default();
+    rt.sync(&host, &mut sink);
+    let blocks = |rt: &ChatRuntime| -> Vec<Value> {
+        rt.routes().snapshot_of("w1", None).expect("chat")["blocks"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default()
+    };
+    std::fs::write(&transcript, first).expect("grava");
+    let out = rt.tick(&host, at(10));
+    run_jobs(&mut rt, &host, out, 10);
+    host.held = vec!["muda isso".into()];
+    rt.sent(&host, "w1", "front", "muda isso", false, at(11));
+    let out = rt.tick(&host, at(12));
+    run_jobs(&mut rt, &host, out, 12);
+    let echo = blocks(&rt)
+        .into_iter()
+        .find(|b| b["pending"] == true)
+        .expect("eco");
+    assert_eq!(echo["held"], true);
+    let key = echo["messageKey"].as_str().expect("chave");
+    assert_eq!(
+        rt.pending_of("w1", key),
+        Some(("front".into(), "muda isso".into()))
+    );
+
+    host.held.clear();
+    let out = rt.tick(&host, at(13));
+    run_jobs(&mut rt, &host, out, 13);
+    assert!(blocks(&rt).iter().all(|b| b.get("held").is_none()));
+
+    // O gancho do prompt novo vem antes da linha dele, e o arquivo já andou.
+    let began = super::time::parse_iso("2026-08-25T17:00:13.000Z").expect("hora");
+    host.sources.get_mut("front").expect("fonte").not_before = Some(began);
+    std::fs::write(&transcript, format!("{first}\n")).expect("grava");
+    let out = rt.tick(&host, at(14));
+    run_jobs(&mut rt, &host, out, 14);
+    assert!(
+        blocks(&rt).iter().any(|b| b["messageKey"] == "r|u1"),
+        "o turno de antes não some enquanto o novo não chega"
+    );
+
+    std::fs::write(&transcript, format!("{first}\n{queued}")).expect("grava");
+    // A leitura ao vivo pede a gravação da parte de antes: roda também o job
+    // que nasce de outro.
+    let mut jobs = rt.tick(&host, at(15)).jobs;
+    while let Some((token, job)) = jobs.pop() {
+        jobs.extend(rt.done(&host, token, job.run(), at(15)).jobs);
+    }
+    let now = blocks(&rt);
+    assert!(now.iter().all(|b| b["pending"] != true), "{now:?}");
+    let place = |key: &str| now.iter().position(|b| b["messageKey"] == key);
+    assert!(place("r|u1").is_some(), "a fala de antes fica: {now:?}");
+    assert!(place("r|u1") < place("p|q1"), "{now:?}");
+
+    // A releitura parte da linha da mensagem: ela não pode subir.
+    std::fs::write(&transcript, format!("{first}\n{queued}\n")).expect("grava");
+    let out = rt.tick(&host, at(16));
+    run_jobs(&mut rt, &host, out, 16);
+    let now = blocks(&rt);
+    let place = |key: &str| now.iter().position(|b| b["messageKey"] == key);
+    assert!(
+        place("p|q1").is_some() && place("r|u1") < place("p|q1"),
+        "{now:?}"
+    );
+
+    std::fs::write(&transcript, format!("{first}\n{queued}\n{second}")).expect("grava");
+    host.activity.insert("deck/front".into(), Activity::Waiting);
+    let out = rt.turn_ended(&host, "deck/front", at(20));
+    run_jobs(&mut rt, &host, out, 20);
+    let written: Vec<(String, String)> = ChatHistory::new(dir.path().join("workbenches"), utc)
+        .load("w1", None)
+        .into_iter()
+        .map(|r| (r.turn.prompt, r.turn.reply_text))
+        .collect();
+    assert_eq!(
+        written,
+        [
+            ("faz".to_owned(), "primeira parte".to_owned()),
+            ("muda isso".to_owned(), "mudei".to_owned())
+        ]
     );
 }

@@ -111,6 +111,12 @@
     ],
     "workbench": "1a2b3c4d"
   },
+  "chat_send_now": {
+    "cmd": "chat_send_now",
+    "id": 215,
+    "messageKey": "e|claude|1.5",
+    "workbench": "1a2b3c4d"
+  },
   "chat_send_quotes": {
     "cmd": "chat_send",
     "id": 609,

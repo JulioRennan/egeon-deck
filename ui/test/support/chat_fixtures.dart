@@ -11,21 +11,23 @@ const front = {
 ChatBlock imagePrompt(int i, {int images = 1, String text = ''}) =>
     ChatBlock.fromMap({...prompt(i).raw, 'text': text, 'images': images});
 
-ChatBlock prompt(int i, {bool pending = false}) => ChatBlock.fromMap({
-  'id': 'p|u$i',
-  'messageKey': 'p|u$i',
-  'kind': 'prompt',
-  'first': true,
-  'last': true,
-  'depth': 0,
-  'mention': false,
-  'pending': pending,
-  'quote': null,
-  'at': '1970-01-01T00:16:40.000Z',
-  'from': null,
-  'text': 'pergunta $i',
-  'to': front,
-});
+ChatBlock prompt(int i, {bool pending = false, bool held = false}) =>
+    ChatBlock.fromMap({
+      'id': 'p|u$i',
+      'messageKey': 'p|u$i',
+      'kind': 'prompt',
+      'first': true,
+      'last': true,
+      'depth': 0,
+      'mention': false,
+      'pending': pending,
+      if (held) 'held': true,
+      'quote': null,
+      'at': '1970-01-01T00:16:40.000Z',
+      'from': null,
+      'text': 'pergunta $i',
+      'to': front,
+    });
 
 ChatBlock header(int i) => ChatBlock.fromMap({
   'id': 'h|u$i',

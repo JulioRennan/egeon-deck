@@ -72,6 +72,10 @@ impl DispatchState {
             .map(|t| t.activity().clone())
     }
 
+    pub(super) fn held(&self, address: &str, now: SystemTime) -> Vec<String> {
+        self.coordination.dispatcher.held(address, now)
+    }
+
     /// O transcript que o gancho `/conversation` relatou para o nó e o início
     /// do turno em curso (`chat.liveSource` do Swift).
     pub(super) fn source(&self, bench: &WorkbenchConfig, node: &str) -> Option<ChatSource> {
@@ -908,6 +912,29 @@ impl Actor {
         text: &str,
     ) -> Result<(), String> {
         self.dispatch_send(workbench_id, node, text, true)
+    }
+
+    /// "Enviar agora" numa mensagem que espera; sai no próximo tique.
+    pub(super) fn dispatch_send_now(
+        &mut self,
+        workbench_id: &str,
+        node: &str,
+        text: &str,
+        now: SystemTime,
+    ) -> Result<(), String> {
+        let address = self
+            .org
+            .state
+            .workbenches
+            .iter()
+            .find(|b| b.id == workbench_id)
+            .map(|b| format!("{}/{node}", b.name))
+            .ok_or("bancada sumiu")?;
+        self.dispatch
+            .coordination
+            .dispatcher
+            .send_now(&address, text, now)
+            .map_err(|e| e.to_string())
     }
 
     /// `live` é o que você manda agora e passa por pergunta aberta; o resto

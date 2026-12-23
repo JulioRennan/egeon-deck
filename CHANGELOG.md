@@ -25,9 +25,11 @@ citados entre parênteses.
 - Cada skill tem um item em pixel art, entre 100 armas, ferramentas, livros e poções, numa cor à sua escolha; ele aparece na biblioteca, no card do terminal, no chat e no arrasto. Skill sem item escolhido ganha um automático, sem repetir na bancada (decisão 120).
 - Janela "Skills da bancada": cada agente com as skills dele e, ao lado, as que valem para todos. Arraste uma skill de um agente para outro ou para todos, adicione várias da biblioteca de uma vez e tire com um clique; as globais levam um globo. As que o Claude já tinha instaladas ficam recolhidas, com um interruptor para desligar todas na bancada (decisão 120).
 - A prévia web importa os logins de um perfil do Chrome, por um botão na barra dela, e os mantém em dia a cada 5 minutos, sempre do Chrome para a prévia. Dá para parar de sincronizar e limpar o que veio. Só no macOS (decisão 121).
+- No chat, a mensagem que espera o agente acabar ganha o botão "Enviar agora" na própria bolha: ela entra no turno em curso e o agente a lê entre um passo e outro, sem parar o que está fazendo (decisão 122).
 
 ### Alterado
 
+- O que você digita no terminal do Claude Code com ele trabalhando passa a aparecer no chat, como mensagem sua no meio da resposta (decisão 122).
 - Os interruptores do app inteiro ficam azuis quando ligados e cinza quando desligados, com a bolinha sempre clara (decisão 120).
 - O painel de skills virou só a biblioteca, separada em suas, já instaladas no Claude e do projeto; o que vale na bancada saiu da aba dele para a janela "Skills da bancada" (decisão 120).
 - O card do terminal mostra os itens das primeiras skills e quantas valem ali, no lugar do ícone único (decisão 120).

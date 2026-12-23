@@ -1331,3 +1331,84 @@ fn agent_may_always_peek_itself() {
 
 #[path = "tests_question.rs"]
 mod question;
+
+/// Com o agente trabalhando a mensagem espera; "enviar agora" a cola no turno
+/// em curso, uma vez, e o que não foi pedido continua esperando.
+#[test]
+fn send_now_goes_into_the_running_turn() {
+    let mut d = bench(&["b"]);
+    let w = World::default();
+    let prompt = |d: &mut Dispatcher, ms: u64| {
+        hook(
+            d,
+            "deck/b",
+            HookEvent::Prompt,
+            None,
+            StopReport::default(),
+            None,
+            at(ms),
+            &w,
+        );
+        d.output("deck/b", at(ms), &w);
+    };
+    boot(&mut d, &w, "deck/b");
+    d.dispatch(&to("deck/b", "parado"), None, &w).unwrap();
+    assert!(d.held("deck/b", at(5_000)).is_empty(), "sai sozinha");
+    d.tick(at(5_000), &w);
+    d.tick(at(5_400), &w);
+    prompt(&mut d, 5_500);
+
+    d.dispatch(&to("deck/b", "um"), None, &w).unwrap();
+    d.dispatch(&to("deck/b", "dois"), None, &w).unwrap();
+    d.output("deck/b", at(5_900), &w);
+    assert!(writes(&d.tick(at(6_000), &w), "deck/b").is_empty());
+    assert_eq!(d.held("deck/b", at(6_000)), ["um", "dois"]);
+
+    d.send_now("deck/b", "dois", at(6_000)).unwrap();
+    assert_eq!(d.held("deck/b", at(6_000)), ["um"]);
+    assert_eq!(
+        d.send_now("deck/b", "dois", at(6_000)),
+        Err(DispatchError::NotHeld),
+        "o segundo clique não manda de novo"
+    );
+    let pasted = writes(&d.tick(at(6_100), &w), "deck/b");
+    assert_eq!(pasted.len(), 1);
+    assert!(pasted[0].contains("dois"));
+    d.output("deck/b", at(6_200), &w);
+    assert_eq!(writes(&d.tick(at(6_600), &w), "deck/b"), ["\r"]);
+    d.output("deck/b", at(8_000), &w);
+    assert!(writes(&d.tick(at(8_100), &w), "deck/b").is_empty());
+    assert_eq!(d.held("deck/b", at(8_100)), ["um"]);
+}
+
+/// Com um diálogo aberto o texto cairia nele, e o shell o daria ao comando que
+/// está rodando: aí não há "enviar agora".
+#[test]
+fn send_now_is_refused_where_the_text_would_land_wrong() {
+    let mut d = bench(&["b"]);
+    let w = World::default();
+    boot(&mut d, &w, "deck/b");
+    hook(
+        &mut d,
+        "deck/b",
+        HookEvent::Prompt,
+        None,
+        StopReport::default(),
+        None,
+        at(5_000),
+        &w,
+    );
+    d.output("deck/b", at(5_000), &w);
+    d.dispatch(&to("deck/b", "oi"), None, &w).unwrap();
+    d.dialog_opened("deck/b", false);
+    assert!(d.held("deck/b", at(5_100)).is_empty());
+    assert_eq!(
+        d.send_now("deck/b", "oi", at(5_100)),
+        Err(DispatchError::NotHeld)
+    );
+
+    d.register("deck/sh", None, false, t0());
+    d.output("deck/sh", at(5_000), &w);
+    d.dispatch(&to("deck/sh", "ls"), None, &w).unwrap();
+    assert!(d.held("deck/sh", at(5_100)).is_empty());
+}
