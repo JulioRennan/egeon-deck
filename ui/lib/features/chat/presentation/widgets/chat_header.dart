@@ -20,7 +20,7 @@ import 'chat_palette.dart';
 import 'chat_people.dart';
 
 /// O topo da conversa: a bancada, os rostos de quem está nela com o estado de
-/// cada um e, à direita, o terminal, a fila e o canvas. Clicar num rosto é
+/// cada um e, à direita, a fila e o canvas. Clicar num rosto é
 /// falar com ele; clicar de novo abre a ficha.
 class ChatHeader extends StatelessWidget {
   const ChatHeader({
@@ -37,7 +37,6 @@ class ChatHeader extends StatelessWidget {
     this.sheet = const AgentSheetActions(),
     this.onShowCanvas,
     this.skills,
-    this.terminal,
     super.key,
   });
 
@@ -65,9 +64,6 @@ class ChatHeader extends StatelessWidget {
 
   /// O botão Skills do agente, no privado.
   final Widget? skills;
-
-  /// O botão do painel do terminal, que é da home.
-  final Widget? terminal;
 
   static const _face = 52.0;
   static const _gap = EgeonSpace.s1;
@@ -122,7 +118,6 @@ class ChatHeader extends StatelessWidget {
               ),
               const SizedBox(width: EgeonSpace.s2),
               ?skills,
-              ?terminal,
               Button(
                 key: const ValueKey('chat-queue-toggle'),
                 label: narrow ? '$queueCount' : 'Fila $queueCount',

@@ -37,6 +37,7 @@ import '../widgets/chat_rooms.dart';
 import '../widgets/pending_review_line.dart';
 import '../widgets/chat_thread_view.dart';
 import '../widgets/chat_wallpaper.dart';
+import '../widgets/composer_corner.dart';
 import '../widgets/composer_refusals.dart';
 import '../widgets/permission_trays.dart';
 import '../widgets/queue_edit_bar.dart';
@@ -151,7 +152,7 @@ class ChatTerminal {
     required this.onTalk,
   });
 
-  /// Abre e fecha o painel, no topo da conversa.
+  /// Abre e fecha o painel, no canto de baixo: é dali que ele sobe.
   final Widget button;
 
   /// A conversa com o painel embaixo; `notice` é o que fica à vista quando o
@@ -484,73 +485,76 @@ class _ChatState extends State<_Chat> {
                   child: ShellLayers(
                     composer: SizeReporter(
                       onHeight: (h) => _composerHeight.value = h,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          PendingReviewLine(room: room),
-                          QueueStrip(
-                            state: queue,
-                            gestures: gestures,
-                            editing: editing,
-                          ),
-                          ChatComposer(
-                            focusNode: _composer,
-                            onTyped: cubit.seen,
-                            margin: EdgeInsets.zero,
-                            participants: state.participants,
-                            onPickTarget: (id) => _pick(composer, id),
-                            onPickAll: () => _pick(composer, null),
-                            toAll: composer.state is ComposerToAll,
-                            fixedTarget: room != null,
-                            // Dois agentes pedindo ao mesmo tempo: uma faixa
-                            // por pedido, na ordem do core, dentro do composer.
-                            above: [
-                              ...permissionTrays(state, cubit),
-                              if (mode case SendEditing(:final number))
-                                QueueEditBar(
-                                  number: number,
-                                  destinationId: queue.queue.destination,
-                                  destination: queue.destination,
-                                  onCancel: modeCubit.cancel,
-                                ),
-                            ],
-                            target: target,
-                            quote: composer.state.quote,
-                            onClearQuote: composer.clearQuote,
-                            fileQuotes: context
-                                .watch<ChatFileQuotesCubit>()
-                                .state,
-                            onRemoveFileQuote: context
-                                .read<ChatFileQuotesCubit>()
-                                .remove,
-                            onNextTarget: composer.focusNext,
-                            onComplete: composer.complete,
-                            onPeekSkill: widget.skills == null
-                                ? null
-                                : (name) => _peek(name, room),
-                            onSend: _send,
-                            mode: mode,
-                            onQueueMode: (queued) =>
-                                queued ? modeCubit.queue() : modeCubit.now(),
-                            onCancelEdit: modeCubit.cancel,
-                            drafts: modeCubit.drafts,
-                            returned: composer.returned,
-                            attachments: attached,
-                            onRemoveAttachment: attachments.remove,
-                            onAttach: () => unawaited(_attach(attachments)),
-                            voice: voice,
-                            // Da conversa de um agente sai privado, como o
-                            // texto.
-                            onVoiceHold: (agent) =>
-                                voiceCubit.hold(agent, private: room != null),
-                            onVoiceRelease: voiceCubit.release,
-                            traits:
-                                target?.isAgent == true &&
-                                    composer.state is! ComposerToAll
-                                ? widget.traitsFor?.call(target!.id)
-                                : null,
-                          ),
-                        ],
+                      child: ComposerCorner(
+                        corner: widget.terminal?.button,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            PendingReviewLine(room: room),
+                            QueueStrip(
+                              state: queue,
+                              gestures: gestures,
+                              editing: editing,
+                            ),
+                            ChatComposer(
+                              focusNode: _composer,
+                              onTyped: cubit.seen,
+                              margin: EdgeInsets.zero,
+                              participants: state.participants,
+                              onPickTarget: (id) => _pick(composer, id),
+                              onPickAll: () => _pick(composer, null),
+                              toAll: composer.state is ComposerToAll,
+                              fixedTarget: room != null,
+                              // Dois agentes pedindo ao mesmo tempo: uma faixa
+                              // por pedido, na ordem do core, dentro do composer.
+                              above: [
+                                ...permissionTrays(state, cubit),
+                                if (mode case SendEditing(:final number))
+                                  QueueEditBar(
+                                    number: number,
+                                    destinationId: queue.queue.destination,
+                                    destination: queue.destination,
+                                    onCancel: modeCubit.cancel,
+                                  ),
+                              ],
+                              target: target,
+                              quote: composer.state.quote,
+                              onClearQuote: composer.clearQuote,
+                              fileQuotes: context
+                                  .watch<ChatFileQuotesCubit>()
+                                  .state,
+                              onRemoveFileQuote: context
+                                  .read<ChatFileQuotesCubit>()
+                                  .remove,
+                              onNextTarget: composer.focusNext,
+                              onComplete: composer.complete,
+                              onPeekSkill: widget.skills == null
+                                  ? null
+                                  : (name) => _peek(name, room),
+                              onSend: _send,
+                              mode: mode,
+                              onQueueMode: (queued) =>
+                                  queued ? modeCubit.queue() : modeCubit.now(),
+                              onCancelEdit: modeCubit.cancel,
+                              drafts: modeCubit.drafts,
+                              returned: composer.returned,
+                              attachments: attached,
+                              onRemoveAttachment: attachments.remove,
+                              onAttach: () => unawaited(_attach(attachments)),
+                              voice: voice,
+                              // Da conversa de um agente sai privado, como o
+                              // texto.
+                              onVoiceHold: (agent) =>
+                                  voiceCubit.hold(agent, private: room != null),
+                              onVoiceRelease: voiceCubit.release,
+                              traits:
+                                  target?.isAgent == true &&
+                                      composer.state is! ComposerToAll
+                                  ? widget.traitsFor?.call(target!.id)
+                                  : null,
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -568,7 +572,6 @@ class _ChatState extends State<_Chat> {
                   toAll: composer.state is ComposerToAll,
                   onPick: (id) => _pick(composer, id),
                   onPickAll: () => _pick(composer, null),
-                  terminal: widget.terminal?.button,
                   sheet: AgentSheetActions(
                     only: _only,
                     onOnly: _show,

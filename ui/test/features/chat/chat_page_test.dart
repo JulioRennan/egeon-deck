@@ -972,7 +972,10 @@ void main() {
       final repository = await mount(
         tester,
         terminal: ChatTerminal(
-          button: const SizedBox(key: ValueKey('terminal-button')),
+          button: const SizedBox.square(
+            key: ValueKey('terminal-button'),
+            dimension: 28,
+          ),
           panel: ({required child, notice}) => Column(
             children: [
               Expanded(child: child),
@@ -1001,7 +1004,24 @@ void main() {
         greaterThan(tester.getRect(find.byType(ChatHeader)).bottom),
       );
       expect(find.text('aviso'), findsOneWidget);
-      expect(find.byKey(const ValueKey('terminal-button')), findsOneWidget);
+      final button = find.byKey(const ValueKey('terminal-button'));
+      for (final width in [1400.0, 700.0]) {
+        tester.view.physicalSize =
+            Size(width, 800) * tester.view.devicePixelRatio;
+        await tester.pump();
+        final corner = tester.getRect(button);
+        expect(
+          tester.getRect(find.byKey(const ValueKey('panel'))).top -
+              corner.bottom,
+          inInclusiveRange(0, 40),
+          reason: 'colado de onde o painel sobe',
+        );
+        expect(
+          tester.getRect(find.byKey(const ValueKey('composer-send'))).right,
+          lessThan(corner.left),
+          reason: 'ao lado do campo, sem cobri-lo',
+        );
+      }
       expect(
         find.byKey(const ValueKey('chat-face-sh1')),
         findsNothing,

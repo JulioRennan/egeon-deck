@@ -50,7 +50,7 @@ class TerminalDockScope extends StatelessWidget {
   );
 }
 
-/// O botão que abre e fecha o painel do terminal: no topo da conversa ou, só
+/// O botão que abre e fecha o painel do terminal: ao pé da conversa ou, só
 /// com os arquivos abertos, na faixa de cima.
 class TerminalDockButton extends StatelessWidget {
   const TerminalDockButton({super.key});

@@ -475,7 +475,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
                             mainAxisSize: MainAxisSize.min,
                             spacing: EgeonSpace.s2,
                             children: [
-                              // Com o chat aberto, o botão é o do topo dele.
+                              // Com o chat aberto, o botão é o do pé dele.
                               if (onView.bench.panels.isOpen(PanelKind.files) &&
                                   !onView.bench.panels.isOpen(PanelKind.chat))
                                 const TerminalDockButton(),

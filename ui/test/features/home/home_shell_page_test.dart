@@ -388,7 +388,7 @@ void main() {
       final s = Shell(
         chat: () => const Focus(
           autofocus: true,
-          // O botão mora no topo da conversa; aqui, o chat é falso.
+          // O botão mora ao pé da conversa; aqui, o chat é falso.
           child: TerminalDockButton(),
         ),
       );

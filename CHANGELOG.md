@@ -25,7 +25,7 @@ citados entre parênteses.
 - Cada skill tem um item em pixel art, entre 100 armas, ferramentas, livros e poções, numa cor à sua escolha; ele aparece na biblioteca, no card do terminal, no chat e no arrasto. Skill sem item escolhido ganha um automático, sem repetir na bancada (decisão 120).
 - Janela "Skills da bancada": cada agente com as skills dele e, ao lado, as que valem para todos. Arraste uma skill de um agente para outro ou para todos, adicione várias da biblioteca de uma vez e tire com um clique; as globais levam um globo. As que o Claude já tinha instaladas ficam recolhidas, com um interruptor para desligar todas na bancada (decisão 120).
 - O topo do chat mostra os agentes da bancada pelo retrato, com um selo do estado (trabalhando, precisa de você, terminou): um clique fala com ele; outro abre a ficha, com ver só a conversa com ele, abrir o terminal, ir ao card no canvas e editar o papel. Os que não cabem ficam no "+N" (decisão 121).
-- O painel de terminal do chat abre embaixo da conversa, como no VS Code, com botão de maximizar e um "+" que cria um terminal ou abre o de um agente. Maximizado, o pedido de permissão continua à vista (decisão 121).
+- O painel de terminal do chat abre embaixo da conversa, como no VS Code, pelo botão ao lado do campo de texto, com maximizar e um "+" que cria um terminal ou abre o de um agente. Maximizado, o pedido de permissão continua à vista (decisão 121).
 
 ### Alterado
 
