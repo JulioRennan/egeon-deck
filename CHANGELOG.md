@@ -9,6 +9,10 @@ citados entre parênteses.
 
 ## [Unreleased]
 
+### Alterado
+
+- Os cards do canvas têm borda mais clara e um contorno escuro por fora: cards encostados deixam de se fundir e dá para ver onde cada um termina (decisão 44).
+
 ## [2.0.0-alpha.6] - 2026-12-09
 
 ### Adicionado

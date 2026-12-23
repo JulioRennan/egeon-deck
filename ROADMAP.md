@@ -178,3 +178,26 @@ conexão.
   processo que conecta; pela rede, o aparelho precisa ser pareado e autenticado.
 - **Com a janela fechada.** Se o Egeon deve responder ao celular sem o app de
   desktop aberto.
+
+## Uma tela para ver e excluir o histórico de cada chat
+
+**Estado:** ideia
+
+### O problema
+
+O histórico de cada bancada (a conversa, a trilha, o gasto) fica em disco e
+só cresce. Apagar uma bancada não apaga a pasta dela: em dezembro de 2026,
+83 bancadas já apagadas ocupavam ~346 MB, dois terços de tudo o que o Egeon
+guardava. Hoje não há como ver isso nem limpar pelo app.
+
+### A ideia
+
+Uma tela que lista os históricos (das bancadas vivas e das que já saíram),
+com o tamanho de cada um, e deixa excluir um por um ou vários de uma vez.
+
+### Em aberto
+
+- Excluir manda para a lixeira do sistema ou apaga direto?
+- O que se pode excluir à parte: a conversa, as conversas arquivadas, a
+  trilha, o gasto?
+- Apagar a bancada passa a oferecer apagar o histórico junto?

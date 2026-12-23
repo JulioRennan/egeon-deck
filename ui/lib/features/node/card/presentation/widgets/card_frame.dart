@@ -186,7 +186,7 @@ class _CardFrameState extends State<CardFrame> {
     } else if (state == CardState.error) {
       border = c.danger.withValues(alpha: 0.4);
     } else {
-      border = EgeonColors.overlay10;
+      border = c.lineStrong;
     }
     final focused = focus != null && !alert;
     if (focused) border = focus.withValues(alpha: 0.95);
@@ -205,7 +205,11 @@ class _CardFrameState extends State<CardFrame> {
               ? EgeonShadow.drag
               : [
                   if (ring != null)
-                    BoxShadow(color: ring, spreadRadius: ringWidth),
+                    BoxShadow(color: ring, spreadRadius: ringWidth)
+                  else
+                    // Contorno escuro por fora da borda: dois cards encostados
+                    // ficam com um vão visível entre as bordas, e não uma só.
+                    BoxShadow(color: c.obsidian, spreadRadius: 1.5),
                   if (glow != null) BoxShadow(color: glow, blurRadius: 48),
                   BoxShadow(
                     color: Color(shadowAlpha << 24),
