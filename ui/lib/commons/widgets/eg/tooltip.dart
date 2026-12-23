@@ -16,8 +16,12 @@ class Tooltip extends StatefulWidget {
     required this.message,
     required this.child,
     this.shortcut,
+    this.instant = false,
     super.key,
   });
+
+  /// O nome de um item sem rótulo: na hora, e um tom acima.
+  final bool instant;
 
   final String message;
 
@@ -38,7 +42,7 @@ class _TooltipState extends State<Tooltip> {
   void _schedule() {
     if (_entry != null) return;
     _timer?.cancel();
-    _timer = Timer(Tooltip.delay, _show);
+    _timer = Timer(widget.instant ? Duration.zero : Tooltip.delay, _show);
   }
 
   void _show() {
@@ -58,6 +62,7 @@ class _TooltipState extends State<Tooltip> {
         target: target,
         message: widget.message,
         shortcut: widget.shortcut,
+        raised: widget.instant,
       ),
     );
     overlay.insert(_entry!);
@@ -110,7 +115,10 @@ class _TooltipBubble extends StatelessWidget {
     required this.target,
     required this.message,
     required this.shortcut,
+    required this.raised,
   });
+
+  final bool raised;
 
   final Rect target;
   final String message;
@@ -131,9 +139,14 @@ class _TooltipBubble extends StatelessWidget {
             constraints: const BoxConstraints(maxWidth: 260),
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: c.carbon,
-                borderRadius: BorderRadius.circular(EgeonRadius.sm),
-                boxShadow: EgeonShadow.float,
+                color: raised ? c.steel : c.carbon,
+                borderRadius: BorderRadius.circular(
+                  raised ? EgeonRadius.md : EgeonRadius.sm,
+                ),
+                border: raised
+                    ? Border.all(color: EgeonColors.overlay12)
+                    : null,
+                boxShadow: raised ? EgeonShadow.raised : EgeonShadow.float,
               ),
               child: Padding(
                 padding: const EdgeInsets.symmetric(
@@ -148,7 +161,9 @@ class _TooltipBubble extends StatelessWidget {
                         message,
                         style: EgeonType.caption.copyWith(
                           color: c.textPrimary,
-                          fontWeight: FontWeight.w400,
+                          fontWeight: raised
+                              ? FontWeight.w500
+                              : FontWeight.w400,
                           decoration: TextDecoration.none,
                         ),
                       ),

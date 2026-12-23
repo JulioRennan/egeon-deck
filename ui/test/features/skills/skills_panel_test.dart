@@ -1,11 +1,13 @@
 import 'package:egeon_deck/commons/widgets/side_header.dart';
 import 'package:egeon_deck/commons/widgets/eg/eg_icon.dart';
 import 'package:egeon_deck/commons/widgets/eg/glass_surface.dart';
-import 'package:egeon_deck/commons/widgets/eg/toggle.dart';
 import 'package:egeon_deck/features/skills/domain/entities/skill_document.dart';
 import 'package:egeon_deck/features/skills/presentation/cubit/skill_drag_cubit.dart';
 import 'package:egeon_deck/features/skills/presentation/cubit/skills_panel_cubit.dart';
 import 'package:egeon_deck/features/skills/presentation/page/skills_panel_page.dart';
+import 'package:egeon_deck/features/skills/presentation/widgets/agent_faces.dart';
+import 'package:egeon_deck/features/skills/presentation/widgets/skill_tiles.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:egeon_deck/commons/widgets/eg/checkbox.dart';
 import 'package:flutter/widgets.dart';
@@ -49,8 +51,6 @@ void main() {
     drag = SkillDragCubit();
     if (start != null) {
       switch (start) {
-        case SkillsPanelBench():
-          panel.showBench();
         case SkillsPanelDetail(:final name):
           panel.showDetail(name);
         case SkillsPanelLibrary():
@@ -76,11 +76,12 @@ void main() {
               child: SkillsPanelPage(
                 workbenchId: 'b1',
                 benchName: 'deck',
-                projectName: 'egeon',
                 // O ponto de estado é do canvas: aqui, um marcador.
-                agentStatus: (node) => SizedBox.square(
-                  dimension: 8,
-                  key: ValueKey('status-$node'),
+                faces: AgentFaces(
+                  status: (node) => SizedBox.square(
+                    dimension: 8,
+                    key: ValueKey('status-$node'),
+                  ),
                 ),
               ),
             ),
@@ -92,28 +93,20 @@ void main() {
     await tester.pump();
   }
 
-  /// A aba do cabeçalho: o rótulo e a contagem, cada um no seu texto.
-  void expectTab(String key, String label, int count) {
-    Finder inTab(String t) =>
-        find.descendant(of: find.byKey(ValueKey(key)), matching: find.text(t));
-    expect(inTab(label), findsOneWidget);
-    expect(inTab('$count'), findsOneWidget);
-  }
-
-  testWidgets('fechado, não mostra nada; o botão abre em Nesta bancada', (
+  testWidgets('fechado, não mostra nada; o botão abre a biblioteca', (
     tester,
   ) async {
     await mount(tester);
-    expect(find.byKey(const ValueKey('skills-tab-library')), findsNothing);
+    expect(find.byKey(const ValueKey('skills-bench-open')), findsNothing);
     panel.toggle();
     await tester.pump();
     await tester.pump();
     await tester.pump();
-    expect(find.byKey(const ValueKey('skills-tab-library')), findsOneWidget);
-    expect(panel.state, isA<SkillsPanelBench>());
+    expect(find.byKey(const ValueKey('skills-bench-open')), findsOneWidget);
+    expect(panel.state, isA<SkillsPanelLibrary>());
     panel.toggle();
     await tester.pump();
-    expect(find.byKey(const ValueKey('skills-tab-library')), findsNothing);
+    expect(find.byKey(const ValueKey('skills-bench-open')), findsNothing);
   });
 
   testWidgets('painel fixo, sem vidro; Esc fecha', (tester) async {
@@ -127,10 +120,9 @@ void main() {
   group('a biblioteca', () {
     testWidgets('as seções e o selo de cada skill', (tester) async {
       await mount(tester, start: const SkillsPanelLibrary());
-      // A aba e a seção.
-      expect(find.text('Biblioteca'), findsNWidgets(2));
-      expect(find.text('Importadas · ~/.claude'), findsOneWidget);
-      expect(find.text('Do repositório · só leitura'), findsOneWidget);
+      for (final group in ['SUAS', 'JÁ INSTALADAS NO CLAUDE']) {
+        expect(find.text(group), findsOneWidget);
+      }
       Finder markOf(String skill, String mark) => find.descendant(
         of: find.byKey(ValueKey('skill-$skill')),
         matching: find.text(mark),
@@ -138,46 +130,42 @@ void main() {
       expect(markOf('commits-convencionais', 'global'), findsOneWidget);
       expect(markOf('flutter-widgets-egeon', 'nesta bancada'), findsOneWidget);
       expect(markOf('revisao-de-pr', 'em claude'), findsOneWidget);
-      expect(markOf('release-macos', 'sem vínculo'), findsOneWidget);
+      // E em mais duas bancadas.
+      expect(markOf('revisao-de-pr', '+2'), findsOneWidget);
+      expect(markOf('release-macos', 'sem uso'), findsOneWidget);
       // Vinculada só em outra bancada: onde.
       expect(markOf('migracoes-postgres', 'loja/infra'), findsOneWidget);
-      expect(markOf('escrever-testes', 'global'), findsOneWidget);
-      expect(markOf('rust-ffi', 'projeto egeon'), findsOneWidget);
-      // A do repositório diz a pasta dela no lugar da descrição.
-      expect(
-        markOf('rust-ffi', '.claude/skills/rust-ffi · vale pelo repositório.'),
-        findsOneWidget,
-      );
-      expectTab('skills-tab-library', 'Biblioteca', 8);
+      expect(markOf('escrever-testes', 'só leitura'), findsOneWidget);
+      tester
+          .state<ScrollableState>(
+            find
+                .descendant(
+                  of: find.byType(ListView),
+                  matching: find.byType(Scrollable),
+                )
+                .first,
+          )
+          .position
+          .jumpTo(400);
+      await tester.pump();
+      expect(find.text('DO PROJETO'), findsOneWidget);
+      expect(markOf('rust-ffi', 'só leitura'), findsOneWidget);
       // Criar é o + do cabeçalho, como o "Novo" da barra de bancadas.
-      final newButton = tester.widget<SideHeaderButton>(
+      final newButton = tester.widget<SkillIconButton>(
         find.byKey(const ValueKey('skills-new')),
       );
       expect(newButton.icon, EgIcons.plus);
       expect(
         tester
-            .widget<SideHeaderButton>(
-              find.byKey(const ValueKey('skills-close')),
-            )
+            .widget<SkillIconButton>(find.byKey(const ValueKey('skills-close')))
             .icon,
         sideCollapseIcon,
         reason: 'o recolher é o mesmo da barra de bancadas',
       );
-      expect(
-        find.descendant(
-          of: find.byKey(const ValueKey('skills-library-footer')),
-          matching: find.byWidgetPredicate(
-            (w) => w is EgIcon && w.icon == EgIcons.drop,
-          ),
-        ),
-        findsOneWidget,
-      );
       expectHandOnEveryClickable(tester);
     });
 
-    testWidgets('arrastando: o pé diz o que cada lugar faz e o fechar some', (
-      tester,
-    ) async {
+    testWidgets('arrastando: o recolher some até soltar', (tester) async {
       await mount(tester, start: const SkillsPanelLibrary());
       expect(find.byKey(const ValueKey('skills-close')), findsOneWidget);
       final gesture = await tester.startGesture(
@@ -186,14 +174,10 @@ void main() {
       await gesture.moveBy(const Offset(-200, 0));
       await tester.pump();
       await tester.pump();
-      expect(find.text('Ao soltar'), findsOneWidget);
-      expect(find.text('Num card: vale só para aquele terminal.'), findsOne);
-      expect(find.text('No canvas: vale para a bancada inteira.'), findsOne);
       expect(find.byKey(const ValueKey('skills-close')), findsNothing);
       await gesture.up();
       await tester.pump();
       await tester.pump();
-      expect(find.text('Ao soltar'), findsNothing);
       expect(find.byKey(const ValueKey('skills-close')), findsOneWidget);
     });
 
@@ -215,146 +199,71 @@ void main() {
     });
   });
 
-  group('nesta bancada', () {
-    testWidgets('a busca do cabeçalho filtra a bancada também', (tester) async {
-      await mount(tester, start: const SkillsPanelBench());
-      await tester.tap(find.byKey(const ValueKey('skills-search-toggle')));
-      await tester.pump();
-      await tester.pump();
-      await tester.enterText(
-        find.descendant(
-          of: find.byKey(const ValueKey('skills-search')),
-          matching: find.byType(EditableText),
-        ),
-        'revisao',
-      );
-      await tester.pump();
-      expect(find.byKey(const ValueKey('chat-grid-revisao-de-pr')), findsOne);
-      expect(
-        find.byKey(const ValueKey('chat-grid-flutter-widgets-egeon')),
-        findsNothing,
-      );
-    });
-
-    testWidgets('as ativas na bancada e as globais', (tester) async {
-      await mount(tester, start: const SkillsPanelBench());
-      expectTab('skills-tab-bench', 'Nesta bancada', 6);
-      expect(find.text('Skills ativas na bancada'), findsOneWidget);
-      for (final (name, text) in [
-        ('escrever-testes', 'importada · todos os agentes'),
-        ('rust-ffi', 'desligada em codex'),
-      ]) {
-        expect(
-          find.descendant(
-            of: find.byKey(ValueKey('global-skill-$name')),
-            matching: find.text(text),
-          ),
-          findsOneWidget,
-        );
-      }
-      expect(find.text('Da bancada'), findsNothing);
-      expect(find.text('Por terminal'), findsNothing);
-      expect(
-        find.byKey(const ValueKey('chat-grid-flutter-widgets-egeon')),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(const ValueKey('chat-grid-revisao-de-pr')),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(
-          of: find.byKey(const ValueKey('global-skill-commits-convencionais')),
-          matching: find.text('desligada em claude'),
-        ),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(
-          of: find.byKey(const ValueKey('global-skill-docs-pt-br')),
-          matching: find.text('desligada nesta bancada'),
-        ),
-        findsOneWidget,
-      );
-      final toggle = tester.widget<Toggle>(
-        find.byKey(const ValueKey('global-toggle-docs-pt-br')),
-      );
-      expect(toggle.on, isFalse);
-      expectHandOnEveryClickable(tester);
-    });
-
-    testWidgets('desligar uma global na bancada vai ao core', (tester) async {
-      await mount(tester, start: const SkillsPanelBench());
-      await tester.tap(find.byKey(const ValueKey('global-toggle-docs-pt-br')));
-      await tester.pump();
-      expect(repo.calls, ['toggle b1 docs-pt-br * true']);
-    });
-
-    testWidgets('a recusa do core vira aviso com o texto dele', (tester) async {
-      await mount(tester, start: const SkillsPanelBench());
-      repo.refuse = "a skill 'x' não é global: só se desliga skill global";
+  group('o menu da linha', () {
+    Future<void> open(WidgetTester tester, String skill) async {
       await tester.tap(
-        find.byKey(const ValueKey('global-toggle-commits-convencionais')),
+        find.byKey(ValueKey('skill-$skill')),
+        buttons: kSecondaryButton,
       );
-      await tester.pump();
-      await tester.pump();
-      expect(
-        find.text("a skill 'x' não é global: só se desliga skill global"),
-        findsOneWidget,
-      );
-      await tester.pump(const Duration(seconds: 5));
-    });
+      await tester.pumpAndSettle();
+    }
 
-    testWidgets('o popover tira a vinculada e desliga a de fora', (
-      tester,
-    ) async {
-      await mount(tester, start: const SkillsPanelBench());
-      Future<void> remove(String skill) async {
-        await tester.tap(find.byKey(ValueKey('chat-grid-$skill')));
-        await tester.pumpAndSettle();
-        await tester.tap(find.byKey(ValueKey('chat-grid-remove-$skill')));
-        await tester.pumpAndSettle();
-      }
-
-      await remove('revisao-de-pr');
-      expect(find.text('Desligar na bancada'), findsNothing, reason: 'fechou');
-      await remove('commits-convencionais');
-      expect(repo.calls, [
-        'unlink b1 revisao-de-pr *',
-        'unlink b1 revisao-de-pr claude',
-        'toggle b1 commits-convencionais * false',
-      ]);
-    });
-
-    testWidgets('adicionar da biblioteca leva para a bancada inteira', (
-      tester,
-    ) async {
-      await mount(tester, start: const SkillsPanelBench());
-      await tester.tap(find.text('Adicionar da biblioteca'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-      await tester.tap(find.text('release-macos').last);
-      await tester.pump();
-      await tester.pump();
+    testWidgets('adicionar à bancada, com desfazer', (tester) async {
+      await mount(tester, start: const SkillsPanelLibrary());
+      await open(tester, 'release-macos');
+      await tester.tap(find.text('Adicionar a esta bancada'));
+      await tester.pumpAndSettle();
       expect(repo.calls, ['link b1 release-macos *']);
-      expect(find.text('release-macos vinculada à bancada deck'), findsOne);
       await tester.tap(find.text('Desfazer'));
       await tester.pump();
       expect(repo.calls.last, 'unlink b1 release-macos *');
       await tester.pump(const Duration(seconds: 5));
     });
+
+    testWidgets('trocar o item grava só a aparência', (tester) async {
+      await mount(tester, start: const SkillsPanelLibrary());
+      await open(tester, 'release-macos');
+      await tester.tap(find.text('Trocar item…'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.descendant(
+          of: find.byKey(const ValueKey('item-search')),
+          matching: find.byType(EditableText),
+        ),
+        'LUPA',
+      );
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('item-lupa')));
+      await tester.tap(find.byKey(const ValueKey('tint-sand')));
+      await tester.pump();
+      expectHandOnEveryClickable(tester);
+      await tester.tap(find.byKey(const ValueKey('item-use')));
+      await tester.pumpAndSettle();
+      expect(repo.calls, ['look release-macos lupa sand']);
+    });
+
+    testWidgets('excluir pergunta antes', (tester) async {
+      await mount(tester, start: const SkillsPanelLibrary());
+      await open(tester, 'release-macos');
+      await tester.tap(find.text('Excluir'));
+      await tester.pumpAndSettle();
+      expect(repo.calls, isEmpty);
+      await tester.tap(find.text('Excluir').last);
+      await tester.pumpAndSettle();
+      expect(repo.calls, ['delete release-macos']);
+    });
+
+    testWidgets('a global não se adiciona: já vale', (tester) async {
+      await mount(tester, start: const SkillsPanelLibrary());
+      await open(tester, 'commits-convencionais');
+      expect(find.text('Editar skill…'), findsOneWidget);
+      expect(find.text('Adicionar a esta bancada'), findsNothing);
+    });
   });
 
   group('o detalhe', () {
-    testWidgets('abre pela linha, mostra o SKILL.md e volta', (tester) async {
-      await mount(tester, start: const SkillsPanelBench());
-      await tester.tap(find.byKey(const ValueKey('chat-grid-revisao-de-pr')));
-      await tester.pumpAndSettle();
-      await tester.tap(
-        find.byKey(const ValueKey('chat-grid-open-revisao-de-pr')),
-      );
-      await tester.pump();
-      await tester.pump();
+    testWidgets('mostra o SKILL.md e volta para a biblioteca', (tester) async {
+      await mount(tester, start: const SkillsPanelDetail('revisao-de-pr'));
       expect(panel.state, isA<SkillsPanelDetail>());
       expect(find.text('Biblioteca · não global'), findsOneWidget);
       final preview = tester.widget<Text>(
@@ -365,7 +274,7 @@ void main() {
       expectHandOnEveryClickable(tester);
       await tester.tap(find.byKey(const ValueKey('skill-detail-back')));
       await tester.pump();
-      expect(panel.state, isA<SkillsPanelBench>());
+      expect(panel.state, isA<SkillsPanelLibrary>());
     });
 
     testWidgets(
@@ -441,7 +350,7 @@ void main() {
         'unlink b1 revisao-de-pr *',
         'unlink b1 revisao-de-pr claude',
       ]);
-      expect(panel.state, isA<SkillsPanelBench>());
+      expect(panel.state, isA<SkillsPanelLibrary>());
     });
 
     testWidgets('uma global se liga e desliga por agente', (tester) async {

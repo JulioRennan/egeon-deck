@@ -1,268 +1,242 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../../commons/widgets/eg/eg_icon.dart';
-import '../../../../theme/egeon_colors.dart';
+import '../../../../commons/widgets/eg/button.dart';
+import '../../../../commons/widgets/eg/menu.dart';
+import '../../../../commons/widgets/eg/tooltip.dart';
+import '../../../../commons/widgets/form_dialog.dart';
+import '../../../../commons/widgets/library_row.dart';
 import '../../../../theme/egeon_tokens.dart';
-import '../../../../theme/egeon_type.dart';
 import '../../domain/entities/skill_entry.dart';
 import '../../domain/entities/skills_board.dart';
-import '../cubit/skill_drag_cubit.dart';
+import '../cubit/skills_cubit.dart';
+import 'bench_skills.dart';
 import 'skill_drag.dart';
+import 'skill_item.dart';
+import 'skill_item_picker.dart';
+import 'skill_open.dart';
 import 'skill_tiles.dart';
 
-/// A aba "Biblioteca": as skills, filtradas pela busca do cabeçalho, para
-/// arrastar a um card ou ao canvas. As importadas e as do repositório ficam em
-/// seções próprias, só para ler. Criar é o + do cabeçalho.
-class SkillsLibraryView extends StatefulWidget {
+/// A biblioteca, filtrada pela busca do cabeçalho: as suas, para arrastar a um
+/// card ou ao canvas, e as instaladas no Claude e as do projeto, só para ler.
+class SkillsLibraryView extends StatelessWidget {
   const SkillsLibraryView({
     required this.board,
-    required this.onOpen,
+    required this.benchName,
+    required this.onNew,
     this.query = '',
-    this.benchColor,
-    this.projectName,
     super.key,
   });
 
   final SkillsBoard board;
-
-  /// A cor do selo "nesta bancada".
-  final Color? benchColor;
-
-  /// O projeto da bancada: o selo das skills do repositório.
-  final String? projectName;
+  final String benchName;
+  final VoidCallback onNew;
 
   /// O texto da busca do cabeçalho.
   final String query;
 
-  /// Abrir uma skill: a do Egeon para editar, as outras para ler.
-  final ValueChanged<SkillEntry> onOpen;
-
-  @override
-  State<SkillsLibraryView> createState() => _SkillsLibraryViewState();
-}
-
-class _SkillsLibraryViewState extends State<SkillsLibraryView> {
-  String get _query => widget.query;
-
-  bool _matches(SkillEntry s) {
-    final q = _query.trim().toLowerCase();
-    if (q.isEmpty) return true;
-    return s.name.contains(q) || s.description.toLowerCase().contains(q);
-  }
+  static const _figure = 42.0;
 
   @override
   Widget build(BuildContext context) {
-    final c = context.eg;
-    final library = widget.board.library.where(_matches).toList();
-    final own = [
-      for (final s in library)
-        if (s.source == SkillSource.egeon) s,
+    final q = foldAccents(query.trim());
+    final found = [
+      for (final s in board.library)
+        if (foldAccents('${s.name} ${s.description}').contains(q)) s,
     ];
-    final imported = <String, List<SkillEntry>>{};
-    for (final s in library) {
-      if (s.source == SkillSource.imported) {
-        (imported[s.config ?? ''] ??= []).add(s);
-      }
-    }
-    final repo = [
-      for (final s in library)
-        if (s.source == SkillSource.repo) s,
-    ];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    final groups = {
+      SkillSource.egeon: found.where((s) => s.source == SkillSource.egeon),
+      SkillSource.imported: found.where(
+        (s) => s.source == SkillSource.imported,
+      ),
+      SkillSource.repo: found.where((s) => s.source == SkillSource.repo),
+    }..removeWhere((_, skills) => skills.isEmpty);
+    final bench = BenchSkills(board);
+    final none = !board.library.any((s) => s.editable);
+    final list = ListView(
+      padding: const EdgeInsets.all(EgeonSpace.s2),
       children: [
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.symmetric(horizontal: EgeonSpace.s2),
-            children: [
-              const SkillSectionLabel('Biblioteca', top: EgeonSpace.s2),
-              if (own.isEmpty)
-                _Empty(
-                  _query.isEmpty
-                      ? 'Nenhuma skill ainda. Crie a primeira no + do cabeçalho.'
-                      : 'Nada com "$_query".',
-                ),
-              ...skillsDivided([
-                for (final s in own)
-                  SkillDraggable(
-                    key: ValueKey('skill-${s.name}'),
-                    name: s.name,
-                    child: _row(context, s, draggable: true),
-                  ),
-              ]),
-              for (final MapEntry(key: config, value: skills)
-                  in imported.entries) ...[
-                SkillSectionLabel(
-                  config.isEmpty ? 'Importadas' : 'Importadas · $config',
-                ),
-                ...skillsDivided([for (final s in skills) _row(context, s)]),
-              ],
-              if (repo.isNotEmpty) ...[
-                const SkillSectionLabel('Do repositório · só leitura'),
-                ...skillsDivided([for (final s in repo) _row(context, s)]),
-              ],
-            ],
+        if (none && q.isEmpty) _First(onNew: onNew),
+        if (found.isEmpty && q.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.all(EgeonSpace.s6),
+            child: Text(
+              'Nada com "${query.trim()}".',
+              textAlign: TextAlign.center,
+              style: libraryText(context),
+            ),
           ),
-        ),
-        BlocBuilder<SkillDragCubit, SkillDragState>(
-          builder: (context, drag) =>
-              _Footer(dragging: drag is SkillDragging, color: c.textSecondary),
-        ),
+        for (final (i, group) in groups.entries.indexed) ...[
+          if (i > 0) const SizedBox(height: EgeonSpace.s2),
+          SkillGroupLabel(group.key.groupTitle),
+          if (group.key != SkillSource.egeon)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                EgeonSpace.s3 - 2,
+                0,
+                EgeonSpace.s3 - 2,
+                0,
+              ),
+              child: Text(
+                group.key.groupHint(board),
+                style: libraryText(context),
+              ),
+            ),
+          const SizedBox(height: EgeonSpace.s2),
+          ...skillsDivided([
+            for (final s in group.value) _row(context, bench, s),
+          ], from: LibraryRow.textStart(_figure)),
+        ],
       ],
     );
+    return list;
   }
 
-  Widget _row(BuildContext context, SkillEntry s, {bool draggable = false}) {
-    final c = context.eg;
-    final (mark, tone) = _mark(s);
-    final repo = s.source == SkillSource.repo;
-    return SkillTile(
-      key: draggable ? null : ValueKey('skill-${s.name}'),
-      onPressed: () => widget.onOpen(s),
-      padding: SkillTile.libraryPadding,
-      leading: Padding(
-        padding: const EdgeInsets.only(top: EgeonSpace.s05),
-        child: Text(
-          '⋮⋮',
-          style: EgeonType.body.copyWith(
-            color: draggable ? c.textDisabled : EgeonColors.clear,
-            height: 1,
+  Widget _row(BuildContext context, BenchSkills bench, SkillEntry s) {
+    final figure = skillFigure(board, s.name);
+    final row = LibraryRow(
+      name: s.name,
+      figure: SkillItem(figure, size: _figure, global: s.global && s.editable),
+      details: [
+        if (s.description.isNotEmpty)
+          Text(
+            s.description,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: libraryText(context),
+          ),
+        Padding(
+          padding: const EdgeInsets.only(top: 5),
+          child: Wrap(
+            spacing: EgeonSpace.s1,
+            runSpacing: EgeonSpace.s1,
+            children: _tags(bench, s),
           ),
         ),
-      ),
-      title: Row(
-        children: [
-          Expanded(child: SkillName(s.name, dim: tone == SkillMarkTone.muted)),
-          const SizedBox(width: EgeonSpace.s2),
-          SkillMark(mark, tone: tone, color: widget.benchColor),
-        ],
-      ),
-      // A do repositório diz de onde vem: a pasta dela no projeto.
-      subtitle: Text(
-        repo
-            ? '.claude/skills/${s.name} · vale pelo repositório.'
-            : s.description,
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
+      ],
+      menu: s.editable ? _menu(context, bench, s) : const [],
+      onPressed: () => s.editable
+          ? openSkill(context, board, s.name)
+          : unawaited(showSkillInfo(context, s)),
+    );
+    // A chave leva a origem quando a de fora tem o nome de uma sua.
+    final key = s.editable || (board.skill(s.name)?.source == s.source)
+        ? 'skill-${s.name}'
+        : 'skill-${s.name}-${s.source.name}';
+    if (!s.editable) {
+      return Tooltip(key: ValueKey(key), message: 'Abrir para ler', child: row);
+    }
+    return SkillDraggable(
+      key: ValueKey(key),
+      name: s.name,
+      figure: figure,
+      child: Tooltip(
+        message: 'Arraste para um card ou para o canvas',
+        child: row,
       ),
     );
   }
 
-  (String, SkillMarkTone) _mark(SkillEntry s) {
-    final board = widget.board;
-    switch (s.source) {
-      case SkillSource.repo:
-        return (
-          switch (widget.projectName) {
-            final project? when project.isNotEmpty => 'projeto $project',
-            _ => 'repositório',
-          },
-          SkillMarkTone.neutral,
-        );
-      case SkillSource.imported:
-        return (s.global ? 'global' : 'importada', SkillMarkTone.neutral);
-      case SkillSource.egeon:
-        if (s.global) return ('global', SkillMarkTone.neutral);
-        if (board.workbench.linked.contains(s.name)) {
-          return ('nesta bancada', SkillMarkTone.accent);
-        }
-        final nodes = [
-          for (final n in board.nodes)
-            if (n.links.linked.contains(s.name)) n.node,
-        ];
-        if (nodes.isNotEmpty) {
-          return ('em ${nodes.join(', ')}', SkillMarkTone.accent);
-        }
-        return switch (s.elsewhere) {
-          [] => ('sem vínculo', SkillMarkTone.muted),
-          [final one] => (one, SkillMarkTone.neutral),
-          [final first, ...final rest] => (
-            '$first +${rest.length}',
-            SkillMarkTone.neutral,
-          ),
-        };
+  List<MenuElement> _menu(
+    BuildContext context,
+    BenchSkills bench,
+    SkillEntry s,
+  ) => [
+    MenuItem(
+      'Editar skill…',
+      onSelected: () => openSkill(context, board, s.name),
+    ),
+    MenuItem(
+      'Trocar item…',
+      onSelected: () => unawaited(_changeItem(context, s.name)),
+    ),
+    if (!s.global && !bench.added.contains(s.name))
+      MenuItem(
+        'Adicionar a esta bancada',
+        onSelected: () =>
+            unawaited(linkSkill(context, s.name, to: 'bancada $benchName')),
+      ),
+    const MenuSeparator(),
+    MenuItem(
+      'Excluir',
+      danger: true,
+      onSelected: () => unawaited(_delete(context, s.name)),
+    ),
+  ];
+
+  Future<void> _changeItem(BuildContext context, String name) async {
+    final cubit = context.read<SkillsCubit>();
+    final picked = await showSkillItemPicker(
+      context,
+      current: skillFigure(board, name),
+    );
+    if (picked != null) await cubit.setLook(name, picked.look);
+  }
+
+  Future<void> _delete(BuildContext context, String name) async {
+    final cubit = context.read<SkillsCubit>();
+    if (await confirmSkillDelete(context, name)) await cubit.delete(name);
+  }
+
+  List<Widget> _tags(BenchSkills bench, SkillEntry s) {
+    if (!s.editable) return const [LibraryTag('só leitura', quiet: true)];
+    if (s.global) return const [LibraryTag('global')];
+    final owners = bench.owners(s.name);
+    final here = [
+      if (bench.added.contains(s.name))
+        'nesta bancada'
+      else
+        for (final node in owners) 'em $node',
+    ];
+    if (here.isNotEmpty) {
+      final rest = here.skip(2).length + s.elsewhere.length;
+      return [
+        for (final label in here.take(2)) LibraryTag(label, lit: true),
+        if (rest > 0) LibraryTag('+$rest', quiet: true),
+      ];
     }
+    return switch (s.elsewhere) {
+      [] => const [LibraryTag('sem uso', quiet: true)],
+      [final first, ...final rest] => [
+        LibraryTag(first),
+        if (rest.isNotEmpty) LibraryTag('+${rest.length}', quiet: true),
+      ],
+    };
   }
 }
 
-class _Empty extends StatelessWidget {
-  const _Empty(this.text);
+/// Pergunta antes de excluir uma skill da biblioteca.
+Future<bool> confirmSkillDelete(BuildContext context, String name) =>
+    confirmDialog(
+      context,
+      title: 'Excluir a skill "$name"?',
+      message: 'Ela sai da biblioteca e de todas as bancadas e terminais.',
+      confirmLabel: 'Excluir',
+      destructive: true,
+    );
 
-  final String text;
+/// Nenhuma skill sua ainda.
+class _First extends StatelessWidget {
+  const _First({required this.onNew});
+
+  final VoidCallback onNew;
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(
-      horizontal: EgeonSpace.s3 - 2,
-      vertical: EgeonSpace.s2,
-    ),
-    child: Text(
-      text,
-      style: EgeonType.small.copyWith(color: context.eg.textMuted),
+    padding: const EdgeInsets.all(EgeonSpace.s6),
+    child: Column(
+      spacing: EgeonSpace.s3,
+      children: [
+        Text(
+          'Uma skill é um jeito de fazer que o agente carrega quando precisa. '
+          'Crie a primeira e arraste para um card ou para o canvas.',
+          textAlign: TextAlign.center,
+          style: libraryText(context),
+        ),
+        Button(label: 'Nova skill', onPressed: onNew),
+      ],
     ),
   );
-}
-
-/// O pé da aba: como levar uma skill; durante o arrasto, o que cada lugar faz.
-class _Footer extends StatelessWidget {
-  const _Footer({required this.dragging, required this.color});
-
-  final bool dragging;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.eg;
-    final style = EgeonType.caption.copyWith(
-      color: color,
-      fontWeight: FontWeight.w400,
-    );
-    return DecoratedBox(
-      key: const ValueKey('skills-library-footer'),
-      decoration: const BoxDecoration(
-        border: Border(top: BorderSide(color: EgeonColors.overlay6)),
-      ),
-      child: Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: EgeonSpace.s4,
-          vertical: dragging ? EgeonSpace.s3 + 2 : EgeonSpace.s3,
-        ),
-        child: dragging
-            ? Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: EgeonSpace.s1 + 2,
-                children: [
-                  Text(
-                    'Ao soltar',
-                    style: style.copyWith(color: c.textPrimary),
-                  ),
-                  Text('Num card: vale só para aquele terminal.', style: style),
-                  Text('No canvas: vale para a bancada inteira.', style: style),
-                ],
-              )
-            : Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(top: 1),
-                    child: EgIcon(
-                      EgIcons.drop,
-                      size: EgeonSize.icon,
-                      color: color,
-                    ),
-                  ),
-                  const SizedBox(width: EgeonSpace.s3 - 2),
-                  Expanded(
-                    child: Text(
-                      'Arraste uma skill para um card (só aquele terminal) ou '
-                      'para o canvas (a bancada inteira).',
-                      style: style,
-                    ),
-                  ),
-                ],
-              ),
-      ),
-    );
-  }
 }

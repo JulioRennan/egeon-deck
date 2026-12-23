@@ -781,6 +781,7 @@ impl Actor {
             CommandKind::OpenUrl(open) => self.open_url(re, open),
             kind @ (CommandKind::SkillRead(_)
             | CommandKind::SkillSave(_)
+            | CommandKind::SkillLook(_)
             | CommandKind::SkillDelete(_)
             | CommandKind::SkillLink(_)
             | CommandKind::SkillUnlink(_)

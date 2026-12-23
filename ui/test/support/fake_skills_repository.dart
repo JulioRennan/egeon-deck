@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:egeon_deck/features/skills/domain/entities/skill_document.dart';
+import 'package:egeon_deck/features/skills/domain/entities/skill_look.dart';
 import 'package:egeon_deck/features/skills/domain/entities/skills_board.dart';
 import 'package:egeon_deck/features/skills/domain/errors/skills_error.dart';
 import 'package:egeon_deck/features/skills/domain/repository/skills_repository.dart';
@@ -51,6 +52,7 @@ class FakeSkillsRepository implements SkillsRepository {
     required bool global,
     required List<SkillFile> files,
     String? previous,
+    SkillLook? look,
   }) async {
     await _command('save $name');
     saved.add((
@@ -59,10 +61,15 @@ class FakeSkillsRepository implements SkillsRepository {
         description: description,
         global: global,
         files: files,
+        look: look,
       ),
       previous: previous,
     ));
   }
+
+  @override
+  Future<void> setLook(String name, SkillLook look) =>
+      _command('look $name ${look.item} ${look.color}');
 
   @override
   Future<void> delete(String name) => _command('delete $name');

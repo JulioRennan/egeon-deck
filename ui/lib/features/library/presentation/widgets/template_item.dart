@@ -1,10 +1,10 @@
 import 'package:flutter/widgets.dart';
 
 import '../../../../commons/widgets/eg/menu.dart';
+import '../../../../commons/widgets/library_row.dart';
 import '../../../../core/domain/entities/workbench_node.dart';
 import '../../../canvas/domain/entities/template_drag.dart';
 import '../../../workbench/domain/entities/bench_template.dart';
-import 'library_row.dart';
 import 'template_drag_preview.dart';
 import 'template_thumb.dart';
 

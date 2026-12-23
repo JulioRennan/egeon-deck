@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/adapters/injector.dart';
 import '../cubit/skills_cubit.dart';
 import '../cubit/skills_panel_cubit.dart';
+import '../widgets/agent_faces.dart';
 import '../widgets/skills_failures.dart';
 import '../widgets/skills_panel.dart';
 
@@ -14,18 +15,16 @@ class SkillsPanelPage extends StatelessWidget {
     required this.workbenchId,
     required this.benchName,
     this.benchColor,
-    this.projectName,
-    this.agentStatus,
+    this.faces = const AgentFaces(),
     super.key,
   });
 
-  /// O ponto de estado de cada agente, que é do canvas: a casca o monta.
-  final Widget Function(String node)? agentStatus;
+  /// Como cada agente aparece, que é do canvas: a casca o monta.
+  final AgentFaces faces;
 
   final String workbenchId;
   final String benchName;
   final Color? benchColor;
-  final String? projectName;
 
   @override
   Widget build(BuildContext context) =>
@@ -40,8 +39,7 @@ class SkillsPanelPage extends StatelessWidget {
                 panel: panel,
                 benchName: benchName,
                 benchColor: benchColor,
-                projectName: projectName,
-                agentStatus: agentStatus,
+                faces: faces,
               ),
             ),
           ),

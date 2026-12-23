@@ -164,6 +164,39 @@ fn renomear_leva_os_vinculos_e_apagar_tira() {
 }
 
 #[test]
+fn o_item_e_a_cor_seguem_a_skill_e_saem_com_ela() {
+    let tmp = tempfile::tempdir().unwrap();
+    let lib = library(tmp.path());
+    save(&lib, "a", false);
+    let look = SkillLook {
+        item: "lupa".into(),
+        color: "sand".into(),
+    };
+    assert_eq!(
+        lib.set_look("nao-existe", look.clone()),
+        Err(SkillsError::Unknown("nao-existe".into()))
+    );
+    lib.set_look("a", look.clone()).unwrap();
+    // Editar não mexe neles; renomear leva.
+    lib.save(&name("a"), Some("a"), "d", true, &md("x"))
+        .unwrap();
+    lib.save(&name("b"), Some("a"), "d", true, &md("x"))
+        .unwrap();
+    assert_eq!(lib.index().looks.get("b"), Some(&look));
+    assert_eq!(lib.index().looks.len(), 1);
+    assert!(lib.is_global("b"));
+    lib.delete("b").unwrap();
+    assert!(lib.index().looks.is_empty());
+}
+
+#[test]
+fn library_json_de_antes_dos_itens_abre() {
+    let index: LibraryIndex = serde_json::from_str(r#"{"global":["a"]}"#).unwrap();
+    assert_eq!(index.global, ["a"]);
+    assert!(index.looks.is_empty());
+}
+
+#[test]
 fn o_que_vale_e_globais_menos_off_mais_vinculos() {
     let tmp = tempfile::tempdir().unwrap();
     let lib = library(tmp.path());

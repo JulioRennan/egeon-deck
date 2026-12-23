@@ -4,12 +4,25 @@ import '../../../theme/egeon_tokens.dart';
 import 'glass_surface.dart';
 import 'layer.dart';
 
+/// O fundo sólido de um popover, no lugar do vidro.
+class PopoverSurface {
+  const PopoverSurface({
+    required this.color,
+    required this.border,
+    required this.shadow,
+  });
+
+  final Color color;
+  final Color border;
+  final List<BoxShadow> shadow;
+}
+
 enum PopoverPlacement { bottomStart, bottomEnd }
 
 /// Abre um popover ancorado em [anchor] (retângulo em coordenadas globais, ou
 /// um ponto de largura zero, como no menu de contexto). Desce da âncora e, sem
-/// espaço, sobe; nas bordas da janela encosta com 8px de margem. Vidro, raio
-/// 12 ([radius]), vão de 6 da âncora ([gap]) e respiro de 20 por padrão.
+/// espaço, sobe; nas bordas da janela encosta com 8px de margem. Vidro (ou
+/// [surface]), raio 12 ([radius]), vão de 6 da âncora ([gap]) e respiro de 20 por padrão.
 Layer showPopover(
   BuildContext context, {
   required Rect anchor,
@@ -19,6 +32,7 @@ Layer showPopover(
   double? width,
   double radius = EgeonRadius.lg,
   double gap = 6,
+  PopoverSurface? surface,
   VoidCallback? onClosed,
 }) {
   final overlayBox =
@@ -37,11 +51,22 @@ Layer showPopover(
         alignment: Alignment.topLeft,
         child: SizedBox(
           width: width,
-          child: GlassSurface(
-            radius: radius,
-            padding: padding,
-            child: builder(context, layer.close),
-          ),
+          child: surface == null
+              ? GlassSurface(
+                  radius: radius,
+                  padding: padding,
+                  child: builder(context, layer.close),
+                )
+              : Container(
+                  padding: padding,
+                  decoration: BoxDecoration(
+                    color: surface.color,
+                    borderRadius: BorderRadius.circular(radius),
+                    border: Border.all(color: surface.border),
+                    boxShadow: surface.shadow,
+                  ),
+                  child: builder(context, layer.close),
+                ),
         ),
       ),
     ),

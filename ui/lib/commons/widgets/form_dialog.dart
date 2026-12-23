@@ -38,8 +38,10 @@ Future<T?> showFormDialog<T>(
   builder,
   double width = 440,
   bool Function()? canDismiss,
+  Color? barrierColor,
 }) => eg.showEgDialog<T>(
   context,
+  barrierColor: barrierColor,
   canDismiss: canDismiss,
   builder: (context, close) => _DialogWidth(
     width,

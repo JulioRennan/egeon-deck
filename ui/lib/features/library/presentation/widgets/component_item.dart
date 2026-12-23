@@ -4,6 +4,7 @@ import '../../../../commons/widgets/agent_avatar.dart';
 import '../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../commons/widgets/eg/glass_surface.dart';
 import '../../../../commons/widgets/eg/menu.dart';
+import '../../../../commons/widgets/library_row.dart';
 import '../../../../core/domain/entities/workbench_node.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
@@ -11,7 +12,6 @@ import '../../../../theme/egeon_type.dart';
 import '../../../canvas/domain/entities/component_drag.dart';
 import '../../../node/agent/domain/entities/node_form_view.dart';
 import '../../../node/agent/presentation/widgets/component_picker.dart';
-import 'library_row.dart';
 
 /// Um componente na barra. Não se clica: arrasta-se para o canvas de uma
 /// bancada, e o resto está no menu.
@@ -256,51 +256,11 @@ class _UsedIn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.eg;
     final sorted = [
       ...projects.where((p) => p == here),
       ...projects.where((p) => p != here),
     ];
     final rest = sorted.length - _shown;
-    Widget tag(String label, {bool lit = false, bool more = false}) {
-      final teal = c.idTeal;
-      return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 6),
-        decoration: BoxDecoration(
-          color: lit
-              ? teal.withValues(alpha: 0.12)
-              : more
-              ? null
-              : c.carbon,
-          borderRadius: BorderRadius.circular(EgeonRadius.full),
-          border: more
-              ? null
-              : Border.all(
-                  color: lit
-                      ? teal.withValues(alpha: 0.4)
-                      : EgeonColors.overlay6,
-                ),
-        ),
-        child: Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: libraryMeta(context).copyWith(
-            fontFamily: EgeonType.mono,
-            fontFamilyFallback: EgeonType.monoFallback,
-            fontSize: 10,
-            height: 16 / 10,
-            fontWeight: FontWeight.w500,
-            color: lit
-                ? Color.lerp(teal, c.textPrimary, 0.45)
-                : more
-                ? c.textMuted
-                : c.textSecondary,
-          ),
-        ),
-      );
-    }
-
     return Padding(
       padding: const EdgeInsets.only(top: 5),
       child: Semantics(
@@ -310,8 +270,9 @@ class _UsedIn extends StatelessWidget {
             spacing: 4,
             runSpacing: 4,
             children: [
-              for (final b in sorted.take(_shown)) tag(b, lit: b == here),
-              if (rest > 0) tag('+$rest', more: true),
+              for (final b in sorted.take(_shown))
+                LibraryTag(b, lit: b == here),
+              if (rest > 0) LibraryTag('+$rest', quiet: true),
             ],
           ),
         ),

@@ -10,7 +10,9 @@ final class NodeStatusUnknown extends NodeStatusState {
 }
 
 final class NodeStatusShown extends NodeStatusState {
-  const NodeStatusShown(this.activity);
+  const NodeStatusShown(this.card);
 
-  final CardActivity activity;
+  final CanvasCard card;
+
+  CardActivity get activity => card.activity;
 }

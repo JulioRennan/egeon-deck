@@ -8,7 +8,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::commons::ids::{NodeId, WorkbenchId};
-pub use crate::features::skills::model::{SkillFile, SkillLinks};
+pub use crate::features::skills::model::{SkillFile, SkillLinks, SkillLook};
 
 /// O estado do tópico `skills/<bancada>`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -45,6 +45,9 @@ pub struct SkillView {
     /// da bancada) ou `bancada/nó`, pelo nome. Só as do Egeon têm.
     #[serde(default)]
     pub elsewhere: Vec<String>,
+    /// O item e a cor dela; só as do Egeon têm. Sem eles, a UI dá um automático.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub look: Option<SkillLook>,
 }
 
 /// Como a skill chega ao CLI do nó.
@@ -127,6 +130,17 @@ pub struct SkillSave {
     pub description: String,
     pub global: bool,
     pub files: Vec<SkillFile>,
+    /// Ausente, a skill fica com o que tem.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub look: Option<SkillLook>,
+}
+
+/// Troca só o item e a cor.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SkillLookSet {
+    pub name: String,
+    #[serde(flatten)]
+    pub look: SkillLook,
 }
 
 /// Vincular ou desvincular: sem `node`, a bancada inteira.
@@ -158,4 +172,7 @@ pub struct SkillDetail {
     pub source: SkillSource,
     /// O `SKILL.md` primeiro e sem o frontmatter.
     pub files: Vec<SkillFile>,
+    /// O item e a cor escolhidos; sem eles, a UI dá um automático.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub look: Option<SkillLook>,
 }

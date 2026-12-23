@@ -1,12 +1,18 @@
 import 'package:flutter/widgets.dart';
 
+import '../../../../commons/widgets/dashed_ring.dart';
 import '../../../../commons/widgets/eg/eg_icon.dart';
+import '../../../../commons/widgets/eg/field.dart';
 import '../../../../commons/widgets/eg/menu.dart';
 import '../../../../commons/widgets/eg/pressable.dart';
+import '../../../../commons/widgets/eg/tooltip.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
 import '../../domain/entities/skill_entry.dart';
+import '../../domain/entities/skills_board.dart';
+import 'bench_skills.dart';
+import 'skill_item.dart';
 
 /// O rótulo de uma seção do painel, com a dica à direita.
 class SkillSectionLabel extends StatelessWidget {
@@ -65,6 +71,35 @@ class SkillSectionLabel extends StatelessWidget {
       ),
     );
   }
+}
+
+/// O título miúdo de um grupo de skills, em caixa alta.
+class SkillGroupLabel extends StatelessWidget {
+  const SkillGroupLabel(
+    this.text, {
+    this.padding = const EdgeInsets.fromLTRB(10, 8, 10, 2),
+    super.key,
+  });
+
+  final String text;
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: padding,
+    child: Text(
+      text.toUpperCase(),
+      semanticsLabel: text,
+      style: EgeonType.caption.copyWith(
+        fontSize: 11,
+        height: 16 / 11,
+        fontWeight: FontWeight.w600,
+        letterSpacing: 0.66,
+        color: EgeonColors.label,
+        decoration: TextDecoration.none,
+      ),
+    ),
+  );
 }
 
 /// O nome de uma skill: mono, 13.
@@ -222,6 +257,7 @@ enum SkillMarkTone { neutral, accent, muted }
 /// a cara de campo (fundo carbon, a borda do controle), não de botão.
 class SkillAddField extends StatefulWidget {
   const SkillAddField({
+    required this.board,
     required this.label,
     required this.skills,
     required this.onPick,
@@ -229,6 +265,8 @@ class SkillAddField extends StatefulWidget {
     super.key,
   });
 
+  /// De onde sai o item de cada uma.
+  final SkillsBoard board;
   final String label;
   final List<SkillEntry> skills;
   final ValueChanged<SkillEntry> onPick;
@@ -253,7 +291,11 @@ class _SkillAddFieldState extends State<SkillAddField> {
         for (final s in widget.skills)
           MenuItem(
             s.name,
-            desc: s.description,
+            tooltip: s.description,
+            leading: SkillItemImage(
+              skillFigure(widget.board, s.name).item,
+              size: 24,
+            ),
             onSelected: () => widget.onPick(s),
           ),
       ],
@@ -310,7 +352,7 @@ class SkillLink extends StatelessWidget {
         label,
         style: EgeonType.caption.copyWith(
           color: c.accent,
-          fontWeight: FontWeight.w400,
+          letterSpacing: 0,
           decoration: press.hovered ? TextDecoration.underline : null,
           decorationColor: c.accent,
         ),
@@ -321,22 +363,244 @@ class SkillLink extends StatelessWidget {
 
 /// Os itens de uma lista de skills com um fio entre um e outro: sem ele, nome
 /// e descrição de uma se confundem com os da seguinte.
-List<Widget> skillsDivided(Iterable<Widget> tiles) => [
+List<Widget> skillsDivided(Iterable<Widget> tiles, {double? from}) => [
   for (final (i, tile) in tiles.indexed) ...[
-    if (i > 0) const _SkillDivider(),
+    if (i > 0) _SkillDivider(from),
     tile,
   ],
 ];
 
 class _SkillDivider extends StatelessWidget {
-  const _SkillDivider();
+  const _SkillDivider(this.from);
+
+  /// Onde o fio começa: com figura na linha, no começo do texto.
+  final double? from;
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(
-      horizontal: EgeonSpace.s3 - 2,
-      vertical: EgeonSpace.s05,
+    padding: EdgeInsets.fromLTRB(
+      from ?? EgeonSpace.s3 - 2,
+      3,
+      EgeonSpace.s3 - 2,
+      EgeonSpace.s1,
     ),
-    child: SizedBox(height: 1, child: ColoredBox(color: context.eg.lineSubtle)),
+    child: const SizedBox(
+      height: 1,
+      child: ColoredBox(color: EgeonColors.overlay5),
+    ),
   );
 }
+
+/// O ponto de uma mudança que o agente ainda não recebeu: azul, na próxima
+/// mensagem; da cor de espera, quando o terminal reiniciar. Com [ring], o aro
+/// que o descola do item.
+class SkillWaitDot extends StatelessWidget {
+  const SkillWaitDot(this.wait, {this.ring, super.key});
+
+  final SkillWait wait;
+  final Color? ring;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = switch (wait) {
+      SkillWait.message => context.eg.idSky,
+      SkillWait.restart => EgeonColors.restart,
+    };
+    final ring = this.ring;
+    return Container(
+      width: ring == null ? EgeonSize.dot : 14,
+      height: ring == null ? EgeonSize.dot : 14,
+      padding: ring == null ? null : const EdgeInsets.all(2),
+      decoration: BoxDecoration(shape: BoxShape.circle, color: ring ?? color),
+      child: ring == null
+          ? null
+          : DecoratedBox(
+              decoration: BoxDecoration(shape: BoxShape.circle, color: color),
+            ),
+    );
+  }
+}
+
+/// O botão só de ícone das telas de skills: 28, raio 7, ícone de 15.
+class SkillIconButton extends StatelessWidget {
+  const SkillIconButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+    this.removes = false,
+    super.key,
+  });
+
+  final EgIconData icon;
+  final String tooltip;
+  final VoidCallback? onPressed;
+
+  /// O × de tirar: ícone de 13, e o realce avisa.
+  final bool removes;
+
+  static const size = 28.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.eg;
+    return Tooltip(
+      message: tooltip,
+      child: Pressable(
+        onPressed: onPressed,
+        semanticLabel: tooltip,
+        builder: (context, state) {
+          final hot = state.hovered || state.pressed;
+          return Container(
+            width: size,
+            height: size,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: !hot
+                  ? null
+                  : removes
+                  ? EgeonColors.dangerText.withValues(alpha: 0.14)
+                  : EgeonColors.overlay6,
+              borderRadius: BorderRadius.circular(removes ? EgeonRadius.md : 7),
+              border: state.focused
+                  ? Border.all(color: c.accent, width: EgeonBorder.focus)
+                  : null,
+            ),
+            child: EgIcon(
+              icon,
+              size: removes ? 13 : 15,
+              color: !hot
+                  ? c.textSecondary
+                  : removes
+                  ? EgeonColors.dangerText
+                  : c.textPrimary,
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// O título de uma janela de skills: 20/28, sem o aperto do `title`.
+TextStyle skillTitle(BuildContext context) => EgeonType.title.copyWith(
+  letterSpacing: 0,
+  color: context.eg.textPrimary,
+  decoration: TextDecoration.none,
+);
+
+/// O diálogo de skills: `carbon`, raio 14, 24 de respiro e 20 entre as partes.
+class SkillSheet extends StatelessWidget {
+  const SkillSheet({
+    required this.label,
+    required this.width,
+    required this.children,
+    this.height,
+    super.key,
+  });
+
+  final String label;
+  final double width;
+  final double? height;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.eg;
+    return Semantics(
+      scopesRoute: true,
+      explicitChildNodes: true,
+      label: label,
+      child: Container(
+        width: width,
+        height: height,
+        padding: const EdgeInsets.all(EgeonSpace.s6),
+        decoration: BoxDecoration(
+          color: c.carbon,
+          borderRadius: BorderRadius.circular(EgeonRadius.xl),
+          border: Border.all(color: EgeonColors.overlay6),
+          boxShadow: EgeonShadow.sheet,
+        ),
+        child: FieldSurface(
+          color: c.graphite,
+          flat: true,
+          child: Column(
+            mainAxisSize: height == null ? MainAxisSize.min : MainAxisSize.max,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: EgeonSpace.s5,
+            children: children,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// O lugar vazio para mais uma skill: tracejado, com o +.
+class SkillAddSlot extends StatelessWidget {
+  const SkillAddSlot({required this.size, required this.hovered, super.key});
+
+  final double size;
+  final bool hovered;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.eg;
+    return SizedBox.square(
+      dimension: size,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          DashedRing(
+            color: hovered
+                ? c.accent.withValues(alpha: 0.5)
+                : EgeonColors.overlay16,
+            radius: SkillItem.radiusOf(size),
+            width: EgeonBorder.state,
+          ),
+          Center(
+            child: EgIcon(
+              EgIcons.plus,
+              size: EgeonSize.icon,
+              color: hovered ? c.accent : EgeonColors.label,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Como as telas chamam as skills que não são da biblioteca do Egeon.
+extension SkillSourceLabel on SkillSource {
+  String get groupTitle => switch (this) {
+    SkillSource.egeon => 'Suas',
+    SkillSource.imported => 'Já instaladas no Claude',
+    SkillSource.repo => 'Do projeto',
+  };
+
+  /// A de uma skill só.
+  String get label => switch (this) {
+    SkillSource.egeon => 'Do Egeon',
+    SkillSource.imported => 'Instalada no Claude',
+    SkillSource.repo => 'Do projeto',
+  };
+
+  /// De onde o agente as carrega.
+  String groupHint(SkillsBoard board) {
+    final from = switch (this) {
+      SkillSource.egeon => const <String>{},
+      SkillSource.repo => const {'.claude/skills'},
+      SkillSource.imported => {
+        for (final s in board.library)
+          if (s.source == this && s.config != null) _tilde(s.config!),
+      },
+    };
+    return from.isEmpty
+        ? 'O agente carrega sozinho'
+        : 'O agente carrega sozinho, de ${from.join(' e ')}';
+  }
+}
+
+/// `/Users/x/.claude` vira `~/.claude`.
+String _tilde(String path) =>
+    path.replaceFirst(RegExp(r'^/(Users|home)/[^/]+(?=/)'), '~');

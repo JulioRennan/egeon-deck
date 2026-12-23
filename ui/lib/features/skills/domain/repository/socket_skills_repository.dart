@@ -1,6 +1,7 @@
 import '../../../../core/adapters/egeon_socket_client.dart';
 import '../../../../core/adapters/event_parsing.dart';
 import '../entities/skill_document.dart';
+import '../entities/skill_look.dart';
 import '../entities/skills_board.dart';
 import '../errors/skills_error.dart';
 import 'skills_repository.dart';
@@ -31,13 +32,19 @@ class SocketSkillsRepository implements SkillsRepository {
     required bool global,
     required List<SkillFile> files,
     String? previous,
+    SkillLook? look,
   }) => _request('skill_save', {
     'name': name,
     'previous': ?previous,
     'description': description,
     'global': global,
     'files': [for (final f in files) f.toMap()],
+    'look': ?look?.toMap(),
   });
+
+  @override
+  Future<void> setLook(String name, SkillLook look) =>
+      _request('skill_look', {'name': name, ...look.toMap()});
 
   @override
   Future<void> delete(String name) => _request('skill_delete', {'name': name});

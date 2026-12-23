@@ -22,7 +22,8 @@ import '../cubit/skills_cubit.dart';
 import '../cubit/skills_panel_cubit.dart';
 import 'skill_detail_view.dart';
 import 'skill_drag.dart';
-import 'skill_editor_dialog.dart';
+import 'skill_item.dart';
+import 'skill_open.dart';
 import 'skill_tiles.dart';
 
 /// O botão Skills no topo da conversa de um agente, ao lado da Fila: quantas
@@ -207,9 +208,7 @@ class _AgentSkillsPopoverState extends State<AgentSkillsPopover> {
             agentStatus: widget.agentStatus,
             backLabel: 'Skills de ${widget.nodeId}',
             onBack: () => setState(() => _detail = null),
-            onEdit: (name) => unawaited(
-              showSkillEditor(context, name: name, benchName: widget.benchName),
-            ),
+            onEdit: (name) => openSkill(context, board, name),
           ),
         );
       }
@@ -253,6 +252,8 @@ class _AgentSkillsPopoverState extends State<AgentSkillsPopover> {
         if (s.global && s.editable && !board.workbench.off.contains(s.name))
           (name: s.name, on: !node.links.off.contains(s.name)),
     ];
+    Widget item(String name, {bool off = false, bool global = false}) =>
+        SkillItem(skillFigure(board, name), size: 32, off: off, global: global);
     Widget toggle(String name, {required bool on}) => Semantics(
       label: '$name para $id',
       child: Toggle(
@@ -308,6 +309,7 @@ class _AgentSkillsPopoverState extends State<AgentSkillsPopover> {
                   key: ValueKey('agent-own-${e.name}'),
                   selected: true,
                   padding: _row,
+                  leading: item(e.name),
                   title: SkillName(e.name),
                   subtitle: used(e.name),
                   trailing: IconButton(
@@ -331,6 +333,7 @@ class _AgentSkillsPopoverState extends State<AgentSkillsPopover> {
                   SkillTile(
                     key: ValueKey('agent-bench-${b.name}'),
                     padding: _row,
+                    leading: item(b.name, off: !b.on),
                     title: SkillName(b.name, dim: !b.on),
                     subtitle: used(b.name),
                     trailing: toggle(b.name, on: b.on),
@@ -342,6 +345,7 @@ class _AgentSkillsPopoverState extends State<AgentSkillsPopover> {
                   SkillTile(
                     key: ValueKey('agent-global-${g.name}'),
                     padding: _row,
+                    leading: item(g.name, off: !g.on, global: true),
                     title: SkillName(g.name, dim: !g.on),
                     subtitle: used(g.name),
                     trailing: toggle(g.name, on: g.on),
@@ -394,11 +398,12 @@ class _AgentSkillsPopoverState extends State<AgentSkillsPopover> {
                     SkillTile(
                       key: ValueKey('agent-outside-${e.name}'),
                       padding: _row,
+                      leading: item(e.name, off: !e.on),
                       title: SkillName(e.name, dim: !e.on),
                       subtitle:
                           used(e.name) ??
                           Text(
-                            '${e.repo ? 'Do repositório' : 'Importada'}'
+                            '${(e.repo ? SkillSource.repo : SkillSource.imported).label}'
                             '${restarting(e.name) ? ' · vale quando reiniciar' : ''}',
                             key: restarting(e.name)
                                 ? ValueKey('agent-restart-${e.name}')
@@ -427,6 +432,7 @@ class _AgentSkillsPopoverState extends State<AgentSkillsPopover> {
             spacing: EgeonSpace.s2,
             children: [
               SkillAddField(
+                board: board,
                 key: const ValueKey('agent-add-skill'),
                 label: 'Adicionar a $id…',
                 emptyLabel: 'Tudo da biblioteca já vale para $id',

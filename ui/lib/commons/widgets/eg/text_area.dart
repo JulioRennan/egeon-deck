@@ -111,7 +111,11 @@ class _TextAreaState extends State<TextArea> {
                       child: Text(
                         widget.placeholder!,
                         style: style.copyWith(
-                          color: widget.enabled ? c.textMuted : c.textDisabled,
+                          color: !widget.enabled
+                              ? c.textDisabled
+                              : FieldSurface.isFlat(context)
+                              ? EgeonColors.placeholder
+                              : c.textMuted,
                         ),
                       ),
                     ),

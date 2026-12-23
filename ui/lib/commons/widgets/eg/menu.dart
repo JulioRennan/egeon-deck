@@ -86,6 +86,38 @@ class MenuHeader extends MenuElement {
   final String title;
 }
 
+/// O menu sólido de um item das telas novas, no lugar do de vidro: abre
+/// encostado na âncora.
+enum MenuLook {
+  /// Das linhas de um painel.
+  row(10),
+
+  /// Das janelas, um tom acima delas.
+  raised(EgeonRadius.lg);
+
+  const MenuLook(this.radius);
+
+  final double radius;
+
+  PopoverSurface surface(EgeonColors c) => switch (this) {
+    row => PopoverSurface(
+      color: c.carbon,
+      border: EgeonColors.overlay10,
+      shadow: EgeonShadow.menu,
+    ),
+    raised => PopoverSurface(
+      color: c.steel,
+      border: EgeonColors.overlay12,
+      shadow: EgeonShadow.menu,
+    ),
+  };
+
+  Color hover(EgeonColors c) => switch (this) {
+    row => c.steel,
+    raised => EgeonColors.overlay6,
+  };
+}
+
 /// Abre um menu ancorado em [anchor] (ver [showPopover]). Escolher uma linha
 /// fecha o menu e chama `onSelected`; setas movem o foco entre as linhas.
 Layer showMenu(
@@ -95,6 +127,7 @@ Layer showMenu(
   PopoverPlacement placement = PopoverPlacement.bottomStart,
   double width = 224,
   VoidCallback? onClosed,
+  MenuLook? look,
 }) {
   return showPopover(
     context,
@@ -103,13 +136,19 @@ Layer showMenu(
     padding: const EdgeInsets.all(6),
     width: width,
     onClosed: onClosed,
-    builder: (context, close) => Menu(items: items, onSelected: close),
+    gap: look == null ? 6 : 0,
+    radius: look?.radius ?? EgeonRadius.lg,
+    surface: look?.surface(context.eg),
+    builder: (context, close) =>
+        Menu(items: items, onSelected: close, look: look),
   );
 }
 
 /// A lista do menu: linhas de 32, separador de 1px, atalho à direita.
 class Menu extends StatelessWidget {
-  const Menu({required this.items, this.onSelected, super.key});
+  const Menu({required this.items, this.onSelected, this.look, super.key});
+
+  final MenuLook? look;
 
   final List<MenuElement> items;
 
@@ -125,7 +164,15 @@ class Menu extends StatelessWidget {
     for (final item in items) {
       switch (item) {
         case MenuSeparator():
-          children.add(const _Separator());
+          children.add(
+            look == null
+                ? const _Separator()
+                : Container(
+                    height: EgeonBorder.hairline,
+                    margin: const EdgeInsets.symmetric(vertical: EgeonSpace.s1),
+                    color: EgeonColors.overlay6,
+                  ),
+          );
         case MenuHeader(:final title):
           children.add(_Header(title));
         case MenuItem():
@@ -135,6 +182,7 @@ class Menu extends StatelessWidget {
               hasCheck: hasCheck,
               autofocus: first && item.onSelected != null,
               onSelected: onSelected,
+              look: look,
             ),
           );
           if (item.onSelected != null) first = false;
@@ -160,6 +208,7 @@ class Menu extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: look == MenuLook.row ? 1 : 0,
             children: children,
           ),
         ),
@@ -228,8 +277,10 @@ class _Row extends StatelessWidget {
     required this.hasCheck,
     required this.autofocus,
     required this.onSelected,
+    this.look,
   });
 
+  final MenuLook? look;
   final MenuItem item;
   final bool hasCheck;
   final bool autofocus;
@@ -252,12 +303,12 @@ class _Row extends StatelessWidget {
       builder: (context, s) {
         final active = s.hovered || s.focused;
         final background = s.pressed || active
-            ? (item.danger ? c.dangerSoft : c.steelActive)
+            ? look?.hover(c) ?? (item.danger ? c.dangerSoft : c.steelActive)
             : EgeonColors.clear;
         final foreground = !s.enabled
             ? c.textDisabled
             : item.danger
-            ? c.danger
+            ? (look == null ? c.danger : EgeonColors.dangerText)
             : c.textPrimary;
         final style = EgeonType.small.copyWith(
           color: foreground,
@@ -266,12 +317,22 @@ class _Row extends StatelessWidget {
         return DecoratedBox(
           decoration: BoxDecoration(
             color: background,
-            borderRadius: BorderRadius.circular(EgeonRadius.sm),
+            borderRadius: BorderRadius.circular(
+              look == null ? EgeonRadius.sm : 7,
+            ),
           ),
           child: SizedBox(
-            height: item.caption == null ? EgeonSize.row : EgeonSize.rowTall,
+            // No menu sólido o rótulo comprido quebra a linha.
+            height: item.caption != null
+                ? EgeonSize.rowTall
+                : look == null
+                ? EgeonSize.row
+                : null,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10),
+              padding: EdgeInsets.symmetric(
+                horizontal: 10,
+                vertical: look == null ? 0 : 7,
+              ),
               child: Row(
                 children: [
                   if (hasCheck) ...[
@@ -338,7 +399,7 @@ class _Row extends StatelessWidget {
                                     : c.textDisabled,
                                 fontWeight: FontWeight.w600,
                               ),
-                        maxLines: 1,
+                        maxLines: look == null ? 1 : 2,
                         overflow: TextOverflow.ellipsis,
                       ),
                     },

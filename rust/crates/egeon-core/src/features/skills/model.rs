@@ -1,6 +1,7 @@
 //! As skills do Egeon (decisão 93): o nome, os vínculos que moram na bancada e
 //! no nó, e o frontmatter do `SKILL.md`.
 
+use std::collections::BTreeMap;
 use std::fmt;
 
 use serde::{Deserialize, Serialize};
@@ -131,11 +132,22 @@ impl SkillLinks {
     }
 }
 
-/// O `library.json`: quais skills da biblioteca valem para todos.
+/// O item e a cor com que a skill aparece (decisão 120). O core só guarda: os
+/// desenhos e as cores são da UI, que dá um automático a quem não tem.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SkillLook {
+    pub item: String,
+    pub color: String,
+}
+
+/// O `library.json`: quais skills da biblioteca valem para todos, e o item e
+/// a cor de quem tem.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LibraryIndex {
     #[serde(default)]
     pub global: Vec<String>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub looks: BTreeMap<String, SkillLook>,
 }
 
 /// Um arquivo da skill, relativo à pasta dela.

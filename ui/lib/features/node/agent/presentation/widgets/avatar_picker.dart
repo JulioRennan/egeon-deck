@@ -7,9 +7,9 @@ import '../../../../../commons/widgets/eg/framed_dialog.dart';
 import '../../../../../commons/widgets/eg/identity.dart';
 import '../../../../../commons/widgets/eg/pressable.dart';
 import '../../../../../commons/widgets/form_dialog.dart';
+import '../../../../../commons/widgets/picker_parts.dart';
 import '../../../../../theme/egeon_colors.dart';
 import '../../../../../theme/egeon_tokens.dart';
-import '../../../../../theme/egeon_type.dart';
 
 /// O retrato e a cor de fundo escolhidos.
 typedef AvatarChoice = ({String sprite, Identity color});
@@ -88,7 +88,7 @@ class _AvatarPickerState extends State<_AvatarPicker> {
               children: [
                 for (final (i, group) in agentAvatarGroups.entries.indexed) ...[
                   if (i > 0) const SizedBox(height: EgeonSpace.s4),
-                  _GroupTitle(group.key, count: group.value.length),
+                  PickerGroupTitle(group.key, count: group.value.length),
                   const SizedBox(height: EgeonSpace.s2),
                   Wrap(
                     spacing: EgeonSpace.s2,
@@ -115,7 +115,8 @@ class _AvatarPickerState extends State<_AvatarPicker> {
             EgeonSpace.s6,
             EgeonSpace.s4,
           ),
-          child: _Tints(
+          child: IdentityTints(
+            label: 'Cor do fundo',
             chosen: _color,
             onPicked: (color) => setState(() => _color = color),
           ),
@@ -123,96 +124,6 @@ class _AvatarPickerState extends State<_AvatarPicker> {
       ],
     ),
   );
-}
-
-/// "Cor do fundo": as 12 cores de identidade do DS. A escolhida vira a cor do
-/// agente, no fundo do retrato e no nome.
-class _Tints extends StatelessWidget {
-  const _Tints({required this.chosen, required this.onPicked});
-
-  final Identity chosen;
-  final ValueChanged<Identity> onPicked;
-
-  static const _size = 24.0;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.eg;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Cor do fundo',
-          style: EgeonType.caption.copyWith(
-            letterSpacing: 0,
-            color: c.textMuted,
-            decoration: TextDecoration.none,
-          ),
-        ),
-        const SizedBox(height: 6),
-        Wrap(
-          spacing: EgeonSpace.s2,
-          runSpacing: EgeonSpace.s2,
-          children: [
-            for (final tint in Identity.values)
-              Semantics(
-                selected: tint == chosen,
-                child: Pressable(
-                  key: ValueKey('tint-${tint.name}'),
-                  onPressed: () => onPicked(tint),
-                  semanticLabel: tint.name,
-                  builder: (context, state) => Container(
-                    width: _size,
-                    height: _size,
-                    decoration: BoxDecoration(
-                      color: tint.color(c),
-                      shape: BoxShape.circle,
-                      // O aro da escolhida se descola do disco por um vão na
-                      // cor do diálogo, como no desenho.
-                      boxShadow: tint == chosen
-                          ? [
-                              BoxShadow(color: tint.color(c), spreadRadius: 4),
-                              BoxShadow(color: c.graphite, spreadRadius: 2),
-                            ]
-                          : state.hovered
-                          ? [BoxShadow(color: c.lineHover, spreadRadius: 2)]
-                          : null,
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-class _GroupTitle extends StatelessWidget {
-  const _GroupTitle(this.title, {required this.count});
-
-  final String title;
-  final int count;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.eg;
-    final style = EgeonType.caption.copyWith(
-      letterSpacing: 0,
-      color: c.textMuted,
-      decoration: TextDecoration.none,
-    );
-    return Text.rich(
-      TextSpan(
-        text: title,
-        style: style.copyWith(
-          color: c.textSecondary,
-          fontWeight: FontWeight.w600,
-        ),
-        children: [TextSpan(text: '  $count', style: style)],
-      ),
-    );
-  }
 }
 
 class _Option extends StatelessWidget {

@@ -1,3 +1,5 @@
+import 'skill_look.dart';
+
 /// De onde a skill vem. Só a [egeon] se edita, apaga, vincula ou desliga: as
 /// outras o CLI já carrega sozinho e a lista só as mostra.
 enum SkillSource {
@@ -22,6 +24,7 @@ class SkillEntry {
     this.config,
     this.files = const ['SKILL.md'],
     this.elsewhere = const [],
+    this.look,
   });
 
   factory SkillEntry.fromMap(Map<String, Object?> map) => SkillEntry(
@@ -38,6 +41,7 @@ class SkillEntry {
       for (final place in map['elsewhere'] as List<Object?>? ?? const [])
         place! as String,
     ],
+    look: SkillLook.tryParse(map['look']),
   );
 
   final String name;
@@ -53,6 +57,9 @@ class SkillEntry {
   /// inteira) ou `bancada/nó`. Só a [SkillSource.egeon] tem.
   final List<String> elsewhere;
 
+  /// O item e a cor escolhidos; nulo, saem do nome.
+  final SkillLook? look;
+
   bool get editable => source == SkillSource.egeon;
 
   Map<String, Object?> toMap() => {
@@ -63,5 +70,6 @@ class SkillEntry {
     'config': ?config,
     'files': files,
     'elsewhere': elsewhere,
+    'look': ?look?.toMap(),
   };
 }
