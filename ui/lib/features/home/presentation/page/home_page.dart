@@ -19,8 +19,10 @@ import '../../../skills/presentation/page/skills_scope.dart';
 import '../../../skills/presentation/widgets/agent_skills_button.dart';
 import '../../../skills/presentation/cubit/skills_panel_cubit.dart';
 import '../cubit/shell_cubit.dart';
+import '../cubit/terminal_dock_cubit.dart';
 import '../widgets/home_content.dart';
 import '../widgets/terminal_dock.dart';
+import '../widgets/terminal_dock_scope.dart';
 import '../widgets/workbench_canvas.dart';
 import 'home_shell_page.dart';
 
@@ -49,18 +51,25 @@ class HomePage extends StatelessWidget {
         canvas: (context, bench) => bench == null
             ? const HomeContent()
             : _fileLinks(_BenchCanvas(bench: bench)),
-        files: (context, bench) =>
-            FilesPanelPage(panel: (editors) => TerminalDock(child: editors)),
+        files: (context, bench) => FilesPanelPage(
+          panel: (editors) => TerminalDock(followCanvas: true, child: editors),
+        ),
         chat: (context, bench) => SkillsScope(
           workbenchId: bench.id,
           child: _fileLinks(
             ChatPage(
               workbenchId: bench.id,
               skills: _chatSkills(context, bench),
-              panel: ({required child, agent, shownAbove}) => TerminalDock(
-                follow: agent,
-                shownAbove: shownAbove,
-                child: child,
+              title: bench.name,
+              path: bench.path,
+              terminal: ChatTerminal(
+                button: const TerminalDockButton(),
+                panel: ({required child, notice}) =>
+                    TerminalDock(notice: notice, child: child),
+                onOpen: (context, agent) =>
+                    context.read<TerminalDockCubit>().openAgent(agent),
+                onTalk: (context) =>
+                    context.read<TerminalDockCubit>().restore(),
               ),
               colorName: bench.color,
               traitsFor: (nodeId) =>

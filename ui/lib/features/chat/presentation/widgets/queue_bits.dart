@@ -37,7 +37,7 @@ class QueueDestination extends StatelessWidget {
             text: name,
             style: TextStyle(
               fontWeight: FontWeight.w600,
-              color: id == null ? c.textMuted : ChatPalette.ofId(c, id!),
+              color: id == null ? c.textMuted : ChatPalette.ofId(context, id!),
             ),
           ),
         ],

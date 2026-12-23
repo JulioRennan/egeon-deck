@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_type.dart';
+import 'chat_face.dart';
 
 /// O vão e a coluna de uma linha da conversa: a coluna de 760 centrada com 32 de
 /// respiro, 28 entre mensagens e 10 entre as peças de uma mesma mensagem. A
@@ -34,8 +35,13 @@ class MessageFrame extends StatelessWidget {
   static const continuedGap = 4.0;
 
   /// O avatar e o vão até o balão.
-  static const avatar = 28.0;
-  static const avatarGap = 8.0;
+  static const avatar = 40.0;
+  static const avatarGap = 14.0;
+
+  /// O balão: o mais largo, o mais estreito e o respiro dos lados.
+  static const maxBubble = 600.0;
+  static const minBubble = 200.0;
+  static const bubbleSide = 14.0;
 
   @override
   Widget build(BuildContext context) {
@@ -87,39 +93,65 @@ class MessageFrame extends StatelessWidget {
         children: [
           SizedBox(
             width: avatar,
+            // Mais alto que a primeira faixa do balão, o retrato passa por
+            // fora dela: contando na altura, abriria um vão até a segunda.
+            height: 0,
             child: opens && slice.who != null
-                ? ChatAvatar(name: slice.who!, color: slice.color)
+                ? OverflowBox(
+                    alignment: Alignment.topLeft,
+                    minHeight: avatar,
+                    maxHeight: avatar,
+                    child: ChatFace(slice.who!, size: avatar),
+                  )
                 : null,
           ),
           const SizedBox(width: avatarGap),
           Expanded(
-            child: BubbleTail(
-              show: opens,
-              color: fill,
-              child: slice.first
-                  ? box
-                  // Cada linha da lista é uma faixa do balão; em posição
-                  // fracionária, duas faixas vizinhas deixavam uma costura
-                  // fina entre elas. A de baixo sobe 1 px sobre a de cima.
-                  : Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        box,
-                        Positioned(
-                          top: -1,
-                          left: 0,
-                          right: 0,
-                          height: 1.5,
-                          child: ColoredBox(color: fill),
-                        ),
-                      ],
-                    ),
+            child: _BubbleBox(
+              width: slice.width ?? maxBubble,
+              child: BubbleTail(
+                show: opens,
+                color: fill,
+                child: slice.first
+                    ? box
+                    // Cada linha da lista é uma faixa do balão; em posição
+                    // fracionária, duas faixas vizinhas deixavam uma costura
+                    // fina entre elas. A de baixo sobe 1 px sobre a de cima.
+                    : Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          box,
+                          Positioned(
+                            top: -1,
+                            left: 0,
+                            right: 0,
+                            height: 1.5,
+                            child: ColoredBox(color: fill),
+                          ),
+                        ],
+                      ),
+              ),
             ),
           ),
         ],
       ),
     );
   }
+}
+
+/// A largura do balão, à esquerda do vão que sobra; sem espaço, encolhe.
+class _BubbleBox extends StatelessWidget {
+  const _BubbleBox({required this.width, required this.child});
+
+  final double width;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.topLeft,
+    heightFactor: 1,
+    child: SizedBox(width: width, child: child),
+  );
 }
 
 /// O bico do balão, como no mensageiro: o canto de cima reto e uma pontinha que
@@ -204,6 +236,7 @@ class BubbleSlice extends InheritedWidget {
     required this.color,
     required super.child,
     this.who,
+    this.width,
     this.continued = false,
     super.key,
   });
@@ -216,6 +249,9 @@ class BubbleSlice extends InheritedWidget {
   final String? who;
   final Color color;
 
+  /// A largura do balão ([bubbleWidth]); nula, a maior.
+  final double? width;
+
   static BubbleSlice? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<BubbleSlice>();
 
@@ -225,6 +261,7 @@ class BubbleSlice extends InheritedWidget {
       last != old.last ||
       continued != old.continued ||
       who != old.who ||
+      width != old.width ||
       color != old.color;
 }
 

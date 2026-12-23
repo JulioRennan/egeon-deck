@@ -1,18 +1,19 @@
-import 'dart:ui';
+import 'package:flutter/widgets.dart';
 
 import '../../../../commons/utils/agent_identity.dart';
 import '../../../../commons/widgets/eg/identity.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../domain/entities/chat_block.dart';
+import 'chat_people.dart';
 
 /// A cor de quem fala na conversa: a identidade do agente (`agentIdentity`, a
-/// mesma do card no canvas).
+/// mesma do card no canvas), a escolhida no formulário ou a do id.
 abstract final class ChatPalette {
-  static Identity identityOf(ChatWho who) => agentIdentity(who.id);
+  static Identity identityOfId(BuildContext context, String id) =>
+      agentIdentity(id, chosen: ChatPeople.of(context, id)?.color);
 
-  static Identity identityOfId(String id) => agentIdentity(id);
+  static Color of(BuildContext context, ChatWho who) => ofId(context, who.id);
 
-  static Color of(EgeonColors c, ChatWho who) => identityOf(who).color(c);
-
-  static Color ofId(EgeonColors c, String id) => identityOfId(id).color(c);
+  static Color ofId(BuildContext context, String id) =>
+      identityOfId(context, id).color(context.eg);
 }

@@ -13,7 +13,7 @@ export '../../../../commons/widgets/md_text.dart';
 List<InlineSpan> mentionSpans(
   String text,
   TextStyle base,
-  EgeonColors colors,
+  BuildContext context,
   Set<String> ids, {
   FontWeight weight = FontWeight.w500,
 }) {
@@ -32,7 +32,7 @@ List<InlineSpan> mentionSpans(
       TextSpan(
         text: m.group(0),
         style: base.copyWith(
-          color: ChatPalette.ofId(colors, m.group(1)!),
+          color: ChatPalette.ofId(context, m.group(1)!),
           fontWeight: weight,
         ),
       ),
@@ -46,8 +46,8 @@ List<InlineSpan> mentionSpans(
 }
 
 /// Os nomes dos agentes [ids] pintados no texto comum da prosa ([MdColumn]).
-MdPlainSpans? mentionPainter(EgeonColors colors, Set<String> ids) =>
-    ids.isEmpty ? null : (text, base) => mentionSpans(text, base, colors, ids);
+MdPlainSpans? mentionPainter(BuildContext context, Set<String> ids) =>
+    ids.isEmpty ? null : (text, base) => mentionSpans(text, base, context, ids);
 
 /// A cor de cada tipo de trecho de código (`syn-*` do DS): o core classifica, e
 /// aqui só se pinta pelo `kind`.

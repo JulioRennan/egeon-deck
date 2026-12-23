@@ -22,6 +22,8 @@ citados entre parênteses.
 - Template de bancada se monta e se edita num canvas próprio, onde nada roda: arraste componentes da barra lateral, ponha terminais com o comando que rodam ao abrir, puxe de um card a outro para ligar e salve. Abre pelo "+" da lista de templates ou por "Editar template…" no botão direito (decisão 117).
 - O template guarda as ligações entre os terminais: a bancada criada dele já nasce com quem aciona quem, e a miniatura as mostra (decisão 117).
 - Arraste um template da barra lateral para uma bancada aberta e os agentes e terminais dele entram onde você soltar, no mesmo arranjo e já ligados, somados ao que já estava lá; uma prévia mostra o conjunto durante o arrasto. Nome que já existe na bancada ganha número, como `qa-2`. Quem acabou de entrar fica realçado por alguns segundos, ou até você clicar no canvas (decisão 118).
+- O topo do chat mostra os agentes da bancada pelo retrato, com um selo do estado (trabalhando, precisa de você, terminou): um clique fala com ele; outro abre a ficha, com ver só a conversa com ele, abrir o terminal, ir ao card no canvas e editar o papel. Os que não cabem ficam no "+N" (decisão 121).
+- O painel de terminal do chat abre embaixo da conversa, como no VS Code, com botão de maximizar e um "+" que cria um terminal ou abre o de um agente. Maximizado, o pedido de permissão continua à vista (decisão 121).
 
 ### Alterado
 
@@ -43,6 +45,8 @@ citados entre parênteses.
 - Criar e editar um agente ganhou uma janela nova: o avatar grande, os CLIs com logo, a conta, as pastas e as regras em lista (Enter acrescenta, clicar edita, × tira). "De um componente" tem busca e mostra o papel, o modelo e as regras de cada um (decisão 115).
 - Salvar um agente como componente cria sempre um componente novo: se o nome já existe, ele sai com "-2" e a janela avisa, em vez de trocar o que estava salvo (decisão 115).
 - "Salvar como template" abre o canvas do template já preenchido com a bancada, para você ajustar e dar o nome antes de salvar (decisão 117).
+- As mensagens do chat têm o retrato do agente, a função ao lado do nome e o estado e a hora no pé do balão; o custo fica na dica da hora. Mensagem curta tem balão curto (decisão 121).
+- O campo do chat ficou mais simples: mostra para quem vai, junta anexo, comandos e menção num "+", e "Agora" ou "Na fila" fica na seta ao lado do enviar (decisão 121).
 
 ### Corrigido
 
@@ -60,6 +64,7 @@ citados entre parênteses.
 - "Nova bancada de template…" e "Nova bancada a partir de worktree…" no menu +: as duas escolhas agora estão na janela da bancada nova. Também saiu dela a opção "Outra pasta…" (decisão 112).
 - Abrir uma segunda bancada na worktree de uma bancada aberta, escrevendo a branch dela: a janela diz que a branch está em uso e oferece outro nome (decisão 112).
 - Transformar um terminal comum em agente, ou o contrário, ao editar: cada um tem agora o seu formulário (decisão 114).
+- O chat não manda mais comando para terminal comum: ele é só para os agentes, e os terminais ficam no painel de baixo (decisão 121).
 
 ## [2.0.0-alpha.7] - 2026-12-20
 

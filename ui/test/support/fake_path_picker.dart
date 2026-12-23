@@ -22,6 +22,14 @@ class FakePathPicker implements PathPicker {
     return nextFolder;
   }
 
+  List<String> nextFiles = const [];
+
+  @override
+  Future<List<String>> files() async {
+    asked.add('arquivos');
+    return nextFiles;
+  }
+
   @override
   Future<String?> image() async {
     asked.add('imagem');

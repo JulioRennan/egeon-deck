@@ -1,8 +1,12 @@
+import 'package:egeon_deck/features/chat/presentation/widgets/chat_thread_view.dart';
+import 'package:egeon_deck/features/chat/presentation/widgets/chat_people.dart';
+import 'package:egeon_deck/features/chat/domain/entities/chat_participant.dart';
+import 'package:egeon_deck/commons/widgets/agent_avatar.dart';
+import 'package:egeon_deck/commons/utils/agent_identity.dart';
 import 'package:egeon_deck/commons/widgets/eg/diff_view.dart';
 import 'package:egeon_deck/commons/widgets/eg/info_pill.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_block.dart';
 import 'package:egeon_deck/features/chat/presentation/widgets/chat_block_view.dart';
-import 'package:egeon_deck/features/chat/presentation/widgets/chat_palette.dart';
 import 'package:egeon_deck/features/chat/presentation/widgets/diff_rows.dart';
 import 'package:egeon_deck/features/chat/presentation/widgets/message_frame.dart';
 import 'package:egeon_deck/theme/egeon_colors.dart';
@@ -118,10 +122,20 @@ void main() {
       expect(r.topLeft, const Radius.circular(12));
       expect(find.byKey(const ValueKey('bubble-tail')), findsOneWidget);
       expect(find.text('Monte o time'), findsOneWidget);
-      expect(find.textContaining('você · '), findsOneWidget);
+      expect(find.text('22:40'), findsOneWidget);
       expect(
-        tester.getSize(find.byType(DecoratedBox).first).width,
-        lessThanOrEqualTo(520),
+        tester.getSize(find.byKey(const ValueKey('bubble-tail'))).height,
+        12,
+      );
+      final box = find.byWidgetPredicate(
+        (w) =>
+            w is DecoratedBox &&
+            (w.decoration as BoxDecoration).color == EgeonColors.outgoing,
+      );
+      expect(
+        tester.getSize(box).width,
+        lessThan(300),
+        reason: 'o balão é do tamanho do texto',
       );
     },
   );
@@ -162,13 +176,11 @@ void main() {
       await show(tester, mine('', images: 1));
       expect(find.text('imagem'), findsOneWidget);
       expect(blank(), findsNothing);
-      expect(find.textContaining('você · '), findsOneWidget);
+      expect(find.text('22:40'), findsOneWidget);
     });
   });
 
-  testWidgets('o cabeçalho da resposta: nome na cor, hora e custo em mono', (
-    tester,
-  ) async {
+  testWidgets('o cabeçalho da resposta: nome na cor', (tester) async {
     await show(tester, {
       'kind': 'header',
       'from': _who,
@@ -177,11 +189,7 @@ void main() {
     });
     final name = tester.widget<Text>(find.text('front'));
     expect(name.style!.fontWeight, FontWeight.w600);
-    expect(
-      name.style!.color,
-      ChatPalette.identityOfId('front').color(EgeonColors.dark),
-    );
-    expect(find.textContaining('US\$ 1,12'), findsOneWidget);
+    expect(name.style!.color, agentIdentity('front').color(EgeonColors.dark));
   });
 
   testWidgets('a capa é uma linha só, sem caixa, com o resumo no cinza claro', (
@@ -234,7 +242,7 @@ void main() {
     expect(find.byType(DiffView), findsOneWidget);
   });
 
-  testWidgets('a resposta do agente é um balão: avatar com a inicial e nome', (
+  testWidgets('a resposta do agente é um balão: o retrato e o nome', (
     tester,
   ) async {
     await show(tester, {
@@ -246,7 +254,7 @@ void main() {
     });
     expect(find.byKey(const ValueKey('chat-avatar')), findsOneWidget);
     expect(find.byKey(const ValueKey('bubble-tail')), findsOneWidget);
-    expect(find.text('F'), findsOneWidget, reason: 'a inicial do front');
+    expect(find.byType(AgentAvatar), findsOneWidget);
     expect(find.text('front'), findsOneWidget);
   });
 
@@ -363,7 +371,7 @@ void main() {
       );
       expect(
         (box.border! as Border).left.color,
-        ChatPalette.ofId(EgeonColors.dark, 'maestro'),
+        agentIdentity('maestro').color(EgeonColors.dark),
       );
       expect(
         tester.getSize(find.byType(QuoteView)).width,
@@ -377,36 +385,69 @@ void main() {
     },
   );
 
-  testWidgets('o cabeçalho põe a hora e o custo colados ao nome, sempre', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      egHost(
-        SizedBox(
-          width: 900,
-          child: ChatBlockView(
-            block: ChatBlock.fromMap(
-              map({
-                'kind': 'header',
-                'from': _who,
-                'at': '2026-11-19T23:08:00',
-                'cost': {'text': 'US\$ 1,12', 'detail': 'x'},
-              }),
-            ),
-            actions: ChatRowActions(
-              onToggleStep: (_) {},
-              onCycleGroup: (_) {},
-              onQuote: (_) {},
+  testWidgets('a função do agente fica ao lado do nome; a hora, no pé do '
+      'balão, que é do tamanho do texto', (tester) async {
+    Map<String, Object?> piece(String kind, {bool last = false}) => map({
+      'id': kind,
+      'kind': kind,
+      'from': _who,
+      'first': !last,
+      'last': last,
+    });
+    Future<double> widthOf(String text) async {
+      await tester.pumpWidget(
+        egHost(
+          ChatPeople(
+            participants: const [
+              ChatParticipantInfo(
+                id: 'front',
+                address: 'deck/front',
+                isAgent: true,
+                description: 'Telas',
+              ),
+            ],
+            child: ChatThreadView(
+              blocks: [
+                ChatBlock.fromMap({
+                  ...piece('header'),
+                  'at': '2026-11-19T23:08:00',
+                }),
+                ChatBlock.fromMap({
+                  ...piece('prose', last: true),
+                  'blocks': [
+                    {
+                      'kind': 'paragraph',
+                      'spans': [
+                        {'kind': 'text', 'text': text},
+                      ],
+                    },
+                  ],
+                }),
+              ],
+              onTop: () async {},
+              actions: ChatRowActions(
+                onToggleStep: (_) {},
+                onCycleGroup: (_) {},
+                onQuote: (_) {},
+              ),
             ),
           ),
+          size: const Size(1000, 600),
+          fill: true,
         ),
-        size: const Size(1000, 600),
-      ),
-    );
+      );
+      await tester.pump();
+      return tester.getSize(find.byType(BubbleTail).first).width;
+    }
+
+    final short = await widthOf('Pronto.');
+    expect(find.text('Telas'), findsOneWidget);
     expect(
-      tester.widget<Text>(find.byKey(const ValueKey('message-meta'))).data,
-      '23:08 · US\$ 1,12',
+      tester.getTopLeft(find.text('23:08')).dy,
+      greaterThan(tester.getTopLeft(find.text('Pronto.')).dy),
     );
-    expect(find.text('deck/front'), findsNothing);
+    expect(short, MessageFrame.minBubble);
+    final long = await widthOf('uma fala bem comprida ' * 20);
+    expect(long, MessageFrame.maxBubble);
   });
 }

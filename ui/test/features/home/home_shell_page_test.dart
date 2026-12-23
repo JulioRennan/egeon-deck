@@ -1,3 +1,4 @@
+import 'package:egeon_deck/features/home/presentation/widgets/terminal_dock_scope.dart';
 import 'package:egeon_deck/theme/egeon_tokens.dart';
 import 'package:egeon_deck/commons/widgets/eg/glass_surface.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
@@ -387,7 +388,8 @@ void main() {
       final s = Shell(
         chat: () => const Focus(
           autofocus: true,
-          child: Text('CHAT', key: ValueKey('chat')),
+          // O botão mora no topo da conversa; aqui, o chat é falso.
+          child: TerminalDockButton(),
         ),
       );
       await tester.pumpWidget(s.build());

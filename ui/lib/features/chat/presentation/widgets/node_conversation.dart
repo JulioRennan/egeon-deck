@@ -14,6 +14,7 @@ import '../cubit/chat_conversation_cubit.dart';
 import 'chat_block_view.dart';
 import 'chat_composer.dart';
 import 'chat_drop_overlay.dart';
+import 'chat_people.dart';
 import 'chat_thread_view.dart';
 import 'permission_trays.dart';
 import 'size_reporter.dart';
@@ -117,78 +118,81 @@ class _ConversationState extends State<_Conversation> {
         );
         // Arquivo solto vira anexo; imagem arrastada fica fora da 1ª entrega
         // do ACP (sem `onImage`, o agente não recebe imagem).
-        return FileDropTarget(
-          onFiles: attachments.add,
-          overlay: const ChatDropOverlay(),
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: ValueListenableBuilder<double>(
-                  valueListenable: _composerHeight,
-                  builder: (context, height, _) => ChatThreadView(
-                    key: _thread,
-                    blocks: nodeState.blocks,
-                    busy: busyAgents(state.participants, widget.nodeId),
-                    bottomInset: height,
-                    mentions: const {},
-                    onTop: node.loadMore,
-                    actions: ChatRowActions(
-                      onToggleStep: node.toggleStep,
-                      onCycleGroup: node.cycleGroup,
-                      onQuote: (key) =>
-                          _thread.currentState?.revealMessage(key),
-                      onLink: cubit.openLink,
-                      onPreview: cubit.previewLink,
-                      onReply: (block) {
-                        composer.quote(block);
-                        _composer.requestFocus();
-                      },
+        return ChatPeople(
+          participants: state.participants,
+          child: FileDropTarget(
+            onFiles: attachments.add,
+            overlay: const ChatDropOverlay(),
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: ValueListenableBuilder<double>(
+                    valueListenable: _composerHeight,
+                    builder: (context, height, _) => ChatThreadView(
+                      key: _thread,
+                      blocks: nodeState.blocks,
+                      busy: busyAgents(state.participants, widget.nodeId),
+                      bottomInset: height,
+                      mentions: const {},
+                      onTop: node.loadMore,
+                      actions: ChatRowActions(
+                        onToggleStep: node.toggleStep,
+                        onCycleGroup: node.cycleGroup,
+                        onQuote: (key) =>
+                            _thread.currentState?.revealMessage(key),
+                        onLink: cubit.openLink,
+                        onPreview: cubit.previewLink,
+                        onReply: (block) {
+                          composer.quote(block);
+                          _composer.requestFocus();
+                        },
+                      ),
                     ),
                   ),
                 ),
-              ),
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                child: SizeReporter(
-                  onHeight: (h) => _composerHeight.value = h,
-                  child: ChatComposer(
-                    focusNode: _composer,
-                    onTyped: cubit.seen,
-                    participants: [?me],
-                    fixedTarget: true,
-                    target: me,
-                    quote: composer.state.quote,
-                    onClearQuote: composer.clearQuote,
-                    onComplete: composer.complete,
-                    onSend: (typed) {
-                      final text = attachments.take(typed);
-                      if (text.isNotEmpty) composer.send(text);
-                    },
-                    attachments: attached,
-                    onRemoveAttachment: attachments.remove,
-                    above: [
-                      ...permissionTrays(mine, cubit),
-                      if (widget.onStop != null && _isRunning(me))
-                        // Row: o botão fica do tamanho dele; o Align esticava-o até
-                        // a largura do composer.
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          children: [
-                            Button(
-                              key: const ValueKey('acp-stop'),
-                              label: 'Parar',
-                              size: ButtonSize.sm,
-                              onPressed: widget.onStop,
-                            ),
-                          ],
-                        ),
-                    ],
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: SizeReporter(
+                    onHeight: (h) => _composerHeight.value = h,
+                    child: ChatComposer(
+                      focusNode: _composer,
+                      onTyped: cubit.seen,
+                      participants: [?me],
+                      fixedTarget: true,
+                      target: me,
+                      quote: composer.state.quote,
+                      onClearQuote: composer.clearQuote,
+                      onComplete: composer.complete,
+                      onSend: (typed) {
+                        final text = attachments.take(typed);
+                        if (text.isNotEmpty) composer.send(text);
+                      },
+                      attachments: attached,
+                      onRemoveAttachment: attachments.remove,
+                      above: [
+                        ...permissionTrays(mine, cubit),
+                        if (widget.onStop != null && _isRunning(me))
+                          // Row: o botão fica do tamanho dele; o Align esticava-o até
+                          // a largura do composer.
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              Button(
+                                key: const ValueKey('acp-stop'),
+                                label: 'Parar',
+                                size: ButtonSize.sm,
+                                onPressed: widget.onStop,
+                              ),
+                            ],
+                          ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         );
       },

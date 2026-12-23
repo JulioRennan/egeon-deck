@@ -1,3 +1,6 @@
+import 'package:egeon_deck/features/chat/presentation/widgets/chat_face.dart';
+import 'package:egeon_deck/commons/widgets/eg/eg_icon.dart';
+import 'package:egeon_deck/commons/widgets/eg/icon_button.dart';
 import 'package:egeon_deck/commons/widgets/eg/glass_surface.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_participant.dart';
 import 'package:egeon_deck/features/chat/domain/entities/permission_request.dart';
@@ -52,16 +55,6 @@ Future<List<String>> mount(
 }
 
 void main() {
-  testWidgets('os botões têm vão 4 e não há "+" enquanto o chat não anexa', (
-    tester,
-  ) async {
-    await mount(tester);
-    expect(find.byKey(const ValueKey('composer-attach')), findsNothing);
-    final slash = tester.getRect(find.byKey(const ValueKey('composer-slash')));
-    final at = tester.getRect(find.byKey(const ValueKey('composer-at')));
-    expect(at.left - slash.right, 4);
-  });
-
   testWidgets('o modelo e o esforço aparecem com largura e somem sem ela', (
     tester,
   ) async {
@@ -72,11 +65,9 @@ void main() {
     expect(find.byKey(const ValueKey('traits')), findsNothing);
   });
 
-  testWidgets('na janela mínima o "Para" encurta e nada estoura', (
-    tester,
-  ) async {
+  testWidgets('na janela mínima o rosto sai e nada estoura', (tester) async {
     await mount(tester, width: 300);
-    expect(find.text('Para'), findsNothing);
+    expect(find.byType(ChatFace), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -89,8 +80,8 @@ void main() {
       tester.getSize(find.byType(GlassSurface)).width,
       lessThanOrEqualTo(720),
     );
-    expect(find.textContaining('Peça algo ao time'), findsOneWidget);
-    expect(find.text('Para'), findsOneWidget);
+    expect(find.textContaining('Mensagem para '), findsOneWidget);
+    expect(find.text('para'), findsOneWidget);
     expect(find.byKey(const ValueKey('composer-target')), findsOneWidget);
   });
 
@@ -114,16 +105,28 @@ void main() {
     expect(sent, ['oi']);
   });
 
-  testWidgets('os botões / e @ digitam o caractere no campo', (tester) async {
+  testWidgets('comandos e menção, no +, digitam o caractere no campo', (
+    tester,
+  ) async {
     await mount(tester);
-    await tester.tap(find.byKey(const ValueKey('composer-slash')));
-    await tester.pump();
-    expect(
-      tester.widget<EditableText>(find.byType(EditableText)).controller.text,
-      '/',
-    );
-    await tester.tap(find.byKey(const ValueKey('composer-at')));
-    await tester.pump();
+    Future<void> pick(String label) async {
+      await tester.tap(
+        find.byWidgetPredicate(
+          (w) => w is IconButton && w.icon == EgIcons.plus,
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(
+        find.text('Anexar arquivos'),
+        findsNothing,
+        reason: 'sem quem anexe, não oferece',
+      );
+      await tester.tap(find.text(label));
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+
+    await pick('Comandos e skills');
+    await pick('Mencionar um agente');
     expect(
       tester.widget<EditableText>(find.byType(EditableText)).controller.text,
       '/@',
@@ -146,8 +149,8 @@ void main() {
 
   testWidgets('sem ninguém na conversa, não manda e avisa', (tester) async {
     await mount(tester, target: null);
-    expect(find.text('Ninguém na conversa ainda'), findsOneWidget);
-    expect(find.text('Para'), findsNothing);
+    expect(find.text('Nenhum agente na conversa ainda'), findsOneWidget);
+    expect(find.text('para'), findsNothing);
   });
 
   group('permissão acima do campo, dentro do composer', () {

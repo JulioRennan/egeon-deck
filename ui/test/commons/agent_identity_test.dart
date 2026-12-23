@@ -1,9 +1,14 @@
 import 'package:egeon_deck/commons/utils/agent_identity.dart';
 import 'package:egeon_deck/commons/widgets/eg/identity.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_block.dart';
+import 'package:egeon_deck/features/chat/domain/entities/chat_participant.dart';
 import 'package:egeon_deck/features/chat/presentation/widgets/chat_palette.dart';
+import 'package:egeon_deck/features/chat/presentation/widgets/chat_people.dart';
 import 'package:egeon_deck/theme/egeon_colors.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../support/eg_host.dart';
 
 void main() {
   test('o mesmo id é sempre a mesma identidade', () {
@@ -37,10 +42,35 @@ void main() {
     expect(Identity.values.length, 12);
   });
 
-  test('o chat e o card pintam o agente com a mesma cor', () {
+  testWidgets('o chat e o card pintam o agente com a mesma cor', (
+    tester,
+  ) async {
     const c = EgeonColors.dark;
     const who = ChatWho(id: 'revisor', address: 'deck/revisor', isAgent: true);
-    expect(ChatPalette.of(c, who), agentIdentity('revisor').color(c));
-    expect(ChatPalette.ofId(c, 'revisor'), agentIdentity('revisor').color(c));
+    late BuildContext context;
+    Future<void> mount({String? color}) => tester.pumpWidget(
+      egHost(
+        ChatPeople(
+          participants: [
+            ChatParticipantInfo(
+              id: 'revisor',
+              address: 'deck/revisor',
+              isAgent: true,
+              color: color,
+            ),
+          ],
+          child: Builder(
+            builder: (inner) {
+              context = inner;
+              return const SizedBox();
+            },
+          ),
+        ),
+      ),
+    );
+    await mount();
+    expect(ChatPalette.of(context, who), agentIdentity('revisor').color(c));
+    await mount(color: 'clay');
+    expect(ChatPalette.ofId(context, 'revisor'), Identity.clay.color(c));
   });
 }

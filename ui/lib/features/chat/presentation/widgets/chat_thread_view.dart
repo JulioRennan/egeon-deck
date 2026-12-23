@@ -13,6 +13,7 @@ import '../../domain/entities/chat_block.dart';
 import '../../domain/entities/chat_participant.dart';
 import '../../domain/entities/chat_room.dart';
 import 'chat_activity_bubble.dart';
+import 'bubble_width.dart';
 import 'chat_block_view.dart';
 import 'chat_scroll.dart';
 import 'message_frame.dart';
@@ -243,6 +244,50 @@ class ChatThreadViewState extends State<ChatThreadView> {
       index == 0 ||
       _bubbleOf(widget.blocks[index - 1]) != _bubbleOf(widget.blocks[index]);
 
+  double? _widthAt(BuildContext context, int index) {
+    final blocks = widget.blocks;
+    final id = _bubbleOf(blocks[index]);
+    var from = index;
+    while (from > 0 && _bubbleOf(blocks[from - 1]) == id) {
+      from--;
+    }
+    return bubbleWidth(
+      context,
+      blocks.skip(from).takeWhile((b) => _bubbleOf(b) == id),
+    );
+  }
+
+  /// O pé do balão que fecha em [index]: a hora vem do cabeçalho da mesma
+  /// mensagem, e só no último balão dela.
+  Widget? _closeOf(int index, ChatParticipantInfo? waiting) {
+    final blocks = widget.blocks;
+    final block = blocks[index];
+    HeaderBlock? header;
+    final ends =
+        index + 1 >= blocks.length ||
+        blocks[index + 1].messageKey != block.messageKey;
+    if (ends && block.last) {
+      for (var i = index; i >= 0; i--) {
+        if (blocks[i].messageKey != block.messageKey) break;
+        if (blocks[i] case final HeaderBlock h) {
+          header = h;
+          break;
+        }
+      }
+    }
+    if (waiting == null && header?.at == null) return null;
+    return MessageClose(
+      at: header?.at,
+      cost: header?.cost?.text,
+      mark: waiting == null
+          ? null
+          : ChatWaitingMark(
+              key: ValueKey('waiting-${waiting.id}'),
+              participant: waiting,
+            ),
+    );
+  }
+
   /// O que o "Responder" do balão que começa em [index] cita: a primeira linha
   /// dele com texto.
   ChatBlock? _quotableIn(int index) {
@@ -367,13 +412,8 @@ class ChatThreadViewState extends State<ChatThreadView> {
                       mentions: widget.mentions,
                       // O último passo de uma capa aberta fecha a caixa.
                       groupTail: !_continuesGroup(widget.blocks, index),
-                      footer: switch (marks[index]) {
-                        final p? => ChatWaitingMark(
-                          key: ValueKey('waiting-${p.id}'),
-                          participant: p,
-                        ),
-                        null => null,
-                      },
+                      width: _widthAt(context, index),
+                      footer: _closeOf(index, marks[index]),
                     ),
                   ),
                 ),

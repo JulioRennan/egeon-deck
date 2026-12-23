@@ -29,20 +29,25 @@ void main() {
     },
   );
 
-  test('nome de agente no texto fica na cor dele; só a palavra inteira', () {
-    final spans = mdSpans(
-      const [MdText('o revisor e os testes, revisores não')],
-      base: const TextStyle(),
-      colors: _c,
-      plain: mentionPainter(_c, const {'revisor', 'testes'}),
-    );
-    final parts = (spans.single as TextSpan).children!.cast<TextSpan>();
-    Color? colorOf(String text) =>
-        parts.firstWhere((s) => s.text == text).style?.color;
-    expect(colorOf('revisor'), ChatPalette.ofId(_c, 'revisor'));
-    expect(colorOf('testes'), ChatPalette.ofId(_c, 'testes'));
-    expect(parts.any((s) => s.text == 'revisores'), isFalse);
-  });
+  testWidgets(
+    'nome de agente no texto fica na cor dele; só a palavra inteira',
+    (tester) async {
+      await tester.pumpWidget(egHost(const SizedBox(key: ValueKey('x'))));
+      final context = tester.element(find.byKey(const ValueKey('x')));
+      final spans = mdSpans(
+        const [MdText('o revisor e os testes, revisores não')],
+        base: const TextStyle(),
+        colors: _c,
+        plain: mentionPainter(context, const {'revisor', 'testes'}),
+      );
+      final parts = (spans.single as TextSpan).children!.cast<TextSpan>();
+      Color? colorOf(String text) =>
+          parts.firstWhere((s) => s.text == text).style?.color;
+      expect(colorOf('revisor'), ChatPalette.ofId(context, 'revisor'));
+      expect(colorOf('testes'), ChatPalette.ofId(context, 'testes'));
+      expect(parts.any((s) => s.text == 'revisores'), isFalse);
+    },
+  );
 
   test(
     'sessão de comando: o prompt em accent, andamento muted, passou verde',

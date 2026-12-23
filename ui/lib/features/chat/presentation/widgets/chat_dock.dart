@@ -7,6 +7,7 @@ import '../cubit/chat_conversation_cubit.dart';
 import '../cubit/chat_file_quotes_cubit.dart';
 import '../cubit/chat_voice_cubit.dart';
 import 'chat_composer.dart';
+import 'chat_people.dart';
 import 'composer_refusals.dart';
 import 'permission_trays.dart';
 import 'voice_button.dart';
@@ -57,29 +58,32 @@ class _Dock extends StatelessWidget {
     final voice = context.watch<ChatVoiceCubit>();
     final quotes = context.watch<ChatFileQuotesCubit>();
     return BlocBuilder<ChatConversationCubit, ChatConversationState>(
-      builder: (context, state) => ChatComposer(
-        returned: composer.returned,
-        autofocus: false,
-        margin: EdgeInsets.zero,
-        target: composer.state.target,
-        quote: composer.state.quote,
+      builder: (context, state) => ChatPeople(
         participants: state.participants,
-        onPickTarget: composer.focusOn,
-        onClearQuote: composer.clearQuote,
-        onNextTarget: composer.focusNext,
-        onComplete: composer.complete,
-        onSend: (text) => composer.send(text, takeQuotes: quotes.take),
-        fileQuotes: quotes.state,
-        onRemoveFileQuote: quotes.remove,
-        toAll: composer.state is ComposerToAll,
-        voice: composerVoice(composer.state, voice.state),
-        onVoiceHold: (agent) =>
-            voice.hold(agent, private: composer.state.room != null),
-        onVoiceRelease: voice.release,
-        traits: composer.state.target?.isAgent == true
-            ? traitsFor?.call(composer.state.target!.id)
-            : null,
-        above: permissionTrays(state, conversation),
+        child: ChatComposer(
+          returned: composer.returned,
+          autofocus: false,
+          margin: EdgeInsets.zero,
+          target: composer.state.target,
+          quote: composer.state.quote,
+          participants: state.participants,
+          onPickTarget: composer.focusOn,
+          onClearQuote: composer.clearQuote,
+          onNextTarget: composer.focusNext,
+          onComplete: composer.complete,
+          onSend: (text) => composer.send(text, takeQuotes: quotes.take),
+          fileQuotes: quotes.state,
+          onRemoveFileQuote: quotes.remove,
+          toAll: composer.state is ComposerToAll,
+          voice: composerVoice(composer.state, voice.state),
+          onVoiceHold: (agent) =>
+              voice.hold(agent, private: composer.state.room != null),
+          onVoiceRelease: voice.release,
+          traits: composer.state.target?.isAgent == true
+              ? traitsFor?.call(composer.state.target!.id)
+              : null,
+          above: permissionTrays(state, conversation),
+        ),
       ),
     );
   }

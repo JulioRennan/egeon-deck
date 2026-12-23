@@ -4,12 +4,12 @@ import '../../../../commons/widgets/eg/button.dart';
 import '../../../../commons/widgets/eg/checkbox.dart';
 import '../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../commons/widgets/eg/pressable.dart';
-import '../../../../commons/widgets/eg/status.dart';
-import '../../../../commons/widgets/eg/status_dot.dart';
 import '../../../../commons/widgets/eg/tooltip.dart';
 import '../../../../theme/egeon_colors.dart';
+import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
 import '../../domain/entities/permission_request.dart';
+import 'chat_face.dart';
 import 'chat_palette.dart';
 
 /// O verbo de uma ferramenta, para "revisor quer editar lib/a.dart": o que o
@@ -92,7 +92,7 @@ class _PermissionTrayState extends State<PermissionTray> {
   Widget build(BuildContext context) {
     final c = context.eg;
     final verb = _ask.isQuestion ? ' pergunta' : ' quer ${toolVerb(_ask.tool)}';
-    final who = ChatPalette.ofId(c, widget.agentName);
+    final who = ChatPalette.ofId(context, widget.agentName);
     return DecoratedBox(
       key: const ValueKey('permission-tray'),
       decoration: BoxDecoration(
@@ -112,8 +112,13 @@ class _PermissionTrayState extends State<PermissionTray> {
           children: [
             Row(
               children: [
-                const StatusDot(Status.attention, animated: true),
-                const SizedBox(width: 10),
+                ChatFace(
+                  widget.agentName,
+                  size: 32,
+                  activity: 'asking',
+                  surface: c.carbon,
+                ),
+                const SizedBox(width: EgeonSpace.s3),
                 Expanded(
                   child: Tooltip(
                     key: const ValueKey('permission-summary-tip'),
@@ -159,7 +164,7 @@ class _PermissionTrayState extends State<PermissionTray> {
             ),
             if (!_ask.isQuestion && _ask.detail != null)
               Padding(
-                padding: const EdgeInsets.only(left: 18, top: 4),
+                padding: const EdgeInsets.only(left: 44, top: 4),
                 child: Text(
                   _ask.detail!,
                   maxLines: 1,

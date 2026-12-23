@@ -145,7 +145,9 @@ void main() {
 
   testWidgets('na Fila, os caminhos vão no texto do item', (tester) async {
     final h = await mount(tester);
-    await tester.tap(find.text('Fila').last);
+    await tester.tap(find.byKey(const ValueKey('composer-mode')));
+    await settle(tester);
+    await tester.tap(find.text('Na fila'));
     await settle(tester);
     await drop(tester, ['/tmp/a.png']);
     await tester.enterText(find.byType(EditableText), 'depois veja');

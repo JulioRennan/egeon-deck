@@ -104,14 +104,13 @@ void main() {
       expect(cubit.state.target?.id, 'front', reason: 'o shell fica fora');
     });
 
-    test('shell em foco é o terminal no lugar da thread', () async {
+    test('o chat não fala com shell: pedir um não muda o destino', () async {
       final cubit = composer();
-      await people(const [front, sh]);
+      await people(const [sh, front]);
       cubit.focusOn('sh');
-      expect(
-        cubit.state,
-        isA<ComposerToShell>().having((s) => s.target?.screen, 'tela', 'wb.sh'),
-      );
+      expect(cubit.state.target?.id, 'front');
+      await people(const [sh]);
+      expect(cubit.state, isA<ComposerNobody>());
     });
 
     test('o foco que morre cai no primeiro agente vivo', () async {

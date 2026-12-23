@@ -1,22 +1,36 @@
 part of 'terminal_dock_cubit.dart';
 
-/// O painel do terminal embaixo do chat e dos arquivos. [terminals] são os
-/// terminais da bancada, na ordem do core; [height] é a altura pedida (quem
-/// mostra a limita ao espaço que há).
+/// O painel do terminal embaixo do chat e dos arquivos. [terminals] são as
+/// abas: os terminais comuns da bancada, na ordem do core, e os agentes que
+/// alguém abriu aqui. [closedAgents] são os que ainda podem ganhar uma.
+/// [height] é a altura pedida (quem mostra a limita ao espaço que há).
 sealed class TerminalDockState {
-  const TerminalDockState({required this.terminals, required this.height});
+  const TerminalDockState({
+    required this.terminals,
+    required this.closedAgents,
+    required this.height,
+  });
 
   final List<CanvasCard> terminals;
+  final List<CanvasCard> closedAgents;
   final double height;
 }
 
 final class TerminalDockClosed extends TerminalDockState {
-  const TerminalDockClosed({required super.terminals, required super.height});
+  const TerminalDockClosed({
+    required super.terminals,
+    required super.closedAgents,
+    required super.height,
+  });
 }
 
-/// Aberto numa bancada sem terminal.
+/// Aberto sem nenhum terminal para mostrar.
 final class TerminalDockEmpty extends TerminalDockState {
-  const TerminalDockEmpty({required super.terminals, required super.height});
+  const TerminalDockEmpty({
+    required super.terminals,
+    required super.closedAgents,
+    required super.height,
+  });
 }
 
 /// Aberto, mostrando [terminal].
@@ -24,6 +38,7 @@ final class TerminalDockShowing extends TerminalDockState {
   const TerminalDockShowing({
     required this.terminal,
     required super.terminals,
+    required super.closedAgents,
     required super.height,
   });
 
@@ -31,4 +46,14 @@ final class TerminalDockShowing extends TerminalDockState {
 
   /// A tela que se assina: a do `screen` do nó ou, sem ele, o próprio id.
   String get screen => terminal.screen ?? terminal.id;
+}
+
+/// O terminal ocupando a área toda, por cima do que está em cima dele.
+final class TerminalDockMaximized extends TerminalDockShowing {
+  const TerminalDockMaximized({
+    required super.terminal,
+    required super.terminals,
+    required super.closedAgents,
+    required super.height,
+  });
 }

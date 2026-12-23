@@ -358,8 +358,10 @@ void main() {
     tester,
   ) async {
     final repository = await _open(tester);
-    await tester.tap(find.text('Fila'));
-    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('composer-mode')));
+    await _settle(tester);
+    await tester.tap(find.text('Na fila'));
+    await _settle(tester);
     await _lift(tester, await _press(tester));
     expect(repository.voice, isEmpty);
   });

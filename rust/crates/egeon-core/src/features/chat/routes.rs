@@ -606,6 +606,7 @@ mod tests {
             activity,
             screen: None,
             voice: false,
+            face: Default::default(),
         }
     }
 

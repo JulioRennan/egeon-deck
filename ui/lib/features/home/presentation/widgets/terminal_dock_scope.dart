@@ -4,7 +4,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../commons/utils/app_shortcut.dart';
 import '../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../commons/widgets/eg/icon_button.dart';
+import '../../../../commons/widgets/failure_toasts.dart';
 import '../../../../core/adapters/injector.dart';
+import '../../../canvas/domain/errors/canvas_error.dart';
 import '../cubit/terminal_dock_cubit.dart';
 
 /// O painel do terminal da bancada (decisão 94), acima da casca: o atalho, o
@@ -35,13 +37,21 @@ class TerminalDockScope extends StatelessWidget {
             terminalPanelActivator: () =>
                 context.read<TerminalDockCubit>().toggle(),
         },
-        child: child,
+        child: FailureToasts<CanvasError>(
+          failures: context.read<TerminalDockCubit>().failures,
+          refusal: (error) => switch (error) {
+            CanvasRefused(:final message) => message,
+            CanvasOffline() => null,
+          },
+          child: child,
+        ),
       ),
     ),
   );
 }
 
-/// O botão da faixa de cima que abre e fecha o painel do terminal.
+/// O botão que abre e fecha o painel do terminal: no topo da conversa ou, só
+/// com os arquivos abertos, na faixa de cima.
 class TerminalDockButton extends StatelessWidget {
   const TerminalDockButton({super.key});
 

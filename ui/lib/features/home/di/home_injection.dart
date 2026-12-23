@@ -81,6 +81,7 @@ void registerHomeDomain() {
     (workbenchId) => TerminalDockCubit(
       workbenchId: workbenchId,
       watch: inject(),
+      place: inject(),
       memory: inject(),
       canvas: inject(),
     ),

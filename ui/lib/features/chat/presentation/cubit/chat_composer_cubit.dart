@@ -111,22 +111,15 @@ class ChatComposerCubit extends Cubit<ChatComposerState> {
   }
 
   /// Quem ainda roda: terminal fechado continua na coluna, mas não recebe.
-  Iterable<ChatParticipantInfo> get _alive =>
-      _participants.where((p) => !p.isDead);
-
-  /// Quem o Tab percorre: só agentes vivos. Shell entra por clique — ciclar
-  /// por ele no meio de uma conversa entre agentes é parada que não se quer.
-  List<ChatParticipantInfo> get _cycleable => [
-    for (final p in _alive)
-      if (p.isAgent) p,
+  /// O chat fala só com agentes: comando de terminal se digita no painel dele.
+  List<ChatParticipantInfo> get _agents => [
+    for (final p in _participants)
+      if (p.isAgent && !p.isDead) p,
   ];
 
-  /// O destino: o que está em foco, se ainda vive; senão o primeiro agente
-  /// vivo e, sem agente, o primeiro que vive.
+  /// O destino: o agente em foco, se ainda vive; senão o primeiro vivo.
   ChatParticipantInfo? get _target =>
-      _alive.where((p) => p.id == _focus).firstOrNull ??
-      _cycleable.firstOrNull ??
-      _alive.firstOrNull;
+      _agents.where((p) => p.id == _focus).firstOrNull ?? _agents.firstOrNull;
 
   void _derive() {
     if (isClosed) return;
@@ -134,19 +127,14 @@ class ChatComposerCubit extends Cubit<ChatComposerState> {
     if (_room != null && _known && !_participants.any((p) => p.id == _room)) {
       _room = null;
     }
-    final agents = _cycleable;
+    final agents = _agents;
     if (_all && _room == null && agents.isNotEmpty) {
       emit(ComposerToAll(agents, quote: _quote));
       return;
     }
     emit(switch (_target) {
       null => ComposerNobody(room: _room),
-      final agent when agent.isAgent => ComposerToAgent(
-        agent,
-        quote: _quote,
-        room: _room,
-      ),
-      final shell => ComposerToShell(shell, quote: _quote, room: _room),
+      final agent => ComposerToAgent(agent, quote: _quote, room: _room),
     });
   }
 
@@ -171,10 +159,9 @@ class ChatComposerCubit extends Cubit<ChatComposerState> {
     _derive();
   }
 
-  /// Tab no composer alterna entre os agentes vivos; de um shell em foco, vai
-  /// ao primeiro. Na conversa de um agente, passa à conversa do próximo.
+  /// Tab no composer alterna entre os agentes vivos. Na conversa de um agente, passa à conversa do próximo.
   void focusNext() {
-    final agents = _cycleable;
+    final agents = _agents;
     if (agents.isEmpty) return;
     final at = agents.indexWhere((a) => a.id == _target?.id);
     final next = agents[(at + 1) % agents.length].id;
@@ -255,8 +242,8 @@ class ChatComposerCubit extends Cubit<ChatComposerState> {
     final target = change.nextState.target;
     _published?.publish(
       workbenchId,
-      agent: target != null && target.isAgent ? target.id : null,
-      agents: [for (final p in _cycleable) p.id],
+      agent: target?.id,
+      agents: [for (final p in _agents) p.id],
     );
   }
 

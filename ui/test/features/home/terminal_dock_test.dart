@@ -5,7 +5,6 @@ import 'package:egeon_deck/features/home/presentation/widgets/terminal_dock.dart
 import 'package:egeon_deck/features/home/presentation/widgets/terminal_dock_scope.dart';
 import 'package:egeon_deck/features/node/terminal/presentation/widgets/terminal_body.dart';
 import 'package:egeon_deck/features/node/terminal/presentation/widgets/terminal_view.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -32,9 +31,7 @@ const _cards = [
 Future<FakeTerminalRepository> _mount(
   WidgetTester tester, {
   bool enabled = true,
-  String? follow,
-  ValueListenable<String?>? following,
-  String? shownAbove,
+  Widget? notice,
 }) async {
   final terminals = FakeTerminalRepository();
   injectFakes(
@@ -55,15 +52,11 @@ Future<FakeTerminalRepository> _mount(
               child: TerminalDockButton(),
             ),
             Expanded(
-              child: ValueListenableBuilder<String?>(
-                valueListenable: following ?? ValueNotifier(follow),
-                builder: (context, follow, _) => TerminalDock(
-                  follow: follow,
-                  shownAbove: shownAbove,
-                  child: const Focus(
-                    autofocus: true,
-                    child: SizedBox.expand(key: ValueKey('main')),
-                  ),
+              child: TerminalDock(
+                notice: notice,
+                child: const Focus(
+                  autofocus: true,
+                  child: SizedBox.expand(key: ValueKey('main')),
                 ),
               ),
             ),
@@ -99,37 +92,36 @@ TerminalDockCubit _dock(WidgetTester tester) => BlocProvider.of(
 );
 
 void main() {
-  testWidgets(
-    '⌃` abre o terminal do agente da conversa com o teclado nele, e com o '
-    'foco no terminal o mesmo atalho fecha sem ir ao programa',
-    (tester) async {
-      final terminals = await _mount(tester, follow: 'claude');
-      expect(find.byType(TerminalBody), findsNothing);
+  testWidgets('⌃` abre o terminal com o teclado nele, e com o '
+      'foco no terminal o mesmo atalho fecha sem ir ao programa', (
+    tester,
+  ) async {
+    final terminals = await _mount(tester);
+    expect(find.byType(TerminalBody), findsNothing);
 
-      await _ctrlBackquote(tester);
-      expect(
-        tester.widget<TerminalBody>(find.byType(TerminalBody)).nodeId,
-        'deck.claude',
-      );
-      expect(
-        FocusManager.instance.primaryFocus?.debugLabel,
-        'terminal-dock',
-        reason: 'abrir pelo atalho é para digitar no terminal',
-      );
-      expect(
-        tester.getTopLeft(find.byKey(const ValueKey('terminal-dock'))).dy,
-        greaterThan(
-          tester.getBottomLeft(find.byKey(const ValueKey('main'))).dy,
-        ),
-        reason: 'o painel fica embaixo do conteúdo',
-      );
+    await _ctrlBackquote(tester);
+    expect(
+      tester.widget<TerminalBody>(find.byType(TerminalBody)).nodeId,
+      'sh1',
+    );
+    expect(
+      FocusManager.instance.primaryFocus?.debugLabel,
+      'terminal-dock',
+      reason: 'abrir pelo atalho é para digitar no terminal',
+    );
+    expect(
+      tester.getTopLeft(find.byKey(const ValueKey('terminal-dock'))).dy,
+      greaterThanOrEqualTo(
+        tester.getBottomLeft(find.byKey(const ValueKey('main'))).dy,
+      ),
+      reason: 'o painel fica embaixo do conteúdo',
+    );
 
-      await _ctrlBackquote(tester);
-      expect(find.byType(TerminalBody), findsNothing);
-      expect(terminals.keys, isEmpty, reason: 'o ⌃` não é tecla do programa');
-      expect(terminals.texts, isEmpty);
-    },
-  );
+    await _ctrlBackquote(tester);
+    expect(find.byType(TerminalBody), findsNothing);
+    expect(terminals.keys, isEmpty, reason: 'o ⌃` não é tecla do programa');
+    expect(terminals.texts, isEmpty);
+  });
 
   testWidgets('a crase do ABNT2 (tecla morta) vale pela tecla física', (
     tester,
@@ -145,20 +137,25 @@ void main() {
     expect(find.byType(TerminalBody), findsNothing);
   });
 
-  testWidgets('o botão abre; a aba troca o terminal; o × fecha', (
-    tester,
-  ) async {
+  testWidgets('o botão abre; o + traz o agente; o × fecha', (tester) async {
     await _mount(tester);
     await tester.tap(find.byKey(const ValueKey('terminal-dock-button')));
     await tester.pump();
     expect(
       tester.widget<TerminalBody>(find.byType(TerminalBody)).nodeId,
       'sh1',
-      reason: 'sem conversa nem foco no canvas, o primeiro terminal',
+      reason: 'sem foco no canvas, o primeiro terminal',
     );
 
-    await tester.tap(find.byKey(const ValueKey('terminal-dock-tab-claude')));
-    await tester.pump();
+    // O agente só ganha aba quando pedido, pelo "+" ou pela ficha dele.
+    expect(
+      find.byKey(const ValueKey('terminal-dock-tab-claude')),
+      findsNothing,
+    );
+    await tester.tap(find.byKey(const ValueKey('terminal-dock-new')));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('claude'));
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.pump();
     expect(
       tester.widget<TerminalBody>(find.byType(TerminalBody)).nodeId,
@@ -171,46 +168,35 @@ void main() {
     expect(find.byType(TerminalBody), findsNothing);
   });
 
-  testWidgets('mudar de conversa leva o painel ao agente dela', (tester) async {
-    final following = ValueNotifier<String?>('sh1');
-    addTearDown(following.dispose);
-    await _mount(tester, following: following);
+  testWidgets('maximizado cobre a conversa sem remontá-la nem o terminal, e o '
+      'aviso fica à vista', (tester) async {
+    await _mount(
+      tester,
+      notice: const SizedBox(key: ValueKey('notice'), height: 40),
+    );
     _dock(tester).toggle();
     await tester.pump();
     await tester.pump();
-    expect(
-      tester.widget<TerminalBody>(find.byType(TerminalBody)).nodeId,
-      'sh1',
-    );
+    final main = tester.element(find.byKey(const ValueKey('main')));
+    final terminal = tester.state(find.byType(TerminalView));
+    expect(find.byKey(const ValueKey('notice')), findsNothing);
 
-    // O teclado no composer (aqui, o conteúdo de cima) ao trocar de conversa.
-    Focus.of(tester.element(find.byKey(const ValueKey('main')))).requestFocus();
-    await tester.pump();
-    following.value = 'claude';
+    await tester.tap(find.byKey(const ValueKey('terminal-dock-maximize')));
     await tester.pump();
     await tester.pump();
+    expect(find.byKey(const ValueKey('main')), findsNothing);
     expect(
-      tester.widget<TerminalBody>(find.byType(TerminalBody)).nodeId,
-      'deck.claude',
+      tester.element(find.byKey(const ValueKey('main'), skipOffstage: false)),
+      same(main),
     );
-    expect(
-      FocusManager.instance.primaryFocus?.debugLabel,
-      isNot('terminal-dock'),
-      reason: 'seguir a conversa não tira o teclado do composer',
-    );
+    expect(tester.state(find.byType(TerminalView)), same(terminal));
+    expect(find.byKey(const ValueKey('notice')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('terminal-dock-maximize')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('main')), findsOneWidget);
+    expect(tester.state(find.byType(TerminalView)), same(terminal));
   });
-
-  testWidgets(
-    'a tela que a conversa já mostra não ganha segunda vista no painel',
-    (tester) async {
-      await _mount(tester, follow: 'claude', shownAbove: 'deck.claude');
-      _dock(tester).toggle();
-      await tester.pump();
-      await tester.pump();
-      expect(find.byType(TerminalBody), findsNothing);
-      expect(find.textContaining('já está aberto na conversa'), findsOneWidget);
-    },
-  );
 
   testWidgets('arrastar o divisor muda a altura, e ela fica', (tester) async {
     await _mount(tester);

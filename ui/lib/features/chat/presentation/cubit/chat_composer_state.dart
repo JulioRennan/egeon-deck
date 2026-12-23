@@ -25,14 +25,6 @@ final class ComposerToAgent extends ChatComposerState {
     : super(target: agent);
 }
 
-/// Para um shell: clicar nele é querer VER o terminal, que entra no lugar da
-/// thread (se já tem tela). Enter manda comando para ele; se o shell morre, o
-/// foco cai num agente e a thread volta.
-final class ComposerToShell extends ChatComposerState {
-  const ComposerToShell(ChatParticipantInfo shell, {super.quote, super.room})
-    : super(target: shell);
-}
-
 /// Para todos os agentes vivos da Geral: cada um responde com o próprio
 /// modelo.
 final class ComposerToAll extends ChatComposerState {

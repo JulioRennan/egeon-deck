@@ -5,14 +5,14 @@ import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
 import '../../domain/entities/chat_block.dart';
 import '../../domain/entities/chat_participant.dart';
+import 'chat_face.dart';
 import 'chat_palette.dart';
 import 'chat_rooms.dart';
 import 'md_text.dart';
 import 'message_frame.dart';
 
 /// O agente ocupado ou esperando você, no fim da conversa, onde viria a resposta: uma linha só,
-/// sem balão — o avatar pequeno, o sinal do estado (o giro de quem trabalha, o
-/// ponto de quem terminou ou pergunta), "claude está trabalhando" ou "claude
+/// numa pastilha — o retrato com o sinal do estado e "claude está trabalhando" ou "claude
 /// está esperando você" e, depois de um ponto, o que ele faz agora.
 class ChatActivityBubble extends StatelessWidget {
   const ChatActivityBubble({
@@ -25,8 +25,6 @@ class ChatActivityBubble extends StatelessWidget {
 
   /// Os agentes da conversa: o que ele faz agora cita um deles na cor dele.
   final Set<String> mentions;
-
-  static const _avatar = 22.0;
 
   static const _generic = {
     'trabalhando…',
@@ -53,13 +51,12 @@ class ChatActivityBubble extends StatelessWidget {
     final c = context.eg;
     final signal = activitySignal(c, participant);
     if (signal == null) return const SizedBox.shrink();
-    final (glyph, _, _, _) = signal;
     final who = ChatWho(
       id: participant.id,
       address: participant.address,
       isAgent: true,
     );
-    final color = ChatPalette.of(c, who);
+    final color = ChatPalette.of(context, who);
     // O texto padrão do core repete o verbo ("trabalhando…"): só o que diz
     // algo a mais vai depois do ponto.
     final status = participant.status.trim();
@@ -72,58 +69,56 @@ class ChatActivityBubble extends StatelessWidget {
         children: [
           SizedBox(
             width: MessageFrame.avatar,
-            child: Center(
-              child: Container(
-                width: _avatar,
-                height: _avatar,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(EgeonRadius.sm),
-                ),
-                child: Text(
-                  id.isEmpty ? '?' : id.characters.first.toUpperCase(),
-                  style: EgeonType.caption.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: color,
-                    decoration: TextDecoration.none,
-                  ),
-                ),
-              ),
+            child: ChatFace(
+              id,
+              size: MessageFrame.avatar,
+              activity: participant.activity,
+              surface: c.obsidian,
             ),
           ),
           const SizedBox(width: MessageFrame.avatarGap),
-          SizedBox(width: 12, height: 12, child: Center(child: glyph)),
-          const SizedBox(width: 8),
           Flexible(
-            child: Text.rich(
-              key: ValueKey('chat-activity-${participant.activity}'),
-              TextSpan(
-                children: [
-                  TextSpan(
-                    text: id,
-                    style: TextStyle(color: color, fontWeight: FontWeight.w600),
-                  ),
-                  TextSpan(text: ' $_doing'),
-                  if (extra.isNotEmpty) ...[
-                    const TextSpan(text: ' · '),
-                    ...mentionSpans(
-                      extra,
-                      const TextStyle(),
-                      c,
-                      mentions,
-                      weight: FontWeight.w600,
-                    ),
-                  ],
-                ],
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: EgeonSpace.s3,
+                vertical: EgeonSpace.s2,
               ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: EgeonType.small.copyWith(
-                color: participant.activity == 'asking'
-                    ? c.attention
-                    : c.textMuted,
-                decoration: TextDecoration.none,
+              decoration: BoxDecoration(
+                color: c.carbon,
+                borderRadius: BorderRadius.circular(EgeonRadius.full),
+              ),
+              child: Text.rich(
+                key: ValueKey('chat-activity-${participant.activity}'),
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: id,
+                      style: TextStyle(
+                        color: color,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    TextSpan(text: ' $_doing'),
+                    if (extra.isNotEmpty) ...[
+                      const TextSpan(text: ' · '),
+                      ...mentionSpans(
+                        extra,
+                        const TextStyle(),
+                        context,
+                        mentions,
+                        weight: FontWeight.w600,
+                      ),
+                    ],
+                  ],
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: EgeonType.small.copyWith(
+                  color: participant.activity == 'asking'
+                      ? c.attention
+                      : c.textSecondary,
+                  decoration: TextDecoration.none,
+                ),
               ),
             ),
           ),

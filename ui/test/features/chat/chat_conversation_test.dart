@@ -1,10 +1,11 @@
+import 'package:egeon_deck/features/chat/presentation/widgets/chat_face.dart';
+import 'package:egeon_deck/commons/utils/agent_identity.dart';
 import 'package:egeon_deck/commons/widgets/eg/info_pill.dart';
 import 'package:egeon_deck/commons/widgets/eg/spinner.dart';
 import 'package:egeon_deck/commons/widgets/eg/status_dot.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_block.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_room.dart';
 import 'package:egeon_deck/features/chat/presentation/widgets/chat_block_view.dart';
-import 'package:egeon_deck/features/chat/presentation/widgets/chat_palette.dart';
 import 'package:egeon_deck/features/chat/presentation/widgets/chat_thread_view.dart';
 import 'package:egeon_deck/theme/egeon_colors.dart';
 import 'package:flutter/widgets.dart';
@@ -144,7 +145,10 @@ void main() {
       if (span is TextSpan && span.text == 'revisor') name = span;
       return name == null;
     });
-    expect(name!.style!.color, ChatPalette.ofId(EgeonColors.dark, 'revisor'));
+    expect(
+      name!.style!.color,
+      agentIdentity('revisor').color(EgeonColors.dark),
+    );
     await tester.tap(find.byKey(const ValueKey('conversation-cover')));
     expect(toggled, ['c|r|u1']);
   });
@@ -270,10 +274,11 @@ void main() {
     tester,
   ) async {
     await show(tester, conversationMap());
-    expect(find.byKey(const ValueKey('chat-avatar')), findsNothing);
+    expect(find.byKey(const ValueKey('bubble-tail')), findsNothing);
+    expect(find.byType(ChatFaces), findsOneWidget, reason: 'quem conversa');
     expect(find.text('front'), findsNothing);
     await show(tester, conversationMap(own: true));
-    expect(find.byKey(const ValueKey('chat-avatar')), findsOneWidget);
+    expect(find.byKey(const ValueKey('bubble-tail')), findsOneWidget);
     expect(find.text('front'), findsOneWidget, reason: 'de quem é o balão');
     expect(
       tester.getTopLeft(find.text('front')).dy,
@@ -289,7 +294,7 @@ void main() {
       'to': 'revisor',
       'at': '2026-11-19T23:31:00',
     });
-    expect(find.text('para revisor · 23:31'), findsOneWidget);
+    expect(find.text('para revisor'), findsOneWidget);
   });
 
   test('a do balão próprio é de todos nela e não vira prévia nem citação', () {

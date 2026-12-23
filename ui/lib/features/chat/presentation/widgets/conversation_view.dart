@@ -10,6 +10,7 @@ import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
 import '../../domain/entities/chat_block.dart';
 import 'chat_block_view.dart' show StepTitle;
+import 'chat_face.dart';
 import 'chat_meta.dart';
 import 'chat_palette.dart';
 import 'md_text.dart';
@@ -61,7 +62,7 @@ class ConversationView extends StatelessWidget {
           padding: const EdgeInsets.only(bottom: EgeonSpace.s1),
           child: Text(
             block.from.id,
-            style: speakerStyle(ChatPalette.of(context.eg, block.from)),
+            style: speakerStyle(ChatPalette.of(context, block.from)),
           ),
         ),
       _Cover(block: block, onToggle: onToggle, mentions: _names),
@@ -133,6 +134,8 @@ class _Cover extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: EgeonSpace.s05),
           child: Row(
             children: [
+              ChatFaces({block.from.id, ...block.peers}.toList()),
+              const SizedBox(width: EgeonSpace.s2),
               if (asking) ...[
                 const StatusDot(Status.attention, animated: true),
                 const SizedBox(width: EgeonSpace.s2),
@@ -149,7 +152,7 @@ class _Cover extends StatelessWidget {
                       ...mentionSpans(
                         block.summary,
                         const TextStyle(),
-                        c,
+                        context,
                         mentions,
                         weight: FontWeight.w600,
                       ),
@@ -161,7 +164,7 @@ class _Cover extends StatelessWidget {
                             ...mentionSpans(
                               ongoing,
                               const TextStyle(),
-                              c,
+                              context,
                               mentions,
                               weight: FontWeight.w600,
                             ),
@@ -268,7 +271,7 @@ class _Working extends StatelessWidget {
     TextSpan name(String id) => TextSpan(
       text: id,
       style: TextStyle(
-        color: ChatPalette.ofId(c, id),
+        color: ChatPalette.ofId(context, id),
         fontWeight: FontWeight.w600,
       ),
     );
@@ -294,7 +297,7 @@ class _Working extends StatelessWidget {
                   ...mentionSpans(
                     live.label,
                     const TextStyle(),
-                    c,
+                    context,
                     mentions,
                     weight: FontWeight.w600,
                   ),
@@ -468,8 +471,10 @@ class AgentPair extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.eg;
-    TextStyle name(String id) =>
-        TextStyle(color: ChatPalette.ofId(c, id), fontWeight: FontWeight.w600);
+    TextStyle name(String id) => TextStyle(
+      color: ChatPalette.ofId(context, id),
+      fontWeight: FontWeight.w600,
+    );
     return Text.rich(
       TextSpan(
         children: [

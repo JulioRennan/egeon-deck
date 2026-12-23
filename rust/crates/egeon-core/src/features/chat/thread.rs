@@ -30,6 +30,24 @@ pub struct ChatParticipant {
     pub screen: Option<String>,
     /// O CLI grava a voz (`features::voice`): o composer mostra o botão.
     pub voice: bool,
+    pub face: Face,
+}
+
+/// O que identifica o agente de relance, como está no nó: vai à barra da
+/// conversa (`participants`) e não às linhas, que o acham pelo id.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Face {
+    /// O retrato escolhido (decisão 111); ausente, a UI tira um do id.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub avatar: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+    /// A função dele em poucas palavras.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub maestro: bool,
 }
 
 /// O participante como a linha o mostra. Sem `activity`: ela muda a cada turno de
@@ -77,6 +95,8 @@ pub struct ParticipantInfo {
     /// Só vem, `true`, de quem tem voz: o composer esconde o botão dos outros.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub voice: bool,
+    #[serde(flatten)]
+    pub face: Face,
 }
 
 /// O `"\(p.activity)"` do Swift: o nome do caso em minúsculas, sem os valores
@@ -176,6 +196,7 @@ impl ChatParticipant {
             status: status_text(&self.activity, self.role.as_deref()),
             status_tone: status_tone(&self.activity).map(str::to_owned),
             voice: self.voice,
+            face: self.face.clone(),
         }
     }
 
@@ -226,6 +247,12 @@ impl ChatParticipant {
                     is_agent,
                     role,
                     voice: false,
+                    face: Face {
+                        avatar: node.avatar.clone(),
+                        color: node.color.clone(),
+                        description: node.description.clone(),
+                        maestro: node.is_maestro(),
+                    },
                 }
             })
             .collect()

@@ -1,3 +1,5 @@
+import 'package:egeon_deck/commons/widgets/eg/eg_icon.dart';
+import 'package:egeon_deck/commons/widgets/eg/icon_button.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_completion.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_participant.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_queue.dart';
@@ -247,15 +249,16 @@ void main() {
       ];
       expect(pending.first, 'rodar os testes', reason: 'entra como o próximo');
 
+      privateRooms = false;
       await tester.tap(find.byKey(const ValueKey('queue-view-d1')));
       await settle(tester);
-      expect(find.byKey(const ValueKey('chat-header-title')), findsOneWidget);
       expect(
-        tester
-            .widget<Text>(find.byKey(const ValueKey('chat-header-title')))
-            .data,
-        'front',
-        reason: 'ver a resposta abre a conversa de quem respondeu',
+        find.descendant(
+          of: find.byKey(const ValueKey('chat-only')),
+          matching: find.textContaining('front', findRichText: true),
+        ),
+        findsWidgets,
+        reason: 'ver a resposta deixa só a conversa com quem respondeu',
       );
     });
   });
@@ -269,7 +272,9 @@ void main() {
         find.byKey(const ValueKey('composer-send-SendNow')),
         findsOneWidget,
       );
-      await tester.tap(find.text('Fila').last);
+      await tester.tap(find.byKey(const ValueKey('composer-mode')));
+      await settle(tester);
+      await tester.tap(find.text('Na fila'));
       await settle(tester);
       expect(
         find.byKey(const ValueKey('composer-send-SendToQueue')),
@@ -279,6 +284,8 @@ void main() {
       expect(h.chat.sent, isEmpty);
       expect(h.queue.queue.items.last.text, 'atualizar o changelog');
 
+      await tester.tap(find.byKey(const ValueKey('composer-mode')));
+      await settle(tester);
       await tester.tap(find.text('Agora'));
       await settle(tester);
       await typeAndEnter(tester, 'oi');
@@ -293,7 +300,9 @@ void main() {
         queue: const PromptQueue(),
         withQueue: false,
       );
-      await tester.tap(find.text('Fila').last);
+      await tester.tap(find.byKey(const ValueKey('composer-mode')));
+      await settle(tester);
+      await tester.tap(find.text('Na fila'));
       await settle(tester);
       await typeAndEnter(tester, 'primeira tarefa');
       expect(h.chat.newQueues, ['front'], reason: 'ligada ao agente em foco');
@@ -400,35 +409,79 @@ void main() {
       expect(h.chat.sent.single.to, ['front', 'back']);
     });
 
-    testWidgets('no privado: "Para agente" fixo, sem @', (tester) async {
+    testWidgets('o + reúne anexo, comandos e menção', (tester) async {
       await mount(tester);
-      expect(find.byKey(const ValueKey('composer-at')), findsOneWidget);
-      await tester.tap(find.text('back').first);
+      await tester.tap(
+        find.byWidgetPredicate(
+          (w) => w is IconButton && w.icon == EgIcons.plus,
+        ),
+      );
       await settle(tester);
-      expect(find.byKey(const ValueKey('composer-at')), findsNothing);
-      await tester.tap(find.byKey(const ValueKey('composer-target')));
+      expect(find.text('Anexar arquivos'), findsOneWidget);
+      await tester.tap(find.text('Mencionar um agente'));
       await settle(tester);
-      expect(find.text('Mandar para'), findsNothing, reason: 'sem menu');
+      expect(composerText('@'), findsOneWidget);
     });
   });
 
-  group('cabeçalho da conversa', () {
-    testWidgets('a Geral diz quem está; o privado, endereço e estado', (
+  group('topo da conversa', () {
+    testWidgets('os rostos: clicar fala com ele, de novo abre a ficha', (
       tester,
     ) async {
       final h = await mount(tester);
-      expect(find.text('Geral'), findsWidgets);
-      expect(find.text('front, back e você'), findsOneWidget);
-      expect(find.byKey(const ValueKey('chat-edit-agent')), findsNothing);
-
       await tester.tap(find.byKey(const ValueKey('chat-show-canvas')));
       expect(h.canvas, 1);
 
-      await tester.tap(find.text('back').first);
+      await tester.tap(find.byKey(const ValueKey('chat-face-back')));
       await settle(tester);
-      expect(find.text('deck/back · revisor'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('chat-edit-agent')));
+      expect(find.byKey(const ValueKey('agent-sheet')), findsNothing);
+      await typeAndEnter(tester, 'oi');
+      expect(h.chat.sent.single.to, ['back']);
+
+      await tester.tap(find.byKey(const ValueKey('chat-face-back')));
+      await settle(tester);
+      await tester.tap(find.text('Papel e regras'));
+      await settle(tester);
       expect(h.edited, ['back']);
+    });
+
+    testWidgets('só a conversa com um agente, e o caminho de volta', (
+      tester,
+    ) async {
+      await mount(tester);
+      expect(find.text('pergunta 0'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('chat-face-back')));
+      await settle(tester);
+      await tester.tap(find.byKey(const ValueKey('chat-face-back')));
+      await settle(tester);
+      await tester.tap(find.text('Mostrar só a conversa com back'));
+      await settle(tester);
+      expect(find.text('pergunta 0'), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('chat-only')));
+      await settle(tester);
+      expect(find.text('pergunta 0'), findsOneWidget);
+    });
+
+    testWidgets('o que não cabe vai ao +N; quem recebe fica à vista', (
+      tester,
+    ) async {
+      final h = await mount(tester, size: const Size(560, 800));
+      h.chat.reset(
+        2,
+        conversation(1),
+        participants: [
+          for (var i = 0; i < 9; i++)
+            ChatParticipantInfo(id: 'a$i', address: 'deck/a$i', isAgent: true),
+        ],
+      );
+      await settle(tester);
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const ValueKey('chat-face-a8')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('chat-face-rest')));
+      await settle(tester);
+      await tester.tap(find.byKey(const ValueKey('chat-rest-a8')));
+      await settle(tester);
+      expect(find.byKey(const ValueKey('chat-face-a8')), findsOneWidget);
     });
   });
 
@@ -442,7 +495,7 @@ void main() {
           needsAttention: true,
         ),
       ),
-      'esperando você',
+      'precisa de você',
     );
   });
 

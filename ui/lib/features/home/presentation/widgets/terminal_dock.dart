@@ -4,9 +4,13 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../commons/utils/agent_identity.dart';
 import '../../../../commons/utils/app_shortcut.dart';
 import '../../../../commons/widgets/eg/eg_icon.dart';
+import '../../../../commons/widgets/eg/glass_surface.dart';
 import '../../../../commons/widgets/eg/icon_button.dart';
+import '../../../../commons/widgets/eg/layer.dart';
+import '../../../../commons/widgets/eg/menu.dart';
 import '../../../../commons/widgets/eg/pressable.dart';
 import '../../../../core/domain/entities/workbench_node.dart';
 import '../../../../theme/egeon_colors.dart';
@@ -19,26 +23,24 @@ import '../cubit/terminal_dock_cubit.dart';
 
 /// [child] com o painel do terminal embaixo, como o do VS Code (decisão 94):
 /// o terminal vivo de um nó da bancada, com teclado, e as abas dos outros.
-/// [child] fica sempre no mesmo lugar da árvore: abrir e fechar o painel não
-/// remonta a conversa nem o editor.
+/// [child] fica sempre no mesmo lugar da árvore: abrir, fechar e maximizar o
+/// painel não remontam a conversa nem o editor.
 class TerminalDock extends StatefulWidget {
   const TerminalDock({
     required this.child,
-    this.follow,
-    this.shownAbove,
+    this.followCanvas = false,
+    this.notice,
     super.key,
   });
 
   final Widget child;
 
-  /// O agente da conversa aberta (o chat): o painel passa a ele quando ele
-  /// muda. Sem ele, o último nó com o foco no canvas (os arquivos).
-  final String? follow;
+  /// Abre no último nó com o foco no canvas (os arquivos).
+  final bool followCanvas;
 
-  /// A tela de terminal que já está em [child] (o shell no lugar da thread):
-  /// duas vistas da mesma tela brigariam pelo tamanho do pty, então o painel
-  /// não abre a segunda.
-  final String? shownAbove;
+  /// O que não pode sumir com o terminal ocupando tudo (o pedido de permissão):
+  /// só então aparece, no canto de baixo.
+  final Widget? notice;
 
   @override
   State<TerminalDock> createState() => _TerminalDockState();
@@ -55,7 +57,7 @@ class _TerminalDockState extends State<TerminalDock> {
   void initState() {
     super.initState();
     final dock = context.read<TerminalDockCubit>();
-    _follow(dock);
+    if (widget.followCanvas) dock.followCanvasFocus();
     // O pedido chega antes de o terminal novo nascer: o foco vai depois do
     // quadro que o monta.
     _focusRequests = dock.focusRequests.listen(
@@ -68,21 +70,6 @@ class _TerminalDockState extends State<TerminalDock> {
   }
 
   @override
-  void didUpdateWidget(TerminalDock old) {
-    super.didUpdateWidget(old);
-    if (old.follow != widget.follow) _follow(context.read());
-  }
-
-  void _follow(TerminalDockCubit dock) {
-    final follow = widget.follow;
-    if (follow != null) {
-      dock.follow(follow);
-    } else {
-      dock.followCanvasFocus();
-    }
-  }
-
-  @override
   void dispose() {
     unawaited(_focusRequests?.cancel());
     _focus.dispose();
@@ -92,6 +79,8 @@ class _TerminalDockState extends State<TerminalDock> {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<TerminalDockCubit>().state;
+    final open = state is! TerminalDockClosed;
+    final full = state is TerminalDockMaximized;
     return LayoutBuilder(
       builder: (context, box) {
         final room = box.maxHeight - EgeonEditorSize.panelAbove;
@@ -99,14 +88,49 @@ class _TerminalDockState extends State<TerminalDock> {
           math.min(_dragging ?? state.height, room),
           TerminalDockCubit.minHeight,
         );
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+        return Stack(
           children: [
-            Expanded(child: widget.child),
-            if (state is! TerminalDockClosed) ...[
-              _divider(context, box.maxHeight, height),
-              SizedBox(height: height, child: _panel(context, state)),
-            ],
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: open ? height + EgeonEditorSize.divider : 0,
+              child: Offstage(
+                offstage: full,
+                child: ExcludeFocus(excluding: full, child: widget.child),
+              ),
+            ),
+            if (open)
+              Positioned(
+                left: 0,
+                right: 0,
+                top: full ? 0 : null,
+                bottom: 0,
+                height: full ? null : height + EgeonEditorSize.divider,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (!full) _divider(context, box.maxHeight, height),
+                    Expanded(
+                      // A chave segura o terminal: sem ela, tirar o divisor ao
+                      // maximizar o remontaria.
+                      key: const ValueKey('terminal-dock-panel'),
+                      child: _panel(context, state),
+                    ),
+                  ],
+                ),
+              ),
+            if (full && widget.notice != null)
+              Positioned(
+                right: EgeonSpace.s4,
+                bottom: EgeonSpace.s4,
+                width: math.min(560, box.maxWidth - 2 * EgeonSpace.s4),
+                child: GlassSurface(
+                  radius: EgeonRadius.lg,
+                  padding: const EdgeInsets.all(EgeonSpace.s2),
+                  child: widget.notice!,
+                ),
+              ),
           ],
         );
       },
@@ -142,15 +166,6 @@ class _TerminalDockState extends State<TerminalDock> {
             color: c.obsidian,
             border: Border(top: BorderSide(color: c.line)),
           ),
-          alignment: Alignment.center,
-          child: Container(
-            width: EgeonEditorSize.grip,
-            height: 2,
-            decoration: BoxDecoration(
-              color: c.lineStrong,
-              borderRadius: BorderRadius.circular(EgeonSpace.s05),
-            ),
-          ),
         ),
       ),
     );
@@ -159,75 +174,122 @@ class _TerminalDockState extends State<TerminalDock> {
   Widget _panel(BuildContext context, TerminalDockState state) {
     final c = context.eg;
     final dock = context.read<TerminalDockCubit>();
+    final full = state is TerminalDockMaximized;
     final shown = switch (state) {
       TerminalDockShowing(:final terminal) => terminal.id,
       _ => null,
     };
     return ColoredBox(
       key: const ValueKey('terminal-dock'),
-      color: c.carbon,
+      color: c.obsidian,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
+          SizedBox(
             height: EgeonEditorSize.tabBar,
-            decoration: BoxDecoration(
-              border: Border(bottom: BorderSide(color: c.lineSubtle)),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        for (final card in state.terminals)
-                          _DockTab(
-                            key: ValueKey('terminal-dock-tab-${card.id}'),
-                            card: card,
-                            active: card.id == shown,
-                            onPressed: () => dock.pick(card.id),
-                          ),
-                      ],
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: EgeonSpace.s2),
+              child: Row(
+                spacing: EgeonSpace.s05,
+                children: [
+                  Expanded(
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        spacing: EgeonSpace.s05,
+                        children: [
+                          for (final card in state.terminals)
+                            _DockTab(
+                              key: ValueKey('terminal-dock-tab-${card.id}'),
+                              card: card,
+                              active: card.id == shown,
+                              onPressed: () => dock.pick(card.id),
+                              onClose: card.kind == NodeKind.agent
+                                  ? () => dock.closeAgent(card.id)
+                                  : null,
+                            ),
+                          _NewTab(agents: state.closedAgents, dock: dock),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: EgeonSpace.s1,
-                  ),
-                  child: IconButton(
+                  if (state is TerminalDockShowing)
+                    IconButton(
+                      key: const ValueKey('terminal-dock-maximize'),
+                      icon: full ? EgIcons.chevronDown : EgIcons.chevronUp,
+                      tooltip: full
+                          ? 'Voltar ao tamanho normal'
+                          : 'Ocupar a área toda',
+                      compact: true,
+                      onPressed: dock.toggleMaximized,
+                    ),
+                  IconButton(
                     key: const ValueKey('terminal-dock-close'),
                     icon: EgIcons.x,
-                    tooltip: 'Fechar o terminal',
+                    tooltip: 'Fechar o painel',
                     shortcut: terminalPanelShortcutLabel,
                     compact: true,
                     onPressed: dock.hide,
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
-          Expanded(child: _body(context, state)),
+          Expanded(child: _body(state)),
         ],
       ),
     );
   }
 
-  Widget _body(BuildContext context, TerminalDockState state) =>
-      switch (state) {
-        TerminalDockShowing(:final screen) when screen == widget.shownAbove =>
-          const _DockNote('Este terminal já está aberto na conversa, acima.'),
-        TerminalDockShowing(:final screen) => TerminalBody(
-          key: ValueKey('terminal-dock-$screen'),
-          nodeId: screen,
-          focusNode: _focus,
-        ),
-        TerminalDockEmpty() => const _DockNote(
-          'Esta bancada não tem terminal. Crie um no canvas.',
-        ),
-        TerminalDockClosed() => const SizedBox.shrink(),
-      };
+  Widget _body(TerminalDockState state) => switch (state) {
+    TerminalDockShowing(:final screen) => TerminalBody(
+      key: ValueKey('terminal-dock-$screen'),
+      nodeId: screen,
+      focusNode: _focus,
+    ),
+    TerminalDockEmpty() => const _DockNote(
+      'Nenhum terminal aberto. Crie um no + acima.',
+    ),
+    TerminalDockClosed() => const SizedBox.shrink(),
+  };
+}
+
+/// O "+" depois das abas: um terminal novo ou o de um agente. Sem agente para
+/// abrir, cria direto.
+class _NewTab extends StatelessWidget {
+  const _NewTab({required this.agents, required this.dock});
+
+  final List<CanvasCard> agents;
+  final TerminalDockCubit dock;
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    key: const ValueKey('terminal-dock-new'),
+    icon: EgIcons.plus,
+    tooltip: agents.isEmpty ? 'Novo terminal' : 'Abrir um terminal',
+    compact: true,
+    onPressed: agents.isEmpty
+        ? () => unawaited(dock.create())
+        : () => showMenu(
+            context,
+            anchor: globalRectOf(context),
+            items: [
+              MenuItem(
+                'Novo terminal',
+                icon: EgIcons.terminal,
+                onSelected: () => unawaited(dock.create()),
+              ),
+              const MenuSeparator(),
+              const MenuHeader('Terminal de um agente'),
+              for (final card in agents)
+                MenuItem(
+                  card.title,
+                  identity: agentIdentity(card.id, chosen: card.color),
+                  onSelected: () => dock.openAgent(card.id),
+                ),
+            ],
+          ),
+  );
 }
 
 class _DockTab extends StatelessWidget {
@@ -235,6 +297,7 @@ class _DockTab extends StatelessWidget {
     required this.card,
     required this.active,
     required this.onPressed,
+    this.onClose,
     super.key,
   });
 
@@ -242,33 +305,52 @@ class _DockTab extends StatelessWidget {
   final bool active;
   final VoidCallback onPressed;
 
+  /// Só a aba de agente fecha: a do terminal comum é o próprio terminal.
+  final VoidCallback? onClose;
+
   @override
   Widget build(BuildContext context) {
     final c = context.eg;
+    final onClose = this.onClose;
     return Pressable(
       onPressed: onPressed,
       semanticLabel: card.title,
       builder: (context, s) => Container(
-        height: EgeonEditorSize.tabBar,
-        padding: const EdgeInsets.symmetric(horizontal: EgeonSpace.s3),
+        height: EgeonSize.controlSm,
+        padding: EdgeInsets.only(
+          left: EgeonSpace.s3,
+          right: onClose == null ? EgeonSpace.s3 : EgeonSpace.s1,
+        ),
         decoration: BoxDecoration(
-          color: active ? c.graphite : EgeonColors.clear,
-          border: Border(right: BorderSide(color: c.lineSubtle)),
+          color: active ? c.steel : null,
+          borderRadius: BorderRadius.circular(EgeonRadius.sm),
         ),
         child: Row(
-          spacing: EgeonSpace.s2,
+          spacing: EgeonSpace.s1,
           children: [
-            EgIcon(
-              card.kind == NodeKind.agent ? EgIcons.agent : EgIcons.terminal,
-              size: EgeonSize.iconSm,
-              color: active ? c.textPrimary : c.textSecondary,
-            ),
             Text(
               card.title,
               style: EgeonType.small.copyWith(
+                fontWeight: active ? FontWeight.w600 : FontWeight.w400,
                 color: active || s.hovered ? c.textPrimary : c.textSecondary,
               ),
             ),
+            if (onClose != null)
+              Pressable(
+                key: ValueKey('terminal-dock-tab-close-${card.id}'),
+                onPressed: onClose,
+                semanticLabel: 'Tirar ${card.title} do painel',
+                builder: (context, s) => SizedBox.square(
+                  dimension: EgeonEditorSize.tabClose,
+                  child: Center(
+                    child: EgIcon(
+                      EgIcons.x,
+                      size: EgeonEditorSize.iconXs,
+                      color: s.hovered ? c.textPrimary : c.textSecondary,
+                    ),
+                  ),
+                ),
+              ),
           ],
         ),
       ),
