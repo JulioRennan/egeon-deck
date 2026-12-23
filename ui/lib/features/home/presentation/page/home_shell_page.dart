@@ -1,6 +1,7 @@
 import '../../../../commons/widgets/preview_slot.dart';
 import '../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../commons/widgets/eg/tool_button.dart';
+import '../../../skills/presentation/widgets/agent_faces.dart';
 import '../../../skills/presentation/widgets/skills_panel.dart';
 
 import 'dart:async';
@@ -25,6 +26,7 @@ import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../canvas/domain/entities/canvas_probe.dart';
 import '../../../canvas/presentation/cubit/canvas_commands.dart';
+import '../../../canvas/presentation/page/node_face.dart';
 import '../../../canvas/presentation/page/node_status_dot.dart';
 import '../../../files/presentation/page/files_scope.dart';
 import '../../../files/presentation/cubit/files_cubit.dart';
@@ -522,10 +524,20 @@ class _HomeShellPageState extends State<HomeShellPage> {
                           key: ValueKey('skills-${onView.bench.id}'),
                           workbenchId: onView.bench.id,
                           benchName: onView.bench.name,
-                          projectName: onView.projectName,
-                          agentStatus: (node) => NodeStatusDot(
-                            workbenchId: onView.bench.id,
-                            nodeId: node,
+                          faces: AgentFaces(
+                            portraitOf: (node, size) => NodePortrait(
+                              workbenchId: onView.bench.id,
+                              nodeId: node,
+                              size: size,
+                            ),
+                            role: (node) => NodeRole(
+                              workbenchId: onView.bench.id,
+                              nodeId: node,
+                            ),
+                            status: (node) => NodeStatusDot(
+                              workbenchId: onView.bench.id,
+                              nodeId: node,
+                            ),
                           ),
                           benchColor: onView.bench.color == null
                               ? null

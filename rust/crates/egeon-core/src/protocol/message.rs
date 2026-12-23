@@ -42,7 +42,7 @@ use super::org::{
     WorktreeSource,
 };
 use super::screen::{Effect, Frame, KeyPress, Size};
-use super::skills::{SkillLink, SkillRef, SkillSave, SkillToggle, SkillsState};
+use super::skills::{SkillLink, SkillLookSet, SkillRef, SkillSave, SkillToggle, SkillsState};
 use super::template::{
     AddTemplate, TemplateEdit, TemplateOpen, TemplateRef, TemplateSave, TemplateState,
 };
@@ -415,6 +415,7 @@ pub enum CommandKind {
     /// `SkillDetail`: a skill da biblioteca, com os arquivos.
     SkillRead(SkillRef),
     SkillSave(SkillSave),
+    SkillLook(SkillLookSet),
     SkillDelete(SkillRef),
     SkillLink(SkillLink),
     SkillUnlink(SkillLink),

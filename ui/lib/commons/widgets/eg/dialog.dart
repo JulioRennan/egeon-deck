@@ -20,11 +20,12 @@ Future<T?> showEgDialog<T>(
   builder,
   bool barrierDismissible = true,
   bool Function()? canDismiss,
+  Color? barrierColor,
 }) {
   final completer = Completer<T?>();
   showLayer(
     context,
-    barrierColor: context.eg.scrim,
+    barrierColor: barrierColor ?? context.eg.scrim,
     dismissOnOutside: barrierDismissible,
     dismissOnEscape: barrierDismissible,
     canDismiss: canDismiss,

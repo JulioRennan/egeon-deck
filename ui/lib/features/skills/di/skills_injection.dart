@@ -24,6 +24,7 @@ void registerSkillsDomain() {
       workbenchId: workbenchId,
       watch: inject(),
       links: inject(workbenchId),
+      library: inject(),
     ),
   );
   // A casca cria um só e o reparte (BlocProvider na raiz da casca).

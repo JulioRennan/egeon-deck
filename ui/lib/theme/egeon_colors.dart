@@ -414,10 +414,39 @@ class EgeonColors extends ThemeExtension<EgeonColors> {
   /// o número é a opacidade em %.
   static const overlay2 = Color(0x06FFFFFF);
   static const overlay4 = Color(0x0AFFFFFF);
+  static const overlay5 = Color(0x0DFFFFFF);
   static const overlay6 = Color(0x0FFFFFFF);
+  static const overlay7 = Color(0x12FFFFFF);
   static const overlay8 = Color(0x14FFFFFF);
   static const overlay10 = Color(0x1AFFFFFF);
   static const overlay12 = Color(0x1FFFFFFF);
+  static const overlay14 = Color(0x24FFFFFF);
+  static const overlay16 = Color(0x29FFFFFF);
+  static const overlay18 = Color(0x2EFFFFFF);
+
+  /// Rótulo miúdo em caixa alta e apoio discreto das telas novas.
+  static const label = Color(0xFF858C94);
+
+  /// Texto de um item ou opção, entre o primário e o de apoio.
+  static const soft = Color(0xFFC9CED3);
+
+  /// O texto-guia de um campo vazio nas telas novas.
+  static const placeholder = Color(0xFF757575);
+
+  /// Ação que tira ou apaga, em texto: mais clara que o `danger` dos avisos.
+  static const dangerText = Color(0xFFE58C8C);
+
+  /// O trilho do interruptor desligado.
+  static const track = Color(0xFF3A4048);
+
+  /// Mudança que só vale quando o terminal reiniciar.
+  static const restart = Color(0xFFD9B36A);
+
+  /// O texto da etiqueta do lugar aberto, sobre o `idTeal`.
+  static const tagLit = Color(0xFF9FD6D5);
+
+  /// O véu atrás das janelas de skills.
+  static const veil = Color(0x9908090B);
 
   /// O balão da sua mensagem no chat: o azul da mensagem enviada do Telegram
   /// no tema escuro. Um tom só — o app é sempre escuro —, com texto

@@ -13,7 +13,7 @@ NovaSkill, Vincular, Bancada, BancadaSkill, Terminal).
 ~/.egeon-next/skills/
 ├─ library/<nome>/SKILL.md      o frontmatter (name, description) é o core que escreve
 ├─ library/<nome>/<outros>.md   arquivos que o SKILL.md cita
-├─ library.json                 {"global": ["nome", …]}
+├─ library.json                 {"global": ["nome", …], "looks": {"nome": {"item", "color"}}}
 └─ mounts/<bancada>/<nó>/.claude/skills/<nome>  → link para library/<nome> (cópia no Windows)
 ```
 
@@ -108,12 +108,17 @@ Empurrado ao assinar e a cada mudança (biblioteca, vínculos, nós da bancada).
 - `conflicts`: skills `egeon` que valem ali e têm o mesmo nome de uma
   `imported` ou `repo` daquele nó.
 
+- `library[].look` (`{"item": "lupa", "color": "sand"}`, decisão 120) é o item e
+  a cor escolhidos para a skill do Egeon; sem escolha o campo não vem, e a UI dá
+  um automático pelo nome. O core não conhece a lista de itens: guarda o texto.
+
 ## Comandos (`/ui`, `{"id", "cmd", …}`; resposta `{"re", "ok", …}`)
 
 | cmd | campos | resposta |
 |---|---|---|
-| `skill_read` | `name` | `{name, description, global, source, files: [{path, text}]}` — `SKILL.md` sem o frontmatter |
-| `skill_save` | `name`, `previous?` (renomear), `description`, `global`, `files: [{path, text}]` | ok. Cria ou edita. O `SKILL.md` vem sem frontmatter; o core escreve `name`/`description`. Nome: `^[a-z0-9][a-z0-9-]{0,63}$`. Renomear leva os vínculos |
+| `skill_read` | `name` | `{name, description, global, source, files: [{path, text}], look?}` — `SKILL.md` sem o frontmatter |
+| `skill_save` | `name`, `previous?` (renomear), `description`, `global`, `files: [{path, text}]`, `look?: {item, color}` | ok. Sem `look`, o item fica como está. Cria ou edita. O `SKILL.md` vem sem frontmatter; o core escreve `name`/`description`. Nome: `^[a-z0-9][a-z0-9-]{0,63}$`. Renomear leva os vínculos |
+| `skill_look` | `name`, `item`, `color` | ok. Só o item e a cor da skill do Egeon, sem mexer nos arquivos dela |
 | `skill_delete` | `name` | ok. Tira de todos os vínculos |
 | `skill_link` | `workbench`, `name`, `node?` | ok. Sem `node` = bancada inteira. Shell: erro |
 | `skill_unlink` | `workbench`, `name`, `node?` | ok |

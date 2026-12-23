@@ -5,8 +5,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use super::model::{
-    LibraryIndex, SKILL_FILE, SkillFile, SkillName, SkillsError, parse_skill, render_skill,
-    valid_file_path,
+    LibraryIndex, SKILL_FILE, SkillFile, SkillLook, SkillName, SkillsError, parse_skill,
+    render_skill, valid_file_path,
 };
 use crate::features::json_file;
 
@@ -172,6 +172,9 @@ impl Library {
         let before = index.clone();
         if let Some(from) = renaming {
             index.global.retain(|n| n != from);
+            if let Some(look) = index.looks.remove(from) {
+                index.looks.insert(name.to_string(), look);
+            }
         }
         index.global.retain(|n| n != name.as_str());
         if global {
@@ -184,13 +187,24 @@ impl Library {
         Ok(())
     }
 
+    /// O item e a cor da skill. Só mexe no índice: a pasta dela fica como está.
+    pub fn set_look(&self, name: &str, look: SkillLook) -> Result<(), SkillsError> {
+        if !self.exists(name) {
+            return Err(SkillsError::Unknown(name.to_owned()));
+        }
+        let mut index = self.index();
+        index.looks.insert(name.to_owned(), look);
+        self.write_index(&index)
+    }
+
     pub fn delete(&self, name: &str) -> Result<(), SkillsError> {
         if !self.exists(name) {
             return Err(SkillsError::Unknown(name.to_owned()));
         }
         fs::remove_dir_all(self.folder(name))?;
         let mut index = self.index();
-        if index.global.iter().any(|n| n == name) {
+        let had_look = index.looks.remove(name).is_some();
+        if had_look || index.global.iter().any(|n| n == name) {
             index.global.retain(|n| n != name);
             self.write_index(&index)?;
         }

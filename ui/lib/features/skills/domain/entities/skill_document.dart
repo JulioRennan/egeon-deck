@@ -1,3 +1,5 @@
+import 'skill_look.dart';
+
 /// Um arquivo da skill: o `SKILL.md` vem sem o frontmatter, que é do core.
 class SkillFile {
   const SkillFile(this.path, this.text);
@@ -21,6 +23,7 @@ class SkillDocument {
     this.global = false,
     this.editable = true,
     this.files = const [SkillFile(SkillFile.main, '')],
+    this.look,
   });
 
   factory SkillDocument.fromMap(Map<String, Object?> map) => SkillDocument(
@@ -32,6 +35,7 @@ class SkillDocument {
       for (final f in map['files'] as List<Object?>? ?? const [])
         SkillFile.fromMap(f! as Map<String, Object?>),
     ],
+    look: SkillLook.tryParse(map['look']),
   );
 
   final String name;
@@ -41,6 +45,9 @@ class SkillDocument {
   /// Só a skill do Egeon se salva; as importadas e as do repositório só se lêem.
   final bool editable;
   final List<SkillFile> files;
+
+  /// O item e a cor. Ao salvar, nulo deixa os que ela tem.
+  final SkillLook? look;
 
   String get body {
     for (final f in files) {

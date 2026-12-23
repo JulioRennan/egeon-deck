@@ -946,6 +946,10 @@
           "checklist.md"
         ],
         "global": false,
+        "look": {
+          "color": "sand",
+          "item": "lupa"
+        },
         "name": "revisao-de-pr",
         "source": "egeon"
       },

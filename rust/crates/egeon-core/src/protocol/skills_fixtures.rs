@@ -24,6 +24,13 @@ fn file(path: &str, text: &str) -> SkillFile {
     }
 }
 
+fn look(item: &str, color: &str) -> SkillLook {
+    SkillLook {
+        item: item.into(),
+        color: color.into(),
+    }
+}
+
 pub fn commands() -> Vec<(&'static str, Command)> {
     let c = |id, kind| Command { id, kind };
     vec![
@@ -58,6 +65,7 @@ pub fn commands() -> Vec<(&'static str, Command)> {
                         file("SKILL.md", "# Revisão de PR\n\nSiga o checklist.md.\n"),
                         file("checklist.md", "- testes\n- changelog\n"),
                     ],
+                    look: Some(look("lupa", "sand")),
                 }),
             ),
         ),
@@ -71,6 +79,17 @@ pub fn commands() -> Vec<(&'static str, Command)> {
                     description: "Revisa diffs antes de abrir PR".into(),
                     global: true,
                     files: vec![file("SKILL.md", "# Revisão de PR\n")],
+                    look: None,
+                }),
+            ),
+        ),
+        (
+            "skill_look",
+            c(
+                511,
+                CommandKind::SkillLook(SkillLookSet {
+                    name: "revisao-de-pr".into(),
+                    look: look("pena", "iris"),
                 }),
             ),
         ),
@@ -177,6 +196,7 @@ pub fn replies() -> Vec<(&'static str, Reply)> {
                         file("SKILL.md", "# Revisão de PR\n\nSiga o checklist.md.\n"),
                         file("checklist.md", "- testes\n- changelog\n"),
                     ],
+                    look: Some(look("lupa", "sand")),
                 },
             ),
         ),
@@ -214,6 +234,7 @@ pub fn events() -> Vec<(&'static str, Event)> {
                 config: config.map(str::to_owned),
                 files: names(files),
                 elsewhere: Vec::new(),
+                look: None,
             }
         };
     let effective = |name: &str, from| EffectiveSkill {
@@ -252,6 +273,7 @@ pub fn events() -> Vec<(&'static str, Event)> {
                     ),
                     SkillView {
                         elsewhere: names(&["egeon-site", "api/claude"]),
+                        look: Some(look("lupa", "sand")),
                         ..view(
                             "revisao-de-pr",
                             "Revisa diffs antes de abrir PR…",

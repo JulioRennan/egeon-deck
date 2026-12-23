@@ -1,6 +1,7 @@
 import 'package:egeon_deck/features/skills/domain/entities/node_skills.dart';
 import 'package:egeon_deck/features/skills/domain/entities/skill_document.dart';
 import 'package:egeon_deck/features/skills/domain/entities/skill_entry.dart';
+import 'package:egeon_deck/features/skills/domain/entities/skill_look.dart';
 import 'package:egeon_deck/features/skills/domain/entities/skills_board.dart';
 import 'package:egeon_deck/features/skills/domain/errors/skills_error.dart';
 import 'package:egeon_deck/features/skills/domain/repository/socket_skills_repository.dart';
@@ -231,6 +232,7 @@ void main() {
       expect(document.name, 'revisao-de-pr');
       expect(document.files.map((f) => f.path), ['SKILL.md', 'checklist.md']);
       expect(document.body, startsWith('# Revisão de PR'));
+      expect(document.look?.item, 'lupa');
       expect(document.editable, isTrue);
     });
 
@@ -250,6 +252,7 @@ void main() {
           description: 'Revisa diffs antes de abrir PR',
           global: false,
           files: files('skill_save'),
+          look: const SkillLook(item: 'lupa', color: 'sand'),
         ),
       );
       await same(
@@ -260,6 +263,16 @@ void main() {
           description: 'Revisa diffs antes de abrir PR',
           global: true,
           files: files('skill_save_renomeia'),
+        ),
+      );
+    });
+
+    test('skill_look: só o item e a cor', () async {
+      await same(
+        'skill_look',
+        () => repository.setLook(
+          'revisao-de-pr',
+          const SkillLook(item: 'pena', color: 'iris'),
         ),
       );
     });

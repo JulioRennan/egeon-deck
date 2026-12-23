@@ -9,23 +9,23 @@ import '../../../../commons/widgets/eg/tooltip.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
+import '../../domain/entities/node_skills.dart';
 import '../cubit/skills_cubit.dart';
 import '../cubit/skills_panel_cubit.dart';
 import 'node_skills_popover.dart';
+import 'skill_item.dart';
 
-/// A pastilha de skills na barra do card de agente: quantas valem ali. O
-/// clique abre o que vale no terminal, de onde veio, e o que dá para mudar.
+/// A pastilha de skills na barra do card de agente: os itens das primeiras,
+/// começando pelas só dele, e quantas valem ali. O clique abre o que vale no terminal, de onde veio, e o que dá para mudar.
 class NodeSkillsChip extends StatefulWidget {
   const NodeSkillsChip({
     required this.nodeId,
     required this.benchName,
-    this.benchColor,
     super.key,
   });
 
   final String nodeId;
   final String benchName;
-  final Color? benchColor;
 
   @override
   State<NodeSkillsChip> createState() => _NodeSkillsChipState();
@@ -33,7 +33,9 @@ class NodeSkillsChip extends StatefulWidget {
 
 class _NodeSkillsChipState extends State<NodeSkillsChip> {
   /// A altura da pastilha no cabeçalho do card.
-  static const chipHeight = EgeonSpace.s5 + EgeonSpace.s05;
+  static const chipHeight = 24.0;
+
+  static const _shown = 3;
 
   Layer? _open;
 
@@ -53,10 +55,22 @@ class _NodeSkillsChipState extends State<NodeSkillsChip> {
     final panel = context.read<SkillsPanelCubit>();
     final layer = showPopover(
       context,
-      anchor: box.localToGlobal(Offset.zero) & box.size,
-      placement: PopoverPlacement.bottomEnd,
-      width: 360,
-      padding: const EdgeInsets.all(EgeonSpace.s2),
+      // Começa antes da pastilha, para ficar dentro do card.
+      anchor: (box.localToGlobal(Offset.zero) & box.size).translate(-74, 0),
+      gap: 15,
+      width: 348,
+      radius: EgeonRadius.xl,
+      surface: PopoverSurface(
+        color: context.eg.carbon,
+        border: EgeonColors.overlay10,
+        shadow: EgeonShadow.panel,
+      ),
+      padding: const EdgeInsets.fromLTRB(
+        EgeonSpace.s2,
+        EgeonSpace.s3 + 2,
+        EgeonSpace.s2,
+        EgeonSpace.s2,
+      ),
       onClosed: () {
         if (_open != null && mounted) setState(() => _open = null);
       },
@@ -68,7 +82,6 @@ class _NodeSkillsChipState extends State<NodeSkillsChip> {
         child: NodeSkillsPopover(
           nodeId: widget.nodeId,
           benchName: widget.benchName,
-          benchColor: widget.benchColor,
           onClose: close,
         ),
       ),
@@ -87,54 +100,66 @@ class _NodeSkillsChipState extends State<NodeSkillsChip> {
     );
     return BlocBuilder<SkillsCubit, SkillsState>(
       builder: (context, state) {
-        final node = state.board?.node(widget.nodeId);
-        if (node == null) return const SizedBox.shrink();
+        final board = state.board;
+        final node = board?.node(widget.nodeId);
+        if (board == null || node == null) return const SizedBox.shrink();
+        final active = {
+          for (final e in node.effective)
+            if (e.from == SkillOrigin.node) e.name,
+          for (final e in node.effective) e.name,
+        };
         // Aberto, ou com a skill do painel valendo aqui: o card em foco.
         final lit =
             _open != null ||
             (detail != null && node.effective.any((e) => e.name == detail));
         return Tooltip(
-          message: 'Skills deste terminal',
+          message: active.length == 1
+              ? '1 skill neste terminal'
+              : '${active.length} skills neste terminal',
           child: Pressable(
             key: ValueKey('node-skills-${widget.nodeId}'),
             onPressed: _show,
             builder: (context, press) {
-              final color = lit
-                  ? c.accent
-                  : press.hovered
+              final color = lit || press.hovered
                   ? c.textPrimary
                   : c.textSecondary;
               return DecoratedBox(
                 key: ValueKey('node-skills-chip-${widget.nodeId}'),
                 decoration: BoxDecoration(
-                  color: lit
-                      ? c.accentSoft
-                      : press.hovered
-                      ? c.steel
-                      : null,
-                  borderRadius: BorderRadius.circular(EgeonRadius.sm),
+                  color: lit || press.hovered ? c.steel : null,
+                  borderRadius: BorderRadius.circular(7),
                 ),
                 child: SizedBox(
                   height: chipHeight,
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: EgeonSpace.s2,
+                    padding: EdgeInsets.only(
+                      left: active.isEmpty ? EgeonSpace.s2 : EgeonSpace.s1,
+                      right: EgeonSpace.s2,
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        EgIcon(
-                          EgIcons.sparkle,
-                          size: EgeonSize.iconSm - 2,
-                          color: color,
-                        ),
-                        const SizedBox(width: EgeonSpace.s1),
+                        if (active.isEmpty)
+                          EgIcon(
+                            EgIcons.sparkle,
+                            size: EgeonSize.iconSm - 2,
+                            color: color,
+                          )
+                        else
+                          for (final (i, name) in active.take(_shown).indexed)
+                            Padding(
+                              padding: EdgeInsets.only(left: i == 0 ? 0 : 1),
+                              child: SkillItemImage(
+                                skillFigure(board, name).item,
+                                size: 20,
+                              ),
+                            ),
+                        const SizedBox(width: 6),
                         Text(
-                          node.effective.length == 1
-                              ? '1 skill'
-                              : '${node.effective.length} skills',
+                          active.isEmpty ? 'Skills' : '${active.length}',
                           style: EgeonType.caption.copyWith(
                             color: color,
+                            letterSpacing: 0,
                             fontWeight: FontWeight.w500,
                             decoration: TextDecoration.none,
                           ),

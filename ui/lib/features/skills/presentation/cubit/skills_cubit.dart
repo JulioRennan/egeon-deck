@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../domain/entities/node_skills.dart';
+import '../../domain/entities/skill_look.dart';
 import '../../domain/entities/skills_board.dart';
 import '../../domain/errors/skills_error.dart';
 import '../../domain/usecase/edit_skill_links.dart';
+import '../../domain/usecase/skill_library.dart';
 import '../../domain/usecase/watch_skills.dart';
 
 part 'skills_state.dart';
@@ -18,6 +20,7 @@ class SkillsCubit extends Cubit<SkillsState> {
     required this.workbenchId,
     required WatchSkills watch,
     required this._links,
+    required this._library,
   }) : super(const SkillsWaiting()) {
     _subscription = watch(workbenchId)
         .listen((board) => emit(SkillsShown(board)));
@@ -25,6 +28,7 @@ class SkillsCubit extends Cubit<SkillsState> {
 
   final String workbenchId;
   final EditSkillLinks _links;
+  final SkillLibrary _library;
   final _failures = StreamController<SkillsError>.broadcast();
   StreamSubscription<SkillsBoard>? _subscription;
 
@@ -40,6 +44,43 @@ class SkillsCubit extends Cubit<SkillsState> {
 
   Future<bool> toggle(String name, {required bool on, String? node}) =>
       _run(() => _links.toggle(name, on: on, node: node));
+
+  Future<bool> toggleAll(List<String> names, {required bool on}) =>
+      _run(() => _links.toggleAll(names, on: on));
+
+  Future<bool> setLook(String name, SkillLook look) =>
+      _run(() => _library.setLook(name, look));
+
+  Future<bool> delete(String name) => _run(() => _library.delete(name));
+
+  Future<bool> shareWithAll(String name) =>
+      _onBoard((board) => _links.shareWithAll(board, name));
+
+  Future<bool> move(String name, {required String from, required String to}) =>
+      _run(() => _links.move(name, from: from, to: to));
+
+  Future<bool> keepOnly(String name, String node) =>
+      _onBoard((board) => _links.keepOnly(board, name, node));
+
+  /// Várias da biblioteca de uma vez, para os [nodes] ou, sem eles, para a
+  /// bancada inteira. Para na primeira recusa.
+  Future<bool> addAll(List<String> names, {List<String>? nodes}) =>
+      _onBoard((board) async {
+        for (final name in names) {
+          if (nodes == null) {
+            await _links.shareWithAll(board, name);
+            continue;
+          }
+          for (final node in nodes) {
+            await _links.link(name, node: node);
+          }
+        }
+      });
+
+  Future<bool> _onBoard(Future<void> Function(SkillsBoard board) command) {
+    final board = state.board;
+    return board == null ? Future.value(false) : _run(() => command(board));
+  }
 
   /// "Tirar desta bancada": da bancada e de cada agente que a vincula.
   Future<bool> unlinkEverywhere(String name) {

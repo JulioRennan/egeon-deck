@@ -94,6 +94,18 @@ async fn topico_comandos_e_pastas_dos_agentes() {
             .is_file()
     );
 
+    assert!(state["library"][0]["look"].is_null(), "{state}");
+    ui.send(
+        json!({"id": 20, "cmd": "skill_look", "name": "geral", "item": "lupa", "color": "sand"}),
+    )
+    .await;
+    let state = ui.until(|v| v["topic"] == topic).await;
+    assert_eq!(ui.reply(20).await["ok"], true);
+    assert_eq!(
+        state["library"][0]["look"],
+        json!({"item": "lupa", "color": "sand"})
+    );
+
     ui.send(save(3, "local", false)).await;
     assert_eq!(ui.reply(3).await["ok"], true);
     ui.send(save(4, "local", false)).await;

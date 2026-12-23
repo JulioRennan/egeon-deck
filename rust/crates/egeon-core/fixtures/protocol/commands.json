@@ -1331,6 +1331,13 @@
     "node": "claude",
     "workbench": "7f3c2a"
   },
+  "skill_look": {
+    "cmd": "skill_look",
+    "color": "iris",
+    "id": 511,
+    "item": "pena",
+    "name": "revisao-de-pr"
+  },
   "skill_read": {
     "cmd": "skill_read",
     "id": 501,
@@ -1351,6 +1358,10 @@
     ],
     "global": false,
     "id": 502,
+    "look": {
+      "color": "sand",
+      "item": "lupa"
+    },
     "name": "revisao-de-pr"
   },
   "skill_save_renomeia": {

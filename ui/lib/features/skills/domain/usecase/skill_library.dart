@@ -1,4 +1,5 @@
 import '../entities/skill_document.dart';
+import '../entities/skill_look.dart';
 import '../repository/skills_repository.dart';
 
 /// A biblioteca: ler, salvar e apagar uma skill.
@@ -18,7 +19,11 @@ class SkillLibrary {
         global: skill.global,
         files: skill.files,
         previous: previous,
+        look: skill.look,
       );
+
+  Future<void> setLook(String name, SkillLook look) =>
+      _repository.setLook(name, look);
 
   Future<void> delete(String name) => _repository.delete(name);
 }

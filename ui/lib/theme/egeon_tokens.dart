@@ -178,6 +178,43 @@ abstract final class EgeonShadow {
     BoxShadow(color: Color(0x8C000000), blurRadius: 32, offset: Offset(0, 12)),
   ];
 
+  // Desfoque do CSS (desvio = metade) convertido ao do Flutter
+  // (desvio = 0,577 × raio + 0,5).
+
+  /// A janela grande: `0 32px 80px`.
+  static const window = [
+    BoxShadow(
+      color: Color(0xA6000000),
+      blurRadius: 68.4,
+      offset: Offset(0, 32),
+    ),
+  ];
+
+  /// O diálogo e o painel de skills do terminal: `0 24px 48px`.
+  static const sheet = [
+    BoxShadow(
+      color: Color(0x80000000),
+      blurRadius: 40.7,
+      offset: Offset(0, 24),
+    ),
+  ];
+  static const panel = [
+    BoxShadow(
+      color: Color(0x99000000),
+      blurRadius: 40.7,
+      offset: Offset(0, 24),
+    ),
+  ];
+
+  /// O menu de um item e a etiqueta do arrasto: `0 18px 40px`.
+  static const menu = [
+    BoxShadow(
+      color: Color(0x99000000),
+      blurRadius: 33.8,
+      offset: Offset(0, 18),
+    ),
+  ];
+
   /// O inset de 1px do CSS vira `EgeonGlass.highlight`, desenhado como borda de topo.
   static const glass = [
     BoxShadow(color: Color(0x52000000), blurRadius: 24, offset: Offset(0, 8)),

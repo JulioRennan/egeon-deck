@@ -34,6 +34,7 @@ class Field extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.eg;
+    final flat = FieldSurface.isFlat(context);
     final column = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -43,7 +44,10 @@ class Field extends StatelessWidget {
             padding: const EdgeInsets.only(bottom: 6),
             child: Text(
               label!,
-              style: fieldText(c.textSecondary, weight: FontWeight.w500),
+              style: fieldText(
+                flat ? EgeonColors.soft : c.textSecondary,
+                weight: FontWeight.w500,
+              ),
             ),
           ),
         child,
@@ -61,7 +65,13 @@ class Field extends StatelessWidget {
         else if (hint != null)
           Padding(
             padding: const EdgeInsets.only(top: 6),
-            child: Text(hint!, style: fieldText(c.textMuted)),
+            child: Text(
+              hint!,
+              style: flat
+                  ? fieldText(c.textSecondary)
+                        .copyWith(fontSize: 12, height: 16 / 12)
+                  : fieldText(c.textMuted),
+            ),
           ),
       ],
     );
@@ -72,15 +82,28 @@ class Field extends StatelessWidget {
 /// O fundo dos campos de dentro: sobre uma superfície `carbon` (os blocos do
 /// formulário), o campo `carbon` some; ali ele afunda em `obsidian`.
 class FieldSurface extends InheritedWidget {
-  const FieldSurface({required this.color, required super.child, super.key});
+  const FieldSurface({
+    required this.color,
+    required super.child,
+    this.flat = false,
+    super.key,
+  });
 
   final Color color;
+
+  /// O campo das telas novas: borda translúcida de 1px (só muda de cor com o
+  /// foco), rótulo mais claro e a dica menor.
+  final bool flat;
+
+  static bool isFlat(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<FieldSurface>()?.flat ?? false;
 
   static Color? of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<FieldSurface>()?.color;
 
   @override
-  bool updateShouldNotify(FieldSurface old) => old.color != color;
+  bool updateShouldNotify(FieldSurface old) =>
+      old.color != color || old.flat != flat;
 }
 
 /// O corpo de um campo: fundo `carbon` (ou o do [FieldSurface]), raio 8 e uma borda só que muda de cor
@@ -113,6 +136,7 @@ class InputShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.eg;
+    final flat = FieldSurface.isFlat(context);
     final color = !enabled
         ? c.line
         : error
@@ -121,8 +145,12 @@ class InputShell extends StatelessWidget {
         ? c.accent
         : hovered
         ? c.lineHover
+        : flat
+        ? EgeonColors.overlay8
         : c.lineStrong;
-    final width = focused && enabled ? EgeonBorder.focus : EgeonBorder.hairline;
+    final width = focused && enabled && !flat
+        ? EgeonBorder.focus
+        : EgeonBorder.hairline;
     return DecoratedBox(
       decoration: BoxDecoration(
         color: enabled ? FieldSurface.of(context) ?? c.carbon : null,
@@ -134,7 +162,11 @@ class InputShell extends StatelessWidget {
       child: ConstrainedBox(
         constraints: BoxConstraints(minHeight: height),
         child: Padding(
-          padding: padding,
+          padding: flat
+              ? padding.add(
+                  const EdgeInsets.symmetric(horizontal: EgeonBorder.hairline),
+                )
+              : padding,
           child: Align(alignment: alignment, widthFactor: 1, child: child),
         ),
       ),

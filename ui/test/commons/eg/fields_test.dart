@@ -419,43 +419,41 @@ void main() {
   });
 
   group('Toggle', () {
-    testEg(
-      'trilho 30×18: desligado steelActive/lineStrong; ligado accent; bolinha 12',
-      (tester) async {
-        BoxDecoration track() =>
-            tester
-                    .widget<AnimatedContainer>(
-                      find.byType(AnimatedContainer).first,
-                    )
-                    .decoration!
-                as BoxDecoration;
-        Rect thumb() => tester.getRect(
-          find.byWidgetPredicate(
-            (w) =>
-                w is DecoratedBox &&
-                w.decoration is BoxDecoration &&
-                (w.decoration as BoxDecoration).shape == BoxShape.rectangle &&
-                (w.decoration as BoxDecoration).borderRadius ==
-                    BorderRadius.circular(EgeonRadius.full) &&
-                (w.decoration as BoxDecoration).border == null,
-          ),
-        );
-        await tester.pumpWidget(egHost(Toggle(on: false, onChanged: (_) {})));
-        expect(track().color, _c.steelActive);
-        expect((track().border! as Border).top.color, _c.lineStrong);
-        final box = tester.getRect(find.byType(Toggle));
-        expect(box.size, const Size(30, 18));
-        expect(thumb().size, const Size(12, 12));
-        expect(thumb().left - box.left, 3);
-        await tester.pumpWidget(egHost(Toggle(on: true, onChanged: (_) {})));
-        await tester.pumpAndSettle();
-        expect(track().color, _c.accent);
-        expect(thumb().left - box.left, 15);
-      },
-    );
+    testEg('trilho 30×18: desligado track; ligado primary; bolinha 12', (
+      tester,
+    ) async {
+      BoxDecoration track() =>
+          tester
+                  .widget<AnimatedContainer>(
+                    find.byType(AnimatedContainer).first,
+                  )
+                  .decoration!
+              as BoxDecoration;
+      Rect thumb() => tester.getRect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is DecoratedBox &&
+              w.decoration is BoxDecoration &&
+              (w.decoration as BoxDecoration).shape == BoxShape.rectangle &&
+              (w.decoration as BoxDecoration).borderRadius ==
+                  BorderRadius.circular(EgeonRadius.full) &&
+              (w.decoration as BoxDecoration).border == null,
+        ),
+      );
+      await tester.pumpWidget(egHost(Toggle(on: false, onChanged: (_) {})));
+      expect(track().color, EgeonColors.track);
+      final box = tester.getRect(find.byType(Toggle));
+      expect(box.size, const Size(30, 18));
+      expect(thumb().size, const Size(12, 12));
+      expect(thumb().left - box.left, 3);
+      await tester.pumpWidget(egHost(Toggle(on: true, onChanged: (_) {})));
+      await tester.pumpAndSettle();
+      expect(track().color, _c.primary);
+      expect(thumb().left - box.left, 15);
+    });
 
     testEg(
-      'hover: controlBorder desligado e accentHover ligado; pressionado alarga a bolinha',
+      'hover: lineHover desligado e primaryHover ligado; pressionado alarga a bolinha',
       (tester) async {
         BoxDecoration track() =>
             tester
@@ -466,11 +464,11 @@ void main() {
                 as BoxDecoration;
         await tester.pumpWidget(egHost(Toggle(on: false, onChanged: (_) {})));
         var mouse = await _hover(tester, find.byType(Toggle));
-        expect((track().border! as Border).top.color, _c.controlBorder);
+        expect(track().color, _c.lineHover);
         await mouse.removePointer();
         await tester.pumpWidget(egHost(Toggle(on: true, onChanged: (_) {})));
         mouse = await _hover(tester, find.byType(Toggle));
-        expect(track().color, _c.accentHover);
+        expect(track().color, _c.primaryHover);
         await mouse.down(tester.getCenter(find.byType(Toggle)));
         await tester.pump(const Duration(milliseconds: 200));
         final thumb = tester

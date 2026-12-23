@@ -17,9 +17,10 @@ import '../../domain/entities/skill_entry.dart';
 import '../../domain/entities/skills_board.dart';
 import '../cubit/skill_document_cubit.dart';
 import '../cubit/skills_cubit.dart';
+import 'skill_item.dart';
 import 'skill_tiles.dart';
 
-/// Uma skill aberta a partir de "Nesta bancada": em que agentes ela vale, o
+/// Uma skill aberta a partir do card ou do chat: em que agentes ela vale, o
 /// começo do `SKILL.md` e tirar da bancada. Cada mudança vai na hora.
 class SkillDetailView extends StatelessWidget {
   const SkillDetailView({
@@ -30,7 +31,7 @@ class SkillDetailView extends StatelessWidget {
     required this.onEdit,
     this.benchColor,
     this.agentStatus,
-    this.backLabel = 'Nesta bancada',
+    this.backLabel = 'Biblioteca',
     super.key,
   });
 
@@ -106,7 +107,17 @@ class SkillDetailView extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SkillName(name, large: true),
+              Row(
+                spacing: EgeonSpace.s3,
+                children: [
+                  SkillItem(
+                    skillFigure(board, name),
+                    size: 52,
+                    global: skill.global && skill.editable,
+                  ),
+                  Expanded(child: SkillName(name, large: true)),
+                ],
+              ),
               const SizedBox(height: EgeonSpace.s1 + 2),
               Text(
                 skill.description,
