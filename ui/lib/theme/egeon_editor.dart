@@ -121,3 +121,30 @@ abstract final class EgeonEditorSize {
   /// A pastilha do contador no trilho.
   static const double counter = 14.0;
 }
+
+/// As medidas da tela de diff (decisão 124): a lista de arquivos e a largura a
+/// partir da qual ela cabe.
+abstract final class ChangesSize {
+  static const double list = 240.0;
+  static const double withList = 760.0;
+}
+
+/// As medidas da linha de cabecinhas, da grade e do mini chat (decisão 123).
+abstract final class BenchAgentsSize {
+  /// A grade: colunas, a altura de cada agente e até onde ela cresce.
+  static const int columns = 3;
+  static const double cell = 84.0;
+  static const double gridMax = 260.0;
+
+  static const double head = 44.0;
+  static const double ring = 40.0;
+  static const double face = 32.0;
+
+  /// Abaixo da faixa de abas e do caminho do arquivo.
+  static const double top =
+      EgeonEditorSize.tabBar + EgeonEditorSize.crumb + 8.0;
+  static const double chat = 360.0;
+  static const double chatHeight = 440.0;
+  static const double header = 48.0;
+  static const double headerFace = 24.0;
+}

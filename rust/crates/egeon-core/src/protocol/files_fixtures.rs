@@ -52,6 +52,77 @@ fn edited_reply() -> Reply {
     )
 }
 
+fn changes_reply() -> FilesChangesReply {
+    let mut cart = ChangedPath::new("src/checkout/cart.ts".into(), GitStatus::M);
+    (cart.added, cart.removed) = (2, 1);
+    cart.hunks = vec![DiffHunk {
+        old: 12,
+        new: 12,
+        about: "export function total()".into(),
+        lines: [
+            " const a = 1;",
+            "-return a;",
+            "+const b = 2;",
+            "+return a + b;",
+        ]
+        .map(str::to_owned)
+        .to_vec(),
+    }];
+    let mut logo = ChangedPath::new("assets/logo.png".into(), GitStatus::R);
+    logo.from = Some("logo.png".into());
+    logo.binary = true;
+    FilesChangesReply {
+        files: vec![logo, cart],
+    }
+}
+
+fn commits_reply() -> FilesCommitsReply {
+    let commit = |sha: &str, subject: &str, mine| CommitEntry {
+        sha: sha.into(),
+        author: "Ana".into(),
+        mine,
+        at: "2026-12-22T14:02:00.000Z".into(),
+        subject: subject.into(),
+    };
+    FilesCommitsReply {
+        repo: true,
+        branch: Some("deck-frete".into()),
+        base: Some("main".into()),
+        ahead: vec![commit("4bc93e9e", "feat: frete no carrinho", true)],
+        before: vec![commit("cf4fe0a2", "fix: arredondamento", false)],
+    }
+}
+
+fn turns_reply() -> FilesTurnsReply {
+    FilesTurnsReply {
+        repo: true,
+        turns: vec![
+            TurnEntry {
+                id: "1798000600000-codex".into(),
+                node: "codex".into(),
+                started_at: "2026-12-22T14:10:00.000Z".into(),
+                ended_at: None,
+                files: None,
+                added: 0,
+                removed: 0,
+                prompt: None,
+                together: vec!["claude".into()],
+            },
+            TurnEntry {
+                id: "1798000000000-claude".into(),
+                node: "claude".into(),
+                started_at: "2026-12-22T14:00:00.000Z".into(),
+                ended_at: Some("2026-12-22T14:12:00.000Z".into()),
+                files: Some(2),
+                added: 14,
+                removed: 3,
+                prompt: Some("põe o frete no carrinho".into()),
+                together: vec!["codex".into()],
+            },
+        ],
+    }
+}
+
 pub(super) fn layout() -> EditorLayout {
     EditorLayout {
         side: true,
@@ -306,6 +377,39 @@ pub fn commands() -> Vec<(&'static str, Command)> {
             ),
         ),
         (
+            "files_changes",
+            c(
+                620,
+                CommandKind::FilesChanges(FilesChanges {
+                    workbench: wb(),
+                    range: ChangesRange::Turns {
+                        from: "1798000000000-claude".into(),
+                        to: "1798000600000-codex".into(),
+                    },
+                }),
+            ),
+        ),
+        (
+            "files_changes_commit",
+            c(
+                621,
+                CommandKind::FilesChanges(FilesChanges {
+                    workbench: wb(),
+                    range: ChangesRange::Commit {
+                        sha: "4bc93e9e".into(),
+                    },
+                }),
+            ),
+        ),
+        (
+            "files_commits",
+            c(622, CommandKind::FilesCommits(FilesOf { workbench: wb() })),
+        ),
+        (
+            "files_turns",
+            c(623, CommandKind::FilesTurns(FilesOf { workbench: wb() })),
+        ),
+        (
             "file_syntax",
             c(
                 610,
@@ -547,6 +651,9 @@ pub fn replies() -> Vec<(&'static str, Reply)> {
             ),
         ),
         ("files_layout", Reply::ok(608)),
+        ("files_changes", Reply::with(620, &changes_reply())),
+        ("files_commits", Reply::with(622, &commits_reply())),
+        ("files_turns", Reply::with(623, &turns_reply())),
         (
             "file_syntax",
             Reply::with(

@@ -8,6 +8,29 @@ sealed class TerminalDockState {
 
   final List<CanvasCard> terminals;
   final double height;
+
+  /// O mesmo painel só com os terminais comuns: escolhido um agente, mostra o
+  /// primeiro deles.
+  TerminalDockState get shells {
+    final only = [
+      for (final t in terminals)
+        if (t.kind == NodeKind.shell) t,
+    ];
+    return switch (this) {
+      TerminalDockClosed() => TerminalDockClosed(
+        terminals: only,
+        height: height,
+      ),
+      TerminalDockShowing(:final terminal) when only.isNotEmpty =>
+        TerminalDockShowing(
+          terminal: terminal.kind == NodeKind.shell ? terminal : only.first,
+          terminals: only,
+          height: height,
+        ),
+      TerminalDockShowing() ||
+      TerminalDockEmpty() => TerminalDockEmpty(terminals: only, height: height),
+    };
+  }
 }
 
 final class TerminalDockClosed extends TerminalDockState {

@@ -7,8 +7,11 @@ import 'package:egeon_deck/features/canvas/presentation/cubit/canvas_memory.dart
 import 'package:egeon_deck/features/home/presentation/cubit/terminal_dock_cubit.dart';
 import 'package:egeon_deck/features/home/presentation/cubit/terminal_dock_memory.dart';
 import 'package:egeon_deck/features/node/agent/domain/entities/acp_status.dart';
+import 'package:egeon_deck/features/node/agent/domain/errors/agent_error.dart';
+import 'package:egeon_deck/features/node/agent/domain/usecase/open_shell.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/fake_node_form_repository.dart';
 import '../../support/in_memory_canvas_repository.dart';
 
 const _frame = Rect.fromLTWH(0, 0, 720, 460);
@@ -36,11 +39,13 @@ void main() {
   late InMemoryCanvasRepository canvas;
   late TerminalDockMemory memory;
   late CanvasMemory canvasMemory;
+  late FakeNodeFormRepository forms;
 
   setUp(() {
     canvas = InMemoryCanvasRepository(cards: [..._cards], links: const []);
     memory = TerminalDockMemory();
     canvasMemory = CanvasMemory();
+    forms = FakeNodeFormRepository();
   });
 
   Future<TerminalDockCubit> dock([String workbenchId = 'b1']) async {
@@ -49,11 +54,52 @@ void main() {
       watch: WatchCanvas(canvas),
       memory: memory,
       canvas: canvasMemory,
+      openShell: OpenShell(forms),
     );
     addTearDown(cubit.close);
     await pumpEventQueue();
     return cubit;
   }
+
+  test('o + abre um terminal comum na raiz e o escolhe', () async {
+    final cubit = await dock();
+    cubit.toggle();
+    forms.createdId = 'sh1';
+    cubit.pick('claude');
+    await cubit.add();
+    final made = forms.created.single.form.fields;
+    expect((made.kind, made.name, made.cwd), (NodeKind.shell, '', ''));
+    expect((cubit.state as TerminalDockShowing).terminal.id, 'sh1');
+  });
+
+  test('recusado pelo core, o + avisa e o painel fica como estava', () async {
+    final cubit = await dock();
+    cubit.toggle();
+    forms.refuse = 'a pasta não existe';
+    final failure = expectLater(
+      cubit.failures,
+      emits(
+        isA<AgentRefused>().having(
+          (e) => e.message,
+          'message',
+          'a pasta não existe',
+        ),
+      ),
+    );
+    await cubit.add();
+    await failure;
+    expect((cubit.state as TerminalDockShowing).terminal.id, 'sh1');
+  });
+
+  test('só com os terminais comuns, o agente escolhido dá lugar', () async {
+    final cubit = await dock();
+    cubit
+      ..toggle()
+      ..pick('claude');
+    final shells = cubit.state.shells as TerminalDockShowing;
+    expect(shells.terminals.map((t) => t.id), ['sh1']);
+    expect(shells.terminal.id, 'sh1');
+  });
 
   test(
     'nasce fechado; abrir mostra o primeiro terminal e pede o foco',

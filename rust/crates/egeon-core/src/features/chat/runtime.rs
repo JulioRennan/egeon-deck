@@ -1068,6 +1068,30 @@ impl ChatRuntime {
         out
     }
 
+    /// Os prompts que o histórico da bancada tem, de qualquer conversa, e os dos
+    /// turnos ao vivo.
+    pub fn prompts(&self, workbench: &str) -> Vec<crate::features::files::turns::Prompt> {
+        let recorded = self
+            .histories
+            .get(workbench)
+            .into_iter()
+            .flat_map(|h| &h.records)
+            .map(|r| (r.node.as_str(), &r.turn));
+        let live = self
+            .lives
+            .iter()
+            .filter(|((bench, _), _)| bench == workbench)
+            .filter_map(|((_, node), e)| Some((node.as_str(), &e.live.as_ref()?.turn)));
+        recorded
+            .chain(live)
+            .map(|(node, turn)| crate::features::files::turns::Prompt {
+                node: node.to_owned(),
+                at: turn.prompt_at,
+                text: turn.prompt.clone(),
+            })
+            .collect()
+    }
+
     /// Os turnos do agente na conversa `conversation` (a de agora): os
     /// gravados, do mais antigo ao mais novo, e o ao vivo que o histórico
     /// ainda não trouxe.

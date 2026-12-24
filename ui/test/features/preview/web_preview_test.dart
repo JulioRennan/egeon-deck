@@ -7,6 +7,7 @@ import 'package:egeon_deck/core/domain/repository/file_quotes.dart';
 import 'package:egeon_deck/core/domain/repository/web_previews.dart';
 import 'package:egeon_deck/features/files/domain/entities/editor_layout.dart';
 import 'package:egeon_deck/features/files/domain/entities/files_board.dart';
+import 'package:egeon_deck/features/preview/domain/usecase/quote_preview.dart';
 import 'package:egeon_deck/features/preview/domain/entities/picked_quote.dart';
 import 'package:egeon_deck/features/files/presentation/cubit/files_cubit.dart';
 import 'package:egeon_deck/features/preview/presentation/cubit/served_file_cubit.dart';
@@ -286,7 +287,7 @@ void main() {
       expect(sourced.quote, fixture[2]);
 
       // Citar no composer: o chip espera o composer da bancada.
-      inject<FilesCubit>(bench).cite(sourced.quote);
+      inject<QuotePreview>(bench).cite(sourced.quote);
       expect(inject<FileQuotes>().of(bench).single.chip, 'Pay.tsx:12');
 
       await cubit.cancelPick();

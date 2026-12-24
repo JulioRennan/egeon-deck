@@ -475,8 +475,9 @@ class _HomeShellPageState extends State<HomeShellPage> {
                             mainAxisSize: MainAxisSize.min,
                             spacing: EgeonSpace.s2,
                             children: [
-                              if (onView.bench.panels.isOpen(PanelKind.chat) ||
-                                  onView.bench.panels.isOpen(PanelKind.files))
+                              // Nos arquivos o botão fica no canto das abas.
+                              if (onView.bench.panels.isOpen(PanelKind.chat) &&
+                                  !onView.bench.panels.isOpen(PanelKind.files))
                                 const TerminalDockButton(),
                               cost(onView),
                             ],

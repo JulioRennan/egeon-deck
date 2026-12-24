@@ -8,12 +8,14 @@ import '../../../../commons/utils/app_shortcut.dart';
 import '../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../commons/widgets/eg/icon_button.dart';
 import '../../../../commons/widgets/eg/pressable.dart';
+import '../../../../commons/widgets/eg/toast.dart';
 import '../../../../core/domain/entities/workbench_node.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_editor.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
 import '../../../canvas/domain/entities/canvas_card.dart';
+import '../../../node/agent/domain/errors/agent_error.dart';
 import '../../../node/terminal/presentation/widgets/terminal_body.dart';
 import '../cubit/terminal_dock_cubit.dart';
 
@@ -26,6 +28,7 @@ class TerminalDock extends StatefulWidget {
     required this.child,
     this.follow,
     this.shownAbove,
+    this.shellsOnly = false,
     super.key,
   });
 
@@ -40,6 +43,10 @@ class TerminalDock extends StatefulWidget {
   /// não abre a segunda.
   final String? shownAbove;
 
+  /// Só os terminais comuns, com o "+" (os arquivos, decisão 123): com os
+  /// agentes se fala pelas cabecinhas ao lado.
+  final bool shellsOnly;
+
   @override
   State<TerminalDock> createState() => _TerminalDockState();
 }
@@ -47,6 +54,10 @@ class TerminalDock extends StatefulWidget {
 class _TerminalDockState extends State<TerminalDock> {
   final _focus = FocusNode(debugLabel: 'terminal-dock');
   StreamSubscription<void>? _focusRequests;
+  StreamSubscription<AgentError>? _failures;
+
+  /// O painel toma o lugar do editor até voltar ao tamanho dele.
+  var _tall = false;
 
   /// A altura enquanto arrasta; solta, vai ao cubit.
   double? _dragging;
@@ -56,6 +67,18 @@ class _TerminalDockState extends State<TerminalDock> {
     super.initState();
     final dock = context.read<TerminalDockCubit>();
     _follow(dock);
+    _failures = dock.failures.listen((error) {
+      if (!mounted) return;
+      showToast(
+        context,
+        tone: ToastTone.danger,
+        title: 'O terminal não abriu',
+        description: switch (error) {
+          AgentRefused(:final message) => message,
+          AgentOffline() => 'O app perdeu a conexão com o core.',
+        },
+      );
+    });
     // O pedido chega antes de o terminal novo nascer: o foco vai depois do
     // quadro que o monta.
     _focusRequests = dock.focusRequests.listen(
@@ -84,6 +107,7 @@ class _TerminalDockState extends State<TerminalDock> {
 
   @override
   void dispose() {
+    unawaited(_failures?.cancel());
     unawaited(_focusRequests?.cancel());
     _focus.dispose();
     super.dispose();
@@ -91,12 +115,13 @@ class _TerminalDockState extends State<TerminalDock> {
 
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<TerminalDockCubit>().state;
+    final given = context.watch<TerminalDockCubit>().state;
+    final state = widget.shellsOnly ? given.shells : given;
     return LayoutBuilder(
       builder: (context, box) {
         final room = box.maxHeight - EgeonEditorSize.panelAbove;
         final height = math.max(
-          math.min(_dragging ?? state.height, room),
+          math.min(_dragging ?? (_tall ? room : state.height), room),
           TerminalDockCubit.minHeight,
         );
         return Column(
@@ -120,15 +145,16 @@ class _TerminalDockState extends State<TerminalDock> {
       child: GestureDetector(
         key: const ValueKey('terminal-dock-divider'),
         behavior: HitTestBehavior.opaque,
-        onVerticalDragUpdate: (d) => setState(
-          () => _dragging = math.max(
+        onVerticalDragUpdate: (d) => setState(() {
+          _tall = false;
+          _dragging = math.max(
             math.min(
               (_dragging ?? height) - d.delta.dy,
               total - EgeonEditorSize.panelAbove,
             ),
             TerminalDockCubit.minHeight,
-          ),
-        ),
+          );
+        }),
         onVerticalDragEnd: (_) {
           final next = _dragging;
           setState(() => _dragging = null);
@@ -188,9 +214,29 @@ class _TerminalDockState extends State<TerminalDock> {
                             active: card.id == shown,
                             onPressed: () => dock.pick(card.id),
                           ),
+                        if (widget.shellsOnly)
+                          Padding(
+                            padding: const EdgeInsets.only(left: EgeonSpace.s1),
+                            child: IconButton(
+                              key: const ValueKey('terminal-dock-add'),
+                              icon: EgIcons.plus,
+                              tooltip: 'Novo terminal',
+                              compact: true,
+                              onPressed: () => unawaited(dock.add()),
+                            ),
+                          ),
                       ],
                     ),
                   ),
+                ),
+                IconButton(
+                  key: const ValueKey('terminal-dock-tall'),
+                  icon: _tall ? EgIcons.chevronDown : EgIcons.chevronUp,
+                  tooltip: _tall
+                      ? 'Voltar ao tamanho normal'
+                      : 'Aumentar o painel',
+                  compact: true,
+                  onPressed: () => setState(() => _tall = !_tall),
                 ),
                 Padding(
                   padding: const EdgeInsets.symmetric(
@@ -223,8 +269,10 @@ class _TerminalDockState extends State<TerminalDock> {
           nodeId: screen,
           focusNode: _focus,
         ),
-        TerminalDockEmpty() => const _DockNote(
-          'Esta bancada não tem terminal. Crie um no canvas.',
+        TerminalDockEmpty() => _DockNote(
+          widget.shellsOnly
+              ? 'Nenhum terminal aberto. O + abre um na pasta da bancada.'
+              : 'Esta bancada não tem terminal. Crie um no canvas.',
         ),
         TerminalDockClosed() => const SizedBox.shrink(),
       };

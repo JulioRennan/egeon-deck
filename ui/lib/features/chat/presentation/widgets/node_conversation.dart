@@ -26,6 +26,7 @@ class NodeConversation extends StatelessWidget {
     required this.workbenchId,
     required this.nodeId,
     this.onStop,
+    this.compact = false,
     super.key,
   });
 
@@ -34,6 +35,9 @@ class NodeConversation extends StatelessWidget {
 
   /// O botão parar, quando o agente está com um turno em andamento.
   final VoidCallback? onStop;
+
+  /// Numa coluna estreita (o mini chat): os botões do pedido vão embaixo.
+  final bool compact;
 
   @override
   Widget build(BuildContext context) => MultiBlocProvider(
@@ -53,12 +57,18 @@ class NodeConversation extends StatelessWidget {
       ),
       BlocProvider(create: (_) => inject<ChatAttachmentsCubit>()),
     ],
-    child: _Conversation(nodeId: nodeId, onStop: onStop),
+    child: _Conversation(nodeId: nodeId, onStop: onStop, compact: compact),
   );
 }
 
 class _Conversation extends StatefulWidget {
-  const _Conversation({required this.nodeId, this.onStop});
+  const _Conversation({
+    required this.nodeId,
+    required this.compact,
+    this.onStop,
+  });
+
+  final bool compact;
 
   final String nodeId;
   final VoidCallback? onStop;
@@ -165,12 +175,14 @@ class _ConversationState extends State<_Conversation> {
                     onComplete: composer.complete,
                     onSend: (typed) {
                       final text = attachments.take(typed);
-                      if (text.isNotEmpty) composer.send(text);
+                      if (text.isEmpty) return;
+                      composer.send(text);
                     },
+                    returned: composer.returned,
                     attachments: attached,
                     onRemoveAttachment: attachments.remove,
                     above: [
-                      ...permissionTrays(mine, cubit),
+                      ...permissionTrays(mine, cubit, stacked: widget.compact),
                       if (widget.onStop != null && _isRunning(me))
                         // Row: o botão fica do tamanho dele; o Align esticava-o até
                         // a largura do composer.

@@ -44,12 +44,28 @@ class SocketPreviewRepository implements PreviewRepository {
     String workbenchId, {
     required String to,
     required List<MessageQuote> quotes,
+    bool private = false,
   }) => _request('chat_send', {
     'workbench': workbenchId,
     'to': [to],
     'text': '',
+    if (private) 'private': true,
     if (quotes.isNotEmpty) 'quotes': [for (final q in quotes) q.toMap()],
   });
+
+  @override
+  Stream<String> watchAgent(String workbenchId, String node) {
+    final topic = 'workbench/$workbenchId/nodes';
+    return _client.subscribe(topic).parsed(topic, (event) {
+      for (final n in event['nodes'] as List<Object?>? ?? const []) {
+        if (n case {'id': final id, 'activity': {'state': final String s}}
+            when id == node) {
+          return s;
+        }
+      }
+      return 'dead';
+    }).distinct();
+  }
 
   @override
   Future<void> openInBrowser(String url) => _request('open_url', {'url': url});

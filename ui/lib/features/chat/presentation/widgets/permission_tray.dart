@@ -8,6 +8,7 @@ import '../../../../commons/widgets/eg/status.dart';
 import '../../../../commons/widgets/eg/status_dot.dart';
 import '../../../../commons/widgets/eg/tooltip.dart';
 import '../../../../theme/egeon_colors.dart';
+import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
 import '../../domain/entities/permission_request.dart';
 import 'chat_palette.dart';
@@ -30,6 +31,7 @@ String toolVerb(String tool) => switch (tool) {
 /// Laranja, sem spinner — não há trabalho andando, há você para decidir.
 class PermissionTray extends StatefulWidget {
   const PermissionTray({
+    this.stacked = false,
     required this.request,
     required this.agentName,
     required this.onAnswer,
@@ -39,6 +41,9 @@ class PermissionTray extends StatefulWidget {
   });
 
   final PermissionRequest request;
+
+  /// Os botões embaixo do texto, para a coluna estreita.
+  final bool stacked;
 
   /// Quem pede, para o título.
   final String agentName;
@@ -154,7 +159,7 @@ class _PermissionTrayState extends State<PermissionTray> {
                     ),
                   ),
                 ),
-                if (!_ask.isQuestion) ..._tool(),
+                if (!_ask.isQuestion && !widget.stacked) ..._tool(),
               ],
             ),
             if (!_ask.isQuestion && _ask.detail != null)
@@ -168,6 +173,19 @@ class _PermissionTrayState extends State<PermissionTray> {
                     color: c.textMuted,
                     decoration: TextDecoration.none,
                   ),
+                ),
+              ),
+            if (!_ask.isQuestion && widget.stacked)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Wrap(
+                  alignment: WrapAlignment.end,
+                  runSpacing: EgeonSpace.s1,
+                  // O Button ocupa a largura que lhe dão, e no Wrap ela é a
+                  // linha inteira.
+                  children: [
+                    for (final piece in _tool()) IntrinsicWidth(child: piece),
+                  ],
                 ),
               ),
             if (_ask.isQuestion)

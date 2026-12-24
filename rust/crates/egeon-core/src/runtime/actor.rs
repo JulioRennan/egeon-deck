@@ -257,6 +257,8 @@ pub struct Actor {
     update: update_commands::UpdateState,
     skills: skills_commands::SkillsState,
     files: files_commands::FilesDesk,
+    /// A fila da tarefa que fotografa os turnos (decisão 124).
+    turns: Option<tokio::sync::mpsc::Sender<files_commands::TurnJob>>,
 }
 
 impl Actor {
@@ -295,6 +297,7 @@ impl Actor {
             update: update_commands::UpdateState::default(),
             skills: skills_commands::SkillsState::default(),
             files: files_commands::FilesDesk::default(),
+            turns: None,
         }
     }
 
@@ -795,6 +798,9 @@ impl Actor {
             | CommandKind::FileSyntax(_)
             | CommandKind::FileSyntaxClose(_)
             | CommandKind::FilesLayout(_)
+            | CommandKind::FilesChanges(_)
+            | CommandKind::FilesCommits(_)
+            | CommandKind::FilesTurns(_)
             | CommandKind::FileServe(_)) => match self.files_command(client, re, kind) {
                 Some(reply) => reply,
                 None => return,

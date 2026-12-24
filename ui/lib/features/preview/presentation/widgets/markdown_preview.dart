@@ -5,7 +5,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../commons/widgets/eg/button.dart';
 import '../../../../commons/widgets/eg/eg_icon.dart';
-import '../../../../commons/widgets/eg/toast.dart';
 import '../../../../commons/widgets/markdown_reader/markdown_reader.dart';
 import '../../../../core/domain/repository/preview_reviews.dart';
 import '../../../../theme/egeon_colors.dart';
@@ -19,6 +18,7 @@ import '../cubit/preview_review_cubit.dart';
 import '../../../../commons/utils/agent_identity.dart';
 import 'preview_comment_box.dart';
 import 'preview_review_bar.dart';
+import 'review_failure.dart';
 
 /// A prévia de um markdown (decisão 98, artboard PreviewSpec): a trilha com
 /// o número de comentários, a leitura na largura do painel com o marcador de
@@ -51,15 +51,7 @@ class _MarkdownPreviewState extends State<MarkdownPreview> {
     super.initState();
     _failures = context.read<PreviewReviewCubit>().failures.listen((error) {
       if (!mounted) return;
-      showToast(
-        context,
-        tone: ToastTone.danger,
-        title: 'A revisão não foi',
-        description: switch (error) {
-          PreviewRefused(:final message) => message,
-          PreviewOffline() => 'O app perdeu a conexão com o core.',
-        },
-      );
+      showReviewFailure(context, error);
     });
     _author(context.read<MarkdownPreviewCubit>().state);
   }
@@ -252,11 +244,7 @@ class _PreviewBodyState extends State<_PreviewBody> {
     final c = context.eg;
     final cubit = context.read<PreviewReviewCubit>();
     final review = context.watch<PreviewReviewCubit>().state;
-    final draft = switch (review) {
-      ReviewWriting(:final draft) => draft,
-      ReviewSending(:final draft) => draft,
-      ReviewIdle() => null,
-    };
+    final draft = review.writing;
     final agent = review.agent;
     final tint = agent == null ? c.accent : agentIdentity(agent).color(c);
     final blocks = shown.blocks;

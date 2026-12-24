@@ -1,4 +1,5 @@
 import '../../../../commons/utils/text_edit.dart';
+import '../entities/change_set.dart';
 import '../entities/editor_layout.dart';
 import '../entities/file_document.dart';
 import '../entities/file_queries.dart';
@@ -60,6 +61,13 @@ abstract interface class FilesRepository {
   Future<void> closeSyntax(String workbenchId, String path);
 
   Future<void> setLayout(String workbenchId, EditorLayout layout);
+
+  /// O diff de [range], arquivo por arquivo (decisão 124).
+  Future<List<ChangedPath>> changes(String workbenchId, ChangesRange range);
+
+  Future<CommitLog> commits(String workbenchId);
+
+  Future<TurnLog> turns(String workbenchId);
 
   /// Abre [url] no navegador do sistema (`open_url`): a prévia web fora do
   /// macOS, que ainda não tem a página nativa.
