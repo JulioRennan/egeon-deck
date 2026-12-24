@@ -6,6 +6,7 @@ import '../domain/usecase/quote_preview.dart';
 import '../domain/usecase/review_preview.dart';
 import '../domain/usecase/serve_preview.dart';
 import '../domain/usecase/watch_preview.dart';
+import '../presentation/cubit/chrome_logins_cubit.dart';
 import '../presentation/cubit/markdown_preview_cubit.dart';
 import '../presentation/cubit/preview_review_cubit.dart';
 import '../presentation/cubit/served_file_cubit.dart';
@@ -70,6 +71,9 @@ void registerPreviewDomain() {
       file: key.file,
       opener: key.opener,
     ),
+  );
+  Injector.factoryParam<ChromeLoginsCubit, String>(
+    (profileId) => ChromeLoginsCubit(profileId: profileId, logins: inject()),
   );
   Injector.factoryParam<
     ServedFileCubit,

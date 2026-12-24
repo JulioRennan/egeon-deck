@@ -9,6 +9,7 @@ sealed class WebPreviewState {
     this.console = const [],
     this.reloaded,
     this.agent,
+    this.profileId,
   });
 
   final String url;
@@ -16,6 +17,9 @@ sealed class WebPreviewState {
   final List<ConsoleEntry> console;
   final ({DateTime at, String? file})? reloaded;
   final String? agent;
+
+  /// O perfil do navegador em que a página abriu; nulo antes dela.
+  final String? profileId;
 
   int get warnings => console.where((e) => e.level == ConsoleLevel.warn).length;
   int get errors => console.where((e) => e.level == ConsoleLevel.error).length;
@@ -35,6 +39,7 @@ final class WebBrowsing extends WebPreviewState {
     super.console,
     super.reloaded,
     super.agent,
+    super.profileId,
   });
 }
 
@@ -46,6 +51,7 @@ final class WebPicking extends WebPreviewState {
     super.console,
     super.reloaded,
     super.agent,
+    super.profileId,
   });
 }
 
@@ -58,6 +64,7 @@ final class WebPicked extends WebPreviewState {
     super.console,
     super.reloaded,
     super.agent,
+    super.profileId,
   });
 
   final PickedElement element;

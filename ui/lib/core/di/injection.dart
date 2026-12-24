@@ -20,6 +20,7 @@ import '../../features/workbench/di/workbench_injection.dart';
 import '../../features/workspace/di/workspace_injection.dart';
 import '../adapters/app_windows.dart';
 import '../adapters/clipboard_writer.dart';
+import '../adapters/chrome_logins.dart';
 import '../adapters/dock_badge.dart';
 import '../adapters/egeon_app_launcher.dart';
 import '../adapters/egeon_paths.dart';
@@ -71,6 +72,8 @@ void registerInfrastructure(Map<String, String> environment) {
   Injector.factory<AppWindows>(MultiWindowAppWindows.new);
   Injector.factory<CurrentWindow>(ChannelCurrentWindow.new);
   Injector.factory<DockBadge>(ChannelDockBadge.new);
+  // Único: o canal tem um ouvinte só, repartido entre as prévias abertas.
+  Injector.lazySingleton<ChromeLogins>(ChannelChromeLogins.new);
 
   registerHomeRepositories();
   registerGotoRepositories();

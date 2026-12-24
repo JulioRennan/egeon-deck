@@ -31,9 +31,12 @@ citados entre parênteses.
 - Nos arquivos, o botão Turnos mostra a progressão da bancada: o que cada prompt mudou na pasta, por agente, com o diff só daquele turno ou de tudo até ele. Vale para os turnos a partir desta versão, em pastas com git (decisão 124).
 - No histórico do arquivo, cada commit tem "Ver o que mudou" (decisão 124).
 - Peça uma mudança no próprio trecho, no editor e no diff: a caixa de comentário da prévia abre ali, você escolhe o agente (Tab troca) e manda na hora ou junta numa revisão; as linhas ficam marcadas e dizem se o agente está resolvendo, precisa de você ou terminou (decisão 125).
+- A prévia web importa os logins de um perfil do Chrome, por um botão na barra dela, e os mantém em dia a cada 5 minutos, sempre do Chrome para a prévia. Dá para parar de sincronizar e limpar o que veio. Só no macOS (decisão 121).
+- No chat, a mensagem que espera o agente acabar ganha o botão "Enviar agora" na própria bolha: ela entra no turno em curso e o agente a lê entre um passo e outro, sem parar o que está fazendo (decisão 122).
 
 ### Alterado
 
+- O que você digita no terminal do Claude Code com ele trabalhando passa a aparecer no chat, como mensagem sua no meio da resposta (decisão 122).
 - Os interruptores do app inteiro ficam azuis quando ligados e cinza quando desligados, com a bolinha sempre clara (decisão 120).
 - O painel de skills virou só a biblioteca, separada em suas, já instaladas no Claude e do projeto; o que vale na bancada saiu da aba dele para a janela "Skills da bancada" (decisão 120).
 - O card do terminal mostra os itens das primeiras skills e quantas valem ali, no lugar do ícone único (decisão 120).

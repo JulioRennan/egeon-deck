@@ -51,6 +51,7 @@ class WebPreviewPane extends StatefulWidget {
     this.addressHint,
     this.autofocus = false,
     this.onNavigate,
+    this.trailing,
     this.pickActions,
     this.onPick,
     this.onConsole,
@@ -71,6 +72,9 @@ class WebPreviewPane extends StatefulWidget {
 
   /// O endereço digitado, já como url, antes de a página ir até ele.
   final ValueChanged<String>? onNavigate;
+
+  /// Mais um botão, no fim da barra.
+  final Widget? trailing;
 
   /// Os botões da barra do elemento escolhido.
   final List<WebPickAction> Function(PickedElement element)? pickActions;
@@ -258,6 +262,7 @@ class _WebBar extends StatelessWidget {
             selected: value.pick is! WebPickOff,
             onPressed: () => unawaited(controller.togglePick()),
           ),
+          ?pane.trailing,
         ],
       ),
     );

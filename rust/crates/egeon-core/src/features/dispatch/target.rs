@@ -128,6 +128,8 @@ pub(super) struct Queued {
     /// Você mandou agora — o chat, um `curl` seu. Passa pela pergunta aberta:
     /// pode ser a própria resposta.
     pub from_user: bool,
+    /// Você pediu "enviar agora": sai sem esperar o turno em curso acabar.
+    pub now: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -473,6 +475,53 @@ impl Target {
         }
     }
 
+    /// O turno em curso aceita uma mensagem sua: a TUI guarda o que chega e o
+    /// agente lê entre um passo e outro. Fora disso, ou a fila já anda sozinha,
+    /// ou o texto cairia onde não deve (diálogo, voz, comando de shell). Por
+    /// protocolo não há como falar com um turno aberto.
+    pub(super) fn takes_midturn(&self, now: SystemTime) -> bool {
+        let working = if self.speaks_hooks {
+            self.turn_in_flight
+        } else {
+            !self.is_idle(now)
+        };
+        working
+            && self.profile.is_some()
+            && !self.protocol()
+            && !self.suspended
+            && !self.voice
+            && self.question.is_none()
+            && self.saw_output
+            && since(now, self.started_at) >= self.warmup_window()
+    }
+
+    /// As mensagens suas que esperam o turno acabar e podem ir agora.
+    pub(super) fn held(&self, now: SystemTime) -> impl Iterator<Item = &str> {
+        let open = self.takes_midturn(now);
+        self.queue
+            .iter()
+            .filter(move |q| open && q.from_user && !q.now)
+            .map(|q| q.prompt.as_str())
+    }
+
+    /// Marca `prompt` para sair já. `false` se ela não espera mais, ou se o
+    /// terminal não a aceita agora.
+    pub(super) fn send_now(&mut self, prompt: &str, now: SystemTime) -> bool {
+        if !self.takes_midturn(now) {
+            return false;
+        }
+        let Some(item) = self
+            .queue
+            .iter_mut()
+            .find(|q| q.from_user && !q.now && q.prompt == prompt)
+        else {
+            return false;
+        };
+        item.now = true;
+        log!("dispatch[{}]: enviar agora, no meio do turno", self.address);
+        true
+    }
+
     /// Pergunta nova na tela. O diálogo (permissão, AskUserQuestion, menu do
     /// CLI) prende sempre: o que for digitado cai nele. O `[[ED:ask]]` de quem
     /// trabalha para outro agente é pergunta a ELE (decisão 61): você nem é
@@ -607,6 +656,7 @@ impl Target {
             notice,
             images,
             from_user,
+            now: false,
         });
         let held = if self.question.is_some() && !from_user {
             ", esperando a pergunta aberta"
@@ -1462,10 +1512,17 @@ impl Target {
         self.flush_submit(now, out);
         self.confirm_delivery(now, out);
         // Uma entrega por vez.
-        if self.unconfirmed.is_some() || !self.is_idle(now) {
+        if self.unconfirmed.is_some() {
             return;
         }
-        let Some(item) = self.next_deliverable().and_then(|i| self.queue.remove(i)) else {
+        let next = if self.is_idle(now) {
+            self.next_deliverable()
+        } else if self.takes_midturn(now) {
+            self.queue.iter().position(|q| q.now)
+        } else {
+            None
+        };
+        let Some(item) = next.and_then(|i| self.queue.remove(i)) else {
             return;
         };
         self.input_arrived();
