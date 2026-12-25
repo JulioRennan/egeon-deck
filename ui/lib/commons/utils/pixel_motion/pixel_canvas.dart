@@ -160,12 +160,21 @@ class PixelCanvas {
         for (var col = 0; col < glyph.rows[row].length; col++) {
           if (glyph.rows[row][col] != '#') continue;
           final grow = outline ? pixelDot : 0;
-          _tinted(
-            x + col * glyph.cell - grow,
-            y + row * glyph.cell - grow,
-            glyph.cell + grow * 2,
-            outline ? -0.85 : 0.15,
-          );
+          final px = x + col * glyph.cell - grow;
+          final py = y + row * glyph.cell - grow;
+          final side = glyph.cell + grow * 2;
+          // O cinza do parado some no fundo escuro do app: o "z" é branco.
+          if (glyph == PoseGlyph.zed) {
+            rect(
+              px,
+              py,
+              side,
+              side,
+              outline ? EgeonPixelArt.outline : EgeonPixelArt.white,
+            );
+          } else {
+            _tinted(px, py, side, outline ? -0.85 : 0.15);
+          }
         }
       }
     }

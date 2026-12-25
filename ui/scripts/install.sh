@@ -27,6 +27,10 @@ if [ "${SKIP_BUILD:-}" != "1" ]; then
   scripts/make.sh release stable
 fi
 codesign --verify --deep "$BUILT"
+delay=${RESTART_DELAY:-2}
+# O app reaberto passa o ambiente aos terminais dele: com o SKIP_BUILD junto,
+# todo build pedido lá de dentro dizia "pronto" sem compilar.
+unset SKIP_BUILD RESTART_DELAY DART_DEFINES
 
 # Trocar o bundle com o app aberto não derruba o processo: ele segue na versão
 # antiga até reabrir.
@@ -49,7 +53,7 @@ if [ -z "$running" ]; then
   exit 0
 fi
 
-echo "fechando e reabrindo o app em ${RESTART_DELAY:-2}s"
+echo "fechando e reabrindo o app em ${delay}s"
 # setsid pelo perl (o macOS não tem o comando): sessão nova, sem o terminal
 # que vai morrer junto com o app.
 perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' bash -c '
@@ -63,5 +67,5 @@ perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' bash -c '
   pkill -TERM -f "$running/Contents/MacOS/" 2>/dev/null || true
   sleep 1
   open "$app"
-' _ "$APP" "$BUNDLE_ID" "${RESTART_DELAY:-2}" "$running" </dev/null >/dev/null 2>&1 &
+' _ "$APP" "$BUNDLE_ID" "$delay" "$running" </dev/null >/dev/null 2>&1 &
 disown || true

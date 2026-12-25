@@ -269,7 +269,8 @@ List<PixelPose> _sleeping() => [
       eyes: PoseEyes.closed,
       gray: 0.25,
       glyph: i % 6 == 5 ? null : PoseGlyph.zed,
-      glyphAt: (94 + const [0, 4, 8, 6, 10, 0][i % 6], 30 - (i % 6) * 6),
+      // Dentro do disco: no retrato redondo o canto é cortado.
+      glyphAt: (84 + const [0, 2, 4, 2, 4, 0][i % 6], 36 - (i % 6) * 4),
     ),
 ];
 
