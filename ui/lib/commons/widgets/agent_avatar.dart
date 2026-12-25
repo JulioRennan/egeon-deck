@@ -30,6 +30,7 @@ class AgentPortrait extends StatelessWidget {
     required this.size,
     required this.color,
     this.full = false,
+    this.art,
     super.key,
   });
 
@@ -40,6 +41,9 @@ class AgentPortrait extends StatelessWidget {
   /// O desenho ocupa o disco inteiro e cobre o aro, que é fino: nas telas de
   /// skills.
   final bool full;
+
+  /// No lugar do desenho parado: o mesmo retrato em movimento.
+  final Widget? art;
 
   @override
   Widget build(BuildContext context) => full ? _full() : _framed();
@@ -58,7 +62,7 @@ class AgentPortrait extends StatelessWidget {
     child: OverflowBox(
       maxWidth: size,
       maxHeight: size,
-      child: ClipOval(child: AgentAvatar(sprite, size: size)),
+      child: ClipOval(child: art ?? AgentAvatar(sprite, size: size)),
     ),
   );
 
@@ -71,6 +75,6 @@ class AgentPortrait extends StatelessWidget {
       color: color.withValues(alpha: 0.28),
       border: Border.all(color: color.withValues(alpha: 0.5), width: 2),
     ),
-    child: ClipOval(child: AgentAvatar(sprite, size: size)),
+    child: ClipOval(child: art ?? AgentAvatar(sprite, size: size)),
   );
 }

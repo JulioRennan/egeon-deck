@@ -183,8 +183,8 @@ void main() {
   });
 
   testWidgets(
-    'sem a flag, o card continua com o retrato parado',
-    skip: avatarMotion,
+    'o card se mexe por padrão; com moving falso, fica parado',
+    skip: !avatarMotion,
     (tester) async {
       CardAvatar card({bool? moving}) => moving == null
           ? CardAvatar(
@@ -198,9 +198,9 @@ void main() {
               sprite: 'mago',
               moving: moving,
             );
-      await tester.pumpWidget(egHost(card()));
+      await tester.pumpWidget(egHost(card(moving: false)));
       expect(find.byType(MovingAvatar), findsNothing);
-      await tester.pumpWidget(egHost(card(moving: true)));
+      await tester.pumpWidget(egHost(card()));
       await bake(tester);
       expect(find.byType(MovingAvatar), findsOneWidget);
     },

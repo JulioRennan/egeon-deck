@@ -4,13 +4,15 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../commons/utils/agent_avatar.dart';
 import '../../../../commons/utils/agent_identity.dart';
 import '../../../../commons/widgets/agent_avatar.dart';
+import '../../../../commons/widgets/moving_avatar.dart';
 import '../../../../core/adapters/injector.dart';
 import '../../../../theme/egeon_colors.dart';
+import '../../../node/card/presentation/widgets/card_state.dart';
 import '../../domain/entities/canvas_card.dart';
 import '../cubit/node_status_cubit.dart';
 
-/// O retrato de um agente da bancada, o mesmo do card, para mostrar fora do
-/// canvas.
+/// O retrato de um agente da bancada, o mesmo do card e com o mesmo movimento,
+/// para mostrar fora do canvas.
 class NodePortrait extends StatelessWidget {
   const NodePortrait({
     required this.workbenchId,
@@ -27,12 +29,25 @@ class NodePortrait extends StatelessWidget {
   Widget build(BuildContext context) => _NodeCard(
     workbenchId: workbenchId,
     nodeId: nodeId,
-    builder: (context, card) => AgentPortrait(
-      agentAvatar(nodeId, chosen: card?.avatar),
-      size: size,
-      full: true,
-      color: agentIdentity(nodeId, chosen: card?.color).color(context.eg),
-    ),
+    builder: (context, card) {
+      final c = context.eg;
+      final sprite = agentAvatar(nodeId, chosen: card?.avatar);
+      final status = card == null ? null : cardStatus(card.activity);
+      return AgentPortrait(
+        sprite,
+        size: size,
+        full: true,
+        color: agentIdentity(nodeId, chosen: card?.color).color(c),
+        art: avatarMotion && status != null
+            ? MovingAvatar(
+                sprite,
+                status: status,
+                tint: cardStatusColor(c, status),
+                size: size,
+              )
+            : null,
+      );
+    },
   );
 }
 
