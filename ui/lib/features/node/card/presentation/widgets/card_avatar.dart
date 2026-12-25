@@ -8,10 +8,6 @@ import '../../../../../theme/egeon_colors.dart';
 import '../../../../../theme/egeon_type.dart';
 import 'card_state.dart';
 
-/// Prova de conceito: com `--dart-define=EGEON_AVATAR_MOTION=true` o retrato do
-/// card se mexe conforme o estado.
-const avatarMotion = bool.fromEnvironment('EGEON_AVATAR_MOTION');
-
 /// Quem é o terminal, à esquerda do cabeçalho: o retrato do agente com o anel
 /// na cor dele, ou `>_` no terminal comum. No canto de baixo, a bolinha do
 /// estado; no maestro, a coroa no de cima.

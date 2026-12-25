@@ -14,8 +14,14 @@ import 'agent_avatar.dart';
 import 'eg/motion_clock.dart';
 import 'eg/status.dart';
 
-/// O retrato que se mexe conforme o estado do agente. Prova de conceito: os
-/// quadros saem do mesmo PNG do [AgentAvatar], por código.
+/// `--dart-define=EGEON_AVATAR_MOTION=false` deixa todos os retratos parados.
+const avatarMotion = bool.fromEnvironment(
+  'EGEON_AVATAR_MOTION',
+  defaultValue: true,
+);
+
+/// O retrato que se mexe conforme o estado do agente (decisão 127): os quadros
+/// saem do mesmo PNG do [AgentAvatar], por código.
 class MovingAvatar extends StatefulWidget {
   const MovingAvatar(
     this.sprite, {

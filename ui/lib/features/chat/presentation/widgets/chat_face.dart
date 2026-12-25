@@ -6,6 +6,7 @@ import '../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../commons/widgets/eg/identity.dart';
 import '../../../../commons/widgets/eg/spinner.dart';
 import '../../../../commons/widgets/eg/status.dart';
+import '../../../../commons/widgets/moving_avatar.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_type.dart';
 import '../../../node/card/domain/entities/card_activity.dart';
@@ -14,8 +15,9 @@ import 'chat_palette.dart';
 import 'chat_people.dart';
 
 /// O retrato redondo de um agente na conversa, com o anel na cor dele. Com
-/// [activity], o estado no canto de baixo, em cor e forma; com [crown], a
-/// coroa do maestro no de cima.
+/// [activity], o estado no canto de baixo, em cor e forma, e o retrato se mexe
+/// conforme ele; sem, fica parado (os das mensagens). Com [crown], a coroa do
+/// maestro no canto de cima.
 class ChatFace extends StatelessWidget {
   const ChatFace(
     this.id, {
@@ -43,6 +45,10 @@ class ChatFace extends StatelessWidget {
     final activity = this.activity;
     final badge = activity == null ? null : _state(c, activity);
     final cut = surface ?? c.graphite;
+    final sprite = agentAvatar(id, chosen: person?.avatar);
+    final status = activity == null
+        ? null
+        : cardStatus(CardActivity(state: activity));
     return SizedBox.square(
       key: const ValueKey('chat-avatar'),
       dimension: size,
@@ -50,10 +56,18 @@ class ChatFace extends StatelessWidget {
         clipBehavior: Clip.none,
         children: [
           AgentPortrait(
-            agentAvatar(id, chosen: person?.avatar),
+            sprite,
             size: size,
             color: ChatPalette.ofId(context, id),
             full: true,
+            art: avatarMotion && status != null
+                ? MovingAvatar(
+                    sprite,
+                    status: status,
+                    tint: cardStatusColor(c, status),
+                    size: size,
+                  )
+                : null,
           ),
           if (crown)
             Positioned(
