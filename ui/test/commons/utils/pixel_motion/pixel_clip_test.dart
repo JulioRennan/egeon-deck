@@ -89,11 +89,19 @@ void main() {
   });
 
   test(
-    'terminou acaba no retrato de sempre; encerrado deixa só a sombra',
+    'terminou e falhou seguem respirando; encerrado deixa só a sombra',
     () async {
       final sprite = await readSprite('mago');
-      final done = bakeClip(sprite, clipOf(Status.success, sprite.rig), tint);
-      expect(listEquals(done.frames[done.frameOf.last], sprite.rgba), isTrue);
+      for (final status in [Status.success, Status.danger]) {
+        final clip = clipOf(status, sprite.rig);
+        final rest = clip.restFrom!;
+        final length = clip.poses.length;
+        final late = {
+          for (var i = 0; i < length; i++)
+            clip.indexAt(clip.step * (length * 3 + i)),
+        };
+        expect(late, {for (var i = rest; i < length; i++) i});
+      }
 
       final dead = bakeClip(sprite, clipOf(Status.dead, sprite.rig), tint);
       expect(opaque(dead.frames[dead.frameOf[11]]), 0, reason: 'tudo virou pó');

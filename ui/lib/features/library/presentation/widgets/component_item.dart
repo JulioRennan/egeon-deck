@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
 
-import '../../../../commons/widgets/agent_avatar.dart';
+import '../../../../commons/widgets/agent_portrait.dart';
 import '../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../commons/widgets/eg/glass_surface.dart';
 import '../../../../commons/widgets/eg/menu.dart';

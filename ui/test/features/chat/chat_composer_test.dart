@@ -64,6 +64,20 @@ void main() {
     expect(find.byKey(const ValueKey('traits')), findsNothing);
   });
 
+  testWidgets('o rosto do campo tem o estado do agente, sem o selo', (
+    tester,
+  ) async {
+    const working = ChatParticipantInfo(
+      id: 'front',
+      address: 'deck/front',
+      isAgent: true,
+      activity: 'working',
+    );
+    await mount(tester, target: working);
+    final face = tester.widget<ChatFace>(find.byType(ChatFace));
+    expect((face.activity, face.badged), ('working', false));
+  });
+
   testWidgets('na janela mínima o rosto sai e nada estoura', (tester) async {
     await mount(tester, width: 300);
     expect(find.byType(ChatFace), findsNothing);

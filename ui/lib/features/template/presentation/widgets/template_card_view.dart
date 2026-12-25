@@ -4,7 +4,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../../../commons/utils/agent_avatar.dart';
 import '../../../../commons/utils/agent_identity.dart';
-import '../../../../commons/widgets/agent_avatar.dart';
+import '../../../../commons/widgets/agent_portrait.dart';
 import '../../../../commons/widgets/cli_logo.dart';
 import '../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../commons/widgets/eg/pressable.dart';

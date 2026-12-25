@@ -387,7 +387,12 @@ class _ChatComposerState extends State<ChatComposer> {
             // nela.
             leading: ChatPeople(
               participants: [p],
-              child: ChatFace(p.id, size: _menuFace),
+              child: ChatFace(
+                p.id,
+                size: _menuFace,
+                activity: p.activity,
+                badged: false,
+              ),
             ),
             about: p.description,
           ),
@@ -538,9 +543,15 @@ class _ChatComposerState extends State<ChatComposer> {
     final face = widget.toAll
         ? ChatFacePair([
             for (final p in widget.participants)
-              if (p.isAgent && !p.isDead) p.id,
+              if (p.isAgent && !p.isDead) (p.id, p.activity),
           ], surface: c.carbon)
-        : ChatFace(target!.id, size: _faceSize, surface: c.carbon);
+        : ChatFace(
+            target!.id,
+            size: _faceSize,
+            surface: c.carbon,
+            activity: target.activity,
+            badged: false,
+          );
     if (!_picksTarget) return face;
     return Tooltip(
       message: 'Trocar destinatário (Tab)',

@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import 'package:egeon_deck/commons/utils/pixel_motion/avatar_rigs.dart';
+import 'package:egeon_deck/commons/utils/pixel_motion/pixel_clip.dart';
 import 'package:egeon_deck/commons/widgets/eg/motion_clock.dart';
 import 'package:egeon_deck/commons/widgets/eg/status.dart';
 import 'package:egeon_deck/commons/widgets/moving_avatar.dart';
@@ -8,6 +10,28 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/avatar_stage.dart';
+
+/// A festa interrompida não recomeça: só respira.
+Future<void> _onlyRests(WidgetTester tester) async {
+  final party = _partyFrames(Status.success);
+  expect(ticking, isTrue);
+  for (var i = 0; i < 20; i++) {
+    await advance(tester, 100);
+    expect(party, isNot(contains(frameOf(tester))));
+  }
+}
+
+/// Os quadros que só a festa usa, na ordem em que a folha os numera.
+Set<int> _partyFrames(Status status) {
+  final clip = clipOf(status, avatarRigs['mago']!);
+  final seen = <Object, int>{};
+  final order = [
+    for (final pose in clip.poses)
+      seen.putIfAbsent(pose.key, () => seen.length),
+  ];
+  final rest = order.skip(clip.restFrom!).toSet();
+  return order.toSet().difference(rest);
+}
 
 void main() {
   group('desmontar antes de ficar pronto', () {
@@ -135,15 +159,13 @@ void main() {
       await settle(tester);
       await advance(tester, 700);
       expect(ticking, isTrue);
-      final middle = frameOf(tester);
       await show(tester, [
         slot(0, status: Status.success, replay: true, enabled: false),
       ]);
       expect(ticking, isFalse);
       await advance(tester, 3000);
-      expect(frameOf(tester), isNot(middle), reason: 'vai para o fim');
       await show(tester, [slot(0, status: Status.success, replay: true)]);
-      expect(ticking, isFalse, reason: 'a festa interrompida não recomeça');
+      await _onlyRests(tester);
       await end(tester);
     });
   });
@@ -175,7 +197,7 @@ void main() {
       ]);
       expect(ticking, isFalse);
       await show(tester, [slot(0, status: Status.success, replay: true)]);
-      expect(ticking, isFalse, reason: 'a festa interrompida não recomeça');
+      await _onlyRests(tester);
       await end(tester);
     });
   });
@@ -219,8 +241,8 @@ void main() {
       if (!listEquals(now, before)) busy++;
       before = now;
     }
-    // 3 s a 300 ms por pose. Cada um na sua hora, eram as 90 batidas.
-    expect(busy, lessThanOrEqualTo(11));
+    // 3 s a 200 ms por pose. Cada um na sua hora, eram as 90 batidas.
+    expect(busy, lessThanOrEqualTo(16));
     await end(tester);
   });
 }

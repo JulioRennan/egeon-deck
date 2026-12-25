@@ -3,7 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../commons/utils/agent_avatar.dart';
 import '../../../../commons/utils/agent_identity.dart';
-import '../../../../commons/widgets/agent_avatar.dart';
+import '../../../../commons/widgets/agent_portrait.dart';
 import '../../../../commons/widgets/moving_avatar.dart';
 import '../../../../core/adapters/injector.dart';
 import '../../../../theme/egeon_colors.dart';

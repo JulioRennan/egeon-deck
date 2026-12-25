@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../../../../commons/utils/agent_avatar.dart';
-import '../../../../commons/widgets/agent_avatar.dart';
+import '../../../../commons/widgets/agent_portrait.dart';
 import '../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../commons/widgets/eg/identity.dart';
 import '../../../../commons/widgets/eg/spinner.dart';
@@ -16,13 +16,14 @@ import 'chat_people.dart';
 
 /// O retrato redondo de um agente na conversa, com o anel na cor dele. Com
 /// [activity], o estado no canto de baixo, em cor e forma, e o retrato se mexe
-/// conforme ele; sem, fica parado (os das mensagens). Com [crown], a coroa do
+/// conforme ele; sem, só respira (os das mensagens). Com [crown], a coroa do
 /// maestro no canto de cima.
 class ChatFace extends StatelessWidget {
   const ChatFace(
     this.id, {
     this.size = 40,
     this.activity,
+    this.badged = true,
     this.crown = false,
     this.surface,
     super.key,
@@ -33,6 +34,9 @@ class ChatFace extends StatelessWidget {
 
   /// O nome do estado, como o core o manda; nulo não mostra selo.
   final String? activity;
+
+  /// Sem, o estado aparece só no movimento.
+  final bool badged;
   final bool crown;
 
   /// A cor de trás, que recorta os selos do retrato.
@@ -43,7 +47,7 @@ class ChatFace extends StatelessWidget {
     final c = context.eg;
     final person = ChatPeople.of(context, id);
     final activity = this.activity;
-    final badge = activity == null ? null : _state(c, activity);
+    final badge = activity == null || !badged ? null : _state(c, activity);
     final cut = surface ?? c.graphite;
     final sprite = agentAvatar(id, chosen: person?.avatar);
     final status = activity == null
@@ -167,9 +171,10 @@ class ChatFaces extends StatelessWidget {
 
 /// Para todos: dois rostos em diagonal, no espaço de um.
 class ChatFacePair extends StatelessWidget {
-  const ChatFacePair(this.ids, {required this.surface, super.key});
+  const ChatFacePair(this.people, {required this.surface, super.key});
 
-  final List<String> ids;
+  /// O id e o estado de cada um.
+  final List<(String, String)> people;
   final Color surface;
   static const size = 36.0;
 
@@ -179,15 +184,29 @@ class ChatFacePair extends StatelessWidget {
     child: Stack(
       clipBehavior: Clip.none,
       children: [
-        if (ids.firstOrNull case final id?) ChatFace(id, size: ChatFaces.size),
-        if (ids.length > 1)
+        if (people.firstOrNull case final first?) _face(first),
+        if (people.length > 1)
           Positioned(
             right: 0,
             bottom: 0,
-            child: ChatFaces([ids[1]], surface: surface),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: surface,
+                boxShadow: [BoxShadow(color: surface, spreadRadius: 2)],
+              ),
+              child: _face(people[1]),
+            ),
           ),
       ],
     ),
+  );
+
+  Widget _face((String, String) person) => ChatFace(
+    person.$1,
+    size: ChatFaces.size,
+    activity: person.$2,
+    badged: false,
   );
 }
 

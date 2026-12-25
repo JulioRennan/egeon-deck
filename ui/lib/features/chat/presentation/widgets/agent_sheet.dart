@@ -131,7 +131,13 @@ class _Who extends StatelessWidget {
       child: Row(
         spacing: 14,
         children: [
-          ChatFace(person.id, size: 64, surface: c.carbon),
+          ChatFace(
+            person.id,
+            size: 64,
+            surface: c.carbon,
+            activity: person.activity,
+            badged: false,
+          ),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
