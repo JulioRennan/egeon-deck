@@ -40,8 +40,7 @@ class AttentionRing extends StatelessWidget {
   final bool ring;
   final double radius;
 
-  /// A cor do pulso; sem ela, `attention`. O ponto de "terminou" pulsa em
-  /// `success` (o `.pulse-g` da v3).
+  /// A cor do pulso; sem ela, `attention`.
   final Color? color;
 
   @override

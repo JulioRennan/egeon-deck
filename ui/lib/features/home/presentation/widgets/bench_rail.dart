@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../../../commons/utils/app_shortcut.dart';
 import '../../../../commons/utils/bench_identity.dart';
+import '../../../../commons/widgets/eg/done_check.dart';
 import '../../../../commons/widgets/eg/attention_ring.dart';
 import '../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../commons/widgets/eg/glass_surface.dart';
@@ -454,7 +455,11 @@ class RailBench extends StatelessWidget {
                 ),
               ),
             if (badge case final badge?)
-              Positioned(right: -2, top: -2, child: _BadgeDot(badge)),
+              Positioned(
+                right: badge == BenchState.done ? -4 : -2,
+                top: badge == BenchState.done ? -4 : -2,
+                child: _BadgeDot(badge),
+              ),
           ],
         ),
       ),
@@ -533,14 +538,7 @@ class _BadgeDot extends StatelessWidget {
         ring: false,
         child: dot(c.attention),
       ),
-      // O "terminou" pulsa como o `.pulse-g` da v3: o mesmo halo do "precisa
-      // de você", em verde.
-      BenchState.done => AttentionRing(
-        round: true,
-        ring: false,
-        color: c.success,
-        child: dot(c.success),
-      ),
+      BenchState.done => onPill(const DoneCheck(size: 12)),
       BenchState.preparing ||
       BenchState.working => onPill(const Spinner(size: 10)),
       BenchState.background => onPill(const Hourglass(size: 10)),

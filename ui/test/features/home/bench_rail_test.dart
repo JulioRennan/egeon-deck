@@ -9,6 +9,8 @@ import 'package:egeon_deck/theme/egeon_tokens.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:egeon_deck/commons/widgets/eg/attention_ring.dart';
+import 'package:egeon_deck/commons/widgets/eg/done_check.dart';
+import 'package:egeon_deck/commons/widgets/eg/motion_clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/eg_host.dart';
@@ -253,44 +255,22 @@ void main() {
     },
   );
 
-  testEg('o ponto de terminou pulsa em verde; o de trabalhando não pulsa', (
+  testEg('terminou é o check verde, parado; só quem pede você pulsa', (
     tester,
   ) async {
-    await tester.pumpWidget(
-      egHost(
-        _rail([_tab('b', 'dois', summary: const ActivitySummary(done: 1))]),
-      ),
+    Future<void> show(ActivitySummary summary) =>
+        tester.pumpWidget(egHost(_rail([_tab('b', 'dois', summary: summary)])));
+    await show(const ActivitySummary(done: 1));
+    expect(find.byType(DoneCheck), findsOneWidget);
+    expect(find.byType(AttentionRing), findsNothing);
+    expect(
+      // ignore: invalid_use_of_protected_member
+      MotionClock.instance.hasListeners,
+      isFalse,
+      reason: 'terminou e ninguém olhou: nada repinta',
     );
-    final ring = tester.widget<AttentionRing>(find.byType(AttentionRing));
-    expect(ring.color, _c.success);
-    expect(ring.ring, isFalse);
-    // Anima: o halo cresce com o tempo.
-    double spread() {
-      final box =
-          tester
-                  .widget<DecoratedBox>(
-                    find
-                        .descendant(
-                          of: find.byType(AttentionRing),
-                          matching: find.byType(DecoratedBox),
-                        )
-                        .first,
-                  )
-                  .decoration
-              as BoxDecoration;
-      return box.boxShadow!.first.spreadRadius;
-    }
-
-    await tester.pump(const Duration(milliseconds: 800));
-    expect(spread(), greaterThan(0));
-
-    await tester.pumpWidget(
-      egHost(
-        _rail([
-          _tab('d', 'quatro', summary: const ActivitySummary(working: 1)),
-        ]),
-      ),
-    );
+    await show(const ActivitySummary(working: 1));
+    expect(find.byType(DoneCheck), findsNothing);
     expect(find.byType(AttentionRing), findsNothing);
   });
 

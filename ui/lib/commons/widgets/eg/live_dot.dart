@@ -3,8 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'attention_ring.dart';
 
 /// A bolinha "ao vivo" da bancada que parou: um ponto só, parado, com o pulso
-/// do DS em volta, na cor do aviso (laranja pede você, verde terminou). Sem
-/// [color], não ocupa nada.
+/// do DS em volta, na cor do aviso. Sem [color], não ocupa nada.
 class LiveDot extends StatelessWidget {
   const LiveDot({required this.color, this.size = 8, super.key});
 

@@ -39,6 +39,7 @@ citados entre parênteses.
 
 ### Alterado
 
+- A bancada em que um agente terminou mostra um check verde parado, no trilho e na barra aberta, no lugar do ponto verde que pulsava. O pulso fica só para quem precisa de você, e o app deixa de gastar CPU enquanto você não abre a bancada (decisão 127).
 - O que você digita no terminal do Claude Code com ele trabalhando passa a aparecer no chat, como mensagem sua no meio da resposta (decisão 122).
 - Os interruptores do app inteiro ficam azuis quando ligados e cinza quando desligados, com a bolinha sempre clara (decisão 120).
 - O painel de skills virou só a biblioteca, separada em suas, já instaladas no Claude e do projeto; o que vale na bancada saiu da aba dele para a janela "Skills da bancada" (decisão 120).
