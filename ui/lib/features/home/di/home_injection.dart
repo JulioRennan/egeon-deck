@@ -83,6 +83,7 @@ void registerHomeDomain() {
       watch: inject(),
       memory: inject(),
       canvas: inject(),
+      openShell: inject(),
     ),
   );
 }

@@ -9,6 +9,8 @@ import '../../../canvas/domain/entities/canvas_card.dart';
 import '../../../canvas/domain/repository/canvas_repository.dart';
 import '../../../canvas/domain/usecase/watch_canvas.dart';
 import '../../../canvas/presentation/cubit/canvas_memory.dart';
+import '../../../node/agent/domain/errors/agent_error.dart';
+import '../../../node/agent/domain/usecase/open_shell.dart';
 import 'terminal_dock_memory.dart';
 
 part 'terminal_dock_state.dart';
@@ -23,6 +25,7 @@ class TerminalDockCubit extends Cubit<TerminalDockState> {
     required WatchCanvas watch,
     required this._memory,
     required this._canvas,
+    required this._openShell,
   }) : super(const TerminalDockClosed(terminals: [], height: defaultHeight)) {
     final kept = _memory.view(workbenchId);
     _open = kept?.open ?? false;
@@ -35,6 +38,7 @@ class TerminalDockCubit extends Cubit<TerminalDockState> {
   final String workbenchId;
   final TerminalDockMemory _memory;
   final CanvasMemory _canvas;
+  final OpenShell _openShell;
   StreamSubscription<CanvasSnapshot>? _subscription;
   final _focus = StreamController<void>.broadcast();
 
@@ -79,6 +83,22 @@ class TerminalDockCubit extends Cubit<TerminalDockState> {
     _emit();
     _focus.add(null);
   }
+
+  /// O "+" do painel: um terminal comum novo, que já fica à vista e com o
+  /// teclado. O nó chega pelo canvas; até lá fica o que estava.
+  Future<void> add() async {
+    try {
+      final id = await _openShell(workbenchId);
+      if (!isClosed) pick(id);
+    } on AgentError catch (error) {
+      if (!_failures.isClosed) _failures.add(error);
+    }
+  }
+
+  final _failures = StreamController<AgentError>.broadcast();
+
+  /// O core recusou o terminal novo.
+  Stream<AgentError> get failures => _failures.stream;
 
   /// O chat mostra o terminal do agente da conversa aberta.
   void follow(String nodeId) {
@@ -138,6 +158,7 @@ class TerminalDockCubit extends Cubit<TerminalDockState> {
   @override
   Future<void> close() async {
     await _subscription?.cancel();
+    await _failures.close();
     await _focus.close();
     return super.close();
   }

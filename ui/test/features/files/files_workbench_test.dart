@@ -3,12 +3,7 @@ import 'package:egeon_deck/commons/widgets/code_editor.dart';
 import 'package:egeon_deck/commons/widgets/file_type_icon.dart';
 import 'package:egeon_deck/commons/utils/app_shortcut.dart';
 import 'package:egeon_deck/core/adapters/injector.dart';
-import 'package:egeon_deck/core/domain/repository/composer_focus.dart';
-import 'package:egeon_deck/core/domain/entities/message_quote.dart';
-import 'package:egeon_deck/core/domain/repository/conversation_requests.dart';
-import 'package:egeon_deck/core/domain/repository/file_quotes.dart';
 import 'package:egeon_deck/core/domain/repository/message_reveals.dart';
-import 'package:egeon_deck/features/files/presentation/widgets/files_actions.dart';
 import 'package:egeon_deck/features/files/presentation/widgets/files_card_badge.dart';
 import 'package:egeon_deck/features/files/presentation/widgets/files_step_chip.dart';
 import 'package:egeon_deck/features/files/domain/entities/file_document.dart';
@@ -19,6 +14,8 @@ import 'package:egeon_deck/features/files/presentation/cubit/files_cubit.dart';
 import 'package:egeon_deck/features/files/presentation/page/files_scope.dart';
 import 'package:egeon_deck/features/files/presentation/widgets/file_editor.dart';
 import 'package:egeon_deck/features/files/presentation/widgets/files_workbench.dart';
+import 'package:egeon_deck/features/preview/presentation/cubit/preview_review_cubit.dart';
+import 'package:egeon_deck/features/preview/presentation/widgets/preview_comment_box.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -103,25 +100,44 @@ FileCubit fileCubit(WidgetTester tester) =>
     tester.element(find.byType(FileEditor).first).read<FileCubit>();
 
 void main() {
-  testWidgets('ao lado: trilho, mudanças por agente, abas, caminho e status', (
+  testWidgets(
+    'ao lado: trilho, só o projeto na lateral, abas, caminho e status',
+    (tester) async {
+      await mount(tester);
+      expect(find.byKey(const ValueKey('files-rail-changes')), findsOneWidget);
+      expect(find.text('Projeto'), findsOneWidget);
+      expect(find.text('Não commitado'), findsNothing);
+      expect(
+        find.byKey(const ValueKey('files-rail-search')),
+        findsNothing,
+        reason: 'a busca é pelo ⌘⇧F (decisão 123)',
+      );
+      expect(find.byKey(const ValueKey('tab-0-$cartPath')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('tab-1-src/checkout/types.ts')),
+        findsOneWidget,
+        reason: 'a divisão empilha o segundo grupo',
+      );
+      expect(find.textContaining('deck-frete'), findsWidgets);
+      expect(find.textContaining('TypeScript'), findsWidgets);
+      expect(find.textContaining('editado por '), findsOneWidget);
+      await unmount(tester);
+    },
+    variant: macOS,
+  );
+
+  testWidgets('o trilho conta e lista o que não foi commitado, de quem for', (
     tester,
   ) async {
     await mount(tester);
-    expect(find.byKey(const ValueKey('files-rail-changes')), findsOneWidget);
-    expect(find.byKey(const ValueKey('changes-claude')), findsOneWidget);
-    expect(
-      find.byKey(const ValueKey('change-claude-$cartPath')),
-      findsOneWidget,
-    );
-    expect(find.byKey(const ValueKey('tab-0-$cartPath')), findsOneWidget);
-    expect(
-      find.byKey(const ValueKey('tab-1-src/checkout/types.ts')),
-      findsOneWidget,
-      reason: 'a divisão empilha o segundo grupo',
-    );
-    expect(find.textContaining('deck-frete'), findsWidgets);
-    expect(find.textContaining('TypeScript'), findsWidgets);
-    expect(find.textContaining('editado por '), findsOneWidget);
+    final status = board().status;
+    expect(status, isNotEmpty);
+    await tester.tap(find.byKey(const ValueKey('files-rail-changes')));
+    await tester.pump();
+    expect(find.text('Não commitado'), findsOneWidget);
+    for (final path in status.keys) {
+      expect(find.byKey(ValueKey('pending-$path')), findsOneWidget);
+    }
     await unmount(tester);
   }, variant: macOS);
 
@@ -142,8 +158,8 @@ void main() {
         tester.widgetList<FileTypeIcon>(find.byType(FileTypeIcon));
     expect(
       icons().where((i) => i.path == cartPath && !i.folder),
-      hasLength(2),
-      reason: 'a aba e a linha da mudança',
+      hasLength(1),
+      reason: 'a aba',
     );
 
     FileTypeIcon src() => icons().singleWhere((i) => i.path == 'src');
@@ -180,15 +196,14 @@ void main() {
     tester,
   ) async {
     final repo = await mount(tester);
-    // O markdown abre na prévia (decisão 98); com ⌥, no texto.
-    await tester.tap(find.byKey(const ValueKey('change-codex-README.md')));
+    await tester.tap(find.byKey(const ValueKey('files-rail-changes')));
     await tester.pump();
-    expect(
-      find.byKey(const ValueKey('tab-0-preview:README.md')),
-      findsOneWidget,
-    );
+    // O clique mostra o diff (decisão 124); com ⌥, o texto.
+    await tester.tap(find.byKey(const ValueKey('pending-README.md')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('changes-view')), findsOneWidget);
     await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
-    await tester.tap(find.byKey(const ValueKey('change-codex-README.md')));
+    await tester.tap(find.byKey(const ValueKey('pending-README.md')));
     await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
     await tester.pump();
     expect(find.byKey(const ValueKey('tab-0-README.md')), findsOneWidget);
@@ -295,12 +310,20 @@ void main() {
     await unmount(tester);
   }, variant: macOS);
 
-  testWidgets('travado: somente leitura enquanto o agente edita', (
+  testWidgets('travado: nada escrito na tela; quem tenta digitar é avisado', (
     tester,
   ) async {
     await mount(tester, file: cart(lockedBy: 'claude'));
-    expect(find.byKey(const ValueKey('file-locked')), findsOneWidget);
-    expect(find.text('somente leitura enquanto claude edita'), findsOne);
+    const warning = 'claude está editando este arquivo';
+    expect(find.textContaining('somente leitura'), findsNothing);
+    final code = find.byType(CodeEditorView).first;
+    await tester.tap(code);
+    await tester.pump();
+    expect(find.text(warning), findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyX);
+    await tester.pump();
+    expect(find.text(warning), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
     await unmount(tester);
   }, variant: macOS);
 
@@ -367,43 +390,13 @@ void main() {
       find.byKey(const ValueKey('tab-1-src/checkout/types.ts')),
     );
     expect(a.dy, b.dy, reason: 'lado a lado na tela inteira');
-    await tester.tap(find.byKey(const ValueKey('files-rail-history')));
+    await tester.tap(find.byKey(const ValueKey('files-history-0')));
     await tester.pump();
     await tester.pump();
     expect(find.text('Histórico do arquivo'), findsOneWidget);
     expect(find.textContaining('Editou linhas'), findsWidgets);
     await unmount(tester);
   }, variant: macOS);
-
-  testWidgets(
-    'citar põe o chip na caixa do composer; mandar põe o agente no Para',
-    (tester) async {
-      await mount(tester);
-      final actions = FilesActions.maybeOf(
-        tester.element(find.byType(FileEditor).first),
-      )!;
-      const quote = MessageQuote(path: cartPath, from: 14, to: 16);
-      actions.onQuote!(quote);
-      expect(inject<FileQuotes>().of('7f3c2a'), [quote]);
-      actions.onSendTo!('revisor', quote);
-      expect(inject<FileQuotes>().of('7f3c2a'), [quote]);
-      expect(inject<ConversationRequests>().take('7f3c2a')?.agent, 'revisor');
-
-      // Linhas sem autor: o composer do chat e, sem ele, o 1º de agents.
-      final files = tester
-          .element(find.byType(FileEditor).first)
-          .read<FilesCubit>();
-      expect(files.defaultAgent, 'claude', reason: 'o 1º de agents');
-      inject<ComposerFocus>().publish(
-        '7f3c2a',
-        agent: 'revisor',
-        agents: const ['revisor'],
-      );
-      expect(files.defaultAgent, 'revisor', reason: 'a conversa em foco');
-      await unmount(tester);
-    },
-    variant: macOS,
-  );
 
   testWidgets(
     'o chip do passo: contas do agente, "aberto ao lado" e clique abre',
@@ -526,7 +519,7 @@ void main() {
         ),
       );
       await tester.pump();
-      await tester.tap(find.byKey(const ValueKey('files-rail-history')));
+      await tester.tap(find.byKey(const ValueKey('files-history-0')));
       await tester.pump();
       await tester.pump();
       await tester.tap(find.text('Ver turno na conversa').first);
@@ -542,4 +535,71 @@ void main() {
     injectFakes();
     expect(inject<FilesCubit>('w'), isA<FilesCubit>());
   });
+
+  testWidgets('a seleção vira pedido: Tab troca o agente, a marca anda com o '
+      'texto e diz quem resolve', (tester) async {
+    final repo = await mount(tester, full: true);
+    final editor = find.byType(CodeEditorView).first;
+    CodeEditorController code() =>
+        tester.widget<CodeEditorView>(editor).controller;
+    code().selectLines((from: 3, to: 4));
+    await tester.pump();
+    expect(
+      find.byKey(const ValueKey('comment-field')),
+      findsNothing,
+      reason: 'selecionar para copiar não abre a caixa',
+    );
+    await tester.tap(find.byKey(const ValueKey('ask-change')));
+    await tester.pump();
+    String agent() => tester
+        .element(find.byKey(const ValueKey('comment-field')))
+        .read<PreviewReviewCubit>()
+        .state
+        .agent!;
+    final first = agent();
+    expect(
+      tester.getSize(find.byType(PreviewCommentBox)).height,
+      lessThan(240),
+      reason: 'do tamanho do conteúdo',
+    );
+    await tester.enterText(
+      find.descendant(
+        of: find.byKey(const ValueKey('comment-field')),
+        matching: find.byType(EditableText),
+      ),
+      'tira isso',
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    final other = agent();
+    expect(other, isNot(first));
+    await tester.tap(find.byKey(const ValueKey('comment-send-now')));
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(const ValueKey('ask-change')), findsNothing);
+    final sent = repo.reviews.single;
+    expect((sent.to, repo.privateReviews), (other, 1));
+    expect(sent.quotes.single.toMap(), {
+      'path': cartPath,
+      'from': 3,
+      'to': 4,
+      'label': 'cart.ts › linhas 3–4',
+      'comment': 'tira isso',
+    });
+    repo.agentStates.add((other, 'working'));
+    await tester.pump();
+    expect(find.text('$other resolvendo…', findRichText: true), findsOneWidget);
+    double y() =>
+        tester.getTopLeft(find.byKey(const ValueKey('note-working'))).dy;
+    final before = y();
+    code().replaceText('// nova\n${code().text}');
+    await tester.pump();
+    await tester.pump();
+    await tester.pump();
+    expect(y(), greaterThan(before), reason: 'uma linha entrou antes');
+    repo.agentStates.add((other, 'waiting'));
+    await tester.pump(const Duration(seconds: 5));
+    expect(find.byKey(const ValueKey('note-done')), findsOneWidget);
+    await unmount(tester);
+  }, variant: macOS);
 }

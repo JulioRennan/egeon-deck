@@ -923,6 +923,10 @@ fn citacao_com_comentario_e_trecho_da_previa() {
         Some("Em `a.md` (linha 1):\n```markdown\nfrete\n```\n\nNa prévia web:\n```html\n<b>\n```")
     );
     assert_eq!(
+        service::cited(None, Some(("# a.md\n-x\n+y", "diff")), None).as_deref(),
+        Some("Neste diff:\n```diff\n# a.md\n-x\n+y\n```")
+    );
+    assert_eq!(
         service::cited(None, Some((" \n", "html")), Some("só isso")),
         None
     );

@@ -1,9 +1,11 @@
 import 'dart:async';
 
+import '../../../../core/domain/entities/line_shift.dart';
 import '../../../../core/domain/entities/message_quote.dart';
 import '../../../../core/domain/repository/composer_focus.dart';
 import '../../../../core/domain/repository/preview_reviews.dart';
 import '../repository/preview_repository.dart';
+import 'follow_reviews.dart';
 
 /// A revisão da prévia de markdown de uma bancada (decisão 98): juntar,
 /// descartar e mandar os comentários ao agente, e saber para quem.
@@ -12,12 +14,14 @@ class ReviewPreview {
     this._repository,
     this._reviews,
     this._focus,
+    this._follow,
     this.workbenchId,
   );
 
   final PreviewRepository _repository;
   final PreviewReviews _reviews;
   final ComposerFocus _focus;
+  final FollowReviews _follow;
   final String workbenchId;
 
   /// Cada mudança nas revisões ou no composer da bancada.
@@ -31,8 +35,7 @@ class ReviewPreview {
 
   PendingReview? pending(String path) => _reviews.of(workbenchId, path);
 
-  List<({int from, int to})> sent(String path) =>
-      _reviews.sent(workbenchId, path);
+  List<SentReview> sent(String path) => _reviews.sent(workbenchId, path);
 
   /// O agente para quem o composer do chat fala e os da conversa.
   ({String? agent, List<String> agents}) get focus => _focus.of(workbenchId);
@@ -52,6 +55,14 @@ class ReviewPreview {
   void retarget(String path, String agent) =>
       _reviews.retarget(workbenchId, path, agent);
 
+  /// Tira a marca de um pedido enviado.
+  void dismiss(String path, SentReview sent) =>
+      _reviews.dismiss(workbenchId, path, sent);
+
+  /// O texto do arquivo mudou: as marcas dele andam com as linhas.
+  LineShift? carry(String path, List<String> lines) =>
+      _reviews.carry(workbenchId, path, lines);
+
   void discard(String path) => _reviews.clear(workbenchId, path);
 
   /// Manda [comments] a [agent] num `chat_send` só e os marca como enviados.
@@ -60,20 +71,28 @@ class ReviewPreview {
     String path, {
     required String agent,
     required List<ReviewComment> comments,
+    bool private = false,
   }) async {
     await _repository.sendReview(
       workbenchId,
       to: agent,
       quotes: [for (final c in comments) reviewQuote(path, c)],
+      private: private,
     );
-    _reviews.markSent(workbenchId, path, comments);
+    _reviews.markSent(workbenchId, path, comments, agent: agent);
+    _follow(workbenchId, agent);
   }
 
   /// Manda a revisão pendente de [path] inteira e a dá por encerrada.
-  Future<void> sendPending(String path) async {
+  Future<void> sendPending(String path, {bool private = false}) async {
     final review = pending(path);
     if (review == null) return;
-    await send(path, agent: review.agent, comments: review.comments);
+    await send(
+      path,
+      agent: review.agent,
+      comments: review.comments,
+      private: private,
+    );
     // Um comentário juntado enquanto ia fica para a próxima.
     final now = pending(path);
     if (now != null && now.comments.length == review.comments.length) {
@@ -89,6 +108,14 @@ class ReviewPreview {
 /// Uma seleção dentro das linhas vai junto como `snippet`, para o agente
 /// saber de que palavras se fala.
 MessageQuote reviewQuote(String path, ReviewComment comment) {
+  if (comment.quote case final quote?) {
+    return MessageQuote(
+      label: quote.label,
+      snippet: quote.snippet,
+      language: quote.language,
+      comment: comment.text.trim(),
+    );
+  }
   final excerpt = comment.excerpt.trim();
   return MessageQuote(
     path: path,

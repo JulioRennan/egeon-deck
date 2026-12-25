@@ -22,8 +22,8 @@ use super::chat::{
     PermissionAnswer, VoiceNotice, VoiceTarget,
 };
 use super::files::{
-    FileRef, FileState, FileSyntax, FileWrite, FilesFind, FilesLayout, FilesList, FilesSearch,
-    FilesState, decode_segment, encode_segment,
+    FileRef, FileState, FileSyntax, FileWrite, FilesChanges, FilesFind, FilesLayout, FilesList,
+    FilesOf, FilesSearch, FilesState, decode_segment, encode_segment,
 };
 use super::library::{ComponentForm, LibraryRef, LibraryState, SaveComponent};
 use super::node::{
@@ -439,6 +439,13 @@ pub enum CommandKind {
     /// Solta a cópia da aba que fechou.
     FileSyntaxClose(FileRef),
     FilesLayout(FilesLayout),
+    /// `{files:[{path, status, added, removed, hunks}]}`: o diff do que não foi
+    /// commitado, da branch, de um commit ou de turnos (decisão 124).
+    FilesChanges(FilesChanges),
+    /// `{repo, branch, base, ahead, before}`: os commits.
+    FilesCommits(FilesOf),
+    /// `{repo, turns}`: a progressão da bancada, do turno mais novo ao mais velho.
+    FilesTurns(FilesOf),
     /// `{url}`: o arquivo servido por HTTP em 127.0.0.1, com o recarregar
     /// (decisão 99). Sobe o servidor da bancada se ainda não houver.
     FileServe(FileRef),

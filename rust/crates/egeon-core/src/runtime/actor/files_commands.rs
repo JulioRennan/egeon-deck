@@ -19,17 +19,18 @@ use crate::features::files::attribution::{self, AgentTurns, Roots, Touch};
 use crate::features::files::disk::{self, FileRead};
 use crate::features::files::git::{self, StatusSnapshot};
 use crate::features::files::model::{EditorLayout, FilesError, language_of};
-use crate::features::files::{serve, server, service, symbols, tree};
+use crate::features::files::{changes, serve, server, service, symbols, tree, turns};
 use crate::features::node::model::NodeKind;
 use crate::features::node::model::NodeKind as ConfigKind;
 use crate::features::syntax;
 use crate::features::syntax::service::{Doc, OutOfText};
 use crate::features::workbench::model::WorkbenchConfig;
+use crate::log;
 use crate::ports::fs_watch::FsWatch;
 use crate::protocol::files::{
     FileHistory, FileServeReply, FileState, FileSymbolsReply, FileSyntax, FileSyntaxReply,
-    FileWriteReply, FilesFindReply, FilesListReply, FilesSearchReply, FilesState, Quote, Syntax,
-    WebProfile, error_reply, resync_reply,
+    FileWriteReply, FilesFindReply, FilesListReply, FilesSearchReply, FilesState, FilesTurnsReply,
+    Quote, Syntax, WebProfile, error_reply, resync_reply,
 };
 use crate::protocol::message::{CommandKind, Event, EventBody, Reply, Topic};
 use crate::runtime::node_view::DEFAULT_WEB_PROFILE;
@@ -47,6 +48,29 @@ const SEARCH_LIMIT: usize = 500;
 /// O `file/…` de um mesmo arquivo sai no máximo uma vez nesse intervalo: o
 /// agente que grava várias vezes seguidas não remonta a aba a cada gravação.
 const PUBLISH_EVERY: Duration = Duration::from_millis(300);
+
+const TURN_QUEUE: usize = 256;
+
+/// A foto de um começo ou fim de turno.
+pub(super) struct TurnJob {
+    root: PathBuf,
+    store: PathBuf,
+    node: String,
+    started: bool,
+    at: SystemTime,
+    git: crate::features::worktree::git::Git,
+}
+
+impl TurnJob {
+    fn run(self) {
+        let step = if self.started {
+            turns::start
+        } else {
+            turns::end
+        };
+        step(&self.git, &self.root, &self.store, &self.node, self.at);
+    }
+}
 
 /// O que o git disse de uma bancada.
 #[derive(Debug, Default)]
@@ -727,6 +751,8 @@ impl Actor {
             CommandKind::FileSyntax(c) => c.workbench.clone(),
             CommandKind::FileSyntaxClose(c) => c.workbench.clone(),
             CommandKind::FilesLayout(c) => c.workbench.clone(),
+            CommandKind::FilesChanges(c) => c.workbench.clone(),
+            CommandKind::FilesCommits(c) | CommandKind::FilesTurns(c) => c.workbench.clone(),
             CommandKind::FileServe(c) => c.workbench.clone(),
             _ => return None,
         };
@@ -738,6 +764,36 @@ impl Actor {
             CommandKind::FilesLayout(c) => {
                 self.files_set_layout(id.as_str(), c.layout.normalized());
                 Some(Reply::ok(re))
+            }
+            CommandKind::FilesChanges(c) => {
+                let git = self.user_git();
+                let store = self.turns_store(id.as_str());
+                self.files_spawn(client, re, move || {
+                    changes::changes(&git, &root, &store, &c.range)
+                        .map(|reply| Reply::with(re, &reply))
+                });
+                None
+            }
+            CommandKind::FilesCommits(_) => {
+                let git = self.user_git();
+                self.files_spawn(client, re, move || {
+                    Ok(Reply::with(re, &changes::commits(&git, &root)))
+                });
+                None
+            }
+            CommandKind::FilesTurns(_) => {
+                let repo = self
+                    .files
+                    .benches
+                    .get(id.as_str())
+                    .is_none_or(|b| b.git.repo);
+                let store = self.turns_store(id.as_str());
+                let (prompts, working) = self.turns_context(id.as_str());
+                self.files_spawn(client, re, move || {
+                    let turns = turns::timeline(&turns::load(&store), &prompts, &working);
+                    Ok(Reply::with(re, &FilesTurnsReply { repo, turns }))
+                });
+                None
             }
             CommandKind::FilesList(c) => {
                 self.files_spawn(client, re, move || {
@@ -1120,6 +1176,55 @@ impl Actor {
     }
 
     /// Roda `work` fora do ator e responde a `client` quando acabar.
+    fn turns_store(&self, bench: &str) -> PathBuf {
+        self.config.paths.workbench_dir(bench).join("turns")
+    }
+
+    /// O que o chat sabe para dar nome aos turnos, e quem trabalha agora.
+    fn turns_context(&self, id: &str) -> (Vec<turns::Prompt>, Vec<String>) {
+        let (Some(rt), Some(bench)) = (self.chat_runtime(), self.files_bench(id)) else {
+            return (Vec::new(), Vec::new());
+        };
+        let working = bench
+            .nodes
+            .iter()
+            .filter(|n| n.kind == NodeKind::Agent && rt.working(id, &n.id))
+            .map(|n| n.id.clone())
+            .collect();
+        (rt.prompts(id), working)
+    }
+
+    /// O turno de `address` (`bancada/nó`) começou ou terminou: a foto da
+    /// pasta sai numa tarefa só, na ordem, fora do ator.
+    pub(super) fn turn_moved(&mut self, address: &str, started: bool) {
+        let Some((name, node)) = address.split_once('/') else {
+            return;
+        };
+        let Some(bench) = self.org.state.workbenches.iter().find(|b| b.name == name) else {
+            return;
+        };
+        let job = TurnJob {
+            root: PathBuf::from(bench.url_path(&self.org.home)),
+            store: self.turns_store(&bench.id),
+            node: node.to_owned(),
+            started,
+            at: SystemTime::now(),
+            git: self.user_git(),
+        };
+        let queue = self.turns.get_or_insert_with(|| {
+            let (tx, mut rx) = tokio::sync::mpsc::channel::<TurnJob>(TURN_QUEUE);
+            tokio::spawn(async move {
+                while let Some(job) = rx.recv().await {
+                    let _ = tokio::task::spawn_blocking(move || job.run()).await;
+                }
+            });
+            tx
+        });
+        if queue.try_send(job).is_err() {
+            log!("turnos: a fila encheu, {address} ficou sem foto");
+        }
+    }
+
     fn files_spawn(
         &self,
         client: ClientId,

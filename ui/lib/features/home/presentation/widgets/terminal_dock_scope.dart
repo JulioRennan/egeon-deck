@@ -3,8 +3,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../commons/utils/app_shortcut.dart';
 import '../../../../commons/widgets/eg/eg_icon.dart';
-import '../../../../commons/widgets/eg/icon_button.dart';
+import '../../../../commons/widgets/eg/square_button.dart';
 import '../../../../core/adapters/injector.dart';
+import '../../../../theme/egeon_editor.dart';
 import '../cubit/terminal_dock_cubit.dart';
 
 /// O painel do terminal da bancada (decisão 94), acima da casca: o atalho, o
@@ -50,12 +51,13 @@ class TerminalDockButton extends StatelessWidget {
     final open = context.select(
       (TerminalDockCubit dock) => dock.state is! TerminalDockClosed,
     );
-    return IconButton(
+    return SquareButton(
       key: const ValueKey('terminal-dock-button'),
       icon: EgIcons.terminal,
       tooltip: open ? 'Fechar o terminal' : 'Abrir o terminal',
       shortcut: terminalPanelShortcutLabel,
-      compact: true,
+      size: EgeonEditorSize.row,
+      selected: open,
       onPressed: context.read<TerminalDockCubit>().toggle,
     );
   }

@@ -4,10 +4,13 @@ import '../domain/repository/files_repository.dart';
 import '../domain/repository/socket_files_repository.dart';
 import '../domain/usecase/edit_files.dart';
 import '../domain/usecase/query_files.dart';
-import '../domain/usecase/quote_in_chat.dart';
+import '../domain/usecase/show_turn.dart';
+import '../domain/usecase/review_changes.dart';
 import '../domain/usecase/open_in_browser.dart';
 import '../domain/usecase/web_preview_requests.dart';
 import '../domain/usecase/watch_files.dart';
+import '../presentation/cubit/changes_cubit.dart';
+import '../presentation/cubit/commits_cubit.dart';
 import '../presentation/cubit/file_cubit.dart';
 import '../presentation/cubit/file_syntax_cubit.dart';
 import '../presentation/cubit/files_cubit.dart';
@@ -15,6 +18,7 @@ import '../presentation/cubit/files_palette_cubit.dart';
 import '../presentation/cubit/files_search_cubit.dart';
 import '../presentation/cubit/files_session.dart';
 import '../presentation/cubit/files_tree_cubit.dart';
+import '../presentation/cubit/turns_cubit.dart';
 
 void registerFilesRepositories() {
   Injector.factory<FilesRepository>(
@@ -35,12 +39,23 @@ void registerFilesDomain() {
   Injector.factoryParam<EditFiles, String>(
     (workbenchId) => EditFiles(inject(), workbenchId),
   );
-  Injector.factoryParam<QuoteInChat, String>(
-    (workbenchId) =>
-        QuoteInChat(inject(), inject(), inject(), inject(), workbenchId),
+  Injector.factoryParam<ShowTurn, String>(
+    (workbenchId) => ShowTurn(inject(), workbenchId),
   );
   Injector.factoryParam<QueryFiles, String>(
     (workbenchId) => QueryFiles(inject(), workbenchId),
+  );
+  Injector.factoryParam<ReviewChanges, String>(
+    (workbenchId) => ReviewChanges(inject(), workbenchId),
+  );
+  Injector.factoryParam<ChangesCubit, String>(
+    (workbenchId) => ChangesCubit(review: inject(workbenchId)),
+  );
+  Injector.factoryParam<CommitsCubit, String>(
+    (workbenchId) => CommitsCubit(review: inject(workbenchId)),
+  );
+  Injector.factoryParam<TurnsCubit, String>(
+    (workbenchId) => TurnsCubit(review: inject(workbenchId)),
   );
   Injector.factoryParam<FilesCubit, String>(
     (workbenchId) => FilesCubit(
@@ -48,7 +63,7 @@ void registerFilesDomain() {
       watch: inject(),
       watchEditor: inject(),
       edit: inject(workbenchId),
-      chat: inject(workbenchId),
+      turn: inject(workbenchId),
       session: inject(),
       previews: inject(workbenchId),
       browser: inject(),

@@ -4,7 +4,7 @@ part of 'preview_review_cubit.dart';
 /// selecionado e onde ele cai nos blocos (o realce e a caixa logo depois do
 /// último).
 class ReviewDraft {
-  const ReviewDraft({
+  ReviewDraft({
     required this.section,
     required this.from,
     required this.to,
@@ -13,7 +13,23 @@ class ReviewDraft {
     this.marks = const {},
     this.text = '',
     this.editing,
-  });
+    this.diff,
+    this.quote,
+    Object? id,
+  }) : id = id ?? editing?.id ?? Object();
+
+  /// O mesmo enquanto a caixa está aberta, mesmo que as linhas andem: o que se
+  /// digitou fica nela.
+  final Object id;
+
+  /// O comentário nas linhas [from]..[to] do código.
+  factory ReviewDraft.lines(int from, int to) => ReviewDraft(
+    section: ReviewComment.linesLabel(from, to),
+    from: from,
+    to: to,
+    excerpt: '',
+    lastBlock: 0,
+  );
 
   /// Reabre [comment] (o clique no trecho destacado): o texto dele no campo,
   /// e juntar o troca no lugar.
@@ -26,6 +42,8 @@ class ReviewDraft {
     marks: comment.marks,
     text: comment.text,
     editing: comment,
+    diff: comment.diff,
+    quote: comment.quote,
   );
 
   final String section;
@@ -41,6 +59,27 @@ class ReviewDraft {
   /// O comentário juntado que este rascunho edita.
   final ReviewComment? editing;
 
+  /// No diff (decisão 125): as linhas comentadas e o trecho pronto.
+  final DiffSpan? diff;
+  final MessageQuote? quote;
+
+  /// O mesmo rascunho depois que as linhas andaram.
+  ReviewDraft moved(int from, int to) => ReviewDraft(
+    section: section == ReviewComment.linesLabel(this.from, this.to)
+        ? ReviewComment.linesLabel(from, to)
+        : section,
+    from: from,
+    to: to,
+    excerpt: excerpt,
+    lastBlock: lastBlock,
+    marks: marks,
+    text: text,
+    id: id,
+    editing: editing,
+    diff: diff,
+    quote: quote,
+  );
+
   ReviewComment comment(String text) => ReviewComment(
     section: section,
     from: from,
@@ -48,6 +87,8 @@ class ReviewDraft {
     excerpt: excerpt,
     text: text.trim(),
     marks: marks,
+    diff: diff,
+    quote: quote,
   );
 }
 
@@ -66,7 +107,14 @@ sealed class PreviewReviewState {
   /// Nulo quando ninguém pode receber (nenhum agente na bancada à vista).
   final String? agent;
   final List<String> agents;
-  final List<({int from, int to})> sent;
+
+  /// O comentário aberto, também enquanto vai ao core.
+  ReviewDraft? get writing => switch (this) {
+    ReviewWriting(:final draft) => draft,
+    ReviewSending(:final draft) => draft,
+    ReviewIdle() => null,
+  };
+  final List<SentReview> sent;
 
   /// Os comentários que começam nas linhas [from]..[to], com o número de
   /// cada um (1, 2, 3… na ordem da revisão). O selo vai só no começo do
@@ -83,7 +131,7 @@ sealed class PreviewReviewState {
 
   /// O número do comentário juntado [comment] na revisão, ou nulo.
   int? numberOf(ReviewComment comment) {
-    final i = pending.indexWhere((c) => identical(c, comment));
+    final i = pending.indexWhere((c) => identical(c.id, comment.id));
     return i < 0 ? null : i + 1;
   }
 

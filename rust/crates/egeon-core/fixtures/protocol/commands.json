@@ -520,6 +520,30 @@
     "version": "1797297477123-812",
     "workbench": "7f3c2a"
   },
+  "files_changes": {
+    "cmd": "files_changes",
+    "id": 620,
+    "range": {
+      "from": "1798000000000-claude",
+      "kind": "turns",
+      "to": "1798000600000-codex"
+    },
+    "workbench": "7f3c2a"
+  },
+  "files_changes_commit": {
+    "cmd": "files_changes",
+    "id": 621,
+    "range": {
+      "kind": "commit",
+      "sha": "4bc93e9e"
+    },
+    "workbench": "7f3c2a"
+  },
+  "files_commits": {
+    "cmd": "files_commits",
+    "id": 622,
+    "workbench": "7f3c2a"
+  },
   "files_find": {
     "cmd": "files_find",
     "id": 603,
@@ -581,6 +605,11 @@
     "id": 604,
     "limit": 500,
     "query": "subtotal",
+    "workbench": "7f3c2a"
+  },
+  "files_turns": {
+    "cmd": "files_turns",
+    "id": 623,
     "workbench": "7f3c2a"
   },
   "form_name": {

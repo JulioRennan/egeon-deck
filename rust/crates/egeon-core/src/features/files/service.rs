@@ -24,15 +24,22 @@ pub fn quote_block(rel: &str, from: usize, to: usize, text: &str) -> String {
     )
 }
 
-/// O trecho citado da prévia web (decisão 98): o seletor e o `outerHTML`
+/// O trecho citado da prévia web (decisão 98) ou do diff: o seletor e o `outerHTML`
 /// cortado que a UI mandou, no bloco com a linguagem.
 pub fn snippet_block(snippet: &str, language: &str) -> String {
     let language: String = language
         .chars()
         .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '_'))
         .collect();
+    // O trecho escolhido na tela de diff (decisão 124) diz de onde é na
+    // primeira linha dele.
+    let origin = if language == "diff" {
+        "Neste diff"
+    } else {
+        "Na prévia web"
+    };
     format!(
-        "Na prévia web:\n{}",
+        "{origin}:\n{}",
         fenced(snippet.trim_end_matches(['\n', '\r']), &language)
     )
 }

@@ -668,7 +668,11 @@ impl Actor {
                 Outward::Withdraw { identifier } => self.drivers.notifier.withdraw(&identifier),
                 // Depois das releituras do `Stop`: a resposta inteira já está no
                 // transcript quando o histórico a lê (`AppControl.turnEnded`).
-                Outward::TurnEnded { address, .. } => self.chat_turn_ended(&address),
+                Outward::TurnStarted { address } => self.turn_moved(&address, true),
+                Outward::TurnEnded { address, .. } => {
+                    self.turn_moved(&address, false);
+                    self.chat_turn_ended(&address);
+                }
                 Outward::Spoke { address } => self.conversation_moved(&address),
             }
         }
@@ -1620,6 +1624,34 @@ mod tests {
         assert_eq!(activity(&rig), Some(Activity::Waiting));
         rig.actor.dispatch_workbench_opened("deck");
         assert_eq!(activity(&rig), Some(Activity::Ready));
+    }
+
+    /// Decisão 124: o prompt e o fim do turno fotografam a pasta da bancada.
+    #[tokio::test]
+    async fn o_turno_fotografa_a_pasta() {
+        use crate::features::files::turns;
+        let (mut rig, bench) = deck();
+        let dir = tempfile::tempdir().expect("pasta");
+        let git = crate::features::worktree::git::Git::inheriting();
+        git.run(&["init", "-q"], dir.path()).expect("git init");
+        rig.actor.org.state.workbenches[0].path = dir.path().to_string_lossy().into_owned();
+        let store = rig.actor.config.paths.workbench_dir(&bench).join("turns");
+        let until = async |done: &dyn Fn(&[turns::Turn]) -> bool| {
+            for _ in 0..200 {
+                if done(&turns::load(&store)) {
+                    return;
+                }
+                tokio::time::sleep(std::time::Duration::from_millis(25)).await;
+            }
+            panic!("a foto não saiu: {:?}", turns::load(&store));
+        };
+        hook(&mut rig, "deck/b", "event=prompt").await;
+        until(&|t| t.len() == 1).await;
+        std::fs::write(dir.path().join("novo.txt"), "a\nb\n").expect("escreve");
+        hook(&mut rig, "deck/b", "event=stop&last=[[ED:ok]]").await;
+        until(&|t| t[0].end.is_some()).await;
+        let end = turns::load(&store)[0].end.clone().expect("fim");
+        assert_eq!((end.files, end.added, end.removed), (1, 2, 0));
     }
 
     /// Decisão 70: no chat, qualquer clique dá por visto o "terminou", como

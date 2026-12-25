@@ -11,7 +11,6 @@ import '../../../../commons/widgets/eg/editable.dart';
 import '../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../commons/widgets/eg/glass_surface.dart';
 import '../../../../commons/widgets/eg/pressable.dart';
-import '../../../../core/domain/entities/message_quote.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_editor.dart';
 import '../../../../theme/egeon_tokens.dart';
@@ -21,12 +20,11 @@ import '../../domain/entities/files_board.dart';
 import '../cubit/files_cubit.dart';
 import '../cubit/files_palette_cubit.dart';
 import 'file_time.dart';
-import 'files_actions.dart';
 import 'files_rows.dart';
 
 /// O ⌘P: vidro de 560 no alto, a busca com a dica "Arquivos · # símbolos ·
 /// > comandos", as linhas com o casamento em negrito na cor de destaque e o
-/// rodapé com as teclas. ↵ abre; ⌘↵ abre ao lado; ⌥↵ cita o símbolo.
+/// rodapé com as teclas. ↵ abre; ⌘↵ abre ao lado.
 class FilesPalette extends StatefulWidget {
   const FilesPalette({
     required this.onClose,
@@ -69,7 +67,7 @@ class _FilesPaletteState extends State<FilesPalette> {
     unawaited(context.read<FilesPaletteCubit>().search(text));
   }
 
-  void _pick(int index, {bool beside = false, bool quote = false}) {
+  void _pick(int index, {bool beside = false}) {
     final state = context.read<FilesPaletteCubit>().state;
     final files = context.read<FilesCubit>();
     if (index < 0 || index >= state.length) return;
@@ -82,12 +80,6 @@ class _FilesPaletteState extends State<FilesPalette> {
         if (path == null) return;
         final symbol = symbols[index];
         widget.onClose();
-        if (quote) {
-          FilesActions.maybeOf(context)?.onQuote?.call(
-            MessageQuote(path: path, from: symbol.line, to: symbol.line),
-          );
-          return;
-        }
         files.reveal(path, symbol.line);
       case PaletteCommands(:final commands):
         widget.onCommand(commands[index]);
@@ -111,11 +103,7 @@ class _FilesPaletteState extends State<FilesPalette> {
         }
         return KeyEventResult.handled;
       case LogicalKeyboardKey.enter || LogicalKeyboardKey.numpadEnter:
-        _pick(
-          _selected,
-          beside: isPrimaryModifierPressed(keys),
-          quote: keys.isAltPressed,
-        );
+        _pick(_selected, beside: isPrimaryModifierPressed(keys));
         return KeyEventResult.handled;
       default:
         return KeyEventResult.ignored;
@@ -242,12 +230,6 @@ class _FilesPaletteState extends State<FilesPalette> {
                     const _Hint('↵', 'abrir'),
                     if (state is PaletteFiles)
                       _Hint(usesCommandKey ? '⌘↵' : 'Ctrl+↵', 'abrir ao lado'),
-                    if (state is PaletteSymbols &&
-                        FilesActions.maybeOf(context)?.onQuote != null)
-                      _Hint(
-                        usesCommandKey ? '⌥↵' : 'Alt+↵',
-                        'citar no composer',
-                      ),
                   ],
                 ),
               ),

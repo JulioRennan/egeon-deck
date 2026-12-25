@@ -77,8 +77,11 @@ FakeFilesRepository fakeWithSpec() {
   return repo;
 }
 
-PreviewReviewCubit reviewCubit() =>
-    inject<PreviewReviewCubit>((workbenchId: bench, path: specPath));
+PreviewReviewCubit reviewCubit() => inject<PreviewReviewCubit>((
+  workbenchId: bench,
+  path: specPath,
+  private: false,
+));
 
 ReviewDraft draftAt({
   String section = 'Regras de frete',
@@ -333,7 +336,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('preview-answer')));
       await tester.pump();
       expect(find.textContaining('Comentário em'), findsOneWidget);
-      expect(find.text('claude'), findsWidgets);
+      expect(find.textContaining('claude'), findsWidgets);
 
       await tester.enterText(
         find.byKey(const ValueKey('comment-field')),

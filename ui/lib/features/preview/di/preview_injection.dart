@@ -1,6 +1,7 @@
 import '../../../core/adapters/injector.dart';
 import '../domain/repository/preview_repository.dart';
 import '../domain/repository/socket_preview_repository.dart';
+import '../domain/usecase/follow_reviews.dart';
 import '../domain/usecase/quote_preview.dart';
 import '../domain/usecase/review_preview.dart';
 import '../domain/usecase/serve_preview.dart';
@@ -23,8 +24,11 @@ void registerPreviewDomain() {
   Injector.factoryParam<QuotePreview, String>(
     (workbenchId) => QuotePreview(inject(), inject(), inject(), workbenchId),
   );
+  // Único: segue os pedidos em aberto com o arquivo fechado também.
+  Injector.lazySingleton(() => FollowReviews(inject(), inject()));
   Injector.factoryParam<ReviewPreview, String>(
-    (workbenchId) => ReviewPreview(inject(), inject(), inject(), workbenchId),
+    (workbenchId) =>
+        ReviewPreview(inject(), inject(), inject(), inject(), workbenchId),
   );
   Injector.factoryParam<
     MarkdownPreviewCubit,
@@ -38,10 +42,13 @@ void registerPreviewDomain() {
   );
   Injector.factoryParam<
     PreviewReviewCubit,
-    ({String workbenchId, String path})
+    ({String workbenchId, String path, bool private})
   >(
-    (key) =>
-        PreviewReviewCubit(path: key.path, review: inject(key.workbenchId)),
+    (key) => PreviewReviewCubit(
+      path: key.path,
+      review: inject(key.workbenchId),
+      private: key.private,
+    ),
   );
   Injector.factoryParam<
     WebPreviewCubit,

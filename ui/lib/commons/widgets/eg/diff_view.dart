@@ -99,94 +99,11 @@ class DiffView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.eg;
-    final code = EgeonType.code.copyWith(
-      height: 20 / 13,
-      color: c.synText,
-      decoration: TextDecoration.none,
-    );
-    Widget cell(DiffCell? cell) {
-      if (cell == null) {
-        return SizedBox(
-          height: 20,
-          child: CustomPaint(painter: _Hatch(c.lineSubtle)),
-        );
-      }
-      final sign = cell.sign;
-      final signColor = switch (sign) {
-        DiffSign.added => c.diffAddFg,
-        DiffSign.removed => c.diffDelFg,
-        null => c.textDisabled,
-      };
-      return ColoredBox(
-        color: switch (sign) {
-          DiffSign.added => c.diffAddBg,
-          DiffSign.removed => c.diffDelBg,
-          null => EgeonColors.clear,
-        },
-        child: Row(
-          children: [
-            SizedBox(
-              width: 40,
-              child: Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: Text(
-                  '${cell.n}',
-                  textAlign: TextAlign.right,
-                  style: code.copyWith(color: signColor),
-                ),
-              ),
-            ),
-            SizedBox(
-              width: 16,
-              child: Text(switch (sign) {
-                DiffSign.added => '+',
-                DiffSign.removed => '−',
-                null => ' ',
-              }, style: code.copyWith(color: signColor)),
-            ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.only(right: EgeonSpace.s3),
-                child: Text.rich(
-                  TextSpan(children: diffSpans(cell.text, c)),
-                  style: code,
-                  maxLines: 1,
-                  softWrap: false,
-                  overflow: TextOverflow.clip,
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    Widget fold(String text) => ColoredBox(
-      color: c.obsidian,
-      child: SizedBox(
-        height: 20,
-        child: Padding(
-          padding: const EdgeInsets.only(left: 40 + 16),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: Text(
-              text,
-              style: EgeonType.caption.copyWith(
-                fontWeight: FontWeight.w400,
-                color: c.textMuted,
-                decoration: TextDecoration.none,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-
     Widget column(List<DiffRow> list, DiffCell? Function(DiffRow) pick) =>
         Column(
           children: [
             for (final r in list)
-              r.fold != null ? fold(r.fold!) : cell(pick(r)),
+              r.fold != null ? _Fold(r.fold!) : _Cell(pick(r), marks: true),
           ],
         );
 
@@ -240,6 +157,143 @@ class DiffView extends StatelessWidget {
             body,
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Uma linha solta do diff, para quem monta só as que estão à vista. O texto é
+/// código de verdade: `[+x]` não vira realce, e a linha longa quebra.
+class DiffRowView extends StatelessWidget {
+  const DiffRowView({required this.row, required this.mode, super.key});
+
+  /// No unificado, já passada pelo [DiffView.unify].
+  final DiffRow row;
+  final DiffMode mode;
+
+  @override
+  Widget build(BuildContext context) {
+    if (row.fold case final fold?) return _Fold(fold);
+    if (mode == DiffMode.unified) return _Cell(row.left ?? row.right);
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: _Cell(row.left)),
+          SizedBox(width: 1, child: ColoredBox(color: context.eg.lineSubtle)),
+          Expanded(child: _Cell(row.right)),
+        ],
+      ),
+    );
+  }
+}
+
+class _Fold extends StatelessWidget {
+  const _Fold(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.eg;
+    return ColoredBox(
+      color: c.obsidian,
+      child: SizedBox(
+        height: 20,
+        child: Padding(
+          padding: const EdgeInsets.only(left: 40 + 16),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: EgeonType.caption.copyWith(
+                fontWeight: FontWeight.w400,
+                color: c.textMuted,
+                decoration: TextDecoration.none,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Cell extends StatelessWidget {
+  const _Cell(this.cell, {this.marks = false});
+
+  final DiffCell? cell;
+
+  /// Realça as palavras `[+x]`/`[-x]` e mantém cada linha em 20.
+  final bool marks;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.eg;
+    final code = EgeonType.code.copyWith(
+      height: 20 / 13,
+      color: c.synText,
+      decoration: TextDecoration.none,
+    );
+    final cell = this.cell;
+    if (cell == null) {
+      return SizedBox(
+        height: 20,
+        child: CustomPaint(painter: _Hatch(c.lineSubtle)),
+      );
+    }
+    final sign = cell.sign;
+    final signColor = switch (sign) {
+      DiffSign.added => c.diffAddFg,
+      DiffSign.removed => c.diffDelFg,
+      null => c.textDisabled,
+    };
+    return ColoredBox(
+      color: switch (sign) {
+        DiffSign.added => c.diffAddBg,
+        DiffSign.removed => c.diffDelBg,
+        null => EgeonColors.clear,
+      },
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: marks ? 40 : 52,
+            child: Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Text(
+                '${cell.n}',
+                maxLines: 1,
+                textAlign: TextAlign.right,
+                style: code.copyWith(color: signColor),
+              ),
+            ),
+          ),
+          SizedBox(
+            width: 16,
+            child: Text(switch (sign) {
+              DiffSign.added => '+',
+              DiffSign.removed => '−',
+              null => ' ',
+            }, style: code.copyWith(color: signColor)),
+          ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(right: EgeonSpace.s3),
+              child: marks
+                  ? Text.rich(
+                      TextSpan(children: diffSpans(cell.text, c)),
+                      style: code,
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.clip,
+                    )
+                  : Text(cell.text, style: code),
+            ),
+          ),
+        ],
       ),
     );
   }

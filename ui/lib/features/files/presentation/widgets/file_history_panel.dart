@@ -9,7 +9,9 @@ import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_editor.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
+import '../../domain/entities/change_set.dart';
 import '../../domain/entities/file_document.dart';
+import '../cubit/changes_cubit.dart';
 import '../cubit/file_cubit.dart';
 import '../cubit/files_cubit.dart';
 import 'file_time.dart';
@@ -218,6 +220,23 @@ class _Event extends StatelessWidget {
                       key: ValueKey('history-lines-$from'),
                       label: 'Ir para as linhas',
                       onPressed: () => files.reveal(path, from),
+                    ),
+                  if (event is FileCommit)
+                    _Link(
+                      key: ValueKey('history-commit-${event.sha}'),
+                      label: 'Ver o que mudou',
+                      onPressed: () => context.read<ChangesCubit>().open(
+                        CommitView(
+                          CommitEntry(
+                            sha: event.sha,
+                            author: event.author,
+                            subject: event.subject,
+                            mine: event.mine,
+                            at: event.at,
+                          ),
+                        ),
+                        focus: path,
+                      ),
                     ),
                   if (showTurn != null)
                     if (event

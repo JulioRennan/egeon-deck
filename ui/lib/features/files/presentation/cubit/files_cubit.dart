@@ -2,12 +2,11 @@ import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../../core/domain/entities/message_quote.dart';
 import '../../domain/entities/editor_layout.dart';
 import '../../domain/entities/files_board.dart';
 import '../../domain/errors/files_error.dart';
 import '../../domain/usecase/edit_files.dart';
-import '../../domain/usecase/quote_in_chat.dart';
+import '../../domain/usecase/show_turn.dart';
 import '../../domain/usecase/watch_files.dart';
 import '../../../../core/domain/repository/web_previews.dart';
 import '../../domain/usecase/open_in_browser.dart';
@@ -30,7 +29,7 @@ class FilesCubit extends Cubit<FilesState> {
     required this._watch,
     required WatchEditorLayout watchEditor,
     required this._edit,
-    required this._chat,
+    required this._turn,
     required this._session,
     WebPreviewRequests? previews,
     this._browser,
@@ -70,10 +69,6 @@ class FilesCubit extends Cubit<FilesState> {
   /// A pasta da bancada, absoluta (vazia antes do primeiro quadro).
   String get root => _editor?.root ?? state.root;
 
-  /// Para quem vai o "Mandar para" das linhas que ninguém editou: o agente
-  /// do composer do chat e, sem ele, o primeiro agente da bancada.
-  String? get defaultAgent =>
-      _chat.focusAgent ?? state.board?.agents.firstOrNull;
   final WatchFilesBoard _watch;
   StreamSubscription<BenchEditor>? _editorSubscription;
   StreamSubscription<FilesBoard>? _subscription;
@@ -141,7 +136,7 @@ class FilesCubit extends Cubit<FilesState> {
   Stream<String> get openedByAgent => _openedByAgent.stream;
 
   final EditFiles _edit;
-  final QuoteInChat _chat;
+  final ShowTurn _turn;
   final FilesSession _session;
 
   /// O último quadro do core e o layout mudado na tela que ele ainda não
@@ -152,14 +147,8 @@ class FilesCubit extends Cubit<FilesState> {
   EditorLayout? _pendingLayout;
   var _asked = 0;
 
-  /// "Citar no composer": o chip no composer da bancada.
-  void cite(MessageQuote quote) => _chat.cite(quote);
-
-  /// "Mandar para" [node]: o chip e o agente no Para do composer.
-  void sendTo(String node, MessageQuote quote) => _chat.sendTo(node, quote);
-
   /// "Ver turno na conversa": o chat rola até a mensagem [messageKey].
-  void showTurn(String messageKey) => _chat.showTurn(messageKey);
+  void showTurn(String messageKey) => _turn(messageKey);
   final _failures = StreamController<FilesError>.broadcast();
   final _reveals = StreamController<FileReveal>.broadcast();
   FileReveal? _pending;
@@ -171,6 +160,7 @@ class FilesCubit extends Cubit<FilesState> {
   void reveal(String path, int line) {
     final request = (path: path, line: line);
     _pending = request;
+    if (!_opened.isClosed) _opened.add(null);
     if (!_reveals.isClosed) _reveals.add(request);
   }
 
@@ -205,8 +195,16 @@ class FilesCubit extends Cubit<FilesState> {
   };
 
   /// Abre [path] no grupo com foco ou, com [beside], no outro.
-  void open(String path, {bool beside = false}) =>
-      _apply(layout.opening(path, beside: beside));
+  void open(String path, {bool beside = false}) {
+    _apply(layout.opening(path, beside: beside));
+    if (!_opened.isClosed) _opened.add(null);
+  }
+
+  final _opened = StreamController<void>.broadcast();
+
+  /// Cada pedido de abrir um arquivo feito na tela, mesmo o que já estava na
+  /// frente.
+  Stream<void> get opened => _opened.stream;
 
   /// A prévia do markdown ou HTML [path] (decisão 98), como aba do grupo
   /// com foco.
@@ -359,6 +357,7 @@ class FilesCubit extends Cubit<FilesState> {
     await _previewSubscription?.cancel();
     await _failures.close();
     await _reveals.close();
+    await _opened.close();
     await _saves.close();
     await _openedByAgent.close();
     return super.close();

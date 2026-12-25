@@ -160,8 +160,8 @@ e quando o conteúdo no disco, a atribuição ou a trava mudam.
 - `last`: o último agente que editou ou leu: "editado por claude há 2 min",
   "lido por revisor há 1 min". `null` se nenhum.
 - `lockedBy`: o agente que **está no meio de um turno** e já editou este
-  arquivo nesse turno. A aba fica só leitura ("somente leitura enquanto claude
-  edita") até o turno acabar. `null` no resto.
+  arquivo nesse turno. A aba fica só leitura até o turno acabar, e
+  a UI só avisa quem tenta digitar (decisão 123). `null` no resto.
 - `history`: mais recente primeiro. `edit` e `read` dos agentes na conversa
   atual (`from`/`to`: o trecho achado pela mesma regra de `lines`, ausente se
   não achou; `message`: a chave da mensagem no chat, para "Ver turno na
@@ -192,6 +192,25 @@ Erros em português, do ponto de vista de quem usa:
 - `"o arquivo é grande demais para abrir aqui (mais de 2 MiB)"`;
 - `"o arquivo é binário"`.
 
+### Commits, diffs e turnos (decisão 124)
+
+| Comando | Pede | Responde |
+|---|---|---|
+| `files_changes` | `workbench`, `range` | `files`: `[{path, from?, status, added, removed, binary?, truncated?, hunks}]` |
+| `files_commits` | `workbench` | `repo`, `branch`, `base`, `ahead`, `before`: `[{sha, author, mine, at, subject}]` |
+| `files_turns` | `workbench` | `repo`, `turns`: `[{id, node, startedAt, endedAt, files, added, removed, prompt, together}]`, do mais novo ao mais velho |
+
+- `range` é `{"kind": "pending"}`, `{"kind": "branch"}`, `{"kind": "commit",
+  "sha"}` ou `{"kind": "turns", "from", "to"}` (do começo do primeiro ao fim do
+  segundo; em curso, a pasta como está).
+- `hunks`: `[{old, new, about?, lines}]`, cada linha com ` `, `+` ou `-` na
+  frente.
+- Limites: 3000 linhas por arquivo e 40000 no total (`truncated`), linha de
+  1000 caracteres, arquivo novo até 512 KB.
+- `base` nulo: a branch é a própria base. `files` nulo: o turno está em curso.
+- `together`: quem trabalhava na mesma pasta ao mesmo tempo; as mudanças dele
+  estão no mesmo diff.
+
 ## No chat
 
 - A capa recolhida do turno (`GroupBlock`, `kind: "group"`) ganha `files:
@@ -210,11 +229,12 @@ Erros em português, do ponto de vista de quem usa:
   foco (e abre o painel ao lado, se estiver fechado). ⌘-clique (ou ⌘↵ no ⌘P)
   abre no outro grupo, criando a divisão se não houver.
 - **Fechar a última aba** de um grupo que não é o único tira a divisão.
-- **Selecionar linhas** mostra a pastilha "Citar no composer" · "Mandar para
-  <agente>": citar põe o chip `cart.ts:14–16` no composer da conversa aberta
-  (no chat) e "Mandar para" abre a conversa do agente que escreveu aquelas
-  linhas (ou do agente da conversa aberta) com o chip no composer. O chip vai
-  no `chat_send` como `quotes`.
+- **Selecionar linhas** mostra "Pedir mudança", que abre a caixa de comentário
+  da prévia (decisão 125). O pedido vai num `chat_send` com `private: true` e uma
+  `quote` por comentário: `path/from/to` no editor; no diff, `snippet` com
+  `language: "diff"`, cuja primeira linha diz o arquivo e a origem. O andamento
+  vem do `activity.state` do agente em `workbench/<bancada>/nodes`; não há
+  comando nem tópico novo.
 - **Editar**: o buffer não salvo é da UI (o ponto na aba); ⌘S grava. Mudou no
   disco sem edição local: recarrega sozinho. Com edição local: faixa de
   conflito com Recarregar / Manter o meu (que grava com `force` no próximo ⌘S).
@@ -470,7 +490,7 @@ abre no navegador, como o ⌘-clique.
 
 O tópico `files/<bancada>` ganha `agents: ["claude", "revisor", …]`: os nós
 de agente da bancada (ids, na ordem do canvas), vivos ou não. É a lista de
-destinos da revisão e do "Mandar para"; a UI não monta essa lista por conta
+destinos da revisão; a UI não monta essa lista por conta
 própria. Republica quando um nó de agente entra, sai ou é renomeado. Ordem do
 destino padrão: o escolhido, o da revisão pendente, o último que editou o
 arquivo, o da conversa em foco, e então o primeiro de `agents`.
