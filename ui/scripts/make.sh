@@ -36,7 +36,9 @@ case "$FLAVOR" in
   *)      echo "flavor desconhecido: $FLAVOR (use stable ou dev)"; exit 1 ;;
 esac
 
-if [ "${SKIP_BUILD:-}" != "1" ]; then
+if [ "${SKIP_BUILD:-}" = "1" ]; then
+  echo "sem compilar (SKIP_BUILD=1): só empacota o que já está em build/"
+else
   # shellcheck disable=SC2086 # DART_DEFINES pode trazer vários --dart-define.
   fvm flutter build macos "--$CONFIG" ${DART_DEFINES:-}
 fi
