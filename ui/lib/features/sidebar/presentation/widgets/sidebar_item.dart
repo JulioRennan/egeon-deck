@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../../../../commons/utils/bench_identity.dart';
+import '../../../../commons/widgets/eg/done_check.dart';
 import '../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../commons/widgets/eg/icon_button.dart';
 import '../../../../commons/widgets/eg/live_dot.dart';
@@ -445,8 +446,8 @@ class _BenchBody extends StatelessWidget {
     final ring = selected
         ? null
         : switch (bench.activity.ring) {
-            BenchState.attention => c.attention,
-            BenchState.done => c.success,
+            BenchState.attention => LiveDot(color: c.attention),
+            BenchState.done => const DoneCheck(),
             _ => null,
           };
     return Stack(
@@ -487,7 +488,7 @@ class _BenchBody extends StatelessWidget {
             ),
           ),
         ),
-        // A bolinha do aviso, parada na lateral direita, no meio da altura. No
+        // O aviso, parado na lateral direita, no meio da altura. No
         // hover sai: o ⋯ aparece no mesmo lugar.
         if (ring != null && !hovered)
           Positioned(
@@ -495,9 +496,7 @@ class _BenchBody extends StatelessWidget {
             right: 4,
             top: 0,
             bottom: 0,
-            child: Center(
-              child: IgnorePointer(child: LiveDot(color: ring)),
-            ),
+            child: Center(child: IgnorePointer(child: ring)),
           ),
         // O traço sobre o fio da árvore, 11 à esquerda do cartão: curto e a
         // 60% em repouso; no hover e na selecionada, de ponta a ponta e a 100%.

@@ -1,3 +1,4 @@
+import 'package:egeon_deck/commons/widgets/eg/done_check.dart';
 import 'package:egeon_deck/commons/widgets/eg/hourglass.dart';
 import 'package:egeon_deck/commons/widgets/eg/live_dot.dart';
 import 'package:egeon_deck/commons/widgets/eg/eg_icon.dart';
@@ -280,7 +281,7 @@ void main() {
   );
 
   testEg(
-    'bancada: bolinha laranja na lateral quando pede você, verde quando terminou; a selecionada não leva',
+    'bancada: bolinha laranja na lateral quando pede você, check quando terminou; a selecionada não leva',
     (tester) async {
       injectFakes();
       Color? border(ActivitySummary activity, {bool selected = false}) {
@@ -309,7 +310,8 @@ void main() {
         reason: 'laranja vence verde',
       );
       await show(const ActivitySummary(done: 1));
-      expect(border(ActivitySummary.none), c.success);
+      expect(border(ActivitySummary.none), isNull);
+      expect(find.byType(DoneCheck), findsOneWidget);
       await show(const ActivitySummary(working: 1));
       expect(border(ActivitySummary.none), isNull);
       await show(const ActivitySummary(done: 1), selected: true);
@@ -318,6 +320,7 @@ void main() {
         isNull,
         reason: 'o foco vence o aviso',
       );
+      expect(find.byType(DoneCheck), findsNothing);
     },
   );
 
