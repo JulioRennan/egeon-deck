@@ -13,8 +13,6 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
-use serde_json::json;
-
 use super::duplicate;
 use super::git::Git;
 use super::model::{BranchIndex, BranchPlan, Failure, exists, lines};
@@ -32,6 +30,7 @@ use crate::protocol::handler::RouteReply;
 use crate::protocol::org::{
     NewBenchBranch, NewBenchFailure, NewBenchInfo, NewBenchReopen, NewBenchRepo,
 };
+use crate::protocol::route_replies::{self, WorktreeMade};
 
 /// Um repositório do projeto.
 #[derive(Debug, Clone)]
@@ -425,15 +424,15 @@ pub fn open(
     ) {
         Ok(opened) => opened,
         Err(failure) => {
-            let json = json!({
-                "ok": false,
-                "error": format!(
+            let refused = route_replies::Failure {
+                error: Some(format!(
                     "Não deu para criar a worktree em {}:\n{}",
                     failure.repo, failure.output
-                ),
-                "failure": failure,
-            });
-            return (RouteReply::with_status(400, json), Vec::new());
+                )),
+                failure: Some(failure),
+                ..route_replies::Failure::default()
+            };
+            return (RouteReply::with_status(400, refused), Vec::new());
         }
     };
 
@@ -455,7 +454,12 @@ pub fn open(
     config.project = Some(project.id.clone());
     config.auto_name = chosen.is_none();
     let config = colored_among(config, &org.workbenches);
-    let reply = RouteReply::ok(json!({"ok": true, "workbench": config.name, "path": root}));
+    let reply = RouteReply::ok(WorktreeMade {
+        ok: true,
+        workbench: Some(config.name.clone()),
+        path: root,
+        ..WorktreeMade::default()
+    });
     let copies = opened
         .into_iter()
         .map(|o| (o.repo.root.clone(), o.path))

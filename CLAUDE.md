@@ -31,6 +31,7 @@ histórico do git).
 | Como o Swift está montado por dentro | `docs/migracao/2-arquitetura-atual.html` |
 | Conceitos e funcionalidades do produto (era o `CLAUDE.md` do Swift) | `docs/produto.md` |
 | Por que cada decisão antiga foi tomada | `docs/01-decisoes.md` |
+| O que o socket aceita e responde (gerado do código) | `docs/catalogo-socket.html` · `docs/api/*.json` |
 | A marca e o manual do design system | `design/README.md` |
 | O que está pensado para depois (não decidido) | `ROADMAP.md` |
 

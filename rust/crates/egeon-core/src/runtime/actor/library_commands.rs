@@ -7,8 +7,6 @@
 
 use std::collections::BTreeMap;
 
-use serde_json::json;
-
 use super::Actor;
 use super::node_form::{fields_in, shown_in, template_in};
 use crate::features::json_file::PersistError;
@@ -19,6 +17,7 @@ use crate::features::workbench::store as templates;
 use crate::features::workspace::routes::OrgEffect;
 use crate::protocol::library::{ComponentForm, LibraryRef, LibraryState, SaveComponent};
 use crate::protocol::message::{Event, EventBody, Reply, Topic};
+use crate::protocol::replies::NameReply;
 
 pub(super) fn unknown_component(re: u64, name: &str) -> Reply {
     Reply::err(re, format!("componente desconhecido '{name}'"))
@@ -57,7 +56,12 @@ impl Actor {
         match saved {
             Ok(()) => {
                 self.publish_library();
-                Reply::with(re, &json!({"name": name}))
+                Reply::with(
+                    re,
+                    &NameReply {
+                        name: name.to_owned(),
+                    },
+                )
             }
             Err(error) => Reply::err(re, error.to_string()),
         }

@@ -47,9 +47,13 @@ pub struct Request {
 }
 
 impl Request {
-    /// O caminho sem a query: `/dispatch?…` não termina em `/dispatch`.
+    /// O caminho sem a query, nem o `http://host` de um alvo absoluto.
     pub fn path(&self) -> &str {
-        self.target.split('?').next().unwrap_or(&self.target)
+        let bare = self.target.split('?').next().unwrap_or(&self.target);
+        match bare.split_once("://") {
+            Some((_, rest)) => rest.find('/').map_or("/", |at| &rest[at..]),
+            None => bare,
+        }
     }
 
     pub fn query(&self) -> HashMap<String, String> {

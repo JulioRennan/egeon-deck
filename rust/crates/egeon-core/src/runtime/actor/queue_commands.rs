@@ -17,7 +17,7 @@ use std::time::SystemTime;
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use super::{Actor, Replier, not_ported};
 use crate::commons::ids::{NodeId, WorkbenchId};
@@ -41,6 +41,7 @@ use crate::protocol::node::{
     QueueStatus, QueueTarget,
 };
 use crate::protocol::org::NodeKind as WireKind;
+use crate::protocol::replies::ItemRef;
 use crate::protocol::routes::FeatureRoute;
 
 /// Uma fila é do nó de fila de uma bancada: (id da bancada, id do nó).
@@ -559,7 +560,7 @@ impl Actor {
         match outcome {
             None => Reply::err(re, format!("fila desconhecida '{workbench}/{node}'")),
             Some(Err(error)) => Reply::err(re, error),
-            Some(Ok(Some(item))) => Reply::with(re, &json!({"item": item})),
+            Some(Ok(Some(item))) => Reply::with(re, &ItemRef { item: Some(item) }),
             Some(Ok(None)) => Reply::ok(re),
         }
     }

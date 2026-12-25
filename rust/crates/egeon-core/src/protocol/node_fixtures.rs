@@ -69,6 +69,18 @@ pub fn commands() -> Vec<(&'static str, Command)> {
             "node_restart",
             c(305, CommandKind::NodeRestart(at("claude"))),
         ),
+        ("node_cancel", c(330, CommandKind::NodeCancel(at("agy")))),
+        (
+            "node_login",
+            c(
+                331,
+                CommandKind::NodeLogin(NodeLogin {
+                    workbench: wb(),
+                    node: node("agy"),
+                    method: "oauth".into(),
+                }),
+            ),
+        ),
         (
             "open_node_folder",
             c(331, CommandKind::OpenNodeFolder(at("claude"))),

@@ -72,12 +72,12 @@ void main() {
     ChatBlock step(String glyph, String text, {String? detail}) =>
         ChatBlock.fromMap({
           'id': 's',
-          'messageKey': 'm',
+          'message_key': 'm',
           'first': false,
           'last': false,
           'depth': 1,
           'kind': 'step',
-          'from': {'id': 'a', 'address': 'd/a', 'isAgent': true},
+          'from': {'id': 'a', 'address': 'd/a', 'is_agent': true},
           'expanded': false,
           'step': {'glyph': glyph, 'text': text, 'detail': detail},
         });

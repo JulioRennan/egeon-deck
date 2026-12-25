@@ -17,8 +17,6 @@ use std::collections::BTreeMap;
 use std::io;
 use std::path::Path;
 
-use serde_json::json;
-
 use super::duplicate::{self, Duplicated};
 use super::git::Git;
 use super::node::{self, NodeWorktree};
@@ -27,6 +25,7 @@ use crate::commons::ids::BranchName;
 use crate::features::workbench::model::WorkbenchConfig;
 use crate::features::workspace::model::WorkspaceConfig;
 use crate::protocol::handler::{RouteReply, RouteRequest};
+use crate::protocol::route_replies::{WorktreeMade, WorktreeNodeMade};
 
 /// O que a rota precisa saber da organização, copiado do ator.
 #[derive(Debug, Clone)]
@@ -176,9 +175,15 @@ pub fn worktree_with(
                 copies: opened.pending,
             });
         }
-        let json = json!({"ok": opened.any_opened, "path": opened.root, "failed": opened.failures, "workbench": name});
         let status = if opened.any_opened { 200 } else { 400 };
-        return (RouteReply::with_status(status, json), effects);
+        let made = WorktreeMade {
+            ok: opened.any_opened,
+            workbench: Some(name),
+            path: opened.root,
+            failed: Some(opened.failures),
+            ..WorktreeMade::default()
+        };
+        return (RouteReply::with_status(status, made), effects);
     }
 
     for_workbench(git, origin, org, branch, &nodes, home, destination)
@@ -241,10 +246,15 @@ fn for_node(
     } else {
         vec![(repo_root.clone(), created.path.clone())]
     };
-    let reply = RouteReply::ok(json!({
-        "ok": true, "node": node_id, "repo": repo_root,
-        "branch": name, "path": created.path, "reused": created.reused,
-    }));
+    let reply = RouteReply::ok(WorktreeMade {
+        ok: true,
+        node: Some(node_id.to_owned()),
+        repo: Some(repo_root.clone()),
+        branch: Some(name.clone()),
+        path: created.path.clone(),
+        reused: Some(created.reused),
+        ..WorktreeMade::default()
+    });
     let effect = WorktreeEffect::RepointNode {
         workbench_id: origin.id.clone(),
         node: Box::new(updated),
@@ -300,12 +310,13 @@ fn for_workbench(
     let copies = done.pending_copies(&repo_root);
     if destination == duplicate::Target::MoveCurrent {
         let config = duplicate::moved(origin, &done);
-        let reply = RouteReply::ok(json!({
-            "ok": true,
-            "workbench": config.name,
-            "branch": name,
-            "path": config.url_path(home),
-        }));
+        let reply = RouteReply::ok(WorktreeMade {
+            ok: true,
+            workbench: Some(config.name.clone()),
+            branch: Some(name),
+            path: config.url_path(home),
+            ..WorktreeMade::default()
+        });
         return (
             reply,
             vec![WorktreeEffect::MoveWorkbench { config, copies }],
@@ -319,13 +330,21 @@ fn for_workbench(
     // O Swift escreve a chave "workbench" duas vezes no mesmo literal (a da
     // origem e a da nova); o literal com chave repetida é erro de execução lá, e
     // a rota nunca respondeu. Aqui vale a intenção: a bancada nova.
-    let reply = RouteReply::ok(json!({
-        "ok": true,
-        "workbench": config.name,
-        "branch": name,
-        "path": config.url_path(home),
-        "nodes": plans.iter().filter(|p| p.enabled)
-            .map(|p| json!({"id": p.node_id, "repo": p.repo_name()})).collect::<Vec<_>>(),
-    }));
+    let nodes = plans
+        .iter()
+        .filter(|p| p.enabled)
+        .map(|p| WorktreeNodeMade {
+            id: p.node_id.clone(),
+            repo: p.repo_name().to_string(),
+        })
+        .collect();
+    let reply = RouteReply::ok(WorktreeMade {
+        ok: true,
+        workbench: Some(config.name.clone()),
+        branch: Some(name),
+        path: config.url_path(home),
+        nodes: Some(nodes),
+        ..WorktreeMade::default()
+    });
     (reply, vec![WorktreeEffect::AddWorkbench { config, copies }])
 }

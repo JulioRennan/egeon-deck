@@ -14,7 +14,7 @@
 
 use std::collections::HashMap;
 
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 
 use super::model::{ProjectConfig, WorkspaceConfig};
 use super::new_project::{self, disk_kind};
@@ -26,7 +26,11 @@ use crate::features::workbench::model::{WorkbenchColor, WorkbenchConfig};
 use crate::features::workbench::service::id_of_name;
 use crate::features::workbench::tabs::{build_tabs, moved, neighbour};
 use crate::features::worktree::git::Git;
-use crate::protocol::handler::{RouteReply, RouteRequest};
+use crate::protocol::handler::{RouteReply, RouteRequest, refusal};
+use crate::protocol::route_replies::{
+    Activated, ColorSet, Failure, ProjectMade, TabsReply, Tree, TreeMoved, TreeProject,
+    TreeWorkspace,
+};
 
 /// A organização como o ator a guarda.
 #[derive(Debug, Clone, Default)]
@@ -116,21 +120,34 @@ fn status_by_ok(json: &Value, bad: u16) -> u16 {
 
 /// A árvore da barra lateral (ADR-043), para conferir conciliação e
 /// pertencimento sem abrir a barra.
-pub fn tree_snapshot(state: &OrgState) -> Value {
+pub fn tree_snapshot(state: &OrgState) -> Tree {
     let tree = WorkspaceTree::new(&state.workspaces, &state.workbenches);
     let name = |i: usize| state.workbenches[i].name.clone();
-    json!({
-        "workspaces": state.workspaces.iter().map(|space| json!({
-            "id": space.id, "name": space.name, "icon": space.icon.clone().unwrap_or_default(),
-            "collapsed": space.is_collapsed(),
-            "projects": space.projects.iter().map(|project| json!({
-                "id": project.id, "name": project.name, "path": project.path,
-                "collapsed": project.is_collapsed(),
-                "workbenches": tree.indices_in_project(&project.id).into_iter().map(name).collect::<Vec<_>>(),
-            })).collect::<Vec<_>>(),
-        })).collect::<Vec<_>>(),
-        "orphans": tree.orphans().into_iter().map(name).collect::<Vec<_>>(),
-    })
+    let project = |project: &ProjectConfig| TreeProject {
+        id: project.id.clone(),
+        name: project.name.clone(),
+        path: project.path.clone(),
+        collapsed: project.is_collapsed(),
+        workbenches: tree
+            .indices_in_project(&project.id)
+            .into_iter()
+            .map(name)
+            .collect(),
+    };
+    Tree {
+        workspaces: state
+            .workspaces
+            .iter()
+            .map(|space| TreeWorkspace {
+                id: space.id.clone(),
+                name: space.name.clone(),
+                icon: space.icon.clone().unwrap_or_default(),
+                collapsed: space.is_collapsed(),
+                projects: space.projects.iter().map(project).collect(),
+            })
+            .collect(),
+        orphans: tree.orphans().into_iter().map(name).collect(),
+    }
 }
 
 /// `GET /workspaces` (`ControlSocket.swift:640`).
@@ -206,7 +223,7 @@ pub fn move_in_tree(state: &mut OrgState, req: &RouteRequest) -> (RouteReply, Ve
                 .iter()
                 .position(|w| w.name == id || w.id == id)
             else {
-                let json = json!({"ok": false, "error": format!("bancada desconhecida '{id}'")});
+                let json = refusal(format!("bancada desconhecida '{id}'"));
                 return (RouteReply::with_status(400, json), effects);
             };
             match reorder::workbench(index, parent, to, &state.workbenches) {
@@ -223,9 +240,10 @@ pub fn move_in_tree(state: &mut OrgState, req: &RouteRequest) -> (RouteReply, Ve
             return (RouteReply::err(400, error), effects);
         }
     };
-    let json = json!({"ok": ok, "tree": tree_snapshot(state)});
+    let tree = tree_snapshot(state);
+    let status = if ok { 200 } else { 400 };
     (
-        RouteReply::with_status(status_by_ok(&json, 400), json),
+        RouteReply::with_status(status, TreeMoved { ok, tree }),
         effects,
     )
 }
@@ -296,11 +314,14 @@ pub fn project_new(
     };
     let mut after = state.clone();
     apply_add_project(&mut after, &effect);
-    let json = json!({
-        "ok": true, "path": plan.path, "created": plan.create, "tree": tree_snapshot(&after),
-    });
+    let made = ProjectMade {
+        ok: true,
+        path: plan.path.clone(),
+        created: plan.create,
+        tree: tree_snapshot(&after),
+    };
     (
-        RouteReply::ok(json),
+        RouteReply::ok(made),
         vec![effect, OrgEffect::SaveWorkspaces, log(line)],
     )
 }
@@ -329,7 +350,11 @@ pub fn apply_add_project(state: &mut OrgState, effect: &OrgEffect) {
 pub fn workbench_color(state: &mut OrgState, req: &RouteRequest) -> (RouteReply, Vec<OrgEffect>) {
     if req.param("show") == Some("1") {
         return (
-            RouteReply::ok(json!({"ok": true})),
+            RouteReply::ok(ColorSet {
+                ok: true,
+                workbench: None,
+                color: None,
+            }),
             vec![OrgEffect::ShowPalette],
         );
     }
@@ -344,11 +369,17 @@ pub fn workbench_color(state: &mut OrgState, req: &RouteRequest) -> (RouteReply,
         );
     };
     let Some(color) = WorkbenchColor::named(raw) else {
-        let json = json!({
-            "ok": false, "error": format!("cor desconhecida '{raw}'"),
-            "palette": WorkbenchColor::ALL.iter().map(|c| c.raw()).collect::<Vec<_>>(),
-        });
-        return (RouteReply::with_status(400, json), vec![]);
+        let refused = Failure {
+            error: Some(format!("cor desconhecida '{raw}'")),
+            palette: Some(
+                WorkbenchColor::ALL
+                    .iter()
+                    .map(|c| c.raw().to_owned())
+                    .collect(),
+            ),
+            ..Failure::default()
+        };
+        return (RouteReply::with_status(400, refused), vec![]);
     };
     let mut effects = Vec::new();
     if state.workbenches[index].color != Some(color) {
@@ -356,8 +387,12 @@ pub fn workbench_color(state: &mut OrgState, req: &RouteRequest) -> (RouteReply,
         effects.push(log(format!("bancada \"{name}\": cor {}", color.raw())));
         effects.push(OrgEffect::PersistWorkbenches);
     }
-    let json = json!({"ok": true, "workbench": name, "color": color.raw()});
-    (RouteReply::ok(json), effects)
+    let done = ColorSet {
+        ok: true,
+        workbench: Some(name.to_owned()),
+        color: Some(color.raw().to_owned()),
+    };
+    (RouteReply::ok(done), effects)
 }
 
 // ── /tabs ──────────────────────────────────────────────────────────────────
@@ -380,11 +415,32 @@ impl Default for TabsView {
     }
 }
 
+/// O que `close` ou `move` fez; o resto da resposta é o retrato da faixa.
+#[derive(Default)]
+struct TabAction {
+    ok: Option<bool>,
+    error: Option<String>,
+    moved: Option<String>,
+    to: Option<i64>,
+    closed: Option<String>,
+}
+
+impl TabAction {
+    fn refused(error: String) -> Self {
+        Self {
+            ok: Some(false),
+            error: Some(error),
+            ..Self::default()
+        }
+    }
+}
+
 fn tabs_snapshot(
     state: &OrgState,
     activity: &HashMap<String, ActivitySummary>,
     view: &TabsView,
-) -> Map<String, Value> {
+    action: TabAction,
+) -> TabsReply {
     let list = build_tabs(
         &state.open_tabs,
         &state.workbenches,
@@ -395,18 +451,20 @@ fn tabs_snapshot(
         .active_id
         .as_deref()
         .and_then(|id| state.workbenches.iter().find(|w| w.id == id))
-        .map_or("", |w| w.name.as_str());
-    let Value::Object(map) = json!({
-        "open": list.iter().map(|t| t.line()).collect::<Vec<_>>(),
-        "active": active,
-        "visible": view.visible,
-        "placement": view.placement,
-        "inset": view.inset,
-        "count": list.len(),
-    }) else {
-        return Map::new();
-    };
-    map
+        .map_or_else(String::new, |w| w.name.clone());
+    TabsReply {
+        ok: action.ok,
+        error: action.error,
+        moved: action.moved,
+        to: action.to,
+        closed: action.closed,
+        open: list.iter().map(|t| t.line()).collect(),
+        active,
+        visible: view.visible,
+        placement: view.placement.clone(),
+        inset: view.inset,
+        count: list.len(),
+    }
 }
 
 /// `GET /tabs[?close=<bancada>][?move=<bancada>&to=<n>]` (`ControlSocket.swift:579`)
@@ -424,26 +482,16 @@ pub fn tabs(
     let to_move = req.param("move").unwrap_or("");
     let mut effects = Vec::new();
 
-    let action: Option<Value> = if !to_move.is_empty() {
-        Some(move_tab(state, to_move, req, &mut effects))
+    let action = if !to_move.is_empty() {
+        move_tab(state, to_move, req, &mut effects)
     } else if !to_close.is_empty() {
-        Some(close_tab(state, to_close, &mut effects))
+        close_tab(state, to_close, &mut effects)
     } else {
-        None
+        TabAction::default()
     };
-
-    let mut out = action
-        .and_then(|v| v.as_object().cloned())
-        .unwrap_or_default();
-    for (key, value) in tabs_snapshot(state, activity, view) {
-        out.entry(key).or_insert(value);
-    }
-    let status = if out.get("ok").and_then(Value::as_bool) == Some(false) {
-        404
-    } else {
-        200
-    };
-    (RouteReply::with_status(status, Value::Object(out)), effects)
+    let status = if action.ok == Some(false) { 404 } else { 200 };
+    let body = tabs_snapshot(state, activity, view, action);
+    (RouteReply::with_status(status, body), effects)
 }
 
 fn move_tab(
@@ -451,12 +499,12 @@ fn move_tab(
     name: &str,
     req: &RouteRequest,
     effects: &mut Vec<OrgEffect>,
-) -> Value {
+) -> TabAction {
     let Some(id) = id_of_name(name, &state.workbenches).map(str::to_owned) else {
-        return json!({"ok": false, "error": format!("bancada desconhecida '{name}'")});
+        return TabAction::refused(format!("bancada desconhecida '{name}'"));
     };
     let Some(from) = state.open_tabs.iter().position(|t| *t == id) else {
-        return json!({"ok": false, "error": format!("'{name}' não está na faixa")});
+        return TabAction::refused(format!("'{name}' não está na faixa"));
     };
     let to = req
         .param("to")
@@ -465,22 +513,27 @@ fn move_tab(
     let count = state.open_tabs.len();
     let target = usize::try_from(to).ok().filter(|t| *t < count);
     let Some(target) = target else {
-        return json!({"ok": false, "error": format!("posição fora da faixa (0…{})", count - 1)});
+        return TabAction::refused(format!("posição fora da faixa (0…{})", count - 1));
     };
     state.open_tabs = moved(&state.open_tabs, from, target);
     effects.push(OrgEffect::ReorderTabs {
         order: state.open_tabs.clone(),
     });
     effects.push(OrgEffect::PersistWorkbenches);
-    json!({"ok": true, "moved": name, "to": to})
+    TabAction {
+        ok: Some(true),
+        moved: Some(name.to_owned()),
+        to: Some(to),
+        ..TabAction::default()
+    }
 }
 
-fn close_tab(state: &mut OrgState, name: &str, effects: &mut Vec<OrgEffect>) -> Value {
+fn close_tab(state: &mut OrgState, name: &str, effects: &mut Vec<OrgEffect>) -> TabAction {
     let Some(id) = id_of_name(name, &state.workbenches).map(str::to_owned) else {
-        return json!({"ok": false, "error": format!("bancada desconhecida '{name}'")});
+        return TabAction::refused(format!("bancada desconhecida '{name}'"));
     };
     if !state.open_tabs.contains(&id) {
-        return json!({"ok": false, "error": format!("'{name}' não está na faixa")});
+        return TabAction::refused(format!("'{name}' não está na faixa"));
     }
     // Quem entra no lugar é a vizinha da direita, e na falta dela a da esquerda.
     let next = neighbour(&id, &state.open_tabs).map(str::to_owned);
@@ -496,7 +549,11 @@ fn close_tab(state: &mut OrgState, name: &str, effects: &mut Vec<OrgEffect>) -> 
     effects.push(log(format!(
         "aba fechada: {name} — a bancada continua de pé"
     )));
-    json!({"ok": true, "closed": name})
+    TabAction {
+        ok: Some(true),
+        closed: Some(name.to_owned()),
+        ..TabAction::default()
+    }
 }
 
 // ── /activate ──────────────────────────────────────────────────────────────
@@ -506,18 +563,17 @@ fn close_tab(state: &mut OrgState, name: &str, effects: &mut Vec<OrgEffect>) -> 
 pub fn activate(state: &OrgState, req: &RouteRequest) -> (RouteReply, Vec<OrgEffect>) {
     let name = req.param("target").unwrap_or("");
     let found = state.workbenches.iter().find(|w| w.name == name);
-    let json = json!({
-        "ok": found.is_some(), "workspace": name,
-        "known": state.workbenches.iter().map(|w| w.name.as_str()).collect::<Vec<_>>(),
-    });
+    let body = Activated {
+        ok: found.is_some(),
+        workspace: name.to_owned(),
+        known: state.workbenches.iter().map(|w| w.name.clone()).collect(),
+    };
+    let status = if body.ok { 200 } else { 404 };
     let effects = found
         .map(|w| OrgEffect::Activate { id: w.id.clone() })
         .into_iter()
         .collect();
-    (
-        RouteReply::with_status(status_by_ok(&json, 404), json),
-        effects,
-    )
+    (RouteReply::with_status(status, body), effects)
 }
 
 // ── /edge ──────────────────────────────────────────────────────────────────

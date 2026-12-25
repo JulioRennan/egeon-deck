@@ -17,6 +17,7 @@ use crate::features::dispatch::service::workbench_of;
 use crate::features::maestro::permissions as maestro;
 use crate::log;
 use crate::protocol::handler::{RouteReply, RouteRequest};
+use crate::protocol::route_replies::{Done, PermissionOpened};
 
 /// `POST` com `/permission/answer` no alvo — `ControlSocket.swift:250`.
 /// `?id=&answer=allow|always|deny`, `?id=&choice=<opção>` (pergunta única) ou
@@ -91,7 +92,7 @@ pub fn answer(
     let out = address
         .map(|a| state.answered(&a, now, world))
         .unwrap_or_default();
-    (RouteReply::ok(json!({"ok": true})), out)
+    (RouteReply::ok(Done { ok: true }), out)
 }
 
 /// `GET …/permissions` — `ControlSocket.swift:287`.
@@ -124,7 +125,10 @@ pub fn open(
         .dispatcher
         .dialog_opened(&address, ask.tool == "AskUserQuestion");
     notify_approver(state, &ask, world);
-    plain(RouteReply::ok(json!({"ok": true, "id": ask.id})))
+    plain(RouteReply::ok(PermissionOpened {
+        ok: true,
+        id: ask.id,
+    }))
 }
 
 /// Com um maestro que aprova pelo time, o aviso do pedido entra na fila dele

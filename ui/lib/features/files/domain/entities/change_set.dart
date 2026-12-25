@@ -217,8 +217,8 @@ class TurnEntry {
   factory TurnEntry.fromMap(Map<String, Object?> map) => TurnEntry(
     id: map['id']! as String,
     node: map['node']! as String,
-    startedAt: DateTime.tryParse(map['startedAt'] as String? ?? ''),
-    endedAt: DateTime.tryParse(map['endedAt'] as String? ?? ''),
+    startedAt: DateTime.tryParse(map['started_at'] as String? ?? ''),
+    endedAt: DateTime.tryParse(map['ended_at'] as String? ?? ''),
     files: (map['files'] as num?)?.toInt(),
     added: (map['added'] as num?)?.toInt() ?? 0,
     removed: (map['removed'] as num?)?.toInt() ?? 0,
@@ -249,8 +249,8 @@ class TurnEntry {
   Map<String, Object?> toMap() => {
     'id': id,
     'node': node,
-    'startedAt': startedAt?.toIso8601String(),
-    'endedAt': endedAt?.toIso8601String(),
+    'started_at': startedAt?.toIso8601String(),
+    'ended_at': endedAt?.toIso8601String(),
     'files': files,
     'added': added,
     'removed': removed,

@@ -16,7 +16,7 @@ use super::prices::{Origin, PriceTable};
 use super::text;
 
 /// A pílula da barra lateral, da barra do canvas e do chat.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Pill {
     pub text: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -27,14 +27,14 @@ pub struct Pill {
     pub empty: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Total {
     pub amount: String,
     pub tokens: String,
 }
 
 /// Uma das quatro tarifas, na ordem em que a barra as empilha.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Split {
     /// `output`, `input`, `cache_write` ou `cache_read`.
     pub key: String,
@@ -45,7 +45,7 @@ pub struct Split {
     pub dollars: f64,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct AgentRow {
     pub name: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -56,7 +56,7 @@ pub struct AgentRow {
     pub detail: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ModelRow {
     pub name: String,
     /// `opus`, `sonnet`, `haiku`, `fable` ou `other`.
@@ -66,7 +66,7 @@ pub struct ModelRow {
     pub detail: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct PriceRow {
     pub name: String,
     /// O modelo que a bancada usou: aparece destacado.
@@ -76,7 +76,7 @@ pub struct PriceRow {
     pub values: Vec<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Prices {
     pub open_note: String,
     pub columns: Vec<String>,
@@ -86,7 +86,7 @@ pub struct Prices {
     pub file_note: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Panel {
     pub heading: String,
     pub total: Total,

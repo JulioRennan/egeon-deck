@@ -4,10 +4,11 @@
 //! Não guarda bancada nem nó: lê pelo [`MaestroWiring`] e devolve o que mudar
 //! como [`MaestroEffect`], na ordem em que o Swift chamava as closures.
 
+use serde::Serialize;
 use std::collections::BTreeMap;
 use std::time::SystemTime;
 
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use super::permissions;
 use super::plan::MaestroPlan;
@@ -21,6 +22,10 @@ use crate::features::permission::model::PermissionAnswer;
 use crate::features::permission::service::PermissionDesk;
 use crate::features::workbench::model::WorkbenchConfig;
 use crate::log;
+use crate::protocol::handler::{refusal, wire};
+use crate::protocol::route_replies::{
+    Failure, PlanApplied, TeamAnswered, TeamPermission, TeamPermissions,
+};
 
 pub const NOT_MAESTRO: &str = "este terminal não é maestro — quem decide isso é o usuário, no \
 formulário do terminal (⚙ no card → \"Maestro\")";
@@ -91,10 +96,10 @@ pub struct Reply {
 }
 
 impl Reply {
-    fn ok(json: Value) -> Self {
+    fn ok<T: Serialize>(body: T) -> Self {
         Self {
             status: 200,
-            json,
+            json: wire(&body),
             effects: Vec::new(),
         }
     }
@@ -102,10 +107,18 @@ impl Reply {
     fn refuse(status: u16, message: &str) -> Self {
         Self {
             status,
-            json: json!({"ok": false, "error": message}),
+            json: refusal(message),
             effects: Vec::new(),
         }
     }
+}
+
+fn rejected(errors: Vec<String>, detail: Option<&str>) -> Value {
+    wire(&Failure {
+        errors: Some(errors),
+        detail: detail.map(str::to_owned),
+        ..Failure::default()
+    })
 }
 
 /// Quem chama tem de ser um nó maestro com bancada carregada.
@@ -162,7 +175,7 @@ pub fn permissions(
     };
     let mine = format!("{}/{}", bench.name, me.id);
     let prefix = format!("{}/", bench.name);
-    let open: Vec<Value> = desk
+    let open: Vec<TeamPermission> = desk
         .open(now)
         .iter()
         .filter(|a| {
@@ -170,7 +183,7 @@ pub fn permissions(
         })
         .map(permissions::listing)
         .collect();
-    Reply::ok(json!({"ok": true, "open": open}))
+    Reply::ok(TeamPermissions { ok: true, open })
 }
 
 /// Quem respondeu, para o log da mesa.
@@ -224,7 +237,12 @@ pub fn answer_permission(
     let summary: String = ask.summary.chars().take(160).collect();
     Reply {
         status: 200,
-        json: json!({"ok": true, "id": id, "answer": answer.as_str(), "from": ask.address}),
+        json: wire(&TeamAnswered {
+            ok: true,
+            id: id.to_owned(),
+            answer: answer.as_str().to_owned(),
+            from: ask.address.clone(),
+        }),
         effects: vec![
             MaestroEffect::PermissionAnswered {
                 address: ask.address.clone(),
@@ -289,7 +307,7 @@ pub fn apply(wiring: &dyn MaestroWiring, body: &[u8], caller: Option<&str>, dry:
         Err(message) => {
             return Reply {
                 status: 400,
-                json: json!({"ok": false, "errors": [message]}),
+                json: rejected(vec![message.to_string()], None),
                 effects: Vec::new(),
             };
         }
@@ -297,8 +315,10 @@ pub fn apply(wiring: &dyn MaestroWiring, body: &[u8], caller: Option<&str>, dry:
     if plan.is_empty() {
         return Reply {
             status: 400,
-            json: json!({"ok": false,
-                "errors": ["plano sem nada: use nodes, remove, edges, unlink ou rules"]}),
+            json: rejected(
+                vec!["plano sem nada: use nodes, remove, edges, unlink ou rules".to_owned()],
+                None,
+            ),
             effects: Vec::new(),
         };
     }
@@ -310,49 +330,35 @@ pub fn apply(wiring: &dyn MaestroWiring, body: &[u8], caller: Option<&str>, dry:
     if !outcome.errors.is_empty() {
         return Reply {
             status: 422,
-            json: json!({"ok": false, "errors": outcome.errors,
-                "detail": "nada foi aplicado — corrija e mande o plano inteiro de novo"}),
+            json: rejected(
+                outcome.errors,
+                Some("nada foi aplicado — corrija e mande o plano inteiro de novo"),
+            ),
             effects: Vec::new(),
         };
     }
 
-    let mut payload = json!({
-        "ok": true,
-        "dry": dry,
-        "summary": outcome.summary(),
-        "created": outcome.created,
-        "restarted": outcome.restarted,
-        "removed": outcome.removed,
-    });
-    if !outcome.restyled.is_empty()
-        && let Some(map) = payload.as_object_mut()
-    {
-        map.insert("restyled".to_owned(), json!(outcome.restyled));
-    }
-    let put = |payload: &mut Value, key: &str, value: Value| {
-        if let Some(map) = payload.as_object_mut() {
-            map.insert(key.to_owned(), value);
-        }
+    let mut payload = PlanApplied {
+        ok: true,
+        dry,
+        summary: outcome.summary(),
+        created: outcome.created.clone(),
+        restarted: outcome.restarted.clone(),
+        removed: outcome.removed.clone(),
+        restyled: outcome.restyled.clone(),
+        warnings: outcome.warnings.clone(),
+        result: None,
+        detail: None,
+        notes: Vec::new(),
     };
-    if !outcome.warnings.is_empty() {
-        put(&mut payload, "warnings", json!(outcome.warnings));
-    }
     if dry {
-        let result = snapshot::bench(&outcome.next, &me.id, &|_| None);
-        put(&mut payload, "result", result);
-        put(
-            &mut payload,
-            "detail",
-            json!("prévia — nada mudou. `egeon apply` com o mesmo plano aplica."),
-        );
+        payload.result = Some(snapshot::bench(&outcome.next, &me.id, &|_| None));
+        payload.detail =
+            Some("prévia — nada mudou. `egeon apply` com o mesmo plano aplica.".to_owned());
         return Reply::ok(payload);
     }
     if !outcome.changed() {
-        put(
-            &mut payload,
-            "detail",
-            json!("o plano já é o que está na bancada — nada mudou"),
-        );
+        payload.detail = Some("o plano já é o que está na bancada — nada mudou".to_owned());
         return Reply::ok(payload);
     }
 
@@ -428,12 +434,10 @@ pub fn apply(wiring: &dyn MaestroWiring, body: &[u8], caller: Option<&str>, dry:
     if outcome.rules_changed {
         notes.push("as regras novas da bancada valem para você no seu próximo arranque".to_owned());
     }
-    if !notes.is_empty() {
-        put(&mut payload, "notes", json!(notes));
-    }
+    payload.notes = notes;
     Reply {
         status: 200,
-        json: payload,
+        json: wire(&payload),
         effects,
     }
 }

@@ -107,7 +107,7 @@ class SocketFilesRepository implements FilesRepository {
       'workbench': workbenchId,
       'query': query,
       if (regex) 'regex': true,
-      if (caseSensitive) 'caseSensitive': true,
+      if (caseSensitive) 'case_sensitive': true,
       'limit': ?limit,
     }),
   );

@@ -15,7 +15,6 @@ use crate::features::activity::model::{Activity, ActivitySummary};
 use crate::features::agent::model::{AgentProfile, TRANSPORT_ACP};
 use crate::features::agent::store::Profiles;
 use crate::features::canvas::edges::{has_port, linkable_from};
-use crate::features::dispatch::failure::MAX_ATTEMPTS;
 use crate::features::edge::model::{EdgeConfig, EdgeLink};
 use crate::features::node::model::{NodeConfig, NodeKind as ConfigKind};
 use crate::features::path_text::abbreviate_tilde;
@@ -679,7 +678,7 @@ pub fn activity_view(activity: &Activity, pending: usize, offset: i64) -> NodeAc
             Activity::Retrying { attempt, at } => {
                 view.attempt = Some(*attempt);
                 let label = format!(
-                    "tentando de novo às {} ({attempt}/{MAX_ATTEMPTS})",
+                    "tentando de novo às {} ({attempt}ª vez)",
                     clock_text(*at, offset)
                 );
                 ("retrying", Some("retry"), Some(label), None)
@@ -775,7 +774,7 @@ mod tests {
         let at = SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(17 * 3600 + 5 * 60);
         assert_eq!(
             view(Activity::Retrying { attempt: 2, at }, 0).0,
-            s("tentando de novo às 14:05 (2/3)")
+            s("tentando de novo às 14:05 (2ª vez)")
         );
     }
 }

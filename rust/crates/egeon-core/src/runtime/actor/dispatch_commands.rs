@@ -13,7 +13,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::SystemTime;
 
-use serde_json::{Value, json};
+use serde_json::json;
 
 use super::{Actor, Node, Replier, not_ported};
 use crate::commons::clock::local_offset_secs;
@@ -48,6 +48,8 @@ use crate::features::workspace::model::WorkspaceConfig;
 use crate::log;
 use crate::ports::notifier::{Notice, SoundError};
 use crate::protocol::handler::{RouteReply, RouteRequest};
+use crate::protocol::replies::PermissionCard;
+use crate::protocol::route_replies::{MaestroSet, Peeked, StatusReply};
 use crate::protocol::routes::FeatureRoute;
 use crate::runtime::org::screen_id;
 
@@ -93,24 +95,17 @@ impl DispatchState {
     }
 
     /// Os pedidos de permissão em aberto da bancada para a bandeja do chat —
-    /// todos, empilhados como no Swift, no formato do `GET /permissions`.
-    pub(super) fn permissions(&self, bench: &WorkbenchConfig, now: SystemTime) -> Vec<Value> {
+    /// todos, empilhados como no Swift.
+    pub(super) fn permissions(
+        &self,
+        bench: &WorkbenchConfig,
+        now: SystemTime,
+    ) -> Vec<PermissionCard> {
         self.coordination
             .desk
             .pending_at(&bench.name, now)
             .into_iter()
-            .map(|ask| {
-                let questions: Vec<Value> = ask
-                    .questions()
-                    .into_iter()
-                    .map(|q| json!({"question": q.question, "options": q.options, "multiSelect": q.multi_select}))
-                    .collect();
-                json!({
-                    "id": ask.id, "address": ask.address, "tool": ask.tool,
-                    "summary": ask.summary, "detail": ask.detail.clone().unwrap_or_default(),
-                    "always": ask.can_always_allow(), "questions": questions,
-                })
-            })
+            .map(|ask| ask.card())
             .collect()
     }
 }
@@ -540,7 +535,8 @@ impl Actor {
             .register(address.clone(), target, hooked, now);
         self.dispatch
             .registered
-            .insert(id.clone(), (address, generation));
+            .insert(id.clone(), (address.clone(), generation));
+        self.resume_interrupted(&address);
     }
 
     /// O papel de quem não tem flag de system prompt vai como primeira
@@ -899,7 +895,11 @@ impl Actor {
                     self.maestro_open(&bench);
                     self.publish_org();
                 }
-                RouteReply::ok(json!({"ok": true, "target": target, "maestro": on}))
+                RouteReply::ok(MaestroSet {
+                    ok: true,
+                    target,
+                    maestro: on,
+                })
             }
             Err("não é um agente") => RouteReply::err(400, format!("'{target}' não é um agente")),
             Err(kind) => RouteReply::err(400, format!("{kind} '{target}'")),
@@ -1104,7 +1104,10 @@ impl Actor {
             return RouteReply::err(404, format!("alvo desconhecido '{target}'"));
         };
         let lines = peek_lines(node.text_rows(), count);
-        RouteReply::ok(json!({"target": target, "lines": lines}))
+        RouteReply::ok(Peeked {
+            target: target.to_owned(),
+            lines,
+        })
     }
 
     /// `GET /status` — este terminal, do ponto de vista do app. Quem você é
@@ -1119,51 +1122,48 @@ impl Actor {
             .clone()
             .filter(|o| self.dispatch.coordination.dispatcher.target(o).is_some())
         else {
-            let _ = reply.send(RouteReply::ok(
-                json!({"detail": "esta conexão não veio de um terminal"}),
-            ));
+            let _ = reply.send(RouteReply::ok(StatusReply {
+                detail: Some("esta conexão não veio de um terminal".to_owned()),
+                ..StatusReply::default()
+            }));
             return;
         };
         let (pending, peers) = self
             .with_coordination(|c, w| (c.status(&origin, w), Vec::new()))
             .0
             .unwrap_or((0, 0));
-        let mut payload = json!({"address": origin, "pending": pending, "peers": peers});
+        let mut payload = StatusReply {
+            address: Some(origin.clone()),
+            pending: Some(pending),
+            peers: Some(peers),
+            ..StatusReply::default()
+        };
         let mut identity = None;
         let (bench, node) = origin.split_once('/').unwrap_or((origin.as_str(), ""));
-        if let Some(map) = payload.as_object_mut() {
-            map.insert("workbench".into(), json!(bench));
-            let config = self
-                .org
-                .state
-                .workbenches
-                .iter()
-                .find(|b| b.name == bench)
-                .and_then(|b| b.nodes.iter().find(|n| n.id == node))
+        payload.workbench = Some(bench.to_owned());
+        let config = self
+            .org
+            .state
+            .workbenches
+            .iter()
+            .find(|b| b.name == bench)
+            .and_then(|b| b.nodes.iter().find(|n| n.id == node))
+            .cloned();
+        if let Some(config) = config {
+            payload.role = config.effective_prompt().map(|r| r.to_string());
+            payload.maestro = config.is_maestro().then_some(true);
+            // `nodeIdentity` do Swift: o CLI pelo nome do perfil (ou a
+            // chave) e o modelo literal; o que não se sabe some da resposta.
+            let profile = config
+                .agent
+                .as_ref()
+                .and_then(|k| self.org.profiles.get(k))
                 .cloned();
-            if let Some(config) = config {
-                if let Some(role) = config.effective_prompt() {
-                    map.insert("role".into(), json!(role));
-                }
-                if config.is_maestro() {
-                    map.insert("maestro".into(), json!(true));
-                }
-                // `nodeIdentity` do Swift: o CLI pelo nome do perfil (ou a
-                // chave) e o modelo literal; o que não se sabe some da resposta.
-                let profile = config
-                    .agent
-                    .as_ref()
-                    .and_then(|k| self.org.profiles.get(k))
-                    .cloned();
-                let cli = profile
-                    .as_ref()
-                    .map(|p| p.display_name.clone())
-                    .or_else(|| config.agent.clone());
-                if let Some(cli) = cli {
-                    map.insert("cli".into(), json!(cli));
-                }
-                identity = Some((config, profile));
-            }
+            payload.cli = profile
+                .as_ref()
+                .map(|p| p.display_name.clone())
+                .or_else(|| config.agent.clone());
+            identity = Some((config, profile));
         }
         let Some((config, profile)) = identity else {
             let _ = reply.send(RouteReply::ok(payload));
@@ -1171,15 +1171,12 @@ impl Actor {
         };
         let home = std::path::PathBuf::from(&self.org.home);
         tokio::spawn(async move {
-            let model = tokio::task::spawn_blocking(move || {
+            payload.model = tokio::task::spawn_blocking(move || {
                 literal_model(&config, profile.as_ref(), &home)
             })
             .await
             .ok()
             .flatten();
-            if let (Some(model), Some(map)) = (model, payload.as_object_mut()) {
-                map.insert("model".into(), json!(model));
-            }
             let _ = reply.send(RouteReply::ok(payload));
         });
     }
@@ -1947,13 +1944,13 @@ mod tests {
         let tray = rig.actor.dispatch.permissions(&workbench, now);
         let shown: Vec<_> = tray
             .iter()
-            .map(|t| (t["address"].clone(), t["summary"].clone()))
+            .map(|t| (t.address.clone(), t.summary.clone()))
             .collect();
         assert_eq!(
             shown,
             [
-                (serde_json::json!("deck/b"), serde_json::json!("ls")),
-                (serde_json::json!("deck/a"), serde_json::json!("pwd")),
+                ("deck/b".to_owned(), "ls".to_owned()),
+                ("deck/a".to_owned(), "pwd".to_owned()),
             ]
         );
     }

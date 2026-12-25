@@ -89,7 +89,7 @@ async fn paineis_saem_do_view_antigo_e_ficam_salvos_na_bancada() {
     );
     // O arquivos aberto é o `side` do editor, com a largura do painel.
     assert_eq!(b["editor"]["side"], true);
-    assert_eq!(b["editor"]["sideWidth"], 560.0);
+    assert_eq!(b["editor"]["side_width"], 560.0);
     let disk = saved_eventually(&h, |v| v[0]["panels"].is_object()).await;
     let panels = &disk[0]["panels"];
     assert_eq!(panels["order"], json!(["files", "canvas", "chat"]));

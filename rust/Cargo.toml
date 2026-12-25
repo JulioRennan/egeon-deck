@@ -19,6 +19,9 @@ egeon-terminal = { path = "crates/egeon-terminal" }
 # `rc`: as cores do editor vão num `Arc`, sem copiar a lista a cada publicação.
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = "1"
+# O esquema dos tipos do protocolo (decisão 130): dele saem o OpenAPI, o
+# AsyncAPI e a página do catálogo (MIT).
+schemars = "1"
 libc = "0.2"
 # Só o egeon-driver, no macOS: apps abertos, notificação e som.
 objc2 = "0.6"

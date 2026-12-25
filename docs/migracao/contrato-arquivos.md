@@ -47,7 +47,7 @@ core já guarda por nó (`ChatTurn` / `chat.jsonl`) e o turno ao vivo.
 
 - Raiz = a pasta da bancada (a mesma do terminal novo). Caminho com `..` ou
   absoluto fora dela: erro "o arquivo está fora da pasta da bancada".
-- Leitura: texto UTF-8 até **2 MiB**. Maior: `tooLarge: true`, sem `text`.
+- Leitura: texto UTF-8 até **2 MiB**. Maior: `too_large: true`, sem `text`.
   Com byte nulo nos primeiros 8 KiB: `binary: true`, sem `text`. Fim de linha
   `\r\n` é preservado como está no disco (o core devolve o texto cru).
 - `version` = `"<mtime em ms>-<tamanho>"`. Gravar manda a versão que a tela
@@ -74,13 +74,13 @@ layout do editor.
     {"node": "codex", "files": [
       {"path": "README.md", "added": 2, "removed": 0, "at": "2026-12-14T13:40:00.000Z"}]}
   ],
-  "readOnly": [{"node": "revisor", "files": ["src/checkout/types.ts", "src/checkout/cart.ts"]}],
+  "read_only": [{"node": "revisor", "files": ["src/checkout/types.ts", "src/checkout/cart.ts"]}],
   "touched": {"src/checkout/cart.ts": ["claude", "revisor"],
               "src/checkout/cart.test.ts": ["claude"],
               "src/checkout/types.ts": ["revisor"],
               "README.md": ["codex"]},
   "layout": {
-    "side": true, "sideWidth": 940, "focused": 0, "history": false,
+    "side": true, "side_width": 940, "focused": 0, "history": false,
     "groups": [
       {"tabs": ["src/checkout/cart.ts", "src/checkout/cart.test.ts"], "active": "src/checkout/cart.ts"},
       {"tabs": ["src/checkout/types.ts"], "active": "src/checkout/types.ts"}
@@ -99,18 +99,18 @@ layout do editor.
   arquivos também. `added`/`removed` somam as edições daquele agente naquele
   arquivo feitas depois do último commit que tocou o arquivo. `at` é a última.
   Agente sem mudança pendente não aparece.
-- `readOnly`: agentes que **só leram** arquivos na conversa atual (nenhuma
+- `read_only`: agentes que **só leram** arquivos na conversa atual (nenhuma
   edição pendente) — a linha "revisor só leu". Os arquivos, mais recente
   primeiro, até 20.
 - `touched`: para cada arquivo, os agentes que o editaram ou leram na conversa
   atual, na ordem do mais recente — os quadradinhos na cor do agente na árvore.
 - `layout`: o grupo de editores, **o mesmo nos três jeitos**. O core só guarda
   (no arquivo da bancada, campo `editor`) e devolve; quem muda é a UI pelo
-  `files_layout`. `side`: o painel ao lado aberto (canvas e chat). `sideWidth`:
+  `files_layout`. `side`: o painel ao lado aberto (canvas e chat). `side_width`:
   a largura dele em px lógicos. `groups`: 1 ou 2 grupos (a divisão ⌘\ empilha
   o segundo embaixo no split e põe ao lado na tela inteira). `focused`: o
   índice do grupo com foco. `history`: o painel de histórico aberto. Bancada
-  sem `editor` gravado: `{"side": false, "sideWidth": 760, "focused": 0,
+  sem `editor` gravado: `{"side": false, "side_width": 760, "focused": 0,
   "history": false, "groups": [{"tabs": [], "active": null}]}`.
 
 ## Tópico `file/<bancada>/<caminho>`
@@ -122,7 +122,7 @@ e quando o conteúdo no disco, a atribuição ou a trava mudam.
 ```json
 {
   "path": "src/checkout/cart.ts",
-  "exists": true, "binary": false, "tooLarge": false,
+  "exists": true, "binary": false, "too_large": false,
   "text": "import { Money } from '../lib/money';\n…",
   "version": "1797297477123-812",
   "language": "typescript",
@@ -132,7 +132,7 @@ e quando o conteúdo no disco, a atribuição ou a trava mudam.
     {"from": 19, "to": 20, "node": "revisor"}
   ],
   "last": {"node": "claude", "kind": "edit", "at": "2026-12-14T14:02:11.000Z"},
-  "lockedBy": null,
+  "locked_by": null,
   "history": [
     {"kind": "edit", "node": "claude", "at": "2026-12-14T14:02:11.000Z",
      "from": 11, "to": 15, "added": 3, "removed": 1, "message": "r|u9"},
@@ -159,7 +159,7 @@ e quando o conteúdo no disco, a atribuição ou a trava mudam.
   por conteúdo, nunca por número de linha (ADR-005b).
 - `last`: o último agente que editou ou leu: "editado por claude há 2 min",
   "lido por revisor há 1 min". `null` se nenhum.
-- `lockedBy`: o agente que **está no meio de um turno** e já editou este
+- `locked_by`: o agente que **está no meio de um turno** e já editou este
   arquivo nesse turno. A aba fica só leitura até o turno acabar, e
   a UI só avisa quem tenta digitar (decisão 123). `null` no resto.
 - `history`: mais recente primeiro. `edit` e `read` dos agentes na conversa
@@ -175,7 +175,7 @@ e quando o conteúdo no disco, a atribuição ou a trava mudam.
 |---|---|---|
 | `files_list` | `workbench`, `dir` (`""` = raiz) | `{entries: [{name, dir}]}` — pastas primeiro, depois arquivos, cada grupo em ordem alfabética sem caixa; sem `.git` e sem o que o `.gitignore` ignora |
 | `files_find` | `workbench`, `query`, `limit?` (50) | `{items: [{path, hits}]}` — busca difusa no nome e no caminho (para o ⌘P); `hits`: os índices (em caracteres) do `path` que casaram, para o negrito. Vazio: os arquivos com mudança pendente e os abertos recentemente primeiro. Respeita o `.gitignore` |
-| `files_search` | `workbench`, `query`, `regex?`, `caseSensitive?`, `limit?` (500) | `{matches: [{path, line, column, text}], truncated}` — busca no conteúdo (⌘⇧F), respeitando o `.gitignore`; `text` é a linha, cortada em 240 caracteres; pula binário e arquivo acima de 2 MiB |
+| `files_search` | `workbench`, `query`, `regex?`, `case_sensitive?`, `limit?` (500) | `{matches: [{path, line, column, text}], truncated}` — busca no conteúdo (⌘⇧F), respeitando o `.gitignore`; `text` é a linha, cortada em 240 caracteres; pula binário e arquivo acima de 2 MiB |
 | `file_write` | `workbench`, `path`, `text`, `version`, `force?` | `{version}` — a versão nova. Erro de conflito se o disco mudou (abaixo) |
 | `file_symbols` | `workbench`, `path` | `{symbols: [{name, kind, line}]}` — funções, classes, tipos e constantes de topo, por expressão regular por linguagem (para o `#` do ⌘P). `kind`: `function` · `class` · `type` · `const` · `method` |
 | `files_layout` | `workbench`, `layout` (o objeto `layout` acima, inteiro) | ok. O estado novo chega pelo tópico |
@@ -198,7 +198,7 @@ Erros em português, do ponto de vista de quem usa:
 |---|---|---|
 | `files_changes` | `workbench`, `range` | `files`: `[{path, from?, status, added, removed, binary?, truncated?, hunks}]` |
 | `files_commits` | `workbench` | `repo`, `branch`, `base`, `ahead`, `before`: `[{sha, author, mine, at, subject}]` |
-| `files_turns` | `workbench` | `repo`, `turns`: `[{id, node, startedAt, endedAt, files, added, removed, prompt, together}]`, do mais novo ao mais velho |
+| `files_turns` | `workbench` | `repo`, `turns`: `[{id, node, started_at, ended_at, files, added, removed, prompt, together}]`, do mais novo ao mais velho |
 
 - `range` é `{"kind": "pending"}`, `{"kind": "branch"}`, `{"kind": "commit",
   "sha"}` ou `{"kind": "turns", "from", "to"}` (do começo do primeiro ao fim do
@@ -217,7 +217,7 @@ Erros em português, do ponto de vista de quem usa:
   [{path, added, removed}]`: as edições (`±`, sem erro) com caminho dentro da
   raiz da bancada, relativo, somadas por arquivo na ordem do primeiro toque;
   omitido quando vazio. A UI mostra os chips embaixo da resposta.
-- Comando `chat_reveal {workbench, node?, messageKey}`: alarga a janela da
+- Comando `chat_reveal {workbench, node?, message_key}`: alarga a janela da
   conversa até incluir a mensagem (passos de 60); os blocos saem pelo tópico
   antes do `ok`. Chave que não existe: erro. É o "Ver turno na conversa" do
   histórico do arquivo.
@@ -298,7 +298,7 @@ Campo novo `syntax`, as cores do texto **do disco** (o `text` do tópico):
 `;`. Os exemplos completos estão nas fixtures `file_syntax`.)
 
 `null` quando não há gramática para a linguagem, o arquivo é `binary`,
-`tooLarge` ou passa de 1 MiB de texto: aí a UI pinta como hoje (highlight.js),
+`too_large` ou passa de 1 MiB de texto: aí a UI pinta como hoje (highlight.js),
 e esse é o reserva para toda linguagem sem gramática.
 
 ### Comando `file_syntax`
@@ -360,7 +360,7 @@ O tópico `files/<bancada>` (e com ele o `git status` a cada 2 s) é assinado s�
 enquanto o editor está na tela — ao lado do canvas ou do chat, ou no modo
 Arquivos. A pastilha do card ("aberto à direita") e a decisão de assinar
 leem `workspaces` › `workbenches[].editor`: o mesmo objeto `layout` do
-`files/<bancada>` (`side`, `sideWidth`, `focused`, `history`, `groups`),
+`files/<bancada>` (`side`, `side_width`, `focused`, `history`, `groups`),
 ausente = o padrão (`side: false`, sem abas). Muda o `workspaces` só quando o
 layout muda (abrir, fechar, trocar aba), nunca com o disco ou o git.
 
@@ -468,7 +468,7 @@ ou `0.0.0.0` (qualquer porta), o core põe a URL como aba no grupo em foco do
 layout da bancada, ativa, e abre o painel ao lado (`side: true`), publicando o
 `files/<bancada>` e o `workspaces` como numa mudança de layout. O nó do
 terminal clicado vira o "quem abriu" da aba, para a pastilha do card (campo
-`openedBy: {"<url>": "<nó>"}` no layout, opcional). Link que não é local
+`opened_by: {"<url>": "<nó>"}` no layout, opcional). Link que não é local
 abre no navegador, como o ⌘-clique.
 
 ### `.md` e `.html` abrem na prévia (2026-12-15)
@@ -539,7 +539,7 @@ HTTP, como num navegador com servidor (o Live Server do VS Code).
 
 ### Perfil web da prévia (decisão 99)
 
-`files/<bancada>` ganha `"webProfile": {"name": "pessoal", "id": "<UUID>"}`:
+`files/<bancada>` ganha `"web_profile": {"name": "pessoal", "id": "<UUID>"}`:
 o perfil persistente de `web-profiles.json` que a prévia web usa, para abrir
 claude.ai, Figma e o que exigir login já logado. O core resolve pelo mesmo
 caminho do nó web (`web_profile_id` do perfil padrão, criado e gravado se
@@ -565,7 +565,7 @@ campo (core antigo), a UI usa o perfil próprio da prévia.
   `url` `http(s)://` vira a aba da URL.
 - Efeito no core, como no ⌥⌘-clique: a aba entra no grupo em foco do layout
   (se já está aberta em qualquer grupo, só fica ativa lá, com o foco indo para esse grupo), fica ativa, o painel abre ao lado
-  (`side: true`) e `openedBy[<aba>] = <nó>`; publica `files/<bancada>` e
+  (`side: true`) e `opened_by[<aba>] = <nó>`; publica `files/<bancada>` e
   `workspaces`.
 - Acionar a prévia é acionar a janela fora do editor, à direita: se a bancada
   está com `view: files` (o editor em tela inteira), o `view` dela volta a
@@ -576,7 +576,7 @@ campo (core antigo), a UI usa o perfil próprio da prévia.
 - Resposta ao `egeon`: `{"ok": true, "tab": "<aba>"}`; fora da raiz, arquivo
   inexistente ou chamada de fora de uma bancada: `{"ok": false, "error"}` com
   o texto para o agente.
-- `openedBy` passa a valer para qualquer aba (não só URL): a chave é a aba.
+- `opened_by` passa a valer para qualquer aba (não só URL): a chave é a aba.
 
 ### Redigir lado a lado (só UI)
 
@@ -607,18 +607,18 @@ não depende do painel Arquivos (`side`).
 - O `layout` de `files/<bancada>` ganha `pane` (`"editor"` | `"preview"`,
   ausente = `"editor"`): `"preview"` é a janela de prévia à vista, com
   `side` aberto ou fechado; `"editor"` (o nome antigo), fechada.
-- E ganha `previewWidth` (px lógicos, ausente = 560): a largura da janela.
+- E ganha `preview_width` (px lógicos, ausente = 560): a largura da janela.
 - E ganha `preview`: `{"tabs": ["preview:docs/plano.md", "http://localhost:5173"],
   "active": "preview:docs/plano.md"}` (ausente = sem abas). As abas são as
   mesmas formas de hoje (`preview:<rel>`, URL, ou o caminho de texto), separadas
   dos `groups` do editor.
-- `openedBy` continua valendo, agora para as abas de `preview` também.
+- `opened_by` continua valendo, agora para as abas de `preview` também.
 - `files_layout` grava `pane` e `preview` como grava o resto do layout.
 
 ### `egeon preview`
 
 - Põe a aba em `preview.tabs` (se já está lá, só fica ativa), `pane: "preview"`
-  e `openedBy[<aba>] = <nó>`; não toca em `side` nem nos `groups` do editor.
+  e `opened_by[<aba>] = <nó>`; não toca em `side` nem nos `groups` do editor.
   O resto da decisão 100 vale igual (bancada em `view: files` volta a
   `canvas`, publica `files/` e `workspaces`, a mesma resposta ao `egeon`).
 

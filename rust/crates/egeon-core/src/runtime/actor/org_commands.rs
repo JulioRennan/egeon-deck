@@ -6,9 +6,10 @@
 //! são um só para a UI, o `egeon` e o `curl`. O que só a tela fazia no Swift
 //! vai direto ao modelo.
 
+use crate::protocol::handler::{RouteReply, RouteRequest};
+use crate::protocol::org::Lands;
+use crate::protocol::replies::{NameReply, ParentReply, PlannedMove};
 use std::collections::HashMap;
-
-use serde_json::json;
 
 use super::{Actor, Replier, not_ported};
 use crate::commons::ids::{WorkbenchId, WorkbenchName};
@@ -18,7 +19,6 @@ use crate::features::workbench::model::ViewMode as ConfigView;
 use crate::features::workspace::multi::default_name;
 use crate::features::workspace::new_project::suggested_parent;
 use crate::features::workspace::routes::{self as org_routes, OrgEffect, TabsView};
-use crate::protocol::handler::{RouteReply, RouteRequest};
 use crate::protocol::message::{CommandKind, Reply};
 use crate::protocol::org::{Direction, MoveKind, ViewMode};
 use crate::protocol::routes::FeatureRoute;
@@ -99,7 +99,11 @@ impl Actor {
                     &request("/activate", &[("target", name)]),
                 );
                 self.apply_org(effects);
-                reply_of(re, &reply)
+                if reply.json["ok"] == true {
+                    Reply::ok(re)
+                } else {
+                    reply_of(re, &reply)
+                }
             }
             CommandKind::CloseWorkbench(r) => {
                 let Some(name) = self.org.name_of(&r.workbench) else {
@@ -130,7 +134,15 @@ impl Actor {
                 let mut copy = self.org.state.clone();
                 let (reply, _) = org_routes::move_in_tree(&mut copy, &move_request(&m));
                 if reply.json["ok"] == true {
-                    Reply::with(re, &json!({"lands": {"parent": m.parent, "to": m.to}}))
+                    Reply::with(
+                        re,
+                        &PlannedMove {
+                            lands: Lands {
+                                parent: m.parent.clone(),
+                                to: m.to,
+                            },
+                        },
+                    )
                 } else {
                     reply_of(re, &reply)
                 }
@@ -333,7 +345,9 @@ impl Actor {
             }
             CommandKind::MultiName(m) => Reply::with(
                 re,
-                &json!({"name": default_name(&m.folders, &self.org.home)}),
+                &NameReply {
+                    name: default_name(&m.folders, &self.org.home),
+                },
             ),
             CommandKind::SuggestParent(r) => {
                 let Some(space) = self
@@ -347,7 +361,9 @@ impl Actor {
                 };
                 Reply::with(
                     re,
-                    &json!({"parent": suggested_parent(space, &self.org.home)}),
+                    &ParentReply {
+                        parent: suggested_parent(space, &self.org.home),
+                    },
                 )
             }
             kind @ (CommandKind::SetPanels(_)

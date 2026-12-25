@@ -1,11 +1,10 @@
 //! Pedido de permissão do time chegando ao maestro que aprova (ADR-080).
 //! Porte de `MaestroPermissions.swift`.
 
-use serde_json::{Value, json};
-
 use crate::features::node::model::NodeConfig;
 use crate::features::permission::model::PermissionAsk;
 use crate::features::workbench::model::WorkbenchConfig;
+use crate::protocol::route_replies::TeamPermission;
 
 /// Só permissão de ferramenta: a pergunta do `AskUserQuestion` é a VOCÊ que o
 /// agente faz.
@@ -71,11 +70,13 @@ fn one_line(text: &str, max: usize) -> String {
 }
 
 /// Como o pedido aparece em `egeon permissions`.
-pub fn listing(ask: &PermissionAsk) -> Value {
-    let mut out = json!({"id": ask.id, "from": ask.address, "tool": ask.tool,
-        "summary": ask.summary, "always": ask.can_always_allow()});
-    if let (Some(detail), Some(map)) = (&ask.detail, out.as_object_mut()) {
-        map.insert("detail".into(), json!(detail));
+pub fn listing(ask: &PermissionAsk) -> TeamPermission {
+    TeamPermission {
+        id: ask.id.clone(),
+        from: ask.address.clone(),
+        tool: ask.tool.clone(),
+        summary: ask.summary.clone(),
+        always: ask.can_always_allow(),
+        detail: ask.detail.clone(),
     }
-    out
 }

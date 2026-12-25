@@ -10,8 +10,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::SystemTime;
 
-use serde_json::Value;
-
 use super::{Actor, ClientId, Replier};
 use crate::features::dispatch::Target;
 use crate::features::node::model::NodeKind;
@@ -216,15 +214,12 @@ impl Actor {
                 |p| format!(", trilha arquivada em {}", file_name(p))
             ),
         );
-        let mut payload = result.payload();
-        payload["workbench"] = Value::String(cleaning.name.clone());
-        let ok = payload["ok"].as_bool().unwrap_or(false);
         match cleaning.waiter.take() {
             Some(Waiter::Route(reply)) => {
-                let _ = reply.send(RouteReply::with_status(if ok { 200 } else { 404 }, payload));
+                let _ = reply.send(RouteReply::ok(result.payload(&cleaning.name)));
             }
             Some(Waiter::Client(client, re)) => {
-                self.send_reply(client, &Reply::with(re, &payload));
+                self.send_reply(client, &Reply::with(re, &result.payload(bench_id)));
             }
             None => {}
         }
@@ -346,10 +341,7 @@ impl Actor {
     /// do lugar.
     pub(super) fn clear_workbench_route(&mut self, target: &str, reply: Replier) {
         if let Err((error, Waiter::Route(reply))) = self.start_clean(target, Waiter::Route(reply)) {
-            let _ = reply.send(RouteReply::with_status(
-                404,
-                serde_json::json!({"ok": false, "error": error}),
-            ));
+            let _ = reply.send(RouteReply::err(404, error));
         }
     }
 }

@@ -26,6 +26,13 @@ Hoje é só a fundação: os crates compilam e não têm lógica.
   interfaces em `ports/` e os dois as implementam.
 - `egeon-app` é o único que conhece todos; só cria as peças e as liga.
 - `egeon-cli` só usa o protocolo do socket.
+- **Comando, rota ou tópico novo entra na tabela de `protocol/catalog/`**, com o
+  tipo da entrada, o da resposta e um exemplo (decisão 130). As rotas casam por
+  ela, os testes conferem cada resposta contra ela, e dela saem a página e os
+  JSON de `docs/api/`. Regravar:
+  `EGEON_UPDATE_FIXTURES=1 cargo test -p egeon-core --lib catalog` (as fixtures
+  antes, com `--lib fixtures`). Resposta é `struct`, nunca `json!` solto; no
+  canal ao vivo, nomes em `snake_case`; rota que muda algo é `POST`.
 - Dependência entre crates e de terceiros é declarada em
   `[workspace.dependencies]`, no `Cargo.toml` da raiz, e só quando o código que
   a usa entra — o compilador avisa de dependência sem uso.

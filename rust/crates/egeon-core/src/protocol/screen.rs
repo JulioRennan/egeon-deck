@@ -4,17 +4,18 @@
 //! Os mesmos tipos saem da interface de tela (`ports::screen`): o terminal os
 //! preenche e o runtime só os embrulha no evento, sem conversão no meio.
 
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 /// Colunas × linhas da grade visível.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Size {
     pub cols: u16,
     pub rows: u16,
 }
 
 /// Cor de uma célula. Ausente no span quer dizer a cor padrão do tema.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(untagged)]
 pub enum Color {
     /// Índice da paleta de 256 cores (0–15 são as cores do tema).
@@ -27,6 +28,16 @@ pub enum Color {
 /// campos, porque é a forma que a UI já sabe ler.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RgbHex(pub [u8; 3]);
+
+impl JsonSchema for RgbHex {
+    fn schema_name() -> std::borrow::Cow<'static, str> {
+        "RgbHex".into()
+    }
+
+    fn json_schema(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
+        schemars::json_schema!({"type": "string", "pattern": "^#[0-9a-f]{6}$"})
+    }
+}
 
 impl Serialize for RgbHex {
     fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
@@ -59,7 +70,7 @@ fn is_false(v: &bool) -> bool {
 
 /// Atributos de um trecho. Campo falso ou cor padrão não vai para o fio: a
 /// maior parte da tela é texto sem estilo, e é ela que pesa no volume.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Style {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fg: Option<Color>,
@@ -84,7 +95,7 @@ pub struct Style {
 /// `col` é a coluna da primeira célula e `cells` quantas ela ocupa: com
 /// caractere largo (CJK, emoji) o número de células não é o de caracteres, e
 /// a UI posiciona pelo que veio daqui em vez de medir.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Span {
     pub col: u16,
     pub cells: u16,
@@ -95,7 +106,7 @@ pub struct Span {
 
 /// Uma linha da grade. Células em branco com estilo padrão no fim da linha
 /// não vêm; a UI pinta o resto com o fundo do tema.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Line {
     pub row: u16,
     pub spans: Vec<Span>,
@@ -104,7 +115,7 @@ pub struct Line {
     pub selection: Option<[u16; 2]>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum CursorShape {
     Block,
@@ -112,7 +123,7 @@ pub enum CursorShape {
     Underline,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Cursor {
     pub row: u16,
     pub col: u16,
@@ -122,7 +133,7 @@ pub struct Cursor {
 
 /// `full` traz todas as linhas (ao assinar e depois de resize); `delta`, só as
 /// que mudaram desde o último quadro.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum FrameKind {
     Full,
@@ -130,7 +141,7 @@ pub enum FrameKind {
 }
 
 /// Um quadro da tela: o corpo do evento `screen/<id>`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Frame {
     pub kind: FrameKind,
     pub cols: u16,
@@ -143,7 +154,7 @@ pub struct Frame {
 }
 
 /// Tecla com nome; o que não está aqui chega como texto em [`Key::Char`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum NamedKey {
     Enter,
@@ -175,7 +186,7 @@ pub enum NamedKey {
     F12,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(untagged)]
 pub enum Key {
     Named(NamedKey),
@@ -184,7 +195,7 @@ pub enum Key {
     Char(String),
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Mods {
     #[serde(default, skip_serializing_if = "is_false")]
     pub shift: bool,
@@ -199,7 +210,7 @@ pub struct Mods {
 /// Uma tecla apertada. Quem a transforma em bytes é o terminal, porque a
 /// codificação depende do modo em que a tela está (cursor de aplicação,
 /// protocolo de teclado do kitty…).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct KeyPress {
     pub key: Key,
     #[serde(default)]
@@ -211,7 +222,7 @@ pub struct KeyPress {
 }
 
 /// Para onde levar a vista. Negativo em `Rows` sobe para o histórico.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum Scroll {
     Rows(i32),
@@ -221,14 +232,14 @@ pub enum Scroll {
 
 /// Onde a vista está no histórico, em linhas: `offset` é a primeira linha
 /// visível contada do topo do histórico e `len` quantas cabem na vista.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Scrollbar {
     pub total: u64,
     pub offset: u64,
     pub len: u64,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum PointerKind {
     Press,
@@ -238,7 +249,7 @@ pub enum PointerKind {
     Wheel,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum MouseButton {
     Left,
@@ -249,7 +260,7 @@ pub enum MouseButton {
 /// Um gesto do ponteiro sobre a tela, cru: quem decide se vira relatório de
 /// mouse para o programa, seleção ou rolagem é o terminal, pelo modo em que o
 /// programa deixou a tela.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct Pointer {
     pub kind: PointerKind,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -275,7 +286,7 @@ fn is_zero(v: &i32) -> bool {
 
 /// O que o programa pediu ao app, fora da tela. No fio: `{"effect":"bell"}`,
 /// `{"effect":"clipboard","text":…}` e `{"effect":"clipboard_request"}`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "effect", rename_all = "snake_case")]
 pub enum Effect {
     Bell,

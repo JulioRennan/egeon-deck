@@ -9,8 +9,6 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use serde_json::json;
-
 use super::Actor;
 use super::node_commands::{config_kind, unknown_bench, unknown_node};
 use crate::commons::ids::NodeId;
@@ -26,6 +24,7 @@ use crate::protocol::org::{
     FormName, ModelOption, NodeFolder, NodeForm, NodeFormScreen, NodeFormSubmit, NodeFormView,
     NodeKind, NodeScreenView, ScreenFields, ShownFields, TemplateDraft,
 };
+use crate::protocol::replies::{ComponentList, FolderChoice, FormNames, NodeRef};
 use crate::runtime::org::screen_id;
 
 /// O componente do fio, na forma da feature.
@@ -387,7 +386,7 @@ impl Actor {
         let root = self.org.state.workbenches[index].url_path(&self.org.home);
         let cwd = form::stored_folder(&f.path, Some(&root), &self.org.home);
         let shown = folders::shown(Some(&cwd)).to_owned();
-        Reply::with(re, &json!({"cwd": cwd, "shown": shown}))
+        Reply::with(re, &FolderChoice { cwd, shown })
     }
 
     /// O nome e o endereço do terminal, com o que está digitado agora.
@@ -415,7 +414,11 @@ impl Actor {
         };
         Reply::with(
             re,
-            &json!({"name": name, "node": node, "component": component}),
+            &FormNames {
+                name,
+                node,
+                component,
+            },
         )
     }
 
@@ -429,7 +432,12 @@ impl Actor {
     }
 
     pub(super) fn components(&self, re: u64) -> Reply {
-        Reply::with(re, &json!({"components": self.component_views()}))
+        Reply::with(
+            re,
+            &ComponentList {
+                components: self.component_views(),
+            },
+        )
     }
 
     /// O componente que sai do formulário confirmado: lembra a configuração no
@@ -539,6 +547,6 @@ impl Actor {
             self.restart_node(index, position, updated);
         }
         self.apply_org(vec![OrgEffect::PersistWorkbenches]);
-        Reply::with(re, &json!({"node": new_id}))
+        Reply::with(re, &NodeRef { node: new_id })
     }
 }

@@ -459,8 +459,11 @@ pub(super) mod support {
         /// (`Msg::Run`) até a resposta sair.
         pub async fn call(&mut self, route: FeatureRoute, request: RouteRequest) -> HttpReply {
             let (reply, mut answer) = oneshot::channel();
+            let (method, path) = (request.method.clone(), request.path.clone());
             self.actor.feature_route(route, request, reply);
-            self.pump(&mut answer).await
+            let answer = self.pump(&mut answer).await;
+            crate::protocol::catalog::check::route(&method, &path, &answer);
+            answer
         }
 
         pub async fn pump(&mut self, answer: &mut oneshot::Receiver<HttpReply>) -> HttpReply {

@@ -50,7 +50,7 @@
       "template": {
         "agent": "claude",
         "avatar": "mago",
-        "byAgent": {
+        "by_agent": {
           "claude": {
             "model": "claude-opus-5-5"
           }
@@ -92,7 +92,7 @@
   "chat_reveal": {
     "cmd": "chat_reveal",
     "id": 214,
-    "messageKey": "r|u1",
+    "message_key": "r|u1",
     "workbench": "1a2b3c4d"
   },
   "chat_seen": {
@@ -114,7 +114,7 @@
   "chat_send_now": {
     "cmd": "chat_send_now",
     "id": 215,
-    "messageKey": "e|claude|1.5",
+    "message_key": "e|claude|1.5",
     "workbench": "1a2b3c4d"
   },
   "chat_send_quotes": {
@@ -233,7 +233,7 @@
     "template": {
       "agent": "claude",
       "avatar": "mago",
-      "byAgent": {
+      "by_agent": {
         "claude": {
           "model": "claude-opus-5-5"
         }
@@ -294,7 +294,7 @@
       "template": {
         "agent": "claude",
         "avatar": "mago",
-        "byAgent": {
+        "by_agent": {
           "claude": {
             "model": "claude-opus-5-5"
           }
@@ -338,7 +338,7 @@
       "template": {
         "agent": "claude",
         "avatar": "mago",
-        "byAgent": {
+        "by_agent": {
           "claude": {
             "model": "claude-opus-5-5"
           }
@@ -574,7 +574,7 @@
         }
       ],
       "history": false,
-      "openedBy": {
+      "opened_by": {
         "http://localhost:4173/": "claude",
         "http://localhost:5173/checkout": "claude",
         "preview:docs/plano.md": "revisor"
@@ -587,9 +587,9 @@
           "http://localhost:4173/"
         ]
       },
-      "previewWidth": 560.0,
+      "preview_width": 560.0,
       "side": true,
-      "sideWidth": 940.0
+      "side_width": 940.0
     },
     "workbench": "7f3c2a"
   },
@@ -600,7 +600,7 @@
     "workbench": "7f3c2a"
   },
   "files_search": {
-    "caseSensitive": true,
+    "case_sensitive": true,
     "cmd": "files_search",
     "id": 604,
     "limit": 500,
@@ -782,6 +782,12 @@
     "id": 145,
     "project": "m1"
   },
+  "node_cancel": {
+    "cmd": "node_cancel",
+    "id": 330,
+    "node": "agy",
+    "workbench": "1a2b3c4d"
+  },
   "node_clear": {
     "cmd": "node_clear",
     "id": 304,
@@ -819,7 +825,7 @@
     "template": {
       "agent": "claude",
       "avatar": "mago",
-      "byAgent": {
+      "by_agent": {
         "claude": {
           "model": "claude-opus-5-5"
         }
@@ -830,6 +836,13 @@
       "name": "revisor",
       "prompt": "revisa o core"
     },
+    "workbench": "1a2b3c4d"
+  },
+  "node_login": {
+    "cmd": "node_login",
+    "id": 331,
+    "method": "oauth",
+    "node": "agy",
     "workbench": "1a2b3c4d"
   },
   "node_restart": {
@@ -1153,7 +1166,7 @@
       "template": {
         "agent": "claude",
         "avatar": "mago",
-        "byAgent": {
+        "by_agent": {
           "claude": {
             "model": "claude-opus-5-5"
           }
@@ -1190,7 +1203,7 @@
       "template": {
         "agent": "claude",
         "avatar": "mago",
-        "byAgent": {
+        "by_agent": {
           "claude": {
             "model": "claude-opus-5-5"
           }

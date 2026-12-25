@@ -102,7 +102,7 @@ completa `bancada/id` — barrar por isso seria pedantismo.
 ### Os comandos do maestro (ADR-066)
 
 Só respondem a nó com `NodeConfig.maestro == true` (o checkbox do formulário,
-ou `GET /maestro?target=&on=1` **de fora** — de dentro de um terminal a rota
+ou `POST /maestro?target=&on=1` **de fora** — de dentro de um terminal a rota
 recusa, senão um agente se promoveria). Quem chama sai do pid, como sempre.
 
 | subcomando | rota | o quê |
@@ -242,13 +242,16 @@ caso, **voltar a falar com o usuário**.
 
 `curl --unix-socket ~/.egeon-dev/sock http://eg/<rota>`
 
+No app em Rust, a lista completa (rotas, comandos e tópicos, com entrada e saída)
+é gerada do código: `docs/catalogo-socket.html`.
+
 | rota | quem chama | papel |
 |---|---|---|
 | `POST /dispatch` (JSON `DispatchRequest`) | chat, testes | entrega de você; `kind: task\|raw` |
 | `POST /message?target=` (texto) | agente via `egeon send` | entrega com guardas |
 | `GET /peers` | agente via `egeon peers` | topologia saindo do chamador |
 | `GET /maestro/bench` · `/maestro/models` · `POST /maestro/apply[?dry=1]` | maestro via `egeon bench/models/plan/apply` | montar a bancada (ADR-066) |
-| `GET /maestro?target=&on=1\|0` | você (só de fora) | liga/desliga o maestro de um nó; reinicia o agente |
+| `POST /maestro?target=&on=1\|0` | você (só de fora) | liga/desliga o maestro de um nó; reinicia o agente |
 | `POST /activity?target=&event=stop\|ask` | `agent-hook.sh` | estado do terminal |
 | `POST /conversation?target=&…` | `agent-hook.sh` (`UserPromptSubmit`) | `conversationId` aberto |
 | `GET /status` | agente | estado do próprio terminal |
@@ -256,9 +259,9 @@ caso, **voltar a falar com o usuário**.
 | `POST /chat/clear?target=<bancada>` | você | arquiva `chat.jsonl` em `chat-archive/` e começa outra conversa (ADR-037) |
 | `POST /workbench/clear?target=<bancada>` | você (o menu da bancada, sem diálogo) | `AgentProfile.clear` (`/clear`) pela fila do Dispatcher em todo agente que declara, + arquiva o chat como `chat-<início>_<fim>.jsonl` e a trilha como `trace-archive/trace-<início>_<fim>.md` (ADR-037) |
 | `GET /targets` | você | endereços conhecidos |
-| `GET /edge?…` | você | ler/editar arestas e `maxSends` |
+| `POST /edge?…` | você | ler/editar arestas e `maxSends` |
 | `GET /peek?target=` | você | o que o terminal exibe |
-| `GET /chat?target=ws[&focus=id][&scroll=]` · `/layout?mode=` | você | modo chat / trocar vista |
+| `GET /chat?target=ws[&focus=id][&scroll=]` · `POST /layout?mode=` | você | modo chat / trocar vista |
 
 ## 7. Fluxo resumido de um turno com acionamento
 

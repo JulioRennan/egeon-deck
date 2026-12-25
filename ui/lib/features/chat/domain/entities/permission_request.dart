@@ -20,7 +20,7 @@ class PermissionQuestion {
           for (final o in (map['options'] as List<Object?>? ?? const []))
             o is Map<String, Object?> ? o['label']! as String : o! as String,
         ],
-        multiSelect: map['multiSelect'] as bool? ?? false,
+        multiSelect: map['multi_select'] as bool? ?? false,
       );
 }
 
@@ -67,7 +67,7 @@ class PermissionRequest {
         summary: map['summary'] as String? ?? '',
         detail: map['detail'] as String?,
         canAlwaysAllow:
-            (map['always'] ?? map['canAlwaysAllow']) as bool? ?? false,
+            map['always'] as bool? ?? false,
         questions: [
           for (final q in (map['questions'] as List<Object?>? ?? const []))
             PermissionQuestion.fromMap(q! as Map<String, Object?>),

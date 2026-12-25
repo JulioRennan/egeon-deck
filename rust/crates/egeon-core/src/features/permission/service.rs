@@ -14,6 +14,8 @@ use serde_json::{Value, json};
 use super::model::{PermissionAnswer, PermissionAsk};
 use crate::features::agent::claude::hooks::PERMISSION_WAIT;
 use crate::log;
+use crate::protocol::handler::wire;
+use crate::protocol::route_replies::{OpenPermissions, PermissionPoll};
 
 /// Quanto o gancho espera (`ClaudeHooks.permissionWait`): pedido mais velho
 /// não tem quem leve a resposta, e clicar nele seria aprovar nada.
@@ -126,14 +128,18 @@ impl PermissionDesk {
     /// O `GET /permission?id=`: `answered` leva a saída pronta para o gancho
     /// imprimir; `gone` é "acabou em outro lugar, saia calado".
     pub fn poll(&mut self, id: &str, now: SystemTime) -> Value {
-        match self.state(id, now) {
-            PermissionState::Pending => json!({"state": "pending"}),
-            PermissionState::Gone => json!({"state": "gone"}),
-            PermissionState::Answered(_) => json!({
-                "state": "answered",
-                "output": self.take_output(id).unwrap_or_else(|| json!({})),
-            }),
-        }
+        let (state, output) = match self.state(id, now) {
+            PermissionState::Pending => ("pending", None),
+            PermissionState::Gone => ("gone", None),
+            PermissionState::Answered(_) => (
+                "answered",
+                Some(self.take_output(id).unwrap_or_else(|| json!({}))),
+            ),
+        };
+        wire(&PermissionPoll {
+            state: state.to_owned(),
+            output,
+        })
     }
 
     /// Você respondeu daqui. `false` se o pedido já tinha acabado.
@@ -258,25 +264,7 @@ impl PermissionDesk {
 
     /// O `GET /permissions`.
     pub fn listing(&mut self, now: SystemTime) -> Value {
-        let open: Vec<Value> = self
-            .open(now)
-            .iter()
-            .map(|ask| {
-                let questions: Vec<Value> = ask
-                    .questions()
-                    .into_iter()
-                    .map(|q| {
-                        json!({"question": q.question, "options": q.options,
-                            "multiSelect": q.multi_select})
-                    })
-                    .collect();
-                json!({
-                    "id": ask.id, "address": ask.address, "tool": ask.tool,
-                    "summary": ask.summary, "detail": ask.detail.clone().unwrap_or_default(),
-                    "always": ask.can_always_allow(), "questions": questions,
-                })
-            })
-            .collect();
-        json!({ "open": open })
+        let open = self.open(now).iter().map(PermissionAsk::row).collect();
+        wire(&OpenPermissions { open })
     }
 }

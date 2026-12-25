@@ -99,11 +99,11 @@ void main() {
       'branch': null,
       'status': <String, Object?>{},
       'changes': <Object?>[],
-      'readOnly': <Object?>[],
+      'read_only': <Object?>[],
       'touched': <String, Object?>{},
       'layout': {
         'side': false,
-        'sideWidth': 760,
+        'side_width': 760,
         'focused': 0,
         'history': false,
         'groups': [
@@ -176,7 +176,7 @@ void main() {
       isTrue,
     );
     expect(
-      FileDocument.fromMap({'path': 'a.log', 'tooLarge': true}).tooLarge,
+      FileDocument.fromMap({'path': 'a.log', 'too_large': true}).tooLarge,
       isTrue,
     );
   });
@@ -241,7 +241,7 @@ void main() {
         'cmd': 'files_search',
         'workbench': '7f3c2a',
         'query': 'FREE_',
-        'caseSensitive': true,
+        'case_sensitive': true,
       },
     );
     expect(results.matches.single.line, 12);
@@ -320,7 +320,7 @@ void main() {
     const id = '0A9E8F21-4C3B-4D6E-9F10-2B7C5D8E1A34';
     final board = FilesBoard.fromMap({
       'root': '/r',
-      'webProfile': {'name': 'pessoal', 'id': id},
+      'web_profile': {'name': 'pessoal', 'id': id},
     });
     expect((board.webProfile?.name, board.webProfile?.id), ('pessoal', id));
     expect(
@@ -359,7 +359,7 @@ void main() {
       'workbench': '7f3c2a',
       'layout': {
         'side': true,
-        'sideWidth': 760.0,
+        'side_width': 760.0,
         'focused': 0,
         'history': false,
         'groups': [
@@ -369,7 +369,7 @@ void main() {
           },
         ],
         'pane': 'editor',
-        'previewWidth': 560.0,
+        'preview_width': 560.0,
         'preview': {'tabs': <String>[], 'active': null},
       },
     });

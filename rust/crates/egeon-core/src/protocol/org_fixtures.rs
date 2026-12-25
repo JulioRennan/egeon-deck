@@ -1181,7 +1181,7 @@ pub fn replies() -> Vec<(&'static str, Reply)> {
         ),
         (
             "chat_snapshot",
-            Reply::with(201, &json!({"rev": 42, "blocks": []})),
+            Reply::with(201, &json!({"rev": 42, "blocks": [], "participants": [], "queues": [], "permissions": []})),
         ),
         (
             "suggest_parent",

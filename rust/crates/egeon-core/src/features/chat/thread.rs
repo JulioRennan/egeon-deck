@@ -10,7 +10,6 @@ use super::model::{ChatTurn, Quoted};
 use super::time::{iso, swift_double, unix_f64};
 use crate::commons::ids::NodeId;
 use crate::features::activity::model::Activity;
-use crate::features::dispatch::failure::MAX_ATTEMPTS;
 use crate::features::node::model::{NodeConfig, NodeKind};
 use crate::features::queue::chat::ChatQueue;
 
@@ -35,8 +34,8 @@ pub struct ChatParticipant {
 
 /// O que identifica o agente de relance, como está no nó: vai à barra da
 /// conversa (`participants`) e não às linhas, que o acham pelo id.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
 pub struct Face {
     /// O retrato escolhido (decisão 111); ausente, a UI tira um do id.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -53,8 +52,8 @@ pub struct Face {
 /// O participante como a linha o mostra. Sem `activity`: ela muda a cada turno de
 /// todo mundo e a linha não a mostra — com ela, cada mudança de estado faria
 /// todas as linhas do agente parecerem outras.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
 pub struct Who {
     pub id: String,
     pub address: String,
@@ -65,8 +64,8 @@ pub struct Who {
 /// O participante para a barra de quem está na conversa (op `participants` do
 /// canal): o mesmo da linha mais o estado, que é o que a barra mostra — ocupado,
 /// esperando, morto.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
 pub struct ParticipantInfo {
     pub id: String,
     pub address: String,
@@ -118,8 +117,8 @@ pub fn activity_name(activity: &Activity) -> &'static str {
 
 /// Uma fila na coluna: não é participante — ninguém fala com ela pelo composer.
 /// `summary` e `asking` vêm prontos (o `ChatQueue` do Swift).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
 pub struct QueueInfo {
     pub id: String,
     pub summary: String,
@@ -154,7 +153,7 @@ pub fn status_text(activity: &Activity, role: Option<&str>) -> String {
             }
         ),
         Activity::Retrying { attempt, .. } => {
-            format!("tentando de novo ({attempt}/{MAX_ATTEMPTS})")
+            format!("tentando de novo ({attempt}ª vez)")
         }
         Activity::Failed(why) => format!("falhou — {why}"),
         Activity::Ready | Activity::Waiting => role.unwrap_or_default().to_owned(),
@@ -292,13 +291,14 @@ pub fn agent_color(id: &str) -> (f64, f64, f64) {
 
 /// A citação em cima de uma bolha, no jeito do WhatsApp: de quem é, o que dizia e
 /// onde está na thread (para o clique rolar até lá).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
 pub struct ChatQuote {
     /// `None` é o usuário.
     pub author_id: Option<String>,
     pub text: String,
     #[serde(with = "iso")]
+    #[schemars(with = "String")]
     pub at: SystemTime,
     pub target_key: String,
 }

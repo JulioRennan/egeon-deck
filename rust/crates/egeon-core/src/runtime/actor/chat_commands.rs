@@ -14,8 +14,6 @@ use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 use std::time::SystemTime;
 
-use serde_json::Value;
-
 use super::super::org::Org;
 use super::dispatch_commands::DispatchState;
 use super::{Actor, ClientId, Replier, WireLine, not_ported};
@@ -39,6 +37,7 @@ use crate::features::usage::store::{PriceMemo, UsageStore};
 use crate::features::workbench::model::WorkbenchConfig;
 use crate::protocol::handler::{RouteReply, RouteRequest};
 use crate::protocol::message::{CommandKind, Reply, Topic};
+use crate::protocol::replies::PermissionCard;
 use crate::protocol::routes::FeatureRoute;
 
 /// Quem espera a resposta de um job.
@@ -153,7 +152,7 @@ impl ChatHost for OrgHost<'_> {
     }
 
     /// Os pedidos de permissão abertos da bancada, para a bandeja.
-    fn permissions(&self, workbench: &str) -> Vec<Value> {
+    fn permissions(&self, workbench: &str) -> Vec<PermissionCard> {
         self.bench(workbench)
             .map(|bench| self.dispatch.permissions(bench, self.now))
             .unwrap_or_default()

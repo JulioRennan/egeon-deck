@@ -584,6 +584,16 @@ impl Dispatcher {
             .min()
     }
 
+    /// Manda o agente de `address` continuar o que a queda do processo
+    /// interrompeu (decisão 129).
+    pub fn resume(&mut self, address: &str, prompt: String, chain: Vec<String>) -> bool {
+        let Some(target) = self.targets.get_mut(address) else {
+            return false;
+        };
+        target.resume(prompt, chain);
+        true
+    }
+
     /// O laço: prazos vencidos, entrega e estado, nessa ordem — ler o estado
     /// antes de entregar deixaria a UI um tique atrás.
     pub fn tick(&mut self, now: SystemTime, surface: &dyn Surface) -> Vec<Effect> {

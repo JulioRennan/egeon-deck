@@ -9,13 +9,15 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use serde_json::{Map, Value, json};
+use serde_json::Value;
 
 use super::claims::{AppClaims, Entry};
 use super::containers::ContainerOwners;
 use super::mark;
 use super::scanner::ProcessScanner;
 use crate::ports::procs::{AppDriver, ProcessDriver, RunningApp, descendants};
+use crate::protocol::handler::wire;
+use crate::protocol::route_replies::{AppEntry, AppsReply};
 
 /// Quanto depois do pedido de saída o core confere se o app saiu
 /// ([`AppKeeper::still_open`]).
@@ -50,19 +52,19 @@ impl AppKeeper {
 
     /// `/apps`: o que se sabe de cada app aberto pelo Egeon.
     pub fn snapshot(&self) -> Value {
-        let apps: Map<String, Value> = self
+        let apps = self
             .claims
             .apps
             .iter()
             .map(|(bundle, entry)| {
-                let users: Vec<&String> = entry.users.iter().collect();
-                (
-                    bundle.clone(),
-                    json!({"launched": entry.launched, "users": users}),
-                )
+                let entry = AppEntry {
+                    launched: entry.launched,
+                    users: entry.users.iter().cloned().collect(),
+                };
+                (bundle.clone(), entry)
             })
             .collect();
-        json!({"apps": apps})
+        wire(&AppsReply { apps })
     }
 
     /// Chamar na remoção de verdade, depois de os nós saírem do despacho —

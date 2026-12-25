@@ -11,6 +11,8 @@ citados entre parênteses.
 
 ### Adicionado
 
+- O agente interrompido volta a trabalhar sozinho: se o Egeon fechou, caiu ou foi reinstalado no meio de um turno, ou o terminal reiniciou, ele continua de onde parou sem você mandar mensagem, também nas bancadas que não estão na tela. O que você parou com Esc fica parado (decisão 129).
+- Quem bate no limite de uso segue tentando até a janela de 5 horas passar, em vez de desistir em 42 minutos; em erro passageiro da API, insiste por quase uma hora (decisão 129).
 - O maestro escolhe o personagem, a cor e a descrição de cada agente que cria, pelo papel dele, em vez de saírem sorteados; trocar só isso não reinicia ninguém. O `egeon avatars` lista os personagens e as cores (decisão 128).
 - Ao criar uma bancada você pode dar um nome a ela, escolher de que branch a worktree sai e partir de um template, tudo na mesma janela (decisão 112).
 - Deixe em branco o nome da bancada nova e a IA dá um pelo seu primeiro prompt, também quando ela nasce numa worktree; até lá, ela usa o nome da branch, e fica com ele se a IA não conseguir dar um (decisões 77 e 112).
@@ -40,6 +42,7 @@ citados entre parênteses.
 
 ### Alterado
 
+- Para quem usa o socket do Egeon em scripts: as rotas que mudam algo agora são `POST` (o `GET` de antes segue valendo), o método errado diz qual usar, e a lista completa do que dá para pedir, com entradas e saídas, está em `docs/catalogo-socket.html` (decisão 130).
 - A bancada em que um agente terminou mostra um check verde parado, no trilho e na barra aberta, no lugar do ponto verde que pulsava. O pulso fica só para quem precisa de você, e o app deixa de gastar CPU enquanto você não abre a bancada (decisão 127).
 - O que você digita no terminal do Claude Code com ele trabalhando passa a aparecer no chat, como mensagem sua no meio da resposta (decisão 122).
 - Os interruptores do app inteiro ficam azuis quando ligados e cinza quando desligados, com a bolinha sempre clara (decisão 120).
@@ -69,7 +72,7 @@ citados entre parênteses.
 - Com um agente editando o arquivo aberto, o aviso aparece só quando você tenta digitar (decisão 123).
 - As mensagens do chat têm o retrato do agente, a função ao lado do nome e o estado e a hora no pé do balão; o custo fica na dica da hora (decisão 126).
 - O campo do chat ficou mais simples: mostra para quem vai e junta anexo, comandos e menção num "+" (decisão 126).
-- A ficha do agente no chat mostra também o modelo, o esforço e quanto do contexto ele já usou; no campo de mensagem ficam só o modelo e o esforço (decisão 126).
+- A ficha do agente no chat mostra também o modelo, o esforço e quanto do contexto ele já usou; no campo de mensagem ficam o modelo, o esforço e a barra de contexto, que abre os tokens e o "Limpar contexto…" (decisão 126).
 - O botão de enviar do chat virou uma pílula com o aviãozinho e a seta que escolhe entre enviar agora e pôr na fila; ⌘↵ põe na fila só aquela mensagem e ⌘U anexa um arquivo (decisão 126).
 - No chat os balões ficam do tamanho do texto, a conversa entre agentes vira uma pílula com os rostos de quem participou, e o pedido de permissão aparece no topo do campo de mensagem, com o comando na linha de baixo (decisão 126).
 

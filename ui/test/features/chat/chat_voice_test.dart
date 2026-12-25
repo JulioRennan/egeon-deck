@@ -24,7 +24,7 @@ ChatParticipantInfo _agent(String id, {bool voice = false}) =>
     ChatParticipantInfo.fromMap({
       'id': id,
       'address': 'deck/$id',
-      'isAgent': true,
+      'is_agent': true,
       if (voice) 'voice': true,
     });
 

@@ -50,7 +50,7 @@ class CardActivity {
   final String state;
   final bool needsAttention;
 
-  /// "trabalhando", "precisa de você", "tentando de novo às 14:05 (2/3)"…
+  /// "trabalhando", "precisa de você", "tentando de novo às 14:05 (2ª vez)"…
   final String? label;
   final ActivityGlyph? glyph;
   final ActivityTone? tone;

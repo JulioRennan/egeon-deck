@@ -88,7 +88,7 @@ class NodeTemplate {
     rules: map['rules'] as String?,
     byAgent: {
       for (final e
-          in ((map['byAgent'] as Map<String, Object?>?) ?? const {}).entries)
+          in ((map['by_agent'] as Map<String, Object?>?) ?? const {}).entries)
         e.key: CliOverrides.fromMap(e.value! as Map<String, Object?>),
     },
     cmd: map['cmd'] as String?,
@@ -106,7 +106,7 @@ class NodeTemplate {
     'prompt': ?prompt,
     'rules': ?rules,
     if (byAgent.isNotEmpty)
-      'byAgent': {for (final e in byAgent.entries) e.key: e.value.toMap()},
+      'by_agent': {for (final e in byAgent.entries) e.key: e.value.toMap()},
     'cmd': ?cmd,
   };
 }

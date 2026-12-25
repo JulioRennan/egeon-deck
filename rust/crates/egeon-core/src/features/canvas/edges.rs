@@ -8,11 +8,13 @@
 
 use std::collections::{HashSet, VecDeque};
 
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use crate::features::edge::{DEFAULT_SENDS, EdgeConfig, EdgeLink};
 use crate::features::node::model::NodeKind;
 use crate::features::workbench::model::WorkbenchConfig;
+use crate::protocol::handler::{refusal, wire};
+use crate::protocol::route_replies::EdgeSet;
 
 /// O que a regra fez, para o ator completar.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -231,7 +233,7 @@ pub fn apply(
     let known = |id: &str| cfg.nodes.iter().any(|n| n.id == id);
     if !known(from) || !known(to) || from == to {
         let error = format!("nó desconhecido ou igual: '{from}' / '{to}'");
-        return (json!({"ok": false, "error": error}), none());
+        return (refusal(error), none());
     }
     let (a, b) = EdgeLink::pair(from, to);
     let existing = EdgeLink::collapse(cfg.edge_list())
@@ -266,7 +268,14 @@ pub fn apply(
         // O que o X da linha faz. Está aqui pelo mesmo motivo que o resto da
         // rota: sem desfazer, verificar a criação de fora deixa lixo na bancada.
         "none" => {
-            let gone = json!({"ok": true, "a": a, "b": b, "direction": "none", "edges": []});
+            let gone = wire(&EdgeSet {
+                ok: true,
+                a: a.to_owned(),
+                b: b.to_owned(),
+                direction: "none".to_owned(),
+                max_sends: None,
+                edges: Vec::new(),
+            });
             return match existing {
                 None => (gone, none()),
                 Some(existing) => (gone, remove(cfg, &existing)),
@@ -275,13 +284,13 @@ pub fn apply(
         "cycle" => match existing {
             None => {
                 let error = format!("não há ligação entre '{a}' e '{b}' para ciclar");
-                return (json!({"ok": false, "error": error}), none());
+                return (refusal(error), none());
             }
             Some(existing) => existing.cycled(),
         },
         other => {
             let error = format!("direction desconhecida '{other}'; use ->, <-, <->, cycle ou none");
-            return (json!({"ok": false, "error": error}), none());
+            return (refusal(error), none());
         }
     };
 
@@ -300,7 +309,7 @@ pub fn apply(
 
 fn edge_payload(link: Option<&EdgeLink>, a: &str, b: &str) -> Value {
     let Some(link) = link else {
-        return json!({"ok": false, "error": format!("ligação {a}/{b} não existe")});
+        return refusal(format!("ligação {a}/{b} não existe"));
     };
     let direction = if link.is_bidirectional() {
         "<->"
@@ -309,10 +318,17 @@ fn edge_payload(link: Option<&EdgeLink>, a: &str, b: &str) -> Value {
     } else {
         "<-"
     };
-    json!({
-        "ok": true, "a": a, "b": b, "direction": direction,
-        "maxSends": link.max_sends,
-        "edges": link.edges().iter().map(|e| format!("{}→{}", e.from, e.to)).collect::<Vec<_>>(),
+    wire(&EdgeSet {
+        ok: true,
+        a: a.to_owned(),
+        b: b.to_owned(),
+        direction: direction.to_owned(),
+        max_sends: Some(link.max_sends),
+        edges: link
+            .edges()
+            .iter()
+            .map(|e| format!("{}→{}", e.from, e.to))
+            .collect(),
     })
 }
 

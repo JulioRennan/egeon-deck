@@ -284,10 +284,10 @@ void main() {
         {
           'id': 'sh1',
           'address': 'deck/sh1',
-          'isAgent': false,
+          'is_agent': false,
           'role': 'zsh',
           'activity': 'ready',
-          'needsAttention': false,
+          'needs_attention': false,
           'screen': 'w1.sh1',
         },
       ],

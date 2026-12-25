@@ -34,7 +34,6 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::time::SystemTime;
 
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
 
 use super::blocks::{
     BlockKind, BuildInput, ChatBlock, ChatGroupLevel, ChatLive, LiveStatus, build as build_blocks,
@@ -47,6 +46,8 @@ use super::thread::{
 use crate::features::activity::model::Activity;
 use crate::features::agent::claude::transcript::{LastBlock, LiveTurn};
 use crate::features::usage::PriceTable;
+use crate::protocol::replies::{ChatState, PermissionCard};
+use crate::protocol::route_replies::{ChatBlockRow, ChatMessageRow, ChatQuoteRow};
 
 /// Conversa longa tem milhares de turnos; a UI só desenha o visível, mas medir
 /// todos na primeira montagem pesa e ninguém rola até lá. Entra o fim, e a janela
@@ -58,8 +59,8 @@ pub const WINDOW_STEP: usize = 60;
 /// gravado (decisão 63).
 pub const SEND_MARKS: usize = 20;
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "op", rename_all = "camelCase")]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(tag = "op", rename_all = "snake_case")]
 pub enum BlockOp {
     Reset {
         blocks: Vec<ChatBlock>,
@@ -75,7 +76,7 @@ pub enum BlockOp {
     /// Os pedidos de permissão em aberto, na ordem do `PermissionDesk`; vazia,
     /// a bandeja some.
     Permissions {
-        list: Vec<Value>,
+        list: Vec<PermissionCard>,
     },
     Remove {
         id: String,
@@ -90,7 +91,7 @@ pub enum BlockOp {
 }
 
 /// Uma linha do canal `/ui`.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ChatUpdate {
     pub topic: String,
     pub workbench: String,
@@ -138,7 +139,7 @@ pub struct ChatView {
     /// O que cada agente que trabalha faz agora: "pensando…", "executando…".
     doing: BTreeMap<String, String>,
     queues: Vec<QueueInfo>,
-    permissions: Vec<Value>,
+    permissions: Vec<PermissionCard>,
     /// Os envios recentes pelo chat, por agente: o canal do turno ao vivo.
     sends: BTreeMap<String, Vec<ChatSendMark>>,
     /// As citações dos envios que vão sair, pelo texto: a entrega diz só o
@@ -205,7 +206,7 @@ impl ChatView {
         &self.queues
     }
 
-    pub fn permissions(&self) -> &[Value] {
+    pub fn permissions(&self) -> &[PermissionCard] {
         &self.permissions
     }
 
@@ -250,7 +251,7 @@ impl ChatView {
     }
 
     /// A bandeja de permissão mudou? Lista vazia a esvazia.
-    pub fn set_permissions(&mut self, list: Vec<Value>) -> Option<ChatUpdate> {
+    pub fn set_permissions(&mut self, list: Vec<PermissionCard>) -> Option<ChatUpdate> {
         if list == self.permissions {
             return None;
         }
@@ -464,10 +465,14 @@ impl ChatView {
     }
 
     /// A lista inteira, para quem acabou de assinar ou perdeu um `rev`.
-    pub fn snapshot(&self) -> Value {
-        json!({"rev": self.rev, "blocks": self.blocks,
-               "participants": self.participants, "queues": self.queues,
-               "permissions": self.permissions})
+    pub fn snapshot(&self) -> ChatState {
+        ChatState {
+            rev: self.rev,
+            blocks: self.blocks.clone(),
+            participants: self.participants.clone(),
+            queues: self.queues.clone(),
+            permissions: self.permissions.clone(),
+        }
     }
 
     /// O mesmo que [`ChatView::snapshot`], no formato do canal: um `reset` com a
@@ -678,8 +683,8 @@ impl ChatView {
     /// O estado do chat como dados para `/chat` (a rota que o teste e o curl
     /// leem): quantos ecos esperam, as linhas montadas e as mensagens. O foco, os
     /// participantes e o composer são da UI e o core os junta.
-    pub fn route_snapshot(&self) -> Value {
-        let blocks: Vec<Value> = self
+    pub fn route_rows(&self) -> (usize, Vec<ChatBlockRow>, Vec<ChatMessageRow>) {
+        let blocks = self
             .blocks
             .iter()
             .map(|block| {
@@ -693,7 +698,7 @@ impl ChatView {
                     BlockKind::Typing { .. } => ("typing".to_owned(), true),
                     BlockKind::Diff { .. } => ("diff".to_owned(), true),
                     BlockKind::Skill { .. } => ("skill".to_owned(), true),
-                    BlockKind::SkillsNote { .. } => ("skillsNote".to_owned(), true),
+                    BlockKind::SkillsNote { .. } => ("skills_note".to_owned(), true),
                     BlockKind::Conversation { open, .. } => ("conversation".to_owned(), *open),
                     BlockKind::Step { step, expanded, .. } => {
                         ("step".to_owned(), *expanded || !step.is_expandable())
@@ -702,7 +707,11 @@ impl ChatView {
                         (format!("group:{}", level.raw()), level.shows_steps())
                     }
                 };
-                json!({"id": block.id, "kind": kind, "expanded": expanded})
+                ChatBlockRow {
+                    id: block.id.clone(),
+                    kind,
+                    expanded,
+                }
             })
             .collect();
         let live_label = |turn_id: &str| -> String {
@@ -715,31 +724,62 @@ impl ChatView {
                 })
                 .unwrap_or_default()
         };
-        let messages: Vec<Value> = self
+        let messages = self
             .messages
             .iter()
             .map(|message| {
                 let quote = message
                     .quote()
-                    .map(|q| json!({"author": q.author_id.clone().unwrap_or_else(|| "você".to_owned()), "text": q.text}))
-                    .unwrap_or_else(|| json!({}));
+                    .map(|q| ChatQuoteRow {
+                        author: Some(q.author_id.clone().unwrap_or_else(|| "você".to_owned())),
+                        text: Some(q.text.clone()),
+                    })
+                    .unwrap_or_default();
+                let row = |kind: &str, text: &str| ChatMessageRow {
+                    kind: kind.to_owned(),
+                    id: None,
+                    to: None,
+                    from: None,
+                    text: text.to_owned(),
+                    steps: None,
+                    chain: None,
+                    live: None,
+                    quote,
+                };
                 match message {
-                    ChatMessage::Prompt { to, turn_id, text, from, .. } => json!({
-                        "kind": "prompt", "id": turn_id, "to": to.id, "text": text,
-                        "from": from.clone().unwrap_or_default(), "quote": quote}),
-                    ChatMessage::Pending { to, text, .. } => {
-                        json!({"kind": "pending", "to": to.id, "text": text, "quote": quote})
-                    }
-                    ChatMessage::Reply { from, turn, .. } => json!({
-                        "kind": "reply", "id": turn.id, "from": from.id, "text": turn.reply_text,
-                        "steps": turn.steps.iter().map(|s| format!("{} {}", s.glyph, s.text)).collect::<Vec<_>>(),
-                        "chain": turn.chain().iter().map(chain_line).collect::<Vec<_>>(),
-                        "live": live_label(&turn.id),
-                        "quote": quote}),
+                    ChatMessage::Prompt {
+                        to,
+                        turn_id,
+                        text,
+                        from,
+                        ..
+                    } => ChatMessageRow {
+                        id: Some(turn_id.clone()),
+                        to: Some(to.id.clone()),
+                        from: Some(from.clone().unwrap_or_default()),
+                        ..row("prompt", text)
+                    },
+                    ChatMessage::Pending { to, text, .. } => ChatMessageRow {
+                        to: Some(to.id.clone()),
+                        ..row("pending", text)
+                    },
+                    ChatMessage::Reply { from, turn, .. } => ChatMessageRow {
+                        id: Some(turn.id.clone()),
+                        from: Some(from.id.clone()),
+                        steps: Some(
+                            turn.steps
+                                .iter()
+                                .map(|s| format!("{} {}", s.glyph, s.text))
+                                .collect(),
+                        ),
+                        chain: Some(turn.chain().iter().map(chain_line).collect()),
+                        live: Some(live_label(&turn.id)),
+                        ..row("reply", &turn.reply_text)
+                    },
                 }
             })
             .collect();
-        json!({"pending": self.pending.len(), "blocks": blocks, "messages": messages})
+        (self.pending.len(), blocks, messages)
     }
 }
 

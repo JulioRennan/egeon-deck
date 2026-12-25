@@ -39,7 +39,7 @@ class PreviewBench {
       for (final a in map['agents'] as List<Object?>? ?? const [])
         if (a case final String node) node,
     ],
-    profile: switch (map['webProfile']) {
+    profile: switch (map['web_profile']) {
       final Map<String, Object?> profile => PreviewProfile.fromMap(profile),
       _ => null,
     },

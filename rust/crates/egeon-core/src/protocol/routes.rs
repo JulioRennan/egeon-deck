@@ -1,9 +1,11 @@
 //! A tabela de rotas: de uma requisição HTTP para o que o runtime tem de
 //! fazer. Pura — quem atende é o runtime.
 //!
-//! O casamento segue o do Swift onde a rota já existia (`/about` por sufixo,
-//! `/peek` por conter); as rotas novas do terminal casam pelo caminho exato.
+//! O casamento é pelo método e pelo caminho inteiro, como estão na tabela do
+//! catálogo ([`ROUTES`]). O do Swift procurava o nome da rota em qualquer
+//! pedaço do endereço, inclusive nos parâmetros (decisão 130).
 
+use super::catalog::routes::ROUTES;
 use super::handler::RouteRequest;
 use super::http::Request;
 use super::message::{CreateTerminal, NodeId};
@@ -19,7 +21,7 @@ pub enum Route {
     },
     /// Upgrade para o canal `/ui`.
     Ui,
-    /// Uma rota do Swift cujo handler é de uma feature: o runtime entrega a
+    /// Uma rota cujo handler é de uma feature: o runtime entrega a
     /// requisição ao arquivo do dono (`runtime/actor/<x>_commands.rs`).
     Feature {
         route: FeatureRoute,
@@ -27,8 +29,7 @@ pub enum Route {
     },
 }
 
-/// As rotas do `ControlSocket.swift`, na ordem em que ele casa. O nome diz o
-/// caso; o casamento está em [`swift_route`].
+/// Quem atende cada rota da tabela.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FeatureRoute {
     Targets,
@@ -76,78 +77,32 @@ pub enum FeatureRoute {
     Sidebar,
     Shot,
     Dispatch,
-    /// `POST /preview?cwd=<pasta>`, o `egeon preview` (decisão 100): o corpo
-    /// é o caminho ou a URL. Rota nova, sem par no Swift.
+    /// O `egeon preview` (decisão 100): o corpo é o caminho ou a URL.
     Preview,
 }
 
-/// O `switch` de `ControlSocket.handle` (ControlSocket.swift:205-967), caso
-/// a caso e na mesma ordem: `contains` no alvo inteiro (query incluída),
-/// `hasSuffix`/`hasPrefix` onde o Swift usa, e o método de cada um. A ordem
-/// importa — `/queue?target=x/peek` é da fila, não do `peek`.
-pub fn swift_route(method: &str, target: &str) -> Option<FeatureRoute> {
-    use FeatureRoute::*;
-    let bare = target.split('?').next().unwrap_or(target);
-    let (get, post) = (method == "GET", method == "POST");
-    let has = |needle: &str| target.contains(needle);
-    let ends = |suffix: &str| bare.ends_with(suffix);
-    let cases: [(bool, FeatureRoute); 46] = [
-        // Rota nova, pelo caminho exato e antes de todas: a pasta na query
-        // (`?cwd=/…/message`) casaria com os `contains` do Swift.
-        (post && bare == "/preview", Preview),
-        (get && ends("/targets"), Targets),
-        (
-            post && (has("/conversation") || has("/session")),
-            Conversation,
-        ),
-        (post && has("/permission/answer"), PermissionAnswer),
-        (get && ends("/permissions"), Permissions),
-        (post && ends("/permission"), PermissionOpen),
-        (get && ends("/permission"), PermissionPoll),
-        (post && has("/activity"), Activity),
-        (post && has("/retry"), Retry),
-        (post && has("/message"), Message),
-        (bare.starts_with("/maestro/"), Maestro),
-        (get && bare == "/maestro", MaestroGuide),
-        (post && has("/trace"), Trace),
-        (get && target.starts_with("/tasks"), Tasks),
-        (post && target.starts_with("/task?"), Task),
-        (post && has("/project/new"), ProjectNew),
-        (post && has("/node/clear"), NodeClear),
-        (post && has("/workbench/clear"), WorkbenchClear),
-        (post && has("/chat/clear"), ChatClear),
-        (get && has("/move"), Move),
-        (get && has("/workbench/color"), WorkbenchColor),
-        (get && has("/tabs"), Tabs),
-        (get && ends("/apps"), Apps),
-        (post && ends("/processes/reap"), ProcessesReap),
-        (post && ends("/processes/kill"), ProcessesKill),
-        (get && ends("/processes"), Processes),
-        (get && has("/workspaces"), Workspaces),
-        (get && has("/peers"), Peers),
-        (get && has("/status"), Status),
-        (get && has("/geometry"), Geometry),
-        (post && has("/compose"), Compose),
-        (get && has("/chat"), Chat),
-        (get && target.starts_with("/update"), Update),
-        (get && has("/queue"), Queue),
-        (get && has("/peek"), Peek),
-        (get && has("/activate"), Activate),
-        (get && has("/worktree"), Worktree),
-        (get && has("/edge"), Edge),
-        (get && has("/remove"), Remove),
-        (get && has("/model"), Model),
-        (get && ends("/usage"), Usage),
-        (get && ends("/about"), About),
-        (get && has("/layout"), Layout),
-        (get && has("/sidebar"), Sidebar),
-        (get && has("/shot"), Shot),
-        (post && ends("/dispatch"), Dispatch),
-    ];
-    cases
-        .into_iter()
-        .find(|(hit, _)| *hit)
-        .map(|(_, route)| route)
+/// A rota da tabela ([`ROUTES`]) para um método e um caminho inteiro, sem a
+/// query. Vale também o jeito antigo de chamar que a rota declara.
+fn declared(method: &str, path: &str) -> Option<FeatureRoute> {
+    ROUTES
+        .iter()
+        .find(|spec| {
+            (spec.method.as_str() == method && spec.path == path)
+                || spec
+                    .old
+                    .iter()
+                    .any(|(m, p)| m.as_str() == method && *p == path)
+        })
+        .and_then(|spec| spec.feature)
+}
+
+/// Os métodos que o caminho aceita, para dizer a quem errou só o método.
+fn accepted(path: &str) -> Vec<&'static str> {
+    ROUTES
+        .iter()
+        .filter(|spec| spec.feature.is_some() && spec.path == path)
+        .map(|spec| spec.method.as_str())
+        .collect()
 }
 
 /// O 404 do Swift, palavra por palavra: scripts de hoje leem este texto.
@@ -197,8 +152,6 @@ pub fn route(req: &Request) -> Result<Route, Rejected> {
         });
     }
 
-    // As rotas novas do terminal (marco 1) casam pelo caminho exato, antes
-    // do Swift: nenhum caso de lá casaria com elas.
     match method {
         "POST" if path == "/terminal" => {
             // Corpo vazio vale: é o shell do usuário na pasta padrão.
@@ -211,17 +164,31 @@ pub fn route(req: &Request) -> Result<Route, Rejected> {
             Ok(Route::CreateTerminal(spec))
         }
         "GET" if path == "/terminals" => Ok(Route::ListTerminals),
-        _ => swift(req),
+        _ => feature(req),
     }
 }
 
-fn swift(req: &Request) -> Result<Route, Rejected> {
-    match swift_route(&req.method, &req.target) {
+fn feature(req: &Request) -> Result<Route, Rejected> {
+    let path = req.path();
+    let route = declared(&req.method, path)
+        // Caminho desconhecido debaixo de `/maestro/`: é o maestro que diz
+        // quais existem.
+        .or_else(|| {
+            path.starts_with("/maestro/")
+                .then_some(FeatureRoute::Maestro)
+        });
+    match route {
         Some(FeatureRoute::About) => Ok(Route::About),
         Some(route) => Ok(Route::Feature {
             route,
             request: RouteRequest::from_http(req, None),
         }),
-        None => Err(Rejected::new(404, NOT_FOUND)),
+        None => match accepted(path).as_slice() {
+            [] => Err(Rejected::new(404, NOT_FOUND)),
+            methods => Err(Rejected::new(
+                405,
+                format!("use {} {path}", methods.join(" ou ")),
+            )),
+        },
     }
 }

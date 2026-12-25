@@ -2,7 +2,9 @@
 //! 56 retratos e as 12 cores do formulário. Quem desenha é a UI; aqui fica só
 //! o que o `egeon avatars` lista e o plano confere.
 
-use serde_json::{Value, json};
+use crate::protocol::handler::wire;
+use crate::protocol::route_replies::{AvatarCatalog, AvatarGroup, AvatarRow};
+use serde_json::Value;
 
 /// `(id, nome)`, nos grupos em que o formulário os mostra.
 pub const GROUPS: [(&str, &[(&str, &str)]); 5] = [
@@ -103,20 +105,26 @@ pub fn exists(id: &str) -> bool {
 
 /// `GET /maestro/avatars`.
 pub fn listing() -> Value {
-    let groups: Vec<Value> = GROUPS
+    let groups = GROUPS
         .iter()
         .map(|(group, avatars)| {
-            let avatars: Vec<Value> = avatars
+            let avatars = avatars
                 .iter()
-                .map(|(id, name)| json!({"id": id, "name": name}))
+                .map(|(id, name)| AvatarRow {
+                    id: (*id).to_owned(),
+                    name: (*name).to_owned(),
+                })
                 .collect();
-            json!({"group": group, "avatars": avatars})
+            AvatarGroup {
+                group: (*group).to_owned(),
+                avatars,
+            }
         })
         .collect();
-    json!({
-        "groups": groups,
-        "colors": COLORS,
-        "note": "avatar é um id daqui, escolhido pelo papel do agente; não repita avatar nem cor na mesma bancada — os já usados estão em `egeon bench`",
+    wire(&AvatarCatalog {
+        groups,
+        colors: COLORS.iter().map(|c| (*c).to_owned()).collect(),
+        note: "avatar é um id daqui, escolhido pelo papel do agente; não repita avatar nem cor na mesma bancada — os já usados estão em `egeon bench`".to_owned(),
     })
 }
 

@@ -9,7 +9,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 
 use super::model::ViewMode;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum Panel {
     Canvas,
@@ -75,7 +75,7 @@ pub fn normalized_order(order: &[Panel]) -> Vec<Panel> {
 }
 
 /// Os painéis como a tela os mostra: ordem completa e os abertos nela.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct PanelsView {
     pub order: Vec<Panel>,
     pub open: Vec<Panel>,

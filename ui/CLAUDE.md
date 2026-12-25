@@ -76,6 +76,9 @@ Como no Swift: dois apps lado a lado (decisão 41).
 - **Nenhuma feature importa lib externa direto.** Lib de UI ganha wrap em
   `commons/widgets`; as demais, em `core/adapters`.
 - **Um cliente de socket só**, em `core/adapters`. Nenhuma feature abre conexão.
+- **O que o socket aceita e responde** está em `docs/catalogo-socket.html`,
+  gerado do Rust (decisão 130): confira lá antes de escrever `fromMap`/`toMap`.
+  No canal ao vivo os nomes são `snake_case`.
 - **Dependências pelo injector** (`core/adapters/injector.dart`, sobre o
   GetIt), por módulo: cada feature tem `di/<feature>_injection.dart`
   (repositórios reais × domínio), e `lib/core/di/injection.dart` chama

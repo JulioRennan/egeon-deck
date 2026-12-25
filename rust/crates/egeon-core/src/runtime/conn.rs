@@ -86,6 +86,8 @@ pub async fn serve(conn: LocalConn, actor: mpsc::Sender<Msg>, procs: Arc<dyn Pro
         Ok(()) => rx.await.unwrap_or_else(|_| unavailable()),
         Err(_) => unavailable(),
     };
+    #[cfg(test)]
+    crate::protocol::catalog::check::route(&request.method, request.path(), &reply);
     let _ = stream
         .write_all(&json_response(reply.status, &reply.json))
         .await;

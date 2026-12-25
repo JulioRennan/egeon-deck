@@ -5,11 +5,13 @@
 //! espera: a consulta e o download são pedidos de fora, e o relógio das
 //! consultas (4 s depois de abrir e a cada 6 h) é de quem liga.
 
+use crate::protocol::handler::wire;
+use crate::protocol::route_replies::UpdateReply;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use super::installer::{Failure, UpdateInstaller};
 use super::policy::{Action, Reason, UpdatePolicy};
@@ -398,12 +400,6 @@ impl UpdateController {
 
     /// O estado como dados, para a rota `/update`.
     pub fn snapshot(&self) -> Value {
-        let mut out = json!({
-            "auto": self.settings.auto,
-            "installed": self.config.installed_version,
-            "menu": self.menu_title(),
-            "staged": self.installer.is_staged(),
-        });
         let (state, version) = match &self.state {
             State::Idle => ("idle", None),
             State::Checking => ("checking", None),
@@ -411,11 +407,14 @@ impl UpdateController {
             State::Downloading(update) => ("downloading", Some(update.version.clone())),
             State::Ready(version) => ("ready", Some(version.clone())),
         };
-        out["state"] = json!(state);
-        if let Some(version) = version {
-            out["version"] = json!(version);
-        }
-        out
+        wire(&UpdateReply {
+            auto: self.settings.auto,
+            installed: self.config.installed_version.clone(),
+            menu: self.menu_title().to_string(),
+            staged: self.installer.is_staged(),
+            state: state.to_owned(),
+            version,
+        })
     }
 
     /// A rota `GET /update[?check=1][&feed=url][&prompt=1][&install=1][&auto=0|1]`:

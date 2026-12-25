@@ -464,7 +464,7 @@ fn o_agente_marca_pergunta_e_comenta_pelo_id_curto() {
             .iter()
             .all(|m| m.author.as_deref() == Some("dev"))
     );
-    assert_eq!(q.tasks()[0]["id"], it.short_id());
+    assert_eq!(q.tasks()[0].id, it.short_id());
 }
 
 #[test]
@@ -764,7 +764,7 @@ fn as_tarefas_do_agente_saem_curtas() {
     let tasks = q.tasks();
     assert_eq!(tasks.len(), 1, "a em branco não aparece");
     assert_eq!(
-        tasks[0],
+        crate::protocol::handler::wire(&tasks[0]),
         serde_json::json!({
             "id": it.short_id(), "text": "faz isto", "status": "pending", "fila": "fila",
             "awaiting": true,

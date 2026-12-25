@@ -5,17 +5,16 @@
 
 use std::path::Path;
 
-use serde_json::json;
-
 use super::{Actor, HttpReply, Replier};
 use crate::features::files::preview::{PreviewError, tab_of};
 use crate::features::workbench::model::ViewMode;
 use crate::protocol::handler::RouteRequest;
+use crate::protocol::route_replies::PreviewOpened;
 
 impl Actor {
     pub(super) fn preview_route(&mut self, request: RouteRequest, reply: Replier) {
         let answer = match self.preview(&request) {
-            Ok(tab) => HttpReply::ok(json!({"ok": true, "tab": tab})),
+            Ok(tab) => HttpReply::ok(PreviewOpened { ok: true, tab }),
             Err(error) => HttpReply::err(error.status(), error.to_string()),
         };
         let _ = reply.send(answer);

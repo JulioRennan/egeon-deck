@@ -6,9 +6,11 @@
 
 use std::collections::HashMap;
 
-use serde_json::{Value, json};
+use serde::Serialize;
+use serde_json::Value;
 
 use super::http::Request;
+use super::route_replies::Failure;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RouteRequest {
@@ -49,6 +51,20 @@ impl RouteRequest {
     }
 }
 
+/// Um corpo tipado como vai no fio. Os tipos daqui sempre serializam: não têm
+/// mapa de chave composta nem `Serialize` à mão que recuse.
+pub fn wire<T: Serialize>(body: &T) -> Value {
+    serde_json::to_value(body).unwrap_or_default()
+}
+
+/// `{"ok": false, "error": …}`, para quem devolve o corpo e não a resposta.
+pub fn refusal(error: impl Into<String>) -> Value {
+    wire(&Failure {
+        error: Some(error.into()),
+        ..Failure::default()
+    })
+}
+
 /// Status e corpo JSON da resposta, iguais aos do Swift.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RouteReply {
@@ -57,25 +73,30 @@ pub struct RouteReply {
 }
 
 impl RouteReply {
-    pub fn ok(json: Value) -> Self {
-        Self { status: 200, json }
+    pub fn ok<T: Serialize>(body: T) -> Self {
+        Self::with_status(200, body)
     }
 
-    pub fn with_status(status: u16, json: Value) -> Self {
-        Self { status, json }
+    pub fn with_status<T: Serialize>(status: u16, body: T) -> Self {
+        Self {
+            status,
+            json: wire(&body),
+        }
     }
 
     /// O erro de sempre: `{"ok": false, "error": …}`.
     pub fn err(status: u16, error: impl Into<String>) -> Self {
         Self {
             status,
-            json: json!({"ok": false, "error": error.into()}),
+            json: refusal(error),
         }
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
     use crate::protocol::http::{Parsed, parse_request};
 

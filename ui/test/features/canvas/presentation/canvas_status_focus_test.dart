@@ -60,9 +60,9 @@ void main() {
       expect(
         const CardActivity(
           state: 'retrying',
-          label: 'tentando de novo às 14:05 (2/3)',
+          label: 'tentando de novo às 14:05 (2ª vez)',
         ).detail,
-        'às 14:05 (2/3)',
+        'às 14:05 (2ª vez)',
       );
       expect(
         const CardActivity(

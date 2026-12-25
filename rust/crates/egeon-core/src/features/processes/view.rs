@@ -11,7 +11,7 @@ use super::model::{EgeonProcess, age, ordered};
 use super::reaper::OrphanReaper;
 
 /// Uma linha da tabela.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ProcessRow {
     pub pid: u32,
     /// `None` é do próprio app, fora de terminal: a UI escreve "app", como a
@@ -25,7 +25,7 @@ pub struct ProcessRow {
 }
 
 /// A janela inteira: as linhas, o texto do resumo e o que os botões precisam.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ProcessesView {
     pub processes: Vec<ProcessRow>,
     /// "3 no app · 1 órfão · limpeza a cada 60 min".
@@ -65,7 +65,7 @@ pub fn view(
 }
 
 /// A pergunta antes de encerrar: o texto do `NSAlert` do Swift.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Confirm {
     pub title: String,
     pub detail: String,

@@ -7,6 +7,8 @@ use std::time::SystemTime;
 use serde_json::{Map, Value, json};
 
 use crate::features::agent::antigravity::ASK_QUESTION;
+use crate::protocol::replies::{PermissionCard, QuestionCard};
+use crate::protocol::route_replies::{PermissionRow, QuestionRow};
 
 /// Uma pergunta do `AskUserQuestion`: passa pelo mesmo gancho que a
 /// permissão, e respondê-la é permitir a ferramenta com as respostas dentro.
@@ -188,6 +190,49 @@ impl PermissionAsk {
         match serde_json::to_string(input) {
             Ok(text) => clip(&text.replace('/', "\\/"), 600),
             Err(_) => tool.to_owned(),
+        }
+    }
+
+    /// Como o `GET /permissions` o mostra.
+    pub fn row(&self) -> PermissionRow {
+        PermissionRow {
+            id: self.id.clone(),
+            address: self.address.clone(),
+            tool: self.tool.clone(),
+            summary: self.summary.clone(),
+            detail: self.detail.clone().unwrap_or_default(),
+            always: self.can_always_allow(),
+            questions: self
+                .questions()
+                .into_iter()
+                .map(|q| QuestionRow {
+                    question: q.question,
+                    options: q.options,
+                    multi_select: q.multi_select,
+                })
+                .collect(),
+        }
+    }
+
+    /// Como a bandeja do chat o mostra.
+    pub fn card(&self) -> PermissionCard {
+        let row = self.row();
+        PermissionCard {
+            id: row.id,
+            address: row.address,
+            tool: row.tool,
+            summary: row.summary,
+            detail: row.detail,
+            always: row.always,
+            questions: row
+                .questions
+                .into_iter()
+                .map(|q| QuestionCard {
+                    question: q.question,
+                    options: q.options,
+                    multi_select: q.multi_select,
+                })
+                .collect(),
         }
     }
 

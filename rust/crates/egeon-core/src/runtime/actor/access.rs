@@ -1,13 +1,12 @@
 //! Os botões da cortina "sem acesso" (decisão 39, `guardAccess`/`askAccess`
 //! do Swift, main.swift:870-915).
 
-use serde_json::json;
-
 use super::{Actor, ClientId, Msg};
 use crate::features::workbench::access::FolderAccess;
 use crate::ports::opener::OpenTarget;
 use crate::protocol::message::Reply;
 use crate::protocol::org::WorkbenchRef;
+use crate::protocol::replies::AccessReply;
 
 impl Actor {
     /// "Abrir Ajustes": o painel de privacidade, como o `NSWorkspace.open` do
@@ -71,10 +70,8 @@ impl Actor {
                 if actor.access_changed(denied) {
                     actor.publish_org();
                 }
-                let reply = match message {
-                    Some(message) => Reply::with(re, &json!({"access": name, "message": message})),
-                    None => Reply::with(re, &json!({"access": name})),
-                };
+                let access = name.to_owned();
+                let reply = Reply::with(re, &AccessReply { access, message });
                 actor.send_reply(client, &reply);
             };
             let _ = inbox.send(Msg::Run(Box::new(job))).await;

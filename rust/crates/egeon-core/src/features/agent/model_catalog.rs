@@ -79,7 +79,7 @@ pub struct ModelCatalog {
 }
 
 /// Um modo que o agente ACP oferece.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct CatalogMode {
     pub id: String,
     pub label: String,

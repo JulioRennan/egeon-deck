@@ -10,7 +10,7 @@
 use std::collections::{BTreeSet, HashMap};
 use std::time::Duration;
 
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use super::{Actor, ClientId, Replier, not_ported};
 use crate::commons::ids::{WorkbenchId, WorkbenchName};
@@ -47,6 +47,11 @@ use crate::protocol::org::{
     NewBench, NodeKind, NodeRef, RemoveProject, RemoveWorkbench, RemoveWorkspace, SaveWorkspace,
     SetNode, Worktree, WorktreeDestination,
 };
+use crate::protocol::replies;
+use crate::protocol::replies::{
+    BenchGone, BenchRef, ProjectRefReply, WorkspaceRefReply, WorkspaceSaved,
+};
+use crate::protocol::route_replies::{BenchRemoved, ModelSet, TargetDone};
 use crate::protocol::routes::FeatureRoute;
 use crate::runtime::org::screen_id;
 
@@ -206,10 +211,8 @@ impl Actor {
             FeatureRoute::NodeClear => {
                 let target = request.param("target").unwrap_or("").to_owned();
                 let answer = match self.node_clear(&target) {
-                    None => RouteReply::ok(json!({"ok": true, "target": target})),
-                    Some(error) => {
-                        RouteReply::with_status(404, json!({"ok": false, "error": error}))
-                    }
+                    None => RouteReply::ok(TargetDone { ok: true, target }),
+                    Some(error) => RouteReply::err(404, error),
                 };
                 let _ = reply.send(answer);
             }
@@ -329,7 +332,7 @@ impl Actor {
             self.open_terminal(&bench, &node);
         }
         self.apply_org(vec![OrgEffect::PersistWorkbenches]);
-        Reply::with(re, &json!({"node": id}))
+        Reply::with(re, &replies::NodeRef { node: id })
     }
 
     /// Aplica o formulário do nó. Nome, comando, agente e pasta definem como o
@@ -423,7 +426,7 @@ impl Actor {
     /// volta ao padrão — `effort=` vazio nem chega à query.
     pub(super) fn model_route(&mut self, request: &RouteRequest) -> RouteReply {
         let target = request.param("target").unwrap_or("").to_owned();
-        let (choice, field) = if let Some(on) = request.param("ultracode") {
+        let (choice, _field) = if let Some(on) = request.param("ultracode") {
             (
                 ModelChoice::Ultracode(matches!(on, "on" | "1" | "true")),
                 "ultracode",
@@ -438,17 +441,26 @@ impl Actor {
             (ModelChoice::Model(model.map(str::to_owned)), "model")
         };
         if let Some(error) = self.change_model(&target, &choice) {
-            return RouteReply::with_status(404, json!({"ok": false, "error": error}));
+            return RouteReply::err(404, error);
         }
         let value = match &choice {
             ModelChoice::Model(v) | ModelChoice::Effort(v) => v.clone(),
             ModelChoice::Ultracode(on) => Some(if *on { "on" } else { "off" }.to_owned()),
         };
-        RouteReply::ok(json!({
-            "ok": true,
-            "target": target,
-            field: value.unwrap_or_else(|| "padrão".to_owned()),
-        }))
+        let mut done = ModelSet {
+            ok: true,
+            target,
+            model: None,
+            effort: None,
+            ultracode: None,
+        };
+        let value = value.unwrap_or_else(|| "padrão".to_owned());
+        match &choice {
+            ModelChoice::Model(_) => done.model = Some(value),
+            ModelChoice::Effort(_) => done.effort = Some(value),
+            ModelChoice::Ultracode(_) => done.ultracode = Some(value),
+        }
+        RouteReply::ok(done)
     }
 
     /// Troca modelo, esforço ou ultracode de um agente e o reinicia se algo
@@ -920,7 +932,7 @@ impl Actor {
                         OrgEffect::PersistWorkbenches,
                         OrgEffect::Activate { id: id.clone() },
                     ]);
-                    actor.send_reply(client, &Reply::with(re, &json!({"workbench": id})));
+                    actor.send_reply(client, &Reply::with(re, &BenchRef { workbench: id }));
                 },
             ),
         );
@@ -964,11 +976,11 @@ impl Actor {
         self.start_removal(
             &name,
             r.worktrees,
-            Box::new(move |actor, body: Value| {
-                let reply = if body["ok"] == false {
-                    Reply::err(re, removal_failure(&body))
-                } else {
-                    Reply::with(re, &body)
+            Box::new(move |actor, done| {
+                let reply = match done {
+                    Err(error) => Reply::err(re, error),
+                    Ok(body) if !body.ok => Reply::err(re, removal_failure(&body)),
+                    Ok(body) => Reply::with(re, &BenchGone::new(r.workbench.to_string(), body)),
                 };
                 actor.send_reply(client, &reply);
             }),
@@ -984,12 +996,11 @@ impl Actor {
         self.start_removal(
             &target,
             purge,
-            Box::new(move |_, body: Value| {
-                let ok = body["ok"].as_bool().unwrap_or(false);
-                let _ = reply.send(crate::protocol::handler::RouteReply::with_status(
-                    if ok { 200 } else { 400 },
-                    body,
-                ));
+            Box::new(move |_, done| {
+                let _ = reply.send(match done {
+                    Err(error) => RouteReply::err(400, error),
+                    Ok(body) => RouteReply::with_status(if body.ok { 200 } else { 400 }, body),
+                });
             }),
         );
     }
@@ -1000,7 +1011,12 @@ impl Actor {
     /// sai da lista se nada resistiu; sobra de pasta não segura a bancada: o
     /// registro já foi, e a faxina vem depois que os processos dela morrerem
     /// (ADR-060).
-    fn start_removal(&mut self, name: &str, purge_worktrees: bool, finish: Then<Value>) {
+    fn start_removal(
+        &mut self,
+        name: &str,
+        purge_worktrees: bool,
+        finish: Then<Result<BenchRemoved, String>>,
+    ) {
         let Some(bench) = self
             .org
             .state
@@ -1009,17 +1025,11 @@ impl Actor {
             .find(|w| w.name == name)
             .cloned()
         else {
-            finish(
-                self,
-                json!({"ok": false, "error": format!("bancada desconhecida '{name}'")}),
-            );
+            finish(self, Err(format!("bancada desconhecida '{name}'")));
             return;
         };
         if !self.org.removing.insert(bench.id.clone()) {
-            finish(
-                self,
-                json!({"ok": false, "error": "remoção já em curso nesta bancada"}),
-            );
+            finish(self, Err("remoção já em curso nesta bancada".to_owned()));
             return;
         }
         let context = self.removal_context(&bench);
@@ -1072,7 +1082,7 @@ impl Actor {
                         Ok(done) => done,
                         Err(error) => {
                             actor.publish_org();
-                            finish(actor, json!({"ok": false, "error": error}));
+                            finish(actor, Err(error));
                             actor.pump_removal();
                             return;
                         }
@@ -1088,7 +1098,10 @@ impl Actor {
                     } else {
                         actor.publish_org();
                     }
-                    finish(actor, payload(&bench_name, &worktrees, outcome.as_ref()));
+                    finish(
+                        actor,
+                        Ok(payload(&bench_name, &worktrees, outcome.as_ref())),
+                    );
                     actor.pump_removal();
                 }),
             );
@@ -1181,26 +1194,15 @@ impl Actor {
 
 /// O texto de "A bancada não foi removida" (`purgeAndRemove` do Swift): o que
 /// já saiu e o que resistiu. Sem worktree no meio, o erro da remoção.
-fn removal_failure(body: &Value) -> String {
-    let lines = |key: &str| -> Vec<String> {
-        body[key]
-            .as_array()
-            .map(|list| {
-                list.iter()
-                    .filter_map(Value::as_str)
-                    .map(str::to_owned)
-                    .collect()
-            })
-            .unwrap_or_default()
-    };
-    let failed = lines("failed");
+fn removal_failure(body: &BenchRemoved) -> String {
+    let failed = body.failed.as_deref().unwrap_or_default();
     if failed.is_empty() {
-        return body["error"]
-            .as_str()
-            .unwrap_or("remoção falhou")
-            .to_owned();
+        return body
+            .error
+            .clone()
+            .unwrap_or_else(|| "remoção falhou".to_owned());
     }
-    let removed = lines("removed");
+    let removed = &body.removed;
     let done = if removed.is_empty() {
         String::new()
     } else {
@@ -1256,10 +1258,13 @@ impl Actor {
         let id = space.id.clone();
         self.org.state.workspaces.push(space);
         self.apply_org(vec![OrgEffect::SaveWorkspaces]);
-        match problem {
-            Some(error) => Reply::with(re, &json!({"workspace": id, "warning": error})),
-            None => Reply::with(re, &json!({"workspace": id})),
-        }
+        Reply::with(
+            re,
+            &WorkspaceRefReply {
+                workspace: id,
+                warning: problem,
+            },
+        )
     }
 
     /// O formulário do workspace: nome, imagem, pastas e multi-projetos. Sem
@@ -1331,11 +1336,14 @@ impl Actor {
             .cloned()
             .collect();
         self.sync_multi_links(saved);
-        let mut body = json!({"workspace": id, "refused": outcome.refused});
-        if let Some(warning) = warning {
-            body["warning"] = Value::String(warning);
-        }
-        Reply::with(re, &body)
+        Reply::with(
+            re,
+            &WorkspaceSaved {
+                workspace: id,
+                refused: outcome.refused,
+                warning,
+            },
+        )
     }
 
     /// Só a organização some; nenhuma pasta é tocada. Com bancada dentro, não.
@@ -1462,7 +1470,7 @@ impl Actor {
         space.projects.push(project);
         space.collapsed = None;
         self.apply_org(vec![OrgEffect::SaveWorkspaces]);
-        Reply::with(re, &json!({"project": id}))
+        Reply::with(re, &ProjectRefReply { project: id })
     }
 
     /// Tira o projeto do workspace; a pasta não é tocada. Com bancada dentro,
@@ -1546,7 +1554,7 @@ impl Actor {
         self.apply_org(vec![OrgEffect::SaveWorkspaces]);
         let space = self.org.state.workspaces[index].clone();
         self.sync_multi_links(vec![space]);
-        Reply::with(re, &json!({"project": id}))
+        Reply::with(re, &ProjectRefReply { project: id })
     }
 }
 

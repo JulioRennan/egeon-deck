@@ -14,7 +14,6 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use serde_json::json;
 
 use super::{Actor, ClientId, NodeError};
 use crate::commons::ids::NodeId;
@@ -24,6 +23,7 @@ use crate::ports::opener::OpenTarget;
 use crate::ports::screen::{LinkHit, Screen};
 use crate::protocol::message::{CommandKind, Event, EventBody, Reply, Topic};
 use crate::protocol::node::{Drop, LinkHover, PointerAt};
+use crate::protocol::replies::{CopiedText, LinkUnder};
 use crate::protocol::screen::PointerKind;
 
 impl Actor {
@@ -41,7 +41,12 @@ impl Actor {
             }
             CommandKind::SelectAll(s) => self.on_screen(re, &s.node, |screen| screen.select_all()),
             CommandKind::Copy(s) => match self.nodes.get_mut(&s.node) {
-                Some(n) => Reply::with(re, &json!({ "text": n.screen.selection_text() })),
+                Some(n) => Reply::with(
+                    re,
+                    &CopiedText {
+                        text: n.screen.selection_text(),
+                    },
+                ),
                 None => Reply::err(re, NodeError::Unknown(s.node).to_string()),
             },
             CommandKind::ClipboardReply(c) => {
@@ -60,7 +65,7 @@ impl Actor {
                     Some(LinkHit::Word(word)) => self.resolve_link(&h.node, &word).is_some(),
                     None => false,
                 };
-                Reply::with(re, &json!({ "link": link }))
+                Reply::with(re, &LinkUnder { link })
             }
             CommandKind::Drop(d) => {
                 let outcome = self.drop_files(&d);

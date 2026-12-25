@@ -106,6 +106,12 @@ Enquanto só houver macOS, cada módulo tem um arquivo de plataforma.
 12. **`tokio`** é o runtime; **`serde`** lê e grava JSON. Macros `derive` são
     aceitas no Rust.
 13. **A montagem é mínima** — só cria as peças e as liga.
+14. **O protocolo é declarado em `protocol/catalog/`** (decisão 130). Comando,
+    rota ou tópico novo ganha linha na tabela, com o tipo da resposta e um
+    exemplo; sem ela os testes falham. Resposta é `struct`, nunca `json!`
+    solto; no canal ao vivo, `snake_case`; rota que muda algo é `POST`. A
+    documentação (`docs/catalogo-socket.html`, `docs/api/`) sai dali e não se
+    edita à mão; como regravar está no `rust/CLAUDE.md`.
 
 ## Porte do Swift
 
