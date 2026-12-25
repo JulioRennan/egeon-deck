@@ -54,4 +54,21 @@ void main() {
     }
     expect(turns(), closeTo(300 / 900, 0.02), reason: 'não volta ao zero');
   });
+
+  // O testWidgets falha com "Timer is still pending" se o relógio não parar.
+  testWidgets('quem sai de dentro da batida também para o relógio', (
+    tester,
+  ) async {
+    final clock = MotionClock.instance;
+    var beats = 0;
+    void once() {
+      beats++;
+      clock.removeListener(once);
+    }
+
+    clock.addListener(once);
+    await tester.pump(MotionClock.step * 3);
+    expect(beats, 1);
+    expect(clock.elapsed, Duration.zero);
+  });
 }
