@@ -269,6 +269,14 @@ pub fn models(wiring: &dyn MaestroWiring, caller: Option<&str>) -> Reply {
     }
 }
 
+/// `GET /maestro/avatars`.
+pub fn avatars(wiring: &dyn MaestroWiring, caller: Option<&str>) -> Reply {
+    match authorize(wiring, caller) {
+        Err(refusal) => refusal,
+        Ok(_) => Reply::ok(super::avatars::listing()),
+    }
+}
+
 /// `POST /maestro/apply[?dry=1]`: `dry` valida e mostra o que mudaria; sem
 /// ele, aplica. Plano com erro não muda nada, em nenhum dos dois.
 pub fn apply(wiring: &dyn MaestroWiring, body: &[u8], caller: Option<&str>, dry: bool) -> Reply {
@@ -316,6 +324,11 @@ pub fn apply(wiring: &dyn MaestroWiring, body: &[u8], caller: Option<&str>, dry:
         "restarted": outcome.restarted,
         "removed": outcome.removed,
     });
+    if !outcome.restyled.is_empty()
+        && let Some(map) = payload.as_object_mut()
+    {
+        map.insert("restyled".to_owned(), json!(outcome.restyled));
+    }
     let put = |payload: &mut Value, key: &str, value: Value| {
         if let Some(map) = payload.as_object_mut() {
             map.insert(key.to_owned(), value);

@@ -14,7 +14,7 @@ use crate::features::permission::model::PermissionAnswer;
 use crate::protocol::handler::{RouteReply, RouteRequest};
 
 /// `/maestro/asks` · `POST /maestro/answer?id=&answer=` · `GET /maestro/bench` ·
-/// `GET /maestro/models` · `POST /maestro/apply[?dry=1]`. Quem pergunta é o
+/// `GET /maestro/models` · `GET /maestro/avatars` · `POST /maestro/apply[?dry=1]`. Quem pergunta é o
 /// `origin`; o controller recusa quem não é maestro.
 pub fn maestro(
     state: &mut Coordination,
@@ -44,13 +44,14 @@ pub fn maestro(
         match req.method.as_str() {
             "GET" if bare.ends_with("/bench") => controller::bench(wiring, caller),
             "GET" if bare.ends_with("/models") => controller::models(wiring, caller),
+            "GET" if bare.ends_with("/avatars") => controller::avatars(wiring, caller),
             "POST" if bare.ends_with("/apply") => {
                 controller::apply(wiring, &req.body, caller, req.param("dry") == Some("1"))
             }
             _ => {
                 return plain(
                     404,
-                    "use GET /maestro/bench, GET /maestro/models ou POST /maestro/apply[?dry=1]",
+                    "use GET /maestro/bench, GET /maestro/models, GET /maestro/avatars ou POST /maestro/apply[?dry=1]",
                 );
             }
         }

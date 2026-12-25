@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::Path;
 
 use super::plan::{MaestroPlan, PlanField, PlanNode};
-use super::{layout, snapshot};
+use super::{avatars, layout, snapshot};
 use crate::commons::ids::NodeId;
 use crate::features::agent::model::AgentProfile;
 use crate::features::agent::model_catalog::{CatalogModel, ModelCatalog};
@@ -93,6 +93,8 @@ pub struct MaestroOutcome {
     /// Nós ACP que só trocam modelo ou esforço: a conversa aberta troca, sem
     /// processo novo.
     pub reconfigured: Vec<String>,
+    /// Mudam só de personagem, cor ou descrição: nada acontece ao processo.
+    pub restyled: Vec<String>,
     pub removed: Vec<String>,
     /// Dos reiniciados, os que mudaram de pasta, configuração ou CLI: a
     /// conversa é zerada de propósito.
@@ -111,6 +113,7 @@ impl MaestroOutcome {
             created: Vec::new(),
             restarted: Vec::new(),
             reconfigured: Vec::new(),
+            restyled: Vec::new(),
             removed: Vec::new(),
             fresh_conversation: Vec::new(),
             edges_changed: false,
@@ -123,6 +126,7 @@ impl MaestroOutcome {
         !self.created.is_empty()
             || !self.restarted.is_empty()
             || !self.reconfigured.is_empty()
+            || !self.restyled.is_empty()
             || !self.removed.is_empty()
             || self.edges_changed
             || self.rules_changed
@@ -138,6 +142,12 @@ impl MaestroOutcome {
             .map(|id| format!("+{id}"))
             .chain(self.restarted.iter().map(|id| format!("~{id}")))
             .chain(self.reconfigured.iter().map(|id| format!("≈{id}")))
+            .chain(
+                self.restyled
+                    .iter()
+                    .filter(|id| !self.restarted.contains(id) && !self.reconfigured.contains(id))
+                    .map(|id| format!("✎{id}")),
+            )
             .chain(self.removed.iter().map(|id| format!("−{id}")))
             .collect();
         if !nodes.is_empty() {
@@ -158,6 +168,40 @@ impl MaestroOutcome {
             parts.join(" · ")
         }
     }
+}
+
+/// O que é só aparência no nó.
+fn looks(node: &NodeConfig) -> [Option<&String>; 3] {
+    [
+        node.avatar.as_ref(),
+        node.color.as_ref(),
+        node.description.as_ref(),
+    ]
+}
+
+/// Dois agentes com o mesmo personagem se confundem no canvas e no chat. Só os
+/// que este plano escolheu: o que já estava repetido é do usuário.
+fn twins(plan: &MaestroPlan, nodes: &[NodeConfig]) -> Vec<String> {
+    let mut told: HashSet<&str> = HashSet::new();
+    let mut out = Vec::new();
+    for patch in &plan.nodes {
+        let PlanField::Set(avatar) = &patch.avatar else {
+            continue;
+        };
+        let same: Vec<&str> = nodes
+            .iter()
+            .filter(|n| n.avatar.as_deref() == Some(avatar.trim()))
+            .map(|n| n.id.as_str())
+            .collect();
+        if same.len() > 1 && told.insert(avatar.trim()) {
+            out.push(format!(
+                "{} estão com o mesmo avatar '{}' — dê um personagem a cada um (`egeon avatars`)",
+                same.join(", "),
+                avatar.trim()
+            ));
+        }
+    }
+    out
 }
 
 fn kind_name(kind: NodeKind) -> &'static str {
@@ -255,6 +299,9 @@ pub fn plan(
             } else if rest != updated {
                 out.reconfigured.push(patch.id.clone());
             }
+            if looks(&updated) != looks(&current) {
+                out.restyled.push(patch.id.clone());
+            }
             if updated.conversation_id.is_none() && current.conversation_id.is_some() {
                 out.fresh_conversation.push(patch.id.clone());
             }
@@ -294,6 +341,7 @@ pub fn plan(
         }
     }
     out.rules_changed = next.rules != bench.rules;
+    out.warnings.extend(twins(plan, &next.nodes));
 
     // Arestas: some o que aponta para nó removido, depois o que o plano diz.
     // Nó novo não ganha seta para o maestro: a ligação é implícita.
@@ -564,6 +612,11 @@ fn unchosen(patch: &PlanNode, node: &NodeConfig, context: &MaestroContext) -> Ve
             profile.display_name
         ));
     }
+    if node.avatar.is_none() {
+        out.push(format!(
+            "{label}: sem 'avatar' — escolha o personagem pelo papel em `egeon avatars`"
+        ));
+    }
     let catalog = (context.catalog)(profile).filter(|c| !c.models.is_empty());
     let listed = profile.models.as_ref().is_some_and(|m| !m.is_empty());
     if node.model.is_none() && profile.chooses_model() && (catalog.is_some() || listed) {
@@ -692,6 +745,9 @@ fn apply(
             ("role", patch.role.is_keep()),
             ("rules", patch.rules.is_keep()),
             ("config", patch.config.is_keep()),
+            ("avatar", patch.avatar.is_keep()),
+            ("color", patch.color.is_keep()),
+            ("description", patch.description.is_keep()),
         ] {
             if !keep {
                 problems.push(format!("{label}: '{name}' é de agente; este é shell"));
@@ -702,6 +758,11 @@ fn apply(
         }
     }
 
+    if node.kind == NodeKind::Agent {
+        node.avatar = clean(patch.avatar.applied(node.avatar.clone()));
+        node.color = clean(patch.color.applied(node.color.clone()));
+        node.description = clean(patch.description.applied(node.description.clone()));
+    }
     node.model = clean(patch.model.applied(node.model.clone()));
     node.effort = clean(patch.effort.applied(node.effort.clone()));
     node.mode = clean(patch.mode.applied(node.mode.clone()));
@@ -775,6 +836,24 @@ fn validate(
     }
     if node.kind != NodeKind::Agent {
         return problems;
+    }
+
+    if let Some(avatar) = &node.avatar
+        && changed(|n| n.avatar.as_ref())
+        && !avatars::exists(avatar)
+    {
+        problems.push(format!(
+            "{label}: avatar '{avatar}' não existe — use um id de `egeon avatars`"
+        ));
+    }
+    if let Some(color) = &node.color
+        && changed(|n| n.color.as_ref())
+        && !avatars::COLORS.contains(&color.as_str())
+    {
+        problems.push(format!(
+            "{label}: cor '{color}' não existe — aceitas: {}",
+            avatars::COLORS.join(", ")
+        ));
     }
 
     let Some((key, profile)) = node

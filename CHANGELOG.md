@@ -11,6 +11,7 @@ citados entre parênteses.
 
 ### Adicionado
 
+- O maestro escolhe o personagem, a cor e a descrição de cada agente que cria, pelo papel dele, em vez de saírem sorteados; trocar só isso não reinicia ninguém. O `egeon avatars` lista os personagens e as cores (decisão 128).
 - Ao criar uma bancada você pode dar um nome a ela, escolher de que branch a worktree sai e partir de um template, tudo na mesma janela (decisão 112).
 - Deixe em branco o nome da bancada nova e a IA dá um pelo seu primeiro prompt, também quando ela nasce numa worktree; até lá, ela usa o nome da branch, e fica com ele se a IA não conseguir dar um (decisões 77 e 112).
 - A janela da bancada nova avisa antes: se a branch já existe, a worktree abre nela e um botão oferece um nome livre; se há uma worktree dela no disco sem bancada, a bancada abre naquela pasta; se ela está em uso, só dá para criar com outro nome; se o repositório tem alterações sem commit, lembra que elas não vão para a worktree; e se já há bancadas na pasta do projeto, diz quantas (decisão 112).

@@ -88,6 +88,7 @@ pub fn run(args: &[Vec<u8>], sock: &Path, io: &mut Streams) -> i32 {
         b"ps" => ps(args, sock, io),
         b"bench" => get(io, sock, b"/maestro/bench".to_vec()),
         b"models" => get(io, sock, b"/maestro/models".to_vec()),
+        b"avatars" => get(io, sock, b"/maestro/avatars".to_vec()),
         b"plan" => post(io, sock, b"/maestro/apply?dry=1".to_vec(), Body::Stdin),
         b"apply" => post(io, sock, b"/maestro/apply".to_vec(), Body::Stdin),
         b"permissions" => get(io, sock, b"/maestro/asks".to_vec()),

@@ -1,6 +1,7 @@
 //! O maestro: o terminal que o usuário autorizou a desenhar e reger a bancada
 //! (ADR-066).
 
+pub mod avatars;
 pub mod controller;
 pub mod guide;
 pub mod layout;

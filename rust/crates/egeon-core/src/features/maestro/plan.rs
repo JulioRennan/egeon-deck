@@ -61,6 +61,11 @@ pub struct PlanNode {
     pub config: PlanField<String>,
     /// O comando que um terminal `shell` roda ao subir.
     pub cmd: PlanField<String>,
+    /// O personagem do agente, a cor dele e o que ele faz em poucas palavras
+    /// (decisão 128).
+    pub avatar: PlanField<String>,
+    pub color: PlanField<String>,
+    pub description: PlanField<String>,
     /// Vence o arranjo automático.
     pub frame: Option<PlanFrame>,
 }
@@ -309,7 +314,7 @@ fn list<T>(
 const PLAN_KEYS: [&str; 7] = [
     "rules", "nodes", "remove", "edges", "unlink", "force", "layout",
 ];
-const NODE_KEYS: [&str; 13] = [
+const NODE_KEYS: [&str; 16] = [
     "id",
     "kind",
     "cli",
@@ -322,6 +327,9 @@ const NODE_KEYS: [&str; 13] = [
     "cwd",
     "config",
     "cmd",
+    "avatar",
+    "color",
+    "description",
     "frame",
 ];
 /// O que o `egeon bench` mostra e não se escreve: copiar um nó de lá para o
@@ -401,6 +409,9 @@ fn node(value: &Value, path: &[Step]) -> Result<PlanNode, Failure> {
     let cwd = field(map, "cwd", path)?;
     let config = field(map, "config", path)?;
     let cmd = field(map, "cmd", path)?;
+    let avatar = field(map, "avatar", path)?;
+    let color = field(map, "color", path)?;
+    let description = field(map, "description", path)?;
     let frame = match map.get("frame") {
         None | Some(Value::Null) => None,
         Some(v) => {
@@ -428,6 +439,9 @@ fn node(value: &Value, path: &[Step]) -> Result<PlanNode, Failure> {
         cwd,
         config,
         cmd,
+        avatar,
+        color,
+        description,
         frame,
     })
 }

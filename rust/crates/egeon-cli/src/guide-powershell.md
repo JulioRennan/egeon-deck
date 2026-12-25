@@ -35,6 +35,7 @@ seu turno e morre com ele, levando o que fez.
 
     egeon bench          a bancada agora: regras, nós, arestas, estado
     egeon models         CLIs, modelos e níveis de esforço que cada um aceita
+    egeon avatars        os personagens e as cores que um agente pode ter
     egeon plan           valida um plano (JSON no stdin) e mostra o que mudaria (não muda nada)
     egeon apply          valida e aplica — o mesmo plano
     egeon guide          este texto
@@ -69,7 +70,7 @@ dev, `egeon preview http://localhost:<porta>`.
    está lá) e `egeon models` (o que se pode pedir HOJE: os modelos e os
    níveis vêm do binário instalado, não da sua memória).
 3. **Desenhe** — seções abaixo: quantos, quais papéis, que CLI, modelo
-   e esforço, que regras, que arestas.
+   e esforço, que personagem, que regras, que arestas.
 4. **Prévia.** `egeon plan` com o plano. Corrija até voltar `ok: true`.
 5. **Mostre ao usuário** o desenho numa tabela curta (id · CLI ·
    modelo · esforço · motivo da escolha, em uma linha cada) e as
@@ -174,6 +175,31 @@ modelos e níveis (`low`…`xhigh`) que o `egeon models` lista para ele.
   vários subagentes em toda tarefa: caro. Só com pedido do usuário ou
   para uma tarefa grande e autônoma.
 
+## Escolher o personagem
+
+Cada agente tem um personagem (`avatar`), uma cor (`color`) e uma frase
+do que faz (`description`). É por eles que o usuário reconhece o agente
+no canvas e no chat: sem escolha sua, saem sorteados pelo id. Escolha
+em `egeon avatars`, pelo papel:
+
+| papel | personagem que combina |
+|---|---|
+| revisar, auditar, testar | juiz, revisor, investigador, gnomo da lupa |
+| pesquisar, mapear código, documentar | leitora, cartógrafa, patrulheiro, oráculo |
+| implementar back, infra, build | ferreiro, inventora, mecânica, relojoeiro, golem |
+| interface, design, imagem | pintora, ilustradora, escultor, fotógrafo |
+| texto, conteúdo | poeta, bardo |
+| planejar, coordenar, arquitetura | mago, regente, astróloga |
+| tarefa pequena ou de apoio | um dos bichinhos |
+
+- **Um para cada um:** não repita personagem nem cor na mesma bancada.
+  O `egeon bench` mostra os já escolhidos, inclusive o seu.
+- **O do usuário fica:** agente que já tem `avatar` ou `color` só muda
+  se o usuário pedir.
+- **`description`** em até umas seis palavras, do ponto de vista de quem
+  olha: "Rotas e banco da API". Não é o papel resumido.
+- Mudar só isso não reinicia o agente.
+
 ## Terminais normais (`shell`)
 
 Nem tudo na bancada é agente. Um terminal comum é o lugar de um processo
@@ -268,7 +294,10 @@ exemplos, `maestro` é o SEU id — use o que `egeon status` mostrar.
       "cwd": "api",
       "config": "~/.claude-agro",
       "role": "Você é ...",
-      "rules": "Só dentro de api/."
+      "rules": "Só dentro de api/.",
+      "avatar": "ferreiro",
+      "color": "sand",
+      "description": "Rotas e banco da API"
     },
     { "id": "dev", "kind": "shell", "cwd": "web", "cmd": "npm run dev" }
   ],
@@ -298,6 +327,9 @@ exemplos, `maestro` é o SEU id — use o que `egeon status` mostrar.
 | `role` | o papel (system prompt) |
 | `rules` | as regras só deste terminal |
 | `cmd` | só `shell`: o comando que ele roda ao subir; sem ele, um zsh de login |
+| `avatar` | só agente: o personagem, um id de `egeon avatars` |
+| `color` | só agente: uma das `colors` de `egeon avatars` |
+| `description` | só agente: o que ele faz, em poucas palavras |
 | `frame` | onde o card fica: `{"x":…, "y":…, "w":…, "h":…}`, cada um opcional; vence o arranjo automático |
 
 Num nó que já existe: **campo ausente fica como está; `null` volta ao
@@ -305,7 +337,8 @@ padrão.** Mudar `model`, `effort`, `ultracode`, `role` ou `rules`
 reinicia o terminal com a MESMA conversa (no Antigravity, `model` e
 `effort` trocam na conversa aberta, sem reiniciar). Mudar `cwd`, `config` ou
 `cli` reinicia com conversa NOVA — o CLI guarda a conversa por pasta e
-por configuração. Mudar o `cmd` de um shell o reinicia (o processo
+por configuração. Mudar `avatar`, `color` ou `description` não reinicia
+nada. Mudar o `cmd` de um shell o reinicia (o processo
 antigo morre).
 Copiar um nó do `egeon bench` funciona: `state`, `you` e `maestro`
 são ignorados.
@@ -341,7 +374,8 @@ plano (veja abaixo). Nunca vale para terminal em turno.
 é aplicado pela metade):
 
 - campo com nome errado (`"modle"`), id que não é slug, id repetido;
-- CLI, modelo ou esforço que não estão em `egeon models`;
+- CLI, modelo ou esforço que não estão em `egeon models`; personagem ou
+  cor que não estão em `egeon avatars`;
 - pasta que não existe; aresta para nó que não existe;
 - mexer em você mesmo (`nodes` ou `remove` com o seu id) — reiniciar
   quem está aplicando mataria o turno; peça ao usuário, no card;
@@ -397,7 +431,7 @@ e o id do pedido.
 - `egeon permissions` lista os pedidos ainda abertos.
 
 Os seus próprios comandos `egeon` (`allow`, `deny`, `plan`, `bench`,
-`models`, `permissions`, `send`, `trace`…) rodam sem pedir permissão no
+`models`, `avatars`, `permissions`, `send`, `trace`…) rodam sem pedir permissão no
 Antigravity, sozinhos ou ligados por `&&`, `;`, `||`, parênteses e um
 `echo "=== título ==="`: quem confere os poderes de maestro é o próprio
 `egeon`. O `apply` ainda pede: ele pode criar terminal que roda comando,
@@ -428,10 +462,13 @@ $OutputEncoding = [Text.UTF8Encoding]::new($false)
   "rules": "Peça ao usuário antes de commitar ou instalar dependência.\nRode os testes da sua pasta antes de dizer que terminou.",
   "nodes": [
     { "id": "back", "cwd": "api", "cli": "claude", "model": "sonnet", "effort": "medium",
+      "avatar": "ferreiro", "color": "sand", "description": "Rotas, sessão e OAuth",
       "role": "Você é o dono do backend em api/: rotas, sessão e integração OAuth.\nAo terminar, responda ao maestro com egeon send maestro: o que mudou, onde, e o contrato da API (rotas, payloads).\nO front é do terminal web." },
     { "id": "web", "cwd": "web", "cli": "claude", "model": "sonnet", "effort": "medium",
+      "avatar": "ilustradora", "color": "orchid", "description": "Tela de login",
       "role": "Você é o dono do front em web/: tela de login e estado de sessão.\nUse o contrato que o maestro passar; não invente rota.\nAo terminar, responda ao maestro com egeon send maestro." },
     { "id": "revisor", "cli": "claude", "model": "opus", "effort": "high",
+      "avatar": "juiz", "color": "iris", "description": "Revisão de segurança",
       "role": "Você revisa mudanças de autenticação: segurança, sessão, tratamento de erro.\nSó lê; aponte problema com arquivo:linha e a correção sugerida.\nResponda a quem pediu a revisão.",
       "rules": "Não edite arquivos." }
   ],

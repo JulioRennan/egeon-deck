@@ -15,9 +15,9 @@
 
 /// Os subcomandos que qualquer nó roda sem perguntar: leem a bancada, falam
 /// com um vizinho ou abrem a prévia ao lado (`preview`, decisão 100: só muda
-/// o layout do editor). Os de maestro (`bench`, `models`, `permissions`) só
-/// respondem a quem é maestro; para os outros, a recusa é do próprio `egeon`.
-const NEIGHBOR: [&str; 11] = [
+/// o layout do editor). Os de maestro (`bench`, `models`, `avatars`,
+/// `permissions`) só respondem a quem é maestro; para os outros, a recusa é do próprio `egeon`.
+const NEIGHBOR: [&str; 12] = [
     "peers",
     "status",
     "peek",
@@ -26,6 +26,7 @@ const NEIGHBOR: [&str; 11] = [
     "permissions",
     "bench",
     "models",
+    "avatars",
     "guide",
     "tasks",
     "preview",
@@ -308,6 +309,7 @@ mod tests {
             "egeon permissions",
             "egeon bench",
             "egeon models",
+            "egeon avatars",
             "egeon guide",
             "egeon peers && egeon status; egeon peek a 20 || true",
             "echo \"=== BENCH ===\" && egeon bench",

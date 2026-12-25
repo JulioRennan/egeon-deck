@@ -73,6 +73,15 @@ pub fn node(node: &NodeConfig, caller: &str, activity: Option<&Activity>) -> Val
         if let Some(config) = &node.config {
             put("config", json!(config));
         }
+        for (key, value) in [
+            ("avatar", &node.avatar),
+            ("color", &node.color),
+            ("description", &node.description),
+        ] {
+            if let Some(value) = value {
+                put(key, json!(value));
+            }
+        }
     }
     if node.kind == NodeKind::Shell
         && let Some(cmd) = &node.cmd
