@@ -23,6 +23,8 @@
 /* Begin PBXBuildFile section */
 		4E6F0007A1B2C3D4E5F60718 /* EgeonImageDropPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E6F0006A1B2C3D4E5F60718 /* EgeonImageDropPlugin.swift */; };
 		4E6F0004A1B2C3D4E5F60718 /* WebHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E6F0001A1B2C3D4E5F60718 /* WebHost.swift */; };
+		4E6F000AA1B2C3D4E5F60718 /* ChromeCookies.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E6F0009A1B2C3D4E5F60718 /* ChromeCookies.swift */; };
+		4E6F000CA1B2C3D4E5F60718 /* ChromeSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E6F000BA1B2C3D4E5F60718 /* ChromeSync.swift */; };
 		4E6F0005A1B2C3D4E5F60718 /* EgeonWebPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E6F0002A1B2C3D4E5F60718 /* EgeonWebPlugin.swift */; };
 		331C80D8294CF71000263BE5 /* RunnerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 331C80D7294CF71000263BE5 /* RunnerTests.swift */; };
 		335BBD1B22A9A15E00E9071D /* GeneratedPluginRegistrant.swift in Sources */ = {isa = PBXBuildFile; fileRef = 335BBD1A22A9A15E00E9071D /* GeneratedPluginRegistrant.swift */; };
@@ -66,6 +68,8 @@
 /* Begin PBXFileReference section */
 		4E6F0006A1B2C3D4E5F60718 /* EgeonImageDropPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EgeonImageDropPlugin.swift; sourceTree = "<group>"; };
 		4E6F0001A1B2C3D4E5F60718 /* WebHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebHost.swift; sourceTree = "<group>"; };
+		4E6F0009A1B2C3D4E5F60718 /* ChromeCookies.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChromeCookies.swift; sourceTree = "<group>"; };
+		4E6F000BA1B2C3D4E5F60718 /* ChromeSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChromeSync.swift; sourceTree = "<group>"; };
 		4E6F0002A1B2C3D4E5F60718 /* EgeonWebPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EgeonWebPlugin.swift; sourceTree = "<group>"; };
 		331C80D5294CF71000263BE5 /* RunnerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RunnerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		331C80D7294CF71000263BE5 /* RunnerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunnerTests.swift; sourceTree = "<group>"; };
@@ -119,6 +123,8 @@
 			isa = PBXGroup;
 			children = (
 				4E6F0001A1B2C3D4E5F60718 /* WebHost.swift */,
+				4E6F0009A1B2C3D4E5F60718 /* ChromeCookies.swift */,
+				4E6F000BA1B2C3D4E5F60718 /* ChromeSync.swift */,
 				4E6F0002A1B2C3D4E5F60718 /* EgeonWebPlugin.swift */,
 			);
 			path = Web;
@@ -402,6 +408,8 @@
 				33CC11132044BFA00003C045 /* MainFlutterWindow.swift in Sources */,
 				33CC10F12044A3C60003C045 /* AppDelegate.swift in Sources */,
 				4E6F0004A1B2C3D4E5F60718 /* WebHost.swift in Sources */,
+				4E6F000AA1B2C3D4E5F60718 /* ChromeCookies.swift in Sources */,
+				4E6F000CA1B2C3D4E5F60718 /* ChromeSync.swift in Sources */,
 				4E6F0005A1B2C3D4E5F60718 /* EgeonWebPlugin.swift in Sources */,
 				4E6F0007A1B2C3D4E5F60718 /* EgeonImageDropPlugin.swift in Sources */,
 				335BBD1B22A9A15E00E9071D /* GeneratedPluginRegistrant.swift in Sources */,

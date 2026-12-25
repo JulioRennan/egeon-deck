@@ -33,6 +33,7 @@ Future<FakeTerminalRepository> _mount(
   WidgetTester tester, {
   bool enabled = true,
   bool shown = true,
+  bool shellsOnly = false,
   Widget? notice,
 }) async {
   final terminals = FakeTerminalRepository();
@@ -48,6 +49,7 @@ Future<FakeTerminalRepository> _mount(
         enabled: enabled,
         child: TerminalDock(
           shown: shown,
+          shellsOnly: shellsOnly,
           notice: notice,
           child: const Focus(
             autofocus: true,
@@ -82,6 +84,32 @@ TerminalDockCubit _dock(WidgetTester tester) =>
     BlocProvider.of(tester.element(find.byType(TerminalDock)), listen: false);
 
 void main() {
+  testWidgets(
+    'nos arquivos, só terminais comuns: sem abas nem menu de agente',
+    (tester) async {
+      await _mount(tester, shellsOnly: true);
+      final dock = tester
+          .element(find.byKey(const ValueKey('main')))
+          .read<TerminalDockCubit>();
+      dock.openAgent('claude');
+      await tester.pump();
+      await tester.pump();
+      expect(
+        find.byKey(const ValueKey('terminal-dock-tab-sh1')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('terminal-dock-tab-claude')),
+        findsNothing,
+        reason: 'com o agente se fala pela cabecinha',
+      );
+      await tester.tap(find.byKey(const ValueKey('terminal-dock-new')));
+      await tester.pump();
+      expect(find.text('Terminal de um agente'), findsNothing);
+      await tester.pumpAndSettle();
+    },
+  );
+
   testWidgets('⌃` abre o terminal com o teclado nele, e com o '
       'foco no terminal o mesmo atalho fecha sem ir ao programa', (
     tester,

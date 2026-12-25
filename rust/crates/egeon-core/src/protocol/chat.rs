@@ -55,6 +55,15 @@ pub struct ChatReveal {
     pub message_key: String,
 }
 
+/// "Enviar agora" na bolha de `messageKey`, que espera o turno do agente
+/// acabar: ela entra no turno em curso (decisão 122).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChatSendNow {
+    pub workbench: WorkbenchId,
+    pub message_key: String,
+}
+
 /// O composer: `to` são os agentes que recebem, e `quote` cita uma mensagem
 /// pelo `messageKey`. `private` é o envio pelo chat privado do agente, fora da
 /// Geral (decisão 63).

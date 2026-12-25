@@ -977,7 +977,7 @@ void main() {
       expect(
         reviewQuote(
           'docs/spec-checkout.md',
-          const ReviewComment(
+          ReviewComment(
             section: 'Regras de frete',
             from: 7,
             to: 9,

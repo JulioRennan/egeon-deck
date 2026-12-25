@@ -393,6 +393,24 @@ void main() {
     expect(opacity.opacity, 0.6);
   });
 
+  testWidgets('a mensagem que espera o agente tem "Enviar agora"', (
+    tester,
+  ) async {
+    final repository = await mount(tester);
+    await deliver(tester, repository, 1, [prompt(1, pending: true)]);
+    expect(find.text('Enviar agora'), findsNothing, reason: 'já está indo');
+
+    await deliver(tester, repository, 2, [
+      prompt(1, pending: true, held: true),
+    ]);
+    await tester.tap(find.text('Enviar agora'));
+    await tester.pump();
+    expect(repository.sentNow, ['p|u1']);
+
+    await deliver(tester, repository, 3, [prompt(1)]);
+    expect(find.text('Enviar agora'), findsNothing);
+  });
+
   testWidgets(
     'revisão perdida pede a thread de novo, não aplica o diff torto',
     (tester) async {

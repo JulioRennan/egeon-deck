@@ -72,6 +72,9 @@ class ChatActions {
     private: private,
   );
 
+  Future<void> sendNow(String workbenchId, String messageKey) =>
+      _repository.sendNow(workbenchId, messageKey);
+
   Future<void> holdVoice(String workbenchId, String to) =>
       _repository.holdVoice(workbenchId, to);
 

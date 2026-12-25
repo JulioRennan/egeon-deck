@@ -10,6 +10,7 @@ import '../../../../commons/widgets/eg/toast.dart';
 import '../../../../core/adapters/injector.dart';
 import '../../domain/errors/files_error.dart';
 import '../../domain/entities/editor_layout.dart';
+import '../cubit/changes_cubit.dart';
 import '../cubit/files_cubit.dart';
 import '../cubit/files_palette_cubit.dart';
 import '../cubit/files_pane_cubit.dart';
@@ -41,8 +42,7 @@ class FilesScope extends StatelessWidget {
   /// Na tela inteira o ⌘⇧E mostra o Explorador em vez de abrir o painel.
   final bool full;
 
-  /// Leva a bancada ao chat: o "Ver turno na conversa" e, na tela inteira
-  /// (sem composer à vista), citar e mandar.
+  /// Leva a bancada ao chat: o "Ver turno na conversa".
   final VoidCallback? onShowChat;
 
   /// Na tela inteira, um agente abriu uma aba (decisão 100): a bancada sai
@@ -73,20 +73,12 @@ class FilesScope extends StatelessWidget {
       BlocProvider(create: (_) => inject<FilesCubit>(workbenchId)),
       BlocProvider(create: (_) => inject<FilesTreeCubit>(workbenchId)),
       BlocProvider(create: (_) => FilesPaneCubit()),
+      BlocProvider(create: (_) => inject<ChangesCubit>(workbenchId)),
     ],
     child: Builder(
       builder: (context) {
         final files = context.read<FilesCubit>();
-        void chat() => full ? onShowChat?.call() : null;
         return FilesActions(
-          onQuote: (quote) {
-            files.cite(quote);
-            chat();
-          },
-          onSendTo: (node, quote) {
-            files.sendTo(node, quote);
-            chat();
-          },
           onShowTurn: (message) {
             files.showTurn(message);
             onShowChat?.call();
@@ -120,6 +112,7 @@ class _FilesKeys extends StatefulWidget {
 class _FilesKeysState extends State<_FilesKeys> {
   StreamSubscription<FilesError>? _failures;
   StreamSubscription<String>? _opened;
+  StreamSubscription<void>? _asked;
   Layer? _palette;
 
   @override
@@ -129,6 +122,10 @@ class _FilesKeysState extends State<_FilesKeys> {
     context.read<FilesCubit>().showFull(widget.full);
     _opened = context.read<FilesCubit>().openedByAgent.listen((_) {
       if (mounted && widget.full) widget.onShowBeside?.call();
+    });
+    // Abrir um arquivo, de onde for, tira o diff da frente dele.
+    _asked = context.read<FilesCubit>().opened.listen((_) {
+      if (mounted) context.read<ChangesCubit>().dismiss();
     });
     _failures = context.read<FilesCubit>().failures.listen((error) {
       if (!mounted) return;
@@ -157,6 +154,7 @@ class _FilesKeysState extends State<_FilesKeys> {
   void dispose() {
     unawaited(_failures?.cancel());
     unawaited(_opened?.cancel());
+    unawaited(_asked?.cancel());
     _palette?.close();
     super.dispose();
   }

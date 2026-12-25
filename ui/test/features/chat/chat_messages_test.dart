@@ -144,6 +144,49 @@ void main() {
     },
   );
 
+  testWidgets('a que espera o agente tem "Enviar agora" num balão curto', (
+    tester,
+  ) async {
+    final sent = <String>[];
+    await tester.pumpWidget(
+      egHost(
+        SizedBox(
+          width: 900,
+          child: ChatBlockView(
+            block: ChatBlock.fromMap(
+              map({
+                'kind': 'prompt',
+                'to': _who,
+                'text': 'Monte o time',
+                'at': '2026-11-19T22:40:00',
+                'pending': true,
+                'held': true,
+                'mention': false,
+              }),
+            ),
+            actions: ChatRowActions(
+              onToggleStep: (_) {},
+              onCycleGroup: (_) {},
+              onQuote: (_) {},
+              onSendNow: sent.add,
+            ),
+          ),
+        ),
+        size: const Size(1000, 600),
+      ),
+    );
+    final bubble = find.byWidgetPredicate(
+      (w) =>
+          w is DecoratedBox &&
+          w.decoration is BoxDecoration &&
+          (w.decoration as BoxDecoration).color == EgeonColors.outgoing,
+    );
+    expect(tester.getSize(bubble).width, lessThan(300));
+    expect(find.text('22:40'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('message-send-now')));
+    expect(sent, hasLength(1));
+  });
+
   group('prompt com imagem', () {
     Map<String, Object?> mine(String text, {int? images}) => {
       'kind': 'prompt',

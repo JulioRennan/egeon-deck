@@ -1625,6 +1625,7 @@ fn build_blocks(
         groups,
         prices: &PRICES,
         private: &NO_PRIVATE,
+        held: &NO_PRIVATE,
         talks: true,
         roots: REPO.as_slice(),
     })
@@ -2969,6 +2970,7 @@ fn sample_blocks() -> Vec<ChatBlock> {
         groups: &BTreeMap::new(),
         prices: &PRICES,
         private: &BTreeSet::from(["p|s1".to_owned()]),
+        held: &NO_PRIVATE,
         talks: true,
         roots: REPO.as_slice(),
     }));

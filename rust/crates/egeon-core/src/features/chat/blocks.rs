@@ -186,6 +186,10 @@ pub enum BlockKind {
         at: SystemTime,
         quote: Option<ChatQuote>,
         pending: bool,
+        /// Espera o turno do agente acabar, e pode ir já: a bolha mostra
+        /// "Enviar agora".
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        held: bool,
         mention: bool,
         /// Quantas imagens o prompt levava. O `text` vem sem elas — sem o
         /// caminho colado e sem o `[Image #N]` do Claude —, e a bolha mostra o
@@ -411,6 +415,8 @@ pub struct BuildInput<'a> {
     pub prices: &'a PriceTable,
     /// As `message_key` da conversa privada com algum agente (decisão 63).
     pub private: &'a BTreeSet<String>,
+    /// As `message_key` dos envios que esperam o turno acabar.
+    pub held: &'a BTreeSet<String>,
     /// Recolher a conversa entre agentes na bolha de quem acionou (decisão
     /// 83). A conversa de um nó só não recolhe: lá o pedido do outro agente e
     /// o turno inteiro dele são o assunto.
@@ -582,6 +588,7 @@ pub fn build(input: &BuildInput) -> Vec<ChatBlock> {
                         at: *at,
                         quote: quote.clone(),
                         pending: false,
+                        held: false,
                         mention,
                         images: images.max(attachments.len()),
                         attachments,
@@ -610,6 +617,7 @@ pub fn build(input: &BuildInput) -> Vec<ChatBlock> {
                         at: *at,
                         quote: quote.clone(),
                         pending: true,
+                        held: input.held.contains(&key),
                         mention,
                         images,
                         attachments,

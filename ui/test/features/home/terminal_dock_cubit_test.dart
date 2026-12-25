@@ -57,6 +57,16 @@ void main() {
     return cubit;
   }
 
+  test('só com os terminais comuns, o agente escolhido dá lugar', () async {
+    final cubit = await dock();
+    cubit
+      ..toggle()
+      ..openAgent('claude');
+    final shells = cubit.state.shells as TerminalDockShowing;
+    expect(shells.terminals.map((t) => t.id), ['sh1']);
+    expect(shells.terminal.id, 'sh1');
+  });
+
   test(
     'nasce fechado; abrir mostra o primeiro terminal e pede o foco',
     () async {

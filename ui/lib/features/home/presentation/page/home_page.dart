@@ -7,10 +7,13 @@ import '../../../../commons/utils/bench_identity.dart';
 import '../../../../core/domain/entities/bench_panels.dart';
 import '../../../../core/domain/entities/workbench.dart';
 import '../../../../theme/egeon_colors.dart';
+import '../../../canvas/presentation/page/node_face.dart';
 import '../../../canvas/presentation/page/node_status_dot.dart';
 import '../../../chat/presentation/page/chat_page.dart';
+import '../../../chat/presentation/widgets/bench_agents.dart';
 import '../../../chat/presentation/widgets/chat_file_links.dart';
 import '../../../files/presentation/page/files_panel_page.dart';
+import '../../../files/presentation/widgets/files_actions.dart';
 import '../../../files/presentation/widgets/files_card_badge.dart';
 import '../../../files/presentation/widgets/files_step_chip.dart';
 import '../../../node/agent/presentation/widgets/agent_facts.dart';
@@ -51,13 +54,13 @@ class HomePage extends StatelessWidget {
         canvas: (context, bench) => bench == null
             ? const HomeContent()
             : _fileLinks(_BenchCanvas(bench: bench)),
-        files: (context, bench) => FilesPanelPage(
-          // Com o chat aberto, o terminal é o do pé dele: o mesmo terminal em
-          // dois lugares teria dois donos de tamanho.
-          panel: (editors) => TerminalDock(
-            shown: !bench.panels.isOpen(PanelKind.chat),
-            followCanvas: true,
-            child: editors,
+        files: (context, bench) => _fileLinks(
+          BenchAgents(
+            workbenchId: bench.id,
+            quiet: bench.panels.isOpen(PanelKind.chat),
+            face: (node, size) =>
+                NodePortrait(workbenchId: bench.id, nodeId: node, size: size),
+            child: _BenchFiles(chatOpen: bench.panels.isOpen(PanelKind.chat)),
           ),
         ),
         chat: (context, bench) => SkillsScope(
@@ -128,6 +131,31 @@ class HomePage extends StatelessWidget {
       onBenchDetail: context.read<SkillsPanelCubit>().showDetail,
     );
   }
+}
+
+/// Os arquivos com os agentes na lateral: a marca de um pedido abre o mini chat do
+/// agente dele (decisão 125).
+class _BenchFiles extends StatelessWidget {
+  const _BenchFiles({required this.chatOpen});
+
+  final bool chatOpen;
+
+  @override
+  Widget build(BuildContext context) => FilesActions(
+    onTalkTo: (node) => BenchAgents.open(context, node),
+    onShowTurn: FilesActions.maybeOf(context)?.onShowTurn,
+    child: FilesPanelPage(
+      agents: const AgentsStrip(),
+      // Com o chat aberto, o terminal é o do pé dele: o mesmo terminal em dois
+      // lugares teria dois donos de tamanho.
+      panel: (editors) => TerminalDock(
+        shown: !chatOpen,
+        followCanvas: true,
+        shellsOnly: true,
+        child: editors,
+      ),
+    ),
+  );
 }
 
 /// O canvas da bancada na tela, com a pastilha dos arquivos nos cards.

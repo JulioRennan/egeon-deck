@@ -331,6 +331,65 @@
     "re": 605,
     "version": "1797297490001-838"
   },
+  "files_changes": {
+    "files": [
+      {
+        "added": 0,
+        "binary": true,
+        "from": "logo.png",
+        "hunks": [],
+        "path": "assets/logo.png",
+        "removed": 0,
+        "status": "R"
+      },
+      {
+        "added": 2,
+        "hunks": [
+          {
+            "about": "export function total()",
+            "lines": [
+              " const a = 1;",
+              "-return a;",
+              "+const b = 2;",
+              "+return a + b;"
+            ],
+            "new": 12,
+            "old": 12
+          }
+        ],
+        "path": "src/checkout/cart.ts",
+        "removed": 1,
+        "status": "M"
+      }
+    ],
+    "ok": true,
+    "re": 620
+  },
+  "files_commits": {
+    "ahead": [
+      {
+        "at": "2026-12-22T14:02:00.000Z",
+        "author": "Ana",
+        "mine": true,
+        "sha": "4bc93e9e",
+        "subject": "feat: frete no carrinho"
+      }
+    ],
+    "base": "main",
+    "before": [
+      {
+        "at": "2026-12-22T14:02:00.000Z",
+        "author": "Ana",
+        "mine": false,
+        "sha": "cf4fe0a2",
+        "subject": "fix: arredondamento"
+      }
+    ],
+    "branch": "deck-frete",
+    "ok": true,
+    "re": 622,
+    "repo": true
+  },
   "files_find": {
     "items": [
       {
@@ -399,6 +458,39 @@
     "ok": true,
     "re": 604,
     "truncated": false
+  },
+  "files_turns": {
+    "ok": true,
+    "re": 623,
+    "repo": true,
+    "turns": [
+      {
+        "added": 0,
+        "endedAt": null,
+        "files": null,
+        "id": "1798000600000-codex",
+        "node": "codex",
+        "prompt": null,
+        "removed": 0,
+        "startedAt": "2026-12-22T14:10:00.000Z",
+        "together": [
+          "claude"
+        ]
+      },
+      {
+        "added": 14,
+        "endedAt": "2026-12-22T14:12:00.000Z",
+        "files": 2,
+        "id": "1798000000000-claude",
+        "node": "claude",
+        "prompt": "põe o frete no carrinho",
+        "removed": 3,
+        "startedAt": "2026-12-22T14:00:00.000Z",
+        "together": [
+          "codex"
+        ]
+      }
+    ]
   },
   "form_name": {
     "component": "dev",

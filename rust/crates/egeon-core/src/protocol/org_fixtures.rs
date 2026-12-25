@@ -967,6 +967,16 @@ pub fn chat_commands() -> Vec<(&'static str, Command)> {
         ("chat_clear", c(204, CommandKind::ChatClear(here()))),
         ("chat_seen", c(213, CommandKind::ChatSeen(here()))),
         (
+            "chat_send_now",
+            c(
+                215,
+                CommandKind::ChatSendNow(ChatSendNow {
+                    workbench: wb(),
+                    message_key: "e|claude|1.5".into(),
+                }),
+            ),
+        ),
+        (
             "chat_send",
             c(
                 205,

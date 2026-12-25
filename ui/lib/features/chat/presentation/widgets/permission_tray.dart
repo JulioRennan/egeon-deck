@@ -194,9 +194,18 @@ class _PermissionTrayState extends State<PermissionTray> {
                   spacing: EgeonSpace.s3,
                   children: [
                     row,
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: _tool(),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: Wrap(
+                        alignment: WrapAlignment.end,
+                        runSpacing: EgeonSpace.s1,
+                        // O Button ocupa a largura que lhe dão, e no Wrap ela é
+                        // a linha inteira.
+                        children: [
+                          for (final piece in _tool())
+                            IntrinsicWidth(child: piece),
+                        ],
+                      ),
                     ),
                   ],
                 );

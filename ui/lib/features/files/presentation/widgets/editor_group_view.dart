@@ -6,12 +6,14 @@ import '../../../../commons/utils/app_shortcut.dart';
 import '../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../commons/widgets/eg/icon_button.dart';
 import '../../../../commons/widgets/eg/menu.dart';
+import '../../../../commons/widgets/eg/square_button.dart';
 import '../../../../commons/widgets/preview_slot.dart';
 import '../../../../core/adapters/injector.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_editor.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
+import '../../../preview/presentation/cubit/preview_review_cubit.dart';
 import '../../domain/entities/editor_layout.dart';
 import '../cubit/file_cubit.dart';
 import '../cubit/file_syntax_cubit.dart';
@@ -68,6 +70,13 @@ class EditorGroupView extends StatelessWidget {
                       create: (_) => inject<FileSyntaxCubit>((
                         workbenchId: files.workbenchId,
                         path: path,
+                      )),
+                    ),
+                    BlocProvider(
+                      create: (_) => inject<PreviewReviewCubit>((
+                        workbenchId: files.workbenchId,
+                        path: path,
+                        private: true,
                       )),
                     ),
                   ],
@@ -169,6 +178,15 @@ class _TabStrip extends StatelessWidget {
                 );
               },
             ),
+          ),
+          // O do arquivo deste grupo: o clique já leva o foco para ele.
+          SquareButton(
+            key: ValueKey('files-history-$index'),
+            icon: EgIcons.history,
+            tooltip: 'Histórico do arquivo',
+            size: EgeonEditorSize.row,
+            selected: files.layout.history && files.layout.focused == index,
+            onPressed: files.toggleHistory,
           ),
           IconButton(
             key: ValueKey('split-$index'),

@@ -29,6 +29,12 @@ pub enum FilesError {
     Read(String, String),
     #[error("não consegui gravar {0}: {1}")]
     Write(String, String),
+    #[error("a pasta da bancada não está num repositório git")]
+    NoRepo,
+    #[error("não achei a branch de que esta saiu")]
+    NoBase,
+    #[error("essa mudança não existe mais")]
+    GoneChange,
     #[error("expressão inválida: {0}")]
     Pattern(String),
 }

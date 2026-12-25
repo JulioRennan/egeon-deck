@@ -29,6 +29,9 @@ import 'step_rail.dart';
 const _bubbleMaxWidth = 520.0;
 const _bubblePadding = EdgeInsets.symmetric(horizontal: 14, vertical: 8);
 
+/// A mensagem que ainda não chegou ao agente.
+const _pendingOpacity = 0.6;
+
 /// O que uma linha da thread pede à tela que a hospeda.
 class ChatRowActions {
   const ChatRowActions({
@@ -38,6 +41,7 @@ class ChatRowActions {
     this.onLink,
     this.onPreview,
     this.onReply,
+    this.onSendNow,
   });
 
   /// ⌥-clique num link local: a prévia web ao lado, com quem o escreveu.
@@ -45,6 +49,9 @@ class ChatRowActions {
 
   /// "Responder" no hover da mensagem: ela vai citada no composer.
   final ValueChanged<ChatBlock>? onReply;
+
+  /// "Enviar agora" na mensagem que espera o agente, pela `messageKey`.
+  final ValueChanged<String>? onSendNow;
 
   final ValueChanged<String> onToggleStep;
   final ValueChanged<String> onCycleGroup;
@@ -348,6 +355,10 @@ class ChatBlockView extends StatelessWidget {
       at: b.at,
       pending: b.pending,
       hug: b.quote == null && b.quotes.isEmpty && b.imageCount == 0,
+      onSendNow: switch (actions.onSendNow) {
+        final send? when b.held => () => send(b.messageKey),
+        _ => null,
+      },
       children: [
         if (b.quote != null)
           QuoteView(
@@ -435,6 +446,7 @@ class ChatBlockView extends StatelessWidget {
     required List<Widget> children,
     bool pending = false,
     bool hug = false,
+    VoidCallback? onSendNow,
   }) {
     final c = context.eg;
     const blue = EgeonColors.outgoing;
@@ -452,7 +464,8 @@ class ChatBlockView extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: _bubbleMaxWidth),
           child: Opacity(
-            opacity: pending ? 0.6 : 1,
+            // Com o botão, só o texto apaga: ele é o que se clica ali.
+            opacity: pending && onSendNow == null ? _pendingOpacity : 1,
             child: BubbleTail(
               show: true,
               right: true,
@@ -472,7 +485,9 @@ class ChatBlockView extends StatelessWidget {
                   ),
                   child: Padding(
                     padding: _bubblePadding,
-                    child: hug
+                    child: onSendNow != null
+                        ? _held(children, clock, onSendNow, hug: hug)
+                        : hug
                         // A hora na linha do texto quando cabe; senão, embaixo
                         // dele, à direita.
                         ? Wrap(
@@ -494,6 +509,34 @@ class ChatBlockView extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  /// A mensagem que espera o agente: o texto apagado e, embaixo dele, o botão.
+  /// Só com texto ([hug]) o balão é do tamanho dele; citação e imagem não se
+  /// medem assim, e ficam na largura toda.
+  Widget _held(
+    List<Widget> children,
+    Widget? clock,
+    VoidCallback onSendNow, {
+    required bool hug,
+  }) {
+    final body = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final child in children)
+          Opacity(opacity: _pendingOpacity, child: child),
+        const SizedBox(height: EgeonSpace.s2),
+        Row(
+          spacing: EgeonSpace.s3,
+          children: [
+            _SendNowButton(onPressed: onSendNow),
+            Expanded(child: clock ?? const SizedBox.shrink()),
+          ],
+        ),
+      ],
+    );
+    return hug ? IntrinsicWidth(child: body) : body;
   }
 
   Widget _header(BuildContext context, HeaderBlock b) {
@@ -574,6 +617,51 @@ class MessageClose extends StatelessWidget {
         if (clock != null)
           cost == null ? clock : Tooltip(message: cost, child: clock),
       ],
+    );
+  }
+}
+
+/// O botão da sua mensagem que espera o agente acabar o turno.
+class _SendNowButton extends StatelessWidget {
+  const _SendNowButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = context.eg.onPrimary;
+    return Tooltip(
+      message: 'O agente lê sem esperar o turno acabar',
+      child: Pressable(
+        key: const ValueKey('message-send-now'),
+        semanticLabel: 'Enviar agora',
+        onPressed: onPressed,
+        builder: (context, state) => Container(
+          height: 24,
+          padding: const EdgeInsets.symmetric(horizontal: EgeonSpace.s2),
+          decoration: BoxDecoration(
+            color: state.hovered || state.pressed
+                ? EgeonColors.overlay18
+                : EgeonColors.overlay12,
+            borderRadius: BorderRadius.circular(EgeonRadius.sm),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 6,
+            children: [
+              EgIcon(EgIcons.sendPlane, size: 12, color: color),
+              Text(
+                'Enviar agora',
+                style: EgeonType.caption.copyWith(
+                  color: color,
+                  fontWeight: FontWeight.w600,
+                  decoration: TextDecoration.none,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

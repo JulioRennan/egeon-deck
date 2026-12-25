@@ -30,6 +30,7 @@ use crate::features::chat::runtime::{
     Answer, BenchInfo, ChatDone, ChatHost, ChatJob, ChatRuntime, Complete, Identity, JobKind, Out,
     SlashInputs, Source,
 };
+use crate::features::dispatch::DispatchError;
 use crate::features::node::model::NodeKind;
 use crate::features::queue::chat::ChatQueue;
 use crate::features::usage::PriceTable;
@@ -102,6 +103,10 @@ impl ChatHost for OrgHost<'_> {
 
     fn activity(&self, address: &str) -> Option<Activity> {
         self.dispatch.activity(address)
+    }
+
+    fn held(&self, address: &str) -> Vec<String> {
+        self.dispatch.held(address, self.now)
     }
 
     fn voice(&self, address: &str) -> bool {
@@ -336,6 +341,18 @@ impl Actor {
                     self.dispatch_workbench_opened(&name);
                 }
                 Some(Reply::ok(re))
+            }
+            CommandKind::ChatSendNow(s) => {
+                let id = s.workbench.to_string();
+                let found = self.chat_with(|rt, _| rt.pending_of(&id, &s.message_key));
+                let sent = match found {
+                    Some((node, text)) => self.dispatch_send_now(&id, &node, &text, now),
+                    None => Err(DispatchError::NotHeld.to_string()),
+                };
+                Some(match sent {
+                    Ok(()) => Reply::ok(re),
+                    Err(error) => Reply::err(re, error),
+                })
             }
             CommandKind::ChatSend(mut s) => {
                 let to: Vec<String> = s.to.iter().map(ToString::to_string).collect();

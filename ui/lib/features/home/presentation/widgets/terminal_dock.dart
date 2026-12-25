@@ -23,7 +23,7 @@ import '../../../canvas/domain/entities/canvas_card.dart';
 import '../../../node/terminal/presentation/widgets/terminal_body.dart';
 import '../cubit/terminal_dock_cubit.dart';
 
-/// [child] com o terminal embaixo, como o do VS Code (decisões 94 e 121):
+/// [child] com o terminal embaixo, como o do VS Code (decisões 94 e 126):
 /// fechado, uma faixa no rodapé com as abas; aberto, a faixa é o topo do
 /// painel, com o terminal vivo de um nó da bancada.
 /// [child] fica sempre no mesmo lugar da árvore: abrir, fechar e maximizar o
@@ -33,6 +33,7 @@ class TerminalDock extends StatefulWidget {
     required this.child,
     this.shown = true,
     this.followCanvas = false,
+    this.shellsOnly = false,
     this.notice,
     super.key,
   });
@@ -44,6 +45,10 @@ class TerminalDock extends StatefulWidget {
 
   /// Abre no último nó com o foco no canvas (os arquivos).
   final bool followCanvas;
+
+  /// Só os terminais comuns (os arquivos, decisão 123): com os agentes se fala
+  /// pelas cabecinhas ao lado.
+  final bool shellsOnly;
 
   /// O que não pode sumir com o terminal ocupando tudo (o pedido de permissão):
   /// só então aparece, no canto de baixo.
@@ -105,7 +110,8 @@ class _TerminalDockState extends State<TerminalDock> {
 
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<TerminalDockCubit>().state;
+    final given = context.watch<TerminalDockCubit>().state;
+    final state = widget.shellsOnly ? given.shells : given;
     final open = state is! TerminalDockClosed;
     final full = widget.shown && state is TerminalDockMaximized;
     return LayoutBuilder(

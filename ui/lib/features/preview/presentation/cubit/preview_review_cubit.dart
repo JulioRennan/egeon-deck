@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../commons/utils/markdown.dart';
+import '../../../../core/domain/entities/message_quote.dart';
 import '../../../../core/domain/repository/preview_reviews.dart';
 import '../../domain/errors/preview_error.dart';
 import '../../domain/usecase/review_preview.dart';
@@ -16,8 +17,11 @@ part 'preview_review_state.dart';
 /// bancada (`files/<bancada>.agents`); quem escolhe outro no cabeçalho do
 /// comentário vence todos.
 class PreviewReviewCubit extends Cubit<PreviewReviewState> {
-  PreviewReviewCubit({required this.path, required this._review})
-    : super(const ReviewIdle()) {
+  PreviewReviewCubit({
+    required this.path,
+    required this._review,
+    this.private = false,
+  }) : super(const ReviewIdle()) {
     _changes = _review.changes.listen((_) => _refresh());
     _agents = _review.agents.listen(
       bench,
@@ -30,6 +34,9 @@ class PreviewReviewCubit extends Cubit<PreviewReviewState> {
   }
 
   final String path;
+
+  /// Os pedidos vão pela conversa só com o agente (a do mini chat).
+  final bool private;
   final ReviewPreview _review;
   StreamSubscription<void>? _changes;
   StreamSubscription<List<String>>? _agents;
@@ -62,6 +69,7 @@ class PreviewReviewCubit extends Cubit<PreviewReviewState> {
 
   /// Abre o comentário sobre [draft] (a seleção, ou o bloco do marcador).
   void start(ReviewDraft draft) {
+    if (state is ReviewSending) return;
     _draft = draft;
     _refresh();
   }
@@ -86,6 +94,28 @@ class PreviewReviewCubit extends Cubit<PreviewReviewState> {
     _refresh();
   }
 
+  /// Tab na caixa: o próximo agente da bancada.
+  void nextAgent() {
+    if (_bench.length < 2) return;
+    final at = _bench.indexOf(state.agent ?? '');
+    retarget(_bench[(at + 1) % _bench.length]);
+  }
+
+  /// O arquivo agora tem estas [lines]: as marcas e a caixa aberta andam com
+  /// o trecho.
+  void carry(List<String> lines) {
+    final shift = _review.carry(path, lines);
+    final draft = _draft;
+    if (shift == null || draft == null) return;
+    final (:from, :to) = shift.apply(draft.from, draft.to);
+    if (from == draft.from && to == draft.to) return;
+    _draft = draft.moved(from, to);
+    _refresh();
+  }
+
+  /// "×" num pedido enviado: a marca sai.
+  void dismiss(SentReview sent) => _review.dismiss(path, sent);
+
   /// "Adicionar à revisão" (↵).
   void add(String text) {
     final draft = _draft;
@@ -106,7 +136,12 @@ class PreviewReviewCubit extends Cubit<PreviewReviewState> {
     final agent = state.agent;
     if (draft == null || agent == null || text.trim().isEmpty) return;
     await _sendWith(
-      () => _review.send(path, agent: agent, comments: [draft.comment(text)]),
+      () => _review.send(
+        path,
+        agent: agent,
+        comments: [draft.comment(text)],
+        private: private,
+      ),
       onDone: () {
         _draft = null;
         if (draft.editing case final old?) _review.remove(path, old);
@@ -115,7 +150,8 @@ class PreviewReviewCubit extends Cubit<PreviewReviewState> {
   }
 
   /// "Enviar revisão": todos os juntados num `chat_send` só.
-  Future<void> sendAll() => _sendWith(() => _review.sendPending(path));
+  Future<void> sendAll() =>
+      _sendWith(() => _review.sendPending(path, private: private));
 
   /// "Descartar" da barra: a revisão inteira.
   void discard() => _review.discard(path);
@@ -129,7 +165,7 @@ class PreviewReviewCubit extends Cubit<PreviewReviewState> {
   /// dele, aberta, fecha junto.
   void remove(ReviewComment comment) {
     if (state is ReviewSending) return;
-    if (identical(_draft?.editing, comment)) _draft = null;
+    if (identical(_draft?.editing?.id, comment.id)) _draft = null;
     _review.remove(path, comment);
     _refresh();
   }

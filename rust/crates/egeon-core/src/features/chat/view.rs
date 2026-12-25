@@ -127,6 +127,8 @@ pub struct ChatView {
     expanded: BTreeSet<String>,
     groups: BTreeMap<String, ChatGroupLevel>,
     pending: Vec<Pending>,
+    /// Os envios, por `(agente, texto)`, que esperam o turno dele acabar.
+    held: BTreeSet<(String, String)>,
     messages: Vec<ChatMessage>,
     blocks: Vec<ChatBlock>,
     participants: Vec<ParticipantInfo>,
@@ -156,6 +158,7 @@ impl ChatView {
             expanded: BTreeSet::new(),
             groups: BTreeMap::new(),
             pending: Vec::new(),
+            held: BTreeSet::new(),
             messages: Vec::new(),
             blocks: Vec::new(),
             participants: Vec::new(),
@@ -263,6 +266,30 @@ impl ChatView {
         &self.messages
     }
 
+    /// Os agentes com envio seu ainda sem confirmação.
+    pub fn awaiting(&self) -> BTreeSet<String> {
+        self.pending.iter().map(|p| p.target.clone()).collect()
+    }
+
+    /// O destino e o texto do envio de chave `key`, enquanto ele espera.
+    pub fn pending_of(&self, key: &str) -> Option<(String, String)> {
+        self.messages.iter().find_map(|m| match m {
+            ChatMessage::Pending { to, text, .. } if m.key() == key => {
+                Some((to.id.clone(), text.clone()))
+            }
+            _ => None,
+        })
+    }
+
+    /// Os envios que esperam o turno acabar mudaram?
+    pub fn set_held(&mut self, held: &BTreeSet<(String, String)>) -> bool {
+        if &self.held == held {
+            return false;
+        }
+        self.held.clone_from(held);
+        true
+    }
+
     pub fn pending_count(&self) -> usize {
         self.pending.len()
     }
@@ -336,6 +363,17 @@ impl ChatView {
             }
         }
 
+        let held: BTreeSet<String> = messages
+            .iter()
+            .filter(|m| match m {
+                ChatMessage::Pending { to, text, .. } => {
+                    self.held.contains(&(to.id.clone(), text.clone()))
+                }
+                _ => false,
+            })
+            .map(ChatMessage::key)
+            .collect();
+
         // O turno ao vivo de cada agente que trabalha: o que ele faz agora vai
         // para a linha de "digitando" da UI (pelo status do participante). Quem trabalha e ainda não gravou nada do turno (ou não tem
         // transcript) ganha a bolha de "trabalhando…" solta no fim. Terminal
@@ -400,6 +438,7 @@ impl ChatView {
             groups: &self.groups,
             prices: input.prices,
             private: &private,
+            held: &held,
             talks: self.solo.is_none(),
             roots: input.roots,
         });

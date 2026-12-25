@@ -141,6 +141,7 @@ class _ConversationState extends State<_Conversation> {
                         onQuote: (key) =>
                             _thread.currentState?.revealMessage(key),
                         onLink: cubit.openLink,
+                        onSendNow: node.sendNow,
                         onPreview: cubit.previewLink,
                         onReply: (block) {
                           composer.quote(block);
@@ -167,8 +168,10 @@ class _ConversationState extends State<_Conversation> {
                       onComplete: composer.complete,
                       onSend: (typed) {
                         final text = attachments.take(typed);
-                        if (text.isNotEmpty) composer.send(text);
+                        if (text.isEmpty) return;
+                        composer.send(text);
                       },
+                      returned: composer.returned,
                       attachments: attached,
                       onRemoveAttachment: attachments.remove,
                       above: [

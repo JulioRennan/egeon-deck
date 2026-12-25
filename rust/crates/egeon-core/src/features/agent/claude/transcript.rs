@@ -70,6 +70,8 @@ pub struct Scan {
 const IMAGE_MARK: &[u8] = b"\"image\"";
 const USER_MARK: &[u8] = b"\"type\":\"user\"";
 const ASSISTANT_MARK: &[u8] = b"\"type\":\"assistant\"";
+/// O que você mandou com o agente trabalhando, lido por ele no meio do turno.
+const QUEUED_MARK: &[u8] = b"\"type\":\"queued_command\"";
 const SYSTEM_MARK: &[u8] = b"\"type\":\"system\"";
 const TURN_END_MARKS: [&[u8]; 2] = [b"\"stop_hook_summary\"", b"\"turn_duration\""];
 
@@ -100,6 +102,8 @@ pub fn scan(data: &[u8], ctx: &Context) -> Scan {
     let mut last: Option<LastBlock> = None;
     let mut counted: HashSet<String> = HashSet::new();
     let mut offset = 0usize;
+    // A última hora vista antes desta linha.
+    let mut reached: Option<SystemTime> = None;
     for line in data.split(|b| *b == b'\n') {
         let line_offset = offset;
         offset += line.len() + 1;
@@ -114,12 +118,30 @@ pub fn scan(data: &[u8], ctx: &Context) -> Scan {
             }
             continue;
         }
-        if line.is_empty() || !(has(line, USER_MARK) || has(line, ASSISTANT_MARK)) {
+        let queued = has(line, QUEUED_MARK);
+        if line.is_empty() || !(queued || has(line, USER_MARK) || has(line, ASSISTANT_MARK)) {
             continue;
         }
         let Ok(entry) = serde_json::from_slice::<Value>(line) else {
             continue;
         };
+        if queued && let Some(prompt) = midturn_prompt(&entry) {
+            // A hora gravada é a de quando você mandou, e o agente seguiu
+            // falando até ler: sem isto, a fala dele de antes caía embaixo da
+            // sua mensagem.
+            let at = str_of(&entry, "timestamp")
+                .and_then(parse_iso)
+                .unwrap_or(ctx.now)
+                .max(reached.unwrap_or(SystemTime::UNIX_EPOCH));
+            let id = str_of(&entry, "uuid")
+                .map(str::to_owned)
+                .unwrap_or_else(|| format!("t-{}-{}", swift_double(unix_f64(at)), turns.len()));
+            turns.push(ChatTurn::new(&id, &prompt, at, None));
+            out.prompt_offsets.push(line_offset);
+            out.ended = false;
+            last = None;
+            continue;
+        }
         let (Some(kind), Some(message)) = (
             entry.get("type").and_then(Value::as_str),
             entry.get("message").filter(|m| m.is_object()),
@@ -131,6 +153,7 @@ pub fn scan(data: &[u8], ctx: &Context) -> Scan {
             .and_then(Value::as_str)
             .and_then(parse_iso)
             .unwrap_or(ctx.now);
+        reached = reached.max(Some(at));
 
         match kind {
             "user" => {
@@ -246,6 +269,24 @@ pub fn scan(data: &[u8], ctx: &Context) -> Scan {
     out.turns = turns;
     out.last = last;
     out
+}
+
+/// A sua mensagem que o Claude Code leu sem parar o turno: um `attachment`
+/// `queued_command`, e não uma linha `user`. Vale só a sua: aviso de tarefa e
+/// mensagem de outro agente seguem dentro do turno em que caíram.
+fn midturn_prompt(entry: &Value) -> Option<String> {
+    let queued = entry
+        .get("attachment")
+        .filter(|a| str_of(a, "type") == Some("queued_command"))?;
+    let origin = queued.get("origin").and_then(|o| str_of(o, "kind"));
+    if str_of(queued, "commandMode") != Some("prompt")
+        || origin.is_some_and(|kind| kind != "human")
+        || queued.get("isMeta").and_then(Value::as_bool) == Some(true)
+    {
+        return None;
+    }
+    prompt_text(queued.get("prompt"))
+        .filter(|text| !is_automatic(entry, text) && agent_envelope(text).is_none())
 }
 
 /// A linha `system` que o CLI grava depois de fechar o turno. Confere no JSON: o
@@ -1007,6 +1048,7 @@ fn cache_images(data: &[u8], offset: usize, turn: &mut ChatTurn, ctx: &Context, 
     let Some(blocks) = entry
         .get("message")
         .and_then(|m| m.get("content"))
+        .or_else(|| entry.get("attachment").and_then(|a| a.get("prompt")))
         .and_then(object_array)
     else {
         return;

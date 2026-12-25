@@ -47,6 +47,8 @@ pub enum DispatchError {
         target: String,
         available: Vec<String>,
     },
+    #[error("essa mensagem não está mais esperando")]
+    NotHeld,
     #[error("requisição não produziu prompt (text vazio?)")]
     EmptyPrompt,
     #[error("não existe ligação de {from} para {to} — desenhe a aresta no canvas")]
@@ -404,6 +406,28 @@ impl Dispatcher {
         };
         target.enqueue(prompt, None, Vec::new(), false, Vec::new(), false);
         true
+    }
+
+    /// O que você mandou a `address` e espera o turno em curso acabar.
+    pub fn held(&self, address: &str, now: SystemTime) -> Vec<String> {
+        self.targets
+            .get(address)
+            .map(|t| t.held(now).map(str::to_owned).collect())
+            .unwrap_or_default()
+    }
+
+    /// "Enviar agora" de uma mensagem que espera: entra no turno em curso.
+    pub fn send_now(
+        &mut self,
+        address: &str,
+        prompt: &str,
+        now: SystemTime,
+    ) -> Result<(), DispatchError> {
+        if self.target_mut(address)?.send_now(prompt, now) {
+            Ok(())
+        } else {
+            Err(DispatchError::NotHeld)
+        }
     }
 
     /// O botão de voz pegou (`true`) ou largou o terminal: com ele, a fila

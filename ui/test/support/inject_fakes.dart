@@ -1,4 +1,5 @@
 import 'package:egeon_deck/core/adapters/app_windows.dart';
+import 'package:egeon_deck/core/adapters/chrome_logins.dart';
 import 'package:egeon_deck/core/adapters/injector.dart';
 import 'package:egeon_deck/core/adapters/clipboard_writer.dart';
 import 'package:egeon_deck/core/adapters/path_picker.dart';
@@ -30,9 +31,11 @@ import 'package:egeon_deck/core/di/injection.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'fake_chat_repository.dart';
+import 'fake_chrome_logins.dart';
 import 'fake_goto_repository.dart';
 import 'fake_library_repository.dart';
 import 'fake_menu.dart';
+import 'fake_node_form_repository.dart';
 import 'fake_files_repository.dart';
 import 'fake_skills_repository.dart';
 import 'fake_template_repository.dart';
@@ -70,6 +73,7 @@ void injectFakes({
   MenuRepository? menu,
   ClipboardWriter? clipboard,
   AppWindows? windows,
+  ChromeLogins? chrome,
 }) {
   registerDomain();
   void put<T extends Object>(T? fake) {
@@ -111,12 +115,14 @@ void injectFakes({
     put<PreviewRepository>(FakeFilesRepository());
   }
   put(createWebController);
-  put(nodeForms);
+  // O + do painel do terminal cria nós: sem falso dado, um em memória.
+  put<NodeFormRepository>(nodeForms ?? FakeNodeFormRepository());
   // A casca sempre os pede (⇧⌘T): sem falso dado, um que não copia nada.
   put<MenuRepository>(menu ?? FakeMenuRepository());
   put<ClipboardWriter>(clipboard ?? FakeClipboard());
   // Nenhum teste abre janela do sistema (ver teste-sem-janela).
   put<AppWindows>(windows ?? FakeAppWindows());
+  put<ChromeLogins>(chrome ?? FakeChromeLogins());
   if (agent != null) Injector.factoryParam<AgentRepository, String>(agent);
   // O chat segue a fila da bancada: sem falso dado, uma fila em memória vazia.
   Injector.factoryParam<QueueRepository, String>(
