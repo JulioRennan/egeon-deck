@@ -1829,26 +1829,26 @@ fn missing_cli_model_or_effort_is_a_warning() {
     let bare = run_on(r#"{"nodes":[{"id":"novo"}]}"#, &bench(), &c);
     assert_eq!(bare.errors, Vec::<String>::new());
     let joined = bare.warnings.join(" | ");
-    for missing in ["sem 'cli'", "sem 'model'", "sem 'effort'"] {
+    for missing in ["sem 'cli'", "sem 'model'", "sem 'effort'", "sem 'avatar'"] {
         assert!(joined.contains(missing), "{joined}");
     }
 
     let full = run_on(
-        r#"{"nodes":[{"id":"novo","cli":"antigravity","model":"gemini-4-neon","effort":"low"}]}"#,
+        r#"{"nodes":[{"id":"novo","cli":"antigravity","avatar":"juiz","model":"gemini-4-neon","effort":"low"}]}"#,
         &bench(),
         &c,
     );
     assert_eq!(full.warnings, Vec::<String>::new());
     // Modelo sem níveis de esforço não pede esforço.
     let flat = run_on(
-        r#"{"nodes":[{"id":"novo","cli":"antigravity","model":"gemini-pro-orchestrator"}]}"#,
+        r#"{"nodes":[{"id":"novo","cli":"antigravity","avatar":"juiz","model":"gemini-pro-orchestrator"}]}"#,
         &bench(),
         &c,
     );
     assert_eq!(flat.warnings, Vec::<String>::new());
     // Sem catálogo (agy que nunca abriu conversa), não há o que escolher.
     let blind = run_on(
-        r#"{"nodes":[{"id":"novo","cli":"antigravity"}]}"#,
+        r#"{"nodes":[{"id":"novo","cli":"antigravity","avatar":"juiz"}]}"#,
         &bench(),
         &agy_context(false),
     );
@@ -2062,5 +2062,124 @@ fn opencode_takes_any_vendor_model() {
         let plan = format!(r#"{{"nodes":[{{"id":"x","cli":"opencode","model":"{model}"}}]}}"#);
         let out = run_on(&plan, &bench(), &c);
         assert_eq!(out.errors, Vec::<String>::new(), "{model}");
+    }
+}
+
+// MARK: - O personagem (decisão 128)
+
+#[test]
+fn agente_novo_nasce_com_o_personagem_do_plano() {
+    let out = run(
+        r#"{"nodes":[{"id":"back","avatar":"ferreiro","color":"sand","description":" Rotas da API "}]}"#,
+    );
+    assert_eq!(out.errors, Vec::<String>::new());
+    let back = find(&out, "back").unwrap();
+    assert_eq!(back.avatar.as_deref(), Some("ferreiro"));
+    assert_eq!(back.color.as_deref(), Some("sand"));
+    assert_eq!(back.description.as_deref(), Some("Rotas da API"));
+}
+
+#[test]
+fn trocar_so_o_personagem_nao_reinicia_nem_com_o_agente_trabalhando() {
+    let c = context(&["revisor"], &[], &[]);
+    let out = run_on(
+        r#"{"nodes":[{"id":"revisor","avatar":"juiz","color":"iris"}]}"#,
+        &bench(),
+        &c,
+    );
+    assert_eq!(out.errors, Vec::<String>::new());
+    assert!(out.changed());
+    assert_eq!(out.restyled, ["revisor"]);
+    assert!(out.restarted.is_empty() && out.reconfigured.is_empty());
+    assert_eq!(out.summary(), "✎revisor");
+    let revisor = find(&out, "revisor").unwrap();
+    assert_eq!(revisor.conversation_id.as_deref(), Some("conv-revisor"));
+
+    // Ausente mantém, `null` devolve ao sorteio.
+    let kept = run_on(
+        r#"{"nodes":[{"id":"revisor","color":null}]}"#,
+        &out.next,
+        &c,
+    );
+    let revisor = find(&kept, "revisor").unwrap();
+    assert_eq!(
+        (revisor.avatar.as_deref(), revisor.color.as_deref()),
+        (Some("juiz"), None)
+    );
+}
+
+#[test]
+fn personagem_ou_cor_que_nao_existe_e_recusado() {
+    let out = run(r#"{"nodes":[{"id":"novo","avatar":"pirata","color":"red"}]}"#);
+    assert!(has(&out, "avatar 'pirata' não existe"), "{:?}", out.errors);
+    assert!(has(&out, "cor 'red' não existe"), "{:?}", out.errors);
+    let shell = run(r#"{"nodes":[{"id":"sh","avatar":"juiz"}]}"#);
+    assert!(has(&shell, "'avatar' é de agente"), "{:?}", shell.errors);
+}
+
+#[test]
+fn personagem_repetido_e_aviso() {
+    let mut base = bench();
+    base.nodes[0].avatar = Some("maestro".into());
+    let out = run_on(
+        r#"{"nodes":[{"id":"a","avatar":"juiz"},{"id":"b","avatar":"juiz"},{"id":"c","avatar":"maestro"},{"id":"d","avatar":"mago"}]}"#,
+        &base,
+        &context(&[], &[], &[]),
+    );
+    assert_eq!(out.errors, Vec::<String>::new());
+    let twins: Vec<_> = out
+        .warnings
+        .iter()
+        .filter(|w| w.contains("mesmo avatar"))
+        .collect();
+    assert_eq!(twins.len(), 2, "{twins:?}");
+    assert!(twins[0].starts_with("a, b "));
+    assert!(twins[1].starts_with("maestro, c "));
+}
+
+#[test]
+fn bench_mostra_o_personagem_e_a_copia_volta_para_o_plano() {
+    let w = world();
+    for node in &mut w.bench.borrow_mut().nodes {
+        if node.id == "revisor" {
+            node.avatar = Some("juiz".into());
+        }
+    }
+    let shown = controller::bench(&w, Some("deck/maestro")).json;
+    let revisor = shown["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|n| n["id"] == "revisor")
+        .unwrap()
+        .clone();
+    assert_eq!(revisor["avatar"], "juiz");
+    assert!(parse(&json!({"nodes": [revisor]}).to_string()).is_ok());
+}
+
+#[test]
+fn lista_de_personagens_so_para_o_maestro() {
+    let w = world();
+    let ok = controller::avatars(&w, Some("deck/maestro"));
+    assert_eq!(ok.status, 200);
+    assert_eq!(ok.json["groups"].as_array().unwrap().len(), 5);
+    assert_eq!(controller::avatars(&w, Some("deck/revisor")).status, 403);
+}
+
+/// O exemplo do guia é o que o maestro copia: tem de passar na conferência.
+#[test]
+fn exemplo_do_guia_usa_personagens_que_existem() {
+    let text = guide::TEXT;
+    for (key, valid) in [
+        ("\"avatar\": \"", super::avatars::exists as fn(&str) -> bool),
+        ("\"color\": \"", |c| super::avatars::COLORS.contains(&c)),
+    ] {
+        let used: Vec<&str> = text
+            .split(key)
+            .skip(1)
+            .map(|rest| rest.split('"').next().unwrap())
+            .collect();
+        assert_eq!(used.len(), 4, "{key}");
+        assert!(used.iter().all(|v| valid(v)), "{used:?}");
     }
 }

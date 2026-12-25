@@ -16,6 +16,7 @@ Egeon Deck — falar com os outros terminais desta bancada.
 Só no terminal maestro (ADR-066) — montar e reconfigurar a bancada:
   egeon bench              a bancada: regras, nós, arestas, estado
   egeon models             CLIs, modelos e esforços que cada um aceita
+  egeon avatars            personagens e cores que um agente pode ter
   egeon plan               valida o plano (JSON no stdin), sem aplicar
   egeon apply              valida e aplica o plano (JSON no stdin)
   egeon guide              o manual do maestro

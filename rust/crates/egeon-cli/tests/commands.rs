@@ -37,6 +37,7 @@ fn leituras_sao_get_e_devolvem_o_corpo_como_veio() {
         ("tasks", "/tasks"),
         ("bench", "/maestro/bench"),
         ("models", "/maestro/models"),
+        ("avatars", "/maestro/avatars"),
         ("permissions", "/maestro/asks"),
         ("ps", "/processes"),
     ] {
@@ -294,6 +295,7 @@ fn a_ajuda_impressa_lista_os_dez_comandos() {
         "egeon status",
         "egeon bench",
         "egeon models",
+        "egeon avatars",
         "egeon plan",
         "egeon apply",
         "egeon guide",
@@ -312,6 +314,7 @@ fn a_ajuda_impressa_lista_os_dez_comandos() {
         ),
         (&["bench"][..], "/maestro/bench", false),
         (&["models"][..], "/maestro/models", false),
+        (&["avatars"][..], "/maestro/avatars", false),
         (&["plan"][..], "/maestro/apply?dry=1", true),
         (&["apply"][..], "/maestro/apply", true),
     ] {
@@ -333,7 +336,7 @@ fn sem_argumento_ou_comando_desconhecido_imprime_o_uso_e_sai_com_2() {
     assert!(
         usage.ends_with("  egeon allow <id> [--always]  permite (--always: não pergunta mais)\n")
     );
-    assert_eq!(usage.lines().count(), 25);
+    assert_eq!(usage.lines().count(), 26);
     assert!(usage.contains("\n  egeon preview <arquivo|url>"));
     assert!(!usage.contains("deny"));
     let server = FakeServer::ok("{}");
