@@ -46,7 +46,7 @@ class StatusLine extends StatelessWidget {
               children: mentionSpans(
                 live.label,
                 const TextStyle(),
-                c,
+                context,
                 mentions,
                 weight: FontWeight.w600,
               ),
@@ -66,7 +66,7 @@ class StatusLine extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(name!.id, style: speakerStyle(ChatPalette.of(c, name!))),
+        Text(name!.id, style: speakerStyle(ChatPalette.of(context, name!))),
         const SizedBox(height: 6),
         line,
       ],

@@ -8,6 +8,7 @@ class Workbench {
     required this.id,
     required this.name,
     required this.path,
+    this.project,
     this.color,
     this.view = ViewMode.canvas,
     this.template,
@@ -19,6 +20,9 @@ class Workbench {
 
   /// O caminho como o usuário o vê (com `~`).
   final String path;
+
+  /// O nome do projeto dela; solta, nenhum.
+  final String? project;
 
   /// Nome da cor (`blue`, `sand`…); quem a resolve é o tema.
   final String? color;
@@ -38,6 +42,7 @@ class Workbench {
       other.id == id &&
       other.name == name &&
       other.path == path &&
+      other.project == project &&
       other.color == color &&
       other.view == view &&
       other.template == template &&
@@ -45,5 +50,5 @@ class Workbench {
 
   @override
   int get hashCode =>
-      Object.hash(id, name, path, color, view, template, panels);
+      Object.hash(id, name, path, project, color, view, template, panels);
 }

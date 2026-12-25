@@ -68,7 +68,7 @@ class ChatRooms extends StatelessWidget {
             key: const ValueKey('room-geral'),
             avatar: _IconAvatar(icon: EgIcons.message, color: c.textSecondary),
             title: 'Geral',
-            line: _benchLine(c, bench),
+            line: _benchLine(context, bench),
             at: bench?.at,
             selected: room == null,
             onTap: () => onOpen(null),
@@ -87,7 +87,8 @@ class ChatRooms extends StatelessWidget {
   }
 
   /// "claude-2: texto" na Geral, que junta todos; "você: …" quando foi você.
-  static Widget? _benchLine(EgeonColors c, ChatPreview? preview) {
+  static Widget? _benchLine(BuildContext context, ChatPreview? preview) {
+    final c = context.eg;
     if (preview == null) return null;
     return Text.rich(
       maxLines: 1,
@@ -103,7 +104,7 @@ class ChatRooms extends StatelessWidget {
             style: TextStyle(
               color: preview.author == null
                   ? c.textSecondary
-                  : ChatPalette.ofId(c, preview.author!),
+                  : ChatPalette.ofId(context, preview.author!),
             ),
           ),
           TextSpan(text: preview.text),
@@ -194,7 +195,9 @@ class _ParticipantRow extends StatelessWidget {
       address: participant.address,
       isAgent: participant.isAgent,
     );
-    final color = participant.isAgent ? ChatPalette.of(c, who) : c.textPrimary;
+    final color = participant.isAgent
+        ? ChatPalette.of(context, who)
+        : c.textPrimary;
     final state = activitySignal(c, participant);
     final Widget? line = switch (state) {
       (final glyph, final text, final tone, final weight) => Row(

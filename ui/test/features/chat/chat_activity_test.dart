@@ -1,9 +1,9 @@
+import 'package:egeon_deck/commons/utils/agent_identity.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_block.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_participant.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_room.dart';
 import 'package:egeon_deck/features/chat/presentation/widgets/chat_activity_bubble.dart';
 import 'package:egeon_deck/features/chat/presentation/widgets/chat_composer.dart';
-import 'package:egeon_deck/features/chat/presentation/widgets/chat_palette.dart';
 import 'package:egeon_deck/theme/egeon_colors.dart';
 import 'package:egeon_deck/features/chat/presentation/widgets/message_frame.dart';
 import 'package:flutter/gestures.dart';
@@ -110,7 +110,7 @@ void main() {
     expect(find.byType(ChatActivityBubble), findsNothing, reason: 'parado');
   });
 
-  testWidgets('quem terminou fecha o balão da última fala com "terminou", '
+  testWidgets('quem terminou fecha o balão da última fala com "Terminou", '
       'dentro dele; o clique no chat o dá por visto', (tester) async {
     final repository = await mount(tester, size: const Size(1100, 700));
     await deliver(
@@ -130,7 +130,7 @@ void main() {
     final mark = find.byKey(const ValueKey('chat-waiting-waiting'));
     expect(
       tester.widget<Text>(mark).data,
-      'terminou',
+      'Terminou',
       reason: 'como no canvas',
     );
     expect(find.byType(ChatActivityBubble), findsNothing, reason: 'não solta');
@@ -286,6 +286,6 @@ void main() {
       return true;
     });
     expect(papo, isNotNull);
-    expect(papo!.style!.color, ChatPalette.ofId(colors, 'papo'));
+    expect(papo!.style!.color, agentIdentity('papo').color(colors));
   });
 }

@@ -10,7 +10,6 @@ import 'package:egeon_deck/features/chat/domain/entities/chat_thread.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_update.dart';
 import 'package:egeon_deck/features/chat/presentation/page/chat_page.dart';
 import 'package:egeon_deck/features/chat/presentation/widgets/chat_thread_view.dart';
-import 'package:egeon_deck/features/node/terminal/presentation/widgets/terminal_body.dart';
 import 'package:flutter/foundation.dart'
     show TargetPlatform, debugDefaultTargetPlatformOverride;
 import 'package:egeon_deck/commons/widgets/eg/diff_view.dart';
@@ -50,7 +49,7 @@ Future<FakeChatRepository> mount(
   WidgetTester tester, {
   Size size = const Size(800, 500),
   String? colorName,
-  ChatPanel? panel,
+  ChatTerminal? terminal,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -63,7 +62,7 @@ Future<FakeChatRepository> mount(
   );
   await tester.pumpWidget(
     overlayHost(
-      ChatPage(workbenchId: 'b1', colorName: colorName, panel: panel),
+      ChatPage(workbenchId: 'b1', colorName: colorName, terminal: terminal),
       size: size,
     ),
   );
@@ -129,7 +128,7 @@ void main() {
   });
 
   testWidgets('mostra a conversa: prompt, cabeçalho, prosa', (tester) async {
-    final repository = await mount(tester, size: const Size(800, 640));
+    final repository = await mount(tester, size: const Size(800, 760));
     await deliver(tester, repository, 1, conversation(2));
     expect(find.text('pergunta 0'), findsOneWidget);
     expect(find.text('front'), findsWidgets);
@@ -550,6 +549,10 @@ void main() {
         size: const Size(800, 500 + ChatHeader.height),
       );
       await deliver(tester, repository, 1, conversation(20));
+      // O fim da lista é uma estimativa até as linhas de lá nascerem: o
+      // segundo salto cai no topo de verdade.
+      toTop(tester);
+      await tester.pump();
       toTop(tester);
       await tester.pump();
       // A primeira pergunta montada perto do topo é a que se está lendo.
@@ -719,22 +722,28 @@ void main() {
       final repository = await mount(tester);
       await deliver(tester, repository, 1, conversation(30, start: 10));
       final controller = controllerOf(tester);
-      // Lendo a pergunta 12, perto do começo do que está carregado.
+      // Lendo uma pergunta perto do começo do que está carregado.
       controller.jumpTo(controller.position.maxScrollExtent - 300);
       await tester.pump();
-      final before = tester.getTopLeft(find.text('pergunta 12')).dy;
+      final reading = [for (var i = 10; i < 25; i++) find.text('pergunta $i')]
+          .firstWhere(
+            (f) =>
+                f.evaluate().isNotEmpty &&
+                tester.getTopLeft(f).dy > ChatHeader.height,
+          );
+      final before = tester.getTopLeft(reading).dy;
 
       await deliver(tester, repository, 2, conversation(40, start: 0));
       for (var i = 0; i < 6; i++) {
         await tester.pump();
       }
       expect(
-        find.text('pergunta 12'),
+        reading,
         findsOneWidget,
         reason: 'a linha que se lia continua na tela',
       );
       expect(
-        tester.getTopLeft(find.text('pergunta 12')).dy,
+        tester.getTopLeft(reading).dy,
         closeTo(before, 2),
         reason: 'e no mesmo ponto da tela',
       );
@@ -863,7 +872,6 @@ void main() {
       tester,
     ) async {
       final repository = await ready(tester);
-      expect(find.byKey(const ValueKey('composer-target')), findsOneWidget);
       await tester.tap(find.byType(EditableText));
       await tester.pump();
       await tester.enterText(find.byType(EditableText), 'oi');
@@ -980,95 +988,61 @@ void main() {
       ], reason: 'o terminal não entra no Tab');
     });
 
-    testWidgets(
-      'clicar num shell mostra o terminal no lugar da thread e o composer '
-      'manda para ele',
-      (tester) async {
-        final repository = await ready(
-          tester,
-          participants: const [frontInfo, liveShell],
-        );
-        expect(find.byType(TerminalBody), findsNothing);
-        await tester.tap(find.byKey(const ValueKey('participant-sh1')));
-        await tester.pump();
-
-        expect(
-          tester.widget<TerminalBody>(find.byType(TerminalBody)).nodeId,
-          'deck.sh1',
-          reason: 'a tela é a que o core manda, a mesma do canvas',
-        );
-        expect(find.byType(ChatThreadView), findsNothing);
-        await tester.enterText(find.byType(EditableText).last, 'ls');
-        await tester.pump();
-        await tester.tap(find.byKey(const ValueKey('composer-send')));
-        await tester.pump();
-        expect(repository.sent.single.to, ['sh1']);
-
-        // Voltar a um agente devolve a thread.
-        await tester.tap(find.byKey(const ValueKey('participant-front')));
-        await tester.pump();
-        expect(find.byType(TerminalBody), findsNothing);
-        expect(find.byType(ChatThreadView), findsOneWidget);
-      },
-    );
-
-    testWidgets(
-      'o painel de baixo sabe o agente da conversa e o terminal já mostrado '
-      'nela',
-      (tester) async {
-        final seen = <(String?, String?)>[];
-        final repository = await mount(
-          tester,
-          panel: ({required child, agent, shownAbove}) {
-            seen.add((agent, shownAbove));
-            return Column(
-              children: [
-                Expanded(child: child),
-                const SizedBox(key: ValueKey('panel'), height: 40),
-              ],
-            );
-          },
-        );
-        await deliver(
-          tester,
-          repository,
-          1,
-          conversation(2),
-          participants: const [frontInfo, backInfo, liveShell],
-        );
-        expect(find.byKey(const ValueKey('panel')), findsOneWidget);
-        expect(seen.last, ('front', null));
-
-        await tester.tap(find.byKey(const ValueKey('participant-back')));
-        await tester.pump();
-        expect(seen.last, ('back', null));
-
-        // O shell no lugar da thread: o painel sabe que a tela dele já está
-        // na conversa e não abre a segunda vista.
-        await tester.tap(find.byKey(const ValueKey('participant-sh1')));
-        await tester.pump();
-        expect(seen.last, ('sh1', 'deck.sh1'));
-      },
-    );
-
-    testWidgets('shell que morre com o foco devolve a thread', (tester) async {
-      final repository = await ready(
+    testWidgets('o painel fica embaixo da conversa, fora do topo; falar com '
+        'alguém traz a conversa de volta', (tester) async {
+      final opened = <String>[];
+      var talks = 0;
+      final repository = await mount(
         tester,
-        participants: const [frontInfo, liveShell],
+        terminal: ChatTerminal(
+          panel: ({required child, notice}) => Column(
+            children: [
+              Expanded(child: child),
+              SizedBox(
+                key: const ValueKey('panel'),
+                height: 60,
+                child: notice == null ? null : const Text('aviso'),
+              ),
+            ],
+          ),
+          onOpen: (_, agent) => opened.add(agent),
+          onTalk: (_) => talks++,
+        ),
       );
-      await tester.tap(find.byKey(const ValueKey('participant-sh1')));
-      await tester.pump();
-      expect(find.byType(TerminalBody), findsOneWidget);
-
       await deliver(
         tester,
         repository,
-        2,
+        1,
         conversation(2),
-        participants: const [frontInfo, deadShell],
+        participants: const [liveFront, backInfo, liveShell],
+        permission: const PermissionRequest(id: 'q', tool: 'Bash'),
       );
-      expect(find.byType(TerminalBody), findsNothing);
-      expect(find.byType(ChatThreadView), findsOneWidget);
+      final panel = tester.getRect(find.byKey(const ValueKey('panel')));
+      expect(
+        panel.top,
+        greaterThan(tester.getRect(find.byType(ChatHeader)).bottom),
+      );
+      expect(find.text('aviso'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('chat-face-sh1')),
+        findsNothing,
+        reason: 'o topo só tem agentes',
+      );
+
+      await tester.tap(find.byKey(const ValueKey('chat-face-back')));
+      await tester.pump();
+      expect(talks, 1);
+
+      // O primeiro clique fala com ele; o segundo abre a ficha.
+      await tester.tap(find.byKey(const ValueKey('chat-face-front')));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('agent-sheet')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('chat-face-front')));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byKey(const ValueKey('agent-sheet')), findsOneWidget);
+      await tester.tap(find.text('Abrir o terminal'));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(opened, ['front']);
     });
 
     testWidgets('morto não recebe: o destino cai no primeiro agente vivo', (
@@ -1120,7 +1094,6 @@ void main() {
         );
         await tester.tap(find.byKey(const ValueKey('participant-sh1')));
         await tester.pump();
-        expect(find.byType(TerminalBody), findsNothing);
         await tester.enterText(find.byType(EditableText), 'oi');
         await tester.pump();
         await tester.tap(find.byKey(const ValueKey('composer-send')));
@@ -1769,18 +1742,18 @@ void main() {
 Finder chips({required bool multi}) =>
     find.byWidgetPredicate((w) => w is OptionTile && w.multi == multi);
 
+const liveFront = ChatParticipantInfo(
+  id: 'front',
+  address: 'deck/front',
+  isAgent: true,
+  activity: 'working',
+  screen: 'deck.front',
+);
 const liveShell = ChatParticipantInfo(
   id: 'sh1',
   address: 'deck/sh1',
   isAgent: false,
   activity: 'ready',
-  screen: 'deck.sh1',
-);
-const deadShell = ChatParticipantInfo(
-  id: 'sh1',
-  address: 'deck/sh1',
-  isAgent: false,
-  activity: 'dead',
   screen: 'deck.sh1',
 );
 const deadFront = ChatParticipantInfo(

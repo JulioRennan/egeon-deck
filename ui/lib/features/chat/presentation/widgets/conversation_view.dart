@@ -10,9 +10,11 @@ import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
 import '../../domain/entities/chat_block.dart';
 import 'chat_block_view.dart' show StepTitle;
+import 'chat_face.dart';
 import 'chat_meta.dart';
 import 'chat_palette.dart';
 import 'md_text.dart';
+import 'message_frame.dart';
 import 'message_images.dart';
 import 'status_line.dart';
 import 'step_rail.dart';
@@ -55,15 +57,6 @@ class ConversationView extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     mainAxisSize: MainAxisSize.min,
     children: [
-      // No balão próprio não há cabeçalho acima dizendo de quem ele é.
-      if (block.ownBubble)
-        Padding(
-          padding: const EdgeInsets.only(bottom: EgeonSpace.s1),
-          child: Text(
-            block.from.id,
-            style: speakerStyle(ChatPalette.of(context.eg, block.from)),
-          ),
-        ),
       _Cover(block: block, onToggle: onToggle, mentions: _names),
       if (_working case (final by, final live))
         Padding(
@@ -77,8 +70,9 @@ class ConversationView extends StatelessWidget {
         ),
       if (block.open)
         Padding(
-          padding: const EdgeInsets.only(top: EgeonSpace.s05),
-          child: StepRail(
+          padding: const EdgeInsets.only(top: EgeonSpace.s1),
+          child: _Opened(
+            loose: block.ownBubble,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
@@ -97,6 +91,35 @@ class ConversationView extends StatelessWidget {
   );
 }
 
+/// As mensagens da conversa aberta: no trilho, dentro do balão de quem a
+/// acolhe; solta, num balão só delas.
+class _Opened extends StatelessWidget {
+  const _Opened({required this.loose, required this.child});
+
+  final bool loose;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => !loose
+      ? StepRail(child: child)
+      : Align(
+          alignment: Alignment.centerLeft,
+          child: Container(
+            constraints: const BoxConstraints(maxWidth: MessageFrame.maxBubble),
+            padding: const EdgeInsets.symmetric(
+              horizontal: MessageFrame.bubbleSide,
+              vertical: MessageFrame.bubbleEdge,
+            ),
+            decoration: BoxDecoration(
+              color: context.eg.carbon,
+              borderRadius: BorderRadius.circular(MessageFrame.corner),
+            ),
+            child: child,
+          ),
+        );
+}
+
+/// A pílula da conversa: quem está nela, o resumo e a seta.
 class _Cover extends StatelessWidget {
   const _Cover({
     required this.block,
@@ -128,62 +151,80 @@ class _Cover extends StatelessWidget {
       semanticLabel: [block.summary, ?ongoing].join(', '),
       builder: (context, s) {
         final color = s.hovered ? c.textPrimary : c.textSecondary;
-        return Padding(
-          key: const ValueKey('conversation-cover'),
-          padding: const EdgeInsets.symmetric(vertical: EgeonSpace.s05),
-          child: Row(
-            children: [
-              if (asking) ...[
-                const StatusDot(Status.attention, animated: true),
-                const SizedBox(width: EgeonSpace.s2),
-              ] else if (block.ongoing &&
-                  block.live != null &&
-                  block.liveBy == null) ...[
-                const Spinner(size: 12),
-                const SizedBox(width: EgeonSpace.s2),
-              ],
-              Flexible(
-                child: Text.rich(
-                  TextSpan(
-                    children: [
-                      ...mentionSpans(
-                        block.summary,
-                        const TextStyle(),
-                        c,
-                        mentions,
-                        weight: FontWeight.w600,
-                      ),
-                      if (ongoing != null)
-                        TextSpan(
-                          style: TextStyle(color: asking ? c.attention : null),
-                          children: [
-                            const TextSpan(text: ' · '),
-                            ...mentionSpans(
-                              ongoing,
-                              const TextStyle(),
-                              c,
-                              mentions,
-                              weight: FontWeight.w600,
-                            ),
-                          ],
+        return Align(
+          alignment: Alignment.centerLeft,
+          heightFactor: 1,
+          child: Container(
+            key: const ValueKey('conversation-cover'),
+            padding: const EdgeInsets.fromLTRB(6, 6, 12, 6),
+            decoration: BoxDecoration(
+              color: c.graphite,
+              borderRadius: BorderRadius.circular(EgeonRadius.full),
+              border: Border.all(color: c.line),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ChatFaces(
+                  {block.from.id, ...block.peers}.toList(),
+                  surface: c.graphite,
+                ),
+                const SizedBox(width: 10),
+                if (asking) ...[
+                  const StatusDot(Status.attention, animated: true),
+                  const SizedBox(width: EgeonSpace.s2),
+                ] else if (block.ongoing &&
+                    block.live != null &&
+                    block.liveBy == null) ...[
+                  const Spinner(size: 12),
+                  const SizedBox(width: EgeonSpace.s2),
+                ],
+                Flexible(
+                  child: Text.rich(
+                    TextSpan(
+                      children: [
+                        ...mentionSpans(
+                          block.summary,
+                          const TextStyle(),
+                          context,
+                          mentions,
+                          weight: FontWeight.w600,
                         ),
-                    ],
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: EgeonType.body.copyWith(
-                    color: color,
-                    decoration: TextDecoration.none,
+                        if (ongoing != null)
+                          TextSpan(
+                            style: TextStyle(
+                              color: asking ? c.attention : null,
+                            ),
+                            children: [
+                              const TextSpan(text: ' · '),
+                              ...mentionSpans(
+                                ongoing,
+                                const TextStyle(),
+                                context,
+                                mentions,
+                                weight: FontWeight.w600,
+                              ),
+                            ],
+                          ),
+                      ],
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: EgeonType.small.copyWith(
+                      height: 18 / 13,
+                      color: color,
+                      decoration: TextDecoration.none,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: EgeonSpace.s1),
-              AnimatedRotation(
-                turns: block.open ? 0.25 : 0,
-                duration: EgeonMotion.fast,
-                child: EgIcon(EgIcons.chevronRight, size: 14, color: color),
-              ),
-            ],
+                const SizedBox(width: 10),
+                AnimatedRotation(
+                  turns: block.open ? 0.5 : 0,
+                  duration: EgeonMotion.fast,
+                  child: EgIcon(EgIcons.chevronDown, size: 12, color: color),
+                ),
+              ],
+            ),
           ),
         );
       },
@@ -268,7 +309,7 @@ class _Working extends StatelessWidget {
     TextSpan name(String id) => TextSpan(
       text: id,
       style: TextStyle(
-        color: ChatPalette.ofId(c, id),
+        color: ChatPalette.ofId(context, id),
         fontWeight: FontWeight.w600,
       ),
     );
@@ -294,7 +335,7 @@ class _Working extends StatelessWidget {
                   ...mentionSpans(
                     live.label,
                     const TextStyle(),
-                    c,
+                    context,
                     mentions,
                     weight: FontWeight.w600,
                   ),
@@ -468,8 +509,10 @@ class AgentPair extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.eg;
-    TextStyle name(String id) =>
-        TextStyle(color: ChatPalette.ofId(c, id), fontWeight: FontWeight.w600);
+    TextStyle name(String id) => TextStyle(
+      color: ChatPalette.ofId(context, id),
+      fontWeight: FontWeight.w600,
+    );
     return Text.rich(
       TextSpan(
         children: [

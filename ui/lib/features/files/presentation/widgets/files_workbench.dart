@@ -23,7 +23,6 @@ class FilesWorkbench extends StatelessWidget {
     required this.full,
     this.panel,
     this.agents,
-    this.actions = const [],
     super.key,
   });
 
@@ -35,9 +34,6 @@ class FilesWorkbench extends StatelessWidget {
 
   /// Os agentes da bancada, na lateral.
   final Widget? agents;
-
-  /// Botões de outras features no canto das abas (o terminal).
-  final List<Widget> actions;
 
   @override
   Widget build(BuildContext context) {
@@ -62,12 +58,7 @@ class FilesWorkbench extends StatelessWidget {
           offstage: reviewing,
           child: ExcludeFocus(
             excluding: reviewing,
-            child: _Groups(
-              layout: layout,
-              full: full,
-              line: c.line,
-              actions: actions,
-            ),
+            child: _Groups(layout: layout, full: full, line: c.line),
           ),
         ),
         if (review is ChangesOpen) ChangesPanel(state: review),
@@ -110,14 +101,7 @@ class FilesWorkbench extends StatelessWidget {
 }
 
 class _Groups extends StatelessWidget {
-  const _Groups({
-    required this.layout,
-    required this.full,
-    required this.line,
-    required this.actions,
-  });
-
-  final List<Widget> actions;
+  const _Groups({required this.layout, required this.full, required this.line});
 
   final EditorLayout layout;
   final bool full;
@@ -134,8 +118,6 @@ class _Groups extends StatelessWidget {
             group: g,
             focused: i == layout.focused,
             full: full,
-            last: i == layout.groups.length - 1,
-            actions: actions,
           ),
         ),
     ];

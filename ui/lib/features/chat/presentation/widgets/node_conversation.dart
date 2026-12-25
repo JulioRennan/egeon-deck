@@ -14,6 +14,7 @@ import '../cubit/chat_conversation_cubit.dart';
 import 'chat_block_view.dart';
 import 'chat_composer.dart';
 import 'chat_drop_overlay.dart';
+import 'chat_people.dart';
 import 'chat_thread_view.dart';
 import 'permission_trays.dart';
 import 'size_reporter.dart';
@@ -26,7 +27,6 @@ class NodeConversation extends StatelessWidget {
     required this.workbenchId,
     required this.nodeId,
     this.onStop,
-    this.compact = false,
     super.key,
   });
 
@@ -35,9 +35,6 @@ class NodeConversation extends StatelessWidget {
 
   /// O botão parar, quando o agente está com um turno em andamento.
   final VoidCallback? onStop;
-
-  /// Numa coluna estreita (o mini chat): os botões do pedido vão embaixo.
-  final bool compact;
 
   @override
   Widget build(BuildContext context) => MultiBlocProvider(
@@ -57,18 +54,12 @@ class NodeConversation extends StatelessWidget {
       ),
       BlocProvider(create: (_) => inject<ChatAttachmentsCubit>()),
     ],
-    child: _Conversation(nodeId: nodeId, onStop: onStop, compact: compact),
+    child: _Conversation(nodeId: nodeId, onStop: onStop),
   );
 }
 
 class _Conversation extends StatefulWidget {
-  const _Conversation({
-    required this.nodeId,
-    required this.compact,
-    this.onStop,
-  });
-
-  final bool compact;
+  const _Conversation({required this.nodeId, this.onStop});
 
   final String nodeId;
   final VoidCallback? onStop;
@@ -127,81 +118,84 @@ class _ConversationState extends State<_Conversation> {
         );
         // Arquivo solto vira anexo; imagem arrastada fica fora da 1ª entrega
         // do ACP (sem `onImage`, o agente não recebe imagem).
-        return FileDropTarget(
-          onFiles: attachments.add,
-          overlay: const ChatDropOverlay(),
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: ValueListenableBuilder<double>(
-                  valueListenable: _composerHeight,
-                  builder: (context, height, _) => ChatThreadView(
-                    key: _thread,
-                    blocks: nodeState.blocks,
-                    busy: busyAgents(state.participants, widget.nodeId),
-                    bottomInset: height,
-                    mentions: const {},
-                    onTop: node.loadMore,
-                    actions: ChatRowActions(
-                      onToggleStep: node.toggleStep,
-                      onCycleGroup: node.cycleGroup,
-                      onQuote: (key) =>
-                          _thread.currentState?.revealMessage(key),
-                      onLink: cubit.openLink,
-                      onSendNow: node.sendNow,
-                      onPreview: cubit.previewLink,
-                      onReply: (block) {
-                        composer.quote(block);
-                        _composer.requestFocus();
-                      },
+        return ChatPeople(
+          participants: state.participants,
+          child: FileDropTarget(
+            onFiles: attachments.add,
+            overlay: const ChatDropOverlay(),
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: ValueListenableBuilder<double>(
+                    valueListenable: _composerHeight,
+                    builder: (context, height, _) => ChatThreadView(
+                      key: _thread,
+                      blocks: nodeState.blocks,
+                      busy: busyAgents(state.participants, widget.nodeId),
+                      bottomInset: height,
+                      mentions: const {},
+                      onTop: node.loadMore,
+                      actions: ChatRowActions(
+                        onToggleStep: node.toggleStep,
+                        onCycleGroup: node.cycleGroup,
+                        onQuote: (key) =>
+                            _thread.currentState?.revealMessage(key),
+                        onLink: cubit.openLink,
+                        onSendNow: node.sendNow,
+                        onPreview: cubit.previewLink,
+                        onReply: (block) {
+                          composer.quote(block);
+                          _composer.requestFocus();
+                        },
+                      ),
                     ),
                   ),
                 ),
-              ),
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                child: SizeReporter(
-                  onHeight: (h) => _composerHeight.value = h,
-                  child: ChatComposer(
-                    focusNode: _composer,
-                    onTyped: cubit.seen,
-                    participants: [?me],
-                    fixedTarget: true,
-                    target: me,
-                    quote: composer.state.quote,
-                    onClearQuote: composer.clearQuote,
-                    onComplete: composer.complete,
-                    onSend: (typed) {
-                      final text = attachments.take(typed);
-                      if (text.isEmpty) return;
-                      composer.send(text);
-                    },
-                    returned: composer.returned,
-                    attachments: attached,
-                    onRemoveAttachment: attachments.remove,
-                    above: [
-                      ...permissionTrays(mine, cubit, stacked: widget.compact),
-                      if (widget.onStop != null && _isRunning(me))
-                        // Row: o botão fica do tamanho dele; o Align esticava-o até
-                        // a largura do composer.
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          children: [
-                            Button(
-                              key: const ValueKey('acp-stop'),
-                              label: 'Parar',
-                              size: ButtonSize.sm,
-                              onPressed: widget.onStop,
-                            ),
-                          ],
-                        ),
-                    ],
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: SizeReporter(
+                    onHeight: (h) => _composerHeight.value = h,
+                    child: ChatComposer(
+                      focusNode: _composer,
+                      onTyped: cubit.seen,
+                      participants: [?me],
+                      fixedTarget: true,
+                      target: me,
+                      quote: composer.state.quote,
+                      onClearQuote: composer.clearQuote,
+                      onComplete: composer.complete,
+                      onSend: (typed) {
+                        final text = attachments.take(typed);
+                        if (text.isEmpty) return;
+                        composer.send(text);
+                      },
+                      returned: composer.returned,
+                      attachments: attached,
+                      onRemoveAttachment: attachments.remove,
+                      above: [
+                        ...permissionTrays(mine, cubit),
+                        if (widget.onStop != null && _isRunning(me))
+                          // Row: o botão fica do tamanho dele; o Align esticava-o até
+                          // a largura do composer.
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              Button(
+                                key: const ValueKey('acp-stop'),
+                                label: 'Parar',
+                                size: ButtonSize.sm,
+                                onPressed: widget.onStop,
+                              ),
+                            ],
+                          ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         );
       },

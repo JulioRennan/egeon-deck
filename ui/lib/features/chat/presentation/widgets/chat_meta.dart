@@ -12,11 +12,16 @@ String clockOf(DateTime at) {
 
 /// O nome de quem fala, no alto do balão.
 TextStyle speakerStyle(Color color) => EgeonType.label.copyWith(
-  fontSize: 14,
+  fontSize: 13,
+  height: 18 / 13,
   fontWeight: FontWeight.w600,
   color: color,
   decoration: TextDecoration.none,
 );
+
+/// A hora no pé do balão.
+TextStyle clockStyle(EgeonColors c, {Color? color}) =>
+    metaMono(c, size: 11, color: color).copyWith(height: 16 / 11);
 
 /// A meta em mono: hora, custo, comando.
 TextStyle metaMono(EgeonColors c, {double size = 12, Color? color}) =>

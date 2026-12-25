@@ -16,15 +16,16 @@ import '../../../files/presentation/page/files_panel_page.dart';
 import '../../../files/presentation/widgets/files_actions.dart';
 import '../../../files/presentation/widgets/files_card_badge.dart';
 import '../../../files/presentation/widgets/files_step_chip.dart';
+import '../../../node/agent/presentation/widgets/agent_facts.dart';
 import '../../../node/agent/presentation/widgets/agent_traits.dart';
 import '../../../node/agent/presentation/widgets/node_form.dart';
 import '../../../skills/presentation/page/skills_scope.dart';
 import '../../../skills/presentation/widgets/agent_skills_button.dart';
 import '../../../skills/presentation/cubit/skills_panel_cubit.dart';
 import '../cubit/shell_cubit.dart';
+import '../cubit/terminal_dock_cubit.dart';
 import '../widgets/home_content.dart';
 import '../widgets/terminal_dock.dart';
-import '../widgets/terminal_dock_scope.dart';
 import '../widgets/workbench_canvas.dart';
 import 'home_shell_page.dart';
 
@@ -59,7 +60,7 @@ class HomePage extends StatelessWidget {
             quiet: bench.panels.isOpen(PanelKind.chat),
             face: (node, size) =>
                 NodePortrait(workbenchId: bench.id, nodeId: node, size: size),
-            child: const _BenchFiles(),
+            child: _BenchFiles(chatOpen: bench.panels.isOpen(PanelKind.chat)),
           ),
         ),
         chat: (context, bench) => SkillsScope(
@@ -68,14 +69,22 @@ class HomePage extends StatelessWidget {
             ChatPage(
               workbenchId: bench.id,
               skills: _chatSkills(context, bench),
-              panel: ({required child, agent, shownAbove}) => TerminalDock(
-                follow: agent,
-                shownAbove: shownAbove,
-                child: child,
+              title: bench.name,
+              path: bench.path,
+              project: bench.project,
+              terminal: ChatTerminal(
+                panel: ({required child, notice}) =>
+                    TerminalDock(notice: notice, child: child),
+                onOpen: (context, agent) =>
+                    context.read<TerminalDockCubit>().openAgent(agent),
+                onTalk: (context) =>
+                    context.read<TerminalDockCubit>().restore(),
               ),
               colorName: bench.color,
               traitsFor: (nodeId) =>
                   AgentTraits(workbenchId: bench.id, nodeId: nodeId),
+              factsFor: (nodeId) =>
+                  AgentFacts(workbenchId: bench.id, nodeId: nodeId),
               onEditAgent: (nodeId) => unawaited(
                 showNodeForm(
                   context,
@@ -127,7 +136,9 @@ class HomePage extends StatelessWidget {
 /// Os arquivos com os agentes na lateral: a marca de um pedido abre o mini chat do
 /// agente dele (decisão 125).
 class _BenchFiles extends StatelessWidget {
-  const _BenchFiles();
+  const _BenchFiles({required this.chatOpen});
+
+  final bool chatOpen;
 
   @override
   Widget build(BuildContext context) => FilesActions(
@@ -135,8 +146,14 @@ class _BenchFiles extends StatelessWidget {
     onShowTurn: FilesActions.maybeOf(context)?.onShowTurn,
     child: FilesPanelPage(
       agents: const AgentsStrip(),
-      actions: const [TerminalDockButton()],
-      panel: (editors) => TerminalDock(shellsOnly: true, child: editors),
+      // Com o chat aberto, o terminal é o do pé dele: o mesmo terminal em dois
+      // lugares teria dois donos de tamanho.
+      panel: (editors) => TerminalDock(
+        shown: !chatOpen,
+        followCanvas: true,
+        shellsOnly: true,
+        child: editors,
+      ),
     ),
   );
 }

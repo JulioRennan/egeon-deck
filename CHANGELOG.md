@@ -33,6 +33,8 @@ citados entre parênteses.
 - Peça uma mudança no próprio trecho, no editor e no diff: a caixa de comentário da prévia abre ali, você escolhe o agente (Tab troca) e manda na hora ou junta numa revisão; as linhas ficam marcadas e dizem se o agente está resolvendo, precisa de você ou terminou (decisão 125).
 - A prévia web importa os logins de um perfil do Chrome, por um botão na barra dela, e os mantém em dia a cada 5 minutos, sempre do Chrome para a prévia. Dá para parar de sincronizar e limpar o que veio. Só no macOS (decisão 121).
 - No chat, a mensagem que espera o agente acabar ganha o botão "Enviar agora" na própria bolha: ela entra no turno em curso e o agente a lê entre um passo e outro, sem parar o que está fazendo (decisão 122).
+- O topo do chat mostra os agentes da bancada pelo retrato, com um selo do estado (trabalhando, precisa de você, terminou): um clique fala com ele; outro abre a ficha, com ver só a conversa com ele, abrir o terminal, ir ao card no canvas e editar o papel. Os que não cabem ficam no "+N" (decisão 126).
+- O terminal do chat e dos arquivos fica numa faixa no rodapé, como no VS Code, com os terminais da bancada à vista: clicar num deles, em "Terminal" ou usar ⌃` sobe o painel dali, com maximizar e um "+" que cria um terminal ou abre o de um agente. O botão da faixa de cima saiu. Maximizado, o pedido de permissão continua à vista (decisão 126).
 
 ### Alterado
 
@@ -62,6 +64,11 @@ citados entre parênteses.
 - Selecionar um trecho no editor mostra "Pedir mudança" no lugar de "Citar no composer" e "Mandar para" (decisão 125).
 - O painel do terminal nos arquivos mostra só terminais comuns, sem os agentes (decisão 123).
 - Com um agente editando o arquivo aberto, o aviso aparece só quando você tenta digitar (decisão 123).
+- As mensagens do chat têm o retrato do agente, a função ao lado do nome e o estado e a hora no pé do balão; o custo fica na dica da hora (decisão 126).
+- O campo do chat ficou mais simples: mostra para quem vai e junta anexo, comandos e menção num "+" (decisão 126).
+- A ficha do agente no chat mostra também o modelo, o esforço e quanto do contexto ele já usou; no campo de mensagem ficam só o modelo e o esforço (decisão 126).
+- O botão de enviar do chat virou uma pílula com o aviãozinho e a seta que escolhe entre enviar agora e pôr na fila; ⌘↵ põe na fila só aquela mensagem e ⌘U anexa um arquivo (decisão 126).
+- No chat os balões ficam do tamanho do texto, a conversa entre agentes vira uma pílula com os rostos de quem participou, e o pedido de permissão aparece no topo do campo de mensagem, com o comando na linha de baixo (decisão 126).
 
 ### Corrigido
 
@@ -80,6 +87,7 @@ citados entre parênteses.
 - Abrir uma segunda bancada na worktree de uma bancada aberta, escrevendo a branch dela: a janela diz que a branch está em uso e oferece outro nome (decisão 112).
 - Transformar um terminal comum em agente, ou o contrário, ao editar: cada um tem agora o seu formulário (decisão 114).
 - A seção "Mudanças da bancada" da lateral dos arquivos, que deixava de fora o que os agentes mudavam por comando (decisão 123).
+- O chat não manda mais comando para terminal comum: ele é só para os agentes, e os terminais ficam no painel de baixo (decisão 126).
 
 ## [2.0.0-alpha.7] - 2026-12-20
 

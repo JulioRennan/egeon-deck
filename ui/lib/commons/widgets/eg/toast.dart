@@ -19,6 +19,9 @@ enum ToastTone { attention, success, danger, running, info }
 /// permissão) já ocupam: o aviso sobe por cima. Quem manda nele é a casca.
 final ValueNotifier<double> toastBottomInset = ValueNotifier(0);
 
+/// O que fica embaixo dessas camadas (o terminal, no rodapé): soma com elas.
+final ValueNotifier<double> toastFloor = ValueNotifier(0);
+
 Layer? _current;
 Timer? _timer;
 
@@ -47,10 +50,12 @@ Layer showToast(
     },
     builder: (context, layer) => Align(
       alignment: Alignment.bottomCenter,
-      child: ValueListenableBuilder<double>(
-        valueListenable: toastBottomInset,
-        builder: (context, inset, child) => Padding(
-          padding: EdgeInsets.only(bottom: EgeonSpace.s6 + inset),
+      child: ListenableBuilder(
+        listenable: Listenable.merge([toastBottomInset, toastFloor]),
+        builder: (context, child) => Padding(
+          padding: EdgeInsets.only(
+            bottom: EgeonSpace.s6 + toastBottomInset.value + toastFloor.value,
+          ),
           child: child,
         ),
         child: LayerEntrance(

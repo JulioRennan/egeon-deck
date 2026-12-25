@@ -146,7 +146,10 @@ struct Builder<'a> {
 /// dele acolhe.
 #[derive(Clone)]
 enum Latest {
-    Host { key: String, agent: ChatParticipant },
+    Host {
+        key: String,
+        agent: Box<ChatParticipant>,
+    },
     Talk(usize),
 }
 
@@ -227,7 +230,7 @@ impl Builder<'_> {
                     to.id.clone(),
                     Latest::Host {
                         key: messages[r].key(),
-                        agent: to.clone(),
+                        agent: Box::new(to.clone()),
                     },
                 );
                 let host = self.hosted(&messages[r].key(), &to);

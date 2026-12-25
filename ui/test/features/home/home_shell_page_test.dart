@@ -1,3 +1,4 @@
+import 'package:egeon_deck/features/home/presentation/widgets/terminal_dock.dart';
 import 'package:egeon_deck/theme/egeon_tokens.dart';
 import 'package:egeon_deck/commons/widgets/eg/glass_surface.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
@@ -378,7 +379,7 @@ void main() {
   });
 
   testWidgets(
-    'o painel do terminal: botão e ⌃` com o chat aberto, não só no canvas',
+    'o painel do terminal: faixa e ⌃` com o chat aberto, não só no canvas',
     (tester) async {
       tester.view.physicalSize = const Size(1000, 800);
       tester.view.devicePixelRatio = 1;
@@ -387,7 +388,7 @@ void main() {
       final s = Shell(
         chat: () => const Focus(
           autofocus: true,
-          child: Text('CHAT', key: ValueKey('chat')),
+          child: TerminalDock(child: SizedBox.expand()),
         ),
       );
       await tester.pumpWidget(s.build());
@@ -426,7 +427,7 @@ void main() {
       await tester.pump();
       expect(dock.state, isA<TerminalDockClosed>());
 
-      // De volta ao canvas, o botão sai da faixa.
+      // De volta ao canvas, a faixa sai do rodapé.
       await s.show(tester, const ShellSnapshot(bench: bench));
       expect(find.byKey(button), findsNothing);
     },

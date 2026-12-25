@@ -64,6 +64,17 @@ List<ChatBlock> benchBlocks(
     if ((withPrivate || !block.private) && block is! TypingBlock) block,
 ];
 
+/// Só o que é de [agent] na conversa da bancada: o que você mandou a ele, o que
+/// ele respondeu e as trocas de que participou. É um filtro da tela, e o que se
+/// manda daqui segue indo à vista de todos.
+List<ChatBlock> onlyWith(List<ChatBlock> blocks, String agent) {
+  final owners = ownersByMessage(blocks);
+  return [
+    for (final block in blocks)
+      if (owners[block.messageKey]?.contains(agent) ?? false) block,
+  ];
+}
+
 /// Os agentes da conversa que ganham o indicador no fim dela, onde viria a
 /// resposta — subindo, trabalhando, tentando de novo, em segundo plano, e
 /// também os que pararam esperando você (terminaram ou perguntam): na Geral,

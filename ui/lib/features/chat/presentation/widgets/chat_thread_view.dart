@@ -13,7 +13,9 @@ import '../../domain/entities/chat_block.dart';
 import '../../domain/entities/chat_participant.dart';
 import '../../domain/entities/chat_room.dart';
 import 'chat_activity_bubble.dart';
+import 'bubble_width.dart';
 import 'chat_block_view.dart';
+import 'chat_face.dart';
 import 'chat_scroll.dart';
 import 'message_frame.dart';
 
@@ -243,6 +245,50 @@ class ChatThreadViewState extends State<ChatThreadView> {
       index == 0 ||
       _bubbleOf(widget.blocks[index - 1]) != _bubbleOf(widget.blocks[index]);
 
+  double? _widthAt(BuildContext context, int index) {
+    final blocks = widget.blocks;
+    final id = _bubbleOf(blocks[index]);
+    var from = index;
+    while (from > 0 && _bubbleOf(blocks[from - 1]) == id) {
+      from--;
+    }
+    return bubbleWidth(
+      context,
+      blocks.skip(from).takeWhile((b) => _bubbleOf(b) == id),
+    );
+  }
+
+  /// O pé do balão que fecha em [index]: a hora vem do cabeçalho da mesma
+  /// mensagem, e só no último balão dela.
+  Widget? _closeOf(int index, ChatParticipantInfo? waiting) {
+    final blocks = widget.blocks;
+    final block = blocks[index];
+    HeaderBlock? header;
+    final ends =
+        index + 1 >= blocks.length ||
+        blocks[index + 1].messageKey != block.messageKey;
+    if (ends && block.last) {
+      for (var i = index; i >= 0; i--) {
+        if (blocks[i].messageKey != block.messageKey) break;
+        if (blocks[i] case final HeaderBlock h) {
+          header = h;
+          break;
+        }
+      }
+    }
+    if (waiting == null && header?.at == null) return null;
+    return MessageClose(
+      at: header?.at,
+      cost: header?.cost?.text,
+      mark: waiting == null
+          ? null
+          : ChatWaitingMark(
+              key: ValueKey('waiting-${waiting.id}'),
+              participant: waiting,
+            ),
+    );
+  }
+
   /// O que o "Responder" do balão que começa em [index] cita: a primeira linha
   /// dele com texto.
   ChatBlock? _quotableIn(int index) {
@@ -271,7 +317,9 @@ class ChatThreadViewState extends State<ChatThreadView> {
   Widget build(BuildContext context) {
     _builds++;
     if (widget.blocks.isEmpty && widget.busy.isEmpty) {
-      return const _EmptyThread();
+      return _EmptyThread(
+        only: widget.mentions.length == 1 ? widget.mentions.single : null,
+      );
     }
     // O indicador é o item 0 da lista invertida: fica embaixo da última linha
     // e rola com ela.
@@ -367,13 +415,8 @@ class ChatThreadViewState extends State<ChatThreadView> {
                       mentions: widget.mentions,
                       // O último passo de uma capa aberta fecha a caixa.
                       groupTail: !_continuesGroup(widget.blocks, index),
-                      footer: switch (marks[index]) {
-                        final p? => ChatWaitingMark(
-                          key: ValueKey('waiting-${p.id}'),
-                          participant: p,
-                        ),
-                        null => null,
-                      },
+                      width: _widthAt(context, index),
+                      footer: _closeOf(index, marks[index]),
                     ),
                   ),
                 ),
@@ -484,7 +527,10 @@ class DaySeparator extends StatelessWidget {
 /// A conversa sem nenhuma mensagem: o convite em `display`, que o DS reserva
 /// aos estados vazios.
 class _EmptyThread extends StatelessWidget {
-  const _EmptyThread();
+  const _EmptyThread({this.only});
+
+  /// O único agente da bancada: o convite é dele.
+  final String? only;
 
   @override
   Widget build(BuildContext context) {
@@ -495,21 +541,30 @@ class _EmptyThread extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (only case final only?) ...[
+              ChatFace(only, size: 112),
+              const SizedBox(height: 14),
+            ],
             Text(
-              'Peça algo ao time',
+              only == null ? 'Peça algo ao time' : '$only está pronto',
               key: const ValueKey('chat-empty'),
               textAlign: TextAlign.center,
               style: EgeonType.display.copyWith(
+                fontSize: only == null ? null : 20,
+                height: only == null ? null : 28 / 20,
+                letterSpacing: only == null ? null : 0,
                 color: c.textPrimary,
                 decoration: TextDecoration.none,
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: EgeonSpace.s1),
             Text(
-              'Escreva embaixo. Use / para comandos e @ para mencionar.',
+              only == null
+                  ? 'Escreva embaixo. Use / para comandos e @ para mencionar.'
+                  : 'Escreva abaixo para começar a conversa.',
               textAlign: TextAlign.center,
               style: EgeonType.body.copyWith(
-                color: c.textMuted,
+                color: only == null ? c.textMuted : c.textSecondary,
                 decoration: TextDecoration.none,
               ),
             ),

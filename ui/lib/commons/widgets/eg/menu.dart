@@ -33,9 +33,17 @@ class MenuItem extends MenuElement {
     this.caption,
     this.trailing,
     this.tooltip,
+    this.about,
+    this.selected = false,
   });
 
   final String label;
+
+  /// O que o item é, logo depois do nome (a função de um agente).
+  final String? about;
+
+  /// O escolhido, dito pelo fundo e não por um check.
+  final bool selected;
 
   /// O que a linha faz, quando é longo demais para o [desc] da direita: vira a
   /// dica da linha.
@@ -93,11 +101,17 @@ enum MenuLook {
   row(10),
 
   /// Das janelas, um tom acima delas.
-  raised(EgeonRadius.lg);
+  raised(EgeonRadius.lg),
 
-  const MenuLook(this.radius);
+  /// Do chat: o cartão sólido, solto da âncora.
+  card(EgeonRadius.lg, gap: 6);
+
+  const MenuLook(this.radius, {this.gap = 0});
 
   final double radius;
+
+  /// O vão até a âncora.
+  final double gap;
 
   PopoverSurface surface(EgeonColors c) => switch (this) {
     row => PopoverSurface(
@@ -110,10 +124,15 @@ enum MenuLook {
       border: EgeonColors.overlay12,
       shadow: EgeonShadow.menu,
     ),
+    card => PopoverSurface(
+      color: c.carbon,
+      border: c.lineStrong,
+      shadow: EgeonShadow.menu,
+    ),
   };
 
   Color hover(EgeonColors c) => switch (this) {
-    row => c.steel,
+    row || card => c.steel,
     raised => EgeonColors.overlay6,
   };
 }
@@ -136,7 +155,7 @@ Layer showMenu(
     padding: const EdgeInsets.all(6),
     width: width,
     onClosed: onClosed,
-    gap: look == null ? 6 : 0,
+    gap: look?.gap ?? 6,
     radius: look?.radius ?? EgeonRadius.lg,
     surface: look?.surface(context.eg),
     builder: (context, close) =>
@@ -304,6 +323,8 @@ class _Row extends StatelessWidget {
         final active = s.hovered || s.focused;
         final background = s.pressed || active
             ? look?.hover(c) ?? (item.danger ? c.dangerSoft : c.steelActive)
+            : item.selected
+            ? c.accentSoft
             : EgeonColors.clear;
         final foreground = !s.enabled
             ? c.textDisabled
@@ -389,18 +410,21 @@ class _Row extends StatelessWidget {
                           ),
                         ],
                       ),
-                      null => Text(
-                        item.label,
-                        style: item.identity == null
-                            ? style
-                            : style.copyWith(
-                                color: s.enabled
-                                    ? identityColor(c, item.identity)
-                                    : c.textDisabled,
-                                fontWeight: FontWeight.w600,
-                              ),
-                        maxLines: look == null ? 1 : 2,
-                        overflow: TextOverflow.ellipsis,
+                      null => _withAbout(
+                        c,
+                        Text(
+                          item.label,
+                          style: item.identity == null
+                              ? style
+                              : style.copyWith(
+                                  color: s.enabled
+                                      ? identityColor(c, item.identity)
+                                      : c.textDisabled,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                          maxLines: look == null ? 1 : 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                     },
                   ),
@@ -446,4 +470,31 @@ class _Row extends StatelessWidget {
     final tip = item.tooltip;
     return tip == null ? row : Tooltip(message: tip, child: row);
   }
+
+  Widget _withAbout(EgeonColors c, Widget label) => switch (item.about) {
+    null || '' => label,
+    final about => Row(
+      spacing: EgeonSpace.s2,
+      children: [
+        // O nome inteiro primeiro; o que falta de espaço corta a função.
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 140),
+          child: label,
+        ),
+        Expanded(
+          child: Text(
+            about,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: EgeonType.caption.copyWith(
+              fontWeight: FontWeight.w400,
+              letterSpacing: 0,
+              color: c.textSecondary,
+              decoration: TextDecoration.none,
+            ),
+          ),
+        ),
+      ],
+    ),
+  };
 }

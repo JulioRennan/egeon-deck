@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import 'egeon_paths.dart';
 
-/// Os seletores de pasta e de imagem do sistema. É o único lugar que conhece a
+/// Os seletores de pasta, imagem e arquivo do sistema. É o único lugar que conhece a
 /// biblioteca que abre as janelas do sistema. As pastas voltam como o usuário as
 /// vê: com `~` no lugar da pasta pessoal, que é como o core as guarda. No
 /// Windows o que vem depois do `~` leva `/` (`~/proj`) e a comparação com a
@@ -19,6 +19,9 @@ abstract interface class PathPicker {
 
   /// Uma imagem; `null` se cancelou.
   Future<String?> image();
+
+  /// Arquivos quaisquer, no caminho inteiro; lista vazia se cancelou.
+  Future<List<String>> files();
 }
 
 class SystemPathPicker implements PathPicker {
@@ -55,6 +58,10 @@ class SystemPathPicker implements PathPicker {
     final file = await openFile(acceptedTypeGroups: const [types]);
     return file?.path;
   }
+
+  @override
+  Future<List<String>> files() =>
+      openFiles().then((files) => [for (final f in files) f.path]);
 
   @visibleForTesting
   String? abbreviate(String? path) {

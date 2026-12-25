@@ -70,6 +70,7 @@ class ShellDivision {
       id: b.id,
       name: b.name,
       path: b.path,
+      project: b.project == null ? null : org.project(b.project!)?.name,
       color: b.color,
       view: b.view,
       template: b.template,

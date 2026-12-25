@@ -2,16 +2,14 @@ import 'dart:ui';
 
 import 'package:egeon_deck/core/domain/entities/workbench_node.dart';
 import 'package:egeon_deck/features/canvas/domain/entities/canvas_card.dart';
+import 'package:egeon_deck/features/canvas/domain/usecase/place_node.dart';
 import 'package:egeon_deck/features/canvas/domain/usecase/watch_canvas.dart';
 import 'package:egeon_deck/features/canvas/presentation/cubit/canvas_memory.dart';
 import 'package:egeon_deck/features/home/presentation/cubit/terminal_dock_cubit.dart';
 import 'package:egeon_deck/features/home/presentation/cubit/terminal_dock_memory.dart';
 import 'package:egeon_deck/features/node/agent/domain/entities/acp_status.dart';
-import 'package:egeon_deck/features/node/agent/domain/errors/agent_error.dart';
-import 'package:egeon_deck/features/node/agent/domain/usecase/open_shell.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../support/fake_node_form_repository.dart';
 import '../../support/in_memory_canvas_repository.dart';
 
 const _frame = Rect.fromLTWH(0, 0, 720, 460);
@@ -39,63 +37,31 @@ void main() {
   late InMemoryCanvasRepository canvas;
   late TerminalDockMemory memory;
   late CanvasMemory canvasMemory;
-  late FakeNodeFormRepository forms;
 
   setUp(() {
     canvas = InMemoryCanvasRepository(cards: [..._cards], links: const []);
     memory = TerminalDockMemory();
     canvasMemory = CanvasMemory();
-    forms = FakeNodeFormRepository();
   });
 
   Future<TerminalDockCubit> dock([String workbenchId = 'b1']) async {
     final cubit = TerminalDockCubit(
       workbenchId: workbenchId,
       watch: WatchCanvas(canvas),
+      place: PlaceNode(canvas),
       memory: memory,
       canvas: canvasMemory,
-      openShell: OpenShell(forms),
     );
     addTearDown(cubit.close);
     await pumpEventQueue();
     return cubit;
   }
 
-  test('o + abre um terminal comum na raiz e o escolhe', () async {
-    final cubit = await dock();
-    cubit.toggle();
-    forms.createdId = 'sh1';
-    cubit.pick('claude');
-    await cubit.add();
-    final made = forms.created.single.form.fields;
-    expect((made.kind, made.name, made.cwd), (NodeKind.shell, '', ''));
-    expect((cubit.state as TerminalDockShowing).terminal.id, 'sh1');
-  });
-
-  test('recusado pelo core, o + avisa e o painel fica como estava', () async {
-    final cubit = await dock();
-    cubit.toggle();
-    forms.refuse = 'a pasta não existe';
-    final failure = expectLater(
-      cubit.failures,
-      emits(
-        isA<AgentRefused>().having(
-          (e) => e.message,
-          'message',
-          'a pasta não existe',
-        ),
-      ),
-    );
-    await cubit.add();
-    await failure;
-    expect((cubit.state as TerminalDockShowing).terminal.id, 'sh1');
-  });
-
   test('só com os terminais comuns, o agente escolhido dá lugar', () async {
     final cubit = await dock();
     cubit
       ..toggle()
-      ..pick('claude');
+      ..openAgent('claude');
     final shells = cubit.state.shells as TerminalDockShowing;
     expect(shells.terminals.map((t) => t.id), ['sh1']);
     expect(shells.terminal.id, 'sh1');
@@ -106,8 +72,8 @@ void main() {
     () async {
       final cubit = await dock();
       expect(cubit.state, isA<TerminalDockClosed>());
-      expect(cubit.state.terminals.map((c) => c.id), [
-        'sh1',
+      expect(cubit.state.terminals.map((c) => c.id), ['sh1']);
+      expect(cubit.state.closedAgents.map((c) => c.id), [
         'claude',
       ], reason: 'web e agente ACP não têm terminal');
       final focus = expectLater(cubit.focusRequests, emits(null));
@@ -119,51 +85,69 @@ void main() {
     },
   );
 
-  test('a tela é a do screen do nó, e sem ele o id', () async {
+  test('agente só entra nas abas quando alguém abre o terminal dele', () async {
     final cubit = await dock();
-    cubit
-      ..toggle()
-      ..follow('claude');
-    expect((cubit.state as TerminalDockShowing).screen, 'deck.claude');
-    cubit.follow('sh1');
+    expect(cubit.state.closedAgents.map((c) => c.id), ['claude']);
+    final focus = expectLater(cubit.focusRequests, emits(null));
+    cubit.openAgent('claude');
+    final state = cubit.state as TerminalDockShowing;
+    expect(state.terminals.map((c) => c.id), ['sh1', 'claude']);
+    expect(state.terminal.id, 'claude');
+    expect(state.screen, 'deck.claude', reason: 'a tela é a do nó');
+    expect(state.closedAgents, isEmpty);
+    await focus;
+
+    cubit.closeAgent('claude');
+    expect((cubit.state as TerminalDockShowing).terminal.id, 'sh1');
     expect((cubit.state as TerminalDockShowing).screen, 'sh1');
   });
 
-  test('seguir a conversa não pede o foco; a aba pede', () async {
+  test('maximizar e voltar; fechar esquece o maximizado', () async {
+    final cubit = await dock();
+    cubit
+      ..toggle()
+      ..toggleMaximized();
+    expect(cubit.state, isA<TerminalDockMaximized>());
+    cubit.restore();
+    expect(cubit.state, isNot(isA<TerminalDockMaximized>()));
+    cubit
+      ..toggleMaximized()
+      ..hide()
+      ..toggle();
+    expect(cubit.state, isNot(isA<TerminalDockMaximized>()));
+  });
+
+  test('o + cria um terminal na bancada e o painel vai a ele', () async {
     final cubit = await dock();
     cubit.toggle();
-    final requests = <void>[];
-    final sub = cubit.focusRequests.listen(requests.add);
-    addTearDown(sub.cancel);
-    cubit.follow('claude');
+    await cubit.create();
     await pumpEventQueue();
-    expect(requests, isEmpty);
-    cubit.pick('sh1');
-    await pumpEventQueue();
-    expect(requests, hasLength(1));
-    expect((cubit.state as TerminalDockShowing).terminal.id, 'sh1');
+    final state = cubit.state as TerminalDockShowing;
+    expect(state.terminals, hasLength(2));
+    expect(state.terminal.id, isNot('sh1'));
+    expect(
+      state.terminal.frame.left,
+      greaterThan(_frame.right),
+      reason: 'não nasce por cima dos cards do canvas',
+    );
   });
 
-  test('os arquivos abrem no último nó com foco no canvas', () async {
-    canvasMemory.keepFocus('b1', 'claude');
-    final cubit = await dock();
-    cubit
-      ..toggle()
-      ..followCanvasFocus();
-    expect((cubit.state as TerminalDockShowing).terminal.id, 'claude');
-  });
-
-  test('o escolhido que sai da bancada cai no foco do canvas, depois no '
-      'primeiro', () async {
-    final cubit = await dock();
-    cubit
-      ..toggle()
-      ..follow('fantasma');
-    expect((cubit.state as TerminalDockShowing).terminal.id, 'sh1');
-    canvasMemory.keepFocus('b1', 'claude');
-    cubit.follow('outro');
-    expect((cubit.state as TerminalDockShowing).terminal.id, 'claude');
-  });
+  test(
+    'os arquivos abrem no terminal com foco no canvas, se tem aba',
+    () async {
+      canvasMemory.keepFocus('b1', 'claude');
+      final cubit = await dock();
+      cubit
+        ..toggle()
+        ..followCanvasFocus();
+      expect((cubit.state as TerminalDockShowing).terminal.id, 'sh1');
+      cubit
+        ..openAgent('claude')
+        ..pick('sh1')
+        ..followCanvasFocus();
+      expect((cubit.state as TerminalDockShowing).terminal.id, 'claude');
+    },
+  );
 
   test('bancada sem terminal: aberto e vazio', () async {
     canvas = InMemoryCanvasRepository(cards: const [], links: const []);
@@ -177,8 +161,7 @@ void main() {
     () async {
       final first = await dock();
       first
-        ..toggle()
-        ..pick('claude')
+        ..openAgent('claude')
         ..resize(420);
       await first.close();
 

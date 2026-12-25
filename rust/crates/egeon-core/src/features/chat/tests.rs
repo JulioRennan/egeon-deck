@@ -66,6 +66,7 @@ fn agent(id: &str, activity: Activity) -> ChatParticipant {
         activity,
         screen: Some(format!("w1.{id}")),
         voice: false,
+        face: Default::default(),
     }
 }
 
@@ -1066,6 +1067,7 @@ fn thread_intercala_por_tempo() {
         activity: Activity::Ready,
         screen: None,
         voice: false,
+        face: Default::default(),
     };
     // Shell não tem transcript: mesmo que a fechadura devolva algo, fica fora.
     let thread = build(&[front.clone(), back.clone(), shell], |p| {
@@ -1465,7 +1467,7 @@ fn turno_conhecido_nao_confirma_eco_novo() {
 fn participantes_vem_dos_nos_agentes_e_shells() {
     use crate::features::node::model::NodeConfig;
     let nodes: Vec<NodeConfig> = [
-        r#"{"type":"agent","id":"revisor","agent":"claude","prompt":"revise\ntudo"}"#,
+        r#"{"type":"agent","id":"revisor","agent":"claude","prompt":"revise\ntudo","avatar":"juiz","color":"clay","description":"Revisão","maestro":true}"#,
         r#"{"type":"shell","id":"zsh","cmd":"npm run dev"}"#,
         r#"{"type":"web","id":"docs"}"#,
     ]
@@ -1490,6 +1492,14 @@ fn participantes_vem_dos_nos_agentes_e_shells() {
     assert_eq!(participants[0].role.as_deref(), Some("revise"));
     assert_eq!(participants[0].activity, Activity::Working);
     assert!(participants[0].is_agent);
+    // O rosto do agente vai solto no participante; no terminal, nada.
+    let info = serde_json::to_value(participants[0].info()).expect("json");
+    assert_eq!(info["avatar"], "juiz");
+    assert_eq!(info["color"], "clay");
+    assert_eq!(info["description"], "Revisão");
+    assert_eq!(info["maestro"], true);
+    let shell = serde_json::to_value(participants[1].info()).expect("json");
+    assert!(shell.get("avatar").is_none() && shell.get("maestro").is_none());
     assert_eq!(participants[1].role.as_deref(), Some("npm run dev"));
     // Sem alvo no Dispatcher = terminal morto.
     assert_eq!(participants[1].activity, Activity::Dead);
@@ -1518,6 +1528,7 @@ fn participante_leva_o_tom_e_a_atencao_do_estado() {
             activity: activity.clone(),
             screen: None,
             voice: false,
+            face: Default::default(),
         };
         let info = p.info();
         assert_eq!(info.tone.as_deref(), tone, "{activity:?}");
@@ -3905,6 +3916,7 @@ fn fixtures_do_contrato_do_dart() {
         .set_participants(vec![
             ChatParticipant {
                 voice: true,
+                face: Default::default(),
                 ..agent("front", Activity::Working)
             }
             .info(),

@@ -23,7 +23,6 @@ import '../../../../core/domain/entities/bench_panels.dart';
 import '../../../../core/domain/entities/view_mode.dart';
 import '../../../../core/domain/entities/workbench.dart';
 import '../../../../theme/egeon_colors.dart';
-import '../../../../theme/egeon_tokens.dart';
 import '../../../canvas/domain/entities/canvas_probe.dart';
 import '../../../canvas/presentation/cubit/canvas_commands.dart';
 import '../../../canvas/presentation/page/node_face.dart';
@@ -469,19 +468,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
                                 drag.start(onView.bench.id, panel),
                             onDragEnd: drag.end,
                           ),
-                    trailing: onView == null || split
-                        ? null
-                        : Row(
-                            mainAxisSize: MainAxisSize.min,
-                            spacing: EgeonSpace.s2,
-                            children: [
-                              // Nos arquivos o botão fica no canto das abas.
-                              if (onView.bench.panels.isOpen(PanelKind.chat) &&
-                                  !onView.bench.panels.isOpen(PanelKind.files))
-                                const TerminalDockButton(),
-                              cost(onView),
-                            ],
-                          ),
+                    trailing: onView == null || split ? null : cost(onView),
                   ),
                 ),
                 rail: BlocBuilder<TabsCubit, TabsState>(

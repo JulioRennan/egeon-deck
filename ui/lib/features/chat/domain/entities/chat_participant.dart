@@ -15,6 +15,10 @@ class ChatParticipantInfo {
     this.status = '',
     this.statusTone,
     this.voice = false,
+    this.avatar,
+    this.color,
+    this.description,
+    this.maestro = false,
   });
 
   final String id;
@@ -47,6 +51,23 @@ class ChatParticipantInfo {
   /// O CLI dele tem voz: é quem ganha o botão de falar.
   final bool voice;
 
+  /// O retrato escolhido (decisão 111) e a cor, como estão no nó; nulos, saem
+  /// do id.
+  final String? avatar;
+  final String? color;
+
+  /// A função dele, ao lado do nome nas mensagens.
+  final String? description;
+  final bool maestro;
+
+  /// O que as mensagens mostram dele é o mesmo de [other].
+  bool sameFace(ChatParticipantInfo? other) =>
+      other != null &&
+      other.id == id &&
+      other.avatar == avatar &&
+      other.color == color &&
+      other.description == description;
+
   bool get isWorking => activity == 'working' || activity == 'starting';
 
   /// Terminal fechado: fica na coluna, mas não recebe nem entra no Tab.
@@ -65,6 +86,10 @@ class ChatParticipantInfo {
         status: map['status'] as String? ?? '',
         statusTone: StatusTone.parse(map['statusTone']),
         voice: map['voice'] as bool? ?? false,
+        avatar: map['avatar'] as String?,
+        color: map['color'] as String?,
+        description: map['description'] as String?,
+        maestro: map['maestro'] as bool? ?? false,
       );
 }
 

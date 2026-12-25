@@ -871,6 +871,7 @@ fn toda_fala_do_terminal_entra_no_historico_do_chat_na_ordem() {
         activity: Activity::Ready,
         screen: None,
         voice: false,
+        face: Default::default(),
     };
     let thread = build(&[front], |p| super::runtime::turns_of(&records, &p.id));
     let shown: Vec<(bool, String)> = thread

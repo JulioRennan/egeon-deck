@@ -1,19 +1,18 @@
 import 'package:flutter/widgets.dart';
 
 import '../../../../theme/egeon_colors.dart';
-import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
 import '../../domain/entities/chat_block.dart';
 import '../../domain/entities/chat_participant.dart';
+import 'chat_face.dart';
 import 'chat_palette.dart';
 import 'chat_rooms.dart';
 import 'md_text.dart';
 import 'message_frame.dart';
 
 /// O agente ocupado ou esperando você, no fim da conversa, onde viria a resposta: uma linha só,
-/// sem balão — o avatar pequeno, o sinal do estado (o giro de quem trabalha, o
-/// ponto de quem terminou ou pergunta), "claude está trabalhando" ou "claude
-/// está esperando você" e, depois de um ponto, o que ele faz agora.
+/// numa pastilha — o retrato com o sinal do estado e o que ele faz ("claude está
+/// executando cargo test…") ou, sem isso, "claude está trabalhando".
 class ChatActivityBubble extends StatelessWidget {
   const ChatActivityBubble({
     required this.participant,
@@ -25,8 +24,6 @@ class ChatActivityBubble extends StatelessWidget {
 
   /// Os agentes da conversa: o que ele faz agora cita um deles na cor dele.
   final Set<String> mentions;
-
-  static const _avatar = 22.0;
 
   static const _generic = {
     'trabalhando…',
@@ -53,77 +50,79 @@ class ChatActivityBubble extends StatelessWidget {
     final c = context.eg;
     final signal = activitySignal(c, participant);
     if (signal == null) return const SizedBox.shrink();
-    final (glyph, _, _, _) = signal;
     final who = ChatWho(
       id: participant.id,
       address: participant.address,
       isAgent: true,
     );
-    final color = ChatPalette.of(c, who);
+    final color = ChatPalette.of(context, who);
     // O texto padrão do core repete o verbo ("trabalhando…"): só o que diz
     // algo a mais vai depois do ponto.
     final status = participant.status.trim();
     final extra = _generic.contains(status) ? '' : status;
     final id = participant.id;
+    // "executando cargo test…" completa a frase sozinho; o resto ("compilou em
+    // 3 s") vai depois do verbo do estado.
+    final says =
+        participant.isWorking &&
+        RegExp(r'^\p{L}+ndo\b', unicode: true).hasMatch(extra);
     return MessageFrame(
       first: true,
-      top: MessageFrame.pieceGap,
       child: Row(
         children: [
           SizedBox(
             width: MessageFrame.avatar,
-            child: Center(
-              child: Container(
-                width: _avatar,
-                height: _avatar,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(EgeonRadius.sm),
-                ),
-                child: Text(
-                  id.isEmpty ? '?' : id.characters.first.toUpperCase(),
-                  style: EgeonType.caption.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: color,
-                    decoration: TextDecoration.none,
-                  ),
-                ),
-              ),
+            child: ChatFace(
+              id,
+              size: MessageFrame.avatar,
+              activity: participant.activity,
+              surface: c.obsidian,
             ),
           ),
           const SizedBox(width: MessageFrame.avatarGap),
-          SizedBox(width: 12, height: 12, child: Center(child: glyph)),
-          const SizedBox(width: 8),
           Flexible(
-            child: Text.rich(
-              key: ValueKey('chat-activity-${participant.activity}'),
-              TextSpan(
-                children: [
-                  TextSpan(
-                    text: id,
-                    style: TextStyle(color: color, fontWeight: FontWeight.w600),
-                  ),
-                  TextSpan(text: ' $_doing'),
-                  if (extra.isNotEmpty) ...[
-                    const TextSpan(text: ' · '),
-                    ...mentionSpans(
-                      extra,
-                      const TextStyle(),
-                      c,
-                      mentions,
-                      weight: FontWeight.w600,
-                    ),
-                  ],
-                ],
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: MessageFrame.bubbleSide,
+                vertical: 7,
               ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: EgeonType.small.copyWith(
-                color: participant.activity == 'asking'
-                    ? c.attention
-                    : c.textMuted,
-                decoration: TextDecoration.none,
+              decoration: BoxDecoration(
+                color: c.carbon,
+                borderRadius: BorderRadius.circular(MessageFrame.corner),
+              ),
+              child: Text.rich(
+                key: ValueKey('chat-activity-${participant.activity}'),
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: id,
+                      style: TextStyle(
+                        color: color,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    TextSpan(text: says ? ' está ' : ' $_doing'),
+                    if (extra.isNotEmpty) ...[
+                      if (!says) const TextSpan(text: ' · '),
+                      ...mentionSpans(
+                        extra,
+                        const TextStyle(),
+                        context,
+                        mentions,
+                        weight: FontWeight.w600,
+                      ),
+                    ],
+                  ],
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: EgeonType.small.copyWith(
+                  height: 18 / 13,
+                  color: participant.activity == 'asking'
+                      ? c.attention
+                      : c.textSecondary,
+                  decoration: TextDecoration.none,
+                ),
               ),
             ),
           ),
@@ -134,8 +133,8 @@ class ChatActivityBubble extends StatelessWidget {
 }
 
 /// Quem terminou ou pergunta: a última linha do balão da última fala dele,
-/// dentro dele — o ponto verde e "terminou" (some no primeiro clique no chat,
-/// como no canvas) ou o laranja e "precisa de você".
+/// dentro dele — "Terminou" em verde (some no primeiro clique no chat,
+/// como no canvas) ou "Precisa de você" em laranja.
 class ChatWaitingMark extends StatelessWidget {
   const ChatWaitingMark({required this.participant, super.key});
 
@@ -147,34 +146,24 @@ class ChatWaitingMark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.eg;
-    final signal = activitySignal(c, participant);
-    if (signal == null) return const SizedBox.shrink();
-    final (glyph, _, _, _) = signal;
     final asking = participant.activity == 'asking';
     final status = participant.status.trim();
     final extra = !asking || ChatActivityBubble._generic.contains(status)
         ? ''
         : status;
-    return Row(
-      children: [
-        SizedBox(width: 12, height: 12, child: Center(child: glyph)),
-        const SizedBox(width: 8),
-        Flexible(
-          child: Text(
-            asking
-                ? 'precisa de você${extra.isEmpty ? '' : ' · $extra'}'
-                : 'terminou',
-            key: ValueKey('chat-waiting-${participant.activity}'),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: EgeonType.small.copyWith(
-              color: asking ? c.attention : c.success,
-              fontWeight: FontWeight.w500,
-              decoration: TextDecoration.none,
-            ),
-          ),
-        ),
-      ],
+    return Text(
+      asking
+          ? 'Precisa de você${extra.isEmpty ? '' : ' · $extra'}'
+          : 'Terminou',
+      key: ValueKey('chat-waiting-${participant.activity}'),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: EgeonType.caption.copyWith(
+        letterSpacing: 0,
+        color: asking ? c.attention : c.success,
+        fontWeight: FontWeight.w500,
+        decoration: TextDecoration.none,
+      ),
     );
   }
 }

@@ -17,8 +17,18 @@ class Tooltip extends StatefulWidget {
     required this.child,
     this.shortcut,
     this.instant = false,
+    this.tone,
+    this.detail,
+    this.detailTone,
     super.key,
   });
+
+  /// A cor da mensagem, quando ela é o nome de alguém.
+  final Color? tone;
+
+  /// O que vai depois da mensagem (o estado de um agente), na cor dele.
+  final String? detail;
+  final Color? detailTone;
 
   /// O nome de um item sem rótulo: na hora, e um tom acima.
   final bool instant;
@@ -63,6 +73,9 @@ class _TooltipState extends State<Tooltip> {
         message: widget.message,
         shortcut: widget.shortcut,
         raised: widget.instant,
+        tone: widget.tone,
+        detail: widget.detail,
+        detailTone: widget.detailTone,
       ),
     );
     overlay.insert(_entry!);
@@ -116,9 +129,15 @@ class _TooltipBubble extends StatelessWidget {
     required this.message,
     required this.shortcut,
     required this.raised,
+    this.tone,
+    this.detail,
+    this.detailTone,
   });
 
   final bool raised;
+  final Color? tone;
+  final String? detail;
+  final Color? detailTone;
 
   final Rect target;
   final String message;
@@ -160,14 +179,29 @@ class _TooltipBubble extends StatelessWidget {
                       child: Text(
                         message,
                         style: EgeonType.caption.copyWith(
-                          color: c.textPrimary,
-                          fontWeight: raised
+                          color: tone ?? c.textPrimary,
+                          fontWeight: tone != null
+                              ? FontWeight.w600
+                              : raised
                               ? FontWeight.w500
                               : FontWeight.w400,
                           decoration: TextDecoration.none,
                         ),
                       ),
                     ),
+                    if (detail case final detail?) ...[
+                      const SizedBox(width: EgeonSpace.s2),
+                      Flexible(
+                        child: Text(
+                          detail,
+                          style: EgeonType.caption.copyWith(
+                            color: detailTone ?? c.textSecondary,
+                            fontWeight: FontWeight.w400,
+                            decoration: TextDecoration.none,
+                          ),
+                        ),
+                      ),
+                    ],
                     if (shortcut != null) ...[
                       const SizedBox(width: EgeonSpace.s2),
                       Kbd(shortcut!),

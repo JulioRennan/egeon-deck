@@ -22,6 +22,7 @@ import '../../../../theme/egeon_type.dart';
 import '../../domain/entities/chat_participant.dart';
 import '../../domain/entities/permission_request.dart';
 import '../cubit/chat_conversation_cubit.dart';
+import 'chat_people.dart';
 import 'chat_palette.dart';
 import 'chat_rooms.dart';
 import 'node_conversation.dart';
@@ -176,11 +177,13 @@ class _BenchAgentsState extends State<_BenchAgents> {
                         GlassSurface(
                           key: const ValueKey('bench-agents-permission'),
                           radius: EgeonRadius.lg,
-                          child: permissionTray(
-                            asking,
-                            state,
-                            context.read<ChatConversationCubit>(),
-                            stacked: true,
+                          child: ChatPeople(
+                            participants: state.participants,
+                            child: permissionTray(
+                              asking,
+                              state,
+                              context.read<ChatConversationCubit>(),
+                            ),
                           ),
                         ),
                     ],
@@ -430,7 +433,7 @@ class _Head extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: EgeonType.caption.copyWith(
                       fontWeight: FontWeight.w600,
-                      color: ChatPalette.ofId(c, agent.id),
+                      color: ChatPalette.ofId(context, agent.id),
                     ),
                   ),
                   Text(
@@ -595,7 +598,7 @@ class _MiniChat extends StatelessWidget {
                       agent.id,
                       style: EgeonType.label.copyWith(
                         fontWeight: FontWeight.w600,
-                        color: ChatPalette.ofId(c, agent.id),
+                        color: ChatPalette.ofId(context, agent.id),
                       ),
                     ),
                     Expanded(
@@ -624,7 +627,6 @@ class _MiniChat extends StatelessWidget {
                 child: NodeConversation(
                   workbenchId: workbenchId,
                   nodeId: agent.id,
-                  compact: true,
                 ),
               ),
             ],

@@ -32,14 +32,8 @@ class EditorGroupView extends StatelessWidget {
     required this.group,
     required this.focused,
     required this.full,
-    this.last = true,
-    this.actions = const [],
     super.key,
   });
-
-  /// O grupo que leva os [actions] no canto das abas.
-  final bool last;
-  final List<Widget> actions;
 
   final int index;
   final EditorGroup group;
@@ -59,7 +53,7 @@ class EditorGroupView extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _TabStrip(index: index, group: group, last: last, actions: actions),
+            _TabStrip(index: index, group: group),
             Expanded(
               child: switch (active == null ? null : EditorTab.of(active)) {
                 null => const _Empty(),
@@ -141,15 +135,7 @@ class _Empty extends StatelessWidget {
 }
 
 class _TabStrip extends StatelessWidget {
-  const _TabStrip({
-    required this.index,
-    required this.group,
-    required this.last,
-    required this.actions,
-  });
-
-  final bool last;
-  final List<Widget> actions;
+  const _TabStrip({required this.index, required this.group});
 
   final int index;
   final EditorGroup group;
@@ -202,7 +188,6 @@ class _TabStrip extends StatelessWidget {
             selected: files.layout.history && files.layout.focused == index,
             onPressed: files.toggleHistory,
           ),
-          if (last) ...actions,
           IconButton(
             key: ValueKey('split-$index'),
             icon: EgIcons.split,
