@@ -3,9 +3,14 @@ import 'package:flutter/widgets.dart';
 import '../../../../../commons/widgets/agent_avatar.dart';
 import '../../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../../commons/widgets/eg/status.dart';
+import '../../../../../commons/widgets/moving_avatar.dart';
 import '../../../../../theme/egeon_colors.dart';
 import '../../../../../theme/egeon_type.dart';
 import 'card_state.dart';
+
+/// Prova de conceito: com `--dart-define=EGEON_AVATAR_MOTION=true` o retrato do
+/// card se mexe conforme o estado.
+const avatarMotion = bool.fromEnvironment('EGEON_AVATAR_MOTION');
 
 /// Quem é o terminal, à esquerda do cabeçalho: o retrato do agente com o anel
 /// na cor dele, ou `>_` no terminal comum. No canto de baixo, a bolinha do
@@ -16,6 +21,7 @@ class CardAvatar extends StatelessWidget {
     required this.color,
     this.sprite,
     this.maestro = false,
+    this.moving = avatarMotion,
     super.key,
   });
 
@@ -26,6 +32,7 @@ class CardAvatar extends StatelessWidget {
   /// A cor do agente.
   final Color color;
   final bool maestro;
+  final bool moving;
 
   static const size = 40.0;
   static const _ring = 1.5;
@@ -65,7 +72,13 @@ class CardAvatar extends StatelessWidget {
                     ),
                     child: ClipRRect(
                       borderRadius: _radius,
-                      child: AgentAvatar(sprite),
+                      child: moving
+                          ? MovingAvatar(
+                              sprite,
+                              status: status,
+                              tint: cardStatusColor(c, status),
+                            )
+                          : AgentAvatar(sprite),
                     ),
                   ),
           ),

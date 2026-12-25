@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
+import '../widgets/design_sample_avatars.dart';
 import '../widgets/design_sample_components.dart';
 import '../widgets/design_sample_controls.dart';
 import '../widgets/design_sample_sections.dart';
@@ -57,6 +58,7 @@ class _DesignSamplePageState extends State<DesignSamplePage> {
             const SampleSection('Campos', SampleFields()),
             const SampleSection('Controles', SampleControls()),
             const SampleSection('Estado do agente', SampleStatus()),
+            const SampleSection('Retrato por estado', SampleMovingAvatars()),
             const SampleSection('Identidade e texto', SampleContent()),
             const SampleSection('Avisos', SampleNotices()),
           ],

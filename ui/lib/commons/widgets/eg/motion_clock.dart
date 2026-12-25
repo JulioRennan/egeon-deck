@@ -21,6 +21,9 @@ class MotionClock extends ChangeNotifier {
   Timer? _timer;
   var _elapsed = Duration.zero;
 
+  /// Há quanto tempo bate, para o que começa num instante e acaba noutro.
+  Duration get elapsed => _elapsed;
+
   /// Onde está, de 0 a 1, um ciclo de [period]: todos no mesmo passo.
   double phase(Duration period) =>
       (_elapsed.inMicroseconds % period.inMicroseconds) / period.inMicroseconds;
@@ -42,12 +45,19 @@ class MotionClock extends ChangeNotifier {
     _timer ??= Timer.periodic(step, (timer) {
       _elapsed = step * timer.tick;
       notifyListeners();
+      // Quem sai de dentro da própria batida só deixa a lista depois dela: o
+      // `removeListener` ainda o contava, e o relógio batia para ninguém.
+      _restIfAlone();
     });
   }
 
   @override
   void removeListener(VoidCallback listener) {
     super.removeListener(listener);
+    _restIfAlone();
+  }
+
+  void _restIfAlone() {
     if (hasListeners) return;
     // Ninguém animando: o relógio para e recomeça do zero na próxima vez.
     _timer?.cancel();
