@@ -1,3 +1,4 @@
+import 'package:egeon_deck/commons/widgets/eg/status.dart';
 import 'package:egeon_deck/commons/widgets/moving_avatar.dart';
 import 'package:egeon_deck/features/chat/presentation/widgets/chat_face.dart';
 import 'package:flutter/widgets.dart';
@@ -7,11 +8,14 @@ import '../../support/avatar_stage.dart' as p;
 import '../../support/eg_host.dart';
 
 void main() {
-  testWidgets('com o estado o retrato se mexe; o das mensagens fica parado', (
+  testWidgets('com o estado o retrato se mexe; o das mensagens respira', (
     tester,
   ) async {
     await tester.pumpWidget(egHost(const ChatFace('front')));
-    expect(find.byType(MovingAvatar), findsNothing);
+    expect(
+      tester.widget<MovingAvatar>(find.byType(MovingAvatar)).status,
+      Status.ready,
+    );
     final still = tester.getSize(find.byType(ChatFace));
 
     for (final activity in ['working', 'asking', 'waiting', 'idle']) {

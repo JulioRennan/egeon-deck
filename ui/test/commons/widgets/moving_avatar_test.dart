@@ -87,11 +87,11 @@ void main() {
       for (var i = 1; i < seen.length; i++)
         if (seen[i] != seen[i - 1]) i,
     ];
-    // 2 s de "parado", a 300 ms por pose: umas 6 trocas, não 60.
-    expect(changes.length, inInclusiveRange(4, 8));
+    // 2 s de "parado", a 200 ms por pose: umas 10 trocas, não 60.
+    expect(changes.length, inInclusiveRange(7, 11));
   });
 
-  testWidgets('a festa toca uma vez ao terminar e solta o relógio', (
+  testWidgets('a festa toca uma vez ao terminar, e ele segue respirando', (
     tester,
   ) async {
     final key = GlobalKey<SwapState>();
@@ -101,12 +101,16 @@ void main() {
     await tester.pump();
     await bake(tester);
     expect(ticking, isTrue);
+    await tester.pump(const Duration(milliseconds: 34 * 9));
     final start = frameOf(tester);
-    for (var i = 0; i < 80; i++) {
+    final later = <int>{};
+    for (var i = 0; i < 200; i++) {
       await tester.pump(const Duration(milliseconds: 34));
+      if (i > 80) later.add(frameOf(tester));
     }
-    expect(ticking, isFalse);
-    expect(frameOf(tester), isNot(start));
+    expect(ticking, isTrue);
+    expect(later.length, greaterThan(4), reason: 'congelou no fim');
+    expect(later, isNot(contains(start)), reason: 'a festa se repetiu');
   });
 
   testWidgets('abrir a bancada com quem já terminou não repete a festa', (
@@ -114,12 +118,16 @@ void main() {
   ) async {
     await tester.pumpWidget(egHost(avatar(Status.success)));
     await bake(tester);
-    expect(ticking, isFalse);
-    final end = frameOf(tester);
+    final resting = <int>{};
+    for (var i = 0; i < 60; i++) {
+      await tester.pump(const Duration(milliseconds: 34));
+      resting.add(frameOf(tester));
+    }
+    expect(resting.length, greaterThan(3), reason: 'respira');
     await tester.pumpWidget(egHost(avatar(Status.success, replay: true)));
     await bake(tester);
-    expect(ticking, isTrue);
-    expect(frameOf(tester), isNot(end));
+    await tester.pump(const Duration(milliseconds: 34 * 9));
+    expect(resting, isNot(contains(frameOf(tester))), reason: 'com ele, toca');
   });
 
   testWidgets('movimento reduzido: uma pose do estado, sem relógio', (

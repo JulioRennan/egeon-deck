@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../../../../commons/utils/agent_avatar.dart';
 import '../../../../../commons/widgets/agent_avatar.dart';
+import '../../../../../commons/widgets/agent_portrait.dart';
 import '../../../../../commons/widgets/eg/button.dart';
 import '../../../../../commons/widgets/eg/framed_dialog.dart';
 import '../../../../../commons/widgets/eg/identity.dart';

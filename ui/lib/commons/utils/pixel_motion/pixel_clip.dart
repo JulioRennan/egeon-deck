@@ -13,6 +13,7 @@ class PixelClip {
     this.poses, {
     this.step = const Duration(milliseconds: 100),
     this.loops = true,
+    this.restFrom,
     this.still = 0,
   });
 
@@ -21,19 +22,28 @@ class PixelClip {
   /// Quanto dura cada pose. Pixel art se anima a uns 10 quadros por segundo.
   final Duration step;
 
-  /// `false`: toca uma vez e fica na última pose.
+  /// `false`: toca uma vez e fica na última pose, ou repetindo de [restFrom]
+  /// em diante.
   final bool loops;
+
+  /// Onde começa o descanso de quem toca uma vez: congelado no fim, parecia
+  /// travado.
+  final int? restFrom;
 
   /// A pose que representa o estado com o movimento reduzido.
   final int still;
 
   int get last => poses.length - 1;
 
-  bool endedAt(Duration elapsed) => !loops && _raw(elapsed) >= last;
+  bool endedAt(Duration elapsed) =>
+      !loops && _raw(elapsed) >= (restFrom ?? last);
 
   int indexAt(Duration elapsed) {
     final i = _raw(elapsed);
-    return loops ? i % poses.length : i.clamp(0, last);
+    if (loops) return i % poses.length;
+    final rest = restFrom;
+    if (rest == null || i < rest) return i.clamp(0, last);
+    return rest + (i - rest) % (poses.length - rest);
   }
 
   int _raw(Duration elapsed) => elapsed.inMicroseconds ~/ step.inMicroseconds;
@@ -62,7 +72,7 @@ BakedPixels bakeClip(PixelSprite sprite, PixelClip clip, int tint) {
 
 /// Uma animação por estado. Só "precisa de você" vem até a tela: é a única que
 /// chama. As que contam uma passagem (terminou, falhou, encerrado) tocam uma
-/// vez e param, sem custo depois.
+/// vez; as duas primeiras seguem respirando, e só o encerrado para.
 PixelClip clipOf(Status status, SpriteRig rig) =>
     status == Status.running ? _working(rig) : _clips[status]!;
 
@@ -78,7 +88,7 @@ final _clips = {
     step: const Duration(milliseconds: 160),
     still: 13,
   ),
-  Status.success: PixelClip(_celebrating(), loops: false, still: 14),
+  Status.success: _thenRests(_celebrating(), _breathing(), still: 14),
   Status.background: PixelClip(
     _phasing(),
     step: const Duration(milliseconds: 150),
@@ -94,15 +104,37 @@ final _clips = {
     step: const Duration(milliseconds: 120),
     still: 22,
   ),
-  Status.danger: PixelClip(_breaking(), loops: false, still: 12),
-  Status.ready: PixelClip(_breathing()),
-  Status.idle: PixelClip(
-    _sleeping(),
-    step: const Duration(milliseconds: 300),
-    still: 4,
-  ),
+  Status.danger: _thenRests(_breaking(), _aching(), still: 12),
+  Status.ready: PixelClip(_breathing(), step: breathStep),
+  Status.idle: PixelClip(_sleeping(), step: breathStep, still: 4),
   Status.dead: PixelClip(_vanishing(), loops: false, still: 15),
 };
+
+/// O passo de tudo o que fica parado na tela. Um só: fora da mesma batida, a
+/// janela repintava o dobro.
+const breathStep = Duration(milliseconds: 200);
+
+/// Toca [poses] uma vez, a 100 ms, e segue em [rest] no passo da respiração.
+PixelClip _thenRests(
+  List<PixelPose> poses,
+  List<PixelPose> rest, {
+  required int still,
+}) {
+  final once = [...poses, if (poses.length.isOdd) poses.last];
+  return PixelClip(
+    [
+      ...once,
+      for (final pose in rest) ...[pose, pose],
+    ],
+    loops: false,
+    restFrom: once.length,
+    still: still,
+  );
+}
+
+/// Uma respiração, em altura: solta, enche e solta. Menos que isto some no
+/// retrato de 36 px.
+const _breath = [10, 9, 7, 4, 1, -2, -4, -4, -4, -3, -1, 2, 5, 7, 9, 10];
 
 /// Chega perto, bate duas vezes na tela, espera olhando e recua, sem pressa. O
 /// "!" fica parado e os olhos, abertos: nada aqui pisca.
@@ -248,29 +280,45 @@ List<PixelPose> _breaking() => [
     ),
 ];
 
-/// De pé e acordado: respira e pisca.
+/// De pé e acordado: respira, pisca e às vezes olha para o lado.
 List<PixelPose> _breathing() => [
-  for (var i = 0; i < 40; i++)
+  for (var i = 0; i < 48; i++)
     PixelPose(
-      squash: switch (i % 20) {
-        < 8 => 0,
-        < 10 || >= 18 => 2,
-        _ => 4,
+      squash: _breath[i % 16],
+      eyes: switch (i) {
+        6 || 25 || 45 => PoseEyes.closed,
+        >= 18 && < 24 => PoseEyes.left,
+        >= 34 && < 40 => PoseEyes.right,
+        _ => PoseEyes.open,
       },
-      eyes: i == 23 || i == 24 ? PoseEyes.closed : PoseEyes.open,
+    ),
+];
+
+/// Caído depois da falha, ainda respira.
+List<PixelPose> _aching() => [
+  for (final breath in _breath)
+    PixelPose(
+      squash: 9 + breath ~/ 2,
+      lean: -4,
+      tint: 0.25,
+      gray: 0.5,
+      eyes: PoseEyes.crossed,
     ),
 ];
 
 /// Dorme: o "z" sobe enquanto ele respira devagar.
 List<PixelPose> _sleeping() => [
-  for (var i = 0; i < 12; i++)
+  for (var i = 0; i < 16; i++)
     PixelPose(
-      squash: const [2, 4, 6, 6, 4, 2][i % 6],
+      squash: 2 + _breath[i],
       eyes: PoseEyes.closed,
       gray: 0.25,
-      glyph: i % 6 == 5 ? null : PoseGlyph.zed,
+      glyph: i % 8 == 7 ? null : PoseGlyph.zed,
       // Dentro do disco: no retrato redondo o canto é cortado.
-      glyphAt: (84 + const [0, 2, 4, 2, 4, 0][i % 6], 36 - (i % 6) * 4),
+      glyphAt: (
+        84 + const [0, 2, 4, 4, 2, 2, 4, 0][i % 8],
+        36 - const [0, 2, 6, 8, 12, 14, 18, 20][i % 8],
+      ),
     ),
 ];
 

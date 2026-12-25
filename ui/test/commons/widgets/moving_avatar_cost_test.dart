@@ -46,7 +46,10 @@ void main() {
       final first = await paints(tester);
       final after = await paints(tester);
       expect(first.every((n) => n <= 10), isTrue, reason: '$first');
-      if (const [Status.success, Status.danger, Status.dead].contains(status)) {
+      if (const [Status.success, Status.danger].contains(status)) {
+        expect(after.every((n) => n <= 6), isTrue, reason: 'descanso: $after');
+      }
+      if (status == Status.dead) {
         expect(after, everyElement(0));
         expect(p.ticking, isFalse);
       }

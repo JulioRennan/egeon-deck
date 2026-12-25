@@ -1,4 +1,4 @@
-import 'package:egeon_deck/commons/widgets/agent_avatar.dart';
+import 'package:egeon_deck/commons/widgets/agent_portrait.dart';
 import 'package:egeon_deck/commons/widgets/eg/button.dart';
 import 'package:egeon_deck/core/domain/entities/workbench_node.dart';
 import 'package:egeon_deck/features/canvas/domain/entities/component_drag.dart';

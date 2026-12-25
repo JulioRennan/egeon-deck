@@ -57,7 +57,8 @@ class _MovingAvatarState extends State<MovingAvatar> {
   /// aparecer no fim.
   late bool _playNext = widget.replay;
 
-  /// O clipe de uma vez que está na tela já acabou. É dele, não do que está
+  /// O clipe de uma vez que está na tela já acabou: fica no fim, ou no descanso.
+  /// É dele, não do que está
   /// carregando: senão um fim durante a carga cortava o seguinte.
   var _ended = false;
   var _still = false;
@@ -129,7 +130,7 @@ class _MovingAvatarState extends State<MovingAvatar> {
     if (_still) {
       _stop();
       _frame.value = sheet.frameOf[clip.still];
-    } else if (_ended) {
+    } else if (_ended && clip.restFrom == null) {
       _stop();
       _frame.value = sheet.frameOf[clip.last];
     } else if (!_visible) {
@@ -140,18 +141,37 @@ class _MovingAvatarState extends State<MovingAvatar> {
       // cards trocam de pose na mesma batida. Cada um na sua, dez agentes
       // parados pediam 30 quadros por segundo; juntos, uns 3.
       final now = MotionClock.instance.elapsed.inMicroseconds;
-      _start = Duration(microseconds: now - now % clip.step.inMicroseconds);
-      _frame.value = sheet.frameOf[0];
+      final grid = clip.restFrom == null ? clip.step : breathStep;
+      _start = Duration(
+        microseconds:
+            now -
+            now % grid.inMicroseconds -
+            _ahead(clip) * clip.step.inMicroseconds,
+      );
+      _frame.value =
+          sheet.frameOf[clip.indexAt(MotionClock.instance.elapsed - _start!)];
     }
+  }
+
+  /// Quantas poses este retrato está à frente: respirando todos juntos,
+  /// pareciam um só. Inteiras, para a troca seguir na batida comum.
+  int _ahead(PixelClip clip) {
+    final own = widget.sprite.codeUnits.fold(0, (a, b) => a * 31 + b);
+    if (clip.restFrom case final rest?) {
+      if (!_ended) return 0;
+      return rest + own % ((clip.poses.length - rest) ~/ 2) * 2;
+    }
+    final calm = clip.step == breathStep;
+    return calm && clip.loops ? own % clip.poses.length : 0;
   }
 
   void _tick() {
     final elapsed = MotionClock.instance.elapsed - _start!;
     final sheet = _sheet!;
     _frame.value = sheet.frameOf[sheet.clip.indexAt(elapsed)];
-    if (sheet.clip.endedAt(elapsed)) {
+    if (!_ended && sheet.clip.endedAt(elapsed)) {
       _ended = true;
-      _stop();
+      if (sheet.clip.restFrom == null) _stop();
     }
   }
 
