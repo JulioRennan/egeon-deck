@@ -135,8 +135,8 @@ pub struct WorkbenchView {
     /// versiona numa worktree nova.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub banner: Option<String>,
-    /// O nome ainda é o provisório: a bancada nasceu sem nome e ganha um pelo
-    /// primeiro prompt de um agente dela.
+    /// O nome é automático: a IA do Egeon o dá no primeiro prompt e o revê
+    /// conforme o trabalho anda.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub auto_name: bool,
     /// O layout do editor de arquivos, o mesmo do `files/<bancada>`: a casca
@@ -305,6 +305,12 @@ pub struct NodeView {
     /// Ausente, a UI mostra o começo do papel.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
+    /// O nome que a tela mostra no lugar do id, dado pela IA do Egeon.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// A IA do Egeon dá e revê o nome deste agente.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub auto_name: bool,
     /// Ausente até o primeiro arranjo: quem posiciona é o canvas, que grava
     /// com `move_node`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -637,6 +643,9 @@ pub struct SetWorkbench {
     pub color: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub view: Option<ViewMode>,
+    /// Liga ou desliga o nome automático; ligar já pede um nome.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auto_name: Option<bool>,
 }
 
 /// Os painéis da bancada de uma vez (decisão 102): a tela calcula ligar,
@@ -1311,6 +1320,9 @@ pub struct SetNode {
     pub cmd: Patch<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub maestro: Option<bool>,
+    /// Liga ou desliga o nome automático do agente; desligar volta ao id.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auto_name: Option<bool>,
 }
 
 /// Mandado ao soltar o arrasto ou o redimensionamento, não a cada quadro.

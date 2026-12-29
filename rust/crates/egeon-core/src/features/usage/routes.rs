@@ -173,7 +173,7 @@ mod tests {
         assert_eq!(dev["cost"], deck["cost"]);
         assert_eq!(
             dev["models"]["claude-opus-5-5"],
-            json!({"input": 20, "output": 1_000_000, "cacheWrite5m": 0, "cacheWrite1h": 0, "cacheRead": 0})
+            json!({"input": 20, "output": 1_000_000, "cache_write_5m": 0, "cache_write_1h": 0, "cache_read": 0})
         );
         // Bancada sem consumo: custo zero, sem nós.
         assert_eq!(benches[1]["cost"], 0.0);

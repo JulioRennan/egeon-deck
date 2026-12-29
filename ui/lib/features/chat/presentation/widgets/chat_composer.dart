@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../../../commons/utils/app_shortcut.dart';
+import '../../../../commons/widgets/eg/editable.dart';
 import '../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../commons/widgets/eg/icon_button.dart' as eg;
 import '../../../../commons/widgets/eg/layer.dart';
@@ -379,7 +380,7 @@ class _ChatComposerState extends State<ChatComposer> {
       items: [
         for (final p in alive)
           MenuItem(
-            p.id,
+            p.title,
             identity: ChatPalette.identityOfId(context, p.id),
             selected: !widget.toAll && p.id == widget.target?.id,
             onSelected: () => onPick(p.id),
@@ -468,7 +469,7 @@ class _ChatComposerState extends State<ChatComposer> {
                         CompletionMenu(
                           items: _completion.items,
                           selected: _picked,
-                          targetName: target?.id,
+                          targetName: target?.title,
                           canPeek: widget.onPeekSkill != null,
                           onPick: (item) => setState(() => _insert(item)),
                         ),
@@ -706,14 +707,13 @@ class _ChatComposerState extends State<ChatComposer> {
           ),
           KeyedSubtree(
             key: const ValueKey('composer-field'),
-            child: EditableText(
+            child: Editable(
               controller: _text,
               focusNode: widget.focusNode ?? (_ownFocus ??= FocusNode()),
               autofocus: widget.autofocus,
               style: style,
               cursorColor: c.accent,
-              backgroundCursorColor: c.steelActive,
-              selectionColor: c.accentSoft,
+              selectionColor: c.termSelection,
               maxLines: 8,
               minLines: 1,
               keyboardType: TextInputType.multiline,
@@ -730,7 +730,7 @@ class _ChatComposerState extends State<ChatComposer> {
       SendEditing() => 'O texto do item da fila…',
       SendToQueue() => 'Escreva o próximo item da fila…',
       _ when widget.toAll => 'Mensagem para todos…',
-      _ => 'Mensagem para ${widget.target?.id}…',
+      _ => 'Mensagem para ${widget.target?.title}…',
     };
   }
 
@@ -765,7 +765,9 @@ class _ChatComposerState extends State<ChatComposer> {
               TextSpan(
                 children: [
                   TextSpan(
-                    text: who ?? 'você',
+                    text: who == null
+                        ? 'você'
+                        : ChatPeople.nameOf(context, who),
                     style: TextStyle(
                       fontWeight: FontWeight.w600,
                       color: who == null
@@ -810,7 +812,7 @@ class _ChatComposerState extends State<ChatComposer> {
     ChatParticipantInfo? target, {
     bool label = true,
   }) {
-    final name = target == null || widget.toAll ? 'todos' : target.id;
+    final name = target == null || widget.toAll ? 'todos' : target.title;
     final color = target != null && !widget.toAll && target.isAgent
         ? ChatPalette.of(
             context,

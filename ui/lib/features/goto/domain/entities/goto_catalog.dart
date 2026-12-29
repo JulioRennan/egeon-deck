@@ -34,9 +34,9 @@ class GotoCatalog {
     // ser do nome da conversa.
     bool talks(GotoBench b, GotoConversation c) {
       if (!searching) return true;
-      final name = searchFold(c.agent ?? generalName);
+      final name = searchFold(c.title);
       return words.any(name.contains) &&
-          found('${c.agent ?? generalName} ${b.name} ${b.project ?? ''}');
+          found('${c.title} ${b.name} ${b.project ?? ''}');
     }
 
     final waiting = [
@@ -64,6 +64,4 @@ class GotoCatalog {
       ...rooms,
     ].where((s) => s.entries.isNotEmpty).toList();
   }
-
-  static const generalName = 'Geral';
 }

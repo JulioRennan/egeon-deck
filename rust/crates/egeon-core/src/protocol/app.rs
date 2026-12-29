@@ -111,6 +111,50 @@ pub struct ReaperEnabled {
     pub on: bool,
 }
 
+/// A IA do Egeon (`assistant_settings`): a escolha em vigor e o que cada CLI
+/// oferece. Sem `agent`, nenhum CLI instalado sabe responder.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct AssistantView {
+    /// O CLI em uso.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent: Option<String>,
+    /// A pasta da conta; ausente, a padrão do CLI.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub config: Option<String>,
+    /// O modelo; ausente, o padrão do CLI.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
+    pub clis: Vec<AssistantCli>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct AssistantCli {
+    pub agent: String,
+    pub name: String,
+    /// As pastas de config além da padrão.
+    pub configs: Vec<AssistantConfig>,
+    pub models: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub light_model: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct AssistantConfig {
+    pub path: String,
+    pub label: String,
+}
+
+/// Troca a IA do Egeon. Sem `config`, a conta padrão do CLI; sem `model`, o
+/// modelo padrão dela.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct SetAssistant {
+    pub agent: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub config: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
+}
+
 /// Abre um link no navegador do sistema, como o `NSWorkspace.open` do Swift
 /// no clique do link da resposta do chat. Recusa se o sistema não abrir.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

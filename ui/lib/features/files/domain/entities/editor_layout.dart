@@ -234,7 +234,8 @@ class EditorLayout {
     'preview_width': previewWidth,
     'preview': preview.toMap(),
     // Só o das abas que ainda estão abertas; sem nenhum, o campo nem vai.
-    if (_openedNow case final opened when opened.isNotEmpty) 'opened_by': opened,
+    if (_openedNow case final opened when opened.isNotEmpty)
+      'opened_by': opened,
   };
 
   Map<String, String> get _openedNow => {

@@ -181,6 +181,7 @@ pub fn peers(
         .map(|peer| PeerRow {
             address: peer.address,
             cli: peer.cli,
+            name: peer.name,
             role: peer.role,
         })
         .collect();

@@ -350,6 +350,9 @@ impl Actor {
         else {
             return unknown_node(re, s.node.as_str());
         };
+        if let Some(on) = s.auto_name {
+            self.set_node_auto_name(index, position, on);
+        }
         let patch = NodePatch {
             model: s.model,
             effort: s.effort,

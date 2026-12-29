@@ -5,9 +5,11 @@
 use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 use serde_json::Value;
 
+use crate::commons::clock::parse_instant;
 use crate::features::usage::{TokenUsage, UsageEntry};
 
 const ASSISTANT_MARK: &[u8] = b"\"type\":\"assistant\"";
@@ -43,6 +45,22 @@ pub fn entry_from_line(line: &[u8]) -> Option<UsageEntry> {
         return None;
     }
     entry_from_message(object.get("message")?)
+}
+
+/// A resposta da linha e quando ela aconteceu.
+pub fn dated_entry(line: &[u8]) -> Option<(UsageEntry, SystemTime)> {
+    // A busca em `str` é bem mais rápida que a de janelas, e aqui se passa por
+    // um mês de conversas.
+    let text = std::str::from_utf8(line).ok()?;
+    if !text.contains("\"usage\"") || !text.contains("\"assistant\"") {
+        return None;
+    }
+    let object: Value = serde_json::from_str(text).ok()?;
+    if object.get("type")?.as_str()? != "assistant" {
+        return None;
+    }
+    let at = parse_instant(object.get("timestamp")?.as_str()?)?;
+    Some((entry_from_message(object.get("message")?)?, at))
 }
 
 /// O `(x as? NSNumber)?.intValue` do Swift: número (decimal trunca), e `true`

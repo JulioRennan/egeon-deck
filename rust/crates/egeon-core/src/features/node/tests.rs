@@ -1065,3 +1065,17 @@ mod edit_tests {
         assert_eq!(lone.edges, None);
     }
 }
+
+#[test]
+fn so_o_agente_com_nome_de_cli_se_nomeia_sozinho() {
+    let names = |id: &str, auto: Option<bool>| {
+        let mut node = NodeConfig::new(NodeKind::Agent, id);
+        node.agent = Some("claude".into());
+        node.auto_name = auto;
+        node.names_itself()
+    };
+    assert!(names("claude", None) && names("claude-12", None));
+    assert!(!names("claude-revisor", None) && !names("claudete", None) && !names("back", None));
+    assert!(names("back", Some(true)) && !names("claude", Some(false)));
+    assert!(!NodeConfig::new(NodeKind::Shell, "sh").names_itself());
+}

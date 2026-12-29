@@ -64,6 +64,31 @@ void main() {
     expect(find.byKey(const ValueKey('card-sh')), findsNothing);
   });
 
+  testWidgets('só o agente se nomeia sozinho, e o nome novo se escreve', (
+    tester,
+  ) async {
+    final toggled = <bool>[];
+    CanvasCard agent(String? name) => CanvasCard.fromNode({
+      'id': 'claude',
+      'type': 'agent',
+      'name': ?name,
+      'auto_name': true,
+      'frame': {'x': 200, 'y': 300, 'w': 720, 'h': 460},
+    });
+    final repository = InMemoryCanvasRepository(cards: [agent(null), web]);
+    await pumpCanvas(
+      tester,
+      repository,
+      onAutoName: (card) => toggled.add(card.autoName),
+    );
+    expect(find.text('claude'), findsOneWidget);
+    await chooseCardAction(tester, 'claude', 'Nomear automaticamente');
+    expect(toggled, [true]);
+
+    expect(agent('Revisor de PR').title, 'Revisor de PR');
+    expect(agent('Revisor de PR').id, 'claude');
+  });
+
   testWidgets('o botão direito no cabeçalho abre o mesmo menu', (tester) async {
     final log = await mount(tester);
     final corner = tester.getTopLeft(find.byKey(const ValueKey('card-sh')));

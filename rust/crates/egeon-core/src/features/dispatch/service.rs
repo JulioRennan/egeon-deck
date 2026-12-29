@@ -30,6 +30,10 @@ pub trait Topology {
     fn role(&self, _address: &str) -> Option<String> {
         None
     }
+    /// O nome que você vê na tela, quando não é o id.
+    fn name(&self, _address: &str) -> Option<String> {
+        None
+    }
 }
 
 /// Um vizinho que este terminal pode acionar.
@@ -37,6 +41,7 @@ pub trait Topology {
 pub struct Peer {
     pub address: String,
     pub cli: String,
+    pub name: Option<String>,
     pub role: Option<String>,
 }
 
@@ -491,6 +496,7 @@ impl Dispatcher {
                 let target = self.targets.get(&peer)?;
                 Some(Peer {
                     cli: target.display_name().to_owned(),
+                    name: topology.name(&peer),
                     role: topology.role(&peer),
                     address: peer,
                 })

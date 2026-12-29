@@ -7,6 +7,7 @@ use crate::features::dispatch::unfinished::Unfinished;
 use crate::features::dispatch::{Hook, Keystroke};
 use crate::features::node::model::{NodeConfig, NodeKind};
 use crate::features::workbench::model::WorkbenchConfig;
+use crate::ports::pty::PtyExit;
 use crate::runtime::actor::processes_commands::support::Rig;
 use crate::runtime::org::screen_id;
 
@@ -170,4 +171,88 @@ async fn retomada_que_sempre_cai_desiste() {
     reopen(&mut rig, &id, SystemTime::now());
     assert_eq!(pending(&rig), 0);
     assert_eq!(open(&mut rig, &id), None);
+}
+
+fn up(rig: &Rig, id: &str) -> bool {
+    let terminal = screen_id(id, "a").unwrap();
+    rig.actor.nodes[&terminal].session.is_some()
+}
+
+/// O processo do agente sai com o app aberto.
+fn leave(rig: &mut Rig, id: &str, exit: PtyExit) {
+    let terminal = screen_id(id, "a").unwrap();
+    let generation = rig.actor.nodes[&terminal].generation;
+    rig.actor.exited(terminal, generation, exit);
+}
+
+fn after(rig: &mut Rig, seconds: u64) {
+    tick(rig);
+    rig.actor
+        .revive_due(SystemTime::now() + Duration::from_secs(seconds));
+    tick(rig);
+}
+
+#[tokio::test]
+async fn quem_cai_trabalhando_sobe_e_continua() {
+    let (mut rig, id) = deck();
+    hook(&mut rig, HookEvent::Prompt);
+    leave(&mut rig, &id, PtyExit::Signal(11));
+    after(&mut rig, 0);
+    assert!(!up(&rig, &id), "espera um pouco antes");
+    after(&mut rig, 3);
+    assert!(up(&rig, &id));
+    assert_eq!(pending(&rig), 1, "a ordem de continuar está na fila");
+}
+
+#[tokio::test]
+async fn quem_cai_parado_ou_sai_limpo_fica_como_esta() {
+    let (mut rig, id) = deck();
+    leave(&mut rig, &id, PtyExit::Code(1));
+    after(&mut rig, 60);
+    assert!(!up(&rig, &id), "não havia trabalho aberto");
+
+    let (mut rig, id) = deck();
+    hook(&mut rig, HookEvent::Prompt);
+    leave(&mut rig, &id, PtyExit::Code(0));
+    after(&mut rig, 60);
+    assert!(!up(&rig, &id), "saída limpa é você fechando o CLI");
+}
+
+#[tokio::test]
+async fn o_que_voce_encerrou_nao_sobe() {
+    for first in [true, false] {
+        let (mut rig, id) = deck();
+        hook(&mut rig, HookEvent::Prompt);
+        let ended = |rig: &mut Rig| {
+            rig.actor
+                .ended_by_you(vec!["deck/a".into()], SystemTime::now());
+        };
+        if first {
+            ended(&mut rig);
+        }
+        leave(&mut rig, &id, PtyExit::Signal(15));
+        if !first {
+            ended(&mut rig);
+        }
+        after(&mut rig, 3);
+        after(&mut rig, 60);
+        assert!(!up(&rig, &id));
+    }
+}
+
+#[tokio::test]
+async fn queda_em_laco_espera_mais_e_desiste() {
+    let (mut rig, id) = deck();
+    hook(&mut rig, HookEvent::Prompt);
+    for wait in [3, 9, 33] {
+        leave(&mut rig, &id, PtyExit::Code(1));
+        after(&mut rig, wait - 2);
+        assert!(!up(&rig, &id), "ainda não passaram {wait}s");
+        after(&mut rig, wait);
+        assert!(up(&rig, &id));
+        hook(&mut rig, HookEvent::Prompt);
+    }
+    leave(&mut rig, &id, PtyExit::Code(1));
+    after(&mut rig, 600);
+    assert!(!up(&rig, &id));
 }

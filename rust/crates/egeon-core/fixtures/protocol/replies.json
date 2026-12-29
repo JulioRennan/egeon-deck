@@ -18,6 +18,36 @@
     "re": 166,
     "text": "deck/claude\ndeck/sh"
   },
+  "assistant_settings": {
+    "agent": "claude",
+    "clis": [
+      {
+        "agent": "claude",
+        "configs": [
+          {
+            "label": "~/.claude-pessoal",
+            "path": "/Users/ana/.claude-pessoal"
+          }
+        ],
+        "light_model": "haiku",
+        "models": [
+          "opus",
+          "haiku"
+        ],
+        "name": "Claude Code"
+      },
+      {
+        "agent": "opencode",
+        "configs": [],
+        "models": [],
+        "name": "OpenCode"
+      }
+    ],
+    "config": "/Users/ana/.claude-pessoal",
+    "model": "haiku",
+    "ok": true,
+    "re": 405
+  },
   "bancada_criada": {
     "ok": true,
     "re": 118,

@@ -283,3 +283,49 @@ fn permission_cai_calada_se_o_app_some_no_meio() {
     assert_eq!(hook(&server.sock, "permission", "{}", true, WAIT), "");
     assert_eq!(calls.load(Ordering::SeqCst), 2);
 }
+
+#[cfg(unix)]
+#[test]
+fn a_linha_de_status_conta_os_limites_e_roda_a_sua() {
+    let server = FakeServer::ok("{}");
+    let home = tempfile::tempdir().unwrap();
+    let dir = home.path().join(".claude-conta");
+    std::fs::create_dir(&dir).unwrap();
+    let run = |payload: &str| {
+        let mut out = Vec::new();
+        egeon_cli::hook::limits(payload.as_bytes(), &server.sock, &dir, &mut out);
+        String::from_utf8(out).unwrap()
+    };
+    let payload =
+        r#"{"rate_limits":{"five_hour":{"used_percentage":42.5,"resets_at":1798191000}}}"#;
+    assert_eq!(run(payload), "", "sem linha de status sua, nada na tela");
+    let seen = server.seen();
+    assert_eq!(seen.len(), 1);
+    assert_eq!(seen[0].target, "/limits");
+    let body: serde_json::Value = serde_json::from_slice(&seen[0].body).unwrap();
+    assert_eq!(
+        body,
+        serde_json::json!({
+            "account": ".claude-conta",
+            "five_hour": {"used_percentage": 42.5, "resets_at": 1_798_191_000},
+            "seven_day": null,
+        })
+    );
+
+    std::fs::write(
+        dir.join("settings.json"),
+        r#"{"statusLine": {"type": "command", "command": "printf 'minha: '; cat"}}"#,
+    )
+    .unwrap();
+    assert_eq!(run(r#"{"a":1}"#), r#"minha: {"a":1}"#);
+    run(r#"{"cost":{"total_api_duration_ms":0}}"#);
+    assert!(server.seen().is_empty(), "antes da resposta não se sabe");
+
+    run(r#"{"cost":{"total_api_duration_ms":1200}}"#);
+    let seen = server.seen();
+    let body: serde_json::Value = serde_json::from_slice(&seen[0].body).unwrap();
+    assert_eq!(
+        body,
+        serde_json::json!({"account": ".claude-conta", "unlimited_dir": dir})
+    );
+}

@@ -760,6 +760,7 @@ fn grava_fixtures_e_elas_voltam_iguais() {
         .chain(super::org_fixtures::chat_commands())
         .chain(super::node_fixtures::commands())
         .chain(super::app_fixtures::commands())
+        .chain(super::limits_fixtures::commands())
         .chain(super::skills_fixtures::commands())
         .chain(super::library_fixtures::commands())
         .chain(super::template_fixtures::commands())
@@ -781,6 +782,7 @@ fn grava_fixtures_e_elas_voltam_iguais() {
         .chain(super::library_fixtures::replies())
         .chain(super::template_fixtures::replies())
         .chain(super::files_fixtures::replies())
+        .chain(super::app_fixtures::replies())
     {
         let value = serde_json::to_value(&reply).unwrap();
         assert_eq!(
@@ -800,6 +802,7 @@ fn grava_fixtures_e_elas_voltam_iguais() {
         .chain(super::app_fixtures::events())
         .chain(super::skills_fixtures::events())
         .chain(super::library_fixtures::events())
+        .chain(super::limits_fixtures::events())
         .chain(super::template_fixtures::events())
         .chain(super::files_fixtures::events())
     {

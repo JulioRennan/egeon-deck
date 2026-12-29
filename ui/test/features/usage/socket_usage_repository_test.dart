@@ -63,6 +63,33 @@ void main() {
     },
   );
 
+  test('lê as contas com janelas e com gasto, e fecha o aviso', () async {
+    final first = repository.watchLimits().first;
+    await pump();
+    expect(harness.connection.sent.single['topic'], 'limits');
+    harness.connection.say(events['limits']!);
+    final seen = await first;
+    expect(seen.weekAlerts, isTrue);
+    final [limited, spending] = seen.accounts;
+    expect(limited.fiveHour!.usedPercentage, 42.5);
+    expect(limited.sevenDayAlert, isTrue);
+    expect(limited.spend, isNull);
+    expect(spending.fiveHour, isNull);
+    expect(spending.spend!.today, 12.4);
+    expect(spending.spend!.usualDay, 18);
+    expect(spending.spend!.days.last.date, DateTime(2026, 12, 25));
+
+    repository.dismissLimitAlert('.claude').ignore();
+    await pump();
+    final command = loadProtocolFixture('commands')['dismiss_limit_alert']!;
+    expect(harness.connection.sent.last..remove('id'), command..remove('id'));
+
+    repository.setLimitAlerts(on: false).ignore();
+    await pump();
+    final alerts = loadProtocolFixture('commands')['limit_alerts']!;
+    expect(harness.connection.sent.last..remove('id'), alerts..remove('id'));
+  });
+
   test('o consumo de outra bancada não chega', () async {
     final seen = <UsageView>[];
     final sub = repository.watch('outra').listen(seen.add);

@@ -18,6 +18,7 @@ class ChatParticipantInfo {
     this.avatar,
     this.color,
     this.description,
+    this.name,
     this.maestro = false,
   });
 
@@ -58,6 +59,12 @@ class ChatParticipantInfo {
 
   /// A função dele, ao lado do nome nas mensagens.
   final String? description;
+
+  /// O nome que a IA do Egeon deu (decisão 134).
+  final String? name;
+
+  /// O que a tela escreve; o [id] segue sendo a chave.
+  String get title => name ?? id;
   final bool maestro;
 
   /// O que as mensagens mostram dele é o mesmo de [other].
@@ -66,7 +73,8 @@ class ChatParticipantInfo {
       other.id == id &&
       other.avatar == avatar &&
       other.color == color &&
-      other.description == description;
+      other.description == description &&
+      other.name == name;
 
   bool get isWorking => activity == 'working' || activity == 'starting';
 
@@ -89,6 +97,7 @@ class ChatParticipantInfo {
         avatar: map['avatar'] as String?,
         color: map['color'] as String?,
         description: map['description'] as String?,
+        name: map['name'] as String?,
         maestro: map['maestro'] as bool? ?? false,
       );
 }

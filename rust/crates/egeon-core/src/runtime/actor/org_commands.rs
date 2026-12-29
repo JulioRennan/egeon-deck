@@ -189,6 +189,9 @@ impl Actor {
                     }
                     self.rename(index, &typed);
                 }
+                if let Some(on) = s.auto_name {
+                    self.set_auto_name(index, on);
+                }
                 self.apply_org(vec![OrgEffect::PersistWorkbenches]);
                 Reply::ok(re)
             }
@@ -460,12 +463,15 @@ impl Actor {
             .map(|(_, w)| w.name.as_str())
             .collect();
         let name = WorkbenchName::available(typed.as_str(), &taken);
+        if name.as_str() == current {
+            return;
+        }
         crate::log!("bancada \"{current}\" renomeada para \"{name}\"");
         let old: Vec<String> = {
             let bench = &self.org.state.workbenches[index];
             bench.nodes.iter().map(|n| bench.address_of(n)).collect()
         };
-        self.org.state.workbenches[index].name = name.to_string();
+        self.org.state.workbenches[index].renamed_to(name.to_string());
         // O nome é a primeira parte do endereço: sem trocar a chave dos alvos
         // de pé, o gancho, o envio e o cronômetro seguiam no nome velho e a
         // bancada ficava "parada" (`workbenchRenamed` do Swift).

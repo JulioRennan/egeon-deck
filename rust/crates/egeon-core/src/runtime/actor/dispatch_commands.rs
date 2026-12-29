@@ -645,13 +645,17 @@ impl Actor {
                     transcript,
                 } => self.record_conversation(&address, &id, transcript.as_deref()),
                 Outward::Maestro(effect) => self.maestro_apply(effect),
-                Outward::Notify(n) => self.drivers.notifier.post(Notice {
-                    identifier: n.identifier,
-                    title: n.title,
-                    body: n.body,
-                    workbench: n.workbench,
-                    node: n.node,
-                }),
+                Outward::Notify(n) => {
+                    let name = self.shown_name(&n.workbench, &n.node);
+                    let n = n.called(name.as_deref());
+                    self.drivers.notifier.post(Notice {
+                        identifier: n.identifier,
+                        title: n.title,
+                        body: n.body,
+                        workbench: n.workbench,
+                        node: n.node,
+                    });
+                }
                 Outward::Sound { name, volume } => {
                     if let Err(error) = self.drivers.notifier.play_sound(&name, volume) {
                         log!("atenção: {error} — veja os nomes em /System/Library/Sounds");
@@ -668,6 +672,7 @@ impl Actor {
                 Outward::TurnEnded { address, .. } => {
                     self.turn_moved(&address, false);
                     self.chat_turn_ended(&address);
+                    self.naming_turn_ended(&address);
                 }
                 Outward::Spoke { address } => self.conversation_moved(&address),
             }
@@ -708,6 +713,10 @@ impl Actor {
                 .conversation_id
                 .clone()
                 .unwrap_or_else(|| "nenhuma".to_owned());
+            // Conversa nova, assunto novo: o próximo pedido dá outro nome.
+            if config.conversation_id.is_some() && config.names_itself() {
+                config.name = None;
+            }
             config.conversation_id = Some(id.to_owned());
             config.conversation_started = Some(true);
             changed = true;
@@ -1701,6 +1710,7 @@ mod tests {
         rig.actor.clients.insert(
             1,
             super::super::Client {
+                window: true,
                 queue: line_tx,
                 _alive: alive,
                 topics: std::collections::HashSet::from([Topic::Workspaces]),
@@ -1796,6 +1806,7 @@ mod tests {
         rig.actor.clients.insert(
             1,
             super::super::Client {
+                window: true,
                 queue: line_tx,
                 _alive: alive,
                 topics: std::collections::HashSet::new(),
@@ -1857,6 +1868,7 @@ mod tests {
             rig.actor.clients.insert(
                 id,
                 super::super::Client {
+                    window: true,
                     queue: line_tx,
                     _alive: alive,
                     topics: topics.iter().cloned().collect(),

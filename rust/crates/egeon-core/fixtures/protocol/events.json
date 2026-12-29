@@ -477,6 +477,44 @@
     ],
     "topic": "library"
   },
+  "limits": {
+    "accounts": [
+      {
+        "account": ".claude",
+        "changed_at": 1798180000,
+        "five_hour": {
+          "resets_at": 1798191000,
+          "used_percentage": 42.5
+        },
+        "seven_day": {
+          "resets_at": 1798646400,
+          "used_percentage": 82.0
+        },
+        "seven_day_alert": true
+      },
+      {
+        "account": ".claude-chave",
+        "changed_at": 1798180000,
+        "spend": {
+          "days": [
+            {
+              "date": "2026-12-24",
+              "dollars": 21.7
+            },
+            {
+              "date": "2026-12-25",
+              "dollars": 12.4
+            }
+          ],
+          "month": 240.5,
+          "today": 12.4,
+          "usual_day": 18.0
+        }
+      }
+    ],
+    "topic": "limits",
+    "week_alerts": true
+  },
   "node_agent": {
     "agent": {
       "clear_hint": "Conversa nova — a de agora fica no histórico",
@@ -698,6 +736,7 @@
         "address": "deck/claude",
         "agent": "claude",
         "alive": true,
+        "auto_name": true,
         "avatar": "mago",
         "cli_name": "Claude Code",
         "component": "core",
@@ -717,6 +756,7 @@
         ],
         "maestro": true,
         "model": "opus",
+        "name": "Núcleo do app",
         "port": true,
         "role": "dono do core",
         "rules": "português",
@@ -1125,6 +1165,7 @@
         "address": "deck/claude",
         "agent": "claude",
         "alive": true,
+        "auto_name": true,
         "avatar": "mago",
         "cli_name": "Claude Code",
         "component": "core",
@@ -1144,6 +1185,7 @@
         ],
         "maestro": true,
         "model": "opus",
+        "name": "Núcleo do app",
         "port": true,
         "role": "dono do core",
         "rules": "português",

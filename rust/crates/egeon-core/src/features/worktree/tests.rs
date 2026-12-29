@@ -1563,7 +1563,7 @@ mod removal_plan_tests {
         assert_eq!(
             wire(&payload("deck", &list, None)),
             json!({"ok": true, "workbench": "deck", "removed": [], "sweeping": [],
-                   "kept": [{"path": "/b", "usedBy": "outra"}],
+                   "kept": [{"path": "/b", "used_by": "outra"}],
                    "worktrees": [{"path": "/a", "repo": "repo", "branch": "feat", "owners": ["bancada"]},
                                  {"path": "/b", "repo": "repo", "branch": "feat", "owners": ["bancada"]}]})
         );

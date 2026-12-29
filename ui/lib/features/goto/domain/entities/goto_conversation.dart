@@ -9,6 +9,7 @@ import '../../../chat/domain/entities/permission_request.dart';
 class GotoConversation {
   const GotoConversation({
     this.agent,
+    this.name,
     this.activity = '',
     this.needsYou = false,
     this.ask,
@@ -19,6 +20,9 @@ class GotoConversation {
 
   /// O id do agente; `null` é a Geral, a conversa da bancada inteira.
   final String? agent;
+
+  /// O nome do agente na tela.
+  final String? name;
 
   /// O estado do agente como o core o nomeia (`working`, `asking`…).
   final String activity;
@@ -37,6 +41,9 @@ class GotoConversation {
 
   /// A última fala da conversa.
   final ChatPreview? last;
+
+  /// O que se escreve e se procura.
+  String get title => name ?? agent ?? 'Geral';
 
   bool get isGeneral => agent == null;
   bool get failed => activity == 'failed';
@@ -66,6 +73,7 @@ class GotoConversation {
     List<ChatBlock> said,
   ) => GotoConversation(
     agent: agent.id,
+    name: agent.title,
     activity: agent.activity,
     needsYou: agent.needsAttention,
     ask: switch (request) {

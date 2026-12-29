@@ -43,6 +43,7 @@ class CanvasPage extends StatelessWidget {
     this.onOpenFolder,
     this.onOpenInEditor,
     this.onRequestWorktree,
+    this.onAutoName,
     this.probes,
     this.nativeCapture,
     this.commands,
@@ -96,6 +97,9 @@ class CanvasPage extends StatelessWidget {
   /// "Nova worktree para este terminal…" de um shell ou agente.
   final ValueChanged<CanvasCard>? onRequestWorktree;
 
+  /// "Nomear automaticamente" de um agente.
+  final ValueChanged<CanvasCard>? onAutoName;
+
   /// Os comandos do menu da casca: ferramentas e zoom.
   final CanvasCommands? commands;
 
@@ -144,6 +148,7 @@ class CanvasPage extends StatelessWidget {
         onOpenFolder: onOpenFolder,
         onOpenInEditor: onOpenInEditor,
         onRequestWorktree: onRequestWorktree,
+        onAutoName: onAutoName,
         probes: probes,
         commands: commands,
         sidebarInset: sidebarInset,

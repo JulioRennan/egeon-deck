@@ -78,15 +78,21 @@ pub fn reap_route(
 /// `POST /processes/kill[?pid=N,M]` — SIGTERM nos órfãos, ou nos pids dados se
 /// a leitura de agora disser que são do Egeon (ADR-083). Pid que não é número
 /// é ignorado; `pid=` só com lixo não leva ninguém, em vez de levar os órfãos.
-pub fn kill(env: &ProcessEnv<'_>, req: &RouteRequest, now: SystemTime) -> RouteReply {
+/// Devolve também os terminais de quem encerrou.
+pub fn kill(
+    env: &ProcessEnv<'_>,
+    req: &RouteRequest,
+    now: SystemTime,
+) -> (RouteReply, Vec<String>) {
     let pids: Option<HashSet<u32>> = req
         .param("pid")
         .map(|raw| raw.split(',').filter_map(|p| p.parse().ok()).collect());
     let killed = env.scanner().terminate(pids.as_ref());
-    RouteReply::ok(Killed {
+    let reply = RouteReply::ok(Killed {
         ok: true,
         killed: killed.iter().map(|p| p.entry(now)).collect(),
-    })
+    });
+    (reply, killed.into_iter().filter_map(|p| p.node).collect())
 }
 
 /// `GET /processes[?orphans=1][&show=1]` — o que o Egeon lançou: debaixo do

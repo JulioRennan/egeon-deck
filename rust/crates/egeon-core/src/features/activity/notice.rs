@@ -20,6 +20,16 @@ pub struct SystemNotice {
     pub node: String,
 }
 
+impl SystemNotice {
+    /// O corpo com o nome que a tela mostra no lugar do id do terminal.
+    pub fn called(mut self, name: Option<&str>) -> Self {
+        if let Some((name, rest)) = name.zip(self.body.strip_prefix(&self.node)) {
+            self.body = format!("{name}{rest}");
+        }
+        self
+    }
+}
+
 /// Um aviso por terminal: o novo do mesmo terminal substitui o anterior.
 pub fn identifier(address: &str) -> String {
     format!("egeon.{address}")

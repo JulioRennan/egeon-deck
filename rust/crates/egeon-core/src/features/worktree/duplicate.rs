@@ -174,6 +174,7 @@ pub fn new_workbench(
     config.project = origin.project.clone();
     config.edges = origin.edges.clone();
     config.view = origin.view;
+    config.auto_name = true;
     colored_among(config, existing)
 }
 
@@ -312,5 +313,6 @@ pub fn multi_workbench(
     config.edges = origin.edges.clone();
     config.rules = origin.rules.clone();
     config.view = origin.view;
+    config.auto_name = true;
     colored_among(config, existing)
 }

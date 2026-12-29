@@ -44,6 +44,12 @@ impl Topology for Links<'_> {
             .unwrap_or_default()
     }
 
+    fn name(&self, address: &str) -> Option<String> {
+        let (bench, node) = address.split_once('/')?;
+        let bench = self.0.workbench(bench)?;
+        bench.nodes.iter().find(|n| n.id == node)?.name.clone()
+    }
+
     fn role(&self, address: &str) -> Option<String> {
         let (bench, node) = address.split_once('/')?;
         let bench = self.0.workbench(bench)?;

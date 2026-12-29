@@ -304,6 +304,8 @@ mod tests {
             let (tx, mut id) = oneshot::channel();
             let (alive, _hung_up) = oneshot::channel();
             actor.handle(Msg::UiOpen {
+                window: true,
+                caller: Vec::new(),
                 queue,
                 alive,
                 reply: tx,

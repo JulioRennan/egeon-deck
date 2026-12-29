@@ -64,6 +64,9 @@ pub enum FeatureRoute {
     Compose,
     Chat,
     Update,
+    /// Os limites das contas do Claude, e o gancho que os conta.
+    Limits,
+    LimitsReport,
     Queue,
     Peek,
     Activate,

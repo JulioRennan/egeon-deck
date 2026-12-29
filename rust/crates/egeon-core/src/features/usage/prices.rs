@@ -31,9 +31,30 @@ pub const FAST_FACTOR: f64 = 2.0;
 /// A partir daqui o prompt do Haiku 5.5 sai na faixa cara.
 pub const LONG_PROMPT_THRESHOLD: i64 = 100_000;
 
-/// Tabela oficial da Anthropic, API de primeira parte, em 2026-10-06. É a
-/// reserva: vale para o que o catálogo do Claude Code não trouxer.
+/// Tabela oficial da Anthropic, API de primeira parte, em 2026-12-28. É a
+/// reserva, e numa instalação nova é o que vale: o binário do Claude Code
+/// deixou de trazer preço (2.1.358), e só quem já o tinha lido o herda.
 pub fn built_in() -> BTreeMap<String, ModelPrice> {
+    let p = ModelPrice::new;
+    let mut table = seeded();
+    table.extend(
+        [
+            ("claude-fable-5-2", p("Fable 5.2", 8.0, 40.0, 0.2)),
+            ("claude-mythos-5-2", p("Mythos 5.2", 8.0, 40.0, 0.2)),
+            ("claude-opus-5-6", p("Opus 5.6", 4.0, 20.0, 0.2)),
+            ("claude-opus-4-5", p("Opus 4.5", 5.0, 25.0, 0.5)),
+            ("claude-sonnet-5-6", p("Sonnet 5.6", 2.0, 10.0, 0.1)),
+            ("claude-sonnet-5-5", p("Sonnet 5.5", 2.0, 10.0, 0.1)),
+            ("claude-sonnet-4-5", p("Sonnet 4.5", 3.0, 15.0, 0.3)),
+        ]
+        .map(|(k, v)| (k.to_owned(), v)),
+    );
+    table
+}
+
+/// A tabela que versões anteriores gravavam no `pricing.json`. Congelada: é por
+/// ela que se reconhece a cópia intacta ([`is_seed_copy`]).
+pub fn seeded() -> BTreeMap<String, ModelPrice> {
     let p = ModelPrice::new;
     let mut haiku_long = p("Haiku 5.5 (prompt > 100K)", 0.5, 2.5, 0.05);
     haiku_long.long_above = Some(100_000);
@@ -183,7 +204,7 @@ pub fn canonical(model: &str) -> String {
 }
 
 /// A cópia que a versão anterior semeou — sem o `longAbove`, que ela não tinha.
-/// Cópia intacta da embutida não é escolha do usuário: congelaria os preços por
+/// Cópia intacta não é escolha do usuário: congelaria os preços por
 /// cima de qualquer atualização.
 pub fn is_seed_copy(custom: &BTreeMap<String, ModelPrice>) -> bool {
     fn plain(table: &BTreeMap<String, ModelPrice>) -> BTreeMap<String, ModelPrice> {
@@ -196,7 +217,7 @@ pub fn is_seed_copy(custom: &BTreeMap<String, ModelPrice>) -> bool {
             })
             .collect()
     }
-    plain(custom) == plain(&built_in())
+    plain(custom) == plain(&seeded())
 }
 
 /// As exceções do `pricing.json`, ou vazio quando o arquivo é a cópia semeada.

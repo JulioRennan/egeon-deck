@@ -45,6 +45,9 @@ pub struct Face {
     /// A função dele em poucas palavras.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
+    /// O nome que a tela mostra no lugar do id (decisão 134).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub maestro: bool,
 }
@@ -250,6 +253,7 @@ impl ChatParticipant {
                         avatar: node.avatar.clone(),
                         color: node.color.clone(),
                         description: node.description.clone(),
+                        name: node.name.clone(),
                         maestro: node.is_maestro(),
                     },
                 }

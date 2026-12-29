@@ -16,6 +16,10 @@ class ChatPeople extends InheritedWidget {
   static ChatParticipantInfo? of(BuildContext context, String id) =>
       context.dependOnInheritedWidgetOfExactType<ChatPeople>()?._byId[id];
 
+  /// O nome dele na tela; de quem não está na conversa, o próprio id.
+  static String nameOf(BuildContext context, String id) =>
+      of(context, id)?.title ?? id;
+
   /// Só o que as mensagens mostram: o estado muda a cada turno, e com ele a
   /// thread inteira se refaria.
   @override

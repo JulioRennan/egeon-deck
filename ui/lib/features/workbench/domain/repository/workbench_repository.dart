@@ -13,6 +13,9 @@ import '../errors/workbench_error.dart';
 abstract interface class WorkbenchRepository {
   Future<void> rename(String id, String name);
 
+  /// Liga ou desliga o nome automático; ligar já pede um nome.
+  Future<void> autoName(String id, {required bool on});
+
   Future<void> recolor(String id, String color);
 
   /// Quantos agentes o "limpar" vai atingir, para a confirmação dizer.

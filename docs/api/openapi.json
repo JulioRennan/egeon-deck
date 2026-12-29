@@ -58,6 +58,102 @@
         ],
         "type": "object"
       },
+      "AccountLimits": {
+        "properties": {
+          "account": {
+            "description": "A pasta de configuração do Claude (`.claude`), uma por conta.",
+            "type": "string"
+          },
+          "changed_at": {
+            "description": "Quando o número mudou pela última vez, em segundos desde 1970.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "five_hour": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LimitWindow"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A janela de 5 horas; não vem depois que ela renova, até o próximo uso."
+          },
+          "seven_day": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LimitWindow"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A janela de 7 dias."
+          },
+          "seven_day_alert": {
+            "description": "A semana passou de 80% e o aviso ainda não foi fechado.",
+            "type": "boolean"
+          },
+          "spend": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AccountSpend"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "O gasto, no lugar das janelas, da conta que não tem limite."
+          }
+        },
+        "required": [
+          "account",
+          "changed_at"
+        ],
+        "type": "object"
+      },
+      "AccountSpend": {
+        "description": "Quanto uma conta sem limite gastou, em dólares pela tabela de preços do\nEgeon: uma estimativa, não a fatura.",
+        "properties": {
+          "days": {
+            "description": "Os últimos 7 dias, hoje no fim.",
+            "items": {
+              "$ref": "#/components/schemas/DaySpend"
+            },
+            "type": "array"
+          },
+          "month": {
+            "description": "Os últimos 30 dias, com hoje.",
+            "format": "double",
+            "type": "number"
+          },
+          "today": {
+            "description": "Desde a meia-noite local.",
+            "format": "double",
+            "type": "number"
+          },
+          "unpriced": {
+            "description": "Houve modelo sem preço conhecido: os valores são um piso.",
+            "type": "boolean"
+          },
+          "usual_day": {
+            "description": "A mediana dos dias com uso nos últimos 30, sem hoje; não vem com menos\nde três deles.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "today",
+          "month",
+          "days"
+        ],
+        "type": "object"
+      },
       "AcpLoginMethod": {
         "properties": {
           "description": {
@@ -574,6 +670,93 @@
         },
         "required": [
           "apps"
+        ],
+        "type": "object"
+      },
+      "AssistantCli": {
+        "properties": {
+          "agent": {
+            "type": "string"
+          },
+          "configs": {
+            "description": "As pastas de config além da padrão.",
+            "items": {
+              "$ref": "#/components/schemas/AssistantConfig"
+            },
+            "type": "array"
+          },
+          "light_model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "models": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "agent",
+          "name",
+          "configs",
+          "models"
+        ],
+        "type": "object"
+      },
+      "AssistantConfig": {
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "label"
+        ],
+        "type": "object"
+      },
+      "AssistantView": {
+        "description": "A IA do Egeon (`assistant_settings`): a escolha em vigor e o que cada CLI\noferece. Sem `agent`, nenhum CLI instalado sabe responder.",
+        "properties": {
+          "agent": {
+            "description": "O CLI em uso.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "clis": {
+            "items": {
+              "$ref": "#/components/schemas/AssistantCli"
+            },
+            "type": "array"
+          },
+          "config": {
+            "description": "A pasta da conta; ausente, a padrão do CLI.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "model": {
+            "description": "O modelo; ausente, o padrão do CLI.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "clis"
         ],
         "type": "object"
       },
@@ -2274,11 +2457,11 @@
             "$ref": "#/components/schemas/ChatPopup",
             "description": "A lista de sugestões aberta no campo de texto."
           },
-          "queuePanel": {
+          "queue_panel": {
             "description": "Vazio; ficou da versão antiga do app.",
             "type": "string"
           },
-          "queuePanelWidth": {
+          "queue_panel_width": {
             "description": "Zero; ficou da versão antiga do app.",
             "format": "uint32",
             "minimum": 0,
@@ -2303,8 +2486,8 @@
           "mode",
           "focus",
           "viewing",
-          "queuePanel",
-          "queuePanelWidth",
+          "queue_panel",
+          "queue_panel_width",
           "queues",
           "participants",
           "composer",
@@ -3228,6 +3411,23 @@
         ],
         "type": "string"
       },
+      "DaySpend": {
+        "properties": {
+          "date": {
+            "description": "O dia local, `2026-12-28`.",
+            "type": "string"
+          },
+          "dollars": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "date",
+          "dollars"
+        ],
+        "type": "object"
+      },
       "Delivery": {
         "description": "Como a skill chega ao CLI do nó.",
         "oneOf": [
@@ -3341,6 +3541,19 @@
           "none"
         ],
         "type": "string"
+      },
+      "DismissLimitAlert": {
+        "description": "Fecha o aviso da semana de uma conta; ele só volta na semana seguinte.",
+        "properties": {
+          "account": {
+            "description": "A pasta de configuração da conta, como vem em `limits`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "account"
+        ],
+        "type": "object"
       },
       "DispatchRequest": {
         "description": "O corpo do `POST /dispatch`. Campo desconhecido é ignorado, como no\n`Codable` do Swift.",
@@ -3473,7 +3686,7 @@
             },
             "type": "array"
           },
-          "maxSends": {
+          "max_sends": {
             "description": "Nulo: sem limite. Não vem quando a ligação saiu.",
             "format": "int64",
             "type": [
@@ -4884,13 +5097,13 @@
           "path": {
             "type": "string"
           },
-          "usedBy": {
+          "used_by": {
             "type": "string"
           }
         },
         "required": [
           "path",
-          "usedBy"
+          "used_by"
         ],
         "type": "object"
       },
@@ -4993,6 +5206,102 @@
         "required": [
           "components",
           "templates"
+        ],
+        "type": "object"
+      },
+      "LimitAlerts": {
+        "description": "Liga ou desliga o aviso da semana, para todas as contas.",
+        "properties": {
+          "on": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "type": "object"
+      },
+      "LimitWindow": {
+        "description": "Uma janela de uso da conta.",
+        "properties": {
+          "resets_at": {
+            "description": "Quando a janela renova, em segundos desde 1970.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "used_percentage": {
+            "description": "De 0 a 100.",
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "used_percentage",
+          "resets_at"
+        ],
+        "type": "object"
+      },
+      "LimitsReport": {
+        "description": "O que o gancho manda: o `rate_limits` da linha de status do Claude Code.",
+        "properties": {
+          "account": {
+            "type": "string"
+          },
+          "five_hour": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LimitWindow"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "seven_day": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LimitWindow"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "unlimited_dir": {
+            "default": null,
+            "description": "A pasta da conta, quando ela respondeu sem informar limite nenhum.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "account"
+        ],
+        "type": "object"
+      },
+      "LimitsState": {
+        "description": "Todas as contas vistas, em ordem de nome.",
+        "properties": {
+          "accounts": {
+            "description": "As contas, cada uma com as janelas ou o gasto.",
+            "items": {
+              "$ref": "#/components/schemas/AccountLimits"
+            },
+            "type": "array"
+          },
+          "week_alerts": {
+            "description": "O aviso da semana está ligado.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "accounts",
+          "week_alerts"
         ],
         "type": "object"
       },
@@ -5222,13 +5531,13 @@
       },
       "MaestroCli": {
         "properties": {
-          "acceptsEffort": {
+          "accepts_effort": {
             "type": "boolean"
           },
-          "acceptsMode": {
+          "accepts_mode": {
             "type": "boolean"
           },
-          "acceptsModel": {
+          "accepts_model": {
             "type": "boolean"
           },
           "catalog": {
@@ -5298,9 +5607,9 @@
           "cli",
           "name",
           "installed",
-          "acceptsModel",
-          "acceptsEffort",
-          "acceptsMode",
+          "accepts_model",
+          "accepts_effort",
+          "accepts_mode",
           "ultracode"
         ],
         "type": "object"
@@ -5310,7 +5619,7 @@
           "from": {
             "type": "string"
           },
-          "maxSends": {
+          "max_sends": {
             "format": "int64",
             "type": [
               "integer",
@@ -5324,7 +5633,7 @@
         "required": [
           "from",
           "to",
-          "maxSends"
+          "max_sends"
         ],
         "type": "object"
       },
@@ -5358,7 +5667,7 @@
       "MaestroModel": {
         "description": "Do catálogo do CLI vêm todos os campos; do `agents.json`, só o `id`.",
         "properties": {
-          "defaultEffort": {
+          "default_effort": {
             "type": [
               "string",
               "null"
@@ -5417,7 +5726,7 @@
       "MaestroNode": {
         "description": "Um nó no mesmo vocabulário. `state`, `you` e `maestro` são só de leitura.",
         "properties": {
-          "approvesPermissions": {
+          "approves_permissions": {
             "type": [
               "boolean",
               "null"
@@ -5501,6 +5810,13 @@
             ]
           },
           "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "O nome que o usuário vê na tela, quando não é o id.",
             "type": [
               "string",
               "null"
@@ -6824,6 +7140,10 @@
             "description": "O processo do nó está de pé.",
             "type": "boolean"
           },
+          "auto_name": {
+            "description": "A IA do Egeon dá e revê o nome deste agente.",
+            "type": "boolean"
+          },
           "avatar": {
             "description": "O sprite escolhido para o agente (decisão 111). Ausente, a UI tira um do\nid do nó.",
             "type": [
@@ -6909,6 +7229,13 @@
             "type": "boolean"
           },
           "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "O nome que a tela mostra no lugar do id, dado pela IA do Egeon.",
             "type": [
               "string",
               "null"
@@ -7165,6 +7492,13 @@
           "maestro": {
             "type": "boolean"
           },
+          "name": {
+            "description": "O nome que a tela mostra no lugar do id (decisão 134).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "needs_attention": {
             "default": false,
             "description": "Interrompe: borda e som (`Activity.needsAttention`).",
@@ -7245,6 +7579,13 @@
           },
           "cli": {
             "type": "string"
+          },
+          "name": {
+            "description": "O nome que o usuário vê na tela, quando não é o id.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "role": {
             "type": [
@@ -8113,7 +8454,7 @@
       },
       "QuestionRow": {
         "properties": {
-          "multiSelect": {
+          "multi_select": {
             "type": "boolean"
           },
           "options": {
@@ -8129,7 +8470,7 @@
         "required": [
           "question",
           "options",
-          "multiSelect"
+          "multi_select"
         ],
         "type": "object"
       },
@@ -8504,7 +8845,7 @@
             "minimum": 0,
             "type": "integer"
           },
-          "sentTo": {
+          "sent_to": {
             "type": "string"
           },
           "status": {
@@ -8519,7 +8860,7 @@
           "text",
           "images",
           "status",
-          "sentTo"
+          "sent_to"
         ],
         "type": "object"
       },
@@ -8713,7 +9054,7 @@
           "ok": {
             "type": "boolean"
           },
-          "wouldKill": {
+          "would_kill": {
             "description": "Quem sairia; só no ensaio.",
             "items": {
               "$ref": "#/components/schemas/ProcessEntry"
@@ -9120,6 +9461,30 @@
         ],
         "type": "object"
       },
+      "SetAssistant": {
+        "description": "Troca a IA do Egeon. Sem `config`, a conta padrão do CLI; sem `model`, o\nmodelo padrão dela.",
+        "properties": {
+          "agent": {
+            "type": "string"
+          },
+          "config": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "agent"
+        ],
+        "type": "object"
+      },
       "SetEdge": {
         "description": "Muda o par `from`/`to`: a direção, o limite (`null` tira), ou os dois.",
         "properties": {
@@ -9161,6 +9526,13 @@
       "SetNode": {
         "description": "Os campos do formulário do nó. Ausente não mexe; `null` volta ao padrão\n(o modelo do CLI, sem papel). O que reinicia o terminal segue o Swift.",
         "properties": {
+          "auto_name": {
+            "description": "Liga ou desliga o nome automático do agente; desligar volta ao id.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
           "command": {
             "description": "`command` no fio, pelo mesmo motivo do [`CreateNode`].",
             "type": [
@@ -9296,6 +9668,13 @@
       "SetWorkbench": {
         "description": "Renomear passa pelo nome livre, como no Swift: o pedido é a sugestão.",
         "properties": {
+          "auto_name": {
+            "description": "Liga ou desliga o nome automático; ligar já pede um nome.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
           "color": {
             "type": [
               "string",
@@ -11824,15 +12203,15 @@
       },
       "UsageTokens": {
         "properties": {
-          "cacheRead": {
+          "cache_read": {
             "format": "int64",
             "type": "integer"
           },
-          "cacheWrite1h": {
+          "cache_write_1h": {
             "format": "int64",
             "type": "integer"
           },
-          "cacheWrite5m": {
+          "cache_write_5m": {
             "format": "int64",
             "type": "integer"
           },
@@ -11848,9 +12227,9 @@
         "required": [
           "input",
           "output",
-          "cacheWrite5m",
-          "cacheWrite1h",
-          "cacheRead"
+          "cache_write_5m",
+          "cache_write_1h",
+          "cache_read"
         ],
         "type": "object"
       },
@@ -12179,7 +12558,7 @@
             "type": "integer"
           },
           "auto_name": {
-            "description": "O nome ainda é o provisório: a bancada nasceu sem nome e ganha um pelo\nprimeiro prompt de um agente dela.",
+            "description": "O nome é automático: a IA do Egeon o dá no primeiro prompt e o revê\nconforme o trabalho anda.",
             "type": "boolean"
           },
           "banner": {
@@ -12824,7 +13203,7 @@
     }
   },
   "info": {
-    "description": "As chamadas HTTP do socket local do Egeon. Gerado do código (`egeon-core::protocol::catalog`); não edite à mão.",
+    "description": "As chamadas HTTP do socket local do Egeon. Os campos com mais de uma palavra ainda vêm também com o nome antigo (`maxSends` ao lado de `max_sends`): use o novo. Gerado do código (`egeon-core::protocol::catalog`); não edite à mão.",
     "license": {
       "identifier": "AGPL-3.0-only",
       "name": "AGPL-3.0-only"
@@ -13139,8 +13518,8 @@
                   "popup": {
                     "mode": "none"
                   },
-                  "queuePanel": "",
-                  "queuePanelWidth": 0,
+                  "queue_panel": "",
+                  "queue_panel_width": 0,
                   "queues": [],
                   "viewing": "thread",
                   "workbench": "deck"
@@ -13273,8 +13652,8 @@
                   "popup": {
                     "mode": "none"
                   },
-                  "queuePanel": "",
-                  "queuePanelWidth": 0,
+                  "queue_panel": "",
+                  "queue_panel_width": 0,
                   "queues": [],
                   "viewing": "thread",
                   "workbench": "deck"
@@ -13477,7 +13856,7 @@
                   "edges": [
                     "claude→rev"
                   ],
-                  "maxSends": 10,
+                  "max_sends": 10,
                   "ok": true
                 },
                 "schema": {
@@ -13558,7 +13937,7 @@
                   "edges": [
                     "claude→rev"
                   ],
-                  "maxSends": 10,
+                  "max_sends": 10,
                   "ok": true
                 },
                 "schema": {
@@ -13714,6 +14093,100 @@
           }
         },
         "summary": "Troca entre canvas e chat.",
+        "tags": [
+          "Navegador, ganchos e testes"
+        ],
+        "x-egeon-audience": "internal",
+        "x-egeon-effect": "changes"
+      }
+    },
+    "/limits": {
+      "get": {
+        "description": "As janelas são as da última resposta de um agente do Egeon. O gasto é estimado pela tabela de preços, e conta também o que foi usado fora do Egeon.",
+        "operationId": "get_limits",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "accounts": [
+                    {
+                      "account": ".claude",
+                      "changed_at": 1798180000,
+                      "five_hour": {
+                        "resets_at": 1798191000,
+                        "used_percentage": 42.5
+                      }
+                    }
+                  ],
+                  "week_alerts": true
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/LimitsState"
+                }
+              }
+            },
+            "description": "Deu certo."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Não deu: `ok` é false e `error` diz por quê."
+          }
+        },
+        "summary": "Quanto cada conta do Claude já usou das janelas de 5 horas e de 7 dias, ou quanto gastou, se não tem limite.",
+        "tags": [
+          "Consumo e sistema"
+        ],
+        "x-egeon-audience": "public",
+        "x-egeon-effect": "reads"
+      },
+      "post": {
+        "description": "",
+        "operationId": "post_limits",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LimitsReport"
+              }
+            }
+          },
+          "description": "a conta e as janelas"
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "ok": true
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Deu certo."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Não deu: `ok` é false e `error` diz por quê."
+          }
+        },
+        "summary": "O Claude Code conta quanto da conta já foi usado.",
         "tags": [
           "Navegador, ganchos e testes"
         ],
@@ -13941,7 +14414,7 @@
                     "edges": [
                       {
                         "from": "rev",
-                        "maxSends": 10,
+                        "max_sends": 10,
                         "to": "claude"
                       }
                     ],
@@ -14097,7 +14570,7 @@
                   "edges": [
                     {
                       "from": "claude",
-                      "maxSends": 3,
+                      "max_sends": 3,
                       "to": "rev"
                     }
                   ],
@@ -14155,9 +14628,9 @@
                 "example": {
                   "clis": [
                     {
-                      "acceptsEffort": true,
-                      "acceptsMode": false,
-                      "acceptsModel": true,
+                      "accepts_effort": true,
+                      "accepts_mode": false,
+                      "accepts_model": true,
                       "cli": "claude",
                       "default": true,
                       "installed": true,
@@ -15205,7 +15678,7 @@
               "application/json": {
                 "example": {
                   "ok": true,
-                  "wouldKill": [
+                  "would_kill": [
                     {
                       "age": 320,
                       "command": "claude",
@@ -15370,7 +15843,7 @@
                     {
                       "id": "a1b2c3",
                       "images": 0,
-                      "sentTo": "",
+                      "sent_to": "",
                       "status": "pending",
                       "text": "roda os testes"
                     }
@@ -15529,7 +16002,7 @@
                     {
                       "id": "a1b2c3",
                       "images": 0,
-                      "sentTo": "",
+                      "sent_to": "",
                       "status": "pending",
                       "text": "roda os testes"
                     }
@@ -16765,9 +17238,9 @@
                           "cost": 1.84,
                           "models": {
                             "claude-opus-5-5": {
-                              "cacheRead": 90000,
-                              "cacheWrite1h": 0,
-                              "cacheWrite5m": 0,
+                              "cache_read": 90000,
+                              "cache_write_1h": 0,
+                              "cache_write_5m": 0,
                               "input": 1200,
                               "output": 3400
                             }

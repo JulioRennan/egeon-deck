@@ -210,7 +210,7 @@ impl Harness {
 
     async fn ui(&self) -> Ui {
         let mut s = self.local.connect().await;
-        s.write_all(b"GET /ui HTTP/1.1\r\nConnection: Upgrade\r\nUpgrade: egeon-ndjson\r\n\r\n")
+        s.write_all(b"GET /ui HTTP/1.1\r\nConnection: Upgrade\r\nUpgrade: egeon-ndjson\r\nEgeon-Client: window\r\n\r\n")
             .await
             .unwrap();
         let mut reader = BufReader::new(s);
@@ -732,7 +732,7 @@ async fn ui_comandos_que_chegam_junto_do_upgrade() {
     let h = Harness::start().await;
     let mut s = h.local.connect().await;
     s.write_all(
-        b"GET /ui HTTP/1.1\r\nUpgrade: egeon-ndjson\r\n\r\n{\"id\":1,\"cmd\":\"list_terminals\"}\n",
+        b"GET /ui HTTP/1.1\r\nUpgrade: egeon-ndjson\r\nEgeon-Client: window\r\n\r\n{\"id\":1,\"cmd\":\"list_terminals\"}\n",
     )
     .await
     .unwrap();
@@ -831,6 +831,8 @@ async fn cliente_lento_perde_deltas_e_recebe_a_tela_inteira() {
     let (tx, mut id) = oneshot::channel();
     let (alive, _hung_up) = oneshot::channel();
     actor.handle(Msg::UiOpen {
+        window: true,
+        caller: Vec::new(),
         queue,
         alive,
         reply: tx,

@@ -9,6 +9,7 @@ mod access;
 mod acp_node;
 mod activity_watch;
 mod app_commands;
+mod assistant;
 mod bench_forms;
 mod bench_naming;
 mod bench_removal;
@@ -18,6 +19,7 @@ mod dispatch_commands;
 mod exists;
 mod launch;
 mod library_commands;
+mod limits_commands;
 mod menu_commands;
 mod node_clean;
 mod node_commands;
@@ -59,6 +61,7 @@ pub(super) fn not_ported(route: FeatureRoute, reply: Replier) {
 
 use crate::features::activity::model::ActivitySummary;
 use crate::features::agent::claude::trust_dialog::TrustDialog;
+use crate::protocol::catalog::{self, Audience};
 use crate::protocol::handler::RouteRequest;
 use crate::protocol::replies::TerminalList;
 use crate::protocol::route_replies::{AboutReply, Done, TerminalCreated, Terminals};
@@ -137,6 +140,10 @@ pub enum Msg {
     /// Cliente novo do `/ui`. `queue` e `alive` ficam só com o ator: largá-los
     /// é o que fecha a conexão.
     UiOpen {
+        /// O cliente se diz a janela do app.
+        window: bool,
+        /// Como em [`Msg::Http`]; vazio quando não é a janela.
+        caller: Vec<u32>,
         queue: mpsc::Sender<WireLine>,
         alive: oneshot::Sender<()>,
         reply: oneshot::Sender<ClientId>,
@@ -201,6 +208,8 @@ struct Node {
 }
 
 struct Client {
+    /// A janela do app: só ela usa o que o catálogo marca como interno.
+    window: bool,
     queue: mpsc::Sender<WireLine>,
     /// Cai junto com o cliente; a conexão espera nele para fechar.
     _alive: oneshot::Sender<()>,
@@ -245,6 +254,8 @@ pub struct Actor {
     suspension_checked: Option<SystemTime>,
     /// O trabalho aberto de cada agente (decisão 129).
     unfinished: Option<crate::features::dispatch::unfinished::UnfinishedStore>,
+    revivals: resume::Revivals,
+    accounts: limits_commands::Accounts,
     /// O terminal com o foco, como `bancada/nó`.
     pub(super) focused: Option<String>,
     /// O tamanho do canvas que a UI mandou no `ui_focus`.
@@ -298,6 +309,8 @@ impl Actor {
             app_active: false,
             suspension_checked: None,
             unfinished: None,
+            revivals: resume::Revivals::default(),
+            accounts: limits_commands::Accounts::default(),
             focused: None,
             window: None,
             processes: processes_commands::ProcessesState::default(),
@@ -417,8 +430,9 @@ impl Actor {
     /// Entrega a rota do Swift ao arquivo do dono. A resposta pode sair
     /// depois: quem bloqueia leva `reply` para fora e responde quando
     /// terminar, voltando ao ator por [`Msg::Run`].
-    fn feature_route(&mut self, route: FeatureRoute, request: RouteRequest, reply: Replier) {
+    fn feature_route(&mut self, route: FeatureRoute, mut request: RouteRequest, reply: Replier) {
         use FeatureRoute::*;
+        self.follow_renames(route, &mut request);
         match route {
             Targets | Conversation | PermissionAnswer | Permissions | PermissionOpen
             | PermissionPoll | Activity | Retry | Message | Maestro | MaestroGuide | Peers
@@ -434,6 +448,7 @@ impl Actor {
                 self.processes_route(route, request, reply);
             }
             Update => self.update_route(route, request, reply),
+            Limits | LimitsReport => self.limits_route(route, &request, reply),
             Chat if request.param("newqueue") == Some("1") => {
                 self.chat_new_queue_route(&request);
                 self.chat_route(route, request, reply);
@@ -450,6 +465,7 @@ impl Actor {
     fn tick(&mut self, now: SystemTime) {
         self.dispatch_tick(now);
         self.track_unfinished();
+        self.revive_due(now);
         self.suspend_tick(now);
         self.acp_settle();
         self.queue_tick(now);
@@ -461,6 +477,7 @@ impl Actor {
         self.exists_tick(now);
         self.files_tick(now);
         self.activity_tick();
+        self.limits_tick(now);
     }
 
     /// O git do usuário, com o PATH que os terminais recebem.
@@ -493,15 +510,19 @@ impl Actor {
             Msg::Run(job) => job(self),
             Msg::Tick => self.tick(SystemTime::now()),
             Msg::UiOpen {
+                window,
+                caller,
                 queue,
                 alive,
                 reply,
             } => {
+                let window = window && self.origin_of(&caller).is_none();
                 let id = self.next_client;
                 self.next_client += 1;
                 self.clients.insert(
                     id,
                     Client {
+                        window,
                         queue,
                         _alive: alive,
                         topics: HashSet::new(),
@@ -578,10 +599,36 @@ impl Actor {
         }
     }
 
+    /// Por que o cliente não pode pedir isto: é interno, e ele não é a janela.
+    fn window_only(&self, client: ClientId, kind: &CommandKind) -> Option<String> {
+        if self.clients.get(&client).is_none_or(|c| c.window) {
+            return None;
+        }
+        let internal = |audience| audience == Audience::Internal;
+        let what = match kind {
+            CommandKind::Subscribe { topic } => {
+                let name = String::from(topic.clone());
+                catalog::topic(&name)
+                    .is_none_or(|spec| internal(spec.audience))
+                    .then_some(name)
+            }
+            _ => {
+                let name = kind.name();
+                catalog::command(&name)
+                    .is_none_or(|spec| internal(spec.audience))
+                    .then_some(name)
+            }
+        }?;
+        Some(format!("`{what}` é interno: só a janela do app usa"))
+    }
+
     fn command(&mut self, client: ClientId, command: Command) {
         let re = command.id;
         #[cfg(test)]
         self.asked.insert((client, re), command.kind.name());
+        if let Some(why) = self.window_only(client, &command.kind) {
+            return self.send_reply(client, &Reply::err(re, why));
+        }
         let reply = match command.kind {
             CommandKind::Subscribe { topic } => {
                 return self.subscribe(client, re, topic);
@@ -798,6 +845,10 @@ impl Actor {
             | CommandKind::UpdateAnswer(_)
             | CommandKind::UpdateAuto(_)
             | CommandKind::ReaperEnabled(_)) => self.app_command(re, kind),
+            CommandKind::DismissLimitAlert(d) => self.dismiss_limit_alert(re, &d),
+            CommandKind::LimitAlerts(alerts) => self.set_limit_alerts(re, alerts.on),
+            CommandKind::AssistantSettings => self.assistant_settings(re),
+            CommandKind::SetAssistant(s) => self.set_assistant(re, s),
             CommandKind::CopyTargets => self.copy_targets(re),
             CommandKind::OpenUrl(open) => self.open_url(re, open),
             kind @ (CommandKind::SkillRead(_)
@@ -846,6 +897,7 @@ impl Actor {
                 },
             },
             Topic::Library => self.library_event(),
+            Topic::Limits => self.limits_event(),
             Topic::Template(id) => match self.template_event(id) {
                 Some(event) => event,
                 None => {
@@ -1508,6 +1560,7 @@ impl Actor {
     }
 
     fn exited(&mut self, id: NodeId, generation: u64, exit: PtyExit) {
+        self.track_unfinished();
         let Some(node) = self.live(&id, generation) else {
             return;
         };
@@ -1518,6 +1571,7 @@ impl Actor {
             PtyExit::Signal(sig) => 128 + sig,
         });
         node.session = None;
+        self.schedule_revival(&id, SystemTime::now());
         self.publish_terminals();
     }
 
@@ -1654,3 +1708,7 @@ async fn hang_up_all(sessions: Vec<Box<dyn PtySession>>) {
         let _ = session.signal(PtySignal::Kill);
     }
 }
+
+#[cfg(test)]
+#[path = "actor/access_tests.rs"]
+mod access_tests;

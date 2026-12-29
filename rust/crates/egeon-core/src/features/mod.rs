@@ -8,6 +8,7 @@
 pub mod acp;
 pub mod activity;
 pub mod agent;
+pub mod assistant;
 pub mod canvas;
 pub mod chat;
 pub mod dispatch;

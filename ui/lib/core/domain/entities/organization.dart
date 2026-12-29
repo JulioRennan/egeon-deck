@@ -28,6 +28,7 @@ class OrgBench {
     this.banner,
     this.editor,
     this.panels = const BenchPanels(),
+    this.autoName = false,
   });
 
   final String id;
@@ -81,6 +82,9 @@ class OrgBench {
   /// Os painéis da bancada (decisão 102), já resolvidos pelo core.
   final BenchPanels panels;
 
+  /// O nome é automático: a IA do Egeon o dá e o revê.
+  final bool autoName;
+
   factory OrgBench.fromMap(Map<String, Object?> map) => OrgBench(
     id: map['id']! as String,
     name: map['name']! as String,
@@ -109,6 +113,7 @@ class OrgBench {
     banner: map['banner'] as String?,
     editor: map['editor'] as Map<String, Object?>?,
     panels: BenchPanels.fromMap(map['panels'] as Map<String, Object?>?),
+    autoName: map['auto_name'] as bool? ?? false,
   );
 }
 

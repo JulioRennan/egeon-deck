@@ -39,6 +39,7 @@ Future<void> pumpCanvas(
   ValueChanged<CanvasCard>? onOpenFolder,
   ValueChanged<CanvasCard>? onOpenInEditor,
   ValueChanged<CanvasCard>? onRequestWorktree,
+  ValueChanged<CanvasCard>? onAutoName,
 }) async {
   tester.view
     ..physicalSize = const Size(1200, 800)
@@ -70,6 +71,7 @@ Future<void> pumpCanvas(
         onOpenFolder: onOpenFolder,
         onOpenInEditor: onOpenInEditor,
         onRequestWorktree: onRequestWorktree,
+        onAutoName: onAutoName,
         bodyBuilder: (context, card) => ColoredBox(
           key: ValueKey('body-${card.id}'),
           color: const Color(0xFF101010),

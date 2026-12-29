@@ -1,7 +1,9 @@
 //! Quem foi interrompido volta a trabalhar sozinho (decisão 129). A cada tique
 //! o trabalho aberto de cada agente vai para o disco; quando o terminal dele
-//! sobe de novo na mesma conversa, o app manda continuar.
+//! sobe de novo na mesma conversa, o app manda continuar. O processo que cai
+//! com o app aberto sobe sozinho (decisão 131).
 
+use std::collections::HashMap;
 use std::path::Path;
 use std::time::{Duration, SystemTime};
 
@@ -10,6 +12,8 @@ use crate::features::agent::claude::transcript::last_request_at;
 use crate::features::dispatch::unfinished::{
     MAX_RESUMES, NUDGES, OpenWork, Unfinished, UnfinishedStore,
 };
+use crate::protocol::message::NodeId;
+use crate::runtime::org::screen_id;
 
 /// Bancada parada há mais que isto não retoma ao abrir o app: o pedido já é
 /// assunto velho, e gastar por conta própria surpreenderia.
@@ -19,7 +23,113 @@ const STALE: Duration = Duration::from_secs(24 * 60 * 60);
 /// ele fica megabytes acima do fim. Uma vez por retomada.
 const REQUEST_TAIL_BYTES: u64 = 8 * 1024 * 1024;
 
+/// A espera antes de subir quem caiu: dá tempo de chegar a notícia de que foi
+/// você quem encerrou, e de o computador que está desligando fechar o app.
+const REVIVE_AFTER: Duration = Duration::from_secs(2);
+
+/// Por quanto tempo o encerramento pedido por você explica uma queda.
+const ENDED_WINDOW: Duration = Duration::from_secs(15);
+
+/// Quem caiu trabalhando e vai subir de novo.
+#[derive(Default)]
+pub(super) struct Revivals {
+    due: Vec<Revival>,
+    /// Terminais com processo encerrado por você na janela Processos.
+    ended: HashMap<String, SystemTime>,
+}
+
+struct Revival {
+    terminal: NodeId,
+    generation: u64,
+    at: SystemTime,
+}
+
 impl Actor {
+    /// O processo de `terminal` acabou de sair. Se caiu (saída limpa é você
+    /// fechando o CLI) com trabalho aberto, marca a volta, cada vez mais longe.
+    pub(super) fn schedule_revival(&mut self, terminal: &NodeId, now: SystemTime) {
+        let Some((address, generation)) = self
+            .nodes
+            .get(terminal)
+            .filter(|n| n.info.exit_code != Some(0))
+            .and_then(|n| Some((n.address.clone()?, n.generation)))
+        else {
+            return;
+        };
+        let Some((bench, node, _)) = self.revivable(terminal) else {
+            return;
+        };
+        let Some(work) = self.unfinished().get(&bench, &node) else {
+            return;
+        };
+        if work.resumes >= MAX_RESUMES {
+            crate::log!("retomada[{address}]: caiu de novo, {MAX_RESUMES} seguidas; parei");
+            return;
+        }
+        crate::log!("retomada[{address}]: caiu no meio do trabalho, vai subir de novo");
+        self.revivals.due.push(Revival {
+            terminal: terminal.clone(),
+            generation,
+            at: now + REVIVE_AFTER * 4u32.pow(work.resumes),
+        });
+    }
+
+    /// Bancada, nó e as posições dele, se o terminal é de um agente que retoma.
+    fn revivable(&self, terminal: &NodeId) -> Option<(String, String, (usize, usize))> {
+        let benches = self.org.state.workbenches.iter().enumerate();
+        benches
+            .filter(|(_, b)| self.org.live.contains(&b.id))
+            .find_map(|(index, bench)| {
+                let (position, node) = bench.nodes.iter().enumerate().find(|(_, n)| {
+                    screen_id(&bench.id, &n.id).as_ref() == Some(terminal) && self.resumable(n)
+                })?;
+                Some((bench.id.clone(), node.id.clone(), (index, position)))
+            })
+    }
+
+    /// Você encerrou processos destes terminais: a queda foi de propósito.
+    pub(super) fn ended_by_you(&mut self, addresses: Vec<String>, now: SystemTime) {
+        self.revivals
+            .ended
+            .extend(addresses.into_iter().map(|a| (a, now)));
+    }
+
+    pub(super) fn revive_due(&mut self, now: SystemTime) {
+        self.revivals
+            .ended
+            .retain(|_, at| now.duration_since(*at).unwrap_or_default() < ENDED_WINDOW);
+        let (due, later) = std::mem::take(&mut self.revivals.due)
+            .into_iter()
+            .partition(|r| r.at <= now);
+        self.revivals.due = later;
+        for Revival {
+            terminal,
+            generation,
+            ..
+        } in due
+        {
+            // Subiu de novo pela sua mão, ou saiu da bancada.
+            let Some(address) = self
+                .nodes
+                .get(&terminal)
+                .filter(|n| n.session.is_none() && n.generation == generation)
+                .and_then(|n| n.address.clone())
+            else {
+                continue;
+            };
+            if self.revivals.ended.contains_key(&address) {
+                crate::log!("retomada[{address}]: você encerrou, fica parado");
+                continue;
+            }
+            let Some((_, _, (index, position))) = self.revivable(&terminal) else {
+                continue;
+            };
+            let config = self.org.state.workbenches[index].nodes[position].clone();
+            self.restart_node(index, position, config);
+            self.publish_org();
+        }
+    }
+
     fn unfinished(&mut self) -> &mut UnfinishedStore {
         let dir = self.config.paths.workbenches_dir();
         self.unfinished
@@ -78,6 +188,12 @@ impl Actor {
             }
             for node in bench.nodes.iter().filter(|n| self.resumable(n)) {
                 let address = bench.address_of(node);
+                let up = screen_id(&bench.id, &node.id)
+                    .and_then(|id| self.nodes.get(&id))
+                    .is_some_and(|n| n.session.is_some());
+                if !up {
+                    continue;
+                }
                 let Some(target) = self.dispatch.coordination.dispatcher.target(&address) else {
                     continue;
                 };

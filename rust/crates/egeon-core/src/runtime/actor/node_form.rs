@@ -531,6 +531,11 @@ impl Actor {
         let new_id = named_id(&component.name, Some(&current.id), bench);
         let mut updated = node_service::instantiate(&component, &new_id).keeping_state(&current);
         updated.component = origin;
+        // Você deu um nome: ele vale no lugar do automático.
+        if new_id != current.id {
+            updated.name = None;
+            updated.auto_name = None;
+        }
         if let Some(frame) = current.frame() {
             updated.set_frame(frame);
         }

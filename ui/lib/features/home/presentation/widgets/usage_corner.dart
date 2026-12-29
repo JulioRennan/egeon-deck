@@ -12,8 +12,8 @@ import '../../../workbench/domain/errors/workbench_error.dart';
 import '../../../workbench/domain/usecase/reset_clock.dart';
 import '../cubit/shell_cubit.dart';
 
-/// O consumo da bancada na tela, no canto: o cronômetro e o custo num chip de
-/// vidro. O cubit é da bancada: trocar de bancada fecha a assinatura da antiga
+/// O consumo da bancada na tela, no canto: o custo num chip de vidro, e os
+/// tempos no painel dele. O cubit é da bancada: trocar de bancada fecha a assinatura da antiga
 /// e abre a nova. "Zerar cronômetro" vai ao core; recusa dele não tem o que
 /// mostrar, o relógio continua como está.
 class UsageCorner extends StatelessWidget {

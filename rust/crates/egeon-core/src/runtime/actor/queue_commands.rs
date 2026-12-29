@@ -843,6 +843,7 @@ mod tests {
         rig.actor.clients.insert(
             1,
             super::super::Client {
+                window: true,
                 queue: line_tx,
                 _alive: alive,
                 topics: HashSet::from([Topic::Nodes(WorkbenchId::new(id).unwrap())]),
@@ -955,7 +956,7 @@ mod tests {
         let (_, sent) = queue(&mut rig, "/queue?target=deck/fila&send=next").await;
         assert_eq!(sent["error"], "");
         assert_eq!(sent["items"][0]["status"], "sent");
-        assert_eq!(sent["items"][0]["sentTo"], "dev");
+        assert_eq!(sent["items"][0]["sent_to"], "dev");
         // Foi ao Dispatcher "de você", sem guardas de cadeia.
         assert_eq!(pending(&rig), 1);
 
@@ -1072,6 +1073,7 @@ mod tests {
         rig.actor.clients.insert(
             1,
             super::super::Client {
+                window: true,
                 queue: line_tx,
                 _alive: alive,
                 topics: HashSet::from([topic]),
@@ -1214,6 +1216,7 @@ mod tests {
         f.rig.actor.clients.insert(
             1,
             super::super::Client {
+                window: true,
                 queue: line_tx,
                 _alive: alive,
                 topics: HashSet::from([Topic::Nodes(f.wb.clone())]),
@@ -1690,6 +1693,7 @@ mod tests {
         f.rig.actor.clients.insert(
             1,
             super::super::Client {
+                window: true,
                 queue: line_tx,
                 _alive: alive,
                 topics: HashSet::from([topic]),

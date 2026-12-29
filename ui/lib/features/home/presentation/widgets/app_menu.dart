@@ -36,6 +36,7 @@ class AppMenuActions {
     required this.canvas,
     this.pickTab,
     this.copyTargets,
+    this.openSettings,
     this.edit = const ChannelNativeEdit(),
   });
 
@@ -60,6 +61,9 @@ class AppMenuActions {
 
   /// "Copiar alvos de dispatch" (⇧⌘T).
   final VoidCallback? copyTargets;
+
+  /// "Configurações…" (⌘,).
+  final VoidCallback? openSettings;
 
   /// Ferramentas e zoom do canvas ao vivo (sem canvas, não fazem nada).
   final CanvasCommands canvas;
@@ -177,6 +181,11 @@ class AppMenu extends StatelessWidget {
               PlatformMenuItem(
                 label: _check('Atualizar automaticamente', on: app.update.auto),
                 onSelected: () => cubit.setUpdateAuto(on: !app.update.auto),
+              ),
+              PlatformMenuItem(
+                label: 'Configurações…',
+                shortcut: _meta(LogicalKeyboardKey.comma),
+                onSelected: actions.openSettings,
               ),
             ],
           ),

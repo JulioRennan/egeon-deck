@@ -1184,15 +1184,6 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(
-        find.descendant(
-          of: chip,
-          matching: find.byWidgetPredicate(
-            (w) => w is RollingText && w.text == '01:15',
-          ),
-        ),
-        findsOneWidget,
-      );
       // No cabeçalho, à direita (decisão 102).
       expect(
         find.descendant(

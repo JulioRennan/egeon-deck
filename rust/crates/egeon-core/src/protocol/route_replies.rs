@@ -1,6 +1,5 @@
-//! O corpo das respostas das rotas HTTP. Os nomes dos campos são os que
-//! agentes e scripts já leem, inclusive os poucos em camelCase
-//! (`usedBy`, `maxSends`…): trocá-los quebraria quem usa o socket hoje.
+//! O corpo das respostas das rotas HTTP, em `snake_case`. Os nomes antigos em
+//! camelCase ainda vão junto (`protocol::old_names`).
 
 use std::collections::BTreeMap;
 
@@ -65,6 +64,9 @@ reply!(Peers {
 reply!(PeerRow {
     address: String,
     cli: String,
+    /// O nome que o usuário vê na tela, quando não é o id.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    name: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     role: Option<String>,
 });
@@ -148,7 +150,6 @@ reply!(PermissionRow {
 reply!(QuestionRow {
     question: String,
     options: Vec<String>,
-    #[serde(rename = "multiSelect")]
     multi_select: bool,
 });
 reply!(PermissionOpened {
@@ -215,12 +216,10 @@ pub struct MaestroBench {
 reply!(MaestroEdge {
     from: String,
     to: String,
-    #[serde(rename = "maxSends")]
     max_sends: Option<i64>,
 });
 /// Um nó no mesmo vocabulário. `state`, `you` e `maestro` são só de leitura.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct MaestroNode {
     pub id: String,
     pub kind: String,
@@ -247,6 +246,9 @@ pub struct MaestroNode {
     pub color: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
+    /// O nome que o usuário vê na tela, quando não é o id.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cmd: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -275,7 +277,6 @@ reply!(MaestroModels {
     note: String,
 });
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct MaestroCli {
     pub cli: String,
     /// O CLI de um nó novo sem `cli`.
@@ -301,7 +302,6 @@ pub struct MaestroCli {
 }
 /// Do catálogo do CLI vêm todos os campos; do `agents.json`, só o `id`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct MaestroModel {
     pub id: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -447,7 +447,6 @@ reply!(BenchRemoved {
 });
 reply!(KeptWorktree {
     path: String,
-    #[serde(rename = "usedBy")]
     used_by: String,
 });
 reply!(BenchWorktreeRow { path: String, repo: String, branch: String, owners: Vec<String> });
@@ -490,7 +489,7 @@ reply!(EdgeSet {
     /// A direção que ficou.
     direction: String,
     /// Nulo: sem limite. Não vem quando a ligação saiu.
-    #[serde(default, rename = "maxSends", skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     max_sends: Option<Option<i64>>,
     /// `claude→rev`, uma por sentido.
     edges: Vec<String>,
@@ -569,7 +568,6 @@ reply!(QueueRow {
     text: String,
     images: usize,
     status: String,
-    #[serde(rename = "sentTo")]
     sent_to: String,
 });
 reply!(Terminals {
@@ -603,13 +601,12 @@ reply!(UsageBench {
 });
 reply!(UsageNode { cost: f64, models: BTreeMap<String, UsageTokens> });
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct UsageTokens {
     pub input: i64,
     pub output: i64,
-    #[serde(rename = "cacheWrite5m")]
+    #[serde(rename = "cache_write_5m")]
     pub cache_write5m: i64,
-    #[serde(rename = "cacheWrite1h")]
+    #[serde(rename = "cache_write_1h")]
     pub cache_write1h: i64,
     pub cache_read: i64,
 }
@@ -642,7 +639,7 @@ reply!(Reaped {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     killed: Option<Vec<ProcessEntry>>,
     /// Quem sairia; só no ensaio.
-    #[serde(default, rename = "wouldKill", skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     would_kill: Option<Vec<ProcessEntry>>,
 });
 reply!(AppsReply {
@@ -667,7 +664,6 @@ reply!(UpdateReply {
 });
 /// O chat como dados, para conferência sem tela.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct ChatPicture {
     /// A bancada.
     pub workbench: String,

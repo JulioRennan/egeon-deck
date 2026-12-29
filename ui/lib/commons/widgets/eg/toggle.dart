@@ -15,6 +15,7 @@ class Toggle extends StatelessWidget {
     required this.on,
     required this.onChanged,
     this.label,
+    this.large = false,
     this.autofocus = false,
     super.key,
   });
@@ -24,6 +25,9 @@ class Toggle extends StatelessWidget {
   /// Nulo desabilita.
   final ValueChanged<bool>? onChanged;
   final Widget? label;
+
+  /// O das Configurações: trilho 36×20 e bolinha de 16, encostada a 2.
+  final bool large;
   final bool autofocus;
 
   static const trackWidth = 30.0;
@@ -34,6 +38,10 @@ class Toggle extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.eg;
     final enabled = onChanged != null;
+    final trackWidth = large ? 36.0 : Toggle.trackWidth;
+    final trackHeight = large ? 20.0 : Toggle.trackHeight;
+    final thumb = large ? 16.0 : Toggle.thumb;
+    final inset = (trackHeight - thumb) / 2;
     return Semantics(
       toggled: on,
       child: Pressable(
@@ -46,6 +54,10 @@ class Toggle extends StatelessWidget {
           if (!enabled) {
             fill = EgeonColors.clear;
             border = c.line;
+          } else if (large) {
+            fill = on ? EgeonColors.switchOn : c.lineStrong;
+            border = s.focused && !on ? c.accent : fill;
+            if (s.focused && !on) width = EgeonBorder.focus;
           } else if (on) {
             fill = s.hovered ? c.primaryHover : c.primary;
             border = fill;
@@ -76,9 +88,9 @@ class Toggle extends StatelessWidget {
                 AnimatedPositioned(
                   duration: duration,
                   curve: EgeonMotion.easeStandard,
-                  left: 3.0 + (on ? 12 : 0),
-                  top: 3,
-                  width: s.pressed ? 14 : thumb,
+                  left: on ? trackWidth - inset - thumb : inset,
+                  top: inset,
+                  width: s.pressed && !large ? thumb + 2 : thumb,
                   height: thumb,
                   child: DecoratedBox(
                     decoration: BoxDecoration(

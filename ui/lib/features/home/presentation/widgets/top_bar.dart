@@ -6,6 +6,7 @@ import '../../../../commons/utils/bench_identity.dart';
 import '../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../commons/widgets/eg/icon_button.dart';
 import '../../../../commons/widgets/eg/pressable.dart';
+import '../../../../commons/widgets/eg/typed_text.dart';
 import '../../../../core/adapters/window_chrome.dart';
 import '../../../../core/domain/entities/workbench.dart';
 import '../../../../theme/egeon_colors.dart';
@@ -129,7 +130,9 @@ class TopBar extends StatelessWidget {
                         alignment: Alignment.centerLeft,
                         child: Breadcrumb(
                           projectName: projectName,
+                          benchId: bench.id,
                           benchName: bench.name,
+                          autoName: bench.autoName,
                           colorName: bench.color,
                           onPressed: onPickBench,
                         ),
@@ -169,13 +172,19 @@ class Breadcrumb extends StatelessWidget {
   const Breadcrumb({
     required this.benchName,
     required this.onPressed,
+    this.benchId,
+    this.autoName = false,
     this.projectName,
     this.colorName,
     super.key,
   });
 
   final String? projectName;
+  final String? benchId;
   final String benchName;
+
+  /// O nome é automático: quando muda, se escreve na tela.
+  final bool autoName;
   final String? colorName;
   final VoidCallback onPressed;
 
@@ -227,10 +236,10 @@ class Breadcrumb extends StatelessWidget {
                   gap,
                 ],
                 Flexible(
-                  child: Text(
+                  child: TypedText(
                     benchName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                    key: ValueKey(benchId),
+                    typing: autoName,
                     style: style.copyWith(
                       fontWeight: FontWeight.w600,
                       color: BenchIdentity.of(colorName).color(c),

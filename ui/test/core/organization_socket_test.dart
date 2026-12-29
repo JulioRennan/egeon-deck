@@ -332,6 +332,10 @@ void main() {
       (await serve(bench.recolor(deck, 'teal'))).single..remove('cmd'),
       'set_workbench',
     );
+    expectLike(
+      (await serve(bench.autoName(deck, on: true))).single,
+      'set_workbench_auto_name',
+    );
     expectLike((await serve(bench.clear(deck))).single, 'clear_workbench');
     expectLike((await serve(bench.resetClock(deck))).single, 'reset_clock');
     expectLike(

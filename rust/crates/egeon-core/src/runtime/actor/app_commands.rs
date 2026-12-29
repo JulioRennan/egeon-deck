@@ -111,6 +111,8 @@ mod tests {
         let (alive, closed) = oneshot::channel();
         let (reply, got) = oneshot::channel();
         rig.actor.handle(Msg::UiOpen {
+            window: true,
+            caller: Vec::new(),
             queue,
             alive,
             reply,

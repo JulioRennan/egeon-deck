@@ -694,8 +694,8 @@ mod tests {
         for key in [
             "focus",
             "viewing",
-            "queuePanel",
-            "queuePanelWidth",
+            "queue_panel",
+            "queue_panel_width",
             "queues",
             "participants",
             "composer",

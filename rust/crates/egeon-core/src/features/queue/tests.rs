@@ -675,7 +675,7 @@ fn a_fila_gravada_pelo_swift_abre_e_o_que_se_grava_tem_a_mesma_forma() {
         "img-ab12cd34.png"
       ],
       "sentAt" : "2026-08-25T17:19:23Z",
-      "sentTo" : "dev",
+      "sent_to" : "dev",
       "status" : "sent",
       "text" : "conserta o toast",
       "thread" : [
@@ -793,7 +793,7 @@ fn a_rota_queue_aplica_os_parametros_e_devolve_o_retrato() {
     let sent = q.control(&query(&[("send", "next")]), &mut world, t0());
     assert_eq!(sent["error"], "");
     assert_eq!(sent["items"][0]["status"], "sent");
-    assert_eq!(sent["items"][0]["sentTo"], "dev");
+    assert_eq!(sent["items"][0]["sent_to"], "dev");
 
     let again = q.control(&query(&[("send", "next")]), &mut world, t0());
     assert_eq!(again["error"], "nada pendente");

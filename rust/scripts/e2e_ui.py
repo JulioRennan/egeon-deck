@@ -22,7 +22,7 @@ def main() -> int:
     s.settimeout(LIMITE)
     try:
         s.connect(sock_path)
-        s.sendall(b"GET /ui HTTP/1.1\r\nUpgrade: egeon-ndjson\r\n\r\n")
+        s.sendall(b"GET /ui HTTP/1.1\r\nUpgrade: egeon-ndjson\r\nEgeon-Client: window\r\n\r\n")
         s.sendall(json.dumps(command).encode() + b"\n")
         buffer = b""
         head_done = False

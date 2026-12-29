@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../../../commons/utils/bench_identity.dart';
 import '../../../../commons/widgets/bench_conversation_scope.dart';
+import '../../../../commons/widgets/eg/typed_text.dart';
 import '../../../../commons/widgets/press_drag.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
@@ -186,10 +187,10 @@ class _ChatBenchRowState extends State<ChatBenchRow> {
                 Row(
                   children: [
                     Expanded(
-                      child: Text(
+                      child: TypedText(
                         bench.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                        key: ValueKey('bench-name-${bench.id}'),
+                        typing: bench.autoName,
                         style: EgeonType.label.copyWith(
                           fontWeight: FontWeight.w600,
                           color: bench.removing ? c.textDisabled : color,

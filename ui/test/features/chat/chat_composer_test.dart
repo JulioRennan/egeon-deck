@@ -6,6 +6,7 @@ import 'package:egeon_deck/features/chat/domain/entities/permission_request.dart
 import 'package:egeon_deck/features/chat/presentation/widgets/chat_composer.dart';
 import 'package:egeon_deck/features/chat/presentation/widgets/permission_tray.dart';
 import 'package:egeon_deck/theme/egeon_colors.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -54,6 +55,32 @@ Future<List<String>> mount(
 }
 
 void main() {
+  testWidgets('arrastar o mouse no campo seleciona, e a seleção aparece', (
+    tester,
+  ) async {
+    await mount(tester);
+    await tester.enterText(find.byType(EditableText), 'uma mensagem comprida');
+    await tester.pump();
+    final box = tester.getRect(find.byType(EditableText));
+    final mouse = await tester.startGesture(
+      box.centerLeft + const Offset(1, 0),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pump();
+    await mouse.moveBy(const Offset(60, 0));
+    await tester.pump();
+    await mouse.moveBy(const Offset(60, 0));
+    await mouse.up();
+    await tester.pumpAndSettle();
+
+    final field = tester.widget<EditableText>(find.byType(EditableText));
+    expect(field.controller.selection.isCollapsed, isFalse);
+    expect(
+      field.selectionColor,
+      tester.element(find.byType(ChatComposer)).eg.termSelection,
+    );
+  });
+
   testWidgets('o modelo e o esforço aparecem com largura e somem sem ela', (
     tester,
   ) async {

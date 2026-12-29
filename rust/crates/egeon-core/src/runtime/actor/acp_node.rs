@@ -826,6 +826,7 @@ impl Actor {
 
     fn acp_exited(&mut self, id: &NodeId, generation: u64, exit: PipeExit) {
         let now = SystemTime::now();
+        self.track_unfinished();
         let Some(node) = self.live(id, generation) else {
             return;
         };
@@ -856,6 +857,7 @@ impl Actor {
                 .desk
                 .withdraw(&question, "o agente saiu");
         }
+        self.schedule_revival(id, now);
         self.publish_terminals();
         self.publish_org();
     }

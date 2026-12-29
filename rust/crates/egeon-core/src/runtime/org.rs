@@ -571,6 +571,8 @@ impl Org {
             avatar: node.avatar.clone(),
             color: node.color.clone(),
             description: node.description.clone(),
+            name: node.name.clone(),
+            auto_name: node.names_itself(),
             frame: node.frame().map(|f| Rect {
                 x: f.x,
                 y: f.y,

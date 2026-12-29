@@ -410,6 +410,18 @@ class EgeonColors extends ThemeExtension<EgeonColors> {
   /// Transparente: o "sem cor" que as bordas e fundos de estado usam.
   static const clear = Color(0x00000000);
 
+  /// O contorno e os fios do menu do app e da janela de Configurações.
+  static const float = Color(0xFF2F363D);
+
+  /// O texto e os ícones de uma opção ainda não escolhida, sobre `obsidian`.
+  static const option = Color(0xFFB9BFC4);
+
+  /// O interruptor grande ligado.
+  static const switchOn = Color(0xFF3E7AB8);
+
+  /// O véu atrás da janela de Configurações.
+  static const settingsVeil = Color(0x80000000);
+
   /// Branco translúcido (overlay-N do DS) por cima de qualquer fundo;
   /// o número é a opacidade em %.
   static const overlay2 = Color(0x06FFFFFF);

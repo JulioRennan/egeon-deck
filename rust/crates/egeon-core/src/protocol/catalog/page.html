@@ -23,7 +23,8 @@ pre{margin:0;background:var(--card);border-radius:8px;padding:10px 12px;overflow
 <p>No canal ao vivo, o <code>re</code> da resposta repete o <code>id</code> do pedido. Quando dá certo, vem <code>ok: true</code>. Quando não dá, vem <code>ok: false</code> com o motivo em <code>error</code>. No HTTP, o erro vem do mesmo jeito, com o código 400, 403, 404, 405 ou 409.</p>
 <p>Esta página sai do código do Egeon, e um teste falha quando ela fica para trás. Os exemplos são conferidos do mesmo jeito; os longos aparecem encurtados. Para máquinas há <a href="api/openapi.json">openapi.json</a> (HTTP) e <a href="api/asyncapi.json">asyncapi.json</a> (canal ao vivo).</p>
 <p><span class="c" style="margin:0">cuidado</span>: apaga, encerra, grava arquivo ou faz algo rodar no computador.</p>
-<p><span class="i" style="margin:0">interno</span>: só serve à janela do app ou aos ganchos. O resto serve ao Duo, ao celular e a scripts.</p>
+<p><span class="i" style="margin:0">interno</span>: só serve à janela do app ou aos ganchos. No canal ao vivo, quem não é a janela recebe erro se pedir. O resto serve ao Duo, ao celular e a scripts.</p>
+<p>No HTTP, um campo como <code>max_sends</code> ainda vem também com o nome antigo, <code>maxSends</code>. Use o novo: o antigo vai sair.</p>
 <div id="out"></div><p id="none">Nada encontrado.</p></main></div>
 <script>
 const D=/*DATA*/;const h=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));

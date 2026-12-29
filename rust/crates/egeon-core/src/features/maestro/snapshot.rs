@@ -78,6 +78,7 @@ pub fn node(node: &NodeConfig, caller: &str, activity: Option<&Activity>) -> Mae
             out.avatar = node.avatar.clone();
             out.color = node.color.clone();
             out.description = node.description.clone();
+            out.name = node.name.clone();
         }
         NodeKind::Shell => out.cmd = node.cmd.clone(),
         _ => {}
@@ -196,6 +197,6 @@ pub fn models(
         .collect();
     wire(&MaestroModels {
         clis,
-        note: "escolha cli, model e effort de cada agente pelo papel, só entre os CLIs com installed true; model é um id que models lista (no Claude Code, também o apelido da família: opus, sonnet, haiku); effort tem de estar em efforts do modelo escolhido; mode (só onde acceptsMode) é um id de modes, e sem ele o nó abre no modo padrão do CLI, que pergunta antes de editar e de rodar comando; cada CLI só com os modelos do próprio fornecedor — quem quer Claude escolhe o cli claude, Gemini o antigravity, GPT o codex; o cli omitido cai no marcado default (o seu)".to_owned(),
+        note: "escolha cli, model e effort de cada agente pelo papel, só entre os CLIs com installed true; model é um id que models lista (no Claude Code, também o apelido da família: opus, sonnet, haiku); effort tem de estar em efforts do modelo escolhido; mode (só onde accepts_mode) é um id de modes, e sem ele o nó abre no modo padrão do CLI, que pergunta antes de editar e de rodar comando; cada CLI só com os modelos do próprio fornecedor — quem quer Claude escolhe o cli claude, Gemini o antigravity, GPT o codex; o cli omitido cai no marcado default (o seu)".to_owned(),
     })
 }

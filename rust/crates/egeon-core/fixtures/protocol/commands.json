@@ -66,6 +66,10 @@
     "node": "claude",
     "workbench": "1a2b3c4d"
   },
+  "assistant_settings": {
+    "cmd": "assistant_settings",
+    "id": 405
+  },
   "chat_clear": {
     "cmd": "chat_clear",
     "id": 204,
@@ -404,6 +408,11 @@
     "id": 110,
     "name": "Agro"
   },
+  "dismiss_limit_alert": {
+    "account": ".claude",
+    "cmd": "dismiss_limit_alert",
+    "id": 407
+  },
   "drop_caminhos": {
     "cmd": "drop",
     "id": 328,
@@ -665,6 +674,11 @@
     },
     "node": "t1",
     "text": "A"
+  },
+  "limit_alerts": {
+    "cmd": "limit_alerts",
+    "id": 408,
+    "on": false
   },
   "link": {
     "both": false,
@@ -1285,6 +1299,13 @@
     "id": 324,
     "node": "1a2b3c4d.claude"
   },
+  "set_assistant": {
+    "agent": "claude",
+    "cmd": "set_assistant",
+    "config": "/Users/ana/.claude-pessoal",
+    "id": 406,
+    "model": "haiku"
+  },
   "set_edge_ciclo": {
     "cmd": "set_edge",
     "direction": "cycle",
@@ -1303,6 +1324,7 @@
     "workbench": "1a2b3c4d"
   },
   "set_node": {
+    "auto_name": true,
     "cmd": "set_node",
     "effort": null,
     "id": 127,
@@ -1339,6 +1361,12 @@
     "id": 119,
     "name": "deck",
     "view": "chat",
+    "workbench": "1a2b3c4d"
+  },
+  "set_workbench_auto_name": {
+    "auto_name": true,
+    "cmd": "set_workbench",
+    "id": 119,
     "workbench": "1a2b3c4d"
   },
   "set_workbench_rules": {

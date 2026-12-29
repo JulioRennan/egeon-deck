@@ -134,6 +134,15 @@ pub struct NodeConfig {
     /// começo do papel.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
+    /// O nome que a tela mostra, dado pela IA do Egeon (decisão 134). O `id`
+    /// segue sendo o endereço e a chave de tudo: trocá-lo com o agente de pé
+    /// mexeria em histórico, arestas, retrato e gancho.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// O nome automático, ligado ou desligado por você. Ausente, vale para o
+    /// agente que ficou com o nome do CLI (`claude`, `claude-2`).
+    #[serde(default, rename = "autoName", skip_serializing_if = "Option::is_none")]
+    pub auto_name: Option<bool>,
     /// O que você configurou para CADA CLI neste terminal (ADR-057).
     #[serde(default, rename = "byAgent", skip_serializing_if = "Option::is_none")]
     pub by_agent: Option<BTreeMap<String, Overrides>>,
@@ -206,6 +215,8 @@ impl NodeConfig {
             avatar: None,
             color: None,
             description: None,
+            name: None,
+            auto_name: None,
             by_agent: None,
             component: None,
             conversation_id: None,
@@ -219,6 +230,26 @@ impl NodeConfig {
             w: None,
             h: None,
         }
+    }
+
+    /// A IA do Egeon dá e revê o nome deste agente.
+    pub fn names_itself(&self) -> bool {
+        self.kind == NodeKind::Agent && self.auto_name.unwrap_or_else(|| self.has_cli_name())
+    }
+
+    /// O id é o que o app deu sozinho: a chave do CLI, com ou sem número.
+    fn has_cli_name(&self) -> bool {
+        let Some(rest) = self
+            .agent
+            .as_deref()
+            .and_then(|agent| self.id.strip_prefix(agent))
+        else {
+            return false;
+        };
+        rest.is_empty()
+            || rest
+                .strip_prefix('-')
+                .is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()))
     }
 
     pub fn is_maestro(&self) -> bool {
@@ -290,6 +321,10 @@ impl NodeConfig {
         if self.color.is_none() && self.kind == NodeKind::Agent {
             self.color = previous.color.clone();
         }
+        if self.kind == previous.kind {
+            self.name = previous.name.clone();
+            self.auto_name = previous.auto_name;
+        }
         if self.kind != previous.kind || self.agent != previous.agent {
             return self;
         }
@@ -315,6 +350,8 @@ impl NodeConfig {
         self.conversation_id = None;
         self.conversation_started = None;
         self.transcript = None;
+        // O nome resume o que foi feito na conversa que ficou para trás.
+        self.name = None;
         self
     }
 

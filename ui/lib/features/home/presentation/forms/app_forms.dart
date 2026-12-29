@@ -14,6 +14,7 @@ import '../../../workbench/domain/entities/worktree_source.dart';
 import '../../../workbench/domain/usecase/bench_creation.dart';
 import '../../../workbench/presentation/widgets/new_bench_dialog.dart';
 import '../../../workbench/presentation/widgets/worktree_form.dart';
+import '../../../workbench/domain/usecase/auto_name_workbench.dart';
 import '../../../workbench/domain/usecase/change_bench_color.dart';
 import '../../../workbench/domain/usecase/clear_workbench.dart';
 import '../../../workbench/domain/usecase/edit_workbench_rules.dart';
@@ -41,6 +42,9 @@ Future<void> handleForm(BuildContext context, FormRequest request) async {
       return _recolor(context, request);
     case RenameBench():
       return _rename(context, request);
+    case AutoNameBench(:final benchId, :final on):
+      final autoName = inject<AutoNameWorkbench>();
+      return _guard(context, () => autoName(benchId, on: on));
     case ClearBench():
       return _clear(context, request);
     case RemoveBench():

@@ -33,6 +33,10 @@ class FakeWorkbenchRepository implements WorkbenchRepository {
       _run('renomear:$id:$name', null);
 
   @override
+  Future<void> autoName(String id, {required bool on}) =>
+      _run('auto:$id:$on', null);
+
+  @override
   Future<void> recolor(String id, String color) => _run('cor:$id:$color', null);
 
   @override

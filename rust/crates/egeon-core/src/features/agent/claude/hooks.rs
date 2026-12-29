@@ -11,6 +11,8 @@
 //! - `Notification` — o CLI está pedindo permissão: o diálogo é desenhado pelo
 //!   programa, não é mensagem do modelo (ADR-024).
 //!
+//! Além deles, a linha de status, que traz os limites de uso da conta.
+//!
 //! O `UserPromptSubmit` é a cada prompt de propósito, e não `SessionStart`: o app
 //! se corrige sozinho no turno seguinte mesmo que uma transição escape.
 //!
@@ -85,13 +87,13 @@ fn is_windows_path(text: &str) -> bool {
     drive || text.starts_with(r"\\")
 }
 
-/// Só os ganchos. Nada de chave interna do CLI aqui dentro: o que este arquivo
+/// Só os ganchos e a linha de status. Nada de chave interna do CLI aqui dentro: o que este arquivo
 /// quebrar, quebra todo terminal de agente de uma vez. Os eventos são os do
 /// `egeon hook`: `start`, `prompt`, `stop`, `failure`, `permission` e `ask`.
 pub fn settings_body(egeon: &Path) -> String {
     let hook = |event: &str, timeout: u32| json!([{ "type": "command", "command": command(egeon, event), "timeout": timeout }]);
     let plain = |event: &str| json!([{ "hooks": hook(event, 5) }]);
-    let value: Value = json!({
+    let mut value: Value = json!({
         "hooks": {
             "SessionStart": plain("start"),
             "UserPromptSubmit": plain("prompt"),
@@ -101,6 +103,12 @@ pub fn settings_body(egeon: &Path) -> String {
             "Notification": [{ "matcher": "permission_prompt", "hooks": hook("ask", 5) }],
         }
     });
+    // A linha de status é o único lugar em que o CLI conta os limites da conta
+    // (decisão 132). O `egeon` roda em seguida a que você configurou; no
+    // Windows não há um shell só para isso, e a sua fica como está.
+    if !is_windows_path(&egeon.to_string_lossy()) {
+        value["statusLine"] = json!({"type": "command", "command": command(egeon, "limits")});
+    }
     serde_json::to_string_pretty(&value).unwrap_or_default()
 }
 

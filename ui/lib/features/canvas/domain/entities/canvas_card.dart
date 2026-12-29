@@ -23,6 +23,7 @@ class CanvasCard {
     this.url,
     this.alive = true,
     this.maestro = false,
+    this.autoName = false,
     this.activity = CardActivity.none,
     this.port = false,
     this.linkable = const [],
@@ -41,7 +42,7 @@ class CanvasCard {
   final NodeKind kind;
   final Rect frame;
 
-  /// O id do nó, como no Swift.
+  /// O nome que a IA do Egeon deu ao agente (decisão 134) ou, sem ele, o id.
   final String title;
 
   /// `bancada/nó`, o endereço de dispatch, como o core o monta.
@@ -75,6 +76,9 @@ class CanvasCard {
   final String? url;
   final bool alive;
   final bool maestro;
+
+  /// A IA do Egeon dá e revê o nome deste agente.
+  final bool autoName;
   final CardActivity activity;
 
   /// O card tem a porta de ligação (o `+`), como o core decide: não depende de
@@ -98,7 +102,7 @@ class CanvasCard {
     return CanvasCard(
       id: id,
       kind: kind,
-      title: id,
+      title: map['name'] as String? ?? id,
       address: map['address'] as String? ?? '',
       cli: map['agent'] as String?,
       cliName: map['cli_name'] as String?,
@@ -120,6 +124,7 @@ class CanvasCard {
       url: map['url'] as String?,
       alive: map['alive'] as bool? ?? true,
       maestro: map['maestro'] as bool? ?? false,
+      autoName: map['auto_name'] as bool? ?? false,
       activity: CardActivity.fromMap(map['activity'] as Map<String, Object?>?),
       frame: f == null ? fallbackFrame : _rect(f),
       port: map['port'] as bool? ?? false,
@@ -160,6 +165,7 @@ class CanvasCard {
         url: url,
         alive: alive,
         maestro: maestro,
+        autoName: autoName,
         activity: activity,
         port: port ?? this.port,
         linkable: linkable ?? this.linkable,

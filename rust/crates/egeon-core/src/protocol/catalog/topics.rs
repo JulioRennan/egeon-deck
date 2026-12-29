@@ -11,6 +11,7 @@ use crate::protocol::app::{AppEffect, AppState};
 use crate::protocol::chat::VoiceNotice;
 use crate::protocol::files::{FileState, FilesState};
 use crate::protocol::library::LibraryState;
+use crate::protocol::limits::LimitsState;
 use crate::protocol::node::{NodeDetail, NodeEffect, UsageState};
 use crate::protocol::org::{NodesState, WorkspacesState};
 use crate::protocol::replies::TerminalList;
@@ -123,6 +124,14 @@ pub const TOPICS: &[TopicSpec] = &[
         about: "A tela de um terminal, quadro a quadro.",
         event: shape::<ScreenEvent>,
         example: "screen_full",
+    },
+    TopicSpec {
+        pattern: "limits",
+        subject: System,
+        audience: Public,
+        about: "Quanto cada conta do Claude já usou das janelas de 5 horas e de 7 dias, ou quanto gastou, se não tem limite.",
+        event: shape::<LimitsState>,
+        example: "limits",
     },
     TopicSpec {
         pattern: "library",

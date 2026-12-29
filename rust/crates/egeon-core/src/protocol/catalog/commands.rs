@@ -7,6 +7,7 @@ use super::Subject::{
 };
 use super::{CommandSpec, Example, shape};
 use crate::features::processes::view::ProcessesView;
+use crate::protocol::app::AssistantView;
 use crate::protocol::files::*;
 use crate::protocol::message::TerminalInfo;
 use crate::protocol::org::{
@@ -18,6 +19,10 @@ use crate::protocol::skills::SkillDetail;
 use crate::protocol::template::TemplateSaved;
 
 pub const COMMANDS: &[CommandSpec] = &[
+CommandSpec::new("assistant_settings",System,Public,Reads,"O CLI, a conta e o modelo que o Egeon usa para tarefas pequenas, e as opções.",shape::<AssistantView>,Example::Fixture("assistant_settings")),
+CommandSpec::new("set_assistant",System,Public,Changes,"Troca o CLI, a conta e o modelo das tarefas pequenas do Egeon.",shape::<Confirmed>,Example::Confirmed),
+CommandSpec::new("dismiss_limit_alert",System,Public,Changes,"Fecha o aviso de que a semana de uma conta do Claude está acabando.",shape::<Confirmed>,Example::Confirmed).note("Ele só volta na semana seguinte."),
+CommandSpec::new("limit_alerts",System,Public,Changes,"Liga ou desliga o aviso de que a semana de uma conta do Claude está acabando.",shape::<Confirmed>,Example::Confirmed).note("Vale para todas as contas."),
 CommandSpec::new("subscribe",System,Public,Reads,"Passa a receber um tópico: vem o estado inteiro e depois cada mudança.",shape::<Confirmed>,Example::Confirmed).note("Logo depois chega o estado inteiro do tópico, e daí em diante cada mudança."),
 CommandSpec::new("unsubscribe",System,Public,Reads,"Para de receber o tópico.",shape::<Confirmed>,Example::Confirmed),
 CommandSpec::new("open_workbench",Benches,Public,Changes,"Abre a bancada: põe na faixa, sobe os terminais e traz para a frente.",shape::<Confirmed>,Example::Confirmed),
@@ -27,7 +32,7 @@ CommandSpec::new("create_workbench",Benches,Public,Changes,"Cria uma bancada num
 CommandSpec::new("new_bench",Benches,Public,Changes,"Cria uma bancada numa worktree nova do projeto.",shape::<WorktreeMade>,Example::Json(r#"{"workbench": "1a2b3c4d", "path": "/Users/eu/Documents/worktrees/nexus/login"}"#)).note("Se o git recusar, vem ok false com failure: o repositório, a saída do git e o que foi desfeito."),
 CommandSpec::new("new_bench_info",Benches,Public,Reads,"O que a janela \"Nova bancada\" precisa saber do projeto.",shape::<NewBenchInfo>,Example::Fixture("new_bench_info")),
 CommandSpec::new("new_bench_branch",Benches,Public,Reads,"Diz se a branch escrita serve.",shape::<NewBenchBranch>,Example::Fixture("new_bench_branch")),
-CommandSpec::new("set_workbench",Benches,Public,Changes,"Muda nome, cor ou modo de ver.",shape::<Confirmed>,Example::Confirmed),
+CommandSpec::new("set_workbench",Benches,Public,Changes,"Muda nome, cor ou modo de ver, e liga ou desliga o nome automático.",shape::<Confirmed>,Example::Confirmed),
 CommandSpec::new("set_workbench_rules",Benches,Public,Changes,"Muda as regras da bancada, que valem para todos os agentes dela.",shape::<Confirmed>,Example::Confirmed),
 CommandSpec::new("clear_workbench",Benches,Public,Careful,"Limpa a bancada: conversa nova nos agentes e chat arquivado.",shape::<BenchCleared>,Example::Json(r#"{"workbench": "1a2b3c4d", "cleared": ["claude"], "skipped": [], "archived": "/Users/eu/.egeon/…/chat.jsonl", "trace": null, "timeout": false}"#)),
 CommandSpec::new("plan_remove_workbench",Benches,Public,Reads,"O que a remoção vai levar, para mostrar antes.",shape::<RemovalPlan>,Example::Fixture("plan_remove_workbench")),
@@ -60,7 +65,7 @@ CommandSpec::new("workspace_folders",Workspaces,Internal,Reads,"Nome, branch e b
 CommandSpec::new("move",Workspaces,Public,Changes,"Muda de lugar um workspace, projeto ou bancada na árvore.",shape::<Confirmed>,Example::Confirmed),
 CommandSpec::new("plan_move",Workspaces,Internal,Reads,"Onde o item cairia, para o realce durante o arrasto.",shape::<PlannedMove>,Example::Fixture("plan_move")),
 CommandSpec::new("create_node",Agents,Public,Careful,"Cria um agente, terminal, web ou fila na bancada. Pode rodar um comando.",shape::<NodeRef>,Example::Fixture("no_criado")),
-CommandSpec::new("set_node",Agents,Public,Changes,"Muda modelo, esforço, modo, papel, regras, pasta, comando ou maestro.",shape::<Confirmed>,Example::Confirmed).note("O estado novo chega pelo tópico da bancada."),
+CommandSpec::new("set_node",Agents,Public,Changes,"Muda modelo, esforço, modo, papel, regras, pasta, comando, maestro ou o nome automático.",shape::<Confirmed>,Example::Confirmed).note("O estado novo chega pelo tópico da bancada."),
 CommandSpec::new("remove_node",Agents,Public,Careful,"Tira o nó da bancada e encerra o processo dele.",shape::<Confirmed>,Example::Confirmed),
 CommandSpec::new("node_restart",Agents,Public,Changes,"Reinicia o terminal; o agente volta à mesma conversa.",shape::<Confirmed>,Example::Confirmed),
 CommandSpec::new("node_clear",Agents,Public,Careful,"Começa uma conversa nova no agente.",shape::<Confirmed>,Example::Confirmed),
