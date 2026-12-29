@@ -61,6 +61,8 @@ UI (Flutter) ──socket──▶ CORE (Rust) ──interfaces──▶ DRIVER 
 - **`estrutura-flutter`** — features/core/commons/theme, papel de cada peça,
   lista de features, eventos. **Consultar antes de criar arquivo, widget, cubit
   ou dependência em `ui/`.**
+- **`dev-por-feature`** — o app de dev de cada feature, do abrir ao apagar.
+  **Consultar ao começar e ao encerrar uma feature.**
 - `estrutura-de-modulos` e `protocolo-entre-agentes` — descrevem o Swift (na
   `main`). Úteis para entender de onde veio cada conceito.
 
@@ -98,6 +100,10 @@ Reinstalar o app novo (`ui/scripts/install.sh`, que fecha e reabre o
 dentro desse app, e terminar uma mudança não é motivo para reinstalar. O dev
 (`ui/scripts/dev.sh`), ao contrário, se reconstrói e reabre ao fim de toda
 mudança, para ele testar.
+
+Cada feature tem o **seu** dev, com cor e etiqueta próprias no Dock:
+`ui/scripts/feature.sh up <nome>` abre e reabre, `down <nome>` apaga quando a
+tarefa acaba. A skill `dev-por-feature` diz como.
 
 ## Regras gerais
 
