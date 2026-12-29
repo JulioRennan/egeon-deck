@@ -19,7 +19,7 @@ void main() {
     frame: const Rect.fromLTWH(200, 300, 720, 460),
     activity: CardActivity(
       state: state,
-      label: 'tentando de novo às 14:05 (2/3)',
+      label: 'tentando de novo às 14:05 (2ª vez)',
       glyph: ActivityGlyph.retry,
     ),
   );

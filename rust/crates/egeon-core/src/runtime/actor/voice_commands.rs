@@ -281,7 +281,7 @@ impl Actor {
                     self.voice_publish(&workbench, &node, &event);
                     if let (VoiceState::Sent, Some(text)) = (&event.state, &event.text) {
                         self.chat_echo(workbench.as_str(), &node, text, private);
-                        self.bench_prompted(&address, Some(text));
+                        self.bench_prompted(&address, text);
                     }
                 }
             }

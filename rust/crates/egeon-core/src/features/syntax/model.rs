@@ -95,7 +95,7 @@ pub fn kind_of(capture: &str) -> Option<u8> {
 /// Uma edição da aba no `file_syntax`: troca `from..to` por `text`. Posições
 /// em `[linha 1-based, coluna UTF-16 0-based]`, sobre o texto que a edição
 /// anterior deixou.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct TextEdit {
     pub from: [u32; 2],
     pub to: [u32; 2],

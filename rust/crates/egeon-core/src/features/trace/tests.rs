@@ -241,3 +241,14 @@ fn o_corte_do_texto_e_por_grafema() {
     let accents = "e\u{301}".repeat(5);
     assert_eq!(cap(&accents, 2), format!("{}…", "e\u{301}".repeat(2)));
 }
+
+#[test]
+fn os_textos_recentes_podem_ser_so_de_um_agente() {
+    let trace = "# trilha\n\n## 2026-12-25 10:00 · claude\n\num\n\n\
+                 ## 2026-12-25 10:01 · claude-2\n\ndois\n\n\
+                 ## 2026-12-25 10:02 · claude\n\ntrês\n\n";
+    let texts = super::model::recent_entry_texts;
+    assert_eq!(texts(trace, None, 2), ["dois", "três"]);
+    assert_eq!(texts(trace, Some("claude"), 5), ["um", "três"]);
+    assert_eq!(texts(trace, Some("claude-2"), 5), ["dois"]);
+}

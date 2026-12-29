@@ -14,7 +14,6 @@ import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
 import '../../domain/entities/goto_bench.dart';
-import '../../domain/entities/goto_catalog.dart';
 import '../../domain/entities/goto_conversation.dart';
 import '../../domain/entities/goto_section.dart';
 
@@ -176,7 +175,7 @@ class GotoRow extends StatelessWidget {
         conversation.ask ??
         (conversation.status.isEmpty ? 'precisa de você' : conversation.status);
     return (
-      '$agent em ${bench.name} espera você: $what',
+      '${conversation.title} em ${bench.name} espera você: $what',
       [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: EgeonSpace.s1),
@@ -187,7 +186,7 @@ class GotoRow extends StatelessWidget {
         ),
         _gap,
         _name(
-          agent,
+          conversation.title,
           _text(EgeonType.label, _agentColor(c, agent), FontWeight.w600),
           140,
         ),
@@ -211,14 +210,14 @@ class GotoRow extends StatelessWidget {
     GotoConversation conversation,
   ) {
     final agent = conversation.agent;
-    final name = agent ?? GotoCatalog.generalName;
+    final name = conversation.title;
     final color = agent == null ? c.textPrimary : _agentColor(c, agent);
     final (preview, tone) = _preview(c, conversation);
     return (
       'Conversa $name em ${bench.name}',
       [
         _Tile(
-          agent == null ? '#' : agent.characters.first.toUpperCase(),
+          agent == null ? '#' : name.characters.first.toUpperCase(),
           agent == null ? c.textSecondary : color,
         ),
         _gap,

@@ -8,20 +8,20 @@
               "activity": "working",
               "address": "deck/front",
               "id": "front",
-              "isAgent": true,
-              "needsAttention": false,
+              "is_agent": true,
+              "needs_attention": false,
               "role": null,
               "screen": "w1.front",
               "status": "trabalhando…",
-              "statusTone": "agent",
+              "status_tone": "agent",
               "voice": true
             },
             {
               "activity": "waiting",
               "address": "deck/back",
               "id": "back",
-              "isAgent": true,
-              "needsAttention": false,
+              "is_agent": true,
+              "needs_attention": false,
               "role": null,
               "screen": "w1.back",
               "status": "",
@@ -79,15 +79,22 @@
         {
           "list": [
             {
+              "address": "deck/front",
+              "always": false,
               "detail": "rm -rf x",
               "id": "p1",
+              "questions": [],
+              "summary": "rm -rf x",
               "tool": "Bash"
             },
             {
+              "address": "deck/front",
+              "always": false,
+              "detail": "",
               "id": "p2",
               "questions": [
                 {
-                  "multiSelect": false,
+                  "multi_select": false,
                   "options": [
                     "azul",
                     "verde"
@@ -95,6 +102,7 @@
                   "question": "Qual cor?"
                 }
               ],
+              "summary": "",
               "tool": "AskUserQuestion"
             }
           ],
@@ -129,20 +137,20 @@
             "activity": "working",
             "address": "deck/front",
             "id": "front",
-            "isAgent": true,
-            "needsAttention": false,
+            "is_agent": true,
+            "needs_attention": false,
             "role": null,
             "screen": "w1.front",
             "status": "trabalhando…",
-            "statusTone": "agent",
+            "status_tone": "agent",
             "voice": true
           },
           {
             "activity": "waiting",
             "address": "deck/back",
             "id": "back",
-            "isAgent": true,
-            "needsAttention": false,
+            "is_agent": true,
+            "needs_attention": false,
             "role": null,
             "screen": "w1.back",
             "status": "",

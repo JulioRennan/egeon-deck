@@ -17,7 +17,7 @@ use std::time::SystemTime;
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use super::{Actor, Replier, not_ported};
 use crate::commons::ids::{NodeId, WorkbenchId};
@@ -41,6 +41,7 @@ use crate::protocol::node::{
     QueueStatus, QueueTarget,
 };
 use crate::protocol::org::NodeKind as WireKind;
+use crate::protocol::replies::ItemRef;
 use crate::protocol::routes::FeatureRoute;
 
 /// Uma fila é do nó de fila de uma bancada: (id da bancada, id do nó).
@@ -559,7 +560,7 @@ impl Actor {
         match outcome {
             None => Reply::err(re, format!("fila desconhecida '{workbench}/{node}'")),
             Some(Err(error)) => Reply::err(re, error),
-            Some(Ok(Some(item))) => Reply::with(re, &json!({"item": item})),
+            Some(Ok(Some(item))) => Reply::with(re, &ItemRef { item: Some(item) }),
             Some(Ok(None)) => Reply::ok(re),
         }
     }
@@ -842,6 +843,7 @@ mod tests {
         rig.actor.clients.insert(
             1,
             super::super::Client {
+                window: true,
                 queue: line_tx,
                 _alive: alive,
                 topics: HashSet::from([Topic::Nodes(WorkbenchId::new(id).unwrap())]),
@@ -954,7 +956,7 @@ mod tests {
         let (_, sent) = queue(&mut rig, "/queue?target=deck/fila&send=next").await;
         assert_eq!(sent["error"], "");
         assert_eq!(sent["items"][0]["status"], "sent");
-        assert_eq!(sent["items"][0]["sentTo"], "dev");
+        assert_eq!(sent["items"][0]["sent_to"], "dev");
         // Foi ao Dispatcher "de você", sem guardas de cadeia.
         assert_eq!(pending(&rig), 1);
 
@@ -1071,6 +1073,7 @@ mod tests {
         rig.actor.clients.insert(
             1,
             super::super::Client {
+                window: true,
                 queue: line_tx,
                 _alive: alive,
                 topics: HashSet::from([topic]),
@@ -1213,6 +1216,7 @@ mod tests {
         f.rig.actor.clients.insert(
             1,
             super::super::Client {
+                window: true,
                 queue: line_tx,
                 _alive: alive,
                 topics: HashSet::from([Topic::Nodes(f.wb.clone())]),
@@ -1689,6 +1693,7 @@ mod tests {
         f.rig.actor.clients.insert(
             1,
             super::super::Client {
+                window: true,
                 queue: line_tx,
                 _alive: alive,
                 topics: HashSet::from([topic]),

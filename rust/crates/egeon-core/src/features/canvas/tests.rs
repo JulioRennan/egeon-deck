@@ -120,7 +120,7 @@ fn as_direcoes_da_rota_e_a_resposta_com_as_chaves_de_hoje() {
     let (r, _) = apply(&mut cfg, "b", "a", "->");
     assert_eq!(
         r,
-        json!({"ok": true, "a": "a", "b": "b", "direction": "<-", "maxSends": 2, "edges": ["b→a"]})
+        json!({"ok": true, "a": "a", "b": "b", "direction": "<-", "max_sends": 2, "edges": ["b→a"]})
     );
     assert_eq!(
         apply(&mut cfg, "a", "b", "<->").0["edges"],
@@ -141,7 +141,7 @@ fn as_direcoes_da_rota_e_a_resposta_com_as_chaves_de_hoje() {
 }
 
 // O limite da ligação sobrevive a trocar a direção; null vira o padrão (quirk
-// do Swift: `existente?.maxSends ?? defaultSends`).
+// do Swift: `existente?.max_sends ?? defaultSends`).
 #[test]
 fn o_limite_acompanha_a_ligacao() {
     let mut cfg = config();
@@ -150,9 +150,9 @@ fn o_limite_acompanha_a_ligacao() {
         EdgeConfig::new("b", "a", Some(7)),
     ]);
     let (r, _) = apply(&mut cfg, "a", "b", "->");
-    assert_eq!(r["maxSends"], 7);
+    assert_eq!(r["max_sends"], 7);
     cfg.edges = Some(vec![EdgeConfig::new("a", "b", None)]);
-    assert_eq!(apply(&mut cfg, "a", "b", "<->").0["maxSends"], 2);
+    assert_eq!(apply(&mut cfg, "a", "b", "<->").0["max_sends"], 2);
 }
 
 // Na posição da primeira que existia, e não no fim: o arquivo é lido à mão.

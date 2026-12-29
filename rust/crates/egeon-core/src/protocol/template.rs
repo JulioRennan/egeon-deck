@@ -2,6 +2,7 @@
 //! só vai ao `templates.json` ao salvar. O estado sai inteiro em
 //! `template/<id>` a cada mudança.
 
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use super::org::{NodesState, Rect};
@@ -9,7 +10,7 @@ use crate::commons::ids::{NodeId, WorkbenchId};
 
 /// O que abrir: um template salvo, a cópia de uma bancada ou, sem nenhum dos
 /// dois, um vazio.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct TemplateOpen {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub template: Option<String>,
@@ -18,19 +19,19 @@ pub struct TemplateOpen {
 }
 
 /// Um template aberto, pelo id que o `template_open` deu.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct TemplateRef {
     pub draft: WorkbenchId,
 }
 
 /// Muda o template aberto. `add` e `set_shell` respondem `{node}`.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct TemplateEdit {
     pub draft: WorkbenchId,
     pub edit: TemplateChange,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum TemplateChange {
     Rename {
@@ -80,14 +81,14 @@ pub enum TemplateChange {
     },
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct PlacedNode {
     pub node: NodeId,
     pub frame: Rect,
 }
 
 /// Grava. Com o nome de outro template já salvo, só com `replace`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct TemplateSave {
     pub draft: WorkbenchId,
     #[serde(default)]
@@ -96,7 +97,7 @@ pub struct TemplateSave {
 
 /// A resposta do `template_save`: `exists` quer dizer que nada foi gravado,
 /// porque já há outro com este nome.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct TemplateSaved {
     pub template: String,
     pub exists: bool,
@@ -105,7 +106,7 @@ pub struct TemplateSaved {
 /// Um template salvo solto numa bancada (decisão 118): os nós entram somados
 /// aos dela, com o canto do conjunto em `x`, `y` do canvas. Responde `{nodes}`,
 /// os nomes que ficaram.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct AddTemplate {
     pub workbench: WorkbenchId,
     pub template: String,
@@ -115,14 +116,14 @@ pub struct AddTemplate {
 
 /// O estado do tópico `template/<id>`: os campos dos nós de uma bancada, com o
 /// id do template aberto em `workbench`, e o `template`.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct TemplateState {
     pub template: TemplateHead,
     #[serde(flatten)]
     pub nodes: NodesState,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct TemplateHead {
     /// Vazio enquanto não tem nome.
     pub name: String,

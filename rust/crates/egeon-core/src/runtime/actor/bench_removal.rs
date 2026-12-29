@@ -6,13 +6,12 @@
 //!
 //! Comandos do `/ui` que chegam aqui: plan_remove_workbench e removal_losses.
 
-use serde_json::{Value, json};
-
 use super::node_commands::unknown_bench;
 use super::{Actor, ClientId};
 use crate::features::worktree::removal_plan::{involved, loss_lines};
 use crate::protocol::message::Reply;
 use crate::protocol::org::WorkbenchRef;
+use crate::protocol::replies::{Losses, PlannedWorktree, RemovalPlan};
 
 /// A cortina enquanto o `git status` corre (`setRemoving(…, label:)`).
 pub(super) const CHECKING_LOSSES: &str = "Conferindo o que se perde…";
@@ -36,24 +35,25 @@ impl Actor {
         self.blocking(
             move || {
                 involved(&git, &bench, &context, &home)
-                    .iter()
-                    .map(|w| {
-                        json!({
-                            "path": w.path, "repo": w.repo, "branch": w.branch,
-                            "owners": w.owners, "used_by": w.used_by,
-                        })
+                    .into_iter()
+                    .map(|w| PlannedWorktree {
+                        path: w.path,
+                        repo: w.repo,
+                        branch: w.branch,
+                        owners: w.owners,
+                        used_by: w.used_by,
                     })
-                    .collect::<Vec<Value>>()
+                    .collect::<Vec<_>>()
             },
-            Box::new(move |actor: &mut Actor, done: Result<Vec<Value>, String>| {
-                let reply = match done {
-                    Ok(worktrees) => {
-                        Reply::with(re, &json!({"live": live, "worktrees": worktrees}))
-                    }
-                    Err(error) => Reply::err(re, error),
-                };
-                actor.send_reply(client, &reply);
-            }),
+            Box::new(
+                move |actor: &mut Actor, done: Result<Vec<PlannedWorktree>, String>| {
+                    let reply = match done {
+                        Ok(worktrees) => Reply::with(re, &RemovalPlan { live, worktrees }),
+                        Err(error) => Reply::err(re, error),
+                    };
+                    actor.send_reply(client, &reply);
+                },
+            ),
         );
         None
     }
@@ -93,7 +93,7 @@ impl Actor {
                         actor.publish_org();
                     }
                     let reply = match done {
-                        Ok(losses) => Reply::with(re, &json!({"losses": losses})),
+                        Ok(losses) => Reply::with(re, &Losses { losses }),
                         Err(error) => Reply::err(re, error),
                     };
                     actor.send_reply(client, &reply);

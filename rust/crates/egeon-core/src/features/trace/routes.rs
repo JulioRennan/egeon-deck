@@ -1,10 +1,9 @@
 //! A rota `POST /trace` (`egeon trace`). Casamento no Swift:
 //! `ControlSocket.swift:441` (`case ("POST", _, _) where route.contains("/trace")`).
 
+use crate::protocol::route_replies::Traced;
 use std::path::PathBuf;
 use std::time::SystemTime;
-
-use serde_json::json;
 
 use super::model::TraceEntry;
 use super::store::TraceLog;
@@ -62,17 +61,18 @@ pub fn trace(state: &mut TraceRoutes, req: &RouteRequest, now: SystemTime) -> Ro
         return RouteReply::err(400, "texto vazio — o que você fez?");
     }
     match state.record(origin, text, now) {
-        Some(file) => RouteReply::ok(json!({
-            "ok": true,
-            "address": origin,
-            "file": file.to_string_lossy(),
-        })),
+        Some(file) => RouteReply::ok(Traced {
+            ok: true,
+            address: origin.clone(),
+            file: file.to_string_lossy().into_owned(),
+        }),
         None => RouteReply::err(404, "nó sem bancada carregada"),
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
     use std::time::{Duration, UNIX_EPOCH};
 
     use super::*;

@@ -8,11 +8,12 @@
 
 use std::collections::BTreeMap;
 
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::commons::ids::{NodeId, WorkbenchId};
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ChatRef {
     pub workbench: WorkbenchId,
     /// A conversa de um nó (`chat/<wb>/<nó>`), em vez da bancada. O
@@ -25,7 +26,7 @@ pub struct ChatRef {
 /// participante em foco na UI); sem ele, ao primeiro agente; bancada sem
 /// agente ganha a fila solta, como o `createQueue` do Swift. Resposta:
 /// `{node}`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ChatNewQueue {
     pub workbench: WorkbenchId,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -34,7 +35,7 @@ pub struct ChatNewQueue {
 
 /// Abre ou fecha um passo, ou sobe o nível de uma capa: o `/chat?expand=` do
 /// Swift.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ChatStep {
     pub workbench: WorkbenchId,
     /// O passo da conversa de um nó, como em [`ChatRef::node`].
@@ -43,31 +44,31 @@ pub struct ChatStep {
     pub block: String,
 }
 
-/// Traz para a janela do chat a mensagem `messageKey` e as de depois dela: o
+/// Traz para a janela do chat a mensagem `message_key` e as de depois dela: o
 /// "Ver turno na conversa" do editor rola até um turno que já saiu da janela
 /// carregada. Os blocos chegam pelo tópico antes da resposta.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ChatReveal {
     pub workbench: WorkbenchId,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub node: Option<NodeId>,
+    #[serde(alias = "messageKey")]
     pub message_key: String,
 }
 
-/// "Enviar agora" na bolha de `messageKey`, que espera o turno do agente
+/// "Enviar agora" na bolha de `message_key`, que espera o turno do agente
 /// acabar: ela entra no turno em curso (decisão 122).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ChatSendNow {
     pub workbench: WorkbenchId,
+    #[serde(alias = "messageKey")]
     pub message_key: String,
 }
 
 /// O composer: `to` são os agentes que recebem, e `quote` cita uma mensagem
-/// pelo `messageKey`. `private` é o envio pelo chat privado do agente, fora da
+/// pelo `message_key`. `private` é o envio pelo chat privado do agente, fora da
 /// Geral (decisão 63).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ChatSend {
     pub workbench: WorkbenchId,
     pub to: Vec<NodeId>,
@@ -86,7 +87,7 @@ pub struct ChatSend {
 /// responde `{items:[{label,insert,detail?,kind}], range:[ini,fim]}`. O
 /// `caret` conta em UTF-16, como o campo de texto da UI. `to` escolhe de qual
 /// agente vem a lista de `/`; `search` é a busca dessa lista.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ChatComplete {
     pub workbench: WorkbenchId,
     pub text: String,
@@ -97,7 +98,7 @@ pub struct ChatComplete {
     pub search: Option<String>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum PermissionChoice {
     Allow,
@@ -108,7 +109,7 @@ pub enum PermissionChoice {
 /// Os botões da bandeja, como o `/permission/answer` do Swift: `answer`;
 /// `choice` quando o pedido traz opções (a pergunta do agente); ou `answers`
 /// quando o AskUserQuestion faz mais de uma pergunta (`{pergunta: [opções]}`).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct PermissionAnswer {
     pub workbench: WorkbenchId,
     pub request: String,
@@ -122,7 +123,7 @@ pub struct PermissionAnswer {
 
 /// O botão de voz do composer: `to` é o participante que ouve. `private`
 /// (no soltar) é o envio pelo chat privado dele, como no `chat_send`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct VoiceTarget {
     pub workbench: WorkbenchId,
     pub to: NodeId,
@@ -131,7 +132,7 @@ pub struct VoiceTarget {
 }
 
 /// O andamento do botão de voz (`voice_hold`/`voice_release`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum VoiceState {
     /// Ligando o voice mode do CLI (`/voice hold`); `message` avisa que ele
@@ -151,7 +152,7 @@ pub enum VoiceState {
 }
 
 /// Um passo do botão de voz, sem o nó.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct VoiceEvent {
     pub state: VoiceState,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -161,7 +162,7 @@ pub struct VoiceEvent {
 }
 
 /// O corpo do `voice` no tópico `chat/<wb id>`: `{node, state, text?, message?}`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct VoiceNotice {
     pub node: NodeId,
     #[serde(flatten)]

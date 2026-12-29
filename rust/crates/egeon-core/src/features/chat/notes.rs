@@ -11,7 +11,7 @@ use super::blocks::{BlockKind, ChatBlock};
 use super::thread::ChatMessage;
 
 /// O que mudou nas skills.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum SkillsAction {
     Added,

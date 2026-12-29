@@ -192,6 +192,94 @@ pub fn run(event: &[u8], payload: &[u8], setup: &Setup, out: &mut dyn Write) {
     }
 }
 
+/// `egeon hook limits`, a linha de status do Claude Code: conta ao app os
+/// limites da conta e depois roda a linha de status que você configurou, que a
+/// nossa encobriu. `claude_dir` é a pasta de configuração do Claude.
+pub fn limits(payload: &[u8], sock: &Path, claude_dir: &Path, out: &mut dyn Write) {
+    let Some(status) = parse_object(payload) else {
+        return;
+    };
+    if let Some(report) = limits_report(&status, claude_dir) {
+        let _ = http::request(
+            sock,
+            "POST",
+            b"/limits",
+            Some(report.to_string().as_bytes()),
+            Limit::Total(POST_LIMIT),
+        );
+    }
+    if let Some(command) = own_statusline(&status, claude_dir)
+        && let Some(line) = run_statusline(&command, payload)
+    {
+        let _ = out.write_all(&line);
+    }
+}
+
+fn limits_report(status: &Map<String, Value>, claude_dir: &Path) -> Option<Value> {
+    let account = claude_dir.file_name()?.to_string_lossy();
+    let Some(limits) = status.get("rate_limits").and_then(Value::as_object) else {
+        // Os limites só vêm depois da primeira resposta: sem eles e já tendo
+        // respondido, a conta é de chave de API ou de gateway.
+        let answered = status
+            .get("cost")?
+            .get("total_api_duration_ms")?
+            .as_f64()
+            .is_some_and(|ms| ms > 0.0);
+        return answered
+            .then(|| serde_json::json!({"account": account, "unlimited_dir": claude_dir}));
+    };
+    let window = |key: &str| {
+        let window = limits.get(key)?;
+        let used = window.get("used_percentage")?.as_f64()?;
+        let resets = window.get("resets_at")?;
+        let resets = resets
+            .as_u64()
+            .or_else(|| resets.as_f64().map(|f| f as u64))?;
+        Some(serde_json::json!({"used_percentage": used, "resets_at": resets}))
+    };
+    let (five_hour, seven_day) = (window("five_hour"), window("seven_day"));
+    if five_hour.is_none() && seven_day.is_none() {
+        return None;
+    }
+    Some(serde_json::json!({"account": account, "five_hour": five_hour, "seven_day": seven_day}))
+}
+
+/// O comando da linha de status do projeto ou da sua configuração, na ordem em
+/// que o Claude Code os lê.
+fn own_statusline(status: &Map<String, Value>, claude_dir: &Path) -> Option<String> {
+    let project = status
+        .get("workspace")
+        .and_then(|w| w.get("project_dir"))
+        .and_then(Value::as_str)
+        .map(|dir| Path::new(dir).join(".claude"));
+    let project = project
+        .iter()
+        .flat_map(|dir| [dir.join("settings.local.json"), dir.join("settings.json")]);
+    project
+        .chain([claude_dir.join("settings.json")])
+        .find_map(|file| {
+            let settings = parse_object(&std::fs::read(file).ok()?)?;
+            let command = settings.get("statusLine")?.get("command")?.as_str()?;
+            Some(command.to_owned())
+        })
+}
+
+fn run_statusline(command: &str, payload: &[u8]) -> Option<Vec<u8>> {
+    let mut child = std::process::Command::new("/bin/sh")
+        .args(["-c", command])
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .ok()?;
+    // Quem não lê o stdin fecha o cano: não é erro.
+    if let Some(mut stdin) = child.stdin.take() {
+        let _ = stdin.write_all(payload);
+    }
+    let done = child.wait_with_output().ok()?;
+    done.status.success().then_some(done.stdout)
+}
+
 fn trim_newlines(bytes: &[u8]) -> &[u8] {
     let end = bytes.iter().rposition(|&b| b != b'\n').map_or(0, |i| i + 1);
     &bytes[..end]

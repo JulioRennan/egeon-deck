@@ -28,6 +28,7 @@ import '../../../canvas/presentation/page/canvas_page.dart';
 import '../../../canvas/presentation/widgets/canvas_bench_actions.dart';
 import '../../../node/agent/domain/errors/agent_error.dart';
 import '../../../node/agent/domain/usecase/list_components.dart';
+import '../../../node/agent/domain/usecase/auto_name_agent.dart';
 import '../../../node/agent/domain/usecase/retry_agent.dart';
 import '../../../node/agent/presentation/widgets/acp_body.dart';
 import '../../../node/agent/presentation/widgets/agent_accessory.dart';
@@ -196,6 +197,12 @@ class WorkbenchCanvas extends StatelessWidget {
     // novo já diz o que houve.
     onRequestWorktree: (card) =>
         unawaited(openNodeWorktree(context, bench.id, card)),
+    onAutoName: (card) => unawaited(
+      inject<AutoNameAgent>(bench.id)(
+        card.id,
+        on: !card.autoName,
+      ).catchError((_) {}, test: (e) => e is AgentError),
+    ),
     onCopyPath: (card) => unawaited(inject<CopyProjectPath>()(card.subtitle)),
     onOpenFolder: (card) => unawaited(
       inject<OpenNodeFolder>()(

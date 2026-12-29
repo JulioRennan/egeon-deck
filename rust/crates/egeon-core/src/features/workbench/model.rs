@@ -323,15 +323,26 @@ pub struct WorkbenchConfig {
         skip_serializing_if = "Option::is_none"
     )]
     pub color: Option<WorkbenchColor>,
-    /// O nome é provisório (o da pasta ou o da branch): a bancada nasceu sem
-    /// nome escolhido e ganha um pelo primeiro prompt de um agente dela.
-    /// Renomear à mão desliga.
+    /// O nome é provisório (o da pasta): a bancada nasceu sem nome escolhido e
+    /// a IA do Egeon a nomeia e revê o nome. Renomear à mão desliga.
     #[serde(
         default,
         rename = "autoName",
         skip_serializing_if = "std::ops::Not::not"
     )]
     pub auto_name: bool,
+    /// O nome automático já saiu pelo menos uma vez: daqui em diante a revisão
+    /// só troca quando o assunto mudou.
+    #[serde(
+        default,
+        rename = "autoNamed",
+        skip_serializing_if = "std::ops::Not::not"
+    )]
+    pub auto_named: bool,
+    /// Os nomes que ela já teve, do mais antigo ao mais novo. Seguem valendo
+    /// como endereço: um agente guarda na conversa o nome que leu antes.
+    #[serde(default, rename = "formerNames", skip_serializing_if = "Vec::is_empty")]
+    pub former_names: Vec<String>,
     /// As skills somadas e as globais desligadas na bancada inteira
     /// (decisão 93).
     #[serde(default, skip_serializing_if = "SkillLinks::is_empty")]
@@ -366,6 +377,9 @@ fn lenient_panels_config<'de, D: Deserializer<'de>>(
     Ok(raw.and_then(|v| serde_json::from_value(v).ok()))
 }
 
+/// Quantos nomes antigos se guardam.
+const FORMER_NAMES: usize = 10;
+
 /// Onde o processo de um nó é lançado, e o aviso quando o `cwd` pedido não
 /// existe.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -399,7 +413,18 @@ impl WorkbenchConfig {
             editor: None,
             panels: None,
             split_slot: None,
+            auto_named: false,
+            former_names: Vec::new(),
         }
+    }
+
+    /// Troca o nome e guarda o de antes.
+    pub fn renamed_to(&mut self, name: String) {
+        let old = std::mem::replace(&mut self.name, name);
+        self.former_names.retain(|n| *n != old && *n != self.name);
+        self.former_names.push(old);
+        let extra = self.former_names.len().saturating_sub(FORMER_NAMES);
+        self.former_names.drain(..extra);
     }
 
     pub fn view_mode(&self) -> ViewMode {

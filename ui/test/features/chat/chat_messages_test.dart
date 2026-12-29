@@ -15,11 +15,11 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/eg_host.dart';
 
-const _who = {'id': 'front', 'address': 'deck/front', 'isAgent': true};
+const _who = {'id': 'front', 'address': 'deck/front', 'is_agent': true};
 
 Map<String, Object?> map(Map<String, Object?> extra) => {
   'id': 'x',
-  'messageKey': 'm',
+  'message_key': 'm',
   'first': true,
   'last': true,
   'depth': 0,
@@ -247,7 +247,7 @@ void main() {
       'from': _who,
       'count': 3,
       'summary': 'Pensou e executou 2 comandos',
-      'lastStep': 'ligou a fila',
+      'last_step': 'ligou a fila',
       'level': 'summary',
     });
     expect(
@@ -334,10 +334,10 @@ void main() {
       'first': true,
       'last': false,
       'quote': {
-        'authorId': null,
+        'author_id': null,
         'text': 'faz a coluna',
         'at': '2026-11-19T23:07:00',
-        'targetKey': 'p|f1',
+        'target_key': 'p|f1',
       },
     });
     expect(find.byKey(const ValueKey('quote-box')), findsOneWidget);
@@ -361,7 +361,7 @@ void main() {
       'kind': 'group',
       'from': _who,
       'count': 3,
-      'lastStep': 'ligou a fila',
+      'last_step': 'ligou a fila',
       'level': 'summary',
     });
     expect(find.text('3 passos'), findsOneWidget);

@@ -8,6 +8,7 @@ use crate::features::node::model::{NodeConfig, NodeKind};
 use crate::features::skills::model::{SKILL_FILE, SkillFile, SkillName};
 use crate::features::skills::service::Catalog;
 use crate::features::workbench::model::WorkbenchConfig;
+use crate::protocol::handler::wire;
 use crate::protocol::message::{CommandKind, EventBody};
 use crate::protocol::skills::{SkillLink, SkillToggle};
 
@@ -130,13 +131,13 @@ async fn aviso_na_conversa_da_bancada() {
     );
     let snapshot = rig
         .actor
-        .chat_with(|rt, _| rt.snapshot(WB, None))
+        .chat_with(|rt, _| rt.snapshot(WB, None).map(|s| wire(&s)))
         .expect("conversa");
     let notes: Vec<&serde_json::Value> = snapshot["blocks"]
         .as_array()
         .unwrap()
         .iter()
-        .filter(|b| b["kind"] == "skillsNote")
+        .filter(|b| b["kind"] == "skills_note")
         .collect();
     assert_eq!(notes.len(), 1, "{snapshot}");
     assert_eq!(
@@ -151,12 +152,15 @@ async fn aviso_na_conversa_da_bancada() {
             .skills_command(2, link("revisao", Some("claude")))
             .ok
     );
-    let again = rig.actor.chat_with(|rt, _| rt.snapshot(WB, None)).unwrap();
+    let again = rig
+        .actor
+        .chat_with(|rt, _| rt.snapshot(WB, None).map(|s| wire(&s)))
+        .unwrap();
     let count = again["blocks"]
         .as_array()
         .unwrap()
         .iter()
-        .filter(|b| b["kind"] == "skillsNote")
+        .filter(|b| b["kind"] == "skills_note")
         .count();
     assert_eq!(count, 1);
 }
@@ -326,12 +330,15 @@ async fn desligar_a_do_repositorio_proibe_na_subida_e_espera_o_reinicio() {
         "sem bloqueio, sem reinício"
     );
 
-    let snapshot = rig.actor.chat_with(|rt, _| rt.snapshot(WB, None)).unwrap();
+    let snapshot = rig
+        .actor
+        .chat_with(|rt, _| rt.snapshot(WB, None).map(|s| wire(&s)))
+        .unwrap();
     let texts: Vec<&str> = snapshot["blocks"]
         .as_array()
         .unwrap()
         .iter()
-        .filter(|b| b["kind"] == "skillsNote")
+        .filter(|b| b["kind"] == "skills_note")
         .filter_map(|b| b["text"].as_str())
         .collect();
     assert_eq!(

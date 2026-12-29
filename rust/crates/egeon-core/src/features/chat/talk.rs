@@ -17,8 +17,8 @@ use super::time::iso;
 use crate::features::dispatch::marker::Marker;
 
 /// Uma mensagem da troca, como o bloco aberto a lista.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
 pub struct TalkMessage {
     /// O alvo do "ver mais": `cm|` + [`TalkMessage::key`].
     pub id: String,
@@ -27,6 +27,7 @@ pub struct TalkMessage {
     pub from: String,
     pub to: String,
     #[serde(with = "iso")]
+    #[schemars(with = "String")]
     pub at: SystemTime,
     pub text: String,
     pub live: Option<ChatLive>,
@@ -43,8 +44,8 @@ pub struct TalkMessage {
 }
 
 /// O rastro de uma resposta da troca: a linha recolhida e, aberto, os passos.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
 pub struct TalkTrack {
     /// O alvo do clique: `ct|` + a chave da mensagem.
     pub id: String,
@@ -55,8 +56,8 @@ pub struct TalkTrack {
 }
 
 /// Um passo do rastro, como a linha do passo na bolha.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
 pub struct TalkStep {
     pub glyph: String,
     pub text: String,

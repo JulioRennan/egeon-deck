@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../../../../commons/utils/app_shortcut.dart';
+import '../../../../../commons/widgets/eg/editable.dart';
 import '../../../../../commons/widgets/pasted_image.dart';
 import '../../../../../theme/egeon_colors.dart';
 
@@ -133,15 +134,14 @@ class _QueueTextFieldState extends State<QueueTextField> {
             ),
           MouseRegion(
             cursor: SystemMouseCursors.text,
-            child: EditableText(
-              key: _editable,
+            child: Editable(
+              editableKey: _editable,
               controller: _controller,
               focusNode: _focus,
               autofocus: widget.autofocus,
               readOnly: widget.readOnly,
               style: style,
               cursorColor: context.eg.textPrimary,
-              backgroundCursorColor: context.eg.controlBorder,
               selectionColor: context.eg.accent.withValues(alpha: 0.4),
               maxLines: null,
               keyboardType: TextInputType.multiline,

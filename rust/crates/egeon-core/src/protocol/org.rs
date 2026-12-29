@@ -10,6 +10,7 @@
 
 use std::collections::BTreeMap;
 
+use schemars::JsonSchema;
 use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::commons::ids::{NodeId, ProjectId, WorkbenchId, WorkspaceId};
@@ -30,7 +31,7 @@ where
 
 // ---- Estado: tópico `workspaces` ----
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct WorkspacesState {
     pub workspaces: Vec<WorkspaceView>,
     /// Bancadas sem projeto conhecido; a barra as mostra em "Geral".
@@ -47,7 +48,7 @@ pub struct WorkspacesState {
     pub split: Vec<WorkbenchId>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct WorkspaceView {
     pub id: WorkspaceId,
     pub name: String,
@@ -62,7 +63,7 @@ pub struct WorkspaceView {
     pub activity: ActivityCounts,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct ProjectView {
     pub id: ProjectId,
     pub name: String,
@@ -82,7 +83,7 @@ pub struct ProjectView {
     pub activity: ActivityCounts,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum ViewMode {
     #[default]
@@ -92,7 +93,7 @@ pub enum ViewMode {
     Files,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct WorkbenchView {
     pub id: WorkbenchId,
     pub name: String,
@@ -134,14 +135,19 @@ pub struct WorkbenchView {
     /// versiona numa worktree nova.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub banner: Option<String>,
-    /// O nome ainda é o provisório: a bancada nasceu sem nome e ganha um pelo
-    /// primeiro prompt de um agente dela.
+    /// O nome é automático: a IA do Egeon o dá no primeiro prompt e o revê
+    /// conforme o trabalho anda.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub auto_name: bool,
     /// O layout do editor de arquivos, o mesmo do `files/<bancada>`: a casca
     /// sabe da barra lateral e das abas antes de assinar os arquivos. Ausente
     /// é o padrão.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        with = "crate::protocol::files::layout_opt",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schemars(with = "Option<crate::protocol::files::LayoutWire>")]
     pub editor: Option<EditorLayout>,
     /// Os painéis da bancada (decisão 102), já resolvidos: a ordem inteira e
     /// os abertos nela, nunca vazio.
@@ -150,7 +156,7 @@ pub struct WorkbenchView {
 
 /// Por que a bancada está travada: a pasta protegida do macOS, quando é uma
 /// delas, e o aviso pronto (`FolderAccess.message`).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct AccessLock {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub folder: Option<String>,
@@ -158,7 +164,7 @@ pub struct AccessLock {
 }
 
 /// O relógio da bancada (`WorkbenchClock`), em segundos: a UI só formata.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct WorkbenchClock {
     pub running: u64,
     pub waiting: u64,
@@ -167,7 +173,7 @@ pub struct WorkbenchClock {
     pub ticking: Vec<ClockState>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum ClockState {
     Running,
@@ -177,7 +183,7 @@ pub enum ClockState {
 
 /// Quantos nós da bancada estão em cada estado, para o resumo na aba e na
 /// barra.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
 pub struct ActivityCounts {
     pub working: u32,
     pub starting: u32,
@@ -206,13 +212,13 @@ impl std::iter::Sum for ActivityCounts {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ActiveEntry {
     pub workbench: WorkbenchId,
     pub state: ActiveState,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum ActiveState {
     Recent,
@@ -221,7 +227,7 @@ pub enum ActiveState {
 
 // ---- Estado: tópico `workbench/<id>/nodes` ----
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct NodesState {
     pub workbench: WorkbenchId,
     pub nodes: Vec<NodeView>,
@@ -231,7 +237,7 @@ pub struct NodesState {
 }
 
 /// Os tipos de nó do `NodeKind` do Swift.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum NodeKind {
     Shell,
@@ -241,7 +247,7 @@ pub enum NodeKind {
 }
 
 /// Posição e tamanho de um card no documento do canvas.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct Rect {
     pub x: f64,
     pub y: f64,
@@ -249,7 +255,7 @@ pub struct Rect {
     pub h: f64,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct NodeView {
     pub id: NodeId,
     #[serde(rename = "type")]
@@ -299,6 +305,12 @@ pub struct NodeView {
     /// Ausente, a UI mostra o começo do papel.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
+    /// O nome que a tela mostra no lugar do id, dado pela IA do Egeon.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// A IA do Egeon dá e revê o nome deste agente.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub auto_name: bool,
     /// Ausente até o primeiro arranjo: quem posiciona é o canvas, que grava
     /// com `move_node`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -335,7 +347,7 @@ pub struct NodeView {
 }
 
 /// A conexão de um nó que fala ACP.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct AcpView {
     /// `starting` (subindo ou abrindo a conversa), `ready`, `login` (o agente
     /// pede login: `methods` diz como) ou `exited`.
@@ -348,7 +360,7 @@ pub struct AcpView {
     pub methods: Vec<AcpLoginMethod>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct AcpLoginMethod {
     pub id: String,
     pub name: String,
@@ -358,7 +370,7 @@ pub struct AcpLoginMethod {
 
 /// A atividade de um terminal (`Activity` do Swift), já com a regra de
 /// atenção decidida no core: a UI acende a borda e não repete a regra.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct NodeActivity {
     /// `starting`, `ready`, `working`, `waiting`, `asking`, `background`,
     /// `awaiting`, `retrying`, `failed` ou `dead`.
@@ -376,7 +388,7 @@ pub struct NodeActivity {
     pub attempt: Option<u32>,
     /// O texto do cabeçalho do card, pronto (`Activity.label` do Swift, sem
     /// o glifo): "trabalhando", "precisa de você", "tentando de novo às
-    /// 14:05 (2/3)". Ausente em `ready`.
+    /// 14:05 (2ª vez)". Ausente em `ready`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
     /// O glifo que vai antes do texto, que a UI anima: `spinner`,
@@ -392,7 +404,7 @@ pub struct NodeActivity {
     pub pending: u32,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct LinkView {
     pub a: NodeId,
     pub b: NodeId,
@@ -406,19 +418,19 @@ pub struct LinkView {
 
 // ---- Comandos ----
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct WorkbenchRef {
     pub workbench: WorkbenchId,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct MoveTab {
     pub workbench: WorkbenchId,
     pub to: u32,
 }
 
 /// O `kind` do `/move` do Swift.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum MoveKind {
     Workspace,
@@ -436,7 +448,7 @@ pub enum MoveKind {
 /// workspace, projeto ou bancada conforme o `kind` — e `parent` é o destino
 /// (workspace do projeto, projeto da bancada). Aqui não pode se chamar `id`:
 /// esse é o do comando.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Move {
     pub kind: MoveKind,
     pub item: String,
@@ -447,21 +459,21 @@ pub struct Move {
 }
 
 /// Onde o item cairia: a resposta do `plan_move`, que não aplica nada.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Lands {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parent: Option<String>,
     pub to: i32,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct CreateWorkspace {
     pub name: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct SetWorkspace {
     pub workspace: WorkspaceId,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -480,14 +492,14 @@ pub struct SetWorkspace {
     pub stored_open: Option<bool>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct WorkspaceRef {
     pub workspace: WorkspaceId,
 }
 
 /// O nome padrão que o formulário mostra para um multi-projeto com estas
 /// pastas (`pasta1 + pasta2`, como o Swift): a resposta é `{name}`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct MultiName {
     /// Ausente no formulário de um workspace que ainda não existe: o nome
     /// padrão só depende das pastas.
@@ -498,7 +510,7 @@ pub struct MultiName {
 
 /// As pastas do formulário de workspace: a resposta é `{folders}`, com um
 /// [`WorkspaceFolder`] por pasta, na ordem.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct WorkspaceFolders {
     /// Ausente enquanto o workspace não existe.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -506,7 +518,7 @@ pub struct WorkspaceFolders {
     pub folders: Vec<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct WorkspaceFolder {
     /// Como veio no pedido.
     pub folder: String,
@@ -521,7 +533,7 @@ pub struct WorkspaceFolder {
 }
 
 /// Um multi-projeto do formulário. Sem `id`, nasce.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct MultiDraft {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub id: Option<ProjectId>,
@@ -532,7 +544,7 @@ pub struct MultiDraft {
     pub folders: Vec<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct SaveWorkspace {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub workspace: Option<WorkspaceId>,
@@ -552,7 +564,7 @@ pub struct SaveWorkspace {
 
 /// `dry_run` só confere: a recusa é a mesma do Swift ("\"X\" ainda tem N
 /// bancada(s)…"), sem remover nada.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct RemoveWorkspace {
     pub workspace: WorkspaceId,
     #[serde(default)]
@@ -561,7 +573,7 @@ pub struct RemoveWorkspace {
 
 /// O "Novo projeto…" (`/project/new`): cria a pasta `name` dentro de
 /// `parent` e a põe no workspace.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct CreateProject {
     pub workspace: WorkspaceId,
     pub name: String,
@@ -577,7 +589,7 @@ fn yes() -> bool {
 }
 
 /// Uma pasta que já existe vira projeto do workspace.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct AddProject {
     pub workspace: WorkspaceId,
     pub path: String,
@@ -585,7 +597,7 @@ pub struct AddProject {
     pub name: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct SetProject {
     pub project: ProjectId,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -594,21 +606,21 @@ pub struct SetProject {
     pub collapsed: Option<bool>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct RemoveProject {
     pub project: ProjectId,
     #[serde(default)]
     pub dry_run: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct MultiProject {
     pub workspace: WorkspaceId,
     pub name: String,
     pub members: Vec<ProjectId>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct CreateWorkbench {
     pub path: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -622,7 +634,7 @@ pub struct CreateWorkbench {
 }
 
 /// Renomear passa pelo nome livre, como no Swift: o pedido é a sugestão.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct SetWorkbench {
     pub workbench: WorkbenchId,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -631,11 +643,14 @@ pub struct SetWorkbench {
     pub color: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub view: Option<ViewMode>,
+    /// Liga ou desliga o nome automático; ligar já pede um nome.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auto_name: Option<bool>,
 }
 
 /// Os painéis da bancada de uma vez (decisão 102): a tela calcula ligar,
 /// trocar e arrastar, o core confere e guarda. `open` vazio é recusado.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct SetPanels {
     pub workbench: WorkbenchId,
     pub order: Vec<Panel>,
@@ -648,7 +663,7 @@ pub struct SetPanels {
 
 /// Mais uma divisão na janela (decisão 102). Sem `workbench`, a próxima
 /// bancada aberta que não está à vista.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct SplitOpen {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub workbench: Option<WorkbenchId>,
@@ -656,20 +671,20 @@ pub struct SplitOpen {
 
 /// A bancada `workbench` na divisão `slot`, contando da esquerda: o tile
 /// solto numa divisão. Se ela já está noutra divisão, as duas trocam.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct SplitPlace {
     pub workbench: WorkbenchId,
     pub slot: u32,
 }
 
 /// As regras da bancada; `null` apaga.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct SetWorkbenchRules {
     pub workbench: WorkbenchId,
     pub rules: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct RemoveWorkbench {
     pub workbench: WorkbenchId,
     /// Apaga também as worktrees do disco. O padrão é não apagar.
@@ -681,7 +696,7 @@ pub struct RemoveWorkbench {
 /// cada um em `nodes` (vazio é a branch da bancada). `destination` é o
 /// rádio do formulário do Swift: abrir uma bancada nova na worktree ou
 /// mudar esta para ela. A resposta traz `{workbench}`: o id da bancada.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Worktree {
     pub workbench: WorkbenchId,
     /// Leva só este terminal para a worktree (o
@@ -700,7 +715,7 @@ pub struct Worktree {
 }
 
 /// De onde o formulário de worktree parte: a bancada que se duplica.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct WorktreeSource {
     pub workbench: WorkbenchId,
     /// O formulário de um terminal só, sobre o repositório da pasta em que ele
@@ -709,7 +724,7 @@ pub struct WorktreeSource {
     pub node: Option<NodeId>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum WorktreeDestination {
     #[default]
@@ -720,7 +735,7 @@ pub enum WorktreeDestination {
 /// O resumo do formulário de worktree (decisão 37): o repositório, a
 /// branch sugerida e o que acontece com cada terminal. Resposta de
 /// `worktree_info`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct WorktreeInfo {
     pub summary: String,
     pub suggested_branch: String,
@@ -735,13 +750,13 @@ pub struct WorktreeInfo {
 }
 
 /// O `MultiWorktreeForm`: o nome do multi-projeto e um link por repositório.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct MultiWorktreeInfo {
     pub project: String,
     pub repos: Vec<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct WorktreeNode {
     pub node: NodeId,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -764,7 +779,7 @@ pub struct WorktreeNode {
 
 /// O terminal ganha worktree própria, vai junto com a da bancada, ou não
 /// está num repositório.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum WorktreeNodeState {
     OwnWorktree,
@@ -774,7 +789,7 @@ pub enum WorktreeNodeState {
 
 /// O veredito do nome da branch (ADR-018), sem criar nada: resposta de
 /// `worktree_plan`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct WorktreePlan {
     pub verdict: BranchVerdict,
     pub folder: String,
@@ -782,7 +797,7 @@ pub struct WorktreePlan {
     pub message: Option<String>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum BranchVerdict {
     Create,
@@ -791,7 +806,7 @@ pub enum BranchVerdict {
     AlreadyOpen,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct WorktreePlanRequest {
     #[serde(flatten)]
     pub source: WorktreeSource,
@@ -799,14 +814,14 @@ pub struct WorktreePlanRequest {
 }
 
 /// O projeto da janela "Nova bancada" (decisão 112).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct NewBenchSource {
     pub project: ProjectId,
 }
 
 /// O que o passo da worktree mostra ao abrir: resposta de `new_bench_info`. Sem
 /// `repos`, o projeto não é git e a bancada só abre na pasta dele.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct NewBenchInfo {
     /// A pasta do projeto; num multi-projeto, a que contém os repositórios.
     pub folder: String,
@@ -825,7 +840,7 @@ pub struct NewBenchInfo {
     pub skipped: Vec<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct NewBenchRepo {
     pub name: String,
     /// A branch em que a pasta do projeto está.
@@ -834,7 +849,7 @@ pub struct NewBenchRepo {
     pub modified: u32,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct NewBenchBranchRequest {
     pub project: ProjectId,
     pub branch: String,
@@ -843,7 +858,7 @@ pub struct NewBenchBranchRequest {
 /// Se a branch escrita serve: resposta de `new_bench_branch`. Livre em todos os
 /// repositórios, só `invalid` vem, falso. `exists` e `reopens` não impedem de
 /// criar; `in_use` e `clash`, sim.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct NewBenchBranch {
     /// O git não aceita este nome.
     #[serde(default)]
@@ -867,7 +882,7 @@ pub struct NewBenchBranch {
 }
 
 /// A worktree que ficou no disco, em `new_bench_branch`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct NewBenchReopen {
     pub repo: String,
     pub path: String,
@@ -876,7 +891,7 @@ pub struct NewBenchReopen {
 /// Cria a bancada numa worktree de cada repositório do projeto. Resposta:
 /// `{workbench}`; se um repositório recusou, `failure` com um
 /// [`NewBenchFailure`].
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct NewBench {
     pub project: ProjectId,
     pub branch: String,
@@ -892,7 +907,7 @@ pub struct NewBench {
 }
 
 /// O repositório que recusou a worktree e o que foi feito das outras.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct NewBenchFailure {
     pub repo: String,
     /// O motivo, no texto do git.
@@ -907,7 +922,7 @@ pub struct NewBenchFailure {
 /// "Atualizar o template de origem": regrava, com o canvas da bancada, o
 /// template de que ela nasceu. Com `dry_run`, nada é gravado e a resposta é um
 /// [`TemplatePlan`]; sem, `{template}`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct SaveTemplate {
     pub workbench: WorkbenchId,
     #[serde(default)]
@@ -916,7 +931,7 @@ pub struct SaveTemplate {
 
 /// O que salvar o template vai gravar, para o diálogo: a linha de resumo, o
 /// número de nós (zero é "Canvas vazio"), o nome resolvido e se já existe.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct TemplatePlan {
     pub summary: String,
     pub nodes: u32,
@@ -927,7 +942,7 @@ pub struct TemplatePlan {
 
 /// Um template de bancada (`templates.json`), para o formulário de bancada
 /// nova: resposta de `templates`, em `{templates:[…]}`.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct TemplateView {
     pub name: String,
     pub nodes: u32,
@@ -949,7 +964,7 @@ pub struct TemplateView {
 }
 
 /// Um nó do template, com o que a miniatura desenha.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct TemplateCard {
     pub id: String,
     #[serde(rename = "type")]
@@ -961,7 +976,7 @@ pub struct TemplateCard {
     pub frame: Rect,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct CreateNode {
     pub workbench: WorkbenchId,
     #[serde(rename = "type")]
@@ -979,7 +994,8 @@ pub struct CreateNode {
     pub agent: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cwd: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// `command`, e não `cmd`: este é o nome do próprio comando no fio.
+    #[serde(default, rename = "command", skip_serializing_if = "Option::is_none")]
     pub cmd: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub url: Option<String>,
@@ -991,8 +1007,8 @@ pub struct CreateNode {
 
 // ---- O formulário de terminal (`NodeTemplateDialog`) ----
 
-/// Um componente no fio: o formato do `components.json` (ADR-057).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+/// Um componente no fio: os campos do `components.json` (ADR-057).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct TemplateDraft {
     pub name: String,
     pub kind: NodeKind,
@@ -1012,15 +1028,15 @@ pub struct TemplateDraft {
     pub prompt: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rules: Option<String>,
-    #[serde(default, rename = "byAgent", skip_serializing_if = "Option::is_none")]
+    #[serde(default, alias = "byAgent", skip_serializing_if = "Option::is_none")]
     pub by_agent: Option<BTreeMap<String, CliOverrides>>,
-    /// O comando do shell. O de agente é do CLI, em `byAgent`.
+    /// O comando do shell. O de agente é do CLI, em `by_agent`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cmd: Option<String>,
 }
 
 /// O que um CLI muda no componente.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct CliOverrides {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cmd: Option<String>,
@@ -1038,7 +1054,7 @@ pub struct CliOverrides {
 
 /// O que estava na tela para um CLI: o core guarda no componente com a regra
 /// do ADR-057.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ShownFields {
     pub cli: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1054,7 +1070,7 @@ pub struct ShownFields {
 }
 
 /// Os campos de cima do formulário. `cwd` vazio é a raiz da bancada.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct FormFields {
     pub name: String,
     pub kind: NodeKind,
@@ -1076,7 +1092,7 @@ pub struct FormFields {
 }
 
 /// O formulário confirmado, para `create_node` e `apply_node`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct NodeFormSubmit {
     pub template: TemplateDraft,
     pub fields: FormFields,
@@ -1088,7 +1104,7 @@ pub struct NodeFormSubmit {
 }
 
 /// Abre o formulário: sem `node`, de terminal novo; com, do nó existente.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct NodeForm {
     pub workbench: WorkbenchId,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1097,7 +1113,7 @@ pub struct NodeForm {
 
 /// O que a tela mostra para `cli`, depois de guardar o que estava nela
 /// (`shown`). `config` é a escolhida agora no + do campo.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct NodeFormScreen {
     /// Ausente, é o formulário de um componente, fora de bancada.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1114,7 +1130,7 @@ pub struct NodeFormScreen {
 }
 
 /// O + da pasta: o caminho escolhido, como o nó o grava.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct NodeFolder {
     pub workbench: WorkbenchId,
     pub path: String,
@@ -1123,7 +1139,7 @@ pub struct NodeFolder {
 /// O nome e o endereço que o terminal vai ter com o que está no formulário
 /// agora. A resposta é `{name, node, component}`: `node` já sem repetir o de
 /// outro nó da bancada, `component` o nome com que ele seria salvo.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct FormName {
     /// Ausente, é o formulário de um componente: `node` é o id que um terminal
     /// dele ganharia numa bancada vazia.
@@ -1140,7 +1156,7 @@ pub struct FormName {
 
 /// Aplica o formulário a um nó existente: renomeia, e reinicia quando o
 /// processo muda. Responde `{node}` com o id final.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ApplyNode {
     pub workbench: WorkbenchId,
     pub node: NodeId,
@@ -1148,7 +1164,7 @@ pub struct ApplyNode {
 }
 
 /// Um CLI dos radios do formulário.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct CliChoice {
     pub key: String,
     pub name: String,
@@ -1158,14 +1174,14 @@ pub struct CliChoice {
 }
 
 /// Uma opção da lista de pasta: o valor gravado e o texto (`root` é a raiz).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct FolderOption {
     pub value: String,
     pub shown: String,
 }
 
 /// Um componente salvo, para o menu do Terminal e a lista "De um componente".
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ComponentView {
     pub name: String,
     /// O id de um terminal dele, quando a bancada não tem outro igual.
@@ -1187,7 +1203,7 @@ pub struct ComponentView {
 }
 
 /// Um item do popup de modelo. Sem `id`, o padrão do CLI.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ModelOption {
     pub label: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1195,7 +1211,7 @@ pub struct ModelOption {
 }
 
 /// Um item do popup de configuração. Sem `value`, o padrão do CLI.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ConfigOption {
     pub title: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1203,7 +1219,7 @@ pub struct ConfigOption {
 }
 
 /// Os valores na tela para o CLI escolhido. Nulo é o padrão do CLI.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ScreenFields {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
@@ -1221,7 +1237,7 @@ pub struct ScreenFields {
 /// guardado, e o que a tela mostra para o CLI. Campo que o CLI não tem vem
 /// sem lista: `models` vazio é sem modelo, `config_env` ausente é sem
 /// configuração.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct NodeScreenView {
     pub template: TemplateDraft,
     pub fields: ScreenFields,
@@ -1233,7 +1249,7 @@ pub struct NodeScreenView {
 }
 
 /// Resposta de `node_form`: o formulário aberto, com a tela do CLI escolhido.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct NodeFormView {
     pub template: TemplateDraft,
     /// O CLI marcado ao abrir; ausente quando não há perfil nenhum.
@@ -1250,7 +1266,7 @@ pub struct NodeFormView {
 
 /// Os campos do formulário do nó. Ausente não mexe; `null` volta ao padrão
 /// (o modelo do CLI, sem papel). O que reinicia o terminal segue o Swift.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct SetNode {
     pub workbench: WorkbenchId,
     pub node: NodeId,
@@ -1294,25 +1310,30 @@ pub struct SetNode {
         skip_serializing_if = "Option::is_none"
     )]
     pub cwd: Patch<String>,
+    /// `command` no fio, pelo mesmo motivo do [`CreateNode`].
     #[serde(
         default,
+        rename = "command",
         deserialize_with = "patch",
         skip_serializing_if = "Option::is_none"
     )]
     pub cmd: Patch<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub maestro: Option<bool>,
+    /// Liga ou desliga o nome automático do agente; desligar volta ao id.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auto_name: Option<bool>,
 }
 
 /// Mandado ao soltar o arrasto ou o redimensionamento, não a cada quadro.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct MoveNode {
     pub workbench: WorkbenchId,
     pub node: NodeId,
     pub frame: Rect,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct NodeRef {
     pub workbench: WorkbenchId,
     pub node: NodeId,
@@ -1320,7 +1341,7 @@ pub struct NodeRef {
 
 /// Cria a aresta `from → to` como o arrasto da porta "+" cria; `both` liga
 /// os dois sentidos.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Link {
     pub workbench: WorkbenchId,
     pub from: NodeId,
@@ -1331,7 +1352,7 @@ pub struct Link {
     pub max_sends: Option<u32>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Unlink {
     pub workbench: WorkbenchId,
     pub from: NodeId,
@@ -1342,7 +1363,7 @@ pub struct Unlink {
 
 /// A direção do par, como o `direction` do `/edge`: `cycle` é o botão da
 /// linha e `none` desliga os dois sentidos.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub enum Direction {
     #[serde(rename = "->")]
     Forward,
@@ -1357,7 +1378,7 @@ pub enum Direction {
 }
 
 /// Muda o par `from`/`to`: a direção, o limite (`null` tira), ou os dois.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct SetEdge {
     pub workbench: WorkbenchId,
     pub from: NodeId,

@@ -3,14 +3,19 @@
 //! Não depende do transporte: UI, `egeon` e `curl` falam o mesmo protocolo.
 
 pub mod app;
+pub mod catalog;
 pub mod chat;
 pub mod files;
 pub mod handler;
 pub mod http;
 pub mod library;
+pub mod limits;
 pub mod message;
 pub mod node;
+pub mod old_names;
 pub mod org;
+pub mod replies;
+pub mod route_replies;
 pub mod routes;
 pub mod screen;
 pub mod skills;
@@ -22,6 +27,8 @@ mod app_fixtures;
 pub(crate) mod files_fixtures;
 #[cfg(test)]
 mod library_fixtures;
+#[cfg(test)]
+mod limits_fixtures;
 #[cfg(test)]
 mod node_fixtures;
 #[cfg(test)]

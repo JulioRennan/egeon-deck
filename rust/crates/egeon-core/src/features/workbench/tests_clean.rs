@@ -232,8 +232,8 @@ fn a_resposta_da_rota_tem_as_chaves_de_sempre() {
         timed_out: true,
     };
     assert_eq!(
-        result.payload(),
-        serde_json::json!({"ok": true, "cleared": ["a"], "skipped": [], "archived": "/c.jsonl",
+        crate::protocol::handler::wire(&result.payload("deck")),
+        serde_json::json!({"ok": true, "workbench": "deck", "cleared": ["a"], "skipped": [], "archived": "/c.jsonl",
                            "trace": null, "timeout": true})
     );
     // Tick sem ter começado, ou já pronta, não faz nada.

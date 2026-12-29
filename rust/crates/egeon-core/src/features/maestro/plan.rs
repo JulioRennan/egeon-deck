@@ -115,8 +115,9 @@ impl MaestroPlan {
         if data.is_empty() {
             return Err("plano vazio — mande o JSON no stdin".to_owned());
         }
-        let value: Value =
+        let mut value: Value =
             serde_json::from_slice(data).map_err(|e| format!("JSON inválido: {e}"))?;
+        crate::protocol::old_names::accept(&mut value);
         plan(&value).map_err(|e| e.message())
     }
 }
@@ -334,9 +335,9 @@ const NODE_KEYS: [&str; 16] = [
 ];
 /// O que o `egeon bench` mostra e não se escreve: copiar um nó de lá para o
 /// plano não pode falhar por causa deles.
-const READ_ONLY: [&str; 4] = ["state", "you", "maestro", "approvesPermissions"];
+const READ_ONLY: [&str; 5] = ["state", "you", "maestro", "approves_permissions", "name"];
 const FRAME_KEYS: [&str; 4] = ["x", "y", "w", "h"];
-const EDGE_KEYS: [&str; 4] = ["from", "to", "both", "maxSends"];
+const EDGE_KEYS: [&str; 4] = ["from", "to", "both", "max_sends"];
 const UNLINK_KEYS: [&str; 3] = ["from", "to", "both"];
 
 fn plan(value: &Value) -> Result<MaestroPlan, Failure> {
@@ -374,10 +375,10 @@ fn node(value: &Value, path: &[Step]) -> Result<PlanNode, Failure> {
             expected: vec!["— só o usuário faz um maestro, no formulário".to_owned()],
         });
     }
-    if map.get("approvesPermissions").and_then(Value::as_bool) == Some(true) {
+    if map.get("approves_permissions").and_then(Value::as_bool) == Some(true) {
         return Err(Failure::Unknown {
             path: label,
-            keys: vec!["approvesPermissions".to_owned()],
+            keys: vec!["approves_permissions".to_owned()],
             expected: vec!["— vem com o maestro, que só o usuário liga no formulário".to_owned()],
         });
     }
@@ -453,7 +454,7 @@ fn edge(value: &Value, path: &[Step]) -> Result<PlanEdge, Failure> {
     check(map, &EDGE_KEYS, &format!("aresta {from}→{to}"), &[])?;
     Ok(PlanEdge {
         both: optional(map, "both", path)?.unwrap_or(false),
-        max_sends: field(map, "maxSends", path)?,
+        max_sends: field(map, "max_sends", path)?,
         from,
         to,
     })

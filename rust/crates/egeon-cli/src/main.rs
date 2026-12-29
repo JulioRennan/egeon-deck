@@ -30,6 +30,13 @@ const HOME: &str = "HOME";
 #[cfg(windows)]
 const HOME: &str = "USERPROFILE";
 
+/// A pasta de configuração do Claude deste terminal: é ela que separa as contas.
+fn claude_dir() -> Option<PathBuf> {
+    let own = std::env::var_os("CLAUDE_CONFIG_DIR").filter(|v| !v.is_empty());
+    own.map(PathBuf::from)
+        .or_else(|| Some(PathBuf::from(std::env::var_os(HOME)?).join(".claude")))
+}
+
 /// O argumento como os bytes que o agente digitou. No Windows o sistema
 /// entrega UTF-16: vira UTF-8, que é o que o protocolo leva.
 #[cfg(unix)]
@@ -61,7 +68,13 @@ fn main() -> ExitCode {
             };
             let event = args.get(1).map(Vec::as_slice).unwrap_or_default();
             let mut out = std::io::stdout().lock();
-            hook::run(event, &payload, &setup, &mut out);
+            if event == b"limits" {
+                if let Some(dir) = claude_dir().filter(|_| in_egeon) {
+                    hook::limits(&payload, &sock, &dir, &mut out);
+                }
+            } else {
+                hook::run(event, &payload, &setup, &mut out);
+            }
             let _ = out.flush();
         }
         // Sempre 0: exit 2 apagaria o prompt do usuário.

@@ -70,6 +70,7 @@ List<MenuElement> appOverflowItems({
       () => cubit.setUpdateAuto(on: !app.update.auto),
       checked: app.update.auto,
     ),
+    item('Configurações…', actions.openSettings),
     const MenuSeparator(),
     item('Aba à direita', actions.nextTab, shortcut: nextTabShortcutLabel),
     item(

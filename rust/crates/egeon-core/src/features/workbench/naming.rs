@@ -1,20 +1,30 @@
 //! O nome que a bancada ganha sozinha: ela nasce com o nome provisório da
-//! pasta (ou da branch, numa worktree) e, no primeiro prompt que um agente dela
-//! recebe, o CLI desse agente resume o pedido em poucas palavras. Uma vez só; o
-//! nome dado à mão desliga.
+//! pasta (ou da branch) e a IA do Egeon (`features::assistant`) resume o
+//! primeiro pedido em poucas palavras. A cada tantos turnos ela relê o que foi
+//! feito e troca o nome se o assunto mudou. O nome dado à mão desliga.
 //!
-//! Aqui fica a regra — quando nomear, o que pedir ao CLI, o que aproveitar da
-//! resposta e a reserva. Rodar o CLI é do driver (`ports::runner`).
+//! Aqui fica a regra — quando nomear, o que pedir e o que aproveitar da
+//! resposta. Rodar o CLI é do driver (`ports::runner`).
 
-use std::collections::{BTreeMap, HashMap, HashSet};
-use std::path::{Path, PathBuf};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::time::Duration;
 
 use super::model::WorkbenchConfig;
-use crate::features::agent::model::AgentProfile;
-use crate::features::node::model::{NodeConfig, NodeKind};
-use crate::ports::runner::OneShot;
+use crate::features::node::model::NodeKind;
 use crate::protocol::screen::{Key, KeyPress, NamedKey};
+
+/// De quantos em quantos turnos terminados o nome é revisto.
+pub const REVIEW_TURNS: u32 = 5;
+
+/// Quantas entradas da trilha a revisão lê: o que se fez desde a anterior.
+pub const REVIEW_ENTRIES: usize = 5;
+
+/// Quantos pedidos recentes se guardam. Completam a trilha, que nem todo
+/// agente escreve.
+const RECENT_PROMPTS: usize = 3;
+
+/// De cada pedido e de cada entrada, só o começo entra na revisão.
+const REVIEW_CHARS: usize = 300;
 
 /// Quanto o CLI tem para responder. Um `claude -p` frio leva uns segundos; o
 /// teto é para um CLI pendurado não segurar a bancada com o nome provisório.
@@ -27,56 +37,148 @@ const PROMPT_CHARS: usize = 1500;
 const MAX_WORDS: usize = 4;
 
 /// Resposta com mais palavras que isto não é um nome, é uma conversa ("Claro!
-/// Aqui está uma sugestão…"): vale a reserva.
+/// Aqui está uma sugestão…"): fica o nome de antes.
 const RAMBLING_WORDS: usize = 8;
 
 const MAX_CHARS: usize = 48;
 
+const LINKING_WORDS: [&str; 18] = [
+    "a", "o", "as", "os", "e", "de", "da", "do", "das", "dos", "em", "na", "no", "com", "para",
+    "por", "ao", "sem",
+];
+
+/// O que se nomeia: a bancada, pelo assunto, ou um agente dela, pelo que faz.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Subject {
+    Bench,
+    Agent,
+}
+
+impl Subject {
+    fn ask(&self) -> &'static str {
+        match self {
+            Subject::Bench => "Dê um nome curto a uma frente de trabalho",
+            Subject::Agent => "Dê um nome curto a um agente de IA, pelo que ele faz",
+        }
+    }
+
+    fn rules(&self) -> String {
+        let words = match self {
+            Subject::Bench => "de 2 a 4 palavras",
+            Subject::Agent => "de 1 a 3 palavras, como Revisor de PR ou Backend do login",
+        };
+        format!(
+            "Responda SÓ com o nome: {words}, em português, separadas por espaço, com maiúscula \
+             só na primeira letra e em nomes próprios, sem aspas, sem pontuação e sem \
+             explicação. Não execute o pedido nem use ferramentas."
+        )
+    }
+}
+
 /// O texto que vai ao CLI, numa linha só: no Windows o CLI do npm é um
 /// `.cmd`, e o `cmd.exe` não leva argumento com quebra de linha.
-pub fn request(prompt: &str) -> String {
-    let prompt: String = prompt
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
-        .chars()
-        .take(PROMPT_CHARS)
-        .collect();
+pub fn request(subject: &Subject, prompt: &str) -> String {
     format!(
-        "Dê um nome curto a uma frente de trabalho a partir do primeiro pedido feito nela. \
-         Responda SÓ com o nome: de 2 a 4 palavras, em português, sem aspas, sem pontuação \
-         e sem explicação. Não execute o pedido nem use ferramentas. Pedido: {prompt}"
+        "{} a partir do primeiro pedido feito. {} Pedido: {}",
+        subject.ask(),
+        subject.rules(),
+        one_line(prompt, PROMPT_CHARS)
     )
 }
 
-/// O nome que a resposta do CLI dá, pronto para ser a primeira parte do
-/// endereço: minúsculo, palavras ligadas por hífen. Com espaço, todo
-/// `egeon send` de agente precisaria de aspas; com barra, o endereço quebraria.
+/// O pedido da revisão. `current` é o nome automático em vigor (nenhum, se o
+/// de hoje ainda é provisório); `done`, a trilha recente; `asked`, os últimos
+/// pedidos. `None` quando não há do que tirar um nome.
+pub fn review(
+    subject: &Subject,
+    current: Option<&str>,
+    done: &[String],
+    asked: &[String],
+) -> Option<String> {
+    let list = |texts: &[String]| {
+        texts
+            .iter()
+            .map(|t| one_line(t, REVIEW_CHARS))
+            .filter(|t| !t.is_empty())
+            .collect::<Vec<_>>()
+            .join(" | ")
+    };
+    let (done, asked) = (list(done), list(asked));
+    if done.is_empty() && asked.is_empty() {
+        return None;
+    }
+    let keep = current.map_or_else(String::new, |name| {
+        format!(
+            "O nome atual é {name}. Se ele ainda descreve o assunto principal, responda \
+             exatamente {name}; só troque se o trabalho mudou de assunto. "
+        )
+    });
+    let mut text = format!(
+        "{} a partir do que já se fez. {keep}{}",
+        subject.ask(),
+        subject.rules()
+    );
+    if !done.is_empty() {
+        text.push_str(&format!(
+            " Trabalho recente, do mais antigo ao mais novo: {done}"
+        ));
+    }
+    if !asked.is_empty() {
+        text.push_str(&format!(" Últimos pedidos: {asked}"));
+    }
+    Some(text)
+}
+
+fn one_line(text: &str, limit: usize) -> String {
+    text.split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .chars()
+        .take(limit)
+        .collect()
+}
+
+/// O nome que a resposta do CLI dá, escrito como se lê: palavras com espaço e
+/// a primeira letra maiúscula. Só a barra não entra, que separa o endereço.
 pub fn parse(output: &str) -> Option<String> {
     let line = output.lines().map(str::trim).find(|l| !l.is_empty())?;
     let line = line
         .strip_prefix("Nome:")
         .or_else(|| line.strip_prefix("nome:"))
         .unwrap_or(line);
+    // "login-com-google" é o nome que se dava antes, com hífen no lugar do
+    // espaço; um hífen só é da palavra ("e-mails").
+    let hyphenated = !line.contains(char::is_whitespace) && line.matches('-').count() > 1;
     let words: Vec<String> = line
-        .split(|c: char| c.is_whitespace() || c == '-' || c == '_' || c == '/')
+        .split(|c: char| {
+            c.is_whitespace() || c == '_' || c == '/' || c == '\\' || (hyphenated && c == '-')
+        })
         .map(|w| {
             w.chars()
-                .filter(|c| c.is_alphanumeric())
-                .flat_map(char::to_lowercase)
+                .filter(|c| c.is_alphanumeric() || *c == '-')
                 .collect::<String>()
+                .trim_matches('-')
+                .to_owned()
         })
         .filter(|w| !w.is_empty())
         .collect();
     if words.is_empty() || words.len() > RAMBLING_WORDS {
         return None;
     }
+    let mut kept = &words[..words.len().min(MAX_WORDS)];
+    // O corte não deixa o nome pendurado: "Testes da API de".
+    while kept.len() < words.len()
+        && let [rest @ .., last] = kept
+        && LINKING_WORDS.contains(&last.to_lowercase().as_str())
+    {
+        kept = rest;
+    }
     let mut name = String::new();
-    for word in words.iter().take(MAX_WORDS) {
+    for word in kept {
         let next = if name.is_empty() {
-            word.clone()
+            capitalized(word)
         } else {
-            format!("{name}-{word}")
+            format!("{name} {word}")
         };
         if next.chars().count() > MAX_CHARS {
             break;
@@ -86,6 +188,32 @@ pub fn parse(output: &str) -> Option<String> {
     (!name.is_empty()).then_some(name)
 }
 
+fn capitalized(word: &str) -> String {
+    let mut chars = word.chars();
+    chars.next().map_or_else(String::new, |first| {
+        first.to_uppercase().chain(chars).collect()
+    })
+}
+
+/// O nome provisório: o do projeto ou da pasta, sem a barra, que quebraria o
+/// `bancada/nó`.
+pub fn provisional(name: &str) -> String {
+    name.split(|c: char| c.is_whitespace() || c == '/' || c == '\\')
+        .filter(|w| !w.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// O nome sem espaço nem maiúscula, para comparar: quem escreve o endereço num
+/// shell sem aspas usa `login-com-google` para "Login com Google".
+pub fn slug(name: &str) -> String {
+    name.to_lowercase()
+        .split(|c: char| c.is_whitespace() || c == '-')
+        .filter(|w| !w.is_empty())
+        .collect::<Vec<_>>()
+        .join("-")
+}
+
 /// Texto que não é pedido de trabalho: comando de barra da TUI (`/login`
 /// com a chave colada, `/model`), shell (`!ls`). Não nomeia, e não vai ao CLI.
 pub fn is_command(prompt: &str) -> bool {
@@ -93,64 +221,13 @@ pub fn is_command(prompt: &str) -> bool {
     prompt.starts_with('/') || prompt.starts_with('!')
 }
 
-/// O nome provisório, que já é endereço: o nome do projeto ou da pasta pode
-/// ter espaço ou barra, e `bancada/nó` precisaria de aspas ou quebraria.
-pub fn provisional(name: &str) -> String {
-    name.split(|c: char| c.is_whitespace() || c == '/' || c == '\\')
-        .filter(|w| !w.is_empty())
-        .collect::<Vec<_>>()
-        .join("-")
-}
-
-/// A reserva quando o CLI falha ou não há o que resumir: o nome do primeiro
-/// terminal da bancada. Na de worktree (`in_worktree`) fica o que ela tem, o da
-/// branch, que diz mais do trabalho do que o de um terminal.
-pub fn fallback(bench: &WorkbenchConfig, in_worktree: bool) -> Option<String> {
-    if in_worktree {
-        return Some(bench.name.clone());
-    }
-    bench
-        .nodes
-        .iter()
-        .find(|n| matches!(n.kind, NodeKind::Agent | NodeKind::Shell))
-        .map(|n| n.id.clone())
-        .filter(|id| !id.trim().is_empty())
-}
-
-/// Quem pode dar o nome: bancada ainda com o nome provisório e um nó de
-/// agente dela.
+/// Quem pode dar o nome: bancada de nome automático e um nó de agente dela.
 pub fn names_bench(bench: &WorkbenchConfig, node: &str) -> bool {
     bench.auto_name
         && bench
             .nodes
             .iter()
             .any(|n| n.id == node && n.kind == NodeKind::Agent)
-}
-
-/// O processo que resume o pedido: o CLI do próprio nó, sem TUI, com a
-/// configuração dele (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`) e na pasta dele.
-/// Sem o endereço do terminal no ambiente: um gancho que rode lá dentro não
-/// pode se passar pelo agente. `None` quando o perfil não sabe rodar assim.
-pub fn command(
-    profile: &AgentProfile,
-    node: &NodeConfig,
-    base: &[(String, String)],
-    home: &Path,
-    cwd: PathBuf,
-    prompt: &str,
-) -> Option<OneShot> {
-    let line = profile.one_shot_line(&request(prompt))?;
-    let mut env: BTreeMap<String, String> = base.iter().cloned().collect();
-    env.extend(profile.resolved_environment(home));
-    if let (Some(config), Some(variable)) = (&node.config, &profile.config_env) {
-        env.insert(variable.clone(), config.clone());
-    }
-    Some(OneShot {
-        line,
-        cwd,
-        env: env.into_iter().collect(),
-        timeout: TIMEOUT,
-    })
 }
 
 /// A linha que você está digitando num terminal, para saber o que foi pedido
@@ -223,11 +300,14 @@ impl TypedLine {
 }
 
 /// O que a nomeação guarda entre um evento e outro: as bancadas cujo CLI está
-/// resumindo agora e a linha de cada terminal ainda sem nome.
+/// resumindo agora, a linha de cada terminal, e os turnos e pedidos desde a
+/// última revisão. Só em memória: reabrir o app recomeça a contagem.
 #[derive(Debug, Default)]
 pub struct Naming {
     running: HashSet<String>,
     lines: HashMap<String, TypedLine>,
+    turns: HashMap<String, u32>,
+    prompts: HashMap<String, VecDeque<String>>,
 }
 
 impl Naming {
@@ -249,7 +329,45 @@ impl Naming {
         self.lines.entry(terminal.to_owned()).or_default()
     }
 
-    /// Esquece as linhas: a bancada já tem nome e ninguém mais precisa delas.
+    /// Um pedido feito na bancada. O mesmo texto chega por mais de um caminho
+    /// (o chat e o gancho do CLI): o repetido não conta.
+    pub fn asked(&mut self, id: &str, prompt: &str) {
+        let prompt = one_line(prompt, REVIEW_CHARS);
+        let recent = self.prompts.entry(id.to_owned()).or_default();
+        if prompt.is_empty() || recent.back() == Some(&prompt) {
+            return;
+        }
+        recent.push_back(prompt);
+        if recent.len() > RECENT_PROMPTS {
+            recent.pop_front();
+        }
+    }
+
+    pub fn prompts(&self, id: &str) -> Vec<String> {
+        self.prompts
+            .get(id)
+            .map_or_else(Vec::new, |p| p.iter().cloned().collect())
+    }
+
+    /// Um turno terminou na bancada; `true` quando é hora de rever o nome.
+    pub fn turn(&mut self, id: &str) -> bool {
+        let turns = self.turns.entry(id.to_owned()).or_default();
+        *turns += 1;
+        *turns >= REVIEW_TURNS
+    }
+
+    pub fn restart_turns(&mut self, id: &str) {
+        self.turns.remove(id);
+    }
+
+    /// A bancada saiu ou deixou de se nomear.
+    pub fn forget(&mut self, id: &str) {
+        self.turns.remove(id);
+        self.prompts.remove(id);
+        self.forget_lines(&format!("{id}."));
+    }
+
+    /// Esquece as linhas: ninguém mais precisa delas.
     pub fn forget_lines(&mut self, prefix: &str) {
         self.lines
             .retain(|terminal, _| !terminal.starts_with(prefix));
@@ -262,36 +380,45 @@ mod tests {
     use crate::protocol::screen::Mods;
 
     #[test]
-    fn a_resposta_vira_um_nome_de_endereco() {
+    fn a_resposta_vira_um_nome_que_se_le() {
+        assert_eq!(
+            parse("revisão-para-produção").as_deref(),
+            Some("Revisão para produção")
+        );
+        assert_eq!(slug("Login com  Google"), "login-com-google");
         assert_eq!(
             parse("Login com Google\n").as_deref(),
-            Some("login-com-google")
+            Some("Login com Google")
         );
         assert_eq!(
             parse("  \n\"Migração do Banco.\"\n").as_deref(),
-            Some("migração-do-banco")
+            Some("Migração do Banco")
         );
         assert_eq!(
             parse("Nome: **Fila de e-mails**").as_deref(),
-            Some("fila-de-e-mails")
+            Some("Fila de e-mails")
         );
         assert_eq!(
             parse("Refatorar o módulo de pagamentos agora").as_deref(),
-            Some("refatorar-o-módulo-de"),
-            "corta em quatro palavras"
+            Some("Refatorar o módulo"),
+            "corta em quatro palavras, sem deixar o \"de\" pendurado"
+        );
+        assert_eq!(
+            parse("Testes da API de Pagamentos").as_deref(),
+            Some("Testes da API")
         );
         assert_eq!(
             parse("front/back"),
-            Some("front-back".to_owned()),
+            Some("Front back".to_owned()),
             "sem barra"
         );
     }
 
     #[test]
     fn nome_provisorio_nao_quebra_o_endereco() {
-        assert_eq!(provisional("Egeon Deck"), "Egeon-Deck");
-        assert_eq!(provisional("front/back"), "front-back");
-        assert_eq!(provisional("  meu   projeto "), "meu-projeto");
+        assert_eq!(provisional("Egeon Deck"), "Egeon Deck");
+        assert_eq!(provisional("front/back"), "front back");
+        assert_eq!(provisional("  meu   projeto "), "meu projeto");
         assert_eq!(provisional("deck"), "deck");
         assert!(is_command("/model opus") && is_command("  !ls"));
         assert!(!is_command("conserta /tmp"));
@@ -311,10 +438,10 @@ mod tests {
     #[test]
     fn o_pedido_vai_cortado_e_com_a_instrucao() {
         let long = "x".repeat(5000);
-        let text = request(&long);
+        let text = request(&Subject::Bench, &long);
         assert!(text.contains("de 2 a 4 palavras, em português"));
-        assert!(!request("um\n\ndois\r\ntrês").contains('\n'));
-        assert!(request("um\n\ndois").ends_with("Pedido: um dois"));
+        assert!(!request(&Subject::Bench, "um\n\ndois\r\ntrês").contains('\n'));
+        assert!(request(&Subject::Bench, "um\n\ndois").ends_with("Pedido: um dois"));
         assert!(text.ends_with(&"x".repeat(PROMPT_CHARS)));
         assert!(!text.contains(&"x".repeat(PROMPT_CHARS + 1)));
     }
@@ -371,58 +498,45 @@ mod tests {
         assert!(names_bench(&bench, "back"));
         assert!(!names_bench(&bench, "dev"), "shell não");
         assert!(!names_bench(&bench, "outro"));
-        assert_eq!(fallback(&bench, false).as_deref(), Some("dev"));
-        assert_eq!(fallback(&bench, true).as_deref(), Some("deck"));
-        bench.nodes.clear();
-        assert_eq!(fallback(&bench, false), None);
     }
 
     #[test]
-    fn o_cli_roda_com_a_config_do_no_e_sem_o_endereco() {
-        let profile = crate::features::agent::claude::profile::claude_code();
-        let node: NodeConfig = serde_json::from_str(
-            r#"{"type":"agent","id":"back","agent":"claude","config":"/h/.claude-x","model":"opus"}"#,
+    fn a_revisao_mostra_o_nome_e_o_que_se_fez_numa_linha() {
+        let done = vec!["pedido: login\nentrega: tela".to_owned(), "x".repeat(900)];
+        let text = review(
+            &Subject::Bench,
+            Some("login-google"),
+            &done,
+            &["e o  logout?".to_owned()],
         )
-        .unwrap_or_else(|e| panic!("{e}"));
-        let base = vec![
-            ("PATH".to_owned(), "/bin".to_owned()),
-            ("CLAUDE_CONFIG_DIR".to_owned(), "/h/.claude".to_owned()),
-        ];
-        let shot = command(
-            &profile,
-            &node,
-            &base,
-            Path::new("/h"),
-            PathBuf::from("/repo"),
-            "conserta o login",
-        )
-        .unwrap_or_else(|| panic!("o claude sabe"));
+        .unwrap();
+        assert!(!text.contains('\n'));
+        assert!(text.contains("responda exatamente login-google"));
+        assert!(text.contains("pedido: login entrega: tela | xxx"));
+        assert!(!text.contains(&"x".repeat(REVIEW_CHARS + 1)));
+        assert!(text.ends_with("Últimos pedidos: e o logout?"));
+        let first = review(&Subject::Agent, None, &done, &[]).unwrap();
+        assert!(!first.contains("nome atual"));
         assert_eq!(
-            shot.line[..3],
-            ["claude", "-p", "--tools"].map(String::from)
+            review(&Subject::Bench, Some("a"), &[], &[" ".to_owned()]),
+            None
         );
-        assert_eq!(shot.line[3], "", "nenhuma ferramenta");
-        assert!(shot.line.contains(&"--no-session-persistence".to_owned()));
-        let last = shot.line.last().map_or("", String::as_str);
-        assert!(last.ends_with("Pedido: conserta o login"));
-        assert!(
-            !shot
-                .line
-                .iter()
-                .any(|a| a == "--model" || a == "--settings" || a == "--resume"),
-            "sem modelo, ganchos nem conversa"
-        );
-        assert_eq!(shot.cwd, PathBuf::from("/repo"));
-        assert!(
-            shot.env
-                .contains(&("CLAUDE_CONFIG_DIR".into(), "/h/.claude-x".into()))
-        );
-        assert!(shot.env.iter().all(|(k, _)| k != "EGEON_TARGET"));
-        assert_eq!(shot.timeout, TIMEOUT);
+    }
 
-        let mut mute = profile.clone();
-        mute.one_shot = None;
-        assert!(command(&mute, &node, &base, Path::new("/h"), "/r".into(), "x").is_none());
+    #[test]
+    fn conta_turnos_e_guarda_os_ultimos_pedidos_sem_repetir() {
+        let mut naming = Naming::default();
+        let due: Vec<bool> = (0..REVIEW_TURNS).map(|_| naming.turn("w")).collect();
+        assert_eq!(due.iter().filter(|d| **d).count(), 1);
+        assert!(due[due.len() - 1] && !naming.turn("outra"));
+        naming.restart_turns("w");
+        assert!(!naming.turn("w"));
+        for prompt in ["um", "um", "dois", "três", "quatro"] {
+            naming.asked("w", prompt);
+        }
+        assert_eq!(naming.prompts("w"), ["dois", "três", "quatro"]);
+        naming.forget("w");
+        assert!(naming.prompts("w").is_empty());
     }
 
     #[test]
@@ -430,9 +544,8 @@ mod tests {
         let profiles = crate::features::agent::store::default_profiles();
         let lines: Vec<(String, Vec<String>)> = profiles
             .iter()
-            // O Antigravity fala ACP e não tem prompt avulso: a bancada dele se
-            // nomeia pelo primeiro terminal.
-            .filter_map(|(key, p)| Some((key.clone(), p.one_shot_line("P")?)))
+            // O Antigravity fala ACP e não tem prompt avulso.
+            .filter_map(|(key, p)| Some((key.clone(), p.one_shot_line("P", None)?)))
             .collect();
         let expected = |cmd: &[&str]| cmd.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>();
         assert_eq!(

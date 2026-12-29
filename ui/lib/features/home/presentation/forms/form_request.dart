@@ -65,6 +65,13 @@ class RenameBench extends BenchRequest {
   const RenameBench(super.benchId, super.benchName);
 }
 
+/// "Nomear automaticamente": liga ou desliga.
+class AutoNameBench extends BenchRequest {
+  const AutoNameBench(super.benchId, super.benchName, {required this.on});
+
+  final bool on;
+}
+
 class DuplicateBench extends BenchRequest {
   const DuplicateBench(super.benchId, super.benchName);
 }

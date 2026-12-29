@@ -36,6 +36,7 @@ use crate::features::agent::claude::transcript::{
 use crate::features::dispatch::marker::Marker;
 use crate::features::queue::chat::ChatQueue;
 use crate::features::usage::{PriceTable, TokenUsage};
+use crate::protocol::replies::{PermissionCard, QuestionCard};
 
 /// Brasília, sem verão: -03:00 em qualquer data.
 fn brt(_: SystemTime) -> i64 {
@@ -1535,7 +1536,7 @@ fn participante_leva_o_tom_e_a_atencao_do_estado() {
         assert_eq!(info.needs_attention, attention, "{activity:?}");
         let json = serde_json::to_value(&info).expect("json");
         assert_eq!(json.get("tone").is_some(), tone.is_some());
-        assert_eq!(json["needsAttention"], attention);
+        assert_eq!(json["needs_attention"], attention);
     }
 }
 
@@ -1561,7 +1562,7 @@ fn participante_leva_a_linha_de_estado_pronta() {
                 attempt: 2,
                 at: UNIX_EPOCH,
             },
-            "tentando de novo (2/3)",
+            "tentando de novo (2ª vez)",
             None,
         ),
         (
@@ -1582,7 +1583,7 @@ fn participante_leva_a_linha_de_estado_pronta() {
         assert_eq!(info.status_tone.as_deref(), tone, "{activity:?}");
         let json = serde_json::to_value(&info).expect("json");
         assert_eq!(json["status"], status);
-        assert_eq!(json.get("statusTone").is_some(), tone.is_some());
+        assert_eq!(json.get("status_tone").is_some(), tone.is_some());
     }
     // Parado e sem papel: linha vazia, e a UI não a desenha.
     assert_eq!(agent("a", Activity::Waiting).info().status, "");
@@ -2877,8 +2878,9 @@ fn estado_da_rota_de_conferencia() {
     let mut view = ChatView::new("w");
     view.sent("pendente", "a", at(1_787_678_999.0), BTreeSet::new(), false);
     rebuild(&mut view, &participants, &[step_record()]);
-    let state = view.route_snapshot();
-    assert_eq!(state["pending"], 1);
+    let (pending, blocks, messages) = view.route_rows();
+    let state = json!({"blocks": blocks, "messages": messages});
+    assert_eq!(pending, 1);
     let blocks = state["blocks"].as_array().expect("blocos");
     assert!(
         blocks
@@ -3658,9 +3660,9 @@ fn o_json_de_um_bloco_e_o_contrato() {
     assert_eq!(
         value,
         json!({
-            "id": "b|u1|3", "messageKey": "r|u1", "kind": "step", "first": false, "last": false, "depth": 1, "bubble": 1,
-            "from": {"id": "front", "address": "deck/front", "isAgent": true, "role": null},
-            "step": {"glyph": "$", "text": "Roda", "detail": "swift test", "isError": false},
+            "id": "b|u1|3", "message_key": "r|u1", "kind": "step", "first": false, "last": false, "depth": 1, "bubble": 1,
+            "from": {"id": "front", "address": "deck/front", "is_agent": true, "role": null},
+            "step": {"glyph": "$", "text": "Roda", "detail": "swift test", "is_error": false},
             "expanded": true
         })
     );
@@ -3671,13 +3673,13 @@ fn o_json_de_um_bloco_e_o_contrato() {
     assert_eq!(header["cost"]["text"], "US$ 20,00");
     let talk = serde_json::to_value(rows.iter().find(|b| b.id == "c|r|f9").expect("conversa"))
         .expect("json");
-    let from = json!({"id": "front", "address": "deck/front", "isAgent": true, "role": null});
+    let from = json!({"id": "front", "address": "deck/front", "is_agent": true, "role": null});
     assert_eq!(
         talk,
         json!({
-            "id": "c|r|f9", "messageKey": "r|f9", "kind": "conversation", "first": false, "last": true, "depth": 1,
+            "id": "c|r|f9", "message_key": "r|f9", "kind": "conversation", "first": false, "last": true, "depth": 1,
             "from": from, "peers": ["back"], "count": 4,
-            "summary": "conversa com back · 4 mensagens", "ongoing": false, "live": null, "liveBy": null,
+            "summary": "conversa com back · 4 mensagens", "ongoing": false, "live": null, "live_by": null,
             "keys": ["p|b8", "r|b8", "p|b9", "r|b9"], "open": true,
             "messages": [
                 {"id": "cm|p|b8", "key": "p|b8", "from": "front", "to": "back", "at": "1970-01-01T00:17:42.000Z",
@@ -3799,11 +3801,8 @@ fn o_evento_do_canal_ui_e_uma_linha_ndjson() {
     assert_eq!(value["ops"][0]["op"], "reset");
     let back: super::view::ChatUpdate = serde_json::from_str(&line).expect("volta");
     assert_eq!(back, update);
-    assert_eq!(view.snapshot()["rev"], 1);
-    assert_eq!(
-        view.snapshot()["blocks"].as_array().map(Vec::len),
-        Some(view.blocks().len())
-    );
+    assert_eq!(view.snapshot().rev, 1);
+    assert_eq!(view.snapshot().blocks.len(), view.blocks().len());
 }
 
 /// Fixtures de contrato lidas pelo Dart: a lista de blocos de cada kind e os
@@ -3943,10 +3942,15 @@ fn fixtures_do_contrato_do_dart() {
         .expect("duas filas");
     let tray = envelope
         .set_permissions(vec![
-            json!({"id": "p1", "tool": "Bash", "detail": "rm -rf x"}),
-            json!({"id": "p2", "tool": "AskUserQuestion", "questions": [
-                {"question": "Qual cor?", "options": ["azul", "verde"], "multiSelect": false},
-            ]}),
+            card("p1", "Bash", "rm -rf x"),
+            PermissionCard {
+                questions: vec![QuestionCard {
+                    question: "Qual cor?".into(),
+                    options: vec!["azul".into(), "verde".into()],
+                    multi_select: false,
+                }],
+                ..card("p2", "AskUserQuestion", "")
+            },
         ])
         .expect("bandeja");
     let closed = envelope.set_permissions(vec![]).expect("bandeja fechada");
@@ -3998,9 +4002,9 @@ fn o_topico_e_por_bancada_e_a_barra_e_a_bandeja_tem_ops_proprios() {
     assert_eq!(value["ops"][0]["op"], "participants");
     assert_eq!(
         value["ops"][0]["list"][0],
-        json!({"id": "front", "address": "deck/front", "isAgent": true, "role": null, "activity": "working",
-               "needsAttention": false, "screen": "w1.front", "status": "trabalhando…",
-               "statusTone": "agent"})
+        json!({"id": "front", "address": "deck/front", "is_agent": true, "role": null, "activity": "working",
+               "needs_attention": false, "screen": "w1.front", "status": "trabalhando…",
+               "status_tone": "agent"})
     );
     assert_eq!(value["ops"][0]["list"][1]["tone"], "green");
     assert!(view.set_participants(list).is_none(), "igual: nada vai");
@@ -4010,7 +4014,7 @@ fn o_topico_e_por_bancada_e_a_barra_e_a_bandeja_tem_ops_proprios() {
     ]);
     assert_eq!(view.set_participants(busy).expect("estado mudou").rev, 2);
 
-    let ask = json!({"id": "p1", "tool": "Bash", "detail": "rm -rf x"});
+    let ask = card("p1", "Bash", "rm -rf x");
     let update = view
         .set_permissions(vec![ask.clone()])
         .expect("pedido novo");
@@ -4020,7 +4024,7 @@ fn o_topico_e_por_bancada_e_a_barra_e_a_bandeja_tem_ops_proprios() {
     );
     assert!(view.set_permissions(vec![ask.clone()]).is_none());
     // Outro agente pede junto: os dois ficam na bandeja, em ordem.
-    let other = json!({"id": "p2", "tool": "Edit", "detail": "a.rs"});
+    let other = card("p2", "Edit", "a.rs");
     let both = view
         .set_permissions(vec![ask.clone(), other.clone()])
         .expect("dois");
@@ -4036,6 +4040,18 @@ fn o_topico_e_por_bancada_e_a_barra_e_a_bandeja_tem_ops_proprios() {
     assert_eq!(closed.rev, 5);
 }
 
+fn card(id: &str, tool: &str, detail: &str) -> PermissionCard {
+    PermissionCard {
+        id: id.into(),
+        address: "deck/front".into(),
+        tool: tool.into(),
+        summary: detail.into(),
+        detail: detail.into(),
+        always: false,
+        questions: vec![],
+    }
+}
+
 /// Na assinatura (e em `rev` perdido) chega tudo: blocos, barra e bandeja.
 #[test]
 fn a_assinatura_leva_blocos_barra_e_bandeja() {
@@ -4043,7 +4059,7 @@ fn a_assinatura_leva_blocos_barra_e_bandeja() {
     let mut view = ChatView::new("w1");
     rebuild(&mut view, &participants, &[step_record()]);
     view.set_participants(infos(&participants));
-    view.set_permissions(vec![json!({"id": "p1"})]);
+    view.set_permissions(vec![card("p1", "Bash", "ls")]);
     let reset = view.reset_update();
     assert_eq!(reset.topic, "chat/w1");
     assert_eq!(reset.rev, view.rev());
@@ -4060,8 +4076,8 @@ fn a_assinatura_leva_blocos_barra_e_bandeja() {
         .collect();
     assert_eq!(kinds, ["reset", "participants", "queues", "permissions"]);
     let snapshot = view.snapshot();
-    assert_eq!(snapshot["participants"][0]["id"], "a");
-    assert_eq!(snapshot["permissions"], json!([{"id": "p1"}]));
+    assert_eq!(snapshot.participants[0].id, "a");
+    assert_eq!(snapshot.permissions, [card("p1", "Bash", "ls")]);
     let back: super::view::ChatUpdate =
         serde_json::from_str(&serde_json::to_string(&reset).expect("json")).expect("volta");
     assert_eq!(back, reset);
@@ -4131,7 +4147,7 @@ fn comandos_do_canal_chegam_aos_handlers() {
 
     // chat_snapshot e a assinatura.
     assert_eq!(
-        routes.snapshot_of("w1", None).expect("retrato")["rev"],
+        routes.snapshot_of("w1", None).expect("retrato").rev,
         routes.view("w1").expect("view").rev()
     );
     assert!(routes.snapshot_of("w9", None).is_none());
@@ -4148,7 +4164,7 @@ fn comandos_do_canal_chegam_aos_handlers() {
     assert!(routes.view("w1").expect("view").blocks().is_empty());
 
     // permission_answer vai para o dispatch; a bandeja do chat só espelha o pedido.
-    let ask = json!({"id": "p1"});
+    let ask = card("p1", "Bash", "ls");
     assert!(matches!(
         routes.set_permissions("w1", vec![ask]).as_slice(),
         [ChatEffect::Ui(_)]

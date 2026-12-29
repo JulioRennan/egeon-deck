@@ -89,10 +89,10 @@ async fn topicos_vigia_gravacao_e_layout() {
     // Fora do git nada está pendente.
     assert_eq!(state["changes"], json!([]));
     assert_eq!(
-        state["readOnly"],
+        state["read_only"],
         json!([{"node": "rev", "files": ["README.md"]}])
     );
-    assert_eq!(state["layout"]["sideWidth"], 760.0);
+    assert_eq!(state["layout"]["side_width"], 760.0);
     // Os agentes do canvas, na ordem dele; o shell não é agente.
     assert_eq!(state["agents"], json!(["claude", "rev"]));
 
@@ -111,7 +111,7 @@ async fn topicos_vigia_gravacao_e_layout() {
     );
     assert_eq!(opened["last"]["node"], "claude");
     assert_eq!(opened["last"]["kind"], "edit");
-    assert_eq!(opened["lockedBy"], Value::Null);
+    assert_eq!(opened["locked_by"], Value::Null);
     assert_eq!(opened["history"][0]["message"], "r|u1");
     // As cores do texto do disco: `import` é palavra-chave.
     assert_eq!(first_span(&opened), [1, 0, 6, 1]);
@@ -296,7 +296,7 @@ async fn topicos_vigia_gravacao_e_layout() {
         first["workbenches"][0].get("editor").is_none(),
         "sem layout é o padrão"
     );
-    let layout = json!({"side": true, "sideWidth": 900, "focused": 0, "history": false,
+    let layout = json!({"side": true, "side_width": 900, "focused": 0, "history": false,
                         "groups": [{"tabs": ["src/a.ts", "preview:src/a.ts", "../fora.ts",
                                              "http://localhost:3000/"], "active": "src/a.ts"}]});
     ui.send(json!({"id": 10, "cmd": "files_layout", "workbench": WB, "layout": layout}))
@@ -307,7 +307,7 @@ async fn topicos_vigia_gravacao_e_layout() {
     // A casca recebe o layout pelo `workspaces` também, antes da resposta.
     let shell = ui
         .until(|v| {
-            v["topic"] == "workspaces" && v["workbenches"][0]["editor"]["sideWidth"] == 900.0
+            v["topic"] == "workspaces" && v["workbenches"][0]["editor"]["side_width"] == 900.0
         })
         .await;
     assert_eq!(
@@ -448,7 +448,10 @@ async fn alt_cmd_clique_em_link_local_abre_a_previa() {
         layout["groups"][0]["tabs"],
         json!(["http://localhost:5173/x"])
     );
-    assert_eq!(layout["openedBy"], json!({"http://localhost:5173/x": "sh"}));
+    assert_eq!(
+        layout["opened_by"],
+        json!({"http://localhost:5173/x": "sh"})
+    );
     saved_eventually(&h, |tree| {
         tree[0]["editor"]["openedBy"]["http://localhost:5173/x"] == "sh"
     })

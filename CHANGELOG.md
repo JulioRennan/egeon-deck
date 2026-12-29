@@ -11,6 +11,15 @@ citados entre parênteses.
 
 ### Adicionado
 
+- "IA do Egeon", nas Configurações: escolha o CLI, a conta e o modelo que o Egeon usa para tarefas pequenas, como dar nome às bancadas. Sem escolher, vale o CLI que você mais usa, com o modelo leve dele (decisão 133).
+- O agente que ficou com o nome do CLI ("claude", "claude-2") ganha um nome pelo que você pede a ele, revisto conforme o trabalho anda, no card, no chat, no "Ir para…" e nos avisos. "Nomear automaticamente" no ⋯ do terminal liga e desliga; o nome que você deu fica como está (decisão 134).
+- "Nomear automaticamente" no menu da bancada liga o nome automático em qualquer uma, e já a nomeia pelo que foi feito nela (decisão 133).
+- Um botão no pé do trilho reúne o que é do app inteiro: quanto cada conta do Claude já usou da janela de 5 horas e quando ela renova, as Configurações, os Processos e a atualização. Clicando numa conta, aparece também a semana. Com a barra lateral aberta, o botão mostra a conta e o número dela; fechada, ganha um ponto quando uma conta está perto do fim, e um aviso conta quando a semana passa de 80%. Os números se atualizam a cada resposta de um agente do Claude aberto no Egeon. Ainda não funciona no Windows (decisões 132 e 135).
+- Janela de Configurações (⌘,): os provedores cadastrados, com a chave do aviso da semana, a IA do Egeon, a atualização automática e a limpeza de processos órfãos (decisão 135).
+- A conta do Claude que não informa limite, como a de chave de API, mostra no menu quanto gastou hoje e, no detalhe, os últimos 7 dias em barras e o total de 30; ela se destaca quando o dia passa do dobro do seu normal. O valor é estimado, e inclui o que você usou fora do Egeon (decisão 135).
+- O agente interrompido volta a trabalhar sozinho: se o Egeon fechou, caiu ou foi reinstalado no meio de um turno, ou o terminal reiniciou, ele continua de onde parou sem você mandar mensagem, também nas bancadas que não estão na tela. O que você parou com Esc fica parado (decisão 129).
+- O agente que cai sozinho com o Egeon aberto sobe de novo e continua o trabalho, sem você clicar no ↻. Se cair três vezes seguidas sem terminar um turno, para. O que você encerrou na janela Processos ou fechou no próprio CLI fica como está (decisão 131).
+- Quem bate no limite de uso segue tentando até a janela de 5 horas passar, em vez de desistir em 42 minutos; em erro passageiro da API, insiste por quase uma hora (decisão 129).
 - O maestro escolhe o personagem, a cor e a descrição de cada agente que cria, pelo papel dele, em vez de saírem sorteados; trocar só isso não reinicia ninguém. O `egeon avatars` lista os personagens e as cores (decisão 128).
 - Ao criar uma bancada você pode dar um nome a ela, escolher de que branch a worktree sai e partir de um template, tudo na mesma janela (decisão 112).
 - Deixe em branco o nome da bancada nova e a IA dá um pelo seu primeiro prompt, também quando ela nasce numa worktree; até lá, ela usa o nome da branch, e fica com ele se a IA não conseguir dar um (decisões 77 e 112).
@@ -40,6 +49,11 @@ citados entre parênteses.
 
 ### Alterado
 
+- O chip de consumo no topo mostra só o custo da bancada; quanto tempo ela trabalhou e esperou você continua no painel que ele abre (decisão 135).
+- O nome automático da bancada sai escrito normalmente ("Login com Google"), sem hífens, e aparece sendo escrito na barra lateral e no topo; no endereço, a forma com hífen também é aceita (decisão 133).
+- A bancada revê o próprio nome a cada 5 turnos e o troca quando o trabalho muda de assunto. Os agentes seguem se achando pelo nome antigo, e renomear à mão trava o nome (decisão 133).
+- Para quem usa o socket do Egeon em scripts: as rotas que mudam algo agora são `POST` (o `GET` de antes segue valendo), o método errado diz qual usar, e a lista completa do que dá para pedir, com entradas e saídas, está em `docs/catalogo-socket.html` (decisão 130).
+- Para quem usa o socket: no canal ao vivo, o que o catálogo marca como interno só a janela do app usa; scripts e agentes recebem erro. As respostas HTTP agora trazem os nomes em `snake_case` (`max_sends`), com o antigo (`maxSends`) junto por um tempo, e o plano do maestro aceita os dois (decisão 131).
 - A bancada em que um agente terminou mostra um check verde parado, no trilho e na barra aberta, no lugar do ponto verde que pulsava. O pulso fica só para quem precisa de você, e o app deixa de gastar CPU enquanto você não abre a bancada (decisão 127).
 - O que você digita no terminal do Claude Code com ele trabalhando passa a aparecer no chat, como mensagem sua no meio da resposta (decisão 122).
 - Os interruptores do app inteiro ficam azuis quando ligados e cinza quando desligados, com a bolinha sempre clara (decisão 120).
@@ -69,12 +83,14 @@ citados entre parênteses.
 - Com um agente editando o arquivo aberto, o aviso aparece só quando você tenta digitar (decisão 123).
 - As mensagens do chat têm o retrato do agente, a função ao lado do nome e o estado e a hora no pé do balão; o custo fica na dica da hora (decisão 126).
 - O campo do chat ficou mais simples: mostra para quem vai e junta anexo, comandos e menção num "+" (decisão 126).
-- A ficha do agente no chat mostra também o modelo, o esforço e quanto do contexto ele já usou; no campo de mensagem ficam só o modelo e o esforço (decisão 126).
+- A ficha do agente no chat mostra também o modelo, o esforço e quanto do contexto ele já usou; no campo de mensagem ficam o modelo, o esforço e a barra de contexto, que abre os tokens e o "Limpar contexto…" (decisão 126).
 - O botão de enviar do chat virou uma pílula com o aviãozinho e a seta que escolhe entre enviar agora e pôr na fila; ⌘↵ põe na fila só aquela mensagem e ⌘U anexa um arquivo (decisão 126).
 - No chat os balões ficam do tamanho do texto, a conversa entre agentes vira uma pílula com os rostos de quem participou, e o pedido de permissão aparece no topo do campo de mensagem, com o comando na linha de baixo (decisão 126).
 
 ### Corrigido
 
+- O custo volta a contar o Fable 5.2, o Opus 5.6 e o Sonnet 5.6 em quem instalou o Egeon há pouco: o Claude Code deixou de trazer a tabela de preços, e a do Egeon estava desatualizada. A leitura de cache do Sonnet 5.5 também estava com o dobro do preço.
+- Arrastar o mouse no campo de mensagem do chat seleciona o texto e mostra a seleção; antes nada acontecia. Vale também para o texto dos itens da fila.
 - Os modelos novos do Claude Code (como o Opus 5.6 e o Sonnet 5.6) voltam a aparecer na escolha do agente: desde a versão 2.1.338 do CLI o Egeon parava no catálogo antigo (decisão 119).
 - A conversa entre agentes deixou de encher o chat: a resposta de um agente a um pedido que o maestro mandou junto com outros, num comando só, entra no bloco recolhido da troca em vez de aparecer solta na linha do tempo (ADR-083).
 - Bancada com histórico grande de conversa entre agentes não trava mais o app: com agentes trabalhando, o chat remontava a conversa inteira várias vezes por segundo e o canvas e a troca de chat engasgavam. Agora a leitura que não traz nada novo não remonta, a conversa entre agentes é cruzada por um índice, o histórico é lido só do ponto em que parou, e a janela que cresce sozinha com as mensagens novas tem teto.

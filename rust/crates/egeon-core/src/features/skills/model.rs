@@ -80,7 +80,7 @@ impl fmt::Display for SkillName {
 /// Os vínculos de uma bancada ou de um nó: as skills somadas ali e as globais
 /// desligadas ali. Ficam como texto: uma skill apagada à mão na biblioteca
 /// não pode derrubar a leitura da bancada; o cálculo do que vale a ignora.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct SkillLinks {
     #[serde(default)]
     pub linked: Vec<String>,
@@ -134,7 +134,7 @@ impl SkillLinks {
 
 /// O item e a cor com que a skill aparece (decisão 120). O core só guarda: os
 /// desenhos e as cores são da UI, que dá um automático a quem não tem.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct SkillLook {
     pub item: String,
     pub color: String,
@@ -151,7 +151,7 @@ pub struct LibraryIndex {
 }
 
 /// Um arquivo da skill, relativo à pasta dela.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct SkillFile {
     pub path: String,
     pub text: String,

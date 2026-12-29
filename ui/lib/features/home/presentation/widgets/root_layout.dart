@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
+import 'app_corner.dart';
 import 'bench_rail.dart';
 import 'top_bar.dart';
 
@@ -18,6 +19,7 @@ class RootLayout extends StatelessWidget {
     required this.collapsed,
     this.headerHeight = TopBar.height,
     this.side,
+    this.corner,
     super.key,
   });
 
@@ -28,6 +30,10 @@ class RootLayout extends StatelessWidget {
 
   /// O painel da biblioteca ou o de skills; nulo, fechado.
   final Widget? side;
+
+  /// O botão do app no pé do trilho; com a barra lateral aberta, avança por
+  /// baixo dela.
+  final Widget? corner;
 
   /// A barra lateral aberta.
   final Widget column;
@@ -49,6 +55,9 @@ class RootLayout extends StatelessWidget {
   /// O respiro das teclas dentro da coluna.
   static const canvasInset = (railColumn - BenchRail.width) / 2;
 
+  /// O que o trilho e a barra lateral deixam livre no pé para o [corner].
+  static const _underCorner = AppCorner.height + 10 + EgeonSpace.s2;
+
   /// A largura que a barra lateral ocupa agora.
   static double leftColumn({required bool collapsed}) =>
       collapsed ? railColumn : railColumn + sidebarColumn;
@@ -61,43 +70,57 @@ class RootLayout extends StatelessWidget {
       children: [
         SizedBox(height: headerHeight, child: header),
         Expanded(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+          child: Stack(
+            fit: StackFit.expand,
             children: [
-              SizedBox(
-                key: const ValueKey('rail'),
-                width: railColumn,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: EgeonSpace.s1),
-                  child: rail,
-                ),
-              ),
-              // A coluna do chat: no `obsidian`, sem caixa nem vidro.
-              if (!collapsed)
-                SizedBox(
-                  width: sidebarColumn,
-                  child: Padding(
-                    key: const ValueKey('sidebar-column'),
-                    padding: const EdgeInsets.fromLTRB(
-                      0,
-                      EgeonSpace.s1,
-                      EgeonSpace.s3,
-                      EgeonSpace.s3,
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(
+                    key: const ValueKey('rail'),
+                    width: railColumn,
+                    child: Padding(
+                      padding: EdgeInsets.only(
+                        top: EgeonSpace.s1,
+                        bottom: corner == null ? EgeonSpace.s1 : _underCorner,
+                      ),
+                      child: rail,
                     ),
-                    child: column,
                   ),
+                  // A coluna do chat: no `obsidian`, sem caixa nem vidro.
+                  if (!collapsed)
+                    SizedBox(
+                      width: sidebarColumn,
+                      child: Padding(
+                        key: const ValueKey('sidebar-column'),
+                        padding: EdgeInsets.fromLTRB(
+                          0,
+                          EgeonSpace.s1,
+                          EgeonSpace.s3,
+                          corner == null ? EgeonSpace.s3 : _underCorner,
+                        ),
+                        child: column,
+                      ),
+                    ),
+                  if (side case final side?)
+                    Padding(
+                      key: const ValueKey('side-column'),
+                      padding: const EdgeInsets.only(
+                        top: EgeonSpace.s1,
+                        bottom: EgeonSpace.s3,
+                        right: EgeonSpace.s1,
+                      ),
+                      child: side,
+                    ),
+                  Expanded(key: const ValueKey('shell'), child: body),
+                ],
+              ),
+              if (corner case final corner?)
+                Positioned(
+                  left: (railColumn - AppCorner.height) / 2,
+                  bottom: 10,
+                  child: corner,
                 ),
-              if (side case final side?)
-                Padding(
-                  key: const ValueKey('side-column'),
-                  padding: const EdgeInsets.only(
-                    top: EgeonSpace.s1,
-                    bottom: EgeonSpace.s3,
-                    right: EgeonSpace.s1,
-                  ),
-                  child: side,
-                ),
-              Expanded(key: const ValueKey('shell'), child: body),
             ],
           ),
         ),

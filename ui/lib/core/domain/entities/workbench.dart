@@ -13,6 +13,7 @@ class Workbench {
     this.view = ViewMode.canvas,
     this.template,
     this.panels = const BenchPanels(),
+    this.autoName = false,
   });
 
   final String id;
@@ -31,6 +32,9 @@ class Workbench {
   /// O template de bancada de que ela nasceu; ausente, nenhum.
   final String? template;
 
+  /// O nome é automático: a bancada se nomeia e o revê.
+  final bool autoName;
+
   /// Os painéis abertos e a ordem deles (decisão 102).
   final BenchPanels panels;
 
@@ -46,9 +50,19 @@ class Workbench {
       other.color == color &&
       other.view == view &&
       other.template == template &&
+      other.autoName == autoName &&
       other.panels == panels;
 
   @override
-  int get hashCode =>
-      Object.hash(id, name, path, project, color, view, template, panels);
+  int get hashCode => Object.hash(
+    id,
+    name,
+    path,
+    project,
+    color,
+    view,
+    template,
+    autoName,
+    panels,
+  );
 }

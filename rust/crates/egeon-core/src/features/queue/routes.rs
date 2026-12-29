@@ -9,9 +9,10 @@
 //! `/tasks` vem antes de `/task?`, e nenhuma das duas casa com a outra:
 //! `/tasks` não começa com `/task?`.
 
+use crate::protocol::route_replies::{Done, TaskList, TaskRow};
 use std::time::SystemTime;
 
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use super::service::{QueueController, QueueHost};
 use crate::protocol::handler::{RouteReply, RouteRequest};
@@ -54,12 +55,12 @@ pub fn tasks(state: &mut dyn TaskQueues, req: &RouteRequest, _now: SystemTime) -
     let Some(origin) = &req.origin else {
         return RouteReply::err(403, NOT_TERMINAL);
     };
-    let tasks: Vec<Value> = state
+    let tasks: Vec<TaskRow> = state
         .reaching(origin)
         .into_iter()
         .flat_map(|queue| queue.tasks())
         .collect();
-    RouteReply::ok(json!({"ok": true, "tasks": tasks}))
+    RouteReply::ok(TaskList { ok: true, tasks })
 }
 
 /// `POST /task?action=done|ask|note&id=<tarefa>` — o corpo é o texto. Quem
@@ -89,7 +90,7 @@ pub fn task(state: &mut dyn TaskQueues, req: &RouteRequest, now: SystemTime) -> 
         );
     };
     match queue.agent(author, action, typed, &req.text(), now) {
-        Ok(()) => RouteReply::ok(json!({"ok": true})),
+        Ok(()) => RouteReply::ok(Done { ok: true }),
         Err(error) => RouteReply::err(400, error.to_string()),
     }
 }
@@ -132,6 +133,7 @@ pub fn queue(
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
     use std::time::{Duration, UNIX_EPOCH};
 
     use super::*;

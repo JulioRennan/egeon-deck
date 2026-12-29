@@ -853,7 +853,7 @@ fn rota_kill_leva_os_orfaos_ou_so_os_pids_confirmados() {
             procs: procs.as_ref(),
             context: &ctx,
         };
-        let reply = routes::kill(
+        let (reply, _) = routes::kill(
             &env,
             &request("POST", &format!("/processes/kill{query}")),
             at(60),
@@ -893,13 +893,13 @@ fn rota_reap_diz_quem_levaria_ou_quem_levou_e_quantos_anotar() {
         now,
     );
     assert_eq!(dry.json["ok"], true);
-    assert_eq!(dry.json["wouldKill"].as_array().unwrap().len(), 1);
+    assert_eq!(dry.json["would_kill"].as_array().unwrap().len(), 1);
     assert!(dry.json.get("killed").is_none());
     assert_eq!(count, None, "dry não é uma limpeza");
     assert!(procs.signaled().is_empty());
 
     let (real, count) = routes::reap_route(&env, &policy, &request("POST", "/processes/reap"), now);
-    assert!(real.json.get("wouldKill").is_none());
+    assert!(real.json.get("would_kill").is_none());
     assert_eq!(real.json["killed"][0]["pid"], 300);
     assert_eq!(count, Some(1));
     assert_eq!(procs.signaled(), [300]);

@@ -41,5 +41,5 @@ Map<String, Object?> contractFileEvent({
   ...loadProtocolFixture('events')['file']!,
   'text': text,
   'version': ?version,
-  'lockedBy': ?lockedBy,
+  'locked_by': ?lockedBy,
 };

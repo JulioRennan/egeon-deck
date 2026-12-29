@@ -9,7 +9,7 @@ pub const TAG: &str = "[ED]";
 
 /// O corpo do `POST /dispatch`. Campo desconhecido é ignorado, como no
 /// `Codable` do Swift.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct DispatchRequest {
     pub target: String,
     /// `task` | `raw`; ausente é `raw`.
@@ -30,6 +30,7 @@ pub struct DispatchRequest {
     pub images: Option<Vec<String>>,
     /// Quem mandou, quando é outro terminal. O Dispatcher preenche a partir do
     /// kernel, nunca do corpo.
+    #[schemars(skip)]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub from: Option<String>,
 }

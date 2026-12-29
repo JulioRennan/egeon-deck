@@ -35,6 +35,12 @@ List<MenuElement> benchMenu(
       onSelected: () => actions.onRename(bench),
     ),
     MenuItem(
+      'Nomear automaticamente',
+      icon: EgIcons.edit,
+      checked: bench.autoName,
+      onSelected: () => commands.onAutoName(bench),
+    ),
+    MenuItem(
       'Mudar cor…',
       leading: bench.color == null
           ? null

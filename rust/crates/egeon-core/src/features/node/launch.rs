@@ -336,9 +336,9 @@ falta, `egeon send` para entregar a tarefa. NUNCA com subagente ou plugin do seu
 (Task/Agent, /team, plugin ou workflow de orquestração): o terminal do Egeon fica aberto na tela do usuário, que o \
 vê trabalhar e fala com ele; o subagente roda escondido no seu turno e morre com ele.
 
-A bancada nasce sem nome escolhido e se nomeia sozinha pelo primeiro prompt; o usuário \
-renomeia quando quiser. O nome é a primeira parte do endereço `bancada/nó`: leia-o de \
-`egeon bench` na hora, não de memória.";
+A bancada nasce sem nome escolhido e se nomeia sozinha pelo primeiro prompt, revendo o nome \
+conforme o trabalho muda de assunto; o usuário renomeia quando quiser. O nome é a primeira parte do endereço `bancada/nó`: leia-o de \
+`egeon bench` na hora, não de memória. Nome com espaço pede aspas no endereço: `egeon send \"Login com Google/back\"`.";
 
 /// O maestro que aprova pelo time (ADR-080). No system prompt, e não só no
 /// manual: o aviso entra no terminal como texto colado, e sem saber que ele vem

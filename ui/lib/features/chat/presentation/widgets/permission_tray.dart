@@ -11,6 +11,7 @@ import '../../../../theme/egeon_type.dart';
 import '../../domain/entities/permission_request.dart';
 import 'chat_face.dart';
 import 'chat_palette.dart';
+import 'chat_people.dart';
 
 /// O verbo de uma ferramenta, para "revisor quer editar lib/a.dart": o que o
 /// pedido diz em português. Ferramenta que não se conhece fica "usar X".
@@ -150,7 +151,10 @@ class _PermissionTrayState extends State<PermissionTray> {
                               TextSpan(
                                 children: [
                                   TextSpan(
-                                    text: widget.agentName,
+                                    text: ChatPeople.nameOf(
+                                      context,
+                                      widget.agentName,
+                                    ),
                                     style: TextStyle(
                                       color: who,
                                       fontWeight: FontWeight.w600,

@@ -128,24 +128,26 @@ impl Actor {
                 };
                 match route {
                     FeatureRoute::ProcessesKill => {
-                        (routes::kill(&env, &request, now), None, Vec::new())
+                        let (answer, ended) = routes::kill(&env, &request, now);
+                        (answer, None, Vec::new(), ended)
                     }
                     FeatureRoute::ProcessesReap => {
                         let (answer, killed) = routes::reap_route(&env, &policy, &request, now);
-                        (answer, killed, Vec::new())
+                        (answer, killed, Vec::new(), Vec::new())
                     }
                     _ => {
                         let (answer, effects) = routes::processes(&env, &request, now);
-                        (answer, None, effects)
+                        (answer, None, effects, Vec::new())
                     }
                 }
             })
             .await;
-            let Ok((answer, killed, effects)) = done else {
+            let Ok((answer, killed, effects, ended)) = done else {
                 let _ = reply.send(RouteReply::err(500, "a leitura dos processos não terminou"));
                 return;
             };
             let job = move |actor: &mut Actor| {
+                actor.ended_by_you(ended, now);
                 if let Some(killed) = killed {
                     actor.processes_inner().reaper.record(now, killed);
                 }
@@ -191,20 +193,22 @@ impl Actor {
             let read = tokio::task::spawn_blocking(move || {
                 let scanner = ProcessScanner::new(procs.as_ref(), &context);
                 let killed = match &action {
-                    Panel::List => 0,
-                    Panel::KillOrphans => scanner.terminate(None).len(),
-                    Panel::Kill(pids) => scanner.terminate(Some(pids)).len(),
+                    Panel::List => Vec::new(),
+                    Panel::KillOrphans => scanner.terminate(None),
+                    Panel::Kill(pids) => scanner.terminate(Some(pids)),
                 };
-                if killed > 0 {
+                if !killed.is_empty() {
                     std::thread::sleep(SETTLE_AFTER_KILL);
                 }
-                scanner.scan()
+                let ended: Vec<String> = killed.into_iter().filter_map(|p| p.node).collect();
+                (scanner.scan(), ended)
             })
             .await;
             let job = move |actor: &mut Actor| {
                 let panel = read
-                    .map(|found| {
+                    .map(|(found, ended)| {
                         let now = SystemTime::now();
+                        actor.ended_by_you(ended, now);
                         let offset = local_offset_secs(now);
                         view(found, &actor.processes_inner().reaper, now, offset)
                     })
@@ -459,8 +463,11 @@ pub(super) mod support {
         /// (`Msg::Run`) até a resposta sair.
         pub async fn call(&mut self, route: FeatureRoute, request: RouteRequest) -> HttpReply {
             let (reply, mut answer) = oneshot::channel();
+            let (method, path) = (request.method.clone(), request.path.clone());
             self.actor.feature_route(route, request, reply);
-            self.pump(&mut answer).await
+            let answer = self.pump(&mut answer).await;
+            crate::protocol::catalog::check::route(&method, &path, &answer);
+            answer
         }
 
         pub async fn pump(&mut self, answer: &mut oneshot::Receiver<HttpReply>) -> HttpReply {
@@ -517,6 +524,8 @@ pub(super) mod support {
         let (alive, closed) = oneshot::channel();
         let (reply, got) = oneshot::channel();
         rig.actor.handle(Msg::UiOpen {
+            window: true,
+            caller: Vec::new(),
             queue,
             alive,
             reply,
@@ -771,7 +780,7 @@ mod tests {
                 request("POST", "/processes/reap?dry=1", None),
             )
             .await;
-        assert_eq!(dry.json["wouldKill"].as_array().unwrap().len(), 1);
+        assert_eq!(dry.json["would_kill"].as_array().unwrap().len(), 1);
         assert!(signaled(&rig).is_empty());
         assert_eq!(rig.actor.processes_inner().reaper.last(), None);
 

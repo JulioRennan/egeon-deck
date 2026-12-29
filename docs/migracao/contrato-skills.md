@@ -140,8 +140,8 @@ Quando o agente chama a ferramenta de skill (no Claude Code, `tool_use` com
 passos:
 
 ```json
-{"id": "b|u9|2", "messageKey": "r|u9", "kind": "skill",
- "from": {"id": "front", "address": "deck/front", "isAgent": true, "role": null},
+{"id": "b|u9|2", "message_key": "r|u9", "kind": "skill",
+ "from": {"id": "front", "address": "deck/front", "is_agent": true, "role": null},
  "name": "revisao-de-pr", "first": false, "last": true, "depth": 0, "bubble": 1}
 ```
 
@@ -155,7 +155,7 @@ abaixo) viram uma linha discreta na conversa da bancada, na hora em que
 aconteceram:
 
 ```json
-{"id": "n|1", "messageKey": "n|1", "kind": "skillsNote",
+{"id": "n|1", "message_key": "n|1", "kind": "skills_note",
  "text": "você adicionou revisao-de-pr a front · vale na próxima mensagem dele",
  "action": "added", "skills": ["revisao-de-pr"], "node": "front",
  "at": "2026-12-13T14:02:11.000Z", "first": true, "last": true, "depth": 0}

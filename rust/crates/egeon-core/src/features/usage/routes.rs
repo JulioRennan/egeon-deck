@@ -1,11 +1,10 @@
 //! A rota `/usage`. Casamento no Swift: `ControlSocket.swift:874`
 //! (`case ("GET", _, _) where bare.hasSuffix("/usage")`).
 
+use crate::protocol::route_replies::{UsageBench, UsageNode, UsageReply, UsageTokens};
 use std::time::SystemTime;
 
 use std::collections::BTreeMap;
-
-use serde_json::{Map, Value, json};
 
 use super::ledger::UsageLedger;
 use super::model::{TokenUsage, UsageByPrice};
@@ -29,20 +28,25 @@ pub enum UsageEffect {
     ShowPanel { prices: bool },
 }
 
-fn tokens(usage: &TokenUsage) -> Value {
-    json!({
-        "input": usage.input, "output": usage.output,
-        "cacheWrite5m": usage.cache_write5m, "cacheWrite1h": usage.cache_write1h,
-        "cacheRead": usage.cache_read,
-    })
+fn tokens(usage: &TokenUsage) -> UsageTokens {
+    UsageTokens {
+        input: usage.input,
+        output: usage.output,
+        cache_write5m: usage.cache_write5m,
+        cache_write1h: usage.cache_write1h,
+        cache_read: usage.cache_read,
+    }
 }
 
-fn node(prices: &PriceTable, by_price: &UsageByPrice) -> Value {
-    let models: Map<String, Value> = by_price
+fn node(prices: &PriceTable, by_price: &UsageByPrice) -> UsageNode {
+    let models = by_price
         .iter()
         .map(|(key, spend)| (key.clone(), tokens(&spend.tokens)))
         .collect();
-    json!({"cost": prices.cost(by_price).0, "models": models})
+    UsageNode {
+        cost: prices.cost(by_price).0,
+        models,
+    }
 }
 
 /// `/usage[?workbench=<nome>][&show=1[&prices=1]]` — o consumo das bancadas
@@ -59,32 +63,38 @@ pub fn usage(
             prices: req.param("prices") == Some("1"),
         });
     }
-    let benches: Vec<Value> = state
+    let workbenches: Vec<UsageBench> = state
         .workbenches
         .iter()
         .filter(|(_, name)| wanted.is_none_or(|w| w == name))
         .map(|(id, name)| {
             let ledger = state.ledgers.get(id).cloned().unwrap_or_default();
-            let nodes: Map<String, Value> = ledger
+            let nodes = ledger
                 .by_node
                 .iter()
                 .map(|(n, by_price)| (n.clone(), node(&state.prices, by_price)))
                 .collect();
-            json!({
-                "workbench": name, "id": id,
-                "cost": state.prices.cost(&ledger.total()).0,
-                "files": ledger.cursors.len(), "nodes": nodes,
-            })
+            UsageBench {
+                workbench: name.clone(),
+                id: id.clone(),
+                cost: state.prices.cost(&ledger.total()).0,
+                files: ledger.cursors.len(),
+                nodes,
+            }
         })
         .collect();
     (
-        RouteReply::ok(json!({"ok": true, "workbenches": benches})),
+        RouteReply::ok(UsageReply {
+            ok: true,
+            workbenches,
+        }),
         effects,
     )
 }
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
     use std::fs;
     use std::time::UNIX_EPOCH;
 
@@ -163,7 +173,7 @@ mod tests {
         assert_eq!(dev["cost"], deck["cost"]);
         assert_eq!(
             dev["models"]["claude-opus-5-5"],
-            json!({"input": 20, "output": 1_000_000, "cacheWrite5m": 0, "cacheWrite1h": 0, "cacheRead": 0})
+            json!({"input": 20, "output": 1_000_000, "cache_write_5m": 0, "cache_write_1h": 0, "cache_read": 0})
         );
         // Bancada sem consumo: custo zero, sem nós.
         assert_eq!(benches[1]["cost"], 0.0);

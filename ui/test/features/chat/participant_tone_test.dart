@@ -31,13 +31,13 @@ void main() {
     for (final map in participants) {
       final read = ChatParticipantInfo.fromMap(map);
       expect(read.tone, ActivityTone.parse(map['tone']));
-      expect(read.needsAttention, map['needsAttention']);
+      expect(read.needsAttention, map['needs_attention']);
       // A tela do terminal vem pronta do core: `<bancada>.<nó>`.
       expect(read.screen, map['screen']);
       expect(read.screen, endsWith('.${read.id}'));
       // A linha de estado vem pronta: a UI não monta texto a partir do nome.
       expect(read.status, map['status']);
-      expect(read.statusTone, StatusTone.parse(map['statusTone']));
+      expect(read.statusTone, StatusTone.parse(map['status_tone']));
     }
     expect(participants.any((m) => m['status'] == 'trabalhando…'), isTrue);
     expect(participants.any((m) => m['tone'] == 'green'), isTrue);

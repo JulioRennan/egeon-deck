@@ -15,6 +15,9 @@ class Editable extends StatefulWidget {
     this.minLines,
     this.obscureText = false,
     this.readOnly = false,
+    this.autofocus = false,
+    this.keyboardType,
+    this.editableKey,
     this.inputFormatters,
     this.onChanged,
     this.onSubmitted,
@@ -30,6 +33,11 @@ class Editable extends StatefulWidget {
   final int? minLines;
   final bool obscureText;
   final bool readOnly;
+  final bool autofocus;
+  final TextInputType? keyboardType;
+
+  /// Para quem precisa do `EditableTextState` (colar, por exemplo).
+  final GlobalKey<EditableTextState>? editableKey;
   final List<TextInputFormatter>? inputFormatters;
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
@@ -41,7 +49,8 @@ class Editable extends StatefulWidget {
 class _EditableState extends State<Editable>
     implements TextSelectionGestureDetectorBuilderDelegate {
   @override
-  final editableTextKey = GlobalKey<EditableTextState>();
+  late final editableTextKey =
+      widget.editableKey ?? GlobalKey<EditableTextState>();
 
   @override
   bool get forcePressEnabled => false;
@@ -67,6 +76,8 @@ class _EditableState extends State<Editable>
         minLines: widget.minLines,
         obscureText: widget.obscureText,
         readOnly: widget.readOnly,
+        autofocus: widget.autofocus,
+        keyboardType: widget.keyboardType,
         rendererIgnoresPointer: true,
         inputFormatters: widget.inputFormatters,
         onChanged: widget.onChanged,

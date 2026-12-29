@@ -48,11 +48,17 @@ abstract final class EgeonRadius {
   /// Botões, inputs, select, textarea, controle segmentado, pastilhas.
   static const double md = 8.0;
 
+  /// O botão do canto, no pé do trilho.
+  static const double corner = 10.0;
+
   /// Menus, popovers, toasts, blocos de código, diff, composer, painéis.
   static const double lg = 12.0;
 
   /// Diálogos e a barra de ferramentas flutuante. O maior raio do sistema.
   static const double xl = 14.0;
+
+  /// A janela de Configurações.
+  static const double window = 16.0;
 
   /// Só formas circulares: dot de estado, trilho do toggle, spinner, contador. Nunca em botões.
   static const double full = 999.0;
@@ -131,6 +137,9 @@ abstract final class EgeonMotion {
 
   /// Ciclo do halo de atenção — a única animação que chama.
   static const Duration attention = Duration(milliseconds: 1600);
+
+  /// Cada letra do nome que se escreve sozinho.
+  static const Duration typedLetter = Duration(milliseconds: 45);
 
   /// Uma volta do spinner de 'trabalhando'.
   static const Duration spin = Duration(milliseconds: 900);
@@ -213,6 +222,37 @@ abstract final class EgeonShadow {
       blurRadius: 33.8,
       offset: Offset(0, 18),
     ),
+  ];
+
+  static const _pop = BoxShadow(
+    color: Color(0x80000000),
+    blurRadius: 33.8,
+    offset: Offset(0, 16),
+  );
+
+  /// O menu do app, o detalhe de uma conta e o aviso da semana: `0 16px 40px`
+  /// com o anel de 1px de cada um.
+  static const popMenu = [
+    _pop,
+    BoxShadow(color: Color(0xFF2F363D), spreadRadius: 1),
+  ];
+  static const popCard = [
+    _pop,
+    BoxShadow(color: Color(0xFF2A3036), spreadRadius: 1),
+  ];
+  static const popAlert = [
+    _pop,
+    BoxShadow(color: Color(0xFF3A4148), spreadRadius: 1),
+  ];
+
+  /// A janela de Configurações: `0 24px 64px`.
+  static const settings = [
+    BoxShadow(
+      color: Color(0x99000000),
+      blurRadius: 54.6,
+      offset: Offset(0, 24),
+    ),
+    BoxShadow(color: Color(0xFF2F363D), spreadRadius: 1),
   ];
 
   /// O inset de 1px do CSS vira `EgeonGlass.highlight`, desenhado como borda de topo.

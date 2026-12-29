@@ -18,6 +18,7 @@ import 'message_frame.dart';
 import 'message_images.dart';
 import 'status_line.dart';
 import 'step_rail.dart';
+import 'chat_people.dart';
 
 /// A conversa entre agentes: uma linha como a capa dos passos e, aberta, cada
 /// mensagem no trilho — quem para quem, a hora e o texto em duas linhas.
@@ -307,7 +308,7 @@ class _Working extends StatelessWidget {
     final c = context.eg;
     final asking = live is LiveAsking;
     TextSpan name(String id) => TextSpan(
-      text: id,
+      text: ChatPeople.nameOf(context, id),
       style: TextStyle(
         color: ChatPalette.ofId(context, id),
         fontWeight: FontWeight.w600,
@@ -516,13 +517,13 @@ class AgentPair extends StatelessWidget {
     return Text.rich(
       TextSpan(
         children: [
-          TextSpan(text: from, style: name(from)),
+          TextSpan(text: ChatPeople.nameOf(context, from), style: name(from)),
           if (to.isNotEmpty) ...[
             TextSpan(
               text: ' para ',
               style: TextStyle(color: c.textSecondary),
             ),
-            TextSpan(text: to, style: name(to)),
+            TextSpan(text: ChatPeople.nameOf(context, to), style: name(to)),
           ],
         ],
       ),

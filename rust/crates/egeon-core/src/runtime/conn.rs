@@ -62,20 +62,20 @@ pub async fn serve(conn: LocalConn, actor: mpsc::Sender<Msg>, procs: Arc<dyn Pro
             return;
         }
         let leftover = buf.split_off(consumed);
-        ui(stream, leftover, actor).await;
+        let window = request.says_window();
+        // Quem não se diz a janela já fica só com o público.
+        let caller = if window {
+            caller_of(peer, procs).await
+        } else {
+            Vec::new()
+        };
+        ui(stream, leftover, window, caller, actor).await;
         return;
     }
 
-    // Quem chamou sai do kernel, não do pedido: o pid do par e os pais dele,
-    // lidos aqui porque a tabela de processos bloqueia. O ator acha o dono.
-    let caller = match peer {
-        Some(pid) => tokio::task::spawn_blocking(move || ancestry(pid, |p| procs.parent_of(p)))
-            .await
-            .unwrap_or_default(),
-        None => Vec::new(),
-    };
+    let caller = caller_of(peer, procs).await;
     let (tx, rx) = oneshot::channel();
-    let reply = match actor
+    let mut reply = match actor
         .send(Msg::Http {
             route,
             caller,
@@ -86,10 +86,24 @@ pub async fn serve(conn: LocalConn, actor: mpsc::Sender<Msg>, procs: Arc<dyn Pro
         Ok(()) => rx.await.unwrap_or_else(|_| unavailable()),
         Err(_) => unavailable(),
     };
+    #[cfg(test)]
+    crate::protocol::catalog::check::route(&request.method, request.path(), &reply);
+    crate::protocol::old_names::add(&mut reply.json);
     let _ = stream
         .write_all(&json_response(reply.status, &reply.json))
         .await;
     let _ = stream.shutdown().await;
+}
+
+/// Quem chamou sai do kernel, não do pedido: o pid do par e os pais dele, lidos
+/// fora do ator porque a tabela de processos bloqueia. O ator acha o dono.
+async fn caller_of(peer: Option<u32>, procs: Arc<dyn ProcessDriver>) -> Vec<u32> {
+    match peer {
+        Some(pid) => tokio::task::spawn_blocking(move || ancestry(pid, |p| procs.parent_of(p)))
+            .await
+            .unwrap_or_default(),
+        None => Vec::new(),
+    }
 }
 
 fn unavailable() -> HttpReply {
@@ -112,11 +126,19 @@ async fn respond(stream: &mut Box<dyn LocalStream>, status: u16, error: &str) {
 /// ele desliga o cliente (fila cheia, encerramento), as duas caem, e a conexão
 /// fecha na hora: a UI recebe EOF e reconecta, em vez de ficar falando com
 /// uma conexão que ninguém mais escuta.
-async fn ui(stream: Box<dyn LocalStream>, leftover: Vec<u8>, actor: mpsc::Sender<Msg>) {
+async fn ui(
+    stream: Box<dyn LocalStream>,
+    leftover: Vec<u8>,
+    window: bool,
+    caller: Vec<u32>,
+    actor: mpsc::Sender<Msg>,
+) {
     let (queue, outbox) = mpsc::channel::<WireLine>(CLIENT_QUEUE);
     let (alive, hung_up) = oneshot::channel::<()>();
     let (tx, rx) = oneshot::channel();
     let open = Msg::UiOpen {
+        window,
+        caller,
         queue,
         alive,
         reply: tx,

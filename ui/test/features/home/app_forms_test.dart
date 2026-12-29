@@ -140,6 +140,12 @@ void main() {
     expect(f.bench.log, ['renomear:b1:nexus']);
   });
 
+  testWidgets('nomear automaticamente vai direto ao core', (tester) async {
+    final f = await mount(tester);
+    await f.ask(tester, const AutoNameBench('b1', 'deck', on: true));
+    expect(f.bench.log, ['auto:b1:true']);
+  });
+
   testWidgets('limpar pergunta antes e diz quantos agentes serão atingidos', (
     tester,
   ) async {

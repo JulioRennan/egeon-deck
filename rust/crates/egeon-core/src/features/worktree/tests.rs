@@ -25,7 +25,7 @@ use crate::features::workbench::model::WorkbenchConfig;
 use crate::features::workbench::model::WorkbenchTemplate;
 use crate::features::workspace::model::{ProjectConfig, WorkspaceConfig};
 use crate::ports::file_clone::FileCloner;
-use crate::protocol::handler::RouteReply;
+use crate::protocol::handler::{RouteReply, wire};
 use crate::protocol::org::{NewBenchBranch, NewBenchInfo};
 
 /// O ambiente do processo sem as variáveis do git: um `GIT_DIR` herdado de um
@@ -1561,9 +1561,9 @@ mod removal_plan_tests {
         let list = [wt("/a", None), wt("/b", Some("outra"))];
         // Sem apagar nada do disco (worktrees=0).
         assert_eq!(
-            payload("deck", &list, None),
+            wire(&payload("deck", &list, None)),
             json!({"ok": true, "workbench": "deck", "removed": [], "sweeping": [],
-                   "kept": [{"path": "/b", "usedBy": "outra"}],
+                   "kept": [{"path": "/b", "used_by": "outra"}],
                    "worktrees": [{"path": "/a", "repo": "repo", "branch": "feat", "owners": ["bancada"]},
                                  {"path": "/b", "repo": "repo", "branch": "feat", "owners": ["bancada"]}]})
         );
@@ -1576,7 +1576,7 @@ mod removal_plan_tests {
             leftovers: vec!["/a".into()],
             failures: vec![],
         };
-        let body = payload("deck", &list, Some(&done));
+        let body = wire(&payload("deck", &list, Some(&done)));
         assert_eq!(
             (
                 body["ok"].clone(),
@@ -1596,7 +1596,7 @@ mod removal_plan_tests {
                 },
             )],
         };
-        let body = payload("deck", &list, Some(&failed));
+        let body = wire(&payload("deck", &list, Some(&failed)));
         assert_eq!(body["ok"], false);
         assert_eq!(body["error"], "worktree não removida");
         assert_eq!(body["failed"], json!(["/a: git x falhou:\nboom"]));

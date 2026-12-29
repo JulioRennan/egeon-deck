@@ -366,3 +366,12 @@ fn o_numero_do_icone_soma_atencao_e_terminou_menos_o_que_esta_na_tela() {
     assert_eq!(badge(&all, Some("deck")), 3);
     assert_eq!(badge(&std::collections::BTreeMap::new(), None), 0);
 }
+
+#[test]
+fn o_aviso_fala_do_terminal_pelo_nome_da_tela() {
+    let notice = system_notice("deck/claude", &Activity::Asking, Some("posso?")).unwrap();
+    assert_eq!(notice.clone().called(None).body, "claude: posso?");
+    let named = notice.called(Some("Revisor de PR"));
+    assert_eq!(named.body, "Revisor de PR: posso?");
+    assert_eq!(named.node, "claude", "o clique volta pelo id");
+}

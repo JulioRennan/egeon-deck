@@ -32,12 +32,12 @@ const _idle = ChatParticipantInfo(
 
 ChatBlock _typing(String id) => ChatBlock.fromMap({
   'id': 't|$id',
-  'messageKey': 't|$id',
+  'message_key': 't|$id',
   'kind': 'typing',
   'first': true,
   'last': true,
   'depth': 0,
-  'from': {'id': id, 'address': 'deck/$id', 'isAgent': true, 'role': null},
+  'from': {'id': id, 'address': 'deck/$id', 'is_agent': true, 'role': null},
 });
 
 void main() {

@@ -95,7 +95,7 @@ class ChatActivityBubble extends StatelessWidget {
                 TextSpan(
                   children: [
                     TextSpan(
-                      text: id,
+                      text: participant.title,
                       style: TextStyle(
                         color: color,
                         fontWeight: FontWeight.w600,

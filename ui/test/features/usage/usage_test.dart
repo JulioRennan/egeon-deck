@@ -111,34 +111,17 @@ void main() {
     expect(repo.watched, ['bancada']);
   });
 
-  testWidgets('com o relógio, o martelo e a mão vão antes do custo', (
+  testWidgets('os tempos da bancada ficam no painel, não no chip', (
     tester,
   ) async {
     await pumpChip(
       tester,
-      clock: const WorkbenchClock(
-        running: 1469,
-        waiting: 29,
-        ticking: {ClockPhase.running},
-      ),
+      clock: const WorkbenchClock(running: 1469, waiting: 29),
     );
-    expect(rolling('24:29'), findsOneWidget);
-    expect(rolling('00:29'), findsOneWidget);
-    final clock = tester.getRect(rolling('24:29'));
-    final cost = tester.getRect(rolling('US\$ 12,34'));
-    expect(clock.right, lessThan(cost.left));
-  });
-
-  testWidgets('a partir de uma hora o tempo vira h:mm:ss', (tester) async {
-    await pumpChip(
-      tester,
-      clock: const WorkbenchClock(
-        running: 27 * 3600 + 29 * 60 + 32,
-        waiting: 61,
-      ),
-    );
-    expect(rolling('27:29:32'), findsOneWidget);
-    expect(rolling('01:01'), findsOneWidget);
+    expect(find.byType(RollingText), findsOneWidget);
+    expect(rolling('US\$ 12,34'), findsOneWidget);
+    await open(tester);
+    expect(find.text('24:29'), findsOneWidget);
   });
 
   testWidgets('o custo acompanha o que o core manda', (tester) async {
@@ -164,27 +147,6 @@ void main() {
       RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1),
       SystemMouseCursors.click,
     );
-  });
-
-  testWidgets('o tempo que corre conta sozinho entre uma entrega e outra', (
-    tester,
-  ) async {
-    await pumpChip(
-      tester,
-      clock: const WorkbenchClock(
-        running: 59.5,
-        waiting: 29,
-        ticking: {ClockPhase.running},
-      ),
-    );
-    expect(rolling('00:59'), findsOneWidget);
-    await tester.pump(const Duration(milliseconds: 500));
-    await tester.pump(RollingText.duration);
-    expect(rolling('01:00'), findsOneWidget);
-    expect(rolling('00:29'), findsOneWidget, reason: 'a mão está parada');
-    await tester.pump(const Duration(seconds: 2));
-    await tester.pump(RollingText.duration);
-    expect(rolling('01:02'), findsOneWidget);
   });
 
   testWidgets('só o dígito que muda rola; os outros ficam', (tester) async {

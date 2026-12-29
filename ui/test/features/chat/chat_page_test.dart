@@ -37,7 +37,7 @@ import 'package:egeon_deck/core/domain/repository/file_quotes.dart';
 import 'package:egeon_deck/features/chat/domain/errors/chat_error.dart';
 
 Map<String, Object?> blockMap(Map<String, Object?> extra) => {
-  'messageKey': 'r|u1',
+  'message_key': 'r|u1',
   'first': false,
   'last': false,
   'depth': 0,
@@ -152,8 +152,8 @@ void main() {
     );
     final note = ChatBlock.fromMap({
       'id': 'n|1',
-      'messageKey': 'n|1',
-      'kind': 'skillsNote',
+      'message_key': 'n|1',
+      'kind': 'skills_note',
       'text':
           'você adicionou revisao-de-pr a front · vale na próxima mensagem '
           'dele',
@@ -248,7 +248,7 @@ void main() {
           'glyph': r'$',
           'text': 'Roda',
           'detail': 'swift test',
-          'isError': false,
+          'is_error': false,
         },
       }),
     );
@@ -275,7 +275,7 @@ void main() {
           'text': 'Roda',
           'detail': 'swift test',
           'output': 'ok',
-          'isError': false,
+          'is_error': false,
         },
       }),
     );
@@ -305,7 +305,7 @@ void main() {
         'id': 'b|u1|3',
         'kind': 'step',
         'expanded': false,
-        'step': {'glyph': '→', 'text': 'Lê a.swift', 'isError': false},
+        'step': {'glyph': '→', 'text': 'Lê a.swift', 'is_error': false},
       }),
     );
     await deliver(tester, repository, 1, [header(1), step]);
@@ -324,7 +324,7 @@ void main() {
         'kind': 'group',
         'count': 3,
         'summary': 'Pensou e executou 2 comandos',
-        'lastStep': 'três',
+        'last_step': 'três',
         'level': 'summary',
       }),
     );
@@ -826,7 +826,7 @@ void main() {
       prompt(0),
       ChatBlock.fromMap({
         'id': 'b|u0|0',
-        'messageKey': 'r|u0',
+        'message_key': 'r|u0',
         'kind': 'prose',
         'first': true,
         'last': true,

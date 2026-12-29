@@ -74,6 +74,7 @@ class ShellDivision {
       color: b.color,
       view: b.view,
       template: b.template,
+      autoName: b.autoName,
       panels: b.panels,
     ),
     projectName: b.project == null ? null : org.project(b.project!)?.name,

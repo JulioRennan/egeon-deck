@@ -12,7 +12,7 @@ import 'chat_page_test.dart' show deliver, mount;
 const _back = {
   'id': 'back',
   'address': 'deck/back',
-  'isAgent': true,
+  'is_agent': true,
   'role': null,
 };
 
@@ -20,7 +20,7 @@ const _back = {
 List<ChatBlock> _withBack(int i) => [
   ChatBlock.fromMap({
     'id': 'p|k$i',
-    'messageKey': 'p|k$i',
+    'message_key': 'p|k$i',
     'kind': 'prompt',
     'private': true,
     'first': true,
@@ -36,7 +36,7 @@ List<ChatBlock> _withBack(int i) => [
   }),
   ChatBlock.fromMap({
     'id': 'h|k$i',
-    'messageKey': 'r|k$i',
+    'message_key': 'r|k$i',
     'kind': 'header',
     'private': true,
     'first': true,
@@ -49,7 +49,7 @@ List<ChatBlock> _withBack(int i) => [
   }),
   ChatBlock.fromMap({
     'id': 'b|k$i|0',
-    'messageKey': 'r|k$i',
+    'message_key': 'r|k$i',
     'kind': 'prose',
     'private': true,
     'first': false,

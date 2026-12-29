@@ -1068,6 +1068,30 @@ fn cache_images(data: &[u8], offset: usize, turn: &mut ChatTurn, ctx: &Context, 
 
 pub const MODEL_TAIL_BYTES: u64 = 256 * 1024;
 
+pub fn last_request_at(path: &Path, tail_bytes: u64, skip: &[&str]) -> Option<String> {
+    last_request(&tail(path, tail_bytes)?, skip)
+}
+
+/// O último pedido feito ao agente, como ele o leu. Fora os que começam por
+/// `skip` (o "continue" que o próprio app manda) e o que o CLI escreve sozinho.
+pub fn last_request(jsonl: &str, skip: &[&str]) -> Option<String> {
+    jsonl
+        .lines()
+        .rev()
+        .filter(|l| l.contains("\"type\":\"user\""))
+        .filter_map(|l| serde_json::from_str::<Value>(l).ok())
+        .filter(|e| {
+            str_of(e, "type") == Some("user")
+                && ["isMeta", "isSidechain"]
+                    .iter()
+                    .all(|k| e.get(k).and_then(Value::as_bool) != Some(true))
+        })
+        .find_map(|e| {
+            let text = prompt_text(e.get("message").and_then(|m| m.get("content")))?;
+            (!is_automatic(&e, &text) && !skip.iter().any(|s| text.starts_with(s))).then_some(text)
+        })
+}
+
 /// O modelo que respondeu por último, pelo nome completo que o CLI grava
 /// (`claude-fable-5`). É a única fonte literal: o apelido pedido na flag
 /// (`sonnet`) não diz qual versão o CLI resolveu, e `padrão` não diz nada.

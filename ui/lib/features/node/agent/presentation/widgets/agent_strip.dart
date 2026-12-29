@@ -40,7 +40,7 @@ class AgentStrip extends StatelessWidget {
   });
 
   /// No composer do chat: "modelo · esforço" (e o modo, se houver) discretos,
-  /// só os valores. O contexto fica na ficha do agente ([ContextChip]).
+  /// só os valores, e a barra do contexto logo depois.
   final bool compact;
 
   /// A chave do CLI, para o logo; nula ou sem logo no app, só o modelo.
@@ -140,7 +140,7 @@ class AgentStrip extends StatelessWidget {
           reading: status.context,
           agentName: agentName,
           clearable: status.clearable,
-          compact: compact,
+          wide: false,
           onClear: onClear,
         ),
       if (!compact)
@@ -177,7 +177,10 @@ class AgentStrip extends StatelessWidget {
       return FittedBox(
         fit: BoxFit.scaleDown,
         alignment: Alignment.centerLeft,
-        child: Row(mainAxisSize: MainAxisSize.min, children: [...groups]),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [...groups, ...right],
+        ),
       );
     }
     // Num card estreito, some primeiro o ultracode e depois o esforço: o que
@@ -617,12 +620,13 @@ class ContextChip extends StatefulWidget {
     required this.reading,
     required this.agentName,
     required this.clearable,
-    required this.compact,
+    required this.wide,
     required this.onClear,
     super.key,
   });
 
-  final bool compact;
+  /// A barra mais longa, da ficha.
+  final bool wide;
   final ContextReading? reading;
   final String agentName;
   final bool clearable;
@@ -682,7 +686,7 @@ class _ContextChipState extends State<ContextChip> {
           on: _open,
           children: [
             SizedBox(
-              width: widget.compact ? 72 : 44,
+              width: widget.wide ? 72 : 44,
               height: 4,
               child: DecoratedBox(
                 decoration: BoxDecoration(

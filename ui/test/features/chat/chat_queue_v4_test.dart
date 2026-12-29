@@ -380,19 +380,22 @@ void main() {
   });
 
   group('composer v4', () {
-    testWidgets('com destino agente, só o modelo e o esforço', (tester) async {
-      await mount(tester);
-      expect(find.byKey(const ValueKey('composer-traits')), findsOneWidget);
-      expect(find.byKey(const ValueKey('model-picker')), findsOneWidget);
-      expect(find.byKey(const ValueKey('effort-picker')), findsOneWidget);
-      expect(
-        find.byKey(const ValueKey('context-chip')),
-        findsNothing,
-        reason: 'o contexto fica na ficha do agente',
-      );
-      expect(find.byKey(const ValueKey('ultracode')), findsNothing);
-      expect(find.byKey(const ValueKey('agent-restart')), findsNothing);
-    });
+    testWidgets(
+      'com destino agente, o modelo, o esforço e a barra do contexto',
+      (tester) async {
+        await mount(tester);
+        expect(find.byKey(const ValueKey('composer-traits')), findsOneWidget);
+        expect(find.byKey(const ValueKey('model-picker')), findsOneWidget);
+        expect(find.byKey(const ValueKey('effort-picker')), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('context-chip')),
+          findsOneWidget,
+          reason: 'o contexto fica na ficha do agente',
+        );
+        expect(find.byKey(const ValueKey('ultracode')), findsNothing);
+        expect(find.byKey(const ValueKey('agent-restart')), findsNothing);
+      },
+    );
 
     testWidgets('trocar o modelo pelo chip vai ao agente', (tester) async {
       final h = await mount(tester);

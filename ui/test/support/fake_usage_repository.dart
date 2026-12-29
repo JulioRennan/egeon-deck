@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:egeon_deck/features/usage/domain/entities/account_limits.dart';
 import 'package:egeon_deck/features/usage/domain/entities/usage_view.dart';
 import 'package:egeon_deck/features/usage/domain/repository/usage_repository.dart';
 
@@ -10,6 +11,20 @@ class FakeUsageRepository implements UsageRepository {
   UsageView? _last;
   final _changes = StreamController<UsageView>.broadcast();
   final watched = <String>[];
+
+  @override
+  Stream<ClaudeAccounts> watchLimits() => limits.stream;
+
+  final limits = StreamController<ClaudeAccounts>.broadcast();
+  final dismissed = <String>[];
+  final weekAlerts = <bool>[];
+
+  @override
+  Future<void> setLimitAlerts({required bool on}) async => weekAlerts.add(on);
+
+  @override
+  Future<void> dismissLimitAlert(String account) async =>
+      dismissed.add(account);
 
   void push(UsageView view) {
     _last = view;

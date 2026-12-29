@@ -43,10 +43,10 @@ void main() {
     final prose = ChatBlock.fromMap({
       'kind': 'prose',
       'id': 'p1',
-      'messageKey': 'm1',
+      'message_key': 'm1',
       'first': true,
       'last': true,
-      'from': {'id': 'front', 'address': 'deck/front', 'isAgent': true},
+      'from': {'id': 'front', 'address': 'deck/front', 'is_agent': true},
       'blocks': [
         {
           'kind': 'paragraph',

@@ -5,10 +5,11 @@
 //! O core manda o resultado pronto (decisão 33.3): título, texto e rótulos do
 //! aviso saem daqui, e a UI só os desenha e devolve o gesto.
 
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 /// Em que pé está a atualização.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum UpdatePhase {
     Idle,
@@ -19,7 +20,7 @@ pub enum UpdatePhase {
 }
 
 /// O item de menu "Procurar atualizações…" e o que há por trás dele.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct UpdateView {
     #[serde(rename = "state")]
     pub phase: UpdatePhase,
@@ -37,13 +38,13 @@ pub struct UpdateView {
 }
 
 /// A limpeza automática de órfãos (ADR-083), do menu.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ReaperView {
     pub enabled: bool,
 }
 
 /// O estado inteiro do tópico: vai na assinatura e a cada mudança.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct AppState {
     pub update: UpdateView,
     pub reaper: ReaperView,
@@ -51,7 +52,7 @@ pub struct AppState {
 
 /// `{"effect":…}` no tópico `app`. Efeito é aviso de uma vez só: quem assina
 /// depois não o recebe.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "effect", rename_all = "snake_case")]
 pub enum AppEffect {
     /// O aviso de versão nova (a folha do `UpdatePrompt` do Swift). A UI
@@ -90,7 +91,7 @@ pub enum AppEffect {
 
 /// A resposta ao aviso: atualizar e reiniciar, ou depois — e a caixa de
 /// atualizar sozinho como ficou.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct UpdateAnswer {
     /// A versão do aviso que está sendo respondido.
     pub version: String,
@@ -99,20 +100,64 @@ pub struct UpdateAnswer {
 }
 
 /// O item de menu "Atualizar automaticamente".
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct UpdateAuto {
     pub on: bool,
 }
 
 /// O item de menu "Limpar órfãos automaticamente".
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ReaperEnabled {
     pub on: bool,
 }
 
+/// A IA do Egeon (`assistant_settings`): a escolha em vigor e o que cada CLI
+/// oferece. Sem `agent`, nenhum CLI instalado sabe responder.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct AssistantView {
+    /// O CLI em uso.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent: Option<String>,
+    /// A pasta da conta; ausente, a padrão do CLI.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub config: Option<String>,
+    /// O modelo; ausente, o padrão do CLI.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
+    pub clis: Vec<AssistantCli>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct AssistantCli {
+    pub agent: String,
+    pub name: String,
+    /// As pastas de config além da padrão.
+    pub configs: Vec<AssistantConfig>,
+    pub models: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub light_model: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct AssistantConfig {
+    pub path: String,
+    pub label: String,
+}
+
+/// Troca a IA do Egeon. Sem `config`, a conta padrão do CLI; sem `model`, o
+/// modelo padrão dela.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct SetAssistant {
+    pub agent: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub config: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
+}
+
 /// Abre um link no navegador do sistema, como o `NSWorkspace.open` do Swift
 /// no clique do link da resposta do chat. Recusa se o sistema não abrir.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct OpenUrl {
     pub url: String,
 }

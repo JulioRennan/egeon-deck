@@ -23,7 +23,7 @@ use crate::features::usage::{PriceTable, UsageByPrice, text as usage_text, total
 
 /// Um arquivo que o trecho editou: o caminho relativo à raiz da bancada e a
 /// soma do `+a −b` das edições dele.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ChatFile {
     pub path: String,
     pub added: usize,
@@ -58,14 +58,60 @@ pub fn edited_files(steps: &[&ChatStep], roots: &[String]) -> Vec<ChatFile> {
     out
 }
 
+/// O passo no canal ao vivo, em `snake_case` como o resto dele. O
+/// [`ChatStep`] é o do `chat.jsonl`, que segue com os nomes de sempre.
+#[derive(Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(remote = "ChatStep")]
+#[schemars(rename = "ChatStep")]
+#[allow(dead_code)]
+struct StepWire {
+    glyph: String,
+    text: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    send_to: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    tool_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    detail: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    diff: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    output: Option<String>,
+    #[serde(default)]
+    is_error: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    skill: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    path: Option<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    write: bool,
+}
+
+mod boxed_step {
+    use serde::{Deserializer, Serializer};
+
+    use super::{ChatStep, StepWire};
+
+    #[allow(clippy::borrowed_box)]
+    pub fn serialize<S: Serializer>(step: &Box<ChatStep>, s: S) -> Result<S::Ok, S::Error> {
+        StepWire::serialize(step, s)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Box<ChatStep>, D::Error> {
+        StepWire::deserialize(d).map(Box::new)
+    }
+}
+
 /// O que a bolha ao vivo diz que o agente está fazendo agora.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "state", rename_all = "camelCase")]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(tag = "state", rename_all = "snake_case")]
 pub enum ChatLive {
     Working,
     Thinking,
     /// Em caixa: o passo é grande, e os outros estados não levam nada.
     Step {
+        #[serde(with = "boxed_step")]
+        #[schemars(with = "StepWire")]
         step: Box<ChatStep>,
     },
     /// Permissão pedida no meio do turno: laranja, sem spinner — não há trabalho
@@ -115,8 +161,10 @@ impl ChatLive {
 
 /// Quanto de uma sequência de passos está à vista. O clique na capa abre os
 /// títulos ou fecha (decisão 71, no lugar do ciclo de três do ADR-049).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, schemars::JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
 pub enum ChatGroupLevel {
     /// Só a capa: "3 passos · echo três".
     Summary,
@@ -151,7 +199,7 @@ impl ChatGroupLevel {
 }
 
 /// O custo de um turno, pronto para o cabeçalho da bolha (ADR-085).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ChatCost {
     pub text: String,
     pub detail: String,
@@ -169,20 +217,21 @@ impl ChatCost {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "camelCase")]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case")]
 pub enum BlockKind {
     /// Prompt do usuário — bolha de uma linha. A mensagem de outro agente não
     /// chega solta: vai para o bloco da troca (decisão 83), e `from` aqui é
     /// sempre `None`. `mention` é a marca `@destinatário` no começo do texto: só quando a
     /// mensagem não é contínua — consecutivo é limpo, intercalado é marcado, como
     /// no WhatsApp.
-    #[serde(rename_all = "camelCase")]
+    #[serde(rename_all = "snake_case")]
     Prompt {
         to: Who,
         from: Option<String>,
         text: String,
         #[serde(with = "iso")]
+        #[schemars(with = "String")]
         at: SystemTime,
         quote: Option<ChatQuote>,
         pending: bool,
@@ -207,10 +256,11 @@ pub enum BlockKind {
     },
     /// Cabeçalho da resposta: nome, endereço, hora (`None` é "agora"), a citação e
     /// o custo do turno (ADR-085).
-    #[serde(rename_all = "camelCase")]
+    #[serde(rename_all = "snake_case")]
     Header {
         from: Who,
         #[serde(with = "iso_opt")]
+        #[schemars(with = "Option<String>")]
         at: Option<SystemTime>,
         quote: Option<ChatQuote>,
         cost: Option<ChatCost>,
@@ -236,6 +286,8 @@ pub enum BlockKind {
     /// é um `step` como os outros.
     Step {
         from: Who,
+        #[serde(with = "StepWire")]
+        #[schemars(with = "StepWire")]
         step: ChatStep,
         expanded: bool,
     },
@@ -247,9 +299,9 @@ pub enum BlockKind {
         count: usize,
         /// O que o trecho fez, por tipo de passo ([`summary`]).
         summary: String,
-        /// Título do último passo. No JSON é `lastStep`: o `last` do bloco (a
+        /// Título do último passo. No JSON é `last_step`: o `last` do bloco (a
         /// última linha da bolha) mora no mesmo objeto e os dois colidiam.
-        #[serde(rename = "lastStep")]
+        #[serde(rename = "last_step")]
         last: String,
         level: ChatGroupLevel,
         /// Os arquivos da bancada que o trecho editou, os chips embaixo da
@@ -266,7 +318,7 @@ pub enum BlockKind {
     /// pensamento: "conversa com revisor, chat-ui · 7 mensagens". Aberta, todas
     /// as mensagens em ordem; a entrega de cada um fica fora, na linha do tempo
     /// (decisão 83).
-    #[serde(rename_all = "camelCase")]
+    #[serde(rename_all = "snake_case")]
     Conversation {
         /// Quem acionou.
         from: Who,
@@ -287,10 +339,11 @@ pub enum BlockKind {
     },
     /// O que você respondeu a uma pergunta do agente: bolha sua, à direita,
     /// no meio do turno dele. `to` é o agente que perguntou.
-    #[serde(rename_all = "camelCase")]
+    #[serde(rename_all = "snake_case")]
     Answer {
         to: Who,
         #[serde(with = "iso")]
+        #[schemars(with = "String")]
         at: SystemTime,
         refused: bool,
         items: Vec<ChatAnswer>,
@@ -299,13 +352,14 @@ pub enum BlockKind {
     Skill { from: Who, name: String },
     /// Uma mudança de skills que você fez, como linha discreta na conversa
     /// (`skills_note`). `node` é o agente de que se trata; sem ele, a bancada.
-    #[serde(rename_all = "camelCase")]
+    #[serde(rename_all = "snake_case")]
     SkillsNote {
         text: String,
         action: SkillsAction,
         skills: Vec<String>,
         node: Option<String>,
         #[serde(with = "iso")]
+        #[schemars(with = "String")]
         at: SystemTime,
     },
     /// A linha de status no fim da bolha ao vivo.
@@ -314,8 +368,8 @@ pub enum BlockKind {
     Typing { from: Who },
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
 pub struct ChatBlock {
     pub id: String,
     pub message_key: String,

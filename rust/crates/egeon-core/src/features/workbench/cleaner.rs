@@ -15,9 +15,8 @@
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 
-use serde_json::{Value, json};
-
 use crate::features::activity::model::Activity;
+use crate::protocol::route_replies::BenchCleared;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CleanAgent {
@@ -73,20 +72,17 @@ pub struct CleanResult {
 
 impl CleanResult {
     /// O corpo da resposta da rota `/workbench/clear`.
-    pub fn payload(&self) -> Value {
-        let path = |p: &Option<PathBuf>| {
-            p.as_ref().map_or(Value::Null, |p| {
-                Value::String(p.to_string_lossy().into_owned())
-            })
-        };
-        json!({
-            "ok": true,
-            "cleared": self.cleared,
-            "skipped": self.skipped,
-            "archived": path(&self.chat),
-            "trace": path(&self.trace),
-            "timeout": self.timed_out,
-        })
+    pub fn payload(&self, workbench: &str) -> BenchCleared {
+        let path = |p: &Option<PathBuf>| p.as_ref().map(|p| p.to_string_lossy().into_owned());
+        BenchCleared {
+            ok: true,
+            workbench: workbench.to_owned(),
+            cleared: self.cleared.clone(),
+            skipped: self.skipped.clone(),
+            archived: path(&self.chat),
+            trace: path(&self.trace),
+            timeout: self.timed_out,
+        }
     }
 }
 

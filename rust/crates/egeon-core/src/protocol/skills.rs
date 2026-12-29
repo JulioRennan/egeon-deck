@@ -5,13 +5,14 @@
 //! biblioteca, dos vínculos ou dos nós da bancada. Comando que muda algo
 //! responde só `{re, ok}`; o estado novo chega pelo tópico.
 
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::commons::ids::{NodeId, WorkbenchId};
 pub use crate::features::skills::model::{SkillFile, SkillLinks, SkillLook};
 
 /// O estado do tópico `skills/<bancada>`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct SkillsState {
     pub library: Vec<SkillView>,
     pub workbench: SkillLinks,
@@ -19,7 +20,7 @@ pub struct SkillsState {
     pub nodes: Vec<NodeSkills>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum SkillSource {
     /// Da biblioteca do Egeon: a única que se edita, apaga, vincula ou desliga.
@@ -30,7 +31,7 @@ pub enum SkillSource {
     Repo,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct SkillView {
     pub name: String,
     pub description: String,
@@ -51,7 +52,7 @@ pub struct SkillView {
 }
 
 /// Como a skill chega ao CLI do nó.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum Delivery {
     /// Pasta de skills do nó (`--add-dir`): muda em tempo real.
@@ -63,7 +64,7 @@ pub enum Delivery {
 }
 
 /// De onde vem uma skill que vale num nó.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum SkillOrigin {
     Node,
@@ -73,21 +74,21 @@ pub enum SkillOrigin {
     Imported,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct EffectiveSkill {
     pub name: String,
     pub from: SkillOrigin,
 }
 
 /// O tipo do nó na lista: shell aparece para dizer que não recebe skill.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum SkillNodeKind {
     Agent,
     Shell,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct NodeSkills {
     pub node: NodeId,
     pub kind: SkillNodeKind,
@@ -115,13 +116,13 @@ pub struct NodeSkills {
 
 // ---- Comandos ----
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct SkillRef {
     pub name: String,
 }
 
 /// Cria, edita ou renomeia. O `SKILL.md` vem sem frontmatter.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct SkillSave {
     pub name: String,
     /// O nome de antes: ausente cria; igual a `name` edita; outro renomeia.
@@ -136,7 +137,7 @@ pub struct SkillSave {
 }
 
 /// Troca só o item e a cor.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct SkillLookSet {
     pub name: String,
     #[serde(flatten)]
@@ -144,7 +145,7 @@ pub struct SkillLookSet {
 }
 
 /// Vincular ou desvincular: sem `node`, a bancada inteira.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct SkillLink {
     pub workbench: WorkbenchId,
     pub name: String,
@@ -154,7 +155,7 @@ pub struct SkillLink {
 
 /// Liga ou desliga uma skill. Na bancada, só global; no nó, também a
 /// vinculada à bancada, a importada e a do repositório.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct SkillToggle {
     pub workbench: WorkbenchId,
     pub name: String,
@@ -164,7 +165,7 @@ pub struct SkillToggle {
 }
 
 /// A resposta do `skill_read`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct SkillDetail {
     pub name: String,
     pub description: String,

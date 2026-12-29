@@ -43,8 +43,9 @@ o vizinho; se ele não existe, quem cria terminal novo é o maestro da
 bancada.
 
 O endereço é `bancada/nó`, e o nome da bancada muda: ela nasce sem nome
-escolhido, se nomeia sozinha pelo primeiro prompt, e o usuário renomeia
-quando quiser. Tire o endereço de `egeon peers` na hora, não de memória.
+escolhido, se nomeia sozinha pelo primeiro prompt, revê o nome conforme
+o trabalho anda, e o usuário renomeia quando quiser. Tire o endereço de `egeon peers` na hora, não de memória.
+Nome com espaço pede aspas no endereço: `egeon send "Login com Google/back"`.
 
 Se a lista vier vazia, ninguém está ligado a você agora: diga isso ao
 usuário — a ligação é uma aresta que ele desenha no canvas — em vez de

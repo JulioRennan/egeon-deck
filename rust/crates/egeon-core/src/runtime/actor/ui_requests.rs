@@ -15,6 +15,7 @@ use crate::protocol::app::AppEffect;
 use crate::protocol::handler::{RouteReply, RouteRequest};
 use crate::protocol::message::{Reply, Topic};
 use crate::protocol::node::UiReply;
+use crate::protocol::route_replies::{ScreenSet, ShotTaken};
 use crate::protocol::routes::FeatureRoute;
 
 /// Quanto o cliente HTTP espera a UI.
@@ -169,7 +170,18 @@ fn compose(route: FeatureRoute, request: &RouteRequest, value: &Value) -> RouteR
         } else {
             value.clone()
         };
-        RouteReply::with_status(status, json!({"ok": !value.is_null(), key: shown}))
+        let mut set = ScreenSet {
+            ok: !value.is_null(),
+            mode: None,
+            tab: None,
+            collapsed: None,
+        };
+        match key {
+            "mode" => set.mode = Some(shown),
+            "tab" => set.tab = Some(shown),
+            _ => set.collapsed = Some(shown),
+        }
+        RouteReply::with_status(status, set)
     };
     match route {
         FeatureRoute::Layout => applied("mode", json!(param("mode"))),
@@ -183,10 +195,10 @@ fn compose(route: FeatureRoute, request: &RouteRequest, value: &Value) -> RouteR
             _ => RouteReply::ok(json!({})),
         },
         // :942 — o caminho, ou o texto do erro.
-        FeatureRoute::Shot => RouteReply::ok(json!({
-            "target": param("target"),
-            "path": value.as_str().unwrap_or("erro: app sem canvas"),
-        })),
+        FeatureRoute::Shot => RouteReply::ok(ShotTaken {
+            target: param("target"),
+            path: value.as_str().unwrap_or("erro: app sem canvas").to_owned(),
+        }),
         other => RouteReply::err(501, format!("{other:?} não é rota de tela")),
     }
 }

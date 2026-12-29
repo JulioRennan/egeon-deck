@@ -39,6 +39,7 @@ class Calls {
     onRemoveWorkspace: (ws) => log.add('remover-ws:${ws.id}'),
     onRemoveProject: (ws, p) => log.add('remover-projeto:${ws.id}/${p.id}'),
     onRename: (b) => log.add('renomear:${b.id}'),
+    onAutoName: (b) => log.add('auto:${b.id}:${!b.autoName}'),
     onDuplicateAsWorktree: (b) => log.add('duplicar:${b.id}'),
     onEditRules: (b) => log.add('regras:${b.id}'),
     onRecolor: (b) => log.add('cor:${b.id}:${b.color}'),
@@ -339,6 +340,11 @@ void main() {
       }
       // O que o app ainda não faz não aparece.
       expect(find.text('Encerrar terminais'), findsNothing);
+
+      await chooseMenu(tester, 'Nomear automaticamente');
+      expect(calls.log, ['auto:nexus:true']);
+      calls.log.clear();
+      await rightClick(tester, find.text('nexus'));
 
       await chooseMenu(tester, 'Limpar bancada…');
       expect(calls.log, ['limpar:nexus']);

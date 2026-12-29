@@ -29,14 +29,14 @@ static PATH: LazyLock<Option<Regex>> = LazyLock::new(|| {
 
 /// Uma imagem da mensagem com arquivo para a UI abrir. No fio é
 /// `{"path": …, "kind": "image"}`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Attachment {
     pub path: String,
     pub kind: AttachmentKind,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
 pub enum AttachmentKind {
     Image,
 }

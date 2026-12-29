@@ -151,7 +151,7 @@ fn remover_o_no_mata_o_trabalho_que_ignora_hup_e_term() {
     reaper.watch(stubborn, format!("sleep {}", unique_seconds(0)));
 
     let mut ui = UnixStream::connect(&sock).unwrap();
-    ui.write_all(b"GET /ui HTTP/1.1\r\nUpgrade: egeon-ndjson\r\n\r\n")
+    ui.write_all(b"GET /ui HTTP/1.1\r\nUpgrade: egeon-ndjson\r\nEgeon-Client: window\r\n\r\n")
         .unwrap();
     ui.write_all(b"{\"id\":1,\"cmd\":\"close_terminal\",\"node\":\"t1\"}\n")
         .unwrap();

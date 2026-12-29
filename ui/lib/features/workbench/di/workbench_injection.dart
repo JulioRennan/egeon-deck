@@ -3,6 +3,7 @@ import '../domain/entities/worktree_info.dart';
 import '../domain/entities/worktree_source.dart';
 import '../domain/repository/socket_workbench_repository.dart';
 import '../domain/repository/workbench_repository.dart';
+import '../domain/usecase/auto_name_workbench.dart';
 import '../domain/usecase/bench_creation.dart';
 import '../domain/usecase/change_bench_color.dart';
 import '../domain/usecase/clear_workbench.dart';
@@ -32,6 +33,7 @@ void registerWorkbenchDomain() {
   Injector.factory(() => WorktreeActions(inject()));
   Injector.factory(() => ChangeBenchColor(inject()));
   Injector.factory(() => RenameWorkbench(inject()));
+  Injector.factory(() => AutoNameWorkbench(inject()));
   Injector.factory(() => ClearWorkbench(inject()));
   Injector.factory(() => ResetClock(inject()));
   Injector.factory(() => RemoveWorkbench(inject()));
