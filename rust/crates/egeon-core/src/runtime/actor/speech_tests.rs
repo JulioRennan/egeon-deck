@@ -1,0 +1,342 @@
+use std::sync::Arc;
+use std::time::{Duration, SystemTime};
+
+use super::super::processes_commands::support::Rig;
+use super::IDLE;
+use crate::commons::ids::{NodeId, WorkbenchId};
+use crate::commons::paths::Flavor;
+use crate::features::agent::model::AgentProfile;
+use crate::features::chat::runtime::Said;
+use crate::features::node::model::{NodeConfig, NodeKind};
+use crate::features::speech::BRIEF;
+use crate::features::speech::mode::Phase;
+use crate::features::workbench::model::WorkbenchConfig;
+use crate::ports::voice::{VoiceEvent, VoiceOrder};
+use crate::protocol::dictation::{DictationKey, DictationPhase};
+use crate::protocol::message::{CommandKind, Reply};
+use crate::protocol::node::NodeTarget;
+use crate::protocol::voice_mode::{VoiceChoice, VoiceMode, VoiceMute};
+use crate::runtime::fakes::FakeVoice;
+
+struct Deck {
+    rig: Rig,
+    voice: Arc<FakeVoice>,
+    bench: WorkbenchId,
+}
+
+/// A bancada "deck" com os agentes `a` e `b`, o `mudo`, de um CLI que só
+/// responde na tela, e o shell `sh`.
+fn deck(flavor: Flavor, installed: bool) -> Deck {
+    let mut rig = Rig::with_flavor(flavor);
+    let voice = Arc::new(FakeVoice {
+        installed,
+        ..FakeVoice::default()
+    });
+    rig.actor.drivers.voice = voice.clone();
+    let agent = |id: &str| {
+        let mut node = NodeConfig::new(NodeKind::Agent, id);
+        node.agent = Some("voz".into());
+        node
+    };
+    let mut mute = agent("mudo");
+    mute.agent = Some("so-tela".into());
+    let bench = WorkbenchConfig::new(
+        "deck",
+        rig.dir.path().to_string_lossy(),
+        vec![
+            agent("a"),
+            agent("b"),
+            mute,
+            NodeConfig::new(NodeKind::Shell, "sh"),
+        ],
+    );
+    let id = WorkbenchId::new(&bench.id).unwrap();
+    rig.actor.org.state.workbenches.push(bench);
+    let plain = AgentProfile::new("Agente", &["/bin/zsh"]);
+    let profiles = &mut rig.actor.org.profiles;
+    profiles.insert("so-tela".into(), plain.clone());
+    profiles.insert(
+        "voz".into(),
+        AgentProfile {
+            config_env: Some("CLAUDE_CONFIG_DIR".into()),
+            ..plain
+        },
+    );
+    rig.actor.open_terminals(id.as_str());
+    rig.actor.dispatch_tick(SystemTime::now());
+    Deck {
+        rig,
+        voice,
+        bench: id,
+    }
+}
+
+impl Deck {
+    fn run(&mut self, kind: CommandKind) -> Option<String> {
+        let reply: Reply = self.rig.actor.speech_command(1, kind);
+        serde_json::to_value(reply).unwrap()["error"]
+            .as_str()
+            .map(str::to_owned)
+    }
+
+    fn enter(&mut self, node: &str) -> Option<String> {
+        self.run(CommandKind::VoiceModeStart(NodeTarget {
+            workbench: self.bench.clone(),
+            node: NodeId::new(node).unwrap(),
+        }))
+    }
+
+    fn said(&mut self, node: &str, turn: &str, text: &str) {
+        self.rig.actor.speech_said(&Said {
+            workbench: self.bench.to_string(),
+            node: node.into(),
+            turn: turn.into(),
+            text: text.into(),
+        });
+    }
+
+    fn told(&mut self, event: VoiceEvent) {
+        let generation = self.rig.actor.speech.generation;
+        self.rig.actor.speech_event(generation, event);
+    }
+
+    fn state(&self) -> VoiceMode {
+        self.rig.actor.speech_state().expect("no modo")
+    }
+
+    fn last(&self) -> VoiceOrder {
+        self.voice.orders(0).last().cloned().unwrap()
+    }
+}
+
+#[tokio::test]
+async fn a_conversa_so_existe_no_modo() {
+    let mut d = deck(Flavor::Dev, true);
+    d.said("a", "t0", "Pronto.");
+    assert_eq!(d.voice.opened(), 0, "fora do modo ninguém fala");
+    assert!(d.rig.actor.speech_state().is_none());
+
+    assert_eq!(d.enter("a"), None);
+    assert_eq!(d.voice.orders(0), vec![VoiceOrder::Listen(true)]);
+    assert_eq!(d.state().phase, Phase::Loading);
+    d.told(VoiceEvent::Ready);
+    assert_eq!(d.state().phase, Phase::Listening);
+    d.said("a", "t0", "Pronto.");
+    assert_eq!(
+        d.state().phase,
+        Phase::Listening,
+        "o turno de antes, relido"
+    );
+
+    d.told(VoiceEvent::Hearing);
+    d.told(VoiceEvent::Heard("Terminou?".into()));
+    assert_eq!(d.state().phase, Phase::Thinking);
+    assert_eq!(d.state().heard.as_deref(), Some("Terminou?"));
+    assert_eq!(d.state().notice, None, "entregue sem ninguém no chat");
+
+    d.said("b", "t1", "Não é comigo.");
+    assert_eq!(d.state().phase, Phase::Thinking, "só fala o da conversa");
+    d.said("a", "t1", "Terminei.");
+    assert_eq!(
+        d.last(),
+        VoiceOrder::Say {
+            id: 1,
+            voice: "female".into(),
+            pieces: vec!["Terminei.".into()]
+        }
+    );
+    d.told(VoiceEvent::Said(1));
+    assert_eq!(d.state().phase, Phase::Listening);
+}
+
+#[tokio::test]
+async fn sair_fecha_o_microfone_e_voltar_espera_so_ele() {
+    let mut d = deck(Flavor::Dev, true);
+    d.enter("a");
+    d.told(VoiceEvent::Ready);
+    d.run(CommandKind::VoiceModeStop);
+    assert!(d.rig.actor.speech_state().is_none());
+    assert_eq!(
+        d.voice.orders(0)[1..],
+        [VoiceOrder::Listen(false), VoiceOrder::Hush]
+    );
+    d.enter("b");
+    assert_eq!(d.state().phase, Phase::Loading, "o microfone ainda abre");
+    d.told(VoiceEvent::Ready);
+    assert_eq!(d.state().phase, Phase::Listening);
+    assert_eq!(d.voice.opened(), 1, "a mesma sessão");
+    d.enter("a");
+    d.run(CommandKind::VoiceModeMute(VoiceMute { on: true }));
+    assert_eq!(d.state().phase, Phase::Listening, "mudo não espera nada");
+}
+
+#[tokio::test]
+async fn mensagem_digitada_e_o_botao_calam() {
+    let mut d = deck(Flavor::Dev, true);
+    d.enter("a");
+    d.told(VoiceEvent::Ready);
+    d.said("a", "t1", "Uma.");
+    d.rig.actor.speech_prompted("deck/b");
+    assert_eq!(d.state().phase, Phase::Speaking, "mensagem para outro");
+    d.rig.actor.speech_prompted("deck/a");
+    assert_eq!(d.state().phase, Phase::Thinking);
+    assert_eq!(d.last(), VoiceOrder::Hush);
+    d.said("a", "t2", "Duas.");
+    d.run(CommandKind::VoiceModeInterrupt);
+    assert_eq!(d.last(), VoiceOrder::Hush);
+    assert_eq!(d.state().phase, Phase::Listening);
+}
+
+#[tokio::test]
+async fn mudo_voz_e_avisos() {
+    let mut d = deck(Flavor::Dev, true);
+    d.enter("a");
+    d.told(VoiceEvent::Ready);
+    d.run(CommandKind::VoiceModeMute(VoiceMute { on: true }));
+    assert_eq!(d.last(), VoiceOrder::Listen(false));
+    assert!(d.state().muted);
+    let voice = |v: &str| CommandKind::VoiceModeVoice(VoiceChoice { voice: v.into() });
+    assert!(d.run(voice("robô")).is_some());
+    assert_eq!(d.run(voice("male")), None);
+    d.said("a", "t1", "Oi.");
+    assert!(matches!(d.last(), VoiceOrder::Say { voice, .. } if voice == "male"));
+    d.told(VoiceEvent::Silent(true));
+    assert!(d.state().notice.unwrap().contains("Microfone"));
+    d.told(VoiceEvent::Silent(false));
+    assert_eq!(d.state().notice, None);
+}
+
+#[tokio::test]
+async fn queda_se_mostra_e_entrar_de_novo_sobe_outro() {
+    let mut d = deck(Flavor::Dev, true);
+    d.enter("a");
+    let generation = d.rig.actor.speech.generation;
+    d.rig
+        .actor
+        .speech_event(generation, VoiceEvent::Closed("saiu".into()));
+    assert_eq!(d.state().phase, Phase::Failed);
+    assert!(d.state().notice.is_some());
+    d.enter("a");
+    assert_eq!(d.voice.opened(), 2);
+    assert_eq!(d.state().phase, Phase::Loading);
+}
+
+#[tokio::test]
+async fn fora_do_modo_a_sessao_acaba_e_sem_agente_a_conversa_acaba() {
+    let mut d = deck(Flavor::Dev, true);
+    d.enter("a");
+    let now = SystemTime::now();
+    d.rig.actor.speech_tick(now);
+    d.rig.actor.speech_tick(now + IDLE * 2);
+    assert!(d.rig.actor.speech.engine.is_some(), "na conversa não sai");
+
+    d.rig.actor.org.state.workbenches[0].nodes.remove(0);
+    d.rig.actor.speech_tick(now);
+    assert!(d.rig.actor.speech.mode.is_none());
+    d.rig.actor.speech_tick(now + IDLE - Duration::from_secs(1));
+    assert!(d.rig.actor.speech.engine.is_some());
+    d.rig.actor.speech_tick(now + IDLE);
+    assert!(d.rig.actor.speech.engine.is_none());
+}
+
+#[tokio::test]
+async fn sem_instalar_no_estavel_ou_num_shell_nao_ha_modo() {
+    for (flavor, installed) in [(Flavor::Dev, false), (Flavor::Stable, true)] {
+        let mut d = deck(flavor, installed);
+        assert!(d.enter("a").is_some());
+        let node = NodeId::new("a").unwrap();
+        assert_eq!(d.rig.actor.speech_with(&d.bench, &node), None);
+    }
+    let mut d = deck(Flavor::Dev, true);
+    assert!(d.enter("sh").is_some());
+    assert!(d.enter("mudo").is_some(), "a resposta dele não chega");
+    let mute = NodeId::new("mudo").unwrap();
+    assert_eq!(d.rig.actor.speech_with(&d.bench, &mute), None);
+    assert_eq!(d.voice.opened(), 0);
+    assert!(BRIEF.starts_with("\n\n"), "separada do que você disse");
+}
+
+#[tokio::test]
+async fn agente_fechado_avisa_em_vez_de_esperar_para_sempre() {
+    let mut d = deck(Flavor::Dev, true);
+    d.enter("a");
+    d.told(VoiceEvent::Ready);
+    let terminal = crate::runtime::org::screen_id(d.bench.as_str(), "a").unwrap();
+    d.rig.actor.close(&terminal).unwrap();
+    d.rig.actor.dispatch_tick(SystemTime::now());
+    d.told(VoiceEvent::Hearing);
+    d.told(VoiceEvent::Heard("Oi?".into()));
+    assert_eq!(d.state().phase, Phase::Listening);
+    assert!(d.state().notice.is_some());
+}
+
+impl Deck {
+    fn dictate(&mut self, kind: fn(DictationKey) -> CommandKind, key: &str) -> Option<String> {
+        let kind = kind(DictationKey { key: key.into() });
+        let reply = self.rig.actor.dictation_command(7, 1, kind);
+        serde_json::to_value(reply).unwrap()["error"]
+            .as_str()
+            .map(str::to_owned)
+    }
+
+    fn dictated(&self) -> (DictationPhase, String) {
+        let d = self.rig.actor.speech.dictation.as_ref().expect("ditando");
+        (d.phase, d.text.clone())
+    }
+}
+
+#[tokio::test]
+async fn o_ditado_vira_texto_sem_mandar_nem_falar() {
+    let mut d = deck(Flavor::Dev, true);
+    assert_eq!(d.dictate(CommandKind::DictationStart, "k"), None);
+    d.told(VoiceEvent::Ready);
+    d.told(VoiceEvent::Hearing);
+    d.told(VoiceEvent::Heard("Dois campos.".into()));
+    d.said("a", "t1", "Resposta de outro assunto.");
+    d.dictate(CommandKind::DictationFinish, "outro");
+    assert_eq!(d.dictated().0, DictationPhase::Recording, "não é o dele");
+    let now = SystemTime::now();
+    d.rig.actor.speech_tick(now);
+    d.rig.actor.speech_tick(now + IDLE * 2);
+    assert!(d.rig.actor.speech.engine.is_some(), "ditando não sai");
+    d.dictate(CommandKind::DictationFinish, "k");
+    d.told(VoiceEvent::Heard("E um botão.".into()));
+    d.told(VoiceEvent::Finished);
+    assert_eq!(
+        d.dictated(),
+        (DictationPhase::Done, "Dois campos. E um botão.".into())
+    );
+    assert_eq!(
+        d.voice.orders(0),
+        vec![VoiceOrder::Dictate, VoiceOrder::Finish]
+    );
+}
+
+#[tokio::test]
+async fn o_microfone_do_ditado_fecha_com_quem_dita_e_ao_conversar() {
+    let mut d = deck(Flavor::Dev, true);
+    d.dictate(CommandKind::DictationStart, "k");
+    d.rig.actor.dictation_client_gone(8);
+    assert!(d.rig.actor.speech.dictation.is_some());
+    d.rig.actor.dictation_client_gone(7);
+    assert!(d.rig.actor.speech.dictation.is_none());
+    assert_eq!(d.last(), VoiceOrder::Listen(false));
+
+    d.dictate(CommandKind::DictationStart, "k");
+    d.enter("a");
+    assert!(d.rig.actor.speech.dictation.is_none());
+    assert_eq!(d.last(), VoiceOrder::Listen(true));
+    assert!(d.dictate(CommandKind::DictationStart, "k").is_some());
+    assert_eq!(d.state().phase, Phase::Loading, "a conversa segue");
+}
+
+#[tokio::test]
+async fn falha_no_ditado_se_mostra_e_a_proxima_abre_outra_sessao() {
+    let mut d = deck(Flavor::Dev, true);
+    d.dictate(CommandKind::DictationStart, "k");
+    d.told(VoiceEvent::Failed("sem microfone".into()));
+    assert_eq!(d.dictated().0, DictationPhase::Failed);
+    d.dictate(CommandKind::DictationStart, "k2");
+    assert_eq!(d.voice.opened(), 2);
+    assert_eq!(d.dictated().0, DictationPhase::Opening);
+}

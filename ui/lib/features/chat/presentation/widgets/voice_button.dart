@@ -167,26 +167,14 @@ class VoiceStatusLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.eg;
-    final style = EgeonType.small.copyWith(
-      color: c.textSecondary,
-      decoration: TextDecoration.none,
-    );
-    Widget line(Widget mark, String text, {Color? color, Widget? tail}) => Row(
-      key: const ValueKey('voice-status'),
-      children: [
-        mark,
-        const SizedBox(width: EgeonSpace.s2),
-        Flexible(
-          child: Text(
-            text,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: style.copyWith(color: color),
-          ),
-        ),
-        if (tail != null) ...[const SizedBox(width: EgeonSpace.s2), tail],
-      ],
-    );
+    Widget line(Widget mark, String text, {Color? color, Widget? tail}) =>
+        VoiceLine(
+          key: const ValueKey('voice-status'),
+          mark: mark,
+          text: text,
+          color: color,
+          tail: tail,
+        );
     return switch (state) {
       VoicePreparing(:final enabling) => line(
         const Spinner(size: EgeonSize.iconSm),
@@ -195,7 +183,7 @@ class VoiceStatusLine extends StatelessWidget {
       VoiceRecording(:final agent, :final since) => line(
         LiveDot(color: c.danger),
         'Gravando para $agent · solte para enviar',
-        tail: _Elapsed(key: ValueKey(since), since: since),
+        tail: VoiceElapsed(key: ValueKey(since), since: since),
       ),
       VoiceTranscribing() => line(
         const Spinner(size: EgeonSize.iconSm),
@@ -215,17 +203,53 @@ class VoiceStatusLine extends StatelessWidget {
   }
 }
 
+/// Uma linha de estado da voz: a marca, o texto e o que vai no fim.
+class VoiceLine extends StatelessWidget {
+  const VoiceLine({
+    required this.mark,
+    required this.text,
+    this.color,
+    this.tail,
+    super.key,
+  });
+
+  final Widget mark;
+  final String text;
+  final Color? color;
+  final Widget? tail;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    spacing: EgeonSpace.s2,
+    children: [
+      mark,
+      Flexible(
+        child: Text(
+          text,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: EgeonType.small.copyWith(
+            color: color ?? context.eg.textSecondary,
+            decoration: TextDecoration.none,
+          ),
+        ),
+      ),
+      ?tail,
+    ],
+  );
+}
+
 /// O tempo da gravação, `mm:ss`, andando de segundo em segundo.
-class _Elapsed extends StatefulWidget {
-  const _Elapsed({required this.since, super.key});
+class VoiceElapsed extends StatefulWidget {
+  const VoiceElapsed({required this.since, super.key});
 
   final DateTime since;
 
   @override
-  State<_Elapsed> createState() => _ElapsedState();
+  State<VoiceElapsed> createState() => _VoiceElapsedState();
 }
 
-class _ElapsedState extends State<_Elapsed> {
+class _VoiceElapsedState extends State<VoiceElapsed> {
   late final Duration _start;
   late final Timer _timer;
 

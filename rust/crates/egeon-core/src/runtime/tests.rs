@@ -146,6 +146,7 @@ impl Harness {
         let drivers = Drivers {
             pty: pty.clone(),
             pipes: pipes.clone(),
+            voice: Arc::new(crate::runtime::fakes::FakeVoice::default()),
             screens: Arc::new(FakeScreens),
             local: local.clone(),
             procs: procs.clone(),
@@ -810,6 +811,7 @@ async fn cliente_lento_perde_deltas_e_recebe_a_tela_inteira() {
     let drivers = Drivers {
         pty: Arc::new(FakePty::default()),
         pipes: Arc::new(crate::runtime::fakes::FakePipes::default()),
+        voice: Arc::new(crate::runtime::fakes::FakeVoice::default()),
         screens: Arc::new(FakeScreens),
         local: Arc::new(FakeLocal::default()),
         procs: Arc::new(FakeProcs::default()),

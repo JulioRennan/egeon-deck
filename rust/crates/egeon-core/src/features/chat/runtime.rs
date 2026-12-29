@@ -177,6 +177,18 @@ pub struct Out {
     pub jobs: Vec<(u64, ChatJob)>,
     /// As bancadas cujo registro de consumo mudou: o ator publica o painel.
     pub usage: Vec<String>,
+    /// As respostas que acabaram de fechar, para quem fala em voz alta.
+    pub said: Vec<Said>,
+}
+
+/// A última fala de um turno que fechou.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Said {
+    pub workbench: String,
+    pub node: String,
+    /// A identidade do turno: ele é relido e pode voltar aqui igual.
+    pub turn: String,
+    pub text: String,
 }
 
 impl Out {
@@ -386,9 +398,13 @@ pub struct RecordJob {
     split: Option<String>,
 }
 
+fn said_of(turn: &ChatTurn) -> Option<(String, String)> {
+    Some((turn.id.clone(), crate::features::speech::text::said(turn)?))
+}
+
 impl RecordJob {
     /// Se gravou, e se o CLI já tinha fechado o turno.
-    fn run(self) -> (bool, bool) {
+    fn run(self) -> (bool, bool, Option<(String, String)>) {
         let ctx = Context {
             now: self.now,
             prices: &self.prices,
@@ -414,7 +430,7 @@ impl RecordJob {
             )
         };
         let Some((mut turns, mut ended)) = read(since.as_ref().map(|t| t.id.as_str())) else {
-            return (false, false);
+            return (false, false, None);
         };
         if let Some(split) = &self.split {
             // Sem nada gravado antes nesta conversa, a leitura traz só o último.
@@ -427,6 +443,7 @@ impl RecordJob {
             ended = true;
         }
         let mut wrote = false;
+        let said = turns.last().filter(|_| ended).and_then(said_of);
         for mut turn in turns {
             // O turno já gravado fica no canal em que nasceu: os envios
             // recentes não dizem mais de onde ele veio.
@@ -443,7 +460,7 @@ impl RecordJob {
             };
             wrote |= history.append(&record, &self.workbench);
         }
-        (wrote, ended)
+        (wrote, ended, said)
     }
 }
 
@@ -514,6 +531,8 @@ pub enum ChatDone {
         /// O transcript já mostrava o turno fechado.
         ended: bool,
         attempt: u8,
+        /// `(turno, última fala)`, do turno que fechou.
+        said: Option<(String, String)>,
     },
     Archive {
         workbench: String,
@@ -569,24 +588,27 @@ impl ChatJob {
                 let workbench = job.workbench.clone();
                 let node = job.node.clone();
                 let attempt = job.attempt;
-                let (wrote, ended) = job.run();
+                let (wrote, ended, said) = job.run();
                 ChatDone::Record {
                     workbench,
                     node,
                     wrote,
                     ended,
                     attempt,
+                    said,
                 }
             }
             ChatJob::Append(job) => {
                 let workbench = job.workbench.clone();
                 let node = job.record.node.clone();
+                let said = said_of(&job.record.turn);
                 ChatDone::Record {
                     workbench,
                     node,
                     wrote: job.run(),
                     ended: true,
                     attempt: 0,
+                    said,
                 }
             }
             ChatJob::Archive(job) => {
@@ -1583,7 +1605,16 @@ impl ChatRuntime {
                 wrote,
                 ended,
                 attempt,
+                said,
             } => {
+                if let Some((turn, text)) = said {
+                    out.said.push(Said {
+                        workbench: workbench.clone(),
+                        node: node.clone(),
+                        turn,
+                        text,
+                    });
+                }
                 if !ended && attempt + 1 < RECORD_ATTEMPTS {
                     self.rerecords.insert(
                         (workbench.clone(), node),

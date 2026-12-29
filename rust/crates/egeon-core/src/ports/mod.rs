@@ -16,3 +16,4 @@ pub mod procs;
 pub mod pty;
 pub mod runner;
 pub mod screen;
+pub mod voice;

@@ -11,6 +11,8 @@ citados entre parênteses.
 
 ### Adicionado
 
+- Protótipo, só no app de dev: modo voz. Com o campo vazio, o botão azul da barra de mensagem abre uma conversa falada com o agente (decisão 136): a esfera mostra de quem é a vez, ele escuta, responde em voz alta e volta a escutar, até você encerrar. Dá para digitar no meio, desligar o microfone e, no "+", escolher entre a voz feminina e a masculina.
+- Protótipo, só no app de dev: ditar a mensagem. Clique no microfone, fale à vontade e clique de novo: o texto entra no campo a cada pausa, para você revisar e enviar. Vale para qualquer agente, para todos e para a fila; onde ele existe, substitui o de segurar, que é do Claude.
 - O maestro escolhe o personagem, a cor e a descrição de cada agente que cria, pelo papel dele, em vez de saírem sorteados; trocar só isso não reinicia ninguém. O `egeon avatars` lista os personagens e as cores (decisão 128).
 - Ao criar uma bancada você pode dar um nome a ela, escolher de que branch a worktree sai e partir de um template, tudo na mesma janela (decisão 112).
 - Deixe em branco o nome da bancada nova e a IA dá um pelo seu primeiro prompt, também quando ela nasce numa worktree; até lá, ela usa o nome da branch, e fica com ele se a IA não conseguir dar um (decisões 77 e 112).

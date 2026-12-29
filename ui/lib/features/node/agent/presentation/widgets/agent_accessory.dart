@@ -65,6 +65,7 @@ class AgentAccessory extends StatelessWidget {
     onEffortAuto: cubit.toggleEffortAuto,
     onEffortSettle: cubit.settleEffort,
     onUltracode: (on) => cubit.setUltracode(on: on),
+    onVoiceMode: (on) => cubit.setVoiceMode(on: on),
     onClear: () => onRequestClear != null
         ? onRequestClear!(cubit.clearConversation)
         : cubit.clearConversation(),

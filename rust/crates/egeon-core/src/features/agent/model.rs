@@ -392,6 +392,12 @@ impl AgentProfile {
     pub const EGEON_LINE_ACP: &'static str = "Rode cada comando egeon como está, sem pipe nem python (o `egeon bench` já traz o id e o state de cada nó): assim ele passa sem pedir ao usuário (só o egeon apply ainda pede); com pipe, o usuário tem de aprovar e você fica parado esperando.";
 
     /// Fala o Agent Client Protocol em vez de rodar num terminal.
+    /// A resposta chega ao app em texto, e não só na tela: pelo ACP, ou pelo
+    /// transcript, que hoje só o Claude Code grava num formato que se lê.
+    pub fn replies_in_text(&self) -> bool {
+        self.speaks_acp() || self.config_env.as_deref() == Some("CLAUDE_CONFIG_DIR")
+    }
+
     pub fn speaks_acp(&self) -> bool {
         self.transport.as_deref() == Some(TRANSPORT_ACP)
     }

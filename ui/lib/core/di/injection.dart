@@ -16,6 +16,7 @@ import '../../features/skills/di/skills_injection.dart';
 import '../../features/tabs/di/tabs_injection.dart';
 import '../../features/update/di/update_injection.dart';
 import '../../features/usage/di/usage_injection.dart';
+import '../../features/voice/di/voice_injection.dart';
 import '../../features/workbench/di/workbench_injection.dart';
 import '../../features/workspace/di/workspace_injection.dart';
 import '../adapters/app_windows.dart';
@@ -86,6 +87,7 @@ void registerInfrastructure(Map<String, String> environment) {
   registerUsageRepositories();
   registerProcessesRepositories();
   registerUpdateRepositories();
+  registerVoiceRepositories();
   registerTerminalRepositories();
   registerAgentRepositories();
   registerQueueRepositories();
@@ -137,6 +139,7 @@ void registerDomain() {
   registerUsageDomain();
   registerProcessesDomain();
   registerUpdateDomain();
+  registerVoiceDomain();
   registerTerminalDomain();
   registerAgentDomain();
   registerQueueDomain();

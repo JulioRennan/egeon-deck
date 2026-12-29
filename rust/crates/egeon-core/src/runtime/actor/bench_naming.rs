@@ -124,6 +124,8 @@ impl Actor {
     /// rodar o CLI, vale a reserva.
     pub(super) fn bench_prompted(&mut self, address: &str, prompt: Option<&str>) {
         self.skills_prompted(address);
+        // Na conversa por voz, a mensagem nova corta a fala dele.
+        self.speech_prompted(address);
         // Comando de barra não é o pedido: espera o próximo prompt.
         if !self.awaits_name(address) || prompt.is_some_and(naming::is_command) {
             return;

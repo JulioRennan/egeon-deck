@@ -1,0 +1,120 @@
+# Conversa por voz com os agentes
+
+**Estado:** modo voz em protótipo, só no app de dev (2026-12-28). Decidido pelo
+Julio: só duas vozes, uma feminina e uma masculina. O resto espera aprovação antes de ir para `docs/migracao/3-proposta.html`.
+
+## O que se quer
+
+Falar com um agente e ouvi-lo responder, como no Claude Desktop, com qualquer
+CLI. Hoje existe metade: o botão de falar (decisão 81) usa o ditado do próprio
+Claude Code, que só vale para ele.
+
+## As vozes
+
+[Pokka 1.1](https://huggingface.co/bgub/pokka) (Apache 2.0), escolhido pelo Julio em
+2026-12-29. O timbre vem de `scripts/voice/voices/`: referências tiradas de falas do
+Caramel-2 pt-BR, a voz de antes, que também é Apache 2.0 e pede crédito (`NOTICE`
+na mesma pasta).
+
+| No app | Referência | No teste às cegas |
+|---|---|---|
+| Feminina | `female.npy` | F7, ótima |
+| Masculina | `male.npy` | M3, "a melhor masculina, bem equilibrada" |
+
+De reserva, se a feminina falhar em algo: ZONOS3-Mini com o mesmo timbre (F6). O
+Julio achou a pronúncia do ZONOS3 masculino (M7) melhor que a da voz própria do
+Pokka (M8), só que corrida demais.
+
+Medido num M4 Pro: modelo de 474 MB, primeiro som em cerca de 0,05 s, 27× o tempo
+real, 2,1 GB de pico no processo inteiro, com a transcrição.
+
+**Como se escolheu.** Ideia do Julio: escolher a base só
+pela pronúncia e dar o timbre depois. Em teste às cegas, todos com licença livre
+para uso comercial, português e execução local no Mac; velocidade medida num M4 Pro:
+
+| Modelo | Licença | Vezes o tempo real |
+|---|---|---|
+| [Pokka 1.1](https://huggingface.co/bgub/pokka) (Rust e Metal, aceita voz de referência) | Apache 2.0 | 27 |
+| [Canora Portuguese](https://huggingface.co/empiriolabsai/canora-portuguese) (precisa do espeak-ng, GPL-3) | Apache 2.0 | 14 |
+| [ZONOS3-Mini](https://huggingface.co/Zyphra/ZONOS3-Mini) (MLX, aceita voz de referência) | Apache 2.0 | 8 |
+| [Rápido](https://huggingface.co/edwixx/rapido-tts) | Apache 2.0 | 6,5 |
+| [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) | OpenRAIL-M | 6,5 |
+| [Libra](https://huggingface.co/Ekam/Libra-TTS) (MLX) | Apache 2.0 | 5,5 |
+| Caramel-2 (o de antes) | Apache 2.0 | 2,4 |
+
+Notas do Julio pela dicção ("boa" ou mais está aprovada; o resto é cadência). Ótimas:
+Pokka com o timbre da D (feminina), Pokka com a voz própria e ZONOS3 com o timbre
+da D (masculinas). Boas: Canora feminina, ZONOS3 com o timbre da D (feminina) e Pokka
+com o timbre da D (masculina). O Caramel-2 ficou em "dá pro gasto" e "ruim". No
+Pokka o primeiro som sai em cerca de 30 ms, com timbre estável entre frases (0,74 a
+0,82).
+
+O Caramel-2 ainda trocava de timbre a cada frase: gera cada trecho do zero, só com
+uma referência curta. O Pokka se mantém.
+
+Fora por não permitirem uso comercial: Breeze TTS 2, Higgs TTS 3 e OmniVoice.
+Descartadas antes, de ouvido: Kokoro, Piper, Pocket TTS, VoxCPM2, Qwen3-TTS e
+Chatterbox pt-BR. A voz do Claude não tem API pública conhecida.
+
+## O modo voz
+
+Decidido pelo Julio (2026-12-28): é um modo em que se entra e de que se sai, como
+no Claude, e não o agente falando toda resposta. Fora dele ninguém fala nem escuta.
+
+- **Entrar:** no chat, o botão azul de onda, que toma o lugar do enviar com o
+  campo vazio; no card, o botão "voz". Uma conversa por vez, com um agente.
+- **Na conversa** (referência do Julio, 2026-12-29: a do ChatGPT, limpa) a barra
+  de mensagem fica com uma linha: "+", o campo, mudo e encerrar, e em cima dela a
+  esfera, que diz pelo movimento de quem é a vez. O que foi dito e a resposta
+  ficam na própria conversa. As vozes estão no "+"; tocar na esfera interrompe.
+- **Fora do chat** (canvas, outra bancada) a esfera flutua no pé da tela com o
+  nome do agente: o microfone aberto nunca fica escondido.
+- **Ao abrir**, a esfera fica cinza com um anel girando até o microfone ouvir de
+  fato; os modelos carregam depois, enquanto você fala.
+- **A vez:** 1 s de silêncio encerra a sua fala e a manda ao agente. O microfone
+  segue aberto enquanto ele trabalha.
+- **A resposta** falada é a última do turno, sem código, tabela, caminho nem link.
+  A primeira mensagem da conversa pede ao agente que responda curto; o chat não
+  mostra esse pedido.
+- **Interromper falando** só com fone. Em caixa de som o microfone fica surdo
+  enquanto o agente fala, senão ele ouviria a si mesmo; ali, o toque na esfera.
+
+### O protótipo
+
+- `scripts/voice/setup.sh` instala fala, escuta e modelos em `~/.egeon-voz/voice`
+  (cerca de 1,5 GB). `scripts/voice/app.sh` gera e abre o "Egeon Deck Voz", com
+  ícone e pasta próprios, ao lado dos outros Egeons.
+- `scripts/voice/speaker.py` é o processo que escuta e fala: Silero VAD e Parakeet
+  v3 (`sherpa-onnx`), Pokka (Rust e Metal). Sai após 30 segundos fora do modo.
+- No core, `features/speech/mode.rs` decide a vez e `runtime/actor/speech_commands.rs`
+  liga a conversa ao agente; o tópico do socket é `voice_mode`.
+- O áudio fica atrás de uma interface, `ports/voice.rs` (ouvir, falar, calar), e
+  quem a implementa é o driver, em `egeon-driver/src/voice`. O core não sabe de
+  Python, de modelo nem do JSON trocado com o `speaker.py`: trocar o motor é
+  trocar esse módulo.
+- **Ditar e conversar são dois botões.** O microfone dita: o texto entra no campo
+  a cada pausa, e quem envia é você; não depende do agente (tópico `dictation`,
+  `features/speech/dictation.rs`) e não carrega a síntese. O azul conversa, e só
+  aparece para agente cuja resposta chega ao app em texto: Claude Code, pelo
+  transcript, e quem fala ACP. Sem a voz instalada fica o ditado do CLI (decisão
+  81).
+- O Silero às vezes entrega a fala sem a primeira palavra: com fala sintetizada, 4
+  de 6 frases perdiam o começo. Por isso a transcrição recebe também os 0,8 s de
+  antes; com 0,5 s ainda sumia um "E" solto, com 0,7 s não.
+
+### O que falta
+
+- Cancelamento de eco, para interromper falando também na caixa de som.
+- Fim de fala mais esperto que 1 s de silêncio (Smart Turn).
+- Dizer em voz alta que o agente pediu permissão; hoje só aparece na tela.
+- Termos técnicos em inglês saem errados na transcrição ("token expira" virou
+  "Tolkien inspira").
+- Falar enquanto o agente ainda escreve (gancho `MessageDisplay` do Claude Code).
+
+## Em aberto
+
+- **Motor.** O Pokka já é Rust; aqui ele roda pelo pacote Python. Aprovada a
+  experiência, falta avaliar usar o Rust dele direto no core, sem Python.
+- **Linux e Windows.** O Pokka publica pacotes para os dois; não testado aqui.
+- **Crédito.** O `NOTICE` das vozes tem de acompanhar o app. Conferir também as
+  licenças das partes de terceiros do Pokka (Mimi, CC-BY-4.0).

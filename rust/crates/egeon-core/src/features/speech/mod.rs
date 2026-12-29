@@ -1,0 +1,45 @@
+//! O modo voz (docs/05-voz.md): a conversa falada com um agente. Aqui fica a
+//! vez de cada um ([`mode`]) e o que da resposta se lê em voz alta ([`text`]).
+//! O microfone, a transcrição, a síntese e o som são do driver, por
+//! `ports::voice`.
+//!
+//! Não confundir com `features::voice`, que é o ditado do próprio CLI.
+
+pub mod dictation;
+pub mod mode;
+mod numbers;
+pub mod text;
+
+pub use dictation::Dictation;
+pub use mode::{Mode, Order};
+
+/// As vozes escolhidas, pelo valor gravado no nó e o nome que se mostra.
+pub const VOICES: [(&str, &str); 2] = [("female", "Feminina"), ("male", "Masculina")];
+/// A de quem ainda não escolheu.
+pub const DEFAULT_VOICE: &str = VOICES[0].0;
+
+/// Vai com a primeira mensagem de cada conversa: resposta de tela, lida em voz
+/// alta, não acaba nunca.
+pub const BRIEF: &str = "\n\n(Conversa por voz: vou ouvir a sua resposta. Responda curto, em prosa \
+                         falada, sem tabela nem lista; código e detalhes, só na tela.)";
+
+/// O que você disse, sem o [`BRIEF`]: no chat, a instrução é ruído.
+pub fn without_brief(text: &str) -> &str {
+    text.trim_end().strip_suffix(BRIEF).unwrap_or(text)
+}
+
+pub fn is_voice(value: &str) -> bool {
+    VOICES.iter().any(|(id, _)| *id == value)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_instrucao_da_voz_nao_aparece_no_chat() {
+        assert_eq!(without_brief(&format!("Oi?{BRIEF}")), "Oi?");
+        assert_eq!(without_brief(&format!("Oi?{BRIEF}\n")), "Oi?");
+        assert_eq!(without_brief("Oi? "), "Oi? ");
+    }
+}

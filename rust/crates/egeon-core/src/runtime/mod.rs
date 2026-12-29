@@ -91,6 +91,8 @@ pub struct Drivers {
     /// O aviso de arquivo alterado que recarrega a prévia do `.html`
     /// servida pela bancada (decisão 99).
     pub fs_watch: Arc<dyn crate::ports::fs_watch::FsWatchDriver>,
+    /// Ouvir e falar, no modo voz.
+    pub voice: Arc<dyn crate::ports::voice::VoiceDriver>,
 }
 
 #[derive(Debug, Clone)]

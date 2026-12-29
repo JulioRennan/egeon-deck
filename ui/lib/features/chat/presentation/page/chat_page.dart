@@ -24,6 +24,7 @@ import '../cubit/chat_file_quotes_cubit.dart';
 import '../cubit/chat_pending_reviews_cubit.dart';
 import '../cubit/chat_queue_cubit.dart';
 import '../cubit/chat_send_mode_cubit.dart';
+import '../cubit/chat_dictation_cubit.dart';
 import '../cubit/chat_voice_cubit.dart';
 import '../widgets/agent_sheet.dart';
 import '../widgets/chat_block_view.dart';
@@ -34,6 +35,7 @@ import '../widgets/chat_people.dart';
 import '../widgets/chat_queue_panel.dart';
 import '../widgets/only_chip.dart';
 import '../widgets/chat_rooms.dart';
+import '../widgets/chat_talk.dart';
 import '../widgets/pending_review_line.dart';
 import '../widgets/chat_thread_view.dart';
 import '../widgets/chat_wallpaper.dart';
@@ -42,6 +44,7 @@ import '../widgets/permission_trays.dart';
 import '../widgets/queue_edit_bar.dart';
 import '../widgets/queue_strip.dart';
 import '../widgets/size_reporter.dart';
+import '../widgets/dictation_button.dart';
 import '../widgets/voice_button.dart';
 
 /// O chat de uma bancada: à esquerda a coluna das bancadas com as conversas
@@ -61,6 +64,8 @@ class ChatPage extends StatelessWidget {
     this.path,
     this.project,
     this.factsFor,
+    this.talk,
+    this.talkStarter,
     super.key,
   });
 
@@ -71,6 +76,16 @@ class ChatPage extends StatelessWidget {
 
   /// O modelo e o contexto na ficha do agente, que são de outra feature.
   final Widget Function(String nodeId)? factsFor;
+
+  /// A conversa por voz com um agente daqui; nula, fora do modo voz.
+  final ChatTalk? talk;
+
+  /// Entrega o gesto de abrir o modo voz com o agente, onde a voz existe.
+  final Widget Function(
+    String nodeId,
+    Widget Function(VoidCallback? start) builder,
+  )?
+  talkStarter;
 
   /// O painel do terminal embaixo da conversa (decisão 94), que é de outra
   /// feature: quem o monta é a home.
@@ -126,6 +141,7 @@ class ChatPage extends StatelessWidget {
         )),
       ),
       BlocProvider(create: (context) => inject<ChatQueueCubit>(_feed(context))),
+      BlocProvider(create: (_) => inject<ChatDictationCubit>()),
       BlocProvider(create: (_) => inject<ChatSendModeCubit>()),
       BlocProvider(create: (_) => inject<ChatAttachmentsCubit>()),
       BlocProvider(create: (_) => inject<ChatFileQuotesCubit>(workbenchId)),
@@ -144,6 +160,8 @@ class ChatPage extends StatelessWidget {
         path: path,
         project: project,
         factsFor: factsFor,
+        talk: talk,
+        talkStarter: talkStarter,
       ),
     ),
   );
@@ -195,12 +213,20 @@ class _Chat extends StatefulWidget {
     this.path,
     this.project,
     this.factsFor,
+    this.talk,
+    this.talkStarter,
   });
 
   final String title;
   final String? path;
   final String? project;
   final Widget Function(String nodeId)? factsFor;
+  final ChatTalk? talk;
+  final Widget Function(
+    String nodeId,
+    Widget Function(VoidCallback? start) builder,
+  )?
+  talkStarter;
 
   final ChatSkills? skills;
   final ChatTerminal? terminal;
@@ -296,6 +322,30 @@ class _ChatState extends State<_Chat> {
       );
     });
     conversation.followReveals();
+    _followTalk(null);
+  }
+
+  @override
+  void didUpdateWidget(_Chat old) {
+    super.didUpdateWidget(old);
+    _followTalk(old.talk);
+  }
+
+  /// O modo voz abriu: o que se digitar vai a quem se fala, e já.
+  void _followTalk(ChatTalk? before) {
+    final talk = widget.talk;
+    if (talk == null || talk.agent == before?.agent) return;
+    // Fora da montagem: o destinatário e o modo são estado que ela lê.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final composer = context.read<ChatComposerCubit>();
+      composer.state.room == null
+          ? composer.focusOn(talk.agent)
+          : composer.openRoom(talk.agent);
+      final mode = context.read<ChatSendModeCubit>();
+      if (mode.state is SendToQueue) mode.now();
+      _thread.currentState?.jumpToEnd();
+    });
   }
 
   /// A conversa pedida de fora (a paleta): depois do quadro, que a camada que
@@ -496,6 +546,7 @@ class _ChatState extends State<_Chat> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
+                          ?widget.talk?.stage,
                           PendingReviewLine(room: room),
                           QueueStrip(
                             state: queue,
@@ -547,6 +598,17 @@ class _ChatState extends State<_Chat> {
                             attachments: attached,
                             onRemoveAttachment: attachments.remove,
                             onAttach: () => unawaited(_attach(attachments)),
+                            talk: widget.talk,
+                            talkStarter: switch (widget.talkStarter) {
+                              final starter?
+                                  when target?.isAgent == true &&
+                                      composer.state is! ComposerToAll =>
+                                (builder) => starter(target!.id, builder),
+                              _ => null,
+                            },
+                            dictation: ComposerDictation.of(
+                              context.watch<ChatDictationCubit>(),
+                            ),
                             voice: voice,
                             // Da conversa de um agente sai privado, como o
                             // texto.

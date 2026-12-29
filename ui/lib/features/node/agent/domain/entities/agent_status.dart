@@ -115,6 +115,7 @@ class AgentStatus {
     this.effortHint,
     this.modes = const [],
     this.modeHint,
+    this.voiceMode,
   });
 
   /// Quem respondeu, com o pedido entre parênteses quando é outro
@@ -146,6 +147,9 @@ class AgentStatus {
   final List<ModeEntry> modes;
   final String? modeHint;
 
+  /// Se o modo voz está aberto com ele; nulo é "aqui não há voz instalada".
+  final bool? voiceMode;
+
   factory AgentStatus.fromMap(Map<String, Object?> map) {
     final context = map['context'] as Map<String, Object?>?;
     final ultracode = map['ultracode'] as Map<String, Object?>?;
@@ -172,6 +176,7 @@ class AgentStatus {
       modeHint: (map['mode_hint'] as String?)?.isEmpty ?? true
           ? null
           : map['mode_hint'] as String?,
+      voiceMode: map['voice_mode'] as bool?,
     );
   }
 
@@ -188,5 +193,6 @@ class AgentStatus {
     'effort_hint': effortHint,
     'modes': [for (final m in modes) m.toMap()],
     'mode_hint': modeHint,
+    'voice_mode': voiceMode,
   };
 }

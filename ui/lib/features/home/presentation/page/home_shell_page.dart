@@ -60,6 +60,8 @@ import '../cubit/ui_request_cubit.dart';
 import '../forms/app_forms.dart';
 import '../forms/form_request.dart';
 import '../widgets/bench_preview.dart';
+import '../../../voice/presentation/cubit/voice_cubit.dart';
+import '../../../voice/presentation/widgets/voice_float.dart';
 import '../widgets/app_menu.dart';
 import '../widgets/app_overflow_menu.dart';
 import '../widgets/bench_division.dart';
@@ -176,6 +178,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
       BlocProvider(lazy: false, create: (_) => inject<TabsCubit>()),
       BlocProvider(lazy: false, create: (_) => inject<SidebarCubit>()),
       BlocProvider(lazy: false, create: (_) => inject<NavigationCubit>()),
+      BlocProvider(lazy: false, create: (_) => inject<VoiceCubit>()),
       BlocProvider(create: (_) => PanelDragCubit()),
       BlocProvider(create: (_) => PanelRevealCubit()),
       // O painel de skills e o arrasto de uma skill são um só: o botão da
@@ -533,7 +536,21 @@ class _HomeShellPageState extends State<HomeShellPage> {
                                     .color(context.eg),
                         ),
                       ),
-                body: body,
+                body: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    body,
+                    VoiceFloat(
+                      hidden: (talk) =>
+                          template == null &&
+                          divisions.any(
+                            (d) =>
+                                d.bench.id == talk.workbenchId &&
+                                d.bench.panels.isOpen(PanelKind.chat),
+                          ),
+                    ),
+                  ],
+                ),
               );
               // Com o foco na casca (o terminal, o composer…) os atalhos chegam
               // aqui primeiro — o terminal deixa passar tudo o que tem ⌘. Sem foco

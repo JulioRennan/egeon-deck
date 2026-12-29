@@ -228,6 +228,14 @@ abstract final class EgIcons {
     EgPath('M3 2.5h7.5l2.5 2.5v8.5H3z'),
     EgPath('M5.5 7l1.5 1.5 3-3M5.5 11h5'),
   ]);
+  static const micOff = EgIconData('micOff', [
+    EgPath(
+      'M8 1.75a2.25 2.25 0 0 1 2.25 2.25v3.5a2.25 2.25 0 0 1-4.5 0V4A2.25 2.25 0 0 1 8 1.75zM3.75 7.25a4.25 4.25 0 0 0 8.5 0M8 11.5v2.75M5.75 14.25h4.5M2.5 1.75l11 12.5',
+    ),
+  ]);
+  static const wave = EgIconData('wave', [
+    EgPath('M2.5 6.75v2.5M5.25 4.5v7M8 2.25v11.5M10.75 4.75v6.5M13.5 6.75v2.5'),
+  ]);
   static const maximize = EgIconData('maximize', [
     EgPath('M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5l-4.5 4.5M2.5 13.5L7 9'),
   ]);
@@ -497,6 +505,8 @@ abstract final class EgIcons {
     file,
     paperclip,
     mic,
+    micOff,
+    wave,
     maximize,
     expand,
     gauge,

@@ -43,6 +43,7 @@ void main() {
     expect(status.ultracode!.available, isTrue);
     expect(status.context!.used, 84000);
     expect(status.clearable, isTrue);
+    expect(status.voiceMode, isFalse);
   });
 
   test(
@@ -154,6 +155,21 @@ void main() {
         () => repository.choose('claude', const EffortSettle()),
       ),
       withoutId(commands['effort_settle']!),
+    );
+  });
+
+  test('abrir e encerrar o modo voz', () async {
+    expect(
+      await harness.sent(
+        () => repository.choose('claude', const VoiceModePick(on: true)),
+      ),
+      withoutId(commands['voice_mode_start']!),
+    );
+    expect(
+      await harness.sent(
+        () => repository.choose('claude', const VoiceModePick(on: false)),
+      ),
+      withoutId(commands['voice_mode_stop']!),
     );
   });
 

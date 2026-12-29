@@ -179,6 +179,27 @@ void main() {
     expect(fill.width, closeTo(44 * 0.18, 0.5));
   });
 
+  testWidgets('sem voz instalada não há pastilha de voz', (tester) async {
+    await pumpStrip(tester);
+    expect(find.byKey(const ValueKey('voice-chip')), findsNothing);
+  });
+
+  testWidgets('a pastilha de voz abre e encerra a conversa', (tester) async {
+    final repo = await pumpStrip(
+      tester,
+      repository: FakeAgentRepository(
+        status: const AgentStatus(voiceMode: false),
+      ),
+    );
+    await open(tester, 'voice-chip');
+    expect((repo.choices.single as VoiceModePick).on, isTrue);
+    repo.push(const AgentStatus(voiceMode: true));
+    await tester.pump();
+    await tester.pump();
+    await open(tester, 'voice-chip');
+    expect((repo.choices.last as VoiceModePick).on, isFalse);
+  });
+
   testWidgets('a linha tem 24 de altura e o contexto fica na ponta direita', (
     tester,
   ) async {

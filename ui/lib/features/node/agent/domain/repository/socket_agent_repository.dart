@@ -46,6 +46,9 @@ class SocketAgentRepository implements AgentRepository {
     EffortMove(:final index) => _send('effort_move', nodeId, {'index': index}),
     EffortToggleAuto() => _send('effort_toggle_auto', nodeId),
     EffortSettle() => _send('effort_settle', nodeId),
+    VoiceModePick(on: true) => _send('voice_mode_start', nodeId),
+    // A conversa é uma só para o app: encerrar não diz com quem.
+    VoiceModePick(on: false) => _request('voice_mode_stop'),
   };
 
   @override

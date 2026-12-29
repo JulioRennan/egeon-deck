@@ -12,16 +12,20 @@ import '../../../canvas/presentation/page/node_status_dot.dart';
 import '../../../chat/presentation/page/chat_page.dart';
 import '../../../chat/presentation/widgets/bench_agents.dart';
 import '../../../chat/presentation/widgets/chat_file_links.dart';
+import '../../../chat/presentation/widgets/chat_talk.dart';
 import '../../../files/presentation/page/files_panel_page.dart';
 import '../../../files/presentation/widgets/files_actions.dart';
 import '../../../files/presentation/widgets/files_card_badge.dart';
 import '../../../files/presentation/widgets/files_step_chip.dart';
 import '../../../node/agent/presentation/widgets/agent_facts.dart';
+import '../../../node/agent/presentation/widgets/agent_talk.dart';
 import '../../../node/agent/presentation/widgets/agent_traits.dart';
 import '../../../node/agent/presentation/widgets/node_form.dart';
 import '../../../skills/presentation/page/skills_scope.dart';
 import '../../../skills/presentation/widgets/agent_skills_button.dart';
 import '../../../skills/presentation/cubit/skills_panel_cubit.dart';
+import '../../../voice/presentation/cubit/voice_cubit.dart';
+import '../../../voice/presentation/widgets/voice_stage.dart';
 import '../cubit/shell_cubit.dart';
 import '../cubit/terminal_dock_cubit.dart';
 import '../widgets/home_content.dart';
@@ -66,39 +70,55 @@ class HomePage extends StatelessWidget {
         chat: (context, bench) => SkillsScope(
           workbenchId: bench.id,
           child: _fileLinks(
-            ChatPage(
-              workbenchId: bench.id,
-              skills: _chatSkills(context, bench),
-              title: bench.name,
-              path: bench.path,
-              project: bench.project,
-              terminal: ChatTerminal(
-                panel: ({required child, notice}) =>
-                    TerminalDock(notice: notice, child: child),
-                onOpen: (context, agent) =>
-                    context.read<TerminalDockCubit>().openAgent(agent),
-                onTalk: (context) =>
-                    context.read<TerminalDockCubit>().restore(),
-              ),
-              colorName: bench.color,
-              traitsFor: (nodeId) =>
-                  AgentTraits(workbenchId: bench.id, nodeId: nodeId),
-              factsFor: (nodeId) =>
-                  AgentFacts(workbenchId: bench.id, nodeId: nodeId),
-              onEditAgent: (nodeId) => unawaited(
-                showNodeForm(
-                  context,
+            // Só abrir, fechar ou trocar de agente refaz o chat: as peças da
+            // voz ouvem o resto sozinhas.
+            BlocSelector<VoiceCubit, VoiceState, String?>(
+              selector: (state) => switch (state) {
+                VoiceOpen(:final conversation)
+                    when conversation.workbenchId == bench.id =>
+                  conversation.nodeId,
+                _ => null,
+              },
+              builder: (context, talking) => ChatPage(
+                workbenchId: bench.id,
+                talk: talking == null ? null : _chatTalk(context, talking),
+                talkStarter: (nodeId, builder) => AgentTalk(
                   workbenchId: bench.id,
-                  benchName: bench.name,
                   nodeId: nodeId,
-                  root: bench.path,
+                  builder: builder,
                 ),
-              ),
-              // Ainda não há como pôr um nó em foco no canvas de fora dele: só
-              // abre o painel.
-              onShowCanvas: () => context.read<ShellCubit>().showPanel(
-                PanelKind.canvas,
-                benchId: bench.id,
+                skills: _chatSkills(context, bench),
+                title: bench.name,
+                path: bench.path,
+                project: bench.project,
+                terminal: ChatTerminal(
+                  panel: ({required child, notice}) =>
+                      TerminalDock(notice: notice, child: child),
+                  onOpen: (context, agent) =>
+                      context.read<TerminalDockCubit>().openAgent(agent),
+                  onTalk: (context) =>
+                      context.read<TerminalDockCubit>().restore(),
+                ),
+                colorName: bench.color,
+                traitsFor: (nodeId) =>
+                    AgentTraits(workbenchId: bench.id, nodeId: nodeId),
+                factsFor: (nodeId) =>
+                    AgentFacts(workbenchId: bench.id, nodeId: nodeId),
+                onEditAgent: (nodeId) => unawaited(
+                  showNodeForm(
+                    context,
+                    workbenchId: bench.id,
+                    benchName: bench.name,
+                    nodeId: nodeId,
+                    root: bench.path,
+                  ),
+                ),
+                // Ainda não há como pôr um nó em foco no canvas de fora dele: só
+                // abre o painel.
+                onShowCanvas: () => context.read<ShellCubit>().showPanel(
+                  PanelKind.canvas,
+                  benchId: bench.id,
+                ),
               ),
             ),
           ),
@@ -106,6 +126,15 @@ class HomePage extends StatelessWidget {
       ),
     );
   }
+
+  /// O modo voz no chat (docs/05-voz.md): a esfera em cima da barra e, nela, o
+  /// mudo, o encerrar e as vozes.
+  ChatTalk _chatTalk(BuildContext context, String agent) => ChatTalk(
+    agent: agent,
+    stage: const VoiceStage(),
+    controls: const [VoiceMuteButton(), VoiceCloseButton()],
+    menu: () => voiceMenu(context.read<VoiceCubit>()),
+  );
 
   /// As skills no chat (decisão 93): o botão do agente no privado, o botão e
   /// o painel da bancada na Geral. "Abrir biblioteca" troca para o canvas.

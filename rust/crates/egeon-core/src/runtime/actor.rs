@@ -35,6 +35,7 @@ mod processes_ui;
 mod queue_commands;
 mod shell_commands;
 mod skills_commands;
+mod speech_commands;
 mod suspend;
 mod terminal_commands;
 mod trace_commands;
@@ -235,6 +236,7 @@ pub struct Actor {
     component_usage: Vec<(String, String)>,
     naming: crate::features::workbench::naming::Naming,
     voice: voice_commands::VoiceDesk,
+    speech: speech_commands::SpeechDesk,
     /// O app está na frente (decisão 33); sem a UI dizer, não está.
     pub(super) app_active: bool,
     /// A última conferência de agentes ociosos (decisão 108).
@@ -287,6 +289,7 @@ impl Actor {
             component_usage: Vec::new(),
             naming: crate::features::workbench::naming::Naming::default(),
             voice: voice_commands::VoiceDesk::default(),
+            speech: speech_commands::SpeechDesk::default(),
             app_active: false,
             suspension_checked: None,
             focused: None,
@@ -450,6 +453,7 @@ impl Actor {
         self.exists_tick(now);
         self.files_tick(now);
         self.activity_tick();
+        self.speech_tick(now);
     }
 
     /// O git do usuário, com o PATH que os terminais recebem.
@@ -506,6 +510,7 @@ impl Actor {
                 self.chat_release(gone.into_iter().flatten());
                 self.files_client_gone(client);
                 self.voice_client_gone(client, SystemTime::now());
+                self.dictation_client_gone(client);
             }
             Msg::Pty {
                 node,
@@ -678,6 +683,14 @@ impl Actor {
                 Some(reply) => reply,
                 None => return,
             },
+            kind @ (CommandKind::VoiceModeStart(_)
+            | CommandKind::VoiceModeStop
+            | CommandKind::VoiceModeInterrupt
+            | CommandKind::VoiceModeMute(_)
+            | CommandKind::VoiceModeVoice(_)) => self.speech_command(re, kind),
+            kind @ (CommandKind::DictationStart(_)
+            | CommandKind::DictationFinish(_)
+            | CommandKind::DictationCancel(_)) => self.dictation_command(client, re, kind),
             CommandKind::UiFocus(f) => {
                 // Sair do app com uma bancada na tela é sair dela: o "terminou"
                 // que você estava vendo não volta como número no ícone
@@ -903,6 +916,8 @@ impl Actor {
                 return;
             }
             Topic::App => self.app_snapshot(),
+            Topic::VoiceMode => self.speech_snapshot(),
+            Topic::Dictation => self.dictation_snapshot(),
             Topic::Workspaces => Event {
                 topic: topic.clone(),
                 body: EventBody::Workspaces(self.workspaces_state()),

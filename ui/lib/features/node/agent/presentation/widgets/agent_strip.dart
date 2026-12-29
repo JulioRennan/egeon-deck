@@ -31,6 +31,7 @@ class AgentStrip extends StatelessWidget {
     required this.onEffortAuto,
     required this.onEffortSettle,
     required this.onUltracode,
+    required this.onVoiceMode,
     required this.onClear,
     required this.onRestart,
     this.cli,
@@ -57,6 +58,8 @@ class AgentStrip extends StatelessWidget {
   final VoidCallback onEffortAuto;
   final VoidCallback onEffortSettle;
   final ValueChanged<bool> onUltracode;
+
+  final ValueChanged<bool> onVoiceMode;
   final VoidCallback onClear;
 
   /// O ↻: o terminal cai e sobe de novo na MESMA conversa. Limpar o contexto
@@ -132,6 +135,18 @@ class AgentStrip extends StatelessWidget {
           onTap: ultra.available ? () => onUltracode(!ultra.on) : null,
         ),
     ];
+    final voiceMode = status.voiceMode;
+    // No composer a entrada do modo voz é o botão dele.
+    if (voiceMode != null && !compact) {
+      groups.add(
+        _VoiceChip(
+          key: const ValueKey('voice-chip'),
+          on: voiceMode,
+          agentName: agentName,
+          onTap: () => onVoiceMode(!voiceMode),
+        ),
+      );
+    }
     final right = <Widget>[
       // Só o catálogo sabe o tamanho da janela: sem ele o grupo nem aparece.
       if (status.context != null || status.offersModel)
@@ -602,6 +617,49 @@ class _SwitchChip extends StatelessWidget {
               ),
               const SizedBox(width: 6),
               Text(label, style: TextStyle(color: context.eg.textMuted)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A pastilha do modo voz: abre a conversa falada com o agente; com ela
+/// aberta fica acesa, e o clique encerra.
+class _VoiceChip extends StatelessWidget {
+  const _VoiceChip({
+    required this.on,
+    required this.agentName,
+    required this.onTap,
+    super.key,
+  });
+
+  final bool on;
+  final String agentName;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final tip = on ? 'Encerrar o modo voz' : 'Conversar por voz com $agentName';
+    return Tooltip(
+      message: tip,
+      child: Semantics(
+        toggled: on,
+        child: Pressable(
+          onPressed: onTap,
+          semanticLabel: tip,
+          builder: (context, s) => _ChipBody(
+            state: s,
+            on: on,
+            children: [
+              EgIcon(
+                EgIcons.wave,
+                size: 14,
+                color: on ? context.eg.accent : null,
+              ),
+              const SizedBox(width: 6),
+              const Text('voz'),
             ],
           ),
         ),

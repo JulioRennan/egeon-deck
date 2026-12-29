@@ -134,6 +134,9 @@ pub struct NodeConfig {
     /// começo do papel.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
+    /// A voz do agente no modo voz (`features::speech`). Ausente, a padrão.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub voice: Option<String>,
     /// O que você configurou para CADA CLI neste terminal (ADR-057).
     #[serde(default, rename = "byAgent", skip_serializing_if = "Option::is_none")]
     pub by_agent: Option<BTreeMap<String, Overrides>>,
@@ -197,6 +200,7 @@ impl NodeConfig {
             model: None,
             effort: None,
             mode: None,
+            voice: None,
             ultracode: None,
             url: None,
             profile: None,
@@ -289,6 +293,10 @@ impl NodeConfig {
         }
         if self.color.is_none() && self.kind == NodeKind::Agent {
             self.color = previous.color.clone();
+        }
+        // O formulário não a mostra: trocar de CLI ou de pasta não tira a voz.
+        if self.voice.is_none() {
+            self.voice = previous.voice.clone();
         }
         if self.kind != previous.kind || self.agent != previous.agent {
             return self;

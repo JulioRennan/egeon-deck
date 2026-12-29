@@ -21,6 +21,7 @@ use super::chat::{
     ChatComplete, ChatNewQueue, ChatRef, ChatReveal, ChatSend, ChatSendNow, ChatStep,
     PermissionAnswer, VoiceNotice, VoiceTarget,
 };
+use super::dictation::{DictationKey, DictationState};
 use super::files::{
     FileRef, FileState, FileSyntax, FileWrite, FilesChanges, FilesFind, FilesLayout, FilesList,
     FilesOf, FilesSearch, FilesState, decode_segment, encode_segment,
@@ -46,6 +47,7 @@ use super::skills::{SkillLink, SkillLookSet, SkillRef, SkillSave, SkillToggle, S
 use super::template::{
     AddTemplate, TemplateEdit, TemplateOpen, TemplateRef, TemplateSave, TemplateState,
 };
+use super::voice_mode::{VoiceChoice, VoiceMode, VoiceMute};
 
 pub use crate::commons::ids::NodeId;
 use crate::commons::ids::WorkbenchId;
@@ -85,6 +87,10 @@ pub enum Topic {
     /// `file/<wb id>/<caminho>`: um arquivo aberto numa aba, com o caminho
     /// relativo à raiz da bancada codificado como segmento de URL.
     File(WorkbenchId, String),
+    /// `voice_mode`: a conversa falada, uma só para o app (docs/05-voz.md).
+    VoiceMode,
+    /// `dictation`: a fala que vira texto num campo, uma por vez.
+    Dictation,
 }
 
 impl Topic {
@@ -94,6 +100,8 @@ impl Topic {
             "workspaces" => return Ok(Self::Workspaces),
             "app" => return Ok(Self::App),
             "library" => return Ok(Self::Library),
+            "voice_mode" => return Ok(Self::VoiceMode),
+            "dictation" => return Ok(Self::Dictation),
             _ => {}
         }
         if let Some(id) = raw.strip_prefix("screen/") {
@@ -158,6 +166,8 @@ impl From<Topic> for String {
             Topic::Skills(id) => format!("skills/{id}"),
             Topic::Files(id) => format!("files/{id}"),
             Topic::File(id, path) => format!("file/{id}/{}", encode_segment(&path)),
+            Topic::VoiceMode => "voice_mode".to_owned(),
+            Topic::Dictation => "dictation".to_owned(),
         }
     }
 }
@@ -339,6 +349,19 @@ pub enum CommandKind {
     EffortToggleAuto(NodeTarget),
     /// Aplica o nível mexido; a UI manda 1 s depois da última mexida.
     EffortSettle(NodeTarget),
+    /// O modo voz (docs/05-voz.md): começar a conversa falada com um agente.
+    /// Havendo outra, ela termina.
+    VoiceModeStart(NodeTarget),
+    VoiceModeStop,
+    /// Corta a fala do agente: a vez volta a ser sua.
+    VoiceModeInterrupt,
+    VoiceModeMute(VoiceMute),
+    VoiceModeVoice(VoiceChoice),
+    /// Ditar: o texto sai no tópico `dictation`. Havendo outro, ele acaba.
+    DictationStart(DictationKey),
+    /// Parou de falar: transcreve o que falta.
+    DictationFinish(DictationKey),
+    DictationCancel(DictationKey),
     /// O `/node/clear` do Swift: conversa nova no agente.
     NodeClear(NodeTarget),
     /// O ↻ do card: o processo do terminal morre e sobe de novo, e o agente
@@ -589,6 +612,15 @@ pub enum EventBody {
     Files(FilesState),
     /// O tópico `file/<wb id>/<caminho>`; em caixa porque leva o texto.
     File(Box<FileState>),
+    /// `{"dictation":{…}}`: o ditado.
+    Dictation {
+        dictation: DictationState,
+    },
+    /// `{"voice_mode":{…}|null}`: a conversa falada.
+    VoiceMode {
+        #[serde(deserialize_with = "super::voice_mode::present")]
+        voice_mode: Option<VoiceMode>,
+    },
     Screen(Frame),
     Terminals {
         terminals: Vec<TerminalInfo>,

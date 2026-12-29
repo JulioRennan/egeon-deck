@@ -82,6 +82,23 @@
       "text": "abre o arquivo de rotas"
     }
   },
+  "dictation_gravando": {
+    "dictation": {
+      "available": true,
+      "current": {
+        "key": "c1",
+        "phase": "recording",
+        "text": "A tela de login precisa de dois campos."
+      }
+    },
+    "topic": "dictation"
+  },
+  "dictation_parado": {
+    "dictation": {
+      "available": true
+    },
+    "topic": "dictation"
+  },
   "file": {
     "binary": false,
     "exists": true,
@@ -529,7 +546,8 @@
       "ultracode": {
         "available": true,
         "on": false
-      }
+      },
+      "voice_mode": false
     },
     "kind": "agent",
     "node": "claude",
@@ -1312,6 +1330,33 @@
     },
     "topic": "workbench/1a2b3c4d/usage",
     "workbench": "1a2b3c4d"
+  },
+  "voice_mode_falando": {
+    "topic": "voice_mode",
+    "voice_mode": {
+      "bench": "nexus",
+      "heard": "Terminou a revisão?",
+      "muted": false,
+      "node": "claude",
+      "options": [
+        {
+          "label": "Feminina",
+          "value": "female"
+        },
+        {
+          "label": "Masculina",
+          "value": "male"
+        }
+      ],
+      "phase": "speaking",
+      "reply": "Terminei. Achei dois problemas.",
+      "voice": "female",
+      "workbench": "1a2b3c4d"
+    }
+  },
+  "voice_mode_fechado": {
+    "topic": "voice_mode",
+    "voice_mode": null
   },
   "workspaces": {
     "active": [

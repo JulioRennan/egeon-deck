@@ -5,11 +5,13 @@ import '../../../../core/adapters/injector.dart';
 import '../cubit/chat_composer_cubit.dart';
 import '../cubit/chat_conversation_cubit.dart';
 import '../cubit/chat_file_quotes_cubit.dart';
+import '../cubit/chat_dictation_cubit.dart';
 import '../cubit/chat_voice_cubit.dart';
 import 'chat_composer.dart';
 import 'chat_people.dart';
 import 'composer_refusals.dart';
 import 'permission_trays.dart';
+import 'dictation_button.dart';
 import 'voice_button.dart';
 
 /// O composer embaixo do canvas (v3 "composer com rascunho"): o mesmo do chat,
@@ -34,6 +36,7 @@ class ChatDock extends StatelessWidget {
           threads: context.read<ChatConversationCubit>().threads,
         )),
       ),
+      BlocProvider(create: (_) => inject<ChatDictationCubit>()),
       BlocProvider(create: (_) => inject<ChatFileQuotesCubit>(workbenchId)),
       BlocProvider(
         create: (context) => inject<ChatVoiceCubit>((
@@ -57,6 +60,7 @@ class _Dock extends StatelessWidget {
     final composer = context.watch<ChatComposerCubit>();
     final voice = context.watch<ChatVoiceCubit>();
     final quotes = context.watch<ChatFileQuotesCubit>();
+    final dictation = context.watch<ChatDictationCubit>();
     return BlocBuilder<ChatConversationCubit, ChatConversationState>(
       builder: (context, state) => ChatPeople(
         participants: state.participants,
@@ -75,6 +79,7 @@ class _Dock extends StatelessWidget {
           fileQuotes: quotes.state,
           onRemoveFileQuote: quotes.remove,
           toAll: composer.state is ComposerToAll,
+          dictation: ComposerDictation.of(dictation),
           voice: composerVoice(composer.state, voice.state),
           onVoiceHold: (agent) =>
               voice.hold(agent, private: composer.state.room != null),

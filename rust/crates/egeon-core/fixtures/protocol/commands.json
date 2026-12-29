@@ -404,6 +404,21 @@
     "id": 110,
     "name": "Agro"
   },
+  "dictation_cancel": {
+    "cmd": "dictation_cancel",
+    "id": 473,
+    "key": "c1"
+  },
+  "dictation_finish": {
+    "cmd": "dictation_finish",
+    "id": 472,
+    "key": "c1"
+  },
+  "dictation_start": {
+    "cmd": "dictation_start",
+    "id": 471,
+    "key": "c1"
+  },
   "drop_caminhos": {
     "cmd": "drop",
     "id": 328,
@@ -1465,6 +1480,11 @@
     "id": 200,
     "topic": "chat/1a2b3c4d"
   },
+  "subscribe_dictation": {
+    "cmd": "subscribe",
+    "id": 470,
+    "topic": "dictation"
+  },
   "subscribe_file": {
     "cmd": "subscribe",
     "id": 601,
@@ -1509,6 +1529,11 @@
     "cmd": "subscribe",
     "id": 2,
     "topic": "terminals"
+  },
+  "subscribe_voice_mode": {
+    "cmd": "subscribe",
+    "id": 460,
+    "topic": "voice_mode"
   },
   "subscribe_workspaces": {
     "cmd": "subscribe",
@@ -1732,6 +1757,30 @@
     "id": 240,
     "to": "claude",
     "workbench": "1a2b3c4d"
+  },
+  "voice_mode_interrupt": {
+    "cmd": "voice_mode_interrupt",
+    "id": 463
+  },
+  "voice_mode_mute": {
+    "cmd": "voice_mode_mute",
+    "id": 464,
+    "on": true
+  },
+  "voice_mode_start": {
+    "cmd": "voice_mode_start",
+    "id": 461,
+    "node": "claude",
+    "workbench": "1a2b3c4d"
+  },
+  "voice_mode_stop": {
+    "cmd": "voice_mode_stop",
+    "id": 462
+  },
+  "voice_mode_voice": {
+    "cmd": "voice_mode_voice",
+    "id": 465,
+    "voice": "male"
   },
   "voice_release": {
     "cmd": "voice_release",

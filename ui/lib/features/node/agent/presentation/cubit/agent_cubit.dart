@@ -58,6 +58,9 @@ class AgentCubit extends Cubit<AgentState> {
   void setUltracode({required bool on}) =>
       _fire(_choose(nodeId, UltracodePick(on: on)));
 
+  void setVoiceMode({required bool on}) =>
+      _fire(_choose(nodeId, VoiceModePick(on: on)));
+
   void clearConversation() => _fire(_clear(nodeId));
 
   void restartTerminal() => _fire(_restart(nodeId));

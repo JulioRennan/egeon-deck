@@ -876,6 +876,7 @@ fn asked(items: &[ChatAnswer]) -> String {
 /// O texto da bolha do prompt: com citações de arquivo, só o que foi digitado
 /// (os blocos de código delas viram chips); sem, o texto como veio.
 fn shown(text: &str, quoted: Option<&Quoted>) -> (String, Vec<FileQuote>) {
+    let text = crate::features::speech::without_brief(text);
     match quoted {
         Some(q) => (q.text.clone(), q.quotes.clone()),
         None => (text.to_owned(), Vec::new()),

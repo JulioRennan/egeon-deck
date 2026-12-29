@@ -636,6 +636,9 @@ impl Actor {
                 ),
             }
         }
+        for said in out.said {
+            self.speech_said(&said);
+        }
         for id in out.usage {
             if let Ok(id) = WorkbenchId::new(&id) {
                 self.publish_usage(&id);
