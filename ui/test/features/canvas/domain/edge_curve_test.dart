@@ -1,6 +1,6 @@
 import 'dart:ui';
 
-import 'package:egeon_deck/features/canvas/domain/entities/edge_curve.dart';
+import 'package:egeon_client/features/canvas/domain/entities/edge_curve.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Porte de EdgeCurveTests: qual rota a aresta toma entre dois cards.

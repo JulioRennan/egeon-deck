@@ -9,7 +9,7 @@ import '../../../../commons/widgets/agent_avatar.dart';
 import '../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../core/domain/entities/workbench_node.dart';
 import '../../../../theme/egeon_colors.dart';
-import '../../../workbench/domain/entities/bench_template.dart';
+import 'package:egeon_client/features/workbench/domain/entities/bench_template.dart';
 
 /// A miniatura de um template: os agentes (o retrato, na cor deles) e os
 /// terminais, no lugar que têm no canvas, com as ligações entre eles.

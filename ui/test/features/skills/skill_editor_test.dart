@@ -1,5 +1,5 @@
 import 'package:egeon_deck/commons/utils/skill_items.dart';
-import 'package:egeon_deck/features/skills/domain/entities/skill_document.dart';
+import 'package:egeon_client/features/skills/domain/entities/skill_document.dart';
 import 'package:egeon_deck/features/skills/presentation/cubit/skill_drag_cubit.dart';
 import 'package:egeon_deck/features/skills/presentation/cubit/skills_panel_cubit.dart';
 import 'package:egeon_deck/features/skills/presentation/page/skills_panel_page.dart';

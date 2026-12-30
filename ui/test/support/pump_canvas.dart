@@ -1,7 +1,7 @@
 import 'package:egeon_deck/features/canvas/domain/entities/canvas_card.dart';
-import 'package:egeon_deck/features/canvas/domain/entities/canvas_component.dart';
-import 'package:egeon_deck/features/canvas/domain/entities/canvas_probe.dart';
-import 'package:egeon_deck/features/canvas/domain/repository/canvas_repository.dart';
+import 'package:egeon_client/features/canvas/domain/entities/canvas_component.dart';
+import 'package:egeon_client/features/canvas/domain/entities/canvas_probe.dart';
+import 'package:egeon_client/features/canvas/domain/repository/canvas_repository.dart';
 import 'package:egeon_deck/features/canvas/presentation/cubit/canvas_commands.dart';
 import 'package:egeon_deck/features/canvas/presentation/cubit/canvas_tool_cubit.dart';
 import 'package:egeon_deck/features/canvas/presentation/page/canvas_page.dart';

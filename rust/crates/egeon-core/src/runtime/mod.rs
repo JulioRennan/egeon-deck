@@ -91,6 +91,12 @@ pub struct Drivers {
     /// O aviso de arquivo alterado que recarrega a prévia do `.html`
     /// servida pela bancada (decisão 99).
     pub fs_watch: Arc<dyn crate::ports::fs_watch::FsWatchDriver>,
+    /// O cofre do sistema, com as chaves do acesso remoto.
+    pub vault: Arc<dyn crate::ports::vault::Vault>,
+    /// O nome do computador e a suspensão dele.
+    pub machine: Arc<dyn crate::ports::machine::Machine>,
+    /// O caminho até os celulares pareados.
+    pub relay: Arc<dyn crate::ports::relay::Relay>,
 }
 
 #[derive(Debug, Clone)]

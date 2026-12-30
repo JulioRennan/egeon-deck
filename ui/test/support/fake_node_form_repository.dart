@@ -1,13 +1,13 @@
 import 'dart:ui';
 
 import 'package:egeon_deck/core/domain/entities/workbench_node.dart';
-import 'package:egeon_deck/features/node/agent/domain/entities/form_name.dart';
-import 'package:egeon_deck/features/node/agent/domain/entities/node_form_submit.dart';
-import 'package:egeon_deck/features/node/agent/domain/entities/node_form_view.dart';
-import 'package:egeon_deck/features/node/agent/domain/entities/node_screen.dart';
-import 'package:egeon_deck/features/node/agent/domain/entities/node_template.dart';
+import 'package:egeon_client/features/node/agent/domain/entities/form_name.dart';
+import 'package:egeon_client/features/node/agent/domain/entities/node_form_submit.dart';
+import 'package:egeon_client/features/node/agent/domain/entities/node_form_view.dart';
+import 'package:egeon_client/features/node/agent/domain/entities/node_screen.dart';
+import 'package:egeon_client/features/node/agent/domain/entities/node_template.dart';
 import 'package:egeon_deck/features/node/agent/domain/errors/agent_error.dart';
-import 'package:egeon_deck/features/node/agent/domain/repository/node_form_repository.dart';
+import 'package:egeon_client/features/node/agent/domain/repository/node_form_repository.dart';
 
 /// A tela do Claude Code: modelos com nome de gente, esforço e configuração.
 NodeScreen claudeScreen(NodeTemplate template, {ScreenFields? fields}) =>

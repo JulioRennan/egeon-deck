@@ -10,10 +10,13 @@ import 'package:flutter_test/flutter_test.dart';
 // participante); o op `queues` continua chegando do core e tem de ser lido.
 void main() {
   test('o op queues da fixture do core vira a lista de filas', () {
-    final raw = jsonDecode(
-      File('../rust/crates/egeon-core/fixtures/chat/events.json')
-          .readAsStringSync(),
-    ) as Map<String, Object?>;
+    final raw =
+        jsonDecode(
+              File(
+                '../rust/crates/egeon-core/fixtures/chat/events.json',
+              ).readAsStringSync(),
+            )
+            as Map<String, Object?>;
     final ops = <Map<String, Object?>>[];
     void walk(Object? node) {
       if (node is Map<String, Object?>) {

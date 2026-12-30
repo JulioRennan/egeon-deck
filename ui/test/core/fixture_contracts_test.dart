@@ -4,8 +4,8 @@ import 'package:egeon_deck/features/workspace/domain/errors/workspace_error.dart
 import 'package:egeon_deck/core/domain/entities/organization.dart';
 import 'package:egeon_deck/features/home/domain/entities/shell_snapshot.dart';
 import 'package:egeon_deck/features/home/domain/repository/socket_shell_repository.dart';
-import 'package:egeon_deck/features/canvas/domain/entities/edge_link.dart';
-import 'package:egeon_deck/features/canvas/domain/repository/socket_canvas_repository.dart';
+import 'package:egeon_client/features/canvas/domain/entities/edge_link.dart';
+import 'package:egeon_client/features/canvas/domain/repository/socket_canvas_repository.dart';
 import 'package:egeon_deck/features/chat/domain/repository/socket_chat_repository.dart';
 import 'package:egeon_deck/features/node/terminal/domain/repository/socket_terminal_repository.dart';
 import 'package:egeon_deck/features/sidebar/domain/repository/socket_sidebar_repository.dart';

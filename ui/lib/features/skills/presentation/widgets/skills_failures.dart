@@ -4,7 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../commons/widgets/eg/toast.dart';
-import '../../domain/errors/skills_error.dart';
+import 'package:egeon_client/features/skills/domain/errors/skills_error.dart';
 import '../cubit/skills_cubit.dart';
 
 /// Avisa cada comando de skill que o core recusou, com o texto dele.

@@ -4,9 +4,9 @@ import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/widgets.dart';
 
 import '../../../../theme/egeon_colors.dart';
-import '../../domain/entities/edge_curve.dart';
-import '../../domain/entities/edge_layout.dart';
-import '../../domain/entities/edge_link.dart';
+import 'package:egeon_client/features/canvas/domain/entities/edge_curve.dart';
+import 'package:egeon_client/features/canvas/domain/entities/edge_layout.dart';
+import 'package:egeon_client/features/canvas/domain/entities/edge_link.dart';
 import '../cubit/canvas_cubit.dart';
 
 /// Desenha as arestas atrás dos nós, no espaço do documento.

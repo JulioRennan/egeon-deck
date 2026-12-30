@@ -16,6 +16,11 @@ publish = false
 egeon-core = { path = "crates/egeon-core" }
 egeon-driver = { path = "crates/egeon-driver" }
 egeon-terminal = { path = "crates/egeon-terminal" }
+egeon-relay-client = { path = "crates/egeon-relay-client" }
+# O relay é um projeto à parte (`relay/`): daqui só se usa o contrato entre os
+# dois, e o relay inteiro nos testes do cliente.
+egeon-relay-protocol = { path = "../relay/protocol" }
+egeon-relay = { path = "../relay" }
 # `rc`: as cores do editor vão num `Arc`, sem copiar a lista a cada publicação.
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = "1"
@@ -96,6 +101,17 @@ jiff = "0.2"
 # raízes do sistema (Keychain no macOS), como o URLSession do Swift: atrás de
 # proxy com CA própria o app segue funcionando.
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-native-roots"] }
+# O acesso pelo celular (decisão 138): o WebSocket até o relay (MIT), com o
+# mesmo rustls e as mesmas raízes do reqwest, e o Noise que cifra a conversa de
+# ponta a ponta (Apache-2.0 ou MIT).
+tokio-tungstenite = { version = "0.28", default-features = false, features = ["connect", "handshake"] }
+snow = { version = "0.10", default-features = false, features = ["std", "use-chacha20poly1305", "use-blake2", "use-curve25519", "use-getrandom"] }
+# Só o egeon-driver: o cofre do sistema, com as chaves do acesso remoto
+# (MIT ou Apache-2.0).
+keyring = { version = "3.6", default-features = false }
+# O desenho do QR do pareamento; a UI só pinta (MIT).
+qrcodegen = "1.8"
+getrandom = "0.3"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "io-util", "time"] }
 
 [workspace.lints.clippy]

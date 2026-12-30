@@ -159,8 +159,9 @@ void main() {
   });
 
   test('files/ só fica assinado com o editor na tela', () async {
-    final closed = FilesBoard.fromMap(contractFilesEvent()..remove('topic'))
-        .withLayout(const EditorLayout());
+    final closed = FilesBoard.fromMap(
+      contractFilesEvent()..remove('topic'),
+    ).withLayout(const EditorLayout());
     final repo = FakeFilesRepository(board: closed);
     injectFakes(files: repo);
     final cubit = inject<FilesCubit>('7f3c2a');

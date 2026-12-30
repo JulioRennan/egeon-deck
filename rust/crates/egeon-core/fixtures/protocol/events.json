@@ -439,7 +439,9 @@
         "base_path": "~/Documents/agro",
         "cards": [
           {
+            "agent": "claude",
             "avatar": "mago",
+            "description": "Orquestra a bancada",
             "frame": {
               "h": 420.0,
               "w": 640.0,
@@ -447,6 +449,8 @@
               "y": 80.5
             },
             "id": "claude",
+            "maestro": true,
+            "model": "Opus 5.5",
             "type": "agent"
           },
           {
@@ -806,6 +810,70 @@
     ],
     "topic": "workbench/1a2b3c4d/nodes",
     "workbench": "1a2b3c4d"
+  },
+  "remote": {
+    "default_relay": "wss://relay.exemplo.dev",
+    "devices": [
+      {
+        "id": "Zk3v",
+        "last_seen": 1798190000,
+        "name": "iPhone",
+        "online": true,
+        "paired_at": 1798180000
+      }
+    ],
+    "enabled": true,
+    "keep_awake": true,
+    "link": "online",
+    "relay": "wss://relay.exemplo.dev",
+    "topic": "remote"
+  },
+  "remote_asking": {
+    "default_relay": "wss://relay.exemplo.dev",
+    "devices": [
+      {
+        "id": "Zk3v",
+        "last_seen": 1798190000,
+        "name": "iPhone",
+        "online": true,
+        "paired_at": 1798180000
+      }
+    ],
+    "enabled": true,
+    "keep_awake": true,
+    "link": "online",
+    "pairing": {
+      "asking": "Pixel",
+      "expires_at": 1798190120
+    },
+    "relay": "wss://relay.exemplo.dev",
+    "topic": "remote"
+  },
+  "remote_pairing": {
+    "default_relay": "wss://relay.exemplo.dev",
+    "devices": [
+      {
+        "id": "Zk3v",
+        "last_seen": 1798190000,
+        "name": "iPhone",
+        "online": true,
+        "paired_at": 1798180000
+      }
+    ],
+    "enabled": true,
+    "keep_awake": true,
+    "link": "online",
+    "pairing": {
+      "expires_at": 1798190120,
+      "link": "egeon://pair?v=1",
+      "qr": [
+        "101",
+        "010",
+        "101"
+      ]
+    },
+    "relay": "wss://relay.exemplo.dev",
+    "topic": "remote"
   },
   "screen_bell": {
     "effect": "bell",

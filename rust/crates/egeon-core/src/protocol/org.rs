@@ -973,6 +973,16 @@ pub struct TemplateCard {
     pub avatar: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<String>,
+    /// O que o agente faz, o CLI e o modelo dele com nome de gente: a ficha do
+    /// template os mostra antes de a bancada existir.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub maestro: bool,
     pub frame: Rect,
 }
 

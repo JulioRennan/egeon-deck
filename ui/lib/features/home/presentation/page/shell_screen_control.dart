@@ -4,7 +4,8 @@ import '../../../../commons/widgets/screen_captures.dart';
 import '../../../../core/adapters/window_frame.dart';
 import '../../../../core/domain/entities/bench_panels.dart';
 import '../../../../core/domain/entities/view_mode.dart';
-import '../../../canvas/domain/entities/canvas_probe.dart' as canvas_probe;
+import 'package:egeon_client/features/canvas/domain/entities/canvas_probe.dart'
+    as canvas_probe;
 import '../../../sidebar/domain/entities/sidebar_tab.dart';
 import '../../../sidebar/presentation/cubit/sidebar_cubit.dart';
 import '../../domain/repository/screen_control.dart';

@@ -14,6 +14,7 @@ pub mod message;
 pub mod node;
 pub mod old_names;
 pub mod org;
+pub mod remote;
 pub mod replies;
 pub mod route_replies;
 pub mod routes;
@@ -33,6 +34,8 @@ mod limits_fixtures;
 mod node_fixtures;
 #[cfg(test)]
 mod org_fixtures;
+#[cfg(test)]
+mod remote_fixtures;
 #[cfg(test)]
 mod skills_fixtures;
 #[cfg(test)]

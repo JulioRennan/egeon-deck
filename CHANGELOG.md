@@ -11,6 +11,8 @@ citados entre parênteses.
 
 ### Adicionado
 
+- Acesso remoto: use o Egeon do computador pelo celular, de qualquer rede. Em Configurações › Acesso remoto, ligue, aponte a câmera do celular para o código e confirme no computador. Dá para ver as bancadas, com as que esperam você no topo, conversar com os agentes, responder permissões e perguntas, organizar a fila, ver o canvas e o terminal, criar bancadas e componentes, equipar skills e acompanhar o consumo e os processos. O que trafega vai cifrado entre os dois, e revogar um aparelho o derruba na hora. Por enquanto pede um relay próprio, e o app do celular ainda não está nas lojas (decisões 137 e 138).
+- Com um celular conectado, um ícone no topo diz qual é e deixa desconectá-lo (decisão 138).
 - "IA do Egeon", nas Configurações: escolha o CLI, a conta e o modelo que o Egeon usa para tarefas pequenas, como dar nome às bancadas. Sem escolher, vale o CLI que você mais usa, com o modelo leve dele (decisão 133).
 - O agente que ficou com o nome do CLI ("claude", "claude-2") ganha um nome pelo que você pede a ele, revisto conforme o trabalho anda, no card, no chat, no "Ir para…" e nos avisos. "Nomear automaticamente" no ⋯ do terminal liga e desliga; o nome que você deu fica como está (decisão 134).
 - "Nomear automaticamente" no menu da bancada liga o nome automático em qualquer uma, e já a nomeia pelo que foi feito nela (decisão 133).

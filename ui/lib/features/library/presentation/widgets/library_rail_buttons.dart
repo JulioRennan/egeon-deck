@@ -5,7 +5,7 @@ import '../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../commons/widgets/eg/glass_surface.dart';
 import '../../../../commons/widgets/eg/tool_button.dart';
 import '../../../../theme/egeon_tokens.dart';
-import '../../domain/entities/library.dart';
+import 'package:egeon_client/features/library/domain/entities/library.dart';
 import '../cubit/library_panel_cubit.dart';
 
 /// Os botões do trilho que abrem os componentes e os templates.

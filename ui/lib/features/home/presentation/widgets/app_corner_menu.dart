@@ -11,7 +11,7 @@ import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
 import '../../../update/domain/entities/app_snapshot.dart';
 import '../../../update/presentation/cubit/update_cubit.dart';
-import '../../../usage/domain/entities/account_limits.dart';
+import 'package:egeon_client/features/usage/domain/entities/account_limits.dart';
 import '../../../usage/presentation/cubit/limits_cubit.dart';
 import '../../../usage/presentation/widgets/account_panel.dart';
 import '../../../usage/presentation/widgets/account_texts.dart';

@@ -1,7 +1,7 @@
 import 'package:egeon_deck/core/domain/entities/workbench_node.dart';
 import 'package:egeon_deck/features/canvas/domain/entities/canvas_card.dart';
-import 'package:egeon_deck/features/canvas/domain/entities/template_drag.dart';
-import 'package:egeon_deck/features/canvas/domain/errors/canvas_error.dart';
+import 'package:egeon_client/features/canvas/domain/entities/template_drag.dart';
+import 'package:egeon_client/features/canvas/domain/errors/canvas_error.dart';
 import 'package:egeon_deck/features/canvas/presentation/widgets/template_drop_area.dart';
 import 'package:egeon_deck/features/node/card/presentation/widgets/card_frame.dart';
 import 'package:flutter/gestures.dart';

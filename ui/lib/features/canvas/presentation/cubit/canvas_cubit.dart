@@ -7,16 +7,16 @@ import 'package:flutter/painting.dart' show EdgeInsets;
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../domain/entities/canvas_card.dart';
-import '../../domain/entities/canvas_viewport.dart';
-import '../../domain/entities/edge_layout.dart';
-import '../../domain/entities/edge_link.dart';
-import '../../domain/errors/canvas_error.dart';
-import '../../domain/repository/canvas_repository.dart';
-import '../../domain/usecase/edit_links.dart';
-import '../../domain/usecase/remove_node.dart';
-import '../../domain/usecase/save_frames.dart';
-import '../../domain/usecase/set_ui_focus.dart';
-import '../../domain/usecase/watch_canvas.dart';
+import 'package:egeon_client/features/canvas/domain/entities/canvas_viewport.dart';
+import 'package:egeon_client/features/canvas/domain/entities/edge_layout.dart';
+import 'package:egeon_client/features/canvas/domain/entities/edge_link.dart';
+import 'package:egeon_client/features/canvas/domain/errors/canvas_error.dart';
+import 'package:egeon_client/features/canvas/domain/repository/canvas_repository.dart';
+import 'package:egeon_client/features/canvas/domain/usecase/edit_links.dart';
+import 'package:egeon_client/features/canvas/domain/usecase/remove_node.dart';
+import 'package:egeon_client/features/canvas/domain/usecase/save_frames.dart';
+import 'package:egeon_client/features/canvas/domain/usecase/set_ui_focus.dart';
+import 'package:egeon_client/features/canvas/domain/usecase/watch_canvas.dart';
 import 'canvas_memory.dart';
 
 part 'canvas_state.dart';

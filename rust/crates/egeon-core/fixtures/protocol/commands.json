@@ -1100,6 +1100,38 @@
     "id": 404,
     "on": false
   },
+  "remote_confirm": {
+    "accept": true,
+    "cmd": "remote_confirm",
+    "id": 423
+  },
+  "remote_disconnect": {
+    "cmd": "remote_disconnect",
+    "device": "Zk3v",
+    "id": 425
+  },
+  "remote_pair": {
+    "cmd": "remote_pair",
+    "id": 422,
+    "on": true
+  },
+  "remote_revoke": {
+    "cmd": "remote_revoke",
+    "device": "Zk3v",
+    "id": 424
+  },
+  "remote_set": {
+    "cmd": "remote_set",
+    "enabled": true,
+    "id": 420,
+    "keep_awake": true,
+    "relay": "wss://relay.exemplo.dev"
+  },
+  "remote_test": {
+    "cmd": "remote_test",
+    "id": 421,
+    "relay": "wss://relay.exemplo.dev"
+  },
   "removal_losses": {
     "cmd": "removal_losses",
     "id": 167,

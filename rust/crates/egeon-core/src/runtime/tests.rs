@@ -30,6 +30,7 @@ struct Harness {
     runner: Arc<FakeRunner>,
     /// As vigias do servidor da prévia (decisão 99).
     fs_watch: Arc<crate::runtime::fakes::FakeFsWatch>,
+    relay: crate::runtime::fakes::FakeRelay,
     stop: Option<oneshot::Sender<()>>,
     task: tokio::task::JoinHandle<Result<(), RuntimeError>>,
     _home: TempHome,
@@ -143,6 +144,7 @@ impl Harness {
         let opener = Arc::new(FakeOpener::default());
         let runner = Arc::new(FakeRunner::default());
         let fs_watch = Arc::new(crate::runtime::fakes::FakeFsWatch::default());
+        let relay = crate::runtime::fakes::FakeRelay::default();
         let drivers = Drivers {
             pty: pty.clone(),
             pipes: pipes.clone(),
@@ -159,6 +161,9 @@ impl Harness {
             folders: Arc::new(FakeFolders::default()),
             runner: runner.clone(),
             fs_watch: fs_watch.clone(),
+            vault: Arc::new(crate::runtime::fakes::FakeVault::default()),
+            machine: Arc::new(crate::runtime::fakes::FakeMachine),
+            relay: Arc::new(relay.clone()),
         };
         let (stop, stopped) = oneshot::channel::<()>();
         let config = Config {
@@ -177,6 +182,7 @@ impl Harness {
             opener,
             runner,
             fs_watch,
+            relay,
             stop: Some(stop),
             task,
             _home: home,
@@ -823,6 +829,9 @@ async fn cliente_lento_perde_deltas_e_recebe_a_tela_inteira() {
         folders: Arc::new(FakeFolders::default()),
         runner: Arc::new(FakeRunner::default()),
         fs_watch: Arc::new(crate::runtime::fakes::FakeFsWatch::default()),
+        vault: Arc::new(crate::runtime::fakes::FakeVault::default()),
+        machine: Arc::new(crate::runtime::fakes::FakeMachine),
+        relay: Arc::new(crate::runtime::fakes::FakeRelay::default()),
     };
     let (inbox, _rx) = mpsc::channel(64);
     let mut actor = Actor::new(config(&home), drivers, inbox);
@@ -4300,6 +4309,7 @@ async fn a_biblioteca_mostra_duplica_e_exclui_templates() {
         "templates.json",
         json!({"dupla": {"nodes": [
             {"type": "agent", "id": "rev", "agent": "claude", "avatar": "juiz",
+             "description": "Revisa", "maestro": true, "model": "um-modelo-novo",
              "x": 10, "y": 20, "w": 720, "h": 460},
             {"type": "web", "id": "web", "url": "http://localhost"},
             {"type": "shell", "id": "sh"}]}})
@@ -4313,6 +4323,11 @@ async fn a_biblioteca_mostra_duplica_e_exclui_templates() {
     let cards = template["cards"].as_array().unwrap();
     assert_eq!(cards.len(), 3, "{template}");
     assert_eq!(cards[0]["avatar"], "juiz");
+    assert_eq!(cards[0]["description"], "Revisa");
+    assert_eq!(cards[0]["agent"], "claude");
+    assert_eq!(cards[0]["model"], "um-modelo-novo");
+    assert_eq!(cards[0]["maestro"], true);
+    assert_eq!(cards[2].get("maestro"), None);
     assert_eq!(cards[0]["frame"]["x"], 10.0);
     assert!(
         cards[1]["frame"]["w"].as_f64().unwrap() > 0.0,
@@ -4965,3 +4980,6 @@ mod files;
 
 #[path = "tests_shell.rs"]
 mod shell;
+
+#[path = "tests_remote.rs"]
+mod remote;

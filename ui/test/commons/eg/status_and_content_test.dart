@@ -427,19 +427,22 @@ void main() {
   });
 
   group('CodeBlock', () {
-    test('o realçador pinta comentário em itálico, texto, número, palavra-chave e função', () {
-      final spans = highlightLine("const x = f(42, 'a'); // fim", _c);
-      Color? colorOf(String t) =>
-          spans.firstWhere((s) => s.text == t).style?.color;
-      expect(colorOf('const'), _c.synKeyword);
-      expect(colorOf('f'), _c.synFunction);
-      expect(colorOf('42'), _c.synNumber);
-      expect(colorOf("'a'"), _c.synString);
-      final comment = spans.firstWhere((s) => s.text!.startsWith('//'));
-      expect(comment.style!.color, _c.synComment);
-      expect(comment.style!.fontStyle, FontStyle.italic);
-      expect(spans.map((s) => s.text).join(), "const x = f(42, 'a'); // fim");
-    });
+    test(
+      'o realçador pinta comentário em itálico, texto, número, palavra-chave e função',
+      () {
+        final spans = highlightLine("const x = f(42, 'a'); // fim", _c);
+        Color? colorOf(String t) =>
+            spans.firstWhere((s) => s.text == t).style?.color;
+        expect(colorOf('const'), _c.synKeyword);
+        expect(colorOf('f'), _c.synFunction);
+        expect(colorOf('42'), _c.synNumber);
+        expect(colorOf("'a'"), _c.synString);
+        final comment = spans.firstWhere((s) => s.text!.startsWith('//'));
+        expect(comment.style!.color, _c.synComment);
+        expect(comment.style!.fontStyle, FontStyle.italic);
+        expect(spans.map((s) => s.text).join(), "const x = f(42, 'a'); // fim");
+      },
+    );
 
     testEg('números de linha a partir de start, cabeçalho e copiar', (
       tester,

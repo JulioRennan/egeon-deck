@@ -1,4 +1,4 @@
-import '../../domain/entities/canvas_viewport.dart';
+import 'package:egeon_client/features/canvas/domain/entities/canvas_viewport.dart';
 import 'canvas_tool_cubit.dart';
 
 /// A vista e a ferramenta de cada bancada enquanto o app vive. O canvas de

@@ -1,3 +1,4 @@
+import 'package:egeon_ds/commons/utils/card_status.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../../../../commons/widgets/eg/eg_icon.dart';
@@ -12,31 +13,7 @@ import '../../../../../theme/egeon_tokens.dart';
 import '../../../../../theme/egeon_type.dart';
 import '../../domain/entities/card_activity.dart';
 
-/// O estado do DS para o que o core diz que o terminal está fazendo. Nome de
-/// estado que este app não conhece vale pela regra de atenção, que é do core.
-Status cardStatus(CardActivity activity) => switch (activity.state) {
-  'starting' || 'working' => Status.running,
-  'waiting' => Status.success,
-  'asking' => Status.attention,
-  'background' => Status.background,
-  'awaiting' => Status.waiting,
-  'retrying' => Status.retrying,
-  'failed' => Status.danger,
-  'dead' => Status.dead,
-  _ => activity.needsAttention ? Status.attention : Status.idle,
-};
-
-/// A cor do estado na etiqueta e na bolinha do avatar.
-Color cardStatusColor(EgeonColors c, Status status) => switch (status) {
-  Status.attention => c.attention,
-  Status.running || Status.retrying => c.running,
-  Status.success => c.success,
-  Status.background || Status.waiting => c.waiting,
-  Status.danger => c.danger,
-  Status.ready => c.textSecondary,
-  Status.idle => c.textDisabled,
-  Status.dead => c.lineStrong,
-};
+export 'package:egeon_ds/commons/utils/card_status.dart';
 
 /// Só o ponto de estado, para mostrar o terminal fora do card (os cabeçalhos
 /// dos painéis). A dica diz o texto que o core mandou; sem ele, o nome do

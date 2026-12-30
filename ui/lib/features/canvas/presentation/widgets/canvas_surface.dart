@@ -13,12 +13,12 @@ import '../../../../core/domain/entities/workbench_node.dart';
 import '../../../node/card/presentation/widgets/card_frame.dart';
 import '../../../node/card/presentation/widgets/card_motion.dart';
 import '../../domain/entities/canvas_card.dart';
-import '../../domain/entities/canvas_component.dart';
-import '../../domain/entities/canvas_probe.dart';
-import '../../domain/entities/canvas_tool.dart';
-import '../../domain/entities/canvas_viewport.dart';
-import '../../domain/entities/edge_link.dart';
-import '../../domain/errors/canvas_error.dart';
+import 'package:egeon_client/features/canvas/domain/entities/canvas_component.dart';
+import 'package:egeon_client/features/canvas/domain/entities/canvas_probe.dart';
+import 'package:egeon_client/features/canvas/domain/entities/canvas_tool.dart';
+import 'package:egeon_client/features/canvas/domain/entities/canvas_viewport.dart';
+import 'package:egeon_client/features/canvas/domain/entities/edge_link.dart';
+import 'package:egeon_client/features/canvas/domain/errors/canvas_error.dart';
 import '../../../../commons/utils/agent_avatar.dart';
 import '../cubit/canvas_arrivals_cubit.dart';
 import '../cubit/canvas_commands.dart';
@@ -38,24 +38,17 @@ import 'tool_overlay.dart';
 
 /// O corpo de um card, por tipo de nó. Quem compõe a tela decide o que mostrar
 /// (terminal, web, fila): o canvas só posiciona.
-typedef CardBodyBuilder = Widget Function(
-  BuildContext context,
-  CanvasCard card,
-);
+typedef CardBodyBuilder =
+    Widget Function(BuildContext context, CanvasCard card);
 
 /// A faixa extra do cabeçalho de um card (agente: modelo e esforço), ou nulo.
-typedef CardAccessoryBuilder = Widget? Function(
-  BuildContext context,
-  CanvasCard card,
-);
+typedef CardAccessoryBuilder =
+    Widget? Function(BuildContext context, CanvasCard card);
 
 /// O que envolve um card pronto (soltar algo nele, um destaque), ou o próprio
 /// card. Quem compõe a tela decide; o canvas só chama.
-typedef CardDecorator = Widget Function(
-  BuildContext context,
-  CanvasCard card,
-  Widget frame,
-);
+typedef CardDecorator =
+    Widget Function(BuildContext context, CanvasCard card, Widget frame);
 
 /// A tela do canvas: grid, cards numa transformação de zoom e pan, arestas
 /// atrás deles e as barras flutuantes por cima.
@@ -533,9 +526,8 @@ class _CanvasSurfaceState extends State<CanvasSurface> {
               activity: card.activity,
               arrival: arrival,
               onRetry: switch (widget.onRetry) {
-                final retry? when card.kind == NodeKind.agent => ({
-                  required now,
-                }) => retry(card, now: now),
+                final retry? when card.kind == NodeKind.agent =>
+                  ({required now}) => retry(card, now: now),
                 _ => null,
               },
               onDragStart: (p) => _cubit.beginCardDrag(card.id, _local(p)),

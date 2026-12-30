@@ -101,8 +101,10 @@ class FilesCubit extends Cubit<FilesState> {
     _subscription = null;
     _core = null;
     final hidden = FilesHidden(shown, _editor?.root ?? state.root);
-    if (state case FilesHidden(:final layout, :final root)
-        when identical(layout, hidden.layout) && root == hidden.root) {
+    if (state case FilesHidden(
+      :final layout,
+      :final root,
+    ) when identical(layout, hidden.layout) && root == hidden.root) {
       return;
     }
     emit(hidden);

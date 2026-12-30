@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../../../../commons/widgets/form_dialog.dart';
-import '../../domain/entities/edge_link.dart';
+import 'package:egeon_client/features/canvas/domain/entities/edge_link.dart';
 
 /// O texto do limite: vazio é "sem limite", e o que não é número não muda
 /// nada — interpretar lixo como "libera" seria o erro mais caro desse campo.

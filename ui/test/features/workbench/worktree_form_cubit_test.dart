@@ -1,9 +1,9 @@
 import 'dart:async';
 
-import 'package:egeon_deck/features/workbench/domain/entities/worktree_info.dart';
-import 'package:egeon_deck/features/workbench/domain/entities/worktree_plan.dart';
-import 'package:egeon_deck/features/workbench/domain/entities/worktree_source.dart';
-import 'package:egeon_deck/features/workbench/domain/usecase/bench_creation.dart';
+import 'package:egeon_client/features/workbench/domain/entities/worktree_info.dart';
+import 'package:egeon_client/features/workbench/domain/entities/worktree_plan.dart';
+import 'package:egeon_client/features/workbench/domain/entities/worktree_source.dart';
+import 'package:egeon_client/features/workbench/domain/usecase/bench_creation.dart';
 import 'package:egeon_deck/features/workbench/presentation/cubit/worktree_branch_cubit.dart';
 import 'package:egeon_deck/features/workbench/presentation/cubit/worktree_form_cubit.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -85,22 +85,25 @@ void main() {
       expect(cubit.state.destination, WorktreeDestination.moveCurrent);
     });
 
-    test('o mapa leva quem diverge da bancada; vazio é não levar; fora do git, nada', () async {
-      final cubit = open();
-      await settle();
-      expect(
-        cubit.state.nodes('main-2'),
-        isEmpty,
-        reason: 'linha não tocada acompanha a bancada',
-      );
-      cubit.editNode('b', ' feature/b ');
-      cubit.editNode('c', 'ignorada');
-      expect(cubit.state.nodes('main-2'), {'b': 'feature/b'});
-      cubit.editNode('a', '');
-      expect(cubit.state.nodes('main-2'), {'a': '', 'b': 'feature/b'});
-      cubit.editNode('b', 'main-2');
-      expect(cubit.state.nodes('main-2'), {'a': ''});
-    });
+    test(
+      'o mapa leva quem diverge da bancada; vazio é não levar; fora do git, nada',
+      () async {
+        final cubit = open();
+        await settle();
+        expect(
+          cubit.state.nodes('main-2'),
+          isEmpty,
+          reason: 'linha não tocada acompanha a bancada',
+        );
+        cubit.editNode('b', ' feature/b ');
+        cubit.editNode('c', 'ignorada');
+        expect(cubit.state.nodes('main-2'), {'b': 'feature/b'});
+        cubit.editNode('a', '');
+        expect(cubit.state.nodes('main-2'), {'a': '', 'b': 'feature/b'});
+        cubit.editNode('b', 'main-2');
+        expect(cubit.state.nodes('main-2'), {'a': ''});
+      },
+    );
 
     test('falha ao abrir deixa o formulário vazio, sem exceção', () async {
       repository.refuse = 'sem git';

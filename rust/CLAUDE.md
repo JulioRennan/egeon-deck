@@ -15,7 +15,8 @@ crates/
 ├─ egeon-terminal/    emulador de terminal, sobre o libghostty-vt
 ├─ egeon-driver/      acesso ao sistema que muda por plataforma
 ├─ egeon-app/         montagem — o executável do core
-└─ egeon-cli/         o binário `egeon` — CLI dos agentes e ganchos
+├─ egeon-cli/         o binário `egeon` — CLI dos agentes e ganchos
+└─ egeon-relay-client/ o caminho até o relay: `ports::relay` sobre WebSocket
 ```
 
 Hoje é só a fundação: os crates compilam e não têm lógica.
@@ -26,6 +27,9 @@ Hoje é só a fundação: os crates compilam e não têm lógica.
   interfaces em `ports/` e os dois as implementam.
 - `egeon-app` é o único que conhece todos; só cria as peças e as liga.
 - `egeon-cli` só usa o protocolo do socket.
+- `egeon-relay-client` implementa `ports::relay` e é o único que conhece o
+  protocolo do relay. O relay em si é outro projeto, em `../relay`; daqui ele só
+  entra nos testes do cliente.
 - **Comando, rota ou tópico novo entra na tabela de `protocol/catalog/`**, com o
   tipo da entrada, o da resposta e um exemplo (decisão 130). As rotas casam por
   ela, os testes conferem cada resposta contra ela, e dela saem a página e os

@@ -983,7 +983,9 @@
         "base_path": "~/Documents/agro",
         "cards": [
           {
+            "agent": "claude",
             "avatar": "mago",
+            "description": "Orquestra a bancada",
             "frame": {
               "h": 420.0,
               "w": 640.0,
@@ -991,6 +993,8 @@
               "y": 80.5
             },
             "id": "claude",
+            "maestro": true,
+            "model": "Opus 5.5",
             "type": "agent"
           },
           {

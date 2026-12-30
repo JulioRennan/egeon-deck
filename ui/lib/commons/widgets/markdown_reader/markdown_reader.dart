@@ -402,8 +402,9 @@ class _MarkdownReaderState extends State<MarkdownReader> {
       _measureMounted();
       _drive(
         () => _scroll.jumpTo(
-          _offsetOf(block)
-              .clamp(position.minScrollExtent, position.maxScrollExtent),
+          _offsetOf(
+            block,
+          ).clamp(position.minScrollExtent, position.maxScrollExtent),
         ),
       );
       if (--tries > 0) {

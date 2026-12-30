@@ -55,9 +55,12 @@ void main() {
 
   group('EgIcons', () {
     test('todos os nomes do `Icon` do DS existem, com o mesmo caminho', () {
-      final ds = (jsonDecode(
-        File('test/fixtures/design_icons.json').readAsStringSync(),
-      ) as Map<String, dynamic>).cast<String, String>();
+      final ds =
+          (jsonDecode(
+                    File('test/fixtures/design_icons.json').readAsStringSync(),
+                  )
+                  as Map<String, dynamic>)
+              .cast<String, String>();
       expect(ds.length, 55);
       for (final entry in ds.entries) {
         final icon = EgIcons.byName(entry.key);
@@ -73,9 +76,13 @@ void main() {
     });
 
     test('as exceções da v3 são nomes do DS', () {
-      final ds = (jsonDecode(
-        File('test/fixtures/design_icons.json').readAsStringSync(),
-      ) as Map<String, dynamic>).keys.toSet();
+      final ds =
+          (jsonDecode(
+                    File('test/fixtures/design_icons.json').readAsStringSync(),
+                  )
+                  as Map<String, dynamic>)
+              .keys
+              .toSet();
       expect(ds.containsAll(EgIcons.v3Overrides), isTrue);
     });
 

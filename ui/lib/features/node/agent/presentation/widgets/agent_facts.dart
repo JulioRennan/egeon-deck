@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../../../commons/utils/effort_names.dart';
+import 'package:egeon_client/commons/utils/effort_names.dart';
 import '../../../../../core/adapters/injector.dart';
 import '../../../../../theme/egeon_colors.dart';
 import '../../../../../theme/egeon_tokens.dart';

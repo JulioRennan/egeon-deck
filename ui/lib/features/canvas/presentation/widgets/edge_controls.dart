@@ -5,10 +5,10 @@ import '../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../commons/widgets/eg/pressable.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_type.dart';
-import '../../domain/entities/canvas_viewport.dart';
-import '../../domain/entities/edge_curve.dart';
-import '../../domain/entities/edge_layout.dart';
-import '../../domain/entities/edge_link.dart';
+import 'package:egeon_client/features/canvas/domain/entities/canvas_viewport.dart';
+import 'package:egeon_client/features/canvas/domain/entities/edge_curve.dart';
+import 'package:egeon_client/features/canvas/domain/entities/edge_layout.dart';
+import 'package:egeon_client/features/canvas/domain/entities/edge_link.dart';
 
 /// Os três controles da ligação sob o cursor: direção, limite e remover. Em
 /// pixels da janela, e não no documento — alvo de clique tem o mesmo tamanho em

@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../../../../theme/egeon_colors.dart';
-import '../../domain/entities/edge_link.dart';
+import 'package:egeon_client/features/canvas/domain/entities/edge_link.dart';
 import '../cubit/canvas_cubit.dart';
 import 'edge_painter.dart';
 

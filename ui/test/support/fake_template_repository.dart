@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:ui';
 
 import 'package:egeon_deck/core/domain/entities/workbench_node.dart';
-import 'package:egeon_deck/features/canvas/domain/entities/edge_link.dart';
+import 'package:egeon_client/features/canvas/domain/entities/edge_link.dart';
 import 'package:egeon_deck/features/template/domain/entities/template_board.dart';
 import 'package:egeon_deck/features/template/domain/errors/template_error.dart';
 import 'package:egeon_deck/features/template/domain/repository/template_repository.dart';

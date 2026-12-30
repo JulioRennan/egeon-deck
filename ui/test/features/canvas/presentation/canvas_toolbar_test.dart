@@ -2,7 +2,7 @@ import 'package:flutter/gestures.dart' show PointerDeviceKind;
 
 import 'package:egeon_deck/commons/widgets/eg/glass_surface.dart';
 import 'package:egeon_deck/features/canvas/presentation/widgets/canvas_grid.dart';
-import 'package:egeon_deck/features/canvas/domain/entities/canvas_component.dart';
+import 'package:egeon_client/features/canvas/domain/entities/canvas_component.dart';
 import 'package:egeon_deck/features/canvas/presentation/widgets/canvas_bench_actions.dart';
 import 'package:egeon_deck/features/canvas/presentation/widgets/canvas_toolbar.dart';
 import 'package:egeon_deck/features/canvas/presentation/widgets/tool_overlay.dart';

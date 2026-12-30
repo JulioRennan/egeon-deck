@@ -1,13 +1,13 @@
 import 'dart:ui';
 
-import 'package:egeon_deck/features/canvas/domain/entities/canvas_tool.dart';
-import 'package:egeon_deck/features/canvas/domain/usecase/edit_links.dart';
-import 'package:egeon_deck/features/canvas/domain/usecase/add_template.dart';
-import 'package:egeon_deck/features/canvas/domain/usecase/place_node.dart';
-import 'package:egeon_deck/features/canvas/domain/usecase/remove_node.dart';
-import 'package:egeon_deck/features/canvas/domain/usecase/save_frames.dart';
-import 'package:egeon_deck/features/canvas/domain/usecase/set_ui_focus.dart';
-import 'package:egeon_deck/features/canvas/domain/usecase/watch_canvas.dart';
+import 'package:egeon_client/features/canvas/domain/entities/canvas_tool.dart';
+import 'package:egeon_client/features/canvas/domain/usecase/edit_links.dart';
+import 'package:egeon_client/features/canvas/domain/usecase/add_template.dart';
+import 'package:egeon_client/features/canvas/domain/usecase/place_node.dart';
+import 'package:egeon_client/features/canvas/domain/usecase/remove_node.dart';
+import 'package:egeon_client/features/canvas/domain/usecase/save_frames.dart';
+import 'package:egeon_client/features/canvas/domain/usecase/set_ui_focus.dart';
+import 'package:egeon_client/features/canvas/domain/usecase/watch_canvas.dart';
 import 'package:egeon_deck/features/canvas/presentation/cubit/canvas_cubit.dart';
 import 'package:egeon_deck/features/canvas/presentation/cubit/canvas_memory.dart';
 import 'package:egeon_deck/features/canvas/presentation/cubit/canvas_tool_cubit.dart';

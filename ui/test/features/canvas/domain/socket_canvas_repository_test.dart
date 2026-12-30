@@ -3,10 +3,10 @@ import 'dart:ui';
 import 'package:egeon_deck/core/adapters/egeon_socket_client.dart';
 import 'package:egeon_deck/core/domain/entities/workbench_node.dart';
 import 'package:egeon_deck/features/canvas/domain/entities/canvas_card.dart';
-import 'package:egeon_deck/features/canvas/domain/entities/canvas_tool.dart';
-import 'package:egeon_deck/features/canvas/domain/entities/edge_link.dart';
-import 'package:egeon_deck/features/canvas/domain/repository/canvas_repository.dart';
-import 'package:egeon_deck/features/canvas/domain/repository/socket_canvas_repository.dart';
+import 'package:egeon_client/features/canvas/domain/entities/canvas_tool.dart';
+import 'package:egeon_client/features/canvas/domain/entities/edge_link.dart';
+import 'package:egeon_client/features/canvas/domain/repository/canvas_repository.dart';
+import 'package:egeon_client/features/canvas/domain/repository/socket_canvas_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/fake_transport.dart';

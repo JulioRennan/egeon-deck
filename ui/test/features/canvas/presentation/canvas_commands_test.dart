@@ -1,6 +1,6 @@
 import 'package:egeon_deck/core/domain/entities/workbench_node.dart';
 import 'package:egeon_deck/features/canvas/domain/entities/canvas_card.dart';
-import 'package:egeon_deck/features/canvas/domain/entities/canvas_tool.dart';
+import 'package:egeon_client/features/canvas/domain/entities/canvas_tool.dart';
 import 'package:egeon_deck/features/canvas/presentation/cubit/canvas_commands.dart';
 import 'package:egeon_deck/features/canvas/presentation/widgets/tool_overlay.dart';
 import 'package:flutter/widgets.dart';

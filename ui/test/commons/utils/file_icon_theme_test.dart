@@ -8,9 +8,9 @@ import 'package:flutter_test/flutter_test.dart';
 /// nome exato vence a extensão, a extensão mais longa vence a curta, pasta
 /// tem ícone aberto e fechado, e o resto cai no genérico.
 void main() {
-  final manifest = jsonDecode(
-    File('assets/file_icons/manifest.json').readAsStringSync(),
-  ) as Map<String, Object?>;
+  final manifest =
+      jsonDecode(File('assets/file_icons/manifest.json').readAsStringSync())
+          as Map<String, Object?>;
   final theme = FileIconTheme.fromMap(manifest);
 
   test('nome exato vence a extensão, sem diferença de caixa', () {

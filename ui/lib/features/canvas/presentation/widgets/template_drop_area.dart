@@ -4,7 +4,7 @@ import '../../../../commons/utils/name_list.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
-import '../../domain/entities/template_drag.dart';
+import 'package:egeon_client/features/canvas/domain/entities/template_drag.dart';
 
 /// O canvas como lugar de soltar um template. A prévia é a etiqueta que segue
 /// o ponteiro; aqui entra, embaixo dela, o que soltar faz.

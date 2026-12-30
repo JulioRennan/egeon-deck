@@ -85,7 +85,9 @@ class FileHistoryPanel extends StatelessWidget {
                             state.document?.history ?? const <FileEvent>[];
                         if (history.isEmpty) {
                           return Text(
-                            state is FileLoading ? '' : 'Nenhum agente nem commit mexeu neste arquivo.',
+                            state is FileLoading
+                                ? ''
+                                : 'Nenhum agente nem commit mexeu neste arquivo.',
                             style: EgeonType.small.copyWith(color: c.textMuted),
                           );
                         }

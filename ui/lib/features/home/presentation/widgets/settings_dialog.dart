@@ -15,6 +15,8 @@ import '../../../../theme/egeon_type.dart';
 import '../../../assistant/domain/errors/assistant_error.dart';
 import '../../../assistant/presentation/cubit/assistant_cubit.dart';
 import '../../../assistant/presentation/widgets/assistant_fields.dart';
+import '../../../remote/presentation/cubit/remote_cubit.dart';
+import '../../../remote/presentation/widgets/remote_settings.dart';
 import '../../../update/domain/entities/app_snapshot.dart';
 import '../../../update/presentation/cubit/update_cubit.dart';
 import '../../../usage/presentation/cubit/limits_cubit.dart';
@@ -23,6 +25,7 @@ import '../../../usage/presentation/widgets/account_panel.dart';
 enum _Section {
   accounts('Provedores', EgIcons.dial, title: 'Provedores cadastrados'),
   assistant('IA do Egeon', EgIcons.star),
+  remote('Acesso remoto', EgIcons.phone),
   system('Sistema', EgIcons.sliders);
 
   const _Section(this.label, this.icon, {String? title})
@@ -36,18 +39,22 @@ enum _Section {
 
 /// As configurações do app (decisão 135). Cada troca vale na hora: não há
 /// "Salvar".
-Future<void> showSettings(BuildContext context, UpdateCubit updates) =>
-    showEgDialog<void>(
-      context,
-      barrierColor: EgeonColors.settingsVeil,
-      builder: (_, close) => MultiBlocProvider(
-        providers: [
-          BlocProvider.value(value: updates),
-          BlocProvider(create: (_) => inject<LimitsCubit>()),
-        ],
-        child: SettingsPanel(onClose: close),
-      ),
-    );
+Future<void> showSettings(
+  BuildContext context,
+  UpdateCubit updates,
+  RemoteCubit remote,
+) => showEgDialog<void>(
+  context,
+  barrierColor: EgeonColors.settingsVeil,
+  builder: (_, close) => MultiBlocProvider(
+    providers: [
+      BlocProvider.value(value: updates),
+      BlocProvider.value(value: remote),
+      BlocProvider(create: (_) => inject<LimitsCubit>()),
+    ],
+    child: SettingsPanel(onClose: close),
+  ),
+);
 
 class SettingsPanel extends StatefulWidget {
   const SettingsPanel({required this.onClose, super.key});
@@ -149,6 +156,7 @@ class _SettingsPanelState extends State<SettingsPanel> {
                                 create: (_) => inject<AssistantCubit>(),
                                 child: const _Assistant(),
                               ),
+                              _Section.remote => const RemoteSettings(),
                               _Section.system => const _System(),
                             },
                           ),

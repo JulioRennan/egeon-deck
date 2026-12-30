@@ -7,8 +7,8 @@ import 'package:egeon_deck/features/canvas/presentation/widgets/canvas_surface.d
 import 'package:egeon_deck/features/node/agent/presentation/widgets/agent_accessory.dart';
 import 'package:egeon_deck/features/node/terminal/presentation/widgets/terminal_body.dart';
 import 'package:egeon_deck/features/node/web/presentation/widgets/web_body.dart';
-import 'package:egeon_deck/features/canvas/domain/entities/edge_link.dart';
-import 'package:egeon_deck/features/canvas/domain/repository/canvas_repository.dart';
+import 'package:egeon_client/features/canvas/domain/entities/edge_link.dart';
+import 'package:egeon_client/features/canvas/domain/repository/canvas_repository.dart';
 
 import '../../support/card_menu.dart';
 import '../../support/in_memory_canvas_repository.dart';

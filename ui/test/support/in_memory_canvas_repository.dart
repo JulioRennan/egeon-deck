@@ -3,10 +3,10 @@ import 'dart:ui';
 
 import 'package:egeon_deck/core/domain/entities/workbench_node.dart';
 import 'package:egeon_deck/features/canvas/domain/entities/canvas_card.dart';
-import 'package:egeon_deck/features/canvas/domain/entities/canvas_tool.dart';
-import 'package:egeon_deck/features/canvas/domain/entities/edge_link.dart';
-import 'package:egeon_deck/features/canvas/domain/errors/canvas_error.dart';
-import 'package:egeon_deck/features/canvas/domain/repository/canvas_repository.dart';
+import 'package:egeon_client/features/canvas/domain/entities/canvas_tool.dart';
+import 'package:egeon_client/features/canvas/domain/entities/edge_link.dart';
+import 'package:egeon_client/features/canvas/domain/errors/canvas_error.dart';
+import 'package:egeon_client/features/canvas/domain/repository/canvas_repository.dart';
 
 /// Canvas em memória, com dados falsos. Vale até o core Rust expor o contrato
 /// dos nós e das ligações; os testes e a primeira tela andam em cima dele.

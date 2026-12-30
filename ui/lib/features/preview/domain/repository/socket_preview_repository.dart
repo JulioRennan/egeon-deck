@@ -58,8 +58,10 @@ class SocketPreviewRepository implements PreviewRepository {
     final topic = 'workbench/$workbenchId/nodes';
     return _client.subscribe(topic).parsed(topic, (event) {
       for (final n in event['nodes'] as List<Object?>? ?? const []) {
-        if (n case {'id': final id, 'activity': {'state': final String s}}
-            when id == node) {
+        if (n case {
+          'id': final id,
+          'activity': {'state': final String s},
+        } when id == node) {
           return s;
         }
       }

@@ -1,6 +1,6 @@
 import 'dart:ui';
 
-import '../../../canvas/domain/entities/edge_link.dart';
+import 'package:egeon_client/features/canvas/domain/entities/edge_link.dart';
 import '../entities/template_board.dart';
 
 /// O template aberto no modo canvas. Quem o guarda é o core, em memória, até

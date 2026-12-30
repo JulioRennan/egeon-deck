@@ -293,24 +293,26 @@ void main() {
     await unmount(tester);
   });
 
-  testWidgets('⌘⇧E abre e fecha o painel Arquivos sem tocar na prévia', (
-    tester,
-  ) async {
-    await mount(tester);
-    expect(find.text('plano.md aberto à direita'), findsOneWidget);
-    expect(find.text('localhost:4173 aberto à direita'), findsOneWidget);
-    final before = filesOf(tester).layout.side;
+  testWidgets(
+    '⌘⇧E abre e fecha o painel Arquivos sem tocar na prévia',
+    (tester) async {
+      await mount(tester);
+      expect(find.text('plano.md aberto à direita'), findsOneWidget);
+      expect(find.text('localhost:4173 aberto à direita'), findsOneWidget);
+      final before = filesOf(tester).layout.side;
 
-    await side(tester);
-    expect(filesOf(tester).layout.side, !before);
-    expect(filesOf(tester).layout.pane, SidePane.preview);
-    expect(find.byType(PreviewWindow), findsOneWidget);
-    await side(tester);
-    expect(filesOf(tester).layout.side, before);
-    expect(find.byType(PreviewWindow), findsOneWidget);
+      await side(tester);
+      expect(filesOf(tester).layout.side, !before);
+      expect(filesOf(tester).layout.pane, SidePane.preview);
+      expect(find.byType(PreviewWindow), findsOneWidget);
+      await side(tester);
+      expect(filesOf(tester).layout.side, before);
+      expect(find.byType(PreviewWindow), findsOneWidget);
 
-    await unmount(tester);
-  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+      await unmount(tester);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+  );
 
   testWidgets('fechar o painel Arquivos não fecha a prévia', (tester) async {
     final repo = await mount(tester);

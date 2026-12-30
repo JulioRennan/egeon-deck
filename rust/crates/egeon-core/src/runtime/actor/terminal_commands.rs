@@ -288,6 +288,9 @@ mod tests {
                 folders: Arc::new(FakeFolders::default()),
                 runner: Arc::new(FakeRunner::default()),
                 fs_watch: Arc::new(crate::runtime::fakes::FakeFsWatch::default()),
+                vault: Arc::new(crate::runtime::fakes::FakeVault::default()),
+                machine: Arc::new(crate::runtime::fakes::FakeMachine),
+                relay: Arc::new(crate::runtime::fakes::FakeRelay::default()),
             };
             let config = Config {
                 paths: Paths::new(dir.path().join("data")),

@@ -1,8 +1,8 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../domain/entities/form_name.dart';
-import '../../domain/entities/node_form_submit.dart';
-import '../../domain/entities/node_form_target.dart';
+import 'package:egeon_client/features/node/agent/domain/entities/form_name.dart';
+import 'package:egeon_client/features/node/agent/domain/entities/node_form_submit.dart';
+import 'package:egeon_client/features/node/agent/domain/entities/node_form_target.dart';
 import '../../domain/errors/agent_error.dart';
 import '../../domain/usecase/node_form_actions.dart';
 

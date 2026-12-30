@@ -1,12 +1,12 @@
 import 'dart:ui';
 
 import 'package:egeon_deck/core/domain/entities/workbench_node.dart';
-import 'package:egeon_deck/features/canvas/domain/entities/canvas_tool.dart';
-import 'package:egeon_deck/features/canvas/domain/entities/canvas_viewport.dart';
-import 'package:egeon_deck/features/canvas/domain/entities/component_drag.dart';
-import 'package:egeon_deck/features/canvas/domain/entities/edge_link.dart';
-import 'package:egeon_deck/features/canvas/domain/usecase/add_template.dart';
-import 'package:egeon_deck/features/canvas/domain/usecase/place_node.dart';
+import 'package:egeon_client/features/canvas/domain/entities/canvas_tool.dart';
+import 'package:egeon_client/features/canvas/domain/entities/canvas_viewport.dart';
+import 'package:egeon_client/features/canvas/domain/entities/component_drag.dart';
+import 'package:egeon_client/features/canvas/domain/entities/edge_link.dart';
+import 'package:egeon_client/features/canvas/domain/usecase/add_template.dart';
+import 'package:egeon_client/features/canvas/domain/usecase/place_node.dart';
 import 'package:egeon_deck/features/canvas/presentation/cubit/canvas_cubit.dart';
 import 'package:egeon_deck/features/canvas/presentation/cubit/canvas_tool_cubit.dart';
 import 'package:flutter_test/flutter_test.dart';

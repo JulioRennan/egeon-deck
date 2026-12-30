@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
 
-import '../../../../commons/utils/account_name.dart';
+import 'package:egeon_client/commons/utils/account_name.dart';
 import '../../../../commons/widgets/eg/tooltip.dart';
 import '../../../../commons/widgets/settings_row.dart';
 import '../../domain/entities/assistant_settings.dart';

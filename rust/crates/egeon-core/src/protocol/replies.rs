@@ -109,9 +109,20 @@ reply!(
         /// O CLI aceita "permitir sempre".
         always: bool,
         questions: Vec<QuestionCard>,
+        /// Desde quando espera, em segundos do Unix.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        opened_at: Option<u64>,
     }
 );
-reply!(QuestionCard { question: String, options: Vec<String>, multi_select: bool });
+reply!(QuestionCard {
+    question: String,
+    options: Vec<String>,
+    /// O que o agente explicou de cada opção, na ordem delas; vazia se não
+    /// explicou nenhuma.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    details: Vec<String>,
+    multi_select: bool,
+});
 reply!(Completions {
     items: Vec<Completion>,
     /// Início e fim, em UTF-16, do que a sugestão troca.

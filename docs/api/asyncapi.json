@@ -5603,6 +5603,344 @@
             ]
           }
         },
+        "remote_confirm_reply": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "ok": {
+                    "const": true
+                  },
+                  "re": {
+                    "description": "O `id` do pedido.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "re",
+                  "ok"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/Confirmed"
+              }
+            ]
+          }
+        },
+        "remote_confirm_request": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "id": {
+                    "description": "Número seu; a resposta o repete em `re`.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "id"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/RemoteConfirm",
+                "description": "Aceita ou recusa o aparelho que usou o código.",
+                "properties": {
+                  "cmd": {
+                    "const": "remote_confirm",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "cmd"
+                ],
+                "type": "object"
+              }
+            ]
+          }
+        },
+        "remote_disconnect_reply": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "ok": {
+                    "const": true
+                  },
+                  "re": {
+                    "description": "O `id` do pedido.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "re",
+                  "ok"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/Confirmed"
+              }
+            ]
+          }
+        },
+        "remote_disconnect_request": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "id": {
+                    "description": "Número seu; a resposta o repete em `re`.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "id"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/RemoteDeviceRef",
+                "properties": {
+                  "cmd": {
+                    "const": "remote_disconnect",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "cmd"
+                ],
+                "type": "object"
+              }
+            ]
+          }
+        },
+        "remote_pair_reply": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "ok": {
+                    "const": true
+                  },
+                  "re": {
+                    "description": "O `id` do pedido.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "re",
+                  "ok"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/Confirmed"
+              }
+            ]
+          }
+        },
+        "remote_pair_request": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "id": {
+                    "description": "Número seu; a resposta o repete em `re`.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "id"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/RemotePair",
+                "properties": {
+                  "cmd": {
+                    "const": "remote_pair",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "cmd"
+                ],
+                "type": "object"
+              }
+            ]
+          }
+        },
+        "remote_revoke_reply": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "ok": {
+                    "const": true
+                  },
+                  "re": {
+                    "description": "O `id` do pedido.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "re",
+                  "ok"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/Confirmed"
+              }
+            ]
+          }
+        },
+        "remote_revoke_request": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "id": {
+                    "description": "Número seu; a resposta o repete em `re`.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "id"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/RemoteDeviceRef",
+                "properties": {
+                  "cmd": {
+                    "const": "remote_revoke",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "cmd"
+                ],
+                "type": "object"
+              }
+            ]
+          }
+        },
+        "remote_set_reply": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "ok": {
+                    "const": true
+                  },
+                  "re": {
+                    "description": "O `id` do pedido.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "re",
+                  "ok"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/Confirmed"
+              }
+            ]
+          }
+        },
+        "remote_set_request": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "id": {
+                    "description": "Número seu; a resposta o repete em `re`.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "id"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/RemoteSet",
+                "properties": {
+                  "cmd": {
+                    "const": "remote_set",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "cmd"
+                ],
+                "type": "object"
+              }
+            ]
+          }
+        },
+        "remote_test_reply": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "ok": {
+                    "const": true
+                  },
+                  "re": {
+                    "description": "O `id` do pedido.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "re",
+                  "ok"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/Confirmed"
+              }
+            ]
+          }
+        },
+        "remote_test_request": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "id": {
+                    "description": "Número seu; a resposta o repete em `re`.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "id"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/RemoteTest",
+                "description": "Chega até o relay sem mudar nada.",
+                "properties": {
+                  "cmd": {
+                    "const": "remote_test",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "cmd"
+                ],
+                "type": "object"
+              }
+            ]
+          }
+        },
         "removal_losses_reply": {
           "payload": {
             "allOf": [
@@ -8042,6 +8380,27 @@
               },
               {
                 "$ref": "#/components/schemas/NodeEvent"
+              }
+            ]
+          }
+        },
+        "topic_remote": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "topic": {
+                    "description": "remote",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "topic"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/RemoteState"
               }
             ]
           }
@@ -16775,6 +17134,15 @@
           "id": {
             "type": "string"
           },
+          "opened_at": {
+            "description": "Desde quando espera, em segundos do Unix.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "questions": {
             "items": {
               "$ref": "#/components/schemas/QuestionCard"
@@ -17532,6 +17900,13 @@
       },
       "QuestionCard": {
         "properties": {
+          "details": {
+            "description": "O que o agente explicou de cada opção, na ordem delas; vazia se não\nexplicou nenhuma.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "multi_select": {
             "type": "boolean"
           },
@@ -18219,6 +18594,250 @@
           "y",
           "w",
           "h"
+        ],
+        "type": "object"
+      },
+      "RemoteConfirm": {
+        "properties": {
+          "accept": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "accept"
+        ],
+        "type": "object"
+      },
+      "RemoteDevice": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "last_seen": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "online": {
+            "description": "Está conectado agora.",
+            "type": "boolean"
+          },
+          "paired_at": {
+            "description": "Em segundos desde 1970, como `last_seen`.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "paired_at",
+          "online"
+        ],
+        "type": "object"
+      },
+      "RemoteDeviceRef": {
+        "properties": {
+          "device": {
+            "description": "O `id` do aparelho, como vem no tópico `remote`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "device"
+        ],
+        "type": "object"
+      },
+      "RemoteLink": {
+        "description": "Como está a conexão com o relay.",
+        "oneOf": [
+          {
+            "const": "off",
+            "description": "O acesso remoto está desligado.",
+            "type": "string"
+          },
+          {
+            "const": "connecting",
+            "description": "Abrindo a primeira conexão.",
+            "type": "string"
+          },
+          {
+            "const": "online",
+            "description": "Conectado ao relay.",
+            "type": "string"
+          },
+          {
+            "const": "reconnecting",
+            "description": "Caiu e está tentando de novo.",
+            "type": "string"
+          },
+          {
+            "const": "failed",
+            "description": "Não dá para ligar; o motivo está em `problem`.",
+            "type": "string"
+          }
+        ]
+      },
+      "RemotePair": {
+        "properties": {
+          "on": {
+            "description": "Mostra um código novo, ou o tira da tela.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "type": "object"
+      },
+      "RemotePairing": {
+        "description": "O código na tela, ou o aparelho que o usou e espera a sua confirmação.",
+        "properties": {
+          "asking": {
+            "description": "O nome do aparelho que pede para entrar.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expires_at": {
+            "description": "Quando o código vence, em segundos desde 1970.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "link": {
+            "description": "O mesmo código em texto, para colar no celular.",
+            "type": "string"
+          },
+          "qr": {
+            "description": "O desenho do QR, uma linha de `0` e `1` por fileira.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "expires_at"
+        ],
+        "type": "object"
+      },
+      "RemoteSet": {
+        "description": "Muda só o que vier.",
+        "properties": {
+          "access_key": {
+            "description": "A chave de um relay fechado; vazia tira.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "enabled": {
+            "description": "Liga ou desliga o acesso remoto.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "keep_awake": {
+            "description": "Impede o computador de dormir enquanto o acesso remoto estiver ligado.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "relay": {
+            "description": "Vazio volta ao padrão.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "RemoteState": {
+        "properties": {
+          "default_relay": {
+            "description": "O endereço que vem no app, para o \"Voltar ao padrão\".",
+            "type": "string"
+          },
+          "devices": {
+            "description": "Os celulares pareados.",
+            "items": {
+              "$ref": "#/components/schemas/RemoteDevice"
+            },
+            "type": "array"
+          },
+          "enabled": {
+            "description": "O acesso remoto está ligado.",
+            "type": "boolean"
+          },
+          "keep_awake": {
+            "description": "O computador não dorme enquanto o acesso remoto estiver ligado.",
+            "type": "boolean"
+          },
+          "link": {
+            "$ref": "#/components/schemas/RemoteLink",
+            "description": "Como está a conexão com o relay."
+          },
+          "pairing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RemotePairing"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "O pareamento em curso."
+          },
+          "problem": {
+            "description": "Por que não está conectado.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "relay": {
+            "description": "O endereço em uso; vazio quando não há nenhum.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "link",
+          "relay",
+          "default_relay",
+          "keep_awake",
+          "devices"
+        ],
+        "type": "object"
+      },
+      "RemoteTest": {
+        "properties": {
+          "access_key": {
+            "description": "A chave de um relay fechado; sem ela, vale a que já está guardada.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "relay": {
+            "description": "O endereço a testar; vazio é o padrão.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "relay"
         ],
         "type": "object"
       },
@@ -20004,6 +20623,12 @@
       "TemplateCard": {
         "description": "Um nó do template, com o que a miniatura desenha.",
         "properties": {
+          "agent": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "avatar": {
             "type": [
               "string",
@@ -20016,11 +20641,27 @@
               "null"
             ]
           },
+          "description": {
+            "description": "O que o agente faz, o CLI e o modelo dele com nome de gente: a ficha do\ntemplate os mostra antes de a bancada existir.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "frame": {
             "$ref": "#/components/schemas/Rect"
           },
           "id": {
             "type": "string"
+          },
+          "maestro": {
+            "type": "boolean"
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "type": {
             "$ref": "#/components/schemas/NodeKind"
@@ -22722,7 +23363,7 @@
           "name": "Falar com os agentes"
         }
       ],
-      "x-egeon-audience": "internal",
+      "x-egeon-audience": "public",
       "x-egeon-effect": "changes"
     },
     "chat_reveal": {
@@ -23085,7 +23726,7 @@
           "name": "Componentes e templates"
         }
       ],
-      "x-egeon-audience": "internal",
+      "x-egeon-audience": "public",
       "x-egeon-effect": "reads"
     },
     "components": {
@@ -24603,7 +25244,7 @@
           "name": "Agentes e ligações"
         }
       ],
-      "x-egeon-audience": "internal",
+      "x-egeon-audience": "public",
       "x-egeon-effect": "reads"
     },
     "node_form_screen": {
@@ -24636,7 +25277,7 @@
           "name": "Agentes e ligações"
         }
       ],
-      "x-egeon-audience": "internal",
+      "x-egeon-audience": "public",
       "x-egeon-effect": "reads"
     },
     "node_login": {
@@ -25595,6 +26236,204 @@
       ],
       "x-egeon-audience": "internal",
       "x-egeon-effect": "changes"
+    },
+    "remote_confirm": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/ui"
+      },
+      "description": "",
+      "messages": [
+        {
+          "$ref": "#/channels/ui/messages/remote_confirm_request"
+        }
+      ],
+      "reply": {
+        "channel": {
+          "$ref": "#/channels/ui"
+        },
+        "messages": [
+          {
+            "$ref": "#/channels/ui/messages/remote_confirm_reply"
+          },
+          {
+            "$ref": "#/channels/ui/messages/failure"
+          }
+        ]
+      },
+      "summary": "Aceita ou recusa o celular que usou o código.",
+      "tags": [
+        {
+          "name": "Consumo e sistema"
+        }
+      ],
+      "x-egeon-audience": "internal",
+      "x-egeon-effect": "careful"
+    },
+    "remote_disconnect": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/ui"
+      },
+      "description": "",
+      "messages": [
+        {
+          "$ref": "#/channels/ui/messages/remote_disconnect_request"
+        }
+      ],
+      "reply": {
+        "channel": {
+          "$ref": "#/channels/ui"
+        },
+        "messages": [
+          {
+            "$ref": "#/channels/ui/messages/remote_disconnect_reply"
+          },
+          {
+            "$ref": "#/channels/ui/messages/failure"
+          }
+        ]
+      },
+      "summary": "Derruba a conexão de um celular, que segue pareado.",
+      "tags": [
+        {
+          "name": "Consumo e sistema"
+        }
+      ],
+      "x-egeon-audience": "internal",
+      "x-egeon-effect": "changes"
+    },
+    "remote_pair": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/ui"
+      },
+      "description": "",
+      "messages": [
+        {
+          "$ref": "#/channels/ui/messages/remote_pair_request"
+        }
+      ],
+      "reply": {
+        "channel": {
+          "$ref": "#/channels/ui"
+        },
+        "messages": [
+          {
+            "$ref": "#/channels/ui/messages/remote_pair_reply"
+          },
+          {
+            "$ref": "#/channels/ui/messages/failure"
+          }
+        ]
+      },
+      "summary": "Mostra um código para parear um celular, ou o tira da tela.",
+      "tags": [
+        {
+          "name": "Consumo e sistema"
+        }
+      ],
+      "x-egeon-audience": "internal",
+      "x-egeon-effect": "careful"
+    },
+    "remote_revoke": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/ui"
+      },
+      "description": "",
+      "messages": [
+        {
+          "$ref": "#/channels/ui/messages/remote_revoke_request"
+        }
+      ],
+      "reply": {
+        "channel": {
+          "$ref": "#/channels/ui"
+        },
+        "messages": [
+          {
+            "$ref": "#/channels/ui/messages/remote_revoke_reply"
+          },
+          {
+            "$ref": "#/channels/ui/messages/failure"
+          }
+        ]
+      },
+      "summary": "Tira o acesso de um celular e derruba a conexão dele.",
+      "tags": [
+        {
+          "name": "Consumo e sistema"
+        }
+      ],
+      "x-egeon-audience": "internal",
+      "x-egeon-effect": "careful"
+    },
+    "remote_set": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/ui"
+      },
+      "description": "",
+      "messages": [
+        {
+          "$ref": "#/channels/ui/messages/remote_set_request"
+        }
+      ],
+      "reply": {
+        "channel": {
+          "$ref": "#/channels/ui"
+        },
+        "messages": [
+          {
+            "$ref": "#/channels/ui/messages/remote_set_reply"
+          },
+          {
+            "$ref": "#/channels/ui/messages/failure"
+          }
+        ]
+      },
+      "summary": "Liga, desliga e configura o acesso pelo celular.",
+      "tags": [
+        {
+          "name": "Consumo e sistema"
+        }
+      ],
+      "x-egeon-audience": "internal",
+      "x-egeon-effect": "changes"
+    },
+    "remote_test": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/ui"
+      },
+      "description": "",
+      "messages": [
+        {
+          "$ref": "#/channels/ui/messages/remote_test_request"
+        }
+      ],
+      "reply": {
+        "channel": {
+          "$ref": "#/channels/ui"
+        },
+        "messages": [
+          {
+            "$ref": "#/channels/ui/messages/remote_test_reply"
+          },
+          {
+            "$ref": "#/channels/ui/messages/failure"
+          }
+        ]
+      },
+      "summary": "Testa a conexão com um relay, sem mudar nada.",
+      "tags": [
+        {
+          "name": "Consumo e sistema"
+        }
+      ],
+      "x-egeon-audience": "internal",
+      "x-egeon-effect": "reads"
     },
     "removal_losses": {
       "action": "receive",
@@ -27067,6 +27906,25 @@
         }
       ],
       "x-egeon-audience": "public"
+    },
+    "topic_remote": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/ui"
+      },
+      "description": "Chega a quem assina `remote` com `subscribe`.",
+      "messages": [
+        {
+          "$ref": "#/channels/ui/messages/topic_remote"
+        }
+      ],
+      "summary": "O acesso pelo celular: a conexão com o relay, os aparelhos e o pareamento.",
+      "tags": [
+        {
+          "name": "Consumo e sistema"
+        }
+      ],
+      "x-egeon-audience": "internal"
     },
     "topic_screen_terminal": {
       "action": "send",

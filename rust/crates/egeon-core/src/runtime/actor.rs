@@ -35,6 +35,7 @@ mod preview_commands;
 mod processes_commands;
 mod processes_ui;
 mod queue_commands;
+mod remote_commands;
 mod resume;
 mod shell_commands;
 mod skills_commands;
@@ -158,6 +159,13 @@ pub enum Msg {
         client: ClientId,
         command: Command,
     },
+    /// Um comando de um celular (decisão 138). `key` é a do reenvio.
+    RemoteCommand {
+        client: ClientId,
+        device: String,
+        key: Option<String>,
+        command: Command,
+    },
     UiClose {
         client: ClientId,
     },
@@ -273,6 +281,7 @@ pub struct Actor {
     #[allow(dead_code)]
     update: update_commands::UpdateState,
     skills: skills_commands::SkillsState,
+    remote: remote_commands::RemoteDesk,
     files: files_commands::FilesDesk,
     /// A fila da tarefa que fotografa os turnos (decisão 124).
     turns: Option<tokio::sync::mpsc::Sender<files_commands::TurnJob>>,
@@ -318,6 +327,7 @@ impl Actor {
             queue: queue_commands::QueueState::default(),
             update: update_commands::UpdateState::default(),
             skills: skills_commands::SkillsState::default(),
+            remote: remote_commands::RemoteDesk::default(),
             files: files_commands::FilesDesk::default(),
             turns: None,
         }
@@ -380,6 +390,7 @@ impl Actor {
             self.open_terminals(&active);
         }
         self.open_interrupted(SystemTime::now());
+        self.remote_boot();
         // A pasta de links de todo multi-projeto é refeita a cada arranque,
         // como o `MultiProjectLinks.syncAll` do Swift.
         let workspaces = self.org.state.workspaces.clone();
@@ -478,6 +489,7 @@ impl Actor {
         self.files_tick(now);
         self.activity_tick();
         self.limits_tick(now);
+        self.remote_tick(now);
     }
 
     /// O git do usuário, com o PATH que os terminais recebem.
@@ -532,6 +544,12 @@ impl Actor {
                 let _ = reply.send(id);
             }
             Msg::UiCommand { client, command } => self.command(client, command),
+            Msg::RemoteCommand {
+                client,
+                device,
+                key,
+                command,
+            } => self.remote_incoming(client, &device, key, command),
             Msg::UiReply { client, reply } => self.send_reply(client, &reply),
             Msg::UiClose { client } => {
                 let gone = self.clients.remove(&client).map(|c| c.topics);
@@ -847,6 +865,15 @@ impl Actor {
             | CommandKind::ReaperEnabled(_)) => self.app_command(re, kind),
             CommandKind::DismissLimitAlert(d) => self.dismiss_limit_alert(re, &d),
             CommandKind::LimitAlerts(alerts) => self.set_limit_alerts(re, alerts.on),
+            kind @ (CommandKind::RemoteSet(_)
+            | CommandKind::RemoteTest(_)
+            | CommandKind::RemotePair(_)
+            | CommandKind::RemoteConfirm(_)
+            | CommandKind::RemoteRevoke(_)
+            | CommandKind::RemoteDisconnect(_)) => match self.remote_command(client, re, kind) {
+                Some(reply) => reply,
+                None => return,
+            },
             CommandKind::AssistantSettings => self.assistant_settings(re),
             CommandKind::SetAssistant(s) => self.set_assistant(re, s),
             CommandKind::CopyTargets => self.copy_targets(re),
@@ -898,6 +925,7 @@ impl Actor {
             },
             Topic::Library => self.library_event(),
             Topic::Limits => self.limits_event(),
+            Topic::Remote => self.remote_event(),
             Topic::Template(id) => match self.template_event(id) {
                 Some(event) => event,
                 None => {
@@ -1033,6 +1061,11 @@ impl Actor {
         #[cfg(test)]
         if let Some(command) = self.asked.remove(&(client, reply.re)) {
             crate::protocol::catalog::check::reply(&command, reply);
+        }
+        if let Some((again, reply)) = self.remote_answered(client, reply)
+            && let Some(line) = encode(&reply)
+        {
+            self.push(again, line, false);
         }
         if let Some(line) = encode(reply) {
             self.push(client, line, false);

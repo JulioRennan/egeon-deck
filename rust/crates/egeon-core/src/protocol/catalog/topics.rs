@@ -14,6 +14,7 @@ use crate::protocol::library::LibraryState;
 use crate::protocol::limits::LimitsState;
 use crate::protocol::node::{NodeDetail, NodeEffect, UsageState};
 use crate::protocol::org::{NodesState, WorkspacesState};
+use crate::protocol::remote::RemoteState;
 use crate::protocol::replies::TerminalList;
 use crate::protocol::screen::{Effect, Frame};
 use crate::protocol::skills::SkillsState;
@@ -132,6 +133,14 @@ pub const TOPICS: &[TopicSpec] = &[
         about: "Quanto cada conta do Claude já usou das janelas de 5 horas e de 7 dias, ou quanto gastou, se não tem limite.",
         event: shape::<LimitsState>,
         example: "limits",
+    },
+    TopicSpec {
+        pattern: "remote",
+        subject: System,
+        audience: Internal,
+        about: "O acesso pelo celular: a conexão com o relay, os aparelhos e o pareamento.",
+        event: shape::<RemoteState>,
+        example: "remote",
     },
     TopicSpec {
         pattern: "library",

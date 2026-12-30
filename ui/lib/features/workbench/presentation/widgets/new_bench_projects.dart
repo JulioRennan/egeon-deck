@@ -8,7 +8,7 @@ import '../../../../commons/widgets/workspace_mark.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
-import '../../domain/entities/project_choice.dart';
+import 'package:egeon_client/features/workbench/domain/entities/project_choice.dart';
 
 const _markSide = 30.0;
 

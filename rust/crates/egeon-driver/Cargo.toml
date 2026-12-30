@@ -11,6 +11,7 @@ libc.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["net", "signal"] }
 notify.workspace = true
+keyring.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2.workspace = true
@@ -20,13 +21,16 @@ objc2-app-kit.workspace = true
 objc2-core-foundation.workspace = true
 objc2-user-notifications.workspace = true
 plist.workspace = true
+keyring = { workspace = true, features = ["apple-native"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 zbus.workspace = true
 futures-util.workspace = true
+keyring = { workspace = true, features = ["async-secret-service", "tokio", "crypto-rust"] }
 
 [target.'cfg(windows)'.dependencies]
 uds_windows.workspace = true
+keyring = { workspace = true, features = ["windows-native"] }
 windows-sys = { workspace = true, features = [
   "Win32_Foundation",
   "Win32_Media_Audio",
@@ -40,6 +44,7 @@ windows-sys = { workspace = true, features = [
   "Win32_System_JobObjects",
   "Win32_System_Kernel",
   "Win32_System_Pipes",
+  "Win32_System_Power",
   "Win32_System_Registry",
   "Win32_System_Threading",
   "Win32_UI_Shell",

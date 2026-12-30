@@ -123,8 +123,9 @@ class _WebPreviewPaneState extends State<WebPreviewPane> {
   }
 
   void _changed() {
-    if (widget.controller.value.pick case WebPickChosen(:final element)
-        when !identical(element, _picked)) {
+    if (widget.controller.value.pick case WebPickChosen(
+      :final element,
+    ) when !identical(element, _picked)) {
       _picked = element;
       widget.onPick?.call(element);
     }

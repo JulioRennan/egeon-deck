@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../../../../../commons/widgets/cli_logo.dart';
-import '../../../../../commons/utils/effort_names.dart';
+import 'package:egeon_client/commons/utils/effort_names.dart';
 import '../../../../../commons/widgets/eg/button.dart';
 import '../../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../../commons/widgets/eg/layer.dart';

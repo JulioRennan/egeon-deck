@@ -2,13 +2,13 @@ import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../domain/entities/node_skills.dart';
-import '../../domain/entities/skill_look.dart';
-import '../../domain/entities/skills_board.dart';
-import '../../domain/errors/skills_error.dart';
-import '../../domain/usecase/edit_skill_links.dart';
-import '../../domain/usecase/skill_library.dart';
-import '../../domain/usecase/watch_skills.dart';
+import 'package:egeon_client/features/skills/domain/entities/node_skills.dart';
+import 'package:egeon_client/features/skills/domain/entities/skill_look.dart';
+import 'package:egeon_client/features/skills/domain/entities/skills_board.dart';
+import 'package:egeon_client/features/skills/domain/errors/skills_error.dart';
+import 'package:egeon_client/features/skills/domain/usecase/edit_skill_links.dart';
+import 'package:egeon_client/features/skills/domain/usecase/skill_library.dart';
+import 'package:egeon_client/features/skills/domain/usecase/watch_skills.dart';
 
 part 'skills_state.dart';
 
@@ -22,8 +22,9 @@ class SkillsCubit extends Cubit<SkillsState> {
     required this._links,
     required this._library,
   }) : super(const SkillsWaiting()) {
-    _subscription = watch(workbenchId)
-        .listen((board) => emit(SkillsShown(board)));
+    _subscription = watch(
+      workbenchId,
+    ).listen((board) => emit(SkillsShown(board)));
   }
 
   final String workbenchId;

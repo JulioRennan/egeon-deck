@@ -1,8 +1,8 @@
 import 'package:egeon_deck/commons/utils/agent_identity.dart';
 import 'package:egeon_deck/commons/widgets/eg/glass_surface.dart';
 import 'package:egeon_deck/core/domain/entities/workbench_clock.dart';
-import 'package:egeon_deck/features/usage/domain/entities/usage_view.dart';
-import 'package:egeon_deck/features/usage/domain/usecase/watch_usage.dart';
+import 'package:egeon_client/features/usage/domain/entities/usage_view.dart';
+import 'package:egeon_client/features/usage/domain/usecase/watch_usage.dart';
 import 'package:egeon_deck/features/usage/presentation/cubit/usage_cubit.dart';
 import 'package:egeon_deck/features/usage/presentation/widgets/rolling_text.dart';
 import 'package:egeon_deck/features/usage/presentation/widgets/usage_chip.dart';

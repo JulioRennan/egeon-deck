@@ -45,6 +45,9 @@ use super::org::{
     WorkbenchRef, WorkspaceFolders, WorkspaceRef, WorkspacesState, Worktree, WorktreePlanRequest,
     WorktreeSource,
 };
+use super::remote::{
+    RemoteConfirm, RemoteDeviceRef, RemotePair, RemoteSet, RemoteState, RemoteTest,
+};
 use super::screen::{Effect, Frame, KeyPress, Size};
 use super::skills::{SkillLink, SkillLookSet, SkillRef, SkillSave, SkillToggle, SkillsState};
 use super::template::{
@@ -78,6 +81,8 @@ pub enum Topic {
     App,
     /// `limits`: o uso das contas do Claude (decisão 132).
     Limits,
+    /// `remote`: o acesso pelo celular (decisão 138).
+    Remote,
     /// `library`: os componentes e os templates salvos (decisão 116).
     Library,
     /// `template/<id>`: um template aberto no modo canvas (decisão 117).
@@ -101,6 +106,7 @@ impl Topic {
             "app" => return Ok(Self::App),
             "library" => return Ok(Self::Library),
             "limits" => return Ok(Self::Limits),
+            "remote" => return Ok(Self::Remote),
             _ => {}
         }
         if let Some(id) = raw.strip_prefix("screen/") {
@@ -162,6 +168,7 @@ impl From<Topic> for String {
             Topic::App => "app".to_owned(),
             Topic::Library => "library".to_owned(),
             Topic::Limits => "limits".to_owned(),
+            Topic::Remote => "remote".to_owned(),
             Topic::Template(id) => format!("template/{id}"),
             Topic::Skills(id) => format!("skills/{id}"),
             Topic::Files(id) => format!("files/{id}"),
@@ -413,6 +420,15 @@ pub enum CommandKind {
     DismissLimitAlert(DismissLimitAlert),
     /// Liga ou desliga o aviso da semana, em todas as contas.
     LimitAlerts(LimitAlerts),
+    // O acesso remoto (decisão 138).
+    RemoteSet(RemoteSet),
+    /// Chega até o relay sem mudar nada.
+    RemoteTest(RemoteTest),
+    RemotePair(RemotePair),
+    /// Aceita ou recusa o aparelho que usou o código.
+    RemoteConfirm(RemoteConfirm),
+    RemoteRevoke(RemoteDeviceRef),
+    RemoteDisconnect(RemoteDeviceRef),
     /// A IA do Egeon: a escolha e as opções (`AssistantView`).
     AssistantSettings,
     SetAssistant(SetAssistant),
@@ -597,6 +613,8 @@ pub enum EventBody {
     Skills(SkillsState),
     /// O tópico `limits`, pelo mesmo motivo.
     Limits(LimitsState),
+    /// O tópico `remote`, pelo mesmo motivo.
+    Remote(RemoteState),
     /// O tópico `library`, pelo mesmo motivo.
     Library(LibraryState),
     /// O tópico `template/<id>`. Antes dos nós da bancada: tem os mesmos

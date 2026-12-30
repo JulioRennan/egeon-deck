@@ -1,8 +1,8 @@
 import 'dart:async';
 
-import 'package:egeon_deck/features/usage/domain/entities/account_limits.dart';
-import 'package:egeon_deck/features/usage/domain/entities/usage_view.dart';
-import 'package:egeon_deck/features/usage/domain/repository/usage_repository.dart';
+import 'package:egeon_client/features/usage/domain/entities/account_limits.dart';
+import 'package:egeon_client/features/usage/domain/entities/usage_view.dart';
+import 'package:egeon_client/features/usage/domain/repository/usage_repository.dart';
 
 /// O consumo de mentira: o teste empurra o que o core mandaria.
 class FakeUsageRepository implements UsageRepository {
@@ -132,7 +132,8 @@ Map<String, Object?> sampleUsage() => {
           'values': ['1,00', '5,00', '1,25', '2,00', '0,10'],
         },
       ],
-      'origin_note': 'Preços do Claude Code instalado · ✎ = seu pricing.json · modo rápido custa 2×',
+      'origin_note':
+          'Preços do Claude Code instalado · ✎ = seu pricing.json · modo rápido custa 2×',
       'rule_note':
           'Custo no preço do dia do gasto: tabela nova vale daqui para frente.',
       'file_note': 'Exceções em ~/.egeon/pricing.json',

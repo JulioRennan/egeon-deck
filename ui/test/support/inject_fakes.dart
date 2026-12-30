@@ -4,29 +4,30 @@ import 'package:egeon_deck/core/adapters/injector.dart';
 import 'package:egeon_deck/core/adapters/clipboard_writer.dart';
 import 'package:egeon_deck/core/adapters/path_picker.dart';
 import 'package:egeon_deck/features/assistant/domain/repository/assistant_repository.dart';
+import 'package:egeon_deck/features/remote/domain/repository/remote_repository.dart';
 import 'package:egeon_deck/features/goto/domain/repository/goto_repository.dart';
 import 'package:egeon_deck/features/home/domain/repository/menu_repository.dart';
-import 'package:egeon_deck/features/library/domain/repository/library_repository.dart';
-import 'package:egeon_deck/features/canvas/domain/repository/canvas_repository.dart';
+import 'package:egeon_client/features/library/domain/repository/library_repository.dart';
+import 'package:egeon_client/features/canvas/domain/repository/canvas_repository.dart';
 import 'package:egeon_deck/features/chat/domain/repository/chat_repository.dart';
 import 'package:egeon_deck/features/home/domain/repository/shell_repository.dart';
 import 'package:egeon_deck/features/home/domain/repository/ui_request_repository.dart';
 import 'package:egeon_deck/features/node/agent/domain/repository/agent_repository.dart';
-import 'package:egeon_deck/features/node/agent/domain/repository/node_form_repository.dart';
+import 'package:egeon_client/features/node/agent/domain/repository/node_form_repository.dart';
 import 'package:egeon_deck/features/node/queue/domain/repository/queue_repository.dart';
 import 'package:egeon_deck/features/node/terminal/domain/repository/terminal_repository.dart';
 import 'package:egeon_deck/features/node/web/domain/repository/web_repository.dart';
 import 'package:egeon_deck/features/node/web/presentation/cubit/web_cubit.dart';
-import 'package:egeon_deck/features/processes/domain/repository/processes_repository.dart';
+import 'package:egeon_client/features/processes/domain/repository/processes_repository.dart';
 import 'package:egeon_deck/features/sidebar/domain/repository/sidebar_repository.dart';
 import 'package:egeon_deck/features/preview/domain/repository/preview_repository.dart';
 import 'package:egeon_deck/features/files/domain/repository/files_repository.dart';
-import 'package:egeon_deck/features/skills/domain/repository/skills_repository.dart';
+import 'package:egeon_client/features/skills/domain/repository/skills_repository.dart';
 import 'package:egeon_deck/features/tabs/domain/repository/tabs_repository.dart';
 import 'package:egeon_deck/features/template/domain/repository/template_repository.dart';
 import 'package:egeon_deck/features/update/domain/repository/app_repository.dart';
-import 'package:egeon_deck/features/usage/domain/repository/usage_repository.dart';
-import 'package:egeon_deck/features/workbench/domain/repository/workbench_repository.dart';
+import 'package:egeon_client/features/usage/domain/repository/usage_repository.dart';
+import 'package:egeon_client/features/workbench/domain/repository/workbench_repository.dart';
 import 'package:egeon_deck/features/workspace/domain/repository/workspace_repository.dart';
 import 'package:egeon_deck/core/di/injection.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -38,6 +39,7 @@ import 'fake_library_repository.dart';
 import 'fake_menu.dart';
 import 'fake_node_form_repository.dart';
 import 'fake_files_repository.dart';
+import 'fake_remote_repository.dart';
 import 'fake_skills_repository.dart';
 import 'fake_template_repository.dart';
 import 'fake_usage_repository.dart';
@@ -76,8 +78,12 @@ void injectFakes({
   AppWindows? windows,
   ChromeLogins? chrome,
   AssistantRepository? assistant,
+  RemoteRepository? remote,
 }) {
   registerDomain();
+  // A casca sempre o lê: sem falso dado, o acesso remoto desligado.
+  final remoteRepo = remote ?? FakeRemoteRepository();
+  Injector.factory<RemoteRepository>(() => remoteRepo);
   if (assistant != null) {
     Injector.factory<AssistantRepository>(() => assistant);
   }

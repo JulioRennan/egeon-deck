@@ -12,7 +12,7 @@ import 'package:egeon_deck/features/sidebar/presentation/cubit/sidebar_cubit.dar
 import 'package:egeon_deck/features/sidebar/presentation/page/sidebar_page.dart';
 import 'package:egeon_deck/features/sidebar/presentation/widgets/sidebar_commands.dart';
 import 'package:egeon_deck/features/sidebar/presentation/widgets/sidebar_header.dart';
-import 'package:egeon_deck/features/usage/domain/entities/usage_view.dart';
+import 'package:egeon_client/features/usage/domain/entities/usage_view.dart';
 import 'package:egeon_deck/theme/egeon_colors.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind, kSecondaryButton;
 import 'package:flutter/services.dart';

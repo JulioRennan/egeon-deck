@@ -1,10 +1,10 @@
-import '../entities/form_name.dart';
-import '../entities/node_form_submit.dart';
-import '../entities/node_form_target.dart';
-import '../entities/node_form_view.dart';
-import '../entities/node_screen.dart';
-import '../entities/node_template.dart';
-import '../repository/node_form_repository.dart';
+import 'package:egeon_client/features/node/agent/domain/entities/form_name.dart';
+import 'package:egeon_client/features/node/agent/domain/entities/node_form_submit.dart';
+import 'package:egeon_client/features/node/agent/domain/entities/node_form_target.dart';
+import 'package:egeon_client/features/node/agent/domain/entities/node_form_view.dart';
+import 'package:egeon_client/features/node/agent/domain/entities/node_screen.dart';
+import 'package:egeon_client/features/node/agent/domain/entities/node_template.dart';
+import 'package:egeon_client/features/node/agent/domain/repository/node_form_repository.dart';
 
 /// O formulário de terminal, de uma bancada ou de um componente: abrir, trocar
 /// de CLI, escolher pasta e confirmar. Sem regra aqui: o core decide.

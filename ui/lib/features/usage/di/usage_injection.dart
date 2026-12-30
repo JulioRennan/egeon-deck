@@ -1,10 +1,10 @@
 import '../../../core/adapters/injector.dart';
-import '../domain/repository/socket_usage_repository.dart';
-import '../domain/repository/usage_repository.dart';
-import '../domain/usecase/dismiss_limit_alert.dart';
-import '../domain/usecase/set_limit_alerts.dart';
-import '../domain/usecase/watch_limits.dart';
-import '../domain/usecase/watch_usage.dart';
+import 'package:egeon_client/features/usage/domain/repository/socket_usage_repository.dart';
+import 'package:egeon_client/features/usage/domain/repository/usage_repository.dart';
+import 'package:egeon_client/features/usage/domain/usecase/dismiss_limit_alert.dart';
+import 'package:egeon_client/features/usage/domain/usecase/set_limit_alerts.dart';
+import 'package:egeon_client/features/usage/domain/usecase/watch_limits.dart';
+import 'package:egeon_client/features/usage/domain/usecase/watch_usage.dart';
 import '../presentation/cubit/limits_cubit.dart';
 import '../presentation/cubit/usage_cubit.dart';
 

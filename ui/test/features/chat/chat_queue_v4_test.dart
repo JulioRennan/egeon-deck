@@ -162,12 +162,11 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('queue-raise-b1')));
       await settle(tester);
-      expect(h.queue.queue.items.map((i) => i.id), [
-        'd1',
-        's1',
-        'b1',
-        'a1',
-      ], reason: 'subir passa à frente do pendente anterior');
+      expect(
+        h.queue.queue.items.map((i) => i.id),
+        ['d1', 's1', 'b1', 'a1'],
+        reason: 'subir passa à frente do pendente anterior',
+      );
 
       await tester.tap(find.byKey(const ValueKey('queue-remove-a1')));
       await settle(tester);
@@ -419,17 +418,21 @@ void main() {
       expect(h.chat.sent.single.to, ['front', 'back']);
     });
 
-    testWidgets('⌘↵ põe esta na fila e o modo continua Agora', (tester) async {
-      final h = await mount(tester);
-      await tester.enterText(find.byType(EditableText), 'depois veja');
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
-      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
-      await settle(tester);
-      expect(h.chat.sent, isEmpty);
-      await typeAndEnter(tester, 'agora');
-      expect(h.chat.sent.single.text, 'agora');
-    }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+    testWidgets(
+      '⌘↵ põe esta na fila e o modo continua Agora',
+      (tester) async {
+        final h = await mount(tester);
+        await tester.enterText(find.byType(EditableText), 'depois veja');
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+        await settle(tester);
+        expect(h.chat.sent, isEmpty);
+        await typeAndEnter(tester, 'agora');
+        expect(h.chat.sent.single.text, 'agora');
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+    );
 
     testWidgets('o + reúne anexo, comandos e menção', (tester) async {
       await mount(tester);

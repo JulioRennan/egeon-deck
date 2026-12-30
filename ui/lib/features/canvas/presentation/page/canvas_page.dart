@@ -5,9 +5,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/adapters/injector.dart';
 import '../../domain/entities/canvas_card.dart';
-import '../../domain/entities/canvas_component.dart';
-import '../../domain/entities/canvas_probe.dart';
-import '../../domain/entities/edge_link.dart';
+import 'package:egeon_client/features/canvas/domain/entities/canvas_component.dart';
+import 'package:egeon_client/features/canvas/domain/entities/canvas_probe.dart';
+import 'package:egeon_client/features/canvas/domain/entities/edge_link.dart';
 import '../cubit/canvas_arrivals_cubit.dart';
 import '../cubit/canvas_commands.dart';
 import '../cubit/canvas_cubit.dart';

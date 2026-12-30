@@ -94,6 +94,10 @@ impl Actor {
                     id: node.id,
                     avatar: node.avatar,
                     color: node.color,
+                    model: self.model_name(node.agent.as_deref(), node.model),
+                    description: node.description,
+                    agent: node.agent,
+                    maestro: node.maestro.unwrap_or_default(),
                     frame: Rect {
                         x: frame.x,
                         y: frame.y,

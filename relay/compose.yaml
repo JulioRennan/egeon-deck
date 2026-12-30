@@ -1,0 +1,29 @@
+# O relay atrás do Caddy, que tira e renova o certificado sozinho.
+services:
+  relay:
+    build: .
+    image: egeon-relay
+    restart: unless-stopped
+    environment:
+      EGEON_RELAY_BEHIND_PROXY: "1"
+      EGEON_RELAY_KEY: ${EGEON_RELAY_KEY:-}
+      EGEON_RELAY_DEVICES: ${EGEON_RELAY_DEVICES:-}
+      EGEON_RELAY_MB_PER_SECOND: ${EGEON_RELAY_MB_PER_SECOND:-}
+      EGEON_RELAY_MB_PER_DAY: ${EGEON_RELAY_MB_PER_DAY:-}
+      EGEON_RELAY_PAIRINGS_PER_HOUR: ${EGEON_RELAY_PAIRINGS_PER_HOUR:-}
+      EGEON_RELAY_CONNECTIONS: ${EGEON_RELAY_CONNECTIONS:-}
+      EGEON_RELAY_MB_PER_MONTH: ${EGEON_RELAY_MB_PER_MONTH:-}
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [relay]
+    ports: ["80:80", "443:443"]
+    environment:
+      EGEON_RELAY_DOMAIN: ${EGEON_RELAY_DOMAIN:?defina o domínio no arquivo .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+
+volumes:
+  caddy:

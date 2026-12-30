@@ -22,12 +22,13 @@ import 'sidebar_menus.dart';
 /// A aba Todas: workspace → projeto → bancada. Arrastar uma linha mostra uma
 /// guia de inserção onde ela vai cair; soltar avisa por [onDrop].
 /// Pergunta ao core onde o item cairia: `null` se ele recusa.
-typedef PlanDrop = Future<MoveLanding?> Function(
-  String kind,
-  String item, {
-  String? parent,
-  required int to,
-});
+typedef PlanDrop =
+    Future<MoveLanding?> Function(
+      String kind,
+      String item, {
+      String? parent,
+      required int to,
+    });
 
 class SidebarTreeView extends StatefulWidget {
   const SidebarTreeView({

@@ -26,6 +26,9 @@ use crate::ports::procs::{
 use crate::ports::pty::{
     PtyChild, PtyDriver, PtyError, PtyEvent, PtySession, PtySignal, PtySize, PtySpec,
 };
+use crate::ports::relay::{
+    Guests, LineReceiver, LineSender, Relay, RelayAccount, RelayDuty, RelayError, RelayLine, Visit,
+};
 use crate::ports::screen::{LinkHit, Screen, ScreenError, ScreenFactory};
 use crate::protocol::screen::{
     Cursor, CursorShape, Effect, Frame, FrameKind, Key, KeyPress, Line, NamedKey, Pointer,
@@ -768,5 +771,185 @@ impl crate::ports::runner::CommandRunner for FakeRunner {
                 std::io::ErrorKind::NotFound.into(),
             )),
         }
+    }
+}
+
+/// O cofre em memória: o de verdade abre diálogo do sistema.
+#[derive(Default)]
+pub struct FakeVault {
+    pub secrets: Mutex<HashMap<String, Vec<u8>>>,
+}
+
+impl crate::ports::vault::Vault for FakeVault {
+    fn read(&self, name: &str) -> Result<Option<Vec<u8>>, crate::ports::vault::VaultError> {
+        Ok(self.secrets.lock().unwrap().get(name).cloned())
+    }
+    fn write(&self, name: &str, secret: &[u8]) -> Result<(), crate::ports::vault::VaultError> {
+        self.secrets
+            .lock()
+            .unwrap()
+            .insert(name.to_owned(), secret.to_vec());
+        Ok(())
+    }
+}
+
+pub struct FakeMachine;
+
+impl crate::ports::machine::Machine for FakeMachine {
+    fn name(&self) -> String {
+        "Mesa de teste".to_owned()
+    }
+    fn keep_awake(&self) -> std::io::Result<Box<dyn Send>> {
+        Ok(Box::new(()))
+    }
+}
+
+/// Um relay em memória: apresenta quem o computador admitiu e emenda as duas
+/// pontas. [`FakeRelay::cut`] é a queda da rede.
+#[derive(Clone, Default)]
+pub struct FakeRelay(Arc<Mutex<FakeRelayState>>);
+
+#[derive(Default)]
+struct FakeRelayState {
+    down: bool,
+    /// O plantão: por onde vão as visitas e quem pode chegar.
+    duty: Option<(tokio::sync::mpsc::UnboundedSender<Visit>, Guests)>,
+    /// A ponta do computador, até ele atender.
+    waiting: HashMap<String, RelayLine>,
+    /// Largar o valor derruba a conversa.
+    lines: HashMap<String, (Visit, tokio::sync::watch::Sender<()>)>,
+    visits: usize,
+}
+
+struct FakeDuty(tokio::sync::mpsc::UnboundedReceiver<Visit>, FakeRelay);
+struct FakeSender(tokio::sync::mpsc::UnboundedSender<Vec<u8>>);
+struct FakeReceiver(
+    tokio::sync::mpsc::UnboundedReceiver<Vec<u8>>,
+    tokio::sync::watch::Receiver<()>,
+);
+
+fn fake_line(alive: &tokio::sync::watch::Sender<()>) -> (RelayLine, RelayLine) {
+    let (up, from_phone) = tokio::sync::mpsc::unbounded_channel();
+    let (down, from_desk) = tokio::sync::mpsc::unbounded_channel();
+    let end = |sender, receiver| RelayLine {
+        sender: Box::new(FakeSender(sender)),
+        receiver: Box::new(FakeReceiver(receiver, alive.subscribe())),
+    };
+    (end(up, from_desk), end(down, from_phone))
+}
+
+impl FakeRelay {
+    /// O celular chega; `None` quando o relay não o deixa entrar.
+    pub fn phone(&self, device: &str, secret: Option<[u8; 32]>) -> Option<RelayLine> {
+        let mut state = self.0.lock().unwrap();
+        let (visits, guests) = state.duty.as_ref()?;
+        let welcome = match secret {
+            Some(secret) => guests.pairing == Some(secret),
+            None => guests.devices.iter().any(|d| d == device),
+        };
+        if !welcome {
+            return None;
+        }
+        let visit = Visit {
+            id: format!("visita-{}", state.visits),
+            device: device.to_owned(),
+            pairing: secret.is_some(),
+        };
+        visits.send(visit.clone()).ok()?;
+        let (alive, _) = tokio::sync::watch::channel(());
+        let (phone, desk) = fake_line(&alive);
+        state.visits += 1;
+        state.waiting.insert(visit.id.clone(), desk);
+        state.lines.insert(visit.id.clone(), (visit, alive));
+        Some(phone)
+    }
+
+    pub fn cut(&self) {
+        *self.0.lock().unwrap() = FakeRelayState {
+            down: true,
+            ..Default::default()
+        };
+    }
+
+    pub fn back(&self) {
+        self.0.lock().unwrap().down = false;
+    }
+}
+
+impl Relay for FakeRelay {
+    fn test<'a>(&'a self, _: &'a RelayAccount) -> BoxFuture<'a, Result<(), RelayError>> {
+        let down = self.0.lock().unwrap().down;
+        Box::pin(async move {
+            if down {
+                return Err(RelayError("o relay não respondeu".to_owned()));
+            }
+            Ok(())
+        })
+    }
+
+    fn attend<'a>(
+        &'a self,
+        account: &'a RelayAccount,
+        guests: Guests,
+    ) -> BoxFuture<'a, Result<Box<dyn RelayDuty>, RelayError>> {
+        Box::pin(async move {
+            self.test(account).await?;
+            let (visits, inbox) = tokio::sync::mpsc::unbounded_channel();
+            self.0.lock().unwrap().duty = Some((visits, guests));
+            Ok(Box::new(FakeDuty(inbox, self.clone())) as Box<dyn RelayDuty>)
+        })
+    }
+
+    fn answer<'a>(
+        &'a self,
+        _: &'a RelayAccount,
+        visit: &'a str,
+    ) -> BoxFuture<'a, Result<RelayLine, RelayError>> {
+        let line = self.0.lock().unwrap().waiting.remove(visit);
+        Box::pin(async move { line.ok_or_else(|| RelayError("ninguém esperando".to_owned())) })
+    }
+}
+
+impl RelayDuty for FakeDuty {
+    fn visit(&mut self) -> BoxFuture<'_, Result<Visit, RelayError>> {
+        Box::pin(async move {
+            let visit = self.0.recv().await;
+            visit.ok_or_else(|| RelayError("a conexão com o relay caiu".to_owned()))
+        })
+    }
+
+    fn admit(&mut self, guests: Guests) -> BoxFuture<'_, Result<(), RelayError>> {
+        let mut state = self.1.0.lock().unwrap();
+        state
+            .lines
+            .retain(|_, (visit, _)| visit.pairing || guests.devices.contains(&visit.device));
+        if let Some((_, admitted)) = &mut state.duty {
+            *admitted = guests;
+        }
+        Box::pin(async { Ok(()) })
+    }
+}
+
+impl LineSender for FakeSender {
+    fn send(&mut self, message: Vec<u8>) -> BoxFuture<'_, Result<(), RelayError>> {
+        let sent = self.0.send(message);
+        Box::pin(async move { sent.map_err(|_| RelayError("caiu".to_owned())) })
+    }
+
+    /// O outro lado vê o fim quando esta ponta é largada.
+    fn close(&mut self) -> BoxFuture<'_, ()> {
+        Box::pin(async {})
+    }
+}
+
+impl LineReceiver for FakeReceiver {
+    fn next(&mut self) -> BoxFuture<'_, Option<Vec<u8>>> {
+        Box::pin(async move {
+            tokio::select! {
+                biased;
+                message = self.0.recv() => message,
+                _ = self.1.changed() => None,
+            }
+        })
     }
 }

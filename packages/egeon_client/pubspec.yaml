@@ -1,0 +1,17 @@
+name: egeon_client
+description: "O cliente do core do Egeon: a conexão, o protocolo e as entidades"
+publish_to: 'none'
+version: 0.0.0
+
+environment:
+  sdk: ^3.14.0
+
+# Flutter só pelo dart:ui: posição de card e cor de terminal.
+dependencies:
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0

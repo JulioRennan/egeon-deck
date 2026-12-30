@@ -13,9 +13,9 @@ void main() {
   testWidgets('a revisão aparece como chips com o comentário de cada um', (
     tester,
   ) async {
-    final prompt = blocksOf(fixture('blocks')['blocks'])
-        .whereType<PromptBlock>()
-        .singleWhere((b) => b.quotes.isNotEmpty);
+    final prompt = blocksOf(
+      fixture('blocks')['blocks'],
+    ).whereType<PromptBlock>().singleWhere((b) => b.quotes.isNotEmpty);
     await tester.pumpWidget(
       egHost(
         ChatBlockView(

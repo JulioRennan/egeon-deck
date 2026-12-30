@@ -25,10 +25,8 @@ class WebPageState {
 bool get hasWebSurface => defaultTargetPlatform == TargetPlatform.macOS;
 
 /// A fábrica da página nativa: o nome do perfil e o UUID do data store dele.
-typedef WebSurfaceFactory = WebSurfaceController Function(
-  String profile,
-  String profileId,
-);
+typedef WebSurfaceFactory =
+    WebSurfaceController Function(String profile, String profileId);
 
 /// Uma página web de verdade, por trás de uma interface: quem usa (o nó web)
 /// não conhece a biblioteca nativa. A implementação por plataforma entra pela

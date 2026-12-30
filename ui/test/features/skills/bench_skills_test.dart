@@ -2,9 +2,9 @@ import 'dart:async';
 
 import 'package:egeon_deck/commons/widgets/eg/pressable.dart';
 import 'package:egeon_deck/commons/widgets/eg/toggle.dart';
-import 'package:egeon_deck/features/skills/domain/entities/skills_board.dart';
+import 'package:egeon_client/features/skills/domain/entities/skills_board.dart';
 import 'package:egeon_deck/features/skills/presentation/widgets/bench_skills_dialog.dart';
-import 'package:egeon_deck/features/skills/presentation/widgets/skill_item.dart';
+import 'package:egeon_ds/commons/widgets/skill_item.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 

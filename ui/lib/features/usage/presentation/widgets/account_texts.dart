@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../../../../theme/egeon_colors.dart';
-import '../../domain/entities/account_limits.dart';
+import 'package:egeon_client/features/usage/domain/entities/account_limits.dart';
 
 /// A cor das 5 horas: normal, perto do fim, quase no fim.
 Color sessionColor(EgeonColors c, double used) => used >= 90

@@ -17,6 +17,9 @@ lib/
 ├─ core/        adapters/ · domain/ · cubits/
 ├─ commons/     widgets/ · utils/ · forms/
 └─ theme/
+../packages/    o que o celular também usa: egeon_ds (tokens, eg/, retratos) e
+                egeon_client (socket, entidades, repositórios). Aqui sobra um
+                `export` no caminho antigo; mude o original, no pacote
 macos/          o runner nativo
 windows/        o runner Win32 (decisão 54): canal egeon/window, janela única, dark
 third_party/    desktop_multi_window 0.3.1 com um ajuste no Windows (EGEON.md): GPU própria no motor da janela secundária
@@ -101,7 +104,8 @@ Como no Swift: dois apps lado a lado (decisão 41).
 - **Um cubit por item** (card, linha da barra lateral), não um por tela.
 - **Page só compõe widgets.** Widget reutilizado por outra feature vai para
   `commons/widgets`.
-- O visual é o design system Graphite (decisão 44), em `lib/theme/`:
+- O visual é o design system Graphite (decisão 44), em
+  `packages/egeon_ds/lib/theme/`:
   `EgeonColors` (`context.eg`, os tokens de cor, com `clear` e os
   `overlay2…overlay12`), `EgeonSpace/Radius/Size/Type/Motion/Shadow`, `EgeonGlass` e
   `EgeonTheme`. **Nenhum hex fora de `theme/`**: cor, espaço, raio e fonte vêm

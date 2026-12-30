@@ -18,18 +18,18 @@ import 'package:egeon_deck/features/template/domain/entities/template_board.dart
 import 'package:egeon_deck/features/template/presentation/page/template_page.dart';
 import 'package:egeon_deck/features/library/presentation/widgets/library_panel.dart';
 import 'package:egeon_deck/features/skills/presentation/page/skills_panel_page.dart';
-import 'package:egeon_deck/features/canvas/domain/entities/canvas_probe.dart'
+import 'package:egeon_client/features/canvas/domain/entities/canvas_probe.dart'
     hide WindowFrame;
-import 'package:egeon_deck/features/canvas/domain/entities/canvas_probe.dart'
+import 'package:egeon_client/features/canvas/domain/entities/canvas_probe.dart'
     as canvas
     show WindowFrame;
 import 'package:egeon_deck/features/chat/presentation/page/chat_page.dart';
 import 'package:egeon_deck/features/chat/presentation/widgets/chat_composer.dart';
-import 'package:egeon_deck/features/canvas/domain/entities/canvas_tool.dart';
+import 'package:egeon_client/features/canvas/domain/entities/canvas_tool.dart';
 import 'package:egeon_deck/features/canvas/presentation/widgets/canvas_bench_actions.dart';
 import 'package:egeon_deck/features/canvas/presentation/widgets/canvas_toolbar.dart';
 import 'package:egeon_deck/features/usage/presentation/widgets/rolling_text.dart';
-import 'package:egeon_deck/features/usage/domain/usecase/watch_usage.dart';
+import 'package:egeon_client/features/usage/domain/usecase/watch_usage.dart';
 import 'package:egeon_deck/features/usage/presentation/cubit/usage_cubit.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:egeon_deck/features/goto/presentation/widgets/goto_palette.dart';
@@ -46,7 +46,7 @@ import 'package:egeon_deck/theme/egeon_colors.dart';
 import 'package:egeon_deck/features/home/presentation/widgets/top_bar.dart';
 import 'package:egeon_deck/commons/widgets/shell_layers.dart';
 import 'package:egeon_deck/core/domain/entities/workbench_clock.dart';
-import 'package:egeon_deck/features/usage/domain/entities/usage_view.dart';
+import 'package:egeon_client/features/usage/domain/entities/usage_view.dart';
 import 'package:egeon_deck/features/usage/presentation/widgets/usage_chip.dart';
 import 'package:egeon_deck/features/update/domain/entities/app_snapshot.dart';
 import 'package:egeon_deck/features/sidebar/presentation/widgets/sidebar_panel.dart';
@@ -890,7 +890,8 @@ void main() {
       tester,
       const ShellSnapshot(
         bench: bench,
-        banner: 'Copiando o que o git não versiona em repo (.env, node_modules, build…)',
+        banner:
+            'Copiando o que o git não versiona em repo (.env, node_modules, build…)',
       ),
     );
     expect(find.byKey(const ValueKey('shell-banner')), findsOneWidget);

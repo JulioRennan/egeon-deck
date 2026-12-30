@@ -1,10 +1,10 @@
 import 'dart:ui';
 
 import 'package:egeon_deck/core/domain/entities/workbench_node.dart';
-import 'package:egeon_deck/features/node/agent/domain/entities/node_form_submit.dart';
-import 'package:egeon_deck/features/node/agent/domain/entities/node_form_target.dart';
-import 'package:egeon_deck/features/node/agent/domain/entities/node_form_view.dart';
-import 'package:egeon_deck/features/node/agent/domain/entities/node_template.dart';
+import 'package:egeon_client/features/node/agent/domain/entities/node_form_submit.dart';
+import 'package:egeon_client/features/node/agent/domain/entities/node_form_target.dart';
+import 'package:egeon_client/features/node/agent/domain/entities/node_form_view.dart';
+import 'package:egeon_client/features/node/agent/domain/entities/node_template.dart';
 import 'package:egeon_deck/features/node/agent/domain/errors/agent_error.dart';
 import 'package:egeon_deck/features/node/agent/domain/usecase/list_components.dart';
 import 'package:egeon_deck/features/node/agent/domain/usecase/node_form_actions.dart';

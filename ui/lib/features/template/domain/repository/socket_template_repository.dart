@@ -2,7 +2,7 @@ import 'dart:ui';
 
 import '../../../../core/adapters/egeon_socket_client.dart';
 import '../../../../core/adapters/event_parsing.dart';
-import '../../../canvas/domain/entities/edge_link.dart';
+import 'package:egeon_client/features/canvas/domain/entities/edge_link.dart';
 import '../entities/template_board.dart';
 import '../errors/template_error.dart';
 import 'template_repository.dart';

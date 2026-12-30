@@ -5,7 +5,7 @@ import '../../../../commons/utils/app_shortcut.dart';
 import '../../../../commons/widgets/eg/menu.dart';
 import '../../../../commons/widgets/eg/popover.dart';
 import '../../../../core/domain/entities/view_mode.dart';
-import '../../../canvas/domain/entities/canvas_tool.dart';
+import 'package:egeon_client/features/canvas/domain/entities/canvas_tool.dart';
 import '../../../update/domain/entities/app_snapshot.dart';
 import '../../../update/presentation/cubit/update_cubit.dart';
 import '../cubit/shell_cubit.dart';

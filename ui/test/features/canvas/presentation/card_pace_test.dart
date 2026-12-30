@@ -1,4 +1,4 @@
-import 'package:egeon_deck/features/canvas/domain/entities/canvas_viewport.dart';
+import 'package:egeon_client/features/canvas/domain/entities/canvas_viewport.dart';
 import 'package:egeon_deck/features/canvas/presentation/widgets/canvas_surface.dart';
 import 'package:egeon_deck/features/node/card/presentation/widgets/card_motion.dart';
 import 'package:flutter/widgets.dart';

@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../domain/entities/usage_view.dart';
-import '../../domain/usecase/watch_usage.dart';
+import 'package:egeon_client/features/usage/domain/entities/usage_view.dart';
+import 'package:egeon_client/features/usage/domain/usecase/watch_usage.dart';
 
 part 'usage_state.dart';
 

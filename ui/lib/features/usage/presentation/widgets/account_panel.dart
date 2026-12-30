@@ -3,7 +3,7 @@ import 'package:flutter/widgets.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
-import '../../domain/entities/account_limits.dart';
+import 'package:egeon_client/features/usage/domain/entities/account_limits.dart';
 import 'account_texts.dart';
 import 'spend_bars.dart';
 
@@ -132,8 +132,9 @@ class _Line extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.right,
-            style: _caption(c)
-                .copyWith(height: 18 / 12, color: lit ? c.textPrimary : null),
+            style: _caption(
+              c,
+            ).copyWith(height: 18 / 12, color: lit ? c.textPrimary : null),
           ),
         ),
         ConstrainedBox(
