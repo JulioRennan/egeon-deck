@@ -482,6 +482,8 @@ dependencies = [
  "objc2-foundation",
  "objc2-user-notifications",
  "plist",
+ "serde",
+ "serde_json",
  "tempfile",
  "thiserror",
  "tokio",

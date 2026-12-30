@@ -36,6 +36,17 @@ pub struct TurnBuilder {
     speech: String,
     /// Onde a fala em curso mora (ou vai morar) em `turn.parts`.
     speech_at: Option<usize>,
+    /// Quantas falas o turno já teve.
+    speeches: usize,
+}
+
+/// A fala mais recente do turno, para quem a acompanha enquanto é escrita.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Speech<'a> {
+    pub number: usize,
+    pub text: &'a str,
+    /// Um passo veio depois dela: não cresce mais.
+    pub closed: bool,
 }
 
 impl TurnBuilder {
@@ -46,6 +57,7 @@ impl TurnBuilder {
             calls: Vec::new(),
             speech: String::new(),
             speech_at: None,
+            speeches: 0,
         }
     }
 
@@ -121,18 +133,28 @@ impl TurnBuilder {
         Some(self.speech.clone()).filter(|s| !s.trim().is_empty())
     }
 
+    pub fn speech(&self) -> Option<Speech<'_>> {
+        self.speech_at.map(|at| Speech {
+            number: self.speeches,
+            text: &self.speech,
+            closed: !self.goes_on(at),
+        })
+    }
+
+    /// O próximo pedaço de texto ainda é da fala em `at`.
+    fn goes_on(&self, at: usize) -> bool {
+        let len = self.turn.parts.len();
+        at == len || (at + 1 == len && matches!(self.turn.parts[at], ChatPart::Text(_)))
+    }
+
     fn push_text(&mut self, text: &str) {
         if text.is_empty() {
             return;
         }
         let len = self.turn.parts.len();
-        let going = match self.speech_at {
-            Some(at) if at == len => true,
-            Some(at) => at + 1 == len && matches!(self.turn.parts[at], ChatPart::Text(_)),
-            None => false,
-        };
-        if !going {
+        if !self.speech_at.is_some_and(|at| self.goes_on(at)) {
             self.speech.clear();
+            self.speeches += 1;
             self.speech_at = Some(len);
         }
         self.speech.push_str(text);

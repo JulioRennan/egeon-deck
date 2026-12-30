@@ -83,6 +83,7 @@ pub fn run(args: &[Vec<u8>], sock: &Path, io: &mut Streams) -> i32 {
         }
         b"status" => get(io, sock, b"/status".to_vec()),
         b"preview" => preview(args, sock, io),
+        b"pronounce" => pronounce(args, sock, io),
         b"tasks" => get(io, sock, b"/tasks".to_vec()),
         b"task" => task(args, sock, io),
         b"ps" => ps(args, sock, io),
@@ -116,6 +117,29 @@ fn preview(args: &[Vec<u8>], sock: &Path, io: &mut Streams) -> i32 {
         path.extend_from_slice(enc(cwd.to_string_lossy().as_bytes()).as_bytes());
     }
     post(io, sock, path, Body::Bytes(target.clone()))
+}
+
+/// O dicionário de pronúncia da voz. Quem confere se o usuário deixou os
+/// agentes mudarem é o core.
+fn pronounce(args: &[Vec<u8>], sock: &Path, io: &mut Streams) -> i32 {
+    let path = match &args[1..] {
+        [] => return get(io, sock, b"/pronounce".to_vec()),
+        [flag, word] if flag == b"--remove" => join(&[b"/pronounce?word=", enc(word).as_bytes()]),
+        [word, spoken] if !word.starts_with(b"--") => join(&[
+            b"/pronounce?word=",
+            enc(word).as_bytes(),
+            b"&spoken=",
+            enc(spoken).as_bytes(),
+        ]),
+        _ => {
+            return usage_error(
+                io,
+                "uso: egeon pronounce [<palavra> <como soa> | --remove <palavra>] (com espaço, \
+                 entre aspas)",
+            );
+        }
+    };
+    post(io, sock, path, Body::Bytes(Vec::new()))
 }
 
 fn task(args: &[Vec<u8>], sock: &Path, io: &mut Streams) -> i32 {

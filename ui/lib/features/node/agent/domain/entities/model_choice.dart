@@ -38,3 +38,9 @@ class ModePick extends ModelChoice {
   const ModePick(this.mode);
   final String? mode;
 }
+
+/// Abre ou fecha o modo voz com o agente. Não reinicia nada.
+class VoiceModePick extends ModelChoice {
+  const VoiceModePick({required this.on});
+  final bool on;
+}

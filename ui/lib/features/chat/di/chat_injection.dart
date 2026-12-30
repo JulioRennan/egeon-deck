@@ -3,12 +3,16 @@ import '../../../core/adapters/png_file.dart';
 import '../domain/entities/chat_thread.dart';
 import '../domain/entities/chat_voice.dart';
 import '../domain/repository/chat_repository.dart';
+import '../domain/repository/dictation_repository.dart';
 import '../domain/repository/socket_chat_repository.dart';
+import '../domain/repository/socket_dictation_repository.dart';
 import '../domain/usecase/chat_actions.dart';
+import '../domain/usecase/dictate.dart';
 import '../domain/usecase/watch_chat.dart';
 import '../presentation/cubit/chat_attachments_cubit.dart';
 import '../presentation/cubit/chat_composer_cubit.dart';
 import '../presentation/cubit/chat_conversation_cubit.dart';
+import '../presentation/cubit/chat_dictation_cubit.dart';
 import '../presentation/cubit/chat_file_quotes_cubit.dart';
 import '../presentation/cubit/chat_pending_reviews_cubit.dart';
 import '../presentation/cubit/chat_queue_cubit.dart';
@@ -17,10 +21,15 @@ import '../presentation/cubit/chat_voice_cubit.dart';
 
 void registerChatRepositories() {
   Injector.factory<ChatRepository>(() => SocketChatRepository(inject()));
+  Injector.factory<DictationRepository>(
+    () => SocketDictationRepository(inject()),
+  );
 }
 
 void registerChatDomain() {
   Injector.factory(() => WatchChat(inject()));
+  Injector.factory(() => Dictate(inject()));
+  Injector.factory(() => ChatDictationCubit(dictate: inject()));
   Injector.factory(() => ChatActions(inject(), inject()));
   Injector.factoryParam<ChatPendingReviewsCubit, String>(
     (workbenchId) =>

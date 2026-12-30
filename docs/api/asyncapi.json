@@ -1701,6 +1701,176 @@
             ]
           }
         },
+        "dictation_cancel_reply": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "ok": {
+                    "const": true
+                  },
+                  "re": {
+                    "description": "O `id` do pedido.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "re",
+                  "ok"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/Confirmed"
+              }
+            ]
+          }
+        },
+        "dictation_cancel_request": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "id": {
+                    "description": "Número seu; a resposta o repete em `re`.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "id"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/DictationKey",
+                "properties": {
+                  "cmd": {
+                    "const": "dictation_cancel",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "cmd"
+                ],
+                "type": "object"
+              }
+            ]
+          }
+        },
+        "dictation_finish_reply": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "ok": {
+                    "const": true
+                  },
+                  "re": {
+                    "description": "O `id` do pedido.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "re",
+                  "ok"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/Confirmed"
+              }
+            ]
+          }
+        },
+        "dictation_finish_request": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "id": {
+                    "description": "Número seu; a resposta o repete em `re`.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "id"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/DictationKey",
+                "description": "Parou de falar: transcreve o que falta.",
+                "properties": {
+                  "cmd": {
+                    "const": "dictation_finish",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "cmd"
+                ],
+                "type": "object"
+              }
+            ]
+          }
+        },
+        "dictation_start_reply": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "ok": {
+                    "const": true
+                  },
+                  "re": {
+                    "description": "O `id` do pedido.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "re",
+                  "ok"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/Confirmed"
+              }
+            ]
+          }
+        },
+        "dictation_start_request": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "id": {
+                    "description": "Número seu; a resposta o repete em `re`.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "id"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/DictationKey",
+                "description": "Ditar: o texto sai no tópico `dictation`. Havendo outro, ele acaba.",
+                "properties": {
+                  "cmd": {
+                    "const": "dictation_start",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "cmd"
+                ],
+                "type": "object"
+              }
+            ]
+          }
+        },
         "dismiss_limit_alert_reply": {
           "payload": {
             "allOf": [
@@ -6747,6 +6917,63 @@
             ]
           }
         },
+        "set_voice_words_reply": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "ok": {
+                    "const": true
+                  },
+                  "re": {
+                    "description": "O `id` do pedido.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "re",
+                  "ok"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/Confirmed"
+              }
+            ]
+          }
+        },
+        "set_voice_words_request": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "id": {
+                    "description": "Número seu; a resposta o repete em `re`.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "id"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/VoiceWords",
+                "description": "O dicionário de pronúncia inteiro; vale da próxima fala.",
+                "properties": {
+                  "cmd": {
+                    "const": "set_voice_words",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "cmd"
+                ],
+                "type": "object"
+              }
+            ]
+          }
+        },
         "set_workbench_reply": {
           "payload": {
             "allOf": [
@@ -7941,6 +8168,27 @@
             ]
           }
         },
+        "topic_dictation": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "topic": {
+                    "description": "dictation",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "topic"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/DictationEvent"
+              }
+            ]
+          }
+        },
         "topic_file_bancada_caminho": {
           "payload": {
             "allOf": [
@@ -8130,6 +8378,48 @@
             ]
           }
         },
+        "topic_voice_mode": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "topic": {
+                    "description": "voice_mode",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "topic"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/VoiceModeEvent"
+              }
+            ]
+          }
+        },
+        "topic_voice_words": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "topic": {
+                    "description": "voice_words",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "topic"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/VoiceWordsEvent"
+              }
+            ]
+          }
+        },
         "topic_workbench_bancada_nodes": {
           "payload": {
             "allOf": [
@@ -8189,6 +8479,63 @@
               },
               {
                 "$ref": "#/components/schemas/WorkspacesState"
+              }
+            ]
+          }
+        },
+        "try_voice_word_reply": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "ok": {
+                    "const": true
+                  },
+                  "re": {
+                    "description": "O `id` do pedido.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "re",
+                  "ok"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/Confirmed"
+              }
+            ]
+          }
+        },
+        "try_voice_word_request": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "id": {
+                    "description": "Número seu; a resposta o repete em `re`.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "id"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/TryVoiceWord",
+                "description": "Diz uma palavra em voz alta, para conferir a pronúncia.",
+                "properties": {
+                  "cmd": {
+                    "const": "try_voice_word",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "cmd"
+                ],
+                "type": "object"
               }
             ]
           }
@@ -8644,6 +8991,286 @@
             ]
           }
         },
+        "voice_mode_interrupt_reply": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "ok": {
+                    "const": true
+                  },
+                  "re": {
+                    "description": "O `id` do pedido.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "re",
+                  "ok"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/Confirmed"
+              }
+            ]
+          }
+        },
+        "voice_mode_interrupt_request": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "id": {
+                    "description": "Número seu; a resposta o repete em `re`.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "id"
+                ],
+                "type": "object"
+              },
+              {
+                "description": "Corta a fala do agente: a vez volta a ser sua.",
+                "properties": {
+                  "cmd": {
+                    "const": "voice_mode_interrupt",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "cmd"
+                ],
+                "type": "object"
+              }
+            ]
+          }
+        },
+        "voice_mode_mute_reply": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "ok": {
+                    "const": true
+                  },
+                  "re": {
+                    "description": "O `id` do pedido.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "re",
+                  "ok"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/Confirmed"
+              }
+            ]
+          }
+        },
+        "voice_mode_mute_request": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "id": {
+                    "description": "Número seu; a resposta o repete em `re`.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "id"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/VoiceMute",
+                "properties": {
+                  "cmd": {
+                    "const": "voice_mode_mute",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "cmd"
+                ],
+                "type": "object"
+              }
+            ]
+          }
+        },
+        "voice_mode_start_reply": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "ok": {
+                    "const": true
+                  },
+                  "re": {
+                    "description": "O `id` do pedido.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "re",
+                  "ok"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/Confirmed"
+              }
+            ]
+          }
+        },
+        "voice_mode_start_request": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "id": {
+                    "description": "Número seu; a resposta o repete em `re`.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "id"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/NodeTarget",
+                "description": "O modo voz (docs/05-voz.md): começar a conversa falada com um agente.\nHavendo outra, ela termina.",
+                "properties": {
+                  "cmd": {
+                    "const": "voice_mode_start",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "cmd"
+                ],
+                "type": "object"
+              }
+            ]
+          }
+        },
+        "voice_mode_stop_reply": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "ok": {
+                    "const": true
+                  },
+                  "re": {
+                    "description": "O `id` do pedido.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "re",
+                  "ok"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/Confirmed"
+              }
+            ]
+          }
+        },
+        "voice_mode_stop_request": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "id": {
+                    "description": "Número seu; a resposta o repete em `re`.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "id"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "cmd": {
+                    "const": "voice_mode_stop",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "cmd"
+                ],
+                "type": "object"
+              }
+            ]
+          }
+        },
+        "voice_mode_voice_reply": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "ok": {
+                    "const": true
+                  },
+                  "re": {
+                    "description": "O `id` do pedido.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "re",
+                  "ok"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/Confirmed"
+              }
+            ]
+          }
+        },
+        "voice_mode_voice_request": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "id": {
+                    "description": "Número seu; a resposta o repete em `re`.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "id"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/VoiceChoice",
+                "properties": {
+                  "cmd": {
+                    "const": "voice_mode_voice",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "cmd"
+                ],
+                "type": "object"
+              }
+            ]
+          }
+        },
         "voice_release_reply": {
           "payload": {
             "allOf": [
@@ -8690,6 +9317,63 @@
                 "properties": {
                   "cmd": {
                     "const": "voice_release",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "cmd"
+                ],
+                "type": "object"
+              }
+            ]
+          }
+        },
+        "voice_words_agents_reply": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "ok": {
+                    "const": true
+                  },
+                  "re": {
+                    "description": "O `id` do pedido.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "re",
+                  "ok"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/Confirmed"
+              }
+            ]
+          }
+        },
+        "voice_words_agents_request": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "id": {
+                    "description": "Número seu; a resposta o repete em `re`.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "id"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/VoiceWordsAgents",
+                "description": "Deixa, ou não, os agentes mudarem o dicionário.",
+                "properties": {
+                  "cmd": {
+                    "const": "voice_words_agents",
                     "type": "string"
                   }
                 },
@@ -9509,6 +10193,13 @@
               {
                 "type": "null"
               }
+            ]
+          },
+          "voice_mode": {
+            "description": "O modo voz (docs/05-voz.md): se a conversa falada é com ele. Ausente\nonde a voz não está instalada, e a UI não mostra o botão.",
+            "type": [
+              "boolean",
+              "null"
             ]
           }
         },
@@ -12580,6 +13271,102 @@
           "auto",
           "pending",
           "label"
+        ],
+        "type": "object"
+      },
+      "DictationEvent": {
+        "properties": {
+          "dictation": {
+            "$ref": "#/components/schemas/DictationState",
+            "description": "se há como ditar, e o ditado em curso"
+          }
+        },
+        "required": [
+          "dictation"
+        ],
+        "type": "object"
+      },
+      "DictationKey": {
+        "description": "`dictation_start`, `dictation_finish` e `dictation_cancel`. A chave é\nescolhida por quem pede; de um ditado que já não é o atual, nada acontece.",
+        "properties": {
+          "key": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "type": "object"
+      },
+      "DictationPhase": {
+        "oneOf": [
+          {
+            "enum": [
+              "recording",
+              "done",
+              "failed"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "opening",
+            "description": "O microfone está abrindo: o que você disser agora se perde.",
+            "type": "string"
+          },
+          {
+            "const": "finishing",
+            "description": "Você parou, e o fim da fala ainda está sendo transcrito.",
+            "type": "string"
+          }
+        ]
+      },
+      "DictationState": {
+        "description": "O estado inteiro, a cada mudança.",
+        "properties": {
+          "available": {
+            "description": "Dá para ditar aqui; sem isto a UI não mostra o botão.",
+            "type": "boolean"
+          },
+          "current": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DictationText"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "O ditado em curso, ou o último que acabou."
+          }
+        },
+        "required": [
+          "available"
+        ],
+        "type": "object"
+      },
+      "DictationText": {
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "notice": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "phase": {
+            "$ref": "#/components/schemas/DictationPhase"
+          },
+          "text": {
+            "description": "Tudo o que se entendeu até agora; só cresce.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "phase",
+          "text"
         ],
         "type": "object"
       },
@@ -16876,6 +17663,41 @@
         ],
         "type": "object"
       },
+      "Phase": {
+        "oneOf": [
+          {
+            "enum": [
+              "speaking"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "loading",
+            "description": "O microfone está abrindo: o que você disser agora se perde.",
+            "type": "string"
+          },
+          {
+            "const": "listening",
+            "description": "A vez é sua.",
+            "type": "string"
+          },
+          {
+            "const": "hearing",
+            "description": "Você está falando.",
+            "type": "string"
+          },
+          {
+            "const": "thinking",
+            "description": "O agente trabalha na resposta.",
+            "type": "string"
+          },
+          {
+            "const": "failed",
+            "description": "O processo da voz caiu ou não subiu.",
+            "type": "string"
+          }
+        ]
+      },
       "Pill": {
         "description": "A pílula da barra lateral, da barra do canvas e do chat.",
         "properties": {
@@ -17527,6 +18349,30 @@
           "stored",
           "workbenches",
           "activity"
+        ],
+        "type": "object"
+      },
+      "Pronunciation": {
+        "properties": {
+          "editable": {
+            "description": "Os agentes podem corrigir.",
+            "type": "boolean"
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "words": {
+            "description": "As palavras e como cada uma se fala.",
+            "items": {
+              "$ref": "#/components/schemas/VoiceWord"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "ok",
+          "editable",
+          "words"
         ],
         "type": "object"
       },
@@ -20930,6 +21776,22 @@
         ],
         "type": "object"
       },
+      "TryVoiceWord": {
+        "description": "`try_voice_word`: ouvir antes de guardar.",
+        "properties": {
+          "spoken": {
+            "type": "string"
+          },
+          "voice": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "spoken",
+          "voice"
+        ],
+        "type": "object"
+      },
       "TurnEntry": {
         "description": "Um turno na progressão da bancada.",
         "properties": {
@@ -21349,6 +22211,108 @@
           }
         ]
       },
+      "VoiceChoice": {
+        "description": "`voice_mode_voice`: a voz do agente da conversa; vale da próxima fala.",
+        "properties": {
+          "voice": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "voice"
+        ],
+        "type": "object"
+      },
+      "VoiceMode": {
+        "description": "O estado inteiro, a cada mudança. Sem conversa, `null`.",
+        "properties": {
+          "bench": {
+            "description": "O nome da bancada, para a tela.",
+            "type": "string"
+          },
+          "heard": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "muted": {
+            "type": "boolean"
+          },
+          "node": {
+            "$ref": "#/components/schemas/NodeId"
+          },
+          "notice": {
+            "description": "O que atrapalha a conversa: microfone sem som, processo que caiu.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/VoiceOption"
+            },
+            "type": "array"
+          },
+          "phase": {
+            "$ref": "#/components/schemas/Phase"
+          },
+          "reply": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "voice": {
+            "type": "string"
+          },
+          "workbench": {
+            "$ref": "#/components/schemas/WorkbenchId"
+          }
+        },
+        "required": [
+          "workbench",
+          "node",
+          "bench",
+          "phase",
+          "muted",
+          "voice",
+          "options"
+        ],
+        "type": "object"
+      },
+      "VoiceModeEvent": {
+        "properties": {
+          "voice_mode": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VoiceMode"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "a conversa aberta, ou null"
+          }
+        },
+        "required": [
+          "voice_mode"
+        ],
+        "type": "object"
+      },
+      "VoiceMute": {
+        "description": "`voice_mode_mute`: o microfone fecha, a conversa fica.",
+        "properties": {
+          "on": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "type": "object"
+      },
       "VoiceNotice": {
         "description": "O corpo do `voice` no tópico `chat/<wb id>`: `{node, state, text?, message?}`.",
         "properties": {
@@ -21374,6 +22338,21 @@
         "required": [
           "node",
           "state"
+        ],
+        "type": "object"
+      },
+      "VoiceOption": {
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label"
         ],
         "type": "object"
       },
@@ -21434,6 +22413,131 @@
         "required": [
           "workbench",
           "to"
+        ],
+        "type": "object"
+      },
+      "VoiceTrying": {
+        "properties": {
+          "playing": {
+            "description": "já toca; antes disso, a voz carrega",
+            "type": "boolean"
+          },
+          "spoken": {
+            "description": "como se escreveu que se fala",
+            "type": "string"
+          }
+        },
+        "required": [
+          "spoken",
+          "playing"
+        ],
+        "type": "object"
+      },
+      "VoiceWord": {
+        "properties": {
+          "spoken": {
+            "description": "a palavra, como se fala",
+            "type": "string"
+          },
+          "word": {
+            "description": "a palavra, como se escreve",
+            "type": "string"
+          }
+        },
+        "required": [
+          "word",
+          "spoken"
+        ],
+        "type": "object"
+      },
+      "VoiceWords": {
+        "description": "`set_voice_words`: o dicionário inteiro.",
+        "properties": {
+          "words": {
+            "items": {
+              "$ref": "#/components/schemas/VoiceWord"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "words"
+        ],
+        "type": "object"
+      },
+      "VoiceWordsAgents": {
+        "description": "`voice_words_agents`: deixar os agentes corrigirem.",
+        "properties": {
+          "on": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "type": "object"
+      },
+      "VoiceWordsEvent": {
+        "properties": {
+          "voice_words": {
+            "$ref": "#/components/schemas/VoiceWordsState",
+            "description": "o dicionário inteiro"
+          }
+        },
+        "required": [
+          "voice_words"
+        ],
+        "type": "object"
+      },
+      "VoiceWordsState": {
+        "description": "O estado inteiro, a cada mudança.",
+        "properties": {
+          "agents": {
+            "description": "os agentes também podem corrigir, com `egeon pronounce`",
+            "type": "boolean"
+          },
+          "available": {
+            "description": "há voz neste computador; sem isto a tela não mostra o dicionário",
+            "type": "boolean"
+          },
+          "notice": {
+            "description": "por que não deu para ouvir",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "options": {
+            "description": "as vozes para ouvir",
+            "items": {
+              "$ref": "#/components/schemas/VoiceOption"
+            },
+            "type": "array"
+          },
+          "trying": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VoiceTrying"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "a palavra que se está ouvindo"
+          },
+          "words": {
+            "description": "as palavras, em ordem alfabética",
+            "items": {
+              "$ref": "#/components/schemas/VoiceWord"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "available",
+          "words",
+          "agents",
+          "options"
         ],
         "type": "object"
       },
@@ -23350,6 +24454,105 @@
         }
       ],
       "x-egeon-audience": "public",
+      "x-egeon-effect": "changes"
+    },
+    "dictation_cancel": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/ui"
+      },
+      "description": "",
+      "messages": [
+        {
+          "$ref": "#/channels/ui/messages/dictation_cancel_request"
+        }
+      ],
+      "reply": {
+        "channel": {
+          "$ref": "#/channels/ui"
+        },
+        "messages": [
+          {
+            "$ref": "#/channels/ui/messages/dictation_cancel_reply"
+          },
+          {
+            "$ref": "#/channels/ui/messages/failure"
+          }
+        ]
+      },
+      "summary": "Desiste do ditado.",
+      "tags": [
+        {
+          "name": "Falar com os agentes"
+        }
+      ],
+      "x-egeon-audience": "internal",
+      "x-egeon-effect": "changes"
+    },
+    "dictation_finish": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/ui"
+      },
+      "description": "",
+      "messages": [
+        {
+          "$ref": "#/channels/ui/messages/dictation_finish_request"
+        }
+      ],
+      "reply": {
+        "channel": {
+          "$ref": "#/channels/ui"
+        },
+        "messages": [
+          {
+            "$ref": "#/channels/ui/messages/dictation_finish_reply"
+          },
+          {
+            "$ref": "#/channels/ui/messages/failure"
+          }
+        ]
+      },
+      "summary": "Para de ouvir e transcreve o que falta.",
+      "tags": [
+        {
+          "name": "Falar com os agentes"
+        }
+      ],
+      "x-egeon-audience": "internal",
+      "x-egeon-effect": "changes"
+    },
+    "dictation_start": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/ui"
+      },
+      "description": "",
+      "messages": [
+        {
+          "$ref": "#/channels/ui/messages/dictation_start_request"
+        }
+      ],
+      "reply": {
+        "channel": {
+          "$ref": "#/channels/ui"
+        },
+        "messages": [
+          {
+            "$ref": "#/channels/ui/messages/dictation_start_reply"
+          },
+          {
+            "$ref": "#/channels/ui/messages/failure"
+          }
+        ]
+      },
+      "summary": "Começa a ditar para um campo.",
+      "tags": [
+        {
+          "name": "Falar com os agentes"
+        }
+      ],
+      "x-egeon-audience": "internal",
       "x-egeon-effect": "changes"
     },
     "dismiss_limit_alert": {
@@ -26256,6 +27459,39 @@
       "x-egeon-audience": "public",
       "x-egeon-effect": "changes"
     },
+    "set_voice_words": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/ui"
+      },
+      "description": "",
+      "messages": [
+        {
+          "$ref": "#/channels/ui/messages/set_voice_words_request"
+        }
+      ],
+      "reply": {
+        "channel": {
+          "$ref": "#/channels/ui"
+        },
+        "messages": [
+          {
+            "$ref": "#/channels/ui/messages/set_voice_words_reply"
+          },
+          {
+            "$ref": "#/channels/ui/messages/failure"
+          }
+        ]
+      },
+      "summary": "Troca o dicionário de pronúncia da voz.",
+      "tags": [
+        {
+          "name": "Consumo e sistema"
+        }
+      ],
+      "x-egeon-audience": "internal",
+      "x-egeon-effect": "changes"
+    },
     "set_workbench": {
       "action": "receive",
       "channel": {
@@ -26973,6 +28209,25 @@
       ],
       "x-egeon-audience": "public"
     },
+    "topic_dictation": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/ui"
+      },
+      "description": "Chega a quem assina `dictation` com `subscribe`.",
+      "messages": [
+        {
+          "$ref": "#/channels/ui/messages/topic_dictation"
+        }
+      ],
+      "summary": "O ditado em curso, e se há como ditar.",
+      "tags": [
+        {
+          "name": "Falar com os agentes"
+        }
+      ],
+      "x-egeon-audience": "internal"
+    },
     "topic_file_bancada_caminho": {
       "action": "send",
       "channel": {
@@ -27144,6 +28399,44 @@
       ],
       "x-egeon-audience": "public"
     },
+    "topic_voice_mode": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/ui"
+      },
+      "description": "Chega a quem assina `voice_mode` com `subscribe`.",
+      "messages": [
+        {
+          "$ref": "#/channels/ui/messages/topic_voice_mode"
+        }
+      ],
+      "summary": "A conversa por voz aberta, ou null.",
+      "tags": [
+        {
+          "name": "Falar com os agentes"
+        }
+      ],
+      "x-egeon-audience": "internal"
+    },
+    "topic_voice_words": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/ui"
+      },
+      "description": "Chega a quem assina `voice_words` com `subscribe`.",
+      "messages": [
+        {
+          "$ref": "#/channels/ui/messages/topic_voice_words"
+        }
+      ],
+      "summary": "O dicionário de pronúncia da voz.",
+      "tags": [
+        {
+          "name": "Consumo e sistema"
+        }
+      ],
+      "x-egeon-audience": "internal"
+    },
     "topic_workbench_bancada_nodes": {
       "action": "send",
       "channel": {
@@ -27200,6 +28493,39 @@
         }
       ],
       "x-egeon-audience": "public"
+    },
+    "try_voice_word": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/ui"
+      },
+      "description": "",
+      "messages": [
+        {
+          "$ref": "#/channels/ui/messages/try_voice_word_request"
+        }
+      ],
+      "reply": {
+        "channel": {
+          "$ref": "#/channels/ui"
+        },
+        "messages": [
+          {
+            "$ref": "#/channels/ui/messages/try_voice_word_reply"
+          },
+          {
+            "$ref": "#/channels/ui/messages/failure"
+          }
+        ]
+      },
+      "summary": "Diz uma palavra em voz alta, para conferir a pronúncia.",
+      "tags": [
+        {
+          "name": "Consumo e sistema"
+        }
+      ],
+      "x-egeon-audience": "internal",
+      "x-egeon-effect": "changes"
     },
     "ui_focus": {
       "action": "receive",
@@ -27465,6 +28791,171 @@
       "x-egeon-audience": "internal",
       "x-egeon-effect": "changes"
     },
+    "voice_mode_interrupt": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/ui"
+      },
+      "description": "",
+      "messages": [
+        {
+          "$ref": "#/channels/ui/messages/voice_mode_interrupt_request"
+        }
+      ],
+      "reply": {
+        "channel": {
+          "$ref": "#/channels/ui"
+        },
+        "messages": [
+          {
+            "$ref": "#/channels/ui/messages/voice_mode_interrupt_reply"
+          },
+          {
+            "$ref": "#/channels/ui/messages/failure"
+          }
+        ]
+      },
+      "summary": "Cala a fala do agente.",
+      "tags": [
+        {
+          "name": "Falar com os agentes"
+        }
+      ],
+      "x-egeon-audience": "internal",
+      "x-egeon-effect": "changes"
+    },
+    "voice_mode_mute": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/ui"
+      },
+      "description": "",
+      "messages": [
+        {
+          "$ref": "#/channels/ui/messages/voice_mode_mute_request"
+        }
+      ],
+      "reply": {
+        "channel": {
+          "$ref": "#/channels/ui"
+        },
+        "messages": [
+          {
+            "$ref": "#/channels/ui/messages/voice_mode_mute_reply"
+          },
+          {
+            "$ref": "#/channels/ui/messages/failure"
+          }
+        ]
+      },
+      "summary": "Desliga ou liga o microfone na conversa.",
+      "tags": [
+        {
+          "name": "Falar com os agentes"
+        }
+      ],
+      "x-egeon-audience": "internal",
+      "x-egeon-effect": "changes"
+    },
+    "voice_mode_start": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/ui"
+      },
+      "description": "",
+      "messages": [
+        {
+          "$ref": "#/channels/ui/messages/voice_mode_start_request"
+        }
+      ],
+      "reply": {
+        "channel": {
+          "$ref": "#/channels/ui"
+        },
+        "messages": [
+          {
+            "$ref": "#/channels/ui/messages/voice_mode_start_reply"
+          },
+          {
+            "$ref": "#/channels/ui/messages/failure"
+          }
+        ]
+      },
+      "summary": "Abre a conversa por voz com um agente, com o microfone deste computador.",
+      "tags": [
+        {
+          "name": "Falar com os agentes"
+        }
+      ],
+      "x-egeon-audience": "internal",
+      "x-egeon-effect": "changes"
+    },
+    "voice_mode_stop": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/ui"
+      },
+      "description": "",
+      "messages": [
+        {
+          "$ref": "#/channels/ui/messages/voice_mode_stop_request"
+        }
+      ],
+      "reply": {
+        "channel": {
+          "$ref": "#/channels/ui"
+        },
+        "messages": [
+          {
+            "$ref": "#/channels/ui/messages/voice_mode_stop_reply"
+          },
+          {
+            "$ref": "#/channels/ui/messages/failure"
+          }
+        ]
+      },
+      "summary": "Encerra a conversa por voz.",
+      "tags": [
+        {
+          "name": "Falar com os agentes"
+        }
+      ],
+      "x-egeon-audience": "internal",
+      "x-egeon-effect": "changes"
+    },
+    "voice_mode_voice": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/ui"
+      },
+      "description": "",
+      "messages": [
+        {
+          "$ref": "#/channels/ui/messages/voice_mode_voice_request"
+        }
+      ],
+      "reply": {
+        "channel": {
+          "$ref": "#/channels/ui"
+        },
+        "messages": [
+          {
+            "$ref": "#/channels/ui/messages/voice_mode_voice_reply"
+          },
+          {
+            "$ref": "#/channels/ui/messages/failure"
+          }
+        ]
+      },
+      "summary": "Escolhe a voz do agente da conversa.",
+      "tags": [
+        {
+          "name": "Falar com os agentes"
+        }
+      ],
+      "x-egeon-audience": "internal",
+      "x-egeon-effect": "changes"
+    },
     "voice_release": {
       "action": "receive",
       "channel": {
@@ -27493,6 +28984,39 @@
       "tags": [
         {
           "name": "Falar com os agentes"
+        }
+      ],
+      "x-egeon-audience": "internal",
+      "x-egeon-effect": "changes"
+    },
+    "voice_words_agents": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/ui"
+      },
+      "description": "",
+      "messages": [
+        {
+          "$ref": "#/channels/ui/messages/voice_words_agents_request"
+        }
+      ],
+      "reply": {
+        "channel": {
+          "$ref": "#/channels/ui"
+        },
+        "messages": [
+          {
+            "$ref": "#/channels/ui/messages/voice_words_agents_reply"
+          },
+          {
+            "$ref": "#/channels/ui/messages/failure"
+          }
+        ]
+      },
+      "summary": "Deixa, ou não, os agentes corrigirem a pronúncia.",
+      "tags": [
+        {
+          "name": "Consumo e sistema"
         }
       ],
       "x-egeon-audience": "internal",

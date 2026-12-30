@@ -27,6 +27,7 @@ use crate::ports::pty::{
     PtyChild, PtyDriver, PtyError, PtyEvent, PtySession, PtySignal, PtySize, PtySpec,
 };
 use crate::ports::screen::{LinkHit, Screen, ScreenError, ScreenFactory};
+use crate::ports::voice::{VoiceDriver, VoiceError, VoiceLink, VoiceOrder, VoiceSession};
 use crate::protocol::screen::{
     Cursor, CursorShape, Effect, Frame, FrameKind, Key, KeyPress, Line, NamedKey, Pointer,
     PointerKind, Scroll, Scrollbar, Size, Span, Style,
@@ -202,6 +203,50 @@ impl PipeDriver for FakePipes {
                 signals,
             }),
             events: rx,
+        })
+    }
+}
+
+/// A voz sem microfone nem som: guarda os pedidos de cada sessão aberta.
+#[derive(Default)]
+pub struct FakeVoice {
+    pub installed: bool,
+    pub sessions: Mutex<Vec<VoiceOrders>>,
+}
+
+pub type VoiceOrders = Arc<Mutex<Vec<VoiceOrder>>>;
+
+impl FakeVoice {
+    pub fn opened(&self) -> usize {
+        self.sessions.lock().unwrap().len()
+    }
+
+    /// O que se pediu à sessão `index` até agora.
+    pub fn orders(&self, index: usize) -> Vec<VoiceOrder> {
+        self.sessions.lock().unwrap()[index].lock().unwrap().clone()
+    }
+}
+
+struct FakeVoiceSession(VoiceOrders);
+
+impl VoiceSession for FakeVoiceSession {
+    fn order(&self, order: VoiceOrder) -> Result<(), VoiceError> {
+        self.0.lock().unwrap().push(order);
+        Ok(())
+    }
+}
+
+impl VoiceDriver for FakeVoice {
+    fn installed(&self) -> bool {
+        self.installed
+    }
+
+    fn open(&self, _: Vec<(String, String)>) -> Result<VoiceLink, VoiceError> {
+        let orders = VoiceOrders::default();
+        self.sessions.lock().unwrap().push(orders.clone());
+        Ok(VoiceLink {
+            session: Box::new(FakeVoiceSession(orders)),
+            events: mpsc::channel(1).1,
         })
     }
 }

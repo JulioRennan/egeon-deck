@@ -410,6 +410,13 @@
                 "type": "null"
               }
             ]
+          },
+          "voice_mode": {
+            "description": "O modo voz (docs/05-voz.md): se a conversa falada é com ele. Ausente\nonde a voz não está instalada, e a UI não mostra o botão.",
+            "type": [
+              "boolean",
+              "null"
+            ]
           }
         },
         "required": [
@@ -3480,6 +3487,102 @@
           "auto",
           "pending",
           "label"
+        ],
+        "type": "object"
+      },
+      "DictationEvent": {
+        "properties": {
+          "dictation": {
+            "$ref": "#/components/schemas/DictationState",
+            "description": "se há como ditar, e o ditado em curso"
+          }
+        },
+        "required": [
+          "dictation"
+        ],
+        "type": "object"
+      },
+      "DictationKey": {
+        "description": "`dictation_start`, `dictation_finish` e `dictation_cancel`. A chave é\nescolhida por quem pede; de um ditado que já não é o atual, nada acontece.",
+        "properties": {
+          "key": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "type": "object"
+      },
+      "DictationPhase": {
+        "oneOf": [
+          {
+            "enum": [
+              "recording",
+              "done",
+              "failed"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "opening",
+            "description": "O microfone está abrindo: o que você disser agora se perde.",
+            "type": "string"
+          },
+          {
+            "const": "finishing",
+            "description": "Você parou, e o fim da fala ainda está sendo transcrito.",
+            "type": "string"
+          }
+        ]
+      },
+      "DictationState": {
+        "description": "O estado inteiro, a cada mudança.",
+        "properties": {
+          "available": {
+            "description": "Dá para ditar aqui; sem isto a UI não mostra o botão.",
+            "type": "boolean"
+          },
+          "current": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DictationText"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "O ditado em curso, ou o último que acabou."
+          }
+        },
+        "required": [
+          "available"
+        ],
+        "type": "object"
+      },
+      "DictationText": {
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "notice": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "phase": {
+            "$ref": "#/components/schemas/DictationPhase"
+          },
+          "text": {
+            "description": "Tudo o que se entendeu até agora; só cresce.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "phase",
+          "text"
         ],
         "type": "object"
       },
@@ -7776,6 +7879,41 @@
         ],
         "type": "object"
       },
+      "Phase": {
+        "oneOf": [
+          {
+            "enum": [
+              "speaking"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "loading",
+            "description": "O microfone está abrindo: o que você disser agora se perde.",
+            "type": "string"
+          },
+          {
+            "const": "listening",
+            "description": "A vez é sua.",
+            "type": "string"
+          },
+          {
+            "const": "hearing",
+            "description": "Você está falando.",
+            "type": "string"
+          },
+          {
+            "const": "thinking",
+            "description": "O agente trabalha na resposta.",
+            "type": "string"
+          },
+          {
+            "const": "failed",
+            "description": "O processo da voz caiu ou não subiu.",
+            "type": "string"
+          }
+        ]
+      },
       "Pill": {
         "description": "A pílula da barra lateral, da barra do canvas e do chat.",
         "properties": {
@@ -8427,6 +8565,30 @@
           "stored",
           "workbenches",
           "activity"
+        ],
+        "type": "object"
+      },
+      "Pronunciation": {
+        "properties": {
+          "editable": {
+            "description": "Os agentes podem corrigir.",
+            "type": "boolean"
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "words": {
+            "description": "As palavras e como cada uma se fala.",
+            "items": {
+              "$ref": "#/components/schemas/VoiceWord"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "ok",
+          "editable",
+          "words"
         ],
         "type": "object"
       },
@@ -11830,6 +11992,22 @@
         ],
         "type": "object"
       },
+      "TryVoiceWord": {
+        "description": "`try_voice_word`: ouvir antes de guardar.",
+        "properties": {
+          "spoken": {
+            "type": "string"
+          },
+          "voice": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "spoken",
+          "voice"
+        ],
+        "type": "object"
+      },
       "TurnEntry": {
         "description": "Um turno na progressão da bancada.",
         "properties": {
@@ -12249,6 +12427,108 @@
           }
         ]
       },
+      "VoiceChoice": {
+        "description": "`voice_mode_voice`: a voz do agente da conversa; vale da próxima fala.",
+        "properties": {
+          "voice": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "voice"
+        ],
+        "type": "object"
+      },
+      "VoiceMode": {
+        "description": "O estado inteiro, a cada mudança. Sem conversa, `null`.",
+        "properties": {
+          "bench": {
+            "description": "O nome da bancada, para a tela.",
+            "type": "string"
+          },
+          "heard": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "muted": {
+            "type": "boolean"
+          },
+          "node": {
+            "$ref": "#/components/schemas/NodeId"
+          },
+          "notice": {
+            "description": "O que atrapalha a conversa: microfone sem som, processo que caiu.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/VoiceOption"
+            },
+            "type": "array"
+          },
+          "phase": {
+            "$ref": "#/components/schemas/Phase"
+          },
+          "reply": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "voice": {
+            "type": "string"
+          },
+          "workbench": {
+            "$ref": "#/components/schemas/WorkbenchId"
+          }
+        },
+        "required": [
+          "workbench",
+          "node",
+          "bench",
+          "phase",
+          "muted",
+          "voice",
+          "options"
+        ],
+        "type": "object"
+      },
+      "VoiceModeEvent": {
+        "properties": {
+          "voice_mode": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VoiceMode"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "a conversa aberta, ou null"
+          }
+        },
+        "required": [
+          "voice_mode"
+        ],
+        "type": "object"
+      },
+      "VoiceMute": {
+        "description": "`voice_mode_mute`: o microfone fecha, a conversa fica.",
+        "properties": {
+          "on": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "type": "object"
+      },
       "VoiceNotice": {
         "description": "O corpo do `voice` no tópico `chat/<wb id>`: `{node, state, text?, message?}`.",
         "properties": {
@@ -12274,6 +12554,21 @@
         "required": [
           "node",
           "state"
+        ],
+        "type": "object"
+      },
+      "VoiceOption": {
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label"
         ],
         "type": "object"
       },
@@ -12334,6 +12629,131 @@
         "required": [
           "workbench",
           "to"
+        ],
+        "type": "object"
+      },
+      "VoiceTrying": {
+        "properties": {
+          "playing": {
+            "description": "já toca; antes disso, a voz carrega",
+            "type": "boolean"
+          },
+          "spoken": {
+            "description": "como se escreveu que se fala",
+            "type": "string"
+          }
+        },
+        "required": [
+          "spoken",
+          "playing"
+        ],
+        "type": "object"
+      },
+      "VoiceWord": {
+        "properties": {
+          "spoken": {
+            "description": "a palavra, como se fala",
+            "type": "string"
+          },
+          "word": {
+            "description": "a palavra, como se escreve",
+            "type": "string"
+          }
+        },
+        "required": [
+          "word",
+          "spoken"
+        ],
+        "type": "object"
+      },
+      "VoiceWords": {
+        "description": "`set_voice_words`: o dicionário inteiro.",
+        "properties": {
+          "words": {
+            "items": {
+              "$ref": "#/components/schemas/VoiceWord"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "words"
+        ],
+        "type": "object"
+      },
+      "VoiceWordsAgents": {
+        "description": "`voice_words_agents`: deixar os agentes corrigirem.",
+        "properties": {
+          "on": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "type": "object"
+      },
+      "VoiceWordsEvent": {
+        "properties": {
+          "voice_words": {
+            "$ref": "#/components/schemas/VoiceWordsState",
+            "description": "o dicionário inteiro"
+          }
+        },
+        "required": [
+          "voice_words"
+        ],
+        "type": "object"
+      },
+      "VoiceWordsState": {
+        "description": "O estado inteiro, a cada mudança.",
+        "properties": {
+          "agents": {
+            "description": "os agentes também podem corrigir, com `egeon pronounce`",
+            "type": "boolean"
+          },
+          "available": {
+            "description": "há voz neste computador; sem isto a tela não mostra o dicionário",
+            "type": "boolean"
+          },
+          "notice": {
+            "description": "por que não deu para ouvir",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "options": {
+            "description": "as vozes para ouvir",
+            "items": {
+              "$ref": "#/components/schemas/VoiceOption"
+            },
+            "type": "array"
+          },
+          "trying": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VoiceTrying"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "a palavra que se está ouvindo"
+          },
+          "words": {
+            "description": "as palavras, em ordem alfabética",
+            "items": {
+              "$ref": "#/components/schemas/VoiceWord"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "available",
+          "words",
+          "agents",
+          "options"
         ],
         "type": "object"
       },
@@ -15813,6 +16233,113 @@
         ],
         "x-egeon-audience": "public",
         "x-egeon-command": "create_project",
+        "x-egeon-effect": "changes"
+      }
+    },
+    "/pronounce": {
+      "get": {
+        "description": "No terminal: `egeon pronounce`.",
+        "operationId": "get_pronounce",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "editable": true,
+                  "ok": true,
+                  "words": [
+                    {
+                      "spoken": "quéche",
+                      "word": "cache"
+                    }
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Pronunciation"
+                }
+              }
+            },
+            "description": "Deu certo."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Não deu: `ok` é false e `error` diz por quê."
+          }
+        },
+        "summary": "O dicionário de pronúncia da voz.",
+        "tags": [
+          "Para os próprios agentes"
+        ],
+        "x-egeon-audience": "public",
+        "x-egeon-effect": "reads"
+      },
+      "post": {
+        "description": "Só de um terminal do Egeon, e com a permissão ligada em Configurações > Voz.\n\nNo terminal: `egeon pronounce`.",
+        "operationId": "post_pronounce",
+        "parameters": [
+          {
+            "description": "a palavra, como se escreve",
+            "in": "query",
+            "name": "word",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "como ela soa; sem isto, sai do dicionário",
+            "in": "query",
+            "name": "spoken",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "editable": true,
+                  "ok": true,
+                  "words": [
+                    {
+                      "spoken": "quéche",
+                      "word": "cache"
+                    }
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Pronunciation"
+                }
+              }
+            },
+            "description": "Deu certo."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Não deu: `ok` é false e `error` diz por quê."
+          }
+        },
+        "summary": "Corrige como a voz fala uma palavra.",
+        "tags": [
+          "Para os próprios agentes"
+        ],
+        "x-egeon-audience": "public",
         "x-egeon-effect": "changes"
       }
     },

@@ -11,6 +11,7 @@ import '../../../../commons/widgets/eg/layer.dart';
 import '../../../../commons/widgets/eg/menu.dart';
 import '../../../../commons/widgets/eg/popover.dart';
 import '../../../../commons/widgets/eg/pressable.dart';
+import '../../../../commons/widgets/eg/round_button.dart';
 import '../../../../commons/widgets/eg/tooltip.dart';
 import '../../../../core/domain/entities/message_quote.dart';
 import '../../../../theme/egeon_colors.dart';
@@ -20,14 +21,17 @@ import '../../domain/entities/chat_block.dart';
 import '../../domain/entities/chat_completion.dart';
 import '../../domain/entities/chat_participant.dart';
 import '../../domain/entities/chat_room.dart';
+import '../cubit/chat_dictation_cubit.dart';
 import '../cubit/chat_send_mode_cubit.dart';
 import '../cubit/chat_voice_cubit.dart';
 import 'attachment_previews.dart';
 import 'chat_face.dart';
 import 'chat_palette.dart';
 import 'chat_people.dart';
+import 'chat_talk.dart';
 import 'chat_block_view.dart';
 import 'completion_menu.dart';
+import 'dictation_button.dart';
 import 'file_quote_chips.dart';
 import 'permission_tray.dart';
 import 'voice_button.dart';
@@ -68,13 +72,29 @@ class ChatComposer extends StatefulWidget {
     this.voice = const VoiceHidden(),
     this.onVoiceHold,
     this.onVoiceRelease,
+    this.dictation,
+    this.talk,
+    this.talkStarter,
     super.key,
   });
+
+  /// Ditar para o campo; onde há, toma o lugar do [voice].
+  final ComposerDictation? dictation;
 
   /// O botão de falar ao lado do enviar; escondido, não há botão.
   final ComposerVoice voice;
   final ValueChanged<String>? onVoiceHold;
   final VoidCallback? onVoiceRelease;
+
+  /// A conversa por voz aberta com um agente daqui: a caixa vira a barra de uma
+  /// linha, com o mudo e o encerrar.
+  final ChatTalk? talk;
+
+  /// Entrega o gesto de abrir a conversa por voz com o destinatário, que toma o
+  /// lugar do enviar com o campo vazio; vem de fora porque o estado do agente é
+  /// de outra feature.
+  final Widget Function(Widget Function(VoidCallback? start) builder)?
+  talkStarter;
 
   /// Uma tecla que mudou o texto: quem digita já viu o "terminou" (decisão 70).
   final VoidCallback? onTyped;
@@ -175,6 +195,15 @@ class _ChatComposerState extends State<ChatComposer> {
 
   StreamSubscription<String>? _drafts;
   StreamSubscription<String>? _returned;
+  StreamSubscription<String>? _pieces;
+
+  /// Mandou ditando: sai quando o fim da fala chegar ao campo.
+  var _sendWhenHeard = false;
+
+  ComposerDictation? get _dictation => switch (widget.dictation) {
+    final dictation? when dictation.state is! DictationHidden => dictation,
+    _ => null,
+  };
 
   @override
   void initState() {
@@ -182,6 +211,7 @@ class _ChatComposerState extends State<ChatComposer> {
     _text.addListener(_onEdit);
     _listenDrafts();
     _listenReturned();
+    _listenPieces();
   }
 
   @override
@@ -189,6 +219,34 @@ class _ChatComposerState extends State<ChatComposer> {
     super.didUpdateWidget(old);
     if (old.drafts != widget.drafts) _listenDrafts();
     if (old.returned != widget.returned) _listenReturned();
+    if (old.dictation?.pieces != widget.dictation?.pieces) _listenPieces();
+    if (_sendWhenHeard && widget.dictation?.running != true) {
+      _sendWhenHeard = false;
+      // Falhou: o texto pela metade fica no campo.
+      if (widget.dictation?.state is DictationReady) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _send();
+        });
+      }
+    }
+  }
+
+  void _listenPieces() {
+    unawaited(_pieces?.cancel());
+    _pieces = widget.dictation?.pieces.listen((piece) {
+      final value = _text.value;
+      final at = value.selection.isValid
+          ? value.selection.start
+          : value.text.length;
+      final glued = at > 0 && value.text[at - 1].trim().isNotEmpty;
+      _insertAtCaret(glued ? ' $piece' : piece);
+    });
+  }
+
+  void _toggleDictation() {
+    widget.dictation?.onToggle();
+    // Enter manda o que se ditou.
+    (widget.focusNode ?? _ownFocus)?.requestFocus();
   }
 
   void _listenReturned() {
@@ -264,6 +322,12 @@ class _ChatComposerState extends State<ChatComposer> {
       _text.text.trim().isNotEmpty || widget.attachments.isNotEmpty;
 
   void _send() {
+    if (widget.dictation case final dictation? when dictation.running) {
+      if (!_canSend || _sendWhenHeard) return;
+      _sendWhenHeard = true;
+      if (dictation.state is! DictationFinishing) dictation.onToggle();
+      return;
+    }
     final typed = _text.text.trim();
     if (!_hasContent || !_canSend) return;
     widget.onSend(typed);
@@ -272,6 +336,8 @@ class _ChatComposerState extends State<ChatComposer> {
 
   /// ⌘↵: esta vai para a fila, e o modo escolhido continua o mesmo.
   void _sendToQueue(ValueChanged<bool> onMode) {
+    // O modo só vale enquanto a tecla dura, e o fim da fala vem depois.
+    if (widget.dictation?.running ?? false) return;
     if (!_hasContent || !_canSend) return;
     final now = widget.mode is SendNow;
     onMode(true);
@@ -351,6 +417,11 @@ class _ChatComposerState extends State<ChatComposer> {
   /// Insere [char] onde está o cursor: o botão de "/" e de "@" só digitam, e o
   /// core responde com as sugestões como em qualquer digitação.
   void _type(String char) {
+    _insertAtCaret(char);
+    widget.focusNode?.requestFocus();
+  }
+
+  void _insertAtCaret(String char) {
     final value = _text.value;
     final sel = value.selection;
     final at = sel.isValid ? sel.start : value.text.length;
@@ -359,7 +430,6 @@ class _ChatComposerState extends State<ChatComposer> {
       text: value.text.replaceRange(at, end, char),
       selection: TextSelection.collapsed(offset: at + char.length),
     );
-    widget.focusNode?.requestFocus();
   }
 
   static const _menuFace = 32.0;
@@ -431,7 +501,9 @@ class _ChatComposerState extends State<ChatComposer> {
               key: const ValueKey('composer-card'),
               decoration: BoxDecoration(
                 color: c.carbon,
-                borderRadius: BorderRadius.circular(_radius),
+                borderRadius: BorderRadius.circular(
+                  widget.talk == null ? _radius : _talkRadius,
+                ),
                 border: Border.all(
                   color: _hasContent ? c.controlBorder : c.lineStrong,
                 ),
@@ -460,7 +532,9 @@ class _ChatComposerState extends State<ChatComposer> {
                           ),
                   ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 12, 10, 10),
+                  padding: widget.talk == null
+                      ? const EdgeInsets.fromLTRB(14, 12, 10, 10)
+                      : const EdgeInsets.all(EgeonSpace.s2),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -473,7 +547,14 @@ class _ChatComposerState extends State<ChatComposer> {
                           canPeek: widget.onPeekSkill != null,
                           onPick: (item) => setState(() => _insert(item)),
                         ),
-                      if (VoiceStatusLine.shows(widget.voice))
+                      if (_dictation?.state case final state?
+                          when DictationStatusLine.shows(state))
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: EgeonSpace.s2),
+                          child: DictationStatusLine(state: state),
+                        ),
+                      if (_dictation == null &&
+                          VoiceStatusLine.shows(widget.voice))
                         Padding(
                           padding: const EdgeInsets.only(bottom: EgeonSpace.s2),
                           child: VoiceStatusLine(state: widget.voice),
@@ -489,37 +570,40 @@ class _ChatComposerState extends State<ChatComposer> {
                           paths: widget.attachments,
                           onRemove: widget.onRemoveAttachment ?? (_) {},
                         ),
-                      LayoutBuilder(
-                        builder: (context, box) {
-                          final roomy = box.maxWidth >= 460;
-                          return Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            spacing: EgeonSpace.s3,
-                            children: [
-                              if (box.maxWidth >= _faceFrom) _face(target),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    Padding(
-                                      padding: const EdgeInsets.fromLTRB(
-                                        0,
-                                        7,
-                                        4,
-                                        7,
+                      if (widget.talk case final talk?)
+                        _talkBar(style, talk, canSend)
+                      else
+                        LayoutBuilder(
+                          builder: (context, box) {
+                            final roomy = box.maxWidth >= 460;
+                            return Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              spacing: EgeonSpace.s3,
+                              children: [
+                                if (box.maxWidth >= _faceFrom) _face(target),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      Padding(
+                                        padding: const EdgeInsets.fromLTRB(
+                                          0,
+                                          7,
+                                          4,
+                                          7,
+                                        ),
+                                        child: _field(style, canSend),
                                       ),
-                                      child: _field(style, canSend),
-                                    ),
-                                    const SizedBox(height: EgeonSpace.s1),
-                                    _tools(c, target, roomy: roomy),
-                                  ],
+                                      const SizedBox(height: EgeonSpace.s1),
+                                      _tools(c, target, roomy: roomy),
+                                    ],
+                                  ),
                                 ),
-                              ),
-                            ],
-                          );
-                        },
-                      ),
+                              ],
+                            );
+                          },
+                        ),
                     ],
                   ),
                 ),
@@ -532,6 +616,73 @@ class _ChatComposerState extends State<ChatComposer> {
   }
 
   static const _radius = 16.0;
+
+  /// Metade da altura da barra de uma linha: as pontas ficam redondas, e com
+  /// anexo ou pedido em cima ela segue um cartão.
+  static const _talkRadius = 27.0;
+
+  /// Na conversa por voz: o "+", o campo, e à direita o mudo e o encerrar. O
+  /// enviar só aparece com o que mandar.
+  Widget _talkBar(TextStyle style, ChatTalk talk, bool canSend) => Row(
+    crossAxisAlignment: CrossAxisAlignment.end,
+    spacing: EgeonSpace.s2,
+    children: [
+      eg.IconButton(
+        key: _addKey,
+        icon: EgIcons.plus,
+        tooltip: 'Anexar, comandos e voz',
+        onPressed: canSend ? _add : null,
+      ),
+      Expanded(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 7),
+          child: _field(style, canSend),
+        ),
+      ),
+      ListenableBuilder(
+        listenable: _text,
+        builder: (context, _) => _hasContent
+            ? RoundButton(
+                key: const ValueKey('composer-send'),
+                icon: EgIcons.sendPlane,
+                tooltip: 'Enviar',
+                onPressed: canSend ? _send : null,
+              )
+            : const SizedBox.shrink(),
+      ),
+      ...talk.controls,
+    ],
+  );
+
+  /// O enviar; com o campo vazio e a voz instalada, a entrada do modo voz.
+  Widget _sendOrTalk(ChatSendMode? mode, bool canSend, VoidCallback? start) =>
+      ListenableBuilder(
+        listenable: _text,
+        builder: (context, _) =>
+            start != null &&
+                !_hasContent &&
+                !(widget.dictation?.running ?? false) &&
+                (mode == null || mode is SendNow)
+            ? Padding(
+                padding: const EdgeInsets.only(left: EgeonSpace.s1),
+                child: RoundButton(
+                  key: const ValueKey('composer-talk'),
+                  icon: EgIcons.wave,
+                  tooltip: 'Conversar por voz',
+                  filled: true,
+                  size: _SendButton._height,
+                  onPressed: start,
+                ),
+              )
+            : _SendButton(
+                enabled:
+                    (_hasContent || (widget.dictation?.running ?? false)) &&
+                    canSend,
+                mode: mode,
+                onTap: _send,
+                onQueueMode: mode is SendEditing ? null : widget.onQueueMode,
+              ),
+      );
 
   /// Abaixo disto o campo precisa da largura toda.
   static const _faceFrom = 400.0;
@@ -635,7 +786,11 @@ class _ChatComposerState extends State<ChatComposer> {
           compact: true,
           onPressed: canSend ? _add : null,
         ),
-        if (widget.voice is! VoiceHidden)
+        if (_dictation case final dictation?)
+          DictationButton(state: dictation.state, onPressed: _toggleDictation)
+        // Sem a nossa transcrição, falar é o ditado do próprio CLI, para quem o
+        // tem.
+        else if (widget.voice is! VoiceHidden)
           VoiceButton(
             state: widget.voice,
             // O que se fala vai direto ao agente: não há como enfileirar nem
@@ -646,15 +801,10 @@ class _ChatComposerState extends State<ChatComposer> {
             onHold: (agent) => widget.onVoiceHold?.call(agent),
             onRelease: () => widget.onVoiceRelease?.call(),
           ),
-        ListenableBuilder(
-          listenable: _text,
-          builder: (context, _) => _SendButton(
-            enabled: _hasContent && canSend,
-            mode: mode,
-            onTap: _send,
-            onQueueMode: mode is SendEditing ? null : widget.onQueueMode,
-          ),
-        ),
+        widget.talkStarter?.call(
+              (start) => _sendOrTalk(mode, canSend, start),
+            ) ??
+            _sendOrTalk(mode, canSend, null),
       ],
     );
   }
@@ -682,6 +832,10 @@ class _ChatComposerState extends State<ChatComposer> {
           shortcut: '@',
           onSelected: () => _type('@'),
         ),
+      if (widget.talk case final talk?) ...[
+        const MenuSeparator(),
+        ...talk.menu(),
+      ],
     ],
   );
 
@@ -727,6 +881,8 @@ class _ChatComposerState extends State<ChatComposer> {
   String _placeholder(bool canSend) {
     return switch (widget.mode) {
       _ when !canSend => 'Nenhum agente na conversa ainda',
+      _ when widget.talk != null && widget.talk!.agent == widget.target?.id =>
+        'Digite',
       SendEditing() => 'O texto do item da fila…',
       SendToQueue() => 'Escreva o próximo item da fila…',
       _ when widget.toAll => 'Mensagem para todos…',
@@ -739,6 +895,7 @@ class _ChatComposerState extends State<ChatComposer> {
   @override
   void dispose() {
     unawaited(_returned?.cancel());
+    unawaited(_pieces?.cancel());
     unawaited(_drafts?.cancel());
     _ownFocus?.dispose();
     _text.dispose();

@@ -219,6 +219,8 @@ pub fn agent_detail(
         }),
         modes: Vec::new(),
         mode_hint: String::new(),
+        // Do ator, que sabe se há voz e com quem é a conversa.
+        voice_mode: None,
     }
 }
 
@@ -341,6 +343,8 @@ pub fn acp_detail(
                 catalog.mode_label(mode)
             )
         }),
+        // Do ator, que sabe se há voz e com quem é a conversa.
+        voice_mode: None,
     }
 }
 

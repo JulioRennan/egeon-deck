@@ -7,17 +7,22 @@ use serde_json::{Value, json};
 
 use super::{Harness, TempHome, eventually, saved_eventually};
 use crate::ports::pipe::{PipeEvent, PipeExit};
+use crate::ports::voice::VoiceOrder;
 
 const BENCH: &str = "1a2b3c4d";
 
 async fn start(project: &TempHome) -> Harness {
+    Harness::start_with_files(&[("workbenches.json", benches(project))]).await
+}
+
+fn benches(project: &TempHome) -> String {
     let benches = json!([{
         "id": BENCH, "name": "deck", "path": project.0.to_string_lossy(),
         "nodes": [{"type": "agent", "id": "agy", "agent": "antigravity",
                    "prompt": "você revisa o core"}],
         "tabOrder": 0, "tabActive": true
     }]);
-    Harness::start_with_files(&[("workbenches.json", benches.to_string())]).await
+    benches.to_string()
 }
 
 /// O que o core já escreveu no stdin do agente.
@@ -1133,5 +1138,88 @@ async fn o_card_do_no_assina_a_conversa_dele() {
         ui.reply(5).await["error"].is_string(),
         "fechado o card, a conversa sai"
     );
+    h.stop().await.unwrap();
+}
+
+/// A conversa por voz fala com o agente do ACP enquanto ele escreve: os pedaços
+/// chegam cortados em qualquer lugar, uma ferramenta no meio separa duas falas,
+/// e o fim do turno não repete nada.
+#[tokio::test]
+async fn a_voz_fala_enquanto_o_acp_escreve() {
+    let project = TempHome::new();
+    let h = Harness::start_with_voice(&[("workbenches.json", benches(&project))]).await;
+    opened(&h).await;
+    let mut ui = h.ui().await;
+    ui.send(json!({"id": 1, "cmd": "voice_mode_start", "workbench": BENCH, "node": "agy"}))
+        .await;
+    let reply = ui.reply(1).await;
+    assert!(reply.get("error").is_none(), "{reply}");
+    prompt(&h, "e aí?").await;
+    let lines = written(&h, 3).await;
+
+    let chunk = |text: &str| {
+        update(json!({"sessionUpdate": "agent_message_chunk",
+            "content": {"type": "text", "text": text}}))
+    };
+    let spoken = |count: usize| {
+        let voice = h.voice.clone();
+        async move {
+            let said = || -> Vec<(u64, String, bool)> {
+                let orders = voice.orders(0).into_iter();
+                orders
+                    .filter_map(|order| match order {
+                        VoiceOrder::Say {
+                            id, pieces, more, ..
+                        } => Some((id, pieces.join(" "), more)),
+                        _ => None,
+                    })
+                    .collect()
+            };
+            for _ in 0..200 {
+                if said().len() >= count {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+            said()
+        }
+    };
+    agent_says(&h, chunk("Vou ol")).await;
+    agent_says(&h, chunk("har o core. Um ins")).await;
+    let say = |id: u64, text: &str, more: bool| (id, text.to_owned(), more);
+    let first = say(1, "Vou olhar o core.", true);
+    assert_eq!(
+        spoken(1).await,
+        std::slice::from_ref(&first),
+        "antes de a fala acabar"
+    );
+    agent_says(&h, chunk("tante.")).await;
+    agent_says(
+        &h,
+        update(
+            json!({"sessionUpdate": "tool_call", "toolCallId": "c1", "name": "run_command",
+            "kind": "execute", "status": "pending", "title": "ls",
+            "rawInput": {"CommandLine": "ls"}}),
+        ),
+    )
+    .await;
+    let second = say(1, "Um instante.", false);
+    assert_eq!(spoken(2).await, [first.clone(), second.clone()]);
+    agent_says(&h, chunk("Está tudo certo.\n[[ED")).await;
+    agent_says(&h, chunk(":ok]]")).await;
+    agent_says(
+        &h,
+        json!({"jsonrpc": "2.0", "id": lines[2]["id"], "result": {"stopReason": "end_turn"}}),
+    )
+    .await;
+    let all = [
+        first,
+        second,
+        say(2, "Está tudo certo.", true),
+        say(2, "", false),
+    ];
+    assert_eq!(spoken(4).await, all);
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert_eq!(spoken(4).await, all, "o fim do turno não repete");
     h.stop().await.unwrap();
 }

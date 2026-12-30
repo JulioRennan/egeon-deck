@@ -22,6 +22,7 @@ pub mod permission;
 pub mod processes;
 pub mod queue;
 pub mod skills;
+pub mod speech;
 pub mod syntax;
 pub mod terminal;
 pub mod trace;

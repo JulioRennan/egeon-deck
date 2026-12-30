@@ -52,6 +52,8 @@ pub struct Installation<'a> {
     pub flavor: &'a str,
     /// A do shell do usuário: o manual do maestro traz os exemplos nela.
     pub syntax: ShellSyntax,
+    /// Há conversa por voz: o Claude conta também o que está escrevendo.
+    pub voice: bool,
 }
 
 impl Installation<'_> {
@@ -112,10 +114,10 @@ fn install_cli(plan: &Installation<'_>, target: &Path, problems: &mut Vec<String
 fn install_hooks(plan: &Installation<'_>, egeon: &Path, problems: &mut Vec<String>) {
     let directory = plan.paths.home();
     let current = fs::read_to_string(hooks::settings_file(directory)).ok();
-    if current.as_deref() == Some(hooks::settings_body(egeon).as_str()) {
+    if current.as_deref() == Some(hooks::settings_body(egeon, plan.voice).as_str()) {
         return;
     }
-    match hooks::install(directory, egeon) {
+    match hooks::install(directory, egeon, plan.voice) {
         Ok(()) => crate::log!("ganchos: claude-hooks.json atualizado"),
         Err(error) => problems.push(format!("ganchos: não consegui escrever — {error}")),
     }
@@ -321,6 +323,7 @@ mod tests {
                 links: &self.links,
                 flavor,
                 syntax: ShellSyntax::Posix,
+                voice: false,
             })
         }
 
@@ -438,6 +441,7 @@ mod tests {
             links: &w.links,
             flavor: NEXT,
             syntax: ShellSyntax::PowerShell,
+            voice: false,
         });
         assert!(problems.is_empty(), "{problems:?}");
         assert_eq!(

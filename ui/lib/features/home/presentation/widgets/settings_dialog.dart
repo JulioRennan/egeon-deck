@@ -19,13 +19,16 @@ import '../../../update/domain/entities/app_snapshot.dart';
 import '../../../update/presentation/cubit/update_cubit.dart';
 import '../../../usage/presentation/cubit/limits_cubit.dart';
 import '../../../usage/presentation/widgets/account_panel.dart';
+import '../../../voice/presentation/cubit/voice_words_cubit.dart';
+import '../../../voice/presentation/widgets/voice_words_panel.dart';
 
-enum _Section {
+enum SettingsSection {
   accounts('Provedores', EgIcons.dial, title: 'Provedores cadastrados'),
   assistant('IA do Egeon', EgIcons.star),
+  voice('Voz', EgIcons.wave, title: 'Pronúncia da voz'),
   system('Sistema', EgIcons.sliders);
 
-  const _Section(this.label, this.icon, {String? title})
+  const SettingsSection(this.label, this.icon, {String? title})
     : title = title ?? label;
 
   /// O nome na lateral, que é estreita.
@@ -34,23 +37,40 @@ enum _Section {
   final EgIconData icon;
 }
 
+/// O menu da conversa por voz pede o dicionário de pronúncia. Sobe até a casca,
+/// que é quem abre as Configurações, uma por vez.
+class VoiceWordsRequested extends Notification {
+  const VoiceWordsRequested();
+}
+
 /// As configurações do app (decisão 135). Cada troca vale na hora: não há
 /// "Salvar".
-Future<void> showSettings(BuildContext context, UpdateCubit updates) =>
-    showEgDialog<void>(
-      context,
-      barrierColor: EgeonColors.settingsVeil,
-      builder: (_, close) => MultiBlocProvider(
-        providers: [
-          BlocProvider.value(value: updates),
-          BlocProvider(create: (_) => inject<LimitsCubit>()),
-        ],
-        child: SettingsPanel(onClose: close),
-      ),
-    );
+Future<void> showSettings(
+  BuildContext context,
+  UpdateCubit updates, {
+  SettingsSection section = SettingsSection.accounts,
+}) => showEgDialog<void>(
+  context,
+  barrierColor: EgeonColors.settingsVeil,
+  builder: (_, close) => MultiBlocProvider(
+    providers: [
+      BlocProvider.value(value: updates),
+      BlocProvider(create: (_) => inject<LimitsCubit>()),
+      BlocProvider(create: (_) => inject<VoiceWordsCubit>()),
+    ],
+    child: SettingsPanel(section: section, onClose: close),
+  ),
+);
 
 class SettingsPanel extends StatefulWidget {
-  const SettingsPanel({required this.onClose, super.key});
+  const SettingsPanel({
+    required this.onClose,
+    this.section = SettingsSection.accounts,
+    super.key,
+  });
+
+  /// A que abre na frente.
+  final SettingsSection section;
 
   final VoidCallback onClose;
 
@@ -61,12 +81,13 @@ class SettingsPanel extends StatefulWidget {
 }
 
 class _SettingsPanelState extends State<SettingsPanel> {
-  var _section = _Section.accounts;
+  late var _section = widget.section;
 
   @override
   Widget build(BuildContext context) {
     final c = context.eg;
     final window = MediaQuery.sizeOf(context);
+    final voice = context.watch<VoiceWordsCubit>().state is VoiceWordsShown;
     return Semantics(
       scopesRoute: true,
       explicitChildNodes: true,
@@ -104,12 +125,13 @@ class _SettingsPanelState extends State<SettingsPanel> {
                     padding: const EdgeInsets.fromLTRB(10, 2, 10, 12),
                     child: _Text('Configurações', color: c.textSecondary),
                   ),
-                  for (final section in _Section.values)
-                    _NavRow(
-                      section,
-                      on: section == _section,
-                      onTap: () => setState(() => _section = section),
-                    ),
+                  for (final section in SettingsSection.values)
+                    if (section != SettingsSection.voice || voice)
+                      _NavRow(
+                        section,
+                        on: section == _section,
+                        onTap: () => setState(() => _section = section),
+                      ),
                 ],
               ),
             ),
@@ -138,20 +160,23 @@ class _SettingsPanelState extends State<SettingsPanel> {
                             ),
                           ),
                         ),
-                        // O respiro fica dentro da rolagem: o recorte dela
-                        // cortaria o contorno e a sombra dos cartões.
                         Expanded(
-                          child: SingleChildScrollView(
-                            padding: const EdgeInsets.all(EgeonSpace.s6),
-                            child: switch (_section) {
-                              _Section.accounts => const _Accounts(),
-                              _Section.assistant => BlocProvider(
+                          child: switch (_section) {
+                            // Rola só a lista, por dentro.
+                            SettingsSection.voice => const VoiceWordsPanel(),
+                            SettingsSection.accounts => const _Scrolled(
+                              _Accounts(),
+                            ),
+                            SettingsSection.assistant => _Scrolled(
+                              BlocProvider(
                                 create: (_) => inject<AssistantCubit>(),
                                 child: const _Assistant(),
                               ),
-                              _Section.system => const _System(),
-                            },
-                          ),
+                            ),
+                            SettingsSection.system => const _Scrolled(
+                              _System(),
+                            ),
+                          },
                         ),
                       ],
                     ),
@@ -193,10 +218,24 @@ class _Close extends StatelessWidget {
   );
 }
 
+/// O respiro fica dentro da rolagem: o recorte dela cortaria o contorno e a
+/// sombra dos cartões.
+class _Scrolled extends StatelessWidget {
+  const _Scrolled(this.child);
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    padding: const EdgeInsets.all(EgeonSpace.s6),
+    child: child,
+  );
+}
+
 class _NavRow extends StatelessWidget {
   const _NavRow(this.section, {required this.on, required this.onTap});
 
-  final _Section section;
+  final SettingsSection section;
   final bool on;
   final VoidCallback onTap;
 

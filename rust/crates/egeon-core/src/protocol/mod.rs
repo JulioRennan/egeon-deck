@@ -5,6 +5,7 @@
 pub mod app;
 pub mod catalog;
 pub mod chat;
+pub mod dictation;
 pub mod files;
 pub mod handler;
 pub mod http;
@@ -20,6 +21,8 @@ pub mod routes;
 pub mod screen;
 pub mod skills;
 pub mod template;
+pub mod voice_mode;
+pub mod voice_words;
 
 #[cfg(test)]
 mod app_fixtures;

@@ -62,6 +62,8 @@ import '../cubit/ui_request_cubit.dart';
 import '../forms/app_forms.dart';
 import '../forms/form_request.dart';
 import '../widgets/bench_preview.dart';
+import '../../../voice/presentation/cubit/voice_cubit.dart';
+import '../../../voice/presentation/widgets/voice_float.dart';
 import '../widgets/app_menu.dart';
 import '../widgets/app_overflow_menu.dart';
 import '../widgets/bench_division.dart';
@@ -180,6 +182,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
       BlocProvider(lazy: false, create: (_) => inject<TabsCubit>()),
       BlocProvider(lazy: false, create: (_) => inject<SidebarCubit>()),
       BlocProvider(lazy: false, create: (_) => inject<NavigationCubit>()),
+      BlocProvider(lazy: false, create: (_) => inject<VoiceCubit>()),
       BlocProvider(create: (_) => PanelDragCubit()),
       BlocProvider(create: (_) => PanelRevealCubit()),
       // O painel de skills e o arrasto de uma skill são um só: o botão da
@@ -281,11 +284,14 @@ class _HomeShellPageState extends State<HomeShellPage> {
   bool _settingsOpen = false;
 
   /// Uma por vez: o ⌘, também chega com ela aberta.
-  Future<void> _openSettings(BuildContext overlayContext) async {
+  Future<void> _openSettings(
+    BuildContext overlayContext, {
+    SettingsSection section = SettingsSection.accounts,
+  }) async {
     final updates = _updates;
     if (_settingsOpen || updates == null) return;
     _settingsOpen = true;
-    await showSettings(overlayContext, updates);
+    await showSettings(overlayContext, updates, section: section);
     _settingsOpen = false;
   }
 
@@ -314,6 +320,11 @@ class _HomeShellPageState extends State<HomeShellPage> {
     void showProcesses() =>
         unawaited(showProcessesWindow(appName: widget.title));
     void openSettings() => unawaited(_openSettings(overlayContext));
+    void openVoiceWords() => unawaited(
+      overlayContext.read<VoiceCubit>().pausedDuring(
+        () => _openSettings(overlayContext, section: SettingsSection.voice),
+      ),
+    );
     final menuActions = AppMenuActions(
       showCanvas: () => showPanel(PanelKind.canvas),
       showChat: () => showPanel(PanelKind.chat),
@@ -553,7 +564,28 @@ class _HomeShellPageState extends State<HomeShellPage> {
                                     .color(context.eg),
                         ),
                       ),
-                body: body,
+                body: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    NotificationListener<VoiceWordsRequested>(
+                      onNotification: (_) {
+                        openVoiceWords();
+                        return true;
+                      },
+                      child: body,
+                    ),
+                    VoiceFloat(
+                      onWords: openVoiceWords,
+                      hidden: (talk) =>
+                          template == null &&
+                          divisions.any(
+                            (d) =>
+                                d.bench.id == talk.workbenchId &&
+                                d.bench.panels.isOpen(PanelKind.chat),
+                          ),
+                    ),
+                  ],
+                ),
                 corner: BlocProvider(
                   create: (_) => inject<LimitsCubit>(),
                   child: AppCorner(

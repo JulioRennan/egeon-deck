@@ -96,7 +96,8 @@ impl Actor {
                     }
                     let dial = &self.detail.dials.get(&address)?.1;
                     let context = context.map(|c| (c.used, c.size));
-                    let detail = acp_detail(&profile, &config, dial, &catalog, context);
+                    let mut detail = acp_detail(&profile, &config, dial, &catalog, context);
+                    detail.voice_mode = self.speech_with(bench, node);
                     return Some(node_detail_event(bench, node, Some(detail)));
                 }
                 let reading = self
@@ -121,13 +122,14 @@ impl Actor {
                     self.detail.dials.insert(address.clone(), (model, fresh));
                 }
                 let dial = &self.detail.dials.get(&address)?.1;
-                let detail = agent_detail(
+                let mut detail = agent_detail(
                     &profile,
                     &config,
                     dial,
                     self.detail.catalog.as_ref(),
                     &reading,
                 );
+                detail.voice_mode = self.speech_with(bench, node);
                 (WireKind::Agent, Some(detail), None)
             }
             NodeKind::Web => {
