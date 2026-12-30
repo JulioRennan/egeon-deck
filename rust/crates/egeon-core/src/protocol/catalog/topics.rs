@@ -20,11 +20,18 @@ use crate::protocol::screen::{Effect, Frame};
 use crate::protocol::skills::SkillsState;
 use crate::protocol::template::TemplateState;
 use crate::protocol::voice_mode::VoiceMode;
+use crate::protocol::voice_words::VoiceWordsState;
 
 #[derive(Serialize, JsonSchema)]
 pub struct VoiceModeEvent {
     /// a conversa aberta, ou null
     voice_mode: Option<VoiceMode>,
+}
+
+#[derive(Serialize, JsonSchema)]
+pub struct VoiceWordsEvent {
+    /// o dicionário inteiro
+    voice_words: VoiceWordsState,
 }
 
 #[derive(Serialize, JsonSchema)]
@@ -154,6 +161,14 @@ pub const TOPICS: &[TopicSpec] = &[
         about: "A conversa por voz aberta, ou null.",
         event: shape::<VoiceModeEvent>,
         example: "voice_mode_falando",
+    },
+    TopicSpec {
+        pattern: "voice_words",
+        subject: System,
+        audience: Internal,
+        about: "O dicionário de pronúncia da voz.",
+        event: shape::<VoiceWordsEvent>,
+        example: "voice_words",
     },
     TopicSpec {
         pattern: "dictation",

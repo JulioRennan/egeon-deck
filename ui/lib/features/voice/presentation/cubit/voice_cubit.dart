@@ -35,6 +35,18 @@ class VoiceCubit extends Cubit<VoiceState> {
 
   void setMuted({required bool on}) => _fire(_drive.setMuted(on: on));
 
+  /// Faz [act] com o microfone fechado: o que se diz ali não é para o agente.
+  /// Quem já estava mudo continua.
+  Future<void> pausedDuring(Future<void> Function() act) async {
+    final paused = switch (state) {
+      VoiceOpen(:final conversation) => !conversation.muted,
+      VoiceClosed() => false,
+    };
+    if (paused) setMuted(on: true);
+    await act();
+    if (paused && !isClosed && state is VoiceOpen) setMuted(on: false);
+  }
+
   void chooseVoice(String voice) => _fire(_drive.chooseVoice(voice));
 
   /// Mande e siga: o próximo estado do core corrige a tela se ele recusar.

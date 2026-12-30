@@ -6,6 +6,7 @@ Uma linha JSON por pedido, no stdin:
   {"mic": true, "talk": false}                         escuta só para ditar
   {"finish": true}                                     para e transcreve o que falta
   {"id": 1, "voice": "female", "pieces": ["…", "…"]}   fala
+  {"id": 1, "voice": "female", "word": "…"}            fala uma palavra só
        com "more": true a fala fica aberta, e o próximo pedido com o mesmo id a continua
   {"stop": true}                                       cala
 No stdout, {"event": …}:
@@ -208,6 +209,56 @@ class Engine:
         return self.tts.stream(text, "pt", voice=self.voices[voice], variety="pt-BR")
 
 
+def pauses(sound):
+    """Os silêncios de dentro do som, em amostras."""
+    size = RATE // 100
+    level = np.array([
+        np.sqrt(np.mean(sound[at : at + size] ** 2))
+        for at in range(0, len(sound) - size, size)
+    ])
+    if not len(level):
+        return []
+    quiet, found, start = level < max(0.006, 0.04 * level.max()), [], None
+    for at, silent in enumerate(quiet):
+        if silent and start is None:
+            start = at
+        elif not silent and start is not None:
+            if start > 0 and at - start >= 8:
+                found.append((start * size, at * size))
+            start = None
+    return found
+
+
+# Palavra solta sai engolida ou vira outra coisa. Dita numa frase sai certa, e as
+# vírgulas deixam o silêncio por onde se corta. Os segundos são entre que pontos
+# o silêncio de antes da palavra começa; fora disso, é um de dentro dela.
+CARRIERS = (
+    ("Eu digo, {}, desse jeito.", 0.3, 0.6),
+    ("Agora eu vou falar, {}, com você.", 0.6, 0.92),
+)
+# O que a frase ainda dura, no mínimo, depois da palavra.
+AFTER = 0.4
+
+
+def alone(engine, word, voice):
+    """O som de `word`, sem a frase em volta."""
+    def spoken(text):
+        return np.concatenate([
+            np.asarray(wav, dtype=np.float32).reshape(-1)
+            for wav in engine.stream(text, voice)
+        ])
+
+    for carrier, early, late in CARRIERS:
+        sound = spoken(carrier.format(word))
+        found = [p for p in pauses(sound) if len(sound) - p[1] >= AFTER * RATE]
+        if len(found) >= 2 and early <= found[0][0] / RATE <= late:
+            begin, end = found[0][1] - RATE // 25, found[-1][0] + RATE // 16
+            if end - begin >= 0.3 * RATE:
+                return sound[begin:end]
+    # Sem onde cortar: repetida, ela ao menos sai inteira.
+    return spoken(f"{word}, {word}.")
+
+
 class Voice:
     def __init__(self):
         self.orders = queue.Queue()
@@ -217,6 +268,7 @@ class Voice:
         # Sobe a cada "stop": a síntese em curso vê que ficou velha e desiste.
         self.epoch = 0
         self.mic = None
+        self.wants_mic = False
         self.hearing = False
         self.playing = False
         self.echo_until = 0.0
@@ -246,6 +298,7 @@ class Voice:
             elif order.get("finish"):
                 self.close_mic(FINISH)
             elif "mic" in order:
+                self.wants_mic = self.wants_mic or order["mic"]
                 if order["mic"] and order.get("talk", True):
                     self.talks.set()
                 try:
@@ -282,6 +335,8 @@ class Voice:
         self.blocks.put(then)
 
     def load_recognizer(self):
+        # Quem só vai falar (ouvir uma palavra do dicionário) não paga por ela.
+        self.hears.wait()
         try:
             import sherpa_onnx as sherpa
 
@@ -408,6 +463,9 @@ class Voice:
         voice = order["voice"]
         try:
             while order is not None:
+                if "word" in order:
+                    out.put(np.clip(alone(engine, order["word"], voice), -1, 1))
+                    return
                 for piece in order["pieces"]:
                     for wav in engine.stream(piece, voice):
                         if self.epoch != epoch:
@@ -464,16 +522,15 @@ class Voice:
         threading.Thread(target=self.listen, daemon=True).start()
         threading.Thread(target=self.ears, daemon=True).start()
         started = time.time()
-        # Ouvir vem antes: os modelos levam segundos, o microfone não.
-        self.hears.wait(3)
-        print(f"ouvindo em {time.time() - started:.1f} s", file=sys.stderr, flush=True)
         threading.Thread(target=self.load_recognizer, daemon=True).start()
         self.talks.wait()
+        if self.wants_mic:
+            # Ouvir vem antes: os modelos levam segundos, o microfone não.
+            self.hears.wait(3)
         engine = Engine()
         # A primeira síntese compila o modelo: aqui, e não na sua primeira resposta.
         for _ in engine.stream("Pronto.", "female"):
             pass
-        self.recognizer_ready.wait()
         print(f"carregado em {time.time() - started:.1f} s", file=sys.stderr, flush=True)
         while True:
             (epoch, order), self.kept = self.kept or self.orders.get(), None

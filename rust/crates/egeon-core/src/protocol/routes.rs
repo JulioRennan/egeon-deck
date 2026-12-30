@@ -82,6 +82,8 @@ pub enum FeatureRoute {
     Dispatch,
     /// O `egeon preview` (decisão 100): o corpo é o caminho ou a URL.
     Preview,
+    /// O `egeon pronounce`: o dicionário de pronúncia da voz.
+    Pronounce,
 }
 
 /// A rota da tabela ([`ROUTES`]) para um método e um caminho inteiro, sem a

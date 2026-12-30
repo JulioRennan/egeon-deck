@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../commons/utils/bench_identity.dart';
+import '../../../../core/adapters/injector.dart';
 import '../../../../core/domain/entities/bench_panels.dart';
 import '../../../../core/domain/entities/workbench.dart';
 import '../../../../theme/egeon_colors.dart';
@@ -25,10 +26,13 @@ import '../../../skills/presentation/page/skills_scope.dart';
 import '../../../skills/presentation/widgets/agent_skills_button.dart';
 import '../../../skills/presentation/cubit/skills_panel_cubit.dart';
 import '../../../voice/presentation/cubit/voice_cubit.dart';
+import '../../../voice/presentation/cubit/voice_words_cubit.dart';
+import '../../../voice/presentation/widgets/pronounceable_region.dart';
 import '../../../voice/presentation/widgets/voice_stage.dart';
 import '../cubit/shell_cubit.dart';
 import '../cubit/terminal_dock_cubit.dart';
 import '../widgets/home_content.dart';
+import '../widgets/settings_dialog.dart';
 import '../widgets/terminal_dock.dart';
 import '../widgets/workbench_canvas.dart';
 import 'home_shell_page.dart';
@@ -82,6 +86,11 @@ class HomePage extends StatelessWidget {
               builder: (context, talking) => ChatPage(
                 workbenchId: bench.id,
                 talk: talking == null ? null : _chatTalk(context, talking),
+                selectable: (focus, thread) => BlocProvider(
+                  lazy: false,
+                  create: (_) => inject<VoiceWordsCubit>(),
+                  child: PronounceableRegion(focusNode: focus, child: thread),
+                ),
                 talkStarter: (nodeId, builder) => AgentTalk(
                   workbenchId: bench.id,
                   nodeId: nodeId,
@@ -133,7 +142,10 @@ class HomePage extends StatelessWidget {
     agent: agent,
     stage: const VoiceStage(),
     controls: const [VoiceMuteButton(), VoiceCloseButton()],
-    menu: () => voiceMenu(context.read<VoiceCubit>()),
+    menu: () => voiceMenu(
+      context.read<VoiceCubit>(),
+      onWords: () => const VoiceWordsRequested().dispatch(context),
+    ),
   );
 
   /// As skills no chat (decisão 93): o botão do agente no privado, o botão e

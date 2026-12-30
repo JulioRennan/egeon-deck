@@ -22,6 +22,7 @@ pub mod screen;
 pub mod skills;
 pub mod template;
 pub mod voice_mode;
+pub mod voice_words;
 
 #[cfg(test)]
 mod app_fixtures;

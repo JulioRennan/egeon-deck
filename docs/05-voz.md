@@ -133,6 +133,31 @@ no Claude, e não o agente falando toda resposta. Fora dele ninguém fala nem es
   de 6 frases perdiam o começo. Por isso a transcrição recebe também os 0,8 s de
   antes; com 0,5 s ainda sumia um "E" solto, com 0,7 s não.
 
+- **Dicionário de pronúncia.** Configurações, seção "Voz": a palavra e como ela soa.
+  O Pokka só aceita fonema em inglês e francês; em português a correção é reescrever
+  ("cache" vira "quéche"). A troca é a última coisa antes da síntese, em
+  `Lexicon::apply` (`features/speech/lexicon.rs`), palavra inteira e sem ligar para
+  maiúsculas; o chat mostra o texto original. Fica em `voice-words.json`, na pasta do
+  app, e vale da próxima fala. Ouvir usa a mesma sessão de áudio, sem microfone e sem
+  carregar a transcrição, e há um ▶ para a palavra como está e outro para a correção.
+  Palavra solta o Pokka engole ou estraga: o `speaker.py` a diz dentro de uma frase e
+  corta pelo silêncio das vírgulas (`alone`); sem onde cortar, repete a palavra.
+  Pelo menu da conversa ("Corrigir pronúncia…") abre a mesma
+  tela, com o microfone fechado até ela sair; ouvir pede o microfone fechado e o
+  agente calado.
+- **Corrigir no chat.** Selecionado um termo (até três palavras), aparece "Corrigir
+  pronúncia" em cima dele: ouvir, escrever como soa e guardar, com "Desfazer" no aviso.
+  O microfone fica fechado enquanto o cartão está aberto. É o `PronounceableRegion`, da
+  feature `voice`; o chat só lhe dá o lugar da seleção (`ChatPage.selectable`).
+- **Agente corrigindo.** `egeon pronounce` lista, `egeon pronounce <palavra> <como soa>`
+  corrige e `--remove` tira (rota `/pronounce`). Mudar só vale de um terminal do Egeon e
+  com "Agentes podem corrigir" ligado, como já vem; a chave só muda pela
+  janela do app. Ligada, a primeira mensagem de cada conversa por voz ensina o comando
+  ao agente (`BRIEF_WORDS`). Cada mudança deixa no log quem a fez.
+- A lista de fábrica saiu de 28 termos falados nas duas vozes e transcritos de volta:
+  entraram os 8 que se entenderam melhor reescritos. "branch" e "merge" não melhoraram
+  com nenhuma grafia testada. A transcrição é só um indício; quem decide é o ouvido.
+
 ### O que falta
 
 - Conferir a interrupção na caixa de som em salas de verdade; até aqui, só com eco

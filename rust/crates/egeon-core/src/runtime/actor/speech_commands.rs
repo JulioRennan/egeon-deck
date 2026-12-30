@@ -55,7 +55,7 @@ struct Engine {
 }
 
 impl Actor {
-    fn speech_installed(&self) -> bool {
+    pub(super) fn speech_installed(&self) -> bool {
         self.config.flavor.is_dev() && self.drivers.voice.installed()
     }
 
@@ -155,15 +155,20 @@ impl Actor {
                 Ok(())
             }
             CommandKind::VoiceModeMute(mute) => {
+                let mut order = None;
                 if let Some(mode) = &mut self.speech.mode {
                     mode.muted = mute.on;
                     mode.notice = None;
                     if mute.on {
                         // Sem microfone a abrir, não há o que esperar.
                         mode.ready();
+                        // A fala pela metade não chega mais: a vez não pode
+                        // esperar por ela.
+                        order = mode.heard("");
                     }
                     self.speech_tell(VoiceOrder::Listen(!mute.on));
                 }
+                self.speech_do(order);
                 Ok(())
             }
             CommandKind::VoiceModeVoice(choice) => self.speech_choose(choice.voice),
@@ -206,6 +211,7 @@ impl Actor {
         }
         self.speech_leave();
         self.dictation_drop();
+        self.words_hush();
         self.speech.mode = Some(Mode::new(at.workbench.as_str(), at.node.as_str()));
         self.speech.briefed = false;
         self.speech.writing = Writing::default();
@@ -343,6 +349,8 @@ impl Actor {
             None => {}
             Some(Order::Hush) => self.speech_tell(VoiceOrder::Hush),
             Some(Order::Say { id, pieces, more }) => {
+                let lexicon = self.lexicon();
+                let pieces: Vec<String> = pieces.iter().map(|p| lexicon.apply(p)).collect();
                 if let Some(lap) = &mut self.speech.lap
                     && !pieces.is_empty()
                 {
@@ -362,7 +370,10 @@ impl Actor {
                 };
                 let (bench, node) = (mode.workbench.clone(), mode.node.clone());
                 if !std::mem::replace(&mut self.speech.briefed, true) {
-                    text.push_str(crate::features::speech::BRIEF);
+                    text.push_str(speech::BRIEF);
+                    if self.lexicon().agents {
+                        text.push_str(speech::BRIEF_WORDS);
+                    }
                 }
                 let out = self.chat_with(|rt, host| {
                     // Sem ninguém no chat, ele ainda não conhece os agentes da
@@ -381,7 +392,7 @@ impl Actor {
     }
 
     /// Um pedido à sessão, que se abre se ainda não houver uma.
-    fn speech_tell(&mut self, order: VoiceOrder) {
+    pub(super) fn speech_tell(&mut self, order: VoiceOrder) {
         let sent = match &self.speech.engine {
             Some(_) => Ok(()),
             None => self.speech_start(),
@@ -439,6 +450,7 @@ impl Actor {
             self.dictation_event(event);
             return;
         }
+        self.words_event(&event);
         let Some(mode) = &mut self.speech.mode else {
             return;
         };
@@ -480,6 +492,7 @@ impl Actor {
 
     fn speech_failed(&mut self, notice: &str) {
         log!("modo voz: {notice}");
+        self.words_over(Some(notice));
         if let Some(mode) = &mut self.speech.mode {
             mode.failed(notice);
             self.speech_publish();
@@ -511,11 +524,33 @@ impl Actor {
         if now.duration_since(since).is_ok_and(|quiet| quiet >= IDLE) {
             self.speech.engine = None;
             self.speech.quiet_since = None;
+            self.words_over(None);
             log!(
                 "modo voz: fechado há {} s; sessão encerrada",
                 IDLE.as_secs()
             );
         }
+    }
+
+    /// O que impede de ouvir uma palavra do dicionário agora. Com a conversa
+    /// muda pode: ninguém toma a palavra pela sua fala.
+    pub(super) fn speech_busy(&self) -> Option<&'static str> {
+        if self.dictation_running() {
+            return Some("Termine o ditado para ouvir");
+        }
+        let mode = self.speech.mode.as_ref()?;
+        if !mode.muted {
+            Some("Desligue o microfone da conversa para ouvir")
+        } else if mode.phase == speech::mode::Phase::Speaking {
+            Some("Espere o agente terminar de falar")
+        } else {
+            None
+        }
+    }
+
+    /// A sessão acaba de ganhar uso: o prazo de encerrar recomeça.
+    pub(super) fn speech_stays(&mut self) {
+        self.speech.quiet_since = None;
     }
 
     fn dictation_running(&self) -> bool {
@@ -575,6 +610,7 @@ impl Actor {
             return Err("Encerre a conversa por voz para ditar".to_owned());
         }
         self.dictation_drop();
+        self.words_hush();
         self.speech.dictation = Some(Dictation::new(key));
         self.speech.dictating = Some(client);
         self.speech_tell(VoiceOrder::Dictate);

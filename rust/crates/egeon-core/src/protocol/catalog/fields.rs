@@ -14,6 +14,11 @@ pub const INPUT: &[(&str, &str)] = &[
     ("path", "caminho da pasta ou do arquivo"),
     ("name", "nome"),
     ("voice", "a voz: female ou male"),
+    (
+        "words",
+        "o dicionário inteiro: cada palavra e como ela se fala",
+    ),
+    ("spoken", "a palavra, escrita como se fala"),
     ("project", "id do projeto"),
     ("template", "nome do template"),
     ("color", "cor, pelo nome"),

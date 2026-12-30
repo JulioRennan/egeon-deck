@@ -6917,6 +6917,63 @@
             ]
           }
         },
+        "set_voice_words_reply": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "ok": {
+                    "const": true
+                  },
+                  "re": {
+                    "description": "O `id` do pedido.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "re",
+                  "ok"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/Confirmed"
+              }
+            ]
+          }
+        },
+        "set_voice_words_request": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "id": {
+                    "description": "Número seu; a resposta o repete em `re`.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "id"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/VoiceWords",
+                "description": "O dicionário de pronúncia inteiro; vale da próxima fala.",
+                "properties": {
+                  "cmd": {
+                    "const": "set_voice_words",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "cmd"
+                ],
+                "type": "object"
+              }
+            ]
+          }
+        },
         "set_workbench_reply": {
           "payload": {
             "allOf": [
@@ -8342,6 +8399,27 @@
             ]
           }
         },
+        "topic_voice_words": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "topic": {
+                    "description": "voice_words",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "topic"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/VoiceWordsEvent"
+              }
+            ]
+          }
+        },
         "topic_workbench_bancada_nodes": {
           "payload": {
             "allOf": [
@@ -8401,6 +8479,63 @@
               },
               {
                 "$ref": "#/components/schemas/WorkspacesState"
+              }
+            ]
+          }
+        },
+        "try_voice_word_reply": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "ok": {
+                    "const": true
+                  },
+                  "re": {
+                    "description": "O `id` do pedido.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "re",
+                  "ok"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/Confirmed"
+              }
+            ]
+          }
+        },
+        "try_voice_word_request": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "id": {
+                    "description": "Número seu; a resposta o repete em `re`.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "id"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/TryVoiceWord",
+                "description": "Diz uma palavra em voz alta, para conferir a pronúncia.",
+                "properties": {
+                  "cmd": {
+                    "const": "try_voice_word",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "cmd"
+                ],
+                "type": "object"
               }
             ]
           }
@@ -9182,6 +9317,63 @@
                 "properties": {
                   "cmd": {
                     "const": "voice_release",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "cmd"
+                ],
+                "type": "object"
+              }
+            ]
+          }
+        },
+        "voice_words_agents_reply": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "ok": {
+                    "const": true
+                  },
+                  "re": {
+                    "description": "O `id` do pedido.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "re",
+                  "ok"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/Confirmed"
+              }
+            ]
+          }
+        },
+        "voice_words_agents_request": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "id": {
+                    "description": "Número seu; a resposta o repete em `re`.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "id"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/VoiceWordsAgents",
+                "description": "Deixa, ou não, os agentes mudarem o dicionário.",
+                "properties": {
+                  "cmd": {
+                    "const": "voice_words_agents",
                     "type": "string"
                   }
                 },
@@ -18160,6 +18352,30 @@
         ],
         "type": "object"
       },
+      "Pronunciation": {
+        "properties": {
+          "editable": {
+            "description": "Os agentes podem corrigir.",
+            "type": "boolean"
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "words": {
+            "description": "As palavras e como cada uma se fala.",
+            "items": {
+              "$ref": "#/components/schemas/VoiceWord"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "ok",
+          "editable",
+          "words"
+        ],
+        "type": "object"
+      },
       "QuestionCard": {
         "properties": {
           "multi_select": {
@@ -21560,6 +21776,22 @@
         ],
         "type": "object"
       },
+      "TryVoiceWord": {
+        "description": "`try_voice_word`: ouvir antes de guardar.",
+        "properties": {
+          "spoken": {
+            "type": "string"
+          },
+          "voice": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "spoken",
+          "voice"
+        ],
+        "type": "object"
+      },
       "TurnEntry": {
         "description": "Um turno na progressão da bancada.",
         "properties": {
@@ -22181,6 +22413,131 @@
         "required": [
           "workbench",
           "to"
+        ],
+        "type": "object"
+      },
+      "VoiceTrying": {
+        "properties": {
+          "playing": {
+            "description": "já toca; antes disso, a voz carrega",
+            "type": "boolean"
+          },
+          "spoken": {
+            "description": "como se escreveu que se fala",
+            "type": "string"
+          }
+        },
+        "required": [
+          "spoken",
+          "playing"
+        ],
+        "type": "object"
+      },
+      "VoiceWord": {
+        "properties": {
+          "spoken": {
+            "description": "a palavra, como se fala",
+            "type": "string"
+          },
+          "word": {
+            "description": "a palavra, como se escreve",
+            "type": "string"
+          }
+        },
+        "required": [
+          "word",
+          "spoken"
+        ],
+        "type": "object"
+      },
+      "VoiceWords": {
+        "description": "`set_voice_words`: o dicionário inteiro.",
+        "properties": {
+          "words": {
+            "items": {
+              "$ref": "#/components/schemas/VoiceWord"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "words"
+        ],
+        "type": "object"
+      },
+      "VoiceWordsAgents": {
+        "description": "`voice_words_agents`: deixar os agentes corrigirem.",
+        "properties": {
+          "on": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "type": "object"
+      },
+      "VoiceWordsEvent": {
+        "properties": {
+          "voice_words": {
+            "$ref": "#/components/schemas/VoiceWordsState",
+            "description": "o dicionário inteiro"
+          }
+        },
+        "required": [
+          "voice_words"
+        ],
+        "type": "object"
+      },
+      "VoiceWordsState": {
+        "description": "O estado inteiro, a cada mudança.",
+        "properties": {
+          "agents": {
+            "description": "os agentes também podem corrigir, com `egeon pronounce`",
+            "type": "boolean"
+          },
+          "available": {
+            "description": "há voz neste computador; sem isto a tela não mostra o dicionário",
+            "type": "boolean"
+          },
+          "notice": {
+            "description": "por que não deu para ouvir",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "options": {
+            "description": "as vozes para ouvir",
+            "items": {
+              "$ref": "#/components/schemas/VoiceOption"
+            },
+            "type": "array"
+          },
+          "trying": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VoiceTrying"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "a palavra que se está ouvindo"
+          },
+          "words": {
+            "description": "as palavras, em ordem alfabética",
+            "items": {
+              "$ref": "#/components/schemas/VoiceWord"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "available",
+          "words",
+          "agents",
+          "options"
         ],
         "type": "object"
       },
@@ -27102,6 +27459,39 @@
       "x-egeon-audience": "public",
       "x-egeon-effect": "changes"
     },
+    "set_voice_words": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/ui"
+      },
+      "description": "",
+      "messages": [
+        {
+          "$ref": "#/channels/ui/messages/set_voice_words_request"
+        }
+      ],
+      "reply": {
+        "channel": {
+          "$ref": "#/channels/ui"
+        },
+        "messages": [
+          {
+            "$ref": "#/channels/ui/messages/set_voice_words_reply"
+          },
+          {
+            "$ref": "#/channels/ui/messages/failure"
+          }
+        ]
+      },
+      "summary": "Troca o dicionário de pronúncia da voz.",
+      "tags": [
+        {
+          "name": "Consumo e sistema"
+        }
+      ],
+      "x-egeon-audience": "internal",
+      "x-egeon-effect": "changes"
+    },
     "set_workbench": {
       "action": "receive",
       "channel": {
@@ -28028,6 +28418,25 @@
       ],
       "x-egeon-audience": "internal"
     },
+    "topic_voice_words": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/ui"
+      },
+      "description": "Chega a quem assina `voice_words` com `subscribe`.",
+      "messages": [
+        {
+          "$ref": "#/channels/ui/messages/topic_voice_words"
+        }
+      ],
+      "summary": "O dicionário de pronúncia da voz.",
+      "tags": [
+        {
+          "name": "Consumo e sistema"
+        }
+      ],
+      "x-egeon-audience": "internal"
+    },
     "topic_workbench_bancada_nodes": {
       "action": "send",
       "channel": {
@@ -28084,6 +28493,39 @@
         }
       ],
       "x-egeon-audience": "public"
+    },
+    "try_voice_word": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/ui"
+      },
+      "description": "",
+      "messages": [
+        {
+          "$ref": "#/channels/ui/messages/try_voice_word_request"
+        }
+      ],
+      "reply": {
+        "channel": {
+          "$ref": "#/channels/ui"
+        },
+        "messages": [
+          {
+            "$ref": "#/channels/ui/messages/try_voice_word_reply"
+          },
+          {
+            "$ref": "#/channels/ui/messages/failure"
+          }
+        ]
+      },
+      "summary": "Diz uma palavra em voz alta, para conferir a pronúncia.",
+      "tags": [
+        {
+          "name": "Consumo e sistema"
+        }
+      ],
+      "x-egeon-audience": "internal",
+      "x-egeon-effect": "changes"
     },
     "ui_focus": {
       "action": "receive",
@@ -28542,6 +28984,39 @@
       "tags": [
         {
           "name": "Falar com os agentes"
+        }
+      ],
+      "x-egeon-audience": "internal",
+      "x-egeon-effect": "changes"
+    },
+    "voice_words_agents": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/ui"
+      },
+      "description": "",
+      "messages": [
+        {
+          "$ref": "#/channels/ui/messages/voice_words_agents_request"
+        }
+      ],
+      "reply": {
+        "channel": {
+          "$ref": "#/channels/ui"
+        },
+        "messages": [
+          {
+            "$ref": "#/channels/ui/messages/voice_words_agents_reply"
+          },
+          {
+            "$ref": "#/channels/ui/messages/failure"
+          }
+        ]
+      },
+      "summary": "Deixa, ou não, os agentes corrigirem a pronúncia.",
+      "tags": [
+        {
+          "name": "Consumo e sistema"
         }
       ],
       "x-egeon-audience": "internal",

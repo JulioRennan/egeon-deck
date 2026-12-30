@@ -33,6 +33,13 @@ pub enum VoiceOrder {
         /// emenda no som, até um que diga que acabou (ou o `Hush`).
         more: bool,
     },
+    /// Diz uma palavra só, bem dita: solta, a síntese a estraga, e quem cuida
+    /// disso é a sessão. O resto é como no `Say`.
+    Word {
+        id: u64,
+        voice: String,
+        word: String,
+    },
     /// Cala o que estiver tocando e esquece o que falta.
     Hush,
 }

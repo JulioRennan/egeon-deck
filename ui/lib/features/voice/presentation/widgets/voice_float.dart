@@ -16,10 +16,13 @@ import 'voice_stage.dart';
 /// bancada): o microfone está aberto, então a esfera segue na tela, com quem se
 /// fala e como sair. No chat quem a mostra é a barra de mensagem.
 class VoiceFloat extends StatelessWidget {
-  const VoiceFloat({required this.hidden, super.key});
+  const VoiceFloat({required this.hidden, required this.onWords, super.key});
 
   /// O chat desta conversa já a mostra.
   final bool Function(VoiceConversation talk) hidden;
+
+  /// Abrir o dicionário de pronúncia.
+  final VoidCallback onWords;
 
   @override
   Widget build(BuildContext context) => VoiceOpened(
@@ -36,7 +39,7 @@ class VoiceFloat extends StatelessWidget {
                   const VoiceStage(captioned: true),
                   _Bar(
                     who: '${talk.nodeId} · ${talk.bench}',
-                    menu: () => voiceMenu(cubit),
+                    menu: () => voiceMenu(cubit, onWords: onWords),
                   ),
                 ],
               ),
@@ -82,7 +85,7 @@ class _Bar extends StatelessWidget {
             builder: (context) => eg.IconButton(
               key: const ValueKey('voice-menu'),
               icon: EgIcons.more,
-              tooltip: 'Trocar a voz',
+              tooltip: 'Opções da voz',
               compact: true,
               onPressed: () => showMenu(
                 context,

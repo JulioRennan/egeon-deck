@@ -90,6 +90,7 @@ fn line(order: &VoiceOrder) -> String {
         } => {
             json!({"id": id, "voice": voice, "pieces": pieces, "more": more})
         }
+        VoiceOrder::Word { id, voice, word } => json!({"id": id, "voice": voice, "word": word}),
         VoiceOrder::Hush => json!({"stop": true}),
     };
     format!("{value}\n")

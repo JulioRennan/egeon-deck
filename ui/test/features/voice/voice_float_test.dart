@@ -33,6 +33,7 @@ VoiceConversation talk(
 
 void main() {
   late FakeVoiceRepository voice;
+  var words = 0;
 
   Future<void> show(WidgetTester tester, VoiceConversation? value) async {
     voice.push(value);
@@ -47,7 +48,10 @@ void main() {
       BlocProvider(
         lazy: false,
         create: (_) => inject<VoiceCubit>(),
-        child: egHost(VoiceFloat(hidden: (_) => inChat), fill: true),
+        child: egHost(
+          VoiceFloat(hidden: (_) => inChat, onWords: () => words++),
+          fill: true,
+        ),
       ),
     );
   }
@@ -109,6 +113,28 @@ void main() {
     await tap(tester, 'voice-interrupt');
     await tap(tester, 'voice-close');
     expect(voice.sent, ['mute true', 'voice male', 'interrupt', 'stop']);
+  });
+
+  testEg('o menu leva à pronúncia, com o microfone fechado enquanto isso', (
+    tester,
+  ) async {
+    await host(tester);
+    await show(tester, talk(VoicePhase.listening));
+    await tap(tester, 'voice-menu');
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('Corrigir pronúncia…'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(words, 1);
+
+    final cubit = tester
+        .element(find.byKey(const ValueKey('voice-float')))
+        .read<VoiceCubit>();
+    await cubit.pausedDuring(() async => voice.sent.add('janela'));
+    expect(voice.sent, ['mute true', 'janela', 'mute false']);
+    voice.sent.clear();
+    await show(tester, talk(VoicePhase.listening, muted: true));
+    await cubit.pausedDuring(() async {});
+    expect(voice.sent, isEmpty, reason: 'mudo por você continua mudo');
   });
 
   testEg('na falha, o motivo e tentar de novo', (tester) async {

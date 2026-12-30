@@ -5,6 +5,7 @@ use super::dictation::*;
 use super::message::{Command, CommandKind, Event, EventBody, Reply, Topic};
 use super::node::NodeTarget;
 use super::voice_mode::*;
+use super::voice_words::*;
 use crate::commons::ids::{NodeId, WorkbenchId};
 
 pub fn commands() -> Vec<(&'static str, Command)> {
@@ -34,6 +35,41 @@ pub fn commands() -> Vec<(&'static str, Command)> {
         (
             "dictation_cancel",
             c(473, CommandKind::DictationCancel(dictation_key())),
+        ),
+        (
+            "subscribe_voice_words",
+            c(
+                474,
+                CommandKind::Subscribe {
+                    topic: Topic::VoiceWords,
+                },
+            ),
+        ),
+        (
+            "set_voice_words",
+            c(
+                475,
+                CommandKind::SetVoiceWords(VoiceWords {
+                    words: vec![voice_word()],
+                }),
+            ),
+        ),
+        (
+            "voice_words_agents",
+            c(
+                477,
+                CommandKind::VoiceWordsAgents(VoiceWordsAgents { on: true }),
+            ),
+        ),
+        (
+            "try_voice_word",
+            c(
+                476,
+                CommandKind::TryVoiceWord(TryVoiceWord {
+                    spoken: "quéche".into(),
+                    voice: "male".into(),
+                }),
+            ),
         ),
         (
             "subscribe_voice_mode",
@@ -165,6 +201,36 @@ fn dictation_key() -> DictationKey {
     DictationKey { key: "c1".into() }
 }
 
+fn voice_word() -> VoiceWord {
+    VoiceWord {
+        word: "cache".into(),
+        spoken: "quéche".into(),
+    }
+}
+
+fn voice_words() -> Event {
+    let option = |value: &str, label: &str| VoiceOption {
+        value: value.into(),
+        label: label.into(),
+    };
+    Event {
+        topic: Topic::VoiceWords,
+        body: EventBody::VoiceWords {
+            voice_words: VoiceWordsState {
+                available: true,
+                words: vec![voice_word()],
+                agents: true,
+                options: vec![option("female", "Feminina"), option("male", "Masculina")],
+                trying: Some(VoiceTrying {
+                    spoken: "quéche".into(),
+                    playing: true,
+                }),
+                notice: None,
+            },
+        },
+    }
+}
+
 fn dictation(current: Option<DictationText>) -> Event {
     Event {
         topic: Topic::Dictation,
@@ -186,6 +252,7 @@ fn voice_mode(voice_mode: Option<VoiceMode>) -> Event {
 
 pub fn events() -> Vec<(&'static str, Event)> {
     vec![
+        ("voice_words", voice_words()),
         ("dictation_parado", dictation(None)),
         (
             "dictation_gravando",

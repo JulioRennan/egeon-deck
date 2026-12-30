@@ -1370,6 +1370,16 @@
     "id": 115,
     "project": "p1"
   },
+  "set_voice_words": {
+    "cmd": "set_voice_words",
+    "id": 475,
+    "words": [
+      {
+        "spoken": "quéche",
+        "word": "cache"
+      }
+    ]
+  },
   "set_workbench": {
     "cmd": "set_workbench",
     "color": "teal",
@@ -1576,6 +1586,11 @@
     "id": 460,
     "topic": "voice_mode"
   },
+  "subscribe_voice_words": {
+    "cmd": "subscribe",
+    "id": 474,
+    "topic": "voice_words"
+  },
   "subscribe_workspaces": {
     "cmd": "subscribe",
     "id": 100,
@@ -1734,6 +1749,12 @@
     "cmd": "templates",
     "id": 139
   },
+  "try_voice_word": {
+    "cmd": "try_voice_word",
+    "id": 476,
+    "spoken": "quéche",
+    "voice": "male"
+  },
   "ui_focus": {
     "app_active": true,
     "cmd": "ui_focus",
@@ -1829,6 +1850,11 @@
     "private": true,
     "to": "claude",
     "workbench": "1a2b3c4d"
+  },
+  "voice_words_agents": {
+    "cmd": "voice_words_agents",
+    "id": 477,
+    "on": true
   },
   "web_navigate": {
     "cmd": "web_navigate",

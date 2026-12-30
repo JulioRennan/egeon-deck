@@ -284,11 +284,14 @@ class _HomeShellPageState extends State<HomeShellPage> {
   bool _settingsOpen = false;
 
   /// Uma por vez: o ⌘, também chega com ela aberta.
-  Future<void> _openSettings(BuildContext overlayContext) async {
+  Future<void> _openSettings(
+    BuildContext overlayContext, {
+    SettingsSection section = SettingsSection.accounts,
+  }) async {
     final updates = _updates;
     if (_settingsOpen || updates == null) return;
     _settingsOpen = true;
-    await showSettings(overlayContext, updates);
+    await showSettings(overlayContext, updates, section: section);
     _settingsOpen = false;
   }
 
@@ -317,6 +320,11 @@ class _HomeShellPageState extends State<HomeShellPage> {
     void showProcesses() =>
         unawaited(showProcessesWindow(appName: widget.title));
     void openSettings() => unawaited(_openSettings(overlayContext));
+    void openVoiceWords() => unawaited(
+      overlayContext.read<VoiceCubit>().pausedDuring(
+        () => _openSettings(overlayContext, section: SettingsSection.voice),
+      ),
+    );
     final menuActions = AppMenuActions(
       showCanvas: () => showPanel(PanelKind.canvas),
       showChat: () => showPanel(PanelKind.chat),
@@ -559,8 +567,15 @@ class _HomeShellPageState extends State<HomeShellPage> {
                 body: Stack(
                   fit: StackFit.expand,
                   children: [
-                    body,
+                    NotificationListener<VoiceWordsRequested>(
+                      onNotification: (_) {
+                        openVoiceWords();
+                        return true;
+                      },
+                      child: body,
+                    ),
                     VoiceFloat(
+                      onWords: openVoiceWords,
                       hidden: (talk) =>
                           template == null &&
                           divisions.any(

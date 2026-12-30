@@ -174,15 +174,17 @@ class VoiceCloseButton extends StatelessWidget {
   );
 }
 
-/// As vozes como itens de menu, com a em uso marcada.
-List<MenuItem> voiceMenu(VoiceCubit cubit) => switch (cubit.state) {
-  VoiceClosed() => const [],
-  VoiceOpen(:final conversation) => [
-    for (final option in conversation.options)
-      MenuItem(
-        'Voz ${option.label.toLowerCase()}',
-        selected: option.value == conversation.voice,
-        onSelected: () => cubit.chooseVoice(option.value),
-      ),
-  ],
-};
+/// As opções da conversa: as vozes, com a em uso marcada, e a pronúncia.
+List<MenuItem> voiceMenu(VoiceCubit cubit, {required VoidCallback onWords}) =>
+    switch (cubit.state) {
+      VoiceClosed() => const [],
+      VoiceOpen(:final conversation) => [
+        for (final option in conversation.options)
+          MenuItem(
+            'Voz ${option.label.toLowerCase()}',
+            selected: option.value == conversation.voice,
+            onSelected: () => cubit.chooseVoice(option.value),
+          ),
+        MenuItem('Corrigir pronúncia…', onSelected: onWords),
+      ],
+    };

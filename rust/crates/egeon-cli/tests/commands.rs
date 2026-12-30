@@ -101,6 +101,25 @@ fn trace_junta_os_argumentos_ou_le_o_stdin() {
 }
 
 #[test]
+fn pronounce_lista_corrige_e_tira() {
+    let server = FakeServer::ok("{}");
+    egeon(&server, &["pronounce"], b"");
+    assert_get(&server, "/pronounce");
+    let server = FakeServer::ok("{}");
+    egeon(&server, &["pronounce", "pull request", "pul"], b"");
+    assert_post(&server, "/pronounce?word=pull%20request&spoken=pul", "");
+    let server = FakeServer::ok("{}");
+    egeon(&server, &["pronounce", "--remove", "cache"], b"");
+    assert_post(&server, "/pronounce?word=cache", "");
+    for wrong in [
+        &["pronounce", "cache"][..],
+        &["pronounce", "--x", "cache"][..],
+    ] {
+        assert_eq!(egeon(&server, wrong, b"").code, 2);
+    }
+}
+
+#[test]
 fn preview_leva_o_caminho_no_corpo_e_a_pasta_de_quem_chama() {
     let server = FakeServer::ok("{\"ok\":true,\"tab\":\"preview:docs/a b.md\"}\n");
     let outcome = egeon(&server, &["preview", "docs/a b.md"], b"nao lido");
@@ -328,7 +347,7 @@ fn a_ajuda_impressa_lista_os_dez_comandos() {
 
 // O que o script instalado imprimia sem argumento: as linhas 2 a 25 dele, que
 // terminam no `allow` — o `deny` e o último parágrafo ficam de fora —, mais o
-// `preview` (decisão 100).
+// `preview` (decisão 100) e o `pronounce`.
 #[test]
 fn sem_argumento_ou_comando_desconhecido_imprime_o_uso_e_sai_com_2() {
     let usage = egeon_cli::commands::USAGE;
@@ -336,7 +355,7 @@ fn sem_argumento_ou_comando_desconhecido_imprime_o_uso_e_sai_com_2() {
     assert!(
         usage.ends_with("  egeon allow <id> [--always]  permite (--always: não pergunta mais)\n")
     );
-    assert_eq!(usage.lines().count(), 26);
+    assert_eq!(usage.lines().count(), 27);
     assert!(usage.contains("\n  egeon preview <arquivo|url>"));
     assert!(!usage.contains("deny"));
     let server = FakeServer::ok("{}");

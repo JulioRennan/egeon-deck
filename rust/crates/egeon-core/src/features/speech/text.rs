@@ -110,7 +110,7 @@ fn readable(word: &str) -> String {
         .to_owned()
 }
 
-fn line_text(line: &str) -> String {
+pub(super) fn line_text(line: &str) -> String {
     let line = line.trim_start_matches(['#', '>']).trim_start();
     let line = ["- ", "* ", "+ ", "- [ ] ", "- [x] "]
         .iter()

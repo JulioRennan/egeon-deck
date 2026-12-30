@@ -1,7 +1,7 @@
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
-use super::super::processes_commands::support::Rig;
+use super::super::processes_commands::support::{Rig, request};
 use super::IDLE;
 use crate::commons::ids::{NodeId, WorkbenchId};
 use crate::commons::paths::Flavor;
@@ -15,7 +15,9 @@ use crate::ports::voice::{VoiceEvent, VoiceOrder};
 use crate::protocol::dictation::{DictationKey, DictationPhase};
 use crate::protocol::message::{CommandKind, Reply};
 use crate::protocol::node::NodeTarget;
+use crate::protocol::routes::FeatureRoute;
 use crate::protocol::voice_mode::{VoiceChoice, VoiceMode, VoiceMute};
+use crate::protocol::voice_words::{TryVoiceWord, VoiceWord};
 use crate::runtime::fakes::FakeVoice;
 
 fn heard(text: String) -> VoiceEvent {
@@ -390,4 +392,108 @@ async fn o_tempo_da_resposta_se_conta_ate_a_ultima_palavra() {
     assert!(line.contains("resposta gerada em"), "{line}");
     d.told(VoiceEvent::Said(1));
     assert!(d.rig.actor.speech.lap.is_none(), "foi para o log");
+}
+
+#[tokio::test]
+async fn o_dicionario_vale_na_fala_e_se_ouve_sem_microfone() {
+    let mut d = deck(Flavor::Dev, true);
+    let word = |word: &str, spoken: &str| VoiceWord {
+        word: word.into(),
+        spoken: spoken.into(),
+    };
+    let error = |reply: Reply| {
+        serde_json::to_value(reply).unwrap()["error"]
+            .as_str()
+            .map(str::to_owned)
+    };
+    let actor = &mut d.rig.actor;
+    assert_eq!(
+        error(actor.words_set(1, vec![word("cache", "quéche")])),
+        None
+    );
+    assert!(error(actor.words_set(1, vec![word("cache", "")])).is_some());
+    let attempt = |spoken: &str| TryVoiceWord {
+        spoken: spoken.into(),
+        voice: "male".into(),
+    };
+    assert_eq!(error(actor.words_try(2, attempt("quéche"))), None);
+    let id = 1_000_000_001;
+    assert_eq!(
+        d.voice.orders(0),
+        [VoiceOrder::Word {
+            id,
+            voice: "male".into(),
+            word: "quéche".into(),
+        }],
+        "o microfone não abre"
+    );
+    let trying = |d: &mut Deck| {
+        let event = serde_json::to_value(d.rig.actor.words_snapshot()).unwrap();
+        event["voice_words"]["trying"]["playing"].as_bool()
+    };
+    assert_eq!(trying(&mut d), Some(false));
+    d.told(VoiceEvent::Playing(id));
+    assert_eq!(trying(&mut d), Some(true));
+    d.told(VoiceEvent::Said(id));
+    assert_eq!(trying(&mut d), None);
+
+    d.enter("a");
+    assert!(error(d.rig.actor.words_try(3, attempt("x"))).is_some());
+    d.told(VoiceEvent::Ready);
+    d.told(VoiceEvent::Hearing);
+    d.run(CommandKind::VoiceModeMute(VoiceMute { on: true }));
+    assert_eq!(d.state().phase, Phase::Listening, "a meia fala não prende");
+    assert_eq!(error(d.rig.actor.words_try(4, attempt("x"))), None);
+    assert!(matches!(d.last(), VoiceOrder::Word { word, .. } if word == "x"));
+    d.said("a", "t1", "Limpei o cache.");
+    assert!(
+        error(d.rig.actor.words_try(5, attempt("x"))).is_some(),
+        "não atropela o agente"
+    );
+    let VoiceOrder::Say { pieces, .. } = d.last() else {
+        panic!("não falou");
+    };
+    assert_eq!(pieces, ["Limpei o quéche."]);
+    let reply = d.state().reply;
+    assert_eq!(reply.as_deref(), Some("Limpei o cache."), "na tela, normal");
+}
+
+#[tokio::test]
+async fn agente_so_corrige_a_pronuncia_com_a_sua_permissao() {
+    let mut d = deck(Flavor::Dev, true);
+    let fix = "/pronounce?word=cache&spoken=késh";
+    let from = Some("deck/a");
+    async fn call(d: &mut Deck, method: &str, target: &str, origin: Option<&str>) -> u16 {
+        let request = request(method, target, origin);
+        d.rig.call(FeatureRoute::Pronounce, request).await.status
+    }
+    assert_eq!(call(&mut d, "GET", "/pronounce", from).await, 200);
+    d.rig.actor.words_allow(1, false);
+    assert_eq!(call(&mut d, "POST", fix, from).await, 403);
+
+    d.rig.actor.words_allow(1, true);
+    assert_eq!(
+        call(&mut d, "POST", fix, None).await,
+        403,
+        "só de um terminal"
+    );
+    assert_eq!(call(&mut d, "POST", fix, from).await, 200);
+    assert_eq!(d.rig.actor.lexicon().apply("cache"), "késh");
+    let twice = d.rig.actor.lexicon().words().iter();
+    assert_eq!(twice.filter(|w| w.word == "cache").count(), 1);
+    assert_eq!(
+        call(&mut d, "POST", "/pronounce?word=cache&spoken=", from).await,
+        400
+    );
+    assert_eq!(
+        call(&mut d, "POST", "/pronounce?word=cache", from).await,
+        200
+    );
+    assert_eq!(d.rig.actor.lexicon().apply("cache"), "cache");
+    let words = d.rig.actor.lexicon().words().to_vec();
+    d.rig.actor.words_set(2, words);
+    assert!(d.rig.actor.lexicon().agents, "salvar a lista não a desliga");
+
+    d.rig.actor.drivers.voice = Arc::new(FakeVoice::default());
+    assert_eq!(call(&mut d, "GET", "/pronounce", from).await, 404);
 }

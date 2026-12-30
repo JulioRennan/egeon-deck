@@ -52,6 +52,7 @@ use super::template::{
     AddTemplate, TemplateEdit, TemplateOpen, TemplateRef, TemplateSave, TemplateState,
 };
 use super::voice_mode::{VoiceChoice, VoiceMode, VoiceMute};
+use super::voice_words::{TryVoiceWord, VoiceWords, VoiceWordsAgents, VoiceWordsState};
 
 pub use crate::commons::ids::NodeId;
 use crate::commons::ids::WorkbenchId;
@@ -97,6 +98,8 @@ pub enum Topic {
     VoiceMode,
     /// `dictation`: a fala que vira texto num campo, uma por vez.
     Dictation,
+    /// `voice_words`: o dicionário de pronúncia da voz.
+    VoiceWords,
 }
 
 impl Topic {
@@ -108,6 +111,7 @@ impl Topic {
             "library" => return Ok(Self::Library),
             "voice_mode" => return Ok(Self::VoiceMode),
             "dictation" => return Ok(Self::Dictation),
+            "voice_words" => return Ok(Self::VoiceWords),
             "limits" => return Ok(Self::Limits),
             _ => {}
         }
@@ -176,6 +180,7 @@ impl From<Topic> for String {
             Topic::File(id, path) => format!("file/{id}/{}", encode_segment(&path)),
             Topic::VoiceMode => "voice_mode".to_owned(),
             Topic::Dictation => "dictation".to_owned(),
+            Topic::VoiceWords => "voice_words".to_owned(),
         }
     }
 }
@@ -370,6 +375,12 @@ pub enum CommandKind {
     /// Parou de falar: transcreve o que falta.
     DictationFinish(DictationKey),
     DictationCancel(DictationKey),
+    /// O dicionário de pronúncia inteiro; vale da próxima fala.
+    SetVoiceWords(VoiceWords),
+    /// Deixa, ou não, os agentes mudarem o dicionário.
+    VoiceWordsAgents(VoiceWordsAgents),
+    /// Diz uma palavra em voz alta, para conferir a pronúncia.
+    TryVoiceWord(TryVoiceWord),
     /// O `/node/clear` do Swift: conversa nova no agente.
     NodeClear(NodeTarget),
     /// O ↻ do card: o processo do terminal morre e sobe de novo, e o agente
@@ -632,6 +643,10 @@ pub enum EventBody {
     /// `{"dictation":{…}}`: o ditado.
     Dictation {
         dictation: DictationState,
+    },
+    /// `{"voice_words":{…}}`: o dicionário de pronúncia.
+    VoiceWords {
+        voice_words: VoiceWordsState,
     },
     /// `{"voice_mode":{…}|null}`: a conversa falada.
     VoiceMode {

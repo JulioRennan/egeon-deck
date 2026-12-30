@@ -47,6 +47,8 @@ import '../widgets/size_reporter.dart';
 import '../widgets/dictation_button.dart';
 import '../widgets/voice_button.dart';
 
+typedef ChatSelectable = Widget Function(FocusNode focus, Widget thread);
+
 /// O chat de uma bancada: à esquerda a coluna das bancadas com as conversas
 /// desta embaixo dela, à direita a thread e o composer. Só compõe; o cubit
 /// nasce aqui, preso à bancada, e fecha a assinatura quando a bancada troca.
@@ -66,6 +68,7 @@ class ChatPage extends StatelessWidget {
     this.factsFor,
     this.talk,
     this.talkStarter,
+    this.selectable,
     super.key,
   });
 
@@ -86,6 +89,10 @@ class ChatPage extends StatelessWidget {
     Widget Function(VoidCallback? start) builder,
   )?
   talkStarter;
+
+  /// A seleção da thread com o que ela oferece (corrigir a pronúncia), que é de
+  /// outra feature: quem a monta é a home. Sem isto, só a seleção.
+  final ChatSelectable? selectable;
 
   /// O painel do terminal embaixo da conversa (decisão 94), que é de outra
   /// feature: quem o monta é a home.
@@ -161,6 +168,7 @@ class ChatPage extends StatelessWidget {
         project: project,
         factsFor: factsFor,
         talk: talk,
+        selectable: selectable,
         talkStarter: talkStarter,
       ),
     ),
@@ -213,6 +221,7 @@ class _Chat extends StatefulWidget {
     this.path,
     this.project,
     this.factsFor,
+    required this.selectable,
     this.talk,
     this.talkStarter,
   });
@@ -221,6 +230,7 @@ class _Chat extends StatefulWidget {
   final String? path;
   final String? project;
   final Widget Function(String nodeId)? factsFor;
+  final ChatSelectable? selectable;
   final ChatTalk? talk;
   final Widget Function(
     String nodeId,
@@ -462,6 +472,14 @@ class _ChatState extends State<_Chat> {
     super.dispose();
   }
 
+  Widget _selectable(Widget thread) =>
+      widget.selectable?.call(_selection, thread) ??
+      SelectableRegion(
+        selectionControls: emptyTextSelectionControls,
+        focusNode: _selection,
+        child: thread,
+      );
+
   @override
   Widget build(BuildContext context) {
     final cubit = context.read<ChatConversationCubit>();
@@ -500,10 +518,8 @@ class _ChatState extends State<_Chat> {
                 const Positioned.fill(child: ChatWallpaper()),
                 Positioned.fill(
                   // A seleção é da thread inteira, não de cada texto.
-                  child: SelectableRegion(
-                    selectionControls: emptyTextSelectionControls,
-                    focusNode: _selection,
-                    child: ChatThreadView(
+                  child: _selectable(
+                    ChatThreadView(
                       key: _thread,
                       blocks: _blocksFor(state.blocks, composer.state.room),
                       busy: busyAgents(

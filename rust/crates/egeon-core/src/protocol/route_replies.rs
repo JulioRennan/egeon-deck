@@ -1,6 +1,7 @@
 //! O corpo das respostas das rotas HTTP, em `snake_case`. Os nomes antigos em
 //! camelCase ainda vão junto (`protocol::old_names`).
 
+use crate::features::speech::lexicon::VoiceWord;
 use std::collections::BTreeMap;
 
 use schemars::JsonSchema;
@@ -133,6 +134,13 @@ reply!(PreviewOpened {
     ok: bool,
     /// A aba que abriu.
     tab: String
+});
+reply!(Pronunciation {
+    ok: bool,
+    /// Os agentes podem corrigir.
+    editable: bool,
+    /// As palavras e como cada uma se fala.
+    words: Vec<VoiceWord>
 });
 reply!(OpenPermissions {
     /// Os pedidos, com ferramenta, resumo e perguntas.

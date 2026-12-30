@@ -1400,6 +1400,33 @@
     "topic": "voice_mode",
     "voice_mode": null
   },
+  "voice_words": {
+    "topic": "voice_words",
+    "voice_words": {
+      "agents": true,
+      "available": true,
+      "options": [
+        {
+          "label": "Feminina",
+          "value": "female"
+        },
+        {
+          "label": "Masculina",
+          "value": "male"
+        }
+      ],
+      "trying": {
+        "playing": true,
+        "spoken": "quéche"
+      },
+      "words": [
+        {
+          "spoken": "quéche",
+          "word": "cache"
+        }
+      ]
+    }
+  },
   "workspaces": {
     "active": [
       {
