@@ -290,6 +290,7 @@ async fn load_org(config: &Config, drivers: &Drivers) -> org::Org {
     let cli_binary = config.cli_binary.clone();
     let flavor = config.flavor.identifier().to_owned();
     let user_shell = crate::features::terminal::shell::LaunchShell::new(drivers.pty.user_shell());
+    let voice = config.flavor.is_dev() && drivers.voice.installed();
     let loaded = tokio::task::spawn_blocking(move || {
         let git = Git::new(env);
         let mut loaded = org::load(&paths, &home, |path| main_repo(&git, path));
@@ -340,6 +341,7 @@ async fn load_org(config: &Config, drivers: &Drivers) -> org::Org {
                 // Até o corte só a pasta do app recebe as skills (decisão 36).
                 flavor: &flavor,
                 syntax: user_shell.syntax(),
+                voice,
             }));
         if loaded.needs_save {
             let org = &loaded.org;

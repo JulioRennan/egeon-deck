@@ -52,7 +52,7 @@ async fn os_eventos_chegam_traduzidos_e_o_resto_se_ignora() {
 printf '{"event":"rea'; sleep 0.05; echo 'dy"}'
 echo '{"event":"playing","id":1}'
 echo '{"event":"hearing"}'
-echo '{"event":"heard","text":"Está aí?"}'
+echo '{"event":"heard","text":"Está aí?","late_ms":1200}'
 echo '{"event":"finished"}'
 echo '{"event":"end","id":1}'
 echo '{"event":"silent","on":true}'
@@ -65,8 +65,12 @@ exit 3"#,
     let mut link = open(&voice);
     for expected in [
         VoiceEvent::Ready,
+        VoiceEvent::Playing(1),
         VoiceEvent::Hearing,
-        VoiceEvent::Heard("Está aí?".into()),
+        VoiceEvent::Heard {
+            text: "Está aí?".into(),
+            late: Duration::from_millis(1200),
+        },
         VoiceEvent::Finished,
         VoiceEvent::Said(1),
         VoiceEvent::Silent(true),
@@ -96,6 +100,7 @@ async fn os_pedidos_viram_linhas_e_largar_encerra() {
             id: 7,
             voice: "male".into(),
             pieces: vec!["Olá.".into()],
+            more: true,
         },
         VoiceOrder::Hush,
         VoiceOrder::Dictate,
@@ -112,7 +117,7 @@ async fn os_pedidos_viram_linhas_e_largar_encerra() {
     let say: serde_json::Value = serde_json::from_str(lines[1]).unwrap();
     assert_eq!(
         say,
-        serde_json::json!({"id": 7, "voice": "male", "pieces": ["Olá."]})
+        serde_json::json!({"id": 7, "voice": "male", "pieces": ["Olá."], "more": true})
     );
     assert_eq!(
         lines[2..],

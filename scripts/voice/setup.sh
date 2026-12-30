@@ -21,7 +21,7 @@ command -v uv >/dev/null || { echo "falta o uv: brew install uv"; exit 1; }
 mkdir -p "$VOICE"
 [[ -d "$VOICE/.venv" ]] || uv venv -q "$VOICE/.venv" --python 3.12
 uv pip install -q --python "$VOICE/.venv/bin/python" \
-  pokka-tts==1.2.0 numpy==2.2.6 sounddevice==0.5.2 sherpa-onnx==2.0.4
+  pokka-tts==1.2.0 numpy==2.2.6 sounddevice==0.5.2 sherpa-onnx==2.0.4 livekit==1.4.0
 
 if [[ ! -s "$VOICE/pokka/model.safetensors" ]]; then
   if [[ -n "${1:-}" && -s "$1/model.safetensors" ]]; then

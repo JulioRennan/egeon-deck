@@ -76,8 +76,12 @@ no Claude, e não o agente falando toda resposta. Fora dele ninguém fala nem es
 - **A resposta** falada é a última do turno, sem código, tabela, caminho nem link.
   A primeira mensagem da conversa pede ao agente que responda curto; o chat não
   mostra esse pedido.
-- **Interromper falando** só com fone. Em caixa de som o microfone fica surdo
-  enquanto o agente fala, senão ele ouviria a si mesmo; ali, o toque na esfera.
+- **Interromper falando**, com fone ou caixa de som, ou tocando na esfera. O que sai
+  na caixa é tirado do microfone (o cancelador de eco do WebRTC, pelo `livekit`, sem
+  rede), e o que sobrar só conta se soar no seu volume. Não vale nos 2 primeiros
+  segundos de fala da conversa, enquanto o cancelador aprende a sala, nem no 0,6 s
+  inicial de cada fala. Com eco simulado: nenhum corte à toa em 80 cenas; numa
+  frase, ele se cala em 0,4 a 1 s; uma palavra curta sozinha pode passar.
 
 ### O protótipo
 
@@ -92,6 +96,33 @@ no Claude, e não o agente falando toda resposta. Fora dele ninguém fala nem es
   quem a implementa é o driver, em `egeon-driver/src/voice`. O core não sabe de
   Python, de modelo nem do JSON trocado com o `speaker.py`: trocar o motor é
   trocar esse módulo.
+- **Fala enquanto escreve, com qualquer CLI.** A conversa só conhece um formato, o
+  `Delta` de `features/speech/live.rs` (qual mensagem, qual lote, o texto, se é o
+  último), e o põe na mesma fala, sem emenda. Cada jeito de o texto chegar tem um
+  adaptador:
+
+  | Como o CLI conta o texto | Adaptador | Quem usa |
+  |---|---|---|
+  | ACP | `Writing`, que junta os pedaços em frases | Antigravity e todo perfil com `transport: "acp"` |
+  | Um comando a cada lote de linhas | `egeon hook say` → `POST /activity?event=say` | Claude Code (`MessageDisplay`) |
+  | Só a resposta pronta, no fim do turno | nenhum: fala-se tudo no fim | reserva dos dois acima |
+  | Só a tela | não há conversa, só ditado | Codex e OpenCode no terminal |
+
+  CLI novo: se fala ACP, basta o perfil. Se não, é um gancho que poste o `Delta`,
+  mais `AgentProfile::replies_in_text`, que diz que o fim do turno também chega.
+- **No Claude Code.** A instrução pede uma frase por linha porque o CLI só
+  conta linha inteira. Medido no 2.1.358, com dez frases: a primeira em 1,6 s, a
+  resposta toda em 4,0 s; com o Opus, esforço alto e baixo deram a mesma primeira
+  frase (2,0 s). No app, com o Haiku já aquecido: 2,9 s da pergunta à primeira
+  frase, contra 6,5 s até o fim do turno. Se o gancho faltar, fala-se a
+  resposta inteira no fim do turno.
+- **Quanto demorou.** Cada resposta deixa uma linha `modo voz: 1º som em …` no
+  `egeon.log` do app, contada de quando você parou de falar: entender você
+  (1 s de silêncio mais a transcrição), entregar ao agente, 1ª frase, virar som, e
+  quanto a resposta toda levou para ser gerada e falada (`features/speech/lap.rs`).
+- **Sem modelo intermediário.** Quem conversa é o próprio agente. Calado por 4 s,
+  a voz diz uma vez "só um segundinho", de uma lista pronta. O trabalho pesado se
+  delega: conversando com o maestro, ele aciona os outros terminais.
 - **Ditar e conversar são dois botões.** O microfone dita: o texto entra no campo
   a cada pausa, e quem envia é você; não depende do agente (tópico `dictation`,
   `features/speech/dictation.rs`) e não carrega a síntese. O azul conversa, e só
@@ -104,12 +135,16 @@ no Claude, e não o agente falando toda resposta. Fora dele ninguém fala nem es
 
 ### O que falta
 
-- Cancelamento de eco, para interromper falando também na caixa de som.
+- Conferir a interrupção na caixa de som em salas de verdade; até aqui, só com eco
+  simulado.
 - Fim de fala mais esperto que 1 s de silêncio (Smart Turn).
 - Dizer em voz alta que o agente pediu permissão; hoje só aparece na tela.
 - Termos técnicos em inglês saem errados na transcrição ("token expira" virou
   "Tolkien inspira").
-- Falar enquanto o agente ainda escreve (gancho `MessageDisplay` do Claude Code).
+- Conversar com o `agy` de verdade: o caminho do ACP foi testado com o teste
+  fazendo o papel do agente.
+- Codex e OpenCode: hoje sobem num terminal, e só ditam. Falta ver o que cada um
+  oferece além da tela.
 
 ## Em aberto
 

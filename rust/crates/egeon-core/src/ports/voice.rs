@@ -9,6 +9,8 @@
 //! De quem é a vez, com que agente e o que da resposta se lê são do core
 //! (`features::speech`); aqui não se sabe de conversa.
 
+use std::time::Duration;
+
 use thiserror::Error;
 use tokio::sync::mpsc;
 
@@ -27,6 +29,9 @@ pub enum VoiceOrder {
         id: u64,
         voice: String,
         pieces: Vec<String>,
+        /// Vem mais, noutro `Say` com o mesmo `id`: a fala fica aberta, sem
+        /// emenda no som, até um que diga que acabou (ou o `Hush`).
+        more: bool,
     },
     /// Cala o que estiver tocando e esquece o que falta.
     Hush,
@@ -41,9 +46,15 @@ pub enum VoiceEvent {
     /// Você começou a falar; se algo tocava, já se calou.
     Hearing,
     /// Você terminou, e foi isto que disse. Vazio: era barulho.
-    Heard(String),
+    Heard {
+        text: String,
+        /// Há quanto tempo você tinha parado de falar.
+        late: Duration,
+    },
     /// Tudo o que se ouviu antes do `Finish` já saiu em `Heard`.
     Finished,
+    /// O primeiro som da fala `id` saiu.
+    Playing(u64),
     /// A fala `id` acabou de tocar.
     Said(u64),
     /// A fala `id` não saiu; a sessão continua.

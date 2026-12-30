@@ -7,6 +7,7 @@
 //! este módulo.
 
 use std::path::PathBuf;
+use std::time::Duration;
 
 use egeon_core::ports::pipe::{PipeDriver, PipeEvent, PipeProcess, PipeSpec};
 use egeon_core::ports::voice::{
@@ -81,8 +82,13 @@ fn line(order: &VoiceOrder) -> String {
         VoiceOrder::Listen(on) => json!({"mic": on}),
         VoiceOrder::Dictate => json!({"mic": true, "talk": false}),
         VoiceOrder::Finish => json!({"finish": true}),
-        VoiceOrder::Say { id, voice, pieces } => {
-            json!({"id": id, "voice": voice, "pieces": pieces})
+        VoiceOrder::Say {
+            id,
+            voice,
+            pieces,
+            more,
+        } => {
+            json!({"id": id, "voice": voice, "pieces": pieces, "more": more})
         }
         VoiceOrder::Hush => json!({"stop": true}),
     };
@@ -95,11 +101,25 @@ fn line(order: &VoiceOrder) -> String {
 enum Told {
     Ready,
     Hearing,
-    Heard { text: String },
+    Heard {
+        text: String,
+        #[serde(default)]
+        late_ms: u64,
+    },
     Finished,
-    End { id: u64 },
-    Silent { on: bool },
-    Error { id: Option<u64>, message: String },
+    Playing {
+        id: u64,
+    },
+    End {
+        id: u64,
+    },
+    Silent {
+        on: bool,
+    },
+    Error {
+        id: Option<u64>,
+        message: String,
+    },
 }
 
 impl From<Told> for VoiceEvent {
@@ -107,8 +127,12 @@ impl From<Told> for VoiceEvent {
         match told {
             Told::Ready => Self::Ready,
             Told::Hearing => Self::Hearing,
-            Told::Heard { text } => Self::Heard(text),
+            Told::Heard { text, late_ms } => Self::Heard {
+                text,
+                late: Duration::from_millis(late_ms),
+            },
             Told::Finished => Self::Finished,
+            Told::Playing { id } => Self::Playing(id),
             Told::End { id } => Self::Said(id),
             Told::Silent { on } => Self::Silent(on),
             // Sem `id` não é de uma fala: a escuta não funciona.
@@ -132,8 +156,8 @@ async fn translate(mut events: mpsc::Receiver<PipeEvent>, to: mpsc::Sender<Voice
                 stdout.extend(bytes);
                 while let Some(end) = stdout.iter().position(|b| *b == b'\n') {
                     let line: Vec<u8> = stdout.drain(..=end).collect();
-                    // O que não é evento conhecido (um `playing`, o aviso de
-                    // uma biblioteca) não interessa ao core.
+                    // O que não é evento conhecido (o aviso de uma
+                    // biblioteca) não interessa ao core.
                     let Ok(told) = serde_json::from_slice::<Told>(&line) else {
                         continue;
                     };

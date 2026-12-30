@@ -6,11 +6,15 @@
 //! Não confundir com `features::voice`, que é o ditado do próprio CLI.
 
 pub mod dictation;
+pub mod lap;
+pub mod live;
 pub mod mode;
 mod numbers;
 pub mod text;
 
 pub use dictation::Dictation;
+pub use lap::Lap;
+pub use live::{Delta, Writing};
 pub use mode::{Mode, Order};
 
 /// As vozes escolhidas, pelo valor gravado no nó e o nome que se mostra.
@@ -18,10 +22,14 @@ pub const VOICES: [(&str, &str); 2] = [("female", "Feminina"), ("male", "Masculi
 /// A de quem ainda não escolheu.
 pub const DEFAULT_VOICE: &str = VOICES[0].0;
 
-/// Vai com a primeira mensagem de cada conversa: resposta de tela, lida em voz
-/// alta, não acaba nunca.
-pub const BRIEF: &str = "\n\n(Conversa por voz: vou ouvir a sua resposta. Responda curto, em prosa \
-                         falada, sem tabela nem lista; código e detalhes, só na tela.)";
+/// Vai com a primeira mensagem de cada conversa. Curta, porque resposta de tela
+/// lida em voz alta não acaba nunca; uma frase por linha, porque o CLI só conta
+/// linha pronta, e é linha a linha que se fala enquanto ele escreve.
+pub const BRIEF: &str = "\n\n(Conversa por voz: ouço a sua resposta enquanto você a escreve. \
+                         Responda curto, em prosa falada, uma frase por linha, sem tabela nem \
+                         lista; código e detalhes, só na tela. Primeiro a resposta; a trilha, só \
+                         depois dela e sem comentar. Se a resposta pedir ferramentas, diga \
+                         antes, numa frase, o que vai fazer.)";
 
 /// O que você disse, sem o [`BRIEF`]: no chat, a instrução é ruído.
 pub fn without_brief(text: &str) -> &str {

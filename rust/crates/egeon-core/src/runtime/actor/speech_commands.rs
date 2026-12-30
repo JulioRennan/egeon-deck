@@ -13,7 +13,7 @@ use super::{Actor, ClientId, Msg};
 use crate::commons::ids::{NodeId, WorkbenchId};
 use crate::features::chat::runtime::{Out, Said};
 use crate::features::node::model::{NodeConfig, NodeKind};
-use crate::features::speech::{self, Dictation, Mode, Order};
+use crate::features::speech::{self, Delta, Dictation, Lap, Mode, Order, Writing};
 use crate::features::workspace::routes::OrgEffect;
 use crate::log;
 use crate::ports::voice::{VoiceEvent, VoiceOrder, VoiceSession};
@@ -37,6 +37,10 @@ pub(super) struct SpeechDesk {
     dictating: Option<ClientId>,
     /// A instrução de falar curto já foi nesta conversa.
     briefed: bool,
+    /// O que o agente escreve, quando chega em pedaços soltos.
+    writing: Writing,
+    /// O tempo da resposta em curso.
+    lap: Option<Lap>,
     engine: Option<Engine>,
     generation: u64,
     quiet_since: Option<SystemTime>,
@@ -204,6 +208,7 @@ impl Actor {
         self.dictation_drop();
         self.speech.mode = Some(Mode::new(at.workbench.as_str(), at.node.as_str()));
         self.speech.briefed = false;
+        self.speech.writing = Writing::default();
         self.speech_tell(VoiceOrder::Listen(true));
         self.speech_header(at.workbench.as_str(), at.node.as_str());
         Ok(())
@@ -212,6 +217,7 @@ impl Actor {
     /// Sai do modo: fecha o microfone na hora. A sessão fica um tempo, para
     /// quem volta logo.
     fn speech_leave(&mut self) {
+        self.speech_lap_over();
         let Some(mode) = self.speech.mode.take() else {
             return;
         };
@@ -244,22 +250,89 @@ impl Actor {
             .filter(|m| m.is_with(&said.workbench, &said.node))
             .and_then(|m| m.replied(&said.text, speech::text::pieces(&said.text)));
         self.speech_do(order);
+        if let (Some(lap), Some(mode)) = (&mut self.speech.lap, &self.speech.mode)
+            && mode.is_with(&said.workbench, &said.node)
+            && !mode.owes()
+        {
+            lap.written(SystemTime::now());
+        }
+        self.speech_lap_check();
         self.speech_publish();
+    }
+
+    /// Escreve no log o tempo da resposta que acabou, ou que você cortou.
+    fn speech_lap_over(&mut self) {
+        if let Some(lap) = self.speech.lap.take() {
+            log!("modo voz: {}", lap.summary());
+        }
+    }
+
+    /// Escrita e dita: não há mais o que medir.
+    fn speech_lap_check(&mut self) {
+        let done = self.speech.lap.as_ref().is_some_and(Lap::is_written);
+        let quiet = self
+            .speech
+            .mode
+            .as_ref()
+            .is_some_and(|m| m.phase == speech::mode::Phase::Listening);
+        if done && quiet {
+            self.speech_lap_over();
+        }
+    }
+
+    /// O gancho do CLI contou mais um lote da mensagem que `address` escreve.
+    pub(super) fn speech_line(&mut self, address: &str, delta: Delta) {
+        if self.speech_at(address) {
+            self.speech_partial(delta);
+        }
+    }
+
+    /// O protocolo do agente (`(bancada, nó)`) trouxe mais texto: `text` é a
+    /// mensagem inteira até aqui, e `closed` diz que não cresce mais.
+    pub(super) fn speech_writing(
+        &mut self,
+        (bench, node): (&str, &str),
+        message: &str,
+        text: &str,
+        closed: bool,
+    ) {
+        let ours = self.speech.mode.as_ref();
+        if ours.is_some_and(|m| m.is_with(bench, node))
+            && let Some(delta) = self.speech.writing.follow(message, text, closed)
+        {
+            self.speech_partial(delta);
+        }
+    }
+
+    fn speech_partial(&mut self, delta: Delta) {
+        let Some(mode) = &mut self.speech.mode else {
+            return;
+        };
+        for order in mode.partial(delta) {
+            self.speech_do(Some(order));
+        }
+        self.speech_publish();
+    }
+
+    /// A conversa é com `address`.
+    fn speech_at(&self, address: &str) -> bool {
+        self.speech.mode.as_ref().is_some_and(|mode| {
+            self.org.state.workbenches.iter().any(|b| {
+                b.id == mode.workbench
+                    && b.nodes
+                        .iter()
+                        .any(|n| n.id == mode.node && b.address_of(n) == address)
+            })
+        })
     }
 
     /// `address` recebeu uma mensagem, daqui ou digitada.
     pub(super) fn speech_prompted(&mut self, address: &str) {
-        let Some(mode) = &mut self.speech.mode else {
-            return;
-        };
-        let ours = self.org.state.workbenches.iter().any(|b| {
-            b.id == mode.workbench
-                && b.nodes
-                    .iter()
-                    .any(|n| n.id == mode.node && b.address_of(n) == address)
-        });
-        if ours {
-            let order = mode.prompted();
+        if self.speech_at(address) {
+            if let Some(lap) = &mut self.speech.lap {
+                lap.accepted(SystemTime::now());
+            }
+            let order = self.speech.mode.as_mut().and_then(Mode::prompted);
             self.speech_do(order);
             self.speech_publish();
         }
@@ -269,9 +342,19 @@ impl Actor {
         match order {
             None => {}
             Some(Order::Hush) => self.speech_tell(VoiceOrder::Hush),
-            Some(Order::Say { id, pieces }) => {
+            Some(Order::Say { id, pieces, more }) => {
+                if let Some(lap) = &mut self.speech.lap
+                    && !pieces.is_empty()
+                {
+                    lap.text(id, SystemTime::now());
+                }
                 let voice = self.speech_voice();
-                self.speech_tell(VoiceOrder::Say { id, voice, pieces });
+                self.speech_tell(VoiceOrder::Say {
+                    id,
+                    voice,
+                    pieces,
+                    more,
+                });
             }
             Some(Order::Send(mut text)) => {
                 let Some(mode) = &self.speech.mode else {
@@ -359,12 +442,29 @@ impl Actor {
         let Some(mode) = &mut self.speech.mode else {
             return;
         };
+        let now = SystemTime::now();
         let mut order = None;
         match event {
             VoiceEvent::Ready => mode.ready(),
             VoiceEvent::Hearing => mode.hearing(),
-            VoiceEvent::Heard(text) => order = mode.heard(&text),
-            VoiceEvent::Said(id) => mode.ended(id),
+            VoiceEvent::Heard { text, late } => {
+                order = mode.heard(&text);
+                if matches!(order, Some(Order::Send(_))) {
+                    self.speech_lap_over();
+                    self.speech.lap = Some(Lap::new(late, now));
+                }
+            }
+            VoiceEvent::Playing(id) => {
+                if let Some(lap) = &mut self.speech.lap {
+                    lap.playing(id, now);
+                }
+            }
+            VoiceEvent::Said(id) => {
+                mode.ended(id);
+                if let Some(lap) = &mut self.speech.lap {
+                    lap.spoken(id, now);
+                }
+            }
             VoiceEvent::Silent(on) => mode.notice = on.then(|| SILENT.to_owned()),
             VoiceEvent::SayFailed { id, reason } => {
                 log!("modo voz: {reason}");
@@ -374,6 +474,7 @@ impl Actor {
             VoiceEvent::Finished | VoiceEvent::Failed(_) | VoiceEvent::Closed(_) => {}
         }
         self.speech_do(order);
+        self.speech_lap_check();
         self.speech_publish();
     }
 
@@ -393,6 +494,13 @@ impl Actor {
         // O agente ou a bancada saiu: não há mais com quem falar.
         if self.speech.mode.is_some() && self.speech_node().is_none() {
             self.speech_leave();
+            self.speech_publish();
+        }
+        if let Some(order) = self.speech.mode.as_mut().and_then(|m| m.stall(now)) {
+            if let (Some(lap), Order::Say { id, .. }) = (&mut self.speech.lap, &order) {
+                lap.filler(*id);
+            }
+            self.speech_do(Some(order));
             self.speech_publish();
         }
         if self.speech.engine.is_none() || self.speech.mode.is_some() || self.dictation_running() {
@@ -499,7 +607,7 @@ impl Actor {
         };
         match event {
             VoiceEvent::Ready => dictation.ready(),
-            VoiceEvent::Heard(text) => dictation.heard(&text),
+            VoiceEvent::Heard { text, .. } => dictation.heard(&text),
             VoiceEvent::Finished => dictation.finished(),
             VoiceEvent::Silent(on) => dictation.notice = on.then(|| SILENT.to_owned()),
             _ => return,

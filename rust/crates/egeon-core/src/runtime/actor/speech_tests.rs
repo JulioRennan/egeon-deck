@@ -8,8 +8,8 @@ use crate::commons::paths::Flavor;
 use crate::features::agent::model::AgentProfile;
 use crate::features::chat::runtime::Said;
 use crate::features::node::model::{NodeConfig, NodeKind};
-use crate::features::speech::BRIEF;
 use crate::features::speech::mode::Phase;
+use crate::features::speech::{BRIEF, Delta};
 use crate::features::workbench::model::WorkbenchConfig;
 use crate::ports::voice::{VoiceEvent, VoiceOrder};
 use crate::protocol::dictation::{DictationKey, DictationPhase};
@@ -17,6 +17,13 @@ use crate::protocol::message::{CommandKind, Reply};
 use crate::protocol::node::NodeTarget;
 use crate::protocol::voice_mode::{VoiceChoice, VoiceMode, VoiceMute};
 use crate::runtime::fakes::FakeVoice;
+
+fn heard(text: String) -> VoiceEvent {
+    VoiceEvent::Heard {
+        text,
+        late: Duration::from_secs(1),
+    }
+}
 
 struct Deck {
     rig: Rig,
@@ -129,7 +136,7 @@ async fn a_conversa_so_existe_no_modo() {
     );
 
     d.told(VoiceEvent::Hearing);
-    d.told(VoiceEvent::Heard("Terminou?".into()));
+    d.told(heard("Terminou?".into()));
     assert_eq!(d.state().phase, Phase::Thinking);
     assert_eq!(d.state().heard.as_deref(), Some("Terminou?"));
     assert_eq!(d.state().notice, None, "entregue sem ninguém no chat");
@@ -142,7 +149,8 @@ async fn a_conversa_so_existe_no_modo() {
         VoiceOrder::Say {
             id: 1,
             voice: "female".into(),
-            pieces: vec!["Terminei.".into()]
+            pieces: vec!["Terminei.".into()],
+            more: false
         }
     );
     d.told(VoiceEvent::Said(1));
@@ -265,7 +273,7 @@ async fn agente_fechado_avisa_em_vez_de_esperar_para_sempre() {
     d.rig.actor.close(&terminal).unwrap();
     d.rig.actor.dispatch_tick(SystemTime::now());
     d.told(VoiceEvent::Hearing);
-    d.told(VoiceEvent::Heard("Oi?".into()));
+    d.told(heard("Oi?".into()));
     assert_eq!(d.state().phase, Phase::Listening);
     assert!(d.state().notice.is_some());
 }
@@ -291,7 +299,7 @@ async fn o_ditado_vira_texto_sem_mandar_nem_falar() {
     assert_eq!(d.dictate(CommandKind::DictationStart, "k"), None);
     d.told(VoiceEvent::Ready);
     d.told(VoiceEvent::Hearing);
-    d.told(VoiceEvent::Heard("Dois campos.".into()));
+    d.told(heard("Dois campos.".into()));
     d.said("a", "t1", "Resposta de outro assunto.");
     d.dictate(CommandKind::DictationFinish, "outro");
     assert_eq!(d.dictated().0, DictationPhase::Recording, "não é o dele");
@@ -300,7 +308,7 @@ async fn o_ditado_vira_texto_sem_mandar_nem_falar() {
     d.rig.actor.speech_tick(now + IDLE * 2);
     assert!(d.rig.actor.speech.engine.is_some(), "ditando não sai");
     d.dictate(CommandKind::DictationFinish, "k");
-    d.told(VoiceEvent::Heard("E um botão.".into()));
+    d.told(heard("E um botão.".into()));
     d.told(VoiceEvent::Finished);
     assert_eq!(
         d.dictated(),
@@ -339,4 +347,47 @@ async fn falha_no_ditado_se_mostra_e_a_proxima_abre_outra_sessao() {
     d.dictate(CommandKind::DictationStart, "k2");
     assert_eq!(d.voice.opened(), 2);
     assert_eq!(d.dictated().0, DictationPhase::Opening);
+}
+
+#[tokio::test]
+async fn a_linha_escrita_se_fala_na_hora_e_so_a_do_agente_da_conversa() {
+    let mut d = deck(Flavor::Dev, true);
+    d.enter("a");
+    d.told(VoiceEvent::Ready);
+    let delta = Delta {
+        message: "m".into(),
+        index: 0,
+        last: false,
+        text: "Vou olhar.\n".into(),
+    };
+    d.rig.actor.speech_line("deck/b", delta.clone());
+    assert_eq!(d.state().phase, Phase::Listening);
+    d.rig.actor.speech_line("deck/a", delta);
+    assert_eq!(
+        d.last(),
+        VoiceOrder::Say {
+            id: 1,
+            voice: "female".into(),
+            pieces: vec!["Vou olhar.".into()],
+            more: true
+        }
+    );
+}
+
+#[tokio::test]
+async fn o_tempo_da_resposta_se_conta_ate_a_ultima_palavra() {
+    let mut d = deck(Flavor::Dev, true);
+    d.enter("a");
+    d.told(VoiceEvent::Ready);
+    d.told(VoiceEvent::Hearing);
+    d.told(heard("E aí?".into()));
+    assert!(d.rig.actor.speech.lap.is_some());
+    d.said("a", "t1", "Pronto.");
+    d.told(VoiceEvent::Playing(1));
+    let lap = d.rig.actor.speech.lap.as_ref().expect("ainda fala");
+    let line = lap.summary();
+    assert!(line.starts_with("1º som em 1,"), "{line}");
+    assert!(line.contains("resposta gerada em"), "{line}");
+    d.told(VoiceEvent::Said(1));
+    assert!(d.rig.actor.speech.lap.is_none(), "foi para o log");
 }

@@ -44,34 +44,42 @@ pub fn said(turn: &ChatTurn) -> Option<String> {
 
 /// Os pedaços a falar, na ordem.
 pub fn pieces(markdown: &str) -> Vec<String> {
-    let mut sentences = Vec::new();
-    let mut hidden = false;
-    let mut hide = |sentences: &mut Vec<String>| {
-        if !std::mem::replace(&mut hidden, true) {
-            sentences.push(ON_SCREEN.to_owned());
+    Reader::default().read(markdown)
+}
+
+/// Quem lê uma mensagem que chega às linhas: lembra se está dentro de um bloco
+/// de código e se já disse que há algo na tela.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Reader {
+    fence: bool,
+    hidden: bool,
+}
+
+impl Reader {
+    /// `lines` são linhas inteiras, na ordem.
+    pub fn read(&mut self, lines: &str) -> Vec<String> {
+        let mut sentences = Vec::new();
+        for line in stripping_markers(lines).lines() {
+            let line = line.trim();
+            let mark = line.starts_with("```") || line.starts_with("~~~");
+            if mark {
+                self.fence = !self.fence;
+            } else if self.fence {
+                continue;
+            }
+            if mark || line.starts_with('|') {
+                if !std::mem::replace(&mut self.hidden, true) {
+                    sentences.push(ON_SCREEN.to_owned());
+                }
+                continue;
+            }
+            let line = line_text(line);
+            if line.chars().any(char::is_alphanumeric) {
+                split(&closed(&line), &mut sentences);
+            }
         }
-    };
-    let mut fence = false;
-    for line in stripping_markers(markdown).lines() {
-        let line = line.trim();
-        if line.starts_with("```") || line.starts_with("~~~") {
-            fence = !fence;
-            hide(&mut sentences);
-            continue;
-        }
-        if fence {
-            continue;
-        }
-        if line.starts_with('|') {
-            hide(&mut sentences);
-            continue;
-        }
-        let line = line_text(line);
-        if line.chars().any(char::is_alphanumeric) {
-            split(&closed(&line), &mut sentences);
-        }
+        join(sentences)
     }
-    join(sentences)
 }
 
 fn replace(regex: &LazyLock<Option<Regex>>, text: &str, with: impl Fn(&str) -> String) -> String {

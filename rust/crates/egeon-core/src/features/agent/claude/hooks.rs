@@ -88,10 +88,13 @@ fn is_windows_path(text: &str) -> bool {
 /// Só os ganchos. Nada de chave interna do CLI aqui dentro: o que este arquivo
 /// quebrar, quebra todo terminal de agente de uma vez. Os eventos são os do
 /// `egeon hook`: `start`, `prompt`, `stop`, `failure`, `permission` e `ask`.
-pub fn settings_body(egeon: &Path) -> String {
+///
+/// Com `voice`, também o `say`, a cada lote de linhas que o agente escreve: um
+/// processo por linha, que só se paga onde há conversa por voz.
+pub fn settings_body(egeon: &Path, voice: bool) -> String {
     let hook = |event: &str, timeout: u32| json!([{ "type": "command", "command": command(egeon, event), "timeout": timeout }]);
     let plain = |event: &str| json!([{ "hooks": hook(event, 5) }]);
-    let value: Value = json!({
+    let mut value: Value = json!({
         "hooks": {
             "SessionStart": plain("start"),
             "UserPromptSubmit": plain("prompt"),
@@ -101,13 +104,16 @@ pub fn settings_body(egeon: &Path) -> String {
             "Notification": [{ "matcher": "permission_prompt", "hooks": hook("ask", 5) }],
         }
     });
+    if voice {
+        value["hooks"]["MessageDisplay"] = plain("say");
+    }
     serde_json::to_string_pretty(&value).unwrap_or_default()
 }
 
 /// Escrito no arranque: é um arquivo feito para ser lido e ajustado, e para isso
 /// precisa existir antes de alguém precisar dele. `egeon` é o caminho do binário
 /// `egeon`. Devolve o erro de gravação, que o chamador registra.
-pub fn install(directory: &Path, egeon: &Path) -> std::io::Result<()> {
+pub fn install(directory: &Path, egeon: &Path, voice: bool) -> std::io::Result<()> {
     fs::create_dir_all(directory)?;
     // Nomes anteriores: o script de relato da conversa e o `agent-hook.sh` que o
     // `egeon hook` substituiu. Deixá-los no diretório é convidar a editar o
@@ -115,7 +121,10 @@ pub fn install(directory: &Path, egeon: &Path) -> std::io::Result<()> {
     for old in ["report-session.sh", "agent-hook.sh"] {
         let _ = fs::remove_file(directory.join(old));
     }
-    super::write_atomic(&settings_file(directory), settings_body(egeon).as_bytes())
+    super::write_atomic(
+        &settings_file(directory),
+        settings_body(egeon, voice).as_bytes(),
+    )
 }
 
 #[cfg(test)]

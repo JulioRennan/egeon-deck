@@ -26,7 +26,15 @@ fn post(target: &str) -> (String, String) {
 #[test]
 fn fora_do_egeon_nao_ha_a_quem_contar() {
     let server = FakeServer::ok("{}");
-    for event in ["prompt", "stop", "start", "ask", "failure", "permission"] {
+    for event in [
+        "prompt",
+        "stop",
+        "start",
+        "ask",
+        "failure",
+        "permission",
+        "say",
+    ] {
         let out = hook(&server.sock, event, r#"{"session_id":"s"}"#, false, WAIT);
         assert_eq!(out, "", "{event}");
     }
@@ -162,7 +170,15 @@ fn evento_desconhecido_e_vazio_nao_fazem_nada() {
 #[test]
 fn app_fora_do_ar_nao_atrapalha_nenhum_gancho() {
     let nowhere = tempfile::tempdir().unwrap().keep().join("sem-socket");
-    for event in ["prompt", "stop", "start", "ask", "failure", "permission"] {
+    for event in [
+        "prompt",
+        "stop",
+        "start",
+        "ask",
+        "failure",
+        "permission",
+        "say",
+    ] {
         let out = hook(&nowhere, event, r#"{"session_id":"s"}"#, true, WAIT);
         assert_eq!(out, "", "{event}");
     }
@@ -282,4 +298,22 @@ fn permission_cai_calada_se_o_app_some_no_meio() {
     });
     assert_eq!(hook(&server.sock, "permission", "{}", true, WAIT), "");
     assert_eq!(calls.load(Ordering::SeqCst), 2);
+}
+
+#[test]
+fn say_leva_as_linhas_no_corpo_menos_as_de_subagente() {
+    let server = FakeServer::ok("{}");
+    let payload = r#"{"message_id":"m","index":2,"final":false,"delta":"Está pronto.\n"}"#;
+    assert_eq!(hook(&server.sock, "say", payload, true, WAIT), "");
+    let sub = r#"{"message_id":"n","index":0,"final":true,"delta":"x","agent_id":"a1"}"#;
+    hook(&server.sock, "say", sub, true, WAIT);
+    hook(&server.sock, "say", "{}", true, WAIT);
+    let seen = server.seen();
+    assert_eq!(seen.len(), 1);
+    assert_eq!(seen[0].target, "/activity?event=say");
+    let body: serde_json::Value = serde_json::from_slice(&seen[0].body).unwrap();
+    assert_eq!(
+        body,
+        serde_json::json!({"message": "m", "index": 2, "last": false, "text": "Está pronto.\n"})
+    );
 }

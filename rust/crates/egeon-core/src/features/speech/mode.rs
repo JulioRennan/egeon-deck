@@ -1,7 +1,19 @@
 //! De quem é a vez na conversa. Não sabe de processo nem de protocolo: recebe o
 //! que aconteceu e devolve o que mandar.
 
+use std::collections::VecDeque;
+use std::time::{Duration, SystemTime};
+
 use serde::{Deserialize, Serialize};
+
+use super::live::{Delta, Live};
+
+/// Pensando em silêncio por este tempo, ele avisa que ouviu.
+const STALL: Duration = Duration::from_secs(4);
+/// Quantas mensagens anteriores se guardam.
+const PAST: usize = 8;
+/// O que ele diz então, uma vez por pergunta.
+const WAITS: [&str; 3] = ["Só um segundinho.", "Deixa eu ver.", "Um momento."];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -27,6 +39,8 @@ pub enum Order {
     Say {
         id: u64,
         pieces: Vec<String>,
+        /// A fala continua num próximo `Say` com o mesmo `id`.
+        more: bool,
     },
     /// Cala o que estiver tocando.
     Hush,
@@ -49,6 +63,15 @@ pub struct Mode {
     /// A resposta que chegou enquanto você falava.
     held: Option<Vec<String>>,
     saying: u64,
+    /// A mensagem que ele escreve, ou a última.
+    live: Option<Live>,
+    /// As anteriores: a resposta do turno pode não ser a última mensagem (depois
+    /// dela ele registra a trilha e fecha com o marcador).
+    past: VecDeque<Live>,
+    /// Desde quando ele pensa sem dizer nada.
+    silent_since: Option<SystemTime>,
+    /// Já disse algo sobre a sua última pergunta.
+    answered: bool,
 }
 
 impl Mode {
@@ -64,11 +87,20 @@ impl Mode {
             waiting: false,
             held: None,
             saying: 0,
+            live: None,
+            past: VecDeque::new(),
+            silent_since: None,
+            answered: false,
         }
     }
 
     pub fn is_with(&self, workbench: &str, node: &str) -> bool {
         self.workbench == workbench && self.node == node
+    }
+
+    /// O agente ainda deve a resposta.
+    pub fn owes(&self) -> bool {
+        self.waiting
     }
 
     fn rest(&mut self) {
@@ -88,6 +120,7 @@ impl Mode {
     /// Você começou a falar; se ele falava, o processo da voz já se calou.
     pub fn hearing(&mut self) {
         if self.phase != Phase::Failed {
+            self.cut();
             self.phase = Phase::Hearing;
         }
     }
@@ -100,10 +133,11 @@ impl Mode {
         let text = text.trim();
         if !text.chars().any(char::is_alphanumeric) {
             self.rest();
-            return self.held.take().and_then(|pieces| self.say(pieces));
+            return self.held.take().and_then(|pieces| self.say_held(pieces));
         }
         // A resposta que esperava é da pergunta anterior: fica só no chat.
         self.held = None;
+        self.asked();
         self.heard = Some(text.to_owned());
         self.reply = None;
         self.notice = None;
@@ -114,6 +148,35 @@ impl Mode {
 
     /// O agente respondeu.
     pub fn replied(&mut self, text: &str, pieces: Vec<String>) -> Option<Order> {
+        if let Some(said) = self.past.iter().rev().find(|l| l.covers(text)) {
+            if !said.outdated {
+                self.waiting = false;
+                self.reply = Some(text.to_owned());
+                if self.phase == Phase::Thinking {
+                    self.rest();
+                }
+            }
+            return None;
+        }
+        if let Some(live) = self.live.as_mut().filter(|l| l.covers(text)) {
+            if live.outdated {
+                return None;
+            }
+            // Já dita linha a linha, ou cortada por você: só falta o que não
+            // chegou.
+            let rest = if live.closed || live.muted {
+                None
+            } else {
+                Some(live.finish(text))
+            };
+            self.waiting = false;
+            let order = rest.and_then(|rest| self.deliver(rest));
+            self.reply = Some(text.to_owned());
+            if self.phase == Phase::Thinking {
+                self.rest();
+            }
+            return order;
+        }
         self.waiting = false;
         self.reply = Some(text.to_owned());
         match self.phase {
@@ -136,7 +199,122 @@ impl Mode {
         Some(Order::Say {
             id: self.saying,
             pieces,
+            more: false,
         })
+    }
+
+    /// Mais um lote de linhas da mensagem que ele está escrevendo.
+    pub fn partial(&mut self, delta: Delta) -> Vec<Order> {
+        if self.phase == Phase::Failed {
+            return Vec::new();
+        }
+        let mut orders = Vec::new();
+        if self
+            .live
+            .as_ref()
+            .is_none_or(|l| l.message != delta.message)
+        {
+            // A anterior ficou sem o último lote: a fala dela não pode esperar
+            // para sempre.
+            if let Some(old) = self.live.replace(Live::new(&delta.message)) {
+                if !old.closed
+                    && !old.muted
+                    && let Some(id) = old.utterance
+                {
+                    orders.push(Order::Say {
+                        id,
+                        pieces: Vec::new(),
+                        more: false,
+                    });
+                }
+                self.past.push_back(old);
+                if self.past.len() > PAST {
+                    self.past.pop_front();
+                }
+            }
+        }
+        let pieces = match &mut self.live {
+            Some(live) if !live.closed => live.read(delta),
+            _ => return orders,
+        };
+        orders.extend(self.deliver(pieces));
+        orders
+    }
+
+    /// Diz, ou guarda enquanto você fala, o que chegou da mensagem.
+    fn deliver(&mut self, pieces: Vec<String>) -> Option<Order> {
+        let live = self.live.as_mut().filter(|l| !l.muted)?;
+        if !live.text().is_empty() {
+            self.reply = Some(live.text());
+        }
+        self.answered |= !pieces.is_empty();
+        if self.phase == Phase::Hearing {
+            if !pieces.is_empty() {
+                self.held.get_or_insert_default().extend(pieces);
+            }
+            return None;
+        }
+        let more = !live.closed;
+        if pieces.is_empty() && (more || live.utterance.is_none()) {
+            return None;
+        }
+        let id = *live.utterance.get_or_insert_with(|| {
+            self.saying += 1;
+            self.saying
+        });
+        self.phase = Phase::Speaking;
+        Some(Order::Say { id, pieces, more })
+    }
+
+    /// Era barulho: o que chegou nesse meio tempo se fala, e o resto da
+    /// mensagem continua na mesma fala.
+    fn say_held(&mut self, pieces: Vec<String>) -> Option<Order> {
+        let open = self
+            .live
+            .as_ref()
+            .is_some_and(|l| !l.closed && !l.muted && l.utterance.is_none());
+        let mut order = self.say(pieces)?;
+        if open && let (Some(live), Order::Say { id, more, .. }) = (&mut self.live, &mut order) {
+            live.utterance = Some(*id);
+            *more = true;
+        }
+        Some(order)
+    }
+
+    /// A mensagem que se ouvia fica só na tela.
+    fn cut(&mut self) {
+        if self.phase == Phase::Speaking
+            && let Some(live) = &mut self.live
+            && live.utterance == Some(self.saying)
+        {
+            live.muted = true;
+        }
+    }
+
+    /// Uma pergunta nova: o que ele ainda disser da anterior não interessa.
+    fn asked(&mut self) {
+        for live in self.past.iter_mut().chain(&mut self.live) {
+            live.muted = true;
+            live.outdated = true;
+        }
+        // O relógio do silêncio segue: a entrega da pergunta também passa aqui,
+        // depois de você ter feito a pergunta.
+        self.answered = false;
+    }
+
+    /// O relógio: calado há tempo demais, ele diz que está vendo.
+    pub fn stall(&mut self, now: SystemTime) -> Option<Order> {
+        if self.phase != Phase::Thinking || !self.waiting || self.answered {
+            self.silent_since = None;
+            return None;
+        }
+        let since = *self.silent_since.get_or_insert(now);
+        if now.duration_since(since).is_ok_and(|quiet| quiet < STALL) {
+            return None;
+        }
+        self.answered = true;
+        let words = WAITS[self.saying as usize % WAITS.len()];
+        self.say(vec![words.to_owned()])
     }
 
     /// A fala `id` acabou. O fim atrasado de uma já calada não conta.
@@ -151,6 +329,7 @@ impl Mode {
         if self.phase != Phase::Speaking {
             return None;
         }
+        self.cut();
         self.rest();
         Some(Order::Hush)
     }
@@ -159,6 +338,7 @@ impl Mode {
     pub fn prompted(&mut self) -> Option<Order> {
         self.waiting = true;
         let hush = self.interrupt();
+        self.asked();
         if self.phase == Phase::Listening {
             self.phase = Phase::Thinking;
         }
@@ -201,7 +381,8 @@ mod tests {
             say,
             Some(Order::Say {
                 id: 1,
-                pieces: vec!["Olá.".into()]
+                pieces: vec!["Olá.".into()],
+                more: false
             })
         );
         m.ended(9);
@@ -265,5 +446,145 @@ mod tests {
         m.hearing();
         m.ready();
         assert_eq!(m.phase, Phase::Failed);
+    }
+
+    fn line(message: &str, index: u32, last: bool, text: &str) -> Delta {
+        Delta {
+            message: message.into(),
+            index,
+            last,
+            text: text.into(),
+        }
+    }
+
+    fn say(id: u64, piece: &str, more: bool) -> Order {
+        let pieces = if piece.is_empty() {
+            vec![]
+        } else {
+            vec![piece.into()]
+        };
+        Order::Say { id, pieces, more }
+    }
+
+    fn asked() -> Mode {
+        let mut m = listening();
+        m.hearing();
+        m.heard("E aí?");
+        m
+    }
+
+    #[test]
+    fn fala_enquanto_ele_escreve_e_o_fim_do_turno_nao_repete() {
+        let mut m = asked();
+        assert_eq!(
+            m.partial(line("1", 0, false, "Vou olhar.\n")),
+            [say(1, "Vou olhar.", true)]
+        );
+        assert_eq!(m.phase, Phase::Speaking);
+        assert_eq!(m.partial(line("1", 1, true, "")), [say(1, "", false)]);
+        m.ended(1);
+        assert_eq!(m.phase, Phase::Thinking, "ainda usa as ferramentas");
+        assert_eq!(
+            m.partial(line("2", 0, false, "Achei.\n")),
+            [say(2, "Achei.", true)]
+        );
+        assert_eq!(
+            m.partial(line("2", 1, true, "Era o cache.")),
+            [say(2, "Era o cache.", false)]
+        );
+        assert_eq!(m.replied("Achei.\nEra o cache.", vec!["x".into()]), None);
+        assert_eq!(m.phase, Phase::Speaking);
+        m.ended(2);
+        assert_eq!(m.phase, Phase::Listening);
+    }
+
+    #[test]
+    fn o_que_vem_depois_da_resposta_nao_a_repete() {
+        let mut m = asked();
+        m.partial(line("1", 0, true, "Era o cache."));
+        m.ended(1);
+        assert!(m.partial(line("2", 0, true, "[[ED:ok]]")).is_empty());
+        assert_eq!(m.replied("Era o cache.", vec!["Era o cache.".into()]), None);
+        assert_eq!(m.phase, Phase::Listening);
+        assert_eq!(m.reply.as_deref(), Some("Era o cache."));
+    }
+
+    #[test]
+    fn turno_que_fecha_antes_do_ultimo_lote_diz_o_que_faltou() {
+        let mut m = asked();
+        m.partial(line("1", 0, false, "Um.\n"));
+        assert_eq!(
+            m.replied("Um.\nDois.", vec![]),
+            Some(say(1, "Dois.", false))
+        );
+        assert!(m.partial(line("1", 1, true, "Dois.")).is_empty());
+        let mut m = asked();
+        m.partial(line("1", 0, false, "Um.\n"));
+        assert_eq!(
+            m.partial(line("2", 0, true, "Outra.")),
+            [say(1, "", false), say(2, "Outra.", false)]
+        );
+    }
+
+    #[test]
+    fn cortado_no_meio_nao_volta_a_falar() {
+        let mut m = asked();
+        m.partial(line("1", 0, false, "Um.\n"));
+        assert_eq!(m.interrupt(), Some(Order::Hush));
+        assert!(m.partial(line("1", 1, true, "Dois.")).is_empty());
+        assert_eq!(m.replied("Um.\nDois.", vec!["Um. Dois.".into()]), None);
+        assert_eq!(m.phase, Phase::Listening);
+
+        let mut m = asked();
+        m.partial(line("1", 0, false, "Um.\n"));
+        m.hearing();
+        m.heard("Não, outra coisa.");
+        assert!(m.partial(line("1", 1, true, "Dois.")).is_empty());
+        assert_eq!(m.replied("Um.\nDois.", vec!["Um. Dois.".into()]), None);
+        assert_eq!(m.phase, Phase::Thinking, "deve a resposta da nova");
+        assert_eq!(
+            m.partial(line("2", 0, true, "Certo.")),
+            [say(2, "Certo.", false)]
+        );
+    }
+
+    #[test]
+    fn o_que_chega_enquanto_voce_fala_espera() {
+        let mut m = asked();
+        m.hearing();
+        assert!(m.partial(line("1", 0, false, "Um.\n")).is_empty());
+        assert_eq!(m.heard("…"), Some(say(1, "Um.", true)), "era barulho");
+        assert_eq!(
+            m.partial(line("1", 1, true, "Dois.")),
+            [say(1, "Dois.", false)]
+        );
+    }
+
+    #[test]
+    fn so_um_segundinho_uma_vez_por_pergunta() {
+        let mut m = asked();
+        let start = SystemTime::UNIX_EPOCH;
+        assert_eq!(m.stall(start), None);
+        assert_eq!(m.stall(start + STALL / 2), None);
+        m.prompted();
+        let Some(Order::Say {
+            id: 1, more: false, ..
+        }) = m.stall(start + STALL)
+        else {
+            panic!("não avisou");
+        };
+        assert_eq!(
+            m.partial(line("1", 0, true, "Pronto.")),
+            [say(2, "Pronto.", false)]
+        );
+        m.ended(1);
+        assert_eq!(m.phase, Phase::Speaking, "o aviso acabou, a resposta não");
+        let mut m = asked();
+        m.stall(start);
+        m.stall(start + STALL);
+        m.ended(1);
+        m.stall(start + STALL * 2);
+        assert_eq!(m.stall(start + STALL * 9), None);
+        assert_eq!(m.phase, Phase::Thinking);
     }
 }

@@ -6,11 +6,12 @@ Uma linha JSON por pedido, no stdin:
   {"mic": true, "talk": false}                         escuta só para ditar
   {"finish": true}                                     para e transcreve o que falta
   {"id": 1, "voice": "female", "pieces": ["…", "…"]}   fala
+       com "more": true a fala fica aberta, e o próximo pedido com o mesmo id a continua
   {"stop": true}                                       cala
 No stdout, {"event": …}:
   ready        o microfone abriu e já ouve (a cada abertura); a transcrição e a
                voz podem ainda estar carregando, e o que você disser espera por elas
-  hearing · heard{text} · finished · playing{id} · end{id} · error{id?, message}
+  hearing · heard{text, late_ms} · finished · playing{id} · end{id} · error{id?, message}
   silent{on}   o microfone só entrega zeros (sem permissão, ou mudo no aparelho)
 O stdin fechado é o pedido de saída.
 """
@@ -37,7 +38,8 @@ MIC_RATE = 16000
 CUSHION = 0.12
 # 50 ms: de quanto em quanto a fala confere se foi interrompida.
 STEP = RATE // 20
-BLOCK = 512
+# 30 ms: o cancelador de eco trabalha de 10 em 10.
+BLOCK = 480
 VOICES = ("female", "male")
 # Silêncio entre dois pedaços: cada um é sintetizado sozinho, sem a pausa do ponto.
 GAP = np.zeros(int(RATE * 0.28), dtype=np.float32)
@@ -46,15 +48,106 @@ TURN_SILENCE = 1.0
 # O detector só percebe a fala com ela já começada, e o que ele entrega vem sem a
 # primeira palavra: a transcrição recebe também este tanto de antes.
 LEAD = int(MIC_RATE * 0.8)
-# Numa caixa de som o microfone ouviria o próprio agente, e sem cancelamento de
-# eco ele se interromperia sozinho: só com fone dá para interromper falando.
-HEADPHONES = ("fone", "headphone", "headset", "airpods", "buds", "earphone", "earbuds")
+# Interromper falando por cima. Do eco cancelado sobra um fio de voz, e o detector de
+# fala não liga para volume; aqui conta o volume: som a menos de QUIETER dB do seu
+# costume, em NEED dos últimos WINDOW blocos. Em 80 cenas com eco simulado: nenhum
+# corte à toa, nenhuma voz perdida, 0,6 s até calar (docs/05-voz.md).
+QUIETER = 16
+WINDOW, NEED = 10, 6
+# O cancelador aprende a sala ouvindo o agente; até aqui, a sobra ainda engana.
+LEARNING = 2.0
+# E a cada fala nova ele se acerta de novo, por este tanto.
+SETTLE = 0.6
+# O seu volume enquanto você ainda não disse nada, em dB.
+USUAL = -26.0
+# Quanto de antes do corte vai para o detector: o começo do que você disse.
+REPLAY = int(MIC_RATE * 1.2)
+# Cortou e não era fala: depois disto a conversa segue.
+DOUBT = 1.5
 # O fim da fala ainda ecoa na sala depois de o áudio acabar.
 ECHO_TAIL = 0.35
 
 
 # Na fila do microfone: transcreva o que falta e avise.
 FINISH = object()
+
+
+def level(sound):
+    return 20 * np.log10(np.sqrt(np.mean(np.square(sound))) + 1e-6)
+
+
+class Echo:
+    """Tira do microfone o que saiu na caixa de som, para dar para interromper
+    falando por cima."""
+
+    def __init__(self):
+        from livekit import rtc
+
+        self.frame = rtc.AudioFrame
+        self.apm = rtc.AudioProcessingModule(
+            echo_cancellation=True, noise_suppression=True, high_pass_filter=True
+        )
+        self.lock = threading.Lock()
+        self.forget()
+        self.usual = USUAL
+        self.recent = [False] * WINDOW
+        # Quanto de fala do agente o cancelador já ouviu.
+        self.learned = 0.0
+        self.settling = 0.0
+        self.cleaned_at = 0.0
+
+    def forget(self):
+        """A fala foi cortada: o que não tocou não vira eco."""
+        with self.lock:
+            self.out = np.zeros(0, dtype=np.int16)
+
+    @staticmethod
+    def pcm(sound):
+        return (np.clip(sound, -1, 1) * 32767).astype(np.int16)
+
+    def played(self, sound):
+        with self.lock:
+            if not len(self.out):
+                # O microfone anda de bloco em bloco, e a fala começa no meio de
+                # um: sem esta espera, o atraso mudaria a cada fala, e o
+                # cancelador teria de achá-lo de novo.
+                late = min(max(time.time() - self.cleaned_at, 0), BLOCK / MIC_RATE)
+                self.out = np.zeros(int(late * RATE), dtype=np.int16)
+                self.settling = SETTLE
+            self.out = np.concatenate([self.out, self.pcm(sound)])
+
+    def clean(self, block):
+        """O bloco sem o eco. O que toca entra no mesmo passo do microfone: é
+        assim que o cancelador acha o atraso entre os dois."""
+        self.cleaned_at = time.time()
+        mic, far = MIC_RATE // 100, RATE // 100
+        cleaned = []
+        for start in range(0, len(block), mic):
+            with self.lock:
+                out, self.out = self.out[:far], self.out[far:]
+            if out.any():
+                self.learned += 0.01
+                self.settling -= 0.01
+            out = np.pad(out, (0, far - len(out)))
+            self.apm.process_reverse_stream(self.frame(out.tobytes(), RATE, 1, far))
+            heard = self.frame(bytearray(self.pcm(block[start : start + mic]).tobytes()), MIC_RATE, 1, mic)
+            self.apm.process_stream(heard)
+            cleaned.append(np.frombuffer(heard.data, dtype=np.int16).astype(np.float32) / 32767)
+        return np.concatenate(cleaned)
+
+    def over(self, cleaned):
+        """Você falou por cima."""
+        ready = self.learned >= LEARNING and self.settling <= 0
+        self.recent = self.recent[1:] + [ready and level(cleaned) > self.usual - QUIETER]
+        if sum(self.recent) < NEED:
+            return False
+        self.recent = [False] * WINDOW
+        return True
+
+    def learn(self, speech):
+        """O seu volume, de uma fala sua com o agente calado."""
+        usual = 0.5 * self.usual + 0.5 * level(speech)
+        self.usual = min(max(usual, -45.0), -12.0)
 
 
 class Heard:
@@ -72,14 +165,21 @@ class Heard:
         self.base = 0
         self.taken = 0
 
-    def feed(self, block):
-        self.vad.accept_waveform(block)
+    def feed(self, block, counts=True):
+        """Sem `counts`, o som só fica guardado."""
+        self.vad.accept_waveform(block if counts else np.zeros_like(block))
         self.sound = np.concatenate([self.sound, block])
         extra = len(self.sound) - self.KEEP
         # Em pedaços grandes: cortar a cada bloco copiaria tudo sempre.
         if extra > 10 * MIC_RATE:
             self.sound = self.sound[extra:]
             self.base += extra
+
+    def replay(self):
+        """O som recente era fala: passa de novo, agora pelo detector."""
+        recent = self.sound[-REPLAY:]
+        self.reset()
+        self.feed(recent)
 
     def speeches(self):
         """As falas que já acabaram."""
@@ -112,13 +212,19 @@ class Voice:
     def __init__(self):
         self.orders = queue.Queue()
         self.blocks = queue.Queue()
+        # O pedido que chegou no lugar da continuação de uma fala.
+        self.kept = None
         # Sobe a cada "stop": a síntese em curso vê que ficou velha e desiste.
         self.epoch = 0
         self.mic = None
         self.hearing = False
         self.playing = False
-        self.deaf_until = 0.0
-        self.headphones = False
+        self.echo_until = 0.0
+        self.echo = None
+        # O agente falava durante a sua última fala.
+        self.over = False
+        # Quando ele se calou sem se saber ainda se era fala.
+        self.cut_at = None
         # O microfone já ouve: só então a carga pesada começa.
         self.hears = threading.Event()
         # Alguém vai falar: quem só dita não paga a carga da voz.
@@ -161,8 +267,6 @@ class Voice:
             # depois não existiria.
             sd._terminate()
             sd._initialize()
-        name = sd.query_devices(kind="output")["name"].lower()
-        self.headphones = any(word in name for word in HEADPHONES)
         self.mic = sd.InputStream(
             samplerate=MIC_RATE, channels=1, dtype="float32", blocksize=BLOCK,
             callback=lambda data, *_: self.blocks.put(data[:, 0].copy()),
@@ -206,6 +310,7 @@ class Voice:
             config.silero_vad.max_speech_duration = 90
             config.sample_rate = MIC_RATE
             vad = Heard(sherpa.VoiceActivityDetector(config, buffer_size_in_seconds=120))
+            self.echo = Echo()
         except Exception as error:
             tell(event="error", message=f"não carreguei a escuta: {error}")
             return
@@ -220,7 +325,7 @@ class Voice:
                         return
                     tell(event="finished")
                 vad.reset()
-                self.hearing, zeros, fresh = False, 0, True
+                self.hearing, self.cut_at, zeros, fresh = False, None, 0, True
                 continue
             if fresh:
                 fresh = False
@@ -230,30 +335,49 @@ class Voice:
             if silent != (zeros * BLOCK > 2 * MIC_RATE):
                 silent = not silent
                 tell(event="silent", on=silent)
-            deaf = self.playing or time.time() < self.deaf_until
-            if deaf and not self.headphones:
-                vad.reset()
-                continue
-            vad.feed(block)
-            if vad.vad.is_speech_detected() and not self.hearing:
-                self.hearing = True
-                # Corta aqui, sem esperar o core: a interrupção é imediata.
-                self.epoch += 1
-                tell(event="hearing")
+            cleaned = self.echo.clean(block)
+            echoes = self.playing or time.time() < self.echo_until
+            if echoes and not self.hearing:
+                vad.feed(cleaned, False)
+                if self.echo.over(cleaned):
+                    self.over = True
+                    self.cut_at = time.time()
+                    self.heard_you()
+                    vad.replay()
+            else:
+                vad.feed(cleaned if echoes else block)
+            if vad.vad.is_speech_detected():
+                self.cut_at = None
+                if not self.hearing:
+                    self.heard_you()
+            elif self.cut_at is not None and time.time() - self.cut_at > DOUBT:
+                self.cut_at, self.hearing, self.over = None, False, False
+                tell(event="heard", text="")
             if not self.transcribe(vad):
                 return
+
+    def heard_you(self):
+        self.hearing = True
+        # Corta aqui, sem esperar o core: a interrupção é imediata.
+        self.epoch += 1
+        tell(event="hearing")
 
     def transcribe(self, vad):
         """As falas que já acabaram. Falso: não há transcrição."""
         for samples in vad.speeches():
+            ended = time.time() - TURN_SILENCE
             self.recognizer_ready.wait()
             if self.recognizer is None:
                 return False
             stream = self.recognizer.create_stream()
             stream.accept_waveform(MIC_RATE, samples)
             self.recognizer.decode_stream(stream)
-            self.hearing = False
-            tell(event="heard", text=stream.result.text.strip())
+            if not self.over and self.echo is not None:
+                self.echo.learn(samples[LEAD:])
+            self.over = False
+            self.hearing, self.cut_at = False, None
+            tell(event="heard", text=stream.result.text.strip(),
+                 late_ms=int((time.time() - ended) * 1000))
         return True
 
     # --- a fala
@@ -268,26 +392,46 @@ class Voice:
                 for start in range(0, len(chunk), STEP):
                     if self.epoch != epoch:
                         out.abort()
+                        if self.echo is not None:
+                            self.echo.forget()
                         return
                     if first:
                         first, self.playing = False, True
                         tell(event="playing", id=order["id"])
-                    out.write(chunk[start : start + STEP].reshape(-1, 1))
+                    piece = chunk[start : start + STEP]
+                    if self.echo is not None:
+                        self.echo.played(piece)
+                    out.write(piece.reshape(-1, 1))
 
     def synth(self, engine, order, epoch, out):
         """Numa fila, para a síntese correr na frente do que toca."""
         voice = order["voice"]
         try:
-            for piece in order["pieces"]:
-                for wav in engine.stream(piece, voice):
-                    if self.epoch != epoch:
-                        return
-                    out.put(np.clip(np.asarray(wav, dtype=np.float32).reshape(-1), -1, 1))
-                out.put(GAP)
+            while order is not None:
+                for piece in order["pieces"]:
+                    for wav in engine.stream(piece, voice):
+                        if self.epoch != epoch:
+                            return
+                        out.put(np.clip(np.asarray(wav, dtype=np.float32).reshape(-1), -1, 1))
+                    out.put(GAP)
+                order = self.following(order, epoch)
         except Exception as error:  # a fala seguinte ainda pode sair
             out.put(error)
         finally:
             out.put(None)
+
+    def following(self, order, epoch):
+        """A continuação da fala, assim que chegar. Nada: acabou, ou foi calada."""
+        while order.get("more") and self.epoch == epoch:
+            try:
+                got = self.orders.get(timeout=0.05)
+            except queue.Empty:
+                continue
+            if got[1]["id"] == order["id"]:
+                return got[1]
+            self.kept = got
+            return None
+        return None
 
     def say(self, engine, order, epoch):
         ready = queue.Queue()
@@ -311,7 +455,7 @@ class Voice:
         player.start()
         self.synth(engine, order, epoch, ready)
         player.join()
-        self.deaf_until = time.time() + ECHO_TAIL
+        self.echo_until = time.time() + ECHO_TAIL
         self.playing = False
         if failure:
             raise failure[0]
@@ -332,7 +476,7 @@ class Voice:
         self.recognizer_ready.wait()
         print(f"carregado em {time.time() - started:.1f} s", file=sys.stderr, flush=True)
         while True:
-            epoch, order = self.orders.get()
+            (epoch, order), self.kept = self.kept or self.orders.get(), None
             # Quem já voltou a falar não quer ouvir a resposta anterior.
             if epoch != self.epoch or self.hearing:
                 continue
