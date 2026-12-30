@@ -8,7 +8,7 @@ use super::message::{
     Command, CommandKind, CreateTerminal, Event, EventBody, NodeId, Reply, TerminalInfo, Topic,
     parse_command, to_line,
 };
-use super::routes::{FeatureRoute, Rejected, Route, route};
+use super::routes::{FeatureRoute, NOT_FOUND, Rejected, Route, route};
 use super::screen::{
     Color, Cursor, CursorShape, Frame, FrameKind, Key, KeyPress, Line, Mods, NamedKey, RgbHex,
     Scrollbar, Span, Style,
@@ -92,7 +92,7 @@ fn linha_de_requisicao_como_no_swift() {
     // Espaço duplo some no `split`.
     let r = req("GET  /about  HTTP/1.1\r\n\r\n");
     assert_eq!((r.method.as_str(), r.target.as_str()), ("GET", "/about"));
-    // Alvo absoluto: as rotas de hoje casam por sufixo, e /about responde.
+    // Alvo absoluto: o host sai do caminho.
     let r = req("GET http://x/about HTTP/1.1\r\n\r\n");
     assert_eq!(route(&r), Ok(Route::About));
     // Sem versão, ou só o método: vira pedido sem rota, e a rota responde 404.
@@ -216,10 +216,6 @@ fn ui_sem_upgrade_ou_com_outro_protocolo_e_recusado() {
 fn rotas_do_terminal() {
     assert_eq!(route(&req("GET /about HTTP/1.1\r\n\r\n")), Ok(Route::About));
     assert_eq!(
-        route(&req("GET /eg/about HTTP/1.1\r\n\r\n")),
-        Ok(Route::About)
-    );
-    assert_eq!(
         route(&req("GET /terminals HTTP/1.1\r\n\r\n")),
         Ok(Route::ListTerminals)
     );
@@ -282,15 +278,34 @@ fn peek_vai_ao_dispatch_com_a_requisicao() {
     assert_eq!(route, FeatureRoute::Peek);
     assert_eq!(request.param("target"), Some("deck/b"));
     assert_eq!(request.param("lines"), Some("5"));
-    // Como no Swift, `/peek` em qualquer lugar do alvo, query incluída, e
-    // antes de `/about`.
-    assert!(matches!(
+    // O nome de outra rota na query não desvia o pedido.
+    assert_eq!(
         peek("GET /about?x=/peek HTTP/1.1\r\n\r\n"),
-        Ok(Route::Feature {
-            route: FeatureRoute::Peek,
-            ..
-        })
-    ));
+        Ok(Route::About)
+    );
+}
+
+/// Rota que muda algo é `POST`; o `GET` de antes segue valendo, e o método
+/// que nunca valeu diz qual usar.
+#[test]
+fn rota_casa_pelo_metodo_e_pelo_caminho_inteiro() {
+    let of = |line: &str| match route(&req(&format!("{line} HTTP/1.1\r\n\r\n"))) {
+        Ok(Route::Feature { route, .. }) => Ok(route),
+        Ok(other) => panic!("{line}: {other:?}"),
+        Err(rejected) => Err((rejected.status, rejected.error)),
+    };
+    assert_eq!(of("POST /remove?target=x"), Ok(FeatureRoute::Remove));
+    assert_eq!(of("GET /remove?target=x"), Ok(FeatureRoute::Remove));
+    assert_eq!(of("POST /session?id=1"), Ok(FeatureRoute::Conversation));
+    assert_eq!(of("GET /tabs?close=x"), Ok(FeatureRoute::Tabs));
+    assert_eq!(of("POST /tabs?close=x"), Ok(FeatureRoute::Tabs));
+    assert_eq!(of("GET /maestro/nada"), Ok(FeatureRoute::Maestro));
+    assert_eq!(
+        of("GET /queue?target=deck/peek&add=/remove"),
+        Ok(FeatureRoute::Queue)
+    );
+    assert_eq!(of("POST /peek"), Err((405, "use GET /peek".to_owned())));
+    assert_eq!(of("GET /x/remove"), Err((404, NOT_FOUND.to_owned())));
 }
 
 #[test]
@@ -745,6 +760,7 @@ fn grava_fixtures_e_elas_voltam_iguais() {
         .chain(super::org_fixtures::chat_commands())
         .chain(super::node_fixtures::commands())
         .chain(super::app_fixtures::commands())
+        .chain(super::limits_fixtures::commands())
         .chain(super::skills_fixtures::commands())
         .chain(super::library_fixtures::commands())
         .chain(super::template_fixtures::commands())
@@ -766,6 +782,7 @@ fn grava_fixtures_e_elas_voltam_iguais() {
         .chain(super::library_fixtures::replies())
         .chain(super::template_fixtures::replies())
         .chain(super::files_fixtures::replies())
+        .chain(super::app_fixtures::replies())
     {
         let value = serde_json::to_value(&reply).unwrap();
         assert_eq!(
@@ -785,6 +802,7 @@ fn grava_fixtures_e_elas_voltam_iguais() {
         .chain(super::app_fixtures::events())
         .chain(super::skills_fixtures::events())
         .chain(super::library_fixtures::events())
+        .chain(super::limits_fixtures::events())
         .chain(super::template_fixtures::events())
         .chain(super::files_fixtures::events())
     {
@@ -850,4 +868,19 @@ fn tecla_sem_mods_e_aceita() {
             }
         }
     );
+}
+
+/// `cmd` é o nome do comando no fio: com esse nome o campo nunca chegava.
+#[test]
+fn o_comando_do_terminal_novo_chega() {
+    let new: Command = serde_json::from_str(
+        r#"{"id": 1, "cmd": "create_node", "workbench": "1a2b3c4d", "type": "shell", "command": "htop"}"#,
+    )
+    .unwrap();
+    assert!(matches!(new.kind, CommandKind::CreateNode(c) if c.cmd.as_deref() == Some("htop")));
+    let set: Command = serde_json::from_str(
+        r#"{"id": 2, "cmd": "set_node", "workbench": "1a2b3c4d", "node": "sh", "command": "top"}"#,
+    )
+    .unwrap();
+    assert!(matches!(set.kind, CommandKind::SetNode(s) if s.cmd == Some(Some("top".into()))));
 }

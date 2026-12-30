@@ -4,6 +4,7 @@ import '../../../../commons/widgets/md_text.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../domain/entities/chat_block.dart';
 import 'chat_palette.dart';
+import 'chat_people.dart';
 
 export '../../../../commons/widgets/md_text.dart';
 
@@ -16,6 +17,7 @@ List<InlineSpan> mentionSpans(
   BuildContext context,
   Set<String> ids, {
   FontWeight weight = FontWeight.w500,
+  bool named = true,
 }) {
   if (ids.isEmpty) return [TextSpan(text: text, style: base)];
   final names = ids.toList()..sort((a, b) => b.length.compareTo(a.length));
@@ -30,7 +32,7 @@ List<InlineSpan> mentionSpans(
     }
     out.add(
       TextSpan(
-        text: m.group(0),
+        text: named ? ChatPeople.nameOf(context, m.group(1)!) : m.group(0),
         style: base.copyWith(
           color: ChatPalette.ofId(context, m.group(1)!),
           fontWeight: weight,
@@ -45,9 +47,12 @@ List<InlineSpan> mentionSpans(
   return out;
 }
 
-/// Os nomes dos agentes [ids] pintados no texto comum da prosa ([MdColumn]).
+/// Os nomes dos agentes [ids] pintados no texto comum da prosa ([MdColumn]). Só
+/// a cor: "claude" no que alguém escreveu pode ser o CLI, e o texto é dele.
 MdPlainSpans? mentionPainter(BuildContext context, Set<String> ids) =>
-    ids.isEmpty ? null : (text, base) => mentionSpans(text, base, context, ids);
+    ids.isEmpty
+    ? null
+    : (text, base) => mentionSpans(text, base, context, ids, named: false);
 
 /// A cor de cada tipo de trecho de código (`syn-*` do DS): o core classifica, e
 /// aqui só se pinta pelo `kind`.

@@ -258,6 +258,7 @@ class SidebarTree {
         removing: b.removing,
         activity: b.activity,
         clock: b.clock,
+        autoName: b.autoName,
         owner: owner == null
             ? null
             : BenchOwner(id: owner.id, name: owner.name, icon: owner.icon),

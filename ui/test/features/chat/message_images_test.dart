@@ -47,10 +47,10 @@ void main() {
   }) => {
     'kind': 'prompt',
     'id': 'x',
-    'messageKey': 'm',
+    'message_key': 'm',
     'first': true,
     'last': true,
-    'to': {'id': 'front', 'address': 'deck/front', 'isAgent': true},
+    'to': {'id': 'front', 'address': 'deck/front', 'is_agent': true},
     'text': text,
     'images': images ?? paths.length,
     'attachments': [

@@ -122,7 +122,7 @@ impl Actor {
     }
 
     /// Agente de pé que volta à mesma conversa ao subir de novo.
-    fn resumable(&self, node: &NodeConfig) -> bool {
+    pub(super) fn resumable(&self, node: &NodeConfig) -> bool {
         if node.kind != NodeKind::Agent || node.conversation_id.is_none() {
             return false;
         }

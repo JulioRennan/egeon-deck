@@ -2,7 +2,7 @@
 
 use super::app::*;
 use super::dictation::*;
-use super::message::{Command, CommandKind, Event, EventBody, Topic};
+use super::message::{Command, CommandKind, Event, EventBody, Reply, Topic};
 use super::node::NodeTarget;
 use super::voice_mode::*;
 use crate::commons::ids::{NodeId, WorkbenchId};
@@ -92,6 +92,18 @@ pub fn commands() -> Vec<(&'static str, Command)> {
             "reaper_enabled",
             c(404, CommandKind::ReaperEnabled(ReaperEnabled { on: false })),
         ),
+        ("assistant_settings", c(405, CommandKind::AssistantSettings)),
+        (
+            "set_assistant",
+            c(
+                406,
+                CommandKind::SetAssistant(SetAssistant {
+                    agent: "claude".into(),
+                    config: Some("/Users/ana/.claude-pessoal".into()),
+                    model: Some("haiku".into()),
+                }),
+            ),
+        ),
         (
             "open_url",
             c(
@@ -102,6 +114,34 @@ pub fn commands() -> Vec<(&'static str, Command)> {
             ),
         ),
     ]
+}
+
+pub fn replies() -> Vec<(&'static str, Reply)> {
+    let view = AssistantView {
+        agent: Some("claude".into()),
+        config: Some("/Users/ana/.claude-pessoal".into()),
+        model: Some("haiku".into()),
+        clis: vec![
+            AssistantCli {
+                agent: "claude".into(),
+                name: "Claude Code".into(),
+                configs: vec![AssistantConfig {
+                    path: "/Users/ana/.claude-pessoal".into(),
+                    label: "~/.claude-pessoal".into(),
+                }],
+                models: vec!["opus".into(), "haiku".into()],
+                light_model: Some("haiku".into()),
+            },
+            AssistantCli {
+                agent: "opencode".into(),
+                name: "OpenCode".into(),
+                configs: vec![],
+                models: vec![],
+                light_model: None,
+            },
+        ],
+    };
+    vec![("assistant_settings", Reply::with(405, &view))]
 }
 
 fn state(update: UpdateView, enabled: bool) -> Event {

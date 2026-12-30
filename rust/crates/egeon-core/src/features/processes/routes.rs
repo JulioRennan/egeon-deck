@@ -15,14 +15,13 @@
 use std::collections::HashSet;
 use std::time::SystemTime;
 
-use serde_json::{Value, json};
-
 use super::keeper::AppKeeper;
 use super::model::ReapPolicy;
 use super::reaper::reap;
 use super::scanner::{ProcessScanner, ScanContext};
 use crate::ports::procs::ProcessDriver;
 use crate::protocol::handler::{RouteReply, RouteRequest};
+use crate::protocol::route_replies::{Killed, ProcessEntry, ProcessesReply, Reaped};
 
 /// O que as rotas que lêem o kernel precisam, sem estado nenhum: assim o core
 /// as leva para fora do ator (`spawn_blocking`) sem tirar nada de lá.
@@ -62,22 +61,38 @@ pub fn reap_route(
 ) -> (RouteReply, Option<usize>) {
     let dry = req.param("dry") == Some("1");
     let killed = reap(policy, &env.scanner(), now, dry);
-    let list: Vec<Value> = killed.iter().map(|p| p.json(now)).collect();
-    let key = if dry { "wouldKill" } else { "killed" };
-    let reply = RouteReply::ok(json!({"ok": true, key: list}));
+    let list: Vec<ProcessEntry> = killed.iter().map(|p| p.entry(now)).collect();
+    let (killed_now, would_kill) = if dry {
+        (None, Some(list))
+    } else {
+        (Some(list), None)
+    };
+    let reply = RouteReply::ok(Reaped {
+        ok: true,
+        killed: killed_now,
+        would_kill,
+    });
     (reply, (!dry).then_some(killed.len()))
 }
 
 /// `POST /processes/kill[?pid=N,M]` — SIGTERM nos órfãos, ou nos pids dados se
 /// a leitura de agora disser que são do Egeon (ADR-083). Pid que não é número
 /// é ignorado; `pid=` só com lixo não leva ninguém, em vez de levar os órfãos.
-pub fn kill(env: &ProcessEnv<'_>, req: &RouteRequest, now: SystemTime) -> RouteReply {
+/// Devolve também os terminais de quem encerrou.
+pub fn kill(
+    env: &ProcessEnv<'_>,
+    req: &RouteRequest,
+    now: SystemTime,
+) -> (RouteReply, Vec<String>) {
     let pids: Option<HashSet<u32>> = req
         .param("pid")
         .map(|raw| raw.split(',').filter_map(|p| p.parse().ok()).collect());
     let killed = env.scanner().terminate(pids.as_ref());
-    let list: Vec<Value> = killed.iter().map(|p| p.json(now)).collect();
-    RouteReply::ok(json!({"ok": true, "killed": list}))
+    let reply = RouteReply::ok(Killed {
+        ok: true,
+        killed: killed.iter().map(|p| p.entry(now)).collect(),
+    });
+    (reply, killed.into_iter().filter_map(|p| p.node).collect())
 }
 
 /// `GET /processes[?orphans=1][&show=1]` — o que o Egeon lançou: debaixo do
@@ -94,16 +109,16 @@ pub fn processes(
     };
     let all = env.scanner().scan();
     let orphans = all.iter().filter(|p| p.orphan).count();
-    let shown: Vec<Value> = all
+    let shown: Vec<ProcessEntry> = all
         .iter()
         .filter(|p| req.param("orphans") != Some("1") || p.orphan)
-        .map(|p| p.json(now))
+        .map(|p| p.entry(now))
         .collect();
-    let reply = RouteReply::ok(json!({
-        "ok": true,
-        "owned": all.len() - orphans,
-        "orphans": orphans,
-        "processes": shown,
-    }));
+    let reply = RouteReply::ok(ProcessesReply {
+        ok: true,
+        owned: all.len() - orphans,
+        orphans,
+        processes: shown,
+    });
     (reply, effects)
 }

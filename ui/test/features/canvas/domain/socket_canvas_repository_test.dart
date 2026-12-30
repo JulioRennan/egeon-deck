@@ -91,7 +91,14 @@ void main() {
 
       final claude = snapshot.cards[0];
       expect(claude.kind, NodeKind.agent);
-      expect(claude.title, 'claude', reason: 'o título é o id, como no Swift');
+      expect(claude.title, 'Núcleo do app', reason: 'o nome dado pela IA');
+      expect(claude.id, 'claude');
+      expect(claude.autoName, isTrue);
+      expect(
+        snapshot.cards[1].title,
+        snapshot.cards[1].id,
+        reason: 'sem nome, o título é o id',
+      );
       expect(claude.subtitle, '~/Documents/agro/deck');
       expect(claude.screen, '1a2b3c4d.claude');
       expect(claude.maestro, isTrue);

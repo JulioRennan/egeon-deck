@@ -1,3 +1,4 @@
+import '../../features/assistant/di/assistant_injection.dart';
 import '../../features/canvas/di/canvas_injection.dart';
 import '../../features/chat/di/chat_injection.dart';
 import '../../features/files/di/files_injection.dart';
@@ -82,6 +83,7 @@ void registerInfrastructure(Map<String, String> environment) {
   registerSidebarRepositories();
   registerWorkbenchRepositories();
   registerWorkspaceRepositories();
+  registerAssistantRepositories();
   registerCanvasRepositories();
   registerChatRepositories();
   registerUsageRepositories();
@@ -134,6 +136,7 @@ void registerDomain() {
   registerSidebarDomain();
   registerWorkbenchDomain();
   registerWorkspaceDomain();
+  registerAssistantDomain();
   registerCanvasDomain();
   registerChatDomain();
   registerUsageDomain();

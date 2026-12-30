@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::SystemTime;
 
-use super::model::{TraceEntry, header, last_entry_text};
+use super::model::{TraceEntry, header, last_entry_text, recent_entry_texts};
 use crate::features::chat::time::format_clock;
 
 pub const CURRENT_NAME: &str = "trace.md";
@@ -37,13 +37,28 @@ const TAIL: u64 = 64 * 1024;
 /// O texto da última entrada da trilha, numa linha só. `workbenches` é a
 /// pasta que guarda as bancadas.
 pub fn last_text(workbenches: &Path, workbench_id: &str) -> Option<String> {
+    last_entry_text(&tail(workbenches, workbench_id)?)
+}
+
+/// Os textos das `count` últimas entradas, da mais antiga para a mais nova; com
+/// `node`, só as dele.
+pub fn recent_texts(
+    workbenches: &Path,
+    workbench_id: &str,
+    node: Option<&str>,
+    count: usize,
+) -> Vec<String> {
+    tail(workbenches, workbench_id).map_or_else(Vec::new, |t| recent_entry_texts(&t, node, count))
+}
+
+fn tail(workbenches: &Path, workbench_id: &str) -> Option<String> {
     let mut file = fs::File::open(workbenches.join(workbench_id).join(CURRENT_NAME)).ok()?;
     let length = file.metadata().ok()?.len();
     file.seek(SeekFrom::Start(length.saturating_sub(TAIL)))
         .ok()?;
     let mut bytes = Vec::new();
     file.take(TAIL).read_to_end(&mut bytes).ok()?;
-    last_entry_text(&String::from_utf8_lossy(&bytes))
+    Some(String::from_utf8_lossy(&bytes).into_owned())
 }
 
 pub struct TraceLog {

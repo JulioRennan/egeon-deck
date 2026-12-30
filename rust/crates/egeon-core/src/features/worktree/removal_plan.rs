@@ -7,8 +7,6 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use serde_json::{Value, json};
-
 use super::git::Git;
 use super::service;
 use crate::features::node::model::NodeKind;
@@ -17,6 +15,7 @@ use crate::features::workbench::model::WorkbenchConfig;
 use crate::features::workbench::removal::Removal;
 use crate::features::workspace::links;
 use crate::features::workspace::model::ProjectConfig;
+use crate::protocol::route_replies::{BenchRemoved, BenchWorktreeRow, KeptWorktree};
 
 /// Uma worktree que esta bancada usa.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -166,31 +165,41 @@ pub fn multi_roots(
 /// O corpo da resposta de `/remove` (e do comando equivalente).
 ///
 /// `outcome` é `None` quando nada foi apagado do disco (`worktrees` desligado).
-pub fn payload(name: &str, involved: &[BenchWorktree], outcome: Option<&Removal>) -> Value {
-    let mut out = json!({
-        "workbench": name,
-        "removed": outcome.map_or_else(Vec::new, |o| o.removed.iter().map(|t| t.path.clone()).collect()),
-        "sweeping": outcome.map_or_else(Vec::new, |o| o.leftovers.clone()),
-        "kept": involved.iter().filter(|w| w.used_by.is_some())
-            .map(|w| json!({"path": w.path, "usedBy": w.used_by.clone().unwrap_or_default()}))
-            .collect::<Vec<_>>(),
-        "worktrees": involved.iter().map(|w| json!({
-            "path": w.path, "repo": w.repo, "branch": w.branch.clone().unwrap_or_default(),
-            "owners": w.owners,
-        })).collect::<Vec<_>>(),
+pub fn payload(name: &str, involved: &[BenchWorktree], outcome: Option<&Removal>) -> BenchRemoved {
+    let failures = outcome.filter(|o| !o.succeeded()).map(|o| {
+        o.failures
+            .iter()
+            .map(|(t, e)| format!("{}: {e}", t.path))
+            .collect::<Vec<_>>()
     });
-    match outcome {
-        Some(o) if !o.succeeded() => {
-            out["ok"] = Value::Bool(false);
-            out["error"] = Value::String("worktree não removida".to_owned());
-            out["failed"] = Value::Array(
-                o.failures
-                    .iter()
-                    .map(|(t, e)| Value::String(format!("{}: {e}", t.path)))
-                    .collect(),
-            );
-        }
-        _ => out["ok"] = Value::Bool(true),
+    BenchRemoved {
+        ok: failures.is_none(),
+        workbench: name.to_owned(),
+        removed: outcome.map_or_else(Vec::new, |o| {
+            o.removed.iter().map(|t| t.path.clone()).collect()
+        }),
+        sweeping: outcome.map_or_else(Vec::new, |o| o.leftovers.clone()),
+        kept: involved
+            .iter()
+            .filter_map(|w| {
+                Some(KeptWorktree {
+                    path: w.path.clone(),
+                    used_by: w.used_by.clone()?,
+                })
+            })
+            .collect(),
+        worktrees: involved
+            .iter()
+            .map(|w| BenchWorktreeRow {
+                path: w.path.clone(),
+                repo: w.repo.clone(),
+                branch: w.branch.clone().unwrap_or_default(),
+                owners: w.owners.clone(),
+            })
+            .collect(),
+        error: failures
+            .is_some()
+            .then(|| "worktree não removida".to_owned()),
+        failed: failures,
     }
-    out
 }

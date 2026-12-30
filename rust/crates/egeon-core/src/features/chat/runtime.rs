@@ -27,7 +27,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use super::image_cache::ImageCache;
 use super::model::{ChatRecord, ChatSendMark, ChatTurn, Quoted};
@@ -49,6 +49,9 @@ use crate::features::queue::chat::ChatQueue;
 use crate::features::usage::ledger::UsageLedger;
 use crate::features::usage::store::{Source as UsageSource, UsageStore};
 use crate::features::usage::{PriceTable, UsageEntry, routes::UsageRoutes};
+use crate::protocol::handler::wire;
+use crate::protocol::replies::{ChatState, Completion, Completions, PermissionCard};
+use crate::protocol::route_replies::ChatArchived;
 
 /// De quanto em quanto tempo a cauda ao vivo é relida, no máximo.
 pub const LIVE_EVERY: Duration = Duration::from_millis(300);
@@ -118,7 +121,7 @@ pub trait ChatHost {
     fn source(&self, workbench: &str, node: &str) -> Option<Source>;
     fn identity(&self, workbench: &str, node: &str) -> Identity;
     /// Os pedidos de permissão em aberto da bancada, para a bandeja.
-    fn permissions(&self, workbench: &str) -> Vec<Value>;
+    fn permissions(&self, workbench: &str) -> Vec<PermissionCard>;
     fn slash(&self, workbench: &str, node: &str) -> Option<SlashInputs>;
     /// A tabela de preços em vigor.
     fn prices(&self) -> PriceTable;
@@ -727,19 +730,23 @@ pub struct Complete {
     pub skills: BTreeMap<String, Vec<SlashCommand>>,
 }
 
-fn complete_answer(items: &[Value], range: (usize, usize)) -> Value {
-    json!({"items": items, "range": [range.0, range.1]})
+fn complete_answer(items: Vec<Completion>, range: (usize, usize)) -> Value {
+    wire(&Completions { items, range })
 }
 
-fn slash_item(command: &SlashCommand) -> Value {
+fn slash_item(command: &SlashCommand) -> Completion {
     // Com apelidos o nome vem com eles, como a lista do Swift.
     let label = if command.aliases.is_empty() {
         command.name.clone()
     } else {
         format!("{} ({})", command.name, command.aliases.join(", "))
     };
-    json!({"label": label, "insert": format!("/{} ", command.name),
-           "detail": command.detail, "kind": source_name(&command.source)})
+    Completion {
+        label,
+        insert: format!("/{} ", command.name),
+        detail: command.detail.clone(),
+        kind: source_name(&command.source).to_owned(),
+    }
 }
 
 pub struct ChatRuntime {
@@ -911,7 +918,7 @@ impl ChatRuntime {
     }
 
     /// `chat_snapshot`.
-    pub fn snapshot(&self, workbench: &str, node: Option<&str>) -> Option<Value> {
+    pub fn snapshot(&self, workbench: &str, node: Option<&str>) -> Option<ChatState> {
         self.routes.snapshot_of(workbench, node)
     }
 
@@ -1215,7 +1222,7 @@ impl ChatRuntime {
             .iter()
             .filter(|p| p.is_agent && p.activity != Activity::Dead)
             .collect();
-        let empty = Answer::Ok(complete_answer(&[], (request.caret, request.caret)));
+        let empty = Answer::Ok(complete_answer(Vec::new(), (request.caret, request.caret)));
 
         // O `/` vale só no começo da mensagem e até o primeiro espaço.
         if let Some(query) = slash::active_query(&request.text, request.caret) {
@@ -1253,16 +1260,16 @@ impl ChatRuntime {
                 None => {
                     let found =
                         SlashCommand::searching(&SlashCommand::matching(&skills, &query), &search);
-                    let list: Vec<Value> = found.iter().map(slash_item).collect();
+                    let list = found.iter().map(slash_item).collect();
                     out.replies
-                        .push((token, Answer::Ok(complete_answer(&list, range))));
+                        .push((token, Answer::Ok(complete_answer(list, range))));
                 }
             }
             return out;
         }
         if let Some(active) = mention::active_mention(&request.text, request.caret) {
             let names: Vec<String> = alive.iter().map(|p| p.id.clone()).collect();
-            let items: Vec<Value> = mention::candidates(&names, &active.query)
+            let items: Vec<Completion> = mention::candidates(&names, &active.query)
                 .into_iter()
                 .map(|name| {
                     let address = alive
@@ -1270,8 +1277,12 @@ impl ChatRuntime {
                         .find(|p| p.id == name)
                         .map(|p| p.address.clone())
                         .unwrap_or_default();
-                    json!({"label": format!("@{name}"), "insert": format!("@{name} "),
-                           "detail": address, "kind": "agent"})
+                    Completion {
+                        label: format!("@{name}"),
+                        insert: format!("@{name} "),
+                        detail: address,
+                        kind: "agent".to_owned(),
+                    }
                 })
                 .collect();
             let range = (
@@ -1279,7 +1290,7 @@ impl ChatRuntime {
                 active.range.location + active.range.length,
             );
             out.replies
-                .push((token, Answer::Ok(complete_answer(&items, range))));
+                .push((token, Answer::Ok(complete_answer(items, range))));
             return out;
         }
         out.replies.push((token, empty));
@@ -1636,15 +1647,8 @@ impl ChatRuntime {
                 self.lives.retain(|(wb, _), _| wb != &workbench);
                 let mut want = BTreeSet::new();
                 out.effects(effects, &mut want);
-                let body = match &archived {
-                    Some(path) => {
-                        json!({"ok": true, "workbench": name, "archived": path.to_string_lossy()})
-                    }
-                    None => {
-                        json!({"ok": true, "workbench": name, "archived": Value::Null, "detail": "conversa já estava vazia"})
-                    }
-                };
-                out.replies.push((token, Answer::Ok(body)));
+                let body = ChatArchived::new(name, archived.as_deref());
+                out.replies.push((token, Answer::Ok(wire(&body))));
             }
             ChatDone::Usage { store, changed } => {
                 self.usage_flying = false;
@@ -1660,9 +1664,9 @@ impl ChatRuntime {
                 }
             }
             ChatDone::Complete { items, range } => {
-                let list: Vec<Value> = items.iter().map(slash_item).collect();
+                let list = items.iter().map(slash_item).collect();
                 out.replies
-                    .push((token, Answer::Ok(complete_answer(&list, range))));
+                    .push((token, Answer::Ok(complete_answer(list, range))));
             }
         }
         out

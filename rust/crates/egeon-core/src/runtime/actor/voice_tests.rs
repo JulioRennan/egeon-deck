@@ -56,6 +56,7 @@ fn deck() -> Deck {
     rig.actor.clients.insert(
         900,
         Client {
+            window: true,
             queue,
             _alive: alive,
             topics: HashSet::from([Topic::Chat(WorkbenchId::new(&id).unwrap())]),

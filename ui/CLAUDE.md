@@ -63,6 +63,9 @@ Como no Swift: dois apps lado a lado (decisão 41).
 
 - `ui/scripts/dev.sh` recompila, derruba e reabre o DEV (`dev.sh release stable`
   para o outro). `ui/scripts/make.sh [debug|release] [stable|dev]` só monta.
+- `ui/scripts/feature.sh up|down <nome>` abre e apaga o dev de uma feature só,
+  com ícone e pasta (`~/.egeon-feature-<nome>/`) próprios — skill
+  `dev-por-feature`.
 - `ui/scripts/install.sh` compila o estável, instala em `/Applications/EgeonDeck.app` e fecha e reabre o app aberto (`SKIP_BUILD=1` só instala; `RESTART_DELAY` em segundos). **Só rode quando o Julio pedir:** ele fecha o app em uso no meio do trabalho dele; terminar uma mudança não é motivo para reinstalar.
 - Conferir pelo socket: `curl --unix-socket ~/.egeon-next-dev/sock http://eg/targets`.
 - `EGEON_HOME` vence o flavor (testes e o e2e usam pasta temporária).
@@ -76,6 +79,9 @@ Como no Swift: dois apps lado a lado (decisão 41).
 - **Nenhuma feature importa lib externa direto.** Lib de UI ganha wrap em
   `commons/widgets`; as demais, em `core/adapters`.
 - **Um cliente de socket só**, em `core/adapters`. Nenhuma feature abre conexão.
+- **O que o socket aceita e responde** está em `docs/catalogo-socket.html`,
+  gerado do Rust (decisão 130): confira lá antes de escrever `fromMap`/`toMap`.
+  No canal ao vivo os nomes são `snake_case`.
 - **Dependências pelo injector** (`core/adapters/injector.dart`, sobre o
   GetIt), por módulo: cada feature tem `di/<feature>_injection.dart`
   (repositórios reais × domínio), e `lib/core/di/injection.dart` chama

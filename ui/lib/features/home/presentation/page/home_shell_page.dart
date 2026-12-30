@@ -45,11 +45,13 @@ import '../../../skills/presentation/cubit/skills_panel_cubit.dart';
 import '../../../skills/presentation/page/skills_panel_page.dart';
 import '../../../tabs/domain/entities/workbench_tab.dart';
 import '../../../tabs/presentation/cubit/tabs_cubit.dart';
+import '../../../usage/presentation/cubit/limits_cubit.dart';
 import '../../../template/domain/entities/template_board.dart';
 import '../../../template/presentation/cubit/template_cubit.dart';
 import '../../../template/presentation/page/template_page.dart';
 import '../../../template/presentation/widgets/template_actions.dart';
 import '../../../template/presentation/widgets/template_failures.dart';
+import '../../../update/presentation/cubit/update_cubit.dart';
 import '../../../update/presentation/widgets/update_host.dart';
 import '../../domain/entities/shell_snapshot.dart';
 import '../cubit/navigation_cubit.dart';
@@ -65,7 +67,9 @@ import '../../../voice/presentation/widgets/voice_float.dart';
 import '../widgets/app_menu.dart';
 import '../widgets/app_overflow_menu.dart';
 import '../widgets/bench_division.dart';
+import '../widgets/app_corner.dart';
 import '../widgets/bench_rail.dart';
+import '../widgets/settings_dialog.dart';
 import '../widgets/panel_row.dart';
 import '../widgets/panel_toggles.dart';
 import '../widgets/root_layout.dart';
@@ -275,6 +279,19 @@ class _HomeShellPageState extends State<HomeShellPage> {
     );
   }
 
+  /// O cubit do app nasce abaixo do contexto que abre as janelas.
+  UpdateCubit? _updates;
+  bool _settingsOpen = false;
+
+  /// Uma por vez: o ⌘, também chega com ela aberta.
+  Future<void> _openSettings(BuildContext overlayContext) async {
+    final updates = _updates;
+    if (_settingsOpen || updates == null) return;
+    _settingsOpen = true;
+    await showSettings(overlayContext, updates);
+    _settingsOpen = false;
+  }
+
   /// Roda abaixo do `Overlay`: é este `context` que as janelas usam.
   Widget _build(BuildContext overlayContext) {
     final shell = overlayContext.read<ShellCubit>();
@@ -297,6 +314,9 @@ class _HomeShellPageState extends State<HomeShellPage> {
         ? unawaited(_leaveTemplate(overlayContext))
         : tabs.closeActive();
     void showPanel(PanelKind panel) => onBench(() => shell.togglePanel(panel));
+    void showProcesses() =>
+        unawaited(showProcessesWindow(appName: widget.title));
+    void openSettings() => unawaited(_openSettings(overlayContext));
     final menuActions = AppMenuActions(
       showCanvas: () => showPanel(PanelKind.canvas),
       showChat: () => showPanel(PanelKind.chat),
@@ -309,16 +329,15 @@ class _HomeShellPageState extends State<HomeShellPage> {
       forward: () => toBench(navigation.forward),
       closeTab: closeTab,
       pickTab: (n) => toBench(() => tabs.selectNumber(n)),
-      showProcesses: () =>
-          unawaited(showProcessesWindow(appName: widget.title)),
+      showProcesses: showProcesses,
       canvas: inject<CanvasCommands>(),
       copyTargets: shell.copyTargets,
+      openSettings: openSettings,
     );
     return TemplateFailures(
       child: UpdateHost(
         dialogContext: () => overlayContext,
-        onShowProcesses: () =>
-            unawaited(showProcessesWindow(appName: widget.title)),
+        onShowProcesses: showProcesses,
         child: AppMenu(
           name: widget.appName,
           actions: menuActions,
@@ -328,6 +347,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
             listenWhen: (a, b) => a.snapshot.focusId != b.snapshot.focusId,
             listener: (context, _) => unawaited(_leaveTemplate(overlayContext)),
             builder: (context, view) {
+              _updates = context.read<UpdateCubit>();
               final template = context.select<TemplateCubit, String?>(
                 (t) => switch (t.state) {
                   TemplateOnScreen(:final draft) => draft,
@@ -551,6 +571,14 @@ class _HomeShellPageState extends State<HomeShellPage> {
                     ),
                   ],
                 ),
+                corner: BlocProvider(
+                  create: (_) => inject<LimitsCubit>(),
+                  child: AppCorner(
+                    wide: !collapsed,
+                    onSettings: openSettings,
+                    onProcesses: showProcesses,
+                  ),
+                ),
               );
               // Com o foco na casca (o terminal, o composer…) os atalhos chegam
               // aqui primeiro — o terminal deixa passar tudo o que tem ⌘. Sem foco
@@ -574,8 +602,8 @@ class _HomeShellPageState extends State<HomeShellPage> {
                       ? shell.splitOpen
                       : null,
                   nextWaiting: () => toBench(() => _nextWaiting(tabs)),
-                  showProcesses: () =>
-                      unawaited(showProcessesWindow(appName: widget.title)),
+                  showProcesses: showProcesses,
+                  openSettings: openSettings,
                   zoomIn: inject<CanvasCommands>().zoomIn,
                   zoomOut: inject<CanvasCommands>().zoomOut,
                   resetZoom: inject<CanvasCommands>().resetZoom,
@@ -831,6 +859,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
       ),
     ),
     onRename: (b) => onForm(RenameBench(b.id, b.name)),
+    onAutoName: (b) => onForm(AutoNameBench(b.id, b.name, on: !b.autoName)),
     onDuplicateAsWorktree: (b) => onForm(DuplicateBench(b.id, b.name)),
     onEditRules: (b) => onForm(EditBenchRules(b.id, b.name)),
     onRecolor: (b) => onForm(RecolorBench(b.id, b.name, current: b.color)),

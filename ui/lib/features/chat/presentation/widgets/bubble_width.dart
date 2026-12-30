@@ -35,9 +35,13 @@ double? bubbleWidth(BuildContext context, Iterable<ChatBlock> bubble) {
 
 double _header(BuildContext context, HeaderBlock b) {
   final meta = b.to != null
-      ? 'para ${b.to}'
+      ? 'para ${ChatPeople.nameOf(context, b.to!)}'
       : ChatPeople.of(context, b.from.id)?.description ?? '';
-  return _line(context, b.from.id, speakerStyle(context.eg.textPrimary)) +
+  return _line(
+        context,
+        ChatPeople.nameOf(context, b.from.id),
+        speakerStyle(context.eg.textPrimary),
+      ) +
       8 +
       _line(
         context,

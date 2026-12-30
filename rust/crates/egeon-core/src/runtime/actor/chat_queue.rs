@@ -1,8 +1,6 @@
 //! "+ Nova fila" do chat (ADR-088): o `chat_new_queue` do `/ui` e o
 //! `/chat?newqueue=1`, como o `createQueue` do Swift (main.swift:3154).
 
-use serde_json::json;
-
 use super::{Actor, ClientId};
 use crate::features::edge::EdgeConfig;
 use crate::features::node::model::NodeKind as ConfigKind;
@@ -10,6 +8,7 @@ use crate::features::workspace::routes::OrgEffect;
 use crate::protocol::chat::ChatNewQueue;
 use crate::protocol::message::{CommandKind, Reply};
 use crate::protocol::org::{CreateNode, NodeKind};
+use crate::protocol::replies::NodeRef;
 
 impl Actor {
     pub(super) fn chat_new_queue(&mut self, client: ClientId, re: u64, c: ChatNewQueue) -> Reply {
@@ -64,7 +63,7 @@ impl Actor {
             crate::log!("aresta[{}]: {queue} → {agent}", bench.name);
             self.apply_org(vec![OrgEffect::PersistWorkbenches]);
         }
-        Reply::with(re, &json!({"node": queue}))
+        Reply::with(re, &NodeRef { node: queue })
     }
 
     /// O `/chat?newqueue=1`: o "+ Nova fila" de fora (`newQueueClicked`), com

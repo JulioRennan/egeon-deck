@@ -21,6 +21,8 @@ use crate::features::node::model::NodeConfig;
 use crate::features::queue::chat::ChatQueue;
 use crate::features::usage::PriceTable;
 use crate::features::usage::store::UsageStore;
+use crate::protocol::handler::wire;
+use crate::protocol::replies::PermissionCard;
 
 struct Fake {
     queues: Vec<ChatQueue>,
@@ -76,7 +78,7 @@ impl ChatHost for Fake {
         Identity::default()
     }
 
-    fn permissions(&self, _workbench: &str) -> Vec<Value> {
+    fn permissions(&self, _workbench: &str) -> Vec<PermissionCard> {
         Vec::new()
     }
 
@@ -170,7 +172,7 @@ fn o_historico_do_disco_entra_pelo_job_de_leitura() {
     let after = run_jobs(&mut rt, &host, out, 2_000);
     let last: Value = serde_json::from_str(&after.publish.last().expect("evento").1).expect("json");
     assert_eq!(last["topic"], "chat/w1");
-    let snapshot = rt.snapshot("w1", None).expect("retrato");
+    let snapshot = wire(&rt.snapshot("w1", None).expect("retrato"));
     let ids: Vec<&str> = snapshot["blocks"]
         .as_array()
         .expect("blocos")
@@ -205,7 +207,7 @@ fn limpar_arquiva_e_responde_so_quando_o_job_termina() {
             .is_some_and(|p| p.contains("chat-archive"))
     );
     assert!(
-        rt.snapshot("w1", None).expect("retrato")["blocks"]
+        wire(&rt.snapshot("w1", None).expect("retrato"))["blocks"]
             .as_array()
             .is_some_and(Vec::is_empty)
     );
@@ -365,7 +367,7 @@ fn o_tique_so_le_a_cauda_enquanto_um_agente_trabalha_e_no_modo_chat() {
     let out = rt.tick(&host, at(101));
     assert_eq!(refreshes(&out), 1);
     let after = run_jobs(&mut rt, &host, out, 101);
-    let blocks = rt.snapshot("w1", None).expect("retrato");
+    let blocks = wire(&rt.snapshot("w1", None).expect("retrato"));
     let ids: Vec<&str> = blocks["blocks"]
         .as_array()
         .expect("blocos")
@@ -1034,7 +1036,7 @@ fn turno_sem_stop_proprio_entra_no_stop_do_seguinte() {
 }
 
 fn block_ids(rt: &ChatRuntime) -> Vec<String> {
-    rt.snapshot("w1", None).expect("retrato")["blocks"]
+    wire(&rt.snapshot("w1", None).expect("retrato"))["blocks"]
         .as_array()
         .expect("blocos")
         .iter()
@@ -1072,7 +1074,7 @@ fn o_historico_que_cresce_e_lido_so_do_fim_e_o_regravado_fica_no_lugar() {
     let ids = block_ids(&rt);
     assert_eq!(ids.first().map(String::as_str), Some("p|u1"), "{ids:?}");
     assert!(ids.contains(&"p|u2".to_owned()), "{ids:?}");
-    let snapshot = rt.snapshot("w1", None).expect("retrato");
+    let snapshot = wire(&rt.snapshot("w1", None).expect("retrato"));
     assert!(
         snapshot.to_string().contains("refeito"),
         "vale a última versão do u1"
@@ -1150,7 +1152,7 @@ fn a_mensagem_no_meio_do_turno_confirma_o_eco_e_parte_a_resposta() {
     let mut sink = Out::default();
     rt.sync(&host, &mut sink);
     let blocks = |rt: &ChatRuntime| -> Vec<Value> {
-        rt.routes().snapshot_of("w1", None).expect("chat")["blocks"]
+        wire(&rt.routes().snapshot_of("w1", None).expect("chat"))["blocks"]
             .as_array()
             .cloned()
             .unwrap_or_default()
@@ -1167,7 +1169,7 @@ fn a_mensagem_no_meio_do_turno_confirma_o_eco_e_parte_a_resposta() {
         .find(|b| b["pending"] == true)
         .expect("eco");
     assert_eq!(echo["held"], true);
-    let key = echo["messageKey"].as_str().expect("chave");
+    let key = echo["message_key"].as_str().expect("chave");
     assert_eq!(
         rt.pending_of("w1", key),
         Some(("front".into(), "muda isso".into()))
@@ -1185,7 +1187,7 @@ fn a_mensagem_no_meio_do_turno_confirma_o_eco_e_parte_a_resposta() {
     let out = rt.tick(&host, at(14));
     run_jobs(&mut rt, &host, out, 14);
     assert!(
-        blocks(&rt).iter().any(|b| b["messageKey"] == "r|u1"),
+        blocks(&rt).iter().any(|b| b["message_key"] == "r|u1"),
         "o turno de antes não some enquanto o novo não chega"
     );
 
@@ -1198,7 +1200,7 @@ fn a_mensagem_no_meio_do_turno_confirma_o_eco_e_parte_a_resposta() {
     }
     let now = blocks(&rt);
     assert!(now.iter().all(|b| b["pending"] != true), "{now:?}");
-    let place = |key: &str| now.iter().position(|b| b["messageKey"] == key);
+    let place = |key: &str| now.iter().position(|b| b["message_key"] == key);
     assert!(place("r|u1").is_some(), "a fala de antes fica: {now:?}");
     assert!(place("r|u1") < place("p|q1"), "{now:?}");
 
@@ -1207,7 +1209,7 @@ fn a_mensagem_no_meio_do_turno_confirma_o_eco_e_parte_a_resposta() {
     let out = rt.tick(&host, at(16));
     run_jobs(&mut rt, &host, out, 16);
     let now = blocks(&rt);
-    let place = |key: &str| now.iter().position(|b| b["messageKey"] == key);
+    let place = |key: &str| now.iter().position(|b| b["message_key"] == key);
     assert!(
         place("p|q1").is_some() && place("r|u1") < place("p|q1"),
         "{now:?}"

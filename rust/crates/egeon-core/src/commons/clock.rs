@@ -28,6 +28,17 @@ pub fn local_month_day(at: SystemTime) -> (u8, u8) {
     (date.month().unsigned_abs(), date.day().unsigned_abs())
 }
 
+/// O dia de `at` no fuso do sistema, `2026-12-28`.
+pub fn local_date(at: SystemTime) -> String {
+    let instant = Timestamp::try_from(at).unwrap_or_default();
+    instant.to_zoned(TimeZone::system()).date().to_string()
+}
+
+/// Uma data ISO 8601 com fuso (`2026-12-28T12:00:00.000Z`).
+pub fn parse_instant(text: &str) -> Option<SystemTime> {
+    text.parse::<Timestamp>().ok().map(SystemTime::from)
+}
+
 #[cfg(test)]
 mod tests {
     use std::time::{Duration, UNIX_EPOCH};

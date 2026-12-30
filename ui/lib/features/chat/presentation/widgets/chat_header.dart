@@ -324,7 +324,7 @@ class _FaceButton extends StatelessWidget {
     final c = context.eg;
     final state = ChatHeader.stateOf(person);
     return Tooltip(
-      message: person.id,
+      message: person.title,
       tone: ChatPalette.ofId(context, person.id),
       detail: state,
       detailTone: ChatHeader.toneOf(c, person),
@@ -339,8 +339,8 @@ class _FaceButton extends StatelessWidget {
               )
             : onPick,
         semanticLabel: selected
-            ? 'Abrir a ficha de ${person.id}'
-            : 'Falar com ${person.id} · $state',
+            ? 'Abrir a ficha de ${person.title}'
+            : 'Falar com ${person.title} · $state',
         builder: (context, s) => Container(
           width: ChatHeader._face,
           height: ChatHeader._face,
@@ -455,7 +455,7 @@ class _RestRow extends StatelessWidget {
     return Pressable(
       key: ValueKey('chat-rest-${person.id}'),
       onPressed: onTap,
-      semanticLabel: 'Falar com ${person.id}',
+      semanticLabel: 'Falar com ${person.title}',
       builder: (context, s) => Container(
         height: 48,
         padding: const EdgeInsets.symmetric(horizontal: EgeonSpace.s2),
@@ -478,7 +478,7 @@ class _RestRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    person.id,
+                    person.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: EgeonType.small.copyWith(

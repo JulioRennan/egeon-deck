@@ -14,8 +14,6 @@ use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 use std::time::SystemTime;
 
-use serde_json::Value;
-
 use super::super::org::Org;
 use super::dispatch_commands::DispatchState;
 use super::{Actor, ClientId, Replier, WireLine, not_ported};
@@ -39,6 +37,7 @@ use crate::features::usage::store::{PriceMemo, UsageStore};
 use crate::features::workbench::model::WorkbenchConfig;
 use crate::protocol::handler::{RouteReply, RouteRequest};
 use crate::protocol::message::{CommandKind, Reply, Topic};
+use crate::protocol::replies::PermissionCard;
 use crate::protocol::routes::FeatureRoute;
 
 /// Quem espera a resposta de um job.
@@ -153,7 +152,7 @@ impl ChatHost for OrgHost<'_> {
     }
 
     /// Os pedidos de permissão abertos da bancada, para a bandeja.
-    fn permissions(&self, workbench: &str) -> Vec<Value> {
+    fn permissions(&self, workbench: &str) -> Vec<PermissionCard> {
         self.bench(workbench)
             .map(|bench| self.dispatch.permissions(bench, self.now))
             .unwrap_or_default()
@@ -481,6 +480,7 @@ impl Actor {
             })
             .collect();
         let announced = self.acp_commands();
+        let prices = self.price_table();
         // O runtime e a organização são campos distintos: um empresta o outro.
         let home = self.config.paths.home().to_path_buf();
         let images = self.config.paths.chat_images_dir();
@@ -493,13 +493,6 @@ impl Actor {
                 UsageStore::new(home.clone(), user_home),
             )
         });
-        let catalog = self
-            .detail
-            .catalog
-            .as_ref()
-            .and_then(|c| c.prices.clone())
-            .unwrap_or_default();
-        let prices = self.chat.prices.table(&home, &catalog).clone();
         let host = OrgHost {
             org: &self.org,
             dispatch: &self.dispatch,
@@ -511,6 +504,20 @@ impl Actor {
             real_roots: &self.files.real_roots,
         };
         f(runtime, &host)
+    }
+
+    /// A tabela de preços em vigor.
+    pub(super) fn price_table(&mut self) -> PriceTable {
+        let catalog = self
+            .detail
+            .catalog
+            .as_ref()
+            .and_then(|c| c.prices.clone())
+            .unwrap_or_default();
+        self.chat
+            .prices
+            .table(self.config.paths.home(), &catalog)
+            .clone()
     }
 
     fn chat_send_now(&mut self, s: &crate::protocol::chat::ChatSend, to: &[String]) {
@@ -614,7 +621,7 @@ impl Actor {
                         .find(|b| b.id == delivery.workbench)
                         .map(|b| format!("{}/{}", b.name, delivery.node));
                     if let Some(address) = address {
-                        self.bench_prompted(&address, Some(&delivery.text));
+                        self.bench_prompted(&address, &delivery.text);
                     }
                     let now = SystemTime::now();
                     let echo = self.chat_with(|rt, host| {

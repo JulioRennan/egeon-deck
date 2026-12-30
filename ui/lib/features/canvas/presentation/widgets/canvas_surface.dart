@@ -90,6 +90,7 @@ class CanvasSurface extends StatefulWidget {
     this.onOpenFolder,
     this.onOpenInEditor,
     this.onRequestWorktree,
+    this.onAutoName,
     this.probes,
     this.nativeCapture,
     this.commands,
@@ -144,6 +145,9 @@ class CanvasSurface extends StatefulWidget {
 
   /// "Branch e worktree…" de um shell ou agente.
   final ValueChanged<CanvasCard>? onRequestWorktree;
+
+  /// "Nomear automaticamente" de um agente.
+  final ValueChanged<CanvasCard>? onAutoName;
 
   /// Os comandos que o menu da casca chama (ferramentas e zoom).
   final CanvasCommands? commands;
@@ -518,6 +522,13 @@ class _CanvasSurfaceState extends State<CanvasSurface> {
               height: card.frame.height,
               linkable: card.port,
               maestro: card.maestro,
+              autoName: card.autoName,
+              onAutoName: switch (widget.onAutoName) {
+                final toggle? when card.kind == NodeKind.agent => () => toggle(
+                  card,
+                ),
+                _ => null,
+              },
               identity: identity,
               activity: card.activity,
               arrival: arrival,

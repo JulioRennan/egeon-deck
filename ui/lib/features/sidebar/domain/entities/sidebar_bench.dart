@@ -30,6 +30,7 @@ class SidebarBench {
     this.clock,
     this.owner,
     this.project,
+    this.autoName = false,
   });
 
   final String id;
@@ -56,6 +57,9 @@ class SidebarBench {
   /// Só nas linhas da aba Ativas, que mostram de onde a bancada vem.
   final BenchOwner? owner;
   final String? project;
+
+  /// O nome é automático: muda conforme o trabalho.
+  final bool autoName;
 
   String get initial => name.isEmpty ? '' : name.substring(0, 1).toUpperCase();
 }

@@ -67,7 +67,7 @@ app/Sources/EgeonDeck/
   principal. Todos os workspaces ficam à vista na barra, expansíveis; o
   arquivo é `workspaces.json`, e `GET /workspaces` devolve a árvore. Os três
   níveis se **reposicionam arrastando** na barra — bancada muda de projeto, e
-  o mapa de índices leva junto os terminais na tela (ADR-051); `GET /move`
+  o mapa de índices leva junto os terminais na tela (ADR-051); `POST /move`
   faz o mesmo de fora. Cada workspace tem uma **gaveta**: projeto guardado
   (escolha sua, arrastando ou pelo menu — nunca por tempo sem uso) sai da
   lista de cima; a gaveta aparece mesmo vazia, porque é o alvo do arrasto
@@ -102,7 +102,7 @@ app/Sources/EgeonDeck/
   (ADR-062): a pastilha acompanha o cursor e as vizinhas deslizam — a linha de
   inserção fica só na barra lateral, onde o destino é ambíguo. A faixa vai para
   o disco (`tabOrder`/`tabActive`) e volta no arranque, com teto de seis.
-  Confere-se por `GET /tabs` (`?close=<bancada>` fecha,
+  Confere-se por `GET /tabs` (`POST /tabs?close=<bancada>` fecha,
   `?move=<bancada>&to=<n>` reordena).
 - **Chat** — spec em `docs/03-spec-chat.md`. Participantes com cor própria e
   estado, composer estilo Slack, envio real, thread por turno com passos e

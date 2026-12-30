@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 /// custo aqui — o passo já traz o caminho. Sem extensão conhecida é `Plain`,
 /// sem cor.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "snake_case")]
 pub enum Language {
     Python,
     Html,
@@ -76,8 +76,8 @@ impl Language {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
 pub enum TokenKind {
     Plain,
     Keyword,
@@ -90,7 +90,7 @@ pub enum TokenKind {
 }
 
 /// Um pedaço de uma linha, classificado. `Plain` é o que não tem cor.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Token {
     pub kind: TokenKind,
     pub text: String,

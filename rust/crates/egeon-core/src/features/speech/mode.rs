@@ -4,6 +4,7 @@
 use std::collections::VecDeque;
 use std::time::{Duration, SystemTime};
 
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use super::live::{Delta, Live};
@@ -15,7 +16,7 @@ const PAST: usize = 8;
 /// O que ele diz então, uma vez por pergunta.
 const WAITS: [&str; 3] = ["Só um segundinho.", "Deixa eu ver.", "Um momento."];
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Phase {
     /// O microfone está abrindo: o que você disser agora se perde.

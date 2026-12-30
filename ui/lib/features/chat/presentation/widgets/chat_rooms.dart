@@ -12,6 +12,7 @@ import '../../domain/entities/chat_block.dart';
 import '../../domain/entities/chat_participant.dart';
 import '../../domain/entities/chat_room.dart';
 import 'chat_palette.dart';
+import 'chat_people.dart';
 
 /// As conversas da bancada, embaixo dela na coluna das bancadas (v4): a Geral
 /// (a conversa da bancada inteira), um privado por agente e uma por terminal,
@@ -100,7 +101,11 @@ class ChatRooms extends StatelessWidget {
       TextSpan(
         children: [
           TextSpan(
-            text: '${preview.author ?? 'você'}: ',
+            text:
+                '${switch (preview.author) {
+                  final id? => ChatPeople.nameOf(context, id),
+                  null => 'você',
+                }}: ',
             style: TextStyle(
               color: preview.author == null
                   ? c.textSecondary
@@ -242,9 +247,9 @@ class _ParticipantRow extends StatelessWidget {
     return _RoomRow(
       key: ValueKey('participant-${participant.id}'),
       avatar: participant.isAgent
-          ? _InitialAvatar(name: participant.id, color: color)
+          ? _InitialAvatar(name: participant.title, color: color)
           : _IconAvatar(icon: EgIcons.terminal, color: c.textSecondary),
-      title: participant.id,
+      title: participant.title,
       titleColor: color,
       line: line,
       at: preview?.at,

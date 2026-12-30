@@ -12,10 +12,11 @@ use std::time::{Duration, SystemTime};
 
 use fancy_regex::Regex;
 
-use super::failure::{ApiFailure, MAX_ATTEMPTS};
+use super::failure::ApiFailure;
 use super::marker::{HookEvent, LastMarker, Marker, MarkerConfig};
 use super::profile::{AttentionConfig, InjectConfig, TargetProfile, shell_inject};
 use super::stop::{PeerWait, StopOutcome, StopReport};
+use super::unfinished::Unfinished;
 use crate::features::activity::model::Activity;
 use crate::log;
 use crate::protocol::screen::{Key, KeyPress, NamedKey};
@@ -312,6 +313,11 @@ pub struct Target {
     pub(super) handed_off: bool,
     /// Veio `prompt` e o `stop` dele ainda não veio.
     turn_in_flight: bool,
+    /// Você parou este turno (Esc, Ctrl+C): o CLI não relata, e ele não se
+    /// retoma sozinho.
+    stopped_by_you: bool,
+    /// A mensagem de retomada saiu para a fila e o turno dela não abriu.
+    resuming: bool,
     session_up: bool,
     turn_started_at: Option<SystemTime>,
     /// Você já viu que este terminal terminou. Só vale para o "terminou".
@@ -400,6 +406,8 @@ impl Target {
             speaks_hooks: hooked,
             handed_off: false,
             turn_in_flight: false,
+            stopped_by_you: false,
+            resuming: false,
             session_up: false,
             turn_started_at: None,
             done_seen: false,
@@ -913,6 +921,10 @@ impl Target {
         if answered {
             self.question_closed();
         }
+        if key == Keystroke::Cancel {
+            self.stopped_by_you = true;
+            self.resuming = false;
+        }
         // Tecla com o diálogo de permissão aberto é a resposta dada no terminal
         // (ADR-068).
         out.effects.push(Effect::DropPermissions {
@@ -1052,6 +1064,8 @@ impl Target {
         });
         self.session_up = true;
         self.turn_in_flight = true;
+        self.stopped_by_you = false;
+        self.resuming = false;
         self.turn_started_at = Some(now);
         self.in_background = false;
         if self.retry_in_flight {
@@ -1107,7 +1121,7 @@ impl Target {
             out,
         );
         log!(
-            "falha[{}]: tentando de novo em {}s ({}/{MAX_ATTEMPTS})",
+            "falha[{}]: tentando de novo em {}s ({}ª vez)",
             self.address,
             delay.as_secs(),
             self.failures
@@ -1151,6 +1165,32 @@ impl Target {
             log!("falha[{}]: tentativa cancelada por você", self.address);
         }
         true
+    }
+
+    /// O trabalho que se perde se o processo cair agora. Turno que você parou e
+    /// pergunta escrita a você não contam: a vez é sua.
+    pub fn unfinished(&self) -> Option<Unfinished> {
+        if self.retry_at.is_some() {
+            Some(Unfinished::Retry)
+        } else if self.resuming
+            || self.retry_in_flight
+            || (self.turn_in_flight && !self.stopped_by_you)
+        {
+            Some(Unfinished::Turn)
+        } else {
+            self.in_background.then_some(Unfinished::Background)
+        }
+    }
+
+    pub fn chain(&self) -> &[String] {
+        &self.chain
+    }
+
+    /// Continua o que a queda do processo interrompeu.
+    pub(super) fn resume(&mut self, prompt: String, chain: Vec<String>) {
+        self.resuming = true;
+        self.chain.clone_from(&chain);
+        self.enqueue(prompt, None, chain, false, Vec::new(), false);
     }
 
     fn cancel_retry(&mut self, reset_count: bool) {

@@ -185,6 +185,7 @@ fn migrated(home: &Path, mut map: Profiles) -> Profiles {
     fill!(map, updated, defaults, changed, new_session, []);
     fill!(map, updated, defaults, changed, report_session, []);
     fill!(map, updated, defaults, changed, one_shot, []);
+    fill!(map, updated, defaults, changed, light_model, []);
     // `config_env` e `config_glob` descrevem a configuração DAQUELE CLI.
     fill!(map, updated, defaults, changed, config_env, []);
     fill!(map, updated, defaults, changed, config_glob, []);

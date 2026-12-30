@@ -75,7 +75,7 @@ pub struct EditorLayout {
 
 /// A janela de prévia que o agente abriu: à vista (`Preview`) ou fechada
 /// (`Editor`, o nome antigo, de quando ela tomava o lugar do editor).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum EditorPane {
     #[default]
@@ -84,7 +84,7 @@ pub enum EditorPane {
 }
 
 impl EditorPane {
-    fn is_editor(&self) -> bool {
+    pub(crate) fn is_editor(&self) -> bool {
         *self == EditorPane::Editor
     }
 }
@@ -103,7 +103,7 @@ impl<'de> Deserialize<'de> for EditorPane {
 
 /// As abas da janela de prévia: as mesmas formas das abas do editor
 /// (`preview:<rel>`, URL ou caminho de texto).
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct PreviewTabs {
     #[serde(default)]
     pub tabs: Vec<String>,
@@ -112,7 +112,7 @@ pub struct PreviewTabs {
 }
 
 impl PreviewTabs {
-    fn is_empty(&self) -> bool {
+    pub(crate) fn is_empty(&self) -> bool {
         self.tabs.is_empty()
     }
 
@@ -127,15 +127,15 @@ impl PreviewTabs {
     }
 }
 
-fn default_side_width() -> f64 {
+pub(crate) fn default_side_width() -> f64 {
     760.0
 }
 
-fn default_preview_width() -> f64 {
+pub(crate) fn default_preview_width() -> f64 {
     560.0
 }
 
-fn default_groups() -> Vec<EditorGroup> {
+pub(crate) fn default_groups() -> Vec<EditorGroup> {
     vec![EditorGroup::default()]
 }
 
@@ -319,7 +319,7 @@ fn inside(path: &str) -> bool {
         && path.split(['/', '\\']).all(|part| part != "..")
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct EditorGroup {
     #[serde(default)]
     pub tabs: Vec<String>,

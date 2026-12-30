@@ -80,7 +80,7 @@ class SocketChatRepository implements ChatRepository {
       _request('chat_reveal', {
         'workbench': workbenchId,
         'node': ?node,
-        'messageKey': messageKey,
+        'message_key': messageKey,
       });
 
   @override
@@ -150,7 +150,7 @@ class SocketChatRepository implements ChatRepository {
   @override
   Future<void> sendNow(String workbenchId, String messageKey) => _request(
     'chat_send_now',
-    {'workbench': workbenchId, 'messageKey': messageKey},
+    {'workbench': workbenchId, 'message_key': messageKey},
   );
 
   @override

@@ -212,7 +212,7 @@ class EgeonSocketClient {
     connection.write(
       ascii.encode(
         'GET /ui HTTP/1.1\r\nHost: egeon\r\nConnection: Upgrade\r\n'
-        'Upgrade: egeon-ndjson\r\n\r\n',
+        'Upgrade: egeon-ndjson\r\nEgeon-Client: window\r\n\r\n',
       ),
     );
 

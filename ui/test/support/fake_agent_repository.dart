@@ -49,6 +49,12 @@ class FakeAgentRepository implements AgentRepository {
   var cleared = 0;
   var restarted = 0;
 
+  final autoNamed = <(String, bool)>[];
+
+  @override
+  Future<void> autoName(String nodeId, {required bool on}) async =>
+      autoNamed.add((nodeId, on));
+
   /// O core mandou um estado novo.
   void push(AgentStatus status) {
     _status = status;

@@ -7,8 +7,6 @@
 
 use std::time::SystemTime;
 
-use serde_json::json;
-
 use super::node_commands::unknown_bench;
 use super::node_form::wire_kind;
 use super::{Actor, ClientId};
@@ -30,6 +28,7 @@ use crate::protocol::org::{
     TemplateView, ViewMode, WorkspaceFolder, WorkspaceFolders, WorktreeInfo, WorktreePlanRequest,
     WorktreeSource,
 };
+use crate::protocol::replies::{FolderList, TemplateList, TemplateName};
 use crate::runtime::org::link_views;
 
 /// De onde o formulário de worktree parte, já resolvido contra a organização.
@@ -51,7 +50,12 @@ fn count(nodes: &[NodeConfig], kind: NodeKind) -> u32 {
 impl Actor {
     /// Os templates salvos, para o formulário de bancada nova.
     pub(super) fn templates(&self, re: u64) -> Reply {
-        Reply::with(re, &json!({"templates": self.template_views()}))
+        Reply::with(
+            re,
+            &TemplateList {
+                templates: self.template_views(),
+            },
+        )
     }
 
     pub(super) fn template_views(&self) -> Vec<TemplateView> {
@@ -141,7 +145,7 @@ impl Actor {
             bench.name
         );
         self.publish_library();
-        Reply::with(re, &json!({"template": name}))
+        Reply::with(re, &TemplateName { template: name })
     }
 
     /// O resumo do formulário de worktree. O git roda fora do ator, sobre uma
@@ -292,7 +296,7 @@ impl Actor {
                     item.branch = service::current_branch(&git, &path);
                 }
             }
-            Ok(json!({ "folders": folders }))
+            Ok(FolderList { folders })
         });
     }
 

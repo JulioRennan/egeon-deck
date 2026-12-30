@@ -10,7 +10,7 @@
 use std::collections::HashMap;
 use std::time::SystemTime;
 
-use serde_json::{Map, Value, json};
+use serde_json::Value;
 
 use super::error::QueueError;
 use super::model::{MessageKind, PromptQueue, QueueItem, QueueMessage, Status};
@@ -18,6 +18,8 @@ use super::runner::QueueRunner;
 use super::store::QueueStore;
 use crate::features::activity::model::Activity;
 use crate::features::dispatch::request::TAG;
+use crate::protocol::handler::wire;
+use crate::protocol::route_replies::{QueueRow, QueueSnapshot, TaskNote, TaskRow};
 
 /// De quanto em quanto o core deve chamar [`QueueController::tick`].
 pub const TICK_EVERY: std::time::Duration = std::time::Duration::from_secs(1);
@@ -418,35 +420,26 @@ impl QueueController {
     // ---- Agente
 
     /// O que o agente vê com `egeon tasks`: as tarefas desta fila, curtas.
-    pub fn tasks(&self) -> Vec<Value> {
+    pub fn tasks(&self) -> Vec<TaskRow> {
         self.queue
             .items
             .iter()
             .filter(|i| !i.is_empty())
-            .map(|item| {
-                let mut out = Map::new();
-                out.insert("id".into(), json!(item.short_id()));
-                out.insert("text".into(), json!(item.text));
-                out.insert("status".into(), json!(status_name(item.status)));
-                out.insert("fila".into(), json!(self.name));
-                if item.awaiting {
-                    out.insert("awaiting".into(), json!(true));
-                }
-                if !item.thread.is_empty() {
-                    let thread: Vec<Value> = item
-                        .thread
-                        .iter()
-                        .map(|m| {
-                            json!({
-                                "from": m.author.as_deref().unwrap_or("você"),
-                                "kind": kind_name(m.kind),
-                                "text": m.text,
-                            })
-                        })
-                        .collect();
-                    out.insert("thread".into(), Value::Array(thread));
-                }
-                Value::Object(out)
+            .map(|item| TaskRow {
+                id: item.short_id().to_string(),
+                text: item.text.clone(),
+                status: status_name(item.status).to_owned(),
+                fila: self.name.to_string(),
+                awaiting: item.awaiting.then_some(true),
+                thread: item
+                    .thread
+                    .iter()
+                    .map(|m| TaskNote {
+                        from: m.author.clone().unwrap_or_else(|| "você".to_owned()),
+                        kind: kind_name(m.kind).to_owned(),
+                        text: m.text.clone(),
+                    })
+                    .collect(),
             })
             .collect()
     }
@@ -589,28 +582,27 @@ impl QueueController {
     }
 
     /// A fila como dados, para a rota `/queue`.
-    pub fn snapshot(&self, host: &dyn QueueHost) -> Value {
+    pub fn snapshot(&self, host: &dyn QueueHost) -> QueueSnapshot {
         let targets: Vec<String> = host.linked().into_iter().map(|l| l.id).collect();
-        let items: Vec<Value> = self
-            .queue
-            .items
-            .iter()
-            .map(|item| {
-                json!({
-                    "id": item.id,
-                    "text": item.text,
-                    "images": item.images.len(),
-                    "status": status_name(item.status),
-                    "sentTo": item.sent_to.as_deref().unwrap_or(""),
+        QueueSnapshot {
+            added: None,
+            error: None,
+            auto: self.queue.auto,
+            destination: self.queue.destination(&targets).unwrap_or("").to_owned(),
+            targets,
+            items: self
+                .queue
+                .items
+                .iter()
+                .map(|item| QueueRow {
+                    id: item.id.clone(),
+                    text: item.text.clone(),
+                    images: item.images.len(),
+                    status: status_name(item.status).to_owned(),
+                    sent_to: item.sent_to.clone().unwrap_or_default(),
                 })
-            })
-            .collect();
-        json!({
-            "auto": self.queue.auto,
-            "destination": self.queue.destination(&targets).unwrap_or(""),
-            "targets": targets,
-            "items": items,
-        })
+                .collect(),
+        }
     }
 
     /// A rota `GET /queue?target=…`: aplica os parâmetros na ordem do Swift e
@@ -624,7 +616,7 @@ impl QueueController {
         host: &mut dyn QueueHost,
         now: SystemTime,
     ) -> Value {
-        let mut result = Map::new();
+        let (mut created, mut failed) = (None, None);
         if let Some(text) = query.get("add") {
             let images = query
                 .get("image")
@@ -632,7 +624,7 @@ impl QueueController {
                 .into_iter()
                 .collect();
             let added = self.add(text, images, None);
-            result.insert("added".into(), json!(added.id));
+            created = Some(added.id);
         }
         if let Some(id) = query.get("done") {
             self.toggle_done(id, now);
@@ -643,10 +635,7 @@ impl QueueController {
         if let Some(id) = query.get("reply") {
             let text = query.get("text").map_or("", String::as_str);
             let error = self.reply(id, text, host, now).err();
-            result.insert(
-                "error".into(),
-                json!(error.map(|e| e.to_string()).unwrap_or_default()),
-            );
+            failed = Some(error.map(|e| e.to_string()).unwrap_or_default());
         }
         if let Some(auto) = query.get("auto") {
             self.set_auto(auto == "1", host, now);
@@ -660,20 +649,16 @@ impl QueueController {
             } else {
                 self.send(id, host, now)
             };
-            result.insert(
-                "error".into(),
-                json!(sent.err().map(|e| e.to_string()).unwrap_or_default()),
-            );
+            failed = Some(sent.err().map(|e| e.to_string()).unwrap_or_default());
         }
         if query.get("clear").is_some_and(|c| c == "done") {
             self.clear_done();
         }
-        if let Value::Object(snapshot) = self.snapshot(host) {
-            for (key, value) in snapshot {
-                result.entry(key).or_insert(value);
-            }
-        }
-        Value::Object(result)
+        wire(&QueueSnapshot {
+            added: created,
+            error: failed,
+            ..self.snapshot(host)
+        })
     }
 }
 

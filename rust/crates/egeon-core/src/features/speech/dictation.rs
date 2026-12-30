@@ -1,9 +1,10 @@
 //! O ditado: você fala e o texto vai para o campo de quem pediu, trecho a
 //! trecho. Não tem agente nem resposta; quem manda a mensagem é você.
 
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum DictationPhase {
     /// O microfone está abrindo: o que você disser agora se perde.

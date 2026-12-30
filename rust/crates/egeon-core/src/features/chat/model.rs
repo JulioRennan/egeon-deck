@@ -186,7 +186,7 @@ pub struct ChatAnswers {
     pub items: Vec<ChatAnswer>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ChatAnswer {
     pub question: String,
@@ -346,7 +346,7 @@ pub struct ChatSendMark {
 
 /// Um trecho citado num envio (decisão 98): a bolha mostra o chip (`label`, ou
 /// `caminho:from–to`) no lugar do bloco de código. Sem `path`, é da prévia web.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct FileQuote {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub path: Option<String>,

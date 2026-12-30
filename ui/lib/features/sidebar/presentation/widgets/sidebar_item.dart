@@ -11,6 +11,7 @@ import '../../../../commons/widgets/eg/spinner.dart';
 import '../../../../commons/widgets/eg/status.dart';
 import '../../../../commons/widgets/eg/status_dot.dart';
 import '../../../../commons/widgets/eg/tooltip.dart';
+import '../../../../commons/widgets/eg/typed_text.dart';
 import '../../../../commons/widgets/press_drag.dart';
 import '../../../../commons/widgets/workspace_mark.dart';
 import '../../../../core/domain/entities/activity_summary.dart';
@@ -467,10 +468,11 @@ class _BenchBody extends StatelessWidget {
               children: [
                 Padding(
                   padding: const EdgeInsets.only(right: 26),
-                  child: Text(
+                  child: TypedText(
                     bench.name,
+                    key: ValueKey('bench-name-${bench.id}'),
+                    typing: bench.autoName,
                     maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
                     style: _text(
                       EgeonType.label,
                       bench.removing ? c.textDisabled : color,

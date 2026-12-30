@@ -145,18 +145,18 @@ class EditorLayout {
     final focused = (map['focused'] as num?)?.toInt() ?? 0;
     return EditorLayout(
       side: map['side'] as bool? ?? false,
-      sideWidth: (map['sideWidth'] as num?)?.toDouble() ?? defaultSideWidth,
+      sideWidth: (map['side_width'] as num?)?.toDouble() ?? defaultSideWidth,
       focused: focused.clamp(0, safe.length - 1),
       history: map['history'] as bool? ?? false,
       groups: safe,
       openedBy: {
         for (final e
-            in (map['openedBy'] as Map<String, Object?>? ?? const {}).entries)
+            in (map['opened_by'] as Map<String, Object?>? ?? const {}).entries)
           if (e.value case final String node) e.key: node,
       },
       pane: SidePane.fromWire(map['pane']),
       previewWidth:
-          (map['previewWidth'] as num?)?.toDouble() ?? defaultPreviewWidth,
+          (map['preview_width'] as num?)?.toDouble() ?? defaultPreviewWidth,
       preview: switch (map['preview']) {
         final Map<String, Object?> window => EditorGroup.fromMap(window),
         _ => const EditorGroup(),
@@ -226,15 +226,16 @@ class EditorLayout {
 
   Map<String, Object?> toMap() => {
     'side': side,
-    'sideWidth': sideWidth,
+    'side_width': sideWidth,
     'focused': focused,
     'history': history,
     'groups': [for (final g in groups) g.toMap()],
     'pane': pane.wire,
-    'previewWidth': previewWidth,
+    'preview_width': previewWidth,
     'preview': preview.toMap(),
     // Só o das abas que ainda estão abertas; sem nenhum, o campo nem vai.
-    if (_openedNow case final opened when opened.isNotEmpty) 'openedBy': opened,
+    if (_openedNow case final opened when opened.isNotEmpty)
+      'opened_by': opened,
   };
 
   Map<String, String> get _openedNow => {

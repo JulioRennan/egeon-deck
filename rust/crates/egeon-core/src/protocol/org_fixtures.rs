@@ -446,6 +446,20 @@ pub fn commands() -> Vec<(&'static str, Command)> {
                     name: Some("deck".into()),
                     color: Some("teal".into()),
                     view: Some(ViewMode::Chat),
+                    auto_name: None,
+                }),
+            ),
+        ),
+        (
+            "set_workbench_auto_name",
+            c(
+                119,
+                CommandKind::SetWorkbench(SetWorkbench {
+                    workbench: wb(),
+                    name: None,
+                    color: None,
+                    view: None,
+                    auto_name: Some(true),
                 }),
             ),
         ),
@@ -716,6 +730,7 @@ pub fn commands() -> Vec<(&'static str, Command)> {
                     cwd: None,
                     cmd: None,
                     maestro: Some(false),
+                    auto_name: Some(true),
                 }),
             ),
         ),
@@ -1181,7 +1196,7 @@ pub fn replies() -> Vec<(&'static str, Reply)> {
         ),
         (
             "chat_snapshot",
-            Reply::with(201, &json!({"rev": 42, "blocks": []})),
+            Reply::with(201, &json!({"rev": 42, "blocks": [], "participants": [], "queues": [], "permissions": []})),
         ),
         (
             "suggest_parent",
@@ -1511,6 +1526,8 @@ pub fn events() -> Vec<(&'static str, Event)> {
         avatar: None,
         color: None,
         description: None,
+        name: None,
+        auto_name: false,
         frame: None,
         screen: Some(node("1a2b3c4d.sh")),
         alive: true,
@@ -1548,6 +1565,8 @@ pub fn events() -> Vec<(&'static str, Event)> {
         avatar: Some("mago".into()),
         color: None,
         description: Some("Cuida do core".into()),
+        name: Some("Núcleo do app".into()),
+        auto_name: true,
         frame: Some(rect()),
         screen: Some(node("1a2b3c4d.claude")),
         activity: Some(NodeActivity {

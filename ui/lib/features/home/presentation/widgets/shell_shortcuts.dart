@@ -22,6 +22,7 @@ class ShellShortcutActions {
     this.splitWindow,
     this.nextWaiting,
     this.showProcesses,
+    this.openSettings,
     this.zoomIn,
     this.zoomOut,
     this.resetZoom,
@@ -55,6 +56,9 @@ class ShellShortcutActions {
   /// ⌥⌘P: a janela Processos.
   final VoidCallback? showProcesses;
 
+  /// ⌘,: as configurações, só no macOS.
+  final VoidCallback? openSettings;
+
   /// ⌘= ⌘- ⌘0: o zoom do canvas (sem canvas na tela, nada).
   final VoidCallback? zoomIn;
   final VoidCallback? zoomOut;
@@ -73,7 +77,7 @@ class ShellShortcutActions {
 /// - ⌘→ aba da direita · ⌘← aba da esquerda · ⌘W fecha a aba
 /// - ⌘[ volta · ⌘] avança (as bancadas por onde se passou)
 /// - ⌘1…⌘9 vai à aba de número n
-/// - ⇧⌘T copia os alvos de dispatch · ⌥⌘P abre Processos
+/// - ⇧⌘T copia os alvos de dispatch · ⌥⌘P abre Processos · ⌘, abre as configurações
 /// - ⌘= aproxima · ⌘- afasta · ⌘0 volta a 100%
 class ShellShortcuts extends StatelessWidget {
   const ShellShortcuts({required this.actions, required this.child, super.key});
@@ -202,6 +206,8 @@ class ShellShortcuts extends StatelessWidget {
     // Zoom por teclado só no macOS: fora dele Ctrl+Shift+- e Ctrl+Shift+=
     // chegam ao terminal, e o zoom fica na Ctrl+roda, no botão e no ☰.
     if (usesCommandKey) ...{
+      appActivator(LogicalKeyboardKey.comma, repeats: false):
+          ?actions.openSettings,
       appActivator(LogicalKeyboardKey.equal): ?actions.zoomIn,
       appActivator(LogicalKeyboardKey.minus): ?actions.zoomOut,
       appActivator(LogicalKeyboardKey.digit0): ?actions.resetZoom,

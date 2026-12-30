@@ -144,7 +144,7 @@ class _Who extends StatelessWidget {
               spacing: EgeonSpace.s05,
               children: [
                 Text(
-                  person.id,
+                  person.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: EgeonType.label.copyWith(

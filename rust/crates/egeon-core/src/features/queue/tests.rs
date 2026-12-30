@@ -464,7 +464,7 @@ fn o_agente_marca_pergunta_e_comenta_pelo_id_curto() {
             .iter()
             .all(|m| m.author.as_deref() == Some("dev"))
     );
-    assert_eq!(q.tasks()[0]["id"], it.short_id());
+    assert_eq!(q.tasks()[0].id, it.short_id());
 }
 
 #[test]
@@ -675,7 +675,7 @@ fn a_fila_gravada_pelo_swift_abre_e_o_que_se_grava_tem_a_mesma_forma() {
         "img-ab12cd34.png"
       ],
       "sentAt" : "2026-08-25T17:19:23Z",
-      "sentTo" : "dev",
+      "sent_to" : "dev",
       "status" : "sent",
       "text" : "conserta o toast",
       "thread" : [
@@ -764,7 +764,7 @@ fn as_tarefas_do_agente_saem_curtas() {
     let tasks = q.tasks();
     assert_eq!(tasks.len(), 1, "a em branco não aparece");
     assert_eq!(
-        tasks[0],
+        crate::protocol::handler::wire(&tasks[0]),
         serde_json::json!({
             "id": it.short_id(), "text": "faz isto", "status": "pending", "fila": "fila",
             "awaiting": true,
@@ -793,7 +793,7 @@ fn a_rota_queue_aplica_os_parametros_e_devolve_o_retrato() {
     let sent = q.control(&query(&[("send", "next")]), &mut world, t0());
     assert_eq!(sent["error"], "");
     assert_eq!(sent["items"][0]["status"], "sent");
-    assert_eq!(sent["items"][0]["sentTo"], "dev");
+    assert_eq!(sent["items"][0]["sent_to"], "dev");
 
     let again = q.control(&query(&[("send", "next")]), &mut world, t0());
     assert_eq!(again["error"], "nada pendente");

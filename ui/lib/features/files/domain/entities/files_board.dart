@@ -132,7 +132,7 @@ class FilesBoard {
         AgentChanges.fromMap(c! as Map<String, Object?>),
     ],
     readOnly: [
-      for (final r in map['readOnly'] as List<Object?>? ?? const [])
+      for (final r in map['read_only'] as List<Object?>? ?? const [])
         AgentReads.fromMap(r! as Map<String, Object?>),
     ],
     touched: {
@@ -144,7 +144,7 @@ class FilesBoard {
       for (final a in map['agents'] as List<Object?>? ?? const [])
         if (a case final String id) id,
     ],
-    webProfile: switch (map['webProfile']) {
+    webProfile: switch (map['web_profile']) {
       final Map<String, Object?> p when p['id'] is String => WebProfile.fromMap(
         p,
       ),
@@ -243,10 +243,10 @@ class FilesBoard {
     'branch': branch,
     'status': {for (final e in status.entries) e.key: e.value.letter},
     'changes': [for (final c in changes) c.toMap()],
-    'readOnly': [for (final r in readOnly) r.toMap()],
+    'read_only': [for (final r in readOnly) r.toMap()],
     'touched': touched,
     'agents': agents,
-    'webProfile': ?webProfile?.toMap(),
+    'web_profile': ?webProfile?.toMap(),
     'layout': layout.toMap(),
   };
 }

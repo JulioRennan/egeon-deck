@@ -2,10 +2,12 @@
 //! que o gasto entra, registro por bancada em `usage.json`.
 
 pub mod ledger;
+pub mod limits;
 pub mod model;
 pub mod panel;
 pub mod prices;
 pub mod routes;
+pub mod spend;
 pub mod store;
 pub mod text;
 pub mod trace;

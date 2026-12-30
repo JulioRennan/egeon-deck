@@ -226,6 +226,7 @@ impl Actor {
                         cwd: None,
                         cmd: None,
                         maestro: None,
+                        auto_name: None,
                     };
                     let reply = self.node_command(client, re, CommandKind::SetNode(set));
                     self.publish_node(&bench, &node);

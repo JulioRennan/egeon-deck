@@ -232,7 +232,7 @@ fn new_agent_gets_defaults_and_no_drawn_edge() {
 #[test]
 fn plan_can_still_draw_a_maestro_edge_with_its_own_limit() {
     let out = run(
-        r#"{"nodes":[{"id":"front"}],"edges":[{"from":"maestro","to":"front","both":true,"maxSends":6}]}"#,
+        r#"{"nodes":[{"id":"front"}],"edges":[{"from":"maestro","to":"front","both":true,"max_sends":6}]}"#,
     );
     assert_eq!(out.errors, Vec::<String>::new());
     let limits: Vec<_> = out
@@ -580,17 +580,17 @@ fn other_maestro_and_non_terminal_nodes_are_off_limits() {
 #[test]
 fn chain_guards_have_a_ceiling() {
     assert!(
-        !run(r#"{"edges":[{"from":"maestro","to":"revisor","maxSends":null}]}"#)
+        !run(r#"{"edges":[{"from":"maestro","to":"revisor","max_sends":null}]}"#)
             .errors
             .is_empty()
     );
     assert!(
-        !run(r#"{"edges":[{"from":"maestro","to":"revisor","maxSends":50}]}"#)
+        !run(r#"{"edges":[{"from":"maestro","to":"revisor","max_sends":50}]}"#)
             .errors
             .is_empty()
     );
     assert_eq!(
-        run(r#"{"edges":[{"from":"maestro","to":"revisor","maxSends":10}]}"#).errors,
+        run(r#"{"edges":[{"from":"maestro","to":"revisor","max_sends":10}]}"#).errors,
         Vec::<String>::new()
     );
 }
@@ -647,7 +647,7 @@ fn busy_node_is_not_restarted_nor_removed() {
     ));
     assert_eq!(
         run_on(
-            r#"{"edges":[{"from":"maestro","to":"revisor","maxSends":5}]}"#,
+            r#"{"edges":[{"from":"maestro","to":"revisor","max_sends":5}]}"#,
             &bench(),
             &busy
         )
@@ -711,7 +711,7 @@ fn unlink_both() {
 #[test]
 fn errors_accumulate_instead_of_stopping_at_the_first() {
     let out = run(
-        r#"{"nodes":[{"id":"a","model":"gpt-9"},{"id":"b","cli":"cursor"}],"edges":[{"from":"maestro","to":"revisor","maxSends":50}]}"#,
+        r#"{"nodes":[{"id":"a","model":"gpt-9"},{"id":"b","cli":"cursor"}],"edges":[{"from":"maestro","to":"revisor","max_sends":50}]}"#,
     );
     assert!(out.errors.len() >= 3, "{:?}", out.errors);
 }
@@ -1191,7 +1191,7 @@ fn bench_marks_who_is_asking() {
 fn models_list_the_clis() {
     let reply = controller::models(&world(), Some("deck/maestro"));
     assert_eq!(reply.json["clis"][0]["cli"], "claude");
-    assert_eq!(reply.json["clis"][0]["acceptsModel"], true);
+    assert_eq!(reply.json["clis"][0]["accepts_model"], true);
 }
 
 /// O CLI ACP aceita modelo e esforço; sem catálogo guardado, diz que não sabe
@@ -1201,8 +1201,8 @@ fn models_of_an_acp_cli_come_from_the_saved_catalog_or_say_unknown() {
     let profiles = BTreeMap::from([("antigravity".to_owned(), agy())]);
     let blind = super::snapshot::models(&profiles, &|_| None, &|_| true, HOME, None);
     let cli = &blind["clis"][0];
-    assert_eq!(cli["acceptsModel"], true);
-    assert_eq!(cli["acceptsEffort"], true);
+    assert_eq!(cli["accepts_model"], true);
+    assert_eq!(cli["accepts_effort"], true);
     assert!(cli.get("models").is_none(), "{cli}");
     assert!(
         cli["catalog"].as_str().is_some_and(|c| c
@@ -1570,7 +1570,7 @@ fn always_without_a_rule_to_keep_is_allow() {
 fn only_the_user_grants_it() {
     use crate::features::node::service::{capture, instantiate};
     // O plano do maestro não dá o poder a ninguém, nem a si mesmo.
-    assert!(parse(r#"{"nodes":[{"id":"revisor","approvesPermissions":true}]}"#).is_err());
+    assert!(parse(r#"{"nodes":[{"id":"revisor","approves_permissions":true}]}"#).is_err());
 
     // Vem com o maestro, sem caixa à parte: o componente maestro aprova.
     let mut template = capture(&perm_bench().nodes[0], "regente");
@@ -1940,7 +1940,7 @@ fn mode_comes_from_the_acp_catalog_and_switches_without_restart() {
         .iter()
         .find(|c| c["cli"] == "antigravity")
         .unwrap();
-    assert_eq!(agy["acceptsMode"], true, "{agy}");
+    assert_eq!(agy["accepts_mode"], true, "{agy}");
     assert_eq!(agy["modes"][2]["id"], "plan", "{agy}");
     // O `auto` do agente não aparece ao maestro.
     assert_eq!(agy["modes"].as_array().map(Vec::len), Some(3), "{agy}");
@@ -1950,7 +1950,7 @@ fn mode_comes_from_the_acp_catalog_and_switches_without_restart() {
         .iter()
         .find(|c| c["cli"] == "claude")
         .unwrap();
-    assert_eq!(claude["acceptsMode"], false, "{claude}");
+    assert_eq!(claude["accepts_mode"], false, "{claude}");
 }
 
 /// Pergunta 92: cada CLI com os modelos do próprio fornecedor. O `agy` também

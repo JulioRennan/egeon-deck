@@ -18,6 +18,36 @@
     "re": 166,
     "text": "deck/claude\ndeck/sh"
   },
+  "assistant_settings": {
+    "agent": "claude",
+    "clis": [
+      {
+        "agent": "claude",
+        "configs": [
+          {
+            "label": "~/.claude-pessoal",
+            "path": "/Users/ana/.claude-pessoal"
+          }
+        ],
+        "light_model": "haiku",
+        "models": [
+          "opus",
+          "haiku"
+        ],
+        "name": "Claude Code"
+      },
+      {
+        "agent": "opencode",
+        "configs": [],
+        "models": [],
+        "name": "OpenCode"
+      }
+    ],
+    "config": "/Users/ana/.claude-pessoal",
+    "model": "haiku",
+    "ok": true,
+    "re": 405
+  },
   "bancada_criada": {
     "ok": true,
     "re": 118,
@@ -81,6 +111,9 @@
   "chat_snapshot": {
     "blocks": [],
     "ok": true,
+    "participants": [],
+    "permissions": [],
+    "queues": [],
     "re": 201,
     "rev": 42
   },
@@ -95,7 +128,7 @@
         "template": {
           "agent": "claude",
           "avatar": "mago",
-          "byAgent": {
+          "by_agent": {
             "claude": {
               "model": "claude-opus-5-5"
             }
@@ -466,26 +499,26 @@
     "turns": [
       {
         "added": 0,
-        "endedAt": null,
+        "ended_at": null,
         "files": null,
         "id": "1798000600000-codex",
         "node": "codex",
         "prompt": null,
         "removed": 0,
-        "startedAt": "2026-12-22T14:10:00.000Z",
+        "started_at": "2026-12-22T14:10:00.000Z",
         "together": [
           "claude"
         ]
       },
       {
         "added": 14,
-        "endedAt": "2026-12-22T14:12:00.000Z",
+        "ended_at": "2026-12-22T14:12:00.000Z",
         "files": 2,
         "id": "1798000000000-claude",
         "node": "claude",
         "prompt": "põe o frete no carrinho",
         "removed": 3,
-        "startedAt": "2026-12-22T14:00:00.000Z",
+        "started_at": "2026-12-22T14:00:00.000Z",
         "together": [
           "codex"
         ]
@@ -630,7 +663,7 @@
         "template": {
           "agent": "claude",
           "avatar": "mago",
-          "byAgent": {
+          "by_agent": {
             "claude": {
               "model": "claude-opus-5-5"
             }
@@ -689,7 +722,7 @@
       "template": {
         "agent": "claude",
         "avatar": "mago",
-        "byAgent": {
+        "by_agent": {
           "claude": {
             "model": "claude-opus-5-5"
           }
@@ -704,7 +737,7 @@
     "template": {
       "agent": "claude",
       "avatar": "mago",
-      "byAgent": {
+      "by_agent": {
         "claude": {
           "model": "claude-opus-5-5"
         }
@@ -751,7 +784,7 @@
     "template": {
       "agent": "claude",
       "avatar": "mago",
-      "byAgent": {
+      "by_agent": {
         "claude": {
           "model": "claude-opus-5-5"
         }

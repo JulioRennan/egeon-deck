@@ -407,7 +407,7 @@ class _Head extends StatelessWidget {
     final head = Pressable(
       key: ValueKey('head-${agent.id}'),
       onPressed: onPressed,
-      semanticLabel: '${agent.id}: $doing',
+      semanticLabel: '${agent.title}: $doing',
       builder: (context, s) => Container(
         height: BenchAgentsSize.head,
         alignment: Alignment.center,
@@ -428,7 +428,7 @@ class _Head extends StatelessWidget {
                   portrait,
                   const SizedBox(height: EgeonSpace.s05),
                   Text(
-                    agent.id,
+                    agent.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: EgeonType.caption.copyWith(
@@ -452,7 +452,7 @@ class _Head extends StatelessWidget {
       ),
     );
     // Na linha o nome só cabe na dica; na grade, a dica completa o cortado.
-    return Tooltip(message: '${agent.id} · $doing', child: head);
+    return Tooltip(message: '${agent.title} · $doing', child: head);
   }
 
   Widget _state(Widget portrait) => switch (agent.activity) {
@@ -595,7 +595,7 @@ class _MiniChat extends StatelessWidget {
                   children: [
                     face(agent.id, BenchAgentsSize.headerFace),
                     Text(
-                      agent.id,
+                      agent.title,
                       style: EgeonType.label.copyWith(
                         fontWeight: FontWeight.w600,
                         color: ChatPalette.ofId(context, agent.id),

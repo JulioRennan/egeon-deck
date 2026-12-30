@@ -349,7 +349,7 @@ class ChatBlockView extends StatelessWidget {
     final from = b.fromName;
     if (from != null) return _incoming(context, b, from);
     final c = context.eg;
-    final mention = b.mention ? '@${b.to.id} ' : '';
+    final mention = b.mention ? '@${ChatPeople.nameOf(context, b.to.id)} ' : '';
     return _outgoing(
       context,
       at: b.at,
@@ -544,7 +544,7 @@ class ChatBlockView extends StatelessWidget {
     // A função dele ou, na entrega a outro agente, para quem é. A hora fecha o
     // balão embaixo ([MessageClose]).
     final meta = b.to != null
-        ? 'para ${b.to}'
+        ? 'para ${ChatPeople.nameOf(context, b.to!)}'
         : ChatPeople.of(context, b.from.id)?.description ?? '';
     return MessageFrame(
       first: block.first,
@@ -556,7 +556,7 @@ class ChatBlockView extends StatelessWidget {
             textBaseline: TextBaseline.alphabetic,
             children: [
               Text(
-                b.from.id,
+                ChatPeople.nameOf(context, b.from.id),
                 style: speakerStyle(ChatPalette.of(context, b.from)),
               ),
               const SizedBox(width: EgeonSpace.s2),
@@ -707,7 +707,9 @@ class QuoteView extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    author ?? 'você',
+                    author == null
+                        ? 'você'
+                        : ChatPeople.nameOf(context, author),
                     style: EgeonType.label.copyWith(
                       fontSize: 12,
                       height: 16 / 12,

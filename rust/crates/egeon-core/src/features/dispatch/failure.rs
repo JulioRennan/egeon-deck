@@ -24,8 +24,6 @@ pub enum FailureKind {
     Fatal,
 }
 
-pub const MAX_ATTEMPTS: u32 = 3;
-
 impl ApiFailure {
     pub fn new(error: impl Into<String>) -> Self {
         Self {
@@ -54,11 +52,15 @@ impl ApiFailure {
     /// Quanto esperar antes da tentativa `attempt` (1, 2, 3…). `None` é
     /// desistir: erro sem volta, ou as tentativas acabaram.
     pub fn delay(&self, attempt: u32) -> Option<Duration> {
-        let schedule: [u64; 3] = match self.kind() {
-            FailureKind::Transient => [30, 120, 300],
+        let schedule: &[u64] = match self.kind() {
+            // Cobre uma queda de internet de quase uma hora.
+            FailureKind::Transient => &[30, 120, 300, 900, 1800],
             // Limite de uso volta em minutos, às vezes horas: tentar a cada 30s
-            // só gastaria tentativa.
-            FailureKind::RateLimit => [120, 600, 1800],
+            // só gastaria tentativa. A janela de limite dura 5 horas, e a soma
+            // passa dela (decisão 129).
+            FailureKind::RateLimit => &[
+                120, 600, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800,
+            ],
             FailureKind::Fatal => return None,
         };
         let index = usize::try_from(attempt.checked_sub(1)?).ok()?;
@@ -118,16 +120,24 @@ mod tests {
     #[test]
     fn schedule_and_giving_up() {
         let busy = ApiFailure::new("overloaded");
-        let secs: Vec<_> = (1..=3)
+        let secs: Vec<_> = (1..=5)
             .map(|a| busy.delay(a).map(|d| d.as_secs()))
             .collect();
-        assert_eq!(secs, [Some(30), Some(120), Some(300)]);
-        assert_eq!(busy.delay(4), None);
+        assert_eq!(
+            secs,
+            [Some(30), Some(120), Some(300), Some(900), Some(1800)]
+        );
+        assert_eq!(busy.delay(6), None);
         assert_eq!(busy.delay(0), None);
         assert_eq!(
             ApiFailure::new("rate_limit").delay(1),
             Some(Duration::from_secs(120))
         );
+        let limit: u64 = (1..)
+            .map_while(|a| ApiFailure::new("rate_limit").delay(a))
+            .map(|d| d.as_secs())
+            .sum();
+        assert!(limit > 5 * 3600, "passa da janela de 5 horas");
         assert_eq!(ApiFailure::new("billing_error").delay(1), None);
     }
 

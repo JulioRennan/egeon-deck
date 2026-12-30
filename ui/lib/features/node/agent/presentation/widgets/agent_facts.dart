@@ -75,7 +75,7 @@ class AgentFacts extends StatelessWidget {
                       reading: status.context,
                       agentName: nodeId,
                       clearable: status.clearable,
-                      compact: true,
+                      wide: true,
                       onClear: context.read<AgentCubit>().clearConversation,
                     ),
                   ),

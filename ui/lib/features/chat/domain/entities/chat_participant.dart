@@ -18,6 +18,7 @@ class ChatParticipantInfo {
     this.avatar,
     this.color,
     this.description,
+    this.name,
     this.maestro = false,
   });
 
@@ -58,6 +59,12 @@ class ChatParticipantInfo {
 
   /// A função dele, ao lado do nome nas mensagens.
   final String? description;
+
+  /// O nome que a IA do Egeon deu (decisão 134).
+  final String? name;
+
+  /// O que a tela escreve; o [id] segue sendo a chave.
+  String get title => name ?? id;
   final bool maestro;
 
   /// O que as mensagens mostram dele é o mesmo de [other].
@@ -66,7 +73,8 @@ class ChatParticipantInfo {
       other.id == id &&
       other.avatar == avatar &&
       other.color == color &&
-      other.description == description;
+      other.description == description &&
+      other.name == name;
 
   bool get isWorking => activity == 'working' || activity == 'starting';
 
@@ -77,18 +85,19 @@ class ChatParticipantInfo {
       ChatParticipantInfo(
         id: map['id']! as String,
         address: map['address']! as String,
-        isAgent: map['isAgent'] as bool? ?? false,
+        isAgent: map['is_agent'] as bool? ?? false,
         role: map['role'] as String?,
         activity: map['activity'] as String? ?? 'waiting',
         tone: ActivityTone.parse(map['tone']),
-        needsAttention: map['needsAttention'] as bool? ?? false,
+        needsAttention: map['needs_attention'] as bool? ?? false,
         screen: map['screen'] as String?,
         status: map['status'] as String? ?? '',
-        statusTone: StatusTone.parse(map['statusTone']),
+        statusTone: StatusTone.parse(map['status_tone']),
         voice: map['voice'] as bool? ?? false,
         avatar: map['avatar'] as String?,
         color: map['color'] as String?,
         description: map['description'] as String?,
+        name: map['name'] as String?,
         maestro: map['maestro'] as bool? ?? false,
       );
 }

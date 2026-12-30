@@ -50,7 +50,7 @@ Map<String, Object?> conversationMap({
 }) => {
   'kind': 'conversation',
   'id': 'c|r|u1',
-  'messageKey': own ? 'c|r|u1' : 'r|u1',
+  'message_key': own ? 'c|r|u1' : 'r|u1',
   'first': own,
   'last': true,
   'depth': own ? 0 : 1,
@@ -60,7 +60,7 @@ Map<String, Object?> conversationMap({
   'summary': _summary,
   'ongoing': false,
   'live': null,
-  'liveBy': null,
+  'live_by': null,
   'keys': ['p|k1', 'r|k1'],
   'open': open,
   'messages': messages,
@@ -210,7 +210,7 @@ void main() {
         extra: {
           'ongoing': true,
           'live': {'state': 'thinking'},
-          'liveBy': 'revisor',
+          'live_by': 'revisor',
         },
       ),
     );
@@ -237,7 +237,7 @@ void main() {
         extra: {
           'ongoing': true,
           'live': {'state': 'asking'},
-          'liveBy': 'revisor',
+          'live_by': 'revisor',
         },
       ),
     );
@@ -375,7 +375,7 @@ void main() {
     await show(tester, {
       'kind': 'step',
       'id': 'b|u1|0',
-      'messageKey': 'r|u1',
+      'message_key': 'r|u1',
       'first': false,
       'last': false,
       'depth': 1,
@@ -384,7 +384,7 @@ void main() {
       'step': {
         'glyph': '⇄',
         'text': 'Pediu ao revisor',
-        'sendTo': 'deck/revisor',
+        'send_to': 'deck/revisor',
         'detail': 'Revisa o diff, por favor.',
       },
     });

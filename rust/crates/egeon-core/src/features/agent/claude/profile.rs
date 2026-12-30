@@ -39,6 +39,7 @@ pub fn claude_code() -> AgentProfile {
             "--strict-mcp-config",
             "{prompt}",
         ]),
+        light_model: Some("haiku".to_owned()),
         clear: Some("/clear".to_owned()),
         // Apelidos que o CLI resolve para a versão corrente de cada família.
         // Também vale nome completo (`claude-fable-5`) e sufixo `[1m]`: é só

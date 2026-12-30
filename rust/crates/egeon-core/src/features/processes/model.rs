@@ -5,10 +5,10 @@ use std::collections::{HashMap, HashSet};
 use std::time::SystemTime;
 
 use serde::Deserialize;
-use serde_json::{Value, json};
 
 use super::mark;
 use crate::ports::procs::{RawProcess, ancestors};
+use crate::protocol::route_replies::ProcessEntry;
 
 /// Nomes (`p_comm`) de outro Egeon de pé: o Swift de hoje e o core novo.
 /// Processo debaixo de outro Egeon é daquele.
@@ -41,15 +41,15 @@ impl EgeonProcess {
         }
     }
 
-    pub fn json(&self, now: SystemTime) -> Value {
-        json!({
-            "pid": self.pid,
-            "ppid": self.ppid,
-            "node": self.node.as_deref().unwrap_or("app"),
-            "orphan": self.orphan,
-            "age": seconds_between(self.started, now).max(0.0) as u64,
-            "command": self.command,
-        })
+    pub fn entry(&self, now: SystemTime) -> ProcessEntry {
+        ProcessEntry {
+            pid: self.pid,
+            ppid: self.ppid,
+            node: self.node.clone().unwrap_or_else(|| "app".to_owned()),
+            orphan: self.orphan,
+            age: seconds_between(self.started, now).max(0.0) as u64,
+            command: self.command.clone(),
+        }
     }
 }
 
@@ -391,6 +391,7 @@ impl ReapPolicy {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
     use std::time::Duration;
 
     const T0: u64 = 1_790_000_000;
@@ -781,9 +782,9 @@ mod tests {
             orphan: false,
         };
         assert_eq!(
-            process.json(at(90)),
+            crate::protocol::handler::wire(&process.entry(at(90))),
             json!({"pid":7,"ppid":1,"node":"app","orphan":false,"age":90,"command":"node x"})
         );
-        assert_eq!(process.json(SystemTime::UNIX_EPOCH)["age"], 0);
+        assert_eq!(process.entry(SystemTime::UNIX_EPOCH).age, 0);
     }
 }

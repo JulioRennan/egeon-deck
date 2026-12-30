@@ -378,7 +378,7 @@ pub fn plan(
         match edge.max_sends {
             PlanField::Set(n) if !(1..=MAX_SENDS_CEILING).contains(&n) => {
                 errors.push(format!(
-                    "aresta {}→{}: maxSends tem de ficar entre 1 e {MAX_SENDS_CEILING}",
+                    "aresta {}→{}: max_sends tem de ficar entre 1 e {MAX_SENDS_CEILING}",
                     edge.from, edge.to
                 ));
                 ok = false;

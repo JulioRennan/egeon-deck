@@ -60,7 +60,9 @@ macro_rules! string_newtype {
 
 /// Id de um nó dentro da bancada. Vai em caminho de URL, em nome de tópico e
 /// no endereço de dispatch, então só leva o que não precisa de escape.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(
+    Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, schemars::JsonSchema,
+)]
 #[serde(try_from = "String", into = "String")]
 pub struct NodeId(String);
 string_newtype!(NodeId);
@@ -141,7 +143,7 @@ fn folder_id(raw: String) -> Result<String, IdError> {
 macro_rules! folder_newtype {
     ($(#[$doc:meta])* $name:ident) => {
         $(#[$doc])*
-        #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+        #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, schemars::JsonSchema)]
         #[serde(try_from = "String", into = "String")]
         pub struct $name(String);
         string_newtype!($name);
@@ -170,7 +172,9 @@ folder_newtype!(ProjectId);
 ///
 /// O Swift não barra a barra no nome, e uma bancada `a/b` fica sem alcance
 /// pelo endereço. É defeito de lá, portado como está.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(
+    Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, schemars::JsonSchema,
+)]
 #[serde(try_from = "String", into = "String")]
 pub struct WorkbenchName(String);
 string_newtype!(WorkbenchName);
@@ -247,7 +251,7 @@ impl fmt::Display for Address {
 
 /// Nome de branch como o usuário escreveu. O Swift só recusa o vazio; o
 /// resto quem julga é o git.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(try_from = "String", into = "String")]
 pub struct BranchName(String);
 string_newtype!(BranchName);

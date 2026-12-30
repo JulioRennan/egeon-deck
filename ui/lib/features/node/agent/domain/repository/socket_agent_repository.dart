@@ -58,6 +58,10 @@ class SocketAgentRepository implements AgentRepository {
   Future<void> restart(String nodeId) => _send('node_restart', nodeId);
 
   @override
+  Future<void> autoName(String nodeId, {required bool on}) =>
+      _send('set_node', nodeId, {'auto_name': on});
+
+  @override
   Future<void> retry(String nodeId, {required bool now}) =>
       _send('retry', nodeId, {'now': now});
 

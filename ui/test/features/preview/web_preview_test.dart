@@ -151,7 +151,7 @@ void main() {
       'prévia', () async {
     repo.push(
       FilesBoard.fromMap(
-        board(changes: const []).toMap()..remove('webProfile'),
+        board(changes: const []).toMap()..remove('web_profile'),
       ),
     );
     final cubit = preview();
@@ -325,11 +325,11 @@ void main() {
     inject<WebPreviews>().ask(bench, site, opener: 'front');
     await pump();
     expect(files.openerOf(site), 'front');
-    expect(repo.layouts.last.toMap()['openedBy'], {site: 'front'});
+    expect(repo.layouts.last.toMap()['opened_by'], {site: 'front'});
     files.closeTab(files.layout.focused, site);
     await pump();
     expect(files.openerOf(site), isNull);
-    expect(repo.layouts.last.toMap().containsKey('openedBy'), isFalse);
+    expect(repo.layouts.last.toMap().containsKey('opened_by'), isFalse);
 
     // O layout do core (fixture files), com o nó que abriu cada aba: a web
     // do editor (decisão 98) e as da janela de prévia que os agentes abriram
@@ -340,7 +340,7 @@ void main() {
     final layout = FilesBoard.fromMap(contractFilesEvent()).layout;
     expect(layout.openerOf(checkout), 'claude');
     expect(layout.openerOf(plano), 'revisor');
-    expect(layout.toMap()['openedBy'], {
+    expect(layout.toMap()['opened_by'], {
       checkout: 'claude',
       plano: 'revisor',
       vite: 'claude',

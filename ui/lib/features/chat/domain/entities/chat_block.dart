@@ -37,7 +37,7 @@ class ChatWho {
   factory ChatWho.fromMap(Map<String, Object?> map) => ChatWho(
     id: map['id']! as String,
     address: map['address']! as String,
-    isAgent: map['isAgent'] as bool? ?? false,
+    isAgent: map['is_agent'] as bool? ?? false,
     role: map['role'] as String?,
   );
 }
@@ -99,13 +99,13 @@ class ChatStep {
   factory ChatStep.fromMap(Map<String, Object?> map) => ChatStep(
     glyph: map['glyph'] as String? ?? '→',
     text: map['text'] as String? ?? '',
-    sendTo: map['sendTo'] as String?,
+    sendTo: map['send_to'] as String?,
     detail: map['detail'] as String?,
     diff: map['diff'] == null
         ? null
         : [for (final l in map['diff']! as List<Object?>) l! as String],
     output: map['output'] as String?,
-    isError: map['isError'] as bool? ?? false,
+    isError: map['is_error'] as bool? ?? false,
     path: map['path'] as String?,
     write: map['write'] as bool? ?? false,
   );
@@ -251,10 +251,10 @@ class ChatQuote {
   final String targetKey;
 
   factory ChatQuote.fromMap(Map<String, Object?> map) => ChatQuote(
-    authorId: map['authorId'] as String?,
+    authorId: map['author_id'] as String?,
     text: map['text']! as String,
     at: DateTime.parse(map['at']! as String),
-    targetKey: map['targetKey']! as String,
+    targetKey: map['target_key']! as String,
   );
 }
 
@@ -356,7 +356,7 @@ sealed class ChatBlock {
 
   factory ChatBlock.fromMap(Map<String, Object?> map) {
     final id = map['id']! as String;
-    final key = map['messageKey']! as String;
+    final key = map['message_key']! as String;
     final first = map['first'] as bool? ?? false;
     final last = map['last'] as bool? ?? false;
     final depth = map['depth'] as int? ?? 0;
@@ -455,7 +455,7 @@ sealed class ChatBlock {
           from: who('from')!,
           count: map['count']! as int,
           summary: map['summary'] as String? ?? '',
-          lastStep: map['lastStep'] as String? ?? '',
+          lastStep: map['last_step'] as String? ?? '',
           level: GroupLevel.fromWire(map['level']),
           files: [
             for (final f in map['files'] as List<Object?>? ?? const [])
@@ -495,7 +495,7 @@ sealed class ChatBlock {
           live: map['live'] == null
               ? null
               : ChatLive.fromMap(map['live']! as Map<String, Object?>),
-          liveBy: map['liveBy'] as String?,
+          liveBy: map['live_by'] as String?,
           keys: {for (final k in map['keys'] as List<Object?>? ?? []) '$k'},
           open: map['open'] as bool? ?? false,
           messages: mapList(map['messages'], ConversationMessage.fromMap),
@@ -538,7 +538,7 @@ sealed class ChatBlock {
           from: who('from')!,
           name: map['name']! as String,
         );
-      case 'skillsNote':
+      case 'skills_note':
         return SkillsNoteBlock(
           id: id,
           messageKey: key,

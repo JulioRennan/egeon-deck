@@ -1,0 +1,42 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>O que dá para pedir ao Egeon</title>
+<style>
+:root{color-scheme:dark;--bg:#111315;--card:#1a1d21;--line:#272b30;--tx:#e9eaec;--mut:#a0a6ae;--risk:#f0a35e;--acc:#7db4e6}
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:20px}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 "Noto Sans",system-ui,sans-serif}
+.pg{max-width:1280px;margin:auto;padding:36px 20px 90px;display:grid;grid-template-columns:220px minmax(0,1fr);gap:44px}
+nav{position:sticky;top:24px;align-self:start;font-size:14px;max-height:calc(100vh - 48px);overflow:auto}nav a{display:block;color:var(--mut);text-decoration:none;padding:6px 10px;border-radius:7px}nav a:hover{background:var(--card);color:var(--tx)}
+input{width:100%;background:var(--card);border:1px solid var(--line);border-radius:9px;color:var(--tx);padding:9px 12px;font:inherit;font-size:14px;margin-bottom:12px}
+h1{font-size:27px;line-height:1.25;margin:0 0 10px;text-wrap:balance}a{color:var(--acc)}p{margin:0 0 8px;color:var(--mut);max-width:65ch}
+section{margin-top:52px}h2{font-size:22px;margin:0 0 2px}h3{font-size:14px;margin:24px 0 2px;color:var(--acc);font-weight:600}
+.r{padding:22px 0 26px;border-bottom:1px solid var(--line)}.r h4{font-size:16px;font-weight:600;margin:0}
+.w{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px 28px;margin-top:10px}.w+.w{margin-top:22px}.w>*{min-width:0}
+code,pre{font:13px/1.55 "JetBrains Mono",ui-monospace,Menlo,monospace}.n{margin-bottom:8px;color:var(--mut)}.n code{color:var(--acc)}
+.l{font-size:13px;font-weight:600;margin:10px 0 2px}.f{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr);gap:0 14px;margin:0;font-size:14px}
+.f dt,.f dd{margin:0;padding:4px 0}.f dt{overflow-wrap:anywhere}.f dd{color:var(--mut)}.f dd b{font-weight:400;color:var(--tx)}
+pre{margin:0;background:var(--card);border-radius:8px;padding:10px 12px;overflow:auto;max-height:420px}.none{font-size:14px;color:var(--mut)}
+.c{color:var(--risk);font-size:13px;margin-left:8px;font-weight:400}.i{color:var(--mut);font-size:13px;margin-left:8px;font-weight:400}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}#none{display:none;margin-top:40px}
+@media(max-width:820px){.pg{grid-template-columns:minmax(0,1fr);gap:18px}nav{position:static;max-height:none}nav div{display:flex;flex-wrap:wrap}.w{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style><div class="pg"><nav><input id="q" type="search" placeholder="Buscar" aria-label="Buscar"><div id="ix"></div></nav><main>
+<h1>O que dá para pedir ao Egeon</h1>
+<p>Cada pedido traz a entrada, a saída e um exemplo. Os que começam com GET ou POST são chamadas HTTP. Os outros nomes são do canal ao vivo.</p>
+<p>No canal ao vivo, o <code>re</code> da resposta repete o <code>id</code> do pedido. Quando dá certo, vem <code>ok: true</code>. Quando não dá, vem <code>ok: false</code> com o motivo em <code>error</code>. No HTTP, o erro vem do mesmo jeito, com o código 400, 403, 404, 405 ou 409.</p>
+<p>Esta página sai do código do Egeon, e um teste falha quando ela fica para trás. Os exemplos são conferidos do mesmo jeito; os longos aparecem encurtados. Para máquinas há <a href="api/openapi.json">openapi.json</a> (HTTP) e <a href="api/asyncapi.json">asyncapi.json</a> (canal ao vivo).</p>
+<p><span class="c" style="margin:0">cuidado</span>: apaga, encerra, grava arquivo ou faz algo rodar no computador.</p>
+<p><span class="i" style="margin:0">interno</span>: só serve à janela do app ou aos ganchos. No canal ao vivo, quem não é a janela recebe erro se pedir. O resto serve ao Duo, ao celular e a scripts.</p>
+<p>No HTTP, um campo como <code>max_sends</code> ainda vem também com o nome antigo, <code>maxSends</code>. Use o novo: o antigo vai sair.</p>
+<div id="out"></div><p id="none">Nada encontrado.</p></main></div>
+<script>
+const D=/*DATA*/;const h=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const list=(l,o)=>`<dl class="f">${l.map(x=>`<dt><code>${h(x[0])}</code></dt><dd><b>${h(x[1])}</b>${x[2]?'':o}: ${h(x[3])}</dd>`).join('')}</dl>`;
+const inp=l=>l.length?list(l,', opcional'):'<div class="none">Nada.</div>';
+const outp=l=>list(l,', pode faltar');
+const way=(w,k)=>`<div class="w"><div><div class="n">${k?'Também por ':''}<code>${h(w.n)}</code>${w.eg?` ou no terminal: <code>${h(w.eg)}</code>`:''}</div><div class="l">Entrada</div>${inp(w.i)}<div class="l">Saída</div>${w.o.length?outp(w.o):w.a.includes('"ok": true')?'<div class="none">Só a confirmação.</div>':''}${w.t?`<div class="none">${h(w.t)}</div>`:''}</div><div><div class="l">Pedido</div><pre tabindex="0">${h(w.q)}</pre><div class="l">Resposta</div><pre tabindex="0">${h(w.a)}</pre></div></div>`;
+const row=r=>`<div class="r"><h4>${h(r.d)}${r.e=='R'?'<span class="c">cuidado</span>':''}${r.v=='I'?'<span class="i">interno</span>':''}</h4>${r.w.map(way).join('')}</div>`;
+const grp=(t,l)=>l.length?`<h3>${t}</h3>${l.sort((a,b)=>(a.v=='I')-(b.v=='I')).map(row).join('')}`:'';
+function draw(){const t=q.value.trim().toLowerCase();let o='',x='';
+D.forEach((s,i)=>{const ok=r=>!t||[r.d,s.t,...r.w.flatMap(w=>[w.n,w.eg,...w.i.map(x=>x[0]),...w.o.map(x=>x[0])])].join(' ').toLowerCase().includes(t),R=s.rows.filter(ok),L=s.live.filter(ok);if(!R.length&&!L.length)return;
+x+=`<a href="#s${i}">${h(s.t)}</a>`;o+=`<section id="s${i}"><h2>${h(s.t)}</h2><p>${h(s.i)}</p>${grp('Consultar',R.filter(r=>r.e=='L'))}${grp('Fazer',R.filter(r=>r.e!='L'))}${grp('Acompanhar ao vivo',L)}</section>`});
+out.innerHTML=o;ix.innerHTML=x;none.style.display=o?'none':'block'}
+q.oninput=draw;draw();
+</script></html>

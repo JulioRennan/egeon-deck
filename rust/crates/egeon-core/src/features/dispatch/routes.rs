@@ -6,9 +6,8 @@
 //! relativa: `targets`, `conversation`, (permissões), `activity`, `retry`,
 //! `message`, (maestro), …, `peers`, …, `dispatch`.
 
+use crate::protocol::route_replies::{Dispatched, Done, PeerRow, Peers, Targets};
 use std::time::SystemTime;
-
-use serde_json::{Value, json};
 
 use super::coordination::{Coordination, Links, Outward, World};
 use super::marker::HookEvent;
@@ -32,7 +31,10 @@ pub fn targets(
     _: &dyn World,
 ) -> Handled {
     let all = state.dispatcher.active_addresses();
-    plain(RouteReply::ok(json!({"targets": all, "all": all})))
+    plain(RouteReply::ok(Targets {
+        targets: all.clone(),
+        all,
+    }))
 }
 
 /// `POST` com `/conversation` ou `/session` no alvo — `ControlSocket.swift:213`.
@@ -49,10 +51,7 @@ pub fn conversation(
         return plain(RouteReply::err(400, "id é obrigatório"));
     }
     let Some(address) = state.hook_caller(req.origin.as_deref(), req.param("target")) else {
-        return plain(RouteReply::with_status(
-            403,
-            json!({"ok": false, "error": NOT_FROM_TERMINAL}),
-        ));
+        return plain(RouteReply::err(403, NOT_FROM_TERMINAL));
     };
     let mut out = vec![Outward::Conversation {
         address: address.clone(),
@@ -66,7 +65,7 @@ pub fn conversation(
                 .unwrap_or_default(),
         );
     }
-    (RouteReply::ok(json!({"ok": true})), out)
+    (RouteReply::ok(Done { ok: true }), out)
 }
 
 /// `POST` com `/activity` no alvo — `ControlSocket.swift:334`.
@@ -93,7 +92,7 @@ pub fn activity(
     let out = state
         .hook(&address, Hook::from_query(event, &req.query), now, world)
         .unwrap_or_default();
-    (RouteReply::ok(json!({"ok": true})), out)
+    (RouteReply::ok(Done { ok: true }), out)
 }
 
 /// `POST` com `/retry` no alvo — `ControlSocket.swift:363`. `?target=&now=1`
@@ -110,7 +109,7 @@ pub fn retry(
         .retry_control(target, req.param("now") == Some("1"), now)
     {
         Some(effects) => (
-            RouteReply::ok(json!({"ok": true})),
+            RouteReply::ok(Done { ok: true }),
             state.absorb(effects, now, world),
         ),
         None => plain(RouteReply::err(
@@ -158,7 +157,7 @@ fn deliver(
         .as_deref()
         .filter(|o| state.dispatcher.target(o).is_some());
     match state.dispatcher.dispatch(request, origin, &Links(world)) {
-        Ok(detail) => plain(RouteReply::ok(json!({"ok": true, "detail": detail}))),
+        Ok(detail) => plain(RouteReply::ok(Dispatched { ok: true, detail })),
         Err(error) => plain(RouteReply::err(404, error.to_string())),
     }
 }
@@ -175,17 +174,16 @@ pub fn peers(
         .origin
         .as_deref()
         .filter(|o| state.dispatcher.target(o).is_some());
-    let peers: Vec<Value> = origin
+    let peers: Vec<PeerRow> = origin
         .map(|o| state.dispatcher.peers(o, &Links(world)))
         .unwrap_or_default()
         .into_iter()
-        .map(|peer| {
-            let mut entry = json!({"address": peer.address, "cli": peer.cli});
-            if let (Some(role), Some(map)) = (peer.role, entry.as_object_mut()) {
-                map.insert("role".to_owned(), json!(role));
-            }
-            entry
+        .map(|peer| PeerRow {
+            address: peer.address,
+            cli: peer.cli,
+            name: peer.name,
+            role: peer.role,
         })
         .collect();
-    plain(RouteReply::ok(json!({ "peers": peers })))
+    plain(RouteReply::ok(Peers { peers }))
 }

@@ -33,6 +33,11 @@ esac
 case "$FLAVOR" in
   stable) APP_NAME="EgeonDeck";     DISPLAY="Egeon Deck Next";       BUNDLE_ID="dev.duckcoder.egeondeck.next" ;;
   dev)    APP_NAME="EgeonDeck Dev"; DISPLAY="Egeon Deck Next (dev)"; BUNDLE_ID="dev.duckcoder.egeondeck.next.dev" ;;
+  # Um dev só daquela feature, com pasta e ícone próprios (feature.sh).
+  feature)
+    APP_NAME="${FEATURE_APP:?use o feature.sh}"; DISPLAY="$APP_NAME"
+    BUNDLE_ID="dev.duckcoder.egeondeck.feature.${FEATURE_NAME:?use o feature.sh}"
+    : "${FEATURE_HOME:?use o feature.sh}" "${FEATURE_ICON:?use o feature.sh}" ;;
   *)      echo "flavor desconhecido: $FLAVOR (use stable ou dev)"; exit 1 ;;
 esac
 
@@ -57,9 +62,13 @@ pb "Set :CFBundleName $APP_NAME"
 pb "Delete :CFBundleDisplayName" 2>/dev/null || true
 pb "Add :CFBundleDisplayName string $DISPLAY"
 pb "Delete :LSEnvironment" 2>/dev/null || true
-if [ "$FLAVOR" = "dev" ]; then
+if [ "$FLAVOR" != "stable" ]; then
   pb "Add :LSEnvironment dict"
   pb "Add :LSEnvironment:EGEON_FLAVOR string dev"
+fi
+# No plist, e não no `open`: vale também para quem abre pelo Finder ou Dock.
+if [ "$FLAVOR" = "feature" ]; then
+  pb "Add :LSEnvironment:EGEON_HOME string $FEATURE_HOME"
 fi
 
 # O build é o commit, como no Swift: "+" marca build com mudança não commitada.
@@ -70,7 +79,8 @@ pb "Set :CFBundleVersion $BUILD"
 # O dev precisa ser reconhecível de relance no Dock, senão você fala com o app
 # errado. O ícone vem do do Swift; o .icns sobrepõe o do catálogo de assets.
 ICON_SRC="$UI_DIR/../design/brand/logo/app-icon-dev.png"
-if [ "$FLAVOR" = "dev" ] && [ -f "$ICON_SRC" ]; then
+[ "$FLAVOR" = "feature" ] && ICON_SRC="$FEATURE_ICON"
+if [ "$FLAVOR" != "stable" ] && [ -f "$ICON_SRC" ]; then
   WORK=$(mktemp -d)
   SET="$WORK/AppIcon.iconset"
   mkdir -p "$SET"

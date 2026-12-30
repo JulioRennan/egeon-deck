@@ -4,8 +4,6 @@
 //! Comandos do `/ui` que chegam aqui: template_open, template_edit,
 //! template_save e template_close.
 
-use serde_json::json;
-
 use super::Actor;
 use super::library_commands::{unknown_component, unknown_template};
 use super::node_commands::unknown_bench;
@@ -19,6 +17,7 @@ use crate::features::workbench::store as templates;
 use crate::features::workspace::routes::OrgEffect;
 use crate::protocol::message::{Event, EventBody, Reply, Topic};
 use crate::protocol::org::Rect;
+use crate::protocol::replies::{DraftRef, MaybeNode, NodeIds};
 use crate::protocol::template::{
     AddTemplate, TemplateChange, TemplateEdit, TemplateHead, TemplateOpen, TemplateRef,
     TemplateSave, TemplateSaved, TemplateState,
@@ -115,7 +114,12 @@ impl Actor {
             self.dispatch_workbench_opened(&name);
             self.activity_tick();
         }
-        Reply::with(re, &json!({"draft": id}))
+        Reply::with(
+            re,
+            &DraftRef {
+                draft: id.to_string(),
+            },
+        )
     }
 
     pub(super) fn template_edit(&mut self, re: u64, e: TemplateEdit) -> Reply {
@@ -178,7 +182,12 @@ impl Actor {
             Ok(node) => {
                 self.publish_template(&e.draft);
                 match node.map(NodeId::new) {
-                    Some(Ok(node)) => Reply::with(re, &json!({"node": node})),
+                    Some(Ok(node)) => Reply::with(
+                        re,
+                        &MaybeNode {
+                            node: Some(node.into()),
+                        },
+                    ),
                     _ => Reply::ok(re),
                 }
             }
@@ -290,6 +299,11 @@ impl Actor {
             }
         }
         self.apply_org(vec![OrgEffect::PersistWorkbenches]);
-        Reply::with(re, &json!({"nodes": ids}))
+        Reply::with(
+            re,
+            &NodeIds {
+                nodes: ids.into_iter().map(str::to_owned).collect(),
+            },
+        )
     }
 }

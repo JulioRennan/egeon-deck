@@ -31,6 +31,8 @@ void main() {
     final connection = await connect();
     expect(connection.head, startsWith('GET /ui HTTP/1.1\r\n'));
     expect(connection.head, contains('Upgrade: egeon-ndjson'));
+    // Sem se apresentar, o core só atende o que é público (decisão 131).
+    expect(connection.head, contains('Egeon-Client: window'));
     expect(client.link, EgeonLink.connected);
   });
 

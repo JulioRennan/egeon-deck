@@ -434,6 +434,33 @@ abstract final class EgIcons {
     EgPath('M8 1.5l1.6 4.2 4.2 1.6-4.2 1.6L8 13.1 6.4 8.9 2.2 7.3l4.2-1.6z'),
   ]);
 
+  /// O menu do app e as Configurações (decisão 135).
+  static const dial = EgIconData('dial', [
+    EgCircle(8, 8, 6),
+    EgPath('M8 8l2.5-2.5'),
+  ]);
+  static const star = EgIconData('star', [
+    EgPath('M8 2l1.5 4.5L14 8l-4.5 1.5L8 14l-1.5-4.5L2 8l4.5-1.5z'),
+  ]);
+  static const sliders = EgIconData('sliders', [
+    EgPath('M2.5 4.5h6M11.5 4.5h2M2.5 11.5h2M7.5 11.5h6'),
+    EgCircle(10, 4.5, 1.5),
+    EgCircle(6, 11.5, 1.5),
+  ]);
+  static const chip = EgIconData('chip', [
+    EgRect(4, 4, 8, 8, 1.5),
+    EgPath(
+      'M6.5 1.5V4M9.5 1.5V4M6.5 12v2.5M9.5 12v2.5M1.5 6.5H4M1.5 9.5H4M12 6.5h2.5M12 9.5h2.5',
+    ),
+  ]);
+  static const update = EgIconData('update', [
+    EgCircle(8, 8, 6),
+    EgPath('M8 11V5.5M5.5 7.5L8 5l2.5 2.5'),
+  ]);
+  static const cornerSettings = EgIconData('corner-settings', [
+    EgPath('M2.5 5h6.5M12 5h1.5M2.5 11h1.5M7 11h6.5M10.5 3.5v3M5.5 9.5v3'),
+  ]);
+
   static const v3Overrides = <String>{
     'terminal',
     'globe',
@@ -546,6 +573,12 @@ abstract final class EgIcons {
     tablet,
     sparkle,
     phone,
+    dial,
+    star,
+    sliders,
+    chip,
+    update,
+    cornerSettings,
   ];
 
   static final _byName = {for (final icon in all) icon.name: icon};

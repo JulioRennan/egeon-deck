@@ -15,6 +15,7 @@ class SidebarCommands {
     required this.onRemoveWorkspace,
     required this.onRemoveProject,
     required this.onRename,
+    required this.onAutoName,
     required this.onDuplicateAsWorktree,
     required this.onEditRules,
     required this.onRecolor,
@@ -33,6 +34,9 @@ class SidebarCommands {
   final void Function(SidebarWorkspace workspace, SidebarProject project)
   onRemoveProject;
   final void Function(SidebarBench bench) onRename;
+
+  /// Liga ou desliga o nome automático.
+  final void Function(SidebarBench bench) onAutoName;
   final void Function(SidebarBench bench) onDuplicateAsWorktree;
   final void Function(SidebarBench bench) onEditRules;
   final void Function(SidebarBench bench) onRecolor;

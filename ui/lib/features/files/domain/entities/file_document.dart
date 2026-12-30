@@ -186,7 +186,7 @@ class FileDocument {
     path: map['path']! as String,
     exists: map['exists'] as bool? ?? true,
     binary: map['binary'] as bool? ?? false,
-    tooLarge: map['tooLarge'] as bool? ?? false,
+    tooLarge: map['too_large'] as bool? ?? false,
     text: map['text'] as String?,
     version: map['version'] as String? ?? '',
     language: map['language'] as String? ?? 'plaintext',
@@ -198,7 +198,7 @@ class FileDocument {
       final Map<String, Object?> m => FileTouch.fromMap(m),
       _ => null,
     },
-    lockedBy: map['lockedBy'] as String?,
+    lockedBy: map['locked_by'] as String?,
     history: [
       for (final h in map['history'] as List<Object?>? ?? const [])
         FileEvent.fromMap(h! as Map<String, Object?>),
@@ -258,13 +258,13 @@ class FileDocument {
     'path': path,
     'exists': exists,
     'binary': binary,
-    'tooLarge': tooLarge,
+    'too_large': tooLarge,
     'text': ?text,
     'version': version,
     'language': language,
     'lines': [for (final l in lines) l.toMap()],
     'last': last?.toMap(),
-    'lockedBy': lockedBy,
+    'locked_by': lockedBy,
     'history': [for (final h in history) h.toMap()],
     'syntax': switch (syntax) {
       final spans? => {'spans': spans},

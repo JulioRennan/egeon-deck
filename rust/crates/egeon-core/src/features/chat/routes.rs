@@ -18,13 +18,15 @@
 use std::collections::BTreeMap;
 use std::time::SystemTime;
 
-use serde_json::{Value, json};
-
 use super::store::ChatHistory;
 use super::thread::{ChatParticipant, activity_name};
 use super::view::{ChatUpdate, ChatView};
 use crate::features::activity::model::Activity;
 use crate::protocol::handler::{RouteReply, RouteRequest};
+use crate::protocol::replies::{ChatState, PermissionCard};
+use crate::protocol::route_replies::{
+    ChatArchived, ChatComposer, ChatPerson, ChatPicture, ChatPopup,
+};
 
 /// Uma bancada com chat: o id (a pasta de dados), o nome (o que as rotas
 /// recebem em `target`) e a visualização em que ela está.
@@ -152,7 +154,7 @@ impl ChatRoutes {
     }
 
     /// A bandeja de permissão da bancada (op `permissions`); vazia a esvazia.
-    pub fn set_permissions(&mut self, id: &str, list: Vec<Value>) -> Vec<ChatEffect> {
+    pub fn set_permissions(&mut self, id: &str, list: Vec<PermissionCard>) -> Vec<ChatEffect> {
         let Some(bench) = self.benches.get_mut(id) else {
             return Vec::new();
         };
@@ -167,7 +169,7 @@ impl ChatRoutes {
     // ---- comandos do canal `/ui` (protocol/chat.rs) --------------------------
 
     /// `chat_snapshot{workbench}` → `{rev, blocks, participants, queues, permissions}`.
-    pub fn snapshot_of(&self, id: &str, node: Option<&str>) -> Option<Value> {
+    pub fn snapshot_of(&self, id: &str, node: Option<&str>) -> Option<ChatState> {
         self.chosen(id, node).map(ChatView::snapshot)
     }
 
@@ -434,9 +436,7 @@ pub fn chat_clear(
     bench.composer.clear();
     let effects: Vec<ChatEffect> = update.into_iter().map(ChatEffect::Ui).collect();
     let reply = match archived {
-        None => RouteReply::ok(json!({
-            "ok": true, "workbench": name, "archived": Value::Null,
-            "detail": "conversa já estava vazia"})),
+        None => RouteReply::ok(ChatArchived::new(name, None)),
         Some(path) => {
             crate::log!(
                 "chat[{name}]: conversa limpa — arquivada em {}",
@@ -444,8 +444,7 @@ pub fn chat_clear(
                     .map(|n| n.to_string_lossy())
                     .unwrap_or_default()
             );
-            RouteReply::ok(json!({
-                "ok": true, "workbench": name, "archived": path.to_string_lossy()}))
+            RouteReply::ok(ChatArchived::new(name, Some(&path)))
         }
     };
     (reply, effects)
@@ -537,37 +536,42 @@ pub fn chat_get(
 
 /// O retrato do chat de uma bancada, com as chaves do `ChatContainer.snapshot`
 /// (`ChatContainer.swift:836`) mais `workbench` e `mode` (`main.swift:440`).
-fn snapshot(bench: &Bench) -> Value {
-    let mut out = match bench.view.route_snapshot() {
-        Value::Object(map) => map,
-        _ => serde_json::Map::new(),
-    };
-    let participants: Vec<Value> = bench
-        .participants
-        .iter()
-        .map(|p| {
-            json!({"id": p.id, "address": p.address, "agent": p.is_agent,
-                   "activity": activity_name(&p.activity), "role": p.role.clone().unwrap_or_default()})
-        })
-        .collect();
-    out.insert(
-        "focus".into(),
-        json!(bench.focused.clone().unwrap_or_default()),
-    );
-    out.insert("viewing".into(), json!("thread"));
-    out.insert("queuePanel".into(), json!(""));
-    out.insert("queuePanelWidth".into(), json!(0));
-    out.insert("queues".into(), json!([]));
-    out.insert("participants".into(), Value::Array(participants));
-    out.insert("composer".into(), json!({"text": bench.composer}));
-    out.insert("popup".into(), json!({"mode": "none"}));
-    out.insert("workbench".into(), json!(bench.name));
-    out.insert("mode".into(), json!(bench.mode));
-    Value::Object(out)
+fn snapshot(bench: &Bench) -> ChatPicture {
+    let (pending, blocks, messages) = bench.view.route_rows();
+    ChatPicture {
+        workbench: bench.name.clone(),
+        mode: bench.mode.to_string(),
+        focus: bench.focused.clone().unwrap_or_default(),
+        viewing: "thread".to_owned(),
+        queue_panel: String::new(),
+        queue_panel_width: 0,
+        queues: Vec::new(),
+        participants: bench
+            .participants
+            .iter()
+            .map(|p| ChatPerson {
+                id: p.id.clone(),
+                address: p.address.clone(),
+                agent: p.is_agent,
+                activity: activity_name(&p.activity).to_string(),
+                role: p.role.clone().unwrap_or_default(),
+            })
+            .collect(),
+        composer: ChatComposer {
+            text: bench.composer.clone(),
+        },
+        popup: ChatPopup {
+            mode: "none".to_owned(),
+        },
+        pending,
+        blocks,
+        messages,
+    }
 }
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
     use std::collections::BTreeSet;
     use std::time::{Duration, UNIX_EPOCH};
 
@@ -690,8 +694,8 @@ mod tests {
         for key in [
             "focus",
             "viewing",
-            "queuePanel",
-            "queuePanelWidth",
+            "queue_panel",
+            "queue_panel_width",
             "queues",
             "participants",
             "composer",

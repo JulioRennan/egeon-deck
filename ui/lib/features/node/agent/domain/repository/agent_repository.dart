@@ -18,6 +18,9 @@ abstract interface class AgentRepository {
   /// cancela (ADR-072).
   Future<void> retry(String nodeId, {required bool now});
 
+  /// Liga ou desliga o nome automático deste agente.
+  Future<void> autoName(String nodeId, {required bool on});
+
   /// Cancela o turno em andamento de um nó sem terminal (ACP).
   Future<void> cancelTurn(String nodeId);
 

@@ -9,6 +9,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use super::message::Reply;
@@ -16,11 +17,69 @@ use crate::commons::ids::{NodeId, WorkbenchId};
 pub use crate::features::files::model::{
     EditorGroup, EditorLayout, EditorPane, FilesError, PreviewTabs,
 };
+use crate::features::files::model::{default_groups, default_preview_width, default_side_width};
 pub use crate::features::syntax::model::TextEdit;
 
+/// O grupo de editores no canal ao vivo, em `snake_case` como o resto dele. O
+/// [`EditorLayout`] é o do disco, que segue com os nomes de sempre.
+#[derive(Serialize, Deserialize, JsonSchema)]
+#[serde(remote = "EditorLayout")]
+#[schemars(rename = "EditorLayout")]
+#[allow(dead_code)]
+pub(crate) struct LayoutWire {
+    #[serde(default)]
+    side: bool,
+    /// Em px lógicos.
+    #[serde(default = "default_side_width", alias = "sideWidth")]
+    side_width: f64,
+    #[serde(default)]
+    focused: usize,
+    #[serde(default)]
+    history: bool,
+    #[serde(default = "default_groups")]
+    groups: Vec<EditorGroup>,
+    /// Quem abriu cada aba: da aba para o id do nó.
+    #[serde(
+        default,
+        alias = "openedBy",
+        skip_serializing_if = "BTreeMap::is_empty"
+    )]
+    opened_by: BTreeMap<String, String>,
+    #[serde(default, skip_serializing_if = "EditorPane::is_editor")]
+    pane: EditorPane,
+    /// A largura da janela de prévia, em px lógicos.
+    #[serde(default = "default_preview_width", alias = "previewWidth")]
+    preview_width: f64,
+    #[serde(default, skip_serializing_if = "PreviewTabs::is_empty")]
+    preview: PreviewTabs,
+}
+
+/// O mesmo, para a bancada que ainda não tem.
+pub(crate) mod layout_opt {
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    use super::{EditorLayout, LayoutWire};
+
+    #[derive(Serialize)]
+    struct Out<'a>(#[serde(with = "LayoutWire")] &'a EditorLayout);
+
+    #[derive(Deserialize)]
+    struct In(#[serde(with = "LayoutWire")] EditorLayout);
+
+    pub fn serialize<S: Serializer>(
+        layout: &Option<EditorLayout>,
+        s: S,
+    ) -> Result<S::Ok, S::Error> {
+        layout.as_ref().map(Out).serialize(s)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Option<EditorLayout>, D::Error> {
+        Ok(Option::<In>::deserialize(d)?.map(|l| l.0))
+    }
+}
+
 /// O estado do tópico `files/<bancada>`.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct FilesState {
     pub root: String,
     /// `null` fora do git.
@@ -31,6 +90,8 @@ pub struct FilesState {
     pub read_only: Vec<NodeReads>,
     /// Os agentes que editaram ou leram cada arquivo, o mais recente primeiro.
     pub touched: BTreeMap<String, Vec<NodeId>>,
+    #[serde(with = "LayoutWire")]
+    #[schemars(with = "LayoutWire")]
     pub layout: EditorLayout,
     /// Os nós de agente da bancada, na ordem do canvas, vivos ou não: os
     /// destinos que a revisão da prévia oferece.
@@ -43,14 +104,14 @@ pub struct FilesState {
 }
 
 /// Um perfil de `web-profiles.json`: o nome e o UUID do armazenamento.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct WebProfile {
     pub name: String,
     pub id: String,
 }
 
 /// O `git status --porcelain` numa letra.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
 pub enum GitStatus {
     /// Modificado.
     M,
@@ -64,13 +125,13 @@ pub enum GitStatus {
     C,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct NodeChanges {
     pub node: NodeId,
     pub files: Vec<FileChange>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct FileChange {
     pub path: String,
     pub added: usize,
@@ -80,15 +141,14 @@ pub struct FileChange {
 }
 
 /// Um agente que só leu: os arquivos, o mais recente primeiro, até 20.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct NodeReads {
     pub node: NodeId,
     pub files: Vec<String>,
 }
 
 /// O estado do tópico `file/<bancada>/<caminho>`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct FileState {
     pub path: String,
     pub exists: bool,
@@ -112,7 +172,7 @@ pub struct FileState {
 }
 
 /// As cores de um texto.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Syntax {
     /// De quatro em quatro: `[linha, coluna, tamanho, tipo, …]`. Linha
     /// 1-based; coluna (0-based) e tamanho em unidades UTF-16; tipo pelo
@@ -121,21 +181,21 @@ pub struct Syntax {
 }
 
 /// Quem escreveu um trecho: linhas 1-based, `to` incluso.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct LineOwner {
     pub from: usize,
     pub to: usize,
     pub node: NodeId,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum TouchKind {
     Edit,
     Read,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct LastTouch {
     pub node: NodeId,
     pub kind: TouchKind,
@@ -143,7 +203,7 @@ pub struct LastTouch {
 }
 
 /// Um item do histórico do arquivo, o mais recente primeiro.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "lowercase")]
 pub enum FileHistory {
     Edit {
@@ -178,7 +238,7 @@ pub enum FileHistory {
 
 // ---- Comandos ----
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct FilesList {
     pub workbench: WorkbenchId,
     /// `""` é a raiz.
@@ -186,7 +246,7 @@ pub struct FilesList {
     pub dir: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct FilesFind {
     pub workbench: WorkbenchId,
     #[serde(default)]
@@ -195,20 +255,23 @@ pub struct FilesFind {
     pub limit: Option<usize>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct FilesSearch {
     pub workbench: WorkbenchId,
     pub query: String,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub regex: bool,
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[serde(
+        default,
+        alias = "caseSensitive",
+        skip_serializing_if = "std::ops::Not::not"
+    )]
     pub case_sensitive: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub limit: Option<usize>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct FileWrite {
     pub workbench: WorkbenchId,
     pub path: String,
@@ -219,7 +282,7 @@ pub struct FileWrite {
     pub force: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct FileRef {
     pub workbench: WorkbenchId,
     pub path: String,
@@ -227,7 +290,7 @@ pub struct FileRef {
 
 /// As cores do texto da aba que ainda não foi gravado: o texto inteiro na
 /// primeira vez (e depois de `resync`), e depois só as edições sobre a `base`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct FileSyntax {
     pub workbench: WorkbenchId,
     pub path: String,
@@ -242,9 +305,11 @@ pub struct FileSyntax {
     pub rev: u64,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct FilesLayout {
     pub workbench: WorkbenchId,
+    #[serde(with = "LayoutWire")]
+    #[schemars(with = "LayoutWire")]
     pub layout: EditorLayout,
 }
 
@@ -252,7 +317,7 @@ pub struct FilesLayout {
 /// arquivo (`path`, `from`, `to`), um trecho solto da prévia web (`snippet`,
 /// `language`), ou os dois. `label` é o rótulo do chip na bolha; `comment` vai
 /// ao agente logo depois do trecho (decisão 98).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Quote {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub path: Option<String>,
@@ -272,30 +337,30 @@ pub struct Quote {
 
 // ---- Respostas ----
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct DirEntry {
     pub name: String,
     pub dir: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct FilesListReply {
     pub entries: Vec<DirEntry>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct FoundFile {
     pub path: String,
     /// Os índices, em caracteres, do `path` que casaram.
     pub hits: Vec<usize>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct FilesFindReply {
     pub items: Vec<FoundFile>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct SearchMatch {
     pub path: String,
     /// 1-based.
@@ -306,14 +371,14 @@ pub struct SearchMatch {
     pub text: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct FilesSearchReply {
     pub matches: Vec<SearchMatch>,
     pub truncated: bool,
 }
 
 /// O que comparar no `files_changes` (decisão 124).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "lowercase")]
 pub enum ChangesRange {
     /// A pasta como está contra o último commit, com os arquivos novos.
@@ -330,20 +395,20 @@ pub enum ChangesRange {
     },
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct FilesChanges {
     pub workbench: WorkbenchId,
     pub range: ChangesRange,
 }
 
 /// `files_commits` e `files_turns`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct FilesOf {
     pub workbench: WorkbenchId,
 }
 
 /// Um trecho do diff.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct DiffHunk {
     /// A primeira linha de cada lado, 1-based (0 no arquivo que não existia).
     pub old: usize,
@@ -355,7 +420,7 @@ pub struct DiffHunk {
     pub lines: Vec<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ChangedPath {
     pub path: String,
     /// O nome de antes, no renomeado.
@@ -387,12 +452,12 @@ impl ChangedPath {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct FilesChangesReply {
     pub files: Vec<ChangedPath>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct CommitEntry {
     pub sha: String,
     pub author: String,
@@ -402,7 +467,7 @@ pub struct CommitEntry {
     pub subject: String,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct FilesCommitsReply {
     /// `false` fora do git.
     pub repo: bool,
@@ -416,8 +481,7 @@ pub struct FilesCommitsReply {
 }
 
 /// Um turno na progressão da bancada.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct TurnEntry {
     pub id: String,
     pub node: String,
@@ -435,24 +499,24 @@ pub struct TurnEntry {
     pub together: Vec<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct FilesTurnsReply {
     pub repo: bool,
     pub turns: Vec<TurnEntry>,
 }
 
 /// A resposta do `file_serve`: `http://127.0.0.1:<porta>/<caminho>`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct FileServeReply {
     pub url: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct FileWriteReply {
     pub version: String,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum SymbolKind {
     Function,
@@ -462,7 +526,7 @@ pub enum SymbolKind {
     Method,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Symbol {
     pub name: String,
     pub kind: SymbolKind,
@@ -470,12 +534,12 @@ pub struct Symbol {
     pub line: usize,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct FileSymbolsReply {
     pub symbols: Vec<Symbol>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct FileSyntaxReply {
     pub rev: u64,
     /// Como o `spans` do `syntax` do tópico; `null` sem gramática.

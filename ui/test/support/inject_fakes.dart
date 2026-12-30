@@ -3,6 +3,7 @@ import 'package:egeon_deck/core/adapters/chrome_logins.dart';
 import 'package:egeon_deck/core/adapters/injector.dart';
 import 'package:egeon_deck/core/adapters/clipboard_writer.dart';
 import 'package:egeon_deck/core/adapters/path_picker.dart';
+import 'package:egeon_deck/features/assistant/domain/repository/assistant_repository.dart';
 import 'package:egeon_deck/features/goto/domain/repository/goto_repository.dart';
 import 'package:egeon_deck/features/home/domain/repository/menu_repository.dart';
 import 'package:egeon_deck/features/library/domain/repository/library_repository.dart';
@@ -80,8 +81,12 @@ void injectFakes({
   ChromeLogins? chrome,
   VoiceRepository? voice,
   DictationRepository? dictation,
+  AssistantRepository? assistant,
 }) {
   registerDomain();
+  if (assistant != null) {
+    Injector.factory<AssistantRepository>(() => assistant);
+  }
   void put<T extends Object>(T? fake) {
     if (fake != null) Injector.singleton<T>(fake);
   }

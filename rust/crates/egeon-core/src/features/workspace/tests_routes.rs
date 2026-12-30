@@ -476,7 +476,7 @@ fn a_rota_de_ligacao() {
     assert_eq!(reply.status, 200);
     assert_eq!(
         reply.json,
-        json!({"ok": true, "a": "a", "b": "b", "direction": "<->", "maxSends": 2, "edges": ["a→b", "b→a"]})
+        json!({"ok": true, "a": "a", "b": "b", "direction": "<->", "max_sends": 2, "edges": ["a→b", "b→a"]})
     );
     assert!(effects.contains(&OrgEffect::PersistWorkbenches));
     assert!(effects.contains(&OrgEffect::Log {

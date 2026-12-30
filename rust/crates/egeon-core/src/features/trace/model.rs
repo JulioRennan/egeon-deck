@@ -155,7 +155,34 @@ pub fn last_entry_text(trace: &str) -> Option<String> {
     let start = (0..lines.len())
         .rev()
         .find(|&i| is_entry_heading(lines[i]) && (i == 0 || lines[i - 1].is_empty()))?;
-    let text: Vec<&str> = lines[start + 1..]
+    entry_text(&lines[start + 1..])
+}
+
+/// Os textos das `count` últimas entradas, da mais antiga para a mais nova.
+/// Com `node`, só as dele.
+pub fn recent_entry_texts(trace: &str, node: Option<&str>, count: usize) -> Vec<String> {
+    let lines: Vec<&str> = trace.lines().collect();
+    let starts: Vec<usize> = (0..lines.len())
+        .filter(|&i| is_entry_heading(lines[i]) && (i == 0 || lines[i - 1].is_empty()))
+        .collect();
+    let texts: Vec<String> = (0..starts.len())
+        .filter(|&n| {
+            let author = lines[starts[n]]
+                .split_once(" · ")
+                .map(|(_, who)| who.trim());
+            node.is_none_or(|node| author == Some(node))
+        })
+        .filter_map(|n| {
+            let end = starts.get(n + 1).copied().unwrap_or(lines.len());
+            entry_text(&lines[starts[n] + 1..end])
+        })
+        .collect();
+    let first = texts.len().saturating_sub(count);
+    texts[first..].to_vec()
+}
+
+fn entry_text(lines: &[&str]) -> Option<String> {
+    let text: Vec<&str> = lines
         .iter()
         .skip_while(|line| !line.is_empty())
         .map(|line| line.trim())

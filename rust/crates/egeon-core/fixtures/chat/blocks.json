@@ -9,14 +9,14 @@
       "kind": "prompt",
       "last": true,
       "mention": false,
-      "messageKey": "p|u1",
+      "message_key": "p|u1",
       "pending": false,
       "quote": null,
       "text": "faz",
       "to": {
         "address": "deck/front",
         "id": "front",
-        "isAgent": true,
+        "is_agent": true,
         "role": null
       }
     },
@@ -31,13 +31,13 @@
       "from": {
         "address": "deck/front",
         "id": "front",
-        "isAgent": true,
+        "is_agent": true,
         "role": null
       },
       "id": "h|u1",
       "kind": "header",
       "last": false,
-      "messageKey": "r|u1",
+      "message_key": "r|u1",
       "quote": null
     },
     {
@@ -57,13 +57,13 @@
       "from": {
         "address": "deck/front",
         "id": "front",
-        "isAgent": true,
+        "is_agent": true,
         "role": null
       },
       "id": "b|u1|0",
       "kind": "prose",
       "last": false,
-      "messageKey": "r|u1"
+      "message_key": "r|u1"
     },
     {
       "code": "let a = 1",
@@ -72,14 +72,14 @@
       "from": {
         "address": "deck/front",
         "id": "front",
-        "isAgent": true,
+        "is_agent": true,
         "role": null
       },
       "id": "b|u1|1",
       "kind": "code",
       "language": "swift",
       "last": false,
-      "messageKey": "r|u1",
+      "message_key": "r|u1",
       "spans": [
         [
           {
@@ -114,13 +114,13 @@
       "from": {
         "address": "deck/front",
         "id": "front",
-        "isAgent": true,
+        "is_agent": true,
         "role": null
       },
       "id": "b|u1|2",
       "kind": "prose",
       "last": true,
-      "messageKey": "r|u1"
+      "message_key": "r|u1"
     },
     {
       "bubble": 1,
@@ -137,15 +137,15 @@
       "from": {
         "address": "deck/front",
         "id": "front",
-        "isAgent": true,
+        "is_agent": true,
         "role": null
       },
       "id": "g|u1|3",
       "kind": "group",
       "last": false,
-      "lastStep": "a.swift",
+      "last_step": "a.swift",
       "level": "titles",
-      "messageKey": "r|u1",
+      "message_key": "r|u1",
       "summary": "Executou 1 comando e editou 1 arquivo"
     },
     {
@@ -156,17 +156,17 @@
       "from": {
         "address": "deck/front",
         "id": "front",
-        "isAgent": true,
+        "is_agent": true,
         "role": null
       },
       "id": "b|u1|3",
       "kind": "step",
       "last": false,
-      "messageKey": "r|u1",
+      "message_key": "r|u1",
       "step": {
         "detail": "swift test",
         "glyph": "$",
-        "isError": false,
+        "is_error": false,
         "text": "Roda"
       }
     },
@@ -183,13 +183,13 @@
       "from": {
         "address": "deck/front",
         "id": "front",
-        "isAgent": true,
+        "is_agent": true,
         "role": null
       },
       "id": "b|u1|4",
       "kind": "diff",
       "last": false,
-      "messageKey": "r|u1"
+      "message_key": "r|u1"
     },
     {
       "blocks": [
@@ -209,13 +209,13 @@
       "from": {
         "address": "deck/front",
         "id": "front",
-        "isAgent": true,
+        "is_agent": true,
         "role": null
       },
       "id": "b|u1|5",
       "kind": "prose",
       "last": true,
-      "messageKey": "r|u1"
+      "message_key": "r|u1"
     },
     {
       "at": "1970-01-01T00:17:10.000Z",
@@ -233,14 +233,14 @@
       "kind": "prompt",
       "last": true,
       "mention": false,
-      "messageKey": "e|front|1030.0",
+      "message_key": "e|front|1030.0",
       "pending": true,
       "quote": null,
       "text": "eco",
       "to": {
         "address": "deck/front",
         "id": "front",
-        "isAgent": true,
+        "is_agent": true,
         "role": null
       }
     },
@@ -250,13 +250,13 @@
       "from": {
         "address": "deck/back",
         "id": "back",
-        "isAgent": true,
+        "is_agent": true,
         "role": null
       },
       "id": "t|back",
       "kind": "typing",
       "last": true,
-      "messageKey": "t|back"
+      "message_key": "t|back"
     },
     {
       "at": "1970-01-01T00:16:49.000Z",
@@ -266,13 +266,13 @@
       "from": {
         "address": "deck/front",
         "id": "front",
-        "isAgent": true,
+        "is_agent": true,
         "role": null
       },
       "id": "h|u1",
       "kind": "header",
       "last": false,
-      "messageKey": "r|u1",
+      "message_key": "r|u1",
       "quote": null
     },
     {
@@ -282,15 +282,15 @@
       "from": {
         "address": "deck/front",
         "id": "front",
-        "isAgent": true,
+        "is_agent": true,
         "role": null
       },
       "id": "g|u1|0",
       "kind": "group",
       "last": false,
-      "lastStep": "três",
+      "last_step": "três",
       "level": "summary",
-      "messageKey": "r|u1",
+      "message_key": "r|u1",
       "summary": "Executou 3 comandos"
     },
     {
@@ -310,13 +310,13 @@
       "from": {
         "address": "deck/front",
         "id": "front",
-        "isAgent": true,
+        "is_agent": true,
         "role": null
       },
       "id": "b|u1|3",
       "kind": "prose",
       "last": false,
-      "messageKey": "r|u1"
+      "message_key": "r|u1"
     },
     {
       "code": "let a = 1",
@@ -325,14 +325,14 @@
       "from": {
         "address": "deck/front",
         "id": "front",
-        "isAgent": true,
+        "is_agent": true,
         "role": null
       },
       "id": "b|u1|4",
       "kind": "code",
       "language": "swift",
       "last": true,
-      "messageKey": "r|u1",
+      "message_key": "r|u1",
       "spans": [
         [
           {
@@ -358,15 +358,15 @@
       "from": {
         "address": "deck/front",
         "id": "front",
-        "isAgent": true,
+        "is_agent": true,
         "role": null
       },
       "id": "g|u1|5",
       "kind": "group",
       "last": true,
-      "lastStep": "quatro",
+      "last_step": "quatro",
       "level": "summary",
-      "messageKey": "r|u1",
+      "message_key": "r|u1",
       "summary": "Executou 1 comando"
     },
     {
@@ -378,7 +378,7 @@
       "kind": "prompt",
       "last": true,
       "mention": false,
-      "messageKey": "p|s1",
+      "message_key": "p|s1",
       "pending": false,
       "private": true,
       "quote": null,
@@ -386,7 +386,7 @@
       "to": {
         "address": "deck/front",
         "id": "front",
-        "isAgent": true,
+        "is_agent": true,
         "role": null
       }
     },
@@ -399,14 +399,14 @@
       "kind": "prompt",
       "last": true,
       "mention": false,
-      "messageKey": "p|f9",
+      "message_key": "p|f9",
       "pending": false,
       "quote": null,
       "text": "pedido f9",
       "to": {
         "address": "deck/front",
         "id": "front",
-        "isAgent": true,
+        "is_agent": true,
         "role": null
       }
     },
@@ -418,13 +418,13 @@
       "from": {
         "address": "deck/front",
         "id": "front",
-        "isAgent": true,
+        "is_agent": true,
         "role": null
       },
       "id": "h|f9",
       "kind": "header",
       "last": false,
-      "messageKey": "r|f9",
+      "message_key": "r|f9",
       "quote": null
     },
     {
@@ -434,15 +434,15 @@
       "from": {
         "address": "deck/front",
         "id": "front",
-        "isAgent": true,
+        "is_agent": true,
         "role": null
       },
       "id": "g|f9|0",
       "kind": "group",
       "last": false,
-      "lastStep": "Pediu ao back",
+      "last_step": "Pediu ao back",
       "level": "summary",
-      "messageKey": "r|f9",
+      "message_key": "r|f9",
       "summary": "Enviou 1 mensagem"
     },
     {
@@ -462,13 +462,13 @@
       "from": {
         "address": "deck/front",
         "id": "front",
-        "isAgent": true,
+        "is_agent": true,
         "role": null
       },
       "id": "b|f9|1",
       "kind": "prose",
       "last": false,
-      "messageKey": "r|f9"
+      "message_key": "r|f9"
     },
     {
       "count": 4,
@@ -477,7 +477,7 @@
       "from": {
         "address": "deck/front",
         "id": "front",
-        "isAgent": true,
+        "is_agent": true,
         "role": null
       },
       "id": "c|r|f9",
@@ -490,8 +490,8 @@
       "kind": "conversation",
       "last": true,
       "live": null,
-      "liveBy": null,
-      "messageKey": "r|f9",
+      "live_by": null,
+      "message_key": "r|f9",
       "messages": [
         {
           "at": "1970-01-01T00:17:42.000Z",
@@ -559,7 +559,7 @@
       "from": {
         "address": "deck/qa",
         "id": "qa",
-        "isAgent": true,
+        "is_agent": true,
         "role": null
       },
       "id": "c|p|q1",
@@ -569,8 +569,8 @@
       "kind": "conversation",
       "last": true,
       "live": null,
-      "liveBy": null,
-      "messageKey": "c|p|q1",
+      "live_by": null,
+      "message_key": "c|p|q1",
       "messages": [],
       "ongoing": false,
       "open": false,
@@ -587,13 +587,13 @@
       "from": {
         "address": "deck/qa",
         "id": "qa",
-        "isAgent": true,
+        "is_agent": true,
         "role": null
       },
       "id": "h|q1",
       "kind": "header",
       "last": false,
-      "messageKey": "r|q1",
+      "message_key": "r|q1",
       "quote": null,
       "to": "ops"
     },
@@ -614,13 +614,13 @@
       "from": {
         "address": "deck/qa",
         "id": "qa",
-        "isAgent": true,
+        "is_agent": true,
         "role": null
       },
       "id": "b|q1|0",
       "kind": "prose",
       "last": true,
-      "messageKey": "r|q1"
+      "message_key": "r|q1"
     },
     {
       "at": "1970-01-01T00:17:20.000Z",
@@ -642,12 +642,12 @@
       ],
       "kind": "answer",
       "last": true,
-      "messageKey": "r|u9",
+      "message_key": "r|u9",
       "refused": false,
       "to": {
         "address": "deck/front",
         "id": "front",
-        "isAgent": true,
+        "is_agent": true,
         "role": null
       }
     },
@@ -658,13 +658,13 @@
       "from": {
         "address": "deck/front",
         "id": "front",
-        "isAgent": true,
+        "is_agent": true,
         "role": null
       },
       "id": "b|u9|2",
       "kind": "skill",
       "last": true,
-      "messageKey": "r|u9",
+      "message_key": "r|u9",
       "name": "revisao-de-pr"
     },
     {
@@ -673,9 +673,9 @@
       "depth": 0,
       "first": true,
       "id": "n|1",
-      "kind": "skillsNote",
+      "kind": "skills_note",
       "last": true,
-      "messageKey": "n|1",
+      "message_key": "n|1",
       "node": "front",
       "skills": [
         "revisao-de-pr"
@@ -691,7 +691,7 @@
       "kind": "prompt",
       "last": true,
       "mention": false,
-      "messageKey": "p|u10",
+      "message_key": "p|u10",
       "pending": false,
       "quote": null,
       "quotes": [
@@ -710,7 +710,7 @@
       "to": {
         "address": "deck/front",
         "id": "front",
-        "isAgent": true,
+        "is_agent": true,
         "role": null
       }
     }

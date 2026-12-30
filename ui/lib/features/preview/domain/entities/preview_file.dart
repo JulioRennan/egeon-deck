@@ -27,7 +27,7 @@ class PreviewFile {
     path: map['path']! as String,
     exists: map['exists'] as bool? ?? true,
     binary: map['binary'] as bool? ?? false,
-    tooLarge: map['tooLarge'] as bool? ?? false,
+    tooLarge: map['too_large'] as bool? ?? false,
     text: map['text'] as String?,
     last: switch (map['last']) {
       final Map<String, Object?> last => PreviewTouch.fromMap(last),

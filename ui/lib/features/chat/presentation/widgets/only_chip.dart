@@ -6,6 +6,7 @@ import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
 import 'chat_palette.dart';
+import 'chat_people.dart';
 
 /// "Só a conversa com claude ×": o aviso de que há mensagens fora da tela, e o
 /// caminho de volta.
@@ -40,7 +41,7 @@ class OnlyChip extends StatelessWidget {
                   children: [
                     const TextSpan(text: 'Só a conversa com '),
                     TextSpan(
-                      text: agent,
+                      text: ChatPeople.nameOf(context, agent),
                       style: TextStyle(
                         fontWeight: FontWeight.w600,
                         color: ChatPalette.ofId(context, agent),

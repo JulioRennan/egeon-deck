@@ -237,7 +237,7 @@ impl Harness {
 
     async fn ui(&self) -> Ui {
         let mut s = self.local.connect().await;
-        s.write_all(b"GET /ui HTTP/1.1\r\nConnection: Upgrade\r\nUpgrade: egeon-ndjson\r\n\r\n")
+        s.write_all(b"GET /ui HTTP/1.1\r\nConnection: Upgrade\r\nUpgrade: egeon-ndjson\r\nEgeon-Client: window\r\n\r\n")
             .await
             .unwrap();
         let mut reader = BufReader::new(s);
@@ -759,7 +759,7 @@ async fn ui_comandos_que_chegam_junto_do_upgrade() {
     let h = Harness::start().await;
     let mut s = h.local.connect().await;
     s.write_all(
-        b"GET /ui HTTP/1.1\r\nUpgrade: egeon-ndjson\r\n\r\n{\"id\":1,\"cmd\":\"list_terminals\"}\n",
+        b"GET /ui HTTP/1.1\r\nUpgrade: egeon-ndjson\r\nEgeon-Client: window\r\n\r\n{\"id\":1,\"cmd\":\"list_terminals\"}\n",
     )
     .await
     .unwrap();
@@ -859,6 +859,8 @@ async fn cliente_lento_perde_deltas_e_recebe_a_tela_inteira() {
     let (tx, mut id) = oneshot::channel();
     let (alive, _hung_up) = oneshot::channel();
     actor.handle(Msg::UiOpen {
+        window: true,
+        caller: Vec::new(),
         queue,
         alive,
         reply: tx,
@@ -2295,7 +2297,7 @@ async fn remover_bancada_planeja_apaga_da_lista_e_responde_pela_rota() {
         .await;
     let done = ui.reply(3).await;
     assert_eq!(done["ok"], true, "{done}");
-    assert_eq!(done["workbench"], "outra");
+    assert_eq!(done["workbench"], "5e6f7a8b");
     assert_eq!(done["removed"], json!([]));
     let saved = saved_eventually(&h, |v| v.as_array().is_some_and(|l| l.len() == 1)).await;
     assert_eq!(saved[0]["id"], "1a2b3c4d");
@@ -2857,7 +2859,7 @@ async fn limpar_pelo_comando_responde_igual() {
         .await;
     let done = ui.reply(1).await;
     assert_eq!(done["ok"], true, "{done}");
-    assert_eq!(done["workbench"], "outra");
+    assert_eq!(done["workbench"], "5e6f7a8b");
     ui.send(json!({"id": 2, "cmd": "clear_workbench", "workbench": "ffffffff"}))
         .await;
     assert_eq!(
@@ -3192,10 +3194,10 @@ async fn files_leva_o_perfil_web_do_no_pessoal_e_grava() {
         .await;
     assert_eq!(ui.reply(1).await["ok"], true);
     let files = ui
-        .until(|v| v["topic"] == "files/1a2b3c4d" && v["webProfile"].is_object())
+        .until(|v| v["topic"] == "files/1a2b3c4d" && v["web_profile"].is_object())
         .await;
-    assert_eq!(files["webProfile"]["name"], "pessoal");
-    let id = files["webProfile"]["id"].as_str().unwrap().to_owned();
+    assert_eq!(files["web_profile"]["name"], "pessoal");
+    let id = files["web_profile"]["id"].as_str().unwrap().to_owned();
     assert_eq!(id.len(), 36, "UUID: {id}");
 
     ui.send(json!({"id": 2, "cmd": "subscribe", "topic": "node/1a2b3c4d/docs"}))
@@ -3225,9 +3227,12 @@ async fn files_leva_o_perfil_web_do_no_pessoal_e_grava() {
     ui.send(json!({"id": 1, "cmd": "subscribe", "topic": "files/1a2b3c4d"}))
         .await;
     let files = ui
-        .until(|v| v["topic"] == "files/1a2b3c4d" && v["webProfile"].is_object())
+        .until(|v| v["topic"] == "files/1a2b3c4d" && v["web_profile"].is_object())
         .await;
-    assert_eq!(files["webProfile"], json!({"name": "pessoal", "id": known}));
+    assert_eq!(
+        files["web_profile"],
+        json!({"name": "pessoal", "id": known})
+    );
     h.stop().await.unwrap();
 }
 
@@ -4090,7 +4095,7 @@ async fn trocar_de_cli_guarda_a_tela_e_a_pasta_grava_relativa() {
     )
     .await;
     let screen = ui.reply(1).await;
-    assert_eq!(screen["template"]["byAgent"]["claude"]["model"], "opus");
+    assert_eq!(screen["template"]["by_agent"]["claude"]["model"], "opus");
     assert_eq!(screen["template"]["prompt"], "revisa");
     assert_eq!(screen["fields"]["prompt"], "revisa");
     assert!(
@@ -4182,7 +4187,7 @@ async fn criar_e_aplicar_pelo_formulario() {
         json!({"id": 2, "cmd": "apply_node", "workbench": "1a2b3c4d", "node": "revisor-rust",
         "form": {
             "template": {"name": "Revisor Rust", "kind": "agent", "agent": "claude",
-                         "prompt": "revisa o core", "byAgent": {"claude": {"model": "opus"}}},
+                         "prompt": "revisa o core", "by_agent": {"claude": {"model": "opus"}}},
             "fields": {"name": "Critico", "kind": "agent", "agent": "claude", "cwd": ""},
             "shown": {"cli": "claude", "model": "opus", "prompt": "revisa o core"}}}),
     )

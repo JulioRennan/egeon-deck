@@ -4,7 +4,7 @@ import 'package:egeon_deck/features/chat/domain/entities/chat_participant.dart';
 const front = {
   'id': 'front',
   'address': 'deck/front',
-  'isAgent': true,
+  'is_agent': true,
   'role': null,
 };
 
@@ -14,7 +14,7 @@ ChatBlock imagePrompt(int i, {int images = 1, String text = ''}) =>
 ChatBlock prompt(int i, {bool pending = false, bool held = false}) =>
     ChatBlock.fromMap({
       'id': 'p|u$i',
-      'messageKey': 'p|u$i',
+      'message_key': 'p|u$i',
       'kind': 'prompt',
       'first': true,
       'last': true,
@@ -31,7 +31,7 @@ ChatBlock prompt(int i, {bool pending = false, bool held = false}) =>
 
 ChatBlock header(int i) => ChatBlock.fromMap({
   'id': 'h|u$i',
-  'messageKey': 'r|u$i',
+  'message_key': 'r|u$i',
   'kind': 'header',
   'first': true,
   'last': false,
@@ -44,7 +44,7 @@ ChatBlock header(int i) => ChatBlock.fromMap({
 
 ChatBlock prose(int i) => ChatBlock.fromMap({
   'id': 'b|u$i|0',
-  'messageKey': 'r|u$i',
+  'message_key': 'r|u$i',
   'kind': 'prose',
   'first': false,
   'last': true,

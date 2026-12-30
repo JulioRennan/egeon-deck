@@ -12,11 +12,14 @@
 //! está saindo), o cliente reconecta e assina de novo; cada assinatura manda o
 //! estado inteiro do tópico.
 
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use super::ProtocolError;
-use super::app::{AppEffect, AppState, OpenUrl, ReaperEnabled, UpdateAnswer, UpdateAuto};
+use super::app::{
+    AppEffect, AppState, OpenUrl, ReaperEnabled, SetAssistant, UpdateAnswer, UpdateAuto,
+};
 use super::chat::{
     ChatComplete, ChatNewQueue, ChatRef, ChatReveal, ChatSend, ChatSendNow, ChatStep,
     PermissionAnswer, VoiceNotice, VoiceTarget,
@@ -27,6 +30,7 @@ use super::files::{
     FilesOf, FilesSearch, FilesState, decode_segment, encode_segment,
 };
 use super::library::{ComponentForm, LibraryRef, LibraryState, SaveComponent};
+use super::limits::{DismissLimitAlert, LimitAlerts, LimitsState};
 use super::node::{
     ClipboardReply, Drop, EffortMove, LinkHover, NodeDetail, NodeEffect, NodeLogin, NodeTarget,
     PointerAt, ProcessesKill, ProcessesReap, QueueAdd, QueueAttach, QueueDetach, QueueItemRef,
@@ -55,7 +59,7 @@ use crate::commons::ids::WorkbenchId;
 /// Tópico que o cliente assina: `terminals` (a lista), `screen/<id>` (a tela
 /// de um nó), `workspaces` (a árvore da barra lateral e as abas) e
 /// `workbench/<id>/nodes` (os nós e as ligações de uma bancada).
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
 #[serde(try_from = "String", into = "String")]
 pub enum Topic {
     Terminals,
@@ -74,6 +78,8 @@ pub enum Topic {
     Usage(WorkbenchId),
     /// `app`: a atualização, a limpeza de órfãos e os efeitos do app (decisão 34).
     App,
+    /// `limits`: o uso das contas do Claude (decisão 132).
+    Limits,
     /// `library`: os componentes e os templates salvos (decisão 116).
     Library,
     /// `template/<id>`: um template aberto no modo canvas (decisão 117).
@@ -102,6 +108,7 @@ impl Topic {
             "library" => return Ok(Self::Library),
             "voice_mode" => return Ok(Self::VoiceMode),
             "dictation" => return Ok(Self::Dictation),
+            "limits" => return Ok(Self::Limits),
             _ => {}
         }
         if let Some(id) = raw.strip_prefix("screen/") {
@@ -162,6 +169,7 @@ impl From<Topic> for String {
             Topic::Usage(id) => format!("workbench/{id}/usage"),
             Topic::App => "app".to_owned(),
             Topic::Library => "library".to_owned(),
+            Topic::Limits => "limits".to_owned(),
             Topic::Template(id) => format!("template/{id}"),
             Topic::Skills(id) => format!("skills/{id}"),
             Topic::Files(id) => format!("files/{id}"),
@@ -173,14 +181,14 @@ impl From<Topic> for String {
 }
 
 /// Comando do cliente. O `id` é dele, e volta como `re` na resposta.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct Command {
     pub id: u64,
     #[serde(flatten)]
     pub kind: CommandKind,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "cmd", rename_all = "snake_case")]
 pub enum CommandKind {
     /// Assinar: a resposta vem antes, e logo depois um evento com o estado
@@ -424,6 +432,13 @@ pub enum CommandKind {
     UpdateAnswer(UpdateAnswer),
     UpdateAuto(UpdateAuto),
     ReaperEnabled(ReaperEnabled),
+    /// Fecha o aviso da semana de uma conta do Claude.
+    DismissLimitAlert(DismissLimitAlert),
+    /// Liga ou desliga o aviso da semana, em todas as contas.
+    LimitAlerts(LimitAlerts),
+    /// A IA do Egeon: a escolha e as opções (`AssistantView`).
+    AssistantSettings,
+    SetAssistant(SetAssistant),
     /// "Copiar alvos de dispatch" (⇧⌘T): `{text}`, um endereço por linha,
     /// para a UI pôr na área de transferência.
     CopyTargets,
@@ -485,7 +500,7 @@ impl CommandKind {
 }
 
 /// Pedido de terminal novo, o mesmo no `/ui` e no corpo de `POST /terminal`.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct CreateTerminal {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cwd: Option<String>,
@@ -498,7 +513,7 @@ pub struct CreateTerminal {
 }
 
 /// Um nó de terminal como aparece na lista e na resposta de criação.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct TerminalInfo {
     pub id: NodeId,
     pub cwd: String,
@@ -524,7 +539,7 @@ impl TerminalInfo {
 
 /// Resposta a um comando. Os campos de `data` vão no mesmo nível de `re` e
 /// `ok`, como nas respostas HTTP de hoje.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct Reply {
     pub re: u64,
     pub ok: bool,
@@ -585,14 +600,14 @@ impl Reply {
 }
 
 /// Evento empurrado pelo core para quem assinou o tópico.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct Event {
     pub topic: Topic,
     #[serde(flatten)]
     pub body: EventBody,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(untagged)]
 pub enum EventBody {
     /// `{"voice":{…}}` no tópico do chat. Primeiro da lista: com `untagged`,
@@ -603,6 +618,8 @@ pub enum EventBody {
     /// O tópico `skills/<wb id>`. Antes dos corpos de campos opcionais, pelo
     /// mesmo motivo da voz.
     Skills(SkillsState),
+    /// O tópico `limits`, pelo mesmo motivo.
+    Limits(LimitsState),
     /// O tópico `library`, pelo mesmo motivo.
     Library(LibraryState),
     /// O tópico `template/<id>`. Antes dos nós da bancada: tem os mesmos

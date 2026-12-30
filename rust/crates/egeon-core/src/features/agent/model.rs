@@ -185,10 +185,13 @@ pub struct AgentProfile {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub skill_deny: Option<Vec<String>>,
     /// Como rodar o CLI sem TUI para uma resposta só, com `{prompt}`
-    /// substituído (`claude -p`, `codex exec`). É o que dá nome à bancada pelo
-    /// primeiro pedido; sem ele, a bancada fica com o nome do primeiro terminal.
+    /// substituído (`claude -p`, `codex exec`). É o que habilita o CLI a ser a
+    /// IA do Egeon, que dá nome à bancada.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub one_shot: Option<Vec<String>>,
+    /// O modelo barato deste CLI, para as tarefas miúdas do próprio Egeon.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub light_model: Option<String>,
     /// O comando de barra que zera a conversa dentro da TUI (`/clear`); `None`
     /// quando o CLI não tem um — aí o terminal é pulado, não morto.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -477,9 +480,19 @@ impl AgentProfile {
     }
 
     /// A linha inteira de uma resposta só: o comando do perfil e os argumentos
-    /// de `one_shot`. `None` quando o perfil não declara como.
-    pub fn one_shot_line(&self, prompt: &str) -> Option<Vec<String>> {
-        let arguments = non_empty(&self.one_shot).map(|t| substitute(t, "{prompt}", prompt))?;
+    /// de `one_shot`. `None` quando o perfil não declara como. O modelo entra
+    /// logo antes do pedido: depois do subcomando, que é onde o `codex exec` o
+    /// lê, e antes do argumento posicional.
+    pub fn one_shot_line(&self, prompt: &str, model: Option<&str>) -> Option<Vec<String>> {
+        let mut template = non_empty(&self.one_shot)?.clone();
+        if let Some(chosen) = self.model_arguments(model) {
+            let at = template
+                .iter()
+                .position(|a| a.contains("{prompt}"))
+                .unwrap_or(template.len());
+            template.splice(at..at, chosen);
+        }
+        let arguments = substitute(&template, "{prompt}", prompt);
         let mut line = self.command.clone();
         if line.is_empty() {
             return None;

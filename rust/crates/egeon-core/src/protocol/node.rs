@@ -7,6 +7,7 @@
 //! fila mudam o tempo todo, e reenviar a bancada inteira a cada token seria
 //! tráfego à toa.
 
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use super::org::NodeKind;
@@ -15,7 +16,7 @@ use crate::commons::ids::{NodeId, WorkbenchId};
 
 // ---- Estado: tópico `node/<wb>/<node>` ----
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct NodeDetail {
     pub workbench: WorkbenchId,
     pub node: NodeId,
@@ -29,7 +30,7 @@ pub struct NodeDetail {
 }
 
 /// O cabeçalho do nó de agente, já decidido no core: a UI desenha o que vem.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct AgentDetail {
     pub model_title: String,
     pub model_hint: String,
@@ -66,7 +67,7 @@ pub struct AgentDetail {
     pub voice_mode: Option<bool>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ModeChoice {
     pub value: String,
     pub label: String,
@@ -76,7 +77,7 @@ pub struct ModeChoice {
     pub selected: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ModelChoice {
     pub label: String,
     /// `None` é o padrão do CLI.
@@ -86,7 +87,7 @@ pub struct ModelChoice {
     pub selected: bool,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum ModelGroup {
     Featured,
@@ -96,7 +97,7 @@ pub enum ModelGroup {
 }
 
 /// O seletor de esforço, do `EffortDialState` do core.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Dial {
     pub levels: Vec<String>,
     /// A marca no slider; em auto, o nível que o modelo usa.
@@ -107,7 +108,7 @@ pub struct Dial {
     pub label: String,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Ultracode {
     pub on: bool,
     pub available: bool,
@@ -116,19 +117,19 @@ pub struct Ultracode {
 /// O medidor de contexto, em tokens; a cor e o texto a UI tira daqui. O
 /// grupo aparece sempre que há catálogo (`context` presente); sem leitura
 /// ainda, `used` e `window` vêm nulos e a UI mostra o anel vazio e o "—".
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ContextUse {
     pub used: Option<u64>,
     pub window: Option<u64>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Conversation {
     pub id: String,
     pub started: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct QueueDetail {
     pub items: Vec<QueueItemView>,
     pub auto: bool,
@@ -164,7 +165,7 @@ pub struct QueueDetail {
     pub images_dir: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct QueueItemView {
     pub id: String,
     pub text: String,
@@ -188,7 +189,7 @@ pub struct QueueItemView {
     pub empty: bool,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum QueueStatus {
     Pending,
@@ -196,7 +197,7 @@ pub enum QueueStatus {
     Done,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct QueueMessage {
     pub author: String,
     pub kind: String,
@@ -204,13 +205,13 @@ pub struct QueueMessage {
     pub at: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct QueueTarget {
     pub id: NodeId,
     pub label: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct WebDetail {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub url: Option<String>,
@@ -225,7 +226,7 @@ pub struct WebDetail {
 /// O estado de tela que o `egeon` dirige de fora (`/queue?open=&draft=`): sai
 /// como evento no tópico do nó, porque item aberto e rascunho moram na UI
 /// (decisão 3).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "effect", rename_all = "snake_case")]
 pub enum NodeEffect {
     OpenItem { item: String },
@@ -236,14 +237,14 @@ pub enum NodeEffect {
 
 /// "Tentar agora" (`now`) ou "Cancelar tentativa" no estado de tentativa
 /// agendada do card: o mesmo do `POST /retry?target=&now=1` (ADR-072).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct RetryNode {
     pub workbench: WorkbenchId,
     pub node: NodeId,
     pub now: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct NodeLogin {
     pub workbench: WorkbenchId,
     pub node: NodeId,
@@ -251,13 +252,13 @@ pub struct NodeLogin {
     pub method: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct NodeTarget {
     pub workbench: WorkbenchId,
     pub node: NodeId,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct EffortMove {
     pub workbench: WorkbenchId,
     pub node: NodeId,
@@ -265,7 +266,7 @@ pub struct EffortMove {
 }
 
 /// A resposta traz `{item}`: o id da tarefa nova, para a UI abri-la.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct QueueAdd {
     pub workbench: WorkbenchId,
     pub node: NodeId,
@@ -275,14 +276,14 @@ pub struct QueueAdd {
     pub after: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct QueueItemRef {
     pub workbench: WorkbenchId,
     pub node: NodeId,
     pub item: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct QueueItemText {
     pub workbench: WorkbenchId,
     pub node: NodeId,
@@ -290,7 +291,7 @@ pub struct QueueItemText {
     pub text: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct QueueMove {
     pub workbench: WorkbenchId,
     pub node: NodeId,
@@ -299,7 +300,7 @@ pub struct QueueMove {
 }
 
 /// Sem `item`, o próximo da fila.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct QueueSend {
     pub workbench: WorkbenchId,
     pub node: NodeId,
@@ -307,7 +308,7 @@ pub struct QueueSend {
     pub item: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct QueueSet {
     pub workbench: WorkbenchId,
     pub node: NodeId,
@@ -322,7 +323,7 @@ pub struct QueueSet {
 /// do `drop` do Swift: a tarefa que a UI diz estar aberta em `open` (se ainda
 /// existe e não foi enviada) recebe o print; senão nasce uma tarefa em branco.
 /// A resposta traz o `item` que ficou com a imagem, para a UI abri-lo.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct QueueAttach {
     pub workbench: WorkbenchId,
     pub node: NodeId,
@@ -337,7 +338,7 @@ pub struct QueueAttach {
     pub png: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct QueueDetach {
     pub workbench: WorkbenchId,
     pub node: NodeId,
@@ -347,7 +348,7 @@ pub struct QueueDetach {
 
 /// O que se digitou na barra: o core normaliza como o Swift (URL, busca,
 /// caminho).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct WebNavigate {
     pub workbench: WorkbenchId,
     pub node: NodeId,
@@ -355,7 +356,7 @@ pub struct WebNavigate {
 }
 
 /// A página foi para `url`; o core grava no nó, como o main.swift:3969.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct WebNavigated {
     pub workbench: WorkbenchId,
     pub node: NodeId,
@@ -363,7 +364,7 @@ pub struct WebNavigated {
 }
 
 /// Perfil que não existe nasce, com UUID novo, no `web-profiles.json`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct WebSetProfile {
     pub workbench: WorkbenchId,
     pub node: NodeId,
@@ -373,7 +374,7 @@ pub struct WebSetProfile {
 /// Decisão 33: o app foi para a frente ou para trás, e qual terminal tem o
 /// foco — o `NSApp.isActive` e o first responder do Swift. Decide se o aviso
 /// vira notificação e se a tecla é do usuário.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct UiFocus {
     pub app_active: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -385,7 +386,7 @@ pub struct UiFocus {
     pub window: Option<WindowSize>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct WindowSize {
     pub w: f64,
     pub h: f64,
@@ -399,7 +400,7 @@ pub struct WindowSize {
 ///   (`true`/`false`), ou `null`;
 /// - `geometry`: o retrato do canvas (objeto);
 /// - `shot`: o caminho gravado, ou o texto `"erro: …"`.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct UiReply {
     pub request: u64,
     #[serde(default)]
@@ -410,7 +411,7 @@ pub struct UiReply {
 
 /// O consumo de uma bancada, pronto para a tela: a pílula e o painel do
 /// `UsageText` do Swift (montados em `features::usage::panel`).
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct UsageState {
     pub workbench: WorkbenchId,
     pub pill: crate::features::usage::panel::Pill,
@@ -423,7 +424,7 @@ pub struct UsageState {
 /// órfãos, sem a idade mínima da limpeza periódica, e sem contar como
 /// "última limpeza" (não é o `/processes/reap`). `dry_run` só devolve a
 /// confirmação `{title, detail}`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ProcessesReap {
     #[serde(default)]
     pub dry_run: bool,
@@ -431,7 +432,7 @@ pub struct ProcessesReap {
 
 /// Encerrar os selecionados (SIGTERM, só o que a leitura confirma ser do
 /// Egeon). `dry_run` só devolve a confirmação `{title, detail}`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ProcessesKill {
     pub pids: Vec<u32>,
     #[serde(default)]
@@ -440,26 +441,26 @@ pub struct ProcessesKill {
 
 // ---- Tela do terminal (decisão 26) ----
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct ScrollTo {
     pub node: NodeId,
     pub to: Scroll,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct PointerAt {
     pub node: NodeId,
     #[serde(flatten)]
     pub pointer: Pointer,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ScreenRef {
     pub node: NodeId,
 }
 
 /// A resposta da UI a um `clipboard_request` (OSC 52 com `?`).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ClipboardReply {
     pub node: NodeId,
     pub text: String,
@@ -467,7 +468,7 @@ pub struct ClipboardReply {
 
 /// Hover com ⌘: há destino que abre na célula (`x`, `y` em células da
 /// vista)? A resposta é `{link: bool}` — a UI põe a mão.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct LinkHover {
     pub node: NodeId,
     pub x: f32,
@@ -476,7 +477,7 @@ pub struct LinkHover {
 
 /// Soltar no terminal: os caminhos do arrasto, ou o PNG (base64) de uma
 /// imagem sem arquivo, que o core grava numa pasta temporária.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Drop {
     pub node: NodeId,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

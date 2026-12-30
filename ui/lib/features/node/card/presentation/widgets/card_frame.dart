@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../../../../commons/utils/app_shortcut.dart';
+import '../../../../../commons/widgets/eg/typed_text.dart';
 import '../../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../../commons/widgets/eg/identity.dart';
 import '../../../../../commons/widgets/eg/layer.dart';
@@ -68,6 +69,8 @@ class CardFrame extends StatefulWidget {
     this.accessory,
     this.onConfigure,
     this.onWorktree,
+    this.autoName = false,
+    this.onAutoName,
     super.key,
   });
 
@@ -138,6 +141,10 @@ class CardFrame extends StatefulWidget {
 
   /// "Branch e worktree…": só quem abre pasta (shell e agente).
   final VoidCallback? onWorktree;
+
+  /// O agente se nomeia sozinho; o menu liga e desliga. Nulo fora de agente.
+  final bool autoName;
+  final VoidCallback? onAutoName;
   final ValueChanged<Offset> onPortDrag;
   final ValueChanged<Offset> onPortRelease;
   final VoidCallback onPortCancel;
@@ -320,6 +327,13 @@ class _CardFrameState extends State<CardFrame> {
       ),
     if (widget.onConfigure case final configure?)
       MenuItem('Editar…', icon: EgIcons.edit, onSelected: configure),
+    if (widget.onAutoName case final toggle?)
+      MenuItem(
+        'Nomear automaticamente',
+        icon: EgIcons.edit,
+        checked: widget.autoName,
+        onSelected: toggle,
+      ),
     const MenuSeparator(),
     MenuItem(
       'Fechar terminal',
@@ -434,11 +448,10 @@ class _CardFrameState extends State<CardFrame> {
 
   Widget _title(EgeonColors c, double size, double height) => _passive(
     widget.titleTooltip,
-    Text(
+    TypedText(
       widget.title,
       key: const ValueKey('card-title'),
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
+      typing: widget.autoName,
       style: EgeonType.label.copyWith(
         fontSize: size,
         height: height / size,

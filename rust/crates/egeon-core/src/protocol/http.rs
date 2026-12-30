@@ -37,6 +37,10 @@ pub const MAX_BODY: usize = 64 << 20;
 /// O protocolo que o canal `/ui` pede no `Upgrade` (decisão 16).
 pub const UI_PROTOCOL: &str = "egeon-ndjson";
 
+/// O cabeçalho em que a janela do app se apresenta ao abrir o `/ui`.
+pub const CLIENT_HEADER: &str = "Egeon-Client";
+pub const WINDOW: &str = "window";
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Request {
     pub method: String,
@@ -47,9 +51,13 @@ pub struct Request {
 }
 
 impl Request {
-    /// O caminho sem a query: `/dispatch?…` não termina em `/dispatch`.
+    /// O caminho sem a query, nem o `http://host` de um alvo absoluto.
     pub fn path(&self) -> &str {
-        self.target.split('?').next().unwrap_or(&self.target)
+        let bare = self.target.split('?').next().unwrap_or(&self.target);
+        match bare.split_once("://") {
+            Some((_, rest)) => rest.find('/').map_or("/", |at| &rest[at..]),
+            None => bare,
+        }
     }
 
     pub fn query(&self) -> HashMap<String, String> {
@@ -62,6 +70,13 @@ impl Request {
             .iter()
             .find(|(k, _)| k.eq_ignore_ascii_case(name))
             .map(|(_, v)| v.as_str())
+    }
+
+    /// Quem abre o `/ui` se diz a janela do app. O ator ainda confere que a
+    /// conexão não partiu de um terminal dele.
+    pub fn says_window(&self) -> bool {
+        self.header(CLIENT_HEADER)
+            .is_some_and(|v| v.trim().eq_ignore_ascii_case(WINDOW))
     }
 
     /// `GET /ui` pedindo `Upgrade: egeon-ndjson`.

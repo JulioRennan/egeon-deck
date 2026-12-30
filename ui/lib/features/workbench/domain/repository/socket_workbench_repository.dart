@@ -39,6 +39,10 @@ class SocketWorkbenchRepository implements WorkbenchRepository {
       _command('set_workbench', {'workbench': id, 'name': name});
 
   @override
+  Future<void> autoName(String id, {required bool on}) =>
+      _command('set_workbench', {'workbench': id, 'auto_name': on});
+
+  @override
   Future<void> recolor(String id, String color) =>
       _command('set_workbench', {'workbench': id, 'color': color});
 
