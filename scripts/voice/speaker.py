@@ -229,12 +229,14 @@ def pauses(sound):
     return found
 
 
-# Palavra solta sai engolida ou vira outra coisa. Dita numa frase sai certa, e as
-# vírgulas deixam o silêncio por onde se corta. Os segundos são entre que pontos
-# o silêncio de antes da palavra começa; fora disso, é um de dentro dela.
+# Palavra solta sai engolida ou vira outra coisa. Dita numa frase sai certa, e a
+# pausa em volta é por onde se corta. Os dois-pontos seguram a pausa: em "eu
+# digo, não" a voz emenda tudo. Os segundos são entre que pontos o silêncio de
+# antes da palavra começa; fora disso, é um de dentro dela.
 CARRIERS = (
+    ("Olha só: {}, desse jeito.", 0.3, 0.5),
+    ("Vamos lá: {}, com você.", 0.35, 0.6),
     ("Eu digo, {}, desse jeito.", 0.3, 0.6),
-    ("Agora eu vou falar, {}, com você.", 0.6, 0.92),
 )
 # O que a frase ainda dura, no mínimo, depois da palavra.
 AFTER = 0.4
