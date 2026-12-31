@@ -1,4 +1,5 @@
 import '../../features/assistant/di/assistant_injection.dart';
+import '../../features/remote/di/remote_injection.dart';
 import '../../features/canvas/di/canvas_injection.dart';
 import '../../features/chat/di/chat_injection.dart';
 import '../../features/duo/di/duo_injection.dart';
@@ -85,6 +86,7 @@ void registerInfrastructure(Map<String, String> environment) {
   registerWorkbenchRepositories();
   registerWorkspaceRepositories();
   registerAssistantRepositories();
+  registerRemoteRepositories();
   registerCanvasRepositories();
   registerChatRepositories();
   registerUsageRepositories();
@@ -139,6 +141,7 @@ void registerDomain() {
   registerWorkbenchDomain();
   registerWorkspaceDomain();
   registerAssistantDomain();
+  registerRemoteDomain();
   registerCanvasDomain();
   registerChatDomain();
   registerUsageDomain();

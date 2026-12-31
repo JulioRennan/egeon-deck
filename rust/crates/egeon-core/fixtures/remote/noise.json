@@ -1,0 +1,26 @@
+{
+  "desk_public": "pOCSkrZRwni5dyxWn1-puxPZBrRqtoyd-dwrRAn4ogk",
+  "device": "_RckOFqgx1tk-3jNYC-h2ZH96_drE8WO1wLqyDXp9hg",
+  "pair": {
+    "down": "Hq5FkR_ljL-8cx4omKxAsvhjQdpO",
+    "first": "Xf7dO2vUf2-ijuFdlp1bsOpTd01Ii9r53xxuASSz7yIfH1t7P9ro0YVdDHRqgdEeG2v05GoULBIK-huygRLRon0Evm52IuF-B4Lg-emOF1Y-60oOoCo4Unv9M5AMSJir",
+    "second": "rAGyIJ6GNU-4UyN7XeD0-rE8f8v0M6YcAZNpYX_s8QtdKj8HBxHP3g8P2w-yapJ1",
+    "up": [
+      "Irfa2L_97qcyFaj4N4P5XwkvOuA",
+      "mbspycaJ8FccE5L-wBxAgKHHt27Hivo"
+    ]
+  },
+  "phone": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+  "phone_ephemeral": "AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM",
+  "room": "E5j2LG0aRXxRumpLXz29L2n8qTIWIY3ImX5Ba9F9k8o",
+  "secret": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc",
+  "session": {
+    "down": "P5cvFmhR2EjrMjsVfsTP1E3Vo49O",
+    "first": "Xf7dO2vUf2-ijuFdlp1bsOpTd01Ii9r53xxuASSz7yI_lErQshJR7udYRiRPqzq4",
+    "second": "rAGyIJ6GNU-4UyN7XeD0-rE8f8v0M6YcAZNpYX_s8QvZCabav0pNmSekcEppNk3B",
+    "up": [
+      "ur-RxzkwjeexXka49Hih7NHECVs",
+      "IvpaT7F-r8IqLl9zMEnf1Udf27sqnQo"
+    ]
+  }
+}

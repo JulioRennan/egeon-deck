@@ -82,8 +82,8 @@ app/Sources/EgeonDeck/
   ele que o app guarda o que é de uma bancada (`shells`, `edgeControllers`,
   abas); posição na lista envelhece, e `WorkbenchLookup` faz a tradução.
 - **Aresta** — `from` pode acionar `to`. Vive na **bancada**, não no nó; nasce
-  bidirecional; guardas: aresta obrigatória, `maxSends` e fila por remetente — o
-  limite é só o da aresta (ADR-077).
+  bidirecional; a guarda é uma só, a aresta obrigatória — o limite de
+  envios (`maxSends`, ADR-077) saiu na decisão 145 da migração.
 - **Conversa** — `conversationId` por nó agente; o CLI chama de sessão.
 - **Visualização** — canvas · chat (⌥⌘1/2); o card é o MESMO `NodeView`, o
   dono é o `WorkbenchShell`. Em chat o canvas fica montado por baixo, coberto

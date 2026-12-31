@@ -27,7 +27,7 @@ fn turn_starts(d: &mut Dispatcher, w: &World, address: &str, ms: u64) {
 
 fn linked() -> World {
     World {
-        edges: both("a", "b", None),
+        edges: both("a", "b"),
         ..World::default()
     }
 }
@@ -58,7 +58,7 @@ fn open_dialog_holds_the_peer_until_you_answer() {
         .unwrap();
     assert_eq!(
         ok,
-        "enfileirado para deck/b; 1 na fila; envio 1/∞; esperando a pergunta aberta"
+        "enfileirado para deck/b; 1 na fila; esperando a pergunta aberta"
     );
 
     assert_eq!(ticks(&mut d, &w, "deck/b", 6_000, 12_000), "");

@@ -1,5 +1,5 @@
 import 'package:egeon_deck/core/domain/entities/workbench_node.dart';
-import 'package:egeon_deck/features/canvas/domain/entities/component_drag.dart';
+import 'package:egeon_client/features/canvas/domain/entities/component_drag.dart';
 import 'package:egeon_deck/features/canvas/presentation/widgets/component_drop_area.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';

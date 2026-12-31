@@ -14,7 +14,7 @@ import '../../../../../core/domain/entities/workbench_node.dart';
 import '../../../../../theme/egeon_colors.dart';
 import '../../../../../theme/egeon_tokens.dart';
 import '../../../../../theme/egeon_type.dart';
-import '../../domain/entities/node_form_view.dart';
+import 'package:egeon_client/features/node/agent/domain/entities/node_form_view.dart';
 import 'form_blocks.dart';
 import 'rules_field.dart';
 
@@ -458,8 +458,9 @@ class _PickRow extends StatelessWidget {
                       body,
                       maxLines: 3,
                       overflow: TextOverflow.ellipsis,
-                      style: formHint(context)
-                          .copyWith(color: c.textSecondary, height: 17 / 12),
+                      style: formHint(
+                        context,
+                      ).copyWith(color: c.textSecondary, height: 17 / 12),
                     ),
                   Text(meta, style: formHint(context)),
                 ],

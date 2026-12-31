@@ -522,10 +522,9 @@ void main() {
   test('o efeito sai do fio pelo campo `effect`', () {
     expect(TerminalEffect.tryParse({'effect': 'bell'}), isA<Bell>());
     expect(
-      (TerminalEffect.tryParse({
-        'effect': 'clipboard',
-        'text': 'x',
-      }) as ClipboardWrite).text,
+      (TerminalEffect.tryParse({'effect': 'clipboard', 'text': 'x'})
+              as ClipboardWrite)
+          .text,
       'x',
     );
     expect(

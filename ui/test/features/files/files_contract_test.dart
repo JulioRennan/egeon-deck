@@ -927,8 +927,9 @@ void main() {
     test('pasta não versionada numa chave só, como gravada', () {
       final folders = [
         for (final e in events.entries)
-          if (e.value case {'topic': final String topic}
-              when topic.startsWith('files/'))
+          if (e.value case {
+            'topic': final String topic,
+          } when topic.startsWith('files/'))
             for (final key
                 in ((e.value['status'] as Map<String, Object?>?) ?? const {})
                     .keys)

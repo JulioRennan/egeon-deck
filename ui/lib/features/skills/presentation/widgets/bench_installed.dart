@@ -12,7 +12,7 @@ import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
 import '../cubit/skills_cubit.dart';
 import 'bench_skills.dart';
-import 'skill_item.dart';
+import 'package:egeon_ds/commons/widgets/skill_item.dart';
 import 'skill_tiles.dart';
 
 /// "+28 do Claude", no pé do agente: as já instaladas costumam ser dezenas e
@@ -75,8 +75,9 @@ class InstalledSkillsPill extends StatelessWidget {
           children: [
             Text(
               '${on == 0 ? '0' : '+$on'} do Claude',
-              style: libraryText(context)
-                  .copyWith(color: on == 0 ? c.textMuted : c.textSecondary),
+              style: libraryText(
+                context,
+              ).copyWith(color: on == 0 ? c.textMuted : c.textSecondary),
             ),
             if (wait != null) SkillWaitDot(wait),
           ],

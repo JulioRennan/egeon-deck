@@ -81,7 +81,6 @@ pub fn add_template(
             Some(EdgeConfig {
                 from: ids.get(&e.from)?.clone(),
                 to: ids.get(&e.to)?.clone(),
-                ..e
             })
         }));
     }

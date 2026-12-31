@@ -254,6 +254,8 @@ fn questions_are_read() {
         ["Qual cor?", "Quais frutas?"]
     );
     assert_eq!(qs[0].options, ["Vermelho", "Azul"]);
+    assert_eq!(qs[0].details, ["r", "b"]);
+    assert!(qs[1].details.is_empty(), "ninguém explicou estas");
     assert!(qs[1].multi_select);
 }
 

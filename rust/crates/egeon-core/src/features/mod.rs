@@ -22,6 +22,7 @@ pub mod path_text;
 pub mod permission;
 pub mod processes;
 pub mod queue;
+pub mod remote;
 pub mod skills;
 pub mod speech;
 pub mod syntax;

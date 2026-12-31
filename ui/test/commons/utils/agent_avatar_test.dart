@@ -7,7 +7,9 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   test('todo retrato da lista tem o PNG, e todo PNG está na lista', () {
     final files = {
-      for (final f in Directory('assets/avatars').listSync())
+      for (final f in Directory(
+        '../packages/egeon_ds/assets/avatars',
+      ).listSync())
         f.uri.pathSegments.last.replaceFirst('.png', ''),
     };
     expect(files, agentAvatars.keys.toSet());

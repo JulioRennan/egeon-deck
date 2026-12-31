@@ -1,0 +1,392 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-23T10:56:39Z"
+ },
+ "title": "Egeon mobile — telas",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Aviso.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Avisos na tela bloqueada",
+   "radius": 40,
+   "is_interactive": true
+  },
+  "Main.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Início",
+   "radius": 40,
+   "is_interactive": true
+  },
+  "Em-dia.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Início, tudo em dia",
+   "radius": 40,
+   "is_interactive": true
+  },
+  "Bancadas.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Bancadas recentes",
+   "radius": 40,
+   "is_interactive": true
+  },
+  "Todas.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Todas as bancadas",
+   "radius": 40,
+   "is_interactive": true
+  },
+  "Ir-para.dc.html": {
+   "x": 2350,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Ir para bancada ou conversa",
+   "radius": 40,
+   "is_interactive": true
+  },
+  "Chat.dc.html": {
+   "x": 0,
+   "y": 1244,
+   "w": 390,
+   "h": 844,
+   "title": "Chat da bancada",
+   "radius": 40,
+   "is_interactive": true
+  },
+  "Chat-liberado.dc.html": {
+   "x": 470,
+   "y": 1244,
+   "w": 390,
+   "h": 844,
+   "title": "Chat, permissão respondida",
+   "radius": 40,
+   "is_interactive": true
+  },
+  "Passos.dc.html": {
+   "x": 940,
+   "y": 1244,
+   "w": 390,
+   "h": 844,
+   "title": "Passos e diff do agente",
+   "radius": 40,
+   "is_interactive": true
+  },
+  "Pergunta.dc.html": {
+   "x": 1410,
+   "y": 1244,
+   "w": 390,
+   "h": 844,
+   "title": "Pergunta do agente",
+   "radius": 40,
+   "is_interactive": true
+  },
+  "Compositor.dc.html": {
+   "x": 1880,
+   "y": 1244,
+   "w": 390,
+   "h": 844,
+   "title": "Para quem, e como enviar",
+   "radius": 40,
+   "is_interactive": true
+  },
+  "Voz.dc.html": {
+   "x": 2350,
+   "y": 1244,
+   "w": 390,
+   "h": 844,
+   "title": "Falar com o agente",
+   "radius": 40,
+   "is_interactive": true
+  },
+  "Fila.dc.html": {
+   "x": 2820,
+   "y": 1244,
+   "w": 390,
+   "h": 844,
+   "title": "Fila de prompts",
+   "radius": 40,
+   "is_interactive": true
+  },
+  "Canvas.dc.html": {
+   "x": 0,
+   "y": 2488,
+   "w": 390,
+   "h": 844,
+   "title": "Canvas da bancada no celular",
+   "radius": 40,
+   "is_interactive": true
+  },
+  "Ficha.dc.html": {
+   "x": 470,
+   "y": 2488,
+   "w": 390,
+   "h": 844,
+   "title": "Ficha do agente",
+   "radius": 40,
+   "is_interactive": true
+  },
+  "Skill-escolher.dc.html": {
+   "x": 940,
+   "y": 2488,
+   "w": 390,
+   "h": 844,
+   "title": "Equipar o agente",
+   "radius": 40,
+   "is_interactive": true
+  },
+  "Agente.dc.html": {
+   "x": 1410,
+   "y": 2488,
+   "w": 390,
+   "h": 844,
+   "title": "Configurar o agente",
+   "radius": 40,
+   "is_interactive": true
+  },
+  "Terminal.dc.html": {
+   "x": 1880,
+   "y": 2488,
+   "w": 390,
+   "h": 844,
+   "title": "Terminal do agente",
+   "radius": 40,
+   "is_interactive": true
+  },
+  "Consumo.dc.html": {
+   "x": 2350,
+   "y": 2488,
+   "w": 390,
+   "h": 844,
+   "title": "Consumo da bancada",
+   "radius": 40,
+   "is_interactive": true
+  },
+  "Consumo-modelo.dc.html": {
+   "x": 2820,
+   "y": 2488,
+   "w": 390,
+   "h": 844,
+   "title": "Consumo por modelo",
+   "radius": 40,
+   "is_interactive": true
+  },
+  "Componentes.dc.html": {
+   "x": 0,
+   "y": 3732,
+   "w": 390,
+   "h": 844,
+   "title": "Biblioteca: componentes",
+   "radius": 40,
+   "is_interactive": true
+  },
+  "Componente.dc.html": {
+   "x": 470,
+   "y": 3732,
+   "w": 390,
+   "h": 844,
+   "title": "Componente: levar para a bancada",
+   "radius": 40,
+   "is_interactive": true
+  },
+  "Componente-novo.dc.html": {
+   "x": 940,
+   "y": 3732,
+   "w": 390,
+   "h": 844,
+   "title": "Criar componente: personagem e cor",
+   "radius": 40,
+   "is_interactive": true
+  },
+  "Templates.dc.html": {
+   "x": 1410,
+   "y": 3732,
+   "w": 390,
+   "h": 844,
+   "title": "Biblioteca: templates",
+   "radius": 40,
+   "is_interactive": true
+  },
+  "Template.dc.html": {
+   "x": 1880,
+   "y": 3732,
+   "w": 390,
+   "h": 844,
+   "title": "Template: conhecer o time",
+   "radius": 40,
+   "is_interactive": true
+  },
+  "Skills.dc.html": {
+   "x": 2350,
+   "y": 3732,
+   "w": 390,
+   "h": 844,
+   "title": "Biblioteca: skills",
+   "radius": 40,
+   "is_interactive": true
+  },
+  "Skill.dc.html": {
+   "x": 2820,
+   "y": 3732,
+   "w": 390,
+   "h": 844,
+   "title": "Skill: dar a quem",
+   "radius": 40,
+   "is_interactive": true
+  },
+  "Nova-bancada.dc.html": {
+   "x": 0,
+   "y": 4976,
+   "w": 390,
+   "h": 844,
+   "title": "Nova bancada: onde",
+   "radius": 40,
+   "is_interactive": true
+  },
+  "Nova-bancada-time.dc.html": {
+   "x": 470,
+   "y": 4976,
+   "w": 390,
+   "h": 844,
+   "title": "Nova bancada: com quem",
+   "radius": 40,
+   "is_interactive": true
+  },
+  "Conectar.dc.html": {
+   "x": 940,
+   "y": 4976,
+   "w": 390,
+   "h": 844,
+   "title": "Conectar ao computador",
+   "radius": 40,
+   "is_interactive": true
+  },
+  "Sem-conexao.dc.html": {
+   "x": 1410,
+   "y": 4976,
+   "w": 390,
+   "h": 844,
+   "title": "Sem conexão com o computador",
+   "radius": 40,
+   "is_interactive": true
+  },
+  "Ajustes.dc.html": {
+   "x": 1880,
+   "y": 4976,
+   "w": 390,
+   "h": 844,
+   "title": "Ajustes",
+   "radius": 40,
+   "is_interactive": true
+  },
+  "Processos.dc.html": {
+   "x": 2350,
+   "y": 4976,
+   "w": 390,
+   "h": 844,
+   "title": "Processos no computador",
+   "radius": 40,
+   "is_interactive": true
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Aviso.dc.html",
+  "Em-dia.dc.html",
+  "Bancadas.dc.html",
+  "Todas.dc.html",
+  "Ir-para.dc.html",
+  "Chat.dc.html",
+  "Chat-liberado.dc.html",
+  "Passos.dc.html",
+  "Pergunta.dc.html",
+  "Compositor.dc.html",
+  "Voz.dc.html",
+  "Fila.dc.html",
+  "Canvas.dc.html",
+  "Ficha.dc.html",
+  "Skill-escolher.dc.html",
+  "Agente.dc.html",
+  "Terminal.dc.html",
+  "Consumo.dc.html",
+  "Consumo-modelo.dc.html",
+  "Componentes.dc.html",
+  "Componente.dc.html",
+  "Componente-novo.dc.html",
+  "Templates.dc.html",
+  "Template.dc.html",
+  "Skills.dc.html",
+  "Skill.dc.html",
+  "Nova-bancada.dc.html",
+  "Nova-bancada-time.dc.html",
+  "Conectar.dc.html",
+  "Sem-conexao.dc.html",
+  "Ajustes.dc.html",
+  "Processos.dc.html"
+ ],
+ "notes": {
+  "fluxo1": {
+   "x": 0,
+   "y": -240,
+   "text": "Ver quem precisa de você",
+   "kind": "title1",
+   "maxW": 2740
+  },
+  "fluxo2": {
+   "x": 0,
+   "y": 1004,
+   "text": "Conversar com o time",
+   "kind": "title1",
+   "maxW": 3210
+  },
+  "fluxo3": {
+   "x": 0,
+   "y": 2248,
+   "text": "Dirigir o time",
+   "kind": "title1",
+   "maxW": 3210
+  },
+  "fluxo4": {
+   "x": 0,
+   "y": 3492,
+   "text": "Montar o time",
+   "kind": "title1",
+   "maxW": 3210
+  },
+  "fluxo5": {
+   "x": 0,
+   "y": 4736,
+   "text": "Criar, conectar e ajustar",
+   "kind": "title1",
+   "maxW": 2740
+  }
+ },
+ "designSystems": [
+  {
+   "title": "Egeon",
+   "namespace": "egeon",
+   "artifact": "https://claude.ai/artifact/VmvSv7Rk96jTJJEFMiijH2",
+   "version": null,
+   "copiedAt": "2026-12-23T10:56:39Z"
+  }
+ ]
+}

@@ -1,10 +1,10 @@
+import 'package:egeon_client/features/library/domain/entities/library.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../commons/widgets/menu_entry.dart';
 import '../../../duo/presentation/cubit/duo_screen_cubit.dart';
-import '../../../library/domain/entities/library.dart';
 import '../../../library/presentation/cubit/library_panel_cubit.dart';
 import '../../../skills/presentation/cubit/skills_panel_cubit.dart';
 import '../../../template/presentation/cubit/template_cubit.dart';

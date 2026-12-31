@@ -13,7 +13,7 @@ import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
 import '../cubit/skill_drag_cubit.dart';
 import '../cubit/skills_cubit.dart';
-import 'skill_item.dart';
+import 'package:egeon_ds/commons/widgets/skill_item.dart';
 
 /// Uma skill no ar. O alvo debaixo do ponteiro diz em [target] o que soltar ali
 /// faz, e a etiqueta que segue o ponteiro mostra.
@@ -122,8 +122,9 @@ class SkillDragLabel extends StatelessWidget {
               if (target != null)
                 Text(
                   target,
-                  style: libraryText(context)
-                      .copyWith(color: context.eg.accent),
+                  style: libraryText(
+                    context,
+                  ).copyWith(color: context.eg.accent),
                 ),
             ],
           ),

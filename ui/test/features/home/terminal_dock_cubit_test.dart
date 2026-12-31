@@ -2,8 +2,8 @@ import 'dart:ui';
 
 import 'package:egeon_deck/core/domain/entities/workbench_node.dart';
 import 'package:egeon_deck/features/canvas/domain/entities/canvas_card.dart';
-import 'package:egeon_deck/features/canvas/domain/usecase/place_node.dart';
-import 'package:egeon_deck/features/canvas/domain/usecase/watch_canvas.dart';
+import 'package:egeon_client/features/canvas/domain/usecase/place_node.dart';
+import 'package:egeon_client/features/canvas/domain/usecase/watch_canvas.dart';
 import 'package:egeon_deck/features/canvas/presentation/cubit/canvas_memory.dart';
 import 'package:egeon_deck/features/home/presentation/cubit/terminal_dock_cubit.dart';
 import 'package:egeon_deck/features/home/presentation/cubit/terminal_dock_memory.dart';
@@ -73,9 +73,11 @@ void main() {
       final cubit = await dock();
       expect(cubit.state, isA<TerminalDockClosed>());
       expect(cubit.state.terminals.map((c) => c.id), ['sh1']);
-      expect(cubit.state.closedAgents.map((c) => c.id), [
-        'claude',
-      ], reason: 'web e agente ACP não têm terminal');
+      expect(
+        cubit.state.closedAgents.map((c) => c.id),
+        ['claude'],
+        reason: 'web e agente ACP não têm terminal',
+      );
       final focus = expectLater(cubit.focusRequests, emits(null));
       cubit.toggle();
       expect((cubit.state as TerminalDockShowing).terminal.id, 'sh1');

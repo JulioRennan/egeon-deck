@@ -2,8 +2,8 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import '../../../../core/domain/entities/workbench_node.dart';
-import '../../../canvas/domain/entities/edge_link.dart';
-import '../../../workbench/domain/entities/bench_template.dart';
+import 'package:egeon_client/features/canvas/domain/entities/edge_link.dart';
+import 'package:egeon_client/features/workbench/domain/entities/bench_template.dart';
 
 /// De onde sai o template que se abre no modo canvas (decisão 117).
 sealed class TemplateSource {

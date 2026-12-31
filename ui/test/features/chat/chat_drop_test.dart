@@ -1,3 +1,4 @@
+import 'package:egeon_client/features/node/queue/domain/entities/queues_on.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_queue.dart';
 import 'package:egeon_deck/features/chat/presentation/cubit/chat_attachments_cubit.dart';
 import 'package:egeon_deck/features/chat/presentation/page/chat_page.dart';
@@ -144,6 +145,8 @@ void main() {
   });
 
   testWidgets('na Fila, os caminhos vão no texto do item', (tester) async {
+    promptQueues = true;
+    addTearDown(() => promptQueues = false);
     final h = await mount(tester);
     await tester.tap(find.byKey(const ValueKey('composer-mode')));
     await settle(tester);

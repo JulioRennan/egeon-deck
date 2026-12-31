@@ -7,7 +7,7 @@ ORD=['dragao','hidra','unicornio','kitsune','grifo','kraken','fenix','pegaso','c
 BI=['caranguejo','slime','agua-viva','nuvem-maga','besouro','cogumelo','fantasminha','dragaozinho']
 def criatura(n): return np.array(Image.open(R/'docs/duo/rostos-duo'/f'{n}.png').convert('RGBA').resize((92,92),Image.NEAREST))
 def bichinho(n,lado=92):
-    a=np.array(Image.open(R/'ui/assets/avatars'/f'{n}.png').convert('RGBA')).astype('float32'); k=a[...,3]/255
+    a=np.array(Image.open(R/'packages/egeon_ds/assets/avatars'/f'{n}.png').convert('RGBA')).astype('float32'); k=a[...,3]/255
     f=lambda c:np.array(Image.fromarray(c,'F').resize((lado,lado),Image.BOX)); t=f(k)
     rgb=np.stack([f(a[...,i]*k) for i in range(3)],-1)/np.maximum(t,1e-3)[...,None]
     o=np.zeros((lado,lado,4),'uint8'); o[...,:3]=np.clip(rgb,0,255).round(); o[...,3]=(t>.5)*255; o[t<=.5]=0; return o

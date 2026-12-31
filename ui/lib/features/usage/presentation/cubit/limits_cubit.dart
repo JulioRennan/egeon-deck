@@ -2,11 +2,11 @@ import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../domain/entities/account_limits.dart';
-import '../../domain/errors/usage_error.dart';
-import '../../domain/usecase/dismiss_limit_alert.dart';
-import '../../domain/usecase/set_limit_alerts.dart';
-import '../../domain/usecase/watch_limits.dart';
+import 'package:egeon_client/features/usage/domain/entities/account_limits.dart';
+import 'package:egeon_client/features/usage/domain/errors/usage_error.dart';
+import 'package:egeon_client/features/usage/domain/usecase/dismiss_limit_alert.dart';
+import 'package:egeon_client/features/usage/domain/usecase/set_limit_alerts.dart';
+import 'package:egeon_client/features/usage/domain/usecase/watch_limits.dart';
 
 part 'limits_state.dart';
 

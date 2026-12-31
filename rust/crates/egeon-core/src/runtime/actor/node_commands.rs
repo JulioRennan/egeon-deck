@@ -602,17 +602,13 @@ impl Actor {
         if !edges::linkable_from(bench, l.from.as_str()).contains(&l.to.to_string()) {
             return Reply::ok(re);
         }
-        let limit = l.max_sends.map(|n| i64::from(n.max(1)));
         let mut list = bench.edge_list().to_vec();
         let mut want = vec![(l.from.to_string(), l.to.to_string())];
         if l.both {
             want.push((l.to.to_string(), l.from.to_string()));
         }
         for (from, to) in want {
-            list.push(match limit {
-                Some(n) => EdgeConfig::new(from, to, Some(n)),
-                None => EdgeConfig::with_default_limit(from, to),
-            });
+            list.push(EdgeConfig::new(from, to));
         }
         // O aviso de ciclo é o mesmo do `/edge`: a ligação nova pode fechar uma
         // roda de três nós ou mais.

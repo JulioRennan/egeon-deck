@@ -19,16 +19,16 @@ import '../../../../core/adapters/injector.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
-import '../../domain/entities/node_skills.dart';
-import '../../domain/entities/skill_entry.dart';
-import '../../domain/entities/skills_board.dart';
+import 'package:egeon_client/features/skills/domain/entities/node_skills.dart';
+import 'package:egeon_client/features/skills/domain/entities/skill_entry.dart';
+import 'package:egeon_client/features/skills/domain/entities/skills_board.dart';
 import '../cubit/skills_cubit.dart';
 import 'agent_faces.dart';
 import 'bench_installed.dart';
 import 'bench_skills.dart';
 import 'bench_skills_add.dart';
 import 'skill_drag.dart';
-import 'skill_item.dart';
+import 'package:egeon_ds/commons/widgets/skill_item.dart';
 import 'skill_open.dart';
 import 'skill_tiles.dart';
 import 'skills_failures.dart';
@@ -797,8 +797,9 @@ class _OutsideGroupState extends State<_OutsideGroup> {
                       summary,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: libraryText(context)
-                          .copyWith(color: c.textPrimary),
+                      style: libraryText(
+                        context,
+                      ).copyWith(color: c.textPrimary),
                     ),
                   ),
                 ],

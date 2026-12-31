@@ -1,6 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../domain/entities/library.dart';
+import 'package:egeon_client/features/library/domain/entities/library.dart';
 
 part 'library_panel_state.dart';
 

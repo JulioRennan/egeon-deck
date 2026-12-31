@@ -1,6 +1,6 @@
 ---
 name: padrao-rust
-description: O padrão do código Rust do Egeon Deck (pasta rust/) — os cinco crates, o que é core e o que é driver, a estrutura por features, as interfaces em ports e as regras de código. Consultar SEMPRE antes de criar arquivo, crate ou dependência em rust/, e antes de decidir se algo é core, driver ou terminal.
+description: O padrão do código Rust do Egeon Deck (pasta rust/) — os crates, o que é core e o que é driver, a estrutura por features, as interfaces em ports e as regras de código. Consultar SEMPRE antes de criar arquivo, crate ou dependência em rust/, e antes de decidir se algo é core, driver ou terminal.
 ---
 
 # Padrão Rust do Egeon Deck
@@ -18,7 +18,8 @@ rust/
    ├─ egeon-terminal/    emulador, sobre o libghostty-vt
    ├─ egeon-driver/      acesso ao sistema que muda por plataforma
    ├─ egeon-app/         montagem — o executável do core
-   └─ egeon-cli/         o binário `egeon` — CLI dos agentes e ganchos
+   ├─ egeon-cli/         o binário `egeon` — CLI dos agentes e ganchos
+   └─ egeon-relay-client/ o caminho até o relay: `ports::relay` sobre WebSocket
 ```
 
 - Crates numa pasta só, sem aninhar; nome da pasta igual ao nome do crate.
@@ -35,6 +36,9 @@ rust/
 | `egeon-terminal` | `egeon-core` (a interface de tela), libghostty-vt | pty, API do sistema |
 | `egeon-app` | todos | — |
 | `egeon-cli` | `egeon-core` (só `protocol`) | o resto |
+| `egeon-relay-client` | `egeon-core` (só `ports::relay`), `relay/protocol` | driver, terminal, lógica do app |
+
+O relay é outro projeto, em `relay/`, e não depende de nada daqui.
 
 O core não conhece o driver nem o terminal. Quem liga os três é o `egeon-app`.
 

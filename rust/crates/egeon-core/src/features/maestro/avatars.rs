@@ -123,7 +123,7 @@ mod tests {
     /// O que é rosto de Duo (decisão 140) não é de agente, e fica fora.
     #[test]
     fn sao_os_mesmos_da_ui() {
-        let ui = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../ui");
+        let ui = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../packages/egeon_ds");
         let mut files: Vec<String> = std::fs::read_dir(format!("{ui}/assets/avatars"))
             .expect("a pasta dos retratos")
             .filter_map(|f| f.ok()?.file_name().into_string().ok())

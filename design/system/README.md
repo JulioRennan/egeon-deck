@@ -144,7 +144,7 @@ O que flutua sobre o canvas e o chat é de vidro: a barra de ações, o painel d
 
 ## Iconografia
 
-Ícones só de contorno, na cor do texto, com os cantos arredondados pela mesma regra e quatro tamanhos (12, 14, 16 e 20). Desenhos, traço, raio e tamanhos moram em `ui/assets/icons/icons.json` (decisão 139). O cronômetro usa martelo (trabalhando), mão (esperando você) e octógono (erro). Sem emoji, sem sparkles, sem ilustração. Botão só ícone sempre tem tooltip.
+Ícones só de contorno, na cor do texto, com os cantos arredondados pela mesma regra e quatro tamanhos (12, 14, 16 e 20). Desenhos, traço, raio e tamanhos moram em `packages/egeon_ds/assets/icons/icons.json` (decisão 139). O cronômetro usa martelo (trabalhando), mão (esperando você) e octógono (erro). Sem emoji, sem sparkles, sem ilustração. Botão só ícone sempre tem tooltip.
 
 ## Marca
 

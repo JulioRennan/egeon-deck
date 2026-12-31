@@ -13,6 +13,12 @@ Nunca dizer só "core".
 
 ## Pastas
 
+O que o celular também usa mora em `packages/`, com as mesmas pastas de dentro:
+`egeon_ds` (theme, `commons/widgets/eg/`, os retratos) e `egeon_client` (o
+socket, as entidades e os repositórios). Em `ui/lib` fica um `export` no caminho
+antigo. `mobile/` segue esta mesma estrutura e nunca importa de `ui/`: o que os
+dois precisam vai para um pacote.
+
 ```
 ui/lib/
 ├─ features/

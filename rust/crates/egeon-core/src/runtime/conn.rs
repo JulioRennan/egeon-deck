@@ -69,7 +69,7 @@ pub async fn serve(conn: LocalConn, actor: mpsc::Sender<Msg>, procs: Arc<dyn Pro
         } else {
             Vec::new()
         };
-        ui(stream, leftover, window, caller, actor).await;
+        ui(stream, leftover, window, caller, None, actor).await;
         return;
     }
 
@@ -93,6 +93,12 @@ pub async fn serve(conn: LocalConn, actor: mpsc::Sender<Msg>, procs: Arc<dyn Pro
         .write_all(&json_response(reply.status, &reply.json))
         .await;
     let _ = stream.shutdown().await;
+}
+
+/// O celular (decisão 138): o canal ao vivo direto, já decifrado. Sem HTTP, e
+/// nunca como a janela: só o que o catálogo marca como público.
+pub async fn serve_remote(stream: Box<dyn LocalStream>, device: String, actor: mpsc::Sender<Msg>) {
+    ui(stream, Vec::new(), false, Vec::new(), Some(device), actor).await;
 }
 
 /// Quem chamou sai do kernel, não do pedido: o pid do par e os pais dele, lidos
@@ -131,6 +137,7 @@ async fn ui(
     leftover: Vec<u8>,
     window: bool,
     caller: Vec<u32>,
+    device: Option<String>,
     actor: mpsc::Sender<Msg>,
 ) {
     let (queue, outbox) = mpsc::channel::<WireLine>(CLIENT_QUEUE);
@@ -151,7 +158,7 @@ async fn ui(
     let (reader, writer) = tokio::io::split(stream);
     let mut writing = tokio::spawn(write_lines(writer, outbox));
     tokio::select! {
-        () = read_lines(reader, leftover, client, &actor) => {
+        () = read_lines(reader, leftover, client, device.as_deref(), &actor) => {
             // O cliente fechou a escrita: o ator larga a fila, e o escritor
             // entrega o que falta e fecha.
             let _ = actor.send(Msg::UiClose { client }).await;
@@ -187,6 +194,7 @@ async fn read_lines(
     mut reader: ReadHalf<Box<dyn LocalStream>>,
     mut buf: Vec<u8>,
     client: ClientId,
+    device: Option<&str>,
     actor: &mpsc::Sender<Msg>,
 ) {
     let mut chunk = vec![0u8; CHUNK];
@@ -196,7 +204,7 @@ async fn read_lines(
             let end = scanned + pos;
             let line: Vec<u8> = buf.drain(..=end).collect();
             scanned = 0;
-            if !handle_line(&line[..line.len() - 1], client, actor).await {
+            if !handle_line(&line[..line.len() - 1], client, device, actor).await {
                 return;
             }
         }
@@ -213,14 +221,30 @@ async fn read_lines(
 }
 
 /// Devolve `false` quando o canal tem de fechar.
-async fn handle_line(line: &[u8], client: ClientId, actor: &mpsc::Sender<Msg>) -> bool {
+async fn handle_line(
+    line: &[u8],
+    client: ClientId,
+    device: Option<&str>,
+    actor: &mpsc::Sender<Msg>,
+) -> bool {
     let text = String::from_utf8_lossy(line);
     let text = text.trim();
     if text.is_empty() {
         return true;
     }
     match parse_command(text) {
-        Ok(command) => actor.send(Msg::UiCommand { client, command }).await.is_ok(),
+        Ok(command) => {
+            let msg = match device {
+                Some(device) => Msg::RemoteCommand {
+                    client,
+                    device: device.to_owned(),
+                    key: resend_key(text),
+                    command,
+                },
+                None => Msg::UiCommand { client, command },
+            };
+            actor.send(msg).await.is_ok()
+        }
         // Comando ruim com id ganha resposta endereçada; sem id, `re` 0.
         Err(ProtocolError::BadCommand { id, reason }) => reject(actor, client, id, &reason).await,
         Err(err) => reject(actor, client, 0, &err.to_string()).await,
@@ -231,4 +255,13 @@ async fn handle_line(line: &[u8], client: ClientId, actor: &mpsc::Sender<Msg>) -
 async fn reject(actor: &mpsc::Sender<Msg>, client: ClientId, re: u64, error: &str) -> bool {
     let reply = Reply::err(re, error);
     actor.send(Msg::UiReply { client, reply }).await.is_ok()
+}
+
+/// O celular põe `once` no comando que pode ter de mandar de novo.
+fn resend_key(line: &str) -> Option<String> {
+    #[derive(serde::Deserialize)]
+    struct Resendable {
+        once: Option<String>,
+    }
+    serde_json::from_str::<Resendable>(line).ok()?.once
 }

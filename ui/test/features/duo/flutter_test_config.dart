@@ -5,8 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/icons.dart';
 
-/// Os testes de skills medem com as fontes do app: com a Ahem cada letra é um
-/// quadrado e as abas e os nomes do painel de 380 estouram só aqui.
+/// Os testes do Duo medem com as fontes do app: com a Ahem cada letra é um
+/// quadrado e os nomes e os cartões estouram só aqui.
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   TestWidgetsFlutterBinding.ensureInitialized();
   Future<void> load(String family, String asset) async {
@@ -14,8 +14,11 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
     await loader.load();
   }
 
-  await load('Noto Sans', 'assets/fonts/NotoSans-Variable.ttf');
-  await load('JetBrains Mono', 'assets/fonts/JetBrainsMono-Variable.ttf');
+  await load('Noto Sans', 'packages/egeon_ds/fonts/NotoSans-Variable.ttf');
+  await load(
+    'JetBrains Mono',
+    'packages/egeon_ds/fonts/JetBrainsMono-Variable.ttf',
+  );
   useAppIcons();
   await testMain();
 }

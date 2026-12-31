@@ -13,11 +13,11 @@ import '../../../../core/adapters/injector.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
-import '../../domain/entities/skill_entry.dart';
-import '../../domain/entities/skills_board.dart';
+import 'package:egeon_client/features/skills/domain/entities/skill_entry.dart';
+import 'package:egeon_client/features/skills/domain/entities/skills_board.dart';
 import '../cubit/skill_document_cubit.dart';
 import '../cubit/skills_cubit.dart';
-import 'skill_item.dart';
+import 'package:egeon_ds/commons/widgets/skill_item.dart';
 import 'skill_tiles.dart';
 
 /// Uma skill aberta a partir do card ou do chat: em que agentes ela vale, o

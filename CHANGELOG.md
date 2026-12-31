@@ -16,6 +16,9 @@ citados entre parênteses.
 - Na bancada que o Duo toca, uma faixa diz a tarefa e tem "Assumir". Você mexe à vontade e depois devolve, ou manda direto para a conferência (decisão 147).
 - Rotinas do Duo: numa hora marcada ou de tempos em tempos, ele olha as bancadas ou as issues e PRs do projeto e avisa, sugere uma tarefa ou a abre. Dá para testar antes de criar, e nenhuma para o que ele está fazendo (decisão 147).
 - O Duo tem 24 rostos só dele, 16 criaturas e 8 bichinhos, e conta uma história conforme o que está fazendo. Cada bicho tem a sua mania: o dragão espirra fogo, o unicórnio soluça arco-íris (decisões 140 e 149).
+- Acesso remoto: use o Egeon do computador pelo celular, de qualquer rede. Em Configurações › Acesso remoto, ligue, aponte a câmera do celular para o código e confirme no computador. Dá para ver as bancadas, com as que esperam você no topo, conversar com os agentes, responder permissões e perguntas, organizar a fila, ver o canvas e o terminal, criar bancadas e componentes, equipar skills e acompanhar o consumo e os processos. O que trafega vai cifrado entre os dois, e revogar um aparelho o derruba na hora. Por enquanto pede um relay próprio, e o app do celular ainda não está nas lojas (decisões 137 e 138).
+- Dê um nome a cada celular conectado, em Configurações › Acesso remoto. O mesmo celular pareado de novo troca a conexão antiga e mantém o nome, em vez de somar outra (decisão 146).
+- Com um celular conectado, um ícone no topo diz qual é e deixa desconectá-lo (decisão 138).
 - Protótipo, só no app de dev: modo voz. Com o campo vazio, o botão azul da barra de mensagem abre uma conversa falada com o agente (decisão 136): a esfera mostra de quem é a vez, ele escuta, responde em voz alta, já enquanto escreve, e volta a escutar, até você encerrar. Falar por cima faz ele se calar, com fone ou na caixa de som. Dá para digitar no meio, desligar o microfone e, no "+", escolher entre a voz feminina e a masculina.
 - Protótipo, só no app de dev: ditar a mensagem. Clique no microfone, fale à vontade e clique de novo: o texto entra no campo a cada pausa, para você revisar e enviar. Vale para qualquer agente, para todos e para a fila; onde ele existe, substitui o de segurar, que é do Claude.
 - Protótipo, só no app de dev: "Voz", nas Configurações, e "Corrigir pronúncia…", no menu da conversa por voz: quando a voz errar uma palavra, escreva como ela soa, ouça as duas, sem e com a correção, e guarde. No chat, basta selecionar a palavra e clicar em "Corrigir pronúncia". Já vem com alguns termos, como "cache" e "JSON"; vale para todos os agentes, e só na fala (decisão 136). Com "Agentes podem corrigir", que já vem ligado, basta pedir a um agente, por voz ou no chat, e ele corrige com o `egeon pronounce`.
@@ -59,6 +62,8 @@ citados entre parênteses.
 
 - Menu lateral novo: Procurar, Skills, Componentes e Templates em cima; "Suas bancadas", com as últimas em que você mexeu, e "Workspaces", com todos os projetos e a foto de cada um, no meio; contas e configurações no pé. Aberto, ele ocupa o lugar do trilho; recolhido, mostra também as fotos dos workspaces. O estado da bancada é um sinal à direita do nome, o preço saiu da lista e a busca passa a ser o "Ir para…" (decisão 148).
 - Os ícones do app inteiro foram redesenhados numa família só: mesmo traço, mesmos cantos arredondados e quatro tamanhos. Para usar os seus, ponha um `icons.json` na pasta de dados do Egeon, com só o que quiser trocar, e reabra o app (decisão 139).
+- As Configurações só fecham no X: clicar fora ou apertar Esc não as fecha mais.
+- No canvas, a ligação entre dois agentes se mexe enquanto um falou e espera a resposta do outro, no sentido da conversa; sem conversa, fica parada (decisão 144).
 - O chip de consumo no topo mostra só o custo da bancada; quanto tempo ela trabalhou e esperou você continua no painel que ele abre (decisão 135).
 - O nome automático da bancada sai escrito normalmente ("Login com Google"), sem hífens, e aparece sendo escrito na barra lateral e no topo; no endereço, a forma com hífen também é aceita (decisão 133).
 - A bancada revê o próprio nome a cada 5 turnos e o troca quando o trabalho muda de assunto. Os agentes seguem se achando pelo nome antigo, e renomear à mão trava o nome (decisão 133).
@@ -94,7 +99,7 @@ citados entre parênteses.
 - As mensagens do chat têm o retrato do agente, a função ao lado do nome e o estado e a hora no pé do balão; o custo fica na dica da hora (decisão 126).
 - O campo do chat ficou mais simples: mostra para quem vai e junta anexo, comandos e menção num "+" (decisão 126).
 - A ficha do agente no chat mostra também o modelo, o esforço e quanto do contexto ele já usou; no campo de mensagem ficam o modelo, o esforço e a barra de contexto, que abre os tokens e o "Limpar contexto…" (decisão 126).
-- O botão de enviar do chat virou uma pílula com o aviãozinho e a seta que escolhe entre enviar agora e pôr na fila; ⌘↵ põe na fila só aquela mensagem e ⌘U anexa um arquivo (decisão 126).
+- O botão de enviar do chat virou uma pílula com o aviãozinho, e ⌘U anexa um arquivo (decisão 126).
 - No chat os balões ficam do tamanho do texto, a conversa entre agentes vira uma pílula com os rostos de quem participou, e o pedido de permissão aparece no topo do campo de mensagem, com o comando na linha de baixo (decisão 126).
 
 ### Corrigido
@@ -112,6 +117,8 @@ citados entre parênteses.
 
 ### Removido
 
+- O limite de envios das ligações: agentes ligados conversam quanto precisarem, sem "cadeia recusada". Saíram o número no meio da linha e a janela que o editava; bancadas, templates e planos que o traziam continuam abrindo (decisão 145).
+- A fila de prompts saiu da barra do canvas, dos menus e do chat, até ganhar um desenho melhor; ⌘↵ no chat agora envia. Um card de fila que você já tenha continua funcionando (decisão 141).
 - "Nova bancada de template…" e "Nova bancada a partir de worktree…" no menu +: as duas escolhas agora estão na janela da bancada nova. Também saiu dela a opção "Outra pasta…" (decisão 112).
 - Abrir uma segunda bancada na worktree de uma bancada aberta, escrevendo a branch dela: a janela diz que a branch está em uso e oferece outro nome (decisão 112).
 - Transformar um terminal comum em agente, ou o contrário, ao editar: cada um tem agora o seu formulário (decisão 114).

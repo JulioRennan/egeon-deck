@@ -11,7 +11,7 @@ import '../../../../core/domain/entities/workbench_node.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
-import '../../../workbench/domain/entities/bench_template.dart';
+import 'package:egeon_client/features/workbench/domain/entities/bench_template.dart';
 
 /// O template no ar: os nós em miniatura, no arranjo em que vão entrar.
 class TemplateDragPreview extends StatelessWidget {

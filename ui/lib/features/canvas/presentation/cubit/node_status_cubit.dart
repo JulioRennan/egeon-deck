@@ -4,8 +4,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../node/card/domain/entities/card_activity.dart';
 import '../../domain/entities/canvas_card.dart';
-import '../../domain/errors/canvas_error.dart';
-import '../../domain/usecase/watch_canvas.dart';
+import 'package:egeon_client/features/canvas/domain/errors/canvas_error.dart';
+import 'package:egeon_client/features/canvas/domain/usecase/watch_canvas.dart';
 
 part 'node_status_state.dart';
 

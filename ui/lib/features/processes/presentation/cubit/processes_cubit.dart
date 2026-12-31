@@ -2,9 +2,9 @@ import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../domain/entities/processes_view.dart';
-import '../../domain/errors/processes_error.dart';
-import '../../domain/usecase/manage_processes.dart';
+import 'package:egeon_client/features/processes/domain/entities/processes_view.dart';
+import 'package:egeon_client/features/processes/domain/errors/processes_error.dart';
+import 'package:egeon_client/features/processes/domain/usecase/manage_processes.dart';
 
 part 'processes_state.dart';
 

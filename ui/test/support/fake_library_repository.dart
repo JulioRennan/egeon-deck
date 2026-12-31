@@ -1,8 +1,8 @@
 import 'dart:async';
 
-import 'package:egeon_deck/features/library/domain/entities/library.dart';
-import 'package:egeon_deck/features/library/domain/errors/library_error.dart';
-import 'package:egeon_deck/features/library/domain/repository/library_repository.dart';
+import 'package:egeon_client/features/library/domain/entities/library.dart';
+import 'package:egeon_client/features/library/domain/errors/library_error.dart';
+import 'package:egeon_client/features/library/domain/repository/library_repository.dart';
 
 /// A biblioteca em memória: entrega a [library] dada ao assinar (nenhuma, se
 /// nula), guarda cada comando em [calls] e recusa com [refuse] quando dado.

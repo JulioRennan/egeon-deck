@@ -13,6 +13,11 @@ Nesta branch (`migracao-flutter`) o app está sendo reescrito de ponta a ponta,
 ```
 rust/      o app novo, lado Rust — core, terminal, driver, montagem e o `egeon`
 ui/        o app novo, lado Flutter — a interface
+mobile/    o app do celular, que usa o Egeon do computador de longe (decisão 137)
+relay/     o relay do acesso remoto: projeto à parte, que qualquer um baixa e sobe
+           no próprio servidor (decisão 138)
+packages/  o que os dois apps dividem: `egeon_ds` (o design system) e
+           `egeon_client` (o cliente do socket e as entidades)
 docs/      00-prior-art · 01-decisoes (ADRs) · 02-mvp · 03-spec-chat · migracao/
 design/    a marca (logo, ícone) e o design system Graphite — o descritivo
 site/      a página do projeto
@@ -55,6 +60,11 @@ UI (Flutter) ──socket──▶ CORE (Rust) ──interfaces──▶ DRIVER 
   e o `curl`. Sem bridge e sem FFI entre Dart e Rust.
 - **Montagem** (`egeon-app`) — o executável do core, que a UI lança ao abrir e
   que roda sozinho sem janela.
+- **Relay** (`egeon-relay`) — roda num servidor e repassa bytes cifrados entre o
+  computador e o celular (decisão 138). Fica em `relay/`, fora do workspace, e
+  não conhece o core. O core também não o conhece: fala com a interface
+  `ports::relay`, que o crate `egeon-relay-client` implementa. Entre os dois só
+  há o contrato de `relay/PROTOCOL.md`.
 
 ## Skills
 
@@ -88,7 +98,8 @@ UI (Flutter) ──socket──▶ CORE (Rust) ──interfaces──▶ DRIVER 
 | Onde | Comando |
 |---|---|
 | `rust/` | `cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace` |
-| `ui/` | `fvm flutter analyze && fvm flutter test` |
+| `relay/` | `cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace` |
+| `ui/` · `mobile/` · `packages/*` | `fvm flutter analyze && fvm flutter test`, em cada uma (o `egeon_ds` não tem testes próprios) |
 
 **Verificar é executar, compilar não é verificar.** O core roda sem janela e
 responde pelo socket; quando houver rota, confira por `curl`, como se faz hoje

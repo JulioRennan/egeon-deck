@@ -1,5 +1,6 @@
+import 'package:egeon_client/features/node/agent/domain/repository/node_form_repository.dart';
+
 import '../../../node/agent/domain/errors/agent_error.dart';
-import '../../../node/agent/domain/repository/node_form_repository.dart';
 import '../entities/duo_agent.dart';
 import '../entities/duo_profile.dart';
 import '../errors/duo_error.dart';

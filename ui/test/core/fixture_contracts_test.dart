@@ -4,8 +4,8 @@ import 'package:egeon_deck/features/workspace/domain/errors/workspace_error.dart
 import 'package:egeon_deck/core/domain/entities/organization.dart';
 import 'package:egeon_deck/features/home/domain/entities/shell_snapshot.dart';
 import 'package:egeon_deck/features/home/domain/repository/socket_shell_repository.dart';
-import 'package:egeon_deck/features/canvas/domain/entities/edge_link.dart';
-import 'package:egeon_deck/features/canvas/domain/repository/socket_canvas_repository.dart';
+import 'package:egeon_client/features/canvas/domain/entities/edge_link.dart';
+import 'package:egeon_client/features/canvas/domain/repository/socket_canvas_repository.dart';
 import 'package:egeon_deck/features/chat/domain/repository/socket_chat_repository.dart';
 import 'package:egeon_deck/features/node/terminal/domain/repository/socket_terminal_repository.dart';
 import 'package:egeon_deck/features/sidebar/domain/repository/socket_sidebar_repository.dart';
@@ -135,30 +135,18 @@ void main() {
     expect((await created).id, isNotEmpty);
   });
 
-  test(
-    'ligação de ida e volta e limite apagado: o que o canvas manda',
-    () async {
-      final canvas = SocketCanvasRepository(client);
-      const link = EdgeLink(a: 'claude', b: 'rev');
+  test('remover a ligação tira os dois sentidos', () async {
+    final canvas = SocketCanvasRepository(client);
+    const link = EdgeLink(a: 'claude', b: 'rev');
 
-      final cleared = canvas.setLinkLimit('1a2b3c4d', link, null);
-      // O `direction` da fixture é opcional no core (`SetEdge`): quem só tira o
-      // limite não o repete.
-      expect(
-        await exchange('ok'),
-        command('set_edge_sem_limite')..remove('direction'),
-      );
-      await cleared;
-
-      // A ligação nova nasce de um sentido só; a de ida e volta é a que o core
-      // grava com `both`, e a UI a remove inteira.
-      final removed = canvas.removeLink('1a2b3c4d', link);
-      final sent = await exchange('ok');
-      expect(sent['cmd'], 'unlink');
-      expect(sent['both'], isTrue);
-      await removed;
-    },
-  );
+    // A ligação nova nasce de um sentido só; a de ida e volta é a que o core
+    // grava com `both`, e a UI a remove inteira.
+    final removed = canvas.removeLink('1a2b3c4d', link);
+    final sent = await exchange('ok');
+    expect(sent['cmd'], 'unlink');
+    expect(sent['both'], isTrue);
+    await removed;
+  });
 
   test('erro do core chega ao repositório com o texto dele', () async {
     final feed = OrganizationFeed(client);

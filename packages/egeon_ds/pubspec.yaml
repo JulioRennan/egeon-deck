@@ -1,0 +1,29 @@
+name: egeon_ds
+description: "O design system Graphite: tema, componentes e retratos animados"
+publish_to: 'none'
+version: 0.0.0
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  # Só o markdown já lido pelo core e as linhas do terminal, que o DS desenha.
+  egeon_client:
+    path: ../egeon_client
+  flutter:
+    sdk: flutter
+  material_ui: ^1.11.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+# As fontes moram em lib/fonts e cada app as declara no pubspec dele: declaradas
+# aqui, a família ganharia o prefixo do pacote e os estilos não a achariam.
+flutter:
+  assets:
+    - assets/icons/
+    - assets/avatars/
+    - assets/skill_items/
+    - assets/cli/

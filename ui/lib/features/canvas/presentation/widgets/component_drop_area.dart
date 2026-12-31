@@ -4,7 +4,7 @@ import '../../../../commons/widgets/dashed_ring.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
-import '../../domain/entities/component_drag.dart';
+import 'package:egeon_client/features/canvas/domain/entities/component_drag.dart';
 
 /// O canvas como lugar de soltar um componente: com um no ar, mostra o
 /// terminal que vai nascer, no tamanho e no lugar em que nasce.

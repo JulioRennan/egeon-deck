@@ -8,8 +8,10 @@ import '../../../../core/adapters/injector.dart';
 import '../../../../core/domain/entities/workbench_clock.dart';
 import '../../../usage/presentation/cubit/usage_cubit.dart';
 import '../../../usage/presentation/widgets/usage_chip.dart';
-import '../../../workbench/domain/errors/workbench_error.dart';
-import '../../../workbench/domain/usecase/reset_clock.dart';
+
+import 'package:egeon_client/features/workbench/domain/errors/workbench_error.dart';
+import 'package:egeon_client/features/workbench/domain/usecase/reset_clock.dart';
+
 import '../cubit/shell_cubit.dart';
 
 /// O consumo da bancada na tela, no canto: o custo num chip de vidro, e os

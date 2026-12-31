@@ -1,6 +1,6 @@
+import 'package:egeon_client/commons/utils/search_fold.dart';
 import 'package:flutter/widgets.dart';
 
-import '../../../../commons/utils/search_fold.dart';
 import '../../../../commons/widgets/eg/checkbox.dart';
 import '../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../commons/widgets/eg/pressable.dart';

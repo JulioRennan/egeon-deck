@@ -122,8 +122,10 @@ DiffSpan spanOf(String path, List<DiffRow> rows) {
 /// texto da primeira.
 ({int first, int last})? rowsOf(List<DiffRow> rows, DiffSpan span) {
   var shift = 0;
-  if ((span.now, span.head) case (final now?, final head?)
-      when head.trim().length > 3) {
+  if ((span.now, span.head) case (
+    final now?,
+    final head?,
+  ) when head.trim().length > 3) {
     int? best;
     for (final row in rows) {
       final cell = row.right;
@@ -136,8 +138,10 @@ DiffSpan spanOf(String path, List<DiffRow> rows) {
   bool covers(DiffRow row) {
     final right = row.right;
     final left = row.left;
-    if ((right, span.now) case (final cell?, final now?)
-        when cell.n >= now.from + shift && cell.n <= now.to + shift) {
+    if ((right, span.now) case (
+      final cell?,
+      final now?,
+    ) when cell.n >= now.from + shift && cell.n <= now.to + shift) {
       return true;
     }
     if ((left, span.old) case (final cell?, final old?)

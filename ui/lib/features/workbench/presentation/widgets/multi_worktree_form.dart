@@ -6,7 +6,7 @@ import '../../../../commons/widgets/form_kit.dart';
 import '../../../../core/adapters/injector.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_type.dart';
-import '../../domain/entities/worktree_info.dart';
+import 'package:egeon_client/features/workbench/domain/entities/worktree_info.dart';
 import '../cubit/multi_worktree_form_cubit.dart';
 
 /// O que o formulário de multi-projeto devolve.

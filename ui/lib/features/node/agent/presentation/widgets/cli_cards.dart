@@ -8,7 +8,7 @@ import '../../../../../commons/widgets/eg/pressable.dart';
 import '../../../../../theme/egeon_colors.dart';
 import '../../../../../theme/egeon_tokens.dart';
 import '../../../../../theme/egeon_type.dart';
-import '../../domain/entities/node_form_view.dart';
+import 'package:egeon_client/features/node/agent/domain/entities/node_form_view.dart';
 
 /// Os CLIs lado a lado, até quatro por fileira: o logo, o nome e o que roda.
 class CliCards extends StatelessWidget {

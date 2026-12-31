@@ -12,7 +12,7 @@ import '../../../../commons/widgets/side_header.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
-import '../../domain/entities/skills_board.dart';
+import 'package:egeon_client/features/skills/domain/entities/skills_board.dart';
 import '../cubit/skill_drag_cubit.dart';
 import '../cubit/skills_cubit.dart';
 import '../cubit/skills_panel_cubit.dart';
@@ -21,7 +21,7 @@ import 'bench_skills.dart';
 import 'bench_skills_dialog.dart';
 import 'skill_detail_view.dart';
 import 'skill_editor_dialog.dart';
-import 'skill_item.dart';
+import 'package:egeon_ds/commons/widgets/skill_item.dart';
 import 'skill_open.dart';
 import 'skill_tiles.dart';
 import 'skills_library_view.dart';
@@ -305,8 +305,9 @@ class _BenchDoor extends StatelessWidget {
             const SizedBox(width: 10),
             Text(
               'Gerenciar',
-              style: libraryText(context)
-                  .copyWith(color: c.accent, fontWeight: FontWeight.w500),
+              style: libraryText(
+                context,
+              ).copyWith(color: c.accent, fontWeight: FontWeight.w500),
             ),
           ],
         ),

@@ -14,8 +14,11 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
     await loader.load();
   }
 
-  await load('Noto Sans', 'assets/fonts/NotoSans-Variable.ttf');
-  await load('JetBrains Mono', 'assets/fonts/JetBrainsMono-Variable.ttf');
+  await load('Noto Sans', 'packages/egeon_ds/fonts/NotoSans-Variable.ttf');
+  await load(
+    'JetBrains Mono',
+    'packages/egeon_ds/fonts/JetBrainsMono-Variable.ttf',
+  );
   useAppIcons();
   await testMain();
 }

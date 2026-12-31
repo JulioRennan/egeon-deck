@@ -142,6 +142,9 @@ ordem:
 | 2 | **fila do destino, por remetente** — mensagens DESTE remetente ainda por ler no destino (o aviso de comando não conta) | `SenderBacklog.count`; o limite é o `maxSends` da própria aresta; sem ele (`↻ ∞`, inclusive as implícitas do maestro), não há teto (ADR-077) | `cadeia recusada: X ainda tem N mensagens suas por ler (limite L). Espere ele responder antes de mandar outra.` |
 | 3 | **`maxSends` da aresta** — vezes que ESTA seta disparou nesta cadeia | `EdgeConfig.maxSends`, padrão `defaultSends = 2`; `nil` = ∞ (mostrado como `↻ ∞` na aresta) | `cadeia recusada: a ligação A → B já disparou N× nesta conversa (cadeia). Volte a falar com o usuário.` |
 
+> **No app novo (Rust) as guardas 2 e 3 não existem**: o limite de envios saiu
+> (decisão 145). O que segue descreve o Swift.
+
 Um limite só, o da aresta (ADR-077): `maxSends` é "este par conversa N vezes"
 nesta cadeia. O `maxVisits` da bancada (rede para `A→B→C→A`) saiu — num ciclo
 cada seta continua contando os próprios disparos, então ele também termina.

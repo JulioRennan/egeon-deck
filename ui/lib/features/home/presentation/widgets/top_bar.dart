@@ -27,6 +27,7 @@ class TopBar extends StatelessWidget {
     required this.chrome,
     required this.onPickBench,
     this.projectName,
+    this.presence,
     this.trailing,
     this.panels,
     this.splitCount = 1,
@@ -41,6 +42,9 @@ class TopBar extends StatelessWidget {
 
   /// Clicar na trilha: abre a paleta "Ir para…".
   final VoidCallback onPickBench;
+
+  /// O celular conectado, antes do consumo; vale também na janela dividida.
+  final Widget? presence;
 
   /// O canto direito (a pastilha de consumo).
   final Widget? trailing;
@@ -140,8 +144,9 @@ class TopBar extends StatelessWidget {
                   ],
                 ),
               ),
-              ?trailing,
             ],
+            ?presence,
+            if (!split) ?trailing,
           ],
         ),
       ),

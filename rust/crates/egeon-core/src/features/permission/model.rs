@@ -2,7 +2,7 @@
 //! Porte de `PermissionAsk.swift`.
 
 use std::collections::HashMap;
-use std::time::SystemTime;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde_json::{Map, Value, json};
 
@@ -17,6 +17,8 @@ pub struct Question {
     pub question: String,
     pub header: Option<String>,
     pub options: Vec<String>,
+    /// A explicação de cada opção; vazia se nenhuma tem.
+    pub details: Vec<String>,
     pub multi_select: bool,
 }
 
@@ -216,23 +218,28 @@ impl PermissionAsk {
 
     /// Como a bandeja do chat o mostra.
     pub fn card(&self) -> PermissionCard {
-        let row = self.row();
         PermissionCard {
-            id: row.id,
-            address: row.address,
-            tool: row.tool,
-            summary: row.summary,
-            detail: row.detail,
-            always: row.always,
-            questions: row
-                .questions
+            id: self.id.clone(),
+            address: self.address.clone(),
+            tool: self.tool.clone(),
+            summary: self.summary.clone(),
+            detail: self.detail.clone().unwrap_or_default(),
+            always: self.can_always_allow(),
+            questions: self
+                .questions()
                 .into_iter()
                 .map(|q| QuestionCard {
                     question: q.question,
                     options: q.options,
+                    details: q.details,
                     multi_select: q.multi_select,
                 })
                 .collect(),
+            opened_at: self
+                .opened_at
+                .duration_since(UNIX_EPOCH)
+                .ok()
+                .map(|since| since.as_secs()),
         }
     }
 
@@ -246,21 +253,25 @@ impl PermissionAsk {
             .filter_map(|raw| {
                 let question = raw.get("question")?.as_str()?.to_owned();
                 // O Claude manda `{label}`; o `agy`, o texto solto.
-                let options = raw
+                let (options, details): (Vec<_>, Vec<_>) = raw
                     .get("options")
                     .and_then(Value::as_array)
                     .into_iter()
                     .flatten()
                     .filter_map(|o| {
-                        o.as_str()
-                            .or_else(|| o.get("label").and_then(Value::as_str))
-                            .map(str::to_owned)
+                        let label = o
+                            .as_str()
+                            .or_else(|| o.get("label").and_then(Value::as_str))?;
+                        let detail = o.get("description").and_then(Value::as_str);
+                        Some((label.to_owned(), detail.unwrap_or_default().to_owned()))
                     })
-                    .collect();
+                    .unzip();
+                let explained = details.iter().any(|d| !d.is_empty());
                 Some(Question {
                     question,
                     header: raw.get("header").and_then(Value::as_str).map(str::to_owned),
                     options,
+                    details: if explained { details } else { Vec::new() },
                     multi_select: raw
                         .get("multiSelect")
                         .or_else(|| raw.get("is_multi_select"))

@@ -938,11 +938,7 @@ fn duplicar_cria_a_worktree_reaponta_os_nos_e_monta_a_bancada_nova() {
     );
     origin.project = Some("p1".into());
     origin.template = Some("padrao".into());
-    origin.edges = Some(vec![crate::features::edge::EdgeConfig::new(
-        "raiz",
-        "api",
-        Some(3),
-    )]);
+    origin.edges = Some(vec![crate::features::edge::EdgeConfig::new("raiz", "api")]);
     origin.view = Some(crate::features::workbench::model::ViewMode::Chat);
     origin.rules = Some("regra".into());
 
@@ -1720,8 +1716,8 @@ fn dupla() -> (String, WorkbenchTemplate) {
         base_path: None,
         view: None,
         edges: Some(vec![
-            EdgeConfig::with_default_limit("a", "b"),
-            EdgeConfig::with_default_limit("a", "sumiu"),
+            EdgeConfig::new("a", "b"),
+            EdgeConfig::new("a", "sumiu"),
         ]),
     };
     preset.view = Some(crate::features::workbench::model::ViewMode::Chat);
@@ -2088,10 +2084,7 @@ fn bancada_nova_sai_da_base_com_o_nome_e_o_template_e_sem_o_que_esta_alterado() 
     assert_eq!(config.template.as_deref(), Some("dupla"));
     assert_eq!(config.view, template.1.view);
     // Só a ligação entre nós que o template tem.
-    assert_eq!(
-        config.edges,
-        Some(vec![EdgeConfig::with_default_limit("a", "b")])
-    );
+    assert_eq!(config.edges, Some(vec![EdgeConfig::new("a", "b")]));
     assert_eq!(config.nodes.len(), 2);
     let path = reply.json["path"].as_str().unwrap().to_owned();
     assert_eq!(copies, &[(p.api.clone(), path.clone())]);

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Configurar o agente</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&amp;family=Noto+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&amp;display=swap">
+<style>
+body{margin:0;color-scheme:dark}
+a{color:#a4c2dc}a:hover{color:#b9d5ed}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid #a4c2dc;outline-offset:-2px}
+input::placeholder{color:#92999F;opacity:1}
+.spin{animation:spin 900ms linear infinite}
+.halo{animation:halo 1600ms cubic-bezier(0.4,0,0.6,1) infinite}
+@keyframes tira{to{transform:translateX(-100%)}}
+@keyframes fluxo{to{stroke-dashoffset:-20}}
+.fluxo{animation:fluxo 1200ms linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes halo{50%{box-shadow:0 0 0 7px transparent}}
+@media (prefers-reduced-motion:reduce){.spin,.halo,.fluxo{animation:none}.tira{animation:none!important}}
+</style>
+</helmet>
+<div style="position:relative;width:390px;height:844px;box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;background:#0D0F11;color:#E8E8E6;font-family:'Noto Sans',-apple-system,system-ui,sans-serif;font-size:15px;line-height:22px">
+<header style="box-sizing:border-box;min-height:110px;padding:54px 8px 12px 8px;display:flex;align-items:center;gap:4px;flex:none">
+<a href="Ficha.dc.html" aria-label="Voltar" style="width:44px;height:44px;border:0;background:transparent;color:#92999F;display:flex;align-items:center;justify-content:center;padding:0;border-radius:8px;flex:none;"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="color:currentColor;flex:none;display:block"><path d="M10 3.5L5.5 8l4.5 4.5"/></svg></a><div style="flex:1 1 0;min-width:0;display:flex;flex-direction:column"><h1 style="margin:0;font-size:17px;line-height:22px;font-weight:600;color:#E8E8E6">Configurar <span style="color:#a5a5d9;font-weight:600">front</span></h1></div><span style="padding-right:12px"><span style="position:relative;display:block;width:44px;height:44px;flex:none"><span style="display:block;width:44px;height:44px;box-sizing:border-box;border-radius:999px;background:rgba(165,165,217,0.28);box-shadow:inset 0 0 0 1.5px rgba(165,165,217,0.5);overflow:hidden"><img src="img/d-pintora-afro.png" alt="" style="display:block;width:44px;height:44px;flex:none"></span></span></span>
+</header><main style="flex:1 1 0;min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:14px;padding:4px 16px 12px"><div style="display:flex;gap:8px"><button type="button" style="flex:1 1 0;min-height:56px;border:1px solid #3A4148;border-radius:8px;background:#1C2024;color:#E8E8E6;padding:0 12px;display:flex;align-items:center;text-align:left;font:500 15px/20px 'Noto Sans',system-ui,sans-serif"><span style="flex:1 1 0;display:flex;flex-direction:column"><span style="font-size:13px;line-height:18px;font-weight:400;color:#92999F">Modelo</span>Sonnet 5.5</span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="color:#92999F;flex:none;display:block"><path d="M4.5 6.5l3.5 3.5 3.5-3.5"/></svg></button><button type="button" style="flex:1 1 0;min-height:56px;border:1px solid #3A4148;border-radius:8px;background:#1C2024;color:#E8E8E6;padding:0 12px;display:flex;align-items:center;text-align:left;font:500 15px/20px 'Noto Sans',system-ui,sans-serif"><span style="flex:1 1 0;display:flex;flex-direction:column"><span style="font-size:13px;line-height:18px;font-weight:400;color:#92999F">Esforço</span>médio</span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="color:#92999F;flex:none;display:block"><path d="M4.5 6.5l3.5 3.5 3.5-3.5"/></svg></button></div>
+<div><label for="ultra" style="min-height:60px;display:flex;align-items:center;gap:16px"><span style="flex:1 1 0;display:flex;flex-direction:column"><span>Ultracode</span><span style="font-size:13px;line-height:18px;color:#92999F">Workflow dinâmico em toda tarefa</span></span><input id="ultra" type="checkbox" role="switch" style="appearance:none;-webkit-appearance:none;margin:0;width:44px;height:26px;border-radius:999px;flex:none;background:radial-gradient(circle at 13px 13px, #92999F 9px, transparent 10px) #2D333A"></label><div style="border-top:1px solid #1F2328"><label for="mae" style="min-height:60px;display:flex;align-items:center;gap:16px"><span style="flex:1 1 0;display:flex;flex-direction:column"><span>Maestro</span><span style="font-size:13px;line-height:18px;color:#92999F">Monta o time e aprova as permissões dele</span></span><input id="mae" type="checkbox" role="switch" style="appearance:none;-webkit-appearance:none;margin:0;width:44px;height:26px;border-radius:999px;flex:none;background:radial-gradient(circle at 13px 13px, #92999F 9px, transparent 10px) #2D333A"></label></div></div>
+<div style="display:flex;flex-direction:column;gap:6px"><span style="font-size:14px;line-height:20px;font-weight:500">Papel</span><span style="font-size:13px;line-height:18px;color:#92999F;margin-top:-4px">Quem este terminal é</span><button type="button" style="text-align:left;border:1px solid #3A4148;border-radius:8px;background:#1C2024;color:#E8E8E6;padding:10px 12px;font:400 15px/22px 'Noto Sans',system-ui,sans-serif">Cuida da interface da loja em web/. Não mexe na API.</button></div>
+<div style="display:flex;flex-direction:column;gap:6px"><span style="font-size:14px;line-height:20px;font-weight:500">Regras</span><span style="font-size:13px;line-height:18px;color:#92999F;margin-top:-4px">Somam às da bancada</span><button type="button" style="text-align:left;border:1px solid #3A4148;border-radius:8px;background:#1C2024;color:#E8E8E6;padding:10px 12px;font:400 15px/22px 'Noto Sans',system-ui,sans-serif">Peça revisão ao revisor antes de dar por pronto.<br>Pergunte antes de commitar.</button></div>
+<div style="display:flex;align-items:center;gap:12px"><span style="font-size:14px;color:#92999F">Contexto</span><span aria-hidden="true" style="flex:1 1 0;display:flex;gap:3px"><span style="flex:1 1 0;height:8px;border-radius:2px;background:#a4c2dc"></span><span style="flex:1 1 0;height:8px;border-radius:2px;background:#2D333A"></span><span style="flex:1 1 0;height:8px;border-radius:2px;background:#2D333A"></span><span style="flex:1 1 0;height:8px;border-radius:2px;background:#2D333A"></span><span style="flex:1 1 0;height:8px;border-radius:2px;background:#2D333A"></span><span style="flex:1 1 0;height:8px;border-radius:2px;background:#2D333A"></span><span style="flex:1 1 0;height:8px;border-radius:2px;background:#2D333A"></span><span style="flex:1 1 0;height:8px;border-radius:2px;background:#2D333A"></span><span style="flex:1 1 0;height:8px;border-radius:2px;background:#2D333A"></span><span style="flex:1 1 0;height:8px;border-radius:2px;background:#2D333A"></span></span><span style="font-family:'JetBrains Mono','SF Mono',Menlo,monospace;font-variant-numeric:tabular-nums;font-variant-ligatures:none;font-size:13px;color:#E8E8E6;">6%</span><button type="button" style="box-sizing:border-box;min-height:44px;padding:0 16px;border-radius:8px;background:transparent;color:#92999F;border:1px solid transparent;font:500 15px/20px 'Noto Sans',system-ui,sans-serif;display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;white-space:nowrap;padding:0 0 0 8px;font-size:14px;"><span>Limpar contexto…</span></button></div>
+</main><footer style="flex:none;padding:12px 16px 34px;border-top:1px solid #2A3036;display:flex;flex-direction:column;gap:10px"><p style="margin:0;font-size:13px;line-height:18px;color:#92999F">Aplicar reinicia o terminal. A conversa continua.</p><a href="Ficha.dc.html" style="box-sizing:border-box;min-height:44px;padding:0 16px;border-radius:8px;background:#3f6d98;color:#ffffff;border:1px solid #3f6d98;font:500 15px/20px 'Noto Sans',system-ui,sans-serif;display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;white-space:nowrap;"><span>Aplicar</span></a></footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

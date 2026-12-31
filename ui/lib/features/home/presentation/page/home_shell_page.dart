@@ -22,7 +22,9 @@ import '../../../../core/domain/entities/bench_panels.dart';
 import '../../../../core/domain/entities/view_mode.dart';
 import '../../../../core/domain/entities/workbench.dart';
 import '../../../../theme/egeon_colors.dart';
-import '../../../canvas/domain/entities/canvas_probe.dart';
+
+import 'package:egeon_client/features/canvas/domain/entities/canvas_probe.dart';
+
 import '../../../canvas/presentation/cubit/canvas_commands.dart';
 import '../../../canvas/presentation/page/node_face.dart';
 import '../../../canvas/presentation/page/node_status_dot.dart';
@@ -37,11 +39,15 @@ import '../../../duo/presentation/widgets/duo_bench_face.dart';
 import '../../../duo/presentation/widgets/duo_form.dart';
 import '../../../duo/presentation/widgets/duo_menu_section.dart';
 import '../../../duo/presentation/widgets/duo_strip.dart';
-import '../../../library/domain/entities/library.dart';
+
+import 'package:egeon_client/features/library/domain/entities/library.dart';
+
 import '../../../library/presentation/cubit/library_panel_cubit.dart';
 import '../../../library/presentation/page/library_panel_page.dart';
 import '../../../library/presentation/widgets/library_panel.dart';
 import '../../../processes/presentation/widgets/processes_panel.dart';
+import '../../../remote/presentation/cubit/remote_cubit.dart';
+import '../../../remote/presentation/widgets/remote_presence.dart';
 import '../../../sidebar/domain/usecase/copy_project_path.dart';
 import '../../../sidebar/presentation/cubit/sidebar_cubit.dart';
 import '../../../sidebar/domain/entities/sidebar_bench.dart';
@@ -203,6 +209,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
       BlocProvider(create: (_) => inject<TemplateCubit>()),
       BlocProvider(lazy: false, create: (_) => inject<DuosCubit>()),
       BlocProvider(create: (_) => inject<DuoScreenCubit>()),
+      BlocProvider(lazy: false, create: (_) => inject<RemoteCubit>()),
       BlocProvider(
         lazy: false,
         create: (context) => inject<UiRequestCubit>((
@@ -338,7 +345,12 @@ class _HomeShellPageState extends State<HomeShellPage> {
     final updates = _updates;
     if (_settingsOpen || updates == null) return;
     _settingsOpen = true;
-    await showSettings(overlayContext, updates, section: section);
+    await showSettings(
+      overlayContext,
+      updates,
+      overlayContext.read<RemoteCubit>(),
+      section: section,
+    );
     _settingsOpen = false;
   }
 
@@ -395,372 +407,383 @@ class _HomeShellPageState extends State<HomeShellPage> {
       copyTargets: shell.copyTargets,
       openSettings: openSettings,
     );
-    return FailureToasts<DuoError>(
-      failures: overlayContext.read<DuosCubit>().failures,
-      refusal: (error) => switch (error) {
-        DuoRefused(:final message) => message,
-        DuoOffline() => null,
-      },
-      child: TemplateFailures(
-        child: UpdateHost(
-          dialogContext: () => overlayContext,
-          onShowProcesses: showProcesses,
-          child: AppMenu(
-            name: widget.appName,
-            actions: menuActions,
-            child: BlocConsumer<ShellCubit, ShellState>(
-              // A barra lateral, a paleta e o próprio core também põem uma
-              // bancada à frente, sem passar por aqui.
-              listenWhen: (a, b) => a.snapshot.focusId != b.snapshot.focusId,
-              listener: (context, _) => unawaited(_toFront(overlayContext)),
-              builder: (context, view) {
-                _updates = context.read<UpdateCubit>();
-                final template = context.select<TemplateCubit, String?>(
-                  (t) => switch (t.state) {
-                    TemplateOnScreen(:final draft) => draft,
-                    TemplateClosed() || TemplateOpening() => null,
-                  },
-                );
-                final duo = context.select<DuoScreenCubit, bool>(
-                  (d) => d.state.duo != null,
-                );
-                // As bancadas dos Duos moram na seção deles: saem de "Suas
-                // bancadas" e do trilho. Em texto, para só mudar com o conjunto.
-                final taken = context.select<DuosCubit, String>(
-                  (d) => d.state.board.benches.join(' '),
-                );
-                final theirs = {...taken.split(' ')};
-                final hidden = template != null || duo;
-                final snapshot = view.snapshot;
-                final divisions = snapshot.divisions;
-                final focused = snapshot.focused;
-                final split = snapshot.split && !hidden;
-                // O que é da bancada na casca some com outra coisa na tela.
-                final onView = hidden ? null : focused;
-                final collapsed = view is ShellCollapsed;
-                final drag = context.read<PanelDragCubit>();
-                void ask(FormRequest request) =>
-                    widget.onForm(overlayContext, request);
-                final kept = _sidebar;
-                final sidebar =
-                    kept != null &&
-                        kept.$1 == overlayContext &&
-                        kept.$2 == taken
-                    ? kept.$3
-                    : (_sidebar = (
-                        overlayContext,
-                        taken,
-                        RepaintBoundary(
-                          key: _captures.keyFor('sidebar'),
-                          child: SidebarPage(
-                            commands: _commands(shell, ask),
-                            onSearch: goTo,
-                            tools: const MenuTools(wide: true),
-                            duos: DuoMenuSection(
-                              onOpen: openDuo,
-                              onBench: (id) => toBench(
+    return RemoteDoor(
+      child: FailureToasts<DuoError>(
+        failures: overlayContext.read<DuosCubit>().failures,
+        refusal: (error) => switch (error) {
+          DuoRefused(:final message) => message,
+          DuoOffline() => null,
+        },
+        child: TemplateFailures(
+          child: UpdateHost(
+            dialogContext: () => overlayContext,
+            onShowProcesses: showProcesses,
+            child: AppMenu(
+              name: widget.appName,
+              actions: menuActions,
+              child: BlocConsumer<ShellCubit, ShellState>(
+                // A barra lateral, a paleta e o próprio core também põem uma
+                // bancada à frente, sem passar por aqui.
+                listenWhen: (a, b) => a.snapshot.focusId != b.snapshot.focusId,
+                listener: (context, _) => unawaited(_toFront(overlayContext)),
+                builder: (context, view) {
+                  _updates = context.read<UpdateCubit>();
+                  final template = context.select<TemplateCubit, String?>(
+                    (t) => switch (t.state) {
+                      TemplateOnScreen(:final draft) => draft,
+                      TemplateClosed() || TemplateOpening() => null,
+                    },
+                  );
+                  final duo = context.select<DuoScreenCubit, bool>(
+                    (d) => d.state.duo != null,
+                  );
+                  // As bancadas dos Duos moram na seção deles: saem de "Suas
+                  // bancadas" e do trilho. Em texto, para só mudar com o conjunto.
+                  final taken = context.select<DuosCubit, String>(
+                    (d) => d.state.board.benches.join(' '),
+                  );
+                  final theirs = {...taken.split(' ')};
+                  final hidden = template != null || duo;
+                  final snapshot = view.snapshot;
+                  final divisions = snapshot.divisions;
+                  final focused = snapshot.focused;
+                  final split = snapshot.split && !hidden;
+                  // O que é da bancada na casca some com outra coisa na tela.
+                  final onView = hidden ? null : focused;
+                  final collapsed = view is ShellCollapsed;
+                  final drag = context.read<PanelDragCubit>();
+                  void ask(FormRequest request) =>
+                      widget.onForm(overlayContext, request);
+                  final kept = _sidebar;
+                  final sidebar =
+                      kept != null &&
+                          kept.$1 == overlayContext &&
+                          kept.$2 == taken
+                      ? kept.$3
+                      : (_sidebar = (
+                          overlayContext,
+                          taken,
+                          RepaintBoundary(
+                            key: _captures.keyFor('sidebar'),
+                            child: SidebarPage(
+                              commands: _commands(shell, ask),
+                              onSearch: goTo,
+                              tools: const MenuTools(wide: true),
+                              duos: DuoMenuSection(
+                                onOpen: openDuo,
+                                onBench: (id) => toBench(
+                                  () => overlayContext
+                                      .read<SidebarCubit>()
+                                      .select(id),
+                                ),
+                                onCreate: createDuo,
+                              ),
+                              taken: theirs,
+                              ownerOf: DuoBenchFace.new,
+                              wrapBench: _dragToDivision,
+                              onSelect: (id) => toBench(
                                 () => overlayContext
                                     .read<SidebarCubit>()
                                     .select(id),
                               ),
-                              onCreate: createDuo,
+                              onCollapse: () => shell.setCollapsed(true),
+                              // Sem barra de menus fora do macOS: o ☰ leva o menu
+                              // do app.
+                              onAppMenu: usesCommandKey
+                                  ? null
+                                  : (menuContext, anchor) =>
+                                        showAppOverflowMenu(
+                                          menuContext,
+                                          anchor,
+                                          menuActions,
+                                        ),
                             ),
-                            taken: theirs,
-                            ownerOf: DuoBenchFace.new,
-                            wrapBench: _dragToDivision,
-                            onSelect: (id) => toBench(
+                          ),
+                        )).$3;
+                  final open = {for (final d in divisions) d.bench.id};
+                  _panels.removeWhere((k, _) => !open.contains(k.$1));
+                  Widget cost(ShellDivision d, {bool flat = true}) =>
+                      UsageCorner(
+                        workbenchId: d.bench.id,
+                        clock: d.clock,
+                        flat: flat,
+                      );
+                  // Cada divisão pede ~440: a largura da janela diz quantas cabem.
+                  final skillsOpen = context.select<SkillsPanelCubit, bool>(
+                    (p) => p.state is! SkillsPanelClosed,
+                  );
+                  final libraryOpen = context.select<LibraryPanelCubit, bool>(
+                    (p) => p.state is! LibraryPanelClosed,
+                  );
+                  final room =
+                      MediaQuery.sizeOf(context).width -
+                      RootLayout.leftColumn(collapsed: collapsed) -
+                      (libraryOpen
+                          ? LibraryPanel.width
+                          : skillsOpen && onView != null
+                          ? SkillsPanel.width
+                          : 0);
+
+                  final fits = (room / _ShellLimits.division).floor().clamp(
+                    1,
+                    _ShellLimits.maxDivisions,
+                  );
+                  final splitBlocked = divisions.length >= fits
+                      ? divisions.length >= _ShellLimits.maxDivisions
+                            ? 'No máximo ${_ShellLimits.maxDivisions} bancadas lado a lado'
+                            : 'A janela não comporta mais uma bancada (cada uma pede ~${_ShellLimits.division.round()} px)'
+                      : null;
+                  final body = Builder(
+                    builder: (context) {
+                      if (template != null) {
+                        return DivisionFrame(
+                          colorName: null,
+                          split: false,
+                          focused: true,
+                          beside: !collapsed,
+                          child: TemplatePage(
+                            key: ValueKey(template),
+                            draft: template,
+                            commands: inject<CanvasCommands>(),
+                          ),
+                        );
+                      }
+                      if (duo) {
+                        return DivisionFrame(
+                          colorName: null,
+                          split: false,
+                          focused: true,
+                          beside: !collapsed,
+                          child: DuoPage(
+                            onBench: (id) => toBench(
                               () => overlayContext.read<SidebarCubit>().select(
                                 id,
                               ),
                             ),
-                            onCollapse: () => shell.setCollapsed(true),
-                            // Sem barra de menus fora do macOS: o ☰ leva o menu
-                            // do app.
-                            onAppMenu: usesCommandKey
-                                ? null
-                                : (menuContext, anchor) => showAppOverflowMenu(
-                                    menuContext,
-                                    anchor,
-                                    menuActions,
-                                  ),
+                          ),
+                        );
+                      }
+                      if (divisions.isEmpty) {
+                        return widget.canvas(context, null);
+                      }
+                      if (!split) {
+                        return _division(
+                          context,
+                          divisions.single,
+                          0,
+                          false,
+                          true,
+                        );
+                      }
+                      return Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          0,
+                          _ShellLimits.gap,
+                          _ShellLimits.gap,
+                          _ShellLimits.gap,
+                        ),
+                        child: SplitRow(
+                          ids: [for (final d in divisions) d.bench.id],
+                          gap: _ShellLimits.gap,
+                          builder: (context, i) => _division(
+                            context,
+                            divisions[i],
+                            i,
+                            true,
+                            divisions[i].bench.id == focused?.bench.id,
                           ),
                         ),
-                      )).$3;
-                final open = {for (final d in divisions) d.bench.id};
-                _panels.removeWhere((k, _) => !open.contains(k.$1));
-                Widget cost(ShellDivision d, {bool flat = true}) => UsageCorner(
-                  workbenchId: d.bench.id,
-                  clock: d.clock,
-                  flat: flat,
-                );
-                // Cada divisão pede ~440: a largura da janela diz quantas cabem.
-                final skillsOpen = context.select<SkillsPanelCubit, bool>(
-                  (p) => p.state is! SkillsPanelClosed,
-                );
-                final libraryOpen = context.select<LibraryPanelCubit, bool>(
-                  (p) => p.state is! LibraryPanelClosed,
-                );
-                final room =
-                    MediaQuery.sizeOf(context).width -
-                    RootLayout.leftColumn(collapsed: collapsed) -
-                    (libraryOpen
-                        ? LibraryPanel.width
-                        : skillsOpen && onView != null
-                        ? SkillsPanel.width
-                        : 0);
-
-                final fits = (room / _ShellLimits.division).floor().clamp(
-                  1,
-                  _ShellLimits.maxDivisions,
-                );
-                final splitBlocked = divisions.length >= fits
-                    ? divisions.length >= _ShellLimits.maxDivisions
-                          ? 'No máximo ${_ShellLimits.maxDivisions} bancadas lado a lado'
-                          : 'A janela não comporta mais uma bancada (cada uma pede ~${_ShellLimits.division.round()} px)'
-                    : null;
-                final body = Builder(
-                  builder: (context) {
-                    if (template != null) {
-                      return DivisionFrame(
-                        colorName: null,
-                        split: false,
-                        focused: true,
-                        beside: !collapsed,
-                        child: TemplatePage(
-                          key: ValueKey(template),
-                          draft: template,
-                          commands: inject<CanvasCommands>(),
-                        ),
                       );
-                    }
-                    if (duo) {
-                      return DivisionFrame(
-                        colorName: null,
-                        split: false,
-                        focused: true,
-                        beside: !collapsed,
-                        child: DuoPage(
+                    },
+                  );
+                  final layout = RootLayout(
+                    collapsed: collapsed,
+                    headerHeight: split ? TopBar.splitHeight : TopBar.height,
+                    // Fora da janela dividida, o cabeçalho da janela mostra os
+                    // cabeçalhos dos painéis da bancada (na dividida, a barra de
+                    // cada divisão).
+                    header: _revealOn(
+                      context,
+                      split ? null : onView?.bench.id,
+                      TopBar(
+                        bench: onView?.bench,
+                        projectName: onView?.projectName,
+                        chrome: widget.chrome,
+                        onPickBench: goTo,
+                        splitCount: hidden ? 1 : divisions.length,
+                        onSplit: onView == null ? null : shell.splitOpen,
+                        splitBlocked: splitBlocked,
+                        panels: onView == null
+                            ? null
+                            : PanelToggles(
+                                panels: onView.bench.panels,
+                                attention: onView.attention > 0,
+                                onToggle: (panel, {required solo}) =>
+                                    shell.togglePanel(panel, solo: solo),
+                                onDragStart: (panel) =>
+                                    drag.start(onView.bench.id, panel),
+                                onDragEnd: drag.end,
+                              ),
+                        presence: const RemotePresence(),
+                        trailing: onView == null || split ? null : cost(onView),
+                      ),
+                    ),
+                    rail: BlocBuilder<TabsCubit, TabsState>(
+                      builder: (context, tabsState) => BenchRail(
+                        tabs: [
+                          for (final tab in tabsState.tabs)
+                            if (!theirs.contains(tab.id)) tab,
+                        ],
+                        inset: RootLayout.canvasInset,
+                        slots: {
+                          if (split)
+                            for (final (i, d) in divisions.indexed)
+                              d.bench.id: i + 1,
+                        },
+                        workspaces: [
+                          for (final w
+                              in context
+                                  .watch<SidebarCubit>()
+                                  .state
+                                  .tree
+                                  .workspaces)
+                            (id: w.id, name: w.name, icon: w.icon),
+                        ],
+                        // Reflexo de "Suas bancadas": a ordem e quem entra são do
+                        // core, então o trilho não reordena nem fecha.
+                        onPick: (id) => toBench(() => tabs.select(id)),
+                        onOpen: shell.toggleCollapsed,
+                        onSearch: goTo,
+                        tools: const MenuTools(wide: false),
+                        duos: DuoRail(
+                          onOpen: openDuo,
                           onBench: (id) => toBench(
                             () =>
                                 overlayContext.read<SidebarCubit>().select(id),
                           ),
-                        ),
-                      );
-                    }
-                    if (divisions.isEmpty) return widget.canvas(context, null);
-                    if (!split) {
-                      return _division(
-                        context,
-                        divisions.single,
-                        0,
-                        false,
-                        true,
-                      );
-                    }
-                    return Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        0,
-                        _ShellLimits.gap,
-                        _ShellLimits.gap,
-                        _ShellLimits.gap,
-                      ),
-                      child: SplitRow(
-                        ids: [for (final d in divisions) d.bench.id],
-                        gap: _ShellLimits.gap,
-                        builder: (context, i) => _division(
-                          context,
-                          divisions[i],
-                          i,
-                          true,
-                          divisions[i].bench.id == focused?.bench.id,
+                          onCreate: createDuo,
                         ),
                       ),
-                    );
-                  },
-                );
-                final layout = RootLayout(
-                  collapsed: collapsed,
-                  headerHeight: split ? TopBar.splitHeight : TopBar.height,
-                  // Fora da janela dividida, o cabeçalho da janela mostra os
-                  // cabeçalhos dos painéis da bancada (na dividida, a barra de
-                  // cada divisão).
-                  header: _revealOn(
-                    context,
-                    split ? null : onView?.bench.id,
-                    TopBar(
-                      bench: onView?.bench,
-                      projectName: onView?.projectName,
-                      chrome: widget.chrome,
-                      onPickBench: goTo,
-                      splitCount: hidden ? 1 : divisions.length,
-                      onSplit: onView == null ? null : shell.splitOpen,
-                      splitBlocked: splitBlocked,
-                      panels: onView == null
-                          ? null
-                          : PanelToggles(
-                              panels: onView.bench.panels,
-                              attention: onView.attention > 0,
-                              onToggle: (panel, {required solo}) =>
-                                  shell.togglePanel(panel, solo: solo),
-                              onDragStart: (panel) =>
-                                  drag.start(onView.bench.id, panel),
-                              onDragEnd: drag.end,
-                            ),
-                      trailing: onView == null || split ? null : cost(onView),
                     ),
-                  ),
-                  rail: BlocBuilder<TabsCubit, TabsState>(
-                    builder: (context, tabsState) => BenchRail(
-                      tabs: [
-                        for (final tab in tabsState.tabs)
-                          if (!theirs.contains(tab.id)) tab,
+                    column: sidebar,
+                    side: libraryOpen
+                        ? _SideFrame(
+                            child: LibraryPanelPage(
+                              project: snapshot.projectName,
+                              onTemplate: (name) => unawaited(
+                                openTemplate(
+                                  overlayContext,
+                                  name == null
+                                      ? const BlankTemplate()
+                                      : SavedTemplate(name),
+                                ),
+                              ),
+                            ),
+                          )
+                        : onView == null || !skillsOpen
+                        ? null
+                        : _SideFrame(
+                            child: SkillsPanelPage(
+                              key: ValueKey('skills-${onView.bench.id}'),
+                              workbenchId: onView.bench.id,
+                              benchName: onView.bench.name,
+                              faces: AgentFaces(
+                                portraitOf: (node, size) => NodePortrait(
+                                  workbenchId: onView.bench.id,
+                                  nodeId: node,
+                                  size: size,
+                                ),
+                                role: (node) => NodeRole(
+                                  workbenchId: onView.bench.id,
+                                  nodeId: node,
+                                ),
+                                status: (node) => NodeStatusDot(
+                                  workbenchId: onView.bench.id,
+                                  nodeId: node,
+                                ),
+                              ),
+                              benchColor: onView.bench.color == null
+                                  ? null
+                                  : BenchIdentity.of(onView.bench.color)
+                                        .color(context.eg),
+                            ),
+                          ),
+                    body: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        NotificationListener<VoiceWordsRequested>(
+                          onNotification: (_) {
+                            openVoiceWords();
+                            return true;
+                          },
+                          child: body,
+                        ),
+                        VoiceFloat(
+                          onWords: openVoiceWords,
+                          hidden: (talk) =>
+                              !hidden &&
+                              divisions.any(
+                                (d) =>
+                                    d.bench.id == talk.workbenchId &&
+                                    d.bench.panels.isOpen(PanelKind.chat),
+                              ),
+                        ),
                       ],
-                      inset: RootLayout.canvasInset,
-                      slots: {
-                        if (split)
-                          for (final (i, d) in divisions.indexed)
-                            d.bench.id: i + 1,
-                      },
-                      workspaces: [
-                        for (final w
-                            in context
-                                .watch<SidebarCubit>()
-                                .state
-                                .tree
-                                .workspaces)
-                          (id: w.id, name: w.name, icon: w.icon),
-                      ],
-                      // Reflexo de "Suas bancadas": a ordem e quem entra são do
-                      // core, então o trilho não reordena nem fecha.
-                      onPick: (id) => toBench(() => tabs.select(id)),
-                      onOpen: shell.toggleCollapsed,
-                      onSearch: goTo,
-                      tools: const MenuTools(wide: false),
-                      duos: DuoRail(
-                        onOpen: openDuo,
+                    ),
+                    corner: BlocProvider(
+                      create: (_) => inject<LimitsCubit>(),
+                      child: AppCorner(
+                        wide: !collapsed,
+                        onSettings: openSettings,
+                        onProcesses: showProcesses,
+                      ),
+                    ),
+                  );
+                  // Com o foco na casca (o terminal, o composer…) os atalhos chegam
+                  // aqui primeiro — o terminal deixa passar tudo o que tem ⌘. Sem foco
+                  // na Flutter (o nó web) quem atende é o mesmo atalho no menu.
+                  return ShellShortcuts(
+                    actions: ShellShortcutActions(
+                      toggleSidebar: shell.toggleCollapsed,
+                      goTo: goTo,
+                      showView: (mode) => showPanel(_panelOf(mode)),
+                      nextTab: menuActions.nextTab,
+                      previousTab: menuActions.previousTab,
+                      back: menuActions.back,
+                      forward: menuActions.forward,
+                      closeTab: closeTab,
+                      pickTab: menuActions.pickTab!,
+                      copyTargets: shell.copyTargets,
+                      splitWindow:
+                          !hidden &&
+                              splitBlocked == null &&
+                              divisions.isNotEmpty
+                          ? shell.splitOpen
+                          : null,
+                      nextWaiting: () => _nextWaiting(
+                        overlayContext,
+                        tabs,
                         onBench: (id) => toBench(
                           () => overlayContext.read<SidebarCubit>().select(id),
                         ),
-                        onCreate: createDuo,
+                        onDuo: openDuo,
+                        inView: !covered(),
                       ),
+                      showProcesses: showProcesses,
+                      openSettings: openSettings,
+                      zoomIn: inject<CanvasCommands>().zoomIn,
+                      zoomOut: inject<CanvasCommands>().zoomOut,
+                      resetZoom: inject<CanvasCommands>().resetZoom,
                     ),
-                  ),
-                  column: sidebar,
-                  side: libraryOpen
-                      ? _SideFrame(
-                          child: LibraryPanelPage(
-                            project: snapshot.projectName,
-                            onTemplate: (name) => unawaited(
-                              openTemplate(
-                                overlayContext,
-                                name == null
-                                    ? const BlankTemplate()
-                                    : SavedTemplate(name),
-                              ),
-                            ),
-                          ),
-                        )
-                      : onView == null || !skillsOpen
-                      ? null
-                      : _SideFrame(
-                          child: SkillsPanelPage(
-                            key: ValueKey('skills-${onView.bench.id}'),
-                            workbenchId: onView.bench.id,
-                            benchName: onView.bench.name,
-                            faces: AgentFaces(
-                              portraitOf: (node, size) => NodePortrait(
-                                workbenchId: onView.bench.id,
-                                nodeId: node,
-                                size: size,
-                              ),
-                              role: (node) => NodeRole(
-                                workbenchId: onView.bench.id,
-                                nodeId: node,
-                              ),
-                              status: (node) => NodeStatusDot(
-                                workbenchId: onView.bench.id,
-                                nodeId: node,
-                              ),
-                            ),
-                            benchColor: onView.bench.color == null
-                                ? null
-                                : BenchIdentity.of(onView.bench.color)
-                                      .color(context.eg),
-                          ),
-                        ),
-                  body: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      NotificationListener<VoiceWordsRequested>(
-                        onNotification: (_) {
-                          openVoiceWords();
-                          return true;
-                        },
-                        child: body,
-                      ),
-                      VoiceFloat(
-                        onWords: openVoiceWords,
-                        hidden: (talk) =>
-                            !hidden &&
-                            divisions.any(
-                              (d) =>
-                                  d.bench.id == talk.workbenchId &&
-                                  d.bench.panels.isOpen(PanelKind.chat),
-                            ),
-                      ),
-                    ],
-                  ),
-                  corner: BlocProvider(
-                    create: (_) => inject<LimitsCubit>(),
-                    child: AppCorner(
-                      wide: !collapsed,
-                      onSettings: openSettings,
-                      onProcesses: showProcesses,
+                    child: RepaintBoundary(
+                      key: _captures.keyFor('window'),
+                      child: !split && onView != null
+                          ? _scoped(context, onView.bench, layout)
+                          : layout,
                     ),
-                  ),
-                );
-                // Com o foco na casca (o terminal, o composer…) os atalhos chegam
-                // aqui primeiro — o terminal deixa passar tudo o que tem ⌘. Sem foco
-                // na Flutter (o nó web) quem atende é o mesmo atalho no menu.
-                return ShellShortcuts(
-                  actions: ShellShortcutActions(
-                    toggleSidebar: shell.toggleCollapsed,
-                    goTo: goTo,
-                    showView: (mode) => showPanel(_panelOf(mode)),
-                    nextTab: menuActions.nextTab,
-                    previousTab: menuActions.previousTab,
-                    back: menuActions.back,
-                    forward: menuActions.forward,
-                    closeTab: closeTab,
-                    pickTab: menuActions.pickTab!,
-                    copyTargets: shell.copyTargets,
-                    splitWindow:
-                        !hidden && splitBlocked == null && divisions.isNotEmpty
-                        ? shell.splitOpen
-                        : null,
-                    nextWaiting: () => _nextWaiting(
-                      overlayContext,
-                      tabs,
-                      onBench: (id) => toBench(
-                        () => overlayContext.read<SidebarCubit>().select(id),
-                      ),
-                      onDuo: openDuo,
-                      inView: !covered(),
-                    ),
-                    showProcesses: showProcesses,
-                    openSettings: openSettings,
-                    zoomIn: inject<CanvasCommands>().zoomIn,
-                    zoomOut: inject<CanvasCommands>().zoomOut,
-                    resetZoom: inject<CanvasCommands>().resetZoom,
-                  ),
-                  child: RepaintBoundary(
-                    key: _captures.keyFor('window'),
-                    child: !split && onView != null
-                        ? _scoped(context, onView.bench, layout)
-                        : layout,
-                  ),
-                );
-              },
+                  );
+                },
+              ),
             ),
           ),
         ),

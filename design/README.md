@@ -1,8 +1,8 @@
 # design
 
 A marca e o design system do Egeon. Aqui fica o **descritivo**: o que é, como se
-usa e o porquê. A implementação mora no app (`ui/lib/theme`,
-`ui/lib/commons/widgets/eg`), que segue o que está aqui.
+usa e o porquê. A implementação mora em `packages/egeon_ds`, que o app do
+computador e o do celular usam, e segue o que está aqui.
 
 ```
 design/
@@ -14,7 +14,7 @@ design/
 ```
 
 `system/demo.html` abre direto no navegador a partir do repositório (as fontes
-vêm de `ui/assets/fonts`; o React, do cdnjs). Os fundamentos saem do
+vêm de `packages/egeon_ds/lib/fonts`; o React, do cdnjs). Os fundamentos saem do
 `tokens.json` daqui; os componentes são os do DS publicado em 2026-11-23.
 
 ## Fontes
@@ -22,8 +22,9 @@ vêm de `ui/assets/fonts`; o React, do cdnjs). Os fundamentos saem do
 | O quê | Onde |
 |---|---|
 | Design system publicado | https://claude.ai/artifact/VmvSv7Rk96jTJJEFMiijH2 |
+| Canvas do app mobile (proposta de telas; cópia em `mobile/`, abra `mobile/index.html`) | https://claude.ai/artifact/4Rz1s4utKYbDkQwWazaHrp |
 | Canvas da v3 (as telas de referência) | https://claude.ai/artifact/Q5FupA96prhWvMX4LQmSc7 |
-| Fontes (Noto Sans e JetBrains Mono, OFL) | `ui/assets/fonts` |
+| Fontes (Noto Sans e JetBrains Mono, OFL) | `packages/egeon_ds/lib/fonts` |
 
 ## Mudar alguma coisa
 

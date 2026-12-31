@@ -1,7 +1,7 @@
 # Os rostos do Duo
 
 As 16 criaturas do grupo **Criaturas** (decisão 140). O outro grupo, **Bichinhos**, usa os 8 desenhos que já
-estão no app, em `ui/assets/avatars/`: caranguejo, slime, água-viva, nuvem maga, besouro, cogumelo,
+estão no app, em `packages/egeon_ds/assets/avatars/`: caranguejo, slime, água-viva, nuvem maga, besouro, cogumelo,
 fantasminha e dragãozinho.
 
 Cada criatura é uma imagem só, `<nome>.png`, da cintura para cima, usada em todo tamanho. Ela já tem folga

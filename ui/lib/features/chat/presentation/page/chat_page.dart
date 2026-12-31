@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:egeon_client/features/node/queue/domain/entities/queues_on.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -564,11 +565,12 @@ class _ChatState extends State<_Chat> {
                         children: [
                           ?widget.talk?.stage,
                           PendingReviewLine(room: room),
-                          QueueStrip(
-                            state: queue,
-                            gestures: gestures,
-                            editing: editing,
-                          ),
+                          if (promptQueues)
+                            QueueStrip(
+                              state: queue,
+                              gestures: gestures,
+                              editing: editing,
+                            ),
                           ChatComposer(
                             focusNode: _composer,
                             onTyped: cubit.seen,
@@ -606,8 +608,11 @@ class _ChatState extends State<_Chat> {
                                 : (name) => _peek(name, room),
                             onSend: _send,
                             mode: mode,
-                            onQueueMode: (queued) =>
-                                queued ? modeCubit.queue() : modeCubit.now(),
+                            onQueueMode: promptQueues
+                                ? (queued) => queued
+                                      ? modeCubit.queue()
+                                      : modeCubit.now()
+                                : null,
                             onCancelEdit: modeCubit.cancel,
                             drafts: modeCubit.drafts,
                             returned: composer.returned,

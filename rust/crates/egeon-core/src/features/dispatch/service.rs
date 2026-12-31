@@ -12,7 +12,7 @@ use std::time::SystemTime;
 use thiserror::Error;
 
 use super::profile::TargetProfile;
-use super::request::{DispatchRequest, sender_backlog};
+use super::request::DispatchRequest;
 use super::stop::PeerWait;
 use super::target::{Effect, Hook, Keystroke, Out, Surface, Target};
 use crate::features::activity::model::ActivitySummary;
@@ -58,24 +58,6 @@ pub enum DispatchError {
     EmptyPrompt,
     #[error("não existe ligação de {from} para {to} — desenhe a aresta no canvas")]
     NotLinked { from: String, to: String },
-    #[error(
-        "cadeia recusada: a ligação {from} → {to} já disparou {limit}× nesta conversa ({}). Volte a falar com o usuário.",
-        chain.join(" → ")
-    )]
-    TooManySends {
-        from: String,
-        to: String,
-        limit: i64,
-        chain: Vec<String>,
-    },
-    #[error(
-        "cadeia recusada: {target} ainda tem {pending} mensagens suas por ler (limite {limit}). Espere ele responder antes de mandar outra."
-    )]
-    TargetBacklogged {
-        target: String,
-        pending: usize,
-        limit: i64,
-    },
 }
 
 /// A bancada do endereço: o que vem antes da primeira barra.
@@ -260,14 +242,7 @@ impl Dispatcher {
                 .or_else(|| (!images.is_empty()).then(String::new))
                 .ok_or(DispatchError::EmptyPrompt)?;
             let destination = self.target_mut(&address)?;
-            destination.enqueue(
-                prompt,
-                request.inject.clone(),
-                Vec::new(),
-                false,
-                images,
-                live,
-            );
+            destination.enqueue(prompt, request.inject.clone(), Vec::new(), images, live);
             let held = held(destination, live);
             return Ok(format!(
                 "enfileirado para {address}; {} na fila{held}",
@@ -276,11 +251,10 @@ impl Dispatcher {
         };
         let sender = sender.to_owned();
 
-        let (to_shell, mine, awaiting) = {
+        let (to_shell, awaiting) = {
             let destination = self.target_mut(&address)?;
             (
                 destination.profile().is_none(),
-                sender_backlog(&sender, destination.queued_chains()),
                 destination.awaiting_peers.clone(),
             )
         };
@@ -289,24 +263,10 @@ impl Dispatcher {
         let prompt = request
             .message(&sender, to_shell)
             .ok_or(DispatchError::EmptyPrompt)?;
-        let edge = link(topology, &sender, &address).ok_or_else(|| DispatchError::NotLinked {
-            from: sender.clone(),
-            to: address.clone(),
-        })?;
-
-        // A cadeia só avança na ENTREGA: quem dispara em laço manda tudo antes
-        // de o destino ler a primeira, e a profundidade nem é consultada. Por
-        // remetente e com o número da ligação (ADR-077).
-        if let Some(limit) = edge.max_sends
-            && i64::try_from(mine).unwrap_or(i64::MAX) >= limit.max(1)
-        {
-            log!(
-                "cadeia[{sender} → {address}]: RECUSADA, {mine} mensagens dele ainda por ler (limite {limit})"
-            );
-            return Err(DispatchError::TargetBacklogged {
-                target: address,
-                pending: mine,
-                limit,
+        if !linked(topology, &sender, &address) {
+            return Err(DispatchError::NotLinked {
+                from: sender,
+                to: address,
             });
         }
 
@@ -321,24 +281,6 @@ impl Dispatcher {
         };
         chain.push(address.clone());
 
-        // O limite da seta é o único: "este par pode conversar N vezes" nesta
-        // cadeia (ADR-077).
-        let sends = send_count(&sender, &address, &chain);
-        if let Some(allowed) = edge.max_sends
-            && i64::try_from(sends).unwrap_or(i64::MAX) > allowed
-        {
-            log!(
-                "cadeia[{sender} → {address}]: RECUSADA, {sends}º envio nesta ligação (limite {allowed}) — {}",
-                chain.join(" → ")
-            );
-            return Err(DispatchError::TooManySends {
-                from: sender,
-                to: address,
-                limit: allowed,
-                chain,
-            });
-        }
-
         let is_reply = PeerWait::is_reply(&awaiting, &owed, &sender, &address);
         let handoff = !to_shell && !request.is_slash_command();
         {
@@ -348,7 +290,6 @@ impl Dispatcher {
                     notice,
                     request.inject.clone(),
                     chain.clone(),
-                    true,
                     Vec::new(),
                     false,
                 );
@@ -357,7 +298,6 @@ impl Dispatcher {
                 prompt,
                 request.inject.clone(),
                 chain.clone(),
-                false,
                 Vec::new(),
                 false,
             );
@@ -376,20 +316,13 @@ impl Dispatcher {
             }
         }
         self.target_mut(&address)?.peer_answered(&sender);
-        let budget = format!(
-            "envio {sends}/{}",
-            edge.max_sends.map_or("∞".to_owned(), |m| m.to_string())
-        );
-        log!(
-            "cadeia[{sender} → {address}]: {budget} — {}",
-            chain.join(" → ")
-        );
+        log!("cadeia[{sender} → {address}]: {}", chain.join(" → "));
         let (pending, held) = self
             .targets
             .get(&address)
             .map_or((0, ""), |t| (t.pending(), held(t, false)));
         Ok(format!(
-            "enfileirado para {address}; {pending} na fila; {budget}{held}"
+            "enfileirado para {address}; {pending} na fila{held}"
         ))
     }
 
@@ -409,7 +342,7 @@ impl Dispatcher {
         let Some(target) = self.targets.get_mut(address) else {
             return false;
         };
-        target.enqueue(prompt, None, Vec::new(), false, Vec::new(), false);
+        target.enqueue(prompt, None, Vec::new(), Vec::new(), false);
         true
     }
 
@@ -535,6 +468,17 @@ impl Dispatcher {
 
     /// Quanto cada bancada tem de trabalho e de espera por você — inclusive as
     /// que não estão na tela.
+    /// Quem falou com quem e ainda espera a resposta, por endereço. Terminal
+    /// encerrado não espera ninguém.
+    pub fn conversations(&self) -> BTreeMap<String, Vec<String>> {
+        self.targets
+            .iter()
+            .filter(|(_, t)| *t.activity() != crate::features::activity::model::Activity::Dead)
+            .filter(|(_, t)| !t.awaiting_peers.is_empty())
+            .map(|(address, t)| (address.clone(), t.awaiting_peers.peers().to_vec()))
+            .collect()
+    }
+
     pub fn activity_summary(&self) -> BTreeMap<String, ActivitySummary> {
         let mut out: BTreeMap<String, ActivitySummary> = BTreeMap::new();
         for (address, target) in &self.targets {
@@ -643,19 +587,10 @@ fn held(target: &Target, live: bool) -> &'static str {
     }
 }
 
-fn link(topology: &dyn Topology, from: &str, to: &str) -> Option<EdgeConfig> {
+fn linked(topology: &dyn Topology, from: &str, to: &str) -> bool {
     let (from_id, to_id) = (node_of(from), node_of(to));
     topology
         .edges(workbench_of(from))
-        .into_iter()
-        .find(|e| e.from == from_id && e.to == to_id)
-}
-
-/// Quantas vezes esta seta já disparou nesta cadeia, contando a de agora: um
-/// `from` seguido de um `to`.
-fn send_count(from: &str, to: &str, chain: &[String]) -> usize {
-    chain
-        .windows(2)
-        .filter(|pair| pair[0] == from && pair[1] == to)
-        .count()
+        .iter()
+        .any(|e| e.from == from_id && e.to == to_id)
 }

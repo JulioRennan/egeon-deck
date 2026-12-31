@@ -65,6 +65,6 @@ cd ../../../../ui && fvm dart format lib/commons/utils/pixel_motion/duo
 ```
 
 Precisa de PIL e numpy. Lê as criaturas de [`../rostos-duo/`](../rostos-duo/gerar.md) e os Bichinhos de
-`ui/assets/avatars/`, separa cada um em partes e grava `ui/assets/duos/<id>.png` (92×368: as quatro camadas, uma
+`packages/egeon_ds/assets/avatars/`, separa cada um em partes e grava `ui/assets/duos/<id>.png` (92×368: as quatro camadas, uma
 embaixo da outra) e `duo_rigs.dart`. Rosto novo precisa da marcação dele em `partes.py` (o que ele segura) e em
 `exportar.py` (pescoço, pata, manga, ombro).

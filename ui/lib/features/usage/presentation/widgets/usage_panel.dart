@@ -10,7 +10,7 @@ import '../../../../core/domain/entities/workbench_clock.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
-import '../../domain/entities/usage_view.dart';
+import 'package:egeon_client/features/usage/domain/entities/usage_view.dart';
 
 /// Qual lista o painel mostra.
 enum UsageGroup { agents, models }

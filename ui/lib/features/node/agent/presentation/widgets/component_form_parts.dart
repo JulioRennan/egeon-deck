@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../../../../../theme/egeon_colors.dart';
-import '../../domain/entities/form_name.dart';
+import 'package:egeon_client/features/node/agent/domain/entities/form_name.dart';
 import 'form_blocks.dart';
 
 /// A bancada de um formulário de terminal: o nome e a pasta dela.

@@ -9,10 +9,10 @@ import '../../../../commons/widgets/eg/tooltip.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
-import '../../domain/entities/skill_entry.dart';
-import '../../domain/entities/skills_board.dart';
+import 'package:egeon_client/features/skills/domain/entities/skill_entry.dart';
+import 'package:egeon_client/features/skills/domain/entities/skills_board.dart';
 import 'bench_skills.dart';
-import 'skill_item.dart';
+import 'package:egeon_ds/commons/widgets/skill_item.dart';
 
 /// O rótulo de uma seção do painel, com a dica à direita.
 class SkillSectionLabel extends StatelessWidget {

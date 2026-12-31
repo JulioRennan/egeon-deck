@@ -114,8 +114,8 @@ fn bench() -> WorkbenchConfig {
     let shell = NodeConfig::new(NodeKind::Shell, "sh");
     let mut b = WorkbenchConfig::new("deck", "/tmp/deck", vec![maestro, revisor, shell]);
     b.edges = Some(vec![
-        EdgeConfig::with_default_limit("maestro", "revisor"),
-        EdgeConfig::with_default_limit("revisor", "maestro"),
+        EdgeConfig::new("maestro", "revisor"),
+        EdgeConfig::new("revisor", "maestro"),
     ]);
     b
 }
@@ -230,22 +230,6 @@ fn new_agent_gets_defaults_and_no_drawn_edge() {
 }
 
 #[test]
-fn plan_can_still_draw_a_maestro_edge_with_its_own_limit() {
-    let out = run(
-        r#"{"nodes":[{"id":"front"}],"edges":[{"from":"maestro","to":"front","both":true,"max_sends":6}]}"#,
-    );
-    assert_eq!(out.errors, Vec::<String>::new());
-    let limits: Vec<_> = out
-        .next
-        .edge_list()
-        .iter()
-        .filter(|e| e.from == "front" || e.to == "front")
-        .map(|e| e.max_sends)
-        .collect();
-    assert_eq!(limits, [Some(6), Some(6)]);
-}
-
-#[test]
 fn shell_node_rejects_agent_fields() {
     let ok = run(r#"{"nodes":[{"id":"dev","kind":"shell"}]}"#);
     assert_eq!(ok.errors, Vec::<String>::new());
@@ -268,9 +252,9 @@ fn shell_gets_command_and_one_way_link() {
         Some("npm run dev")
     );
     let effective = links::effective(&out.next);
-    assert!(effective.contains(&EdgeConfig::new("maestro", "dev", None)));
+    assert!(effective.contains(&EdgeConfig::new("maestro", "dev")));
     assert!(
-        !effective.contains(&EdgeConfig::new("dev", "maestro", None)),
+        !effective.contains(&EdgeConfig::new("dev", "maestro")),
         "shell não responde"
     );
     let agent_cmd = run(r#"{"nodes":[{"id":"x","cmd":"ls"}]}"#);
@@ -577,22 +561,20 @@ fn other_maestro_and_non_terminal_nodes_are_off_limits() {
     }
 }
 
+/// O limite saiu (decisão 145), mas o plano antigo que o traga continua valendo.
 #[test]
-fn chain_guards_have_a_ceiling() {
-    assert!(
-        !run(r#"{"edges":[{"from":"maestro","to":"revisor","max_sends":null}]}"#)
-            .errors
-            .is_empty()
-    );
-    assert!(
-        !run(r#"{"edges":[{"from":"maestro","to":"revisor","max_sends":50}]}"#)
-            .errors
-            .is_empty()
-    );
-    assert_eq!(
-        run(r#"{"edges":[{"from":"maestro","to":"revisor","max_sends":10}]}"#).errors,
-        Vec::<String>::new()
-    );
+fn an_old_plan_with_max_sends_is_still_valid() {
+    for old in ["null", "4", "50"] {
+        let out = run(&format!(
+            r#"{{"edges":[{{"from":"maestro","to":"sh","max_sends":{old}}}]}}"#
+        ));
+        assert_eq!(out.errors, Vec::<String>::new(), "{old}");
+        assert!(
+            out.next
+                .edge_list()
+                .contains(&EdgeConfig::new("maestro", "sh"))
+        );
+    }
 }
 
 #[test]
@@ -647,7 +629,7 @@ fn busy_node_is_not_restarted_nor_removed() {
     ));
     assert_eq!(
         run_on(
-            r#"{"edges":[{"from":"maestro","to":"revisor","max_sends":5}]}"#,
+            r#"{"edges":[{"from":"maestro","to":"revisor"}]}"#,
             &bench(),
             &busy
         )
@@ -711,7 +693,7 @@ fn unlink_both() {
 #[test]
 fn errors_accumulate_instead_of_stopping_at_the_first() {
     let out = run(
-        r#"{"nodes":[{"id":"a","model":"gpt-9"},{"id":"b","cli":"cursor"}],"edges":[{"from":"maestro","to":"revisor","max_sends":50}]}"#,
+        r#"{"nodes":[{"id":"a","model":"gpt-9"},{"id":"b","cli":"cursor"}],"edges":[{"from":"maestro","to":"nada"}]}"#,
     );
     assert!(out.errors.len() >= 3, "{:?}", out.errors);
 }
@@ -750,7 +732,7 @@ fn node(id: &str, kind: NodeKind, maestro: bool) -> NodeConfig {
 }
 
 fn e(from: &str, to: &str) -> EdgeConfig {
-    EdgeConfig::with_default_limit(from, to)
+    EdgeConfig::new(from, to)
 }
 
 fn intersects(a: &Frame, b: &Frame) -> bool {
@@ -775,12 +757,11 @@ fn maestro_reaches_everyone_and_agents_reach_back() {
     assert!(edges.contains(&e("m", "dev")));
     assert!(!edges.contains(&e("dev", "m")), "shell não responde");
     assert!(!edges.iter().any(|x| x.to == "docs"), "web não é alvo");
-    assert!(edges.iter().all(|x| x.max_sends.is_none()));
     assert!(b.edge_list().is_empty());
 }
 
 #[test]
-fn drawn_edge_wins_over_the_implicit_one() {
+fn a_drawn_edge_does_not_repeat_the_implicit_one() {
     let mut b = WorkbenchConfig::new(
         "deck",
         "/tmp",
@@ -789,13 +770,12 @@ fn drawn_edge_wins_over_the_implicit_one() {
             node("a", NodeKind::Agent, false),
         ],
     );
-    b.edges = Some(vec![EdgeConfig::new("m", "a", Some(3))]);
-    let limits: Vec<_> = links::effective(&b)
+    b.edges = Some(vec![EdgeConfig::new("m", "a")]);
+    let drawn = links::effective(&b)
         .iter()
         .filter(|x| **x == e("m", "a"))
-        .map(|x| x.max_sends)
-        .collect();
-    assert_eq!(limits, [Some(3)]);
+        .count();
+    assert_eq!(drawn, 1);
 }
 
 #[test]

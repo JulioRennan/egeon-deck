@@ -1,4 +1,4 @@
-import 'package:egeon_deck/commons/utils/account_name.dart';
+import 'package:egeon_client/commons/utils/account_name.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

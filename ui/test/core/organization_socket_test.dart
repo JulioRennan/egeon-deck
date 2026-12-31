@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:egeon_deck/core/adapters/egeon_socket_client.dart';
 import 'package:egeon_deck/core/adapters/organization_feed.dart';
-import 'package:egeon_deck/features/workbench/domain/entities/new_bench.dart';
-import 'package:egeon_deck/features/workbench/domain/errors/workbench_error.dart';
+import 'package:egeon_client/features/workbench/domain/entities/new_bench.dart';
+import 'package:egeon_client/features/workbench/domain/errors/workbench_error.dart';
 import 'package:egeon_deck/features/workspace/domain/errors/workspace_error.dart';
 import 'package:egeon_deck/core/domain/entities/bench_panels.dart';
 import 'package:egeon_deck/core/domain/entities/organization.dart';
@@ -11,10 +11,10 @@ import 'package:egeon_deck/core/domain/entities/view_mode.dart';
 import 'package:egeon_deck/features/home/domain/repository/socket_shell_repository.dart';
 import 'package:egeon_deck/features/sidebar/domain/repository/socket_sidebar_repository.dart';
 import 'package:egeon_deck/features/tabs/domain/repository/socket_tabs_repository.dart';
-import 'package:egeon_deck/features/workbench/domain/repository/socket_workbench_repository.dart';
-import 'package:egeon_deck/features/workbench/domain/entities/worktree_info.dart';
-import 'package:egeon_deck/features/workbench/domain/entities/worktree_plan.dart';
-import 'package:egeon_deck/features/workbench/domain/entities/worktree_source.dart';
+import 'package:egeon_client/features/workbench/domain/repository/socket_workbench_repository.dart';
+import 'package:egeon_client/features/workbench/domain/entities/worktree_info.dart';
+import 'package:egeon_client/features/workbench/domain/entities/worktree_plan.dart';
+import 'package:egeon_client/features/workbench/domain/entities/worktree_source.dart';
 import 'package:egeon_deck/features/workspace/domain/entities/workspace_draft.dart';
 import 'package:egeon_deck/features/workspace/domain/repository/socket_workspace_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -116,21 +116,24 @@ void main() {
   void expectLike(Map<String, Object?> sent, String fixture) =>
       expect(sent, withoutId(commands[fixture]!));
 
-  test('os três assinantes dividem uma assinatura só, e o atrasado recebe o último', () async {
-    final sidebar = SocketSidebarRepository(feed);
-    final tabs = SocketTabsRepository(feed);
-    final shell = SocketShellRepository(feed, FakeDockBadge());
+  test(
+    'os três assinantes dividem uma assinatura só, e o atrasado recebe o último',
+    () async {
+      final sidebar = SocketSidebarRepository(feed);
+      final tabs = SocketTabsRepository(feed);
+      final shell = SocketShellRepository(feed, FakeDockBadge());
 
-    final first = sidebar.watch().listen((_) {});
-    await publish();
+      final first = sidebar.watch().listen((_) {});
+      await publish();
 
-    expect(await tabs.watch().first, isNotEmpty);
-    expect((await shell.watch().first).bench!.id, deck);
-    final subscribes = connection.sent.where((m) => m['cmd'] == 'subscribe');
-    expect(subscribes.length, 1);
-    expectLike(withoutId(subscribes.single), 'subscribe_workspaces');
-    await first.cancel();
-  });
+      expect(await tabs.watch().first, isNotEmpty);
+      expect((await shell.watch().first).bench!.id, deck);
+      final subscribes = connection.sent.where((m) => m['cmd'] == 'subscribe');
+      expect(subscribes.length, 1);
+      expectLike(withoutId(subscribes.single), 'subscribe_workspaces');
+      await first.cancel();
+    },
+  );
 
   test('a barra lateral nasce da fixture do core', () async {
     final tree = SocketSidebarRepository(feed).watch().first;
@@ -170,17 +173,21 @@ void main() {
     expect(t.stale.single.owner, isNull, reason: 'órfã não tem de onde vir');
   });
 
-  test('o trilho são as bancadas ativas, na ordem da aba Ativas, e a da tela marcada', () async {
-    final list = SocketTabsRepository(feed).watch().first;
-    await publish();
-    final t = await list;
-    expect(t.map((x) => x.name), [
-      'deck',
-      'solta',
-    ], reason: 'aba aberta sem estar ativa (deck-2) não entra');
-    expect(t.map((x) => x.isActive), [true, false]);
-    expect(t.first.color, 'teal');
-  });
+  test(
+    'o trilho são as bancadas ativas, na ordem da aba Ativas, e a da tela marcada',
+    () async {
+      final list = SocketTabsRepository(feed).watch().first;
+      await publish();
+      final t = await list;
+      expect(
+        t.map((x) => x.name),
+        ['deck', 'solta'],
+        reason: 'aba aberta sem estar ativa (deck-2) não entra',
+      );
+      expect(t.map((x) => x.isActive), [true, false]);
+      expect(t.first.color, 'teal');
+    },
+  );
 
   test('a casca mostra a bancada da aba ativa, no modo dela', () async {
     final state = SocketShellRepository(feed, FakeDockBadge()).watch().first;
@@ -343,8 +350,9 @@ void main() {
       'remove_workbench',
     );
     expectLike(
-      (await serve(bench.setRules(deck, 'não commite sem me perguntar')))
-          .single,
+      (await serve(
+        bench.setRules(deck, 'não commite sem me perguntar'),
+      )).single,
       'set_workbench_rules',
     );
     expectLike(

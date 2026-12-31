@@ -83,6 +83,7 @@
               "always": false,
               "detail": "rm -rf x",
               "id": "p1",
+              "opened_at": 1767000000,
               "questions": [],
               "summary": "rm -rf x",
               "tool": "Bash"
@@ -92,8 +93,13 @@
               "always": false,
               "detail": "",
               "id": "p2",
+              "opened_at": 1767000000,
               "questions": [
                 {
+                  "details": [
+                    "a do tema",
+                    ""
+                  ],
                   "multi_select": false,
                   "options": [
                     "azul",

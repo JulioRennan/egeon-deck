@@ -19,12 +19,13 @@ import 'sidebar_item.dart';
 import 'sidebar_menus.dart';
 
 /// Pergunta ao core onde o item cairia: `null` se ele recusa.
-typedef PlanDrop = Future<MoveLanding?> Function(
-  String kind,
-  String item, {
-  String? parent,
-  required int to,
-});
+typedef PlanDrop =
+    Future<MoveLanding?> Function(
+      String kind,
+      String item, {
+      String? parent,
+      required int to,
+    });
 
 /// A seção Workspaces: workspace → projeto → bancada. Arrastar uma linha mostra
 /// uma guia de inserção onde ela vai cair; soltar avisa por [onDrop].

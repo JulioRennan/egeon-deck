@@ -1,5 +1,5 @@
 import 'package:egeon_deck/commons/widgets/workspace_mark.dart';
-import 'package:egeon_deck/features/workbench/domain/entities/project_choice.dart';
+import 'package:egeon_client/features/workbench/domain/entities/project_choice.dart';
 import 'package:egeon_deck/features/workbench/presentation/widgets/new_bench_projects.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';

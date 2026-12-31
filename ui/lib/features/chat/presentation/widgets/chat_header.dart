@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:egeon_client/features/node/queue/domain/entities/queues_on.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../../../commons/widgets/eg/button.dart';
@@ -140,17 +141,18 @@ class ChatHeader extends StatelessWidget {
               ),
               const SizedBox(width: EgeonSpace.s2),
               ?skills,
-              Tooltip(
-                message: 'Fila de prompts',
-                child: Button(
-                  key: const ValueKey('chat-queue-toggle'),
-                  label: '$queueCount',
-                  icon: EgIcons.queue,
-                  kind: ButtonKind.ghost,
-                  selected: queueOpen,
-                  onPressed: onToggleQueue,
+              if (promptQueues)
+                Tooltip(
+                  message: 'Fila de prompts',
+                  child: Button(
+                    key: const ValueKey('chat-queue-toggle'),
+                    label: '$queueCount',
+                    icon: EgIcons.queue,
+                    kind: ButtonKind.ghost,
+                    selected: queueOpen,
+                    onPressed: onToggleQueue,
+                  ),
                 ),
-              ),
               if (onShowCanvas != null)
                 eg.IconButton(
                   key: const ValueKey('chat-show-canvas'),

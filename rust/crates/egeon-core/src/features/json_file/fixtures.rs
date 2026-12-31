@@ -81,11 +81,24 @@ fn mask_generated_ids(input: &Value, output: &mut Value) {
     }
 }
 
+/// O limite de envios saiu (decisão 145): o Swift o gravava, o Rust o descarta.
+fn drop_send_limits(output: &mut Value) {
+    let benches = output.as_array_mut().into_iter().flatten();
+    for edge in benches
+        .filter_map(|b| b.get_mut("edges")?.as_array_mut())
+        .flatten()
+        .filter_map(Value::as_object_mut)
+    {
+        edge.remove("maxSends");
+    }
+}
+
 fn check(sub: &str, name: &str, input: &Value, actual: Value) {
     let mut actual = actual;
     let mut expected = read(&root().join("esperado").join(sub).join(name));
     mask_generated_ids(input, &mut actual);
     mask_generated_ids(input, &mut expected);
+    drop_send_limits(&mut expected);
     assert_eq!(
         canonical(actual),
         canonical(expected),

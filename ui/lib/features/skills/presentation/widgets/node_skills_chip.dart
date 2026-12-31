@@ -9,11 +9,11 @@ import '../../../../commons/widgets/eg/tooltip.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
-import '../../domain/entities/node_skills.dart';
+import 'package:egeon_client/features/skills/domain/entities/node_skills.dart';
 import '../cubit/skills_cubit.dart';
 import '../cubit/skills_panel_cubit.dart';
 import 'node_skills_popover.dart';
-import 'skill_item.dart';
+import 'package:egeon_ds/commons/widgets/skill_item.dart';
 
 /// A pastilha de skills na barra do card de agente: os itens das primeiras,
 /// começando pelas só dele, e quantas valem ali. O clique abre o que vale no terminal, de onde veio, e o que dá para mudar.

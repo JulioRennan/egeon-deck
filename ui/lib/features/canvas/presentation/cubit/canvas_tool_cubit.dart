@@ -6,13 +6,13 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/domain/entities/workbench_node.dart';
 import '../../domain/entities/canvas_card.dart';
-import '../../domain/entities/canvas_tool.dart';
-import '../../domain/entities/canvas_viewport.dart';
-import '../../domain/entities/component_drag.dart';
-import '../../domain/entities/template_drag.dart';
-import '../../domain/errors/canvas_error.dart';
-import '../../domain/usecase/add_template.dart';
-import '../../domain/usecase/place_node.dart';
+import 'package:egeon_client/features/canvas/domain/entities/canvas_tool.dart';
+import 'package:egeon_client/features/canvas/domain/entities/canvas_viewport.dart';
+import 'package:egeon_client/features/canvas/domain/entities/component_drag.dart';
+import 'package:egeon_client/features/canvas/domain/entities/template_drag.dart';
+import 'package:egeon_client/features/canvas/domain/errors/canvas_error.dart';
+import 'package:egeon_client/features/canvas/domain/usecase/add_template.dart';
+import 'package:egeon_client/features/canvas/domain/usecase/place_node.dart';
 import 'canvas_memory.dart';
 
 part 'canvas_tool_state.dart';

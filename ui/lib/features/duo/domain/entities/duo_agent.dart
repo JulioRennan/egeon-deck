@@ -1,5 +1,5 @@
-import '../../../node/agent/domain/entities/node_form_view.dart';
-import '../../../node/agent/domain/entities/node_screen.dart';
+import 'package:egeon_client/features/node/agent/domain/entities/node_form_view.dart';
+import 'package:egeon_client/features/node/agent/domain/entities/node_screen.dart';
 
 /// O que se pode escolher para o agente do Duo: o mesmo catálogo do formulário
 /// de componente, na tela do CLI com que ele trabalha.

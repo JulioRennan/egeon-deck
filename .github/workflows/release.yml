@@ -46,9 +46,16 @@ jobs:
       - name: Testes do core
         working-directory: rust
         run: cargo test --workspace --no-fail-fast
+      - name: Testes do relay
+        working-directory: relay
+        run: cargo test --workspace --locked
       - name: Testes da UI
         working-directory: ui
         run: flutter test
+      - name: Testes do celular e do cliente
+        run: |
+          (cd packages/egeon_client && flutter test)
+          (cd mobile && flutter test)
       - name: App
         working-directory: ui
         # O make.sh chama `fvm flutter`; no CI o flutter já está no PATH.

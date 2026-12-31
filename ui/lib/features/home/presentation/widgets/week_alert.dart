@@ -5,7 +5,9 @@ import '../../../../commons/widgets/eg/pressable.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
-import '../../../usage/domain/entities/account_limits.dart';
+
+import 'package:egeon_client/features/usage/domain/entities/account_limits.dart';
+
 import '../../../usage/presentation/widgets/account_texts.dart';
 
 /// "Personal já usou 82% da semana", acima do botão, até você fechar.

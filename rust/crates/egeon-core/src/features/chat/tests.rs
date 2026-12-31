@@ -3947,6 +3947,7 @@ fn fixtures_do_contrato_do_dart() {
                 questions: vec![QuestionCard {
                     question: "Qual cor?".into(),
                     options: vec!["azul".into(), "verde".into()],
+                    details: vec!["a do tema".into(), String::new()],
                     multi_select: false,
                 }],
                 ..card("p2", "AskUserQuestion", "")
@@ -4049,6 +4050,7 @@ fn card(id: &str, tool: &str, detail: &str) -> PermissionCard {
         detail: detail.into(),
         always: false,
         questions: vec![],
+        opened_at: Some(1_767_000_000),
     }
 }
 

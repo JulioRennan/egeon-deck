@@ -2,10 +2,10 @@ import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../domain/entities/library.dart';
-import '../../domain/errors/library_error.dart';
-import '../../domain/usecase/edit_library.dart';
-import '../../domain/usecase/watch_library.dart';
+import 'package:egeon_client/features/library/domain/entities/library.dart';
+import 'package:egeon_client/features/library/domain/errors/library_error.dart';
+import 'package:egeon_client/features/library/domain/usecase/edit_library.dart';
+import 'package:egeon_client/features/library/domain/usecase/watch_library.dart';
 
 part 'library_state.dart';
 

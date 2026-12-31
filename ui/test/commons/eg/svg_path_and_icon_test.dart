@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/eg_host.dart';
+import '../../support/icons.dart';
 
 void main() {
   group('parseSvgPath', () {
@@ -86,7 +87,7 @@ void main() {
   });
 
   group('o icons.json', () {
-    final source = File(EgIconSet.asset).readAsStringSync();
+    final source = File(iconsFile).readAsStringSync();
     tearDown(() => EgIconSet.use(source));
 
     test('tem um desenho para cada ícone, e nenhum sobrando', () {

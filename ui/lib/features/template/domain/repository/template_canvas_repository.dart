@@ -1,10 +1,10 @@
 import 'dart:ui';
 
 import '../../../canvas/domain/entities/canvas_card.dart';
-import '../../../canvas/domain/entities/canvas_tool.dart';
-import '../../../canvas/domain/entities/edge_link.dart';
-import '../../../canvas/domain/errors/canvas_error.dart';
-import '../../../canvas/domain/repository/canvas_repository.dart';
+import 'package:egeon_client/features/canvas/domain/entities/canvas_tool.dart';
+import 'package:egeon_client/features/canvas/domain/entities/edge_link.dart';
+import 'package:egeon_client/features/canvas/domain/errors/canvas_error.dart';
+import 'package:egeon_client/features/canvas/domain/repository/canvas_repository.dart';
 import '../entities/template_board.dart';
 import '../errors/template_error.dart';
 import 'template_repository.dart';
@@ -99,10 +99,6 @@ class TemplateCanvasRepository implements CanvasRepository {
   @override
   Future<void> cycleLink(String workbenchId, EdgeLink link) =>
       _run(() => _templates.turn(workbenchId, link));
-
-  @override
-  Future<void> setLinkLimit(String workbenchId, EdgeLink link, int? maxSends) =>
-      _run(() => _templates.limit(workbenchId, link, maxSends));
 
   @override
   Future<void> removeNode(String workbenchId, String nodeId) =>

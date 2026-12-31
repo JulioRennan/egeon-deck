@@ -105,8 +105,9 @@ class _GotoPaletteState extends State<GotoPalette> {
     }
     if (key == LogicalKeyboardKey.enter ||
         key == LogicalKeyboardKey.numpadEnter) {
-      if (cubit.state case GotoListing(:final chosen)
-          when event is KeyDownEvent) {
+      if (cubit.state case GotoListing(
+        :final chosen,
+      ) when event is KeyDownEvent) {
         _open(chosen);
       }
       return KeyEventResult.handled;

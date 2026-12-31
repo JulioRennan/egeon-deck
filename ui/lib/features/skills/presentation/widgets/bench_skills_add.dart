@@ -10,11 +10,11 @@ import '../../../../commons/widgets/library_row.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
-import '../../domain/entities/skill_entry.dart';
+import 'package:egeon_client/features/skills/domain/entities/skill_entry.dart';
 import '../cubit/skills_cubit.dart';
 import 'agent_faces.dart';
 import 'bench_skills.dart';
-import 'skill_item.dart';
+import 'package:egeon_ds/commons/widgets/skill_item.dart';
 import 'skill_item_picker.dart';
 import 'skill_tiles.dart';
 

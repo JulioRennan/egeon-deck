@@ -245,7 +245,7 @@ impl TemplateDraft {
     /// Liga como o arrasto liga: nos dois sentidos. O par já ligado fica.
     pub fn link(&mut self, from: &str, to: &str) -> Result<(), DraftError> {
         edges::check_link(&self.bench, from, to).map_err(DraftError::Link)?;
-        let edge = EdgeConfig::with_default_limit(from, to);
+        let edge = EdgeConfig::new(from, to);
         self.dirty |= edges::add(&mut self.bench, edge).changed;
         Ok(())
     }
@@ -268,14 +268,6 @@ impl TemplateDraft {
     pub fn turn(&mut self, a: &str, b: &str) -> Result<(), DraftError> {
         let link = self.linked(a, b)?;
         self.dirty |= edges::cycle_direction(&mut self.bench, &link).changed;
-        Ok(())
-    }
-
-    /// Quantas idas e voltas; `None` tira o limite.
-    pub fn limit(&mut self, a: &str, b: &str, limit: Option<u32>) -> Result<(), DraftError> {
-        let link = self.linked(a, b)?;
-        let typed = limit.map(|n| n.to_string()).unwrap_or_default();
-        self.dirty |= edges::edit_limit(&mut self.bench, &link, &typed).changed;
         Ok(())
     }
 

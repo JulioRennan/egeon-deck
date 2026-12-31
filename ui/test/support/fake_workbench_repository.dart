@@ -1,15 +1,15 @@
 import 'dart:async';
 
-import 'package:egeon_deck/features/workbench/domain/errors/workbench_error.dart';
-import 'package:egeon_deck/features/workbench/domain/entities/bench_template.dart';
-import 'package:egeon_deck/features/workbench/domain/entities/new_bench.dart';
-import 'package:egeon_deck/features/workbench/domain/entities/project_choice.dart';
-import 'package:egeon_deck/features/workbench/domain/entities/removal_plan.dart';
-import 'package:egeon_deck/features/workbench/domain/entities/template_plan.dart';
-import 'package:egeon_deck/features/workbench/domain/entities/worktree_source.dart';
-import 'package:egeon_deck/features/workbench/domain/entities/worktree_info.dart';
-import 'package:egeon_deck/features/workbench/domain/entities/worktree_plan.dart';
-import 'package:egeon_deck/features/workbench/domain/repository/workbench_repository.dart';
+import 'package:egeon_client/features/workbench/domain/errors/workbench_error.dart';
+import 'package:egeon_client/features/workbench/domain/entities/bench_template.dart';
+import 'package:egeon_client/features/workbench/domain/entities/new_bench.dart';
+import 'package:egeon_client/features/workbench/domain/entities/project_choice.dart';
+import 'package:egeon_client/features/workbench/domain/entities/removal_plan.dart';
+import 'package:egeon_client/features/workbench/domain/entities/template_plan.dart';
+import 'package:egeon_client/features/workbench/domain/entities/worktree_source.dart';
+import 'package:egeon_client/features/workbench/domain/entities/worktree_info.dart';
+import 'package:egeon_client/features/workbench/domain/entities/worktree_plan.dart';
+import 'package:egeon_client/features/workbench/domain/repository/workbench_repository.dart';
 
 /// A bancada falsa: guarda os gestos e devolve o que o teste preparou.
 class FakeWorkbenchRepository implements WorkbenchRepository {

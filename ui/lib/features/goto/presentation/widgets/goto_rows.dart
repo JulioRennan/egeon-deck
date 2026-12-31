@@ -14,7 +14,7 @@ import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
 import '../../domain/entities/goto_bench.dart';
-import '../../domain/entities/goto_conversation.dart';
+import 'package:egeon_client/features/chat/domain/entities/bench_conversation.dart';
 import '../../domain/entities/goto_section.dart';
 
 /// O projeto ao lado do nome da bancada, um ponto abaixo do `monoMeta`.
@@ -168,7 +168,7 @@ class GotoRow extends StatelessWidget {
   (String, List<Widget>) _waiting(
     EgeonColors c,
     GotoBench bench,
-    GotoConversation conversation,
+    BenchConversation conversation,
   ) {
     final agent = conversation.agent!;
     final what =
@@ -207,7 +207,7 @@ class GotoRow extends StatelessWidget {
   (String, List<Widget>) _conversation(
     EgeonColors c,
     GotoBench bench,
-    GotoConversation conversation,
+    BenchConversation conversation,
   ) {
     final agent = conversation.agent;
     final name = conversation.title;
@@ -230,7 +230,7 @@ class GotoRow extends StatelessWidget {
 
   static (String, Color) _preview(
     EgeonColors c,
-    GotoConversation conversation,
+    BenchConversation conversation,
   ) {
     final ask = conversation.ask;
     if (ask != null) {

@@ -122,9 +122,6 @@ pub(super) struct Queued {
     pub prompt: String,
     pub mode: Option<String>,
     pub chain: Vec<String>,
-    /// O aviso que vai antes de um comando com `/`: não conta como mensagem do
-    /// remetente — comando e aviso são um envio só.
-    pub notice: bool,
     pub images: Vec<String>,
     /// Você mandou agora — o chat, um `curl` seu. Passa pela pergunta aberta:
     /// pode ser a própria resposta.
@@ -609,14 +606,6 @@ impl Target {
         self.turn_started_at
     }
 
-    /// As cadeias das mensagens esperando leitura, sem os avisos de comando.
-    pub(super) fn queued_chains(&self) -> impl Iterator<Item = &[String]> {
-        self.queue
-            .iter()
-            .filter(|q| !q.notice)
-            .map(|q| q.chain.as_slice())
-    }
-
     fn idle_window(&self) -> Duration {
         self.profile
             .as_ref()
@@ -660,7 +649,6 @@ impl Target {
         prompt: String,
         mode: Option<String>,
         chain: Vec<String>,
-        notice: bool,
         images: Vec<String>,
         from_user: bool,
     ) {
@@ -668,7 +656,6 @@ impl Target {
             prompt,
             mode,
             chain,
-            notice,
             images,
             from_user,
             from_duo: false,
@@ -688,7 +675,7 @@ impl Target {
 
     /// O recado do Duo que toca esta bancada.
     pub(super) fn enqueue_from_duo(&mut self, prompt: String) {
-        self.enqueue(prompt, None, Vec::new(), false, Vec::new(), false);
+        self.enqueue(prompt, None, Vec::new(), Vec::new(), false);
         if let Some(last) = self.queue.back_mut() {
             last.from_duo = true;
         }
@@ -1151,14 +1138,7 @@ impl Target {
         self.retry_in_flight = true;
         self.attention_held = false;
         let chain = self.chain.clone();
-        self.enqueue(
-            failure.retry_prompt(),
-            None,
-            chain,
-            false,
-            Vec::new(),
-            false,
-        );
+        self.enqueue(failure.retry_prompt(), None, chain, Vec::new(), false);
         self.last_failure = None;
     }
 
@@ -1206,7 +1186,7 @@ impl Target {
     pub(super) fn resume(&mut self, prompt: String, chain: Vec<String>) {
         self.resuming = true;
         self.chain.clone_from(&chain);
-        self.enqueue(prompt, None, chain, false, Vec::new(), false);
+        self.enqueue(prompt, None, chain, Vec::new(), false);
     }
 
     fn cancel_retry(&mut self, reset_count: bool) {

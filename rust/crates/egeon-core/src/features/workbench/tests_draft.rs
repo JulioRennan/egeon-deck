@@ -83,7 +83,7 @@ fn a_copia_da_bancada_leva_as_ligacoes_e_deixa_a_conversa() {
         "~/deck",
         vec![agent, NodeConfig::new(NodeKind::Shell, "sh")],
     );
-    bench.edges = Some(vec![EdgeConfig::new("claude", "sh", Some(4))]);
+    bench.edges = Some(vec![EdgeConfig::new("claude", "sh")]);
     let draft = TemplateDraft::from_bench("deck", &bench, None);
     assert!(draft.dirty, "ainda não existe template");
     assert_eq!(draft.source.as_deref(), Some(bench.id.as_str()));
@@ -91,7 +91,6 @@ fn a_copia_da_bancada_leva_as_ligacoes_e_deixa_a_conversa() {
     let template = draft.template();
     assert_eq!(template.nodes[0].conversation_id, None);
     assert_eq!(template.base_path.as_deref(), Some("~/deck"));
-    assert_eq!(template.edges.as_ref().unwrap()[0].max_sends, Some(4));
     assert!(template.nodes.iter().all(|n| n.frame().is_some()));
 }
 
@@ -122,12 +121,10 @@ fn renomear_o_terminal_leva_as_ligacoes() {
 }
 
 #[test]
-fn a_ligacao_gira_ganha_limite_e_sai() {
+fn a_ligacao_gira_e_sai() {
     let mut draft = duo();
     draft.turn("sh", "revisor").unwrap();
     assert_eq!(pairs(&draft.template()).len(), 1);
-    draft.limit("revisor", "sh", Some(7)).unwrap();
-    assert_eq!(draft.template().edges.unwrap()[0].max_sends, Some(7));
     draft.unlink("sh", "revisor").unwrap();
     assert_eq!(draft.template().edges, None);
     assert_eq!(

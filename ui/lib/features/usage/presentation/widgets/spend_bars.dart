@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 
 import '../../../../theme/egeon_colors.dart';
-import '../../domain/entities/account_limits.dart';
+import 'package:egeon_client/features/usage/domain/entities/account_limits.dart';
 
 /// O gasto dos últimos dias em barras, a de hoje na cor. Dia sem gasto fica
 /// com um traço: a semana tem sempre o mesmo desenho.

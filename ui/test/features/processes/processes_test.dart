@@ -1,7 +1,7 @@
-import 'package:egeon_deck/features/processes/domain/entities/processes_view.dart';
-import 'package:egeon_deck/features/processes/domain/errors/processes_error.dart';
-import 'package:egeon_deck/features/processes/domain/repository/processes_repository.dart';
-import 'package:egeon_deck/features/processes/domain/usecase/manage_processes.dart';
+import 'package:egeon_client/features/processes/domain/entities/processes_view.dart';
+import 'package:egeon_client/features/processes/domain/errors/processes_error.dart';
+import 'package:egeon_client/features/processes/domain/repository/processes_repository.dart';
+import 'package:egeon_client/features/processes/domain/usecase/manage_processes.dart';
 import 'package:egeon_deck/features/processes/presentation/cubit/processes_cubit.dart';
 import 'package:egeon_deck/features/processes/presentation/widgets/processes_panel.dart';
 import 'package:flutter/gestures.dart';

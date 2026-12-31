@@ -1,10 +1,11 @@
 import 'dart:async';
 
+import 'package:egeon_client/commons/utils/effort_names.dart';
+import 'package:egeon_client/features/node/agent/domain/entities/node_form_view.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../commons/utils/duo_faces.dart';
-import '../../../../commons/utils/effort_names.dart';
 import '../../../../commons/widgets/duo_avatar.dart';
 import '../../../../commons/widgets/eg/banner.dart';
 import '../../../../commons/widgets/eg/button.dart';
@@ -19,7 +20,6 @@ import '../../../../core/adapters/injector.dart';
 import '../../../../core/domain/entities/organization.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
-import '../../../node/agent/domain/entities/node_form_view.dart';
 import '../../../node/agent/presentation/widgets/cli_cards.dart';
 import '../../domain/entities/duo.dart';
 import '../../domain/entities/duo_agent.dart';

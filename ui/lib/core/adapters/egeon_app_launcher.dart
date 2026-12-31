@@ -4,12 +4,13 @@ import 'dart:io';
 import 'egeon_paths.dart';
 import 'egeon_transport.dart';
 
-typedef ProcessStarter = Future<Process> Function(
-  String executable,
-  List<String> arguments, {
-  Map<String, String>? environment,
-  ProcessStartMode mode,
-});
+typedef ProcessStarter =
+    Future<Process> Function(
+      String executable,
+      List<String> arguments, {
+      Map<String, String>? environment,
+      ProcessStartMode mode,
+    });
 
 /// Lança o `egeon-app` (o executável do core Rust) como processo filho.
 ///

@@ -1,3 +1,10 @@
 [
-
+  {
+    "color": "blue",
+    "edges": [{ "from": "a", "to": "b" }],
+    "id": "b1",
+    "name": "d",
+    "nodes": [],
+    "path": "/p"
+  }
 ]
