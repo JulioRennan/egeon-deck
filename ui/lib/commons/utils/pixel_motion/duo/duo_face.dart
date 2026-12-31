@@ -59,6 +59,18 @@ class DuoFace {
 
   late final int crown = rig.crown ?? _firstRow(rig.middle);
 
+  /// Quanto a cabeça avança para o lado [sign] na altura dos olhos. Asa e juba
+  /// passam disso: a mão ficaria longe demais do rosto.
+  int cheek(int sign) {
+    final (_, y, _, h) = rig.eyes.first;
+    var far = 12;
+    while (far < 24 &&
+        body[((y + h) * 92 + rig.middle + sign * (far + 1)) * 4 + 3] != 0) {
+      far++;
+    }
+    return far;
+  }
+
   int _color((int, int) spot) {
     final (x, y) = spot;
     for (final part in [held, body]) {

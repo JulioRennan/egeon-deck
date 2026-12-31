@@ -35,7 +35,8 @@ use crate::features::dispatch::request::DispatchRequest;
 use crate::features::dispatch::routes as dispatch;
 use crate::features::dispatch::service::workbench_of;
 use crate::features::dispatch::{Dispatcher, Hook, Surface};
-use crate::features::maestro::controller::{MaestroEffect, MaestroWiring};
+use crate::features::maestro::controller::{self, MaestroEffect, MaestroWiring};
+use crate::features::maestro::plan::MaestroPlan;
 use crate::features::maestro::planner::MaestroContext;
 use crate::features::maestro::routes as maestro;
 use crate::features::node::model::NodeConfig;
@@ -765,6 +766,35 @@ impl Actor {
         if changed {
             self.persist();
         }
+    }
+
+    /// Um Duo muda o time de uma bancada dos projetos dele. `Err` traz o que o
+    /// planejador recusou, e aí nada mudou.
+    pub(super) fn maestro_for_duo(
+        &mut self,
+        bench: &str,
+        plan: &MaestroPlan,
+    ) -> Result<(), String> {
+        let run = |view: &View<'_>| controller::apply_for_duo(view, bench, plan);
+        let (reply, _) = self.with_coordination(|_, view| (run(view), Vec::new()));
+        if reply.status != 200 {
+            let errors: Vec<&str> = reply.json["errors"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|e| e.as_str())
+                .collect();
+            let alone = reply.json["error"].as_str().unwrap_or("o plano não valeu");
+            return Err(if errors.is_empty() {
+                alone.to_owned()
+            } else {
+                errors.join("; ")
+            });
+        }
+        for effect in reply.effects {
+            self.maestro_apply(effect);
+        }
+        Ok(())
     }
 
     /// O que o maestro mandou mudar. Montar, reerguer e tirar terminal da tela

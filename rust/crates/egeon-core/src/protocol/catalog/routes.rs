@@ -297,6 +297,16 @@ docs/plano.md"#,
         params: &[
             required("do", Text, "items, done, deliver ou review"),
             optional("item", Text, "o número do item, no done"),
+            optional(
+                "show",
+                Text,
+                "no deliver, o que abrir para ver o resultado: uma página deste computador ou um arquivo da bancada",
+            ),
+            optional(
+                "cwd",
+                Text,
+                "a pasta de onde sai o caminho relativo de show",
+            ),
         ],
         body: Body::Text(
             "os itens ou o veredito, um por linha; no done, como conferir; no deliver, o resumo",

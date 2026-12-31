@@ -406,7 +406,7 @@ impl Actor {
         });
     }
 
-    fn tabs(&mut self, re: u64, query: &[(&str, String)]) -> Reply {
+    pub(super) fn tabs(&mut self, re: u64, query: &[(&str, String)]) -> Reply {
         let (reply, effects) = org_routes::tabs(
             &mut self.org.state,
             &request("/tabs", query),

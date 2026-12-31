@@ -7,7 +7,7 @@ use super::super::decider::{self, Decision, Request};
 use super::super::model::DuoId;
 use super::super::routine::{OnFind, Routine, RoutineEffect, RoutineForm, RunResult};
 use super::super::talk::Card;
-use super::{Done, Lane, Office, Order, What, Write, is_limit, slug};
+use super::{Done, Lane, Office, Order, Wanted, What, Write, is_limit, slug};
 
 const MAX_ROUTINES: usize = 20;
 
@@ -285,12 +285,21 @@ impl Office {
                 project,
                 brief,
                 items,
+                ..
             } = action
             else {
                 continue;
             };
-            let asked = Some(request.as_str());
-            match self.open_task(id, &title, &project, &brief, &items, asked, now) {
+            let wanted = Wanted {
+                title: &title,
+                project: &project,
+                brief: &brief,
+                items: &items,
+                photos: vec![],
+                after: &[],
+                asked: Some(&request),
+            };
+            match self.open_task(id, wanted, now) {
                 Ok(task) => self.speak(id, "", Some(Card::Task { task }), now),
                 Err(why) => {
                     let text = format!("Não consegui abrir a tarefa: {why}.");

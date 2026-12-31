@@ -387,6 +387,12 @@ class DuoScene {
 
   (double, double) get crown => spot(face.rig.middle, face.crown);
 
+  /// A beira da cabeça na altura dos olhos, onde a mão em concha encosta.
+  (double, double) ear(Side side) {
+    final (_, y, _, h) = face.rig.eyes.first;
+    return spot(face.rig.middle + side.sign * face.cheek(side.sign), y + h);
+  }
+
   static const _waist = 76;
 
   void _paint(Uint8List from, num drop) {

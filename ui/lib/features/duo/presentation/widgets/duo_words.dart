@@ -1,9 +1,12 @@
 import '../../domain/entities/duo.dart';
 import '../../domain/entities/duo_board.dart';
+import '../../domain/entities/duo_errand.dart';
 import '../../domain/entities/duo_job.dart';
 import '../../domain/entities/duo_line.dart';
 import '../../domain/entities/duo_routine.dart';
 import '../../domain/errors/duo_error.dart';
+import '../cubit/duo_presence_cubit.dart';
+import 'duo_face.dart';
 
 /// Os textos do Duo num lugar só: o menu, a conversa e a faixa da bancada
 /// dizem o mesmo do mesmo estado.
@@ -30,25 +33,74 @@ String duoSummary(Duo duo) {
 }
 
 /// O que a tarefa vive agora, em uma linha.
-String jobNow(DuoJob job) {
+String jobNow(DuoJob job) => switch (job.state) {
+  DuoJobState.standby => 'Em espera',
+  DuoJobState.queued => 'Na fila',
+  DuoJobState.opening => 'Abrindo a bancada',
+  DuoJobState.listing => 'Montando a lista',
+  DuoJobState.fixing when job.updating => 'Trazendo o que acabou de entrar',
+  DuoJobState.checking when job.updating => 'Conferindo de novo',
+  DuoJobState.working => 'Trabalhando',
+  DuoJobState.checking => 'Conferindo a entrega',
+  DuoJobState.fixing => 'Corrigindo o que voltou',
+  DuoJobState.asking => 'Espera a sua resposta',
+  DuoJobState.withYou => 'Com você',
+  DuoJobState.blocked => 'Travou',
+  DuoJobState.ready => 'Pronta, falta o seu sim',
+  DuoJobState.landing when job.link != null => 'Falta aprovarem o pull request',
+  DuoJobState.landing => 'Indo para a ${mainName(job)}',
+  DuoJobState.merged when job.inPlace => 'Concluída',
+  DuoJobState.merged => 'Na ${mainName(job)}',
+  DuoJobState.dropped => 'Encerrada sem merge',
+};
+
+/// A branch para onde a tarefa vai.
+String mainName(DuoJob job) => job.base ?? 'principal';
+
+/// A linha embaixo de [jobNow]: por que espera, o que está fazendo ou, sem nada
+/// a dizer, o projeto.
+String jobWhy(DuoJob job, Duo duo, DuoBoard board) {
+  final project = board.projectName(job.project);
   final doing = job.items
       .where((i) => i.state == DuoItemState.doing)
       .firstOrNull
       ?.text;
   return switch (job.state) {
-    DuoJobState.queued => 'Na fila',
-    DuoJobState.opening => 'Abrindo a bancada',
-    DuoJobState.listing => 'Montando a lista',
-    DuoJobState.working => doing ?? 'Trabalhando',
-    DuoJobState.checking => 'Conferindo a entrega',
-    DuoJobState.fixing => doing ?? 'Corrigindo o que voltou',
-    DuoJobState.asking => 'Espera a sua resposta',
-    DuoJobState.withYou => 'Com você',
-    DuoJobState.blocked => 'Travou',
-    DuoJobState.ready => 'Pronta, falta o seu sim',
-    DuoJobState.merged => 'Merge feito',
-    DuoJobState.dropped => 'Encerrada sem merge',
+    DuoJobState.standby when job.request.isEmpty =>
+      'Começa no seu primeiro pedido',
+    DuoJobState.standby => 'Começa no seu próximo pedido',
+    DuoJobState.queued => _waits(job, duo) ?? project,
+    DuoJobState.working || DuoJobState.fixing => doing ?? project,
+    DuoJobState.withYou => '${duo.name} não mexe nela até você devolver',
+    DuoJobState.ready when job.total > 0 => _checked(job),
+    DuoJobState.landing when job.link != null =>
+      'Ela fecha sozinha quando entrar',
+    _ => project,
   };
+}
+
+String? _waits(DuoJob job, Duo duo) => switch (job.waits) {
+  null => null,
+  DuoWaitHeld() => 'Você mandou parar. Diga "pode seguir" para ela começar.',
+  DuoWaitAfter(:final jobs) => () {
+    final names = [for (final id in jobs) '“${duo.job(id)?.title ?? id}”'];
+    return names.length < 2
+        ? 'Depende de ${names.join()}. Começa quando ela entrar.'
+        : 'Depende de ${names.join(' e ')}. Começa quando elas entrarem.';
+  }(),
+  DuoWaitFull() when duo.profile.limit == 1 =>
+    'Ele faz uma por vez. Começa quando a outra terminar.',
+  DuoWaitFull() =>
+    'Já são ${duo.profile.limit} ao mesmo tempo. Começa quando uma terminar.',
+};
+
+/// "4 de 4 itens conferidos", "2 conferidos, 2 aceitos por você".
+String _checked(DuoJob job) {
+  final waived = job.items.where((i) => i.state == DuoItemState.waived).length;
+  return waived == 0
+      ? '${job.done} de ${_many(job.total, 'item conferido', 'itens conferidos')}'
+      : '${_many(job.done - waived, 'conferido', 'conferidos')}, '
+            '${_many(waived, 'aceito por você', 'aceitos por você')}';
 }
 
 /// O que valia quando ele mostrou este cartão da tarefa.
@@ -57,8 +109,41 @@ String cardThen(DuoCardKind kind) => switch (kind) {
   DuoCardKind.delivery => 'Entregue e conferida',
   DuoCardKind.question => 'Perguntou a você',
   DuoCardKind.stuck => 'Travou',
-  DuoCardKind.task || DuoCardKind.status || DuoCardKind.routine => 'Tarefa',
+  DuoCardKind.kept => 'A bancada ficou',
+  DuoCardKind.task ||
+  DuoCardKind.status ||
+  DuoCardKind.routine ||
+  DuoCardKind.errand ||
+  DuoCardKind.benches ||
+  DuoCardKind.remove ||
+  DuoCardKind.memory => 'Tarefa',
 };
+
+/// Em que pé está um recado.
+String errandNow(DuoErrand errand) => switch (errand.state) {
+  DuoErrandState.waiting => 'Espera ele terminar o que faz',
+  DuoErrandState.working => 'Trabalhando nisso',
+  DuoErrandState.back => 'Respondeu',
+  DuoErrandState.lost => 'Sem resposta',
+};
+
+/// O que se passa numa bancada, em poucas palavras: a tarefa que está nela ou
+/// quem trabalha agora.
+String benchNow(DuoBoard board, String workbench) {
+  if (board.ofBench(workbench) case (_, final job)) return jobNow(job);
+  final drawing = board.drawing(workbench);
+  if (drawing == null) return 'Parada';
+  if (drawing.asking.isNotEmpty) {
+    return drawing.asking.length == 1
+        ? '${drawing.asking.first} espera você'
+        : '${drawing.asking.length} agentes esperam você';
+  }
+  return switch (drawing.working.length) {
+    0 => 'Parada',
+    1 => '${drawing.working.first} trabalhando',
+    final n => '$n agentes trabalhando',
+  };
+}
 
 /// O que a bancada diz à direita, no menu; nulo, ela só trabalha.
 String? benchNote(DuoJobState state) => switch (state) {
@@ -66,6 +151,7 @@ String? benchNote(DuoJobState state) => switch (state) {
   DuoJobState.ready => 'pronta',
   DuoJobState.withYou => 'com você',
   DuoJobState.queued => 'na fila',
+  DuoJobState.standby => 'em espera',
   _ => null,
 };
 
@@ -83,41 +169,56 @@ String deliveryText(DuoDelivery delivery) => [
     'commit ${delivery.commit.length > 7 ? delivery.commit.substring(0, 7) : delivery.commit}',
 ].join(', ');
 
-/// O que ele faz agora, no fim da conversa: o título e a linha de baixo.
-(String, String) duoNow(Duo duo, DuoBoard board, DateTime now) {
-  if (duo.held) {
-    return ('Parado por você', 'Diga "pode seguir" para ele voltar');
-  }
-  final job = duo.job(duo.about);
-  final title = job?.title ?? '';
-  final items = job == null || jobCount(job).isEmpty
-      ? title
-      : '${job.done} de ${_many(job.total, 'item pronto', 'itens prontos')}';
-  return switch (duo.doing) {
-    DuoDoing.listing => ('Montando a lista', title),
-    DuoDoing.calling => ('Chamando a bancada', title),
-    DuoDoing.following => (
-      'Acompanhando ${job == null ? 'a bancada' : board.benchOf(job)?.name ?? 'a bancada'}',
-      items,
+/// O que ele faz agora, no fim da conversa: o título e a linha de baixo. É a
+/// mesma cena do rosto, em palavras.
+(String, String) duoNow(Duo duo, DuoPresenceState presence, DateTime now) {
+  final title = duo.job(duo.about)?.title ?? '';
+  return switch (DuoScenery.of(duo, presence)) {
+    DuoScenery.listening => ('Ouvindo você', 'Pode continuar'),
+    DuoScenery.thinking => ('Pensando', 'Lendo o que você disse'),
+    DuoScenery.speaking => ('Falando', 'Respondendo você'),
+    DuoScenery.still when duo.held => (
+      'Parado por você',
+      'Diga "pode seguir" para ele voltar',
     ),
-    DuoDoing.checking => ('Conferindo a entrega', items),
-    DuoDoing.sendingBack => ('Devolvendo para corrigir', title),
-    DuoDoing.waitingYou => ('Esperando você', title),
-    DuoDoing.delivered => ('Entregou', title),
-    DuoDoing.stuck => ('Travou', title),
-    DuoDoing.idle => ('Sem tarefa', _nextRoutine(duo, now)),
+    DuoScenery.still => (
+      'Parado',
+      switch (nextRoutine(duo, now)) {
+        null => 'Nenhuma tarefa andando',
+        final at => 'Próxima rotina $at',
+      },
+    ),
+    DuoScenery.working => ('Trabalhando', _running(duo) ?? title),
+    DuoScenery.waiting => (
+      'Esperando você',
+      [
+        if (duo.waiting > 0)
+          _many(duo.waiting, 'pedido para você', 'pedidos para você')
+        else if (title.isNotEmpty)
+          title,
+        ?_running(duo),
+      ].join(', '),
+    ),
+    DuoScenery.trouble => ('Deu problema', title),
   };
 }
 
-String _nextRoutine(Duo duo, DateTime now) {
+/// "2 bancadas trabalhando"; nulo, nenhuma.
+String? _running(Duo duo) {
+  final n = duo.jobs.where((j) => j.state.isRunning).length;
+  return n == 0
+      ? null
+      : _many(n, 'bancada trabalhando', 'bancadas trabalhando');
+}
+
+/// "amanhã, 08:00"; nulo, sem rotina ligada.
+String? nextRoutine(Duo duo, DateTime now) {
   final waiting = [
     for (final r in duo.routines)
       if (!r.paused) r,
   ]..sort((a, b) => a.nextAt.compareTo(b.nextAt));
   final next = waiting.firstOrNull;
-  return next == null
-      ? 'Peça o que quiser'
-      : 'Próxima rotina ${momentText(next.nextAt, now)}';
+  return next == null ? null : momentText(next.nextAt, now);
 }
 
 // ── Horas ────────────────────────────────────────────────────────────────
@@ -155,14 +256,31 @@ String dayText(int ms) {
   return '${at.day} de ${_months[at.month - 1]}';
 }
 
+/// "Hoje", "Ontem", "Terça, 29 de dezembro".
+String dayTitle(int ms, DateTime now) {
+  final at = DateTime.fromMillisecondsSinceEpoch(ms);
+  return switch (_days(at, now)) {
+    0 => 'Hoje',
+    -1 => 'Ontem',
+    _ => '${_capital(_weekdays[at.weekday - 1])}, ${dayText(ms)}',
+  };
+}
+
+String _capital(String word) => word[0].toUpperCase() + word.substring(1);
+
+/// "14:05".
+String clockText(int ms) => _clock(DateTime.fromMillisecondsSinceEpoch(ms));
+
+int _days(DateTime at, DateTime now) => DateTime.utc(
+  at.year,
+  at.month,
+  at.day,
+).difference(DateTime.utc(now.year, now.month, now.day)).inDays;
+
 /// "hoje, 08:00", "amanhã, 08:00", "segunda, 08:00", "12 de janeiro, 08:00".
 String momentText(int ms, DateTime now) {
   final at = DateTime.fromMillisecondsSinceEpoch(ms);
-  final days = DateTime.utc(
-    at.year,
-    at.month,
-    at.day,
-  ).difference(DateTime.utc(now.year, now.month, now.day)).inDays;
+  final days = _days(at, now);
   final day = switch (days) {
     0 => 'hoje',
     1 => 'amanhã',

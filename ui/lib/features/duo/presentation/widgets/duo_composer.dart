@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../commons/utils/app_shortcut.dart';
 import '../../../../commons/widgets/eg/editable.dart';
 import '../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../commons/widgets/eg/icon_button.dart' as eg;
@@ -14,22 +16,38 @@ import '../../../../commons/widgets/eg/talk_button.dart';
 import '../../../../commons/widgets/eg/tooltip.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
+import '../cubit/duo_screen_cubit.dart';
 import 'duo_parts.dart';
+import 'duo_photos.dart';
 import 'duo_voice.dart';
 
 /// Onde se fala com o Duo: Enter manda, Shift+Enter quebra a linha.
 class DuoComposer extends StatefulWidget {
   const DuoComposer({
-    required this.name,
+    required this.duo,
+    required this.placeholder,
+    required this.photos,
+    required this.onPickPhoto,
+    required this.onPastePhotos,
+    required this.onTyping,
     required this.onSend,
     this.voice = const DuoVoice(),
     super.key,
   });
 
-  final String name;
+  final String duo;
+  final String placeholder;
 
-  /// Falso, o core não recebeu: o texto volta.
-  final Future<bool> Function(String text) onSend;
+  /// As fotos que vão junto, em caminho absoluto.
+  final ValueNotifier<List<String>> photos;
+  final VoidCallback onPickPhoto;
+
+  /// Falso, não havia foto para colar: o ⌘V cola o texto.
+  final Future<bool> Function() onPastePhotos;
+  final void Function({required bool empty}) onTyping;
+
+  /// Falso, o core não recebeu: o texto e as fotos voltam.
+  final Future<bool> Function(String text, List<String> images) onSend;
   final DuoVoice voice;
 
   @override
@@ -39,6 +57,9 @@ class DuoComposer extends StatefulWidget {
 class _DuoComposerState extends State<DuoComposer> {
   final _text = TextEditingController();
   final _focus = FocusNode();
+  final _editable = GlobalKey<EditableTextState>();
+  StreamSubscription<String>? _drafts;
+  var _written = '';
 
   StreamSubscription<String>? _pieces;
 
@@ -49,9 +70,39 @@ class _DuoComposerState extends State<DuoComposer> {
   void initState() {
     super.initState();
     _listenPieces();
+    final screen = context.read<DuoScreenCubit>();
+    _begin(screen.takeDraft(widget.duo));
+    _drafts = screen.drafts.listen((_) {
+      _begin(screen.takeDraft(widget.duo));
+      _focus.requestFocus();
+    });
+    _text.addListener(_typed);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _focus.requestFocus();
     });
+  }
+
+  /// O controlador também avisa quando só o cursor anda.
+  void _typed() {
+    if (_text.text == _written) return;
+    _written = _text.text;
+    widget.onTyping(empty: _written.trim().isEmpty);
+  }
+
+  /// O começo de uma frase, antes do que já se escrevia.
+  void _begin(String? draft) {
+    if (draft == null) return;
+    _text.value = TextEditingValue(
+      text: '$draft${_text.text}',
+      selection: TextSelection.collapsed(offset: draft.length),
+    );
+  }
+
+  /// A área de transferência só se lê assíncrona: o ⌘V é tomado na hora e, sem
+  /// foto, devolvido ao campo como colar texto.
+  Future<void> _paste() async {
+    if (await widget.onPastePhotos() || !mounted) return;
+    _editable.currentState?.pasteText(SelectionChangedCause.keyboard);
   }
 
   @override
@@ -91,6 +142,7 @@ class _DuoComposerState extends State<DuoComposer> {
   @override
   void dispose() {
     unawaited(_pieces?.cancel());
+    unawaited(_drafts?.cancel());
     _text.dispose();
     _focus.dispose();
     super.dispose();
@@ -104,13 +156,23 @@ class _DuoComposerState extends State<DuoComposer> {
       return;
     }
     final text = _text.text.trim();
-    if (text.isEmpty) return;
+    final images = widget.photos.value;
+    if (text.isEmpty && images.isEmpty) return;
     _text.clear();
-    final sent = await widget.onSend(text);
-    if (!sent && mounted && _text.text.isEmpty) _text.text = text;
+    widget.photos.value = const [];
+    final sent = await widget.onSend(text, images);
+    if (sent || !mounted) return;
+    if (_text.text.isEmpty) _text.text = text;
+    if (widget.photos.value.isEmpty) widget.photos.value = images;
   }
 
   KeyEventResult _onKey(KeyEvent event) {
+    if (event is KeyDownEvent &&
+        event.logicalKey == LogicalKeyboardKey.keyV &&
+        isPrimaryModifierPressed(HardwareKeyboard.instance)) {
+      unawaited(_paste());
+      return KeyEventResult.handled;
+    }
     final enter =
         event.logicalKey == LogicalKeyboardKey.enter ||
         event.logicalKey == LogicalKeyboardKey.numpadEnter;
@@ -141,11 +203,37 @@ class _DuoComposerState extends State<DuoComposer> {
                   padding: const EdgeInsets.only(bottom: EgeonSpace.s2),
                   child: status,
                 ),
+              ValueListenableBuilder(
+                valueListenable: widget.photos,
+                builder: (context, photos, _) => photos.isEmpty
+                    ? const SizedBox.shrink()
+                    : Padding(
+                        padding: const EdgeInsets.only(
+                          top: EgeonSpace.s1,
+                          bottom: EgeonSpace.s2,
+                        ),
+                        child: DuoPhotoDrafts(
+                          paths: photos,
+                          onRemove: (path) => widget.photos.value = [
+                            for (final p in photos)
+                              if (p != path) p,
+                          ],
+                        ),
+                      ),
+              ),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 spacing: EgeonSpace.s2,
                 children: [
                   Expanded(child: _field(context)),
+                  _inLine(
+                    eg.IconButton(
+                      key: const ValueKey('duo-photo-add'),
+                      icon: EgIcons.paperclip,
+                      tooltip: 'Pôr uma foto',
+                      onPressed: widget.onPickPhoto,
+                    ),
+                  ),
                   if (talk != null)
                     Builder(
                       builder: (context) => eg.IconButton(
@@ -171,7 +259,7 @@ class _DuoComposerState extends State<DuoComposer> {
                       }),
                     ),
                   ListenableBuilder(
-                    listenable: _text,
+                    listenable: Listenable.merge([_text, widget.photos]),
                     builder: (context, _) => _sendOrTalk(context),
                   ),
                   ...?talk?.controls,
@@ -195,7 +283,8 @@ class _DuoComposerState extends State<DuoComposer> {
   Widget _sendOrTalk(BuildContext context) {
     final DuoVoice(:talk, :onTalk, :dictation) = widget.voice;
     final dictating = dictation?.running ?? false;
-    final empty = _text.text.trim().isEmpty && !dictating;
+    final empty =
+        _text.text.trim().isEmpty && widget.photos.value.isEmpty && !dictating;
     if (empty && talk != null) return const SizedBox.shrink();
     if (empty && onTalk != null) {
       return _inLine(
@@ -244,7 +333,7 @@ class _DuoComposerState extends State<DuoComposer> {
                 builder: (context, _) => _text.text.isEmpty
                     ? IgnorePointer(
                         child: Text(
-                          'Peça algo para ${widget.name}',
+                          widget.placeholder,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: style.copyWith(color: EgeonColors.placeholder),
@@ -258,6 +347,7 @@ class _DuoComposerState extends State<DuoComposer> {
                 onKeyEvent: (_, event) => _onKey(event),
                 child: Editable(
                   key: const ValueKey('duo-composer'),
+                  editableKey: _editable,
                   controller: _text,
                   focusNode: _focus,
                   style: style,

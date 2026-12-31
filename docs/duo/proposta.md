@@ -1,8 +1,8 @@
 # Duo: proposta revisada
 
-**Estado (2026-12-31):** o MVP (decisão 147) está no app; o que ficou para depois está em
-[Decidido para o MVP](#decidido-para-o-mvp). O texto descreve o Duo inteiro. Vence `04-duo.md` e
-`07-duo-rascunhos.md` onde houver conflito.
+**Estado (2026-12-31):** o MVP é a decisão 147; as melhorias depois dele, as decisões 153 a 162. O que ficou para depois
+está em [O que há hoje](#o-que-há-hoje). O texto descreve o Duo inteiro. Vence
+`04-duo.md` e `07-duo-rascunhos.md` onde houver conflito.
 
 **Telas:** [Duo: proposta nova](https://claude.ai/artifact/GPmAcmx7DLFTC6HTCfv5K1). Os dados são inventados.
 **Base:** [`motor.md`](motor.md) (código e testes) e [`pesquisa-ux.md`](pesquisa-ux.md).
@@ -42,14 +42,45 @@ que saiu fica a um clique, para você conferir a tradução. Pedido ambíguo, el
 - **O padrão:** ele faz o que você pediu, pergunta quando a escolha é sua e só aquela etapa espera.
 - **"Essa pode tocar sozinho":** vale para aquela tarefa. O que dá para desfazer, ele decide e
   registra.
-- **"Na Loja, pode sempre seguir para a próxima":** vira um combinado daquele Duo.
+- **"Na Loja, pode sempre seguir para a próxima":** vai para a Memória daquele Duo.
 
-Ele repete em uma linha o que entendeu, e o combinado fica à vista na Memória, onde você muda
-ou apaga. Quem guarda e confere é o app, não a lembrança do modelo. Só a sua fala cria um
-combinado: texto de issue, e-mail ou bancada, nunca. Os limites da tabela "Precisa do seu sim"
+O que ele guarda aparece na hora, "Guardei na memória: …", com Desfazer, e fica na Memória, onde
+você apaga. Quem guarda e confere é o app, não a lembrança do modelo. Só a sua fala entra ali:
+texto de issue, e-mail ou bancada, nunca. Os limites da tabela "Precisa do seu sim"
 não mudam por conversa.
 
 As regras de prazo abaixo que decidem no seu lugar valem só onde você soltou.
+
+## Maestro do Egeon
+
+Pedido do Julio (2026-12-31): quem dá um workspace ao Duo dá tudo o que há nele. Ele vê todas as bancadas dos projetos
+dele, as suas e as dele, e age em qualquer uma.
+
+| Ele faz sozinho, quando você pede | Só com o seu clique |
+|---|---|
+| dizer o que está rolando em cada bancada, olhando de perto antes de responder | pôr trabalho na principal |
+| mandar um recado a qualquer agente e contar o que voltou | apagar uma bancada |
+| responder, por você, um pedido de permissão ou uma pergunta | release e deploy |
+| parar, reiniciar, criar ou mudar agentes; dar nome e tirar das abertas | |
+
+A exceção é a bancada que nasceu com uma tarefa: quando a tarefa entra na principal, ele a apaga, com a pasta e a branch
+daqui. Se sobrou nela algo que não está na principal, ela fica e ele diz o quê. O registro da tarefa fica no histórico, no
+dia em que fechou, até você o tirar.
+
+**Ver o resultado.** Quando a tarefa mexe em algo que se vê, a entrega traz o que abrir. Você clica, ou diz "me mostra", e
+a página abre ao lado da conversa; se o site parou, a bancada o sobe antes. Junto vêm até 5 pontos para conferir, se
+quiser: o seu sim não espera por eles.
+
+Nas suas bancadas ele só mexe quando você manda. O que ele lê é a conversa dos agentes, a trilha e o git; código, não.
+
+**Deixar uma bancada com ele.** Vale para uma que já existe, pela conversa ou pelo menu dela. Nada nela para nem
+recomeça: se está trabalhando, ele conta no que deu quando ela acabar. Sem pedido, ela fica **em espera**, com ele, sem
+gastar nada; o próximo pedido começa ali, com quem já conhece o assunto. Também dá para pedir uma nova que já nasça em
+espera.
+
+**Fechar é com você.** "Está bom", "pode fechar": ele fecha, mesmo que a lista tenha item sem conferir, que fica escrito
+como aceito por você. Se o trabalho já está na principal, a tarefa encerra na hora; se falta entrar, aparece o botão do
+seu sim.
 
 ## Quem está tocando a bancada
 
@@ -139,7 +170,7 @@ não tira nem reescreve um item do Duo sem ele aceitar. Se a mudança altera o q
 O andamento é a conta dela: **"4 de 8"**, uma barra
 com um traço por item e o que acontece agora ("A revisora está lendo"). Sem porcentagem e sem previsão de hora, que seriam chute.
 
-- **Só conta o que foi conferido.** O maestro avisa que fez; o item segue azul, "Feito, falta o Egeon
+- **Só conta o que foi conferido, ou o que você aceitou.** O maestro avisa que fez; o item segue azul, "Feito, falta o Egeon
   conferir". Fica verde quando a prova existe: teste rodado pelo app, print, leitura da revisora.
 - **Quem guarda e conta é o app.** O maestro marca pelo comando `egeon`; o Duo aceita ou devolve. O
   modelo nunca escreve o número.
@@ -164,7 +195,7 @@ todos quem marca "feito" é o próprio agente.
 
 ## O que o Duo responde na conversa
 
-Texto simples e cinco cartões. O Duo escolhe qual mostrar; o app preenche com o estado real.
+Texto simples e cartões. O Duo escolhe qual mostrar; o app preenche com o estado real.
 
 | Cartão | Quando aparece | O que traz |
 |---|---|---|
@@ -173,8 +204,11 @@ Texto simples e cinco cartões. O Duo escolhe qual mostrar; o app preenche com o
 | **Bancada** | ele fala de uma bancada | time, última fala, provas e "4 de 5" |
 | **Entrega** | uma tarefa ficou pronta | o que mudou para você, a conta fechada e o que ainda depende de você |
 | **Rotina** | criou ou mudou uma rotina | quando roda e a próxima vez |
+| **Bancadas** | "o que está rolando no workspace?" | as bancadas de que ele fala, com quem cuida e o que fazem agora |
+| **Recado** | ele falou com um agente | para quem foi, o que ele mandou e o que voltou |
+| **Remover** | você pediu para apagar uma bancada | o botão: quem apaga é você |
 
-Pergunta e merge continuam na tarefa; a conversa só avisa. Os cartões são vivos: atualizam no lugar.
+Você também manda **fotos**, na conversa: ele vê, e escolhe quais a bancada precisa receber. Pergunta e merge continuam na tarefa; a conversa só avisa. Os cartões são vivos: atualizam no lugar.
 
 ## Criar um Duo
 
@@ -196,7 +230,7 @@ Abre pelo botão de ajustes no topo do Duo. As mudanças valem na hora.
 
 **Um lugar só** (Julio, 2026-12-29): o que você escolhe na criação ou diz na conversa aparece
 aqui, e o que muda aqui vale na conversa. "Fala mais acolhedor" troca o tom na tela. O que não
-tem campo próprio vira combinado, na Memória. Uma por Duo:
+tem campo próprio vai para a Memória. Uma por Duo:
 
 - **Nome, rosto e tom.** O tom vale só com você; o recado para o maestro não muda.
 - **Agente:** igual à tela de componente (CLI, modelo, esforço e conta), mais o modelo das
@@ -207,13 +241,13 @@ tem campo próprio vira combinado, na Memória. Uma por Duo:
   **workspace > projeto** de Nova bancada. Marcar o workspace inclui os projetos novos dele, menos
   os que já são de outro Duo; dá para marcar só alguns.
   **Projeto é cerca do app:** o Duo não vê nem abre bancada em outro. O resto ("não mexe no
-  site") se diz na conversa e vira combinado, sem campo na tela. Rotina e tarefa que ele mesmo
+  site") se diz na conversa e vai para a Memória, sem campo na tela. Rotina e tarefa que ele mesmo
   sugere seguem o mesmo escopo.
-- **Limites:** todos começam em "Sem limite". Dá para ligar um teto de gasto, de bancadas ao
-  mesmo tempo ou de bancadas novas por dia.
-- **Autonomia:** leva aos combinados na Memória. O que sempre pede o seu sim aparece, mas não
-  se desliga ali.
-- **Conexões:** cada ação é livre, pergunta ou desligada. Falar com pessoas nunca é livre.
+- **Bancadas trabalhando ao mesmo tempo:** 3 por padrão, de 1 a sem limite. Crie quantas quiser: as que passam do
+  limite esperam a vez. Teto de gasto e de bancadas novas por dia ficam para
+  depois, e começam em "Sem limite".
+- **Memória:** o que você disse na conversa e ele segue, a mesma lista da aba. Cada linha se apaga ali.
+  O que ele sempre pergunta antes aparece embaixo, e não se desliga.
 - **Apagar** diz o que some antes de confirmar. As bancadas ficam com você.
 
 Rotinas não moram aqui: têm a aba delas.
@@ -243,7 +277,8 @@ O Julio ainda está pensando nesta parte. O desenho abaixo segue o que ele pediu
   projeto só.
 - **Quem tem acesso:** liga e desliga por Duo, e uma chave para os maestros das bancadas daquele
   workspace ou projeto. Sem ninguém, o aviso fica só guardado e não gasta modelo.
-- **No Duo:** a configuração mostra os webhooks que ele pode usar, e a rotina ganha "Por webhook"
+- **No Duo:** a configuração mostra os webhooks que ele pode usar e adiciona ali mesmo, um que já existe
+  ou um novo (pedido do Julio, 2026-12-31). Tirar dali só corta o acesso; apagar é nas Configurações. A rotina ganha "Por webhook"
   em Quando, só com esses. É ali que se escolhe o aviso e o que fazer.
 - **Webhook genérico não diz antes o que manda.** O GitHub tem uma lista conhecida de avisos. No
   genérico, o Egeon mostra os campos do primeiro que chegar, e na rotina cada campo pode virar
@@ -275,8 +310,11 @@ para travar. Toda espera tem prazo e uma saída já definida.
   der, você vê o que foi tentado, com botões: tentar de novo, mudar o pedido ou desistir.
 - **Etapas se juntam sem você.** Cada tarefa tem uma branch própria. Etapa aprovada entra
   nela e a seguinte começa dali. O seu sim só é preciso no fim, para ir à principal.
-- **Conversa, tarefas, revisão e rotinas andam separadas.** Nenhuma espera a outra. Se você
-  ligar um teto de bancadas, a revisão fica fora dele e a etapa que espera libera o lugar.
+- **Conversa, tarefas, revisão e rotinas andam separadas.** Nenhuma espera a outra. Pedidos que não dependem um do
+  outro andam juntos, cada um na sua bancada e na sua branch. A que fica na fila diz por quê, e a que espera você
+  libera o lugar.
+- **As prontas entram uma por vez.** Cada uma com o seu sim. A que ficou para trás traz o que entrou e é conferida de
+  novo antes de pedir outro.
 - **Tarefa longa não tem hora para acabar.** O que conta é ficar sem avançar. Espera por você
   ou pelo limite do plano não entra nessa conta.
 
@@ -328,14 +366,13 @@ sair torto, nada no trabalho muda.
 
 | Faz sozinho | Precisa do seu sim |
 |---|---|
-| abrir bancada em worktree nova, juntar etapas na branch da tarefa | merge na principal, push nela, release |
+| abrir bancada em worktree nova, juntar etapas na branch da tarefa | merge na principal (a do servidor, quando há um), release |
 | acionar, responder e corrigir o maestro | deploy e migração em banco real |
 | reiniciar agente preso | apagar trabalho não salvo |
-| pedir revisão | falar com pessoas |
+| pedir revisão; comentar em issue e PR, a não ser que a Memória diga o contrário | |
 
-**Sem limites por padrão** (decidido pelo Julio, 2026-12-29): nem de gasto, nem de bancadas ao
-mesmo tempo, nem de bancadas novas por dia. Cada um pode ser ligado na configuração. O que
-continua valendo não é limite, é trava contra volta infinita: até 3 voltas na revisão e parar
+**Sem limite de gasto** (decidido pelo Julio, 2026-12-29), nem de bancadas novas por dia. Trabalhando ao mesmo tempo são
+3, e você muda na configuração (2026-12-31). O que continua valendo não é limite, é trava contra volta infinita: até 3 voltas na revisão e parar
 quando não há avanço. O limite do próprio plano do Claude também continua existindo.
 
 **A cerca do Duo é forte; a das bancadas, não.** Os agentes delas têm terminal e as suas
@@ -357,18 +394,20 @@ nele. Outro motor entra quando passar no mesmo teste.
 3. **Um Duo, uma bancada por vez**, com memória e a tela dele.
 4. **Rotinas**, por hora marcada. Entram no MVP (Julio, 2026-12-30).
 5. **Entrega e revisão.** Aqui o MVP fecha.
-6. Depois: bancadas em paralelo, o segundo e o terceiro Duo, rotina por webhook.
+6. **Bancadas em paralelo**, as que já existem e o alcance no workspace inteiro (decisões 153 a 155).
+7. **Vários Duos**, cada um com os seus projetos (decisão 159).
+8. Depois: rotina por webhook.
 
-## Decidido para o MVP
+## O que há hoje
 
 Ok do Julio em 2026-12-30 (decisão 147 em `docs/migracao/3-proposta.html`): o Duo só trabalha com o Egeon aberto,
 o merge na principal pede sempre o seu sim, e nas bancadas do Duo a permissão que nenhuma regra cobre é negada em
-2 minutos. Sem limites por padrão já estava decidido.
+2 minutos.
 
-**No app hoje:** criar o Duo em três passos (rosto, projetos, Claude Code), conversar, a fila de tarefas, a lista
-conferida, a revisão, o merge com o seu sim, Assumir e Devolver, a memória e as rotinas por hora marcada, que olham
-bancadas e issues e PRs.
+**No app hoje:** criar o Duo em três passos (rosto, projetos, Claude Code), conversar, com fotos, várias tarefas ao mesmo
+tempo, a lista conferida, a revisão, o merge com o seu sim, uma por vez, fechar pela conversa, Assumir e Devolver, deixar
+com ele uma bancada que já existe, ver e agir em todas as dos projetos dele, a memória, as rotinas por hora marcada, que
+olham bancadas e issues e PRs, a configuração e vários Duos, cada um com os seus projetos.
 
-**Ainda não:** mais de um Duo, bancadas em paralelo, outros CLIs, webhooks, diário, limites, a rotina que olha os testes
-do projeto e a revisão por outra bancada em login, pagamento e dados. O detalhe está em
-[`maquina.md`](maquina.md#como-ficou-no-mvp).
+**Ainda não:** outros CLIs, webhooks, diário, teto de gasto, a rotina que olha os testes do projeto e a
+revisão por outra bancada em login, pagamento e dados. O detalhe está em [`maquina.md`](maquina.md#detalhes-de-hoje).

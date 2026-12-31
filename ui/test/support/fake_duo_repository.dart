@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:egeon_deck/core/domain/entities/organization.dart';
 import 'package:egeon_deck/features/duo/domain/entities/duo.dart';
+import 'package:egeon_deck/features/duo/domain/entities/duo_drawing.dart';
 import 'package:egeon_deck/features/duo/domain/entities/duo_job.dart';
 import 'package:egeon_deck/features/duo/domain/entities/duo_profile.dart';
 import 'package:egeon_deck/features/duo/domain/entities/duo_routine.dart';
@@ -13,10 +14,15 @@ import 'package:egeon_deck/features/duo/domain/repository/duo_repository.dart';
 class FakeDuoRepository implements DuoRepository {
   FakeDuoRepository({
     this.duos = const [],
+    this.drawings = const [],
     this.organization = const Organization(),
   });
 
   List<Duo> duos;
+  List<DuoDrawing> drawings;
+
+  /// O registro que toda tarefa devolve.
+  List<DuoHappened> happened = const [];
   Organization organization;
   final calls = <String>[];
   String? refuse;
@@ -31,12 +37,12 @@ class FakeDuoRepository implements DuoRepository {
   /// Dado, o próximo comando espera por ele.
   Completer<void>? gate;
 
-  final _duos = StreamController<List<Duo>>.broadcast();
+  final _duos = StreamController<DuosSeen>.broadcast();
   final _organizations = StreamController<Organization>.broadcast();
 
   void push(List<Duo> next) {
     duos = next;
-    _duos.add(next);
+    _duos.add((duos: next, drawings: drawings));
   }
 
   void pushOrganization(Organization next) {
@@ -45,8 +51,8 @@ class FakeDuoRepository implements DuoRepository {
   }
 
   @override
-  Stream<List<Duo>> watch() async* {
-    yield duos;
+  Stream<DuosSeen> watch() async* {
+    yield (duos: duos, drawings: drawings);
     yield* _duos.stream;
   }
 
@@ -78,7 +84,12 @@ class FakeDuoRepository implements DuoRepository {
   Future<void> dismiss(String duo) => _command('dismiss $duo');
 
   @override
-  Future<void> say(String duo, String text) => _command('say $duo: $text');
+  Future<void> say(String duo, String text, {List<String> images = const []}) =>
+      _command('say $duo: ${[text, ...images].join(' + ')}');
+
+  @override
+  Future<void> adopt(String duo, String workbench) =>
+      _command('adopt $duo/$workbench');
 
   @override
   Future<void> answer(String duo, String job, String text) =>
@@ -89,7 +100,22 @@ class FakeDuoRepository implements DuoRepository {
       _command('${move.name} $duo/$job');
 
   @override
-  Future<void> forget(String duo, int fact) => _command('forget $duo/$fact');
+  Future<void> show(String duo, String? job) =>
+      _command('show $duo/${job ?? 'nada'}');
+
+  @override
+  Future<void> check(String duo, String job, int check, {required bool seen}) =>
+      _command('check $duo/$job: $check $seen');
+
+  @override
+  Future<List<DuoHappened>> history(String duo, String job) async {
+    await _command('history $duo/$job');
+    return happened;
+  }
+
+  @override
+  Future<void> forget(String duo, int fact, {bool back = false}) =>
+      _command('${back ? 'remember' : 'forget'} $duo/$fact');
 
   /// A conversa à vista, a cada mudança.
   final seen = <String?>[];

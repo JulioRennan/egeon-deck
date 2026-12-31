@@ -1,6 +1,7 @@
 //! O Duo do pedido ao merge, dentro do core inteiro: o modelo é o CLI falso, e
 //! o teste faz o papel dos dois agentes da bancada. O git é de verdade.
 
+use std::net::TcpListener;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -96,6 +97,20 @@ impl Desk {
         event["duos"][0].clone()
     }
 
+    /// As bancadas que ele alcança, como a tela as desenha.
+    async fn benches(&mut self) -> Value {
+        let id = self.next;
+        self.next += 1;
+        self.ui
+            .send(json!({"id": id, "cmd": "subscribe", "topic": "duos"}))
+            .await;
+        let event = self
+            .ui
+            .until(|v| v["topic"] == "duos" && v["benches"].is_array())
+            .await;
+        event["benches"].clone()
+    }
+
     /// O número do ícone do app, depois de um tique.
     async fn badge(&mut self) -> Value {
         self.tree().await["badge"].clone()
@@ -127,9 +142,18 @@ impl Desk {
         duo["tasks"][0].clone()
     }
 
+    /// Sem a bancada escrita, o nó é da que ele abriu.
+    fn address(node: &str) -> String {
+        if node.contains('/') {
+            node.to_owned()
+        } else {
+            format!("Chat rápido/{node}")
+        }
+    }
+
     /// O terminal do nó, assim que ele sobe.
     async fn terminal(&self, node: &str) -> usize {
-        let address = format!("Chat rápido/{node}");
+        let address = Self::address(node);
         for _ in 0..500 {
             let found = {
                 let spawned = self.h.pty.spawned.lock().unwrap();
@@ -175,7 +199,10 @@ impl Desk {
 
     async fn hook(&self, node: &str, event: &str) {
         for _ in 0..200 {
-            let path = format!("/activity?target=Chat%20r%C3%A1pido/{node}&event={event}");
+            let target = Self::address(node)
+                .replace(' ', "%20")
+                .replace('á', "%C3%A1");
+            let path = format!("/activity?target={target}&event={event}");
             if self.h.post(&path, "").await.1["ok"] == true {
                 return;
             }
@@ -256,7 +283,15 @@ impl Desk {
             "falta o item 2: {left:?}"
         );
         self.egeon("/duo?do=done&item=2", "").await;
-        self.egeon("/duo?do=deliver", "O chat abre do índice").await;
+        // D41: o que não abre volta antes de virar entrega.
+        let show =
+            |port: u16| format!("/duo?do=deliver&show=http%3A%2F%2Flocalhost%3A{port}%2Fchat");
+        let dead = self.h.post(&show(1), "pronto").await;
+        assert_eq!(dead.0, 409, "{dead:?}");
+        assert!(dead.1["error"].as_str().unwrap().contains("nada responde"));
+        let site = TcpListener::bind("127.0.0.1:0").unwrap();
+        let shown = show(site.local_addr().unwrap().port());
+        self.egeon(&shown, "O chat abre do índice").await;
         self.hook("maestro", "stop").await;
         self.task("checking").await;
         self.boots("revisora").await;
@@ -269,19 +304,34 @@ impl Desk {
 async fn do_pedido_ao_merge_com_git_de_verdade() {
     let mut desk = Desk::start().await;
     let folder = desk.working().await;
+    // A tela desenha a bancada com quem está nela.
+    let seen = desk.benches().await;
+    let cards = seen[0]["cards"].as_array().unwrap();
+    assert_eq!(cards.len(), 2, "{seen}");
+    assert_eq!(cards[0]["maestro"], true);
     desk.deliver(&folder).await;
 
     // Quem escreveu não revisa.
     let own = desk.h.post("/duo?do=review", "1 ok x\n2 ok y").await;
     assert_eq!(own.0, 409, "{own:?}");
-    desk.answers(&[says("Tudo certo.", json!([{"do": "accept"}]))]);
+    desk.answers(&[says(
+        "Tudo certo.",
+        json!([{"do": "accept", "check": ["Abra o chat"]}]),
+    )]);
     desk.speak_as("revisora").await;
     desk.egeon("/duo?do=review", "1 ok abriu em 80 ms\n2 ok teste passou")
         .await;
     let task = desk.task("ready").await;
     assert_eq!((&task["done"], &task["total"]), (&json!(2), &json!(2)));
+    assert_eq!(task["result"]["web"], true, "{task}");
+    assert_eq!(task["checks"][0]["text"], "Abra o chat");
+    let seen = json!({"cmd": "duo_check", "duo": "egeon", "task": "chat-rapido",
+                      "check": 0, "seen": true});
+    assert_eq!(desk.command(seen).await["ok"], true);
     // O ícone conta a tarefa que espera você, e não os dois agentes parados.
     desk.hook("revisora", "stop").await;
+    desk.speak_as("maestro").await;
+    desk.hook("maestro", "stop").await;
     assert_eq!(desk.badge().await, 1);
     assert_eq!(desk.signal().await, (json!(1), json!(0)));
     let last = desk.h.notifier.posted.lock().unwrap().last().cloned();
@@ -301,8 +351,31 @@ async fn do_pedido_ao_merge_com_git_de_verdade() {
     assert_eq!(desk.badge().await, 0);
     assert!(desk.repo.join("indice.rs").exists());
 
-    // Nada disso tirou você da sua bancada, e a dele não está na sua frente.
-    let saved = saved_eventually(&desk.h, |v| v.as_array().is_some_and(|l| l.len() == 2)).await;
+    // D43: a bancada saiu com a pasta e a branch, e o registro ficou.
+    let saved = saved_eventually(&desk.h, |v| v.as_array().is_some_and(|l| l.len() == 1)).await;
+    let gone = desk
+        .seen(|d| d["tasks"][0]["state"] == "merged" && d["tasks"][0].get("workbench").is_none())
+        .await;
+    assert!(gone["tasks"][0]["closed_at"].is_number(), "{gone}");
+    assert!(!folder.exists());
+    let history = json!({"cmd": "duo_history", "duo": "egeon", "task": "chat-rapido"});
+    let mut read = String::new();
+    // O registro é gravado fora do ator, logo depois da foto.
+    for _ in 0..50 {
+        read = desk.command(history.clone()).await["entries"].to_string();
+        if read.contains("Bancada apagada") {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    for wanted in [
+        "Você conferiu 1 de 1 e aprovou",
+        "Entrou na main",
+        "Bancada apagada",
+    ] {
+        assert!(read.contains(wanted), "falta {wanted}: {read}");
+    }
+    // Nada disso tirou você da sua bancada.
     assert_eq!(saved[0]["tabActive"], true, "{saved}");
     // O modelo nunca recebe ferramenta nem o endereço de um terminal.
     let ran = desk.h.runner.ran.lock().unwrap().clone();
@@ -313,6 +386,43 @@ async fn do_pedido_ao_merge_com_git_de_verdade() {
         assert!(call.input.as_deref().is_some_and(|i| !i.is_empty()));
         assert!(call.env.iter().all(|(k, _)| k != "EGEON_TARGET"));
     }
+    desk.h.stop().await.unwrap();
+}
+
+/// A foto vai dentro da chamada, copiada antes: ele não abre arquivo (D8).
+#[tokio::test]
+async fn a_foto_chega_ao_modelo_e_volta_para_a_tela() {
+    let mut desk = Desk::start().await;
+    desk.born().await;
+    let photo = desk.repo.join("print.png");
+    std::fs::write(&photo, b"\x89PNG\r\n\x1a\nresto").unwrap();
+    let mut say = json!({"cmd": "duo_say", "duo": "egeon", "text": "",
+                         "images": [desk.repo.join("README.md").to_string_lossy()]});
+    std::fs::write(desk.repo.join("README.md"), "oi").unwrap();
+    let refused = desk.command(say.clone()).await;
+    assert!(
+        refused["error"]
+            .as_str()
+            .unwrap()
+            .contains("não é uma foto"),
+        "{refused}"
+    );
+    desk.answers(&[says("Vi o print.", json!([]))]);
+    say["images"] = json!([photo.to_string_lossy()]);
+    assert_eq!(desk.command(say).await["ok"], true);
+    std::fs::remove_file(&photo).unwrap();
+    let said = |d: &Value| d["lines"].as_array().is_some_and(|l| l.len() == 3);
+    let duo = desk.seen(said).await;
+    assert_eq!(duo["lines"][2]["text"], "Vi o print.");
+    let kept = duo["lines"][1]["images"][0].as_str().unwrap();
+    assert!(Path::new(kept).is_absolute() && Path::new(kept).exists());
+    let call = desk.h.runner.ran.lock().unwrap().last().cloned().unwrap();
+    let sent: Value = serde_json::from_str(call.input.as_deref().unwrap().trim()).unwrap();
+    assert_eq!(sent["message"]["content"][1]["type"], "image");
+    let tools = call.line.iter().position(|a| a == "--tools").unwrap();
+    assert_eq!(call.line[tools + 1], "");
+    let blind = ("CLAUDE_CODE_DISABLE_ATTACHMENTS".to_owned(), "1".to_owned());
+    assert!(call.env.contains(&blind));
     desk.h.stop().await.unwrap();
 }
 
@@ -416,7 +526,10 @@ async fn quem_nao_responde_nao_nasce() {
     );
     desk.born().await;
     let second = desk.command(profile("Outro", json!(["aaaa0001"]))).await;
-    assert_eq!(second["ok"], false, "um por enquanto: {second}");
+    assert_eq!(
+        second["error"], "app já é do Duo Egeon. Cada projeto tem um Duo só",
+        "{second}"
+    );
     desk.h.stop().await.unwrap();
 }
 
@@ -524,6 +637,248 @@ async fn a_rotina_olha_as_bancadas_e_avisa() {
             "looks_at": ["workbenches"], "on_find": "tell"}}))
         .await;
     assert_eq!(empty["error"], "diga o que ela faz");
+    desk.h.stop().await.unwrap();
+}
+
+// ── Fechar, ir para a main e as outras bancadas ────────────────────────────
+
+impl Desk {
+    /// A `main` mora num servidor, e a pasta do projeto está em outra branch.
+    fn serve(&self) -> PathBuf {
+        let server = self.repo.with_file_name("servidor");
+        let to = server.to_string_lossy().into_owned();
+        git_in(&self.repo, &["clone", "-q", "--bare", ".", &to]);
+        git_in(&self.repo, &["remote", "add", "origin", &to]);
+        git_in(&self.repo, &["fetch", "-q", "origin"]);
+        git_in(&self.repo, &["remote", "set-head", "origin", "main"]);
+        git_in(&self.repo, &["checkout", "-q", "-b", "feature/sua"]);
+        server
+    }
+
+    /// Uma bancada sua no projeto, com um agente, e o CLI dele na máquina.
+    async fn yours(&mut self, name: &str) -> String {
+        let bin = crate::commons::paths::Paths::new(self.h._home.0.join("data")).cli_dir();
+        std::fs::create_dir_all(&bin).unwrap();
+        std::fs::write(bin.join("claude"), "").unwrap();
+        let path = self.repo.to_string_lossy().into_owned();
+        let made = self
+            .command(json!({"cmd": "create_workbench", "path": path, "name": name}))
+            .await;
+        assert_eq!(made["ok"], true, "{made}");
+        let two = |v: &Value| v.as_array().is_some_and(|l| l.len() == 2);
+        let saved = saved_eventually(&self.h, two).await;
+        let bench = saved[1]["id"].as_str().unwrap().to_owned();
+        let made = self
+            .command(
+                json!({"cmd": "create_node", "workbench": bench, "type": "agent",
+                            "agent": "claude"}),
+            )
+            .await;
+        assert_eq!(made["ok"], true, "{made}");
+        self.boots(&format!("{name}/claude")).await;
+        bench
+    }
+
+    async fn says(&mut self, text: &str, answers: &[String]) {
+        self.answers(answers);
+        let said = self
+            .command(json!({"cmd": "duo_say", "duo": "egeon", "text": text}))
+            .await;
+        assert_eq!(said["ok"], true, "{said}");
+    }
+
+    async fn last_line(&mut self, wanted: &str) -> Value {
+        let has = |d: &Value| {
+            let last = d["lines"].as_array().and_then(|l| l.last());
+            last.is_some_and(|l| l["text"].as_str().is_some_and(|t| t.contains(wanted)))
+        };
+        self.seen(has).await["lines"]
+            .as_array()
+            .unwrap()
+            .last()
+            .unwrap()
+            .clone()
+    }
+
+    /// O que o modelo leu na última vez que foi chamado.
+    fn read_last(&self) -> String {
+        let last = self.h.runner.ran.lock().unwrap().last().cloned().unwrap();
+        last.input.unwrap()
+    }
+}
+
+/// D39 e D40: você diz que está bom, dá o sim, e a bancada leva até o servidor.
+#[tokio::test]
+async fn esta_bom_fecha_e_so_conta_como_feito_quando_entra_na_main_do_servidor() {
+    let mut desk = Desk::start().await;
+    let server = desk.serve();
+    let folder = desk.working().await;
+    desk.hook("maestro", "prompt").await;
+    std::fs::write(folder.join("indice.rs"), "novo\n").unwrap();
+    git_in(&folder, &["add", "indice.rs"]);
+    git_in(&folder, &["commit", "-qm", "indice"]);
+
+    let done = says("Fechado.", json!([{"do": "done", "task": "Chat rápido"}]));
+    desk.says("Está bom assim, pode fechar", &[done]).await;
+    let task = desk.task("ready").await;
+    assert_eq!((&task["done"], &task["total"]), (&json!(2), &json!(2)));
+    assert_eq!(task["items"][0]["state"], "waived", "{task}");
+    assert_eq!(task["base"], "main", "e não a branch em que a pasta está");
+    // Quem ainda trabalhava parou.
+    desk.typed("maestro", "\u{1b}").await;
+
+    let yes = json!({"cmd": "duo_task", "duo": "egeon", "task": "chat-rapido",
+                     "action": "merge"});
+    assert_eq!(desk.command(yes).await["ok"], true);
+    desk.task("landing").await;
+    desk.typed("maestro", "para a main do servidor").await;
+    assert_eq!(desk.badge().await, 0, "não espera você");
+    desk.hook("maestro", "prompt").await;
+    git_in(&folder, &["push", "-q", "origin", "HEAD:main"]);
+    desk.hook("maestro", "stop").await;
+    desk.task("merged").await;
+    desk.last_line("está na main. Tarefa concluída.").await;
+    git_in(&server, &["cat-file", "-e", "main:indice.rs"]);
+    // A sua pasta continua como você a deixou.
+    assert!(!desk.repo.join("indice.rs").exists());
+    desk.h.stop().await.unwrap();
+}
+
+/// D37 e D38: uma bancada que é sua, do olhar de perto ao recado respondido.
+#[tokio::test]
+async fn ele_olha_muda_e_fala_com_uma_bancada_que_e_sua() {
+    let mut desk = Desk::start().await;
+    desk.born().await;
+    let bench = desk.yours("Site").await;
+
+    let look = says("", json!([{"do": "look", "bench": "Site"}]));
+    let told = says("Está parada.", json!([{"do": "show", "benches": ["Site"]}]));
+    desk.says("Como está o site?", &[look, told]).await;
+    let line = desk.last_line("Está parada.").await;
+    assert_eq!(line["card"]["benches"], json!([bench]));
+    let read = desk.read_last();
+    for part in ["### Site (bench", "main", "Agente claude"] {
+        assert!(read.contains(part), "faltou {part:?} em {read}");
+    }
+
+    // O time e o nome, pela mesma porta do maestro da bancada.
+    let team = says(
+        "Pus um revisor.",
+        json!([{"do": "agents", "bench": "Site",
+                "agents": [{"name": "revisor", "cli": "claude", "model": "opus"}]}]),
+    );
+    desk.says("Põe um revisor em opus no site", &[team]).await;
+    let has = |v: &Value| v[1]["nodes"].as_array().is_some_and(|n| n.len() == 2);
+    let saved = saved_eventually(&desk.h, has).await;
+    assert_eq!(saved[1]["nodes"][1]["id"], "revisor");
+    assert_eq!(saved[1]["nodes"][1]["model"], "opus");
+
+    let tell = says(
+        "Perguntei a ele.",
+        json!([{"do": "tell", "bench": "Site", "agent": "claude",
+                "text": "Em que pé está o menu?"}]),
+    );
+    desk.says("Pergunta do menu", &[tell]).await;
+    desk.typed("Site/claude", "Em que pé está o menu?").await;
+    let sent = |d: &Value| d["errands"][0]["state"] == "waiting";
+    desk.seen(sent).await;
+    desk.hook("Site/claude", "prompt").await;
+    desk.seen(|d| d["errands"][0]["state"] == "working").await;
+    desk.answers(&[says("O menu está pronto.", json!([]))]);
+    desk.hook("Site/claude", "stop").await;
+    desk.last_line("O menu está pronto.").await;
+    assert!(desk.read_last().contains("Em que pé está o menu?"));
+
+    let rename = says(
+        "Mudei.",
+        json!([{"do": "rename_bench", "bench": "Site", "title": "Loja"}]),
+    );
+    desk.says("Chama de Loja", &[rename]).await;
+    saved_eventually(&desk.h, |v| v[1]["name"] == "Loja").await;
+    // Apagar, só com o seu clique.
+    let remove = says("", json!([{"do": "remove_bench", "bench": "Loja"}]));
+    desk.says("Apaga ela", &[remove]).await;
+    let asks = |d: &Value| {
+        let last = d["lines"].as_array().and_then(|l| l.last());
+        last.is_some_and(|l| l["card"]["kind"] == "remove")
+    };
+    desk.seen(asks).await;
+    let saved = saved_eventually(&desk.h, |v| v[1]["name"] == "Loja").await;
+    assert_eq!(saved[1]["id"], bench);
+    desk.h.stop().await.unwrap();
+}
+
+/// D34 a D36: deixada com ele, ela espera; o pedido chega ao agente que já
+/// estava lá, e quem confere nasce na primeira entrega.
+#[tokio::test]
+async fn a_bancada_deixada_com_ele_recebe_o_pedido_direto_na_pasta() {
+    let mut desk = Desk::start().await;
+    desk.born().await;
+    let bench = desk.yours("Site").await;
+    let left = desk
+        .command(json!({"cmd": "duo_adopt", "duo": "egeon", "workbench": bench}))
+        .await;
+    assert_eq!(left["ok"], true, "{left}");
+    let task = desk.task("standby").await;
+    assert_eq!(
+        (&task["workbench"], &task["stays"]),
+        (&json!(bench), &json!(true))
+    );
+
+    let ask = says(
+        "Vou pedir a ela.",
+        json!([{"do": "open_task", "bench": "Site", "title": "Rodapé",
+                "project": "aaaa0001", "items": ["Aparece"]}]),
+    );
+    let approve = says("", json!([{"do": "approve_list"}]));
+    desk.says("Faz o rodapé no site", &[ask, approve]).await;
+    let task = |state: &'static str| {
+        move |d: &Value| d["tasks"][0]["title"] == "Rodapé" && d["tasks"][0]["state"] == state
+    };
+    let duo = desk.seen(task("listing")).await;
+    assert_eq!(duo["tasks"][0]["in_place"], true, "{duo}");
+    desk.typed("Site/claude", "O usuário deixou esta bancada comigo")
+        .await;
+    desk.hook("Site/claude", "prompt").await;
+    desk.speak_as("Site/claude").await;
+    desk.egeon("/duo?do=items&none=true", "").await;
+    desk.hook("Site/claude", "stop").await;
+    desk.seen(task("working")).await;
+    desk.typed("Site/claude", "não faça commit").await;
+    desk.hook("Site/claude", "prompt").await;
+    std::fs::write(desk.repo.join("rodape.rs"), "novo\n").unwrap();
+    desk.speak_as("Site/claude").await;
+    desk.egeon("/duo?do=done&item=1", "abrir a página").await;
+    desk.egeon("/duo?do=deliver", "Rodapé novo").await;
+    desk.hook("Site/claude", "stop").await;
+    let duo = desk.seen(task("checking")).await;
+    assert_eq!(duo["tasks"][0]["delivery"]["files"], 1, "{duo}");
+
+    // Não havia quem conferisse: nasce agora, com o CLI de lá.
+    let has = |v: &Value| v[1]["nodes"].as_array().is_some_and(|n| n.len() == 2);
+    let saved = saved_eventually(&desk.h, has).await;
+    let reviewer = saved[1]["nodes"][1]["id"].as_str().unwrap().to_owned();
+    assert_eq!(saved[1]["nodes"][1]["agent"], "claude");
+    let reviewer = format!("Site/{reviewer}");
+    desk.boots(&reviewer).await;
+    desk.typed(&reviewer, "Confira a entrega").await;
+    desk.hook(&reviewer, "prompt").await;
+    desk.answers(&[says("Pronto.", json!([{"do": "accept"}]))]);
+    desk.speak_as(&reviewer).await;
+    desk.egeon("/duo?do=review", "1 ok abri a página").await;
+    desk.hook(&reviewer, "stop").await;
+    let duo = desk.seen(task("ready")).await;
+
+    let yes = json!({"cmd": "duo_task", "duo": "egeon", "task": duo["tasks"][0]["id"],
+                     "action": "merge"});
+    let merged = desk.command(yes).await;
+    assert_eq!(merged["ok"], true, "{merged}");
+    desk.seen(task("merged")).await;
+    desk.typed("Site/claude", "Faça o commit nesta branch")
+        .await;
+    // Ela continua com ele, à espera do próximo.
+    let duo = desk.seen(|_| true).await;
+    assert_eq!(duo["tasks"][1]["state"], "standby", "{duo}");
     desk.h.stop().await.unwrap();
 }
 

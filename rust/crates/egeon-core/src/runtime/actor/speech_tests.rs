@@ -14,7 +14,7 @@ use crate::features::speech::{BRIEF, Delta};
 use crate::features::workbench::model::WorkbenchConfig;
 use crate::ports::voice::{VoiceEvent, VoiceOrder};
 use crate::protocol::dictation::{DictationKey, DictationPhase};
-use crate::protocol::duo::DuoRef;
+use crate::protocol::duo::{DuoRef, DuoTone};
 use crate::protocol::message::{CommandKind, Reply};
 use crate::protocol::node::NodeTarget;
 use crate::protocol::routes::FeatureRoute;
@@ -511,11 +511,16 @@ fn with_duo() -> Deck {
         name: "Egeon".into(),
         face: "dragao".into(),
         projects: vec![],
+        workspaces: None,
         config: None,
         model: None,
         effort: None,
         voice: None,
         held: false,
+        limit: 3,
+        routine_model: None,
+        maestro_model: None,
+        tone: DuoTone::Direct,
     };
     d.rig.actor.duo_born(profile);
     d

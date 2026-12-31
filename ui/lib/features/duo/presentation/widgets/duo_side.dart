@@ -6,6 +6,7 @@ import '../../../../theme/egeon_tokens.dart';
 import '../../domain/entities/duo.dart';
 import '../../domain/entities/duo_board.dart';
 import '../cubit/duo_screen_cubit.dart';
+import 'duo_benches.dart';
 import 'duo_jobs.dart';
 import 'duo_memory.dart';
 import 'duo_routines.dart';
@@ -50,6 +51,7 @@ class DuoTabs extends StatelessWidget {
                       label: '${duo.waiting} esperando você',
                     ),
             ),
+            const SegmentOption(DuoTab.benches, 'Bancadas'),
             SegmentOption(
               DuoTab.routines,
               duo.routines.isEmpty
@@ -78,17 +80,18 @@ class DuoTabBody extends StatelessWidget {
   final Duo duo;
   final DuoBoard board;
   final DuoTab tab;
-  final String? job;
   final ValueChanged<String> onBench;
+  final String? job;
 
   @override
   Widget build(BuildContext context) => switch (tab) {
     DuoTab.talk || DuoTab.jobs => DuoJobs(
       duo: duo,
       board: board,
-      focus: job,
       onBench: onBench,
+      focus: job,
     ),
+    DuoTab.benches => DuoBenches(duo: duo, board: board, onBench: onBench),
     DuoTab.routines => DuoRoutines(duo, key: ValueKey('routines-${duo.id}')),
     DuoTab.memory => DuoMemory(duo),
   };

@@ -8,6 +8,7 @@ import 'package:egeon_deck/features/library/presentation/cubit/library_panel_cub
 import 'package:egeon_deck/features/library/presentation/page/library_panel_page.dart';
 import 'package:egeon_deck/features/library/presentation/widgets/library_panel.dart';
 import 'package:egeon_deck/features/library/presentation/widgets/template_drag_preview.dart';
+import 'package:egeon_deck/commons/widgets/bench_thumb.dart';
 import 'package:egeon_deck/features/library/presentation/widgets/template_thumb.dart';
 import 'package:egeon_client/features/node/agent/domain/entities/node_form_view.dart';
 import 'package:egeon_client/features/node/agent/domain/entities/node_template.dart';

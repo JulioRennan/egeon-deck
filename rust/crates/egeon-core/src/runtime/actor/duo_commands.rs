@@ -11,17 +11,18 @@ use crate::features::agent::claude::transcript;
 use crate::features::dispatch::Keystroke;
 use crate::features::dispatch::request::TAG;
 use crate::features::duo::book::Book;
-use crate::features::duo::decider::{self, ProjectLine, Request};
-use crate::features::duo::git::{self, Refused};
-use crate::features::duo::model::{DuoId, Profile, Role, Site, Task};
+use crate::features::duo::decider::{self, Consult, ProjectLine, Request};
+use crate::features::duo::git::{self, Joined, Refused, Settled, Undelivered};
+use crate::features::duo::model::{Cast, DuoId, Profile, Role, Site, Task};
 use crate::features::duo::notice::DuoNotice;
 use crate::features::duo::office::{
-    Ask, Lane, Move, Office, Order, Report, RoutineMove, World, Write,
+    Ask, Lane, Move, Office, Order, Report, RoutineMove, Work, World, Write,
 };
+use crate::features::duo::photos::PhotoError;
 use crate::features::duo::routine::Source;
 use crate::features::duo::store::DuoStore;
 use crate::features::duo::talk::Speaker;
-use crate::features::duo::{bench, look, office, view};
+use crate::features::duo::{bench, look, office, photos, show, view};
 use crate::features::json_file::free_key;
 use crate::features::permission::egeon_command::{self, Caller};
 use crate::features::permission::model::{PermissionAnswer, PermissionAsk};
@@ -30,7 +31,6 @@ use crate::features::worktree::new_bench;
 use crate::features::worktree::routes::{OrgSnapshot, WorktreeEffect};
 use crate::log;
 use crate::ports::notifier::{Notice, NoticeClick};
-use crate::ports::runner::OneShot;
 use crate::protocol::app::AppEffect;
 use crate::protocol::duo::{
     DuoAnswer, DuoForget, DuoMove, DuoProfile, DuoRoutineAction, DuoRoutineMove, DuoRoutineSave,
@@ -50,12 +50,14 @@ const WATCH: Duration = Duration::from_secs(20);
 
 /// O que fazer com o que se leu para uma rotina.
 type Looked = Box<dyn FnOnce(&mut Actor, Result<String, String>) + Send>;
+/// O que fazer com o que o git mostrou de uma tarefa.
+type Seen = Box<dyn FnOnce(&mut Actor, Result<Settled, Undelivered>) + Send>;
 
 #[derive(Default)]
 pub(super) struct DuoDesk {
     /// Lido no primeiro uso, que é o primeiro tique: as rotinas não esperam a
     /// tela abrir.
-    office: Option<Office>,
+    pub(super) office: Option<Office>,
     looked: Option<SystemTime>,
     watched: Option<SystemTime>,
     /// A última escrita vista na conversa de cada bancada.
@@ -64,6 +66,8 @@ pub(super) struct DuoDesk {
     unsaved: Vec<Write>,
     saving: bool,
     creating: bool,
+    /// Uma junção por vez.
+    merging: bool,
     /// A conversa que a janela tem na sua frente, e a janela que o disse.
     viewed: Option<(ClientId, String)>,
     /// Os avisos de cada Duo que ainda podem estar na central.
@@ -75,7 +79,7 @@ fn millis(at: SystemTime) -> u64 {
         .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX))
 }
 
-fn now() -> u64 {
+pub(super) fn now() -> u64 {
     millis(SystemTime::now())
 }
 
@@ -84,11 +88,11 @@ fn envelope(profile: &Profile, text: &str) -> String {
 }
 
 impl Actor {
-    fn duo_store(&self) -> DuoStore {
+    pub(super) fn duo_store(&self) -> DuoStore {
         DuoStore::new(self.config.paths.home())
     }
 
-    fn office(&mut self) -> &mut Office {
+    pub(super) fn office(&mut self) -> &mut Office {
         if self.duo.office.is_none() {
             let loaded = self.duo_store().load();
             for file in &loaded.broken {
@@ -104,7 +108,7 @@ impl Actor {
             .get_or_insert_with(|| Office::load(Book::default(), BTreeMap::new()))
     }
 
-    fn duo_projects(&self) -> Vec<ProjectLine> {
+    pub(super) fn duo_projects(&self) -> Vec<ProjectLine> {
         self.org
             .state
             .workspaces
@@ -114,15 +118,33 @@ impl Actor {
                     id: project.id.clone(),
                     name: project.name.clone(),
                     space: space.name.clone(),
+                    space_id: space.id.clone(),
                 })
             })
             .collect()
     }
 
     pub(super) fn duo_snapshot(&mut self) -> Event {
+        let store = self.duo_store();
+        let mut state = view::state(self.office());
+        for duo in &mut state.duos {
+            let Ok(id) = DuoId::new(&duo.profile.id) else {
+                continue;
+            };
+            let folder = store.photos(&id);
+            for image in duo.lines.iter_mut().flat_map(|l| &mut l.images) {
+                *image = folder.join(&*image).to_string_lossy().into_owned();
+            }
+        }
+        let benches = state.duos.iter().filter_map(|d| {
+            let id = DuoId::new(&d.profile.id).ok()?;
+            Some(self.duo.office.as_ref()?.reach(&id).into_iter().cloned())
+        });
+        let benches: Vec<look::Bench> = benches.flatten().collect();
+        state.benches = benches.iter().filter_map(|b| self.duo_drawn(b)).collect();
         Event {
             topic: Topic::Duos,
-            body: EventBody::Duos(view::state(self.office())),
+            body: EventBody::Duos(state),
         }
     }
 
@@ -139,8 +161,7 @@ impl Actor {
         if self.office().duos().is_empty() {
             return;
         }
-        let projects = self.duo_projects();
-        self.office().set_projects(projects);
+        self.duo_see();
         if due(self.duo.watched, WATCH) {
             self.duo.watched = Some(at);
             self.duo_watch();
@@ -189,7 +210,8 @@ impl Actor {
             if !mine.contains(&bench.id) {
                 continue;
             }
-            for role in [bench::MAESTRO, bench::REVIEWER] {
+            let cast = self.duo_cast(&bench.id);
+            for role in [&cast.maestro, &cast.reviewer] {
                 let address = format!("{}/{role}", bench.name);
                 match coordination
                     .dispatcher
@@ -215,7 +237,7 @@ impl Actor {
 
     // ── As ordens ──────────────────────────────────────────────────────────
 
-    fn duo_run(&mut self) {
+    pub(super) fn duo_run(&mut self) {
         loop {
             let orders = self.office().take();
             if orders.is_empty() {
@@ -248,30 +270,43 @@ impl Actor {
                 again,
                 name,
             } => self.duo_open(duo, task, project, branch, again, name),
+            Order::Survey {
+                duo,
+                task,
+                project,
+                site,
+            } => self.duo_survey(duo, task, project, site),
             Order::Send {
+                duo,
                 workbench,
-                to,
+                node,
                 text,
-            } => self.duo_send(&workbench, to, &text),
+                photos,
+            } => self.duo_send(&duo, &workbench, &node, &text, &photos),
             Order::Withdraw {
+                duo,
                 workbench,
-                to,
+                node,
                 text,
             } => {
-                let sender = self.duo_sender(&workbench);
-                if let (Some(sender), Some(address)) = (sender, self.duo_address(&workbench, to)) {
-                    let prompt = envelope(&sender, &text);
+                let prompt = self
+                    .duo_profile_of(duo.as_str())
+                    .map(|p| envelope(p, &text));
+                let address = self.duo_address(&workbench, &node);
+                if let (Some(prompt), Some(address)) = (prompt, address) {
                     let dispatcher = &mut self.dispatch.coordination.dispatcher;
                     dispatcher.withdraw(&address, &prompt);
                 }
             }
-            Order::Interrupt { workbench, who } => self.duo_interrupt(&workbench, who),
-            Order::Restart { workbench, who } => {
+            Order::Interrupt { workbench, node } => {
+                self.duo_interrupt(&workbench, node.as_deref());
+            }
+            Order::Restart { workbench, node } => {
                 let Some(index) = self.duo_bench(&workbench) else {
                     return;
                 };
                 let nodes = &self.org.state.workbenches[index].nodes;
-                let found = nodes.iter().position(|n| n.id == who.node());
+                let found = nodes.iter().position(|n| n.id == node);
                 if let Some(position) = found {
                     let config = nodes[position].clone();
                     self.restart_node(index, position, config);
@@ -300,6 +335,28 @@ impl Actor {
                     actor.duo_run();
                 }),
             ),
+            Order::Settle { work, midway } => {
+                let (duo, task) = (work.duo.clone(), work.task.clone());
+                self.duo_settle(
+                    work,
+                    midway,
+                    Box::new(move |actor, seen| {
+                        actor.office().settled(&duo, &task, seen, now());
+                        actor.duo_closed(&duo, &task);
+                        actor.duo_run();
+                    }),
+                );
+            }
+            Order::Compare { work, fetch } => self.duo_compare(work, fetch),
+            Order::Knock { duo, task, url } => self.duo_knock(duo, task, url),
+            Order::Rouse { duo, workbench } => self.duo_rouse(&duo, &workbench),
+            Order::Clear { work, force } => self.duo_clear(work, force),
+            Order::Inspect { duo, benches } => self.duo_inspect(duo, &benches),
+            Order::Change {
+                duo,
+                workbench,
+                what,
+            } => self.duo_change(&duo, &workbench, what),
             Order::Notify(notice) => self.duo_notify(notice),
             Order::Write(write) => {
                 if let Write::Line(duo, line) = &write
@@ -314,8 +371,8 @@ impl Actor {
         }
     }
 
-    fn duo_call(&self, profile: &Profile, request: &Request, timeout: Duration) -> Option<OneShot> {
-        decider::command(
+    fn duo_call(&self, profile: &Profile, request: &Request, timeout: Duration) -> Option<Consult> {
+        let command = decider::command(
             profile,
             self.org.profiles.get(AGENT)?,
             &self.base_environment(),
@@ -323,7 +380,10 @@ impl Actor {
             self.config.paths.home().to_path_buf(),
             request,
             timeout,
-        )
+        )?;
+        let folder = self.duo_store().photos(&profile.id);
+        let photos = request.photos.iter().map(|p| folder.join(p)).collect();
+        Some(Consult { command, photos })
     }
 
     fn duo_ask(&mut self, call: u64, duo: &DuoId, lane: Lane, request: &Request) {
@@ -333,14 +393,16 @@ impl Actor {
             .iter()
             .find(|d| d.profile.id == *duo)
             .map(|d| d.profile.clone());
-        let Some(command) = profile.and_then(|p| self.duo_call(&p, request, lane.timeout())) else {
+        let profile = profile.map(|p| p.for_lane(lane == Lane::Routine));
+        let Some(consult) = profile.and_then(|p| self.duo_call(&p, request, lane.timeout())) else {
             let missing = Err(NO_CLAUDE.to_owned());
             return self.office().answered(call, missing, now());
         };
         let runner = self.drivers.runner.clone();
         self.blocking(
-            move || decider::spoken(runner.run(&command)),
+            move || consult.run(&*runner),
             Box::new(move |actor: &mut Actor, done| {
+                actor.duo_see();
                 actor.office().answered(call, done.and_then(|a| a), now());
                 actor.duo_run();
             }),
@@ -349,37 +411,13 @@ impl Actor {
 
     /// Lê, fora do ator, o que a rotina pode olhar.
     fn duo_look(&mut self, duo: &DuoId, sources: Vec<Source>, then: Looked) {
-        let found = self.office().duos().iter().find(|d| d.profile.id == *duo);
-        let Some(mine) = found.map(|d| d.profile.projects.clone()) else {
+        self.duo_see();
+        let Some(profile) = self.duo_profile_of(duo.as_str()).cloned() else {
             return;
         };
-        let names: BTreeMap<String, String> = self
-            .duo_projects()
-            .into_iter()
-            .filter(|p| mine.contains(&p.id))
-            .map(|p| (p.id, p.name))
-            .collect();
-        let dispatcher = &self.dispatch.coordination.dispatcher;
-        let benches = self
-            .org
-            .state
-            .workbenches
-            .iter()
-            .filter_map(|w| Some((w, names.get(w.project.as_ref()?)?)))
-            .map(|(bench, project)| look::Bench {
-                id: bench.id.clone(),
-                name: bench.name.clone(),
-                project: project.clone(),
-                nodes: bench
-                    .nodes
-                    .iter()
-                    .filter_map(|n| {
-                        let target = dispatcher.target(&format!("{}/{}", bench.name, n.id))?;
-                        Some((n.id.clone(), look::doing(target.activity())))
-                    })
-                    .collect(),
-            })
-            .collect();
+        let projects = self.office().projects_of(&profile).into_iter();
+        let mine: Vec<String> = projects.map(|p| p.id).collect();
+        let benches = self.office().reach(duo).into_iter().cloned().collect();
         let snapshot = OrgSnapshot {
             workbenches: vec![],
             workspaces: self.org.state.workspaces.clone(),
@@ -424,13 +462,17 @@ impl Actor {
             workbenches: self.org.state.workbenches.clone(),
             workspaces: self.org.state.workspaces.clone(),
         };
-        let (home, git, links) = (
+        let (home, git, links, runner) = (
             self.org.home.clone(),
             self.user_git(),
             self.drivers.links.clone(),
+            self.drivers.runner.clone(),
         );
         let template = (bench::signature(&profile), bench::template(&profile, AGENT));
         let work = move || -> Result<(Site, Vec<WorktreeEffect>), String> {
+            // A pasta do projeto pode estar em outra branch, ou meses atrás: a
+            // tarefa sai da principal de agora (D39).
+            let starts = git::starts(&git, &*runner, &snapshot, &project, &home)?;
             let branch = if again {
                 branch
             } else {
@@ -442,7 +484,7 @@ impl Actor {
                 new_bench::Request {
                     project: &project,
                     branch: &branch,
-                    base: None,
+                    base: new_bench::Base::Each(&starts),
                     name: Some(&name),
                     template: Some(&template),
                 },
@@ -463,6 +505,7 @@ impl Actor {
                 branch,
                 base,
                 places,
+                cast: Cast::default(),
             };
             Ok((site, effects))
         };
@@ -484,7 +527,14 @@ impl Actor {
         );
     }
 
-    fn duo_bench(&self, workbench: &str) -> Option<usize> {
+    pub(super) fn duo_profile_of(&self, duo: &str) -> Option<&Profile> {
+        let duos = self.duo.office.as_ref()?.duos();
+        duos.iter()
+            .map(|d| &d.profile)
+            .find(|p| p.id.as_str() == duo)
+    }
+
+    pub(super) fn duo_bench(&self, workbench: &str) -> Option<usize> {
         self.org
             .state
             .workbenches
@@ -492,47 +542,50 @@ impl Actor {
             .position(|w| w.id == workbench)
     }
 
-    fn duo_address(&self, workbench: &str, role: Role) -> Option<String> {
+    fn duo_address(&self, workbench: &str, node: &str) -> Option<String> {
         let bench = &self.org.state.workbenches[self.duo_bench(workbench)?];
-        Some(format!("{}/{}", bench.name, role.node()))
+        Some(format!("{}/{node}", bench.name))
     }
 
-    /// O Duo a quem a bancada pertence, esteja ela com ele ou com você.
-    fn duo_sender(&mut self, workbench: &str) -> Option<Profile> {
-        self.office()
-            .duos()
-            .iter()
-            .find(|d| {
-                d.tasks
-                    .iter()
-                    .filter_map(|t| t.site.as_ref())
-                    .any(|s| s.workbench == workbench)
-            })
-            .map(|d| d.profile.clone())
-    }
-
-    fn duo_send(&mut self, workbench: &str, to: Role, text: &str) {
+    fn duo_send(
+        &mut self,
+        duo: &DuoId,
+        workbench: &str,
+        node: &str,
+        text: &str,
+        photos: &[String],
+    ) {
         // Reaberto o app, a bancada ainda não subiu; a que dormiu acorda com a
         // mensagem na fila (decisão 108).
         if !self.org.live.contains(workbench) {
             self.open_terminals(workbench);
         }
-        let sent = match (self.duo_sender(workbench), self.duo_address(workbench, to)) {
+        let sender = self.duo_profile_of(duo.as_str()).cloned();
+        let reviews = self.duo_cast(workbench).role(node) == Some(Role::Reviewer);
+        if let Some(profile) = sender.as_ref().filter(|_| reviews) {
+            self.duo_reviewer(workbench, profile);
+        }
+        let sent = match (sender, self.duo_address(workbench, node)) {
             (Some(sender), Some(address)) => {
                 let prompt = envelope(&sender, text);
+                let folder = self.duo_store().photos(&sender.id);
+                let images = photos
+                    .iter()
+                    .map(|p| folder.join(p).to_string_lossy().into_owned())
+                    .collect();
                 let dispatcher = &mut self.dispatch.coordination.dispatcher;
-                dispatcher.enqueue_from_duo(&address, prompt)
+                dispatcher.enqueue_from_duo(&address, prompt, images)
             }
             _ => false,
         };
         if !sent {
-            self.office().unsent(workbench, to);
+            self.office().unsent(workbench, node);
         }
     }
 
     /// O Esc de quem está no meio de um turno. Parado, ele só apagaria o que
     /// você tivesse escrito no terminal.
-    fn duo_interrupt(&mut self, workbench: &str, who: Option<Role>) {
+    fn duo_interrupt(&mut self, workbench: &str, node: Option<&str>) {
         let Some(index) = self.duo_bench(workbench) else {
             return;
         };
@@ -540,7 +593,7 @@ impl Actor {
         let terminals: Vec<_> = bench
             .nodes
             .iter()
-            .filter(|n| who.is_none_or(|w| w.node() == n.id))
+            .filter(|n| node.is_none_or(|wanted| wanted == n.id))
             .filter(|n| {
                 let address = format!("{}/{}", bench.name, n.id);
                 let target = self.dispatch.coordination.dispatcher.target(&address);
@@ -642,7 +695,7 @@ impl Actor {
 
     // ── O que a bancada faz ────────────────────────────────────────────────
 
-    /// A bancada e o nó do endereço, se um Duo a toca.
+    /// A bancada e o nó do endereço, se o que acontece ali interessa a um Duo.
     fn duo_place(&mut self, address: &str) -> Option<(String, String)> {
         let (name, node) = address.split_once('/')?;
         let bench = self
@@ -653,8 +706,8 @@ impl Actor {
             .find(|w| w.name == name)?
             .id
             .clone();
-        self.office().owner(&bench)?;
-        Some((bench, node.to_owned()))
+        let attended = self.office().attends(&bench);
+        attended.then(|| (bench, node.to_owned()))
     }
 
     /// Os nomes das bancadas que um Duo toca: os avisos delas são dele.
@@ -703,7 +756,8 @@ impl Actor {
         let Some((bench, node)) = self.duo_place(address) else {
             return;
         };
-        self.office().read(&bench, &node);
+        let queued = self.dispatch.coordination.dispatcher.queued(address);
+        self.office().read(&bench, &node, &queued);
         self.duo_run();
     }
 
@@ -818,7 +872,23 @@ impl Actor {
                 how: text,
             },
             (_, Some("review")) => Report::Review(body),
-            (_, Some("deliver")) => return self.duo_deliver(bench, node, text, reply),
+            (_, Some("deliver")) => {
+                let shown = request.param("show").filter(|s| !s.is_empty());
+                let root = self.files_root(&bench);
+                let (Some(target), Some(root)) = (shown.map(str::to_owned), root) else {
+                    return self.duo_deliver(bench, node, text, None, reply);
+                };
+                let cwd = request.param("cwd").map(PathBuf::from);
+                return self.blocking(
+                    move || show::checked(&root, cwd.as_deref(), &target),
+                    Box::new(move |actor: &mut Actor, seen| match seen.and_then(|s| s) {
+                        Ok(show) => actor.duo_deliver(bench, node, text, Some(show), reply),
+                        Err(why) => {
+                            let _ = reply.send(HttpReply::err(409, why));
+                        }
+                    }),
+                );
+            }
             _ => {
                 let _ = reply.send(HttpReply::err(400, "use do=items, done, deliver ou review"));
                 return;
@@ -842,30 +912,122 @@ impl Actor {
         bench: String,
         node: String,
         summary: Option<String>,
+        show: Option<String>,
         reply: Replier,
     ) {
-        let Some(site) = self.office().site(&bench) else {
+        let Some(work) = self.office().work(&bench) else {
             let _ = reply.send(HttpReply::err(404, "esta bancada não tem tarefa de um Duo"));
             return;
         };
-        let git = self.user_git();
-        self.blocking(
-            move || git::inspect(&git, &site),
-            Box::new(move |actor: &mut Actor, seen| {
-                let _ = reply.send(match seen.and_then(|s| s) {
-                    Ok(seen) => {
-                        let report = Report::Deliver { seen, summary };
+        let (duo, task) = (work.duo.clone(), work.task.clone());
+        self.duo_settle(
+            work,
+            false,
+            Box::new(move |actor, seen| {
+                let _ = reply.send(match seen {
+                    Ok(Settled::Clean(seen)) => {
+                        let report = Report::Deliver {
+                            seen,
+                            summary,
+                            show,
+                        };
                         actor.duo_report(&bench, &node, report)
                     }
-                    Err(why) => HttpReply::err(409, why),
+                    Ok(Settled::Entered) => {
+                        actor.office().entered(&duo, &task, now());
+                        actor.duo_closed(&duo, &task);
+                        actor.duo_run();
+                        let text = "Isto já está na principal, e a tarefa foi encerrada. Encerre o \
+                                    turno.";
+                        HttpReply::ok(DuoSaid {
+                            ok: true,
+                            text: text.to_owned(),
+                        })
+                    }
+                    Err(why) => {
+                        actor.office().undelivered(&duo, &task, &why);
+                        actor.duo_run();
+                        HttpReply::err(409, why.to_string())
+                    }
                 });
             }),
         );
     }
 
+    /// Olha no git o trabalho de uma tarefa, contra a principal de agora.
+    fn duo_settle(&mut self, work: Work, midway: bool, then: Seen) {
+        let (git, runner) = (self.user_git(), self.drivers.runner.clone());
+        let (duo, task) = (work.duo, work.task);
+        self.blocking(
+            move || {
+                let site = git::refresh(&git, &*runner, work.site);
+                let accepted = work.accepted.as_deref();
+                let seen = if midway {
+                    git::settle_midway(&git, &site, accepted)
+                } else {
+                    git::settle(&git, &site, accepted)
+                };
+                (site, seen)
+            },
+            Box::new(
+                move |actor: &mut Actor,
+                      done: Result<(Site, Result<Settled, Undelivered>), String>| {
+                    let seen = match done {
+                        Ok((site, seen)) => {
+                            actor.office().refreshed(&duo, &task, site);
+                            seen
+                        }
+                        Err(why) => Err(Undelivered::Git(why)),
+                    };
+                    then(actor, seen);
+                },
+            ),
+        );
+    }
+
+    /// Vê se o que foi aceito já está na principal.
+    fn duo_compare(&mut self, work: Work, fetch: bool) {
+        let Work {
+            duo,
+            task,
+            site,
+            accepted,
+        } = work;
+        let Some(commits) = accepted else { return };
+        let (git, runner) = (self.user_git(), self.drivers.runner.clone());
+        self.blocking(
+            move || {
+                let site = if fetch {
+                    git::refresh(&git, &*runner, site)
+                } else {
+                    site
+                };
+                let entered = git::landed(&git, &site, &commits);
+                (site, entered)
+            },
+            Box::new(
+                move |actor: &mut Actor, done: Result<(Site, bool), String>| {
+                    let entered = match done {
+                        Ok((site, entered)) => {
+                            actor.office().refreshed(&duo, &task, site);
+                            entered
+                        }
+                        Err(why) => {
+                            log!("duo: não vi se \"{}\" entrou — {why}", task.as_str());
+                            false
+                        }
+                    };
+                    actor.office().compared(&duo, &task, entered, now());
+                    actor.duo_closed(&duo, &task);
+                    actor.duo_run();
+                },
+            ),
+        );
+    }
+
     // ── O que você faz ─────────────────────────────────────────────────────
 
-    fn duo_done(&mut self, re: u64, done: Result<(), String>) -> Reply {
+    pub(super) fn duo_done(&mut self, re: u64, done: Result<(), String>) -> Reply {
         self.duo_run();
         match done {
             Ok(()) => Reply::ok(re),
@@ -880,30 +1042,47 @@ impl Actor {
         if name.is_empty() {
             return Err("Dê um nome a ele".to_owned());
         }
-        let known: HashSet<String> = self.duo_projects().into_iter().map(|p| p.id).collect();
-        let projects: Vec<String> = asked
-            .projects
-            .into_iter()
-            .filter(|p| known.contains(p))
-            .collect();
-        if projects.is_empty() {
+        let known = self.duo_projects();
+        let mut projects = asked.projects;
+        projects.retain(|id| known.iter().any(|p| p.id == *id));
+        let workspaces = match asked.workspaces {
+            Some(mut given) => {
+                given.retain(|id| known.iter().any(|p| p.space_id == *id));
+                given
+            }
+            None => office::whole(&known, &projects),
+        };
+        if projects.is_empty() && workspaces.is_empty() {
             return Err("Escolha pelo menos um projeto".to_owned());
         }
         // A voz se escolhe na conversa, e não na ficha.
         let voice = self
             .duo_profile_of(id.as_str())
             .and_then(|p| p.voice.clone());
-        Ok(Profile {
+        let profile = Profile {
             id,
             name,
             face: asked.face,
             projects,
+            workspaces: Some(workspaces),
             config: filled(asked.config),
             model: filled(asked.model),
             effort: filled(asked.effort),
             voice,
             held: false,
-        })
+            limit: asked.limit,
+            routine_model: filled(asked.routine_model),
+            maestro_model: filled(asked.maestro_model),
+            tone: asked.tone,
+        };
+        let office = self.duo.office.as_ref();
+        if let Some((project, keeper)) = office.and_then(|o| o.taken_by_other(&profile)) {
+            return Err(format!(
+                "{} já é do Duo {}. Cada projeto tem um Duo só",
+                project.name, keeper.name
+            ));
+        }
+        Ok(profile)
     }
 
     /// Ele só nasce se responder: conta deslogada ou CLI ausente aparecem aqui,
@@ -916,9 +1095,6 @@ impl Actor {
     ) -> Option<Reply> {
         if self.duo.creating {
             return Some(Reply::err(re, "Um Duo já está nascendo"));
-        }
-        if !self.office().duos().is_empty() {
-            return Some(Reply::err(re, "Por enquanto só dá para ter um Duo"));
         }
         let taken = |key: &str| {
             let duos = self.duo.office.iter().flat_map(|o| o.duos());
@@ -933,13 +1109,13 @@ impl Actor {
             Err(why) => return Some(Reply::err(re, why)),
         };
         let request = self.office().hello(&profile);
-        let Some(command) = self.duo_call(&profile, &request, Lane::Talk.timeout()) else {
+        let Some(consult) = self.duo_call(&profile, &request, Lane::Talk.timeout()) else {
             return Some(Reply::err(re, NO_CLAUDE));
         };
         self.duo.creating = true;
         let runner = self.drivers.runner.clone();
         self.blocking(
-            move || decider::spoken(runner.run(&command)).and_then(|out| decider::read(&out)),
+            move || consult.run(&*runner).and_then(|out| decider::read(&out)),
             Box::new(
                 move |actor: &mut Actor,
                       done: Result<Result<decider::Decision, String>, String>| {
@@ -968,8 +1144,8 @@ impl Actor {
     }
 
     /// O que você disse a ele, digitado ou falado.
-    fn duo_tell(&mut self, id: &DuoId, text: &str) -> Result<(), String> {
-        self.office().say(id, text, now())?;
+    fn duo_tell(&mut self, id: &DuoId, text: &str, photos: Vec<String>) -> Result<(), String> {
+        self.office().say_with(id, text, photos, now())?;
         // Antes das ordens: o "para tudo" responde nelas mesmas.
         self.speech_duo_prompted(id.as_str());
         Ok(())
@@ -979,16 +1155,9 @@ impl Actor {
     pub(super) fn duo_hear(&mut self, duo: &str, text: &str) -> Result<(), String> {
         let done = DuoId::new(duo)
             .map_err(|e| e.to_string())
-            .and_then(|id| self.duo_tell(&id, text));
+            .and_then(|id| self.duo_tell(&id, text, vec![]));
         self.duo_run();
         done
-    }
-
-    /// A ficha dele, se ainda existe.
-    pub(super) fn duo_profile_of(&self, duo: &str) -> Option<&Profile> {
-        let duos = self.duo.office.as_ref()?.duos();
-        let found = duos.iter().find(|d| d.profile.id.as_str() == duo)?;
-        Some(&found.profile)
     }
 
     /// Um Duo já na mesa, sem o modelo: para os testes da voz.
@@ -1023,11 +1192,35 @@ impl Actor {
         done
     }
 
-    pub(super) fn duo_say(&mut self, re: u64, said: DuoSay) -> Reply {
-        let done = DuoId::new(&said.duo)
-            .map_err(|e| e.to_string())
-            .and_then(|id| self.duo_tell(&id, &said.text));
-        self.duo_done(re, done)
+    pub(super) fn duo_say(&mut self, client: ClientId, re: u64, said: DuoSay) -> Option<Reply> {
+        let id = match DuoId::new(&said.duo) {
+            Ok(id) if said.images.is_empty() => {
+                let done = self.duo_tell(&id, &said.text, vec![]);
+                return Some(self.duo_done(re, done));
+            }
+            Ok(id) if self.office().room(&id).is_some() => id,
+            Ok(id) => {
+                let why = format!("Duo desconhecido: {}", id.as_str());
+                return Some(Reply::err(re, why));
+            }
+            Err(error) => return Some(Reply::err(re, error.to_string())),
+        };
+        let folder = self.duo_store().photos(&id);
+        let at = now();
+        self.blocking(
+            move || photos::keep(&folder, &said.images, at).map(|names| (said.text, names)),
+            Box::new(
+                move |actor: &mut Actor,
+                      kept: Result<Result<(String, Vec<String>), PhotoError>, String>| {
+                    let done = kept
+                        .and_then(|k| k.map_err(|e| e.to_string()))
+                        .and_then(|(text, names)| actor.duo_tell(&id, &text, names));
+                    let reply = actor.duo_done(re, done);
+                    actor.send_reply(client, &reply);
+                },
+            ),
+        );
+        None
     }
 
     pub(super) fn duo_answer(&mut self, re: u64, answer: DuoAnswer) -> Reply {
@@ -1041,7 +1234,7 @@ impl Actor {
     pub(super) fn duo_forget(&mut self, re: u64, forget: DuoForget) -> Reply {
         let done = DuoId::new(&forget.duo)
             .map_err(|e| e.to_string())
-            .and_then(|id| self.office().forget(&id, forget.fact));
+            .and_then(|id| self.office().forget(&id, forget.fact, forget.back));
         self.duo_done(re, done)
     }
 
@@ -1091,7 +1284,7 @@ impl Actor {
             &id.clone(),
             form.looks_at.clone(),
             Box::new(move |actor: &mut Actor, data| {
-                let command = data
+                let consult = data
                     .and_then(|data| actor.office().rehearse(&id, form, &data, now()))
                     .and_then(|request| {
                         let duos = actor.office().duos();
@@ -1101,14 +1294,14 @@ impl Actor {
                             .duo_call(&profile, &request, Lane::Routine.timeout())
                             .ok_or_else(|| NO_CLAUDE.to_owned())
                     });
-                let command = match command {
-                    Ok(command) => command,
+                let consult = match consult {
+                    Ok(consult) => consult,
                     Err(why) => return actor.send_reply(client, &Reply::err(re, why)),
                 };
                 let runner = actor.drivers.runner.clone();
                 actor.blocking(
                     move || {
-                        let decision = decider::read(&decider::spoken(runner.run(&command))?)?;
+                        let decision = decider::read(&consult.run(&*runner)?)?;
                         Ok(DuoRoutineTried {
                             found: decider::finding(&decision)?,
                             text: decision.reply,
@@ -1156,18 +1349,19 @@ impl Actor {
             DuoMove::Retry => Move::Retry,
             DuoMove::Drop => Move::Drop,
             DuoMove::Merged => Move::Merged,
+            DuoMove::Clear => Move::Clear,
+            DuoMove::Hide => Move::Hide(true),
+            DuoMove::Unhide => Move::Hide(false),
             DuoMove::HandBackDone => {
-                let site = self.duo_task_of(&task).and_then(|t| t.site.clone());
-                let Some(site) = site else {
+                let Some(work) = self.office().work_on(&duo, &task) else {
                     return Some(Reply::err(re, "a tarefa não tem bancada"));
                 };
-                let git = self.user_git();
-                self.blocking(
-                    move || git::inspect(&git, &site),
-                    Box::new(move |actor: &mut Actor, seen| {
-                        let done = seen
-                            .and_then(|s| s)
-                            .and_then(|seen| actor.duo_act(&duo, &task, Move::HandBackDone(seen)));
+                self.duo_settle(
+                    work,
+                    false,
+                    Box::new(move |actor, seen| {
+                        let done = actor.office().handed_back(&duo, &task, seen, now());
+                        actor.duo_closed(&duo, &task);
                         let reply = actor.duo_done(re, done);
                         actor.send_reply(client, &reply);
                     }),
@@ -1182,10 +1376,15 @@ impl Actor {
 
     fn duo_act(&mut self, duo: &DuoId, task: &DuoId, what: Move) -> Result<(), String> {
         self.office().act(duo, task, what, now())?;
-        // Encerrada, a bancada é sua como as outras: o "terminou" dos agentes
-        // dela, que o Duo já contou, não vira novidade.
+        self.duo_closed(duo, task);
+        Ok(())
+    }
+
+    /// Encerrada, a bancada é sua como as outras: o "terminou" dos agentes
+    /// dela, que o Duo já contou, não vira novidade.
+    fn duo_closed(&mut self, duo: &DuoId, task: &DuoId) {
         let closed = self
-            .duo_task_of(task)
+            .duo_task_of(duo, task)
             .filter(|t| t.outcome.is_some())
             .and_then(|t| t.site.as_ref())
             .and_then(|s| self.duo_bench(&s.workbench))
@@ -1193,37 +1392,67 @@ impl Actor {
         if let Some(name) = closed {
             self.dispatch_workbench_opened(&name);
         }
-        Ok(())
     }
 
-    fn duo_task_of(&self, id: &DuoId) -> Option<&Task> {
-        let duos = self.duo.office.as_ref()?.duos();
-        duos.iter().flat_map(|d| &d.tasks).find(|t| t.id == *id)
+    fn duo_task_of(&self, duo: &DuoId, task: &DuoId) -> Option<&Task> {
+        let mut duos = self.duo.office.as_ref()?.duos().iter();
+        let found = duos.find(|d| d.profile.id == *duo)?;
+        found.tasks.iter().find(|t| t.id == *task)
     }
 
     fn duo_merge(&mut self, client: ClientId, re: u64, duo: DuoId, task: DuoId) -> Option<Reply> {
-        let (site, commit, title) = match self.office().mergeable(&duo, &task) {
+        let (work, commit, title) = match self.office().mergeable(&duo, &task) {
             Ok(found) => found,
             Err(why) => return Some(Reply::err(re, why)),
         };
-        let git = self.user_git();
+        // Direto na pasta do projeto não há o que juntar: o seu sim manda a
+        // bancada fazer o commit (D36).
+        if work.site.in_place() {
+            let done = self.duo_act(&duo, &task, Move::Merged);
+            return Some(self.duo_done(re, done));
+        }
+        // Duas ao mesmo tempo disputariam a mesma pasta, e a segunda não teria
+        // sido conferida com a primeira (D32).
+        if self.duo.merging {
+            return Some(Reply::err(
+                re,
+                "Outra está entrando agora; tente em seguida",
+            ));
+        }
+        self.duo.merging = true;
+        let (git, runner) = (self.user_git(), self.drivers.runner.clone());
         self.blocking(
-            move || git::merge(&git, &site, &commit, &title),
-            Box::new(move |actor: &mut Actor, merged| {
-                let done = match merged.unwrap_or_else(|why| Err(Refused::You(why))) {
-                    Ok(()) => actor.duo_act(&duo, &task, Move::Merged),
-                    Err(refused) => {
-                        let why = match &refused {
-                            Refused::You(why) => Err(why.clone()),
-                            Refused::Bench(_) => Ok(()),
-                        };
-                        actor.office().merge_failed(&duo, &task, refused, now());
-                        why
-                    }
-                };
-                let reply = actor.duo_done(re, done);
-                actor.send_reply(client, &reply);
-            }),
+            move || {
+                let site = git::refresh(&git, &*runner, work.site);
+                let joined = git::join(&git, &site, &commit, &title);
+                (site, joined)
+            },
+            Box::new(
+                move |actor: &mut Actor, done: Result<(Site, Result<Joined, Refused>), String>| {
+                    actor.duo.merging = false;
+                    let joined = match done {
+                        Ok((site, joined)) => {
+                            actor.office().refreshed(&duo, &task, site);
+                            joined
+                        }
+                        Err(why) => Err(Refused::You(why)),
+                    };
+                    let done = match joined {
+                        Ok(Joined::Done) => actor.duo_act(&duo, &task, Move::Merged),
+                        Ok(Joined::ByBench) => actor.office().land(&duo, &task, now()),
+                        Err(refused) => {
+                            let why = match &refused {
+                                Refused::You(why) => Err(why.clone()),
+                                Refused::Bench(_) | Refused::Behind { .. } => Ok(()),
+                            };
+                            actor.office().merge_failed(&duo, &task, refused, now());
+                            why
+                        }
+                    };
+                    let reply = actor.duo_done(re, done);
+                    actor.send_reply(client, &reply);
+                },
+            ),
         );
         None
     }
@@ -1231,7 +1460,7 @@ impl Actor {
 
 const NO_CLAUDE: &str = "não achei o Claude Code neste computador";
 
-fn ids(duo: &str, task: &str) -> Result<(DuoId, DuoId), String> {
+pub(super) fn ids(duo: &str, task: &str) -> Result<(DuoId, DuoId), String> {
     let id = |raw: &str| DuoId::new(raw).map_err(|e| e.to_string());
     Ok((id(duo)?, id(task)?))
 }
@@ -1244,7 +1473,7 @@ fn save(store: &DuoStore, writes: &[Write]) {
     }
 }
 
-fn ask(workbench: &str, ask: &PermissionAsk) -> Ask {
+pub(super) fn ask(workbench: &str, ask: &PermissionAsk) -> Ask {
     let command = ask.input.get("command").and_then(|c| c.as_str());
     let ours = ask.tool == "Bash"
         && command.is_some_and(|c| egeon_command::approves_itself(c, Caller::Maestro));

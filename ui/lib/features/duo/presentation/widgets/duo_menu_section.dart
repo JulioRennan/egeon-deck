@@ -26,6 +26,7 @@ class DuoMenuSection extends StatefulWidget {
     required this.onOpen,
     required this.onBench,
     required this.onCreate,
+    required this.onAll,
     super.key,
   });
 
@@ -33,6 +34,9 @@ class DuoMenuSection extends StatefulWidget {
   final void Function(String duo, {String? job}) onOpen;
   final ValueChanged<String> onBench;
   final VoidCallback onCreate;
+
+  /// Todos eles, lado a lado.
+  final VoidCallback onAll;
 
   @override
   State<DuoMenuSection> createState() => _DuoMenuSectionState();
@@ -50,7 +54,8 @@ class _DuoMenuSectionState extends State<DuoMenuSection> {
     final state = context.watch<DuosCubit>().state;
     if (state is DuosWaiting) return const SizedBox.shrink();
     final board = state.board;
-    final onScreen = context.watch<DuoScreenCubit>().state.duo;
+    final screen = context.watch<DuoScreenCubit>().state;
+    final onScreen = screen.duo;
     return SidebarSection(
       emblem: const DuoEmblem.section(),
       title: 'Duos',
@@ -58,7 +63,7 @@ class _DuoMenuSectionState extends State<DuoMenuSection> {
       onToggle: () => setState(() => _open = !_open),
       attention: board.duos.fold(0, (sum, d) => sum + d.waiting),
       addTooltip: 'Criar um Duo',
-      onAdd: board.duos.isEmpty ? widget.onCreate : null,
+      onAdd: widget.onCreate,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: EgeonSpace.s2,
@@ -74,14 +79,52 @@ class _DuoMenuSectionState extends State<DuoMenuSection> {
                   _expanded[duo.id] ??
                   (board.duos.length == 1 || duo.id == onScreen),
               // Com o Duo na tela, a bancada de trás não está à vista.
-              currentBench: onScreen == null
-                  ? board.organization.activeBench?.id
-                  : null,
+              currentBench: screen.isOpen
+                  ? null
+                  : board.organization.activeBench?.id,
               onToggle: (open) => setState(() => _expanded[duo.id] = open),
               onOpen: widget.onOpen,
               onBench: widget.onBench,
             ),
+          if (board.duos.isNotEmpty)
+            _SeeAll(selected: screen is DuoScreenAll, onPressed: widget.onAll),
         ],
+      ),
+    );
+  }
+}
+
+class _SeeAll extends StatelessWidget {
+  const _SeeAll({required this.selected, required this.onPressed});
+
+  final bool selected;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.eg;
+    return Pressable(
+      key: const ValueKey('menu-duo-all'),
+      onPressed: onPressed,
+      semanticLabel: 'Ver todos os Duos',
+      builder: (context, s) => Container(
+        height: MenuEntry.height,
+        padding: const EdgeInsets.symmetric(horizontal: EgeonSpace.s2),
+        alignment: Alignment.centerLeft,
+        decoration: BoxDecoration(
+          color: selected
+              ? c.steel
+              : s.hovered
+              ? EgeonColors.overlay4
+              : null,
+          borderRadius: BorderRadius.circular(EgeonRadius.md),
+        ),
+        child: Text(
+          'Ver todos',
+          style: _detail(
+            selected || s.hovered ? c.textPrimary : c.textSecondary,
+          ),
+        ),
       ),
     );
   }

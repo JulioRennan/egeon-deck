@@ -8,8 +8,8 @@ import 'natures_stone.dart';
 import 'natures_wings.dart';
 import 'natures_woods.dart';
 
-/// O jeito de cada bicho: a mania que escapa no meio de qualquer história e a
-/// história que é só dele. As outras, todos fazem.
+/// O jeito de cada bicho: a mania que escapa no meio das cenas longas e a
+/// história que é só dele. As cenas de cada estado, todos fazem.
 final duoNatures = <String, DuoNature>{
   for (final (face, tale) in [
     ('dragao', marshmallowTale),
