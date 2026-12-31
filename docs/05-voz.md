@@ -1,6 +1,7 @@
 # Conversa por voz com os agentes
 
-**Estado:** modo voz em protótipo, só no app de dev (2026-12-28). Decidido pelo
+**Estado:** modo voz em todo app em que a voz está instalada, também no
+instalado (2026-12-31; nasceu em 2026-12-28 só no de dev). Decidido pelo
 Julio: só duas vozes, uma feminina e uma masculina. O resto espera aprovação antes de ir para `docs/migracao/3-proposta.html`.
 
 ## O que se quer
@@ -94,6 +95,9 @@ no Claude, e não o agente falando toda resposta. Fora dele ninguém fala nem es
 - `scripts/voice/setup.sh` instala fala, escuta e modelos em `~/.egeon-voz/voice`
   (cerca de 1,5 GB). `scripts/voice/app.sh` gera e abre o "Egeon Deck Voz", com
   ícone e pasta próprios, ao lado dos outros Egeons.
+- Os modelos moram na pasta de dados do app, fora do bundle. O
+  `ui/scripts/install.sh` e o `feature.sh` os levam (`voice_home.sh`) e avisam
+  quando o app fica sem voz.
 - `scripts/voice/speaker.py` é o processo que escuta e fala: Silero VAD e Parakeet
   v3 (`sherpa-onnx`), Pokka (Rust e Metal). Sai após 30 segundos fora do modo.
 - No core, `features/speech/mode.rs` decide a vez e `runtime/actor/speech_commands.rs`
