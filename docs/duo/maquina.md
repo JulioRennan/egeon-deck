@@ -225,13 +225,13 @@ stateDiagram-v2
   f --> p: larga por outro
   f --> c: o maestro diz que fez
   c --> v: há prova
-  c --> f: prova reprovada
-  v --> f: prova reprovada
+  c --> p: prova reprovada
+  v --> p: prova reprovada
   c --> a: você diz que está bom
 ```
 
 Contam o **conferido** e o **aceito por você**, que vale de qualquer ponto e fica escrito assim. Prova reprovada volta
-para `fazendo`. Quem diz que começou é a bancada, com `egeon duo start` (D49). Item pode ser `retirado`, com motivo, e continua à vista.
+para `pendente`, com o motivo à vista. Quem diz que começou, ou retomou, é a bancada, com `egeon duo start` (D49). Item pode ser `retirado`, com motivo, e continua à vista.
 
 ### Pergunta
 
@@ -331,9 +331,9 @@ Cada linha tem um número fixo, para citar em teste, commit e revisão. Número 
   exceção é a que você aceitou como está.
 - **D23.** Projeto sem testes aparece como "sem teste automático", nunca como aprovado.
 
-- **D49.** O item em andamento é o que a bancada disse que começou, ou o que voltou para ela da conferência, nunca um
-  palpite. Pode haver mais de um; sem ela dizer, a tarefa mostra só "Trabalhando". Com a bancada parada, nenhum aparece em andamento e a tarefa diz por quê; ao
-  voltar, o item volta sozinho.
+- **D49.** O item em andamento é o que a bancada disse que começou, nunca um palpite: o reprovado na conferência volta a
+  "a fazer" até ela o retomar. Pode haver mais de um; sem ela dizer, a tarefa mostra só "Trabalhando". Com a bancada
+  parada, nenhum aparece em andamento e a tarefa diz por quê; ao voltar, o item volta sozinho.
 
 **Vários Duos**
 - **D45.** Cada projeto tem um Duo só. Quem tem o workspace inteiro não leva os que já são de outro. Um Duo não vê as

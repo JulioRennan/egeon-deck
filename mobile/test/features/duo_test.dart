@@ -250,6 +250,32 @@ void main() {
       await leavePhone(tester);
     });
 
+    testWidgets('o reprovado volta a fazer, com o motivo à vista', (
+      tester,
+    ) async {
+      final refused = {
+        ...workingJob(),
+        'state': 'fixing',
+        'items': [
+          {
+            'id': '2',
+            'text': 'Cobre a última página',
+            'state': 'pending',
+            'note': 'a página vazia dá erro',
+          },
+        ],
+      };
+      await showPhone(
+        tester,
+        const DuoPage('egeon', side: DuoSide.jobs),
+        computer: duoComputer(first: designDuo(jobs: [refused])),
+      );
+      expect(find.text('a página vazia dá erro'), findsOne);
+      expect(key('duo-now-2'), findsNothing);
+      expect(find.text('Fazendo agora'), findsNothing);
+      await leavePhone(tester);
+    });
+
     testWidgets('assumir e devolver', (tester) async {
       final computer = duoComputer();
       await showPhone(

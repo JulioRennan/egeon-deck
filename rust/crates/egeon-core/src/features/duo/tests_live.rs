@@ -157,7 +157,11 @@ fn d49_em_andamento_e_o_que_a_bancada_diz() {
     assert_eq!(desk.task().state, DuoTaskState::Fixing);
     let why = desk.report(MAESTRO, start(&["1"], false)).unwrap_err();
     assert!(why.contains("já está conferido"), "{why}");
-    assert_eq!(states(&desk)[0], Verified);
+    // O reprovado espera a bancada retomar, com o motivo à vista.
+    assert_eq!(states(&desk), [Verified, Pending, Verified]);
+    assert_eq!(desk.task().items[1].note.as_deref(), Some("pisca"));
+    desk.report(MAESTRO, start(&["2"], false)).unwrap();
+    assert_eq!(states(&desk), [Verified, Doing, Verified]);
 }
 
 #[test]

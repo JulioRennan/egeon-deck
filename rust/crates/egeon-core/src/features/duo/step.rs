@@ -344,7 +344,7 @@ impl Step {
             Event::Refute { item, why } => {
                 self.expect(&[Working, Checking, Fixing])?;
                 let item = self.item(&item)?;
-                item.state = ItemState::Doing;
+                item.state = ItemState::Pending;
                 item.proof = None;
                 item.note = Some(why);
                 Ok(vec![])

@@ -379,7 +379,11 @@ void main() {
       );
       await open(
         tester,
-        duoWith(jobs: [job([verified, claimed, doing, doing, pending])]),
+        duoWith(
+          jobs: [
+            job([verified, claimed, doing, doing, pending]),
+          ],
+        ),
       );
       for (final (i, shown) in [false, false, true, true, false].indexed) {
         expect(byKey('duo-now-chat-${i + 1}').evaluate().isNotEmpty, shown);
@@ -394,6 +398,30 @@ void main() {
       expect(find.text('item 3'), findsOneWidget);
       expect(find.text('Fazendo agora'), findsNWidgets(2));
       expect(find.text('Feito, falta Egeon conferir'), findsOneWidget);
+    });
+
+    testWidgets('o reprovado volta a fazer, com o motivo à vista', (
+      tester,
+    ) async {
+      const item = DuoItem(
+        id: '1',
+        text: 'a busca filtra',
+        state: DuoItemState.pending,
+        note: 'não acha com acento',
+      );
+      await open(
+        tester,
+        duoWith(
+          jobs: [
+            jobWith('chat', items: [item]),
+          ],
+        ),
+      );
+      expect(byKey('duo-now-chat-1'), findsNothing);
+      await tester.tap(byKey('duo-job-list-chat'));
+      await settleDuo(tester);
+      expect(find.text('não acha com acento'), findsOneWidget);
+      expect(find.text('Fazendo agora'), findsNothing);
     });
 
     testWidgets('parada, diz por quê e não mostra item em andamento', (
