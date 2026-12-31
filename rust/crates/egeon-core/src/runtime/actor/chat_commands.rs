@@ -28,7 +28,7 @@ use crate::features::chat::runtime::{
     Answer, BenchInfo, ChatDone, ChatHost, ChatJob, ChatRuntime, Complete, Identity, JobKind, Out,
     SlashInputs, Source,
 };
-use crate::features::dispatch::DispatchError;
+use crate::features::dispatch::{DispatchError, Hold};
 use crate::features::node::model::NodeKind;
 use crate::features::queue::chat::ChatQueue;
 use crate::features::usage::PriceTable;
@@ -104,7 +104,7 @@ impl ChatHost for OrgHost<'_> {
         self.dispatch.activity(address)
     }
 
-    fn held(&self, address: &str) -> Vec<String> {
+    fn held(&self, address: &str) -> Vec<(String, Hold)> {
         self.dispatch.held(address, self.now)
     }
 

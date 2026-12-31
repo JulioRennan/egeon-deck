@@ -19,4 +19,4 @@ mod routes_tests;
 mod tests;
 
 pub use service::{DispatchError, Dispatcher, Peer, Topology};
-pub use target::{Effect, Hook, Keystroke, Surface, Target};
+pub use target::{Effect, Hold, Hook, Keystroke, Surface, Target};

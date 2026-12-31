@@ -34,7 +34,7 @@ use crate::features::dispatch::profile::TargetProfile;
 use crate::features::dispatch::request::DispatchRequest;
 use crate::features::dispatch::routes as dispatch;
 use crate::features::dispatch::service::workbench_of;
-use crate::features::dispatch::{Dispatcher, Hook, Surface};
+use crate::features::dispatch::{Dispatcher, Hold, Hook, Surface};
 use crate::features::maestro::controller::{self, MaestroEffect, MaestroWiring};
 use crate::features::maestro::plan::MaestroPlan;
 use crate::features::maestro::planner::MaestroContext;
@@ -76,7 +76,7 @@ impl DispatchState {
             .map(|t| t.activity().clone())
     }
 
-    pub(super) fn held(&self, address: &str, now: SystemTime) -> Vec<String> {
+    pub(super) fn held(&self, address: &str, now: SystemTime) -> Vec<(String, Hold)> {
         self.coordination.dispatcher.held(address, now)
     }
 
@@ -1020,8 +1020,8 @@ impl Actor {
             .map_err(|e| e.to_string())
     }
 
-    /// `live` é o que você manda agora e passa por pergunta aberta; o resto
-    /// (a limpeza da bancada) espera a resposta.
+    /// `live` é o que você manda agora, pelo chat; o resto (a limpeza da
+    /// bancada) espera o turno e a pergunta aberta.
     pub(super) fn dispatch_send(
         &mut self,
         workbench_id: &str,
@@ -1043,7 +1043,7 @@ impl Actor {
         request.text = Some(text.to_owned());
         self.with_coordination(|c, w| {
             let sent = if live {
-                c.dispatcher.dispatch(&request, None, &Links(w))
+                c.dispatcher.dispatch_chat(&request, &Links(w))
             } else {
                 c.dispatcher.dispatch_queued(&request, &Links(w))
             };

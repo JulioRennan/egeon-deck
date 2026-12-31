@@ -11,6 +11,8 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 use fancy_regex::Regex;
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
 
 use super::failure::ApiFailure;
 use super::marker::{HookEvent, LastMarker, Marker, MarkerConfig};
@@ -109,6 +111,20 @@ impl Hook {
     }
 }
 
+/// O que uma mensagem sua espera para sair.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Hold {
+    /// Um diálogo aberto na tela: o texto cairia nele.
+    Question,
+    /// O agente ainda está abrindo.
+    Starting,
+    /// O terminal só aceita texto entre um turno, ou comando, e outro.
+    Turn,
+    /// A voz está com o prompt.
+    Voice,
+}
+
 /// Saída de uma operação: os efeitos e quem encerrou sem responder, que o
 /// Dispatcher espalha aos outros alvos.
 #[derive(Debug, Default)]
@@ -130,7 +146,10 @@ pub(super) struct Queued {
     /// pode ser a resposta. No diálogo do CLI ele responde por fora da tela, e
     /// o texto espera.
     pub from_duo: bool,
-    /// Você pediu "enviar agora": sai sem esperar o turno em curso acabar.
+    /// Você a escreveu no chat, que tem onde responder a um diálogo: o texto
+    /// espera ele fechar, em vez de cair nele.
+    pub from_chat: bool,
+    /// Sai sem esperar o turno em curso acabar.
     pub now: bool,
 }
 
@@ -481,7 +500,9 @@ impl Target {
             None => (!self.queue.is_empty()).then_some(0),
             Some(kind) => {
                 let written = kind == Question::Written;
-                let answers = |q: &Queued| q.from_user || (written && q.from_duo);
+                let answers = |q: &Queued| {
+                    (q.from_user && (written || !q.from_chat)) || (written && q.from_duo)
+                };
                 self.queue.iter().position(answers)
             }
         }
@@ -507,13 +528,48 @@ impl Target {
             && since(now, self.started_at) >= self.warmup_window()
     }
 
-    /// As mensagens suas que esperam o turno acabar e podem ir agora.
-    pub(super) fn held(&self, now: SystemTime) -> impl Iterator<Item = &str> {
-        let open = self.takes_midturn(now);
+    /// As mensagens suas que ainda não podem ir, e o que cada uma espera. A que
+    /// só aguarda o próximo tique não espera ninguém.
+    pub(super) fn held(&self, now: SystemTime) -> impl Iterator<Item = (&str, Hold)> {
+        let hold = self.hold_on(now);
         self.queue
             .iter()
-            .filter(move |q| open && q.from_user && !q.now)
-            .map(|q| q.prompt.as_str())
+            .filter(|q| q.from_chat)
+            .filter_map(move |q| {
+                let turn = (!q.now && self.takes_midturn(now)).then_some(Hold::Turn);
+                Some((q.prompt.as_str(), hold.or(turn)?))
+            })
+    }
+
+    /// O que impede o terminal de receber qualquer mensagem sua agora.
+    fn hold_on(&self, now: SystemTime) -> Option<Hold> {
+        if self.voice {
+            return Some(Hold::Voice);
+        }
+        if self.dialog_open() {
+            return Some(Hold::Question);
+        }
+        if self.is_idle(now) || self.takes_midturn(now) || self.question.is_some() {
+            return None;
+        }
+        let up = if self.protocol() {
+            self.session_up
+        } else {
+            self.saw_output && since(now, self.started_at) >= self.warmup_window()
+        };
+        Some(if up && !self.suspended {
+            Hold::Turn
+        } else {
+            Hold::Starting
+        })
+    }
+
+    /// A última da fila veio do chat. `now`: entra no turno em curso.
+    pub(super) fn mark_chat(&mut self, now: bool) {
+        if let Some(last) = self.queue.back_mut() {
+            last.from_chat = true;
+            last.now = now;
+        }
     }
 
     /// Marca `prompt` para sair já. `false` se ela não espera mais, ou se o
@@ -659,6 +715,7 @@ impl Target {
             images,
             from_user,
             from_duo: false,
+            from_chat: false,
             now: false,
         });
         let held = if self.question.is_some() && !from_user {
@@ -1551,7 +1608,8 @@ impl Target {
         if self.unconfirmed.is_some() {
             return;
         }
-        let next = if self.is_idle(now) {
+        let idle = self.is_idle(now);
+        let next = if idle {
             self.next_deliverable()
         } else if self.takes_midturn(now) {
             self.queue.iter().position(|q| q.now)
@@ -1561,14 +1619,18 @@ impl Target {
         let Some(item) = next.and_then(|i| self.queue.remove(i)) else {
             return;
         };
-        self.input_arrived();
-        // Pedido seu, não de agente: a espera por vizinho de antes não cala
-        // mais o fim deste turno.
-        if item.chain.is_empty() {
-            self.awaiting_peers.clear();
+        // No meio do turno, o trabalho continua o mesmo: de quem o pediu e de
+        // quem se espera resposta não muda.
+        if idle {
+            self.input_arrived();
+            // Pedido seu, não de agente: a espera por vizinho de antes não cala
+            // mais o fim deste turno.
+            if item.chain.is_empty() {
+                self.awaiting_peers.clear();
+            }
+            // A cadeia da mensagem entregue passa a ser a deste terminal.
+            self.chain = item.chain;
         }
-        // A cadeia da mensagem entregue passa a ser a deste terminal.
-        self.chain = item.chain;
         if self.protocol() {
             // O protocolo confirma pela resposta: não há o que reenviar.
             self.begin_turn(now, out);
