@@ -552,6 +552,18 @@ sealed class ChatBlock {
           node: map['node'] as String?,
           at: DateTime.parse(map['at']! as String),
         );
+      case 'preview':
+        return PreviewBlock(
+          id: id,
+          messageKey: key,
+          first: first,
+          last: last,
+          depth: depth,
+          raw: map,
+          node: map['node']! as String,
+          tab: map['tab']! as String,
+          at: DateTime.parse(map['at']! as String),
+        );
       case 'typing':
         return TypingBlock(
           id: id,
@@ -562,8 +574,16 @@ sealed class ChatBlock {
           raw: map,
           from: who('from')!,
         );
+      default:
+        return UnknownBlock(
+          id: id,
+          messageKey: key,
+          first: first,
+          last: last,
+          depth: depth,
+          raw: map,
+        );
     }
-    throw FormatException('bloco de chat desconhecido: ${map['kind']}');
   }
 }
 
@@ -968,4 +988,38 @@ class SkillsNoteBlock extends ChatBlock {
   /// Ausente: a bancada inteira.
   final String? node;
   final DateTime at;
+}
+
+/// O agente abriu algo na prévia (decisão 152): um aviso depois do turno dele,
+/// que leva à aba [tab], como a janela de prévia a guarda.
+class PreviewBlock extends ChatBlock {
+  const PreviewBlock({
+    required super.id,
+    required super.messageKey,
+    required super.first,
+    required super.last,
+    required super.depth,
+    required super.raw,
+    required this.node,
+    required this.tab,
+    required this.at,
+  });
+
+  final String node;
+  final String tab;
+  final DateTime at;
+}
+
+/// Uma linha de tipo que esta versão não conhece: o celular pode ser mais velho
+/// que o computador. Ela só guarda o lugar, porque o próximo diff conta com ela
+/// na lista; nenhuma tela a desenha.
+class UnknownBlock extends ChatBlock {
+  const UnknownBlock({
+    required super.id,
+    required super.messageKey,
+    required super.first,
+    required super.last,
+    required super.depth,
+    required super.raw,
+  });
 }

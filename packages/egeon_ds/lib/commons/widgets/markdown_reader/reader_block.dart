@@ -52,9 +52,37 @@ final class ReaderNumbers extends ReaderBadge {
   };
 }
 
-/// ✓: o bloco já foi tratado (comentário enviado).
-final class ReaderDone extends ReaderBadge {
-  const ReaderDone();
+/// Em que pé está o pedido feito num bloco (decisão 164); [label] diz por
+/// extenso, na dica do mouse e ao leitor de tela.
+sealed class ReaderStatus extends ReaderBadge {
+  const ReaderStatus(this.label, {this.onPressed});
+
+  final String label;
+  final VoidCallback? onPressed;
+}
+
+/// O agente está com o pedido: gira, na cor dele.
+final class ReaderWorking extends ReaderStatus {
+  const ReaderWorking(super.label, {required this.tint, super.onPressed});
+
+  final Color tint;
+}
+
+/// O agente precisa de você. No dedo, tocar no texto do bloco também age.
+final class ReaderAsking extends ReaderStatus {
+  const ReaderAsking(super.label, {super.onPressed});
+}
+
+/// O agente parou no meio. No dedo, tocar no texto do bloco também age.
+final class ReaderFailed extends ReaderStatus {
+  const ReaderFailed(super.label, {super.onPressed});
+}
+
+/// ✓: o agente terminou. Some sozinho pouco depois de visto, e aí [onSeen].
+final class ReaderDone extends ReaderStatus {
+  const ReaderDone(super.label, {this.onSeen});
+
+  final VoidCallback? onSeen;
 }
 
 /// Um bloco com o marcador de 20 à esquerda: o selo e, no hover, o balão
@@ -63,6 +91,8 @@ class _BlockRow extends StatefulWidget {
   const _BlockRow({
     required this.block,
     required this.style,
+    required this.marker,
+    required this.touch,
     required this.top,
     required this.bottom,
     required this.badge,
@@ -80,6 +110,12 @@ class _BlockRow extends StatefulWidget {
 
   final MdBlock block;
   final MdStyle style;
+
+  /// A largura da coluna do marcador; zero, ela não existe.
+  final double marker;
+
+  /// Na mão: o selo redondo na margem, na cor de quem recebe.
+  final bool touch;
   final double top;
   final double bottom;
   final ReaderBadge? badge;
@@ -116,6 +152,9 @@ class _BlockRowState extends State<_BlockRow> {
     ReaderNumbers(:final ids) when ids.isNotEmpty => ids,
     _ => [for (final m in widget.marks) ?m.id],
   };
+
+  /// A cor de quem recebe os trechos deste bloco.
+  Color? get _tint => widget.marks.map((m) => m.tint).nonNulls.firstOrNull;
 
   bool _isLit(Object id) => widget.lit.value.any((l) => identical(l, id));
 
@@ -161,7 +200,7 @@ class _BlockRowState extends State<_BlockRow> {
   }
 
   /// O trecho em que o botão desceu, e onde: soltar perto é o clique nele.
-  ({VoidCallback tap, Offset at})? _press;
+  ({VoidCallback tap, Offset at, Duration since})? _press;
 
   void _down(PointerDownEvent e) {
     _press = null;
@@ -172,9 +211,18 @@ class _BlockRowState extends State<_BlockRow> {
       if (entry.target case MdHighlightSpan(
         highlight: MdHighlight(:final onTap?),
       )) {
-        _press = (tap: onTap, at: e.position);
+        _press = (tap: onTap, at: e.position, since: e.timeStamp);
         return;
       }
+      // Um link é do link.
+      if (entry.target case TextSpan(recognizer: _?)) return;
+    }
+    if (!widget.touch) return;
+    // O sinal na margem é pequeno para o dedo.
+    if (widget.badge
+        case ReaderAsking(:final onPressed?) ||
+            ReaderFailed(:final onPressed?)) {
+      _press = (tap: onPressed, at: e.position, since: e.timeStamp);
     }
   }
 
@@ -182,17 +230,25 @@ class _BlockRowState extends State<_BlockRow> {
     final press = _press;
     _press = null;
     if (press == null) return;
-    if ((e.position - press.at).distance < EgeonPreviewSize.markClickSlop) {
-      press.tap();
+    // O dedo treme mais que o mouse, e segurar é escolher um trecho novo.
+    if (e.kind == PointerDeviceKind.touch &&
+        e.timeStamp - press.since >= kLongPressTimeout) {
+      return;
     }
+    final slop = e.kind == PointerDeviceKind.touch
+        ? kTouchSlop
+        : EgeonPreviewSize.markClickSlop;
+    if ((e.position - press.at).distance < slop) press.tap();
   }
 
   List<MdHighlight> _highlights(EgeonColors c) => [
     for (final mark in widget.marks)
-      if ((mark.id, mark.tint) case (final id?, _?))
+      if ((mark.id, mark.tint) case (final id?, final tint?))
         MdHighlight(
           mark.range,
-          style: c.previewPending(hot: _isLit(id)),
+          style: widget.touch
+              ? c.previewPendingTouch(tint)
+              : c.previewPending(hot: _isLit(id)),
           onTap: widget.onMarkTap == null
               ? null
               : () => widget.onMarkTap!(mark),
@@ -214,21 +270,19 @@ class _BlockRowState extends State<_BlockRow> {
         onExit: (_) => _light(_badgeIds, false),
         child: _Marker(
           key: const ValueKey('marker-count'),
-          background: c.accentSoft,
+          round: widget.touch,
+          background: widget.touch ? _tint ?? c.accent : c.accentSoft,
           child: Text(
             numbers.label,
-            style: EgeonEditorType.tag.copyWith(color: c.accent),
+            style: EgeonEditorType.tag.copyWith(
+              color: widget.touch ? c.obsidian : c.accent,
+            ),
           ),
         ),
       ),
-      (ReaderDone(), _) => _Marker(
-        key: const ValueKey('marker-sent'),
-        background: c.steelActive,
-        child: EgIcon.scaled(
-          EgIcons.check,
-          dimension: 10,
-          color: c.textSecondary,
-        ),
+      (final ReaderStatus status, _) => _StatusMark(
+        status,
+        touch: widget.touch,
       ),
       (null, true) when onBlock != null => _Marker(
         key: const ValueKey('marker-comment'),
@@ -241,20 +295,20 @@ class _BlockRowState extends State<_BlockRow> {
       ),
       _ => null,
     };
-    const markerTop = 2.0;
+    final markerTop = widget.touch ? EgeonSpace.s1 : EgeonSpace.s05;
     final content = Padding(
       padding: EdgeInsets.only(top: widget.top, bottom: widget.bottom),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
-            width: EgeonPreviewSize.markerOffset,
+            width: widget.marker,
             child: marker == null
                 ? null
                 : Align(
                     alignment: Alignment.topLeft,
                     child: Padding(
-                      padding: const EdgeInsets.only(top: markerTop),
+                      padding: EdgeInsets.only(top: markerTop),
                       child: switch ((widget.badge, onNumber)) {
                         // O selo numerado abre o comentário dele: um só,
                         // direto; vários, a escolha de qual.
@@ -266,6 +320,12 @@ class _BlockRowState extends State<_BlockRow> {
                               semanticLabel: 'Abrir o comentário',
                               builder: (context, _) => marker,
                             ),
+                          ),
+                        (ReaderStatus(:final onPressed?, :final label), _) =>
+                          Pressable(
+                            onPressed: onPressed,
+                            semanticLabel: label,
+                            builder: (context, _) => marker,
                           ),
                         _ when onBlock != null => Pressable(
                           onPressed: onBlock,
@@ -320,16 +380,22 @@ class _BlockRowState extends State<_BlockRow> {
                 for (final (k, rail) in widget.rails.indexed)
                   Positioned(
                     key: ValueKey('rail-$k'),
-                    // Ao lado do selo, sem passar por cima dele.
-                    left:
-                        EgeonPreviewSize.marker +
-                        EgeonPreviewSize.railGap +
-                        k * EgeonPreviewSize.railStep,
+                    // Ao lado do selo, sem passar por cima dele; na mão, onde
+                    // só há a margem, sai de baixo dele.
+                    left: widget.touch
+                        ? widget.marker -
+                              EgeonPreviewSize.rail * 2 -
+                              k * EgeonPreviewSize.railStep
+                        : EgeonPreviewSize.marker +
+                              EgeonPreviewSize.railGap +
+                              k * EgeonPreviewSize.railStep,
                     width: EgeonPreviewSize.rail,
                     top: rail.start ? widget.top : 0,
                     bottom: rail.end ? widget.bottom : 0,
                     child: ColoredBox(
-                      color: c.previewRail(hot: _isLit(rail.id)),
+                      color: widget.touch
+                          ? rail.tint
+                          : c.previewRail(hot: _isLit(rail.id)),
                     ),
                   ),
                 content,
@@ -356,20 +422,124 @@ void _pick(BuildContext anchor, List<int> numbers, ValueChanged<int> pick) {
   );
 }
 
-class _Marker extends StatelessWidget {
-  const _Marker({required this.background, required this.child, super.key});
+/// O sinal de um pedido: sem fundo, para não parecer um número.
+class _StatusMark extends StatelessWidget {
+  const _StatusMark(this.status, {required this.touch});
 
-  final Color background;
+  final ReaderStatus status;
+  final bool touch;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.eg;
+    final small = touch ? 14.0 : 12.0;
+    final large = touch ? 16.0 : 14.0;
+    final (key, child) = switch (status) {
+      ReaderWorking(:final tint) => (
+        'marker-working',
+        Spinner(size: small, color: tint),
+      ),
+      ReaderAsking() => (
+        'marker-asking',
+        EgIcon.scaled(EgIcons.alert, dimension: large, color: c.attention),
+      ),
+      ReaderFailed() => (
+        'marker-failed',
+        EgIcon.scaled(EgIcons.alert, dimension: large, color: c.danger),
+      ),
+      ReaderDone(:final onSeen) => (
+        'marker-done',
+        _Passing(
+          onSeen: onSeen,
+          child: EgIcon.scaled(
+            EgIcons.check,
+            dimension: small,
+            color: c.success,
+          ),
+        ),
+      ),
+    };
+    final mark = Semantics(
+      label: status.label,
+      child: _Marker(
+        key: ValueKey(key),
+        round: touch,
+        background: EgeonColors.clear,
+        child: child,
+      ),
+    );
+    return touch ? mark : Tooltip(message: status.label, child: mark);
+  }
+}
+
+/// Fica à vista por um tempo, some e avisa. O relógio é o da tela: escondida,
+/// ela não conta.
+class _Passing extends StatefulWidget {
+  const _Passing({required this.onSeen, required this.child});
+
+  final VoidCallback? onSeen;
   final Widget child;
 
   @override
+  State<_Passing> createState() => _PassingState();
+}
+
+class _PassingState extends State<_Passing>
+    with SingleTickerProviderStateMixin {
+  late final _clock =
+      AnimationController(
+        vsync: this,
+        duration: EgeonMotion.doneMark,
+        animationBehavior: AnimationBehavior.preserve,
+      )..addStatusListener((status) {
+        if (status == AnimationStatus.completed) widget.onSeen?.call();
+      });
+  late final _shown = ReverseAnimation(
+    CurvedAnimation(parent: _clock, curve: const Interval(0.9, 1)),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.onSeen != null) _clock.forward();
+  }
+
+  @override
+  void dispose() {
+    _clock.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      FadeTransition(opacity: _shown, child: widget.child);
+}
+
+class _Marker extends StatelessWidget {
+  const _Marker({
+    required this.background,
+    required this.child,
+    this.round = false,
+    super.key,
+  });
+
+  final Color background;
+  final Widget child;
+  final bool round;
+
+  double get _size =>
+      round ? EgeonPreviewSize.touchMarker : EgeonPreviewSize.marker;
+
+  @override
   Widget build(BuildContext context) => Container(
-    constraints: const BoxConstraints(minWidth: EgeonPreviewSize.marker),
-    height: EgeonPreviewSize.marker,
+    constraints: BoxConstraints(minWidth: _size),
+    height: _size,
     padding: const EdgeInsets.symmetric(horizontal: EgeonSpace.s05),
     decoration: BoxDecoration(
       color: background,
-      borderRadius: BorderRadius.circular(EgeonRadius.sm),
+      borderRadius: BorderRadius.circular(
+        round ? EgeonRadius.full : EgeonRadius.sm,
+      ),
     ),
     // Só a largura do conteúdo: com `alignment` o selo tomava a coluna toda
     // e a faixa do comentário não tinha onde ficar ao lado dele.

@@ -23,14 +23,23 @@ class PairWithComputer {
     PairingCode code, {
     required void Function(String computer) onAsking,
   }) async {
-    final link = await RelayLink.dial(
-      relay: code.relay,
-      room: code.room,
-      key: code.key,
-      keys: await _vault.keys(),
-      deviceName: deviceName,
-      code: code,
-    );
+    final RelayLink link;
+    try {
+      link = await RelayLink.dial(
+        relay: code.relay,
+        room: code.room,
+        key: code.key,
+        keys: await _vault.keys(),
+        deviceName: deviceName,
+        code: code,
+      );
+    } on RemoteTrouble catch (trouble) {
+      // No simulador o relay de dentro do computador atende; num celular, não.
+      if (trouble == RemoteTrouble.offline && code.isRelayInside) {
+        throw RemoteTrouble.relayInside;
+      }
+      rethrow;
+    }
     try {
       onAsking(link.computer);
       final answer = await link.next().timeout(_patience);

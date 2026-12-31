@@ -48,6 +48,8 @@ class _ArrivalState extends State<_Arrival>
     final clock = _clock ??= AnimationController(
       vsync: this,
       duration: EgeonMotion.arrivalGlow,
+      // Com menos movimento, a entrada some, mas o destaque dura o mesmo.
+      animationBehavior: AnimationBehavior.preserve,
     )..addStatusListener(_ended);
     clock.forward(from: 0);
   }

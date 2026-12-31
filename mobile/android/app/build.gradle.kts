@@ -47,3 +47,8 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // O proxy da página web da prévia, que a WebView do sistema não expõe.
+    implementation("androidx.webkit:webkit:1.15.0")
+}

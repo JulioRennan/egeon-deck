@@ -699,6 +699,7 @@ impl ChatView {
                     BlockKind::Diff { .. } => ("diff".to_owned(), true),
                     BlockKind::Skill { .. } => ("skill".to_owned(), true),
                     BlockKind::SkillsNote { .. } => ("skills_note".to_owned(), true),
+                    BlockKind::Preview { .. } => ("preview".to_owned(), true),
                     BlockKind::Conversation { open, .. } => ("conversation".to_owned(), *open),
                     BlockKind::Step { step, expanded, .. } => {
                         ("step".to_owned(), *expanded || !step.is_expandable())

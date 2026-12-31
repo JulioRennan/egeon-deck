@@ -6,6 +6,7 @@
     <application
         android:label="Egeon"
         android:allowBackup="false"
+        android:networkSecurityConfig="@xml/network"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

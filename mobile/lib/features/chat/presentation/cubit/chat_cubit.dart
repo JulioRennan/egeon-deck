@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:egeon_client/core/domain/entities/message_quote.dart';
 import 'package:egeon_client/features/chat/domain/entities/chat_participant.dart';
 import 'package:egeon_client/features/chat/domain/entities/chat_room.dart';
 import 'package:egeon_client/features/chat/domain/entities/chat_thread.dart';
@@ -35,6 +36,7 @@ class ChatCubit extends Cubit<ChatState> {
   var _thread = const ChatThread();
   String? _to;
   var _queued = false;
+  var _quotes = const <MessageQuote>[];
 
   /// Para quem vai o que se escreve; [everyone], para todos.
   void sendTo(String id) {
@@ -47,7 +49,18 @@ class ChatCubit extends Cubit<ChatState> {
     _derive();
   }
 
-  /// Recusado, falha com o `ChatError`.
+  void cite(MessageQuote quote) {
+    if (_quotes.contains(quote)) return;
+    _quotes = [..._quotes, quote];
+    _derive();
+  }
+
+  void uncite(MessageQuote quote) {
+    _quotes = [..._quotes]..remove(quote);
+    _derive();
+  }
+
+  /// Vai com o que se citou. Recusado, falha com o `ChatError`.
   Future<void> send(String text) async {
     final now = state;
     if (now is! ChatShown || now.to.isEmpty) return;
@@ -55,7 +68,13 @@ class ChatCubit extends Cubit<ChatState> {
       benchId,
       to: [for (final agent in now.to) agent.id],
       text: text,
+      quotes: now.quotes,
     );
+    _quotes = [
+      for (final quote in _quotes)
+        if (!now.quotes.contains(quote)) quote,
+    ];
+    _derive();
   }
 
   Future<void> sendNow(String messageKey) => _chat.sendNow(benchId, messageKey);
@@ -105,6 +124,7 @@ class ChatCubit extends Cubit<ChatState> {
         permissions: _thread.permissions,
         queued: _queued,
         queues: [for (final queue in _thread.queues) queue.id],
+        quotes: _quotes,
       ),
     );
   }

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:egeon_client/features/chat/domain/entities/chat_block.dart';
 import 'package:egeon_client/features/chat/domain/entities/permission_request.dart';
 import 'package:egeon_ds/theme/egeon_colors.dart';
 import 'package:flutter/widgets.dart';
@@ -19,9 +20,20 @@ import 'send_sheet.dart';
 /// A conversa da bancada: as falas, quem trabalha agora, o pedido em aberto e o
 /// campo de escrever.
 class ChatView extends StatelessWidget {
-  const ChatView(this.state, {super.key});
+  const ChatView(
+    this.state, {
+    required this.draft,
+    required this.onPreview,
+    super.key,
+  });
 
   final ChatShown state;
+
+  /// O que se escreve: ir à prévia citar algo e voltar não o perde.
+  final TextEditingController draft;
+
+  /// Vai ver o que um agente abriu.
+  final ValueChanged<PreviewBlock> onPreview;
 
   @override
   Widget build(BuildContext context) {
@@ -36,7 +48,7 @@ class ChatView extends StatelessWidget {
             onPointerDown: (_) => chat.touched(),
             child: state.messages.isEmpty && state.busy.isEmpty
                 ? _Quiet(state)
-                : _Messages(state),
+                : _Messages(state, onPreview: onPreview),
           ),
         ),
         if (question)
@@ -58,6 +70,9 @@ class ChatView extends StatelessWidget {
           )
         else
           Composer(
+            draft: draft,
+            quotes: state.quotes,
+            onUncite: chat.uncite,
             placeholder: _placeholder,
             onSend: state.to.isEmpty ? null : (text) => _send(context, text),
             onOptions: state.agents.isEmpty
@@ -85,7 +100,8 @@ class ChatView extends StatelessWidget {
 
   Future<bool> _send(BuildContext context, String text) => attempt(
     context,
-    () => state.queued && !state.everyone
+    // Item de fila é só texto.
+    () => state.queued && !state.everyone && state.quotes.isEmpty
         ? context.read<QueuesCubit>().add(text, state.to.first.id)
         : context.read<ChatCubit>().send(text),
   );
@@ -109,16 +125,20 @@ class ChatView extends StatelessWidget {
 /// As mensagens, da última para cima: a lista invertida fica no fim sozinha
 /// enquanto o texto cresce, e não pula se você subiu para ler.
 class _Messages extends StatelessWidget {
-  const _Messages(this.state);
+  const _Messages(this.state, {required this.onPreview});
 
   final ChatShown state;
+  final ValueChanged<PreviewBlock> onPreview;
 
   @override
   Widget build(BuildContext context) {
     final chat = context.read<ChatCubit>();
     final rows = <({String id, Widget Function() build})>[
       for (final message in state.messages)
-        (id: message.id, build: () => MessageView(message)),
+        (
+          id: message.id,
+          build: () => MessageView(message, onPreview: onPreview),
+        ),
       for (final busy in state.busy)
         (id: 'busy-${busy.agent.id}', build: () => BusyRow(busy)),
     ];

@@ -1,11 +1,17 @@
 //! O acesso remoto pelo core inteiro: um celular de mentira, sobre um relay em
 //! memória. O relay de verdade é ensaiado em `egeon-relay-client`.
 
+use std::collections::VecDeque;
+use std::io::Read;
+
 use ed25519_dalek::SigningKey;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::TcpListener;
 
 use super::*;
 use crate::features::remote::model::{decode, encode};
 use crate::features::remote::noise::{self, Cipher, PAIR, SESSION};
+use crate::features::remote::web;
 use crate::ports::relay::RelayLine;
 use crate::runtime::fakes::FakeRelay;
 
@@ -16,6 +22,8 @@ struct Phone {
     seal: Cipher,
     open: Cipher,
     text: String,
+    /// O que chegou das páginas, à parte da conversa.
+    frames: VecDeque<Vec<u8>>,
 }
 
 struct Code {
@@ -85,6 +93,7 @@ impl Phone {
             seal,
             open,
             text: String::new(),
+            frames: VecDeque::new(),
         };
         phone
             .raw(&json!({"version": 1, "name": "iPhone", "unit": unit}).to_string())
@@ -95,14 +104,60 @@ impl Phone {
     }
 
     async fn raw(&mut self, text: &str) {
-        let sealed = self.seal.seal(text.as_bytes()).unwrap();
+        self.bytes(text.as_bytes()).await;
+    }
+
+    async fn bytes(&mut self, plain: &[u8]) {
+        let sealed = self.seal.seal(plain).unwrap();
         let _ = self.line.sender.send(sealed).await;
     }
 
-    async fn message(&mut self) -> Option<String> {
+    async fn plain(&mut self) -> Option<Vec<u8>> {
         let next = tokio::time::timeout(Duration::from_secs(5), self.line.receiver.next());
         let sealed = next.await.expect("nada chegou no celular")?;
-        Some(String::from_utf8(self.open.open(&sealed).unwrap()).unwrap())
+        Some(self.open.open(&sealed).unwrap())
+    }
+
+    async fn message(&mut self) -> Option<String> {
+        loop {
+            let plain = self.plain().await?;
+            if plain[0] != web::MARK {
+                return Some(String::from_utf8(plain).unwrap());
+            }
+            self.frames.push_back(plain);
+        }
+    }
+
+    /// O próximo quadro do fluxo `id`: o tipo e o corpo.
+    async fn frame(&mut self, id: u32) -> (u8, Vec<u8>) {
+        loop {
+            let mine = |f: &Vec<u8>| f[2..6] == id.to_be_bytes();
+            if let Some(at) = self.frames.iter().position(mine) {
+                let frame = self.frames.remove(at).unwrap();
+                return (frame[1], frame[6..].to_vec());
+            }
+            let plain = self.plain().await.expect("a conexão acabou");
+            if plain[0] == web::MARK {
+                self.frames.push_back(plain);
+            } else {
+                self.text.push_str(&String::from_utf8(plain).unwrap());
+            }
+        }
+    }
+
+    /// Abre o fluxo `id` para `port`: conectou?
+    async fn reach(&mut self, id: u32, port: u16) -> bool {
+        self.bytes(&web::frame(web::OPEN, id, &port.to_be_bytes()))
+            .await;
+        let (kind, body) = self.frame(id).await;
+        assert_eq!(kind, web::OPENED);
+        body == [0]
+    }
+
+    async fn look(&mut self, id: u64, tab: &str) -> Value {
+        self.send(json!({"id": id, "cmd": "preview_web", "workbench": "1a2b3c4d", "tab": tab}))
+            .await;
+        self.until(|v| v["re"] == id).await.unwrap()
     }
 
     async fn send(&mut self, value: Value) {
@@ -196,6 +251,179 @@ async fn pareia_ve_as_bancadas_e_nao_vira_a_janela() {
 
     let settings = std::fs::read_to_string(rig.h._home.0.join("data").join("remote.json")).unwrap();
     assert!(settings.contains("iPhone") && !settings.contains("sign"));
+}
+
+/// O × da prévia no celular (decisão 152): fecha a aba na janela, sem poder
+/// mandar o layout inteiro, que é dela.
+#[tokio::test]
+async fn fecha_uma_aba_da_previa_e_nao_mexe_no_layout() {
+    let mut rig = Rig::start().await;
+    rig.paired(1).await;
+    let bench = "1a2b3c4d";
+    let layout = |tabs: &[&str]| {
+        json!({"side": true, "groups": [{"tabs": ["a.md"], "active": "a.md"}],
+               "pane": "preview", "preview": {"tabs": tabs, "active": tabs[0]}})
+    };
+    rig.ui
+        .send(json!({"id": 20, "cmd": "subscribe", "topic": "workspaces"}))
+        .await;
+    rig.ui
+        .send(json!({"id": 21, "cmd": "files_layout", "workbench": bench,
+                     "layout": layout(&["b.md", "a.md"])}))
+        .await;
+    assert_eq!(rig.ui.until(|v| v["re"] == 21).await["ok"], true);
+
+    let mut phone = rig.dial(1, false).await.unwrap();
+    phone
+        .send(json!({"id": 1, "cmd": "files_layout", "workbench": bench,
+                     "layout": layout(&["c.md"])}))
+        .await;
+    assert_eq!(phone.until(|v| v["re"] == 1).await.unwrap()["ok"], false);
+    phone
+        .send(json!({"id": 2, "cmd": "preview_close", "workbench": bench, "tab": "b.md"}))
+        .await;
+    assert_eq!(phone.until(|v| v["re"] == 2).await.unwrap()["ok"], true);
+
+    let told = rig
+        .ui
+        .until(|v| {
+            v["topic"] == "workspaces"
+                && v["workbenches"][0]["editor"]["preview"]["active"] != "b.md"
+        })
+        .await;
+    let editor = &told["workbenches"][0]["editor"];
+    assert_eq!(
+        editor["preview"],
+        json!({"tabs": ["a.md"], "active": "a.md"})
+    );
+    assert_eq!(editor["groups"][0]["tabs"], json!(["a.md"]));
+    assert_eq!(editor["side"], true);
+}
+
+/// Um servidor de desenvolvimento que responde `answer` ao que chega e deixa a
+/// conexão aberta.
+async fn dev_server(answer: Vec<u8>) -> u16 {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    tokio::spawn(async move {
+        while let Ok((mut stream, _)) = listener.accept().await {
+            let answer = answer.clone();
+            tokio::spawn(async move {
+                let mut asked = [0u8; 1024];
+                while let Ok(1..) = stream.read(&mut asked).await {
+                    if stream.write_all(&answer).await.is_err() {
+                        return;
+                    }
+                }
+            });
+        }
+    });
+    port
+}
+
+/// A página do computador no celular (decisão 153): com ela à vista ele alcança
+/// as portas que ela chama, cada uma no registro; fechada, nenhuma.
+#[tokio::test]
+async fn a_pagina_a_vista_alcanca_as_portas_e_so_enquanto_aberta() {
+    let mut rig = Rig::start().await;
+    rig.paired(1).await;
+    let mut phone = rig.dial(1, false).await.unwrap();
+    let text = "vitrine ".repeat(1000);
+    let site = dev_server(text.clone().into_bytes()).await;
+    let api = dev_server(b"[1,2]".to_vec()).await;
+
+    assert!(!phone.reach(1, site).await, "sem página, nenhuma porta");
+    let url = format!("http://localhost:{site}/");
+    let opened = phone.look(10, &url).await;
+    assert_eq!((&opened["ok"], &opened["url"]), (&json!(true), &json!(url)));
+
+    assert!(phone.reach(2, site).await);
+    phone
+        .bytes(&web::frame(web::DATA, 2, b"GET / HTTP/1.1\r\n\r\n"))
+        .await;
+    let mut got = Vec::new();
+    while got.len() < text.len() {
+        match phone.frame(2).await {
+            (web::PACKED, body) => {
+                assert!(body.len() * 4 < text.len(), "texto vai comprimido");
+                flate2::read::DeflateDecoder::new(&body[..])
+                    .read_to_end(&mut got)
+                    .unwrap();
+            }
+            (web::DATA, body) => got.extend(body),
+            (web::CREDIT, body) => assert_eq!(body, 18u32.to_be_bytes()),
+            (kind, _) => panic!("quadro {kind}"),
+        }
+    }
+    assert_eq!(String::from_utf8(got).unwrap(), text);
+    assert!(phone.reach(3, api).await, "a API em outra porta");
+    assert!(phone.reach(4, site).await);
+    // Porta em que ninguém atende.
+    let gone = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let nobody = gone.local_addr().unwrap().port();
+    drop(gone);
+    assert!(!phone.reach(5, nobody).await);
+
+    phone
+        .send(json!({"id": 11, "cmd": "preview_web_close"}))
+        .await;
+    for id in [2, 3, 4] {
+        while phone.frame(id).await.0 != web::CLOSE {}
+    }
+    assert!(!phone.reach(6, site).await, "fechada, nenhuma porta");
+
+    let log = std::fs::read_to_string(rig.h._home.0.join("data").join("remote-log.jsonl")).unwrap();
+    let ports: Vec<String> = log
+        .lines()
+        .map(|line| serde_json::from_str::<Value>(line).unwrap())
+        .filter(|line| line["cmd"] == "preview_web")
+        .filter_map(|line| {
+            line["target"]
+                .as_str()?
+                .strip_prefix("localhost:")
+                .map(str::to_owned)
+        })
+        .collect();
+    assert_eq!(ports, [site, api, nobody].map(|p| p.to_string()));
+}
+
+/// O servidor de arquivos do Egeon só se alcança pela página que ele serve, e a
+/// conexão nova não herda a página da antiga.
+#[tokio::test]
+async fn a_pagina_nao_alcanca_o_egeon_nem_sobrevive_a_conexao() {
+    let mut rig = Rig::start().await;
+    rig.paired(1).await;
+    let mut phone = rig.dial(1, false).await.unwrap();
+    rig.ui
+        .send(json!({"id": 30, "cmd": "subscribe", "topic": "workspaces"}))
+        .await;
+    let tree = rig.ui.until(|v| v["topic"] == "workspaces").await;
+    let root = tree["workbenches"][0]["path"].as_str().unwrap().to_owned();
+    std::fs::create_dir_all(&root).unwrap();
+    let page = std::path::Path::new(&root).join("index.html");
+    std::fs::write(&page, "<h1>oi</h1>").unwrap();
+
+    let served = phone.look(10, "preview:index.html").await;
+    let url = served["url"].as_str().unwrap_or_else(|| panic!("{served}"));
+    let port: u16 = url.split([':', '/']).nth(4).unwrap().parse().unwrap();
+    assert!(phone.reach(1, port).await);
+
+    let site = dev_server(b"ok".to_vec()).await;
+    phone.look(11, &format!("http://localhost:{site}/")).await;
+    while phone.frame(1).await.0 != web::CLOSE {}
+    assert!(
+        !phone.reach(2, port).await,
+        "outra página não chega ao Egeon"
+    );
+    assert!(phone.reach(3, site).await);
+    for tab in ["preview:docs/plano.md", "preview:../fora.html", "ftp://x"] {
+        assert_eq!(phone.look(12, tab).await["ok"], false, "{tab}");
+    }
+
+    drop(phone);
+    rig.ui.until(|v| v["devices"][0]["online"] == false).await;
+    let mut again = rig.dial(1, false).await.unwrap();
+    assert!(!again.reach(1, site).await);
 }
 
 const UNIT: &str = "celular-0123456789";
@@ -336,6 +564,26 @@ async fn com_o_relay_reiniciado_volta_sem_parear() {
     rig.h.relay.back();
     rig.ui.until(|v| v["link"] == "online").await;
     assert!(rig.dial(1, false).await.is_some());
+}
+
+#[tokio::test]
+async fn sem_a_chave_do_relay_para_de_tentar_ate_ela_chegar() {
+    let mut rig = Rig::start().await;
+    rig.h.relay.cut();
+    rig.ui.until(|v| v["link"] == "reconnecting").await;
+    rig.h.relay.close_with("abre");
+    rig.h.relay.back();
+    let refused = rig.ui.until(|v| v["link"] == "failed").await;
+    assert!(refused["problem"].as_str().unwrap().contains("chave"));
+    let knocks = rig.h.relay.knocks();
+    // Mais que o dobro da primeira espera entre duas tentativas.
+    tokio::time::sleep(std::time::Duration::from_millis(2500)).await;
+    assert_eq!(rig.h.relay.knocks(), knocks);
+
+    rig.ui
+        .send(json!({"id": 9, "cmd": "remote_set", "access_key": " abre\n"}))
+        .await;
+    rig.ui.until(|v| v["link"] == "online").await;
 }
 
 #[test]

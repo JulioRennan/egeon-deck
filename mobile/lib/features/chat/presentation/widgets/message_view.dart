@@ -3,6 +3,7 @@ import 'dart:async';
 
 import 'package:egeon_client/commons/utils/markdown.dart';
 import 'package:egeon_client/features/chat/domain/entities/chat_block.dart';
+import 'package:egeon_client/features/files/domain/entities/editor_layout.dart';
 import 'package:egeon_ds/commons/utils/code_spans.dart';
 import 'package:egeon_ds/commons/utils/diff_rows.dart';
 import 'package:egeon_ds/commons/widgets/eg/code_block.dart' show highlightLine;
@@ -28,15 +29,19 @@ import 'people.dart';
 /// Uma fala: a sua à direita, a do agente à esquerda com o rosto, a troca entre
 /// agentes numa pílula no meio.
 class MessageView extends StatelessWidget {
-  const MessageView(this.message, {super.key});
+  const MessageView(this.message, {required this.onPreview, super.key});
 
   final ChatMessage message;
+
+  /// Vai ver o que um agente abriu.
+  final ValueChanged<PreviewBlock> onPreview;
 
   @override
   Widget build(BuildContext context) => switch (message.blocks.first) {
     final PromptBlock b => _Mine(b),
     final AnswerBlock b => _MyAnswer(b),
     final ConversationBlock b => _Exchange(b),
+    final PreviewBlock b => _Opened(b, onPressed: () => onPreview(b)),
     SkillsNoteBlock(:final text) => Text(
       text,
       textAlign: TextAlign.center,
@@ -666,6 +671,63 @@ class _Diff extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// "front abriu pedidos.md", no fim da fala dele: tocar leva à prévia.
+class _Opened extends StatelessWidget {
+  const _Opened(this.block, {required this.onPressed});
+
+  final PreviewBlock block;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.eg;
+    final title = EditorTab.of(block.tab).title;
+    return Center(
+      child: Pressable(
+        key: ValueKey('opened-${block.id}'),
+        onPressed: onPressed,
+        builder: (context, s) => Container(
+          constraints: const BoxConstraints(minHeight: touchTarget),
+          padding: const EdgeInsets.fromLTRB(8, 6, 16, 6),
+          decoration: BoxDecoration(
+            color: s.pressed ? c.steel : c.carbon,
+            borderRadius: BorderRadius.circular(22),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 10,
+            children: [
+              RoundFace(
+                People.persona(context, block.node),
+                size: 28,
+                surface: c.carbon,
+              ),
+              Flexible(
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      People.name(context, block.node),
+                      TextSpan(text: ' abriu $title'),
+                    ],
+                  ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TouchType.hint.copyWith(color: c.textSecondary),
+                ),
+              ),
+              EgIcon(
+                EgIcons.chevronRight,
+                size: EgIconSize.sm,
+                color: c.textSecondary,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

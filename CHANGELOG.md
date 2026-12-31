@@ -17,6 +17,9 @@ citados entre parênteses.
 - Rotinas do Duo: numa hora marcada ou de tempos em tempos, ele olha as bancadas ou as issues e PRs do projeto e avisa, sugere uma tarefa ou a abre. Dá para testar antes de criar, e nenhuma para o que ele está fazendo (decisão 147).
 - O Duo tem 24 rostos só dele, 16 criaturas e 8 bichinhos, e conta uma história conforme o que está fazendo. Cada bicho tem a sua mania: o dragão espirra fogo, o unicórnio soluça arco-íris (decisões 140 e 149).
 - Acesso remoto: use o Egeon do computador pelo celular, de qualquer rede. Em Configurações › Acesso remoto, ligue, aponte a câmera do celular para o código e confirme no computador. Dá para ver as bancadas, com as que esperam você no topo, conversar com os agentes, responder permissões e perguntas, organizar a fila, ver o canvas e o terminal, criar bancadas e componentes, equipar skills e acompanhar o consumo e os processos. O que trafega vai cifrado entre os dois, e revogar um aparelho o derruba na hora. Por enquanto pede um relay próprio, e o app do celular ainda não está nas lojas (decisões 137 e 138).
+- Acesso remoto: a bancada no celular ganhou a **Prévia**, com uma aba para cada coisa que os agentes abriram no computador e quem está mexendo nela; o × da aba a fecha nos dois. O documento vem em letra de celular e acompanha a escrita, com o índice "Neste documento" e tela cheia, que também entra ao deitar o aparelho. Na conversa, um aviso diz o que foi aberto e leva até lá (decisão 152).
+- Acesso remoto: comente o documento pela Prévia do celular. Segure o dedo no texto para escolher um trecho e, na folha que sobe, comente, cite na conversa ou copie. O comentário vai na hora ou se junta a outros numa revisão, para o agente que você escolher (decisão 163).
+- Acesso remoto: a página web que o agente abriu, do `localhost` ou de um `.html` do projeto, também abre na Prévia do celular. Toque em "Escolher elemento", depois num botão ou texto da página, e cite-o na conversa ou mande direto para o agente. Dá para recarregar, ver na largura do computador, ler os erros do console e trocar o endereço; ela se recarrega quando um agente salva. O celular só alcança as portas do computador enquanto a página está aberta (decisão 153).
 - Dê um nome a cada celular conectado, em Configurações › Acesso remoto. O mesmo celular pareado de novo troca a conexão antiga e mantém o nome, em vez de somar outra (decisão 146).
 - Com um celular conectado, um ícone no topo diz qual é e deixa desconectá-lo (decisão 138).
 - Protótipo, só no app de dev: modo voz. Com o campo vazio, o botão azul da barra de mensagem abre uma conversa falada com o agente (decisão 136): a esfera mostra de quem é a vez, ele escuta, responde em voz alta, já enquanto escreve, e volta a escutar, até você encerrar. Falar por cima faz ele se calar, com fone ou na caixa de som. Dá para digitar no meio, desligar o microfone e, no "+", escolher entre a voz feminina e a masculina.
@@ -60,6 +63,7 @@ citados entre parênteses.
 
 ### Alterado
 
+- Na prévia de um documento, o ✓ que ficava parado ao lado do trecho comentado agora mostra o andamento: gira enquanto o agente trabalha, avisa se ele precisa de você ou parou no meio e, quando termina, aparece por um instante e some. O que o agente mudou fica destacado por mais tempo e vai sumindo aos poucos. Vale no computador e no celular (decisão 164).
 - Menu lateral novo: Procurar, Skills, Componentes e Templates em cima; "Suas bancadas", com as últimas em que você mexeu, e "Workspaces", com todos os projetos e a foto de cada um, no meio; contas e configurações no pé. Aberto, ele ocupa o lugar do trilho; recolhido, mostra também as fotos dos workspaces. O estado da bancada é um sinal à direita do nome, o preço saiu da lista e a busca passa a ser o "Ir para…" (decisão 148).
 - Os ícones do app inteiro foram redesenhados numa família só: mesmo traço, mesmos cantos arredondados e quatro tamanhos. Para usar os seus, ponha um `icons.json` na pasta de dados do Egeon, com só o que quiser trocar, e reabra o app (decisão 139).
 - As Configurações só fecham no X: clicar fora ou apertar Esc não as fecha mais.
@@ -104,6 +108,8 @@ citados entre parênteses.
 
 ### Corrigido
 
+- Acesso remoto: quando o relay pede uma chave de acesso, ou não aceita a que você pôs, o Egeon diz isso e para de tentar, em vez de ficar em "Reconectando…" para sempre (decisão 138).
+- Acesso remoto: com um relay que só existe dentro do computador, a tela de parear e o celular dizem isso, em vez de culpar a internet do celular (decisão 138).
 - Link dentro de negrito (`**[nome](endereço)**`) abre no clique, no chat e no leitor de documentos. No chat aparecia o texto cru, com colchetes e endereço; negrito ou crase no nome do link, e código dentro de negrito, também deixam de mostrar os sinais (decisão 90).
 - O custo volta a contar o Fable 5.2, o Opus 5.6 e o Sonnet 5.6 em quem instalou o Egeon há pouco: o Claude Code deixou de trazer a tabela de preços, e a do Egeon estava desatualizada. A leitura de cache do Sonnet 5.5 também estava com o dobro do preço.
 - Arrastar o mouse no campo de mensagem do chat seleciona o texto e mostra a seleção; antes nada acontecia. Vale também para o texto dos itens da fila.

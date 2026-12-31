@@ -31,7 +31,7 @@ use super::duo::{
 };
 use super::files::{
     FileRef, FileState, FileSyntax, FileWrite, FilesChanges, FilesFind, FilesLayout, FilesList,
-    FilesOf, FilesSearch, FilesState, decode_segment, encode_segment,
+    FilesOf, FilesSearch, FilesState, PreviewTabRef, decode_segment, encode_segment,
 };
 use super::library::{ComponentForm, LibraryRef, LibraryState, SaveComponent};
 use super::limits::{DismissLimitAlert, LimitAlerts, LimitsState};
@@ -529,6 +529,11 @@ pub enum CommandKind {
     /// Solta a cópia da aba que fechou.
     FileSyntaxClose(FileRef),
     FilesLayout(FilesLayout),
+    /// Fecha uma aba da janela de prévia, sem mexer no resto do layout: o
+    /// celular não manda o layout inteiro, que é da janela (decisão 152).
+    PreviewClose(PreviewTabRef),
+    PreviewWeb(PreviewTabRef),
+    PreviewWebClose,
     /// `{files:[{path, status, added, removed, hunks}]}`: o diff do que não foi
     /// commitado, da branch, de um commit ou de turnos (decisão 124).
     FilesChanges(FilesChanges),

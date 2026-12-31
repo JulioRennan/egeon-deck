@@ -839,6 +839,19 @@
       }
     ]
   },
+  "preview_close": {
+    "ok": true,
+    "re": 624
+  },
+  "preview_web": {
+    "ok": true,
+    "re": 625,
+    "url": "http://127.0.0.1:52814/site/p%C3%A1gina%20inicial.html"
+  },
+  "preview_web_close": {
+    "ok": true,
+    "re": 626
+  },
   "processes": {
     "enabled": true,
     "ok": true,

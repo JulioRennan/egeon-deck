@@ -179,7 +179,7 @@ void main() {
         document: doc,
         badgeOf: (i) => switch (i) {
           1 => const ReaderNumbers([2, 3]),
-          6 => const ReaderDone(),
+          6 => const ReaderDone('claude terminou'),
           _ => null,
         },
         onBlock: onBlock,
@@ -187,7 +187,7 @@ void main() {
       await show(tester, reader());
       expect(find.byKey(const ValueKey('marker-count')), findsOneWidget);
       expect(find.text('2,3'), findsOneWidget);
-      expect(find.byKey(const ValueKey('marker-sent')), findsOneWidget);
+      expect(find.byKey(const ValueKey('marker-done')), findsOneWidget);
       expect(find.byKey(const ValueKey('preview-answer')), findsNothing);
 
       await show(tester, reader(onBlock: acted.add));
@@ -504,12 +504,17 @@ void main() {
         expect(glow(t), 0, reason: t);
       }
 
-      // Entrou em ~200 ms; o destaque ainda está lá e some em ~1,5 s.
+      // Entrou em ~200 ms; o destaque fica inteiro por 3 s e some aos 10.
       await tester.pump(const Duration(milliseconds: 200));
       expect(opacity('O cliente paga'), 1);
       expect(rise('O cliente paga'), 0);
       expect(glow('O cliente paga'), greaterThan(0));
-      await tester.pump(const Duration(milliseconds: 1300));
+      final full = glow('O cliente paga');
+      await tester.pump(const Duration(milliseconds: 2700));
+      expect(glow('O cliente paga'), full);
+      await tester.pump(const Duration(seconds: 4));
+      expect(glow('O cliente paga'), inExclusiveRange(0, full));
+      await tester.pump(const Duration(seconds: 4));
       expect(glow('O cliente paga'), 0);
       expect(glow('O valor mínimo'), 0);
       expect(tester.hasRunningAnimations, isFalse);

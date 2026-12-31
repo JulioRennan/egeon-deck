@@ -113,7 +113,7 @@ class PreviewReviewCubit extends Cubit<PreviewReviewState> {
     _refresh();
   }
 
-  /// "×" num pedido enviado: a marca sai.
+  /// A marca de um pedido enviado sai.
   void dismiss(SentReview sent) => _review.dismiss(path, sent);
 
   /// "Adicionar à revisão" (↵).

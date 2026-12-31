@@ -48,6 +48,29 @@ void main() {
 
   Widget settings() => const SingleChildScrollView(child: RemoteSettings());
 
+  testWidgets('recusado sem a chave, colar a chave e salvar a manda ao core', (
+    tester,
+  ) async {
+    await open(tester, settings());
+    await show(
+      tester,
+      const RemoteAccess(
+        enabled: true,
+        link: RemoteLink.failed,
+        problem: 'este relay pede uma chave de acesso',
+        relay: 'wss://relay.teste',
+      ),
+    );
+    final field = find.descendant(
+      of: find.byKey(const ValueKey('relay-key')),
+      matching: find.byType(EditableText),
+    );
+    await tester.enterText(field, 'abre');
+    await tester.pump();
+    await tap(tester, 'relay-save');
+    expect(remote.log.single, contains('chave=abre'));
+  });
+
   testWidgets('desligado, só oferece ligar e o relay', (tester) async {
     await open(tester, settings());
     await show(tester, const RemoteAccess());
@@ -56,6 +79,24 @@ void main() {
     await tap(tester, 'remote-enabled');
     expect(remote.log, ['ligado=true']);
   });
+
+  testWidgets(
+    'avisa que o relay de dentro do computador não serve ao celular',
+    (tester) async {
+      await open(tester, settings());
+      await show(tester, _on);
+      expect(find.textContaining('só existe neste computador'), findsNothing);
+      await show(
+        tester,
+        const RemoteAccess(
+          enabled: true,
+          link: RemoteLink.online,
+          relay: 'ws://127.0.0.1:18787',
+        ),
+      );
+      expect(find.textContaining('só existe neste computador'), findsOneWidget);
+    },
+  );
 
   testWidgets('mostra o código com o tempo que falta e o cancela', (
     tester,

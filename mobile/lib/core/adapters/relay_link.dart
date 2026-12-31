@@ -38,9 +38,8 @@ class RelayLink {
   }) async {
     final WebSocket socket;
     try {
-      socket = await WebSocket.connect(
-        '$relay/v1/visit/$room',
-      ).timeout(_patience);
+      socket = await WebSocket.connect('$relay/v1/visit/$room')
+          .timeout(_patience);
     } on Object {
       throw RemoteTrouble.offline;
     }

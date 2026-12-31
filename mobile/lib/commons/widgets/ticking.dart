@@ -5,8 +5,38 @@ import 'package:flutter/widgets.dart';
 import '../clock_text.dart';
 import '../touch_type.dart';
 
+/// O que depende da hora: refaz-se de segundo em segundo.
+class Ticking extends StatefulWidget {
+  const Ticking({required this.builder, super.key});
+
+  final Widget Function(BuildContext context, DateTime now) builder;
+
+  @override
+  State<Ticking> createState() => _TickingState();
+}
+
+class _TickingState extends State<Ticking> {
+  late final Timer _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      widget.builder(context, TickingClock.clock());
+}
+
 /// Há quanto tempo desde [since], andando de segundo em segundo.
-class TickingClock extends StatefulWidget {
+class TickingClock extends StatelessWidget {
   const TickingClock(
     this.since, {
     required this.color,
@@ -24,30 +54,10 @@ class TickingClock extends StatefulWidget {
   static DateTime Function() clock = DateTime.now;
 
   @override
-  State<TickingClock> createState() => _TickingClockState();
-}
-
-class _TickingClockState extends State<TickingClock> {
-  late final Timer _timer;
-
-  @override
-  void initState() {
-    super.initState();
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) => setState(() {}));
-  }
-
-  @override
-  void dispose() {
-    _timer.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => Text(
-    elapsedText(TickingClock.clock().difference(widget.since)),
-    style: TouchType.mono(
-      widget.size,
-      widget.line,
-    ).copyWith(color: widget.color),
+  Widget build(BuildContext context) => Ticking(
+    builder: (context, now) => Text(
+      elapsedText(now.difference(since)),
+      style: TouchType.mono(size, line).copyWith(color: color),
+    ),
   );
 }

@@ -362,6 +362,17 @@ pub enum BlockKind {
         #[schemars(with = "String")]
         at: SystemTime,
     },
+    /// O nó abriu algo na prévia: um aviso depois do turno dele, que leva à aba
+    /// (decisão 152). `tab` é a aba como a janela de prévia a guarda. Só o
+    /// celular o desenha.
+    #[serde(rename_all = "snake_case")]
+    Preview {
+        node: String,
+        tab: String,
+        #[serde(with = "iso")]
+        #[schemars(with = "String")]
+        at: SystemTime,
+    },
     /// A linha de status no fim da bolha ao vivo.
     Status { from: Who, live: ChatLive },
     /// O agente trabalha e ainda não gravou nada: bolha só de status.
@@ -420,7 +431,7 @@ impl ChatBlock {
         ChatBlock::new(id, &key, kind, 0)
     }
 
-    /// De quem é a linha; o aviso de skills não é de ninguém.
+    /// De quem é a linha; aviso não é fala de ninguém.
     pub fn participant(&self) -> Option<&Who> {
         match &self.kind {
             BlockKind::Prompt { to, .. } | BlockKind::Answer { to, .. } => Some(to),
@@ -434,7 +445,7 @@ impl ChatBlock {
             | BlockKind::Skill { from, .. }
             | BlockKind::Status { from, .. }
             | BlockKind::Typing { from } => Some(from),
-            BlockKind::SkillsNote { .. } => None,
+            BlockKind::SkillsNote { .. } | BlockKind::Preview { .. } => None,
         }
     }
 

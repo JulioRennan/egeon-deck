@@ -860,6 +860,9 @@ pub struct FakeRelay(Arc<Mutex<FakeRelayState>>);
 #[derive(Default)]
 struct FakeRelayState {
     down: bool,
+    /// A chave de acesso que o relay fechado pede.
+    key: Option<String>,
+    knocks: usize,
     /// O plantão: por onde vão as visitas e quem pode chegar.
     duty: Option<(tokio::sync::mpsc::UnboundedSender<Visit>, Guests)>,
     /// A ponta do computador, até ele atender.
@@ -919,17 +922,33 @@ impl FakeRelay {
         };
     }
 
+    pub fn close_with(&self, key: &str) {
+        self.0.lock().unwrap().key = Some(key.to_owned());
+    }
+
+    /// Quantas vezes bateram na porta.
+    pub fn knocks(&self) -> usize {
+        self.0.lock().unwrap().knocks
+    }
+
     pub fn back(&self) {
         self.0.lock().unwrap().down = false;
     }
 }
 
 impl Relay for FakeRelay {
-    fn test<'a>(&'a self, _: &'a RelayAccount) -> BoxFuture<'a, Result<(), RelayError>> {
-        let down = self.0.lock().unwrap().down;
+    fn test<'a>(&'a self, account: &'a RelayAccount) -> BoxFuture<'a, Result<(), RelayError>> {
+        let mut state = self.0.lock().unwrap();
+        state.knocks += 1;
+        let down = state.down;
+        let locked = state.key.is_some() && state.key != account.access;
+        drop(state);
         Box::pin(async move {
             if down {
-                return Err(RelayError("o relay não respondeu".to_owned()));
+                return Err(RelayError::Failed("o relay não respondeu".to_owned()));
+            }
+            if locked {
+                return Err(RelayError::Locked("falta a chave de acesso".to_owned()));
             }
             Ok(())
         })
@@ -954,7 +973,9 @@ impl Relay for FakeRelay {
         visit: &'a str,
     ) -> BoxFuture<'a, Result<RelayLine, RelayError>> {
         let line = self.0.lock().unwrap().waiting.remove(visit);
-        Box::pin(async move { line.ok_or_else(|| RelayError("ninguém esperando".to_owned())) })
+        Box::pin(
+            async move { line.ok_or_else(|| RelayError::Failed("ninguém esperando".to_owned())) },
+        )
     }
 }
 
@@ -962,7 +983,7 @@ impl RelayDuty for FakeDuty {
     fn visit(&mut self) -> BoxFuture<'_, Result<Visit, RelayError>> {
         Box::pin(async move {
             let visit = self.0.recv().await;
-            visit.ok_or_else(|| RelayError("a conexão com o relay caiu".to_owned()))
+            visit.ok_or_else(|| RelayError::Failed("a conexão com o relay caiu".to_owned()))
         })
     }
 
@@ -981,7 +1002,7 @@ impl RelayDuty for FakeDuty {
 impl LineSender for FakeSender {
     fn send(&mut self, message: Vec<u8>) -> BoxFuture<'_, Result<(), RelayError>> {
         let sent = self.0.send(message);
-        Box::pin(async move { sent.map_err(|_| RelayError("caiu".to_owned())) })
+        Box::pin(async move { sent.map_err(|_| RelayError::Failed("caiu".to_owned())) })
     }
 
     /// O outro lado vê o fim quando esta ponta é largada.

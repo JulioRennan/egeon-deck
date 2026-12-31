@@ -1,11 +1,13 @@
 //! Dono: `files`. A rota `POST /preview` do `egeon preview` (decisão 100): o
-//! agente abre a prévia ao lado, como o ⌥⌘-clique, com ele como quem abriu.
+//! agente abre a prévia ao lado, como o ⌥⌘-clique, com ele como quem abriu, e a
+//! conversa da bancada ganha o aviso (decisão 152).
 //!
 //! Só olha o disco (`stat`, `canonicalize`) e responde na hora.
 
 use std::path::Path;
 
 use super::{Actor, HttpReply, Replier};
+use crate::features::chat::notes::NoteKind;
 use crate::features::files::preview::{PreviewError, tab_of};
 use crate::features::workbench::model::ViewMode;
 use crate::protocol::handler::RouteRequest;
@@ -44,8 +46,16 @@ impl Actor {
         }
         // `files_open_preview` só republica `workspaces` quando o layout muda; a
         // aba que já era a ativa não muda nada, e o modo novo ficaria parado.
-        if left_editor && self.files_bench(&bench).and_then(|b| b.editor.clone()) == before {
-            self.publish_org();
+        if self.files_bench(&bench).and_then(|b| b.editor.clone()) == before {
+            if left_editor {
+                self.publish_org();
+            }
+        } else {
+            let note = NoteKind::Preview {
+                node: node.to_owned(),
+                tab: tab.clone(),
+            };
+            self.chat_note(&bench, note);
         }
         Ok(tab)
     }
@@ -77,10 +87,12 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::super::processes_commands::support::{Rig, Ui, drain, request, send, ui};
+    use crate::commons::ids::WorkbenchId;
     use crate::features::files::model::{EditorGroup, EditorLayout, EditorPane};
     use crate::features::node::model::{NodeConfig, NodeKind};
     use crate::features::workbench::model::{ViewMode, WorkbenchConfig};
     use crate::protocol::files_fixtures::{ROUTE_ROOT, preview_routes};
+    use crate::protocol::handler::wire;
     use crate::protocol::routes::FeatureRoute;
 
     /// A bancada "deck" com o agente "claude" e o terminal "sh", numa pasta
@@ -320,6 +332,43 @@ mod tests {
             Value::Array(items) => items.iter().find_map(|v| find_bench(v, id)),
             _ => None,
         }
+    }
+
+    /// A conversa da bancada conta cada vez que a janela mudou, e só elas: o
+    /// agente que chama de novo com a mesma aba à vista não repete o aviso.
+    #[tokio::test]
+    async fn avisa_na_conversa_o_que_abriu() {
+        let (mut rig, id, root) = rig_with_deck();
+        let bench = WorkbenchId::new(&id).unwrap();
+        assert!(rig.actor.chat_subscribe(&bench, None));
+        for (origin, target) in [
+            ("deck/claude", "docs/plano.md"),
+            ("deck/claude", "docs/plano.md"),
+            ("deck/sh", "http://localhost:5173/"),
+            ("deck/claude", "docs/nada.md"),
+            ("deck/claude", "docs/plano.md"),
+        ] {
+            preview(&mut rig, Some(origin), &root, target).await;
+        }
+        let snapshot = rig
+            .actor
+            .chat_with(|rt, _| rt.snapshot(&id, None).map(|s| wire(&s)))
+            .expect("conversa");
+        let told: Vec<(&str, &str)> = snapshot["blocks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|b| b["kind"] == "preview")
+            .map(|b| (b["node"].as_str().unwrap(), b["tab"].as_str().unwrap()))
+            .collect();
+        assert_eq!(
+            told,
+            [
+                ("claude", "preview:docs/plano.md"),
+                ("sh", "http://localhost:5173/"),
+                ("claude", "preview:docs/plano.md"),
+            ]
+        );
     }
 
     #[tokio::test]

@@ -26,6 +26,11 @@ class RelayTransport implements EgeonTransport {
   Completer<void>? _door = Completer<void>();
   RelayLink? _link;
 
+  /// Os quadros das páginas do computador, que dividem o canal com a conversa, e
+  /// o fim da conexão em que vinham (decisão 153).
+  void Function(Uint8List frame)? onFrame;
+  void Function()? onDrop;
+
   /// Cada queda ou recusa, na hora em que acontece.
   Stream<RemoteTrouble> get troubles => _troubles.stream;
 
@@ -36,6 +41,13 @@ class RelayTransport implements EgeonTransport {
   void use(PairedComputer computer) {
     _computer = computer;
     resume();
+  }
+
+  /// Falso, não há conexão para levá-lo.
+  bool sendFrame(Uint8List frame) {
+    final link = _link;
+    link?.send(frame);
+    return link != null;
   }
 
   void resume() {
@@ -84,7 +96,15 @@ class RelayTransport implements EgeonTransport {
       }
       _link = link;
       _names.add(link.computer);
-      return _RelayConnection(link, _ended);
+      return _RelayConnection(
+        link,
+        _ended,
+        (plain) => onFrame?.call(plain),
+        () {
+          if (_link == link) _link = null;
+          onDrop?.call();
+        },
+      );
     } on RemoteTrouble catch (trouble) {
       if (_door == null) _ended(trouble);
       rethrow;
@@ -100,10 +120,12 @@ class RelayTransport implements EgeonTransport {
 }
 
 class _RelayConnection implements EgeonConnection {
-  _RelayConnection(this._link, this._onEnd);
+  _RelayConnection(this._link, this._onEnd, this._onFrame, this._onDrop);
 
   final RelayLink _link;
   final void Function(RemoteTrouble trouble) _onEnd;
+  final void Function(Uint8List frame) _onFrame;
+  final void Function() _onDrop;
 
   /// Quem fechou fomos nós: não é queda.
   var _closed = false;
@@ -119,6 +141,11 @@ class _RelayConnection implements EgeonConnection {
       while (true) {
         final plain = await _link.next();
         if (plain == null) break;
+        // Nenhuma linha de JSON tem o byte 0.
+        if (plain.isNotEmpty && plain[0] == 0) {
+          _onFrame(plain);
+          continue;
+        }
         if (_isVerdict(plain)) {
           said = _readVerdict(plain);
           break;
@@ -131,6 +158,7 @@ class _RelayConnection implements EgeonConnection {
     } on Object {
       said = RemoteTrouble.offline;
     }
+    _onDrop();
     if (!_closed) _onEnd(said);
     await _link.close();
   }

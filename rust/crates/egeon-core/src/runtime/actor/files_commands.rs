@@ -18,7 +18,7 @@ use crate::features::chat::model::{FileQuote, Quoted};
 use crate::features::files::attribution::{self, AgentTurns, Roots, Touch};
 use crate::features::files::disk::{self, FileRead};
 use crate::features::files::git::{self, StatusSnapshot};
-use crate::features::files::model::{EditorLayout, FilesError, language_of};
+use crate::features::files::model::{EditorLayout, FilesError, Tab, language_of};
 use crate::features::files::{changes, serve, server, service, symbols, tree, turns};
 use crate::features::node::model::NodeKind;
 use crate::features::node::model::NodeKind as ConfigKind;
@@ -30,7 +30,7 @@ use crate::ports::fs_watch::FsWatch;
 use crate::protocol::files::{
     FileHistory, FileServeReply, FileState, FileSymbolsReply, FileSyntax, FileSyntaxReply,
     FileWriteReply, FilesFindReply, FilesListReply, FilesSearchReply, FilesState, FilesTurnsReply,
-    Quote, Syntax, WebProfile, error_reply, resync_reply,
+    PreviewTabRef, Quote, Syntax, WebProfile, error_reply, resync_reply,
 };
 use crate::protocol::message::{CommandKind, Event, EventBody, Reply, Topic};
 use crate::runtime::node_view::DEFAULT_WEB_PROFILE;
@@ -189,6 +189,13 @@ struct StatJob {
     root: PathBuf,
     /// O `head` do git, quando o `log` está desatualizado.
     relog: Option<Option<String>>,
+}
+
+/// Onde uma aba da prévia abre no celular.
+pub(super) struct WebPage {
+    /// A porta do servidor deste Egeon, quando é ele que serve a página.
+    pub port: Option<u16>,
+    pub reply: FileServeReply,
 }
 
 impl Actor {
@@ -751,18 +758,36 @@ impl Actor {
             CommandKind::FileSyntax(c) => c.workbench.clone(),
             CommandKind::FileSyntaxClose(c) => c.workbench.clone(),
             CommandKind::FilesLayout(c) => c.workbench.clone(),
+            CommandKind::PreviewClose(c) => c.workbench.clone(),
             CommandKind::FilesChanges(c) => c.workbench.clone(),
             CommandKind::FilesCommits(c) | CommandKind::FilesTurns(c) => c.workbench.clone(),
             CommandKind::FileServe(c) => c.workbench.clone(),
+            CommandKind::PreviewWeb(c) => {
+                return Some(match self.preview_web(re, c) {
+                    Ok(page) => Reply::with(re, &page.reply),
+                    Err(reply) => reply,
+                });
+            }
+            // Só o celular tem página aberta para fechar.
+            CommandKind::PreviewWebClose => return Some(Reply::ok(re)),
             _ => return None,
         };
         let Some(root) = self.files_root(id.as_str()) else {
             return Some(Reply::err(re, format!("bancada desconhecida '{id}'")));
         };
         match kind {
-            CommandKind::FileServe(c) => Some(self.files_serve(id.as_str(), &root, &c.path, re)),
+            CommandKind::FileServe(c) => {
+                Some(match self.files_serve(id.as_str(), &root, &c.path, re) {
+                    Ok((_, url)) => Reply::with(re, &FileServeReply { url }),
+                    Err(reply) => reply,
+                })
+            }
             CommandKind::FilesLayout(c) => {
                 self.files_set_layout(id.as_str(), c.layout.normalized());
+                Some(Reply::ok(re))
+            }
+            CommandKind::PreviewClose(c) => {
+                self.files_change_layout(id.as_str(), |layout| layout.close_preview(&c.tab));
                 Some(Reply::ok(re))
             }
             CommandKind::FilesChanges(c) => {
@@ -1041,17 +1066,51 @@ impl Actor {
         true
     }
 
-    /// O `file_serve`: a URL do arquivo no servidor da bancada, que sobe
-    /// aqui se ainda não houver.
-    fn files_serve(&mut self, bench: &str, root: &Path, path: &str, re: u64) -> Reply {
+    /// O `preview_web`: onde o celular abre a aba. O `.html` da bancada é
+    /// servido aqui; um endereço abre como é.
+    pub(super) fn preview_web(&mut self, re: u64, page: &PreviewTabRef) -> Result<WebPage, Reply> {
+        let bench = page.workbench.as_str();
+        let Some(root) = self.files_root(bench) else {
+            return Err(Reply::err(re, format!("bancada desconhecida '{bench}'")));
+        };
+        let (port, url) = match Tab::of(&page.tab) {
+            Some(Tab::Web(url)) => (None, url.to_owned()),
+            Some(Tab::Preview(path) | Tab::File(path))
+                if serve::is_html(serve::mime_of(Path::new(path))) =>
+            {
+                let (port, url) = self.files_serve(bench, &root, path, re)?;
+                (Some(port), url)
+            }
+            _ => return Err(Reply::err(re, "esta aba não é uma página")),
+        };
+        Ok(WebPage {
+            port,
+            reply: FileServeReply { url },
+        })
+    }
+
+    /// As portas em que este Egeon serve arquivos.
+    pub(super) fn files_ports(&self) -> impl Iterator<Item = u16> + '_ {
+        self.files.servers.values().map(|s| s.port)
+    }
+
+    /// O `file_serve`: a porta e a URL do arquivo no servidor da bancada, que
+    /// sobe aqui se ainda não houver.
+    fn files_serve(
+        &mut self,
+        bench: &str,
+        root: &Path,
+        path: &str,
+        re: u64,
+    ) -> Result<(u16, String), Reply> {
         let rel = match normalize_rel(root, path) {
             Ok(rel) => rel,
-            Err(error) => return error_reply(re, &error),
+            Err(error) => return Err(error_reply(re, &error)),
         };
         match disk::resolve(root, &rel) {
             Ok(on_disk) if on_disk.exists() => {}
-            Ok(_) => return error_reply(re, &FilesError::Missing),
-            Err(error) => return error_reply(re, &error),
+            Ok(_) => return Err(error_reply(re, &FilesError::Missing)),
+            Err(error) => return Err(error_reply(re, &error)),
         }
         let running = self
             .files
@@ -1064,19 +1123,14 @@ impl Actor {
             None => match self.files_start_server(bench, root) {
                 Ok(port) => port,
                 Err(error) => {
-                    return Reply::err(
+                    return Err(Reply::err(
                         re,
                         format!("não consegui abrir o servidor da prévia: {error}"),
-                    );
+                    ));
                 }
             },
         };
-        Reply::with(
-            re,
-            &FileServeReply {
-                url: serve::url_of(port, &rel),
-            },
-        )
+        Ok((port, serve::url_of(port, &rel)))
     }
 
     /// Sobe o servidor da bancada numa porta livre de 127.0.0.1, com a vigia
@@ -1115,6 +1169,7 @@ impl Actor {
                 _watch: watch,
             },
         );
+        self.remote_ports_changed();
         Ok(port)
     }
 
