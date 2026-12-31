@@ -121,6 +121,18 @@ void main() {
     },
   );
 
+  testWidgets('assinatura sem número nunca diz limite desconhecido', (
+    tester,
+  ) async {
+    await _Rig().pump(tester, [waitingFor('.claude-personal')]);
+    await open(tester);
+    await tester.tap(find.text('Personal'));
+    await settle(tester);
+    expect(find.text('limite desconhecido'), findsNothing);
+    expect(find.text('esperando o número'), findsOneWidget);
+    expect(find.byType(SpendBars), findsNothing);
+  });
+
   testWidgets('o menu abre acima do botão, e a conta abre o detalhe ao lado', (
     tester,
   ) async {

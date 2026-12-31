@@ -7,12 +7,14 @@ use crate::commons::ids::{NodeId, WorkbenchId};
 use crate::commons::paths::Flavor;
 use crate::features::agent::model::AgentProfile;
 use crate::features::chat::runtime::Said;
+use crate::features::duo::model::{DuoId, Profile};
 use crate::features::node::model::{NodeConfig, NodeKind};
 use crate::features::speech::mode::Phase;
 use crate::features::speech::{BRIEF, Delta};
 use crate::features::workbench::model::WorkbenchConfig;
 use crate::ports::voice::{VoiceEvent, VoiceOrder};
 use crate::protocol::dictation::{DictationKey, DictationPhase};
+use crate::protocol::duo::DuoRef;
 use crate::protocol::message::{CommandKind, Reply};
 use crate::protocol::node::NodeTarget;
 use crate::protocol::routes::FeatureRoute;
@@ -496,4 +498,159 @@ async fn agente_so_corrige_a_pronuncia_com_a_sua_permissao() {
 
     d.rig.actor.drivers.voice = Arc::new(FakeVoice::default());
     assert_eq!(call(&mut d, "GET", "/pronounce", from).await, 404);
+}
+
+/// A mesma bancada, com o Duo "egeon".
+fn with_duo() -> Deck {
+    let mut d = deck(Flavor::Dev, true);
+    // O motor dele; a resposta é o teste quem dá.
+    let claude = AgentProfile::new("Claude", &["/bin/zsh"]);
+    d.rig.actor.org.profiles.insert("claude".into(), claude);
+    let profile = Profile {
+        id: DuoId::new("egeon").unwrap(),
+        name: "Egeon".into(),
+        face: "dragao".into(),
+        projects: vec![],
+        config: None,
+        model: None,
+        effort: None,
+        voice: None,
+        held: false,
+    };
+    d.rig.actor.duo_born(profile);
+    d
+}
+
+impl Deck {
+    fn enter_duo(&mut self, duo: &str) -> Option<String> {
+        self.run(CommandKind::VoiceModeDuo(DuoRef { duo: duo.into() }))
+    }
+
+    fn duo_said(&mut self, text: &str, owes: bool) {
+        self.rig.actor.speech_duo_said("egeon", text, owes);
+    }
+
+    fn spoken(&self) -> (Vec<String>, String) {
+        match self.last() {
+            VoiceOrder::Say { pieces, voice, .. } => (pieces, voice),
+            other => panic!("não falou: {other:?}"),
+        }
+    }
+}
+
+#[tokio::test]
+async fn com_o_duo_ele_ouve_responde_falando_e_se_interrompe() {
+    let mut d = with_duo();
+    assert!(d.enter_duo("ninguem").is_some());
+    assert_eq!(d.enter_duo("egeon"), None);
+    let state = d.state();
+    assert_eq!(state.duo.map(|w| w.name).as_deref(), Some("Egeon"));
+    assert_eq!((state.workbench, state.node), (None, None));
+
+    d.told(VoiceEvent::Ready);
+    d.told(VoiceEvent::Hearing);
+    d.told(heard("Como está o login?".into()));
+    assert_eq!(d.state().phase, Phase::Thinking);
+    assert_eq!(d.state().notice, None);
+    let lines = d.rig.actor.duo_lines("egeon");
+    let mine = lines.iter().any(|l| l == "Como está o login?");
+    assert!(mine, "entra na conversa como você disse: {lines:?}");
+
+    d.duo_said("Falta um item.", false);
+    assert_eq!(d.state().phase, Phase::Speaking);
+    assert_eq!(d.spoken().0, ["Falta um item."]);
+    d.run(CommandKind::VoiceModeInterrupt);
+    assert_eq!(d.last(), VoiceOrder::Hush);
+    assert_eq!(d.state().phase, Phase::Listening);
+
+    d.run(CommandKind::VoiceModeMute(VoiceMute { on: true }));
+    assert!(d.state().muted);
+    d.run(CommandKind::VoiceModeStop);
+    assert!(d.rig.actor.speech_state().is_none());
+    let before = d.voice.orders(0).len();
+    d.duo_said("Pronto.", false);
+    assert_eq!(d.voice.orders(0).len(), before, "fora do modo ele não fala");
+}
+
+#[tokio::test]
+async fn aviso_do_duo_nao_passa_pela_resposta_que_ele_deve() {
+    let mut d = with_duo();
+    d.enter_duo("egeon");
+    d.told(VoiceEvent::Ready);
+    d.told(VoiceEvent::Hearing);
+    d.told(heard("E o chat?".into()));
+    d.duo_said("A tarefa do login ficou pronta.", true);
+    let VoiceOrder::Say { id, .. } = d.last() else {
+        panic!("não falou o aviso");
+    };
+    d.told(VoiceEvent::Said(id));
+    assert_eq!(d.state().phase, Phase::Thinking, "a resposta ainda vem");
+    d.duo_said("O chat está na metade.", false);
+    let VoiceOrder::Say { id, .. } = d.last() else {
+        panic!("não falou a resposta");
+    };
+    d.told(VoiceEvent::Said(id));
+    assert_eq!(d.state().phase, Phase::Listening);
+}
+
+#[tokio::test]
+async fn a_voz_do_duo_fica_com_ele() {
+    let mut d = with_duo();
+    d.enter_duo("egeon");
+    let voice = |v: &str| CommandKind::VoiceModeVoice(VoiceChoice { voice: v.into() });
+    assert_eq!(d.state().voice, "female");
+    assert_eq!(d.run(voice("male")), None);
+    d.enter("a");
+    assert_eq!(d.state().voice, "female", "a do agente é dele");
+    d.enter_duo("egeon");
+    assert_eq!(d.state().voice, "male");
+    d.told(VoiceEvent::Ready);
+    d.duo_said("Oi.", false);
+    assert_eq!(d.spoken().1, "male");
+}
+
+#[tokio::test]
+async fn ha_um_microfone_so_para_o_agente_o_duo_e_o_ditado() {
+    let mut d = with_duo();
+    d.enter("a");
+    d.told(VoiceEvent::Ready);
+    d.enter_duo("egeon");
+    let node = NodeId::new("a").unwrap();
+    assert_eq!(d.rig.actor.speech_with(&d.bench, &node), Some(false));
+    let before = d.voice.orders(0).len();
+    d.said("a", "t1", "Terminei.");
+    assert_eq!(
+        d.voice.orders(0).len(),
+        before,
+        "o agente não fala por cima"
+    );
+
+    assert!(d.dictate(CommandKind::DictationStart, "k").is_some());
+    assert!(d.state().duo.is_some(), "a conversa segue");
+
+    d.enter("a");
+    assert!(d.state().duo.is_none());
+    let before = d.voice.orders(0).len();
+    d.duo_said("Terminei.", false);
+    assert_eq!(d.voice.orders(0).len(), before, "nem o Duo pelo agente");
+
+    d.run(CommandKind::VoiceModeStop);
+    d.dictate(CommandKind::DictationStart, "k");
+    d.enter_duo("egeon");
+    assert!(d.rig.actor.speech.dictation.is_none());
+    assert_eq!(d.last(), VoiceOrder::Listen(true));
+}
+
+#[tokio::test]
+async fn duo_dispensado_encerra_a_conversa_e_sem_instalar_nao_ha() {
+    let mut d = with_duo();
+    d.enter_duo("egeon");
+    d.rig.actor.duo_remove(9, "egeon");
+    d.rig.actor.speech_tick(SystemTime::now());
+    assert!(d.rig.actor.speech.mode.is_none());
+    assert_eq!(d.voice.orders(0).last(), Some(&VoiceOrder::Hush));
+
+    let mut d = deck(Flavor::Dev, false);
+    assert!(d.enter_duo("egeon").is_some());
+    assert_eq!(d.voice.opened(), 0);
 }

@@ -64,7 +64,9 @@ class AgentFace extends StatelessWidget {
             size: size,
             color: color,
             full: true,
-            art: avatarMotion && status != null
+            // O movimento do encerrado termina apagado: aqui o rosto fica na cor
+            // cheia, e quem diz o estado é o selo.
+            art: avatarMotion && status != null && status != Status.dead
                 ? MovingAvatar(
                     sprite,
                     status: status,

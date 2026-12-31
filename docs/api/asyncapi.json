@@ -10049,6 +10049,63 @@
             ]
           }
         },
+        "voice_mode_duo_reply": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "ok": {
+                    "const": true
+                  },
+                  "re": {
+                    "description": "O `id` do pedido.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "re",
+                  "ok"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/Confirmed"
+              }
+            ]
+          }
+        },
+        "voice_mode_duo_request": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "id": {
+                    "description": "Número seu; a resposta o repete em `re`.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "id"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/DuoRef",
+                "description": "O mesmo, com o Duo.",
+                "properties": {
+                  "cmd": {
+                    "const": "voice_mode_duo",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "cmd"
+                ],
+                "type": "object"
+              }
+            ]
+          }
+        },
         "voice_mode_interrupt_reply": {
           "payload": {
             "allOf": [
@@ -10948,6 +11005,10 @@
               }
             ],
             "description": "O gasto, no lugar das janelas, da conta que não tem limite."
+          },
+          "waiting": {
+            "description": "Tem limite, mas nenhum número chegou ainda: vem na próxima resposta.",
+            "type": "boolean"
           }
         },
         "required": [
@@ -17291,6 +17352,11 @@
               }
             ],
             "default": null
+          },
+          "subscription": {
+            "default": false,
+            "description": "A conta tem assinatura e respondeu, mas o número ainda não veio.",
+            "type": "boolean"
           },
           "unlimited_dir": {
             "default": null,
@@ -24617,7 +24683,7 @@
         ]
       },
       "VoiceChoice": {
-        "description": "`voice_mode_voice`: a voz do agente da conversa; vale da próxima fala.",
+        "description": "`voice_mode_voice`: a voz de quem está na conversa; vale da próxima fala.",
         "properties": {
           "voice": {
             "type": "string"
@@ -24628,12 +24694,41 @@
         ],
         "type": "object"
       },
+      "VoiceDuo": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
       "VoiceMode": {
         "description": "O estado inteiro, a cada mudança. Sem conversa, `null`.",
         "properties": {
           "bench": {
             "description": "O nome da bancada, para a tela.",
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "duo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VoiceDuo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "O Duo com quem se fala, no lugar do agente."
           },
           "heard": {
             "type": [
@@ -24645,7 +24740,14 @@
             "type": "boolean"
           },
           "node": {
-            "$ref": "#/components/schemas/NodeId"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NodeId"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "notice": {
             "description": "O que atrapalha a conversa: microfone sem som, processo que caiu.",
@@ -24673,13 +24775,18 @@
             "type": "string"
           },
           "workbench": {
-            "$ref": "#/components/schemas/WorkbenchId"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkbenchId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A bancada e o nó do agente; com o Duo, faltam os três."
           }
         },
         "required": [
-          "workbench",
-          "node",
-          "bench",
           "phase",
           "muted",
           "voice",
@@ -31828,6 +31935,39 @@
       "x-egeon-audience": "internal",
       "x-egeon-effect": "changes"
     },
+    "voice_mode_duo": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/ui"
+      },
+      "description": "",
+      "messages": [
+        {
+          "$ref": "#/channels/ui/messages/voice_mode_duo_request"
+        }
+      ],
+      "reply": {
+        "channel": {
+          "$ref": "#/channels/ui"
+        },
+        "messages": [
+          {
+            "$ref": "#/channels/ui/messages/voice_mode_duo_reply"
+          },
+          {
+            "$ref": "#/channels/ui/messages/failure"
+          }
+        ]
+      },
+      "summary": "Abre a conversa por voz com o Duo, com o microfone deste computador.",
+      "tags": [
+        {
+          "name": "Falar com os agentes"
+        }
+      ],
+      "x-egeon-audience": "internal",
+      "x-egeon-effect": "changes"
+    },
     "voice_mode_interrupt": {
       "action": "receive",
       "channel": {
@@ -31984,7 +32124,7 @@
           }
         ]
       },
-      "summary": "Escolhe a voz do agente da conversa.",
+      "summary": "Escolhe a voz de quem está na conversa.",
       "tags": [
         {
           "name": "Falar com os agentes"

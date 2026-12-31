@@ -28,7 +28,8 @@ pub struct Reading {
     pub default_model: Option<String>,
 }
 
-/// O modelo que manda nos níveis: o pedido, senão o que respondeu.
+/// O modelo que manda nos níveis: o pedido, senão o que respondeu e, antes da
+/// primeira resposta, o padrão da config, como no título.
 pub fn effective_model<'a>(
     catalog: Option<&'a ModelCatalog>,
     node: &NodeConfig,
@@ -38,6 +39,10 @@ pub fn effective_model<'a>(
     catalog
         .model_for(node.model.as_deref())
         .or_else(|| catalog.model_for(reading.model.as_deref()))
+        .or_else(|| match node.model {
+            None => catalog.model_for(reading.default_model.as_deref()),
+            Some(_) => None,
+        })
 }
 
 /// O dial novo para o modelo que manda agora: os níveis dele (ou os do
@@ -492,6 +497,36 @@ mod tests {
                 window: None
             })
         );
+    }
+
+    #[test]
+    fn antes_da_primeira_resposta_o_esforco_e_o_do_padrao_da_config() {
+        let mut fable = CatalogModel::new("claude-fable-5-2", "fable", "Fable 5.2");
+        fable.efforts = vec!["low".into(), "medium".into(), "high".into()];
+        fable.default_effort = Some("medium".into());
+        let mut opus = CatalogModel::new("claude-opus-5-6", "opus", "Opus 5.6");
+        opus.efforts = vec!["high".into()];
+        opus.default_effort = Some("high".into());
+        let catalog = ModelCatalog::new(vec![fable, opus], None);
+        let mut node: NodeConfig = serde_json::from_value(serde_json::json!({
+            "type": "agent", "id": "x", "agent": "claude"
+        }))
+        .unwrap();
+        let mut reading = Reading {
+            default_model: Some("fable[1m]".into()),
+            ..Reading::default()
+        };
+        let label = |node: &NodeConfig, reading: &Reading| {
+            let model = effective_model(Some(&catalog), node, reading);
+            dial_for(&AgentProfile::default(), node, model).label()
+        };
+        assert_eq!(label(&node, &reading), "medium");
+        reading.model = Some("claude-opus-5-6".into());
+        assert_eq!(label(&node, &reading), "high", "quem respondeu manda");
+        // Um pedido que o catálogo não conhece não vira o padrão.
+        node.model = Some("outro".into());
+        reading.model = None;
+        assert!(effective_model(Some(&catalog), &node, &reading).is_none());
     }
 
     #[test]

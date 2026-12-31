@@ -1,4 +1,5 @@
 import 'package:egeon_deck/commons/widgets/eg/menu.dart';
+import 'package:egeon_deck/commons/widgets/eg/talk_button.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_participant.dart';
 import 'package:egeon_deck/features/chat/presentation/cubit/chat_send_mode_cubit.dart';
 import 'package:egeon_deck/features/chat/presentation/widgets/chat_composer.dart';
@@ -14,7 +15,7 @@ const _front = ChatParticipantInfo(
   isAgent: true,
 );
 
-final _talkButton = find.byKey(const ValueKey('composer-talk'));
+final _talkButton = find.byType(TalkButton);
 final _pill = find.byKey(const ValueKey('composer-send-pill'));
 final _send = find.byKey(const ValueKey('composer-send'));
 

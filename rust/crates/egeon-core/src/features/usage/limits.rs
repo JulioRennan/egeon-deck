@@ -68,6 +68,7 @@ impl LimitsStore {
                 seven_day: None,
                 changed_at: account.scanned_at,
                 seven_day_alert: false,
+                waiting: false,
                 spend: Some(account.view(now)?),
             })
         }));
@@ -100,12 +101,32 @@ impl LimitsStore {
             seven_day,
             changed_at: now,
             seven_day_alert: false,
+            waiting: false,
             spend: None,
         };
         match known {
             Some(at) => self.saved.accounts[at] = account,
             None => self.saved.accounts.push(account),
         }
+        write_pretty(&self.path, &self.saved)?;
+        Ok(true)
+    }
+
+    /// A conta tem assinatura e o número dela ainda não veio; `true` se era
+    /// desconhecida.
+    pub fn expect(&mut self, account: &str, now: u64) -> Result<bool, PersistError> {
+        if self.saved.accounts.iter().any(|a| a.account == account) {
+            return Ok(false);
+        }
+        self.saved.accounts.push(AccountLimits {
+            account: account.to_owned(),
+            five_hour: None,
+            seven_day: None,
+            changed_at: now,
+            seven_day_alert: false,
+            waiting: true,
+            spend: None,
+        });
         write_pretty(&self.path, &self.saved)?;
         Ok(true)
     }
@@ -120,7 +141,8 @@ impl LimitsStore {
         else {
             return Ok(true);
         };
-        if self.saved.accounts[at].changed_at + FORGET_AFTER_SECS > now {
+        let known = &self.saved.accounts[at];
+        if !known.waiting && known.changed_at + FORGET_AFTER_SECS > now {
             return Ok(false);
         }
         self.saved.accounts.remove(at);
@@ -203,6 +225,7 @@ mod tests {
             five_hour,
             seven_day: None,
             unlimited_dir: None,
+            subscription: false,
         }
     }
 
@@ -295,6 +318,22 @@ mod tests {
         assert!(!view(&store).accounts[0].seven_day_alert);
         store.set_alerts(true).unwrap();
         assert!(view(&store).accounts[0].seven_day_alert);
+    }
+
+    #[test]
+    fn assinatura_sem_numero_espera_ate_ele_chegar() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut store = LimitsStore::open(dir.path().join(FILE));
+        assert!(store.expect("a", 100).unwrap());
+        assert!(!store.expect("a", 101).unwrap());
+        assert!(view(&store).accounts[0].waiting);
+        store.record(&report("a", window(3.0, 5000)), 102).unwrap();
+        assert!(!view(&store).accounts[0].waiting);
+        assert!(!store.expect("a", 103).unwrap());
+        assert_eq!(used(&store), Some(3.0), "o número que se tem fica");
+
+        store.expect("b", 100).unwrap();
+        assert!(store.unlimited("b", 101).unwrap(), "trocou por uma chave");
     }
 
     #[test]

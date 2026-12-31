@@ -38,7 +38,7 @@ class VoiceFloat extends StatelessWidget {
                 children: [
                   const VoiceStage(captioned: true),
                   _Bar(
-                    who: '${talk.nodeId} · ${talk.bench}',
+                    who: talk.partner.label,
                     menu: () => voiceMenu(cubit, onWords: onWords),
                   ),
                 ],

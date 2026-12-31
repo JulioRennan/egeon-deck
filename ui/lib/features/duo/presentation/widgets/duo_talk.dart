@@ -17,6 +17,7 @@ import 'duo_cards.dart';
 import 'duo_composer.dart';
 import 'duo_face.dart';
 import 'duo_parts.dart';
+import 'duo_voice.dart';
 import 'duo_words.dart';
 
 /// A conversa com o Duo: as falas com os cartões, ele no fim contando o que faz
@@ -26,12 +27,14 @@ class DuoTalk extends StatefulWidget {
     required this.duo,
     required this.board,
     required this.onBench,
+    this.voice,
     super.key,
   });
 
   final Duo duo;
   final DuoBoard board;
   final ValueChanged<String> onBench;
+  final DuoVoiceBuilder? voice;
 
   /// A coluna dos rostos: as falas e os cartões dele começam depois dela.
   static const gutter = 40.0;
@@ -48,6 +51,13 @@ class _DuoTalkState extends State<DuoTalk> {
     _selection.dispose();
     super.dispose();
   }
+
+  Widget _composer(DuosCubit duos, DuoVoice voice) => DuoComposer(
+    key: ValueKey('duo-composer-${widget.duo.id}'),
+    name: widget.duo.name,
+    onSend: (text) => duos.say(widget.duo.id, text),
+    voice: voice,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -91,11 +101,10 @@ class _DuoTalkState extends State<DuoTalk> {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(28, 12, 28, 20),
-          child: DuoComposer(
-            key: ValueKey('duo-composer-${duo.id}'),
-            name: duo.name,
-            onSend: (text) => duos.say(duo.id, text),
-          ),
+          child: switch (widget.voice) {
+            null => _composer(duos, const DuoVoice()),
+            final voice => voice(duo.id, (v) => _composer(duos, v)),
+          },
         ),
       ],
     );

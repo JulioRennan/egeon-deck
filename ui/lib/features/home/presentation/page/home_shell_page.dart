@@ -75,6 +75,7 @@ import '../cubit/ui_request_cubit.dart';
 import '../forms/app_forms.dart';
 import '../forms/form_request.dart';
 import '../widgets/bench_preview.dart';
+import '../../../voice/domain/entities/voice_conversation.dart';
 import '../../../voice/presentation/cubit/voice_cubit.dart';
 import '../../../voice/presentation/widgets/voice_float.dart';
 import '../widgets/app_menu.dart';
@@ -83,6 +84,7 @@ import '../widgets/bench_division.dart';
 import '../widgets/app_corner.dart';
 import '../widgets/bench_rail.dart';
 import '../widgets/duo_rail.dart';
+import '../widgets/duo_voice_host.dart';
 import '../widgets/menu_tools.dart';
 import '../widgets/settings_dialog.dart';
 import '../widgets/panel_row.dart';
@@ -347,6 +349,9 @@ class _HomeShellPageState extends State<HomeShellPage> {
     );
   }
 
+  /// O Duo cuja conversa está à vista: a esfera da voz fica nela.
+  final _duoTalk = ValueNotifier<String?>(null);
+
   /// O cubit do app nasce abaixo do contexto que abre as janelas.
   UpdateCubit? _updates;
   bool _settingsOpen = false;
@@ -570,6 +575,11 @@ class _HomeShellPageState extends State<HomeShellPage> {
                           focused: true,
                           beside: !collapsed,
                           child: DuoPage(
+                            voice: (duo, builder) => DuoVoiceHost(
+                              duo: duo,
+                              shown: _duoTalk,
+                              builder: builder,
+                            ),
                             onBench: (id) => toBench(
                               () => overlayContext.read<SidebarCubit>().select(
                                 id,
@@ -733,15 +743,21 @@ class _HomeShellPageState extends State<HomeShellPage> {
                           },
                           child: body,
                         ),
-                        VoiceFloat(
-                          onWords: openVoiceWords,
-                          hidden: (talk) =>
-                              !hidden &&
-                              divisions.any(
-                                (d) =>
-                                    d.bench.id == talk.workbenchId &&
-                                    d.bench.panels.isOpen(PanelKind.chat),
-                              ),
+                        ValueListenableBuilder(
+                          valueListenable: _duoTalk,
+                          builder: (context, duoTalk, _) => VoiceFloat(
+                            onWords: openVoiceWords,
+                            hidden: (talk) => switch (talk.partner) {
+                              VoiceWithAgent(:final workbenchId) =>
+                                !hidden &&
+                                    divisions.any(
+                                      (d) =>
+                                          d.bench.id == workbenchId &&
+                                          d.bench.panels.isOpen(PanelKind.chat),
+                                    ),
+                              VoiceWithDuo(:final id) => duoTalk == id,
+                            },
+                          ),
                         ),
                       ],
                     ),

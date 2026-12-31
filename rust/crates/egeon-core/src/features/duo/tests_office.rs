@@ -47,6 +47,7 @@ impl Desk {
             config: None,
             model: None,
             effort: None,
+            voice: None,
             held: false,
         };
         office.born(profile, "Oi, sou o Egeon.", 1);

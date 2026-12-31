@@ -38,6 +38,7 @@ pub fn events() -> Vec<(&'static str, Event)> {
                         seven_day: window(82.0, 1_798_646_400),
                         changed_at: 1_798_180_000,
                         seven_day_alert: true,
+                        waiting: false,
                         spend: None,
                     },
                     AccountLimits {
@@ -46,6 +47,7 @@ pub fn events() -> Vec<(&'static str, Event)> {
                         seven_day: None,
                         changed_at: 1_798_180_000,
                         seven_day_alert: false,
+                        waiting: false,
                         spend: Some(AccountSpend {
                             today: 12.4,
                             usual_day: Some(18.0),

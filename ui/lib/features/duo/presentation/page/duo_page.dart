@@ -16,15 +16,19 @@ import '../widgets/duo_in_view.dart';
 import '../widgets/duo_parts.dart';
 import '../widgets/duo_side.dart';
 import '../widgets/duo_talk.dart';
+import '../widgets/duo_voice.dart';
 import '../widgets/duo_words.dart';
 
 /// A tela do Duo, no lugar da bancada: a conversa e, ao lado, as tarefas, as
 /// rotinas e a memória dele.
 class DuoPage extends StatelessWidget {
-  const DuoPage({required this.onBench, super.key});
+  const DuoPage({required this.onBench, this.voice, super.key});
 
   /// Ir a uma bancada em que ele trabalha.
   final ValueChanged<String> onBench;
+
+  /// A voz da conversa; nulo, só se escreve.
+  final DuoVoiceBuilder? voice;
 
   @override
   Widget build(BuildContext context) {
@@ -47,6 +51,7 @@ class DuoPage extends StatelessWidget {
                   duo: duo,
                   board: board,
                   onBench: onBench,
+                  voice: voice,
                 ),
               );
               final wide = box.maxWidth >= DuoTabBody.sideBySide;

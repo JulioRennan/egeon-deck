@@ -382,6 +382,7 @@ mod tests {
             config: Some("/tmp/conta".into()),
             model: Some("opus".into()),
             effort: None,
+            voice: None,
             held: false,
         };
         let template = template(&profile, "claude");

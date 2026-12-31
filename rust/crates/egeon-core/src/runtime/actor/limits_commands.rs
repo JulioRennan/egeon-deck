@@ -146,6 +146,7 @@ impl Actor {
         let now = SystemTime::now();
         let done = match &report.unlimited_dir {
             Some(dir) => self.unlimited_account(&report.account, PathBuf::from(dir), now),
+            None if report.subscription => self.expected_account(&report.account, now),
             None => self.limited_account(&report, now),
         };
         match done {
@@ -168,6 +169,19 @@ impl Actor {
                 .forget(&report.account)
                 .map_err(|e| e.to_string())?;
         if changed || was_spend {
+            self.publish_limits();
+        }
+        Ok(())
+    }
+
+    /// Assinatura sem número: a que já se lia como sem limite deixa de ser.
+    fn expected_account(&mut self, account: &str, now: SystemTime) -> Result<(), String> {
+        let new = self
+            .limits()
+            .expect(account, seconds(now))
+            .map_err(|e| e.to_string())?;
+        let was_spend = self.spend().forget(account).map_err(|e| e.to_string())?;
+        if new || was_spend {
             self.publish_limits();
         }
         Ok(())

@@ -62,13 +62,19 @@ Decidido pelo Julio (2026-12-28): é um modo em que se entra e de que se sai, co
 no Claude, e não o agente falando toda resposta. Fora dele ninguém fala nem escuta.
 
 - **Entrar:** no chat, o botão azul de onda, que toma o lugar do enviar com o
-  campo vazio; no card, o botão "voz". Uma conversa por vez, com um agente.
+  campo vazio; no card, o botão "voz". Uma conversa por vez, com um agente ou com
+  o Duo: abrir uma encerra a outra e o ditado. Ditar durante uma conversa é
+  recusado, com o aviso de encerrá-la antes.
+- **Com o Duo**, é a mesma conversa, na tela dele: o mesmo botão, a esfera em cima
+  do campo, mudo, encerrar e as vozes, estas no "⋯". Ele já fala curto e sem
+  formatação, então não recebe a instrução que o agente recebe. Diz em voz alta
+  também o que avisa por conta própria.
 - **Na conversa** (referência do Julio, 2026-12-29: a do ChatGPT, limpa) a barra
   de mensagem fica com uma linha: "+", o campo, mudo e encerrar, e em cima dela a
   esfera, que diz pelo movimento de quem é a vez. O que foi dito e a resposta
   ficam na própria conversa. As vozes estão no "+"; tocar na esfera interrompe.
 - **Fora do chat** (canvas, outra bancada) a esfera flutua no pé da tela com o
-  nome do agente: o microfone aberto nunca fica escondido.
+  nome do agente, ou do Duo: o microfone aberto nunca fica escondido.
 - **Ao abrir**, a esfera fica cinza com um anel girando até o microfone ouvir de
   fato; os modelos carregam depois, enquanto você fala.
 - **A vez:** 1 s de silêncio encerra a sua fala e a manda ao agente. O microfone
@@ -91,7 +97,7 @@ no Claude, e não o agente falando toda resposta. Fora dele ninguém fala nem es
 - `scripts/voice/speaker.py` é o processo que escuta e fala: Silero VAD e Parakeet
   v3 (`sherpa-onnx`), Pokka (Rust e Metal). Sai após 30 segundos fora do modo.
 - No core, `features/speech/mode.rs` decide a vez e `runtime/actor/speech_commands.rs`
-  liga a conversa ao agente; o tópico do socket é `voice_mode`.
+  liga a conversa ao agente ou ao Duo (`With`); o tópico do socket é `voice_mode`.
 - O áudio fica atrás de uma interface, `ports/voice.rs` (ouvir, falar, calar), e
   quem a implementa é o driver, em `egeon-driver/src/voice`. O core não sabe de
   Python, de modelo nem do JSON trocado com o `speaker.py`: trocar o motor é

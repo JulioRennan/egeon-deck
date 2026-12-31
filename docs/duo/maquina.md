@@ -69,7 +69,7 @@ Azul é o único lugar em que há modelo. Todo o resto é código do core.
 
 | # | Peça | Faz | Nunca |
 |---|---|---|---|
-| 1 | **Ficha** | guarda quem é o Duo: nome, rosto, projetos, motor, conta, limites ligados | é alterada pelo modelo |
+| 1 | **Ficha** | guarda quem é o Duo: nome, rosto, voz, projetos, motor, conta, limites ligados | é alterada pelo modelo |
 | 2 | **Tarefas** | guarda cada tarefa: pedido, etapas, dependências, estado, prazos, tentativas | some ou muda sem passar pelo core |
 | 3 | **Lista** | os itens de pronto de cada tarefa, com prova; faz a conta "4 de 8" | aceita um número vindo do modelo |
 | 4 | **Despertador** | acorda o Decisor quando algo acontece ou um prazo vence | deixa uma espera sem prazo e sem saída |
@@ -80,7 +80,7 @@ Azul é o único lugar em que há modelo. Todo o resto é código do core.
 | 9 | **Conferência** | junta as provas da entrega: commit, arquivos, testes, prints, leitura da revisora | aceita "terminei" como prova |
 | 10 | **Memória** | fatos, decisões e combinados, numerados | grava preferência sua ou texto de estranho sem o seu sim |
 | 11 | **Diário** | registro com hora (do core) e a página do dia (do Duo) | usa a página para decidir: só o registro |
-| 12 | **Conversa** | suas falas, as respostas e os cinco cartões | espera uma tarefa para responder |
+| 12 | **Conversa** | suas falas, escritas ou por voz, as respostas e os cinco cartões | espera uma tarefa para responder |
 | 13 | **Rotinas** | dispara na hora (por webhook, depois do MVP); se precisa de trabalho, cria uma tarefa e termina | ocupa a vaga das tarefas |
 
 **Fora do MVP:** rotina por webhook, a página do dia da 11, os limites da 1, mais de um Duo e bancadas em paralelo.
@@ -306,6 +306,16 @@ Detalhes do que está no código. São a leitura das regras acima, não regras n
 - Assumir vale de listando a corrigindo, também com pergunta aberta. Pergunta a você não segura a fila.
 - O que o Duo espera é o que conta: os avisos, o número no ícone e o sinal da bancada dele no menu ignoram os terminais
   parados, porque quem responde a eles é ele.
+
+**A voz**
+- É outra entrada da mesma conversa: o que você fala vira uma fala sua, como a digitada, e segue o mesmo caminho,
+  inclusive o "para tudo" (D26). O texto que vai ao modelo não muda.
+- Na conversa por voz, ele diz em voz alta tudo o que escreve, também o que avisa por conta própria. O aviso não conta
+  como a resposta que ele ainda deve. Os cartões só aparecem na tela.
+- Há um microfone só: a conversa com o Duo e a com um agente se encerram uma à outra, e abrir qualquer uma encerra o
+  ditado. O contrário não vale: ditar durante uma conversa é recusado. Dispensar o Duo encerra a dele. Fora da
+  conversa ele não fala nem escuta.
+- A voz escolhida fica na ficha, e se troca na própria conversa.
 
 **Merge**
 - É local, na pasta do projeto, sem push. Conflito reabre a etapa, e a bancada resolve na branch dela.

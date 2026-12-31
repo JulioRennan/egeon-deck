@@ -34,10 +34,12 @@ void main() {
     expect(seen.first, isNull);
     final talk = seen.last!;
     expect(talk.phase, VoicePhase.speaking);
-    expect(talk.nodeId, 'claude');
-    expect(talk.bench, 'nexus');
+    expect(talk.partner.label, 'claude · nexus');
     expect(talk.options.map((o) => o.label), ['Feminina', 'Masculina']);
     expect(talk.heard, 'Terminou a revisão?');
+    harness.connection.say(events['voice_mode_duo_ouvindo']!);
+    await pump();
+    expect(seen.last!.partner, isA<VoiceWithDuo>());
     await sub.cancel();
   });
 
@@ -45,6 +47,8 @@ void main() {
     final gestures = {
       'voice_mode_start': () =>
           repository.start(workbenchId: '1a2b3c4d', nodeId: 'claude'),
+      'voice_mode_duo': () =>
+          repository.startDuo(commands['voice_mode_duo']!['duo']! as String),
       'voice_mode_stop': repository.stop,
       'voice_mode_interrupt': repository.interrupt,
       'voice_mode_mute': () => repository.setMuted(on: true),

@@ -777,6 +777,7 @@ impl Actor {
                 None => return,
             },
             kind @ (CommandKind::VoiceModeStart(_)
+            | CommandKind::VoiceModeDuo(_)
             | CommandKind::VoiceModeStop
             | CommandKind::VoiceModeInterrupt
             | CommandKind::VoiceModeMute(_)

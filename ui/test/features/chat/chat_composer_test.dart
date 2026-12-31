@@ -81,14 +81,18 @@ void main() {
     );
   });
 
-  testWidgets('o modelo e o esforço aparecem com largura e somem sem ela', (
+  testWidgets('o modelo e o esforço aparecem em qualquer largura', (
     tester,
   ) async {
     const traits = Text('Opus 5.5 · médio', key: ValueKey('traits'));
     await mount(tester, traits: traits);
     expect(find.byKey(const ValueKey('traits')), findsOneWidget);
-    await mount(tester, traits: traits, width: 400);
-    expect(find.byKey(const ValueKey('traits')), findsNothing);
+    // O chat dividido com o canvas, o painel no mínimo e o mini chat.
+    for (final width in [460.0, 400.0, 360.0]) {
+      await mount(tester, traits: traits, width: width);
+      expect(find.byKey(const ValueKey('traits')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    }
   });
 
   testWidgets('o rosto do campo tem o estado do agente, sem o selo', (

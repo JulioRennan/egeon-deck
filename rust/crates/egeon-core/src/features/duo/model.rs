@@ -54,6 +54,9 @@ pub struct Profile {
     pub model: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub effort: Option<String>,
+    /// A voz com que ele fala; sem isto, a de fábrica.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub voice: Option<String>,
     /// Você mandou parar tudo: nenhuma bancada nova até você mandar seguir.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub held: bool,
