@@ -14,7 +14,9 @@ impl Office {
     /// As bancadas do app, como estão agora.
     pub fn set_benches(&mut self, benches: Vec<Bench>) {
         // A tela mostra quem trabalha em cada uma.
-        self.changed |= !self.book.duos.is_empty() && self.scene != benches;
+        if !self.book.duos.is_empty() && self.scene != benches {
+            self.out.touch();
+        }
         self.scene = benches;
     }
 

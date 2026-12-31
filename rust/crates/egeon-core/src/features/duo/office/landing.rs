@@ -57,7 +57,7 @@ impl Office {
             .landing_by(id, errand)
             .and_then(|t| self.work_of(id, t));
         let Some(work) = work else { return false };
-        self.orders.push(Order::Compare { work, fetch: true });
+        self.out.push(Order::Compare { work, fetch: true });
         true
     }
 
@@ -125,7 +125,7 @@ impl Office {
         for (work, fetch) in due {
             let key = (id.clone(), work.task.clone());
             self.compared.insert(key, now);
-            self.orders.push(Order::Compare { work, fetch });
+            self.out.push(Order::Compare { work, fetch });
         }
     }
 
