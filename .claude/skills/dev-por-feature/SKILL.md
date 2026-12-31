@@ -52,8 +52,9 @@ mergeada? Avise o Julio; a de outro agente não se apaga.
 | Dados, socket e log | `~/.egeon-feature-<nome>/` |
 | Identificador | `dev.duckcoder.egeondeck.feature.<nome>` |
 
-- A pasta nasce com os componentes, templates e CLIs do dev e com a worktree
-  como projeto. **As bancadas não vêm**: dois apps retomariam a mesma conversa.
+- A pasta nasce com os componentes, templates e CLIs do dev, o catálogo de
+  modelos e a voz (sem eles o chat fica sem esforço, contexto e botão de voz) e
+  com a worktree como projeto. **As bancadas não vêm**: dois apps retomariam a mesma conversa.
 - O `down` apaga as bancadas e o histórico **daquele** dev. Branch, worktree e
   código ficam; esses seguem a regra "branch fecha com o merge" do `CLAUDE.md`.
 - O `down` só apaga pasta com o `feature.txt` que o `up` grava. Não contorne com

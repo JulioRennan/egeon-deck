@@ -4,6 +4,9 @@ import 'package:egeon_deck/features/chat/presentation/widgets/chat_header.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:egeon_ds/commons/widgets/eg/status.dart';
+import 'package:egeon_ds/commons/widgets/moving_avatar.dart';
+
 import '../../support/eg_host.dart';
 
 void main() {
@@ -36,5 +39,12 @@ void main() {
     );
     expect(find.byType(ChatFace), findsOneWidget);
     expect(faded, findsNothing);
+    // O movimento do encerrado termina numa sombra cinza.
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is MovingAvatar && w.status == Status.dead,
+      ),
+      findsNothing,
+    );
   });
 }
