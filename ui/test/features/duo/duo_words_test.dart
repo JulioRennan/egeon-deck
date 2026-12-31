@@ -1,3 +1,4 @@
+import 'package:egeon_deck/commons/utils/pixel_motion/duo/duo_states.dart';
 import 'package:egeon_deck/commons/forms/clock_text.dart';
 import 'package:egeon_deck/features/duo/domain/entities/duo.dart';
 import 'package:egeon_deck/features/duo/domain/entities/duo_board.dart';
@@ -25,12 +26,12 @@ void main() {
       bool thinking = false,
       bool held = false,
       DuoPresenceState presence = const DuoPresenceNone(),
-    }) => DuoScenery.of(
+    }) => sceneryOf(
       duoWith(doing: doing, thinking: thinking, held: held),
       presence,
     );
     for (final scenery in DuoScenery.values) {
-      expect(scenery.state.name, isNotEmpty);
+      expect(duoStateOf(scenery.id).name, isNotEmpty);
     }
     expect(face(DuoDoing.idle), DuoScenery.still);
     expect(face(DuoDoing.following), DuoScenery.working);
