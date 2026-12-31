@@ -1,75 +1,23 @@
 //! As bancadas que já existem: quais ele alcança, deixá-las com ele, tê-las em
 //! espera e pedir algo a elas (D34, D35 e D36).
 
-use std::collections::BTreeMap;
-
 use super::super::bench;
-use super::super::look::{Agent, Bench};
+use super::super::look::Bench;
 use super::super::model::{Bond, Cast, DuoId, Item, Role, Site, Step, StepState, Task};
 use super::super::step::Event;
 use super::super::talk::Card;
 use super::errands::Note;
 use super::{Done, Office, Order, Wanted, slug};
-use crate::features::activity::model::Activity;
 use crate::features::workbench::model::fold;
-use crate::protocol::duo::DuoPause;
-
-/// Entre um turno e outro a bancada fica quieta por um instante, e isso não é
-/// estar parada.
-const QUIET_MS: u64 = 5_000;
 
 impl Office {
     /// As bancadas do app, como estão agora.
     pub fn set_benches(&mut self, benches: Vec<Bench>) {
         // A tela mostra quem trabalha em cada uma.
-        self.changed |= !self.book.duos.is_empty() && self.scene != benches;
-        self.scene = benches;
-    }
-
-    /// O que segura a bancada em que devia haver alguém trabalhando.
-    pub fn pause_of(&self, workbench: &str) -> Option<DuoPause> {
-        self.pauses.get(workbench).copied()
-    }
-
-    /// Quem trabalha se vê pelos terminais, e não pelo que a bancada disse por
-    /// último: com todos parados, nenhum item está em andamento.
-    pub(super) fn note_pauses(&mut self, now: u64) {
-        let steps = self.book.duos.iter().flat_map(|d| &d.tasks);
-        let steps = steps
-            .filter(|t| t.outcome.is_none())
-            .flat_map(|t| &t.steps)
-            .filter(|s| s.is_moving() && s.state.is_making());
-        let mut quiet = BTreeMap::new();
-        let mut pauses = BTreeMap::new();
-        for step in steps {
-            let Some(id) = &step.workbench else { continue };
-            let Some(bench) = self.scene.iter().find(|b| b.id == *id) else {
-                continue;
-            };
-            if bench.agents.iter().any(Agent::is_working) {
-                continue;
-            }
-            let since = self.quiet.get(id).copied().unwrap_or(now);
-            quiet.insert(id.clone(), since);
-            if now.saturating_sub(since) < QUIET_MS {
-                continue;
-            }
-            let any =
-                |wanted: fn(&Activity) -> bool| bench.agents.iter().any(|a| wanted(&a.activity));
-            let why = if step.wake.is_some() {
-                DuoPause::Deciding
-            } else if any(|a| matches!(a, Activity::Failed(_) | Activity::Retrying { .. })) {
-                DuoPause::Failed
-            } else if !bench.asks.is_empty() || any(|a| *a == Activity::Asking) {
-                DuoPause::Asking
-            } else {
-                DuoPause::Stopped
-            };
-            pauses.insert(id.clone(), why);
+        if !self.book.duos.is_empty() && self.scene != benches {
+            self.out.touch();
         }
-        self.quiet = quiet;
-        self.changed |= self.pauses != pauses;
-        self.pauses = pauses;
+        self.scene = benches;
     }
 
     /// As dos projetos dele, sejam suas ou de um Duo.
