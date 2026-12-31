@@ -254,11 +254,7 @@ fn todo_campo_da_bancada_vai_e_volta() {
     );
     w.template = Some("padrao".into());
     w.project = Some("p1".into());
-    w.edges = Some(vec![crate::features::edge::EdgeConfig::new(
-        "a",
-        "b",
-        Some(4),
-    )]);
+    w.edges = Some(vec![crate::features::edge::EdgeConfig::new("a", "b")]);
     w.rules = Some("r".into());
     w.view = Some(ViewMode::Chat);
     w.tab_order = Some(3);
@@ -279,7 +275,6 @@ fn todo_campo_da_bancada_vai_e_volta() {
     }
     let back: WorkbenchConfig = serde_json::from_str(&text).unwrap();
     assert_eq!(back, w);
-    assert_eq!(back.edges.unwrap()[0].max_sends, Some(4));
 }
 
 // ── ViewMode ───────────────────────────────────────────────────────────────

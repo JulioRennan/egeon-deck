@@ -1013,8 +1013,7 @@
             "a": "claude",
             "a_to_b": true,
             "b": "sh",
-            "b_to_a": true,
-            "max_sends": 2
+            "b_to_a": true
           }
         ],
         "name": "dupla",

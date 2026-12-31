@@ -11,7 +11,6 @@ class EdgeLink {
     required this.b,
     this.aToB = true,
     this.bToA = false,
-    this.maxSends = 2,
   });
 
   final String a;
@@ -23,9 +22,6 @@ class EdgeLink {
   /// `b` pode acionar `a`. Na tela, ponta do lado de `a`.
   final bool bToA;
 
-  /// Limite da ligação. Nulo = sem limite próprio, vale só o teto da bancada.
-  final int? maxSends;
-
   bool get isBidirectional => aToB && bToA;
 
   factory EdgeLink.fromMap(Map<String, Object?> map) => EdgeLink(
@@ -33,7 +29,6 @@ class EdgeLink {
     b: map['b']! as String,
     aToB: map['a_to_b'] as bool? ?? false,
     bToA: map['b_to_a'] as bool? ?? false,
-    maxSends: (map['max_sends'] as num?)?.toInt(),
   );
 
   Map<String, Object?> toMap() => {
@@ -41,7 +36,6 @@ class EdgeLink {
     'b': b,
     'a_to_b': aToB,
     'b_to_a': bToA,
-    'max_sends': maxSends,
   };
 
   /// Igualdade só pelo par: é o que identifica a linha na tela. Trocar a

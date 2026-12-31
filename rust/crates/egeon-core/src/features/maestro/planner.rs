@@ -17,9 +17,6 @@ use crate::features::node::model::{Frame, NodeConfig, NodeKind, Overrides};
 use crate::features::path_text;
 use crate::features::workbench::model::WorkbenchConfig;
 
-/// Tetos do que o maestro pode afrouxar: quem tira as guardas de vez é o
-/// usuário.
-pub const MAX_SENDS_CEILING: i64 = 10;
 /// Menor que isto o terminal não mostra uma linha de prompt inteira.
 pub const MINIMUM_SIZE: (f64, f64) = (320.0, 200.0);
 
@@ -375,24 +372,6 @@ pub fn plan(
             ));
             ok = false;
         }
-        match edge.max_sends {
-            PlanField::Set(n) if !(1..=MAX_SENDS_CEILING).contains(&n) => {
-                errors.push(format!(
-                    "aresta {}→{}: max_sends tem de ficar entre 1 e {MAX_SENDS_CEILING}",
-                    edge.from, edge.to
-                ));
-                ok = false;
-            }
-            PlanField::Clear => {
-                errors.push(format!(
-                    "aresta {}→{}: sem limite (null) só o usuário põe — use um número até \
-                     {MAX_SENDS_CEILING}",
-                    edge.from, edge.to
-                ));
-                ok = false;
-            }
-            _ => {}
-        }
         if !ok {
             continue;
         }
@@ -402,15 +381,9 @@ pub fn plan(
             vec![(&edge.from, &edge.to)]
         };
         for (from, to) in pairs {
-            let probe = EdgeConfig::new(from, to, None);
-            if let Some(existing) = edges.iter_mut().find(|e| **e == probe) {
-                existing.max_sends = edge.max_sends.applied(existing.max_sends);
-            } else {
-                let mut fresh = EdgeConfig::with_default_limit(from, to);
-                if !edge.max_sends.is_keep() {
-                    fresh.max_sends = edge.max_sends.applied(None);
-                }
-                edges.push(fresh);
+            let edge = EdgeConfig::new(from, to);
+            if !edges.contains(&edge) {
+                edges.push(edge);
             }
         }
     }
@@ -422,7 +395,7 @@ pub fn plan(
         };
         let mut found = false;
         for (from, to) in pairs {
-            let probe = EdgeConfig::new(from, to, None);
+            let probe = EdgeConfig::new(from, to);
             let before = edges.len();
             edges.retain(|e| *e != probe);
             found = found || edges.len() != before;
@@ -1067,7 +1040,5 @@ fn dropping(
 }
 
 fn same_edges(a: &[EdgeConfig], b: &[EdgeConfig]) -> bool {
-    a.len() == b.len()
-        && a.iter()
-            .all(|edge| b.iter().any(|o| o == edge && o.max_sends == edge.max_sends))
+    a.len() == b.len() && a.iter().all(|edge| b.contains(edge))
 }

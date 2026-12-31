@@ -36,7 +36,9 @@ class EdgePainter extends CustomPainter {
 
   /// Quanto vale um ponto de tela em unidades de documento. O piso de 0.05 é
   /// contra divisão por zero na animação de zoom.
-  double get screenPoint => zoom > 0.05 ? 1 / zoom : 20;
+  double get screenPoint => pointAt(zoom);
+
+  static double pointAt(double zoom) => zoom > 0.05 ? 1 / zoom : 20;
 
   @override
   void paint(Canvas canvas, Size size) {

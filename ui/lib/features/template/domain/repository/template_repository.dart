@@ -36,9 +36,6 @@ abstract interface class TemplateRepository {
   /// Ida, ida e volta, volta.
   Future<void> turn(String draft, EdgeLink link);
 
-  /// Nulo tira o limite.
-  Future<void> limit(String draft, EdgeLink link, int? maxSends);
-
   /// Com o nome de outro já salvo, só grava com [replace].
   Future<TemplateSaved> save(String draft, {required bool replace});
 

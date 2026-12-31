@@ -412,13 +412,10 @@ void main() {
       await cubit.close();
     });
 
-    test('remover a ligação e editar o limite passam pelo core', () async {
+    test('remover a ligação passa pelo core', () async {
       final (:cubit, repository: _) = await canvasCubitFor(
         links: const [EdgeLink(a: 'a', b: 'b')],
       );
-      await cubit.setLimit(cubit.state.links.single, null);
-      await pump();
-      expect(cubit.state.links.single.maxSends, isNull);
       await cubit.removeLink(cubit.state.links.single);
       await pump();
       expect(cubit.state.links, isEmpty);

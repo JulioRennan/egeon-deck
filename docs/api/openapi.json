@@ -3686,14 +3686,6 @@
             },
             "type": "array"
           },
-          "max_sends": {
-            "description": "Nulo: sem limite. Não vem quando a ligação saiu.",
-            "format": "int64",
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
           "ok": {
             "type": "boolean"
           }
@@ -5376,14 +5368,6 @@
           "from": {
             "$ref": "#/components/schemas/NodeId"
           },
-          "max_sends": {
-            "format": "uint32",
-            "minimum": 0,
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
           "to": {
             "$ref": "#/components/schemas/NodeId"
           },
@@ -5446,14 +5430,6 @@
           "b_to_a": {
             "description": "`b` pode acionar `a`: ponta do lado de `a`.",
             "type": "boolean"
-          },
-          "max_sends": {
-            "format": "uint32",
-            "minimum": 0,
-            "type": [
-              "integer",
-              "null"
-            ]
           }
         },
         "required": [
@@ -5619,21 +5595,13 @@
           "from": {
             "type": "string"
           },
-          "max_sends": {
-            "format": "int64",
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
           "to": {
             "type": "string"
           }
         },
         "required": [
           "from",
-          "to",
-          "max_sends"
+          "to"
         ],
         "type": "object"
       },
@@ -6562,6 +6530,13 @@
           "state": {
             "description": "`starting`, `ready`, `working`, `waiting`, `asking`, `background`,\n`awaiting`, `retrying`, `failed` ou `dead`.",
             "type": "string"
+          },
+          "talking_to": {
+            "description": "Os endereços (`bancada/nó`) a quem este agente falou e que ainda não\nresponderam, com ele trabalhando ou parado: a ligação que se mexe no\ncanvas.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "tone": {
             "description": "A cor do texto: `green` (terminou), `orange` (depende de você) ou\n`red` (falhou, encerrado). Ausente mantém o acento do tipo de nó.",
@@ -9163,6 +9138,7 @@
             ]
           },
           "name": {
+            "description": "O nome que você deu ou, sem ele, o que o aparelho se dá.",
             "type": "string"
           },
           "online": {
@@ -9264,10 +9240,34 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "replaces": {
+            "description": "Ele já está pareado, com este nome: aceitar troca a conexão antiga pela\nnova.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
           "expires_at"
+        ],
+        "type": "object"
+      },
+      "RemoteRename": {
+        "properties": {
+          "device": {
+            "description": "O `id` do aparelho, como vem no tópico `remote`.",
+            "type": "string"
+          },
+          "name": {
+            "description": "Vazio volta ao nome que o aparelho se dá.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "device",
+          "name"
         ],
         "type": "object"
       },
@@ -9746,7 +9746,7 @@
         "type": "object"
       },
       "SetEdge": {
-        "description": "Muda o par `from`/`to`: a direção, o limite (`null` tira), ou os dois.",
+        "description": "Muda a direção do par `from`/`to`.",
         "properties": {
           "direction": {
             "anyOf": [
@@ -9760,14 +9760,6 @@
           },
           "from": {
             "$ref": "#/components/schemas/NodeId"
-          },
-          "max_sends": {
-            "format": "uint32",
-            "minimum": 0,
-            "type": [
-              "integer",
-              "null"
-            ]
           },
           "to": {
             "$ref": "#/components/schemas/NodeId"
@@ -11373,35 +11365,6 @@
               },
               "op": {
                 "const": "turn",
-                "type": "string"
-              },
-              "to": {
-                "$ref": "#/components/schemas/NodeId"
-              }
-            },
-            "required": [
-              "op",
-              "from",
-              "to"
-            ],
-            "type": "object"
-          },
-          {
-            "description": "Sem `max_sends`, sem limite.",
-            "properties": {
-              "from": {
-                "$ref": "#/components/schemas/NodeId"
-              },
-              "max_sends": {
-                "format": "uint32",
-                "minimum": 0,
-                "type": [
-                  "integer",
-                  "null"
-                ]
-              },
-              "op": {
-                "const": "limit",
                 "type": "string"
               },
               "to": {
@@ -13485,7 +13448,7 @@
     }
   },
   "info": {
-    "description": "As chamadas HTTP do socket local do Egeon. Os campos com mais de uma palavra ainda vêm também com o nome antigo (`maxSends` ao lado de `max_sends`): use o novo. Gerado do código (`egeon-core::protocol::catalog`); não edite à mão.",
+    "description": "As chamadas HTTP do socket local do Egeon. Os campos com mais de uma palavra ainda vêm também com o nome antigo (`usedBy` ao lado de `used_by`): use o novo. Gerado do código (`egeon-core::protocol::catalog`); não edite à mão.",
     "license": {
       "identifier": "AGPL-3.0-only",
       "name": "AGPL-3.0-only"
@@ -14138,7 +14101,6 @@
                   "edges": [
                     "claude→rev"
                   ],
-                  "max_sends": 10,
                   "ok": true
                 },
                 "schema": {
@@ -14219,7 +14181,6 @@
                   "edges": [
                     "claude→rev"
                   ],
-                  "max_sends": 10,
                   "ok": true
                 },
                 "schema": {
@@ -14696,7 +14657,6 @@
                     "edges": [
                       {
                         "from": "rev",
-                        "max_sends": 10,
                         "to": "claude"
                       }
                     ],
@@ -14852,7 +14812,6 @@
                   "edges": [
                     {
                       "from": "claude",
-                      "max_sends": 3,
                       "to": "rev"
                     }
                   ],

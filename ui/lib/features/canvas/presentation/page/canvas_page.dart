@@ -7,7 +7,6 @@ import '../../../../core/adapters/injector.dart';
 import '../../domain/entities/canvas_card.dart';
 import 'package:egeon_client/features/canvas/domain/entities/canvas_component.dart';
 import 'package:egeon_client/features/canvas/domain/entities/canvas_probe.dart';
-import 'package:egeon_client/features/canvas/domain/entities/edge_link.dart';
 import '../cubit/canvas_arrivals_cubit.dart';
 import '../cubit/canvas_commands.dart';
 import '../cubit/canvas_cubit.dart';
@@ -36,7 +35,6 @@ class CanvasPage extends StatelessWidget {
     this.benchActions,
     this.infoBar,
     this.onRequestConfigure,
-    this.onEditLimit,
     this.onRequestClose,
     this.onRetry,
     this.onCopyPath,
@@ -81,7 +79,6 @@ class CanvasPage extends StatelessWidget {
 
   /// O lápis do card de terminal.
   final ValueChanged<CanvasCard>? onRequestConfigure;
-  final ValueChanged<EdgeLink>? onEditLimit;
   final ValueChanged<CanvasCard>? onRequestClose;
 
   /// "Tentar agora" / "Cancelar tentativa" no status de um agente.
@@ -141,7 +138,6 @@ class CanvasPage extends StatelessWidget {
         benchActions: benchActions,
         infoBar: infoBar,
         onRequestConfigure: onRequestConfigure,
-        onEditLimit: onEditLimit,
         onRequestClose: onRequestClose,
         onRetry: onRetry,
         onCopyPath: onCopyPath,

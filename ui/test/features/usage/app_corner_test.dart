@@ -9,6 +9,7 @@ import 'package:egeon_deck/features/usage/presentation/cubit/limits_cubit.dart';
 import 'package:egeon_deck/features/usage/presentation/widgets/account_panel.dart';
 import 'package:egeon_deck/features/usage/presentation/widgets/spend_bars.dart';
 import 'package:egeon_deck/theme/egeon_colors.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -218,6 +219,21 @@ void main() {
     expect(rig.usage.weekAlerts, [false]);
     await rig.push(tester, both, alerts: false);
     expect(tester.widget<Toggle>(find.byType(Toggle)).on, isFalse);
+  });
+
+  testWidgets('as configurações só fecham no X', (tester) async {
+    await _Rig().pump(tester, both);
+    await open(tester);
+    await tester.tap(find.text('Configurações'));
+    await settle(tester);
+    expect(find.byType(SettingsPanel), findsOneWidget);
+    await tester.tapAt(const Offset(2, 2));
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await settle(tester);
+    expect(find.byType(SettingsPanel), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Fechar'));
+    await settle(tester);
+    expect(find.byType(SettingsPanel), findsNothing);
   });
 
   testWidgets(

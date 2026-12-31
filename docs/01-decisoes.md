@@ -4374,6 +4374,9 @@ fica com cursor, terminal e web, e nenhum code-server sobe (log e `pgrep`).
 
 ## ADR-077 — Só o limite da aresta: sai o teto da bancada, e a fila conta por remetente
 
+> **Superada** pela decisão 145 da migração (2026-12-31): no app novo a ligação
+> não tem limite de envios.
+
 **Contexto.** Havia dois limites de conversa além da aresta. O teto de
 visitas da bancada (`maxVisits`, padrão 4, ADR-012) era a rede para ciclos de
 três ou mais. A guarda de fila cheia (`maxPendingFromAgents = 5`, desde o

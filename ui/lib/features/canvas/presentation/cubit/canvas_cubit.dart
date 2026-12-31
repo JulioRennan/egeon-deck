@@ -492,9 +492,6 @@ class CanvasCubit extends Cubit<CanvasState> {
   Future<void> removeLink(EdgeLink link) =>
       _fire(_links.remove(workbenchId, link));
 
-  Future<void> setLimit(EdgeLink link, int? maxSends) =>
-      _fire(_links.setLimit(workbenchId, link, maxSends));
-
   /// Arrasto saindo do `+` de um nó: a ponta segue o mouse.
   void portDrag(String from, Offset point) => emit(
     CanvasLinking(

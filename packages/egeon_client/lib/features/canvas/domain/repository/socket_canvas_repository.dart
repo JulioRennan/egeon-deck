@@ -136,16 +136,6 @@ class SocketCanvasRepository implements CanvasRepository {
         'direction': 'cycle',
       });
 
-  /// `max_sends: null` é "sem limite próprio": a chave vai mesmo vazia.
-  @override
-  Future<void> setLinkLimit(String workbenchId, EdgeLink link, int? maxSends) =>
-      _request('set_edge', {
-        'workbench': workbenchId,
-        'from': link.a,
-        'to': link.b,
-        'max_sends': maxSends,
-      });
-
   @override
   Future<void> removeNode(String workbenchId, String nodeId) =>
       _request('remove_node', {'workbench': workbenchId, 'node': nodeId});

@@ -20,6 +20,7 @@ pub const PAIRING_LASTS: Duration = Duration::from_secs(120);
 
 /// O nome vem do celular e aparece na tela e no log.
 const NAME_LIMIT: usize = 60;
+const UNIT_LIMIT: usize = 64;
 
 pub fn encode(bytes: &[u8]) -> String {
     URL_SAFE_NO_PAD.encode(bytes)
@@ -36,11 +37,25 @@ pub struct Device {
     pub id: String,
     /// A chave X25519 da conversa.
     pub noise: String,
+    /// O nome que ele se dá.
     pub name: String,
+    /// O nome que você deu a ele.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    /// O que não muda quando ele esquece o computador e pareia de novo, com
+    /// chaves novas. Só reconhece: quem dá acesso são as chaves.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unit: Option<String>,
     #[serde(rename = "pairedAt")]
     pub paired_at: u64,
     #[serde(rename = "lastSeen", default, skip_serializing_if = "Option::is_none")]
     pub last_seen: Option<u64>,
+}
+
+impl Device {
+    pub fn shown(&self) -> &str {
+        self.label.as_deref().unwrap_or(&self.name)
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -57,6 +72,14 @@ pub struct Settings {
 }
 
 impl Settings {
+    /// Outro pareamento deste mesmo celular.
+    pub fn twin(&self, id: &str, unit: Option<&str>) -> Option<&Device> {
+        let unit = unit?;
+        self.devices
+            .iter()
+            .find(|d| d.id != id && d.unit.as_deref() == Some(unit))
+    }
+
     pub fn relay(&self) -> &str {
         if self.relay.is_empty() {
             DEFAULT_RELAY
@@ -194,13 +217,21 @@ pub fn check_relay(url: &str) -> Result<String, String> {
 }
 
 pub fn clean_name(name: &str) -> String {
+    clean_label(name).unwrap_or_else(|| "Celular".to_owned())
+}
+
+/// `None` quando não sobra nome.
+pub fn clean_label(name: &str) -> Option<String> {
     let name: String = name
+        .trim()
         .chars()
         .filter(|c| !c.is_control())
         .take(NAME_LIMIT)
         .collect();
-    match name.trim() {
-        "" => "Celular".to_owned(),
-        name => name.to_owned(),
-    }
+    Some(name.trim().to_owned()).filter(|n| !n.is_empty())
+}
+
+/// Um celular de antes não o manda, e um texto estranho não identifica ninguém.
+pub fn clean_unit(unit: Option<String>) -> Option<String> {
+    unit.filter(|u| (16..=UNIT_LIMIT).contains(&u.len()) && u.chars().all(|c| c.is_ascii_graphic()))
 }

@@ -114,7 +114,7 @@ abstract final class EdgeCurve {
 
   static Offset targetPort(Rect frame) => Offset(frame.left, frame.center.dy);
 
-  /// Onde a fileira de controles da aresta (direção, limite, remover) começa,
+  /// Onde a fileira de controles da aresta (direção, remover) começa,
   /// em y. Na linha deitada ela sobe acima do meio para não cobrir a linha; na
   /// de pé, subir é deslizar ao longo dela — ali se centram no ponto médio.
   static double controlsTop({

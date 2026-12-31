@@ -176,26 +176,6 @@ class InMemoryCanvasRepository implements CanvasRepository {
       b: current.b,
       aToB: aToB,
       bToA: bToA,
-      maxSends: current.maxSends,
-    );
-    _publish();
-  }
-
-  @override
-  Future<void> setLinkLimit(
-    String workbenchId,
-    EdgeLink link,
-    int? maxSends,
-  ) async {
-    final index = _links.indexOf(link);
-    if (index < 0) return;
-    final current = _links[index];
-    _links[index] = EdgeLink(
-      a: current.a,
-      b: current.b,
-      aToB: current.aToB,
-      bToA: current.bToA,
-      maxSends: maxSends,
     );
     _publish();
   }

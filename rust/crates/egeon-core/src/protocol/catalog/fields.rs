@@ -87,7 +87,6 @@ pub const INPUT: &[(&str, &str)] = &[
     ("chat_complete.to", "id do agente que vai receber"),
     ("chat_send.to", "ids dos agentes que recebem"),
     ("both", "vale nos dois sentidos"),
-    ("max_sends", "máximo de envios seguidos; null tira o limite"),
     ("direction", "->, <-, <->, cycle ou none"),
     ("index", "posição no botão de esforço"),
     ("node_form_screen.template", "o que já foi preenchido"),

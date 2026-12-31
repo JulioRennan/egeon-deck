@@ -21,6 +21,9 @@ abstract interface class RemoteRepository {
   /// A resposta a quem leu o código.
   Future<void> confirm({required bool accept});
 
+  /// [name] vazio volta ao nome que o aparelho se dá.
+  Future<void> rename(String device, String name);
+
   /// O aparelho sai da lista e não volta sem outro código.
   Future<void> revoke(String device);
 

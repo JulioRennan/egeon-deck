@@ -13,7 +13,7 @@ use std::collections::HashMap;
 
 use super::{Actor, Replier, not_ported};
 use crate::commons::ids::{WorkbenchId, WorkbenchName};
-use crate::features::edge::model::{EdgeConfig, EdgeLink};
+use crate::features::edge::model::EdgeConfig;
 use crate::features::node::model::Frame;
 use crate::features::workbench::model::ViewMode as ConfigView;
 use crate::features::workspace::multi::default_name;
@@ -299,27 +299,6 @@ impl Actor {
                     if reply.json["ok"] != true {
                         return reply_of(re, &reply);
                     }
-                }
-                if let Some(limit) = e.max_sends
-                    && let Some(index) = self.org.index_of(&e.workbench)
-                {
-                    let bench = &mut self.org.state.workbenches[index];
-                    let (a, b) = EdgeLink::pair(e.from.as_str(), e.to.as_str());
-                    let Some(link) = EdgeLink::collapse(bench.edge_list())
-                        .into_iter()
-                        .find(|l| l.a == a && l.b == b)
-                    else {
-                        return Reply::err(
-                            re,
-                            format!("não existe ligação entre '{}' e '{}'", e.from, e.to),
-                        );
-                    };
-                    let typed = limit.map(|n| n.to_string()).unwrap_or_default();
-                    let outcome = crate::features::canvas::edges::edit_limit(bench, &link, &typed);
-                    for note in outcome.notes {
-                        crate::log!("{note}");
-                    }
-                    self.apply_org(vec![OrgEffect::PersistWorkbenches]);
                 }
                 Reply::ok(re)
             }

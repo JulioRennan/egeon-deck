@@ -153,6 +153,6 @@ na thread dela, a fila espera, e a resposta volta para você como prompt
 com o id da tarefa.
 
 A topologia muda enquanto você trabalha — consulte na hora, não confie no
-que viu no começo da conversa. Endereço fora da lista é recusado, e uma
-cadeia longa demais de agentes falando entre si também: quando isso
-acontecer, volte a falar com o usuário em vez de insistir.
+que viu no começo da conversa. Endereço fora da lista é recusado. Se
+a conversa entre vocês girar sem avançar, pare e volte a falar com o
+usuário.

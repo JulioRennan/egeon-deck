@@ -170,13 +170,6 @@ impl Actor {
             TemplateChange::Turn { from, to } => {
                 draft.turn(from.as_str(), to.as_str()).map(|()| None)
             }
-            TemplateChange::Limit {
-                from,
-                to,
-                max_sends,
-            } => draft
-                .limit(from.as_str(), to.as_str(), max_sends)
-                .map(|()| None),
         };
         match done {
             Ok(node) => {

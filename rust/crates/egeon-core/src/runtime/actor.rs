@@ -869,6 +869,7 @@ impl Actor {
             | CommandKind::RemoteTest(_)
             | CommandKind::RemotePair(_)
             | CommandKind::RemoteConfirm(_)
+            | CommandKind::RemoteRename(_)
             | CommandKind::RemoteRevoke(_)
             | CommandKind::RemoteDisconnect(_)) => match self.remote_command(client, re, kind) {
                 Some(reply) => reply,
@@ -1183,7 +1184,11 @@ impl Actor {
         )?;
         // O subtítulo do card da fila é o resumo dela, e a conexão do nó ACP,
         // que só o ator sabe.
+        let mut conversations = dispatcher.conversations();
         for node in &mut state.nodes {
+            if let Some(activity) = &mut node.activity {
+                activity.talking_to = conversations.remove(&node.address).unwrap_or_default();
+            }
             if node.transport.is_some()
                 && let Some(terminal) =
                     crate::runtime::org::screen_id(state.workbench.as_str(), node.id.as_str())
@@ -1244,6 +1249,8 @@ impl Actor {
                     let summaries = self.dispatch.coordination.dispatcher.activity_summary();
                     self.activity_watch.published = summaries.clone();
                     self.activity_watch.badge = self.badge_of(&summaries);
+                    self.activity_watch.conversations =
+                        self.dispatch.coordination.dispatcher.conversations();
                     EventBody::Workspaces(self.workspaces_state_with(&summaries))
                 }
                 Topic::Nodes(id) => {

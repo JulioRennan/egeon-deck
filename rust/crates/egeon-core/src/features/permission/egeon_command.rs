@@ -2,7 +2,7 @@
 //! pergunta 94): ler a bancada e conversar com os vizinhos é o canal do próprio
 //! Egeon, e o protocolo pede um `egeon trace` por turno. Pedir permissão a cada
 //! um pararia todo turno do agente à espera de alguém. O resto da cadeia
-//! (aresta, `maxSends`, fila, os poderes de maestro) continua valendo, porque
+//! (aresta, fila, os poderes de maestro) continua valendo, porque
 //! quem confere é o `egeon`.
 //!
 //! O pedido é lido como o bash o leria, num subconjunto pequeno: comandos

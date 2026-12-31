@@ -102,10 +102,6 @@ class SocketTemplateRepository implements TemplateRepository {
   Future<void> turn(String draft, EdgeLink link) => _pair(draft, 'turn', link);
 
   @override
-  Future<void> limit(String draft, EdgeLink link, int? maxSends) =>
-      _pair(draft, 'limit', link, {'max_sends': ?maxSends});
-
-  @override
   Future<TemplateSaved> save(String draft, {required bool replace}) async {
     final reply = await _request('template_save', {
       'draft': draft,

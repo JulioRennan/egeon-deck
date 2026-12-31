@@ -21,18 +21,25 @@ class SecureDeviceVault implements DeviceVault {
   static const _keys = 'keys';
   static const _computer = 'computer';
   static const _guard = 'guard';
+  static const _unit = 'unit';
 
   @override
   Future<DeviceKeys> keys() async {
+    final unit = await _ownUnit();
     final saved = await _storage.read(key: _keys);
     if (saved != null) {
       final map = jsonDecode(saved) as Map<String, Object?>;
       return DeviceKeys(
         identity: decodeKey(map['identity']! as String),
         noise: decodeKey(map['noise']! as String),
+        unit: unit,
       );
     }
-    final fresh = DeviceKeys(identity: randomKey(), noise: randomKey());
+    final fresh = DeviceKeys(
+      identity: randomKey(),
+      noise: randomKey(),
+      unit: unit,
+    );
     await _storage.write(
       key: _keys,
       value: jsonEncode({
@@ -40,6 +47,16 @@ class SecureDeviceVault implements DeviceVault {
         'noise': encodeKey(fresh.noise),
       }),
     );
+    return fresh;
+  }
+
+  /// Sorteado uma vez. No iPhone o Keychain o guarda mesmo se o app for
+  /// apagado; no Android ele vai embora com o app.
+  Future<String> _ownUnit() async {
+    final saved = await _storage.read(key: _unit);
+    if (saved != null) return saved;
+    final fresh = encodeKey(randomKey());
+    await _storage.write(key: _unit, value: fresh);
     return fresh;
   }
 

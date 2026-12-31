@@ -45,8 +45,6 @@ abstract interface class CanvasRepository {
   /// Próximo estado do botão de direção: ida → ida e volta → volta → ida.
   Future<void> cycleLink(String workbenchId, EdgeLink link);
 
-  Future<void> setLinkLimit(String workbenchId, EdgeLink link, int? maxSends);
-
   Future<void> removeNode(String workbenchId, String nodeId);
 
   /// O ⌘-clique no subtítulo: a pasta do terminal no Finder.

@@ -121,15 +121,6 @@ impl DispatchRequest {
     }
 }
 
-/// Mensagens de `sender` esperando leitura, pela cadeia de cada uma: o
-/// remetente é o penúltimo elo (o último é o próprio destino). ADR-077.
-pub fn sender_backlog<'a>(sender: &str, chains: impl IntoIterator<Item = &'a [String]>) -> usize {
-    chains
-        .into_iter()
-        .filter(|chain| chain.len() >= 2 && chain[chain.len() - 2] == sender)
-        .count()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -250,35 +241,5 @@ mod tests {
         let req = DispatchRequest::from_message("deck/b", b"  oi\n\n");
         assert_eq!(req.target, "deck/b");
         assert_eq!(req.build_prompt().as_deref(), Some("oi"));
-    }
-
-    fn chains(raw: &[&[&str]]) -> Vec<Vec<String>> {
-        raw.iter()
-            .map(|c| c.iter().map(|s| (*s).to_owned()).collect())
-            .collect()
-    }
-
-    #[test]
-    fn backlog_counts_only_the_sender() {
-        let chains = chains(&[
-            &["deck/w01", "deck/maestro"],
-            &["deck/w02", "deck/maestro"],
-            &["deck/maestro", "deck/w01", "deck/maestro"],
-            &["deck/w03", "deck/maestro"],
-        ]);
-        let count = |s| sender_backlog(s, chains.iter().map(Vec::as_slice));
-        assert_eq!(count("deck/w01"), 2);
-        assert_eq!(count("deck/w02"), 1);
-        assert_eq!(count("deck/w09"), 0);
-    }
-
-    #[test]
-    fn backlog_whole_team_counts_one_each() {
-        let team: Vec<Vec<String>> = (1..=14)
-            .map(|i| vec![format!("deck/w{i}"), "deck/maestro".to_owned()])
-            .collect();
-        assert!((1..=14).all(|i| {
-            sender_backlog(&format!("deck/w{i}"), team.iter().map(Vec::as_slice)) == 1
-        }));
     }
 }

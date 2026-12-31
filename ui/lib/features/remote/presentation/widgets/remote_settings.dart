@@ -253,10 +253,45 @@ class _DeviceRow extends StatefulWidget {
 class _DeviceRowState extends State<_DeviceRow> {
   var _sure = false;
 
+  /// O nome sendo digitado; nulo fora da edição.
+  TextEditingController? _name;
+
+  @override
+  void dispose() {
+    _name?.dispose();
+    super.dispose();
+  }
+
+  void _edit() {
+    final name = widget.device.name;
+    setState(() {
+      _sure = false;
+      _name = TextEditingController(text: name)
+        ..selection = TextSelection(baseOffset: 0, extentOffset: name.length);
+    });
+  }
+
+  void _stopEditing() {
+    final name = _name;
+    setState(() => _name = null);
+    // O campo ainda o usa até o fim deste quadro.
+    WidgetsBinding.instance.addPostFrameCallback((_) => name?.dispose());
+  }
+
+  void _save() {
+    final name = _name!.text.trim();
+    _stopEditing();
+    if (name == widget.device.name) return;
+    context.read<RemoteCubit>().rename(widget.device.id, name);
+  }
+
   @override
   Widget build(BuildContext context) {
     final cubit = context.read<RemoteCubit>();
     final device = widget.device;
+    if (_name case final name?) {
+      return _NameEditor(name, onSave: _save, onCancel: _stopEditing);
+    }
     return SettingsRow(
       device.name,
       about: device.online ? 'Conectado agora' : _lastSeen(device.lastSeen),
@@ -264,6 +299,14 @@ class _DeviceRowState extends State<_DeviceRow> {
         mainAxisSize: MainAxisSize.min,
         spacing: EgeonSpace.s2,
         children: [
+          if (!_sure)
+            Button(
+              key: ValueKey('rename-${device.id}'),
+              label: 'Renomear',
+              kind: ButtonKind.ghost,
+              size: ButtonSize.sm,
+              onPressed: _edit,
+            ),
           if (_sure)
             Button(
               label: 'Manter',
@@ -295,6 +338,51 @@ class _DeviceRowState extends State<_DeviceRow> {
         ? 'Último acesso ontem'
         : 'Último acesso há ${ago.inDays} dias';
   }
+}
+
+/// O nome da conexão, no lugar da linha dela.
+class _NameEditor extends StatelessWidget {
+  const _NameEditor(this.name, {required this.onSave, required this.onCancel});
+
+  final TextEditingController name;
+  final VoidCallback onSave;
+  final VoidCallback onCancel;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(vertical: EgeonSpace.s4),
+    decoration: BoxDecoration(
+      border: Border(top: BorderSide(color: context.eg.lineSubtle)),
+    ),
+    child: Row(
+      spacing: EgeonSpace.s2,
+      children: [
+        Expanded(
+          child: TextField(
+            key: const ValueKey('device-name'),
+            controller: name,
+            placeholder: 'Vazio volta ao nome do aparelho',
+            autofocus: true,
+            inputFormatters: [LengthLimitingTextInputFormatter(60)],
+            onSubmitted: (_) => onSave(),
+          ),
+        ),
+        Button(
+          label: 'Cancelar',
+          kind: ButtonKind.ghost,
+          size: ButtonSize.sm,
+          onPressed: onCancel,
+        ),
+        Button(
+          key: const ValueKey('device-name-save'),
+          label: 'Salvar',
+          kind: ButtonKind.primary,
+          size: ButtonSize.sm,
+          onPressed: onSave,
+        ),
+      ],
+    ),
+  );
 }
 
 /// O endereço do relay: o do app ou um próprio.

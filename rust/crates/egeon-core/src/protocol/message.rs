@@ -46,7 +46,7 @@ use super::org::{
     WorktreeSource,
 };
 use super::remote::{
-    RemoteConfirm, RemoteDeviceRef, RemotePair, RemoteSet, RemoteState, RemoteTest,
+    RemoteConfirm, RemoteDeviceRef, RemotePair, RemoteRename, RemoteSet, RemoteState, RemoteTest,
 };
 use super::screen::{Effect, Frame, KeyPress, Size};
 use super::skills::{SkillLink, SkillLookSet, SkillRef, SkillSave, SkillToggle, SkillsState};
@@ -427,6 +427,7 @@ pub enum CommandKind {
     RemotePair(RemotePair),
     /// Aceita ou recusa o aparelho que usou o código.
     RemoteConfirm(RemoteConfirm),
+    RemoteRename(RemoteRename),
     RemoteRevoke(RemoteDeviceRef),
     RemoteDisconnect(RemoteDeviceRef),
     /// A IA do Egeon: a escolha e as opções (`AssistantView`).

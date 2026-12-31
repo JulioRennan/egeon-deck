@@ -41,6 +41,17 @@ fn read_code(link: &str) -> Code {
 impl Phone {
     /// `None` quando o relay ou o computador recusam.
     async fn dial(relay: &FakeRelay, code: &Code, seed: u8, pairing: bool) -> Option<Self> {
+        Self::dial_as(relay, code, seed, pairing, None).await
+    }
+
+    /// `unit` é o identificador fixo do celular; as chaves saem de `seed`.
+    async fn dial_as(
+        relay: &FakeRelay,
+        code: &Code,
+        seed: u8,
+        pairing: bool,
+        unit: Option<&str>,
+    ) -> Option<Self> {
         let identity = SigningKey::from_bytes(&[seed; 32]);
         let device = encode(identity.verifying_key().as_bytes());
         let secret: [u8; 32] = code.secret.clone().try_into().unwrap();
@@ -76,7 +87,7 @@ impl Phone {
             text: String::new(),
         };
         phone
-            .raw(&json!({"version": 1, "name": "iPhone"}).to_string())
+            .raw(&json!({"version": 1, "name": "iPhone", "unit": unit}).to_string())
             .await;
         let hello = phone.message().await?;
         assert!(hello.contains("Mesa de teste"), "{hello}");
@@ -185,6 +196,78 @@ async fn pareia_ve_as_bancadas_e_nao_vira_a_janela() {
 
     let settings = std::fs::read_to_string(rig.h._home.0.join("data").join("remote.json")).unwrap();
     assert!(settings.contains("iPhone") && !settings.contains("sign"));
+}
+
+const UNIT: &str = "celular-0123456789";
+
+impl Rig {
+    async fn dial_unit(&self, seed: u8, pairing: bool) -> Option<Phone> {
+        Phone::dial_as(&self.h.relay, &self.code, seed, pairing, Some(UNIT)).await
+    }
+
+    async fn rename(&mut self, device: &Value, name: &str, shown: &str) {
+        self.ui
+            .send(json!({"id": 8, "cmd": "remote_rename", "device": device, "name": name}))
+            .await;
+        self.ui.until(|v| v["devices"][0]["name"] == shown).await;
+    }
+}
+
+#[tokio::test]
+async fn o_mesmo_celular_pareado_de_novo_troca_a_conexao_e_guarda_o_nome() {
+    let mut rig = Rig::start().await;
+    let mut phone = rig.dial_unit(1, true).await.unwrap();
+    rig.answer(true).await;
+    assert_eq!(phone.message().await.unwrap(), "\"paired\"");
+    let shown = rig.ui.until(|v| v["devices"][0]["id"].is_string()).await;
+    let first = shown["devices"][0]["id"].clone();
+    rig.rename(&first, "  Meu iPhone ", "Meu iPhone").await;
+
+    // Esqueceu o computador: chaves novas, o mesmo aparelho.
+    rig.code = show_code(&mut rig.ui).await;
+    let mut phone = rig.dial_unit(2, true).await.unwrap();
+    let asked = rig.ui.until(|v| v["pairing"]["asking"].is_string()).await;
+    assert_eq!(asked["pairing"]["replaces"], "Meu iPhone");
+    rig.ui
+        .send(json!({"id": 5, "cmd": "remote_confirm", "accept": true}))
+        .await;
+    assert_eq!(phone.message().await.unwrap(), "\"paired\"");
+    let shown = rig
+        .ui
+        .until(|v| v["devices"].is_array() && v["pairing"].is_null())
+        .await;
+    assert_eq!(shown["devices"].as_array().unwrap().len(), 1, "{shown}");
+    assert_ne!(shown["devices"][0]["id"], first);
+    assert_eq!(shown["devices"][0]["name"], "Meu iPhone");
+    assert!(rig.dial_unit(1, false).await.is_none(), "as chaves velhas");
+    assert!(rig.dial_unit(2, false).await.is_some());
+
+    let id = shown["devices"][0]["id"].clone();
+    rig.rename(&id, " ", "iPhone").await;
+}
+
+#[tokio::test]
+async fn quem_pareou_antes_do_identificador_o_conta_ao_conectar() {
+    let mut rig = Rig::start().await;
+    rig.paired(1).await;
+    rig.code = show_code(&mut rig.ui).await;
+    rig.paired(2).await;
+    let shown = rig
+        .ui
+        .until(|v| v["devices"].as_array().is_some_and(|d| d.len() == 2))
+        .await;
+    assert_eq!(
+        shown["devices"][1]["name"], "iPhone",
+        "sem identificador, são dois"
+    );
+
+    let _old = rig.dial_unit(1, false).await.unwrap();
+    rig.ui.until(|v| v["devices"][0]["online"] == true).await;
+    let _new = rig.dial_unit(2, false).await.unwrap();
+    rig.ui
+        .until(|v| v["devices"].as_array().is_some_and(|d| d.len() == 1))
+        .await;
+    assert!(rig.dial_unit(1, false).await.is_none());
 }
 
 #[tokio::test]

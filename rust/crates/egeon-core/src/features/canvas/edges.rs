@@ -10,7 +10,7 @@ use std::collections::{HashSet, VecDeque};
 
 use serde_json::Value;
 
-use crate::features::edge::{DEFAULT_SENDS, EdgeConfig, EdgeLink};
+use crate::features::edge::{EdgeConfig, EdgeLink};
 use crate::features::node::model::NodeKind;
 use crate::features::workbench::model::WorkbenchConfig;
 use crate::protocol::handler::{refusal, wire};
@@ -102,7 +102,7 @@ pub fn check_link(cfg: &WorkbenchConfig, from: &str, to: &str) -> Result<(), Str
 /// em qualquer sentido, é ignorada.
 pub fn add(cfg: &mut WorkbenchConfig, edge: EdgeConfig) -> EdgeOutcome {
     let mut edges = cfg.edge_list().to_vec();
-    let reversed = EdgeConfig::with_default_limit(&edge.to, &edge.from);
+    let reversed = EdgeConfig::new(&edge.to, &edge.from);
     if edges.contains(&edge) || edges.contains(&reversed) {
         return EdgeOutcome::default();
     }
@@ -126,10 +126,9 @@ pub fn add(cfg: &mut WorkbenchConfig, edge: EdgeConfig) -> EdgeOutcome {
 ///
 /// Ciclo é legítimo — revisor e implementador são exatamente isso — mas não
 /// pode ser silencioso: é ele que faz duas máquinas conversarem sem você no
-/// meio. Par conversando é o padrão, e `maxSends` é quem segura ele: avisar em
-/// toda ligação criada transformaria o banner em ruído, e ruído não avisa nada.
-/// O que ainda merece aviso é o ciclo de três nós ou mais, seguro só pelo
-/// limite de cada seta (ADR-012, ADR-077).
+/// meio. Par conversando é o padrão: avisar em toda ligação criada transformaria
+/// o banner em ruído, e ruído não avisa nada. O que ainda merece aviso é o ciclo
+/// de três nós ou mais (ADR-012).
 pub fn cycle_warning(
     bench: &str,
     edge: &EdgeConfig,
@@ -139,7 +138,7 @@ pub fn cycle_warning(
     let text = path.join(" → ");
     Some((
         format!(
-            "Ciclo: {text} — cada ligação dispara até o limite dela na mesma cadeia, depois recusa"
+            "Ciclo: {text} — eles podem seguir conversando sem você, até um terminar ou você parar"
         ),
         format!("aresta[{bench}]: ciclo {text}"),
     ))
@@ -161,39 +160,6 @@ pub fn remove(cfg: &mut WorkbenchConfig, link: &EdgeLink) -> EdgeOutcome {
         notes: vec![format!(
             "aresta[{}]: removida {} ↔ {}",
             cfg.name, link.a, link.b
-        )],
-        banner: None,
-    }
-}
-
-/// Quantas idas e voltas esta ligação permite, como o diálogo digitou.
-///
-/// Vazio = sem limite próprio, sobra o teto da bancada. Texto que não é número
-/// não muda nada, em vez de virar "sem limite": você digitou algo, e interpretar
-/// isso como "libera" é o erro mais caro possível nesse campo. Grava nos dois
-/// sentidos (na tela é uma linha, e um número que valesse só para a ida deixaria
-/// a volta com o valor antigo) e nunca abaixo de 1.
-pub fn edit_limit(cfg: &mut WorkbenchConfig, link: &EdgeLink, typed: &str) -> EdgeOutcome {
-    let typed = typed.trim();
-    let limit = if typed.is_empty() {
-        None
-    } else {
-        typed.parse::<i64>().ok()
-    };
-    if !typed.is_empty() && limit.is_none() {
-        return EdgeOutcome::default();
-    }
-    let mut updated = link.clone();
-    updated.max_sends = limit.map(|n| n.max(1));
-    replace(cfg, &updated);
-    EdgeOutcome {
-        changed: true,
-        notes: vec![format!(
-            "aresta[{}]: {} ↔ {} limite {}",
-            cfg.name,
-            link.a,
-            link.b,
-            limit.map_or_else(|| "nenhum".to_owned(), |n| n.to_string())
         )],
         banner: None,
     }
@@ -239,16 +205,11 @@ pub fn apply(
     let existing = EdgeLink::collapse(cfg.edge_list())
         .into_iter()
         .find(|l| l.a == a && l.b == b);
-    let kept_limit = existing
-        .as_ref()
-        .and_then(|e| e.max_sends)
-        .or(Some(DEFAULT_SENDS));
     let link = |a_to_b: bool, b_to_a: bool| EdgeLink {
         a: a.to_owned(),
         b: b.to_owned(),
         a_to_b,
         b_to_a,
-        max_sends: kept_limit,
     };
 
     let target = match direction {
@@ -256,7 +217,7 @@ pub fn apply(
             if let Some(existing) = existing {
                 return (edge_payload(Some(&existing), a, b), none());
             }
-            let outcome = add(cfg, EdgeConfig::with_default_limit(from, to));
+            let outcome = add(cfg, EdgeConfig::new(from, to));
             let created = EdgeLink::collapse(cfg.edge_list())
                 .into_iter()
                 .find(|l| l.a == a && l.b == b);
@@ -273,7 +234,6 @@ pub fn apply(
                 a: a.to_owned(),
                 b: b.to_owned(),
                 direction: "none".to_owned(),
-                max_sends: None,
                 edges: Vec::new(),
             });
             return match existing {
@@ -323,7 +283,6 @@ fn edge_payload(link: Option<&EdgeLink>, a: &str, b: &str) -> Value {
         a: a.to_owned(),
         b: b.to_owned(),
         direction: direction.to_owned(),
-        max_sends: Some(link.max_sends),
         edges: link
             .edges()
             .iter()

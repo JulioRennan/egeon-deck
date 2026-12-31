@@ -106,6 +106,22 @@ void main() {
     expect(remote.log, ['revoga=d1']);
   });
 
+  testWidgets('a conexão ganha um nome, e cancelar não muda nada', (
+    tester,
+  ) async {
+    await open(tester, settings());
+    await show(tester, _on);
+    await tap(tester, 'rename-d1');
+    await tester.enterText(find.byType(EditableText).first, 'Meu iPhone');
+    await tap(tester, 'Cancelar');
+    expect(remote.log, isEmpty);
+    await tap(tester, 'rename-d1');
+    await tester.enterText(find.byType(EditableText).first, ' Meu iPhone ');
+    await tap(tester, 'device-name-save');
+    expect(remote.log, ['renomeia=d1:Meu iPhone']);
+    expect(find.byKey(const ValueKey('device-name')), findsNothing);
+  });
+
   testWidgets('testa e troca o relay, e conta a recusa', (tester) async {
     await open(tester, settings());
     await show(tester, _on);
@@ -161,6 +177,20 @@ void main() {
     expect(remote.log, ['aceito=true']);
     await show(tester, _on);
     expect(find.text('Parear com iPhone?'), findsNothing);
+  });
+
+  testWidgets('o mesmo celular de novo avisa que troca a conexão', (
+    tester,
+  ) async {
+    await open(tester, const RemoteDoor(child: SizedBox.expand()));
+    await show(
+      tester,
+      const RemoteAccess(
+        enabled: true,
+        pairing: RemotePairing(asking: 'iPhone', replaces: 'Meu iPhone'),
+      ),
+    );
+    expect(find.textContaining('já está pareado como “Meu iPhone”'), findsOne);
   });
 
   testWidgets('o pedido que venceu leva a pergunta e não responde', (

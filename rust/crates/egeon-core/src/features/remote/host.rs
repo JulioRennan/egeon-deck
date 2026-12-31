@@ -12,7 +12,7 @@ use tokio::sync::{mpsc, oneshot, watch};
 use tokio::task::JoinSet;
 use tokio::time::timeout;
 
-use super::model::{Device, Keys, clean_name, decode, encode};
+use super::model::{Device, Keys, clean_name, clean_unit, decode, encode};
 use super::noise::{self, Cipher, MAX_PLAIN, Peer};
 use crate::ports::relay::{Guests, Relay, RelayAccount, RelayError, RelayLine, Visit};
 
@@ -76,6 +76,8 @@ pub enum HostEvent {
     },
     Opened {
         device: String,
+        /// O identificador fixo do celular, se ele o disse.
+        unit: Option<String>,
         stream: DuplexStream,
     },
     Closed {
@@ -89,6 +91,9 @@ pub enum HostEvent {
 pub struct Hello {
     pub version: u32,
     pub name: String,
+    /// O identificador fixo do celular; o computador não manda nenhum.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub unit: Option<String>,
 }
 
 /// O fim da conversa, dito dentro do canal: só o computador pode dizê-lo, e o
@@ -237,12 +242,16 @@ async fn visit(
         return;
     }
     match known {
-        Some(known) if !pairing => session(tunnel, plan, events, &known.id).await,
+        Some(known) if !pairing => {
+            session(tunnel, plan, events, &known.id, clean_unit(hello.unit)).await
+        }
         _ => {
             let candidate = Device {
                 id: device,
                 noise: encode(&noise),
                 name: clean_name(&hello.name),
+                label: None,
+                unit: clean_unit(hello.unit),
                 paired_at: 0,
                 last_seen: None,
             };
@@ -276,6 +285,7 @@ async fn greet(
     let ours = Hello {
         version: VERSION,
         name: plan.computer.clone(),
+        unit: None,
     };
     tunnel.say(&ours).await?;
     Some((tunnel, hello, noise))
@@ -315,11 +325,13 @@ async fn session(
     mut plan: watch::Receiver<Arc<Plan>>,
     events: mpsc::Sender<HostEvent>,
     device: &str,
+    unit: Option<String>,
 ) {
     let kicks = plan.borrow().kicks(device);
     let (ours, theirs) = tokio::io::duplex(MAX_PLAIN);
     let opened = HostEvent::Opened {
         device: device.to_owned(),
+        unit,
         stream: theirs,
     };
     if events.send(opened).await.is_err() {

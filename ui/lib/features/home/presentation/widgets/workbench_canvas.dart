@@ -16,14 +16,11 @@ import 'package:egeon_client/features/canvas/domain/entities/canvas_component.da
 import 'package:egeon_client/features/canvas/domain/entities/canvas_tool.dart';
 import '../../../../theme/egeon_colors.dart';
 import 'package:egeon_client/features/canvas/domain/entities/canvas_probe.dart';
-import 'package:egeon_client/features/canvas/domain/entities/edge_link.dart';
 import 'package:egeon_client/features/canvas/domain/errors/canvas_error.dart';
-import 'package:egeon_client/features/canvas/domain/usecase/edit_links.dart';
 import 'package:egeon_client/features/canvas/domain/usecase/open_in_editor.dart';
 import 'package:egeon_client/features/canvas/domain/usecase/open_node_folder.dart';
 import 'package:egeon_client/features/canvas/domain/usecase/remove_node.dart';
 import '../../../canvas/presentation/cubit/canvas_commands.dart';
-import '../../../canvas/presentation/widgets/edge_limit_dialog.dart';
 import '../../../canvas/presentation/page/canvas_page.dart';
 import '../../../canvas/presentation/widgets/canvas_bench_actions.dart';
 import '../../../node/agent/domain/errors/agent_error.dart';
@@ -52,8 +49,7 @@ import '../forms/app_forms.dart';
 import '../forms/form_request.dart';
 
 /// O canvas da bancada na tela: o terminal no corpo de cada card de terminal e
-/// as duas perguntas que o canvas deixa para a casca — o limite de uma ligação
-/// e a confirmação de fechar um nó.
+/// a pergunta que o canvas deixa para a casca: a confirmação de fechar um nó.
 class WorkbenchCanvas extends StatelessWidget {
   const WorkbenchCanvas({
     required this.bench,
@@ -191,7 +187,6 @@ class WorkbenchCanvas extends StatelessWidget {
           ? _shellForm(context, nodeId: card.id)
           : _nodeForm(context, nodeId: card.id),
     ),
-    onEditLimit: (link) => editEdgeLimit(context, bench.id, link),
     onRequestClose: (card) => confirmRemoveNode(context, bench, card),
     // Sem tentativa agendada (ela já disparou), o core recusa e o estado
     // novo já diz o que houve.
@@ -329,17 +324,6 @@ Future<void> confirmClearAgent(
     ),
   );
   if (confirmed ?? false) clear();
-}
-
-Future<void> editEdgeLimit(
-  BuildContext context,
-  String workbenchId,
-  EdgeLink link,
-) async {
-  final links = inject<EditLinks>();
-  final asked = await askEdgeLimit(context, link);
-  if (asked == null || !context.mounted) return;
-  await _guard(context, () => links.setLimit(workbenchId, link, asked.limit));
 }
 
 /// O que remover este nó leva junto, por tipo.

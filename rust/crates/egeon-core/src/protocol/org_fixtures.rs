@@ -159,7 +159,6 @@ pub(super) fn template_view() -> TemplateView {
             b: node("sh"),
             a_to_b: true,
             b_to_a: true,
-            max_sends: Some(2),
         }],
     }
 }
@@ -772,7 +771,6 @@ pub fn commands() -> Vec<(&'static str, Command)> {
                     from: node("claude"),
                     to: node("rev"),
                     both: false,
-                    max_sends: None,
                 }),
             ),
         ),
@@ -785,7 +783,6 @@ pub fn commands() -> Vec<(&'static str, Command)> {
                     from: node("claude"),
                     to: node("rev"),
                     both: true,
-                    max_sends: Some(3),
                 }),
             ),
         ),
@@ -810,12 +807,11 @@ pub fn commands() -> Vec<(&'static str, Command)> {
                     from: node("claude"),
                     to: node("rev"),
                     direction: Some(Direction::Cycle),
-                    max_sends: None,
                 }),
             ),
         ),
         (
-            "set_edge_sem_limite",
+            "set_edge_dois_sentidos",
             c(
                 134,
                 CommandKind::SetEdge(SetEdge {
@@ -823,7 +819,6 @@ pub fn commands() -> Vec<(&'static str, Command)> {
                     from: node("claude"),
                     to: node("rev"),
                     direction: Some(Direction::Both),
-                    max_sends: Some(None),
                 }),
             ),
         ),
@@ -1543,6 +1538,7 @@ pub fn events() -> Vec<(&'static str, Event)> {
             state: "working".into(),
             needs_attention: false,
             waiting_on: vec![],
+            talking_to: vec![],
             error: None,
             attempt: None,
             label: Some("trabalhando".into()),
@@ -1581,6 +1577,7 @@ pub fn events() -> Vec<(&'static str, Event)> {
             state: "asking".into(),
             needs_attention: true,
             waiting_on: vec![],
+            talking_to: vec!["deck/rev".into()],
             error: None,
             attempt: None,
             label: Some("precisa de você".into()),
@@ -1700,14 +1697,12 @@ pub fn events() -> Vec<(&'static str, Event)> {
                             b: node("sh"),
                             a_to_b: true,
                             b_to_a: false,
-                            max_sends: None,
                         },
                         LinkView {
                             a: node("claude"),
                             b: node("docs"),
                             a_to_b: true,
                             b_to_a: true,
-                            max_sends: Some(2),
                         },
                     ],
                 }),
@@ -1775,15 +1770,14 @@ fn topicos_de_organizacao_vao_e_voltam_pelo_texto() {
 /// `null` apaga e ausente não mexe: os dois têm de sobreviver ao fio.
 #[test]
 fn nulo_e_ausente_sao_diferentes() {
-    let line =
-        r#"{"id":1,"cmd":"set_edge","workbench":"1a2b3c4d","from":"a","to":"b","max_sends":null}"#;
-    let CommandKind::SetEdge(edge) = super::message::parse_command(line).unwrap().kind else {
-        panic!("não é set_edge");
+    let line = r#"{"id":1,"cmd":"set_node","workbench":"1a2b3c4d","node":"a","model":null}"#;
+    let CommandKind::SetNode(node) = super::message::parse_command(line).unwrap().kind else {
+        panic!("não é set_node");
     };
-    assert_eq!(edge.max_sends, Some(None));
-    let line = r#"{"id":1,"cmd":"set_edge","workbench":"1a2b3c4d","from":"a","to":"b"}"#;
-    let CommandKind::SetEdge(edge) = super::message::parse_command(line).unwrap().kind else {
-        panic!("não é set_edge");
+    assert_eq!(node.model, Some(None));
+    let line = r#"{"id":1,"cmd":"set_node","workbench":"1a2b3c4d","node":"a"}"#;
+    let CommandKind::SetNode(node) = super::message::parse_command(line).unwrap().kind else {
+        panic!("não é set_node");
     };
-    assert_eq!(edge.max_sends, None);
+    assert_eq!(node.model, None);
 }

@@ -218,7 +218,6 @@ pub fn link_views(edges: &[EdgeConfig]) -> Vec<LinkView> {
                 b: NodeId::new(link.b).ok()?,
                 a_to_b: link.a_to_b,
                 b_to_a: link.b_to_a,
-                max_sends: link.max_sends.and_then(|n| u32::try_from(n).ok()),
             })
         })
         .collect()
@@ -634,6 +633,7 @@ pub fn activity_view(activity: &Activity, pending: usize, offset: i64) -> NodeAc
         state: String::new(),
         needs_attention: activity.needs_attention(),
         waiting_on: Vec::new(),
+        talking_to: Vec::new(),
         error: None,
         attempt: None,
         label: None,

@@ -3,7 +3,6 @@ import 'package:egeon_deck/core/domain/entities/workbench_node.dart';
 
 import 'dart:ui';
 
-import 'package:egeon_deck/commons/widgets/eg/edge_label.dart';
 import 'package:egeon_deck/theme/egeon_colors.dart';
 import 'package:egeon_deck/commons/widgets/eg/eg_icon.dart';
 import 'package:egeon_deck/features/canvas/presentation/widgets/edge_controls.dart';
@@ -16,6 +15,8 @@ import '../../../support/card_border_of.dart';
 import '../../../support/card_menu.dart';
 import '../../../support/in_memory_canvas_repository.dart';
 
+import 'package:egeon_client/features/canvas/domain/entities/edge_traffic.dart';
+import 'package:egeon_deck/features/canvas/presentation/widgets/edge_flow_painter.dart';
 import 'package:egeon_deck/features/canvas/presentation/widgets/edge_painter.dart';
 import 'package:egeon_deck/features/canvas/presentation/widgets/tool_overlay.dart';
 import 'package:flutter/rendering.dart';
@@ -96,6 +97,51 @@ void main() {
     expect(borderOf(tester, card('b')), attention.withValues(alpha: 0.5));
     expect(borderOf(tester, card('a')), EgeonColors.overlay12);
   });
+
+  for (final (what, talkingTo, traffic) in [
+    ('sem conversa, a ligação fica parada', <String>[], null),
+    (
+      'com alguém à espera da resposta, a ligação se mexe',
+      ['loja/b'],
+      EdgeTraffic.aToB,
+    ),
+  ]) {
+    testWidgets(what, (tester) async {
+      const link = EdgeLink(a: 'a', b: 'b');
+      final repo = InMemoryCanvasRepository(
+        cards: [
+          CanvasCard(
+            id: 'a',
+            kind: NodeKind.agent,
+            title: 'a',
+            address: 'loja/a',
+            frame: cards[0].frame,
+            activity: CardActivity(state: 'asking', talkingTo: talkingTo),
+          ),
+          CanvasCard(
+            id: 'b',
+            kind: NodeKind.agent,
+            title: 'b',
+            address: 'loja/b',
+            frame: cards[1].frame,
+          ),
+        ],
+        links: const [link],
+      );
+      await pumpCanvas(tester, repo);
+      final moving = tester
+          .widgetList<CustomPaint>(find.byType(CustomPaint))
+          .map((p) => p.painter)
+          .whereType<EdgeFlowPainter>();
+      expect(
+        [for (final p in moving) p.traffic],
+        [
+          if (traffic != null) {link: traffic},
+        ],
+      );
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
 
   testWidgets('arrastar o cabeçalho move o card e grava só ao soltar', (
     tester,
@@ -368,7 +414,6 @@ void main() {
 
       await hoverOnLink(tester);
       expect(find.text('→'), findsOneWidget);
-      expect(find.widgetWithText(EdgeLabel, '2'), findsOneWidget);
 
       await tester.tap(find.text('→'));
       await tester.pump();
@@ -376,21 +421,13 @@ void main() {
       expect((await snapshotOf(tester, repo)).links.single.bToA, isTrue);
     });
 
-    testWidgets('a pastilha chama o editor de limite e o X remove a ligação', (
-      tester,
-    ) async {
+    testWidgets('o X remove a ligação', (tester) async {
       final repo = InMemoryCanvasRepository(
         cards: cards,
-        links: const [EdgeLink(a: 'a', b: 'b', maxSends: null)],
+        links: const [EdgeLink(a: 'a', b: 'b')],
       );
-      final edited = <dynamic>[];
-      await pumpCanvas(tester, repo, onEditLimit: edited.add);
+      await pumpCanvas(tester, repo);
       await hoverOnLink(tester);
-      expect(find.widgetWithText(EdgeLabel, '∞'), findsOneWidget);
-
-      await tester.tap(find.widgetWithText(EdgeLabel, '∞'));
-      expect(edited, hasLength(1));
-
       final remove = find
           .descendant(
             of: find.byType(EdgeControlsLayer),
@@ -463,7 +500,15 @@ void main() {
       await cursorOver(tester, Offset((a.right + b.left) / 2, a.center.dy));
       for (final (name, finder) in [
         ('→', find.text('→')),
-        ('limite', find.widgetWithText(EdgeLabel, '2')),
+        (
+          'remover',
+          find
+              .descendant(
+                of: find.byType(EdgeControlsLayer),
+                matching: find.byType(EgIcon),
+              )
+              .last,
+        ),
       ]) {
         expect(
           await cursorOver(tester, tester.getCenter(finder)),

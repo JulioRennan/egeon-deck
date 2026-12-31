@@ -101,10 +101,6 @@ class TemplateCanvasRepository implements CanvasRepository {
       _run(() => _templates.turn(workbenchId, link));
 
   @override
-  Future<void> setLinkLimit(String workbenchId, EdgeLink link, int? maxSends) =>
-      _run(() => _templates.limit(workbenchId, link, maxSends));
-
-  @override
   Future<void> removeNode(String workbenchId, String nodeId) =>
       _run(() => _templates.remove(workbenchId, nodeId));
 

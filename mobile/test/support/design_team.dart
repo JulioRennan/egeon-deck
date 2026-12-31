@@ -221,6 +221,7 @@ EgeonMessage _usageRow(
 EgeonMessage _card(_Who who, List<double> frame, String state, String label) =>
     {
       'id': who.name,
+      'address': 'loja/${who.name}',
       'type': 'agent',
       'name': who.name,
       'agent': who.cli,
@@ -571,7 +572,10 @@ FakeComputer designComputer({bool calm = false, bool steps = false}) {
       'nodes': [
         _card(_maestro, [135, 0, 500, 262], 'awaiting', 'aguardando front'),
         _card(_front, [0, 350, 371, 262], asking, 'precisa de você'),
-        _card(_back, [400, 350, 371, 262], 'working', 'trabalhando'),
+        _talking(
+          _card(_back, [400, 350, 371, 262], 'working', 'trabalhando'),
+          'loja/revisor',
+        ),
         _card(_revisor, [135, 792, 500, 262], 'ready', 'pronto'),
       ],
       'links': [
@@ -792,3 +796,12 @@ FakeComputer designComputer({bool calm = false, bool steps = false}) {
   });
   return computer;
 }
+
+/// [card] falou com [address] e ainda espera a resposta.
+Map<String, Object?> _talking(Map<String, Object?> card, String address) => {
+  ...card,
+  'activity': {
+    ...card['activity']! as Map<String, Object?>,
+    'talking_to': [address],
+  },
+};

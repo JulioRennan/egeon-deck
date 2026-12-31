@@ -76,7 +76,6 @@ class CanvasSurface extends StatefulWidget {
     this.benchActions,
     this.infoBar,
     this.onRequestConfigure,
-    this.onEditLimit,
     this.onRequestClose,
     this.onRetry,
     this.onCopyPath,
@@ -119,7 +118,6 @@ class CanvasSurface extends StatefulWidget {
 
   /// "Editar…" de um terminal: configurar o nó.
   final ValueChanged<CanvasCard>? onRequestConfigure;
-  final ValueChanged<EdgeLink>? onEditLimit;
 
   /// Clique no X de um nó. Confirmar é de quem escuta; sem ouvinte, remove.
   final ValueChanged<CanvasCard>? onRequestClose;
@@ -345,14 +343,6 @@ class _CanvasSurfaceState extends State<CanvasSurface> {
           Positioned.fill(
             child: _world(context, state, hovered, moving: moving),
           ),
-          Positioned.fill(
-            child: EdgeLabelsLayer(
-              links: state.links,
-              frames: frames,
-              viewport: view,
-              hidden: hovered,
-            ),
-          ),
           if (hovered != null && pointer)
             Positioned.fill(
               child: EdgeControlsLayer(
@@ -360,7 +350,6 @@ class _CanvasSurfaceState extends State<CanvasSurface> {
                 frames: frames,
                 viewport: view,
                 onCycle: () => _cubit.cycleDirection(hovered),
-                onLimit: () => widget.onEditLimit?.call(hovered),
                 onRemove: () => _cubit.removeLink(hovered),
               ),
             ),

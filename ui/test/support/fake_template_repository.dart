@@ -137,10 +137,6 @@ class FakeTemplateRepository implements TemplateRepository {
       _command('turn ${link.a} ${link.b}');
 
   @override
-  Future<void> limit(String draft, EdgeLink link, int? maxSends) async =>
-      _command('limit ${link.a} ${link.b} $maxSends');
-
-  @override
   Future<TemplateSaved> save(String draft, {required bool replace}) async {
     _command('save${replace ? ' replace' : ''}');
     final exists = !replace && taken.contains(board.name);

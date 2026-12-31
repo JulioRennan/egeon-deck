@@ -469,8 +469,7 @@
             "a": "claude",
             "a_to_b": true,
             "b": "sh",
-            "b_to_a": true,
-            "max_sends": 2
+            "b_to_a": true
           }
         ],
         "name": "dupla",
@@ -723,8 +722,7 @@
         "a": "claude",
         "a_to_b": true,
         "b": "docs",
-        "b_to_a": true,
-        "max_sends": 2
+        "b_to_a": true
       }
     ],
     "nodes": [
@@ -735,6 +733,9 @@
           "needs_attention": true,
           "pending": 0,
           "state": "asking",
+          "talking_to": [
+            "deck/rev"
+          ],
           "tone": "orange"
         },
         "address": "deck/claude",
@@ -843,8 +844,9 @@
     "keep_awake": true,
     "link": "online",
     "pairing": {
-      "asking": "Pixel",
-      "expires_at": 1798190120
+      "asking": "iPhone",
+      "expires_at": 1798190120,
+      "replaces": "Meu iPhone"
     },
     "relay": "wss://relay.exemplo.dev",
     "topic": "remote"
@@ -1216,8 +1218,7 @@
         "a": "claude",
         "a_to_b": true,
         "b": "docs",
-        "b_to_a": true,
-        "max_sends": 2
+        "b_to_a": true
       }
     ],
     "nodes": [
@@ -1228,6 +1229,9 @@
           "needs_attention": true,
           "pending": 0,
           "state": "asking",
+          "talking_to": [
+            "deck/rev"
+          ],
           "tone": "orange"
         },
         "address": "deck/claude",

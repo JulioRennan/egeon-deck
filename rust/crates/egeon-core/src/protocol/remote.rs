@@ -24,6 +24,7 @@ pub enum RemoteLink {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct RemoteDevice {
     pub id: String,
+    /// O nome que você deu ou, sem ele, o que o aparelho se dá.
     pub name: String,
     /// Em segundos desde 1970, como `last_seen`.
     pub paired_at: u64,
@@ -47,6 +48,10 @@ pub struct RemotePairing {
     /// O nome do aparelho que pede para entrar.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub asking: Option<String>,
+    /// Ele já está pareado, com este nome: aceitar troca a conexão antiga pela
+    /// nova.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub replaces: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -112,4 +117,12 @@ pub struct RemoteConfirm {
 pub struct RemoteDeviceRef {
     /// O `id` do aparelho, como vem no tópico `remote`.
     pub device: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct RemoteRename {
+    /// O `id` do aparelho, como vem no tópico `remote`.
+    pub device: String,
+    /// Vazio volta ao nome que o aparelho se dá.
+    pub name: String,
 }

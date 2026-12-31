@@ -11,6 +11,9 @@ import 'package:egeon_client/features/canvas/domain/repository/canvas_repository
 import 'package:egeon_client/features/chat/domain/entities/chat_participant.dart';
 import 'package:egeon_client/features/node/agent/domain/entities/node_form_view.dart';
 import 'package:egeon_ds/commons/widgets/eg/dashed_border.dart';
+import 'package:egeon_ds/commons/widgets/eg/motion_clock.dart';
+import 'package:egeon_client/features/canvas/domain/entities/edge_flow.dart';
+import 'package:egeon_client/features/canvas/domain/entities/edge_traffic.dart';
 import 'package:egeon_ds/commons/widgets/eg/eg_icon.dart';
 import 'package:egeon_ds/commons/widgets/eg/pressable.dart';
 import 'package:egeon_ds/commons/widgets/eg/spinner.dart';
@@ -75,16 +78,9 @@ class _Canvas extends StatefulWidget {
   State<_Canvas> createState() => _CanvasState();
 }
 
-class _CanvasState extends State<_Canvas>
-    with SingleTickerProviderStateMixin
-    implements ComponentCarrier {
+class _CanvasState extends State<_Canvas> implements ComponentCarrier {
   static const _least = 0.1;
   static const _most = 1.5;
-
-  late final _flow = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1200),
-  );
 
   /// Nulo é "tudo à vista".
   double? _zoom;
@@ -137,18 +133,7 @@ class _CanvasState extends State<_Canvas>
   }
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _flow.stop();
-    } else {
-      unawaited(_flow.repeat());
-    }
-  }
-
-  @override
   void dispose() {
-    _flow.dispose();
     carrying.dispose();
     super.dispose();
   }
@@ -400,10 +385,16 @@ class _CanvasState extends State<_Canvas>
                         child: CustomPaint(
                           painter: EdgesPainter(
                             links: widget.snapshot.links,
+                            traffic: EdgeTraffic.of(
+                              widget.snapshot.links,
+                              _cards,
+                            ),
                             frames: frames,
                             rail: c.lineStrong,
-                            flow: c.accent,
-                            progress: _flow,
+                            flow: c.running,
+                            progress: MediaQuery.disableAnimationsOf(context)
+                                ? kAlwaysDismissedAnimation
+                                : MotionClock.cycle(EdgeFlow.period),
                           ),
                         ),
                       ),

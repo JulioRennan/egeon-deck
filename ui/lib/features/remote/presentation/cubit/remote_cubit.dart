@@ -35,6 +35,9 @@ class RemoteCubit extends Cubit<RemoteState> {
   Future<void> confirm({required bool accept}) =>
       _run(() => _remote.confirm(accept: accept));
 
+  Future<void> rename(String device, String name) =>
+      _run(() => _remote.rename(device, name));
+
   Future<void> revoke(String device) => _run(() => _remote.revoke(device));
 
   Future<void> disconnect(String device) =>

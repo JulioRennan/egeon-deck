@@ -11,6 +11,7 @@ class LaidEdge {
     required this.route,
     required this.headAtStart,
     required this.headAtEnd,
+    this.startsAtA = true,
   });
 
   final EdgeRoute route;
@@ -18,6 +19,9 @@ class LaidEdge {
 
   /// A extremidade em que o traçado termina leva ponta.
   final bool headAtEnd;
+
+  /// O traçado sai do card `a` da ligação; senão, do `b`.
+  final bool startsAtA;
 
   /// O glifo mostra o que a linha faz AGORA, na orientação em que ela está
   /// desenhada — clicar troca para o próximo estado.
@@ -27,17 +31,15 @@ class LaidEdge {
   }
 }
 
-/// Os três controles da ligação sob o cursor, em pixels da janela.
+/// Os dois controles da ligação sob o cursor, em pixels da janela.
 class EdgeControls {
   const EdgeControls({
     required this.direction,
-    required this.pill,
     required this.remove,
     required this.hull,
   });
 
   final Rect direction;
-  final Rect pill;
   final Rect remove;
 
   /// Área invisível que mantém os controles no ar. Sem ela o realce seria
@@ -45,10 +47,7 @@ class EdgeControls {
   /// o mouse para clicar sai da zona e eles somem antes de você chegar.
   final Rect hull;
 
-  bool hit(Offset point) =>
-      direction.contains(point) ||
-      pill.contains(point) ||
-      remove.contains(point);
+  bool hit(Offset point) => direction.contains(point) || remove.contains(point);
 }
 
 /// Geometria de desenho e de mouse das ligações. Tudo que existe para ser LIDO
@@ -58,7 +57,6 @@ class EdgeControls {
 abstract final class EdgeLayout {
   /// Controles do tamanho de alvo de clique de verdade.
   static const buttonSize = 32.0;
-  static const pillSize = Size(68, 32);
   static const controlGap = 7.0;
 
   /// Altura entre a curva e a base dos controles.
@@ -80,6 +78,7 @@ abstract final class EdgeLayout {
       route: route,
       headAtEnd: aFirst ? link.aToB : link.bToA,
       headAtStart: aFirst ? link.bToA : link.aToB,
+      startsAtA: aFirst,
     );
   }
 
@@ -88,29 +87,22 @@ abstract final class EdgeLayout {
   static EdgeControls controls(LaidEdge laid, CanvasViewport viewport) {
     final (mid, _) = EdgeCurve.midpoint(laid.route);
     final point = viewport.toScreen(mid);
-    final total =
-        buttonSize + controlGap + pillSize.width + controlGap + buttonSize;
+    const total = buttonSize + controlGap + buttonSize;
     final top = EdgeCurve.controlsTop(
       route: laid.route,
       midpoint: point,
-      height: math.max(pillSize.height, buttonSize),
+      height: buttonSize,
       lift: controlLift,
     );
     final left = point.dx - total / 2;
     final direction = Rect.fromLTWH(left, top, buttonSize, buttonSize);
-    final pill = Rect.fromLTWH(
-      left + buttonSize + controlGap,
-      top,
-      pillSize.width,
-      pillSize.height,
-    );
     final remove = Rect.fromLTWH(
       left + total - buttonSize,
       top,
       buttonSize,
       buttonSize,
     );
-    final all = direction.expandToInclude(pill).expandToInclude(remove);
+    final all = direction.expandToInclude(remove);
     // Na de pé os controles centram sobre a linha; na deitada, o casco desce
     // colando nela para fechar o vão por onde o cursor passa.
     final hull = laid.route.isStacked
@@ -121,12 +113,7 @@ abstract final class EdgeLayout {
             all.width,
             point.dy - all.top + 6,
           ).inflateBy(dx: 10, dy: 8);
-    return EdgeControls(
-      direction: direction,
-      pill: pill,
-      remove: remove,
-      hull: hull,
-    );
+    return EdgeControls(direction: direction, remove: remove, hull: hull);
   }
 
   /// Qual ligação está perto deste ponto da janela. Amostra a curva em vez de

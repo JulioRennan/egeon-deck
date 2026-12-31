@@ -46,6 +46,7 @@ class RemotePairing {
     this.link = '',
     this.expiresAt,
     this.asking,
+    this.replaces,
   });
 
   /// Uma linha de `0` e `1` por fileira do desenho.
@@ -53,6 +54,9 @@ class RemotePairing {
   final String link;
   final DateTime? expiresAt;
   final String? asking;
+
+  /// O nome da conexão antiga do mesmo celular, que sai se este entrar.
+  final String? replaces;
 
   factory RemotePairing.fromMap(Map<String, Object?> map) => RemotePairing(
     qr: [for (final row in map['qr'] as List<Object?>? ?? []) row! as String],
@@ -62,6 +66,7 @@ class RemotePairing {
       _ => null,
     },
     asking: map['asking'] as String?,
+    replaces: map['replaces'] as String?,
   );
 }
 

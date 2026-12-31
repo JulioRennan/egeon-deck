@@ -12,6 +12,7 @@ citados entre parênteses.
 ### Adicionado
 
 - Acesso remoto: use o Egeon do computador pelo celular, de qualquer rede. Em Configurações › Acesso remoto, ligue, aponte a câmera do celular para o código e confirme no computador. Dá para ver as bancadas, com as que esperam você no topo, conversar com os agentes, responder permissões e perguntas, organizar a fila, ver o canvas e o terminal, criar bancadas e componentes, equipar skills e acompanhar o consumo e os processos. O que trafega vai cifrado entre os dois, e revogar um aparelho o derruba na hora. Por enquanto pede um relay próprio, e o app do celular ainda não está nas lojas (decisões 137 e 138).
+- Dê um nome a cada celular conectado, em Configurações › Acesso remoto. O mesmo celular pareado de novo troca a conexão antiga e mantém o nome, em vez de somar outra (decisão 146).
 - Com um celular conectado, um ícone no topo diz qual é e deixa desconectá-lo (decisão 138).
 - "IA do Egeon", nas Configurações: escolha o CLI, a conta e o modelo que o Egeon usa para tarefas pequenas, como dar nome às bancadas. Sem escolher, vale o CLI que você mais usa, com o modelo leve dele (decisão 133).
 - O agente que ficou com o nome do CLI ("claude", "claude-2") ganha um nome pelo que você pede a ele, revisto conforme o trabalho anda, no card, no chat, no "Ir para…" e nos avisos. "Nomear automaticamente" no ⋯ do terminal liga e desliga; o nome que você deu fica como está (decisão 134).
@@ -51,6 +52,8 @@ citados entre parênteses.
 
 ### Alterado
 
+- As Configurações só fecham no X: clicar fora ou apertar Esc não as fecha mais.
+- No canvas, a ligação entre dois agentes se mexe enquanto um falou e espera a resposta do outro, no sentido da conversa; sem conversa, fica parada (decisão 144).
 - O chip de consumo no topo mostra só o custo da bancada; quanto tempo ela trabalhou e esperou você continua no painel que ele abre (decisão 135).
 - O nome automático da bancada sai escrito normalmente ("Login com Google"), sem hífens, e aparece sendo escrito na barra lateral e no topo; no endereço, a forma com hífen também é aceita (decisão 133).
 - A bancada revê o próprio nome a cada 5 turnos e o troca quando o trabalho muda de assunto. Os agentes seguem se achando pelo nome antigo, e renomear à mão trava o nome (decisão 133).
@@ -104,6 +107,7 @@ citados entre parênteses.
 
 ### Removido
 
+- O limite de envios das ligações: agentes ligados conversam quanto precisarem, sem "cadeia recusada". Saíram o número no meio da linha e a janela que o editava; bancadas, templates e planos que o traziam continuam abrindo (decisão 145).
 - A fila de prompts saiu da barra do canvas, dos menus e do chat, até ganhar um desenho melhor; ⌘↵ no chat agora envia. Um card de fila que você já tenha continua funcionando (decisão 141).
 - "Nova bancada de template…" e "Nova bancada a partir de worktree…" no menu +: as duas escolhas agora estão na janela da bancada nova. Também saiu dela a opção "Outra pasta…" (decisão 112).
 - Abrir uma segunda bancada na worktree de uma bancada aberta, escrevendo a branch dela: a janela diz que a branch está em uso e oferece outro nome (decisão 112).

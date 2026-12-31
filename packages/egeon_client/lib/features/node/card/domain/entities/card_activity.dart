@@ -41,6 +41,7 @@ class CardActivity {
     this.tone,
     this.pending = 0,
     this.waitingOn = const [],
+    this.talkingTo = const [],
     this.error,
     this.attempt,
   });
@@ -61,6 +62,10 @@ class CardActivity {
   /// Em `awaiting`: os vizinhos que ainda não responderam. Lista no fio — lida
   /// como texto, derrubava a bancada inteira e o canvas ficava vazio.
   final List<String> waitingOn;
+
+  /// Os endereços a quem este agente falou e que ainda não responderam, com
+  /// ele trabalhando ou parado.
+  final List<String> talkingTo;
   final String? error;
   final int? attempt;
 
@@ -75,6 +80,10 @@ class CardActivity {
           pending: (map['pending'] as num?)?.toInt() ?? 0,
           waitingOn: [
             for (final peer in map['waiting_on'] as List<Object?>? ?? const [])
+              ?peer as String?,
+          ],
+          talkingTo: [
+            for (final peer in map['talking_to'] as List<Object?>? ?? const [])
               ?peer as String?,
           ],
           error: map['error'] as String?,

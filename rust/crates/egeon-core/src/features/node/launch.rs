@@ -310,8 +310,8 @@ fn catalog_with(commands: &str) -> String {
          for para outro agente, olhe os vizinhos ANTES de abrir um subagente do seu próprio \
          CLI: o vizinho está aberto na tela do usuário, o subagente morre no fim do seu turno. \
          Acionar não é obrigatório, e responder a uma mensagem também não. Endereço fora da \
-         lista é recusado, e uma cadeia longa demais de agentes falando entre si também — \
-         quando isso acontecer, volte a falar com o usuário em vez de insistir.",
+         lista é recusado. Se a conversa entre vocês girar sem avançar, pare e volte a falar \
+         com o usuário.",
         "A trilha é a memória da bancada, e sobrevive à conversa: ao fim de TODO turno, antes \
          do marcador final, rode `egeon trace` com uma ou duas linhas — o que foi pedido e o \
          que você entregou (ou onde parou). Quem escreveu, CLI, modelo e conversa são \

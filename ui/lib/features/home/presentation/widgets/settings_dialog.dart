@@ -46,6 +46,9 @@ Future<void> showSettings(
 ) => showEgDialog<void>(
   context,
   barrierColor: EgeonColors.settingsVeil,
+  // Só o X fecha: um clique fora levaria o código de pareamento ou o que se
+  // está digitando.
+  barrierDismissible: false,
   builder: (_, close) => MultiBlocProvider(
     providers: [
       BlocProvider.value(value: updates),

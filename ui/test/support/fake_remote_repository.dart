@@ -48,6 +48,10 @@ class FakeRemoteRepository implements RemoteRepository {
   Future<void> confirm({required bool accept}) => _did('aceito=$accept');
 
   @override
+  Future<void> rename(String device, String name) =>
+      _did('renomeia=$device:$name');
+
+  @override
   Future<void> revoke(String device) => _did('revoga=$device');
 
   @override

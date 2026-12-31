@@ -8,6 +8,7 @@ import '../../../../commons/widgets/eg/icon_button.dart';
 import '../../../../commons/widgets/eg/layer.dart';
 import '../../../../commons/widgets/eg/menu.dart';
 import '../../../../commons/widgets/eg/popover.dart';
+import '../../domain/entities/remote_access.dart';
 import '../cubit/remote_cubit.dart';
 
 /// O celular no cabeçalho, só enquanto há um conectado: o nome na dica e, no
@@ -67,7 +68,7 @@ class _RemoteDoorState extends State<RemoteDoor> {
     RemoteWaiting() => null,
   };
 
-  Future<void> _ask(BuildContext context, String name) async {
+  Future<void> _ask(BuildContext context, String name, String? replaces) async {
     final cubit = context.read<RemoteCubit>();
     final accept = await showEgDialog<bool>(
       context,
@@ -90,7 +91,9 @@ class _RemoteDoorState extends State<RemoteDoor> {
               onPressed: () => close(true),
             ),
           ],
-          child: const Text(
+          child: Text(
+            '${replaces == null ? '' : 'Ele já está pareado como “$replaces”: '
+                      'a conexão nova substitui a antiga.\n\n'}'
             'Este celular vai ler as conversas, mandar mensagens aos agentes, '
             'responder pedidos de permissão e usar os terminais. Aceite só se é '
             'o seu e você acabou de ler o código.',
@@ -107,7 +110,13 @@ class _RemoteDoorState extends State<RemoteDoor> {
     listenWhen: (a, b) => _asking(a) != _asking(b),
     listener: (context, state) {
       _close?.call();
-      if (_asking(state) case final name?) _ask(context, name);
+      if (state case RemoteShown(
+        access: RemoteAccess(
+          pairing: RemotePairing(asking: final name?, :final replaces),
+        ),
+      )) {
+        _ask(context, name, replaces);
+      }
     },
     child: widget.child,
   );

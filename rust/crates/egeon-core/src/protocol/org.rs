@@ -380,6 +380,11 @@ pub struct NodeActivity {
     /// Em `awaiting`: os vizinhos que ainda não responderam.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub waiting_on: Vec<String>,
+    /// Os endereços (`bancada/nó`) a quem este agente falou e que ainda não
+    /// responderam, com ele trabalhando ou parado: a ligação que se mexe no
+    /// canvas.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub talking_to: Vec<String>,
     /// Em `failed`: o erro da API.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
@@ -412,8 +417,6 @@ pub struct LinkView {
     pub a_to_b: bool,
     /// `b` pode acionar `a`: ponta do lado de `a`.
     pub b_to_a: bool,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub max_sends: Option<u32>,
 }
 
 // ---- Comandos ----
@@ -1358,8 +1361,6 @@ pub struct Link {
     pub to: NodeId,
     #[serde(default)]
     pub both: bool,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub max_sends: Option<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -1387,7 +1388,7 @@ pub enum Direction {
     None,
 }
 
-/// Muda o par `from`/`to`: a direção, o limite (`null` tira), ou os dois.
+/// Muda a direção do par `from`/`to`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct SetEdge {
     pub workbench: WorkbenchId,
@@ -1395,10 +1396,4 @@ pub struct SetEdge {
     pub to: NodeId,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub direction: Option<Direction>,
-    #[serde(
-        default,
-        deserialize_with = "patch",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub max_sends: Patch<u32>,
 }

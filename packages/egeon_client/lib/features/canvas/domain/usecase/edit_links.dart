@@ -1,7 +1,7 @@
 import '../entities/edge_link.dart';
 import '../repository/canvas_repository.dart';
 
-/// Os gestos sobre as ligações: criar, remover, trocar a direção e o limite.
+/// Os gestos sobre as ligações: criar, remover e trocar a direção.
 class EditLinks {
   const EditLinks(this._repository);
   final CanvasRepository _repository;
@@ -14,7 +14,4 @@ class EditLinks {
 
   Future<void> cycleDirection(String workbenchId, EdgeLink link) =>
       _repository.cycleLink(workbenchId, link);
-
-  Future<void> setLimit(String workbenchId, EdgeLink link, int? maxSends) =>
-      _repository.setLinkLimit(workbenchId, link, maxSends);
 }

@@ -10,7 +10,6 @@ import '../../../../commons/widgets/eg/code_block.dart';
 import '../../../../commons/widgets/eg/context_ring.dart';
 import '../../../../commons/widgets/eg/counter.dart';
 import '../../../../commons/widgets/eg/diff_view.dart';
-import '../../../../commons/widgets/eg/edge_label.dart';
 import '../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../commons/widgets/eg/identity.dart';
 import '../../../../commons/widgets/eg/info_pill.dart';
@@ -355,10 +354,6 @@ if (bench.ready) {
               icon: EgIcons.hand,
               tone: InfoPillTone.attention,
             ),
-            EdgeLabel(used: 3, max: 5),
-            EdgeLabel(max: null),
-            EdgeLabel(used: 5, max: 5, state: EdgeLabelState.spent),
-            EdgeLabel(used: 1, max: 2, state: EdgeLabelState.selected),
           ],
         ),
         const SizedBox(height: EgeonSpace.s4),

@@ -22,11 +22,11 @@ pub fn effective(bench: &WorkbenchConfig) -> Vec<EdgeConfig> {
         for node in bench.nodes.iter().filter(|n| n.id != maestro.id) {
             match node.kind {
                 NodeKind::Agent => {
-                    add(EdgeConfig::new(&maestro.id, &node.id, None), &mut edges);
-                    add(EdgeConfig::new(&node.id, &maestro.id, None), &mut edges);
+                    add(EdgeConfig::new(&maestro.id, &node.id), &mut edges);
+                    add(EdgeConfig::new(&node.id, &maestro.id), &mut edges);
                 }
                 // Shell não responde: a volta seria uma seta morta.
-                NodeKind::Shell => add(EdgeConfig::new(&maestro.id, &node.id, None), &mut edges),
+                NodeKind::Shell => add(EdgeConfig::new(&maestro.id, &node.id), &mut edges),
                 NodeKind::Web | NodeKind::Queue => {}
             }
         }

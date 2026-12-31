@@ -29,6 +29,7 @@ void main() {
     expect(code.expiresAt, isNotNull);
     final asking = RemoteAccess.fromMap(events['remote_asking']!).pairing!;
     expect(asking.asking, isNotEmpty);
+    expect(asking.replaces, isNotEmpty);
     expect(asking.qr, isEmpty);
   });
 
@@ -56,6 +57,15 @@ void main() {
         () => repository.revoke(arg('remote_revoke', 'device')! as String),
       ),
       wire('remote_revoke'),
+    );
+    expect(
+      await harness.sent(
+        () => repository.rename(
+          arg('remote_rename', 'device')! as String,
+          arg('remote_rename', 'name')! as String,
+        ),
+      ),
+      wire('remote_rename'),
     );
     expect(
       await harness.sent(

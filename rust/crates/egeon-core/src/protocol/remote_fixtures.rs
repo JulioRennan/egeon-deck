@@ -2,8 +2,8 @@
 
 use super::message::{Command, CommandKind, Event, EventBody, Topic};
 use super::remote::{
-    RemoteConfirm, RemoteDevice, RemoteDeviceRef, RemoteLink, RemotePair, RemotePairing, RemoteSet,
-    RemoteState, RemoteTest,
+    RemoteConfirm, RemoteDevice, RemoteDeviceRef, RemoteLink, RemotePair, RemotePairing,
+    RemoteRename, RemoteSet, RemoteState, RemoteTest,
 };
 
 pub fn commands() -> Vec<(&'static str, Command)> {
@@ -37,6 +37,13 @@ pub fn commands() -> Vec<(&'static str, Command)> {
         ),
         ("remote_revoke", CommandKind::RemoteRevoke(device())),
         ("remote_disconnect", CommandKind::RemoteDisconnect(device())),
+        (
+            "remote_rename",
+            CommandKind::RemoteRename(RemoteRename {
+                device: "Zk3v".to_owned(),
+                name: "Meu iPhone".to_owned(),
+            }),
+        ),
     ]
     .into_iter()
     .zip(420..)
@@ -66,11 +73,13 @@ pub fn events() -> Vec<(&'static str, Event)> {
         link: "egeon://pair?v=1".to_owned(),
         expires_at: 1_798_190_120,
         asking: None,
+        replaces: None,
     };
     let asking = RemotePairing {
         qr: Vec::new(),
         link: String::new(),
-        asking: Some("Pixel".to_owned()),
+        asking: Some("iPhone".to_owned()),
+        replaces: Some("Meu iPhone".to_owned()),
         ..pairing.clone()
     };
     let event = |pairing| Event {

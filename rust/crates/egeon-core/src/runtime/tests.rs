@@ -1520,9 +1520,7 @@ async fn nos_da_bancada_com_cwd_inexistente_e_ligacoes_colapsadas() {
     assert_eq!(state["nodes"][0]["exists"], true);
     assert_eq!(
         state["links"],
-        // Aresta gravada sem `maxSends` ganha o limite padrão da casa, como no
-        // Swift.
-        json!([{"a": "claude", "b": "sh", "a_to_b": true, "b_to_a": false, "max_sends": 2}])
+        json!([{"a": "claude", "b": "sh", "a_to_b": true, "b_to_a": false}])
     );
 
     ui.send(json!({"id": 2, "cmd": "subscribe", "topic": "workbench/ffffffff/nodes"}))
@@ -1729,7 +1727,7 @@ async fn cards_e_ligacoes_mudam_no_topico_e_no_disco() {
         .await;
     assert_eq!(
         state["links"],
-        json!([{"a": "claude", "b": "sh", "a_to_b": true, "b_to_a": false, "max_sends": 2}])
+        json!([{"a": "claude", "b": "sh", "a_to_b": true, "b_to_a": false}])
     );
     ui.send(
         json!({"id": 4, "cmd": "set_edge", "workbench": "1a2b3c4d", "from": "claude",
@@ -1743,7 +1741,10 @@ async fn cards_e_ligacoes_mudam_no_topico_e_no_disco() {
     let state = ui.until(|v| v["topic"] == "workbench/1a2b3c4d/nodes").await;
     assert_eq!(state["links"][0]["a_to_b"], true);
     assert_eq!(state["links"][0]["b_to_a"], true);
-    assert_eq!(state["links"][0]["max_sends"], 5);
+    assert!(
+        state["links"][0].get("max_sends").is_none(),
+        "o limite de um cliente antigo não faz nada"
+    );
 
     ui.send(json!({"id": 6, "cmd": "link", "workbench": "1a2b3c4d", "from": "sh", "to": "sh"}))
         .await;
@@ -4528,8 +4529,8 @@ async fn o_template_solto_na_bancada_se_soma_ao_que_havia() {
     let edges = benches[0]["edges"].as_array().unwrap();
     let last = edges.last().unwrap();
     assert_eq!(
-        (&last["from"], &last["to"], &last["maxSends"]),
-        (&json!("novo-2"), &json!("log-2"), &json!(4))
+        (&last["from"], &last["to"], last.get("maxSends")),
+        (&json!("novo-2"), &json!("log-2"), None)
     );
 
     ui.send(drop(4, "vazio")).await;

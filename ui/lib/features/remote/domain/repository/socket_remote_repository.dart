@@ -48,6 +48,10 @@ class SocketRemoteRepository implements RemoteRepository {
       _command('remote_confirm', {'accept': accept});
 
   @override
+  Future<void> rename(String device, String name) =>
+      _command('remote_rename', {'device': device, 'name': name});
+
+  @override
   Future<void> revoke(String device) =>
       _command('remote_revoke', {'device': device});
 

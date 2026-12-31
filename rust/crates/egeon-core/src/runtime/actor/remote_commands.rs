@@ -13,7 +13,7 @@ use super::{Actor, ClientId, Msg};
 use crate::features::remote::host::{self, HostEvent, Link, Plan};
 use crate::features::remote::ledger::{Ledger, Seen};
 use crate::features::remote::model::{
-    DEFAULT_RELAY, Device, Keys, Pairing, Settings, check_relay, qr_rows,
+    DEFAULT_RELAY, Device, Keys, Pairing, Settings, check_relay, clean_label, qr_rows,
 };
 use crate::features::remote::{noise, store};
 use crate::ports::vault::VaultError;
@@ -99,7 +99,7 @@ impl Actor {
             .iter()
             .map(|d| RemoteDevice {
                 id: d.id.clone(),
-                name: d.name.clone(),
+                name: d.shown().to_owned(),
                 paired_at: d.paired_at,
                 last_seen: d.last_seen,
                 online: self.remote.online.contains_key(&d.id),
@@ -113,7 +113,7 @@ impl Actor {
             default_relay: DEFAULT_RELAY.to_owned(),
             keep_awake: settings.keep_awake,
             devices,
-            pairing: self.remote_pairing_view(settings.relay()),
+            pairing: self.remote_pairing_view(&settings),
         };
         Event {
             topic: Topic::Remote,
@@ -121,13 +121,13 @@ impl Actor {
         }
     }
 
-    fn remote_pairing_view(&self, relay: &str) -> Option<RemotePairing> {
+    fn remote_pairing_view(&self, settings: &Settings) -> Option<RemotePairing> {
         let asking = self.remote.asking.as_ref();
         let (qr, link, expires_at) = match (&self.remote.pairing, &self.remote.keys, asking) {
             (_, _, Some(_)) => (Vec::new(), String::new(), 0),
             (Some(pairing), Some(keys), None) => {
                 let public = noise::public_of(&keys.noise).ok()?;
-                let link = pairing.link(relay, keys, &public, &self.remote.computer);
+                let link = pairing.link(settings.relay(), keys, &public, &self.remote.computer);
                 (qr_rows(&link), link, seconds(pairing.expires))
             }
             _ => return None,
@@ -137,6 +137,9 @@ impl Actor {
             link,
             expires_at,
             asking: asking.map(|a| a.device.name.clone()),
+            replaces: asking
+                .and_then(|a| settings.twin(&a.device.id, a.device.unit.as_deref()))
+                .map(|d| d.shown().to_owned()),
         })
     }
 
@@ -293,6 +296,16 @@ impl Actor {
                 self.remote_changed();
                 Some(Reply::ok(re))
             }
+            CommandKind::RemoteRename(rename) => {
+                let devices = &mut self.remote_settings().devices;
+                let Some(device) = devices.iter_mut().find(|d| d.id == rename.device) else {
+                    return Some(Reply::err(re, "este aparelho já não está na lista"));
+                };
+                device.label = clean_label(&rename.name);
+                self.remote_save();
+                self.publish_remote();
+                Some(Reply::ok(re))
+            }
             CommandKind::RemoteDisconnect(which) => {
                 *self.remote.kicks.entry(which.device).or_default() += 1;
                 self.remote_changed();
@@ -380,9 +393,15 @@ impl Actor {
         };
         if accept {
             device.paired_at = seconds(SystemTime::now());
-            let devices = &mut self.remote_settings().devices;
-            devices.retain(|d| d.id != device.id);
-            devices.push(device);
+            let settings = self.remote_settings();
+            let before = settings
+                .twin(&device.id, device.unit.as_deref())
+                .or_else(|| settings.devices.iter().find(|d| d.id == device.id));
+            device.label = before.and_then(|d| d.label.clone());
+            settings
+                .devices
+                .retain(|d| d.id != device.id && (d.unit.is_none() || d.unit != device.unit));
+            settings.devices.push(device);
             self.remote_save();
         }
         // O plano antes da resposta: o celular volta assim que a ouve, e já
@@ -427,8 +446,13 @@ impl Actor {
                     self.remote.asking = None;
                 }
             }
-            HostEvent::Opened { device, stream } => {
+            HostEvent::Opened {
+                device,
+                unit,
+                stream,
+            } => {
                 *self.remote.online.entry(device.clone()).or_default() += 1;
+                self.remote_learned(&device, unit);
                 self.remote_seen(&device);
                 tokio::spawn(conn::serve_remote(
                     Box::new(stream),
@@ -447,6 +471,24 @@ impl Actor {
             }
         }
         self.publish_remote();
+    }
+
+    /// Quem pareou antes de haver identificador o conta ao conectar. As outras
+    /// conexões do mesmo celular são de chaves que ele já jogou fora.
+    fn remote_learned(&mut self, device: &str, unit: Option<String>) {
+        let settings = self.remote_settings();
+        let known = settings.devices.iter().find(|d| d.id == device);
+        if unit.is_none() || known.is_none_or(|d| d.unit == unit) {
+            return;
+        }
+        settings
+            .devices
+            .retain(|d| d.id == device || d.unit != unit);
+        if let Some(known) = settings.devices.iter_mut().find(|d| d.id == device) {
+            known.unit = unit;
+        }
+        self.remote_save();
+        self.remote_changed();
     }
 
     fn remote_seen(&mut self, device: &str) {
@@ -473,7 +515,7 @@ impl Actor {
             .devices
             .iter()
             .find(|d| d.id == device)
-            .map(|d| d.name.clone())
+            .map(|d| d.shown().to_owned())
         else {
             return self.send_reply(client, &Reply::err(command.id, "aparelho revogado"));
         };

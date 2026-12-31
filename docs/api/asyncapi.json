@@ -5772,6 +5772,62 @@
             ]
           }
         },
+        "remote_rename_reply": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "ok": {
+                    "const": true
+                  },
+                  "re": {
+                    "description": "O `id` do pedido.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "re",
+                  "ok"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/Confirmed"
+              }
+            ]
+          }
+        },
+        "remote_rename_request": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "id": {
+                    "description": "Número seu; a resposta o repete em `re`.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "id"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/RemoteRename",
+                "properties": {
+                  "cmd": {
+                    "const": "remote_rename",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "cmd"
+                ],
+                "type": "object"
+              }
+            ]
+          }
+        },
         "remote_revoke_reply": {
           "payload": {
             "allOf": [
@@ -13145,14 +13201,6 @@
             },
             "type": "array"
           },
-          "max_sends": {
-            "description": "Nulo: sem limite. Não vem quando a ligação saiu.",
-            "format": "int64",
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
           "ok": {
             "type": "boolean"
           }
@@ -14835,14 +14883,6 @@
           "from": {
             "$ref": "#/components/schemas/NodeId"
           },
-          "max_sends": {
-            "format": "uint32",
-            "minimum": 0,
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
           "to": {
             "$ref": "#/components/schemas/NodeId"
           },
@@ -14905,14 +14945,6 @@
           "b_to_a": {
             "description": "`b` pode acionar `a`: ponta do lado de `a`.",
             "type": "boolean"
-          },
-          "max_sends": {
-            "format": "uint32",
-            "minimum": 0,
-            "type": [
-              "integer",
-              "null"
-            ]
           }
         },
         "required": [
@@ -15078,21 +15110,13 @@
           "from": {
             "type": "string"
           },
-          "max_sends": {
-            "format": "int64",
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
           "to": {
             "type": "string"
           }
         },
         "required": [
           "from",
-          "to",
-          "max_sends"
+          "to"
         ],
         "type": "object"
       },
@@ -16021,6 +16045,13 @@
           "state": {
             "description": "`starting`, `ready`, `working`, `waiting`, `asking`, `background`,\n`awaiting`, `retrying`, `failed` ou `dead`.",
             "type": "string"
+          },
+          "talking_to": {
+            "description": "Os endereços (`bancada/nó`) a quem este agente falou e que ainda não\nresponderam, com ele trabalhando ou parado: a ligação que se mexe no\ncanvas.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "tone": {
             "description": "A cor do texto: `green` (terminou), `orange` (depende de você) ou\n`red` (falhou, encerrado). Ausente mantém o acento do tipo de nó.",
@@ -18622,6 +18653,7 @@
             ]
           },
           "name": {
+            "description": "O nome que você deu ou, sem ele, o que o aparelho se dá.",
             "type": "string"
           },
           "online": {
@@ -18723,10 +18755,34 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "replaces": {
+            "description": "Ele já está pareado, com este nome: aceitar troca a conexão antiga pela\nnova.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
           "expires_at"
+        ],
+        "type": "object"
+      },
+      "RemoteRename": {
+        "properties": {
+          "device": {
+            "description": "O `id` do aparelho, como vem no tópico `remote`.",
+            "type": "string"
+          },
+          "name": {
+            "description": "Vazio volta ao nome que o aparelho se dá.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "device",
+          "name"
         ],
         "type": "object"
       },
@@ -19205,7 +19261,7 @@
         "type": "object"
       },
       "SetEdge": {
-        "description": "Muda o par `from`/`to`: a direção, o limite (`null` tira), ou os dois.",
+        "description": "Muda a direção do par `from`/`to`.",
         "properties": {
           "direction": {
             "anyOf": [
@@ -19219,14 +19275,6 @@
           },
           "from": {
             "$ref": "#/components/schemas/NodeId"
-          },
-          "max_sends": {
-            "format": "uint32",
-            "minimum": 0,
-            "type": [
-              "integer",
-              "null"
-            ]
           },
           "to": {
             "$ref": "#/components/schemas/NodeId"
@@ -20832,35 +20880,6 @@
               },
               "op": {
                 "const": "turn",
-                "type": "string"
-              },
-              "to": {
-                "$ref": "#/components/schemas/NodeId"
-              }
-            },
-            "required": [
-              "op",
-              "from",
-              "to"
-            ],
-            "type": "object"
-          },
-          {
-            "description": "Sem `max_sends`, sem limite.",
-            "properties": {
-              "from": {
-                "$ref": "#/components/schemas/NodeId"
-              },
-              "max_sends": {
-                "format": "uint32",
-                "minimum": 0,
-                "type": [
-                  "integer",
-                  "null"
-                ]
-              },
-              "op": {
-                "const": "limit",
                 "type": "string"
               },
               "to": {
@@ -26336,6 +26355,39 @@
       "x-egeon-audience": "internal",
       "x-egeon-effect": "careful"
     },
+    "remote_rename": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/ui"
+      },
+      "description": "",
+      "messages": [
+        {
+          "$ref": "#/channels/ui/messages/remote_rename_request"
+        }
+      ],
+      "reply": {
+        "channel": {
+          "$ref": "#/channels/ui"
+        },
+        "messages": [
+          {
+            "$ref": "#/channels/ui/messages/remote_rename_reply"
+          },
+          {
+            "$ref": "#/channels/ui/messages/failure"
+          }
+        ]
+      },
+      "summary": "Dá um nome a um celular pareado.",
+      "tags": [
+        {
+          "name": "Consumo e sistema"
+        }
+      ],
+      "x-egeon-audience": "internal",
+      "x-egeon-effect": "changes"
+    },
     "remote_revoke": {
       "action": "receive",
       "channel": {
@@ -26987,7 +27039,7 @@
           }
         ]
       },
-      "summary": "Muda a direção e o limite de envios da ligação.",
+      "summary": "Muda a direção da ligação.",
       "tags": [
         {
           "name": "Agentes e ligações"

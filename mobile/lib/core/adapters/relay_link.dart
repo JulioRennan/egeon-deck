@@ -38,8 +38,9 @@ class RelayLink {
   }) async {
     final WebSocket socket;
     try {
-      socket = await WebSocket.connect('$relay/v1/visit/$room')
-          .timeout(_patience);
+      socket = await WebSocket.connect(
+        '$relay/v1/visit/$room',
+      ).timeout(_patience);
     } on Object {
       throw RemoteTrouble.offline;
     }
@@ -118,7 +119,13 @@ class RelayLink {
     );
     socket.add(
       tunnel.up.seal(
-        utf8.encode(jsonEncode({'version': version, 'name': deviceName})),
+        utf8.encode(
+          jsonEncode({
+            'version': version,
+            'name': deviceName,
+            'unit': keys.unit,
+          }),
+        ),
       ),
     );
     final hello = tunnel.down.open(Uint8List.fromList(await next<List<int>>()));

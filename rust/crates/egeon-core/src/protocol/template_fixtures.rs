@@ -113,14 +113,6 @@ pub fn commands() -> Vec<(&'static str, Command)> {
             }),
         ),
         (
-            "template_edit_limit",
-            edit(TemplateChange::Limit {
-                from,
-                to,
-                max_sends: Some(5),
-            }),
-        ),
-        (
             "template_save",
             CommandKind::TemplateSave(TemplateSave {
                 draft: draft(),
