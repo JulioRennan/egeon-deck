@@ -12,6 +12,7 @@ import '../../../../commons/widgets/eg/menu.dart';
 import '../../../../commons/widgets/eg/popover.dart';
 import '../../../../commons/widgets/eg/pressable.dart';
 import '../../../../commons/widgets/eg/round_button.dart';
+import '../../../../commons/widgets/eg/talk_button.dart';
 import '../../../../commons/widgets/eg/tooltip.dart';
 import '../../../../core/domain/entities/message_quote.dart';
 import '../../../../theme/egeon_colors.dart';
@@ -665,12 +666,8 @@ class _ChatComposerState extends State<ChatComposer> {
                 (mode == null || mode is SendNow)
             ? Padding(
                 padding: const EdgeInsets.only(left: EgeonSpace.s1),
-                child: RoundButton(
+                child: TalkButton(
                   key: const ValueKey('composer-talk'),
-                  icon: EgIcons.wave,
-                  tooltip: 'Conversar por voz',
-                  filled: true,
-                  size: _SendButton._height,
                   onPressed: start,
                 ),
               )
@@ -1053,7 +1050,7 @@ class _SendButton extends StatelessWidget {
   final VoidCallback onTap;
   final ChatSendMode? mode;
 
-  static const _height = 34.0;
+  static const _height = TalkButton.size;
 
   @override
   Widget build(BuildContext context) {

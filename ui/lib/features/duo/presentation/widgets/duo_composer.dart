@@ -10,7 +10,7 @@ import '../../../../commons/widgets/eg/layer.dart';
 import '../../../../commons/widgets/eg/menu.dart';
 import '../../../../commons/widgets/eg/popover.dart';
 import '../../../../commons/widgets/eg/pressable.dart';
-import '../../../../commons/widgets/eg/round_button.dart';
+import '../../../../commons/widgets/eg/talk_button.dart';
 import '../../../../commons/widgets/eg/tooltip.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
@@ -163,17 +163,12 @@ class _DuoComposerState extends State<DuoComposer> {
                       ),
                     )
                   else if (dictation != null)
-                    // O botão dele é menor que o redondo: os dois no mesmo eixo.
-                    SizedBox(
-                      height: EgeonSize.controlMd,
-                      child: Center(
-                        widthFactor: 1,
-                        child: dictation.button(() {
-                          dictation.onToggle();
-                          // Enter manda o que se ditou.
-                          _focus.requestFocus();
-                        }),
-                      ),
+                    _inLine(
+                      dictation.button(() {
+                        dictation.onToggle();
+                        // Enter manda o que se ditou.
+                        _focus.requestFocus();
+                      }),
                     ),
                   ListenableBuilder(
                     listenable: _text,
@@ -189,6 +184,12 @@ class _DuoComposerState extends State<DuoComposer> {
     );
   }
 
+  /// Os botões têm alturas diferentes: todos no eixo do enviar.
+  static Widget _inLine(Widget button) => SizedBox(
+    height: EgeonSize.controlMd,
+    child: Center(widthFactor: 1, child: button),
+  );
+
   /// O enviar; com o campo vazio e a voz instalada, a entrada da conversa por
   /// voz. Já conversando, o enviar só aparece com o que mandar.
   Widget _sendOrTalk(BuildContext context) {
@@ -197,12 +198,8 @@ class _DuoComposerState extends State<DuoComposer> {
     final empty = _text.text.trim().isEmpty && !dictating;
     if (empty && talk != null) return const SizedBox.shrink();
     if (empty && onTalk != null) {
-      return RoundButton(
-        key: const ValueKey('duo-talk'),
-        icon: EgIcons.wave,
-        tooltip: 'Conversar por voz',
-        filled: true,
-        onPressed: onTalk,
+      return _inLine(
+        TalkButton(key: const ValueKey('duo-talk'), onPressed: onTalk),
       );
     }
     final c = context.eg;

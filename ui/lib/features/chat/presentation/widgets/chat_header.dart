@@ -354,10 +354,7 @@ class _FaceButton extends StatelessWidget {
                 : null,
             borderRadius: BorderRadius.circular(EgeonRadius.lg),
           ),
-          child: Opacity(
-            opacity: person.isDead ? EgeonOpacity.disabled : 1,
-            child: ChatFace(person.id, activity: person.activity, crown: crown),
-          ),
+          child: ChatFace(person.id, activity: person.activity, crown: crown),
         ),
       ),
     );

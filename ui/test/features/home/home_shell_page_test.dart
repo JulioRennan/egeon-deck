@@ -53,6 +53,7 @@ import 'package:egeon_deck/features/home/presentation/widgets/root_layout.dart';
 import 'package:egeon_deck/theme/egeon_colors.dart';
 import 'package:egeon_deck/features/home/presentation/widgets/top_bar.dart';
 import 'package:egeon_deck/commons/widgets/shell_layers.dart';
+import 'package:egeon_deck/commons/widgets/eg/talk_button.dart';
 import 'package:egeon_deck/core/domain/entities/workbench_clock.dart';
 import 'package:egeon_client/features/usage/domain/entities/usage_view.dart';
 import 'package:egeon_deck/features/usage/presentation/widgets/usage_chip.dart';
@@ -959,6 +960,8 @@ void main() {
         tester,
       ) async {
         final s = await talkable(tester);
+        // O mesmo botão do chat, e um só.
+        expect(find.byType(TalkButton), findsOneWidget);
         await tester.tap(key('duo-talk'));
         s.voice.push(talk());
         await settle(tester);
