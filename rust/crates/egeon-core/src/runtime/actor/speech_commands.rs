@@ -2,7 +2,7 @@
 //! ([`Mode`]) ao agente, ou ao Duo, e o ditado ([`Dictation`]) ao campo que o pediu, sobre a
 //! mesma sessão de áudio do driver (`ports::voice`).
 //!
-//! Protótipo: só no app de dev.
+//! Aparece onde a voz está instalada (`scripts/voice/setup.sh`).
 
 use std::collections::HashMap;
 use std::time::{Duration, SystemTime};
@@ -58,7 +58,7 @@ struct Engine {
 
 impl Actor {
     pub(super) fn speech_installed(&self) -> bool {
-        self.config.flavor.is_dev() && self.drivers.voice.installed()
+        self.drivers.voice.installed()
     }
 
     /// Se a resposta deste agente chega ao app em texto. Sem isso ele ouviria

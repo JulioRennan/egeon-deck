@@ -84,17 +84,7 @@ seed_models() {
   grep -q '"defaultEffort"' "$to" 2>/dev/null || cp "$from" "$to"
 }
 
-# Sem a pasta da voz, o chat e o Duo não mostram nem o ditado nem a conversa. O
-# `-c` clona no APFS: são gigas que não ocupam disco de novo.
-seed_voice() {
-  local from
-  [ -e "$FEATURE_HOME/voice" ] && return 0
-  for from in "$HOME/.egeon-voz/voice" "$HOME/.egeon-next-dev/voice"; do
-    [ -f "$from/speaker.py" ] || continue
-    cp -Rc "$from" "$FEATURE_HOME/voice" || echo "aviso: a voz não foi copiada; o dev abre sem ela" >&2
-    return 0
-  done
-}
+source "$UI_DIR/scripts/voice_home.sh"
 
 up() {
   setup
@@ -114,7 +104,7 @@ up() {
 
   [ -d "$FEATURE_HOME" ] || seed
   seed_models
-  seed_voice
+  seed_voice "$FEATURE_HOME" "$ROOT"
   printf 'app=%s\nlabel=%s\ncolor=%s\nroot=%s\n' "$FEATURE_APP" "$LABEL" "$COLOR" "$ROOT" > "$FEATURE_HOME/$MARK"
   FEATURE_ICON="$FEATURE_HOME/icon.png"
   swift "$UI_DIR/scripts/feature_icon.swift" "$ROOT/design/brand/logo/app-icon-dev.png" \
