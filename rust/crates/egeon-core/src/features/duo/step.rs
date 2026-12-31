@@ -160,6 +160,8 @@ pub enum Effect {
         step: String,
     },
     AskMerge,
+    /// Aceita, e não vai para a principal (D50).
+    Conclude,
 }
 
 impl Step {

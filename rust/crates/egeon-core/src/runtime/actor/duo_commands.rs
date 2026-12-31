@@ -15,7 +15,7 @@ use crate::features::dispatch::request::TAG;
 use crate::features::duo::book::Book;
 use crate::features::duo::decider::{self, Consult, ProjectLine, Request};
 use crate::features::duo::git::{self, Joined, Refused, Settled, Undelivered};
-use crate::features::duo::model::{Cast, DuoId, Profile, Role, Site, Task};
+use crate::features::duo::model::{Cast, DuoId, Outcome, Profile, Role, Site, Task};
 use crate::features::duo::notice::DuoNotice;
 use crate::features::duo::office::{
     Ask, Lane, Move, Office, Order, Report, RoutineMove, Work, World, Write,
@@ -356,6 +356,7 @@ impl Actor {
                     }),
                 );
             }
+            Order::Closed { duo, task } => self.duo_closed(&duo, &task),
             Order::Compare { work, fetch } => self.duo_compare(work, fetch),
             Order::Knock { duo, task, url } => self.duo_knock(duo, task, url),
             Order::Rouse { duo, workbench } => self.duo_rouse(&duo, &workbench),
@@ -467,7 +468,10 @@ impl Actor {
         name: String,
     ) {
         let found = self.office().duos().iter().find(|d| d.profile.id == duo);
-        let Some(profile) = found.map(|d| d.profile.clone()) else {
+        let Some((profile, closed)) = found.map(|d| {
+            let done = |t: &Task| t.id == task && t.outcome == Some(Outcome::Done);
+            (d.profile.clone(), d.tasks.iter().any(done))
+        }) else {
             return;
         };
         let snapshot = OrgSnapshot {
@@ -486,6 +490,11 @@ impl Actor {
             // tarefa sai da principal de agora (D39).
             let starts = git::starts(&git, &*runner, &snapshot, &project, &home)?;
             let branch = if again {
+                // Sem a branch, uma nova sairia vazia no lugar do que ela fez.
+                if closed && git::free_branch(&git, &snapshot, &project, &branch, &home)? == branch
+                {
+                    return Err(format!("a branch {branch}, onde estava, não existe mais"));
+                }
                 branch
             } else {
                 git::free_branch(&git, &snapshot, &project, &branch, &home)?
@@ -989,9 +998,9 @@ impl Actor {
                 let site = git::refresh(&git, &*runner, work.site);
                 let accepted = work.accepted.as_deref();
                 let seen = if midway {
-                    git::settle_midway(&git, &site, accepted)
+                    git::settle_midway(&git, &site, accepted, work.apart)
                 } else {
-                    git::settle(&git, &site, accepted)
+                    git::settle(&git, &site, accepted, work.apart)
                 };
                 (site, seen)
             },
@@ -1018,6 +1027,7 @@ impl Actor {
             task,
             site,
             accepted,
+            ..
         } = work;
         let Some(commits) = accepted else { return };
         let (git, runner) = (self.user_git(), self.drivers.runner.clone());

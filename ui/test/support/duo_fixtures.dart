@@ -61,6 +61,7 @@ DuoJob jobWith(
   String? kept,
   String? link,
   bool inPlace = false,
+  bool apart = false,
   DateTime? closed,
 }) => DuoJob(
   id: id,
@@ -83,6 +84,7 @@ DuoJob jobWith(
   kept: kept,
   link: link,
   inPlace: inPlace,
+  apart: apart,
   closedAt: closed?.millisecondsSinceEpoch,
 );
 

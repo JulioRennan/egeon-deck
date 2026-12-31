@@ -192,7 +192,7 @@ class _DuoPageState extends State<DuoPage> {
           ),
         );
       }
-      final all = resultsOf(duo);
+      final all = resultsOf(duo, picked: _job);
       _drop(all);
       final results = [
         for (final job in all)

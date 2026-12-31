@@ -5062,6 +5062,10 @@
       },
       "DuoTask": {
         "properties": {
+          "apart": {
+            "description": "plano, pesquisa, design ou protótipo: não vai para a principal, e não\npede o seu sim",
+            "type": "boolean"
+          },
           "base": {
             "description": "para onde vai o merge",
             "type": [
@@ -5182,7 +5186,7 @@
                 "type": "null"
               }
             ],
-            "description": "o que abrir para ver o que ela fez"
+            "description": "o que abrir para ver o que ela fez; na concluída fora da principal,\ncontinua aqui"
           },
           "state": {
             "$ref": "#/components/schemas/DuoTaskState"
@@ -5307,6 +5311,11 @@
           {
             "const": "landing",
             "description": "Você deu o sim, e ela está indo para a principal do servidor.",
+            "type": "string"
+          },
+          {
+            "const": "done",
+            "description": "Concluída sem ir para a principal: o que ela fez fica guardado.",
             "type": "string"
           }
         ]

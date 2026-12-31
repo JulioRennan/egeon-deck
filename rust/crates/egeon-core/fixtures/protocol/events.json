@@ -497,6 +497,40 @@
             "title": "Avisos",
             "total": 1,
             "workbench": "5e6f7081"
+          },
+          {
+            "apart": true,
+            "base": "main",
+            "branch": "duo/plano-do-site",
+            "closed_at": 1798000200000,
+            "created_at": 1798000000000,
+            "delivery": {
+              "approved": false,
+              "commit": "9f8e7d6c5b",
+              "files": 6,
+              "summary": "O chat abre do índice"
+            },
+            "done": 1,
+            "id": "plano-do-site",
+            "items": [
+              {
+                "id": "1",
+                "note": "abriu em 80 ms",
+                "state": "verified",
+                "technical": false,
+                "text": "Diz por onde começar"
+              }
+            ],
+            "project": "p1",
+            "request": "Quero um plano do site novo",
+            "result": {
+              "tab": "preview:docs/plano.md",
+              "web": false
+            },
+            "state": "done",
+            "title": "Plano do site",
+            "total": 1,
+            "workbench": "6f708192"
           }
         ],
         "thinking": true,

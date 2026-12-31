@@ -120,18 +120,18 @@ impl Lab {
 fn entrega_sem_commit_ou_com_sobra_volta() {
     let lab = Lab::new();
     let site = lab.task("main");
-    assert_eq!(inspect(&lab.git, &site), Err(Undelivered::Empty));
+    assert_eq!(inspect(&lab.git, &site, false), Err(Undelivered::Empty));
     lab.commit("tarefa", "LEIAME.md", "oi\n");
-    let seen = inspect(&lab.git, &site).unwrap();
+    let seen = inspect(&lab.git, &site, false).unwrap();
     assert_eq!((seen.files, seen.touches_code), (1, false));
     lab.write("tarefa", "a.rs", "dois\n");
     let loose = Undelivered::Loose(site.places[0].path.clone());
-    assert_eq!(inspect(&lab.git, &site), Err(loose));
+    assert_eq!(inspect(&lab.git, &site, false), Err(loose));
     lab.commit("tarefa", "a.rs", "dois\n");
-    let seen = inspect(&lab.git, &site).unwrap();
+    let seen = inspect(&lab.git, &site, false).unwrap();
     assert_eq!((seen.files, seen.touches_code), (2, true));
     std::fs::remove_dir_all(&site.places[0].path).unwrap();
-    let gone = inspect(&lab.git, &site).unwrap_err().to_string();
+    let gone = inspect(&lab.git, &site, false).unwrap_err().to_string();
     assert!(gone.contains("não existe mais"), "{gone}");
 }
 
@@ -140,13 +140,13 @@ fn entra_na_principal_so_com_o_commit_conferido() {
     let lab = Lab::new();
     let site = lab.task("main");
     lab.commit("tarefa", "a.rs", "dois\n");
-    let seen = inspect(&lab.git, &site).unwrap();
+    let seen = inspect(&lab.git, &site, false).unwrap();
     lab.commit("tarefa", "b.rs", "depois\n");
     let refused = join(&lab.git, &site, &seen.commit, "Chat").unwrap_err();
     assert!(matches!(refused, Refused::Bench(why) if why.contains("mudou depois")));
 
     // Mudança sua no mesmo arquivo seria perdida ou travaria no meio.
-    let seen = inspect(&lab.git, &site).unwrap();
+    let seen = inspect(&lab.git, &site, false).unwrap();
     lab.write("app", "a.rs", "seu\n");
     let refused = join(&lab.git, &site, &seen.commit, "Chat").unwrap_err();
     assert!(matches!(refused, Refused::You(why) if why.contains("a.rs")));
@@ -155,7 +155,7 @@ fn entra_na_principal_so_com_o_commit_conferido() {
     // Em outro arquivo ela fica como está, e a tarefa entra.
     lab.commit("app", "seu.rs", "um\n");
     lab.go(&lab.path("tarefa"), &["merge", "-q", "main"]);
-    let seen = inspect(&lab.git, &site).unwrap();
+    let seen = inspect(&lab.git, &site, false).unwrap();
     lab.write("app", "seu.rs", "dois\n");
     let joined = join(&lab.git, &site, &seen.commit, "Chat");
     assert_eq!(joined, Ok(Joined::Done));
@@ -169,7 +169,7 @@ fn a_principal_que_andou_tem_de_ser_trazida_antes() {
     let lab = Lab::new();
     let site = lab.task("main");
     lab.commit("tarefa", "b.rs", "da tarefa\n");
-    let seen = inspect(&lab.git, &site).unwrap();
+    let seen = inspect(&lab.git, &site, false).unwrap();
     lab.commit("app", "c.rs", "da principal\n");
     let behind = |conflicts: Option<&str>| Refused::Behind {
         base: "main".into(),
@@ -177,7 +177,7 @@ fn a_principal_que_andou_tem_de_ser_trazida_antes() {
     };
     let refused = join(&lab.git, &site, &seen.commit, "Chat").unwrap_err();
     assert_eq!(refused, behind(None));
-    let why = inspect(&lab.git, &site).unwrap_err().to_string();
+    let why = inspect(&lab.git, &site, false).unwrap_err().to_string();
     assert!(why.contains("git merge main"), "{why}");
 
     lab.commit("tarefa", "c.rs", "outra coisa\n");
@@ -191,7 +191,7 @@ fn a_principal_que_andou_tem_de_ser_trazida_antes() {
 
     let _ = run(&lab.git, &["merge", "main"], &lab.path("tarefa"));
     lab.commit("tarefa", "c.rs", "as duas\n");
-    let seen = inspect(&lab.git, &site).unwrap();
+    let seen = inspect(&lab.git, &site, false).unwrap();
     assert_eq!(
         join(&lab.git, &site, &seen.commit, "Chat"),
         Ok(Joined::Done)
@@ -211,7 +211,7 @@ fn com_a_pasta_em_outra_branch_a_tarefa_sai_da_principal_e_volta_para_ela() {
     assert_eq!(site.base, "main");
     assert_eq!(lab.read("tarefa", "cards.rs"), None);
     lab.commit("tarefa", "a.rs", "dois\n");
-    let seen = inspect(&lab.git, &site).unwrap();
+    let seen = inspect(&lab.git, &site, false).unwrap();
     assert_eq!(
         join(&lab.git, &site, &seen.commit, "Chat"),
         Ok(Joined::Done)
@@ -258,7 +258,7 @@ fn a_tarefa_sai_do_que_esta_no_servidor() {
 fn com_servidor_quem_leva_e_a_bancada_e_o_git_diz_quando_entrou() {
     let lab = Lab::served();
     let site = lab.task("origin/main");
-    let settle = |site: &Site, accepted: Option<&str>| settle(&lab.git, site, accepted);
+    let settle = |site: &Site, accepted: Option<&str>| settle(&lab.git, site, accepted, false);
     assert_eq!(settle(&site, None), Err(Undelivered::Empty));
 
     lab.commit("tarefa", "a.rs", "dois\n");
@@ -295,9 +295,12 @@ fn so_trazer_o_que_entrou_nao_conta_como_feito() {
     let site = lab.task("main");
     lab.commit("app", "c.rs", "da principal\n");
     lab.go(&lab.path("tarefa"), &["merge", "-q", "main"]);
-    assert_eq!(settle(&lab.git, &site, None), Err(Undelivered::Empty));
+    assert_eq!(
+        settle(&lab.git, &site, None, false),
+        Err(Undelivered::Empty)
+    );
     lab.write("tarefa", "a.rs", "sem commit\n");
-    let settled = settle(&lab.git, &site, None);
+    let settled = settle(&lab.git, &site, None, false);
     assert!(matches!(settled, Err(Undelivered::Loose(_))));
 }
 
@@ -307,7 +310,7 @@ fn arquivo_novo_fora_do_git_nao_se_perde_ao_fechar_no_meio() {
     let lab = Lab::new();
     lab.write("app", "anotacoes.txt", "suas\n");
     let site = lab.task("main");
-    let midway = || settle_midway(&lab.git, &site, None);
+    let midway = || settle_midway(&lab.git, &site, None, false);
     let inside = |folder: &str, file: &str| {
         let folder = format!("{}/{folder}", lab.path("tarefa"));
         std::fs::create_dir_all(&folder).unwrap();
@@ -326,7 +329,7 @@ fn arquivo_novo_fora_do_git_nao_se_perde_ao_fechar_no_meio() {
     assert!(matches!(midway(), Err(Undelivered::Loose(_))));
     // Entregue por ela, quem confere isso é a revisora.
     assert!(matches!(
-        settle(&lab.git, &site, None),
+        settle(&lab.git, &site, None, false),
         Ok(Settled::Clean(_))
     ));
 }
@@ -354,10 +357,10 @@ fn na_pasta_do_projeto_conta_o_que_mudou_desde_o_pedido() {
         places: vec![place],
         cast: Cast::default(),
     };
-    let before = inspect(&lab.git, &site).unwrap();
+    let before = inspect(&lab.git, &site, false).unwrap();
     assert_eq!((before.files, before.touches_code), (0, false));
     lab.write("app", "b.rs", "da bancada\n");
-    let after = inspect(&lab.git, &site).unwrap();
+    let after = inspect(&lab.git, &site, false).unwrap();
     assert_eq!((after.files, after.touches_code), (1, true));
     assert_ne!(before.commit, after.commit);
     // Olhar não mexe em nada seu.
@@ -437,4 +440,30 @@ fn a_branch_com_commit_so_dela_nao_se_apaga() {
     );
     drop_branch(&lab.git, &site);
     assert_ne!(lab.go(&app, &["branch", "--list", "duo/chat"]).trim(), "");
+}
+
+/// D50: a que não vai para a principal não espera o que entrou nela nem precisa
+/// de commit; e o git diz se ela mudou o que o projeto já tinha.
+#[test]
+fn a_que_fica_fora_da_principal_entrega_sem_estar_em_dia() {
+    let lab = Lab::new();
+    let site = lab.task("main");
+    let seen = |apart: bool| inspect(&lab.git, &site, apart);
+    let empty = seen(true).unwrap();
+    assert_eq!((empty.files, empty.alters), (0, false));
+    std::fs::create_dir_all(lab.path("tarefa/docs")).unwrap();
+    lab.commit("tarefa", "docs/prototipo.html", "<p>\n");
+    lab.commit("tarefa", "rascunho.rs", "novo\n");
+    lab.commit("app", "b.rs", "da principal\n");
+    assert!(matches!(seen(false), Err(Undelivered::Behind { .. })));
+    let new = seen(true).unwrap();
+    assert_eq!(
+        (new.files, new.alters),
+        (2, false),
+        "arquivo novo não muda o app"
+    );
+    lab.commit("tarefa", "docs/prototipo.html", "<b>\n");
+    assert!(!seen(true).unwrap().alters);
+    lab.commit("tarefa", "a.rs", "dois\n");
+    assert!(seen(true).unwrap().alters);
 }

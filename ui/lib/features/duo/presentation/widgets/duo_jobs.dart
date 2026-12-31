@@ -267,6 +267,12 @@ class _DuoJobCardState extends State<DuoJobCard> {
               padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
               child: DuoAsk(duo: widget.duo, job: job),
             ),
+          if (job.state == DuoJobState.done &&
+              _kept(widget.duo, job).isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+              child: DuoActions(children: _kept(widget.duo, job)),
+            ),
           if (job.state == DuoJobState.landing && job.link != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
@@ -354,7 +360,7 @@ class JobBench extends StatelessWidget {
       children: [
         // A bancada de uma tarefa que entrou já foi apagada: não há o que
         // desenhar.
-        if (job.workbench != null || !job.state.isOver)
+        if (!job.state.isOver || board.benchOf(job) != null)
           DuoBenchThumb(board: board, workbench: job.workbench),
         Expanded(
           child: Column(
@@ -388,6 +394,19 @@ class JobBench extends StatelessWidget {
       ],
     );
   }
+}
+
+/// O que abre o que ficou guardado numa concluída fora da principal.
+List<Widget> _kept(Duo duo, DuoJob job) {
+  final links = linksIn(job.delivery?.summary);
+  return [
+    if (job.result != null) DuoResultButton(duo: duo, job: job),
+    for (final link in links)
+      _LinkButton(
+        links.length == 1 ? 'Abrir o link' : 'Abrir ${Uri.parse(link).host}',
+        link,
+      ),
+  ];
 }
 
 class _LinkButton extends StatelessWidget {
@@ -472,14 +491,7 @@ class _DayState extends State<_Day> {
 
   @override
   Widget build(BuildContext context) {
-    final merged = widget.jobs
-        .where((j) => j.state == DuoJobState.merged)
-        .length;
-    final count = [
-      if (merged > 0) '$merged ${merged == 1 ? 'feita' : 'feitas'}',
-      if (merged < widget.jobs.length)
-        '${widget.jobs.length - merged} sem merge',
-    ].join(', ');
+    final count = pastCount(widget.jobs);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -568,12 +580,10 @@ class _PastState extends State<_Past> {
   Widget build(BuildContext context) {
     final c = context.eg;
     final (:duo, :job) = (duo: widget.duo, job: widget.job);
-    final merged = job.state == DuoJobState.merged;
     final closed = job.closedAt;
     final detail = [
       widget.board.projectName(job.project),
-      jobCount(job),
-      if (!merged) 'sem merge',
+      ...pastParts(job),
     ].where((part) => part.isNotEmpty).join(' · ');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -590,7 +600,7 @@ class _PastState extends State<_Past> {
             child: Row(
               spacing: 10,
               children: [
-                if (merged)
+                if (job.state.isDone)
                   const DoneCheck(size: 14)
                 else
                   EgIcon(EgIcons.x, size: EgIconSize.sm, color: c.textMuted),
@@ -626,6 +636,12 @@ class _PastState extends State<_Past> {
                   Text(job.request, style: duoText(context)),
                   const SizedBox(height: EgeonSpace.s3),
                 ],
+                if (job.delivery?.summary case final summary?
+                    when job.state == DuoJobState.done) ...[
+                  Text('O que ela entregou', style: duoSmall(context)),
+                  Text(summary, style: duoText(context)),
+                  const SizedBox(height: EgeonSpace.s3),
+                ],
                 JobItems(job, duo: duo.name),
                 if (_happened case final happened?
                     when happened.isNotEmpty) ...[
@@ -654,6 +670,7 @@ class _PastState extends State<_Past> {
                 const SizedBox(height: EgeonSpace.s3),
                 DuoActions(
                   children: [
+                    if (job.state == DuoJobState.done) ..._kept(duo, job),
                     if (job.link case final link?)
                       _LinkButton('Ver no GitHub', link),
                     Button(

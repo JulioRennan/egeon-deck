@@ -54,6 +54,6 @@ Color jobTone(EgeonColors c, DuoJob job) => switch (job.state) {
   },
   _ when job.state.waitsYou => c.attention,
   _ when job.state.isRunning => c.running,
-  DuoJobState.merged => c.success,
+  DuoJobState.merged || DuoJobState.done => c.success,
   _ => c.textSecondary,
 };

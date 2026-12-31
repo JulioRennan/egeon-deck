@@ -201,6 +201,8 @@ pub enum DuoTaskState {
     /// Você deu o sim, e ela está indo para a principal do servidor.
     Landing,
     Merged,
+    /// Concluída sem ir para a principal: o que ela fez fica guardado.
+    Done,
     Dropped,
 }
 
@@ -277,12 +279,17 @@ pub struct DuoTask {
     /// não há merge
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub in_place: bool,
+    /// plano, pesquisa, design ou protótipo: não vai para a principal, e não
+    /// pede o seu sim
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub apart: bool,
     /// a bancada continua com ele depois deste pedido
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub stays: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub delivery: Option<DuoDelivery>,
-    /// o que abrir para ver o que ela fez
+    /// o que abrir para ver o que ela fez; na concluída fora da principal,
+    /// continua aqui
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub result: Option<DuoResult>,
     /// pronta: o que você pode conferir antes do seu sim, se quiser

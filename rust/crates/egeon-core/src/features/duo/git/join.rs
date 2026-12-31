@@ -46,7 +46,12 @@ pub enum Settled {
 
 /// `accepted` é o commit da última entrega aceita: a branch pode já ter sido
 /// apagada no servidor e aqui.
-pub fn settle(git: &Git, site: &Site, accepted: Option<&str>) -> Result<Settled, Undelivered> {
+pub fn settle(
+    git: &Git,
+    site: &Site,
+    accepted: Option<&str>,
+    apart: bool,
+) -> Result<Settled, Undelivered> {
     // Branch que nunca andou também está inteira na principal, e nem por isso
     // a tarefa foi feita.
     let worked = || {
@@ -61,7 +66,7 @@ pub fn settle(git: &Git, site: &Site, accepted: Option<&str>) -> Result<Settled,
     if !site.in_place() && clean() && worked() && now().is_some_and(|c| landed(git, site, &c)) {
         return Ok(Settled::Entered);
     }
-    inspect(git, site).map(Settled::Clean)
+    inspect(git, site, apart).map(Settled::Clean)
 }
 
 /// O mesmo, de quem parou no meio do trabalho: arquivo novo que o git ainda não
@@ -70,11 +75,12 @@ pub fn settle_midway(
     git: &Git,
     site: &Site,
     accepted: Option<&str>,
+    apart: bool,
 ) -> Result<Settled, Undelivered> {
     let mut places = site.places.iter().filter(|_| !site.in_place());
     match places.find(|p| !strays(git, p).is_empty()) {
         Some(place) => Err(Undelivered::Loose(place.path.clone())),
-        None => settle(git, site, accepted),
+        None => settle(git, site, accepted, apart),
     }
 }
 

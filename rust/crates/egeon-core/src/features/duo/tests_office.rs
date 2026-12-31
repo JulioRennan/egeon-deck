@@ -330,6 +330,7 @@ pub(super) fn seen(commit: &str) -> Inspection {
         commit: commit.into(),
         files: 3,
         touches_code: true,
+        alters: false,
     }
 }
 

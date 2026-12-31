@@ -25,10 +25,14 @@ import '../duo_actions.dart';
 import 'duo_face.dart';
 import 'job_parts.dart';
 
-/// As que têm o que mostrar e ainda não entraram.
-List<DuoJob> resultsOf(Duo duo) => [
+/// As que têm o que mostrar e ainda não entraram, e a guardada que se veio ver.
+List<DuoJob> resultsOf(Duo duo, {String? picked}) => [
   for (final job in duo.jobs)
-    if (!job.state.isOver && job.result != null && job.workbench != null) job,
+    if (job.result != null &&
+        job.workbench != null &&
+        (!job.state.isOver ||
+            job.state == DuoJobState.done && job.id == picked))
+      job,
 ];
 
 /// O que cada tarefa fez, funcionando, com o que conferir embaixo.
@@ -90,7 +94,8 @@ class _DuoResultViewState extends State<DuoResultView> {
     final job = widget.shown;
     if (job == null) return;
     final showing = widget.duo.showing;
-    if (!job.result!.web ||
+    // A bancada da guardada pode ter sido removida: o Duo a traz antes.
+    if (!job.result!.web && job.state != DuoJobState.done ||
         showing?.job == job.id && showing?.state == DuoShowState.open) {
       _up.add(job.id);
       return;
@@ -202,7 +207,9 @@ class _DuoResultViewState extends State<DuoResultView> {
       child: SingleChildScrollView(
         child: failed
             ? EmptyNote(
-                title: 'O site não abriu',
+                title: job.result!.web
+                    ? 'O site não abriu'
+                    : 'O resultado não abriu',
                 text: showing?.job == job.id ? showing?.why : null,
                 child: TouchButton(
                   key: const ValueKey('duo-show-again'),
@@ -215,7 +222,9 @@ class _DuoResultViewState extends State<DuoResultView> {
               )
             : EmptyNote(
                 title: 'Abrindo o resultado',
-                text: '${widget.duo.name} está subindo o site no computador.',
+                text: job.result!.web
+                    ? '${widget.duo.name} está subindo o site no computador.'
+                    : '${widget.duo.name} está abrindo no computador.',
                 child: const Spinner(size: 24),
               ),
       ),

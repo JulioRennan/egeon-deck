@@ -187,7 +187,7 @@ flowchart LR
 | De | Para | Quando |
 |---|---|---|
 | em espera | na fila | chegou um pedido (D34) |
-| na fila | listando | as tarefas de que depende entraram na principal, e há vaga (D31) |
+| na fila | listando | as tarefas de que depende entraram na principal, ou se concluíram fora dela (D50), e há vaga (D31) |
 | listando | trabalhando | o Duo aprovou a lista que o maestro completou |
 | trabalhando | conferindo | o maestro mandou a entrega |
 | conferindo | aceita | todo item tem prova e a revisora aprovou |
@@ -208,7 +208,18 @@ flowchart LR
 
 O estado sai das etapas, não é guardado à parte: **em espera**, **montando a lista**, **andando**, **espera você**,
 **impedida**, **pronta** (tudo aceito, falta o seu sim), **indo para a principal** (com o seu sim, a bancada leva) e
-**encerrada**.
+**encerrada**: na principal, **concluída** fora dela (D50) ou desistida.
+
+O que acontece com a tarefa aceita:
+
+```mermaid
+flowchart LR
+  aceita["Aceita"] --> vai{"Vai para<br/>a principal?"}
+  vai -->|sim| pronta["Pronta:<br/>pede o seu sim"]
+  vai -->|"não: plano, pesquisa,<br/>design ou protótipo"| concluida["Concluída:<br/>fica guardada"]
+  concluida -->|você pede o merge| pronta
+  pronta -->|você diz que não precisa| concluida
+```
 
 ### Item da lista
 
@@ -248,7 +259,7 @@ para `pendente`, com o motivo à vista. Quem diz que começou, ou retomou, é a 
 4. A bancada trabalha. O **Vigia** acompanha; o Duo só é acordado se algo precisar de decisão.
 5. O maestro entrega. A **Conferência** roda os testes e junta as provas; a revisora lê o código.
 6. O Duo aceita, e a etapa entra na branch da tarefa, ou devolve com o motivo.
-7. Com tudo aceito, o cartão Entrega aparece, com o que abrir e o que conferir se você quiser (D41 e D42), e o merge na
+7. Com tudo aceito, o plano, a pesquisa, o design e o protótipo se concluem ali, sem passo 8 (D50). Nas outras, o cartão Entrega aparece, com o que abrir e o que conferir se você quiser (D41 e D42), e o merge na
    principal espera o seu sim.
 8. Com o sim, a **Junção** leva. A tarefa só encerra quando o git mostra que ela entrou.
 9. A **Faxina** apaga a bancada. O registro da tarefa fica.
@@ -375,6 +386,9 @@ Cada linha tem um número fixo, para citar em teste, commit e revisão. Número 
 - **D39.** A principal é a de verdade: a do servidor, quando há um. É dela que a tarefa sai, e só encerra quando o git
   mostra que entrou nela. Quem leva até o servidor é a bancada, do jeito do projeto e depois do seu sim; o app nunca faz
   push na principal.
+- **D50.** Plano, pesquisa, design e protótipo não vão para a principal: aceitos, se concluem sozinhos, sem pedir o seu sim
+  nem mostrar o botão dele. O que fizeram fica guardado e abre pelo histórico. O merge de uma dessas só aparece se você
+  pedir. Se a entrega mudou código que o projeto já tinha, vale a D9: ela pede o sim, e diz por quê.
 - **D40.** "Está bom" fecha, em qualquer ponto depois de começar, mesmo com item sem conferir: quem decide é você. O git
   diz o que falta: o que já entrou encerra, e o resto vira o botão do sim.
 
@@ -386,7 +400,7 @@ Cada linha tem um número fixo, para citar em teste, commit e revisão. Número 
   espera por eles.
 - **D43.** Entrou na principal, a bancada que nasceu com a tarefa é apagada: a pasta, os agentes e a branch daqui; a do
   servidor não se toca. Se há nela arquivo ou commit que não está na principal, ela fica, e ele diz o quê. A que você
-  deixou com ele volta a esperar (D34), e a da tarefa desistida fica.
+  deixou com ele volta a esperar (D34). A da tarefa desistida e a da concluída fora da principal ficam.
 - **D44.** O registro da tarefa fica no histórico, no dia em que ela fechou, até você o tirar. Tirar não apaga do disco.
 
 ## Detalhes de hoje
@@ -481,6 +495,20 @@ O que está no código. São a leitura das regras acima, não regras novas.
   bancada só o faz, e a entrega é aceita sem outra revisão. A principal andou: ela traz o que entrou, e isso é conferido.
 - Na entrega comum quem procura arquivo novo fora do git é a revisora, e isso é falta: ele não entraria na principal.
 - Nada feito, na fila ou em espera: ele diz, e não fecha.
+
+**Fora da principal (D50)**
+- Quem marca é o modelo, ao abrir a tarefa (`apart`); na dúvida, não marca. Você muda quando quiser: "não precisa ir para
+  a main" conclui a que já está pronta, o que quer que ela tenha mudado, e "leva para a main" devolve o botão do sim.
+- "Mudou código que o projeto já tinha" quem diz é o git: arquivo de código alterado ou apagado, fora das pastas `docs`,
+  `doc`, `design` e `designs`. Arquivo novo não conta. Só vale para a que o Duo marcou, não para a que você tirou.
+- A entrega não precisa de commit, porque um design pode estar todo fora do projeto, nem de estar em dia com a principal.
+  Mudança sem commit em arquivo do git continua voltando.
+- A bancada fica. Se você a remover, a branch continua, e ver o resultado, ou pedir o merge, abre a bancada de volta nela.
+  Sem a branch, ou na que trabalhava direto na pasta do projeto, ele diz por que não abre.
+- Link de fora vai no resumo da entrega, e no computador o histórico tem o botão que o abre.
+- A tarefa que depende dela começa, e a bancada recebe a branch e o resumo, porque aquilo não está na principal.
+- Outro pedido na mesma bancada, que mude o app, tira a marca. A que já estava aberta antes desta regra continua pedindo o
+  sim, até você dizer que não precisa.
 
 **Ver o resultado (D41 e D42)**
 - O maestro diz o que abrir com `egeon duo deliver --show <url|arquivo>`. Endereço de fora é recusado: vai no resumo. O

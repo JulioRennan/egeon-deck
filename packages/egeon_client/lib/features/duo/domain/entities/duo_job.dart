@@ -28,6 +28,11 @@ enum DuoJobState {
   /// Você deu o sim, e a bancada a leva para a principal do servidor.
   landing('landing'),
   merged('merged'),
+
+  /// Concluída fora da principal: o que ela fez fica guardado, e abre.
+  done('done'),
+
+  /// Você desistiu dela.
   dropped('dropped');
 
   const DuoJobState(this.wire);
@@ -48,7 +53,10 @@ enum DuoJobState {
     _ => false,
   };
 
-  bool get isOver => this == merged || this == dropped;
+  bool get isOver => isDone || this == dropped;
+
+  /// Terminou com o que você pediu, na principal ou fora dela.
+  bool get isDone => this == merged || this == done;
 
   /// Dá para tirar a bancada das mãos dele.
   bool get canTakeOver => switch (this) {
@@ -247,6 +255,7 @@ class DuoJob {
     this.base,
     this.link,
     this.inPlace = false,
+    this.apart = false,
     this.stays = false,
     this.delivery,
     this.result,
@@ -296,6 +305,10 @@ class DuoJob {
   /// Trabalha direto na pasta do projeto: o seu sim manda fazer o commit, e
   /// não há merge.
   final bool inPlace;
+
+  /// Plano, pesquisa, design ou protótipo: não vai para a principal, e não
+  /// pede o seu sim.
+  final bool apart;
 
   /// A bancada continua com ele depois deste pedido.
   final bool stays;
@@ -347,6 +360,7 @@ class DuoJob {
     base: map['base'] as String?,
     link: map['link'] as String?,
     inPlace: map['in_place'] as bool? ?? false,
+    apart: map['apart'] as bool? ?? false,
     stays: map['stays'] as bool? ?? false,
     delivery: switch (map['delivery']) {
       final Map<String, Object?> delivery => DuoDelivery.fromMap(delivery),

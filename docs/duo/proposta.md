@@ -404,7 +404,8 @@ nele. Outro motor entra quando passar no mesmo teste.
 ## O que há hoje
 
 Ok do Julio em 2026-12-30 (decisão 147 em `docs/migracao/3-proposta.html`): o Duo só trabalha com o Egeon aberto,
-o merge na principal pede sempre o seu sim, e nas bancadas do Duo a permissão que nenhuma regra cobre é negada em
+o merge na principal pede sempre o seu sim (design, plano, pesquisa e protótipo se concluem
+sem ele, e o que fizeram fica guardado), e nas bancadas do Duo a permissão que nenhuma regra cobre é negada em
 2 minutos.
 
 **No app hoje:** criar o Duo em três passos (rosto, projetos, Claude Code), conversar, com fotos, várias tarefas ao mesmo

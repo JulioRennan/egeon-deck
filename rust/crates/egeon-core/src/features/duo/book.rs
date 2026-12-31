@@ -61,11 +61,11 @@ impl Duo {
         (limit != 0 && !task.is_idle() && full()).then_some(Wait::Full)
     }
 
-    /// As que esta espera e ainda não entraram na principal.
+    /// As que esta espera e ainda não acabaram.
     fn pending_of(&self, task: &Task) -> Vec<DuoId> {
         let open = |id: &&DuoId| {
             self.outcome_of(id)
-                .is_some_and(|o| o != Some(Outcome::Merged))
+                .is_some_and(|o| !matches!(o, Some(Outcome::Merged | Outcome::Done)))
         };
         task.after.iter().filter(open).cloned().collect()
     }

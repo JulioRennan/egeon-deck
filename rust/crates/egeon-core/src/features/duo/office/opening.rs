@@ -2,7 +2,7 @@
 
 use super::super::bench;
 use super::super::book::{Duo, Wait};
-use super::super::model::{Author, Bond, DuoId, Item, Role, Site, StepState, Task};
+use super::super::model::{Apart, Author, Bond, DuoId, Item, Outcome, Role, Site, StepState, Task};
 use super::super::talk::Card;
 use super::{Office, Order, World, short};
 
@@ -15,6 +15,8 @@ pub(super) struct Wanted<'a> {
     pub brief: &'a str,
     pub items: &'a [String],
     pub photos: Vec<String>,
+    /// Plano, pesquisa, design ou protótipo: não vai para a principal (D50).
+    pub apart: bool,
     /// As tarefas de cujo resultado ela precisa.
     pub after: &'a [String],
     /// O pedido da rotina que a abriu; sem ele, o pedido é a sua última fala.
@@ -34,6 +36,7 @@ impl Office {
             brief,
             items,
             photos,
+            apart,
             after,
             asked,
         } = wanted;
@@ -51,6 +54,7 @@ impl Office {
         if let Some(task) = self.task_mut(id, &key) {
             brief.trim().clone_into(&mut task.brief);
             task.photos = photos;
+            task.apart = apart.then_some(Apart::Duo);
             task.after = after;
         }
         self.log(id, &key, format!("Tarefa aberta: {}", short(title)), now);
@@ -158,6 +162,12 @@ impl Office {
     pub fn opened(&mut self, id: &DuoId, task: &DuoId, site: Result<Site, String>, now: u64) {
         self.opening.remove(task);
         self.out.touch();
+        if self
+            .task(id, task)
+            .is_some_and(|t| t.outcome == Some(Outcome::Done))
+        {
+            return self.bench_back(id, task, site, now);
+        }
         let Some(step) = self
             .task(id, task)
             .filter(|t| t.outcome.is_none())
@@ -201,7 +211,12 @@ impl Office {
             .ok()
             .zip(self.task(id, task).filter(|_| !idle))
             .and_then(|(duo, t)| {
-                let text = bench::brief(&duo.profile, t, t.step(&step).ok()?);
+                let near: Vec<&Task> = duo
+                    .tasks
+                    .iter()
+                    .filter(|o| t.after.contains(&o.id))
+                    .collect();
+                let text = bench::brief(&duo.profile, t, t.step(&step).ok()?, &near);
                 Some((text, t.photos.clone()))
             });
         if let Some((brief, photos)) = brief {
@@ -235,7 +250,8 @@ impl Office {
 }
 
 /// As tarefas de que a nova depende, pelo id ou pelo título. A que já entrou na
-/// principal não segura ninguém.
+/// principal não conta; a que ficou fora dela não segura, mas a bancada precisa
+/// saber onde está o que ela fez.
 pub(super) fn pending_among(duo: &Duo, wanted: &[String]) -> Result<Vec<DuoId>, String> {
     let mut found = Vec::new();
     for name in wanted.iter().map(|w| w.trim()).filter(|w| !w.is_empty()) {
@@ -246,7 +262,8 @@ pub(super) fn pending_among(duo: &Duo, wanted: &[String]) -> Result<Vec<DuoId>, 
             .rev()
             .find(|t| t.id.as_str() == lower || t.title.to_lowercase() == lower)
             .ok_or_else(|| format!("não achei a tarefa \"{name}\", de que a nova depende"))?;
-        if task.outcome.is_none() && !found.contains(&task.id) {
+        let counts = matches!(task.outcome, None | Some(Outcome::Done));
+        if counts && !found.contains(&task.id) {
             found.push(task.id.clone());
         }
     }

@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 
 use super::error::DuoError;
-use super::model::{Bond, Check, DuoId, Outcome, Step, StepState, Task};
+use super::model::{Apart, Bond, Check, DuoId, Outcome, Step, StepState, Task};
 use super::step::{Effect, Event};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -47,6 +47,7 @@ impl Task {
             project: String::new(),
             site: None,
             bond: Bond::Task,
+            apart: None,
             merge_error: None,
             landing: None,
             created_at: now,
@@ -144,7 +145,11 @@ impl Task {
         self.open()?;
         let mut effects = self.step_mut(step)?.apply(event, now)?;
         if self.status() == Status::Ready {
-            effects.push(Effect::AskMerge);
+            effects.push(if self.stays_out() {
+                Effect::Conclude
+            } else {
+                Effect::AskMerge
+            });
         } else {
             // O que ia entrar já não é o que ela tem.
             self.landing = None;
@@ -204,6 +209,38 @@ impl Task {
         Ok(())
     }
 
+    /// Pronta, ela se conclui sem pedir o seu sim (D50).
+    pub fn stays_out(&self) -> bool {
+        match self.apart {
+            None => false,
+            Some(Apart::You) => true,
+            Some(Apart::Duo) => {
+                let mut last = self.steps.iter().rev().filter_map(|s| s.delivery.as_ref());
+                !last.next().is_some_and(|d| d.alters)
+            }
+        }
+    }
+
+    /// Concluída com o que ela fez guardado, fora da principal.
+    pub fn conclude(&mut self, now: u64) -> Result<(), DuoError> {
+        self.open()?;
+        if self.status() != Status::Ready {
+            return Err(DuoError::NotReady);
+        }
+        self.merge_error = None;
+        self.outcome = Some(Outcome::Done);
+        self.closed_at = Some(now);
+        Ok(())
+    }
+
+    /// Você quer na principal a que tinha ficado de fora: ela volta a pedir o
+    /// seu sim.
+    pub(super) fn bring_back(&mut self) {
+        self.apart = None;
+        self.outcome = None;
+        self.closed_at = None;
+    }
+
     /// Quando terminou. A que terminou antes de a hora ser guardada diz a do
     /// último avanço dela.
     pub fn ended_at(&self) -> Option<u64> {
@@ -212,9 +249,10 @@ impl Task {
         self.closed_at.or(last)
     }
 
-    /// O que abrir para ver o que ela fez, enquanto a bancada é dela.
+    /// O que abrir para ver o que ela fez: enquanto está aberta, ou sempre, na
+    /// que ficou fora da principal.
     pub fn result(&self) -> Option<&str> {
-        if self.outcome.is_some() {
+        if self.outcome.is_some_and(|o| o != Outcome::Done) {
             return None;
         }
         self.steps.iter().rev().find_map(|s| s.show.as_deref())

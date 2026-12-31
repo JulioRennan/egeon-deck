@@ -273,7 +273,7 @@ Color jobTone(EgeonColors c, DuoJob job) => switch (job.state) {
     DuoPause.stopped || DuoPause.deciding => c.textPrimary,
   },
   DuoJobState.asking || DuoJobState.blocked => c.attention,
-  DuoJobState.ready || DuoJobState.merged => c.success,
+  DuoJobState.ready || DuoJobState.merged || DuoJobState.done => c.success,
   _ when job.state.isRunning => c.running,
   _ => c.textPrimary,
 };

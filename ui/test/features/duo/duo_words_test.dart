@@ -193,6 +193,27 @@ void main() {
     expect(why([ok, waived, waived]), '1 conferido, 2 aceitos por você');
   });
 
+  test('a concluída fora da principal não é desistida', () {
+    final plan = jobWith('p', state: DuoJobState.done, apart: true);
+    expect(jobNow(plan), 'Concluída');
+    expect(resultPlace(plan), 'Fora da main');
+    expect(pastParts(plan), ['Fora da main']);
+    expect(plan.state.isOver && !plan.state.waitsYou, isTrue);
+    final out = jobWith('d', state: DuoJobState.dropped);
+    expect(pastCount([plan, out]), '1 feita, 1 desistida');
+    final open = jobWith('a', apart: true);
+    expect(jobWhy(open, duoWith(jobs: [open]), board), contains('não vai'));
+    expect(resultPlace(jobWith('b')), 'Ainda não está na main');
+  });
+
+  test('os links do que ela entregou', () {
+    expect(
+      linksIn('Em [telas](https://x.y/a?b=1) e https://z.w/c. Só: http://k.'),
+      ['https://x.y/a?b=1', 'https://z.w/c', 'http://k'],
+    );
+    expect(linksIn(null), isEmpty);
+  });
+
   test('os dias do histórico', () {
     expect(dayTitle(at(2026, 12, 31), now), 'Hoje');
     expect(dayTitle(at(2026, 12, 30), now), 'Ontem');

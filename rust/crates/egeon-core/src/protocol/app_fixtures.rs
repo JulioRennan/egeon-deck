@@ -468,6 +468,7 @@ fn duos() -> Event {
         base: Some("main".into()),
         link: None,
         in_place: false,
+        apart: false,
         stays: false,
         delivery: Some(DuoDelivery {
             commit: "9f8e7d6c5b".into(),
@@ -580,6 +581,29 @@ fn duos() -> Event {
         closed_at: Some(1_798_000_100_000),
         ..landing.clone()
     };
+    let done = DuoTask {
+        id: "plano-do-site".into(),
+        title: "Plano do site".into(),
+        request: "Quero um plano do site novo".into(),
+        state: DuoTaskState::Done,
+        apart: true,
+        done: 1,
+        total: 1,
+        items: vec![item(
+            "1",
+            "Diz por onde começar",
+            DuoItemState::Verified,
+            false,
+        )],
+        workbench: Some("6f708192".into()),
+        branch: Some("duo/plano-do-site".into()),
+        result: Some(DuoResult {
+            tab: "preview:docs/plano.md".into(),
+            web: false,
+        }),
+        closed_at: Some(1_798_000_200_000),
+        ..working.clone()
+    };
     Event {
         topic: Topic::Duos,
         body: EventBody::Duos(DuosState {
@@ -601,7 +625,9 @@ fn duos() -> Event {
                 thinking: true,
                 waiting: 0,
                 queued: 1,
-                tasks: vec![working, waiting, landing, standby, ready, merged, paused],
+                tasks: vec![
+                    working, waiting, landing, standby, ready, merged, paused, done,
+                ],
                 lines: vec![
                     line(
                         1_798_000_000_000,

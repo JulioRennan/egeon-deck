@@ -283,6 +283,7 @@ impl Office {
                 project,
                 brief,
                 items,
+                apart,
                 ..
             } = action
             else {
@@ -294,6 +295,7 @@ impl Office {
                 brief: &brief,
                 items: &items,
                 photos: vec![],
+                apart,
                 after: &[],
                 asked: Some(&request),
             };

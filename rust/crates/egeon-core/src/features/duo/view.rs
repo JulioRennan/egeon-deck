@@ -224,6 +224,7 @@ fn mood_of(task: &DuoTask) -> DuoMood {
         | DuoTaskState::Queued
         | DuoTaskState::WithYou
         | DuoTaskState::Merged
+        | DuoTaskState::Done
         | DuoTaskState::Dropped => DuoMood::Idle,
     }
 }
@@ -285,6 +286,7 @@ fn task(office: &Office, task: &Task, wait: Option<Wait>) -> DuoTask {
             .site
             .as_ref()
             .is_some_and(|s| !s.branch.is_empty() && s.in_place()),
+        apart: task.apart.is_some(),
         stays: task.bond.stays(),
         delivery: step.and_then(delivery),
         result: task.result().map(|tab| DuoResult {
@@ -316,6 +318,7 @@ fn task(office: &Office, task: &Task, wait: Option<Wait>) -> DuoTask {
 fn standing(task: &Task, step: Option<&Step>, waits: bool) -> DuoTaskState {
     match task.status() {
         Status::Closed(Outcome::Merged) => DuoTaskState::Merged,
+        Status::Closed(Outcome::Done) => DuoTaskState::Done,
         Status::Closed(Outcome::Abandoned) => DuoTaskState::Dropped,
         Status::Ready if task.landing.is_some() => DuoTaskState::Landing,
         Status::Ready => DuoTaskState::Ready,

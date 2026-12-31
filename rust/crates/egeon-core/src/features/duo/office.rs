@@ -7,6 +7,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+mod apart;
 mod benches;
 mod calls;
 mod clearing;
@@ -80,6 +81,9 @@ pub struct Office {
     /// As bancadas que estão sendo apagadas agora.
     clearing: BTreeSet<(DuoId, DuoId)>,
     showing: BTreeMap<DuoId, Showing>,
+    /// As que ficaram fora da principal, que você agora quer lá, à espera de a
+    /// bancada removida abrir de novo.
+    bringing: BTreeSet<DuoId>,
     pauses: Pauses,
     last_tick: Option<u64>,
 }
@@ -128,6 +132,7 @@ impl Office {
             compared: BTreeMap::new(),
             clearing: BTreeSet::new(),
             showing: BTreeMap::new(),
+            bringing: BTreeSet::new(),
             pauses: Pauses::default(),
             last_tick: None,
         }
@@ -216,7 +221,7 @@ impl Office {
     fn find_task(&self, id: &DuoId, wanted: &str) -> Result<DuoId, String> {
         self.task_named(id, wanted)
             .ok()
-            .filter(|t| t.outcome != Some(Outcome::Merged))
+            .filter(|t| !matches!(t.outcome, Some(Outcome::Merged | Outcome::Done)))
             .map(|t| t.id.clone())
             .ok_or_else(|| format!("não achei a tarefa \"{}\"", wanted.trim()))
     }

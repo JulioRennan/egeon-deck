@@ -66,6 +66,9 @@ pub enum Action {
         /// Uma bancada que já existe, em vez de abrir outra.
         #[serde(default)]
         bench: Option<String>,
+        /// Plano, pesquisa, design ou protótipo: não vai para a principal.
+        #[serde(default)]
+        apart: bool,
     },
     /// Abrir uma bancada e deixá-la em espera.
     OpenBench {
@@ -144,6 +147,14 @@ pub enum Action {
     },
     /// A pessoa deu a tarefa por feita.
     Done {
+        task: String,
+    },
+    /// Ela disse que esta não precisa entrar na principal.
+    SkipMerge {
+        task: String,
+    },
+    /// Ela quer na principal a que ficou, ou ia ficar, de fora.
+    BringMerge {
         task: String,
     },
     /// Abrir ao lado da conversa o que a tarefa fez.
@@ -302,6 +313,8 @@ const TALK_ACTIONS: &[&str] = &[
     "open_task",
     "tell",
     "done",
+    "skip_merge",
+    "bring_merge",
     "open_result",
     "drop_task",
     "hide_task",
@@ -348,6 +361,9 @@ fn schema(actions: &[&str]) -> String {
             "required": ["name"],
             "additionalProperties": false,
         }});
+    }
+    if actions.contains(&"open_task") {
+        fields["apart"] = json!({"type": "boolean"});
     }
     if actions.contains(&"accept") {
         fields["check"] = json!({"type": "array", "items": text});
@@ -458,12 +474,20 @@ pub fn talk(
          items: de 2 a 7 resultados que dá para conferir, do ponto de vista de quem usa. Não \
          invente detalhe técnico: quem lê o código é o maestro, e ele completa a lista. Sem bench, \
          abre uma bancada nova; com bench, o pedido vai para a que já existe: a que ela citou, ou a \
-         que já cuida desse assunto e está com você.\n\
+         que já cuida desse assunto e está com você. apart: true quando o resultado é um design, um \
+         plano, uma pesquisa ou um protótipo, e não uma mudança no projeto; na dúvida, deixe sem. \
+         Essa não vai para a principal: conferida, o app a conclui e guarda o que ela fez. Nunca \
+         pergunte nem ofereça o merge dela.\n\
          - done: ela disse que está bom, que acabou ou que pode fechar (task). Vale em qualquer \
          ponto, mesmo com item sem conferir: quem decide que está bom é ela. O app olha o git: o \
          que já está na principal fecha na hora, e o que falta entrar aparece com o botão do sim. \
          Quem conta a ela no que deu é o app, logo depois da sua fala: em reply, só uma frase \
          curta. Nunca diga que não consegue fechar uma tarefa.\n\
+         - skip_merge: ela disse que esta tarefa (task) não precisa entrar na principal. A pronta se \
+         conclui na hora, com o que fez guardado; a que anda se conclui quando ficar pronta. Não é \
+         desistir.\n\
+         - bring_merge: ela pediu para levar à principal uma que ficou de fora (task). O app mostra o \
+         botão do sim. Só se ela pediu.\n\
          - open_result: abre o resultado da tarefa (task) ao lado da conversa. Use quando ela \
          pedir para ver, nas que o quadro diz que têm o que abrir. Nas outras, diga o que ela pode \
          conferir e como. Se o site não estiver no ar, o app o sobe antes.\n\
@@ -712,7 +736,8 @@ pub fn routine(
         OnFind::OpenTask => {
             actions.push("open_task");
             " Peça também open_task: title (curto), project (o id), brief (o que a bancada precisa \
-             saber) e items, de 2 a 7 resultados que dá para conferir."
+             saber) e items, de 2 a 7 resultados que dá para conferir. apart: true quando o resultado é \
+             um design, um plano, uma pesquisa ou um protótipo, e não uma mudança no projeto."
         }
     };
     let system = format!(
@@ -842,6 +867,9 @@ fn board(duo: &Duo) -> String {
             let any = |wanted: fn(&Step) -> bool| task.steps.iter().any(wanted);
             let state = match task.status() {
                 Status::Closed(Outcome::Merged) => "já entrou na principal".to_owned(),
+                Status::Closed(Outcome::Done) => {
+                    "concluída, com o que fez guardado fora da principal".to_owned()
+                }
                 Status::Closed(Outcome::Abandoned) => "desistida".to_owned(),
                 Status::Ready => ready(task),
                 Status::Blocked => "impedida, espera uma escolha da pessoa".to_owned(),
@@ -880,6 +908,9 @@ fn board(duo: &Duo) -> String {
                 if let Some(why) = &step.blocked_by {
                     line.push_str(&format!("\n  motivo: {why}"));
                 }
+            }
+            if task.apart.is_some() && task.outcome.is_none() {
+                line.push_str("\n  não vai para a principal: não fale em merge");
             }
             if task.result().is_some() {
                 line.push_str("\n  tem o que abrir (open_result)");

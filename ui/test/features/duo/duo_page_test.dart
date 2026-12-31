@@ -536,6 +536,35 @@ void main() {
       },
     );
 
+    testWidgets('a concluída fora da principal abre pelo histórico, sem pedir '
+        'o merge', (tester) async {
+      final plan = jobWith(
+        'plano',
+        title: 'Plano do site',
+        state: DuoJobState.done,
+        apart: true,
+        workbench: 'sumiu',
+        result: const DuoResult(tab: 'preview:plano.md'),
+        delivery: const DuoDelivery(
+          commit: 'abc',
+          summary: 'Em plano.md e https://design/x',
+        ),
+        closed: DateTime.now(),
+      );
+      await open(tester, duoWith(jobs: [plan]));
+      expect(find.text('1 feita'), findsOneWidget);
+      expect(find.textContaining('Fora da main'), findsOneWidget);
+      await press(tester, find.text('Plano do site'));
+      expect(find.text('Aprovar merge'), findsNothing);
+      await press(tester, find.text('Ver o resultado'));
+      await press(tester, find.text('Abrir o link'));
+      expect(repository.calls, [
+        'history egeon/plano',
+        'show egeon/plano',
+        'open https://design/x',
+      ]);
+    });
+
     testWidgets('a bancada que ficou diz por quê, e apagar pergunta antes', (
       tester,
     ) async {

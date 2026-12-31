@@ -136,6 +136,50 @@ void main() {
     });
   });
 
+  group('a concluída fora da principal', () {
+    final plan = {
+      ...readyJob(web: false),
+      'state': 'done',
+      'apart': true,
+      'closed_at': DateTime.now().millisecondsSinceEpoch,
+    };
+
+    testWidgets('abre pelo histórico, sem o botão do sim', (tester) async {
+      final computer = duoComputer(first: designDuo(jobs: [plan]));
+      const jobs = DuoPage('egeon', side: DuoSide.jobs);
+      await showPhone(tester, jobs, computer: computer);
+      expect(key('duo-approve'), findsNothing);
+      await tap(tester, 'duo-kept-busca');
+      // A bancada pode ter sido removida: quem a traz é o computador.
+      expect(only(computer, 'duo_show'), {
+        'cmd': 'duo_show',
+        'duo': 'egeon',
+        'task': 'busca',
+      });
+      expect(key('result-busca'), findsNothing);
+      computer.say({
+        'topic': 'duos',
+        ...designDuos(
+          designDuo(jobs: [plan], showing: {'task': 'busca', 'state': 'open'}),
+        ),
+      });
+      await settle(tester);
+      expect(key('result-busca'), findsOne);
+      expect(key('duo-approve'), findsNothing);
+      await leavePhone(tester);
+    });
+
+    testWidgets('na conversa, o cartão diz concluída e abre', (tester) async {
+      final computer = duoComputer(first: designDuo(jobs: [plan]));
+      await showPhone(tester, const DuoPage('egeon'), computer: computer);
+      expect(find.text('Concluída'), findsOne);
+      expect(key('duo-approve'), findsNothing);
+      await tap(tester, 'duo-kept-busca');
+      expect(computer.of('duo_show'), hasLength(1));
+      await leavePhone(tester);
+    });
+  });
+
   group('o resultado', () {
     const page = DuoPage('egeon', side: DuoSide.results, job: 'busca');
 

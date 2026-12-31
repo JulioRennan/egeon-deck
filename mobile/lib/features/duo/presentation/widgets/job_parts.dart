@@ -14,6 +14,7 @@ import '../../../../commons/touch_type.dart';
 import '../../../../commons/widgets/controls.dart';
 import '../../../../commons/widgets/people.dart';
 import '../../../../commons/widgets/screen.dart';
+import '../../../../commons/widgets/touch_button.dart';
 import '../duo_actions.dart';
 import 'duo_face.dart';
 
@@ -96,6 +97,22 @@ class JobHead extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Abre o que ficou guardado numa concluída fora da principal.
+class KeptButton extends StatelessWidget {
+  const KeptButton(this.job, {required this.onPressed, super.key});
+
+  final DuoJob job;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => TouchButton(
+    key: ValueKey('duo-kept-${job.id}'),
+    label: 'Ver o resultado',
+    padding: 8,
+    onPressed: onPressed,
+  );
 }
 
 /// Um traço por item da lista. Sem lista não há barra: progresso antes dela é

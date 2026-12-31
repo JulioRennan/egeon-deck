@@ -278,6 +278,7 @@ pub(super) fn delivery(seen: Inspection, author: &str, summary: Option<String>) 
         commit: seen.commit,
         authors: vec![author.to_owned()],
         touches_code: seen.touches_code,
+        alters: seen.alters,
         files: seen.files,
         summary: summary.filter(|s| !s.trim().is_empty()),
     }
