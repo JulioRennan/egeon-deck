@@ -66,7 +66,7 @@ class AccountReading {
       );
     }
     if (account.waiting) {
-      return AccountReading('esperando', c.textPrimary, 'a próxima resposta');
+      return AccountReading('na próxima', c.textPrimary, 'resposta');
     }
     final blocked = account.blockedBy;
     final week = account.sevenDay;

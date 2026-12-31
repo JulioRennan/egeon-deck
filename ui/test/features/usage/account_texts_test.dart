@@ -67,7 +67,7 @@ void main() {
 
   test('assinatura sem número espera: nem gasto, nem 0%', () {
     final waiting = read(waitingFor('.claude-personal'));
-    expect('${waiting.value} ${waiting.rest}', 'esperando a próxima resposta');
+    expect('${waiting.value} ${waiting.rest}', 'na próxima resposta');
     expect(waiting.tight, isFalse);
   });
 }

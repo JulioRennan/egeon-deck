@@ -163,11 +163,18 @@ class _DuoComposerState extends State<DuoComposer> {
                       ),
                     )
                   else if (dictation != null)
-                    dictation.button(() {
-                      dictation.onToggle();
-                      // Enter manda o que se ditou.
-                      _focus.requestFocus();
-                    }),
+                    // O botão dele é menor que o redondo: os dois no mesmo eixo.
+                    SizedBox(
+                      height: EgeonSize.controlMd,
+                      child: Center(
+                        widthFactor: 1,
+                        child: dictation.button(() {
+                          dictation.onToggle();
+                          // Enter manda o que se ditou.
+                          _focus.requestFocus();
+                        }),
+                      ),
+                    ),
                   ListenableBuilder(
                     listenable: _text,
                     builder: (context, _) => _sendOrTalk(context),
