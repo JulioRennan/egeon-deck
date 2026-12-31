@@ -230,8 +230,8 @@ computador aprender a visitar outro, o que hoje só o app do celular sabe, parea
 câmera e a tela de quem olha. O pacote `flutter_webrtc` já funciona no Mac, no Windows
 e no Linux.
 
-Fora deste plano: acessar de outro computador, controlar o celular pelo computador, passar arquivos, ouvir o som
-do computador e gravar a sessão.
+Fora deste plano: acessar de outro computador, controlar o celular pelo computador,
+passar arquivos, ouvir o som do computador e gravar a sessão.
 
 ## Confirmado
 
