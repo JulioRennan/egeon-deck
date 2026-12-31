@@ -24,6 +24,13 @@ class FakeUiRequestRepository implements UiRequestRepository {
   @override
   Stream<void> activations() => _activations.stream;
 
+  final _duoOpenings = StreamController<String>.broadcast();
+
+  void openDuo(String duo) => _duoOpenings.add(duo);
+
+  @override
+  Stream<String> duoOpenings() => _duoOpenings.stream;
+
   @override
   Future<void> reply(Object request, UiReply reply) async =>
       replies.add((request, reply));

@@ -19,5 +19,9 @@ class TalkToDuo {
   /// Tira um combinado da memória.
   Future<void> forget(String duo, int fact) => _repository.forget(duo, fact);
 
+  Future<void> look(String? duo) => _repository.look(duo);
+
+  Stream<void> reconnections() => _repository.reconnections();
+
   Future<void> openLink(String url) => _repository.openLink(url);
 }

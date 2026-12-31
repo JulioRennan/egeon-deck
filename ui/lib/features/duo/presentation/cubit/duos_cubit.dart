@@ -23,12 +23,19 @@ class DuosCubit extends Cubit<DuosState> {
     required this._routines,
   }) : super(const DuosWaiting()) {
     _subscription = watch().listen((board) => emit(DuosListed(board)));
+    _reconnections = _talk.reconnections().listen((_) {
+      if (_seen != null) _tellSeen();
+    });
   }
 
   final TalkToDuo _talk;
   final KeepRoutine _routines;
   final _failures = StreamController<DuoError>.broadcast();
   StreamSubscription<DuoBoard>? _subscription;
+  StreamSubscription<void>? _reconnections;
+
+  /// A conversa que está à vista, com o app na frente.
+  String? _seen;
 
   Stream<DuoError> get failures => _failures.stream;
 
@@ -57,6 +64,27 @@ class DuosCubit extends Cubit<DuosState> {
   Future<bool> forget(String duo, int fact) =>
       _run(() => _talk.forget(duo, fact));
 
+  /// A conversa de [duo] entrou na sua frente.
+  void see(String duo) {
+    if (_seen == duo) return;
+    _seen = duo;
+    _tellSeen();
+  }
+
+  /// Saiu da frente. Na troca de um Duo por outro, a tela nova entra antes de a
+  /// antiga sair: a saída atrasada não vale.
+  void unsee(String duo) {
+    if (_seen != duo) return;
+    _seen = null;
+    _tellSeen();
+  }
+
+  /// Sem resposta ou com recusa não há o que mostrar: na volta da conexão vai
+  /// de novo.
+  void _tellSeen() => unawaited(
+    _talk.look(_seen).catchError((_) {}, test: (error) => error is DuoError),
+  );
+
   Future<bool> openLink(String url) => _run(() => _talk.openLink(url));
 
   Future<bool> actOnRoutine(
@@ -78,6 +106,7 @@ class DuosCubit extends Cubit<DuosState> {
   @override
   Future<void> close() async {
     await _subscription?.cancel();
+    await _reconnections?.cancel();
     await _failures.close();
     return super.close();
   }

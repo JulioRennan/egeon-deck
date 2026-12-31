@@ -201,5 +201,6 @@ CommandSpec::new("update_answer",System,Internal,Careful,"Aceita ou recusa a ver
 CommandSpec::new("update_auto",System,Internal,Changes,"Liga a atualização automática.",shape::<Confirmed>,Example::Confirmed),
 CommandSpec::new("open_url",System,Internal,Changes,"Abre um link no navegador deste computador.",shape::<Confirmed>,Example::Confirmed),
 CommandSpec::new("ui_focus",System,Internal,Changes,"A janela conta o que está na frente.",shape::<Confirmed>,Example::Confirmed),
+CommandSpec::new("ui_duo",System,Internal,Changes,"A janela conta que conversa do Duo está na frente.",shape::<Confirmed>,Example::Confirmed),
 CommandSpec::new("ui_reply",System,Internal,Changes,"A janela responde a um pedido do core.",shape::<Confirmed>,Example::Confirmed),
 ];

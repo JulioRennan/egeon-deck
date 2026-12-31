@@ -625,6 +625,8 @@ pub struct FakeNotifier {
     pub posted: Mutex<Vec<Notice>>,
     pub withdrawn: Mutex<Vec<String>>,
     pub sounds: Mutex<Vec<(String, f64)>>,
+    /// A central que não avisa: sem permissão, ou o sistema não tem uma.
+    pub denied: std::sync::atomic::AtomicBool,
 }
 
 impl Notifier for FakeNotifier {
@@ -636,7 +638,7 @@ impl Notifier for FakeNotifier {
         rx
     }
     fn authorized(&self) -> bool {
-        true
+        !self.denied.load(Ordering::SeqCst)
     }
     fn post(&self, notice: Notice) {
         self.posted.lock().unwrap().push(notice);

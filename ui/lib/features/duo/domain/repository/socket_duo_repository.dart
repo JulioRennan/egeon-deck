@@ -58,6 +58,13 @@ class SocketDuoRepository implements DuoRepository {
       _request('duo_forget', {'duo': duo, 'fact': fact});
 
   @override
+  Future<void> look(String? duo) => _request('ui_duo', {'duo': ?duo});
+
+  @override
+  Stream<void> reconnections() =>
+      _client.links.where((link) => link == EgeonLink.connected);
+
+  @override
   Future<void> openLink(String url) => _request('open_url', {'url': url});
 
   @override

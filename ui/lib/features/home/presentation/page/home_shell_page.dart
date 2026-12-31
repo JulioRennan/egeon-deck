@@ -222,6 +222,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
             canvas: () => inject<CanvasProbeRegistry>().active,
           ),
           activate: widget.activator.activate,
+          openDuo: _openCalledDuo,
         )),
       ),
     ],
@@ -315,6 +316,19 @@ class _HomeShellPageState extends State<HomeShellPage> {
     if (await _leaveTemplate(context)) screen.show(duo, job: job);
   }
 
+  /// O contexto abaixo do `Overlay`, para o que chega do core sem gesto: sair de
+  /// um template pode abrir uma pergunta.
+  BuildContext? _inOverlay;
+
+  /// O clique na notificação de um Duo. O que foi dispensado nesse meio-tempo
+  /// não deixa uma tela vazia.
+  void _openCalledDuo(String duo) {
+    final context = _inOverlay;
+    if (context == null || !context.mounted) return;
+    if (context.read<DuosCubit>().state.board.duo(duo) == null) return;
+    unawaited(_openDuo(context, duo));
+  }
+
   Future<void> _createDuo(BuildContext context) async {
     final duos = context.read<DuosCubit>();
     final name = await showDuoForm(context);
@@ -356,6 +370,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
 
   /// Roda abaixo do `Overlay`: é este `context` que as janelas usam.
   Widget _build(BuildContext overlayContext) {
+    _inOverlay = overlayContext;
     final shell = overlayContext.read<ShellCubit>();
     final tabs = overlayContext.read<TabsCubit>();
     final navigation = overlayContext.read<NavigationCubit>();

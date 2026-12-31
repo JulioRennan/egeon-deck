@@ -378,6 +378,19 @@ pub fn commands() -> Vec<(&'static str, Command)> {
             ),
         ),
         (
+            "ui_duo",
+            c(
+                334,
+                CommandKind::UiDuo(UiDuo {
+                    duo: Some("egeon".into()),
+                }),
+            ),
+        ),
+        (
+            "ui_duo_nenhum",
+            c(335, CommandKind::UiDuo(UiDuo { duo: None })),
+        ),
+        (
             "ui_reply",
             c(
                 333,

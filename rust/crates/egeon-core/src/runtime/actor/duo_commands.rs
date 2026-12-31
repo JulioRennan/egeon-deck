@@ -14,6 +14,7 @@ use crate::features::duo::book::Book;
 use crate::features::duo::decider::{self, ProjectLine, Request};
 use crate::features::duo::git::{self, Refused};
 use crate::features::duo::model::{DuoId, Profile, Role, Site, Task};
+use crate::features::duo::notice::DuoNotice;
 use crate::features::duo::office::{
     Ask, Lane, Move, Office, Order, Report, RoutineMove, World, Write,
 };
@@ -27,8 +28,9 @@ use crate::features::usage::PriceTable;
 use crate::features::worktree::new_bench;
 use crate::features::worktree::routes::{OrgSnapshot, WorktreeEffect};
 use crate::log;
-use crate::ports::notifier::Notice;
+use crate::ports::notifier::{Notice, NoticeClick};
 use crate::ports::runner::OneShot;
+use crate::protocol::app::AppEffect;
 use crate::protocol::duo::{
     DuoAnswer, DuoForget, DuoMove, DuoProfile, DuoRoutineAction, DuoRoutineMove, DuoRoutineSave,
     DuoRoutineTried, DuoSay, DuoTaskMove,
@@ -61,6 +63,10 @@ pub(super) struct DuoDesk {
     unsaved: Vec<Write>,
     saving: bool,
     creating: bool,
+    /// A conversa que a janela tem na sua frente, e a janela que o disse.
+    viewed: Option<(ClientId, String)>,
+    /// Os avisos de cada Duo que ainda podem estar na central.
+    notices: BTreeMap<String, Vec<String>>,
 }
 
 fn millis(at: SystemTime) -> u64 {
@@ -293,11 +299,7 @@ impl Actor {
                     actor.duo_run();
                 }),
             ),
-            Order::Notify {
-                workbench,
-                title,
-                body,
-            } => self.duo_notify(workbench.as_deref(), title, body),
+            Order::Notify(notice) => self.duo_notify(notice),
             Order::Write(write) => self.duo.unsaved.push(write),
         }
     }
@@ -545,22 +547,65 @@ impl Actor {
         }
     }
 
-    fn duo_notify(&mut self, workbench: Option<&str>, title: String, body: String) {
-        // Você está com o app na frente: o selo do menu já diz.
-        if self.app_active {
+    fn duo_notify(&mut self, notice: DuoNotice) {
+        let duo = notice.duo.as_str().to_owned();
+        let reading = self.duo.viewed.as_ref().is_some_and(|(_, v)| *v == duo);
+        if reading {
             return;
         }
-        let bench = workbench
-            .and_then(|w| self.duo_bench(w))
-            .map(|i| self.org.state.workbenches[i].name.clone())
-            .unwrap_or_default();
+        let at = SystemTime::now();
+        // Sem central que toque, vale o som de atenção, como nos terminais.
+        if notice.waits && !self.drivers.notifier.authorized() {
+            let attention = self.org.profiles.get(AGENT).map(|p| p.attention_config());
+            if let Some(a) = attention {
+                let coordination = &mut self.dispatch.coordination;
+                let sound = coordination.sound(a.sound.as_deref(), a.volume, at);
+                self.dispatch_apply(sound.into_iter().collect());
+            }
+        }
+        // Um por fala: a resposta seguinte não pode apagar a pergunta que
+        // ainda espera você.
+        let posted = self.duo.notices.entry(duo.clone()).or_default();
+        let identifier = format!("egeon.duo/{duo}/{}-{}", millis(at), posted.len());
+        posted.push(identifier.clone());
         self.drivers.notifier.post(Notice {
-            identifier: format!("duo/{title}"),
-            title,
-            body,
-            workbench: bench,
-            node: bench::MAESTRO.to_owned(),
+            identifier,
+            title: notice.title,
+            body: notice.body,
+            click: NoticeClick::Duo(duo),
         });
+    }
+
+    fn duo_withdraw(&mut self, duo: &str) {
+        for identifier in self.duo.notices.remove(duo).unwrap_or_default() {
+            self.drivers.notifier.withdraw(&identifier);
+        }
+    }
+
+    /// `ui_duo`: a conversa que está na sua frente. Lida, os avisos dela saem
+    /// da central.
+    pub(super) fn duo_viewed(&mut self, client: ClientId, duo: Option<String>) {
+        if let Some(duo) = &duo {
+            self.duo_withdraw(duo);
+        }
+        self.duo.viewed = duo.map(|d| (client, d));
+    }
+
+    /// A janela fechou ou caiu: ninguém está lendo.
+    pub(super) fn duo_client_gone(&mut self, client: ClientId) {
+        self.duo.viewed.take_if(|(who, _)| *who == client);
+    }
+
+    /// O clique no aviso: a conversa dele. Dispensado nesse meio-tempo, só a
+    /// janela vem para a frente.
+    pub(super) fn duo_clicked(&mut self, duo: String) {
+        let known = self.office().duos().iter();
+        if known.map(|d| d.profile.id.as_str()).any(|id| id == duo) {
+            self.app_effect(AppEffect::OpenDuo { duo });
+        } else {
+            log!("notificação: o Duo {duo} já não existe");
+        }
+        self.app_effect(AppEffect::Activate);
     }
 
     /// Uma gravação por vez e na ordem: a do estado velho não pode chegar ao
@@ -1018,6 +1063,9 @@ impl Actor {
         let done = DuoId::new(duo)
             .map_err(|e| e.to_string())
             .and_then(|id| self.office().remove(&id, now()));
+        if done.is_ok() {
+            self.duo_withdraw(duo);
+        }
         self.duo_done(re, done)
     }
 

@@ -17,6 +17,7 @@ use super::model::{
     Author, Delivery, DuoId, Item, ItemState, Letter, Outcome, Profile, Proof, Review, Role, Site,
     Step, StepState, Task, Wake,
 };
+use super::notice::{self, DuoNotice, Said};
 use super::routine::{Routine, Source};
 use super::step::{Effect, Event, STALL_MS};
 use super::store::LogEntry;
@@ -142,12 +143,8 @@ pub enum Order {
         since: u64,
         sources: Vec<Source>,
     },
-    /// Precisa de você: o aviso do sistema.
-    Notify {
-        workbench: Option<String>,
-        title: String,
-        body: String,
-    },
+    /// Ele falou: o aviso do sistema, se a conversa não está na sua frente.
+    Notify(DuoNotice),
     Write(Write),
 }
 
@@ -276,6 +273,8 @@ pub struct Office {
     down_since: BTreeMap<String, u64>,
     last_tick: Option<u64>,
     orders: Vec<Order>,
+    /// O que ele falou desde a última entrega de ordens.
+    said: Vec<Said>,
     changed: bool,
 }
 
@@ -296,6 +295,7 @@ impl Office {
             down_since: BTreeMap::new(),
             last_tick: None,
             orders: Vec::new(),
+            said: Vec::new(),
             changed: true,
         }
     }
@@ -321,6 +321,9 @@ impl Office {
 
     /// O que fazer agora, na ordem.
     pub fn take(&mut self) -> Vec<Order> {
+        let said = std::mem::take(&mut self.said);
+        let notices = notice::gather(said).into_iter().map(Order::Notify);
+        self.orders.extend(notices);
         std::mem::take(&mut self.orders)
     }
 
@@ -365,7 +368,8 @@ impl Office {
             routines: vec![],
         });
         self.rooms.insert(id.clone(), Room::default());
-        self.speak(&id, said, None, now);
+        // Você está criando o Duo: a primeira fala não é novidade.
+        self.write_line(&id, said, None, now);
         self.changed = true;
     }
 
@@ -491,7 +495,56 @@ impl Office {
         self.changed = true;
     }
 
+    /// A fala na conversa e o aviso dela.
     fn speak(&mut self, id: &DuoId, text: &str, card: Option<Card>, now: u64) {
+        self.speak_with(id, text, card, None, now);
+    }
+
+    /// `heard` é o que o aviso diz quando a fala é só o cartão.
+    fn speak_with(
+        &mut self,
+        id: &DuoId,
+        text: &str,
+        card: Option<Card>,
+        heard: Option<&str>,
+        now: u64,
+    ) {
+        let spoken = Some(text.trim()).filter(|t| !t.is_empty());
+        let words = spoken.or(heard).or(card.as_ref().map(notice::card_text));
+        if let Some(words) = words {
+            let waits = card.as_ref().is_some_and(notice::card_waits) || notice::asks(words);
+            let about = card.as_ref().and_then(|c| self.subject(id, c));
+            self.announce(id, about, words, waits);
+        }
+        self.write_line(id, text, card, now);
+    }
+
+    fn announce(&mut self, id: &DuoId, about: Option<String>, text: &str, waits: bool) {
+        let Ok(duo) = self.duo(id) else { return };
+        let name = duo.profile.name.clone();
+        self.said.push(Said {
+            duo: id.clone(),
+            name,
+            about,
+            text: text.to_owned(),
+            waits,
+        });
+    }
+
+    /// O nome do que o cartão mostra.
+    fn subject(&self, id: &DuoId, card: &Card) -> Option<String> {
+        match card {
+            Card::Status => None,
+            Card::Task { task }
+            | Card::Bench { task }
+            | Card::Delivery { task }
+            | Card::Question { task }
+            | Card::Stuck { task } => self.task(id, task).map(|t| t.title.clone()),
+            Card::Routine { routine, .. } => self.routine(id, routine).map(|r| r.name.clone()),
+        }
+    }
+
+    fn write_line(&mut self, id: &DuoId, text: &str, card: Option<Card>, now: u64) {
         if text.trim().is_empty() && card.is_none() {
             return;
         }
@@ -964,7 +1017,6 @@ impl Office {
                 self.apply(id, task, step, Event::AskYou { text: text.clone() }, now)?;
                 let card = Card::Question { task: task.clone() };
                 self.speak(id, &text, Some(card), now);
-                self.notify(id, task, &text);
                 return Ok(true);
             }
             _ => return Err("essa decisão não cabe agora".to_owned()),
@@ -1372,7 +1424,9 @@ impl Office {
             step.blocked_by = Some(format!("Não consegui abrir a bancada: {why}"));
         }
         self.save(id, task);
-        self.notify(id, task, "Não consegui abrir a bancada");
+        // Não há fala na conversa: o aviso é a única notícia.
+        let title = self.task(id, task).map(|t| t.title.clone());
+        self.announce(id, title, "Não consegui abrir a bancada", true);
     }
 
     fn is_held(&self, id: &DuoId) -> bool {
@@ -1847,8 +1901,7 @@ impl Office {
                 let card = Card::Stuck {
                     task: task_id.clone(),
                 };
-                self.speak(id, "", Some(card), now);
-                self.notify(id, task_id, &why);
+                self.speak_with(id, "", Some(card), Some(&why), now);
                 self.log(id, task_id, format!("Impedida: {why}"), now);
             }
             Effect::AskMerge => {
@@ -1856,7 +1909,6 @@ impl Office {
                     task: task_id.clone(),
                 };
                 self.speak(id, "", Some(card), now);
-                self.notify(id, task_id, "Está pronta: falta o seu sim para o merge.");
                 self.log(id, task_id, "Tudo conferido, falta o merge", now);
             }
             // Uma etapa só: a branch da bancada já é a da tarefa.
@@ -1879,23 +1931,6 @@ impl Office {
         if !waiting {
             self.letter(id, task, step, to, text);
         }
-    }
-
-    fn notify(&mut self, id: &DuoId, task: &DuoId, body: &str) {
-        let Ok(duo) = self.duo(id) else { return };
-        let found = duo.tasks.iter().find(|t| t.id == *task);
-        let title = found.map_or_else(
-            || duo.profile.name.clone(),
-            |t| format!("{} · {}", duo.profile.name, t.title),
-        );
-        let workbench = found
-            .and_then(|t| t.site.as_ref())
-            .map(|s| s.workbench.clone());
-        self.orders.push(Order::Notify {
-            workbench,
-            title,
-            body: body.to_owned(),
-        });
     }
 
     // ── Achar e guardar ────────────────────────────────────────────────────

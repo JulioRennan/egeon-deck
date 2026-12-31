@@ -47,7 +47,7 @@ use crate::features::trace::store::TraceLog;
 use crate::features::workbench::model::WorkbenchConfig;
 use crate::features::workspace::model::WorkspaceConfig;
 use crate::log;
-use crate::ports::notifier::{Notice, SoundError};
+use crate::ports::notifier::{Notice, NoticeClick, SoundError};
 use crate::protocol::handler::{RouteReply, RouteRequest};
 use crate::protocol::replies::PermissionCard;
 use crate::protocol::route_replies::{MaestroSet, Peeked, StatusReply};
@@ -653,7 +653,7 @@ impl Actor {
     }
 
     /// Executa o que as features devolveram.
-    fn dispatch_apply(&mut self, out: Vec<Outward>) {
+    pub(super) fn dispatch_apply(&mut self, out: Vec<Outward>) {
         for effect in out {
             match effect {
                 Outward::Write { address, bytes } => {
@@ -682,8 +682,10 @@ impl Actor {
                         identifier: n.identifier,
                         title: n.title,
                         body: n.body,
-                        workbench: n.workbench,
-                        node: n.node,
+                        click: NoticeClick::Terminal {
+                            workbench: n.workbench,
+                            node: n.node,
+                        },
                     });
                 }
                 Outward::Sound { name, volume } => {

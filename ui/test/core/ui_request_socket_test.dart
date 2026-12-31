@@ -30,6 +30,9 @@ void main() {
       var activated = 0;
       final subscription = repository.watch().listen(received.add);
       final activations = repository.activations().listen((_) => activated++);
+      final duos = <String>[];
+      final openings = repository.duoOpenings().listen(duos.add);
+      addTearDown(openings.cancel);
       addTearDown(subscription.cancel);
       addTearDown(activations.cancel);
       await pump();
@@ -39,11 +42,13 @@ void main() {
         'effect': 'update_message',
         'text': 'outro efeito do app não é pedido',
       });
+      connection.say(events['app_open_duo']!);
       connection.say(events['app_activate']!);
       connection.say(events['app_ui_request']!);
       await pump();
 
       expect(received, hasLength(1), reason: 'activate não é pedido de tela');
+      expect(duos, ['egeon']);
       expect(activated, 1, reason: 'activate é pedido de janela');
       expect(received.single.id, 7);
       expect(received.single.route, 'layout');

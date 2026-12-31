@@ -91,6 +91,21 @@ class FakeDuoRepository implements DuoRepository {
   @override
   Future<void> forget(String duo, int fact) => _command('forget $duo/$fact');
 
+  /// A conversa à vista, a cada mudança.
+  final seen = <String?>[];
+  final _reconnections = StreamController<void>.broadcast();
+
+  void reconnect() => _reconnections.add(null);
+
+  @override
+  Future<void> look(String? duo) async {
+    seen.add(duo);
+    if (refuse case final message?) throw DuoRefused(message);
+  }
+
+  @override
+  Stream<void> reconnections() => _reconnections.stream;
+
   @override
   Future<void> openLink(String url) => _command('open $url');
 

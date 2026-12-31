@@ -647,6 +647,28 @@ void main() {
         expect(find.byType(TemplatePage), findsNothing);
       });
 
+      testWidgets('a notificação do Duo pergunta pelo que não foi salvo', (
+        tester,
+      ) async {
+        final s = await open(tester, dirty: true);
+        s.duo.push([duoWith()]);
+        await settle(tester);
+        s.requests.openDuo('egeon');
+        await settle(tester);
+        expect(find.text('Sair sem salvar o template?'), findsOneWidget);
+        await tester.tap(find.text('Cancelar').last);
+        await settle(tester);
+        expect(find.byType(DuoPage), findsNothing);
+        expect(find.byType(TemplatePage), findsOneWidget);
+
+        s.requests.openDuo('egeon');
+        await settle(tester);
+        await tester.tap(find.text('Descartar'));
+        await settle(tester);
+        expect(find.byType(TemplatePage), findsNothing);
+        expect(find.byType(DuoPage), findsOneWidget);
+      });
+
       testWidgets('clicar na bancada que já estava atrás volta para ela', (
         tester,
       ) async {
@@ -909,6 +931,18 @@ void main() {
       expect(s.tabs.picked, ['a']);
       expect(find.byType(DuoPage), findsNothing);
       expect(find.byKey(const ValueKey('canvas')), findsOneWidget);
+    });
+
+    testWidgets('o clique na notificação dele abre a conversa', (tester) async {
+      final s = await open(tester);
+      s.requests.openDuo('sumiu');
+      await settle(tester);
+      expect(find.byType(DuoPage), findsNothing, reason: 'já foi dispensado');
+
+      s.requests.openDuo('egeon');
+      await settle(tester);
+      expect(find.byType(DuoPage), findsOneWidget);
+      expect(s.duo.seen, ['egeon']);
     });
 
     testWidgets('a bancada em que ele trabalha fica com ele no trilho', (

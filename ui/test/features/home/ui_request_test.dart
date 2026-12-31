@@ -62,6 +62,11 @@ class _Repository implements UiRequestRepository {
   @override
   Stream<void> activations() => activates.stream;
 
+  final duos = StreamController<String>.broadcast();
+
+  @override
+  Stream<String> duoOpenings() => duos.stream;
+
   @override
   Future<void> reply(Object request, UiReply reply) async {
     if (failReply) throw const HomeOffline();
@@ -157,6 +162,7 @@ void main() {
     late _Repository repository;
     late UiRequestCubit cubit;
     var activated = 0;
+    final opened = <String>[];
 
     setUp(() {
       activated = 0;
@@ -167,6 +173,8 @@ void main() {
         reply: ReplyUiRequest(repository),
         activate: () async => activated++,
         activations: repository.activates.stream,
+        openDuo: opened.add,
+        duoOpenings: repository.duos.stream,
       );
       addTearDown(cubit.close);
     });
@@ -208,10 +216,18 @@ void main() {
       expect(activated, 1);
     });
 
+    test('o clique na notificação do Duo abre a conversa dele', () async {
+      opened.clear();
+      repository.duos.add('egeon');
+      await Future<void>.delayed(Duration.zero);
+      expect(opened, ['egeon']);
+    });
+
     test('fechar cancela a assinatura', () async {
       await cubit.close();
       expect(repository.requests.hasListener, isFalse);
       expect(repository.activates.hasListener, isFalse);
+      expect(repository.duos.hasListener, isFalse);
     });
   });
 

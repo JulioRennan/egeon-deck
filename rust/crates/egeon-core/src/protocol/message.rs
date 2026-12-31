@@ -38,7 +38,7 @@ use super::limits::{DismissLimitAlert, LimitAlerts, LimitsState};
 use super::node::{
     ClipboardReply, Drop, EffortMove, LinkHover, NodeDetail, NodeEffect, NodeLogin, NodeTarget,
     PointerAt, ProcessesKill, ProcessesReap, QueueAdd, QueueAttach, QueueDetach, QueueItemRef,
-    QueueItemText, QueueMove, QueueSend, QueueSet, RetryNode, ScreenRef, ScrollTo, UiFocus,
+    QueueItemText, QueueMove, QueueSend, QueueSet, RetryNode, ScreenRef, ScrollTo, UiDuo, UiFocus,
     UiReply, UsageState, WebNavigate, WebNavigated, WebSetProfile,
 };
 use super::org::{
@@ -453,6 +453,8 @@ pub enum CommandKind {
     WebNavigated(WebNavigated),
     WebSetProfile(WebSetProfile),
     UiFocus(UiFocus),
+    /// A conversa do Duo que está na frente.
+    UiDuo(UiDuo),
     UiReply(UiReply),
     /// A janela "Processos": `{processes, summary, orphans, enabled}`.
     Processes,

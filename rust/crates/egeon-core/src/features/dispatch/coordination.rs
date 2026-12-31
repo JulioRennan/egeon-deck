@@ -175,6 +175,12 @@ impl Coordination {
         self.absorb(effects, now, world)
     }
 
+    /// O som de atenção de quem não é terminal (o Duo), no mesmo intervalo.
+    pub fn sound(&mut self, name: Option<&str>, volume: f64, now: SystemTime) -> Option<Outward> {
+        let (name, volume) = self.announcer.sound(name, volume, now)?;
+        Some(Outward::Sound { name, volume })
+    }
+
     /// O `Outward::Sound` falhou no driver (som que não existe): o próximo
     /// pode tocar já.
     pub fn sound_failed(&mut self) {

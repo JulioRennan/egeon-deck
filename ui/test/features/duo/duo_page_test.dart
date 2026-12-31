@@ -51,6 +51,62 @@ void main() {
       .controller
       .text;
 
+  group('a conversa à vista', () {
+    void lifecycle(WidgetTester tester, AppLifecycleState state) =>
+        tester.binding.handleAppLifecycleStateChanged(state);
+
+    testWidgets('conta ao core ao entrar, e ao sair do app e da tela', (
+      tester,
+    ) async {
+      addTearDown(() => lifecycle(tester, AppLifecycleState.resumed));
+      final screen = await open(tester, duoWith());
+      expect(repository.seen, ['egeon']);
+
+      lifecycle(tester, AppLifecycleState.inactive);
+      expect(repository.seen, ['egeon', null], reason: 'em segundo plano');
+      lifecycle(tester, AppLifecycleState.resumed);
+      expect(repository.seen, ['egeon', null, 'egeon']);
+
+      screen.hide();
+      await settleDuo(tester);
+      expect(repository.seen, ['egeon', null, 'egeon', null]);
+    });
+
+    testWidgets('na janela estreita, outra aba não é a conversa', (
+      tester,
+    ) async {
+      final screen = await open(tester, duoWith(), size: const Size(600, 800));
+      expect(repository.seen, ['egeon']);
+      screen.showTab(DuoTab.memory);
+      await settleDuo(tester);
+      expect(repository.seen, ['egeon', null]);
+      screen.showTab(DuoTab.talk);
+      await settleDuo(tester);
+      expect(repository.seen, ['egeon', null, 'egeon']);
+    });
+
+    testWidgets('na larga, a conversa segue ao lado das outras abas', (
+      tester,
+    ) async {
+      final screen = await open(tester, duoWith());
+      screen.showTab(DuoTab.memory);
+      await settleDuo(tester);
+      expect(repository.seen, ['egeon']);
+    });
+
+    testWidgets('na volta da conexão, conta de novo', (tester) async {
+      final screen = await open(tester, duoWith());
+      repository.reconnect();
+      await settleDuo(tester);
+      expect(repository.seen, ['egeon', 'egeon']);
+      screen.hide();
+      await settleDuo(tester);
+      repository.reconnect();
+      await settleDuo(tester);
+      expect(repository.seen, ['egeon', 'egeon', null]);
+    });
+  });
+
   group('a conversa', () {
     testWidgets('Enter manda, Shift+Enter quebra a linha', (tester) async {
       await open(tester, duoWith());

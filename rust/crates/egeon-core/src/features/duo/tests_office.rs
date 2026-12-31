@@ -236,11 +236,19 @@ impl Desk {
         desk
     }
 
-    fn notices(&self) -> usize {
-        self.orders
-            .iter()
-            .filter(|o| matches!(o, Order::Notify { .. }))
-            .count()
+    /// Os avisos desde a última vez: título, texto e se ele espera você.
+    fn notices(&mut self) -> Vec<(String, String, bool)> {
+        let all = std::mem::take(&mut self.orders);
+        let (heard, rest): (Vec<_>, Vec<_>) =
+            all.into_iter().partition(|o| matches!(o, Order::Notify(_)));
+        self.orders = rest;
+        heard
+            .into_iter()
+            .filter_map(|o| match o {
+                Order::Notify(n) => Some((n.title, n.body, n.waits)),
+                _ => None,
+            })
+            .collect()
     }
 }
 
@@ -334,7 +342,9 @@ fn do_pedido_ao_merge() {
     let duo = desk.duo();
     assert_eq!((duo.mood, duo.waiting), (DuoMood::Delivered, 1));
     assert_eq!((duo.tasks[0].done, duo.tasks[0].total), (3, 3));
-    assert_eq!(desk.notices(), 1);
+    let last = desk.notices().pop().unwrap();
+    assert_eq!(last.0, "Egeon precisa de você · Chat rápido");
+    assert!(last.1.contains("falta o seu sim para o merge"), "{last:?}");
 
     // D9: só com o seu sim.
     let (site, commit, _) = desk
@@ -345,6 +355,93 @@ fn do_pedido_ao_merge() {
     desk.act(Move::Merged).unwrap();
     assert_eq!(desk.task().state, DuoTaskState::Merged);
     assert_eq!(desk.duo().mood, DuoMood::Idle);
+}
+
+fn heard(title: &str, body: &str, waits: bool) -> (String, String, bool) {
+    (title.into(), body.into(), waits)
+}
+
+#[test]
+fn cada_fala_dele_e_um_aviso_so() {
+    let mut desk = Desk::new();
+    assert_eq!(desk.notices(), [], "a primeira fala é de quem o criou");
+
+    desk.say("Oi");
+    assert_eq!(desk.notices(), [], "a sua fala não avisa");
+    desk.answer(Lane::Talk, "Oi! Tudo certo por aqui.", json!([]));
+    let said = [heard("Egeon", "Oi! Tudo certo por aqui.", false)];
+    assert_eq!(desk.notices(), said);
+    desk.wait(5000);
+    assert_eq!(desk.notices(), [], "não repete");
+
+    desk.say("Arruma a tela");
+    desk.answer(Lane::Talk, "Em qual projeto?", json!([]));
+    let said = [heard("Egeon precisa de você", "Em qual projeto?", true)];
+    assert_eq!(desk.notices(), said);
+
+    // A resposta e o cartão da tarefa saem juntos.
+    desk.open_task("Chat rápido");
+    let said = [heard("Egeon · Chat rápido", "Vou abrir.", false)];
+    assert_eq!(desk.notices(), said);
+    // Só o cartão, sem texto: o aviso não vai vazio.
+    desk.bench();
+    let said = [heard("Egeon · Chat rápido", "Abri a bancada.", false)];
+    assert_eq!(desk.notices(), said);
+}
+
+#[test]
+fn a_pergunta_com_resposta_junto_avisa_uma_vez_e_diz_que_espera() {
+    let mut desk = Desk::working();
+    desk.notices();
+    desk.stopped(MAESTRO, true, "Apago a tabela velha?");
+    desk.answer(
+        Lane::Work,
+        "Perguntei a você.",
+        json!([{"do": "ask_you", "text": "Posso apagar a tabela velha?"}]),
+    );
+    let title = "Egeon precisa de você · Chat rápido";
+    let body = "Posso apagar a tabela velha? Perguntei a você.";
+    assert_eq!(desk.notices(), [heard(title, body, true)]);
+}
+
+#[test]
+fn a_bancada_que_nao_abre_avisa_mesmo_sem_fala() {
+    let mut desk = Desk::new();
+    desk.open_task("Chat rápido");
+    desk.wait(1000);
+    desk.notices();
+    let lines = desk.duo().lines.len();
+    let (duo, task) = (id("egeon"), id("chat-rapido"));
+    desk.office
+        .opened(&duo, &task, Err("sem git".into()), desk.now);
+    desk.collect();
+    assert_eq!(desk.duo().lines.len(), lines);
+    let title = "Egeon precisa de você · Chat rápido";
+    let body = "Não consegui abrir a bancada";
+    assert_eq!(desk.notices(), [heard(title, body, true)]);
+}
+
+#[test]
+fn a_conversa_que_veio_do_disco_nao_avisa_de_novo() {
+    use super::office::Room;
+    use super::talk::{Line, Speaker};
+    let mut desk = Desk::ready();
+    desk.collect();
+    let book = Book {
+        duos: desk.office.duos().to_vec(),
+    };
+    let line = Line {
+        at: 1,
+        by: Speaker::Duo,
+        text: "Posso apagar?".into(),
+        card: None,
+    };
+    let room = Room::remembering(vec![line], vec![]);
+    desk.office = Office::load(book, BTreeMap::from([(id("egeon"), room)]));
+    desk.orders.clear();
+    desk.collect();
+    desk.wait(5000);
+    assert_eq!(desk.notices(), []);
 }
 
 #[test]
@@ -1018,7 +1115,7 @@ fn d30_na_hora_ela_olha_e_so_fala_se_achar() {
     let card = line.card.as_ref().unwrap();
     assert_eq!((card.kind, card.suggests), (DuoCardKind::Routine, false));
     assert!(desk.orders.iter().any(|o| matches!(o,
-        Order::Notify { title, .. } if title == "Egeon · Vigia")));
+        Order::Notify(n) if n.title == "Egeon · Vigia" && !n.waits)));
 }
 
 #[test]
