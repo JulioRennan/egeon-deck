@@ -214,6 +214,20 @@ void main() {
   });
 
   group('a bancada', () {
+    testWidgets('o cartão na conversa diz o item em andamento', (tester) async {
+      final computer = duoComputer();
+      await showPhone(tester, const DuoPage('egeon'), computer: computer);
+      expect(key('duo-now-pedidos-2'), findsOne);
+      computer.say({
+        'topic': 'duos',
+        ...designDuos(designDuo(jobs: [workingJob(pause: 'stopped')])),
+      });
+      await settle(tester);
+      expect(key('duo-now-pedidos-2'), findsNothing);
+      expect(find.text('Parada'), findsWidgets);
+      await leavePhone(tester);
+    });
+
     testWidgets('o item em andamento, e a parada sem nenhum', (tester) async {
       final computer = duoComputer(first: designDuo(jobs: [workingJob()]));
       await showPhone(

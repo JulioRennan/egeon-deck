@@ -75,6 +75,7 @@ citados entre parênteses.
 
 ### Alterado
 
+- Acesso remoto: no celular, as mensagens que você manda aparecem em azul, no chat das bancadas e no do Duo.
 - No chat das bancadas, toda mensagem vai na hora: o agente a lê entre um passo e outro, sem parar o que faz, e várias seguidas chegam todas, em ordem. A que não pode entrar agora, por causa de uma pergunta aberta, por exemplo, diz por que espera e sai sozinha. Vale no computador e no celular (decisão 168).
 - No chat do Duo, escreva em quantas mensagens quiser: a nova substitui a resposta que ele ainda está pensando, e ele responde a tudo de uma vez (decisão 168).
 - O app do celular tem a logo do Egeon, a mesma do computador (decisão 166).

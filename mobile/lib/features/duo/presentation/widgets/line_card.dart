@@ -104,7 +104,16 @@ class LineCard extends StatelessWidget {
     onPressed: () => onJob(job),
     child: Padding(
       padding: _inner,
-      child: JobHead(duo: duo, board: board, job: job),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          JobHead(duo: duo, board: board, job: job),
+          if (job.underway.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            JobUnderway(job),
+          ],
+        ],
+      ),
     ),
   );
 

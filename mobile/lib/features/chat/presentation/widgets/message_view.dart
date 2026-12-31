@@ -84,18 +84,25 @@ const _round = Radius.circular(EgeonRadius.xl);
 
 /// A hora no pé de um balão.
 class BubbleClock extends StatelessWidget {
-  const BubbleClock(this.at, {super.key});
+  const BubbleClock(this.at, {this.color, super.key});
 
   final DateTime at;
+
+  /// Sem ela, o cinza de apoio.
+  final Color? color;
 
   @override
   Widget build(BuildContext context) => Text(
     clockText(at),
-    style: TouchType.mono(12, 22).copyWith(color: context.eg.textSecondary),
+    style: TouchType.mono(
+      12,
+      22,
+    ).copyWith(color: color ?? context.eg.textSecondary),
   );
 }
 
-/// O balão do que você disse.
+/// O balão do que você disse, em azul. Tudo nele vai em `onPrimary`: o cinza, o
+/// acento e as cores dos agentes não se leem sobre o azul.
 class MyBubble extends StatelessWidget {
   const MyBubble({required this.children, super.key});
 
@@ -108,7 +115,7 @@ class MyBubble extends StatelessWidget {
       constraints: const BoxConstraints(maxWidth: 318),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: context.eg.steelActive,
+        color: context.eg.primary,
         borderRadius: const BorderRadius.only(
           topLeft: _round,
           topRight: _sharp,
@@ -116,12 +123,15 @@ class MyBubble extends StatelessWidget {
           bottomRight: _round,
         ),
       ),
-      child: IntrinsicWidth(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          spacing: 4,
-          children: children,
+      child: DefaultTextStyle.merge(
+        style: TextStyle(color: context.eg.onPrimary),
+        child: IntrinsicWidth(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            spacing: 4,
+            children: children,
+          ),
         ),
       ),
     ),
@@ -167,7 +177,7 @@ class _To extends StatelessWidget {
   Widget build(BuildContext context) => DefaultTextStyle.merge(
     style: TouchType.tiny.copyWith(
       height: 22 / 12,
-      color: context.eg.textSecondary,
+      color: context.eg.onPrimary,
     ),
     child: Row(
       mainAxisAlignment: MainAxisAlignment.end,
@@ -175,14 +185,15 @@ class _To extends StatelessWidget {
       children: [
         const Text('para'),
         Flexible(
-          child: Text.rich(
-            People.name(context, id),
+          child: Text(
+            People.nameOf(context, id),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontWeight: FontWeight.w500),
           ),
         ),
         if (state case final state?) Text(state),
-        if (at case final at?) BubbleClock(at),
+        if (at case final at?) BubbleClock(at, color: context.eg.onPrimary),
       ],
     ),
   );
@@ -208,7 +219,7 @@ class _Mine extends StatelessWidget {
             if (extras.isNotEmpty)
               Text(
                 extras.join(', '),
-                style: TouchType.small.copyWith(color: c.accent),
+                style: TouchType.small.copyWith(color: c.onPrimary),
               ),
             if (block.text.isNotEmpty) Text(block.text, style: TouchType.body),
             _To(
@@ -238,7 +249,7 @@ class _MyAnswer extends StatelessWidget {
         for (final item in block.items) ...[
           Text(
             item.question,
-            style: TouchType.small.copyWith(color: c.textSecondary),
+            style: TouchType.small.copyWith(color: c.onPrimary),
           ),
           Text(
             item.answer ?? (block.refused ? 'Não respondi' : 'Sem resposta'),

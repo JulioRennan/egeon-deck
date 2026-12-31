@@ -225,10 +225,13 @@ class _Line extends StatelessWidget {
           if (photos > 0)
             Text(
               photos == 1 ? '1 foto' : '$photos fotos',
-              style: TouchType.small.copyWith(color: context.eg.accent),
+              style: TouchType.small.copyWith(color: context.eg.onPrimary),
             ),
           if (line.text.isNotEmpty) Text(line.text, style: TouchType.body),
-          Align(alignment: Alignment.centerRight, child: BubbleClock(at)),
+          Align(
+            alignment: Alignment.centerRight,
+            child: BubbleClock(at, color: context.eg.onPrimary),
+          ),
         ],
       );
     }
