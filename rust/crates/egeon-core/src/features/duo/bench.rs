@@ -99,7 +99,7 @@ const TALKING: &str = "Como você e o Duo se falam:\n\
      lista de pronto e em que pé está.\n\
      - Não altere arquivo nenhum antes de a lista ser aprovada.\n\
      - `egeon duo start <número>` diz em que item você está, antes de mexer nele: o usuário \
-     acompanha por aí. Vários números, só se andam ao mesmo tempo; com `--only`, os outros que você \
+     acompanha por aí. Um por vez; vários números, só quando andam mesmo em paralelo; com `--only`, os outros que você \
      tinha começado voltam a ficar por fazer.\n\
      - `egeon duo done <número> \"como conferir\"` marca um item feito.\n\
      - `egeon duo deliver \"resumo\"` entrega o trabalho pronto. Com `--show <endereço ou \

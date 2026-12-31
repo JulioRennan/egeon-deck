@@ -326,8 +326,8 @@ Cada linha tem um número fixo, para citar em teste, commit e revisão. Número 
   exceção é a que você aceitou como está.
 - **D23.** Projeto sem testes aparece como "sem teste automático", nunca como aprovado.
 
-- **D49.** O item em andamento é o que a bancada disse que começou, nunca um palpite. Pode haver mais de um; sem ela
-  dizer, a tarefa mostra só "Trabalhando". Com a bancada parada, nenhum aparece em andamento e a tarefa diz por quê; ao
+- **D49.** O item em andamento é o que a bancada disse que começou, ou o que voltou para ela da conferência, nunca um
+  palpite. Pode haver mais de um; sem ela dizer, a tarefa mostra só "Trabalhando". Com a bancada parada, nenhum aparece em andamento e a tarefa diz por quê; ao
   voltar, o item volta sozinho.
 
 **Vários Duos**
@@ -417,6 +417,7 @@ O que está no código. São a leitura das regras acima, não regras novas.
 - Parada é nenhum agente da bancada trabalhando por 5 segundos, visto pelos terminais. O motivo: espera o Duo decidir,
   há pergunta ou permissão aberta, o serviço do modelo falhou, ou só parou. Não é gravado: o item continua `fazendo` no
   disco.
+- O turno que você interrompe com Esc acaba sem gancho: 4 segundos de tela calada dizem que ele parou.
 
 **"Para tudo" (D26)**
 - Interrompe as bancadas e as passa para você, segura a fila e as rotinas e corta a rodada em curso. Recado na fila sai

@@ -1426,3 +1426,97 @@ fn send_now_is_refused_where_the_text_would_land_wrong() {
         [("ls".to_owned(), Hold::Turn)]
     );
 }
+
+/// Chegou tarde demais para ser lida no turno, e o CLI abre outro com ela sem
+/// gancho: as próximas entram nele, e o agente não aparece parado.
+#[test]
+fn a_late_chat_message_opens_a_turn_without_hook() {
+    let mut d = bench(&["b"]);
+    let w = World::default();
+    let stop = |d: &mut Dispatcher, ms: u64| {
+        let report = StopReport {
+            last_message: Some("pronto\n[[ED:ok]]".into()),
+            ..StopReport::default()
+        };
+        hook(d, "deck/b", HookEvent::Stop, None, report, None, at(ms), &w);
+    };
+    boot(&mut d, &w, "deck/b");
+    hook(
+        &mut d,
+        "deck/b",
+        HookEvent::Prompt,
+        None,
+        StopReport::default(),
+        None,
+        at(5_000),
+        &w,
+    );
+    d.dispatch_chat(&to("deck/b", "um"), &w).unwrap();
+    let run = |d: &mut Dispatcher, from: u64, to: u64, busy: bool| {
+        let mut sent = String::new();
+        for ms in (from..to).step_by(100) {
+            if busy {
+                d.output("deck/b", at(ms), &w);
+            }
+            sent.extend(writes(&d.tick(at(ms), &w), "deck/b"));
+        }
+        sent
+    };
+    assert!(run(&mut d, 5_100, 8_000, true).contains("um"));
+    stop(&mut d, 8_000);
+    d.dispatch_chat(&to("deck/b", "dois"), &w).unwrap();
+    assert!(run(&mut d, 8_100, 14_000, true).contains("dois"));
+    assert_eq!(d.target("deck/b").unwrap().activity(), &Activity::Working);
+    // O fim de verdade: a tela se cala, e ele não fica preso trabalhando.
+    stop(&mut d, 14_000);
+    run(&mut d, 14_100, 19_500, false);
+    assert_ne!(d.target("deck/b").unwrap().activity(), &Activity::Working);
+
+    // Era só a TUI se redesenhando: o silêncio desfaz.
+    hook(
+        &mut d,
+        "deck/b",
+        HookEvent::Prompt,
+        None,
+        StopReport::default(),
+        None,
+        at(20_000),
+        &w,
+    );
+    d.dispatch_chat(&to("deck/b", "três"), &w).unwrap();
+    run(&mut d, 20_100, 23_000, true);
+    stop(&mut d, 23_000);
+    run(&mut d, 23_100, 25_000, true);
+    assert_eq!(d.target("deck/b").unwrap().activity(), &Activity::Working);
+    run(&mut d, 25_000, 30_000, false);
+    assert_ne!(d.target("deck/b").unwrap().activity(), &Activity::Working);
+}
+
+/// O Esc interrompe o turno sem gancho: a tela calada diz que ele parou; a que
+/// anda diz que o Esc só fechou um menu.
+#[test]
+fn an_interrupted_turn_ends_when_the_screen_goes_quiet() {
+    let mut d = bench(&["b"]);
+    let w = World::default();
+    boot(&mut d, &w, "deck/b");
+    hook(
+        &mut d,
+        "deck/b",
+        HookEvent::Prompt,
+        None,
+        StopReport::default(),
+        None,
+        at(5_000),
+        &w,
+    );
+    d.user_typed("deck/b", Keystroke::Cancel, at(6_000));
+    for ms in (6_000..12_000).step_by(100) {
+        d.output("deck/b", at(ms), &w);
+        d.tick(at(ms), &w);
+    }
+    assert_eq!(d.target("deck/b").unwrap().activity(), &Activity::Working);
+    for ms in (12_000..17_000).step_by(100) {
+        d.tick(at(ms), &w);
+    }
+    assert_eq!(d.target("deck/b").unwrap().activity(), &Activity::Ready);
+}

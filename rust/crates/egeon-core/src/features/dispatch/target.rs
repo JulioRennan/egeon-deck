@@ -266,6 +266,13 @@ const CONFIRM_AFTER: Duration = Duration::from_millis(1500);
 const DELIVERY_ATTEMPTS: u32 = 3;
 const SCREEN_LINES: usize = 24;
 
+/// Quanto depois do fim do turno a tela ainda andando é outro turno.
+const TAIL_AFTER: Duration = Duration::from_millis(1500);
+/// Saiu byte há menos que isto: a tela está andando.
+const TAIL_ALIVE: Duration = Duration::from_millis(500);
+/// A TUI que trabalha não fica calada por tanto tempo.
+const TAIL_QUIET: Duration = Duration::from_secs(4);
+
 fn since(now: SystemTime, then: SystemTime) -> Duration {
     now.duration_since(then).unwrap_or(Duration::ZERO)
 }
@@ -333,6 +340,13 @@ pub struct Target {
     pub(super) handed_off: bool,
     /// Veio `prompt` e o `stop` dele ainda não veio.
     turn_in_flight: bool,
+    /// Uma mensagem entrou no meio deste turno.
+    midturn: bool,
+    /// O turno acabou depois de uma dessas, e o CLI pode ter aberto outro com
+    /// ela: quando chega tarde demais para ser lida, ele o abre sem gancho.
+    tail: Option<SystemTime>,
+    /// O turno em curso foi reconhecido pela tela, e não por gancho.
+    guessed: bool,
     /// Você parou este turno (Esc, Ctrl+C): o CLI não relata, e ele não se
     /// retoma sozinho.
     stopped_by_you: bool,
@@ -426,6 +440,9 @@ impl Target {
             speaks_hooks: hooked,
             handed_off: false,
             turn_in_flight: false,
+            midturn: false,
+            tail: None,
+            guessed: false,
             stopped_by_you: false,
             resuming: false,
             session_up: false,
@@ -1070,6 +1087,10 @@ impl Target {
             }
             HookEvent::Stop => {
                 self.turn_in_flight = false;
+                let more = self.midturn || self.guessed || self.tail.is_some();
+                self.tail = more.then_some(now);
+                self.midturn = false;
+                self.guessed = false;
                 self.failures = 0;
                 let settle = PendingSettle {
                     due: now,
@@ -1124,6 +1145,8 @@ impl Target {
         });
         self.session_up = true;
         self.turn_in_flight = true;
+        self.tail = None;
+        self.guessed = false;
         self.stopped_by_you = false;
         self.resuming = false;
         self.turn_started_at = Some(now);
@@ -1608,6 +1631,7 @@ impl Target {
         if self.unconfirmed.is_some() {
             return;
         }
+        self.follow_tail(now, out);
         let idle = self.is_idle(now);
         let next = if idle {
             self.next_deliverable()
@@ -1631,6 +1655,7 @@ impl Target {
             // A cadeia da mensagem entregue passa a ser a deste terminal.
             self.chain = item.chain;
         }
+        self.midturn |= self.turn_in_flight || !idle;
         if self.protocol() {
             // O protocolo confirma pela resposta: não há o que reenviar.
             self.begin_turn(now, out);
@@ -1659,6 +1684,35 @@ impl Target {
             self.address,
             self.queue.len()
         );
+    }
+
+    /// O turno que o CLI abre com a mensagem do meio do anterior, sem gancho:
+    /// a tela seguir andando depois do fim é o que o denuncia. Se era só a TUI
+    /// se redesenhando, o silêncio desfaz.
+    fn follow_tail(&mut self, now: SystemTime, out: &mut Out) {
+        let quiet = since(now, self.last_output);
+        // O Esc também: o Claude interrompe o turno e não dispara gancho nenhum.
+        let silent_end = self.guessed || (self.stopped_by_you && !self.protocol());
+        if silent_end && self.turn_in_flight && !self.dialog_open() && quiet >= TAIL_QUIET {
+            self.turn_in_flight = false;
+            self.guessed = false;
+            return;
+        }
+        let Some(stopped) = self.tail else { return };
+        if self.turn_in_flight || self.dialog_open() || self.is_idle(now) {
+            self.tail = None;
+        } else if since(now, stopped) >= TAIL_AFTER && quiet < TAIL_ALIVE {
+            log!(
+                "dispatch[{}]: a mensagem do meio do turno abriu outro",
+                self.address
+            );
+            self.question_closed();
+            self.begin_turn(now, out);
+            self.turn_started_at = Some(stopped);
+            self.guessed = true;
+            // O "terminou" de antes já não vale: ele voltou a trabalhar.
+            self.attention_held = false;
+        }
     }
 
     /// Se a TUI recebeu a entrada, ela redesenha: saem bytes no pty. Silêncio

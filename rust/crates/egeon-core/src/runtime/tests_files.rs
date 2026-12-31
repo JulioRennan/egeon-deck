@@ -363,6 +363,12 @@ async fn topicos_vigia_gravacao_e_layout() {
         "a citação de src/a.ts não diz as linhas"
     );
 
+    // Sem ninguém para receber, recusa: o texto volta ao campo.
+    ui.send(json!({"id": 53, "cmd": "chat_send", "workbench": WB, "to": ["ninguem"], "text": "x"}))
+        .await;
+    let refused = ui.reply(53).await["error"].to_string();
+    assert!(refused.contains("ninguém recebeu"), "{refused}");
+
     // Apagado: a aba recebe `exists: false`, sem texto.
     std::fs::remove_file(proj.join("src/a.ts")).unwrap();
     let gone = ui

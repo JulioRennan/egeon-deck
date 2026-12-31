@@ -123,6 +123,8 @@ citados entre parênteses.
 
 ### Corrigido
 
+- A mensagem mandada no chat logo ao abrir o app não se perde mais. Se não há agente aberto para receber, o app avisa e devolve o texto ao campo (decisão 168).
+- O agente que você interrompe com Esc deixa de aparecer como trabalhando (decisão 169).
 - A voz, no chat e no Duo, aparece também no app instalado, e reinstalar não a tira mais. Antes só o app de dev a mostrava (decisão 136).
 - Acesso remoto: quando o relay pede uma chave de acesso, ou não aceita a que você pôs, o Egeon diz isso e para de tentar, em vez de ficar em "Reconectando…" para sempre (decisão 138).
 - Acesso remoto: com um relay que só existe dentro do computador, a tela de parear e o celular dizem isso, em vez de culpar a internet do celular (decisão 138).
