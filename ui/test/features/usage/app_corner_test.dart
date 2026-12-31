@@ -92,7 +92,7 @@ void main() {
   final dot = find.byKey(const ValueKey('account-tight'));
 
   testWidgets(
-    'recolhido é só o ícone; com a barra aberta, a conta com limite',
+    'recolhido é só o ícone; com o menu aberto, o nome e a conta com limite',
     (tester) async {
       await _Rig().pump(tester, both);
       expect(summary, findsNothing);
@@ -102,10 +102,10 @@ void main() {
       await Injector.reset();
       await _Rig().pump(tester, both, wide: true);
       expect(
-        find.descendant(of: summary, matching: find.text('Personal')),
+        find.descendant(of: summary, matching: find.text('42%')),
         findsOneWidget,
       );
-      expect(find.text(' · 42%'), findsOneWidget);
+      expect(find.text('Contas e configurações'), findsOneWidget);
     },
   );
 

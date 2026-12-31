@@ -36,7 +36,7 @@ class WebUnavailable extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         spacing: EgeonSpace.s3,
         children: [
-          EgIcon(EgIcons.globe, size: 20, color: c.textMuted),
+          EgIcon(EgIcons.globe, size: EgIconSize.lg, color: c.textMuted),
           Text(
             'A prévia web ainda é só do macOS',
             style: EgeonType.small.copyWith(color: c.textPrimary),

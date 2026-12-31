@@ -25,7 +25,7 @@ class SidebarCubit extends Cubit<SidebarState> {
     required this._setStored,
     required this._move,
     required this._plan,
-  }) : super(const SidebarActive()) {
+  }) : super(const SidebarAll()) {
     _subscription = watch().listen(_onTree);
   }
 

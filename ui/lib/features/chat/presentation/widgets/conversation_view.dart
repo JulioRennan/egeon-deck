@@ -222,7 +222,11 @@ class _Cover extends StatelessWidget {
                 AnimatedRotation(
                   turns: block.open ? 0.5 : 0,
                   duration: EgeonMotion.fast,
-                  child: EgIcon(EgIcons.chevronDown, size: 12, color: color),
+                  child: EgIcon(
+                    EgIcons.chevronDown,
+                    size: EgIconSize.xs,
+                    color: color,
+                  ),
                 ),
               ],
             ),
@@ -394,7 +398,11 @@ class _Track extends StatelessWidget {
                 AnimatedRotation(
                   turns: track.open ? 0.25 : 0,
                   duration: EgeonMotion.fast,
-                  child: EgIcon(EgIcons.chevronRight, size: 12, color: color),
+                  child: EgIcon(
+                    EgIcons.chevronRight,
+                    size: EgIconSize.xs,
+                    color: color,
+                  ),
                 ),
               ],
             );

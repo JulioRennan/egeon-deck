@@ -56,7 +56,7 @@ class ReviewNotes extends StatelessWidget {
           onPressed: () => onReopen(comment),
           leading: EgIcon(
             EgIcons.message,
-            size: EgeonEditorSize.iconXs,
+            size: EgIconSize.xs,
             color: context.eg.accent,
           ),
           text: TextSpan(text: 'comentário $number'),
@@ -72,7 +72,7 @@ class ReviewNotes extends StatelessWidget {
       style: TextStyle(color: agentIdentity(s.agent).color(c)),
     );
     Widget icon(EgIconData data, Color color) =>
-        EgIcon(data, size: EgeonEditorSize.iconXs, color: color);
+        EgIcon(data, size: EgIconSize.xs, color: color);
     final (leading, text) = switch (s.progress) {
       ReviewProgress.sent => (
         icon(EgIcons.message, c.textMuted),

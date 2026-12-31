@@ -89,6 +89,7 @@ pub fn command(
         line,
         cwd,
         env: env.into_iter().collect(),
+        input: None,
         timeout,
     })
 }

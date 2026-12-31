@@ -6,7 +6,6 @@ import '../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../commons/widgets/eg/motion.dart';
 import '../../../../commons/widgets/eg/pressable.dart';
 import '../../../../commons/widgets/eg/tooltip.dart';
-import '../../../../commons/widgets/eg/view_switch.dart' show viewCanvasIcon;
 import '../../../../core/domain/entities/bench_panels.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
@@ -48,7 +47,7 @@ class PanelToggles extends StatelessWidget {
   final bool shortcuts;
 
   static EgIconData iconOf(PanelKind panel) => switch (panel) {
-    PanelKind.canvas => viewCanvasIcon,
+    PanelKind.canvas => EgIcons.viewCanvas,
     PanelKind.chat => EgIcons.message,
     PanelKind.files => EgIcons.files,
   };

@@ -41,9 +41,12 @@ flutter:
   # Os ícones do Material Icon Theme (MIT, third_party/material-icon-theme):
   # gerados por generate.py, lidos pelo manifesto em tempo de execução.
   assets:
+    - assets/icons/
     - assets/file_icons/
     - assets/file_icons/icons/
     - assets/avatars/
+    - assets/duos/
+    - assets/menu/
     - assets/skill_items/
     - assets/cli/
     - assets/form/

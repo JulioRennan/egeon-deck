@@ -86,6 +86,7 @@ pub fn run(args: &[Vec<u8>], sock: &Path, io: &mut Streams) -> i32 {
         b"pronounce" => pronounce(args, sock, io),
         b"tasks" => get(io, sock, b"/tasks".to_vec()),
         b"task" => task(args, sock, io),
+        b"duo" => duo(args, sock, io),
         b"ps" => ps(args, sock, io),
         b"bench" => get(io, sock, b"/maestro/bench".to_vec()),
         b"models" => get(io, sock, b"/maestro/models".to_vec()),
@@ -165,6 +166,58 @@ fn task(args: &[Vec<u8>], sock: &Path, io: &mut Streams) -> i32 {
     }
 }
 
+/// A tarefa do Duo que abriu esta bancada. A resposta sai como texto: é uma
+/// lista, que dentro do JSON viria numa linha só.
+fn duo(args: &[Vec<u8>], sock: &Path, io: &mut Streams) -> i32 {
+    let arg = |i: usize| args.get(i).map(Vec::as_slice);
+    let rest = |from: usize| args.get(from..).unwrap_or_default();
+    // Um por linha: dos argumentos, ou do stdin quando não vieram.
+    let lines = |from: usize| match rest(from) {
+        [] => Body::Stdin,
+        given => Body::Bytes(given.join(&b'\n')),
+    };
+    let (path, body) = match (arg(1), arg(2)) {
+        (None, _) => return said(io, sock, "GET", b"/duo", None),
+        (Some(b"items"), Some(b"--none")) => (b"/duo?do=items".to_vec(), Body::Bytes(Vec::new())),
+        (Some(b"items"), _) => (b"/duo?do=items".to_vec(), lines(2)),
+        (Some(b"review"), _) => (b"/duo?do=review".to_vec(), lines(2)),
+        (Some(b"deliver"), _) => (
+            b"/duo?do=deliver".to_vec(),
+            Body::Bytes(rest(2).join(&b' ')),
+        ),
+        (Some(b"done"), Some(item)) => (
+            join(&[b"/duo?do=done&item=", enc(item).as_bytes()]),
+            Body::Bytes(rest(3).join(&b' ')),
+        ),
+        _ => {
+            return usage_error(
+                io,
+                "uso: egeon duo [items [--none] | done <item> [como conferir] | deliver [resumo] \
+                 | review] (itens e veredito no stdin, um por linha)",
+            );
+        }
+    };
+    let body = read(io, body);
+    said(io, sock, "POST", &path, Some(&body))
+}
+
+/// Imprime só o `text` da resposta, ou o `error` dela.
+fn said(io: &mut Streams, sock: &Path, method: &str, target: &[u8], body: Option<&[u8]>) -> i32 {
+    let response = match http::request(sock, method, target, body, Limit::None) {
+        Ok(response) => response,
+        Err(e) => return unreachable_app(io, &e),
+    };
+    let reply: serde_json::Value = serde_json::from_slice(&response.body).unwrap_or_default();
+    if response.status >= 400 {
+        let why = reply["error"].as_str().unwrap_or("o app recusou");
+        let _ = writeln!(io.err, "{why}");
+        return 1;
+    }
+    let text = reply["text"].as_str().unwrap_or_default();
+    let _ = writeln!(io.out, "{}", text.trim_end());
+    0
+}
+
 fn ps(args: &[Vec<u8>], sock: &Path, io: &mut Streams) -> i32 {
     match args.get(1).map(Vec::as_slice) {
         Some(b"--orphans") => get(io, sock, b"/processes?orphans=1".to_vec()),
@@ -241,7 +294,12 @@ fn get(io: &mut Streams, sock: &Path, target: Vec<u8>) -> i32 {
 }
 
 fn post(io: &mut Streams, sock: &Path, target: Vec<u8>, body: Body) -> i32 {
-    let bytes = match body {
+    let bytes = read(io, body);
+    call(io, sock, "POST", &target, Some(&bytes))
+}
+
+fn read(io: &mut Streams, body: Body) -> Vec<u8> {
+    match body {
         Body::Bytes(bytes) => bytes,
         Body::Stdin => {
             let mut bytes = Vec::new();
@@ -253,8 +311,7 @@ fn post(io: &mut Streams, sock: &Path, target: Vec<u8>, body: Body) -> i32 {
                 bytes
             }
         }
-    };
-    call(io, sock, "POST", &target, Some(&bytes))
+    }
 }
 
 const BOM: &[u8] = b"\xEF\xBB\xBF";
@@ -296,12 +353,14 @@ fn call(io: &mut Streams, sock: &Path, method: &str, target: &[u8], body: Option
                 0
             }
         }
-        Err(e) => {
-            let (code, message) = curl_error(&e);
-            let _ = writeln!(io.err, "curl: ({code}) {message}");
-            code
-        }
+        Err(e) => unreachable_app(io, &e),
     }
+}
+
+fn unreachable_app(io: &mut Streams, error: &HttpError) -> i32 {
+    let (code, message) = curl_error(error);
+    let _ = writeln!(io.err, "curl: ({code}) {message}");
+    code
 }
 
 fn curl_error(error: &HttpError) -> (i32, String) {

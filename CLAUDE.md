@@ -33,6 +33,8 @@ histórico do git).
 | Por que cada decisão antiga foi tomada | `docs/01-decisoes.md` |
 | O que o socket aceita e responde (gerado do código) | `docs/catalogo-socket.html` · `docs/api/*.json` |
 | A marca e o manual do design system | `design/README.md` |
+| O Duo: as peças internas, os estados e o comportamento combinado | `docs/duo/maquina.md` |
+| O Duo do ponto de vista de quem usa | `docs/duo/proposta.md` |
 | O que está pensado para depois (não decidido) | `ROADMAP.md` |
 
 ## Os componentes do app novo
@@ -123,6 +125,12 @@ tarefa acaba. A skill `dev-por-feature` diz como.
   **Versão só sobe com tag lançada a pedido**: sem pedido explícito de
   release/nova versão, tudo fica em `[Unreleased]`. O processo está em
   "Lançar uma versão", abaixo; o do Swift, em `docs/produto.md`.
+- **Toda mudança no Duo verifica se muda comportamento** — código, texto enviado
+  ao modelo, prazo ou tela. Compare com `docs/duo/maquina.md` (peças, estados e
+  regras D1, D2…) e siga "Ao mudar o Duo". Mudou: diga quais regras, com o antes
+  e o depois, e atualize o documento e o teste no mesmo commit; regra combinada
+  só muda com o ok do Julio. Não mudou: escreva "Duo: sem mudança de
+  comportamento" no commit.
 - **Decisões viram ADR** em `docs/01-decisoes.md` — leia antes de propor rota
   para editor, portal de janela, tmux ou detecção de ociosidade: já custaram
   protótipo.

@@ -146,7 +146,7 @@ class _UsageChipState extends State<UsageChip> {
                     const SizedBox(width: 10),
                     EgIcon(
                       EgIcons.chevronDown,
-                      size: 12,
+                      size: EgIconSize.xs,
                       color: c.textSecondary,
                     ),
                   ],

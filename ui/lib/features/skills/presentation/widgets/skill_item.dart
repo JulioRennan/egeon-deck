@@ -169,9 +169,9 @@ class GlobalBadge extends StatelessWidget {
             ? [BoxShadow(color: c.graphite, spreadRadius: 2)]
             : null,
       ),
-      child: EgIcon(
+      child: EgIcon.scaled(
         EgIcons.globe,
-        size: size - 4,
+        dimension: size - 4,
         color: off ? c.textSecondary : c.onAccent,
       ),
     );

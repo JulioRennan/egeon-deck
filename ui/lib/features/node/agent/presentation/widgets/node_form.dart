@@ -771,7 +771,11 @@ class _AvatarButton extends StatelessWidget {
                 shape: BoxShape.circle,
                 border: Border.all(color: c.carbon, width: 3),
               ),
-              child: EgIcon(EgIcons.edit, size: 14, color: c.textPrimary),
+              child: EgIcon(
+                EgIcons.edit,
+                size: EgIconSize.sm,
+                color: c.textPrimary,
+              ),
             ),
           ),
         ],

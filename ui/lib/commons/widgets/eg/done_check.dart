@@ -19,10 +19,10 @@ class DoneCheck extends StatelessWidget {
       height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(color: c.success, shape: BoxShape.circle),
-      child: EgIcon(
+      child: EgIcon.scaled(
         EgIcons.check,
-        size: size * 0.64,
-        strokeWidth: 3,
+        dimension: size * 0.64,
+        bold: true,
         color: c.graphite,
       ),
     );

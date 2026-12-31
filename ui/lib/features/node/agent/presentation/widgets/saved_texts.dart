@@ -166,7 +166,7 @@ class _LinkButton extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            EgIcon(icon, size: 13, color: c.accent),
+            EgIcon(icon, size: EgIconSize.sm, color: c.accent),
             const SizedBox(width: 6),
             Text(
               label,

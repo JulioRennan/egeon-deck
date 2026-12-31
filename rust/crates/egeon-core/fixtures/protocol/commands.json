@@ -443,6 +443,111 @@
     "node": "1a2b3c4d.claude",
     "png": "iVBORw0KGgo="
   },
+  "duo_answer": {
+    "cmd": "duo_answer",
+    "duo": "egeon",
+    "id": 482,
+    "task": "chat-rapido",
+    "text": "Pode apagar"
+  },
+  "duo_create": {
+    "cmd": "duo_create",
+    "id": 479,
+    "profile": {
+      "config": "/Users/eu/.claude-pessoal",
+      "effort": "high",
+      "face": "dragao",
+      "id": "",
+      "model": "opus",
+      "name": "Egeon",
+      "projects": [
+        "p1"
+      ]
+    }
+  },
+  "duo_forget": {
+    "cmd": "duo_forget",
+    "duo": "egeon",
+    "fact": 1,
+    "id": 484
+  },
+  "duo_remove": {
+    "cmd": "duo_remove",
+    "duo": "egeon",
+    "id": 485
+  },
+  "duo_routine": {
+    "action": "pause",
+    "cmd": "duo_routine",
+    "duo": "egeon",
+    "id": 488,
+    "routine": "issues-novas"
+  },
+  "duo_routine_save": {
+    "cmd": "duo_routine_save",
+    "duo": "egeon",
+    "form": {
+      "always_tell": false,
+      "looks_at": [
+        "issues_and_prs"
+      ],
+      "name": "Issues novas",
+      "on_find": "suggest",
+      "request": "Vê se chegou issue nova",
+      "when": {
+        "at": "08:00",
+        "kind": "weekdays"
+      }
+    },
+    "id": 486
+  },
+  "duo_routine_try": {
+    "cmd": "duo_routine_try",
+    "duo": "egeon",
+    "form": {
+      "always_tell": false,
+      "looks_at": [
+        "issues_and_prs"
+      ],
+      "name": "Issues novas",
+      "on_find": "suggest",
+      "request": "Vê se chegou issue nova",
+      "when": {
+        "kind": "every",
+        "minutes": 60
+      }
+    },
+    "id": 487,
+    "routine": "issues-novas"
+  },
+  "duo_say": {
+    "cmd": "duo_say",
+    "duo": "egeon",
+    "id": 481,
+    "text": "O chat demora para abrir"
+  },
+  "duo_set": {
+    "cmd": "duo_set",
+    "id": 480,
+    "profile": {
+      "config": "/Users/eu/.claude-pessoal",
+      "effort": "high",
+      "face": "dragao",
+      "id": "egeon",
+      "model": "opus",
+      "name": "Egeon",
+      "projects": [
+        "p1"
+      ]
+    }
+  },
+  "duo_task": {
+    "action": "merge",
+    "cmd": "duo_task",
+    "duo": "egeon",
+    "id": 483,
+    "task": "chat-rapido"
+  },
   "duplicate_component": {
     "cmd": "duplicate_component",
     "id": 607,
@@ -1535,6 +1640,11 @@
     "cmd": "subscribe",
     "id": 470,
     "topic": "dictation"
+  },
+  "subscribe_duos": {
+    "cmd": "subscribe",
+    "id": 478,
+    "topic": "duos"
   },
   "subscribe_file": {
     "cmd": "subscribe",

@@ -36,7 +36,7 @@ class QueueEditBar extends StatelessWidget {
       key: const ValueKey('queue-edit-bar'),
       spacing: 8,
       children: [
-        EgIcon(EgIcons.edit, size: 14, color: c.accent),
+        EgIcon(EgIcons.edit, size: EgIconSize.sm, color: c.accent),
         Flexible(
           child: Text(
             number == null

@@ -84,6 +84,8 @@ pub enum FeatureRoute {
     Preview,
     /// O `egeon pronounce`: o dicionário de pronúncia da voz.
     Pronounce,
+    /// O `egeon duo`: a tarefa do Duo que toca a bancada.
+    Duo,
 }
 
 /// A rota da tabela ([`ROUTES`]) para um método e um caminho inteiro, sem a

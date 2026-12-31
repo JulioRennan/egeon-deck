@@ -519,7 +519,7 @@ class _Crumb extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 6),
               child: EgIcon(
                 EgIcons.chevronRight,
-                size: EgeonEditorSize.iconXs,
+                size: EgIconSize.xs,
                 color: c.textSecondary,
               ),
             ),

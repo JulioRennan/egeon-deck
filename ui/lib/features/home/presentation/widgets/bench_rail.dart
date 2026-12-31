@@ -13,6 +13,8 @@ import '../../../../commons/widgets/eg/pressable.dart';
 import '../../../../commons/widgets/eg/spinner.dart';
 import '../../../../commons/widgets/eg/tool_button.dart';
 import '../../../../commons/widgets/eg/tooltip.dart';
+import '../../../../commons/widgets/menu_entry.dart';
+import '../../../../commons/widgets/workspace_mark.dart';
 import '../../../../core/domain/entities/activity_summary.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
@@ -20,25 +22,25 @@ import '../../../../theme/egeon_type.dart';
 import '../../../tabs/domain/entities/workbench_tab.dart';
 import 'drawer_hover.dart';
 
-/// O trilho de bancadas à esquerda: duas pastilhas de vidro, uma com "Nova
-/// bancada" e outra com "Todas as bancadas" (abre a gaveta, com o total de
-/// pedidos que esperam você) e uma tecla por bancada aberta. Cada tecla traz
-/// as iniciais na cor da bancada, o fundo tingido e o traço de 2px na atual e
-/// o estado de quem trabalha, terminou ou espera você.
+/// O menu lateral recolhido, na mesma ordem do aberto: abrir, Procurar, as
+/// ferramentas, os Duos, uma tecla por bancada recente e a foto de cada
+/// workspace. Criar é só no menu aberto (o ovo do primeiro Duo é a exceção). Cada tecla de bancada traz as iniciais na cor dela, o
+/// fundo tingido e o traço de 2px na atual e o estado de quem trabalha,
+/// terminou ou espera você.
 class BenchRail extends StatelessWidget {
   const BenchRail({
     required this.tabs,
-    required this.drawerOpen,
     required this.onPick,
-    required this.onNew,
-    required this.onToggleDrawer,
+    required this.onOpen,
+    required this.onSearch,
+    this.workspaces = const [],
+    this.tools,
+    this.duos,
     this.onClose,
     this.onReorder,
     this.drawerHover,
     this.inset = left,
     this.slots = const {},
-    this.skills,
-    this.library,
     super.key,
   });
 
@@ -46,21 +48,23 @@ class BenchRail extends StatelessWidget {
   /// (decisão 102): sobem para o topo, nessa ordem.
   final Map<String, int> slots;
 
-  /// O botão das skills, abaixo do +: quem compõe a casca o monta.
-  final Widget? skills;
+  /// Skills, Componentes e Templates: quem compõe a casca os monta.
+  final Widget? tools;
 
-  /// Os botões da biblioteca, entre o + e as skills, cada um já no seu vidro.
-  final Widget? library;
+  /// Os Duos e as bancadas deles, também montados pela casca.
+  final Widget? duos;
+
+  /// As fotos no fim; clicar numa abre o menu.
+  final List<RailWorkspace> workspaces;
 
   /// A distância da borda esquerda até as teclas: 24 fora da moldura (chat), 12
   /// dentro do canvas.
   final double inset;
 
   final List<WorkbenchTab> tabs;
-  final bool drawerOpen;
   final ValueChanged<String> onPick;
-  final VoidCallback onNew;
-  final VoidCallback onToggleDrawer;
+  final VoidCallback onOpen;
+  final VoidCallback onSearch;
 
   /// "Fechar bancada" no menu do botão direito (a bancada segue rodando).
   final ValueChanged<String>? onClose;
@@ -77,12 +81,8 @@ class BenchRail extends StatelessWidget {
 
   static String initials(String name) => benchInitials(name);
 
-  /// Quantos pedidos esperam você, somando as bancadas.
-  int get _attention => tabs.fold(0, (sum, t) => sum + t.summary.attention);
-
   @override
   Widget build(BuildContext context) {
-    final c = context.eg;
     // A faixa inteira à esquerda da moldura, da borda da janela até ela e de
     // cima a baixo, abre a gaveta com o mouse.
     return DrawerHoverRegion(
@@ -97,70 +97,31 @@ class BenchRail extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                GlassSurface(
-                  padding: const EdgeInsets.all(EgeonSpace.s1),
-                  child: ToolButton(
-                    icon: EgIcons.plus,
-                    tooltip: 'Nova bancada',
-                    onPressed: onNew,
-                  ),
+                ToolButton(
+                  icon: EgIcons.sidebar,
+                  tooltip: 'Abrir o menu',
+                  shortcut: appShortcutLabel('/'),
+                  onPressed: onOpen,
                 ),
-                // Cada botão da biblioteca vem no seu vidro, separado como os
-                // outros do trilho: quem os monta é a biblioteca.
-                if (library case final library?) ...[
-                  const SizedBox(height: EgeonSpace.s3),
-                  library,
-                ],
-                if (skills case final skills?) ...[
-                  const SizedBox(height: EgeonSpace.s3),
-                  GlassSurface(
-                    padding: const EdgeInsets.all(EgeonSpace.s1),
-                    child: skills,
-                  ),
-                ],
+                MenuEntry(
+                  icon: EgIcons.search,
+                  label: 'Procurar',
+                  shortcut: appShortcutLabel('K'),
+                  wide: false,
+                  onPressed: onSearch,
+                ),
+                ?tools,
                 const SizedBox(height: EgeonSpace.s3),
                 Flexible(
-                  child: GlassSurface(
-                    padding: const EdgeInsets.all(EgeonSpace.s1),
+                  child: SingleChildScrollView(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
+                      spacing: EgeonSpace.s3,
                       children: [
-                        Stack(
-                          clipBehavior: Clip.none,
-                          children: [
-                            ToolButton(
-                              icon: EgIcons.layers,
-                              tooltip: 'Todas as bancadas',
-                              shortcut: appShortcutLabel('/'),
-                              selected: drawerOpen,
-                              onPressed: onToggleDrawer,
-                            ),
-                            if (_attention > 0)
-                              Positioned(
-                                right: 1,
-                                top: 1,
-                                child: IgnorePointer(
-                                  child: AttentionRing(
-                                    round: true,
-                                    ring: false,
-                                    child: _NeedsCount(_attention),
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            vertical: EgeonSpace.s1,
-                          ),
-                          child: SizedBox(
-                            width: 20,
-                            height: 1,
-                            child: ColoredBox(color: c.line),
-                          ),
-                        ),
-                        Flexible(
-                          child: SingleChildScrollView(
+                        ?duos,
+                        if (tabs.isNotEmpty)
+                          GlassSurface(
+                            padding: const EdgeInsets.all(EgeonSpace.s1),
                             child: _RailList(
                               tabs: tabs,
                               slots: slots,
@@ -169,7 +130,18 @@ class BenchRail extends StatelessWidget {
                               onReorder: onReorder,
                             ),
                           ),
-                        ),
+                        if (workspaces.isNotEmpty)
+                          GlassSurface(
+                            padding: const EdgeInsets.all(EgeonSpace.s1),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              spacing: EgeonSpace.s1,
+                              children: [
+                                for (final w in workspaces)
+                                  _RailPhoto(w, onPressed: onOpen),
+                              ],
+                            ),
+                          ),
                       ],
                     ),
                   ),
@@ -181,6 +153,40 @@ class BenchRail extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Um workspace no menu recolhido.
+typedef RailWorkspace = ({String id, String name, String? icon});
+
+class _RailPhoto extends StatelessWidget {
+  const _RailPhoto(this.workspace, {required this.onPressed});
+
+  final RailWorkspace workspace;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: workspace.name,
+    child: Pressable(
+      key: ValueKey('rail-workspace-${workspace.id}'),
+      onPressed: onPressed,
+      semanticLabel: 'Workspace ${workspace.name}',
+      builder: (context, s) => Container(
+        width: EgeonSize.controlMd,
+        height: EgeonSize.controlMd,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: s.hovered ? context.eg.steel : null,
+          borderRadius: BorderRadius.circular(EgeonRadius.md),
+        ),
+        child: WorkspaceMark(
+          name: workspace.name,
+          iconPath: workspace.icon,
+          side: 28,
+        ),
+      ),
+    ),
+  );
 }
 
 /// As teclas das bancadas, na ordem do core. Arrastar uma na vertical a muda de
@@ -461,50 +467,6 @@ class RailBench extends StatelessWidget {
                 child: _BadgeDot(badge),
               ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-/// O selo de pedidos no botão da gaveta (a v3): pílula laranja de 15, mono 10
-/// w600 em `onAttention`.
-class _NeedsCount extends StatelessWidget {
-  const _NeedsCount(this.count);
-
-  final int count;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.eg;
-    return Semantics(
-      label: '$count esperando você',
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: c.attention,
-          borderRadius: BorderRadius.circular(EgeonRadius.full),
-        ),
-        child: SizedBox(
-          height: 15,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minWidth: 15),
-            child: Center(
-              widthFactor: 1,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: Text(
-                  '$count',
-                  style: EgeonType.monoMeta.copyWith(
-                    color: c.onAttention,
-                    fontSize: 10,
-                    height: 1,
-                    fontWeight: FontWeight.w600,
-                    decoration: TextDecoration.none,
-                  ),
-                ),
-              ),
-            ),
-          ),
         ),
       ),
     );

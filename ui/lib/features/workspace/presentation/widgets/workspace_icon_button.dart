@@ -92,7 +92,7 @@ class WorkspaceIconButton extends StatelessWidget {
                     ),
                     child: EgIcon(
                       EgIcons.camera,
-                      size: 11,
+                      size: EgIconSize.xs,
                       color: c.textPrimary,
                     ),
                   ),

@@ -193,16 +193,16 @@ class Button extends StatelessWidget {
           decoration: TextDecoration.none,
         );
         final iconSize = flat || size == ButtonSize.sm
-            ? EgeonSize.iconSm
-            : EgeonSize.icon;
+            ? EgIconSize.sm
+            : EgIconSize.md;
         Widget content = Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             if (loading && icon != null)
               SizedBox(
-                width: iconSize,
-                height: iconSize,
-                child: Spinner(size: iconSize, color: paint.foreground),
+                width: iconSize.px,
+                height: iconSize.px,
+                child: Spinner(size: iconSize.px, color: paint.foreground),
               )
             else if (icon != null)
               EgIcon(icon!, size: iconSize, color: paint.foreground),
@@ -233,7 +233,7 @@ class Button extends StatelessWidget {
             alignment: Alignment.center,
             children: [
               Opacity(opacity: 0, child: content),
-              Spinner(size: iconSize, color: paint.foreground),
+              Spinner(size: iconSize.px, color: paint.foreground),
             ],
           );
         }

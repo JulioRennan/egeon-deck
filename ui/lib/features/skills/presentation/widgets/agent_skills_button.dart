@@ -368,7 +368,7 @@ class _AgentSkillsPopoverState extends State<AgentSkillsPopover> {
                         children: [
                           EgIcon(
                             EgIcons.lock,
-                            size: EgeonSize.iconSm - 2,
+                            size: EgIconSize.xs,
                             color: c.textSecondary,
                           ),
                           Expanded(
@@ -385,7 +385,7 @@ class _AgentSkillsPopoverState extends State<AgentSkillsPopover> {
                             _outsideOpen
                                 ? EgIcons.chevronDown
                                 : EgIcons.chevronRight,
-                            size: EgeonSize.iconSm - 2,
+                            size: EgIconSize.xs,
                             color: c.textSecondary,
                           ),
                         ],

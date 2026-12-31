@@ -49,7 +49,6 @@ class SideHeaderButton extends StatelessWidget {
     required this.tooltip,
     required this.onPressed,
     this.selected = false,
-    this.iconSize = 16,
     this.badge,
   });
 
@@ -57,7 +56,6 @@ class SideHeaderButton extends StatelessWidget {
   final String tooltip;
   final VoidCallback? onPressed;
   final bool selected;
-  final double iconSize;
   final Widget? badge;
 
   @override
@@ -97,7 +95,11 @@ class SideHeaderButton extends StatelessWidget {
                       ),
                     ),
                     child: Center(
-                      child: EgIcon(icon, size: iconSize, color: foreground),
+                      child: EgIcon(
+                        icon,
+                        size: EgIconSize.lg,
+                        color: foreground,
+                      ),
                     ),
                   ),
                 ),
@@ -435,7 +437,7 @@ class _SideSearchFieldState extends State<SideSearchField> {
                         child: Center(
                           child: EgIcon(
                             EgIcons.x,
-                            size: 14,
+                            size: EgIconSize.sm,
                             color: s.hovered || s.pressed
                                 ? c.textPrimary
                                 : c.textSecondary,

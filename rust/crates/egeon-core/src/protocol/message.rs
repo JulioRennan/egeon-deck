@@ -25,6 +25,10 @@ use super::chat::{
     PermissionAnswer, VoiceNotice, VoiceTarget,
 };
 use super::dictation::{DictationKey, DictationState};
+use super::duo::{
+    DuoAnswer, DuoForget, DuoForm, DuoRef, DuoRoutineMove, DuoRoutineSave, DuoSay, DuoTaskMove,
+    DuosState,
+};
 use super::files::{
     FileRef, FileState, FileSyntax, FileWrite, FilesChanges, FilesFind, FilesLayout, FilesList,
     FilesOf, FilesSearch, FilesState, decode_segment, encode_segment,
@@ -100,6 +104,8 @@ pub enum Topic {
     Dictation,
     /// `voice_words`: o dicionário de pronúncia da voz.
     VoiceWords,
+    /// `duos`: os Duos, com as tarefas e a conversa (docs/duo/maquina.md).
+    Duos,
 }
 
 impl Topic {
@@ -112,6 +118,7 @@ impl Topic {
             "voice_mode" => return Ok(Self::VoiceMode),
             "dictation" => return Ok(Self::Dictation),
             "voice_words" => return Ok(Self::VoiceWords),
+            "duos" => return Ok(Self::Duos),
             "limits" => return Ok(Self::Limits),
             _ => {}
         }
@@ -181,6 +188,7 @@ impl From<Topic> for String {
             Topic::VoiceMode => "voice_mode".to_owned(),
             Topic::Dictation => "dictation".to_owned(),
             Topic::VoiceWords => "voice_words".to_owned(),
+            Topic::Duos => "duos".to_owned(),
         }
     }
 }
@@ -381,6 +389,22 @@ pub enum CommandKind {
     VoiceWordsAgents(VoiceWordsAgents),
     /// Diz uma palavra em voz alta, para conferir a pronúncia.
     TryVoiceWord(TryVoiceWord),
+    /// Cria o Duo. A resposta só vem depois que ele responde a um pedido de
+    /// teste; sem isso, ele não nasce.
+    DuoCreate(DuoForm),
+    DuoSet(DuoForm),
+    /// Falar com ele. A resposta dele chega pelo tópico `duos`.
+    DuoSay(DuoSay),
+    /// Responder a pergunta que espera numa tarefa, direto na bancada dela.
+    DuoAnswer(DuoAnswer),
+    DuoTask(DuoTaskMove),
+    DuoForget(DuoForget),
+    /// Criar uma rotina, ou mudar a que já existe.
+    DuoRoutineSave(DuoRoutineSave),
+    /// Rodar uma vez, sem guardar nada nem avisar ninguém.
+    DuoRoutineTry(DuoRoutineSave),
+    DuoRoutine(DuoRoutineMove),
+    DuoRemove(DuoRef),
     /// O `/node/clear` do Swift: conversa nova no agente.
     NodeClear(NodeTarget),
     /// O ↻ do card: o processo do terminal morre e sobe de novo, e o agente
@@ -629,6 +653,8 @@ pub enum EventBody {
     /// O tópico `skills/<wb id>`. Antes dos corpos de campos opcionais, pelo
     /// mesmo motivo da voz.
     Skills(SkillsState),
+    /// O tópico `duos`, pelo mesmo motivo.
+    Duos(DuosState),
     /// O tópico `limits`, pelo mesmo motivo.
     Limits(LimitsState),
     /// O tópico `library`, pelo mesmo motivo.

@@ -149,6 +149,12 @@
     "re": 325,
     "text": "cargo test\nok"
   },
+  "duo_routine_try": {
+    "found": true,
+    "ok": true,
+    "re": 487,
+    "text": "Chegou a issue 41, sobre a rolagem no Linux."
+  },
   "duplicate_component": {
     "name": "revisor-2",
     "ok": true,

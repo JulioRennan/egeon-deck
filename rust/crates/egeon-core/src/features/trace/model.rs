@@ -181,6 +181,25 @@ pub fn recent_entry_texts(trace: &str, node: Option<&str>, count: usize) -> Vec<
     texts[first..].to_vec()
 }
 
+/// As `count` últimas entradas, cada uma numa linha com a hora e o nó.
+pub fn recent_entry_lines(trace: &str, count: usize) -> Vec<String> {
+    let lines: Vec<&str> = trace.lines().collect();
+    let starts: Vec<usize> = (0..lines.len())
+        .filter(|&i| is_entry_heading(lines[i]) && (i == 0 || lines[i - 1].is_empty()))
+        .collect();
+    let first = starts.len().saturating_sub(count);
+    (first..starts.len())
+        .filter_map(|n| {
+            let end = starts.get(n + 1).copied().unwrap_or(lines.len());
+            let text = entry_text(&lines[starts[n] + 1..end])?;
+            Some(format!(
+                "{}: {text}",
+                lines[starts[n]].trim_start_matches("## ")
+            ))
+        })
+        .collect()
+}
+
 fn entry_text(lines: &[&str]) -> Option<String> {
     let text: Vec<&str> = lines
         .iter()

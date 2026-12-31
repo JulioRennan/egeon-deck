@@ -35,9 +35,9 @@ class ChatDropOverlay extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  EgIcon(
+                  EgIcon.scaled(
                     EgIcons.paperclip,
-                    size: EgeonSpace.s8,
+                    dimension: EgeonSpace.s8,
                     color: c.accent,
                   ),
                   const SizedBox(height: EgeonSpace.s3),

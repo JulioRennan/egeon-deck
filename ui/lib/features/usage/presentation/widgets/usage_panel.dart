@@ -352,7 +352,11 @@ class _Stat extends StatelessWidget {
         Row(
           children: [
             if (icon != null) ...[
-              EgIcon(icon!, size: 13, color: tint ?? c.textSecondary),
+              EgIcon(
+                icon!,
+                size: EgIconSize.sm,
+                color: tint ?? c.textSecondary,
+              ),
               const SizedBox(width: 6),
             ],
             Flexible(
@@ -551,7 +555,7 @@ class _Disclosure extends StatelessWidget {
               duration: EgeonMotion.fast,
               child: EgIcon(
                 EgIcons.chevronRight,
-                size: 12,
+                size: EgIconSize.xs,
                 color: s.hovered ? c.textPrimary : c.textSecondary,
               ),
             ),

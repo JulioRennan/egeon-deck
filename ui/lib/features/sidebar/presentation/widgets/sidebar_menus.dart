@@ -45,12 +45,12 @@ List<MenuElement> benchMenu(
       leading: bench.color == null
           ? null
           : _Dot(BenchIdentity.of(bench.color).color(c)),
-      icon: bench.color == null ? EgIcons.template : null,
+      icon: bench.color == null ? EgIcons.templates : null,
       onSelected: () => actions.onRecolor(bench),
     ),
     MenuItem(
       'Salvar como template',
-      icon: EgIcons.template,
+      icon: EgIcons.templates,
       onSelected: () => commands.onSaveAsTemplate(bench),
     ),
     MenuItem(

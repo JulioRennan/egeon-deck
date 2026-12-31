@@ -80,7 +80,12 @@ class ChatFace extends StatelessWidget {
               child: _Badge(
                 fill: Identity.sand.color(c),
                 cut: cut,
-                child: EgIcon(EgIcons.crown, size: 10, color: c.graphite),
+                child: EgIcon.scaled(
+                  EgIcons.crown,
+                  dimension: 12,
+                  bold: true,
+                  color: c.graphite,
+                ),
               ),
             ),
           if (badge != null)
@@ -104,7 +109,7 @@ class ChatFace extends StatelessWidget {
     final status = cardStatus(CardActivity(state: activity));
     final color = cardStatusColor(c, status);
     Widget icon(EgIconData data) =>
-        EgIcon(data, size: 10, strokeWidth: 2.5, color: c.graphite);
+        EgIcon.scaled(data, dimension: 10, bold: true, color: c.graphite);
     return switch (status) {
       Status.running || Status.retrying => (null, const Spinner(size: 12)),
       Status.background || Status.waiting => (color, icon(EgIcons.hourglass)),

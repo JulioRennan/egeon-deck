@@ -190,11 +190,11 @@ class VoiceStatusLine extends StatelessWidget {
         'Transcrevendo…',
       ),
       VoiceHint(:final message) => line(
-        EgIcon(EgIcons.info, size: EgeonSize.iconSm, color: c.textMuted),
+        EgIcon(EgIcons.info, size: EgIconSize.sm, color: c.textMuted),
         message,
       ),
       VoiceFailed(:final message) => line(
-        EgIcon(EgIcons.octagon, size: EgeonSize.iconSm, color: c.danger),
+        EgIcon(EgIcons.octagon, size: EgIconSize.sm, color: c.danger),
         message.isEmpty ? 'A voz falhou' : message,
         color: c.danger,
       ),

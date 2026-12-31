@@ -1984,6 +1984,571 @@
             ]
           }
         },
+        "duo_answer_reply": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "ok": {
+                    "const": true
+                  },
+                  "re": {
+                    "description": "O `id` do pedido.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "re",
+                  "ok"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/Confirmed"
+              }
+            ]
+          }
+        },
+        "duo_answer_request": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "id": {
+                    "description": "Número seu; a resposta o repete em `re`.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "id"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/DuoAnswer",
+                "description": "Responder a pergunta que espera numa tarefa, direto na bancada dela.",
+                "properties": {
+                  "cmd": {
+                    "const": "duo_answer",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "cmd"
+                ],
+                "type": "object"
+              }
+            ]
+          }
+        },
+        "duo_create_reply": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "ok": {
+                    "const": true
+                  },
+                  "re": {
+                    "description": "O `id` do pedido.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "re",
+                  "ok"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/Confirmed"
+              }
+            ]
+          }
+        },
+        "duo_create_request": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "id": {
+                    "description": "Número seu; a resposta o repete em `re`.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "id"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/DuoForm",
+                "description": "Cria o Duo. A resposta só vem depois que ele responde a um pedido de\nteste; sem isso, ele não nasce.",
+                "properties": {
+                  "cmd": {
+                    "const": "duo_create",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "cmd"
+                ],
+                "type": "object"
+              }
+            ]
+          }
+        },
+        "duo_forget_reply": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "ok": {
+                    "const": true
+                  },
+                  "re": {
+                    "description": "O `id` do pedido.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "re",
+                  "ok"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/Confirmed"
+              }
+            ]
+          }
+        },
+        "duo_forget_request": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "id": {
+                    "description": "Número seu; a resposta o repete em `re`.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "id"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/DuoForget",
+                "properties": {
+                  "cmd": {
+                    "const": "duo_forget",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "cmd"
+                ],
+                "type": "object"
+              }
+            ]
+          }
+        },
+        "duo_remove_reply": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "ok": {
+                    "const": true
+                  },
+                  "re": {
+                    "description": "O `id` do pedido.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "re",
+                  "ok"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/Confirmed"
+              }
+            ]
+          }
+        },
+        "duo_remove_request": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "id": {
+                    "description": "Número seu; a resposta o repete em `re`.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "id"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/DuoRef",
+                "properties": {
+                  "cmd": {
+                    "const": "duo_remove",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "cmd"
+                ],
+                "type": "object"
+              }
+            ]
+          }
+        },
+        "duo_routine_reply": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "ok": {
+                    "const": true
+                  },
+                  "re": {
+                    "description": "O `id` do pedido.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "re",
+                  "ok"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/Confirmed"
+              }
+            ]
+          }
+        },
+        "duo_routine_request": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "id": {
+                    "description": "Número seu; a resposta o repete em `re`.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "id"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/DuoRoutineMove",
+                "properties": {
+                  "cmd": {
+                    "const": "duo_routine",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "cmd"
+                ],
+                "type": "object"
+              }
+            ]
+          }
+        },
+        "duo_routine_save_reply": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "ok": {
+                    "const": true
+                  },
+                  "re": {
+                    "description": "O `id` do pedido.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "re",
+                  "ok"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/Confirmed"
+              }
+            ]
+          }
+        },
+        "duo_routine_save_request": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "id": {
+                    "description": "Número seu; a resposta o repete em `re`.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "id"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/DuoRoutineSave",
+                "description": "Criar uma rotina, ou mudar a que já existe.",
+                "properties": {
+                  "cmd": {
+                    "const": "duo_routine_save",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "cmd"
+                ],
+                "type": "object"
+              }
+            ]
+          }
+        },
+        "duo_routine_try_reply": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "ok": {
+                    "const": true
+                  },
+                  "re": {
+                    "description": "O `id` do pedido.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "re",
+                  "ok"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/DuoRoutineTried"
+              }
+            ]
+          }
+        },
+        "duo_routine_try_request": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "id": {
+                    "description": "Número seu; a resposta o repete em `re`.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "id"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/DuoRoutineSave",
+                "description": "Rodar uma vez, sem guardar nada nem avisar ninguém.",
+                "properties": {
+                  "cmd": {
+                    "const": "duo_routine_try",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "cmd"
+                ],
+                "type": "object"
+              }
+            ]
+          }
+        },
+        "duo_say_reply": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "ok": {
+                    "const": true
+                  },
+                  "re": {
+                    "description": "O `id` do pedido.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "re",
+                  "ok"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/Confirmed"
+              }
+            ]
+          }
+        },
+        "duo_say_request": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "id": {
+                    "description": "Número seu; a resposta o repete em `re`.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "id"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/DuoSay",
+                "description": "Falar com ele. A resposta dele chega pelo tópico `duos`.",
+                "properties": {
+                  "cmd": {
+                    "const": "duo_say",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "cmd"
+                ],
+                "type": "object"
+              }
+            ]
+          }
+        },
+        "duo_set_reply": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "ok": {
+                    "const": true
+                  },
+                  "re": {
+                    "description": "O `id` do pedido.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "re",
+                  "ok"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/Confirmed"
+              }
+            ]
+          }
+        },
+        "duo_set_request": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "id": {
+                    "description": "Número seu; a resposta o repete em `re`.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "id"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/DuoForm",
+                "properties": {
+                  "cmd": {
+                    "const": "duo_set",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "cmd"
+                ],
+                "type": "object"
+              }
+            ]
+          }
+        },
+        "duo_task_reply": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "ok": {
+                    "const": true
+                  },
+                  "re": {
+                    "description": "O `id` do pedido.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "re",
+                  "ok"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/Confirmed"
+              }
+            ]
+          }
+        },
+        "duo_task_request": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "id": {
+                    "description": "Número seu; a resposta o repete em `re`.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "id"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/DuoTaskMove",
+                "properties": {
+                  "cmd": {
+                    "const": "duo_task",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "cmd"
+                ],
+                "type": "object"
+              }
+            ]
+          }
+        },
         "duplicate_component_reply": {
           "payload": {
             "allOf": [
@@ -8189,6 +8754,27 @@
             ]
           }
         },
+        "topic_duos": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "topic": {
+                    "description": "duos",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "topic"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/DuosState"
+              }
+            ]
+          }
+        },
         "topic_file_bancada_caminho": {
           "payload": {
             "allOf": [
@@ -13549,6 +14135,1074 @@
         },
         "required": [
           "node"
+        ],
+        "type": "object"
+      },
+      "DuoAnswer": {
+        "description": "`duo_answer`: responder a pergunta de uma tarefa.",
+        "properties": {
+          "duo": {
+            "description": "id do Duo",
+            "type": "string"
+          },
+          "task": {
+            "description": "id da tarefa",
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "duo",
+          "task",
+          "text"
+        ],
+        "type": "object"
+      },
+      "DuoCard": {
+        "description": "O que a fala mostra junto. O conteúdo sai da tarefa, que está sempre em dia.",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/DuoCardKind"
+          },
+          "routine": {
+            "description": "id da rotina",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "suggests": {
+            "description": "a rotina sugere uma tarefa e espera o seu sim",
+            "type": "boolean"
+          },
+          "task": {
+            "description": "id da tarefa; sem isto, todas as abertas",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "type": "object"
+      },
+      "DuoCardKind": {
+        "oneOf": [
+          {
+            "enum": [
+              "status",
+              "task",
+              "bench",
+              "delivery",
+              "question",
+              "stuck"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "routine",
+            "description": "O que uma rotina achou, ou a rotina que nasceu na conversa.",
+            "type": "string"
+          }
+        ]
+      },
+      "DuoDelivery": {
+        "properties": {
+          "approved": {
+            "description": "a revisão aprovou",
+            "type": "boolean"
+          },
+          "commit": {
+            "type": "string"
+          },
+          "files": {
+            "description": "arquivos alterados",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "review": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "summary": {
+            "description": "o que o maestro disse",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "commit",
+          "files",
+          "approved"
+        ],
+        "type": "object"
+      },
+      "DuoFact": {
+        "properties": {
+          "at": {
+            "description": "quando, em ms",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "number": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "text",
+          "at"
+        ],
+        "type": "object"
+      },
+      "DuoForget": {
+        "description": "`duo_forget`: tirar um combinado da memória.",
+        "properties": {
+          "duo": {
+            "description": "id do Duo",
+            "type": "string"
+          },
+          "fact": {
+            "description": "o número do combinado",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "duo",
+          "fact"
+        ],
+        "type": "object"
+      },
+      "DuoForm": {
+        "description": "`duo_create` e `duo_set`: a ficha inteira. Numa chave só dela, porque o\n`id` solto da linha é o do pedido.",
+        "properties": {
+          "profile": {
+            "$ref": "#/components/schemas/DuoProfile",
+            "description": "a ficha do Duo"
+          }
+        },
+        "required": [
+          "profile"
+        ],
+        "type": "object"
+      },
+      "DuoItem": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "note": {
+            "description": "o que provou, ou por que saiu ou voltou",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/DuoItemState"
+          },
+          "technical": {
+            "description": "veio do maestro, que leu o código",
+            "type": "boolean"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "text",
+          "state",
+          "technical"
+        ],
+        "type": "object"
+      },
+      "DuoItemState": {
+        "oneOf": [
+          {
+            "enum": [
+              "pending",
+              "doing",
+              "verified",
+              "removed"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "claimed",
+            "description": "O maestro diz que fez; falta conferir.",
+            "type": "string"
+          }
+        ]
+      },
+      "DuoLine": {
+        "properties": {
+          "at": {
+            "description": "quando, em ms",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "by": {
+            "$ref": "#/components/schemas/DuoSpeaker"
+          },
+          "card": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DuoCard"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "text": {
+            "description": "vazio quando a fala é só o cartão",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "by",
+          "text"
+        ],
+        "type": "object"
+      },
+      "DuoMood": {
+        "description": "O que o Duo está fazendo. A tela escolhe a animação por aqui.",
+        "oneOf": [
+          {
+            "enum": [
+              "idle",
+              "following",
+              "checking",
+              "waiting_you",
+              "stuck"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "listing",
+            "description": "A lista de pronto está sendo montada.",
+            "type": "string"
+          },
+          {
+            "const": "calling",
+            "description": "Abre a bancada ou chama o maestro.",
+            "type": "string"
+          },
+          {
+            "const": "sending_back",
+            "description": "Devolveu a entrega para corrigir.",
+            "type": "string"
+          },
+          {
+            "const": "delivered",
+            "description": "Pronta, falta o seu sim.",
+            "type": "string"
+          }
+        ]
+      },
+      "DuoMove": {
+        "oneOf": [
+          {
+            "const": "take_over",
+            "description": "Assumir a bancada.",
+            "type": "string"
+          },
+          {
+            "const": "hand_back",
+            "description": "Devolver para ele continuar.",
+            "type": "string"
+          },
+          {
+            "const": "hand_back_done",
+            "description": "Devolver pronta, para ele conferir.",
+            "type": "string"
+          },
+          {
+            "const": "retry",
+            "description": "Tentar de novo a tarefa impedida.",
+            "type": "string"
+          },
+          {
+            "const": "drop",
+            "description": "Encerrar sem merge.",
+            "type": "string"
+          },
+          {
+            "const": "merge",
+            "description": "Fazer o merge na branch de onde a tarefa saiu.",
+            "type": "string"
+          },
+          {
+            "const": "merged",
+            "description": "O merge já foi feito por fora.",
+            "type": "string"
+          }
+        ]
+      },
+      "DuoProfile": {
+        "description": "A ficha: quem ele é, do que cuida e que agente usa.",
+        "properties": {
+          "config": {
+            "description": "a pasta da conta do Claude; sem isto, a conta padrão",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "effort": {
+            "description": "sem isto, o padrão do CLI",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "face": {
+            "description": "o rosto, um id da lista da tela",
+            "type": "string"
+          },
+          "id": {
+            "default": "",
+            "description": "vazio ao criar: o core escolhe",
+            "type": "string"
+          },
+          "model": {
+            "description": "sem isto, o padrão do CLI",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "projects": {
+            "description": "ids dos projetos de que ele cuida",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "face",
+          "projects"
+        ],
+        "type": "object"
+      },
+      "DuoRef": {
+        "description": "`duo_remove`: dispensar o Duo.",
+        "properties": {
+          "duo": {
+            "description": "id do Duo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "duo"
+        ],
+        "type": "object"
+      },
+      "DuoRoutine": {
+        "description": "O que você preenche numa rotina.",
+        "properties": {
+          "always_tell": {
+            "default": false,
+            "description": "sem novidade, avisa mesmo assim",
+            "type": "boolean"
+          },
+          "history": {
+            "description": "as últimas rodadas, da mais antiga para a mais nova",
+            "items": {
+              "$ref": "#/components/schemas/DuoRoutineRun"
+            },
+            "type": "array"
+          },
+          "id": {
+            "type": "string"
+          },
+          "last": {
+            "description": "o que a última rodada disse",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "looks_at": {
+            "description": "o que ela pode ler: `workbenches` e `issues_and_prs`",
+            "items": {
+              "$ref": "#/components/schemas/DuoRoutineSource"
+            },
+            "type": "array"
+          },
+          "name": {
+            "default": "",
+            "description": "vazio: sai do pedido",
+            "type": "string"
+          },
+          "next_at": {
+            "description": "a próxima vez, em ms",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "on_find": {
+            "$ref": "#/components/schemas/DuoRoutineOnFind",
+            "description": "se achar algo: `tell`, `suggest` ou `open_task`"
+          },
+          "paused": {
+            "description": "parada por você, ou por três falhas seguidas",
+            "type": "boolean"
+          },
+          "request": {
+            "description": "o que ela faz, nas suas palavras",
+            "type": "string"
+          },
+          "running": {
+            "description": "roda neste momento",
+            "type": "boolean"
+          },
+          "when": {
+            "$ref": "#/components/schemas/DuoRoutineWhen",
+            "description": "`daily`, `weekdays` e `mondays` com `at` (\"08:00\"), ou `every` com `minutes`"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "request",
+          "when",
+          "looks_at",
+          "on_find",
+          "always_tell",
+          "next_at",
+          "paused",
+          "running",
+          "history"
+        ],
+        "type": "object"
+      },
+      "DuoRoutineAction": {
+        "oneOf": [
+          {
+            "enum": [
+              "pause",
+              "resume",
+              "remove"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "run",
+            "description": "Rodar agora, sem mexer na hora marcada.",
+            "type": "string"
+          }
+        ]
+      },
+      "DuoRoutineForm": {
+        "description": "O que você preenche numa rotina.",
+        "properties": {
+          "always_tell": {
+            "default": false,
+            "description": "sem novidade, avisa mesmo assim",
+            "type": "boolean"
+          },
+          "looks_at": {
+            "description": "o que ela pode ler: `workbenches` e `issues_and_prs`",
+            "items": {
+              "$ref": "#/components/schemas/DuoRoutineSource"
+            },
+            "type": "array"
+          },
+          "name": {
+            "default": "",
+            "description": "vazio: sai do pedido",
+            "type": "string"
+          },
+          "on_find": {
+            "$ref": "#/components/schemas/DuoRoutineOnFind",
+            "description": "se achar algo: `tell`, `suggest` ou `open_task`"
+          },
+          "request": {
+            "description": "o que ela faz, nas suas palavras",
+            "type": "string"
+          },
+          "when": {
+            "$ref": "#/components/schemas/DuoRoutineWhen",
+            "description": "`daily`, `weekdays` e `mondays` com `at` (\"08:00\"), ou `every` com `minutes`"
+          }
+        },
+        "required": [
+          "request",
+          "when",
+          "looks_at",
+          "on_find"
+        ],
+        "type": "object"
+      },
+      "DuoRoutineMove": {
+        "description": "`duo_routine`: parar, religar, rodar agora ou tirar uma rotina.",
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/DuoRoutineAction",
+            "description": "pause, resume, run ou remove"
+          },
+          "duo": {
+            "description": "id do Duo",
+            "type": "string"
+          },
+          "routine": {
+            "description": "id da rotina",
+            "type": "string"
+          }
+        },
+        "required": [
+          "duo",
+          "routine",
+          "action"
+        ],
+        "type": "object"
+      },
+      "DuoRoutineOnFind": {
+        "description": "O que fazer quando a rotina acha algo.",
+        "oneOf": [
+          {
+            "enum": [
+              "tell",
+              "suggest"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "open_task",
+            "description": "Só onde você escolheu; a tarefa entra na fila como qualquer outra (D30).",
+            "type": "string"
+          }
+        ]
+      },
+      "DuoRoutineResult": {
+        "oneOf": [
+          {
+            "enum": [
+              "quiet",
+              "found",
+              "failed"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "skipped",
+            "description": "A hora passou com o app fechado, ou a rodada anterior ainda corria.",
+            "type": "string"
+          }
+        ]
+      },
+      "DuoRoutineRun": {
+        "properties": {
+          "at": {
+            "description": "quando acabou, em ms",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "result": {
+            "$ref": "#/components/schemas/DuoRoutineResult"
+          }
+        },
+        "required": [
+          "at",
+          "result"
+        ],
+        "type": "object"
+      },
+      "DuoRoutineSave": {
+        "description": "`duo_routine_save`: criar ou mudar uma rotina. `duo_routine_try` a roda uma\nvez, sem guardar nada.",
+        "properties": {
+          "duo": {
+            "description": "id do Duo",
+            "type": "string"
+          },
+          "form": {
+            "$ref": "#/components/schemas/DuoRoutineForm",
+            "description": "o que ela faz"
+          },
+          "routine": {
+            "description": "id da rotina; sem isto, nasce uma nova",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "duo",
+          "form"
+        ],
+        "type": "object"
+      },
+      "DuoRoutineSource": {
+        "description": "O que a rotina pode ler. Quem lê é o core, e ela só recebe o resultado (D8).",
+        "oneOf": [
+          {
+            "enum": [
+              "workbenches"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "issues_and_prs",
+            "description": "Texto de estranhos (D12).",
+            "type": "string"
+          }
+        ]
+      },
+      "DuoRoutineTried": {
+        "description": "O que `duo_routine_try` achou.",
+        "properties": {
+          "found": {
+            "description": "achou algo que atende ao pedido",
+            "type": "boolean"
+          },
+          "text": {
+            "description": "o que ela diria na conversa",
+            "type": "string"
+          }
+        },
+        "required": [
+          "found",
+          "text"
+        ],
+        "type": "object"
+      },
+      "DuoRoutineWhen": {
+        "oneOf": [
+          {
+            "properties": {
+              "at": {
+                "$ref": "#/components/schemas/TimeOfDay"
+              },
+              "kind": {
+                "const": "daily",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "at"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "at": {
+                "$ref": "#/components/schemas/TimeOfDay"
+              },
+              "kind": {
+                "const": "weekdays",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "at"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "at": {
+                "$ref": "#/components/schemas/TimeOfDay"
+              },
+              "kind": {
+                "const": "mondays",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "at"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "kind": {
+                "const": "every",
+                "type": "string"
+              },
+              "minutes": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "kind",
+              "minutes"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "DuoSaid": {
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "text": {
+            "description": "A tarefa por escrito, ou o que fazer em seguida.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ok",
+          "text"
+        ],
+        "type": "object"
+      },
+      "DuoSay": {
+        "description": "`duo_say`: falar com ele.",
+        "properties": {
+          "duo": {
+            "description": "id do Duo",
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "duo",
+          "text"
+        ],
+        "type": "object"
+      },
+      "DuoSpeaker": {
+        "enum": [
+          "you",
+          "duo"
+        ],
+        "type": "string"
+      },
+      "DuoTask": {
+        "properties": {
+          "base": {
+            "description": "para onde vai o merge",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "branch": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "description": "quando foi pedida, em ms",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "delivery": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DuoDelivery"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "done": {
+            "description": "itens conferidos",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DuoItem"
+            },
+            "type": "array"
+          },
+          "notice": {
+            "description": "por que parou, ou por que o merge não saiu",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "project": {
+            "description": "id do projeto",
+            "type": "string"
+          },
+          "question": {
+            "description": "a pergunta que espera você",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "request": {
+            "description": "o que você pediu, nas suas palavras",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/DuoTaskState"
+          },
+          "title": {
+            "type": "string"
+          },
+          "total": {
+            "description": "itens da lista",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "workbench": {
+            "description": "id da bancada",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "request",
+          "project",
+          "state",
+          "done",
+          "total",
+          "items",
+          "created_at"
+        ],
+        "type": "object"
+      },
+      "DuoTaskMove": {
+        "description": "`duo_task`: o que você decide numa tarefa.",
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/DuoMove",
+            "description": "take_over, hand_back, hand_back_done, retry, drop, merge ou merged"
+          },
+          "duo": {
+            "description": "id do Duo",
+            "type": "string"
+          },
+          "task": {
+            "description": "id da tarefa",
+            "type": "string"
+          }
+        },
+        "required": [
+          "duo",
+          "task",
+          "action"
+        ],
+        "type": "object"
+      },
+      "DuoTaskState": {
+        "description": "Em que pé está a tarefa.",
+        "oneOf": [
+          {
+            "enum": [
+              "listing",
+              "working",
+              "checking",
+              "fixing",
+              "blocked",
+              "merged",
+              "dropped"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "queued",
+            "description": "Espera a vez.",
+            "type": "string"
+          },
+          {
+            "const": "opening",
+            "description": "A bancada está abrindo.",
+            "type": "string"
+          },
+          {
+            "const": "asking",
+            "description": "Uma pergunta espera você.",
+            "type": "string"
+          },
+          {
+            "const": "with_you",
+            "description": "Você assumiu a bancada.",
+            "type": "string"
+          },
+          {
+            "const": "ready",
+            "description": "Tudo conferido, falta o merge.",
+            "type": "string"
+          }
+        ]
+      },
+      "DuoView": {
+        "description": "A ficha: quem ele é, do que cuida e que agente usa.",
+        "properties": {
+          "about": {
+            "description": "o id da tarefa de que `mood` fala",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "config": {
+            "description": "a pasta da conta do Claude; sem isto, a conta padrão",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "effort": {
+            "description": "sem isto, o padrão do CLI",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "face": {
+            "description": "o rosto, um id da lista da tela",
+            "type": "string"
+          },
+          "held": {
+            "description": "você mandou parar tudo: nada novo começa até você mandar",
+            "type": "boolean"
+          },
+          "id": {
+            "default": "",
+            "description": "vazio ao criar: o core escolhe",
+            "type": "string"
+          },
+          "lines": {
+            "description": "as últimas falas, da mais antiga para a mais nova",
+            "items": {
+              "$ref": "#/components/schemas/DuoLine"
+            },
+            "type": "array"
+          },
+          "memory": {
+            "description": "o que ficou combinado",
+            "items": {
+              "$ref": "#/components/schemas/DuoFact"
+            },
+            "type": "array"
+          },
+          "model": {
+            "description": "sem isto, o padrão do CLI",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mood": {
+            "$ref": "#/components/schemas/DuoMood",
+            "description": "o que ele está fazendo agora"
+          },
+          "name": {
+            "type": "string"
+          },
+          "projects": {
+            "description": "ids dos projetos de que ele cuida",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "queued": {
+            "description": "tarefas que esperam a vez",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "routines": {
+            "description": "o que ele olha sozinho, na hora marcada",
+            "items": {
+              "$ref": "#/components/schemas/DuoRoutine"
+            },
+            "type": "array"
+          },
+          "tasks": {
+            "description": "da mais antiga para a mais nova",
+            "items": {
+              "$ref": "#/components/schemas/DuoTask"
+            },
+            "type": "array"
+          },
+          "thinking": {
+            "description": "escreve uma resposta para você neste momento",
+            "type": "boolean"
+          },
+          "waiting": {
+            "description": "tarefas que esperam você",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "face",
+          "projects",
+          "mood",
+          "held",
+          "thinking",
+          "waiting",
+          "queued",
+          "tasks",
+          "lines",
+          "memory",
+          "routines"
+        ],
+        "type": "object"
+      },
+      "DuosState": {
+        "description": "O estado inteiro, a cada mudança.",
+        "properties": {
+          "duos": {
+            "description": "os Duos; por enquanto, no máximo um",
+            "items": {
+              "$ref": "#/components/schemas/DuoView"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "duos"
         ],
         "type": "object"
       },
@@ -21600,6 +23254,10 @@
         ],
         "type": "object"
       },
+      "TimeOfDay": {
+        "description": "Hora do dia, \"08:00\": a hora local, e não um instante, para o horário de\nverão e a viagem não a deslocarem.",
+        "type": "string"
+      },
       "Token": {
         "description": "Um pedaço de uma linha, classificado. `Plain` é o que não tem cor.",
         "properties": {
@@ -24620,6 +26278,336 @@
       ],
       "x-egeon-audience": "internal",
       "x-egeon-effect": "changes"
+    },
+    "duo_answer": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/ui"
+      },
+      "description": "",
+      "messages": [
+        {
+          "$ref": "#/channels/ui/messages/duo_answer_request"
+        }
+      ],
+      "reply": {
+        "channel": {
+          "$ref": "#/channels/ui"
+        },
+        "messages": [
+          {
+            "$ref": "#/channels/ui/messages/duo_answer_reply"
+          },
+          {
+            "$ref": "#/channels/ui/messages/failure"
+          }
+        ]
+      },
+      "summary": "Responde a pergunta que espera numa tarefa.",
+      "tags": [
+        {
+          "name": "Falar com os agentes"
+        }
+      ],
+      "x-egeon-audience": "public",
+      "x-egeon-effect": "changes"
+    },
+    "duo_create": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/ui"
+      },
+      "description": "A resposta espera ele responder a um pedido de teste, e pode levar alguns segundos. Por enquanto, um Duo só.",
+      "messages": [
+        {
+          "$ref": "#/channels/ui/messages/duo_create_request"
+        }
+      ],
+      "reply": {
+        "channel": {
+          "$ref": "#/channels/ui"
+        },
+        "messages": [
+          {
+            "$ref": "#/channels/ui/messages/duo_create_reply"
+          },
+          {
+            "$ref": "#/channels/ui/messages/failure"
+          }
+        ]
+      },
+      "summary": "Cria o Duo: nome, rosto, projetos e que agente ele usa.",
+      "tags": [
+        {
+          "name": "Falar com os agentes"
+        }
+      ],
+      "x-egeon-audience": "public",
+      "x-egeon-effect": "changes"
+    },
+    "duo_forget": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/ui"
+      },
+      "description": "",
+      "messages": [
+        {
+          "$ref": "#/channels/ui/messages/duo_forget_request"
+        }
+      ],
+      "reply": {
+        "channel": {
+          "$ref": "#/channels/ui"
+        },
+        "messages": [
+          {
+            "$ref": "#/channels/ui/messages/duo_forget_reply"
+          },
+          {
+            "$ref": "#/channels/ui/messages/failure"
+          }
+        ]
+      },
+      "summary": "Tira um combinado da memória do Duo.",
+      "tags": [
+        {
+          "name": "Falar com os agentes"
+        }
+      ],
+      "x-egeon-audience": "public",
+      "x-egeon-effect": "changes"
+    },
+    "duo_remove": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/ui"
+      },
+      "description": "A pasta dele vai para duos-dispensados, inteira.",
+      "messages": [
+        {
+          "$ref": "#/channels/ui/messages/duo_remove_request"
+        }
+      ],
+      "reply": {
+        "channel": {
+          "$ref": "#/channels/ui"
+        },
+        "messages": [
+          {
+            "$ref": "#/channels/ui/messages/duo_remove_reply"
+          },
+          {
+            "$ref": "#/channels/ui/messages/failure"
+          }
+        ]
+      },
+      "summary": "Dispensa o Duo. As bancadas dele ficam com você.",
+      "tags": [
+        {
+          "name": "Falar com os agentes"
+        }
+      ],
+      "x-egeon-audience": "public",
+      "x-egeon-effect": "careful"
+    },
+    "duo_routine": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/ui"
+      },
+      "description": "",
+      "messages": [
+        {
+          "$ref": "#/channels/ui/messages/duo_routine_request"
+        }
+      ],
+      "reply": {
+        "channel": {
+          "$ref": "#/channels/ui"
+        },
+        "messages": [
+          {
+            "$ref": "#/channels/ui/messages/duo_routine_reply"
+          },
+          {
+            "$ref": "#/channels/ui/messages/failure"
+          }
+        ]
+      },
+      "summary": "Para, religa, roda agora ou tira uma rotina do Duo.",
+      "tags": [
+        {
+          "name": "Falar com os agentes"
+        }
+      ],
+      "x-egeon-audience": "public",
+      "x-egeon-effect": "changes"
+    },
+    "duo_routine_save": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/ui"
+      },
+      "description": "Ela só lê. Se olha issues e PRs, no máximo sugere uma tarefa, mesmo marcada para abrir.",
+      "messages": [
+        {
+          "$ref": "#/channels/ui/messages/duo_routine_save_request"
+        }
+      ],
+      "reply": {
+        "channel": {
+          "$ref": "#/channels/ui"
+        },
+        "messages": [
+          {
+            "$ref": "#/channels/ui/messages/duo_routine_save_reply"
+          },
+          {
+            "$ref": "#/channels/ui/messages/failure"
+          }
+        ]
+      },
+      "summary": "Cria uma rotina do Duo, ou muda a que já existe.",
+      "tags": [
+        {
+          "name": "Falar com os agentes"
+        }
+      ],
+      "x-egeon-audience": "public",
+      "x-egeon-effect": "changes"
+    },
+    "duo_routine_try": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/ui"
+      },
+      "description": "A resposta espera a leitura e o modelo, e pode levar alguns segundos.",
+      "messages": [
+        {
+          "$ref": "#/channels/ui/messages/duo_routine_try_request"
+        }
+      ],
+      "reply": {
+        "channel": {
+          "$ref": "#/channels/ui"
+        },
+        "messages": [
+          {
+            "$ref": "#/channels/ui/messages/duo_routine_try_reply"
+          },
+          {
+            "$ref": "#/channels/ui/messages/failure"
+          }
+        ]
+      },
+      "summary": "Roda uma rotina uma vez, sem guardar nada nem avisar ninguém.",
+      "tags": [
+        {
+          "name": "Falar com os agentes"
+        }
+      ],
+      "x-egeon-audience": "public",
+      "x-egeon-effect": "reads"
+    },
+    "duo_say": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/ui"
+      },
+      "description": "A resposta dele chega pelo tópico duos. \"Para tudo\" não passa pelo modelo: interrompe as bancadas na hora.",
+      "messages": [
+        {
+          "$ref": "#/channels/ui/messages/duo_say_request"
+        }
+      ],
+      "reply": {
+        "channel": {
+          "$ref": "#/channels/ui"
+        },
+        "messages": [
+          {
+            "$ref": "#/channels/ui/messages/duo_say_reply"
+          },
+          {
+            "$ref": "#/channels/ui/messages/failure"
+          }
+        ]
+      },
+      "summary": "Fala com o Duo.",
+      "tags": [
+        {
+          "name": "Falar com os agentes"
+        }
+      ],
+      "x-egeon-audience": "public",
+      "x-egeon-effect": "changes"
+    },
+    "duo_set": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/ui"
+      },
+      "description": "A bancada já aberta segue com a conta e o modelo de quando nasceu.",
+      "messages": [
+        {
+          "$ref": "#/channels/ui/messages/duo_set_request"
+        }
+      ],
+      "reply": {
+        "channel": {
+          "$ref": "#/channels/ui"
+        },
+        "messages": [
+          {
+            "$ref": "#/channels/ui/messages/duo_set_reply"
+          },
+          {
+            "$ref": "#/channels/ui/messages/failure"
+          }
+        ]
+      },
+      "summary": "Muda a ficha do Duo.",
+      "tags": [
+        {
+          "name": "Falar com os agentes"
+        }
+      ],
+      "x-egeon-audience": "public",
+      "x-egeon-effect": "changes"
+    },
+    "duo_task": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/ui"
+      },
+      "description": "merge junta a branch da tarefa na branch de onde ela saiu, sem push. Se a pasta do projeto não deixar, vem o motivo em error.",
+      "messages": [
+        {
+          "$ref": "#/channels/ui/messages/duo_task_request"
+        }
+      ],
+      "reply": {
+        "channel": {
+          "$ref": "#/channels/ui"
+        },
+        "messages": [
+          {
+            "$ref": "#/channels/ui/messages/duo_task_reply"
+          },
+          {
+            "$ref": "#/channels/ui/messages/failure"
+          }
+        ]
+      },
+      "summary": "Decide numa tarefa: assumir, devolver, tentar de novo, encerrar ou fazer o merge.",
+      "tags": [
+        {
+          "name": "Falar com os agentes"
+        }
+      ],
+      "x-egeon-audience": "public",
+      "x-egeon-effect": "careful"
     },
     "duplicate_component": {
       "action": "receive",
@@ -28227,6 +30215,25 @@
         }
       ],
       "x-egeon-audience": "internal"
+    },
+    "topic_duos": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/ui"
+      },
+      "description": "Chega a quem assina `duos` com `subscribe`.",
+      "messages": [
+        {
+          "$ref": "#/channels/ui/messages/topic_duos"
+        }
+      ],
+      "summary": "O Duo: a ficha, o que ele faz agora, as tarefas, a conversa e a memória.",
+      "tags": [
+        {
+          "name": "Falar com os agentes"
+        }
+      ],
+      "x-egeon-audience": "public"
     },
     "topic_file_bancada_caminho": {
       "action": "send",

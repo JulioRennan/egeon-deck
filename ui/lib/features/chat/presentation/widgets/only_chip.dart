@@ -54,7 +54,7 @@ class OnlyChip extends StatelessWidget {
                   decoration: TextDecoration.none,
                 ),
               ),
-              EgIcon(EgIcons.x, size: EgeonSize.iconSm, color: c.textSecondary),
+              EgIcon(EgIcons.x, size: EgIconSize.sm, color: c.textSecondary),
             ],
           ),
         ),

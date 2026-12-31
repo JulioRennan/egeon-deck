@@ -167,7 +167,7 @@ class TemplateBar extends StatelessWidget {
           child: Row(
             spacing: 6,
             children: [
-              EgIcon(EgIcons.check, size: 14, color: c.success),
+              EgIcon(EgIcons.check, size: EgIconSize.sm, color: c.success),
               if (!compact)
                 Text(
                   'Template salvo',

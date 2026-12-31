@@ -121,9 +121,9 @@ class ComponentFigure extends StatelessWidget {
         color: c.steel,
         borderRadius: BorderRadius.circular(size / 4),
       ),
-      child: EgIcon(
+      child: EgIcon.scaled(
         EgIcons.terminal,
-        size: size * 0.45,
+        dimension: size * 0.45,
         color: c.textSecondary,
       ),
     );

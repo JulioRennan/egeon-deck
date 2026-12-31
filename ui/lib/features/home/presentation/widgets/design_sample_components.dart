@@ -40,9 +40,9 @@ class SampleIcons extends StatelessWidget {
                 children: [
                   EgIcon(icon, color: c.textPrimary),
                   const SizedBox(width: EgeonSpace.s3),
-                  EgIcon(icon, size: 14, color: c.textPrimary),
+                  EgIcon(icon, size: EgIconSize.sm, color: c.textPrimary),
                   const SizedBox(width: EgeonSpace.s3),
-                  EgIcon(icon, size: 12, color: c.textPrimary),
+                  EgIcon(icon, size: EgIconSize.xs, color: c.textPrimary),
                 ],
               ),
               const SizedBox(height: EgeonSpace.s2),

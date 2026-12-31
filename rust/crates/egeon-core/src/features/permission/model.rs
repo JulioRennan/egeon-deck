@@ -313,6 +313,15 @@ impl PermissionAsk {
     }
 }
 
+/// A saída do gancho para "não", com o que o agente vai ler.
+pub fn denial(message: &str) -> Value {
+    decision(&json!({"behavior": "deny", "message": message}))
+}
+
+fn decision(decision: &Value) -> Value {
+    json!({"hookSpecificOutput": {"hookEventName": "PermissionRequest", "decision": decision}})
+}
+
 /// O que você respondeu.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PermissionAnswer {
@@ -343,16 +352,14 @@ impl PermissionAnswer {
     /// A saída do gancho, como o Claude Code lê em
     /// `hookSpecificOutput.decision`. "Sempre" sem sugestão é só "permitir".
     pub fn hook_output(self, suggestions: &[Value]) -> Value {
-        let decision = match self {
+        let chosen = match self {
             Self::Allow => json!({"behavior": "allow"}),
             Self::Always if !suggestions.is_empty() => {
                 json!({"behavior": "allow", "updatedPermissions": suggestions})
             }
             Self::Always => json!({"behavior": "allow"}),
-            Self::Deny => {
-                json!({"behavior": "deny", "message": "Negado pelo usuário no Egeon Deck."})
-            }
+            Self::Deny => return denial("Negado pelo usuário no Egeon Deck."),
         };
-        json!({"hookSpecificOutput": {"hookEventName": "PermissionRequest", "decision": decision}})
+        decision(&chosen)
     }
 }

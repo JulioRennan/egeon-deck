@@ -1773,24 +1773,39 @@ impl Actor {
         );
     }
 
+    /// A bancada que o Duo abriu sobe por trás, sem tirar você da sua.
+    pub(super) fn apply_worktree_behind(&mut self, effect: WorktreeEffect) {
+        if let WorktreeEffect::AddWorkbench { config, copies } = effect {
+            let id = self.add_workbench(config);
+            self.open_terminals(&id);
+            self.publish_org();
+            self.copy_unversioned(&id, copies);
+        }
+    }
+
+    fn add_workbench(&mut self, config: WorkbenchConfig) -> String {
+        let id = config.id.clone();
+        self.org.state.workbenches.push(config);
+        let done = reconcile(
+            &self.org.state.workspaces,
+            &self.org.state.workbenches,
+            &self.org.home,
+            |_| None,
+        );
+        self.org.state.workspaces = done.workspaces;
+        self.org.state.workbenches = done.workbenches;
+        self.apply_org(vec![
+            OrgEffect::SaveWorkspaces,
+            OrgEffect::PersistWorkbenches,
+        ]);
+        id
+    }
+
     fn apply_worktree(&mut self, effect: WorktreeEffect) {
         match effect {
             WorktreeEffect::AddWorkbench { config, copies } => {
-                let id = config.id.clone();
-                self.org.state.workbenches.push(config);
-                let done = reconcile(
-                    &self.org.state.workspaces,
-                    &self.org.state.workbenches,
-                    &self.org.home,
-                    |_| None,
-                );
-                self.org.state.workspaces = done.workspaces;
-                self.org.state.workbenches = done.workbenches;
-                self.apply_org(vec![
-                    OrgEffect::SaveWorkspaces,
-                    OrgEffect::PersistWorkbenches,
-                    OrgEffect::Activate { id: id.clone() },
-                ]);
+                let id = self.add_workbench(config);
+                self.apply_org(vec![OrgEffect::Activate { id: id.clone() }]);
                 self.copy_unversioned(&id, copies);
             }
             WorktreeEffect::RepointNode {

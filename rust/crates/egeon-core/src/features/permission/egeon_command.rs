@@ -16,7 +16,8 @@
 /// Os subcomandos que qualquer nó roda sem perguntar: leem a bancada, falam
 /// com um vizinho ou abrem a prévia ao lado (`preview`, decisão 100: só muda
 /// o layout do editor). O `pronounce` só muda como a voz fala, e só se você
-/// deixou nas Configurações. Os de maestro (`bench`, `models`, `avatars`,
+/// deixou nas Configurações. O `duo` relata a tarefa ao Duo que abriu a
+/// bancada, e quem confere é o core. Os de maestro (`bench`, `models`, `avatars`,
 /// `permissions`) só respondem a quem é maestro; para os outros, a recusa é do próprio `egeon`.
 const NEIGHBOR: [&str; 13] = [
     "peers",
@@ -76,6 +77,11 @@ pub fn approves_itself(command: &str, caller: Caller) -> bool {
         ] if TASK.contains(action) => {
             egeon = true;
             !c.body || TASK_BODY.contains(action)
+        }
+        // A tarefa do Duo: o agente só relata, e quem confere é o core.
+        [Word::Plain("egeon"), Word::Plain("duo"), ..] => {
+            egeon = true;
+            true
         }
         [
             Word::Plain("egeon"),
@@ -325,6 +331,11 @@ mod tests {
             "egeon task done t-9 \"feito: testes passando\" && egeon trace <<'MB'\nok\nMB",
             "egeon task ask 3 <<'MB'\nqual banco? `psql` ou $(sqlite)\nMB",
             "egeon task note 3 <<'MB'\nachei o bug\nMB",
+            // A tarefa do Duo.
+            "egeon duo",
+            "egeon duo items --none",
+            "egeon duo done 1 \"abrir o chat\" && egeon duo deliver \"ficou pronto\"",
+            "egeon duo review <<'MB'\n1 ok `x`\nMB",
         ] {
             assert!(approves_itself(command, Caller::Neighbor), "{command}");
             assert!(approves_itself(command, Caller::Maestro), "{command}");

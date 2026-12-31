@@ -56,9 +56,9 @@ class TemplateThumb extends StatelessWidget {
             ),
             child: cards.isEmpty
                 ? Center(
-                    child: EgIcon(
+                    child: EgIcon.scaled(
                       EgIcons.plus,
-                      size: short * 0.4,
+                      dimension: short * 0.4,
                       color: c.textDisabled,
                     ),
                   )
@@ -129,9 +129,9 @@ class _Dot extends StatelessWidget {
           borderRadius: BorderRadius.circular(size / 4),
           boxShadow: ring,
         ),
-        child: EgIcon(
+        child: EgIcon.scaled(
           EgIcons.terminal,
-          size: size * 0.6,
+          dimension: size * 0.6,
           color: c.textSecondary,
         ),
       );

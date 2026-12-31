@@ -120,6 +120,56 @@ fn pronounce_lista_corrige_e_tira() {
 }
 
 #[test]
+fn duo_mostra_a_tarefa_e_relata_uma_linha_por_item() {
+    let sheet = r#"{"ok":true,"text":"Tarefa: Chat\nEstado: na fila\n"}"#;
+    let server = FakeServer::ok(sheet);
+    let outcome = egeon(&server, &["duo"], b"");
+    assert_eq!(outcome.out_text(), "Tarefa: Chat\nEstado: na fila\n");
+    assert_get(&server, "/duo");
+    for (args, target, body) in [
+        (&["duo", "items"][..], "/duo?do=items", "do stdin\n"),
+        (&["duo", "items", "--none"][..], "/duo?do=items", ""),
+        (
+            &["duo", "items", "um", "dois"][..],
+            "/duo?do=items",
+            "um\ndois",
+        ),
+        (&["duo", "done", "2"][..], "/duo?do=done&item=2", ""),
+        (
+            &["duo", "done", "2", "abrir o", "chat"][..],
+            "/duo?do=done&item=2",
+            "abrir o chat",
+        ),
+        (
+            &["duo", "deliver", "pronto"][..],
+            "/duo?do=deliver",
+            "pronto",
+        ),
+        (&["duo", "review"][..], "/duo?do=review", "do stdin\n"),
+    ] {
+        let server = FakeServer::ok(sheet);
+        assert_eq!(egeon(&server, args, b"do stdin\n").code, 0, "{args:?}");
+        assert_post(&server, target, body);
+    }
+}
+
+#[test]
+fn duo_recusado_diz_so_o_motivo() {
+    let refused = |_: &common::Seen| (409, r#"{"error":"falta o item 2"}"#.into());
+    let server = FakeServer::start(refused);
+    let outcome = egeon(&server, &["duo", "deliver"], b"");
+    assert_eq!(
+        (outcome.code, outcome.err.as_str()),
+        (1, "falta o item 2\n")
+    );
+    assert_eq!(outcome.out_text(), "");
+    let server = FakeServer::ok("{}");
+    assert_eq!(egeon(&server, &["duo", "done"], b"").code, 2);
+    assert_eq!(egeon(&server, &["duo", "nada"], b"").code, 2);
+    assert!(server.seen().is_empty());
+}
+
+#[test]
 fn preview_leva_o_caminho_no_corpo_e_a_pasta_de_quem_chama() {
     let server = FakeServer::ok("{\"ok\":true,\"tab\":\"preview:docs/a b.md\"}\n");
     let outcome = egeon(&server, &["preview", "docs/a b.md"], b"nao lido");
@@ -347,7 +397,7 @@ fn a_ajuda_impressa_lista_os_dez_comandos() {
 
 // O que o script instalado imprimia sem argumento: as linhas 2 a 25 dele, que
 // terminam no `allow` — o `deny` e o último parágrafo ficam de fora —, mais o
-// `preview` (decisão 100) e o `pronounce`.
+// `preview` (decisão 100), o `pronounce` e o `duo`.
 #[test]
 fn sem_argumento_ou_comando_desconhecido_imprime_o_uso_e_sai_com_2() {
     let usage = egeon_cli::commands::USAGE;
@@ -355,7 +405,7 @@ fn sem_argumento_ou_comando_desconhecido_imprime_o_uso_e_sai_com_2() {
     assert!(
         usage.ends_with("  egeon allow <id> [--always]  permite (--always: não pergunta mais)\n")
     );
-    assert_eq!(usage.lines().count(), 27);
+    assert_eq!(usage.lines().count(), 29);
     assert!(usage.contains("\n  egeon preview <arquivo|url>"));
     assert!(!usage.contains("deny"));
     let server = FakeServer::ok("{}");

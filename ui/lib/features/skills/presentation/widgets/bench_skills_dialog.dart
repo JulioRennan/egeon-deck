@@ -789,7 +789,7 @@ class _OutsideGroupState extends State<_OutsideGroup> {
                 children: [
                   EgIcon(
                     _open ? EgIcons.chevronDown : EgIcons.chevronRight,
-                    size: EgeonSize.iconSm,
+                    size: EgIconSize.sm,
                     color: c.textSecondary,
                   ),
                   Expanded(
@@ -870,7 +870,7 @@ class _AddSkill extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 spacing: EgeonSpace.s2,
                 children: [
-                  EgIcon(EgIcons.plus, size: 13, color: color),
+                  EgIcon(EgIcons.plus, size: EgIconSize.sm, color: color),
                   Text(
                     'Adicionar skill',
                     style: EgeonType.small.copyWith(

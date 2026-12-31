@@ -417,7 +417,7 @@ class _DockTab extends StatelessWidget {
                   child: Center(
                     child: EgIcon(
                       EgIcons.x,
-                      size: EgeonEditorSize.iconXs,
+                      size: EgIconSize.xs,
                       color: s.hovered ? c.textPrimary : c.textSecondary,
                     ),
                   ),

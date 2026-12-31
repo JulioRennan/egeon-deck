@@ -20,7 +20,7 @@ pub(super) struct ActivityWatch {
 
 impl Actor {
     pub(super) fn activity_tick(&mut self) {
-        let now = self.dispatch.coordination.dispatcher.activity_summary();
+        let now = self.activity_on_screen();
         let badge = self.badge_of(&now);
         if now == self.activity_watch.published && badge == self.activity_watch.badge {
             return;

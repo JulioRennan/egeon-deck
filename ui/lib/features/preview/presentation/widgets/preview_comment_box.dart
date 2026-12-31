@@ -132,7 +132,11 @@ class _PreviewCommentBoxState extends State<PreviewCommentBox> {
           Row(
             spacing: EgeonSpace.s2,
             children: [
-              EgIcon(EgIcons.message, size: 14, color: c.textSecondary),
+              EgIcon(
+                EgIcons.message,
+                size: EgIconSize.sm,
+                color: c.textSecondary,
+              ),
               Flexible(
                 child: Text.rich(
                   TextSpan(
@@ -191,7 +195,7 @@ class _PreviewCommentBoxState extends State<PreviewCommentBox> {
                           if (many)
                             EgIcon(
                               EgIcons.chevronDown,
-                              size: 12,
+                              size: EgIconSize.xs,
                               color: s.hovered ? c.textPrimary : c.textMuted,
                             ),
                         ],

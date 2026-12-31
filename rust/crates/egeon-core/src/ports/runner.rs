@@ -22,6 +22,8 @@ pub struct OneShot {
     pub cwd: PathBuf,
     /// O ambiente inteiro do filho: nada do processo do app passa por fora.
     pub env: Vec<(String, String)>,
+    /// O que ele lê da entrada padrão; sem isto, ela vem fechada.
+    pub input: Option<String>,
     pub timeout: Duration,
 }
 
@@ -34,7 +36,12 @@ pub enum RunError {
     #[error("passou de {}s e foi encerrado", .0.as_secs())]
     Timeout(Duration),
     #[error("saiu com {code:?}: {stderr}")]
-    Failed { code: Option<i32>, stderr: String },
+    Failed {
+        code: Option<i32>,
+        stderr: String,
+        /// Há CLI que diz o motivo aqui, e não no stderr.
+        stdout: String,
+    },
 }
 
 pub trait CommandRunner: Send + Sync {

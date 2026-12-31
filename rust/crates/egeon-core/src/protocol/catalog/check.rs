@@ -161,13 +161,16 @@ fn declared_def(name: &str) -> Option<&'static Value> {
 }
 
 const BRANCHES: [&str; 3] = ["allOf", "anyOf", "oneOf"];
+/// O que diz a forma de um objeto: sem nada disto, só com a descrição, o campo
+/// aceita qualquer coisa.
+const SHAPE: [&str; 4] = ["type", "properties", "$ref", "additionalProperties"];
 
 /// Os campos que o objeto pode ter; `None` quando ele é aberto.
 fn known(schema: &Value) -> Option<BTreeSet<String>> {
     let Value::Object(map) = schema else {
         return None;
     };
-    if map.is_empty()
+    if !SHAPE.iter().chain(&BRANCHES).any(|k| map.contains_key(*k))
         || map
             .get("additionalProperties")
             .is_some_and(|a| a != &json!(false))

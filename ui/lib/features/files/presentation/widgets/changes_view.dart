@@ -262,7 +262,7 @@ class _FileLine extends StatelessWidget {
           ),
         ),
         if (seen)
-          EgIcon(EgIcons.check, size: EgeonSize.iconSm, color: c.textMuted),
+          EgIcon(EgIcons.check, size: EgIconSize.sm, color: c.textMuted),
         GitLetter(file.mark),
       ],
     );
@@ -958,7 +958,7 @@ class _Head extends StatelessWidget {
                 children: [
                   EgIcon(
                     seen ? EgIcons.chevronRight : EgIcons.chevronDown,
-                    size: EgeonSize.iconSm,
+                    size: EgIconSize.sm,
                     color: s.hovered ? c.textPrimary : c.textSecondary,
                   ),
                   FileTypeIcon(file.path),

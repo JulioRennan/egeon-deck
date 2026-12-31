@@ -1,8 +1,8 @@
 import 'package:egeon_deck/commons/widgets/eg/eg_icon.dart';
 
-import 'dart:convert';
 import 'dart:io';
 
+import 'package:egeon_deck/commons/widgets/eg/icon_set.dart';
 import 'package:egeon_deck/commons/widgets/eg/svg_path.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -51,65 +51,107 @@ void main() {
     test('comando desconhecido é erro', () {
       expect(() => parseSvgPath('M1 1X'), throwsFormatException);
     });
+
+    test('com raio, o canto entre retas encurta e o resto fica', () {
+      final sharp = parseSvgPath('M0 0H10V10H0Z');
+      final round = parseSvgPath('M0 0H10V10H0Z', corner: 2);
+      expect(round.getBounds(), sharp.getBounds());
+      for (final corner in const [
+        Offset(0.2, 0.2),
+        Offset(9.8, 0.2),
+        Offset(9.8, 9.8),
+        Offset(0.2, 9.8),
+      ]) {
+        expect(sharp.contains(corner), isTrue);
+        expect(round.contains(corner), isFalse, reason: '$corner');
+      }
+      expect(round.contains(const Offset(5, 0.2)), isTrue);
+    });
+
+    test('com raio, a ponta solta e a curva não mudam', () {
+      final line = parseSvgPath('M2 2H8', corner: 2).getBounds();
+      expect((line.left, line.right), (2, 8));
+      const curve = 'M2 8a6 6 0 0 1 12 0';
+      expect(
+        parseSvgPath(curve, corner: 2).getBounds(),
+        parseSvgPath(curve).getBounds(),
+      );
+    });
+
+    test('depois do z, o trecho sem M parte do começo do contorno', () {
+      final bounds = parseSvgPath('M2 2H6V6ZL2 9').getBounds();
+      expect(bounds.bottom, 9);
+      expect(bounds.left, 2);
+    });
   });
 
-  group('EgIcons', () {
-    test('todos os nomes do `Icon` do DS existem, com o mesmo caminho', () {
-      final ds = (jsonDecode(
-        File('test/fixtures/design_icons.json').readAsStringSync(),
-      ) as Map<String, dynamic>).cast<String, String>();
-      expect(ds.length, 55);
-      for (final entry in ds.entries) {
-        final icon = EgIcons.byName(entry.key);
-        expect(icon, isNotNull, reason: 'falta ${entry.key}');
-        if (EgIcons.v3Overrides.contains(entry.key)) continue;
-        expect(icon!.shapes.length, 1, reason: entry.key);
-        expect(
-          (icon.shapes.single as EgPath).d,
-          entry.value,
-          reason: entry.key,
-        );
-      }
-    });
+  group('o icons.json', () {
+    final source = File(EgIconSet.asset).readAsStringSync();
+    tearDown(() => EgIconSet.use(source));
 
-    test('as exceções da v3 são nomes do DS', () {
-      final ds = (jsonDecode(
-        File('test/fixtures/design_icons.json').readAsStringSync(),
-      ) as Map<String, dynamic>).keys.toSet();
-      expect(ds.containsAll(EgIcons.v3Overrides), isTrue);
-    });
-
-    test('more tem traço 2.5 e play é preenchido; os outros, 1.5', () {
-      expect(EgIcons.more.strokeWidth, 2.5);
-      expect(EgIcons.play.filled, isTrue);
-      expect(EgIcons.plus.strokeWidth, egIconStroke);
-      expect(egIconStroke, 1.5);
-    });
-
-    test('todos têm nome único e formas', () {
-      final names = EgIcons.all.map((i) => i.name).toList();
+    test('tem um desenho para cada ícone, e nenhum sobrando', () {
+      final names = [for (final icon in EgIcons.all) icon.name];
       expect(names.toSet().length, names.length);
-      for (final icon in EgIcons.all) {
-        expect(icon.shapes, isNotEmpty, reason: icon.name);
-      }
+      expect(EgIconSet.current.names.toSet(), names.toSet());
     });
 
-    test('todo caminho dos ícones lê e cabe na grade de 16', () {
+    test('todo desenho cabe na grade, com folga para o traço', () {
+      final set = EgIconSet.current;
       for (final icon in EgIcons.all) {
-        for (final shape in icon.shapes.whereType<EgPath>()) {
-          final b = parseSvgPath(shape.d).getBounds();
-          expect(b.left, greaterThanOrEqualTo(-2), reason: icon.name);
-          expect(b.top, greaterThanOrEqualTo(-2), reason: icon.name);
-          expect(b.right, lessThanOrEqualTo(18), reason: icon.name);
-          expect(b.bottom, lessThanOrEqualTo(18), reason: icon.name);
+        // `getBounds` de um arco conta os pontos de controle, que ficam fora
+        // do desenho: aqui vale por onde o traço passa.
+        for (final metric in set.shapeOf(icon)!.path.computeMetrics()) {
+          for (var at = 0.0; at <= metric.length; at += 0.25) {
+            final p = metric.getTangentForOffset(at)!.position;
+            expect(p.dx, inInclusiveRange(1, set.grid - 1), reason: icon.name);
+            expect(p.dy, inInclusiveRange(1, set.grid - 1), reason: icon.name);
+          }
         }
       }
     });
 
-    testWidgets('EgIcon desenha todos nos três tamanhos sem erro', (
-      tester,
-    ) async {
-      for (final size in [16.0, 14.0, 12.0]) {
+    test('o traço cresce com o tamanho, sem saltos', () {
+      final set = EgIconSet.current;
+      final strokes = [
+        for (final px in [8.0, 12.0, 14.0, 16.0, 20.0, 40.0]) set.strokeFor(px),
+      ];
+      expect(strokes, orderedEquals([...strokes]..sort()));
+      expect(set.strokeFor(16), set.sizeOf(EgIconSize.md).stroke);
+    });
+
+    test('o arquivo da pessoa muda só o que traz', () {
+      EgIconSet.use(
+        source,
+        custom:
+            '{"sizes": {"lg": {"px": 24, "stroke": 2}}, '
+            '"icons": {"plus": "M2 2H22"}}',
+      );
+      final set = EgIconSet.current;
+      expect(EgIconSize.lg.px, 24);
+      expect(EgIconSize.md.px, 16);
+      expect(set.shapeOf(EgIcons.plus)!.path.getBounds().width, 20);
+      expect(set.shapeOf(EgIcons.minus), isNotNull);
+    });
+
+    test('o arquivo inválido não derruba: fica o de fábrica, com aviso', () {
+      for (final custom in [
+        'nada disso',
+        '[]',
+        '{"grid": 0}',
+        '{"icons": {"plus": "M2 2X"}}',
+        '{"icons": {"plus": 3}}',
+        '{"sizes": {"md": {"px": -1, "stroke": 1}}}',
+      ]) {
+        Object? refused;
+        EgIconSet.use(source, custom: custom, onInvalid: (e) => refused = e);
+        expect(refused, isNotNull, reason: custom);
+        expect(EgIconSize.md.px, 16, reason: custom);
+        expect(EgIconSet.current.shapeOf(EgIcons.plus), isNotNull);
+      }
+    });
+
+    testWidgets('EgIcon desenha todos em todos os tamanhos', (tester) async {
+      for (final size in EgIconSize.values) {
         await tester.pumpWidget(
           egHost(
             Wrap(
@@ -118,8 +160,8 @@ void main() {
           ),
         );
         expect(tester.takeException(), isNull);
+        expect(tester.getSize(find.byType(EgIcon).first), Size.square(size.px));
       }
-      expect(tester.getSize(find.byType(EgIcon).first), const Size(12, 12));
     });
   });
 }

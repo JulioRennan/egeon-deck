@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/icons.dart';
+
 /// Os testes dos arquivos medem com as fontes do app: com a Ahem cada letra é
 /// um quadrado e as abas e a árvore de 248 estouram só aqui.
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
@@ -14,5 +16,6 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
 
   await load('Noto Sans', 'assets/fonts/NotoSans-Variable.ttf');
   await load('JetBrains Mono', 'assets/fonts/JetBrainsMono-Variable.ttf');
+  useAppIcons();
   await testMain();
 }

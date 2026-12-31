@@ -3,7 +3,6 @@ import 'package:flutter/widgets.dart';
 import '../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../commons/widgets/eg/menu.dart';
 import '../../../../commons/widgets/eg/popover.dart';
-import '../../../../commons/widgets/eg/view_switch.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
@@ -96,7 +95,7 @@ void showAgentSheet(
               if (actions.onCanvas case final canvas?)
                 MenuItem(
                   'Ver no canvas',
-                  icon: viewCanvasIcon,
+                  icon: EgIcons.viewCanvas,
                   onSelected: canvas,
                 ),
               if (actions.onEdit case final edit?)

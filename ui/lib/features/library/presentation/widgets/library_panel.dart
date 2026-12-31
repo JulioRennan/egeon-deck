@@ -169,7 +169,6 @@ class _LibraryPanelState extends State<LibraryPanel> {
         SideHeaderButton(
           key: const ValueKey('library-new'),
           icon: EgIcons.plus,
-          iconSize: 14,
           tooltip: _components ? 'Novo componente' : 'Novo template',
           onPressed: () =>
               _components ? unawaited(_form(null)) : widget.onTemplate(null),
@@ -188,7 +187,7 @@ class _LibraryPanelState extends State<LibraryPanel> {
   Widget _componentList(LibraryState state, List<ComponentInfo> all) {
     if (all.isEmpty) {
       return _Empty(
-        icon: EgIcons.robot,
+        icon: EgIcons.components,
         title: 'Nenhum componente salvo ainda',
         text:
             'Um componente é um agente pronto para usar em qualquer bancada: '
@@ -236,7 +235,7 @@ class _LibraryPanelState extends State<LibraryPanel> {
   Widget _templateList(LibraryState state, List<BenchTemplate> all) {
     if (all.isEmpty) {
       return _Empty(
-        icon: EgIcons.linkedNodes,
+        icon: EgIcons.templates,
         title: 'Nenhum template salvo ainda',
         text:
             'Um template guarda os terminais de uma bancada, o lugar de cada '
@@ -376,7 +375,7 @@ class _Empty extends StatelessWidget {
     child: Column(
       spacing: EgeonSpace.s3,
       children: [
-        EgIcon(icon, size: 32, color: context.eg.accent),
+        EgIcon.scaled(icon, dimension: 32, color: context.eg.accent),
         Text(
           title,
           textAlign: TextAlign.center,

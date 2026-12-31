@@ -2117,6 +2117,30 @@ fn personagem_ou_cor_que_nao_existe_e_recusado() {
     assert!(has(&shell, "'avatar' é de agente"), "{:?}", shell.errors);
 }
 
+/// Os Bichinhos viraram rosto de Duo (decisão 140).
+#[test]
+fn bichinho_so_continua_em_quem_ja_o_tinha() {
+    let out = run(r#"{"nodes":[{"id":"novo","avatar":"slime"}]}"#);
+    assert!(has(&out, "avatar 'slime' não existe"), "{:?}", out.errors);
+
+    let mut base = bench();
+    for node in &mut base.nodes {
+        if node.id == "revisor" {
+            node.avatar = Some("slime".into());
+        }
+    }
+    let kept = run_on(
+        r#"{"nodes":[{"id":"revisor","avatar":"slime","color":"iris"}]}"#,
+        &base,
+        &context(&[], &[], &[]),
+    );
+    assert_eq!(kept.errors, Vec::<String>::new());
+    assert_eq!(
+        find(&kept, "revisor").unwrap().avatar.as_deref(),
+        Some("slime")
+    );
+}
+
 #[test]
 fn personagem_repetido_e_aviso() {
     let mut base = bench();
@@ -2162,7 +2186,7 @@ fn lista_de_personagens_so_para_o_maestro() {
     let w = world();
     let ok = controller::avatars(&w, Some("deck/maestro"));
     assert_eq!(ok.status, 200);
-    assert_eq!(ok.json["groups"].as_array().unwrap().len(), 5);
+    assert_eq!(ok.json["groups"].as_array().unwrap().len(), 4);
     assert_eq!(controller::avatars(&w, Some("deck/revisor")).status, 403);
 }
 

@@ -317,7 +317,9 @@ class _Check extends StatelessWidget {
           width: EgeonBorder.state,
         ),
       ),
-      child: on ? EgIcon(EgIcons.check, size: 12, color: c.onAccent) : null,
+      child: on
+          ? EgIcon(EgIcons.check, size: EgIconSize.xs, color: c.onAccent)
+          : null,
     );
   }
 }

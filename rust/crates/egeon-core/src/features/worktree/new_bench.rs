@@ -46,6 +46,35 @@ struct Repo {
     branch: String,
 }
 
+/// Uma pasta do projeto que é repositório, e a branch em que ela está.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Folder {
+    /// Como ela se chama dentro da bancada de um multi-projeto.
+    pub name: String,
+    pub folder: String,
+    pub branch: String,
+}
+
+/// Os repositórios do projeto, e se ele é multi-projeto.
+pub fn folders(
+    git: &Git,
+    org: &OrgSnapshot,
+    project: &str,
+    home: &str,
+) -> Result<(bool, Vec<Folder>), String> {
+    let (space, project) = find(&org.workspaces, project)?;
+    let folders = repos(git, space, project, home)?
+        .git
+        .into_iter()
+        .map(|r| Folder {
+            name: r.name,
+            folder: r.folder,
+            branch: r.branch,
+        })
+        .collect();
+    Ok((project.is_multi(), folders))
+}
+
 /// Os repositórios de um projeto.
 struct Repos {
     git: Vec<Repo>,

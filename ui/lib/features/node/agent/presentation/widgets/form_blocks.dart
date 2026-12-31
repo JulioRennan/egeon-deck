@@ -250,7 +250,7 @@ class _FolderChip extends StatelessWidget {
             children: [
               EgIcon(
                 add ? EgIcons.plus : EgIcons.folder,
-                size: 13,
+                size: EgIconSize.sm,
                 color: color,
               ),
               const SizedBox(width: 6),

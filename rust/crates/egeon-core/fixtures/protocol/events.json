@@ -99,6 +99,145 @@
     },
     "topic": "dictation"
   },
+  "duos": {
+    "duos": [
+      {
+        "about": "chat-rapido",
+        "config": "/Users/eu/.claude-pessoal",
+        "effort": "high",
+        "face": "dragao",
+        "held": false,
+        "id": "egeon",
+        "lines": [
+          {
+            "at": 1798000000000,
+            "by": "you",
+            "text": "O chat demora para abrir"
+          },
+          {
+            "at": 1798000004000,
+            "by": "duo",
+            "card": {
+              "kind": "task",
+              "task": "chat-rapido"
+            },
+            "text": "Vou abrir uma tarefa."
+          },
+          {
+            "at": 1798000009000,
+            "by": "duo",
+            "card": {
+              "kind": "routine",
+              "routine": "issues-novas",
+              "suggests": true
+            },
+            "text": "Chegou a issue 41. Quer que eu abra uma tarefa?"
+          }
+        ],
+        "memory": [
+          {
+            "at": 1798000000000,
+            "number": 1,
+            "text": "Escrever em português"
+          }
+        ],
+        "model": "opus",
+        "mood": "checking",
+        "name": "Egeon",
+        "projects": [
+          "p1"
+        ],
+        "queued": 1,
+        "routines": [
+          {
+            "always_tell": false,
+            "history": [
+              {
+                "at": 1797900000000,
+                "result": "quiet"
+              },
+              {
+                "at": 1798000009000,
+                "result": "found"
+              }
+            ],
+            "id": "issues-novas",
+            "last": "Chegou a issue 41.",
+            "looks_at": [
+              "issues_and_prs"
+            ],
+            "name": "Issues novas",
+            "next_at": 1798100000000,
+            "on_find": "suggest",
+            "paused": false,
+            "request": "Vê se chegou issue nova",
+            "running": false,
+            "when": {
+              "at": "08:00",
+              "kind": "weekdays"
+            }
+          }
+        ],
+        "tasks": [
+          {
+            "base": "main",
+            "branch": "duo/chat-rapido",
+            "created_at": 1798000000000,
+            "delivery": {
+              "approved": false,
+              "commit": "9f8e7d6c5b",
+              "files": 6,
+              "summary": "O chat abre do índice"
+            },
+            "done": 1,
+            "id": "chat-rapido",
+            "items": [
+              {
+                "id": "1",
+                "note": "abriu em 80 ms",
+                "state": "verified",
+                "technical": false,
+                "text": "Abre rápido"
+              },
+              {
+                "id": "2",
+                "state": "claimed",
+                "technical": true,
+                "text": "Índice novo"
+              }
+            ],
+            "project": "p1",
+            "request": "O chat demora para abrir",
+            "state": "checking",
+            "title": "Chat rápido",
+            "total": 2,
+            "workbench": "1a2b3c4d"
+          },
+          {
+            "created_at": 1798000000000,
+            "done": 0,
+            "id": "menu-novo",
+            "items": [
+              {
+                "id": "1",
+                "state": "pending",
+                "technical": false,
+                "text": "Mostra os projetos"
+              }
+            ],
+            "project": "p1",
+            "request": "Refaz o menu",
+            "state": "queued",
+            "title": "Menu novo",
+            "total": 1
+          }
+        ],
+        "thinking": true,
+        "waiting": 0
+      }
+    ],
+    "topic": "duos"
+  },
   "file": {
     "binary": false,
     "exists": true,

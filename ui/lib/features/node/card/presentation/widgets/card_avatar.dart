@@ -99,7 +99,12 @@ class CardAvatar extends StatelessWidget {
                 size: 18,
                 color: color,
                 cut: 2,
-                child: EgIcon(EgIcons.crown, size: 10, color: c.graphite),
+                child: EgIcon.scaled(
+                  EgIcons.crown,
+                  dimension: 12,
+                  bold: true,
+                  color: c.graphite,
+                ),
               ),
             ),
           Positioned(

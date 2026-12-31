@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../commons/widgets/eg/layer.dart';
 import '../../../../commons/widgets/eg/pressable.dart';
+import '../../../../commons/widgets/eg/tooltip.dart';
+import '../../../../commons/widgets/eg/eg_icon.dart';
+import '../../../../commons/widgets/menu_entry.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
@@ -16,10 +18,11 @@ import '../../../usage/presentation/widgets/account_texts.dart';
 import 'app_corner_menu.dart';
 import 'week_alert.dart';
 
-/// O botão no pé do trilho (decisão 135): o que é do app inteiro, e não da
-/// bancada. Abre para cima um menu com as contas do Claude, as configurações,
-/// os processos e a atualização. Com a barra lateral aberta, traz também a
-/// conta que mais importa agora; recolhida, só um ponto quando uma aperta.
+/// O botão no pé do menu lateral (decisões 135 e 148): o que é do app inteiro,
+/// e não da bancada. Abre para cima um menu com as contas do Claude, as
+/// configurações, os processos e a atualização. Com o menu aberto, traz também
+/// o número da conta que mais importa agora; recolhido, só um ponto quando uma
+/// aperta.
 class AppCorner extends StatefulWidget {
   const AppCorner({
     required this.wide,
@@ -28,7 +31,7 @@ class AppCorner extends StatefulWidget {
     super.key,
   });
 
-  /// A barra lateral está aberta.
+  /// O menu lateral está aberto.
   final bool wide;
   final VoidCallback onSettings;
   final VoidCallback onProcesses;
@@ -125,35 +128,53 @@ class _AppCornerState extends State<AppCorner> {
           semanticLabel: 'Provedores e configurações',
           builder: (context, s) => Container(
             height: AppCorner.height,
-            padding: const EdgeInsets.symmetric(horizontal: 6),
+            padding: EdgeInsets.symmetric(
+              horizontal: widget.wide
+                  ? MenuEntry.inset
+                  : (AppCorner.height - MenuEntry.iconSize.px) / 2,
+            ),
             decoration: BoxDecoration(
               color: open || s.hovered ? c.steel : null,
-              borderRadius: BorderRadius.circular(EgeonRadius.corner),
+              borderRadius: BorderRadius.circular(EgeonRadius.md),
             ),
             child: Stack(
               clipBehavior: Clip.none,
               alignment: Alignment.centerLeft,
               children: [
                 Row(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: EgeonSpace.s2,
+                  mainAxisSize: widget.wide
+                      ? MainAxisSize.max
+                      : MainAxisSize.min,
                   children: [
-                    SizedBox.square(
-                      dimension: 24,
-                      child: Center(
-                        child: EgIcon(
-                          EgIcons.cornerSettings,
-                          color: c.textSecondary,
+                    EgIcon(
+                      EgIcons.settings,
+                      size: EgIconSize.lg,
+                      color: open || s.hovered
+                          ? c.textPrimary
+                          : c.textSecondary,
+                    ),
+                    if (widget.wide) ...[
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Contas e configurações',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: EgeonType.label.copyWith(
+                            color: c.textPrimary,
+                            fontWeight: FontWeight.w400,
+                            decoration: TextDecoration.none,
+                          ),
                         ),
                       ),
-                    ),
-                    if (widget.wide && shown != null)
-                      _Summary(shown, AccountReading.of(c, shown, now)),
+                      if (shown != null)
+                        _Summary(shown, AccountReading.of(c, shown, now)),
+                    ],
                   ],
                 ),
                 if (tight != null)
                   Positioned(
-                    left: 17,
+                    left: MenuEntry.iconSize.px - EgeonSize.dot,
                     top: 5,
                     child: _TightDot(AccountReading.of(c, tight, now).color),
                   ),
@@ -186,7 +207,7 @@ class _TightDot extends StatelessWidget {
   );
 }
 
-/// `Personal · 42%`, ao lado do ícone.
+/// O número da conta, na ponta; a dica diz de qual ela é.
 class _Summary extends StatelessWidget {
   const _Summary(this.account, this.reading);
 
@@ -194,35 +215,18 @@ class _Summary extends StatelessWidget {
   final AccountReading reading;
 
   @override
-  Widget build(BuildContext context) {
-    final c = context.eg;
-    final text = EgeonType.label.copyWith(
-      color: c.textPrimary,
-      decoration: TextDecoration.none,
-    );
-    return Padding(
+  Widget build(BuildContext context) => Tooltip(
+    message: '${account.name} · ${reading.value}',
+    child: Padding(
       key: const ValueKey('account-summary'),
-      padding: const EdgeInsets.only(right: EgeonSpace.s1),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 120),
-            child: Text(
-              account.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: text,
-            ),
-          ),
-          Text(
-            ' · ${reading.value}',
-            style: text.copyWith(color: c.textSecondary),
-          ),
-          const SizedBox(width: EgeonSpace.s2),
-          EgIcon(EgIcons.chevronDown, size: 12, color: c.textSecondary),
-        ],
+      padding: const EdgeInsets.only(left: EgeonSpace.s2),
+      child: Text(
+        reading.value,
+        style: EgeonType.caption.copyWith(
+          color: context.eg.textSecondary,
+          decoration: TextDecoration.none,
+        ),
       ),
-    );
-  }
+    ),
+  );
 }

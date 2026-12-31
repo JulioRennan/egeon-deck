@@ -8,6 +8,7 @@ use super::Subject::{
 use super::{CommandSpec, Example, shape};
 use crate::features::processes::view::ProcessesView;
 use crate::protocol::app::AssistantView;
+use crate::protocol::duo::DuoRoutineTried;
 use crate::protocol::files::*;
 use crate::protocol::message::TerminalInfo;
 use crate::protocol::org::{
@@ -32,6 +33,16 @@ CommandSpec::new("dictation_cancel",Talk,Internal,Changes,"Desiste do ditado.",s
 CommandSpec::new("set_voice_words",System,Internal,Changes,"Troca o dicionário de pronúncia da voz.",shape::<Confirmed>,Example::Confirmed),
 CommandSpec::new("voice_words_agents",System,Internal,Changes,"Deixa, ou não, os agentes corrigirem a pronúncia.",shape::<Confirmed>,Example::Confirmed),
 CommandSpec::new("try_voice_word",System,Internal,Changes,"Diz uma palavra em voz alta, para conferir a pronúncia.",shape::<Confirmed>,Example::Confirmed),
+CommandSpec::new("duo_create",Talk,Public,Changes,"Cria o Duo: nome, rosto, projetos e que agente ele usa.",shape::<Confirmed>,Example::Confirmed).note("A resposta espera ele responder a um pedido de teste, e pode levar alguns segundos. Por enquanto, um Duo só."),
+CommandSpec::new("duo_set",Talk,Public,Changes,"Muda a ficha do Duo.",shape::<Confirmed>,Example::Confirmed).note("A bancada já aberta segue com a conta e o modelo de quando nasceu."),
+CommandSpec::new("duo_say",Talk,Public,Changes,"Fala com o Duo.",shape::<Confirmed>,Example::Confirmed).note("A resposta dele chega pelo tópico duos. \"Para tudo\" não passa pelo modelo: interrompe as bancadas na hora."),
+CommandSpec::new("duo_answer",Talk,Public,Changes,"Responde a pergunta que espera numa tarefa.",shape::<Confirmed>,Example::Confirmed),
+CommandSpec::new("duo_task",Talk,Public,Careful,"Decide numa tarefa: assumir, devolver, tentar de novo, encerrar ou fazer o merge.",shape::<Confirmed>,Example::Confirmed).note("merge junta a branch da tarefa na branch de onde ela saiu, sem push. Se a pasta do projeto não deixar, vem o motivo em error."),
+CommandSpec::new("duo_forget",Talk,Public,Changes,"Tira um combinado da memória do Duo.",shape::<Confirmed>,Example::Confirmed),
+CommandSpec::new("duo_routine_save",Talk,Public,Changes,"Cria uma rotina do Duo, ou muda a que já existe.",shape::<Confirmed>,Example::Confirmed).note("Ela só lê. Se olha issues e PRs, no máximo sugere uma tarefa, mesmo marcada para abrir."),
+CommandSpec::new("duo_routine_try",Talk,Public,Reads,"Roda uma rotina uma vez, sem guardar nada nem avisar ninguém.",shape::<DuoRoutineTried>,Example::Fixture("duo_routine_try")).note("A resposta espera a leitura e o modelo, e pode levar alguns segundos."),
+CommandSpec::new("duo_routine",Talk,Public,Changes,"Para, religa, roda agora ou tira uma rotina do Duo.",shape::<Confirmed>,Example::Confirmed),
+CommandSpec::new("duo_remove",Talk,Public,Careful,"Dispensa o Duo. As bancadas dele ficam com você.",shape::<Confirmed>,Example::Confirmed).note("A pasta dele vai para duos-dispensados, inteira."),
 CommandSpec::new("dismiss_limit_alert",System,Public,Changes,"Fecha o aviso de que a semana de uma conta do Claude está acabando.",shape::<Confirmed>,Example::Confirmed).note("Ele só volta na semana seguinte."),
 CommandSpec::new("limit_alerts",System,Public,Changes,"Liga ou desliga o aviso de que a semana de uma conta do Claude está acabando.",shape::<Confirmed>,Example::Confirmed).note("Vale para todas as contas."),
 CommandSpec::new("subscribe",System,Public,Reads,"Passa a receber um tópico: vem o estado inteiro e depois cada mudança.",shape::<Confirmed>,Example::Confirmed).note("Logo depois chega o estado inteiro do tópico, e daí em diante cada mudança."),

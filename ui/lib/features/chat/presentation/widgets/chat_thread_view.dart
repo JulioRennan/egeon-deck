@@ -599,7 +599,11 @@ class _ToBottom extends StatelessWidget {
           width: 36,
           height: 36,
           child: Center(
-            child: EgIcon(EgIcons.chevronDown, size: 16, color: c.textPrimary),
+            child: EgIcon(
+              EgIcons.chevronDown,
+              size: EgIconSize.md,
+              color: c.textPrimary,
+            ),
           ),
         ),
       ),
@@ -668,7 +672,11 @@ class _ReplyHoverState extends State<_ReplyHover> {
             borderRadius: BorderRadius.circular(EgeonRadius.sm),
             boxShadow: [BoxShadow(color: fill, blurRadius: 8, spreadRadius: 4)],
           ),
-          child: EgIcon(EgIcons.chevronDown, size: 14, color: c.textSecondary),
+          child: EgIcon(
+            EgIcons.chevronDown,
+            size: EgIconSize.sm,
+            color: c.textSecondary,
+          ),
         ),
       );
 

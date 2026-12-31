@@ -184,7 +184,7 @@ em `egeon avatars`, pelo papel:
 | interface, design, imagem | pintora, ilustradora, escultor, fotógrafo |
 | texto, conteúdo | poeta, bardo |
 | planejar, coordenar, arquitetura | mago, regente, astróloga |
-| tarefa pequena ou de apoio | um dos bichinhos |
+| tarefa pequena ou de apoio | halfling, gato batedor, minerador |
 
 - **Um para cada um:** não repita personagem nem cor na mesma bancada.
   O `egeon bench` mostra os já escolhidos, inclusive o seu.

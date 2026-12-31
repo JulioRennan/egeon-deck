@@ -138,7 +138,22 @@ impl Harness {
         voiced: bool,
         build: impl FnOnce(&std::path::Path) -> Vec<(String, String)>,
     ) -> Self {
-        let home = TempHome::new();
+        Self::start_in(TempHome::new(), local, ui_parent, voiced, build).await
+    }
+
+    /// Outra partida sobre a mesma pasta de dados.
+    async fn start_over(home: TempHome) -> Self {
+        let local = Arc::new(FakeLocal::default());
+        Self::start_in(home, local, false, false, |_| vec![]).await
+    }
+
+    async fn start_in(
+        home: TempHome,
+        local: Arc<FakeLocal>,
+        ui_parent: bool,
+        voiced: bool,
+        build: impl FnOnce(&std::path::Path) -> Vec<(String, String)>,
+    ) -> Self {
         let data = home.0.join("data");
         std::fs::create_dir_all(&data).unwrap();
         let files = build(&data);
@@ -4993,3 +5008,6 @@ mod files;
 
 #[path = "tests_shell.rs"]
 mod shell;
+
+#[path = "tests_duo.rs"]
+mod duo;

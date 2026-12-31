@@ -14,6 +14,12 @@ import 'package:egeon_deck/core/adapters/window_frame.dart';
 import 'package:egeon_deck/core/domain/entities/view_mode.dart';
 import 'package:egeon_deck/core/domain/entities/workbench.dart';
 import 'package:egeon_deck/core/domain/entities/workbench_node.dart';
+import 'package:egeon_deck/core/domain/entities/activity_summary.dart';
+import 'package:egeon_deck/features/duo/domain/entities/duo.dart';
+import 'package:egeon_deck/features/duo/domain/entities/duo_job.dart';
+import 'package:egeon_deck/features/duo/presentation/page/duo_page.dart';
+import 'package:egeon_deck/features/duo/presentation/widgets/duo_bench_face.dart';
+import 'package:egeon_deck/features/sidebar/domain/entities/sidebar_tree.dart';
 import 'package:egeon_deck/features/template/domain/entities/template_board.dart';
 import 'package:egeon_deck/features/template/presentation/page/template_page.dart';
 import 'package:egeon_deck/features/library/presentation/widgets/library_panel.dart';
@@ -39,7 +45,7 @@ import 'package:egeon_deck/features/home/presentation/forms/form_request.dart';
 import 'package:egeon_deck/features/home/presentation/page/home_shell_page.dart';
 import 'package:egeon_deck/features/home/presentation/widgets/panel_toggles.dart';
 import 'package:egeon_deck/features/home/presentation/widgets/bench_division.dart';
-import 'package:egeon_deck/features/sidebar/presentation/widgets/chat_bench_row.dart';
+import 'package:egeon_deck/features/sidebar/presentation/widgets/bench_card.dart';
 import 'package:egeon_deck/features/home/presentation/widgets/bench_rail.dart';
 import 'package:egeon_deck/features/home/presentation/widgets/root_layout.dart';
 import 'package:egeon_deck/theme/egeon_colors.dart';
@@ -65,6 +71,7 @@ import 'package:egeon_deck/features/preview/presentation/widgets/preview_window.
 
 import '../../support/chat_fixtures.dart';
 import '../../support/fake_agent_repository.dart';
+import '../../support/fake_duo_repository.dart';
 import '../../support/fake_files_repository.dart';
 import '../../support/files_fixtures.dart';
 
@@ -81,8 +88,10 @@ import '../../support/fake_usage_repository.dart';
 import '../../support/fake_tabs_repository.dart';
 import '../../support/fake_template_repository.dart';
 import '../../support/fake_ui_request_repository.dart';
+import '../../support/duo_fixtures.dart';
 import '../../support/eg_host.dart';
 import '../../support/sidebar_fixtures.dart';
+import '../../support/sidebar_fixtures.dart' as sidebar show bench;
 
 import 'package:egeon_deck/features/chat/domain/entities/chat_room.dart';
 
@@ -114,9 +123,16 @@ class _FakeActivator implements WindowActivator {
 }
 
 class Shell {
-  Shell({this.content, this.chat, this.files, FakeFilesRepository? filesRepo})
-    : filesRepo = filesRepo ?? FakeFilesRepository() {
+  Shell({
+    this.content,
+    this.chat,
+    this.files,
+    FakeFilesRepository? filesRepo,
+    FakeDuoRepository? duo,
+  }) : filesRepo = filesRepo ?? FakeFilesRepository(),
+       duo = duo ?? FakeDuoRepository() {
     injectFakes(
+      duo: this.duo,
       files: this.filesRepo,
       shell: shell,
       sidebar: sidebar,
@@ -148,6 +164,7 @@ class Shell {
   /// O modo Arquivos (a tela inteira); sem isso, a casca não o oferece.
   final Widget Function()? files;
   final FakeFilesRepository filesRepo;
+  final FakeDuoRepository duo;
 
   /// O que ocupa o lugar do chat, com a coluna das bancadas que a casca
   /// entrega; sem isso, a coluna e um texto.
@@ -202,7 +219,7 @@ Future<void> settleDrawer(WidgetTester tester) async {
 
 /// Abre a gaveta de bancadas pelo botão do trilho e espera os 200 ms.
 Future<void> openDrawer(WidgetTester tester) async {
-  await tester.tap(find.bySemanticsLabel('Todas as bancadas'));
+  await tester.tap(find.bySemanticsLabel('Abrir o menu'));
   await settleDrawer(tester);
 }
 
@@ -342,14 +359,9 @@ void main() {
     final chat = tester.getRect(find.byKey(const ValueKey('shell-content')));
     expect(
       chat,
-      const Rect.fromLTRB(
-        RootLayout.railColumn + RootLayout.sidebarColumn,
-        TopBar.height,
-        1000,
-        800,
-      ),
+      const Rect.fromLTRB(RootLayout.sidebarColumn, TopBar.height, 1000, 800),
     );
-    expect(find.byType(BenchRail), findsOneWidget, reason: 'o trilho fica');
+    expect(find.byType(BenchRail), findsNothing, reason: 'no lugar dele');
     expect(find.byKey(const ValueKey('canvas')), findsNothing);
 
     // Recolhida, só o trilho.
@@ -452,7 +464,7 @@ void main() {
       expect(find.byType(BenchRail), findsOneWidget);
       final frame = tester.getRect(find.byKey(const ValueKey('shell-content')));
       expect(frame.left, RootLayout.railColumn);
-      final keys = tester.getRect(find.bySemanticsLabel('Todas as bancadas'));
+      final keys = tester.getRect(find.bySemanticsLabel('Abrir o menu'));
       expect(
         keys.left,
         greaterThanOrEqualTo(RootLayout.canvasInset),
@@ -466,28 +478,24 @@ void main() {
       await mount(tester, null, false);
       await openDrawer(tester);
       expect(find.byType(SidebarPanel), findsOneWidget);
-      expect(find.byType(BenchRail), findsOneWidget, reason: 'o trilho fica');
+      expect(find.byType(BenchRail), findsNothing, reason: 'no lugar dele');
       final column = tester.getRect(
         find.byKey(const ValueKey('sidebar-column')),
       );
-      expect(column.left, RootLayout.railColumn);
+      expect(column.left, 0);
       expect(column.width, RootLayout.sidebarColumn);
       final content = tester.getRect(
         find.byKey(const ValueKey('shell-content')),
       );
-      expect(
-        content.left,
-        RootLayout.railColumn + RootLayout.sidebarColumn,
-        reason: 'empurra',
-      );
-      expect(find.byType(ChatBenchRow), findsWidgets, reason: 'tipo chat');
+      expect(content.left, RootLayout.sidebarColumn, reason: 'empurra');
+      expect(find.byType(BenchCard), findsWidgets, reason: 'tipo chat');
     });
 
     testWidgets('as skills ficam à esquerda: o botão do trilho abre a coluna '
         'delas, que empurra as bancadas', (tester) async {
       await mount(tester, null, false);
       expect(find.byKey(const ValueKey('side-column')), findsNothing);
-      await tester.tap(find.byKey(const ValueKey('rail-skills')));
+      await tester.tap(find.byKey(const ValueKey('menu-skills')));
       await tester.pump();
       await tester.pump();
       final column = tester.getRect(find.byKey(const ValueKey('side-column')));
@@ -500,7 +508,7 @@ void main() {
         greaterThanOrEqualTo(column.right),
         reason: 'empurra',
       );
-      await tester.tap(find.byKey(const ValueKey('rail-skills')));
+      await tester.tap(find.byKey(const ValueKey('menu-skills')));
       await tester.pump();
       expect(find.byKey(const ValueKey('side-column')), findsNothing);
     });
@@ -508,14 +516,14 @@ void main() {
     testWidgets('ao lado do trilho, um painel por vez: skills e barra lateral '
         'se fecham uma à outra', (tester) async {
       await mount(tester, null, false);
-      await tester.tap(find.byKey(const ValueKey('rail-skills')));
+      await tester.tap(find.byKey(const ValueKey('menu-skills')));
       await tester.pump();
       await tester.pump();
       expect(find.byKey(const ValueKey('side-column')), findsOneWidget);
       await openDrawer(tester);
       expect(find.byType(SidebarPanel), findsOneWidget);
       expect(find.byKey(const ValueKey('side-column')), findsNothing);
-      await tester.tap(find.byKey(const ValueKey('rail-skills')));
+      await tester.tap(find.byKey(const ValueKey('menu-skills')));
       await settleDrawer(tester);
       expect(find.byKey(const ValueKey('side-column')), findsOneWidget);
       expect(find.byType(SidebarPanel), findsNothing);
@@ -524,7 +532,7 @@ void main() {
     testWidgets('componentes e templates abrem pelo trilho, um painel por vez, '
         'e empurram as bancadas', (tester) async {
       await mount(tester, null, false);
-      Finder rail(String key) => find.byKey(ValueKey('rail-$key'));
+      Finder rail(String key) => find.byKey(ValueKey('menu-$key'));
       await tester.tap(rail('components'));
       await settleDrawer(tester);
       expect(find.text('Componentes'), findsOneWidget);
@@ -563,7 +571,7 @@ void main() {
 
     group('com um template na tela', () {
       const other = Workbench(id: 'b2', name: 'outra', path: '~');
-      Finder rail(String key) => find.byKey(ValueKey('rail-$key'));
+      Finder rail(String key) => find.byKey(ValueKey('menu-$key'));
 
       Future<void> settle(WidgetTester tester) async {
         for (var i = 0; i < 8; i++) {
@@ -676,7 +684,7 @@ void main() {
       tester,
     ) async {
       await mount(tester);
-      await tester.tap(find.bySemanticsLabel('Recolher barra lateral'));
+      await tester.tap(find.bySemanticsLabel('Recolher o menu'));
       await settleDrawer(tester);
       expect(find.byType(SidebarPanel), findsNothing);
     });
@@ -688,7 +696,7 @@ void main() {
       await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
       await settleDrawer(tester);
       expect(find.byType(SidebarPanel), findsNothing);
-      await tester.tap(find.bySemanticsLabel('Todas as bancadas'));
+      await tester.tap(find.bySemanticsLabel('Abrir o menu'));
       await settleDrawer(tester);
       expect(find.byType(SidebarPanel), findsOneWidget);
     });
@@ -817,14 +825,259 @@ void main() {
         find.descendant(of: rail, matching: find.text('A')),
         findsOneWidget,
       );
-      await tester.tap(find.descendant(of: rail, matching: find.text('C')));
+      await tester.tap(
+        find.descendant(of: rail, matching: find.text('C')).first,
+      );
       expect(s.tabs.picked, ['c']);
     });
 
-    testWidgets('Nova bancada pede o formulário', (tester) async {
-      final s = await mount(tester, null, false);
+    testWidgets('com o menu aberto, o + de Suas bancadas pede o formulário', (
+      tester,
+    ) async {
+      final s = await mount(tester);
       await tester.tap(find.bySemanticsLabel('Nova bancada'));
       expect(s.forms.single, isA<NewBench>());
+    });
+  });
+
+  group('os Duos na casca', () {
+    Finder key(String key) => find.byKey(ValueKey(key));
+
+    Future<void> settle(WidgetTester tester) async {
+      for (var i = 0; i < 8; i++) {
+        await tester.pump(const Duration(milliseconds: 60));
+      }
+    }
+
+    /// Três abas, a do meio na frente; a `c` é da tarefa do Duo.
+    Future<Shell> open(
+      WidgetTester tester, {
+      DuoJobState state = DuoJobState.working,
+      List<Duo>? duos,
+      String front = 'b',
+      ActivitySummary mine = ActivitySummary.none,
+    }) async {
+      tester.view.physicalSize = const Size(1400, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await Injector.reset();
+      final s = Shell(
+        duo: FakeDuoRepository(
+          duos:
+              duos ??
+              [
+                duoWith(
+                  jobs: [
+                    jobWith(
+                      'chat',
+                      title: 'Chat rápido',
+                      state: state,
+                      workbench: 'c',
+                    ),
+                  ],
+                ),
+              ],
+          organization: duoOrganization([duoBench('c', 'cedro')]),
+        ),
+      );
+      await tester.pumpWidget(s.build(size: const Size(1400, 900)));
+      await s.show(tester, ShellSnapshot(bench: _bench(front)));
+      s.tabs.push([
+        WorkbenchTab(id: 'a', name: 'alfa', summary: mine),
+        WorkbenchTab(id: 'b', name: 'beta', isActive: front == 'b'),
+        WorkbenchTab(id: 'c', name: 'cedro', isActive: front == 'c'),
+      ]);
+      await settle(tester);
+      return s;
+    }
+
+    testWidgets('ele toma o lugar da bancada, e escolher uma volta a ela', (
+      tester,
+    ) async {
+      final s = await open(tester);
+      await tester.tap(key('rail-duo-egeon'));
+      await settle(tester);
+      expect(find.byType(DuoPage), findsOneWidget);
+      expect(find.byKey(const ValueKey('canvas')), findsNothing);
+      expect(find.byType(PanelToggles), findsNothing);
+      expect(key('menu-skills'), findsNothing, reason: 'são as da bancada');
+
+      await tester.tap(
+        find.descendant(of: find.byType(BenchRail), matching: find.text('Al')),
+      );
+      await settle(tester);
+      expect(s.tabs.picked, ['a']);
+      expect(find.byType(DuoPage), findsNothing);
+      expect(find.byKey(const ValueKey('canvas')), findsOneWidget);
+    });
+
+    testWidgets('a bancada em que ele trabalha fica com ele no trilho', (
+      tester,
+    ) async {
+      final s = await open(tester);
+      expect(
+        find.descendant(of: find.byType(BenchRail), matching: find.text('Ce')),
+        findsOneWidget,
+        reason: 'uma vez só: na pastilha dele',
+      );
+      expect(key('rail-duo-bench-c'), findsOneWidget);
+      await tester.tap(key('rail-duo-egeon'));
+      await settle(tester);
+      await tester.tap(key('rail-duo-bench-c'));
+      await settle(tester);
+      expect(s.sidebar.selected, ['c']);
+      expect(find.byType(DuoPage), findsNothing);
+    });
+
+    testWidgets('⌘→ e ⌘n contam só as suas', (tester) async {
+      final s = await open(tester);
+      await chooseMenu(tester, 'Aba à direita');
+      await chooseMenu(tester, 'Aba 3');
+      await settle(tester);
+      expect(s.tabs.picked, ['a'], reason: 'da última volta à primeira');
+    });
+
+    testWidgets('na bancada dele, a faixa leva à tarefa', (tester) async {
+      final s = await open(tester, front: 'c');
+      expect(key('duo-strip-take'), findsOneWidget);
+      await tester.tap(key('duo-strip-job'));
+      await settle(tester);
+      expect(find.byType(DuoPage), findsOneWidget);
+      expect(key('duo-job-chat-true'), findsOneWidget);
+
+      // O core põe outra bancada na frente: a tela dele sai.
+      s.shell.push(ShellSnapshot(bench: _bench('a')));
+      await settle(tester);
+      expect(find.byType(DuoPage), findsNothing);
+      expect(key('duo-strip-take'), findsNothing, reason: 'esta é sua');
+    });
+
+    testWidgets('⌘W volta à bancada sem fechar a aba', (tester) async {
+      final s = await open(tester);
+      await tester.tap(key('rail-duo-egeon'));
+      await settle(tester);
+      await chooseMenu(tester, 'Fechar a aba');
+      await settle(tester);
+      expect(find.byType(DuoPage), findsNothing);
+      expect(s.tabs.closed, isEmpty);
+    });
+
+    testWidgets('⌘J passa pelas suas e, sem nenhuma, vai ao Duo que espera', (
+      tester,
+    ) async {
+      Future<void> next() async {
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyJ);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+        await settle(tester);
+      }
+
+      final s = await open(
+        tester,
+        state: DuoJobState.asking,
+        mine: const ActivitySummary(attention: 1),
+      );
+      await next();
+      expect(s.sidebar.selected, ['a']);
+      expect(find.byType(DuoPage), findsNothing);
+
+      s.tabs.push(const [
+        WorkbenchTab(id: 'b', name: 'beta', isActive: true),
+        WorkbenchTab(
+          id: 'c',
+          name: 'cedro',
+          summary: ActivitySummary(attention: 1),
+        ),
+      ]);
+      await settle(tester);
+      await next();
+      expect(s.sidebar.selected, ['a'], reason: 'na dele, quem chama é ele');
+      expect(find.byType(DuoPage), findsOneWidget);
+    });
+
+    testWidgets('apagado, a tela dele não fica vazia', (tester) async {
+      final s = await open(tester);
+      await tester.tap(key('rail-duo-egeon'));
+      await settle(tester);
+      s.duo.push(const []);
+      await settle(tester);
+      expect(find.byType(DuoPage), findsNothing);
+      expect(key('rail-duo-create'), findsOneWidget);
+    });
+
+    testWidgets('o ovo cria, e a tela dele abre quando ele nasce', (
+      tester,
+    ) async {
+      final s = await open(tester, duos: const []);
+      await tester.tap(key('rail-duo-create'));
+      await settle(tester);
+      await tester.enterText(key('duo-form-name'), 'Aurora');
+      await tester.pump();
+      await tester.tap(key('duo-form-next'));
+      await settle(tester);
+      await tester.tap(key('duo-scope-p1'));
+      await tester.pump();
+      await tester.tap(key('duo-form-next'));
+      await settle(tester);
+      await tester.tap(key('duo-form-next'));
+      await settle(tester);
+      expect(s.duo.calls, ['create Aurora']);
+      expect(find.byType(DuoPage), findsNothing);
+      s.duo.push([duoWith(id: 'aurora', name: 'Aurora')]);
+      await settle(tester);
+      expect(find.byType(DuoPage), findsOneWidget);
+      expect(find.text('Aurora'), findsWidgets);
+    });
+
+    testWidgets('o que o core recusa vira aviso', (tester) async {
+      final s = await open(tester, front: 'c');
+      s.duo.refuse = 'a revisora está conferindo';
+      await tester.tap(key('duo-strip-take'));
+      await settle(tester);
+      expect(find.text('a revisora está conferindo'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 10));
+      await settle(tester);
+    });
+
+    testWidgets('no menu aberto, as dele saem de Suas bancadas', (
+      tester,
+    ) async {
+      final s = await open(tester);
+      await openDrawer(tester);
+      final tree = sampleTree();
+      s.sidebar.push(
+        SidebarTree(
+          workspaces: [
+            SidebarWorkspace(
+              id: 'w1',
+              name: 'Duck',
+              projects: [
+                SidebarProject(
+                  id: 'p1',
+                  name: 'egeon',
+                  path: '~',
+                  benches: [sidebar.bench('c', name: 'cedro')],
+                ),
+              ],
+            ),
+          ],
+          recent: [
+            ...tree.recent,
+            sidebar.bench('c', name: 'cedro'),
+          ],
+        ),
+      );
+      await settle(tester);
+      expect(key('menu-duo-job-chat'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(BenchCard),
+          matching: find.text('cedro'),
+        ),
+        findsNothing,
+      );
+      // Na árvore do projeto ela continua, com o rosto dele na frente.
+      expect(find.byType(DuoBenchFace), findsOneWidget);
     });
   });
 
@@ -933,10 +1186,7 @@ void main() {
     tester,
   ) async {
     final s = await mount(tester);
-    await tester.tap(find.bySemanticsLabel('Novo'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-    await tester.tap(find.text('Novo workspace…'));
+    await tester.tap(find.bySemanticsLabel('Novo workspace'));
     await tester.pump();
     expect(s.forms.single, isA<NewWorkspace>());
   });
@@ -1531,12 +1781,9 @@ void main() {
     });
   });
 
-  test('aberta, a barra lateral é a coluna ao lado do trilho; recolhida, só '
+  test('aberto, o menu é a coluna no lugar do trilho; recolhido, só '
       'o trilho', () {
-    expect(
-      RootLayout.leftColumn(collapsed: false),
-      RootLayout.railColumn + RootLayout.sidebarColumn,
-    );
+    expect(RootLayout.leftColumn(collapsed: false), RootLayout.sidebarColumn);
     expect(RootLayout.leftColumn(collapsed: true), RootLayout.railColumn);
   });
 

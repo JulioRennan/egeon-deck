@@ -461,7 +461,7 @@ class _ItemButton extends StatelessWidget {
                   ),
                   child: EgIcon(
                     EgIcons.edit,
-                    size: 13,
+                    size: EgIconSize.sm,
                     color: EgeonColors.soft,
                   ),
                 ),
@@ -594,7 +594,7 @@ class _FileChip extends StatelessWidget {
                     semanticLabel: 'Tirar $path',
                     builder: (context, _) => EgIcon(
                       EgIcons.x,
-                      size: EgeonSize.iconSm - 2,
+                      size: EgIconSize.xs,
                       color: c.textSecondary,
                     ),
                   ),

@@ -233,7 +233,7 @@ impl WorkbenchColor {
 /// Sem caixa nem acento (`caseInsensitive` e `diacriticInsensitive` do
 /// Foundation). Cobre as letras latinas acentuadas, que são as dos rótulos e
 /// as que alguém digitaria.
-fn fold(text: &str) -> String {
+pub(crate) fn fold(text: &str) -> String {
     text.chars()
         .flat_map(char::to_lowercase)
         .map(|c| match c {

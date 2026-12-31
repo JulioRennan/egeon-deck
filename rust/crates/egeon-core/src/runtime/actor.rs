@@ -16,6 +16,7 @@ mod bench_removal;
 mod chat_commands;
 mod chat_queue;
 mod dispatch_commands;
+mod duo_commands;
 mod exists;
 mod launch;
 mod library_commands;
@@ -252,6 +253,7 @@ pub struct Actor {
     voice: voice_commands::VoiceDesk,
     speech: speech_commands::SpeechDesk,
     words: voice_words_commands::WordsDesk,
+    duo: duo_commands::DuoDesk,
     /// O app está na frente (decisão 33); sem a UI dizer, não está.
     pub(super) app_active: bool,
     /// A última conferência de agentes ociosos (decisão 108).
@@ -312,6 +314,7 @@ impl Actor {
             voice: voice_commands::VoiceDesk::default(),
             speech: speech_commands::SpeechDesk::default(),
             words: voice_words_commands::WordsDesk::default(),
+            duo: duo_commands::DuoDesk::default(),
             app_active: false,
             suspension_checked: None,
             unfinished: None,
@@ -446,6 +449,7 @@ impl Actor {
             Trace => self.trace_route(route, request, reply),
             Preview => self.preview_route(request, reply),
             Pronounce => self.words_route(&request, reply),
+            Duo => self.duo_route(&request, reply),
             Worktree | NodeClear | WorkbenchClear | Remove | Model => {
                 self.node_route(route, request, reply);
             }
@@ -486,6 +490,7 @@ impl Actor {
         self.activity_tick();
         self.speech_tick(now);
         self.limits_tick(now);
+        self.duo_tick(now);
     }
 
     /// O git do usuário, com o PATH que os terminais recebem.
@@ -568,6 +573,7 @@ impl Actor {
                 // agendada sai antes de os terminais caírem.
                 self.update_shutdown();
                 self.flush_clocks();
+                self.duo_flush();
                 self.track_unfinished();
                 let sessions = self.shutdown();
                 let procs = self.drivers.procs.clone();
@@ -762,6 +768,25 @@ impl Actor {
             CommandKind::SetVoiceWords(set) => self.words_set(re, set.words),
             CommandKind::VoiceWordsAgents(allow) => self.words_allow(re, allow.on),
             CommandKind::TryVoiceWord(attempt) => self.words_try(re, attempt),
+            CommandKind::DuoCreate(form) => match self.duo_create(client, re, form.profile) {
+                Some(reply) => reply,
+                None => return,
+            },
+            CommandKind::DuoTask(asked) => match self.duo_task(client, re, asked) {
+                Some(reply) => reply,
+                None => return,
+            },
+            CommandKind::DuoSet(form) => self.duo_set(re, form.profile),
+            CommandKind::DuoSay(said) => self.duo_say(re, said),
+            CommandKind::DuoAnswer(answer) => self.duo_answer(re, answer),
+            CommandKind::DuoForget(forget) => self.duo_forget(re, forget),
+            CommandKind::DuoRoutineSave(asked) => self.duo_routine_save(re, asked),
+            CommandKind::DuoRoutineTry(asked) => match self.duo_routine_try(client, re, asked) {
+                Some(reply) => reply,
+                None => return,
+            },
+            CommandKind::DuoRoutine(asked) => self.duo_routine(re, &asked),
+            CommandKind::DuoRemove(gone) => self.duo_remove(re, &gone.duo),
             CommandKind::UiFocus(f) => {
                 // Sair do app com uma bancada na tela é sair dela: o "terminou"
                 // que você estava vendo não volta como número no ícone
@@ -995,6 +1020,7 @@ impl Actor {
             Topic::VoiceMode => self.speech_snapshot(),
             Topic::Dictation => self.dictation_snapshot(),
             Topic::VoiceWords => self.words_snapshot(),
+            Topic::Duos => self.duo_snapshot(),
             Topic::Workspaces => Event {
                 topic: topic.clone(),
                 body: EventBody::Workspaces(self.workspaces_state()),
@@ -1095,7 +1121,7 @@ impl Actor {
     /// A árvore com o que só o ator sabe: a atividade de cada bancada (do
     /// dispatch) e o cronômetro dela (do `org`).
     fn workspaces_state(&mut self) -> WorkspacesState {
-        let summaries = self.dispatch.coordination.dispatcher.activity_summary();
+        let summaries = self.activity_on_screen();
         self.workspaces_state_with(&summaries)
     }
 
@@ -1153,8 +1179,15 @@ impl Actor {
             .map(|w| w.name.clone())
     }
 
+    /// As bancadas do Duo entram pelo que ele espera de você, e não pelos
+    /// terminais delas.
     pub(super) fn badge_of(&self, summaries: &BTreeMap<String, ActivitySummary>) -> u32 {
-        crate::features::activity::model::badge(summaries, self.bench_in_view().as_deref())
+        let attended = self.duo_attended();
+        let yours = summaries
+            .iter()
+            .filter(|(name, _)| !attended.contains(*name));
+        crate::features::activity::model::badge(yours, self.bench_in_view().as_deref())
+            + self.duo_waiting()
     }
 
     /// Os nós da bancada. As filas têm de estar criadas (`queue_sync`): quem
@@ -1231,7 +1264,7 @@ impl Actor {
                     // retrato de quem acabou de assinar vai só para ele, e
                     // gravá-lo faria o relógio achar que os outros já têm a
                     // árvore nova.
-                    let summaries = self.dispatch.coordination.dispatcher.activity_summary();
+                    let summaries = self.activity_on_screen();
                     self.activity_watch.published = summaries.clone();
                     self.activity_watch.badge = self.badge_of(&summaries);
                     EventBody::Workspaces(self.workspaces_state_with(&summaries))

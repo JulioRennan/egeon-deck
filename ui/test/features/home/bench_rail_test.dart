@@ -19,7 +19,6 @@ const _c = EgeonColors.dark;
 
 Widget _rail(
   List<WorkbenchTab> tabs, {
-  bool open = false,
   List<String>? log,
   bool manage = false,
 }) => Align(
@@ -28,10 +27,9 @@ Widget _rail(
     height: 600,
     child: BenchRail(
       tabs: tabs,
-      drawerOpen: open,
       onPick: (id) => log?.add('pick:$id'),
-      onNew: () => log?.add('nova'),
-      onToggleDrawer: () => log?.add('gaveta'),
+      onSearch: () => log?.add('procurar'),
+      onOpen: () => log?.add('abrir'),
       onClose: manage ? (id) => log?.add('fechar:$id') : null,
       onReorder: manage ? (ids) => log?.add('ordem:${ids.join(',')}') : null,
     ),
@@ -53,46 +51,49 @@ WorkbenchTab _tab(
 );
 
 void main() {
-  test('as iniciais: primeira maiúscula, segunda como está', () {
-    expect(BenchRail.initials('egeon-deck'), 'Eg');
-    expect(BenchRail.initials('AGROS-3662'), 'AG');
-    expect(BenchRail.initials('Análise de performance'), 'An');
-    expect(BenchRail.initials('x'), 'X');
-    expect(BenchRail.initials('  '), '?');
-  });
-
-  testEg(
-    '44 de largura, com Nova bancada, Todas as bancadas e uma tecla por bancada',
-    (tester) async {
-      await tester.pumpWidget(
-        egHost(
-          _rail([_tab('a', 'egeon-deck', active: true), _tab('b', 'agros')]),
-        ),
-      );
-      // A coluna das pastilhas; a faixa em volta é a área do hover.
-      final pill = find
-          .descendant(
-            of: find.byType(BenchRail),
-            matching: find.byType(GlassSurface),
-          )
-          .first;
-      expect(tester.getSize(pill).width, BenchRail.width);
-      expect(find.bySemanticsLabel('Nova bancada'), findsOneWidget);
-      expect(find.bySemanticsLabel('Todas as bancadas'), findsOneWidget);
-      expect(find.text('Eg'), findsOneWidget);
-      expect(find.text('Ag'), findsOneWidget);
+  test(
+    'as iniciais: das duas primeiras palavras, ou as duas primeiras letras',
+    () {
+      expect(BenchRail.initials('egeon-deck'), 'ED');
+      expect(BenchRail.initials('AGROS-3662'), 'A3');
+      expect(BenchRail.initials('Análise de performance'), 'AD');
+      expect(BenchRail.initials('x'), 'X');
+      expect(BenchRail.initials('  '), '?');
     },
   );
 
-  testEg('as teclas chamam pegar, nova e gaveta', (tester) async {
+  testEg('44 de largura, com Abrir o menu, Procurar e uma tecla por bancada', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      egHost(
+        _rail([_tab('a', 'egeon-deck', active: true), _tab('b', 'agros')]),
+      ),
+    );
+    // A coluna das pastilhas; a faixa em volta é a área do hover.
+    final pill = find
+        .descendant(
+          of: find.byType(BenchRail),
+          matching: find.byType(GlassSurface),
+        )
+        .first;
+    expect(tester.getSize(pill).width, BenchRail.width);
+    expect(find.bySemanticsLabel('Procurar'), findsOneWidget);
+    expect(find.bySemanticsLabel('Nova bancada'), findsNothing);
+    expect(find.bySemanticsLabel('Abrir o menu'), findsOneWidget);
+    expect(find.text('ED'), findsOneWidget);
+    expect(find.text('Ag'), findsOneWidget);
+  });
+
+  testEg('as teclas chamam pegar, procurar e abrir', (tester) async {
     final log = <String>[];
     await tester.pumpWidget(
       egHost(_rail([_tab('a', 'um'), _tab('b', 'dois')], log: log)),
     );
     await tester.tap(find.text('Do'));
-    await tester.tap(find.bySemanticsLabel('Nova bancada'));
-    await tester.tap(find.bySemanticsLabel('Todas as bancadas'));
-    expect(log, ['pick:b', 'nova', 'gaveta']);
+    await tester.tap(find.bySemanticsLabel('Procurar'));
+    await tester.tap(find.bySemanticsLabel('Abrir o menu'));
+    expect(log, ['pick:b', 'procurar', 'abrir']);
   });
 
   testEg('arrastar uma tecla para baixo reordena e manda a ordem nova ao '
@@ -294,31 +295,24 @@ void main() {
     await mouse.removePointer();
   });
 
-  testEg('o contador total soma os pedidos de todas as bancadas', (
-    tester,
-  ) async {
+  testEg('a foto de cada workspace abre o menu', (tester) async {
+    var opened = 0;
     await tester.pumpWidget(
       egHost(
-        _rail([
-          _tab('a', 'um', summary: const ActivitySummary(attention: 2)),
-          _tab('b', 'dois', summary: const ActivitySummary(attention: 3)),
-        ]),
+        SizedBox(
+          height: 600,
+          child: BenchRail(
+            tabs: const [],
+            workspaces: const [(id: 'w1', name: 'Duck', icon: null)],
+            onPick: (_) {},
+            onSearch: () {},
+            onOpen: () => opened++,
+          ),
+        ),
       ),
     );
-    expect(find.text('5'), findsOneWidget);
-    await tester.pumpWidget(egHost(_rail([_tab('a', 'um')])));
-    expect(
-      find.byWidgetPredicate((w) => w is Text && w.data == '0'),
-      findsNothing,
-    );
-  });
-
-  testEg('a gaveta aberta acende o botão (accentSoft)', (tester) async {
-    await tester.pumpWidget(egHost(_rail([_tab('a', 'um')], open: true)));
-    final box = tester
-        .widgetList<AnimatedContainer>(find.byType(AnimatedContainer))
-        .map((c) => (c.decoration! as BoxDecoration).color);
-    expect(box, contains(_c.accentSoft));
+    await tester.tap(find.byKey(const ValueKey('rail-workspace-w1')));
+    expect(opened, 1);
   });
 
   testEg('muitas bancadas rolam em vez de estourar', (tester) async {
@@ -328,10 +322,9 @@ void main() {
           height: 300,
           child: BenchRail(
             tabs: [for (var i = 0; i < 30; i++) _tab('$i', 'bancada $i')],
-            drawerOpen: false,
             onPick: (_) {},
-            onNew: () {},
-            onToggleDrawer: () {},
+            onSearch: () {},
+            onOpen: () {},
           ),
         ),
       ),

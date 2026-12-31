@@ -4,6 +4,7 @@ import 'package:egeon_deck/core/adapters/injector.dart';
 import 'package:egeon_deck/core/adapters/clipboard_writer.dart';
 import 'package:egeon_deck/core/adapters/path_picker.dart';
 import 'package:egeon_deck/features/assistant/domain/repository/assistant_repository.dart';
+import 'package:egeon_deck/features/duo/domain/repository/duo_repository.dart';
 import 'package:egeon_deck/features/goto/domain/repository/goto_repository.dart';
 import 'package:egeon_deck/features/home/domain/repository/menu_repository.dart';
 import 'package:egeon_deck/features/library/domain/repository/library_repository.dart';
@@ -36,6 +37,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'fake_chat_repository.dart';
 import 'fake_chrome_logins.dart';
+import 'fake_duo_repository.dart';
 import 'fake_goto_repository.dart';
 import 'fake_library_repository.dart';
 import 'fake_menu.dart';
@@ -85,6 +87,7 @@ void injectFakes({
   DictationRepository? dictation,
   VoiceWordsRepository? voiceWords,
   AssistantRepository? assistant,
+  DuoRepository? duo,
 }) {
   registerDomain();
   if (assistant != null) {
@@ -128,6 +131,8 @@ void injectFakes({
   } else {
     put<PreviewRepository>(FakeFilesRepository());
   }
+  // A casca sempre os assina: sem falso dado, nenhum Duo.
+  put<DuoRepository>(duo ?? FakeDuoRepository());
   // A casca sempre o assina: sem falso dado, o modo voz fica fechado.
   put<VoiceRepository>(voice ?? FakeVoiceRepository());
   // Todo composer o assina: sem falso dado, não há microfone.

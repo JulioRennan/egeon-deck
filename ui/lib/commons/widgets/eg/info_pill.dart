@@ -58,7 +58,7 @@ class InfoPill extends StatelessWidget {
               if (icon != null) ...[
                 EgIcon(
                   icon!,
-                  size: EgeonSize.iconSm,
+                  size: EgIconSize.sm,
                   color: attention ? c.attention : c.textMuted,
                 ),
                 const SizedBox(width: 6),

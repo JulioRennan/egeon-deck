@@ -178,7 +178,7 @@ class AgentStrip extends StatelessWidget {
                   child: Center(
                     child: EgIcon(
                       EgIcons.rotateCcw,
-                      size: 14,
+                      size: EgIconSize.sm,
                       color: s.hovered ? c.textPrimary : c.textMuted,
                     ),
                   ),
@@ -366,7 +366,11 @@ class _AutoRow extends StatelessWidget {
                 SizedBox(
                   width: 14,
                   child: on
-                      ? EgIcon(EgIcons.check, size: 14, color: c.accent)
+                      ? EgIcon(
+                          EgIcons.check,
+                          size: EgIconSize.sm,
+                          color: c.accent,
+                        )
                       : null,
                 ),
                 const SizedBox(width: 10),
@@ -658,7 +662,7 @@ class _VoiceChip extends StatelessWidget {
             children: [
               EgIcon(
                 EgIcons.wave,
-                size: 14,
+                size: EgIconSize.sm,
                 color: on ? context.eg.accent : null,
               ),
               const SizedBox(width: 6),

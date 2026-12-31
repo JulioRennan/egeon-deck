@@ -247,7 +247,11 @@ class Breadcrumb extends StatelessWidget {
                   ),
                 ),
                 gap,
-                EgIcon(EgIcons.chevronDown, size: 12, color: c.textMuted),
+                EgIcon(
+                  EgIcons.chevronDown,
+                  size: EgIconSize.xs,
+                  color: c.textMuted,
+                ),
               ],
             ),
           ),

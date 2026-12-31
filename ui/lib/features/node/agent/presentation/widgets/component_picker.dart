@@ -114,7 +114,11 @@ class _ComponentPickerState extends State<ComponentPicker> {
     padding: const EdgeInsets.symmetric(vertical: EgeonSpace.s8),
     child: Column(
       children: [
-        EgIcon(EgIcons.component, size: 40, color: context.eg.accent),
+        EgIcon.scaled(
+          EgIcons.components,
+          dimension: 40,
+          color: context.eg.accent,
+        ),
         const SizedBox(height: 10),
         Text(
           'Nenhum componente salvo ainda',

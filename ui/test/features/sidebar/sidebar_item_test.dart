@@ -1,12 +1,14 @@
+import 'package:egeon_deck/commons/widgets/eg/spinner.dart';
+import 'package:egeon_deck/commons/widgets/eg/status.dart';
+import 'package:egeon_deck/features/sidebar/presentation/widgets/bench_signal.dart';
+import 'package:egeon_deck/features/sidebar/domain/entities/sidebar_bench.dart';
 import 'package:egeon_deck/commons/widgets/eg/done_check.dart';
 import 'package:egeon_deck/commons/widgets/eg/hourglass.dart';
-import 'package:egeon_deck/commons/widgets/eg/live_dot.dart';
 import 'package:egeon_deck/commons/widgets/eg/eg_icon.dart';
 import 'package:egeon_deck/commons/widgets/eg/status_dot.dart';
 import 'package:egeon_deck/commons/widgets/workspace_mark.dart';
 import 'package:egeon_deck/core/domain/entities/activity_summary.dart';
 import 'package:egeon_deck/features/sidebar/domain/entities/sidebar_tree.dart';
-import 'package:egeon_deck/features/usage/domain/entities/usage_view.dart';
 import 'package:egeon_deck/features/sidebar/domain/entities/stack_badge.dart';
 import 'package:egeon_deck/features/sidebar/presentation/widgets/sidebar_item.dart';
 import 'package:egeon_deck/theme/egeon_colors.dart';
@@ -16,7 +18,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/eg_host.dart';
-import '../../support/fake_usage_repository.dart';
 import '../../support/inject_fakes.dart';
 import '../../support/sidebar_fixtures.dart';
 
@@ -26,7 +27,7 @@ Widget _host(Widget child) => egHost(SizedBox(width: 320, child: child));
 
 void main() {
   testEg(
-    'workspace: 44 de altura mínima, inicial em quadrado de 26, nome e contagem',
+    'workspace: 40 de altura, inicial em quadrado de 28, nome e contagem',
     (tester) async {
       await tester.pumpWidget(
         _host(
@@ -37,14 +38,11 @@ void main() {
           ),
         ),
       );
-      expect(
-        tester.getSize(find.byType(SidebarItem)).height,
-        greaterThanOrEqualTo(44),
-      );
+      expect(tester.getSize(find.byType(SidebarItem)).height, 40);
       expect(find.text('D'), findsOneWidget);
-      expect(tester.getSize(find.byType(WorkspaceMark)), const Size(26, 26));
+      expect(tester.getSize(find.byType(WorkspaceMark)), const Size(28, 28));
       expect(find.text('duck'), findsOneWidget);
-      expect(find.text('0 bancadas'), findsOneWidget);
+      expect(find.text('0'), findsNothing);
       expect(find.byType(StatusDot), findsNothing);
     },
   );
@@ -58,6 +56,7 @@ void main() {
           workspace: const SidebarWorkspace(
             id: 'w',
             name: 'duck',
+            collapsed: true,
             activity: ActivitySummary(attention: 1),
           ),
           onPressed: () {},
@@ -78,48 +77,47 @@ void main() {
     expect(find.text('C'), findsOneWidget);
   });
 
-  testEg('projeto: pasta, nome em textPrimary e a contagem sempre à vista', (
-    tester,
-  ) async {
-    final project = SidebarProject(
-      id: 'p',
-      name: 'egeon',
-      path: '~/egeon',
-      benches: [bench('a'), bench('b')],
-    );
-    await tester.pumpWidget(
-      _host(
-        SidebarItem.project(
-          project: project,
-          owner: const SidebarWorkspace(id: 'w', name: 'W'),
-          onPressed: () {},
-          onMenu: (_) {},
-          onAdd: () {},
+  testEg(
+    'projeto: nome em textPrimary e a contagem, que dá lugar ao + no hover',
+    (tester) async {
+      final project = SidebarProject(
+        id: 'p',
+        name: 'egeon',
+        path: '~/egeon',
+        benches: [bench('a'), bench('b')],
+      );
+      await tester.pumpWidget(
+        _host(
+          SidebarItem.project(
+            project: project,
+            owner: const SidebarWorkspace(id: 'w', name: 'W'),
+            onPressed: () {},
+            onMenu: (_) {},
+            onAdd: () {},
+          ),
         ),
-      ),
-    );
-    expect(tester.getSize(find.byType(SidebarItem)).height, 32);
-    expect(
-      tester.widgetList<EgIcon>(find.byType(EgIcon)).map((i) => i.icon.name),
-      contains('folder'),
-    );
-    expect(find.text('2'), findsOneWidget);
+      );
+      expect(tester.getSize(find.byType(SidebarItem)).height, 36);
+      expect(find.text('2'), findsOneWidget);
 
-    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-    await mouse.addPointer(location: Offset.zero);
-    await mouse.moveTo(tester.getCenter(find.text('egeon')));
-    await tester.pump(const Duration(milliseconds: 200));
-    expect(find.text('2'), findsOneWidget, reason: 'a contagem fica no hover');
-    expect(
-      tester.widget<Text>(find.text('egeon')).style!.color,
-      EgeonColors.dark.textPrimary,
-    );
-    await mouse.removePointer();
-  });
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      await mouse.moveTo(tester.getCenter(find.text('egeon')));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(
+        find.text('2').hitTestable(),
+        findsNothing,
+        reason: 'o + entra no lugar',
+      );
+      expect(
+        tester.widget<Text>(find.text('egeon')).style!.color,
+        EgeonColors.dark.textPrimary,
+      );
+      await mouse.removePointer();
+    },
+  );
 
-  testEg('projeto guardado leva o ícone da gaveta; sem caminho, o alerta', (
-    tester,
-  ) async {
+  testEg('projeto sem caminho leva o alerta', (tester) async {
     await tester.pumpWidget(
       _host(
         SidebarItem.project(
@@ -140,14 +138,13 @@ void main() {
     final icons = tester
         .widgetList<EgIcon>(find.byType(EgIcon))
         .map((i) => i.icon.name);
-    expect(icons, containsAll(['archive', 'alert']));
+    expect(icons, contains('alert'));
     expect(tester.widget<Text>(find.text('velho')).style!.color, _c.danger);
   });
 
-  testEg('bancada: nome na cor, 500; selecionada 600 com fundo a 12% e traço', (
+  testEg('bancada: uma linha de 36; a selecionada em 600 com fundo a 12%', (
     tester,
   ) async {
-    injectFakes();
     Future<void> show({required bool selected}) => tester.pumpWidget(
       _host(
         SidebarItem.bench(
@@ -158,9 +155,10 @@ void main() {
       ),
     );
     await show(selected: false);
+    expect(tester.getSize(find.byType(SidebarItem)).height, 36);
     var name = tester.widget<Text>(find.text('deck'));
-    expect(name.style!.color, _c.idRose);
-    expect(name.style!.fontWeight, FontWeight.w500);
+    expect(name.style!.color, _c.textPrimary);
+    expect(name.maxLines, 1);
 
     await show(selected: true);
     name = tester.widget<Text>(find.text('deck'));
@@ -169,26 +167,6 @@ void main() {
         .widgetList<DecoratedBox>(find.byType(DecoratedBox))
         .map((d) => (d.decoration as BoxDecoration).color);
     expect(fills, contains(_c.idRose.withValues(alpha: 0.12)));
-    expect(fills, contains(_c.idRose), reason: 'o traço da selecionada');
-  });
-
-  testEg('bancada de nome longo vai a duas linhas e corta', (tester) async {
-    injectFakes();
-    await tester.pumpWidget(
-      _host(
-        SidebarItem.bench(
-          bench: bench(
-            'x',
-            name: 'Atualizar planilhas a partir de books e fichas ' * 3,
-          ),
-          onPressed: () {},
-          onMenu: (_) {},
-        ),
-      ),
-    );
-    final text = tester.widget<Text>(find.byType(Text).first);
-    expect(text.maxLines, 2);
-    expect(text.overflow, TextOverflow.ellipsis);
   });
 
   testEg('a gaveta dos guardados: "Gaveta vazia" não abre, "Gaveta · N" abre', (
@@ -236,196 +214,86 @@ void main() {
     expect(anchors.single.width, 0, reason: 'âncora é um ponto');
   });
 
-  testEg(
-    'bancada: os estados dos agentes aparecem juntos; Parada só sem nenhum',
-    (tester) async {
-      injectFakes();
-      Widget item(ActivitySummary activity, {bool selected = false}) => _host(
-        SidebarItem.bench(
-          bench: bench('a', activity: activity, selected: selected),
-          onPressed: () {},
-          onMenu: (_) {},
+  group('o sinal da bancada', () {
+    Future<void> show(
+      WidgetTester tester,
+      SidebarBench b, {
+      bool showIdle = false,
+    }) => tester.pumpWidget(_host(BenchSignal(b, showIdle: showIdle)));
+
+    testEg('um só, na ordem: pedido, terminou, trabalho, segundo plano', (
+      tester,
+    ) async {
+      await show(
+        tester,
+        bench(
+          'a',
+          activity: const ActivitySummary(attention: 1, done: 1, working: 1),
         ),
       );
-      await tester.pumpWidget(
-        item(const ActivitySummary(attention: 2, working: 2, done: 1)),
-      );
-      expect(find.text('2 esperando você'), findsOneWidget);
-      expect(find.text('1 terminou'), findsOneWidget);
-      expect(find.text('2 em trabalho'), findsOneWidget);
-      expect(find.text('Parada'), findsNothing);
-
-      // Na bancada selecionada também: o estado é o dos agentes.
-      await tester.pumpWidget(
-        item(const ActivitySummary(done: 1), selected: true),
-      );
-      expect(find.text('1 terminou'), findsOneWidget);
-      expect(find.text('Parada'), findsNothing);
-
-      await tester.pumpWidget(item(ActivitySummary.none));
-      expect(find.text('Parada'), findsOneWidget);
-
-      // De pé e sem nada a fazer: pronta, com a luz acesa.
-      await tester.pumpWidget(
-        _host(
-          SidebarItem.bench(
-            bench: bench('a', live: true),
-            onPressed: () {},
-            onMenu: (_) {},
-          ),
-        ),
-      );
-      expect(find.text('Pronta'), findsOneWidget);
-      expect(find.text('Parada'), findsNothing);
-    },
-  );
-
-  testEg(
-    'bancada: bolinha laranja na lateral quando pede você, check quando terminou; a selecionada não leva',
-    (tester) async {
-      injectFakes();
-      Color? border(ActivitySummary activity, {bool selected = false}) {
-        return tester
-            .widgetList<LiveDot>(find.byType(LiveDot))
-            .map((r) => r.color)
-            .nonNulls
-            .firstOrNull;
-      }
-
-      Future<void> show(ActivitySummary activity, {bool selected = false}) =>
-          tester.pumpWidget(
-            _host(
-              SidebarItem.bench(
-                bench: bench('a', activity: activity, selected: selected),
-                onPressed: () {},
-                onMenu: (_) {},
-              ),
-            ),
-          );
-      final c = EgeonColors.dark;
-      await show(const ActivitySummary(attention: 1, done: 1));
       expect(
-        border(ActivitySummary.none),
-        c.attention,
-        reason: 'laranja vence verde',
-      );
-      await show(const ActivitySummary(done: 1));
-      expect(border(ActivitySummary.none), isNull);
-      expect(find.byType(DoneCheck), findsOneWidget);
-      await show(const ActivitySummary(working: 1));
-      expect(border(ActivitySummary.none), isNull);
-      await show(const ActivitySummary(done: 1), selected: true);
-      expect(
-        border(ActivitySummary.none),
-        isNull,
-        reason: 'o foco vence o aviso',
+        tester.widget<StatusDot>(find.byType(StatusDot)).status,
+        Status.attention,
       );
       expect(find.byType(DoneCheck), findsNothing);
-    },
-  );
 
-  testEg(
-    'bancada: o traço fica 11 à esquerda do cartão, curto e inteiro no hover',
-    (tester) async {
-      injectFakes();
-      await tester.pumpWidget(
-        _host(
-          SidebarItem.bench(
-            bench: bench('a'),
-            onPressed: () {},
-            onMenu: (_) {},
-          ),
-        ),
+      await show(
+        tester,
+        bench('a', activity: const ActivitySummary(done: 1, working: 1)),
       );
-      final card = tester.getTopLeft(find.byType(SidebarItem));
-      final bar = find.byKey(const ValueKey('bench-bar'));
-      expect(tester.getTopLeft(bar).dx, card.dx - 11);
-      expect(tester.getSize(bar).width, 2);
-      final resting = tester.getSize(bar).height;
-      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-      await mouse.addPointer(location: Offset.zero);
-      await mouse.moveTo(tester.getCenter(find.byType(SidebarItem)));
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(tester.getSize(bar).height, greaterThan(resting));
+      expect(find.byType(DoneCheck), findsOneWidget);
+      expect(find.byType(Spinner), findsNothing);
+
+      await show(
+        tester,
+        bench('a', activity: const ActivitySummary(working: 1, background: 1)),
+      );
+      expect(find.byType(Spinner), findsOneWidget);
+
+      await show(
+        tester,
+        bench('a', activity: const ActivitySummary(background: 1)),
+      );
+      expect(find.byType(Hourglass), findsOneWidget);
+    });
+
+    testEg('parada fica vazia na árvore e com o ponto no cartão', (
+      tester,
+    ) async {
+      await show(tester, bench('a'));
+      expect(find.byType(StatusDot), findsNothing);
+      await show(tester, bench('a'), showIdle: true);
       expect(
-        tester.getSize(bar).height,
-        tester.getSize(find.byType(SidebarItem)).height,
+        tester.widget<StatusDot>(find.byType(StatusDot)).status,
+        Status.idle,
       );
-      await mouse.removePointer();
-    },
-  );
-
-  testEg(
-    'bancada: o preço fica sempre embaixo, numa linha só dele, mesmo cabendo',
-    (tester) async {
-      final usage = FakeUsageRepository(
-        const UsageView(pill: UsagePillView(text: 'US\$ 3,04')),
-      );
-      injectFakes(usage: usage);
-      Future<void> mount(ActivitySummary activity) => tester.pumpWidget(
-        _host(
-          SidebarItem.bench(
-            bench: bench('a', activity: activity),
-            onPressed: () {},
-            onMenu: (_) {},
-          ),
-        ),
-      );
-      Future<void> check(ActivitySummary activity, Finder state) async {
-        await mount(activity);
-        await tester.pump();
-        await tester.pump();
-        final cost = find.byKey(const ValueKey('bench-cost-a'));
-        expect(cost, findsOneWidget);
-        expect(
-          tester.getTopLeft(cost).dy,
-          greaterThanOrEqualTo(tester.getBottomLeft(state).dy),
-          reason: 'o preço desce para a própria linha',
-        );
-        expect(tester.getTopLeft(cost).dx, tester.getTopLeft(state).dx);
-      }
-
-      // Um estado só cabia ao lado do preço; mesmo assim o preço desce.
-      await check(
-        const ActivitySummary(done: 1),
-        find.byKey(const ValueKey('state-done')),
-      );
-      // Vários estados: o preço continua abaixo de todos.
-      await check(
-        const ActivitySummary(attention: 2, working: 2, done: 1),
-        find.byKey(const ValueKey('state-working')),
-      );
-    },
-  );
-
-  testEg(
-    'bancada: quem espera um vizinho aparece com a ampulheta, à parte do trabalho',
-    (tester) async {
-      injectFakes(usage: FakeUsageRepository(const UsageView()));
-      await tester.pumpWidget(
-        _host(
-          SidebarItem.bench(
-            bench: bench(
-              'a',
-              activity: const ActivitySummary(working: 1, background: 2),
-            ),
-            onPressed: () {},
-            onMenu: (_) {},
-          ),
-        ),
-      );
-      await tester.pump();
-      expect(find.text('1 em trabalho'), findsOneWidget);
-      expect(find.text('2 em segundo plano'), findsOneWidget);
+      await show(tester, bench('a', live: true), showIdle: true);
       expect(
-        find.descendant(
-          of: find.byKey(const ValueKey('state-background')),
-          matching: find.byType(Hourglass),
-        ),
-        findsOneWidget,
+        tester.widget<StatusDot>(find.byType(StatusDot)).status,
+        Status.ready,
       );
-    },
-  );
+    });
+
+    test('a dica diz tudo por extenso', () {
+      String text(SidebarBench b) => BenchSignal.textOf(b);
+      expect(
+        text(
+          bench(
+            'a',
+            activity: const ActivitySummary(attention: 2, working: 1, done: 1),
+          ),
+        ),
+        '2 esperando você · 1 terminou · 1 em trabalho',
+      );
+      expect(text(bench('a')), 'Parada');
+      expect(text(bench('a', live: true)), 'Pronta');
+      expect(text(bench('a', removing: true)), 'removendo…');
+      expect(
+        text(bench('a', pathExists: false)),
+        'caminho não existe — ~/code/a',
+      );
+    });
+  });
 
   testEg('projeto: os selos de stack vêm sob o nome; sem eles, nada', (
     tester,
@@ -446,7 +314,7 @@ void main() {
     );
     await tester.pumpWidget(item(const []));
     expect(find.byKey(const ValueKey('stack-Rs')), findsNothing);
-    expect(tester.getSize(find.byType(SidebarItem)).height, 32);
+    expect(tester.getSize(find.byType(SidebarItem)).height, 36);
 
     await tester.pumpWidget(
       item(const [

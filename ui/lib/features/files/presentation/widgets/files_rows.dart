@@ -184,7 +184,7 @@ class RowIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) => EgIcon(
     icon,
-    size: EgeonSize.iconSm,
+    size: EgIconSize.sm,
     color: color ?? context.eg.textSecondary,
   );
 }

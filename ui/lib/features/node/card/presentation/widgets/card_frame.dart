@@ -601,7 +601,11 @@ class _CardFrameState extends State<CardFrame> {
   Widget _titles(EgeonColors c) {
     final lead = widget.kind == NodeKind.queue
         // A fila não tem estado de terminal: só o ícone da lista (14).
-        ? EgIcon(_kindIcon(widget.kind), size: 14, color: c.textSecondary)
+        ? EgIcon(
+            _kindIcon(widget.kind),
+            size: EgIconSize.sm,
+            color: c.textSecondary,
+          )
         : Stack(
             clipBehavior: Clip.none,
             children: [
@@ -781,7 +785,7 @@ class _HeaderButton extends StatelessWidget {
               child: Center(
                 child: EgIcon(
                   icon,
-                  size: 14,
+                  size: EgIconSize.sm,
                   color: lit || s.pressed ? c.textPrimary : c.textMuted,
                 ),
               ),

@@ -1,6 +1,7 @@
 import '../../features/assistant/di/assistant_injection.dart';
 import '../../features/canvas/di/canvas_injection.dart';
 import '../../features/chat/di/chat_injection.dart';
+import '../../features/duo/di/duo_injection.dart';
 import '../../features/files/di/files_injection.dart';
 import '../../features/preview/di/preview_injection.dart';
 import '../../features/goto/di/goto_injection.dart';
@@ -99,6 +100,7 @@ void registerInfrastructure(Map<String, String> environment) {
   registerTemplateRepositories();
   registerFilesRepositories();
   registerPreviewRepositories();
+  registerDuoRepositories();
 }
 
 /// Usecases, cubits e registros de cada módulo, sobre os repositórios que
@@ -152,4 +154,5 @@ void registerDomain() {
   registerTemplateDomain();
   registerFilesDomain();
   registerPreviewDomain();
+  registerDuoDomain();
 }

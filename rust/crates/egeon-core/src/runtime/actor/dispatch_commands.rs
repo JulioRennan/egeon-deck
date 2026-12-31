@@ -33,6 +33,7 @@ use crate::features::dispatch::marker::{
 use crate::features::dispatch::profile::TargetProfile;
 use crate::features::dispatch::request::DispatchRequest;
 use crate::features::dispatch::routes as dispatch;
+use crate::features::dispatch::service::workbench_of;
 use crate::features::dispatch::{Dispatcher, Hook, Surface};
 use crate::features::maestro::controller::{MaestroEffect, MaestroWiring};
 use crate::features::maestro::planner::MaestroContext;
@@ -132,6 +133,8 @@ struct View<'a> {
     pty: &'a dyn crate::ports::pty::PtyDriver,
     cli_dir: std::path::PathBuf,
     is_executable: crate::features::agent::claude::catalog::Executable,
+    /// As bancadas que um Duo toca.
+    attended: HashSet<String>,
 }
 
 impl View<'_> {
@@ -191,6 +194,10 @@ impl World for View<'_> {
 
     fn notifier_authorized(&self) -> bool {
         self.authorized
+    }
+
+    fn attended(&self, address: &str) -> bool {
+        self.attended.contains(workbench_of(address))
     }
 }
 
@@ -454,6 +461,7 @@ impl Actor {
             pty: &*self.drivers.pty,
             cli_dir: self.config.paths.cli_dir(),
             is_executable: self.drivers.is_executable,
+            attended: self.duo_attended(),
         };
         let result = run(&mut coordination, &view);
         self.dispatch.coordination = coordination;
@@ -603,6 +611,14 @@ impl Actor {
         }
     }
 
+    /// O pedido deste terminal foi respondido por fora da tela.
+    pub(super) fn dispatch_answered(&mut self, address: &str, now: SystemTime) {
+        let out = self
+            .with_coordination(|c, w| ((), c.answered(address, now, w)))
+            .1;
+        self.dispatch_apply(out);
+    }
+
     /// A bancada `name` ficou na frente (ou saiu dela): o "terminou" dos
     /// terminais dela já foi visto (`main.swift:714`).
     pub(super) fn dispatch_workbench_opened(&mut self, name: &str) {
@@ -682,11 +698,19 @@ impl Actor {
                 Outward::Withdraw { identifier } => self.drivers.notifier.withdraw(&identifier),
                 // Depois das releituras do `Stop`: a resposta inteira já está no
                 // transcript quando o histórico a lê (`AppControl.turnEnded`).
-                Outward::TurnStarted { address } => self.turn_moved(&address, true),
-                Outward::TurnEnded { address, .. } => {
+                Outward::TurnStarted { address } => {
+                    self.turn_moved(&address, true);
+                    self.duo_turn_started(&address);
+                }
+                Outward::TurnEnded {
+                    address,
+                    transcript,
+                    started_at,
+                } => {
                     self.turn_moved(&address, false);
                     self.chat_turn_ended(&address);
                     self.naming_turn_ended(&address);
+                    self.duo_turn_ended(&address, transcript, started_at);
                 }
                 Outward::Spoke { address } => self.conversation_moved(&address),
             }

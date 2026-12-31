@@ -224,12 +224,20 @@ class _BlockRowState extends State<_BlockRow> {
       (ReaderDone(), _) => _Marker(
         key: const ValueKey('marker-sent'),
         background: c.steelActive,
-        child: EgIcon(EgIcons.check, size: 10, color: c.textSecondary),
+        child: EgIcon.scaled(
+          EgIcons.check,
+          dimension: 10,
+          color: c.textSecondary,
+        ),
       ),
       (null, true) when onBlock != null => _Marker(
         key: const ValueKey('marker-comment'),
         background: c.steel,
-        child: EgIcon(EgIcons.message, size: 12, color: c.textSecondary),
+        child: EgIcon(
+          EgIcons.message,
+          size: EgIconSize.xs,
+          color: c.textSecondary,
+        ),
       ),
       _ => null,
     };

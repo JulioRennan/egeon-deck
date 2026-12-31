@@ -48,7 +48,7 @@ class EdgeLabel extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                EgIcon(EgIcons.refresh, size: 12, color: foreground),
+                EgIcon(EgIcons.refresh, size: EgIconSize.xs, color: foreground),
                 const SizedBox(width: 4),
                 Text(
                   text,

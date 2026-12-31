@@ -78,7 +78,7 @@ class WorkbenchClock extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            EgIcon(glyph, size: 12, color: icon),
+            EgIcon(glyph, size: EgIconSize.xs, color: icon),
             const SizedBox(width: 4),
             Text(
               format(_value(p)),

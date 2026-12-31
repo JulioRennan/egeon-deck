@@ -87,7 +87,7 @@ class DictationStatusLine extends StatelessWidget {
         text: 'Abrindo o microfone…',
       ),
       DictationRecording(notice: final notice?) => VoiceLine(
-        mark: EgIcon(EgIcons.octagon, size: EgeonSize.iconSm, color: c.danger),
+        mark: EgIcon(EgIcons.octagon, size: EgIconSize.sm, color: c.danger),
         text: notice,
         color: c.danger,
       ),
@@ -101,7 +101,7 @@ class DictationStatusLine extends StatelessWidget {
         text: 'Transcrevendo…',
       ),
       DictationFailed(:final message) => VoiceLine(
-        mark: EgIcon(EgIcons.octagon, size: EgeonSize.iconSm, color: c.danger),
+        mark: EgIcon(EgIcons.octagon, size: EgIconSize.sm, color: c.danger),
         text: message,
         color: c.danger,
       ),

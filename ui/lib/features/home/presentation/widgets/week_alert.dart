@@ -100,7 +100,7 @@ class WeekAlert extends StatelessWidget {
                     ),
                     child: EgIcon(
                       EgIcons.x,
-                      size: EgeonSize.iconSm,
+                      size: EgIconSize.sm,
                       color: s.hovered ? c.textPrimary : c.textSecondary,
                     ),
                   ),

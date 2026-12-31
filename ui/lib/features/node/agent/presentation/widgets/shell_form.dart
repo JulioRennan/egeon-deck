@@ -327,7 +327,11 @@ class _Glyph extends StatelessWidget {
         color: c.steel,
         borderRadius: BorderRadius.circular(11),
       ),
-      child: EgIcon(EgIcons.terminal, size: 20, color: c.textSecondary),
+      child: EgIcon(
+        EgIcons.terminal,
+        size: EgIconSize.lg,
+        color: c.textSecondary,
+      ),
     );
   }
 }

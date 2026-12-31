@@ -107,7 +107,7 @@ class _PreviewReviewBarState extends State<PreviewReviewBar> {
                       ),
                       EgIcon(
                         _list ? EgIcons.chevronDown : EgIcons.chevronUp,
-                        size: EgeonEditorSize.iconXs,
+                        size: EgIconSize.xs,
                         color: c.textSecondary,
                       ),
                     ],

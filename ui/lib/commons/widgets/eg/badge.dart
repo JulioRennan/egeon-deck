@@ -73,7 +73,7 @@ class Badge extends StatelessWidget {
     if (showIcon) {
       final iconColor = plain ? c.textMuted : foreground;
       if (icon != null) {
-        lead = EgIcon(icon!, size: 12, color: iconColor);
+        lead = EgIcon(icon!, size: EgIconSize.xs, color: iconColor);
       } else if (tone is _OfStatus) {
         lead = switch ((tone as _OfStatus).status) {
           Status.running => const Spinner(size: 12),
@@ -87,12 +87,20 @@ class Badge extends StatelessWidget {
               ),
             ),
           ),
-          Status.success => EgIcon(EgIcons.check, size: 12, color: iconColor),
-          Status.danger => EgIcon(EgIcons.octagon, size: 12, color: iconColor),
+          Status.success => EgIcon(
+            EgIcons.check,
+            size: EgIconSize.xs,
+            color: iconColor,
+          ),
+          Status.danger => EgIcon(
+            EgIcons.octagon,
+            size: EgIconSize.xs,
+            color: iconColor,
+          ),
           Status.background || Status.waiting => const Hourglass(),
           Status.retrying => EgIcon(
             EgIcons.refresh,
-            size: 12,
+            size: EgIconSize.xs,
             color: iconColor,
           ),
           Status.ready || Status.idle || Status.dead => null,

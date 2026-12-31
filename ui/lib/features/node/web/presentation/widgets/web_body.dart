@@ -202,7 +202,11 @@ class _ProfilePicker extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 6),
-                  EgIcon(EgIcons.chevronDown, size: 12, color: c.textMuted),
+                  EgIcon(
+                    EgIcons.chevronDown,
+                    size: EgIconSize.xs,
+                    color: c.textMuted,
+                  ),
                 ],
               ),
             ),

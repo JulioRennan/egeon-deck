@@ -82,7 +82,11 @@ class _QueueStripState extends State<QueueStrip> {
               child: Row(
                 spacing: 6,
                 children: [
-                  EgIcon(EgIcons.queue, size: 14, color: c.textSecondary),
+                  EgIcon(
+                    EgIcons.queue,
+                    size: EgIconSize.sm,
+                    color: c.textSecondary,
+                  ),
                   Text(
                     '${next.length} na fila',
                     style: EgeonType.caption.copyWith(
@@ -129,7 +133,7 @@ class _QueueStripState extends State<QueueStrip> {
                   ),
                   EgIcon(
                     _open ? EgIcons.chevronDown : EgIcons.chevronUp,
-                    size: 12,
+                    size: EgIconSize.xs,
                     color: c.textMuted,
                   ),
                 ],
@@ -193,7 +197,7 @@ class _QueueStripState extends State<QueueStrip> {
       child: Row(
         spacing: 8,
         children: [
-          EgIcon(EgIcons.play, size: 12, color: c.running),
+          EgIcon(EgIcons.play, size: EgIconSize.xs, color: c.running),
           Expanded(
             child: Text(
               item.text,

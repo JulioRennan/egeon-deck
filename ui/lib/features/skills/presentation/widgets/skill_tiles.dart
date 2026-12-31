@@ -319,7 +319,7 @@ class _SkillAddFieldState extends State<SkillAddField> {
         child: Row(
           spacing: EgeonSpace.s2,
           children: [
-            EgIcon(EgIcons.plus, size: EgeonSize.iconSm, color: c.textMuted),
+            EgIcon(EgIcons.plus, size: EgIconSize.sm, color: c.textMuted),
             Expanded(
               child: Text(
                 widget.label,
@@ -467,7 +467,7 @@ class SkillIconButton extends StatelessWidget {
             ),
             child: EgIcon(
               icon,
-              size: removes ? 13 : 15,
+              size: EgIconSize.sm,
               color: !hot
                   ? c.textSecondary
                   : removes
@@ -560,7 +560,7 @@ class SkillAddSlot extends StatelessWidget {
           Center(
             child: EgIcon(
               EgIcons.plus,
-              size: EgeonSize.icon,
+              size: EgIconSize.md,
               color: hovered ? c.accent : EgeonColors.label,
             ),
           ),

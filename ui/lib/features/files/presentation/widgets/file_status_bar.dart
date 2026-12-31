@@ -46,7 +46,7 @@ class FileStatusBar extends StatelessWidget {
               children: [
                 EgIcon(
                   EgIcons.changes,
-                  size: EgeonEditorSize.iconXs,
+                  size: EgIconSize.xs,
                   color: c.textMuted,
                 ),
                 Text(branch, style: style),

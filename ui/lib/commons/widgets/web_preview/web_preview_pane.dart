@@ -296,7 +296,7 @@ class _PickedBar extends StatelessWidget {
       child: Row(
         spacing: EgeonSpace.s2,
         children: [
-          EgIcon(EgIcons.crosshair, size: 14, color: c.pickLabel),
+          EgIcon(EgIcons.crosshair, size: EgIconSize.sm, color: c.pickLabel),
           Flexible(
             child: Text(
               element.title,
@@ -453,7 +453,7 @@ class _WebFootState extends State<_WebFoot> {
                     children: [
                       EgIcon(
                         EgIcons.chevronRight,
-                        size: 12,
+                        size: EgIconSize.xs,
                         color: c.textMuted,
                       ),
                       Text(
