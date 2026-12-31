@@ -120,6 +120,28 @@ Veja [o contrato](docs/c.md) e <https://egeon.dev>, ~~não~~ \\*literal\\*.
     expect(last.plain, endsWith('não *literal*.'));
   });
 
+  test('link dentro do negrito e do itálico continua link', () {
+    List<MdSpan> spans(String text) =>
+        (parseMarkdown(text).single.block as MdParagraph).spans;
+
+    final whole = spans('**[o contrato](docs/c.md)**').single as MdLink;
+    expect((whole.label, whole.url), ('o contrato', 'docs/c.md'));
+
+    final middle = spans('**Veja [o contrato](docs/c.md) antes**, hoje');
+    expect(
+      [for (final s in middle) s.runtimeType],
+      [MdBold, MdLink, MdBold, MdText],
+    );
+    expect(mdPlain(middle), 'Veja o contrato antes, hoje');
+
+    expect(spans('*[o contrato](docs/c.md)*').single, isA<MdLink>());
+    expect(
+      spans('**use `flutter test` aqui**').single.plain,
+      'use flutter test aqui',
+      reason: 'sem link, o negrito segue inteiro',
+    );
+  });
+
   test('a seleção cai nos blocos que a contêm, com o pedaço de cada um', () {
     final all = [for (final b in blocks) b.block];
     final one = locateSelection(all, 'frete zero ou bloquear')!;
