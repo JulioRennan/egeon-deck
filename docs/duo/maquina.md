@@ -299,7 +299,7 @@ Detalhes do que está no código. São a leitura das regras acima, não regras n
 - Abrir a conversa retira os avisos dela; o clique num aviso abre a conversa.
 - Não avisam a primeira fala de quem acabou de nascer nem as que vêm do disco (D5). A bancada que não abre não tem fala
   na conversa, mas avisa.
-- Limites conhecidos, aguardando o aval do Julio: no Windows não há aviso nem clique (decisão 54), só o som; e abrir a
+- Limites conhecidos, aceitos pelo Julio: no Windows não há aviso nem clique (decisão 54), só o som; e abrir a
   conversa não retira os avisos de antes de o app reiniciar.
 
 **Você no meio**
