@@ -74,6 +74,7 @@ citados entre parênteses.
 
 ### Alterado
 
+- O app do celular tem a logo do Egeon, a mesma do computador (decisão 166).
 - Na prévia de um documento, o ✓ que ficava parado ao lado do trecho comentado agora mostra o andamento: gira enquanto o agente trabalha, avisa se ele precisa de você ou parou no meio e, quando termina, aparece por um instante e some. O que o agente mudou fica destacado por mais tempo e vai sumindo aos poucos. Vale no computador e no celular (decisão 164).
 - Menu lateral novo: Procurar, Skills, Componentes e Templates em cima; "Suas bancadas", com as últimas em que você mexeu, e "Workspaces", com todos os projetos e a foto de cada um, no meio; contas e configurações no pé. Aberto, ele ocupa o lugar do trilho; recolhido, mostra também as fotos dos workspaces. O estado da bancada é um sinal à direita do nome, o preço saiu da lista e a busca passa a ser o "Ir para…" (decisão 148).
 - Os ícones do app inteiro foram redesenhados numa família só: mesmo traço, mesmos cantos arredondados e quatro tamanhos. Para usar os seus, ponha um `icons.json` na pasta de dados do Egeon, com só o que quiser trocar, e reabra o app (decisão 139).

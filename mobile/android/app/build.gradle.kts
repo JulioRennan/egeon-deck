@@ -15,7 +15,6 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "dev.duckcoder.egeondeck.mobile"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
@@ -27,6 +26,23 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+    }
+
+    // O `dev` convive com o de verdade no mesmo aparelho. O link do código de
+    // pareamento (`egeon://`) abre só o `prod`.
+    flavorDimensions += "canal"
+    productFlavors {
+        create("prod") {
+            dimension = "canal"
+            manifestPlaceholders["egeonName"] = "Egeon"
+            manifestPlaceholders["egeonScheme"] = "egeon"
+        }
+        create("dev") {
+            dimension = "canal"
+            applicationIdSuffix = ".dev"
+            manifestPlaceholders["egeonName"] = "Egeon Dev"
+            manifestPlaceholders["egeonScheme"] = "egeon-dev"
+        }
     }
 
     buildTypes {
