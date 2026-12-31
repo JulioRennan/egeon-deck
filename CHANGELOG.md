@@ -105,6 +105,7 @@ citados entre parênteses.
 
 ### Corrigido
 
+- O esforço do agente aparece antes da primeira resposta dele, também com o modelo padrão da conta. Ficava "—".
 - No topo do chat, o rosto do agente com o terminal fechado não fica mais apagado.
 - Com o teclado numa página da prévia, os atalhos do app que não estão no menu (⌘J, ⌥⌘\, ⌃`) voltam a funcionar, uma vez por aperto.
 - A conta do Claude com assinatura não aparece mais com limite desconhecido: enquanto o número não chega, o menu diz que ele vem na próxima resposta do agente.
