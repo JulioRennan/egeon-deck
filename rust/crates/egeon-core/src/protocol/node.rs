@@ -386,6 +386,15 @@ pub struct UiFocus {
     pub window: Option<WindowSize>,
 }
 
+/// `ui_duo`: a conversa com um Duo que está à vista, com o app na frente. É o
+/// que decide se a fala dele vira notificação (decisão 151). Sem `duo`, nenhuma.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct UiDuo {
+    /// id do Duo; sem isto, nenhuma conversa está na frente
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub duo: Option<String>,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct WindowSize {
     pub w: f64,

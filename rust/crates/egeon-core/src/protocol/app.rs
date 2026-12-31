@@ -77,6 +77,9 @@ pub enum AppEffect {
     /// Trazer a janela para a frente: o `NSApp.activate` do clique numa
     /// notificação (a bancada e o foco do chat já vêm nos tópicos deles).
     Activate,
+    /// Abrir a conversa com este Duo: o clique na notificação dele. O
+    /// `activate` vem em seguida.
+    OpenDuo { duo: String },
     /// Decisão 35: uma rota de tela do Swift (`/layout`, `/sidebar`,
     /// `/geometry`, `/shot`) que o `egeon` ou um teste chamou. A UI faz e
     /// responde com `ui_reply{request: id, status, body}`.

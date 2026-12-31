@@ -134,14 +134,14 @@ fn the_duo_answers_the_written_ask_and_waits_for_the_dialog() {
     );
     assert!(d.target("deck/b").unwrap().question_open());
     d.enqueue("deck/b", "aviso do app".into());
-    assert!(d.enqueue_from_duo("deck/b", "Lista aprovada".into()));
+    assert!(d.enqueue_from_duo("deck/b", "Lista aprovada".into(), vec![]));
     let sent = ticks(&mut d, &w, "deck/b", 6_000, 9_000);
     assert!(sent.contains("Lista aprovada"), "{sent}");
     assert!(!sent.contains("aviso do app"), "{sent}");
 
     turn_starts(&mut d, &w, "deck/b", 9_100);
     d.dialog_opened("deck/b", false);
-    assert!(d.enqueue_from_duo("deck/b", "Mais rápido".into()));
+    assert!(d.enqueue_from_duo("deck/b", "Mais rápido".into(), vec![]));
     let sent = ticks(&mut d, &w, "deck/b", 9_250, 12_000);
     assert!(!sent.contains("Mais rápido"), "{sent}");
 }

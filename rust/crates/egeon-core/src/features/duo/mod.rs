@@ -8,12 +8,16 @@
 pub mod bench;
 pub mod book;
 pub mod decider;
+pub mod errand;
 pub mod error;
 pub mod git;
 pub mod look;
 pub mod model;
+pub mod notice;
 pub mod office;
+pub mod photos;
 pub mod routine;
+pub mod show;
 pub mod step;
 pub mod store;
 pub mod talk;
@@ -23,6 +27,18 @@ pub mod view;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+mod tests_benches;
+#[cfg(test)]
+mod tests_clearing;
+#[cfg(test)]
+mod tests_finish;
+#[cfg(test)]
+mod tests_many;
+#[cfg(test)]
 mod tests_office;
+#[cfg(test)]
+mod tests_reach;
+#[cfg(test)]
+mod tests_result;
 #[cfg(test)]
 mod tests_routine;

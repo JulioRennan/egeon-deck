@@ -749,7 +749,7 @@ pub(super) struct NodeState {
 
 type Job = Box<dyn FnOnce(&mut Actor) + Send>;
 
-type Then<T> = Box<dyn FnOnce(&mut Actor, T) + Send>;
+pub(super) type Then<T> = Box<dyn FnOnce(&mut Actor, T) + Send>;
 type Removed = (Vec<BenchWorktree>, Option<Removal>);
 
 /// Roda o trabalho na fila de bloqueantes; pânico dele vira texto de erro em
@@ -1010,7 +1010,7 @@ impl Actor {
     /// sai da lista se nada resistiu; sobra de pasta não segura a bancada: o
     /// registro já foi, e a faxina vem depois que os processos dela morrerem
     /// (ADR-060).
-    fn start_removal(
+    pub(super) fn start_removal(
         &mut self,
         name: &str,
         purge_worktrees: bool,
@@ -1193,7 +1193,7 @@ impl Actor {
 
 /// O texto de "A bancada não foi removida" (`purgeAndRemove` do Swift): o que
 /// já saiu e o que resistiu. Sem worktree no meio, o erro da remoção.
-fn removal_failure(body: &BenchRemoved) -> String {
+pub(super) fn removal_failure(body: &BenchRemoved) -> String {
     let failed = body.failed.as_deref().unwrap_or_default();
     if failed.is_empty() {
         return body
@@ -1561,7 +1561,7 @@ impl Actor {
 
 use crate::features::worktree::duplicate::Target;
 use crate::features::worktree::merge;
-use crate::features::worktree::new_bench;
+use crate::features::worktree::new_bench::{self, Base};
 use crate::features::worktree::routes::{
     OrgSnapshot, WorktreeEffect, worktree_with as worktree_route,
 };
@@ -1631,7 +1631,7 @@ impl Actor {
                     new_bench::Request {
                         project: n.project.as_str(),
                         branch: &n.branch,
-                        base: n.base.as_deref(),
+                        base: n.base.as_deref().map_or(Base::Current, Base::Same),
                         name: n.name.as_deref(),
                         template: template.as_ref(),
                     },

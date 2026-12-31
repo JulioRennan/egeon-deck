@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:egeon_deck/commons/widgets/eg/button.dart';
-import 'package:egeon_deck/features/duo/domain/entities/duo.dart';
 import 'package:egeon_deck/features/duo/presentation/widgets/duo_form.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,15 +14,14 @@ void main() {
   setUp(() => repository = FakeDuoRepository(organization: duoOrganization()));
 
   /// Abre o formulário e guarda no que ele deu.
-  Future<List<String?>> open(WidgetTester tester, {Duo? duo}) async {
+  Future<List<String?>> open(WidgetTester tester) async {
     final results = <String?>[];
-    if (duo != null) repository.duos = [duo];
     await pumpDuo(
       tester,
       repository,
       Builder(
         builder: (context) => GestureDetector(
-          onTap: () async => results.add(await showDuoForm(context, duo: duo)),
+          onTap: () async => results.add(await showDuoForm(context)),
           child: const Text('abrir'),
         ),
       ),
@@ -90,6 +88,9 @@ void main() {
     await tester.tap(byKey('duo-form-next'));
     await settleDuo(tester);
     expect(repository.profile!.projects, ['p1', 'p2']);
+    expect(repository.profile!.workspaces, [
+      'w1',
+    ], reason: 'o de pasta ausente não impede o workspace de ser dado inteiro');
   });
 
   testWidgets('a busca acha pelo projeto e pelo workspace', (tester) async {
@@ -122,27 +123,26 @@ void main() {
     expect(results, isEmpty);
   });
 
-  testWidgets('ajustar guarda no mesmo Duo', (tester) async {
-    await open(tester, duo: duoWith());
-    expect(find.text('Configurar Egeon'), findsOneWidget);
-    await tester.enterText(byKey('duo-form-name'), 'Egeonzinho');
+  testWidgets('o projeto de outro Duo não se marca', (tester) async {
+    repository.duos = [duoWith()];
+    await open(tester);
+    await tester.enterText(byKey('duo-form-name'), 'Aurora');
     await tester.pump();
-    await tester.tap(byKey('duo-form-save'));
+    await next(tester);
+    expect(find.text('É do Egeon'), findsOneWidget);
+    await tester.tap(byKey('duo-scope-p1'), warnIfMissed: false);
+    await tester.pump();
+    expect(enabled(tester, 'duo-form-next'), isFalse);
+    await tester.tap(byKey('duo-scope-w1'));
+    await tester.pump();
+    await next(tester);
+    await tester.tap(byKey('duo-form-next'));
     await settleDuo(tester);
-    expect(repository.calls, ['update egeon']);
-    expect(repository.profile!.name, 'Egeonzinho');
-    expect(repository.profile!.projects, ['p1']);
-  });
-
-  testWidgets('apagar pergunta antes', (tester) async {
-    await open(tester, duo: duoWith());
-    await tester.ensureVisible(byKey('duo-form-dismiss'));
-    await settleDuo(tester);
-    await tester.tap(byKey('duo-form-dismiss'));
-    await settleDuo(tester);
-    expect(repository.calls, isEmpty);
-    await tester.tap(find.text('Apagar').last);
-    await settleDuo(tester);
-    expect(repository.calls, ['dismiss egeon']);
+    expect(repository.profile!.projects, ['p2']);
+    expect(
+      repository.profile!.workspaces,
+      isEmpty,
+      reason: 'o workspace não é todo dele',
+    );
   });
 }

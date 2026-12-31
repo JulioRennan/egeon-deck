@@ -15,7 +15,9 @@ import 'package:egeon_deck/core/domain/entities/view_mode.dart';
 import 'package:egeon_deck/core/domain/entities/workbench.dart';
 import 'package:egeon_deck/core/domain/entities/workbench_node.dart';
 import 'package:egeon_deck/core/domain/entities/activity_summary.dart';
+import 'package:egeon_deck/features/chat/domain/entities/dictation.dart';
 import 'package:egeon_deck/features/duo/domain/entities/duo.dart';
+import 'package:egeon_deck/features/voice/domain/entities/voice_conversation.dart';
 import 'package:egeon_deck/features/duo/domain/entities/duo_job.dart';
 import 'package:egeon_deck/features/duo/presentation/page/duo_page.dart';
 import 'package:egeon_deck/features/duo/presentation/widgets/duo_bench_face.dart';
@@ -51,6 +53,7 @@ import 'package:egeon_deck/features/home/presentation/widgets/root_layout.dart';
 import 'package:egeon_deck/theme/egeon_colors.dart';
 import 'package:egeon_deck/features/home/presentation/widgets/top_bar.dart';
 import 'package:egeon_deck/commons/widgets/shell_layers.dart';
+import 'package:egeon_deck/commons/widgets/eg/talk_button.dart';
 import 'package:egeon_deck/core/domain/entities/workbench_clock.dart';
 import 'package:egeon_client/features/usage/domain/entities/usage_view.dart';
 import 'package:egeon_deck/features/usage/presentation/widgets/usage_chip.dart';
@@ -71,7 +74,9 @@ import 'package:egeon_deck/features/preview/presentation/widgets/preview_window.
 
 import '../../support/chat_fixtures.dart';
 import '../../support/fake_agent_repository.dart';
+import '../../support/fake_dictation_repository.dart';
 import '../../support/fake_duo_repository.dart';
+import '../../support/fake_voice_repository.dart';
 import '../../support/fake_files_repository.dart';
 import '../../support/files_fixtures.dart';
 
@@ -133,6 +138,8 @@ class Shell {
        duo = duo ?? FakeDuoRepository() {
     injectFakes(
       duo: this.duo,
+      voice: voice,
+      dictation: dictation,
       files: this.filesRepo,
       shell: shell,
       sidebar: sidebar,
@@ -151,6 +158,8 @@ class Shell {
     );
   }
 
+  final voice = FakeVoiceRepository();
+  final dictation = FakeDictationRepository();
   final templates = FakeTemplateRepository();
   final chatRepository = FakeChatRepository();
 
@@ -647,6 +656,28 @@ void main() {
         expect(find.byType(TemplatePage), findsNothing);
       });
 
+      testWidgets('a notificação do Duo pergunta pelo que não foi salvo', (
+        tester,
+      ) async {
+        final s = await open(tester, dirty: true);
+        s.duo.push([duoWith()]);
+        await settle(tester);
+        s.requests.openDuo('egeon');
+        await settle(tester);
+        expect(find.text('Sair sem salvar o template?'), findsOneWidget);
+        await tester.tap(find.text('Cancelar').last);
+        await settle(tester);
+        expect(find.byType(DuoPage), findsNothing);
+        expect(find.byType(TemplatePage), findsOneWidget);
+
+        s.requests.openDuo('egeon');
+        await settle(tester);
+        await tester.tap(find.text('Descartar'));
+        await settle(tester);
+        expect(find.byType(TemplatePage), findsNothing);
+        expect(find.byType(DuoPage), findsOneWidget);
+      });
+
       testWidgets('clicar na bancada que já estava atrás volta para ela', (
         tester,
       ) async {
@@ -909,6 +940,155 @@ void main() {
       expect(s.tabs.picked, ['a']);
       expect(find.byType(DuoPage), findsNothing);
       expect(find.byKey(const ValueKey('canvas')), findsOneWidget);
+    });
+
+    group('a voz', () {
+      const partner = VoiceWithDuo(id: 'egeon', name: 'Egeon');
+      VoiceConversation talk({
+        VoiceWith partner = partner,
+        VoicePhase phase = VoicePhase.listening,
+      }) => VoiceConversation(
+        partner: partner,
+        phase: phase,
+        voice: 'female',
+        options: const [
+          VoiceOption(value: 'female', label: 'Feminina'),
+          VoiceOption(value: 'male', label: 'Masculina'),
+        ],
+      );
+
+      Future<Shell> talkable(WidgetTester tester) async {
+        final s = await open(tester);
+        await tester.tap(key('rail-duo-egeon'));
+        await settle(tester);
+        expect(key('duo-talk'), findsNothing, reason: 'sem a voz instalada');
+        expect(key('composer-dictate'), findsNothing);
+        s.dictation.push(null);
+        await settle(tester);
+        return s;
+      }
+
+      String typed(WidgetTester tester) => tester
+          .widget<EditableText>(
+            find.descendant(
+              of: key('duo-composer'),
+              matching: find.byType(EditableText),
+            ),
+          )
+          .controller
+          .text;
+
+      testWidgets('conversa com ele pelas mesmas peças do chat', (
+        tester,
+      ) async {
+        final s = await talkable(tester);
+        // O mesmo botão do chat, e um só.
+        expect(find.byType(TalkButton), findsOneWidget);
+        await tester.tap(key('duo-talk'));
+        s.voice.push(talk());
+        await settle(tester);
+        expect(key('voice-stage'), findsOneWidget);
+        expect(key('voice-float'), findsNothing, reason: 'já está à vista');
+        expect(key('duo-talk'), findsNothing);
+        expect(key('composer-dictate'), findsNothing);
+
+        await tester.tap(key('voice-mute'));
+        await tester.tap(key('duo-voice-menu'));
+        await settle(tester);
+        await tester.tap(find.text('Voz masculina'));
+        await settle(tester);
+        s.voice.push(talk(phase: VoicePhase.speaking));
+        await settle(tester);
+        await tester.tap(key('voice-interrupt'));
+        await tester.tap(key('voice-close'));
+        s.voice.push(null);
+        await settle(tester);
+        expect(s.voice.sent, [
+          'start duo egeon',
+          'mute true',
+          'voice male',
+          'interrupt',
+          'stop',
+        ]);
+        expect(key('duo-talk'), findsOneWidget);
+      });
+
+      testWidgets('fora da tela dele a esfera segue à vista', (tester) async {
+        final s = await talkable(tester);
+        s.voice.push(talk());
+        await settle(tester);
+        await tester.tap(
+          find.descendant(
+            of: find.byType(BenchRail),
+            matching: find.text('Al'),
+          ),
+        );
+        await settle(tester);
+        await settle(tester);
+        expect(key('voice-float'), findsOneWidget);
+        await tester.tap(key('rail-duo-egeon'));
+        await settle(tester);
+        await settle(tester);
+        expect(key('voice-float'), findsNothing);
+        expect(key('voice-stage'), findsOneWidget);
+      });
+
+      testWidgets('conversando com um agente, a dele fica fechada', (
+        tester,
+      ) async {
+        final s = await talkable(tester);
+        s.voice.push(
+          talk(
+            partner: const VoiceWithAgent(
+              workbenchId: 'b',
+              nodeId: 'claude',
+              bench: 'beta',
+            ),
+          ),
+        );
+        await settle(tester);
+        expect(key('voice-float'), findsOneWidget);
+        await tester.enterText(key('duo-composer'), 'e');
+        await tester.enterText(key('duo-composer'), '');
+        await settle(tester);
+        expect(key('duo-talk'), findsOneWidget, reason: 'para passar a ele');
+      });
+
+      testWidgets('dita no campo, e Enter manda quando a fala acaba', (
+        tester,
+      ) async {
+        final s = await talkable(tester);
+        await tester.enterText(key('duo-composer'), 'Olha isto:');
+        await tester.tap(key('composer-dictate'));
+        s.dictation.push(DictationPhase.recording, text: 'o chat');
+        await tester.pump();
+        expect(typed(tester), 'Olha isto: o chat');
+        expect(find.textContaining('Ditando'), findsOneWidget);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pump();
+        expect(s.duo.calls, isEmpty, reason: 'o fim da fala ainda vem');
+        s.dictation.push(DictationPhase.done, text: 'o chat demora');
+        await settle(tester);
+        expect(s.dictation.sent, ['start', 'finish']);
+        expect(
+          s.duo.calls.single,
+          startsWith('say egeon: Olha isto: o chat demora'),
+        );
+        expect(typed(tester), '');
+      });
+    });
+
+    testWidgets('o clique na notificação dele abre a conversa', (tester) async {
+      final s = await open(tester);
+      s.requests.openDuo('sumiu');
+      await settle(tester);
+      expect(find.byType(DuoPage), findsNothing, reason: 'já foi dispensado');
+
+      s.requests.openDuo('egeon');
+      await settle(tester);
+      expect(find.byType(DuoPage), findsOneWidget);
+      expect(s.duo.seen, ['egeon']);
     });
 
     testWidgets('a bancada em que ele trabalha fica com ele no trilho', (

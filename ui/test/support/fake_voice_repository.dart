@@ -21,6 +21,9 @@ class FakeVoiceRepository implements VoiceRepository {
   }) async => sent.add('start $workbenchId/$nodeId');
 
   @override
+  Future<void> startDuo(String duo) async => sent.add('start duo $duo');
+
+  @override
   Future<void> stop() async => sent.add('stop');
 
   @override

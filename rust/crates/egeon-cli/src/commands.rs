@@ -181,24 +181,39 @@ fn duo(args: &[Vec<u8>], sock: &Path, io: &mut Streams) -> i32 {
         (Some(b"items"), Some(b"--none")) => (b"/duo?do=items".to_vec(), Body::Bytes(Vec::new())),
         (Some(b"items"), _) => (b"/duo?do=items".to_vec(), lines(2)),
         (Some(b"review"), _) => (b"/duo?do=review".to_vec(), lines(2)),
-        (Some(b"deliver"), _) => (
-            b"/duo?do=deliver".to_vec(),
-            Body::Bytes(rest(2).join(&b' ')),
-        ),
+        (Some(b"deliver"), _) => match delivered(rest(2)) {
+            Some((path, summary)) => (path, Body::Bytes(summary)),
+            None => return usage_error(io, DUO_USAGE),
+        },
         (Some(b"done"), Some(item)) => (
             join(&[b"/duo?do=done&item=", enc(item).as_bytes()]),
             Body::Bytes(rest(3).join(&b' ')),
         ),
-        _ => {
-            return usage_error(
-                io,
-                "uso: egeon duo [items [--none] | done <item> [como conferir] | deliver [resumo] \
-                 | review] (itens e veredito no stdin, um por linha)",
-            );
-        }
+        _ => return usage_error(io, DUO_USAGE),
     };
     let body = read(io, body);
     said(io, sock, "POST", &path, Some(&body))
+}
+
+const DUO_USAGE: &str = "uso: egeon duo [items [--none] | done <item> [como conferir] | deliver \
+                         [--show <url|arquivo>] [resumo] | review] (itens e veredito no stdin, um \
+                         por linha)";
+
+/// A rota da entrega e o resumo. `None` para um `--show` sem o que abrir.
+fn delivered(args: &[Vec<u8>]) -> Option<(Vec<u8>, Vec<u8>)> {
+    let mut path = b"/duo?do=deliver".to_vec();
+    let Some(at) = args.iter().position(|a| a == b"--show") else {
+        return Some((path, args.join(&b' ')));
+    };
+    let target = args.get(at + 1).filter(|t| !t.is_empty())?;
+    path.extend_from_slice(b"&show=");
+    path.extend_from_slice(enc(target).as_bytes());
+    if let Ok(cwd) = std::env::current_dir() {
+        path.extend_from_slice(b"&cwd=");
+        path.extend_from_slice(enc(cwd.to_string_lossy().as_bytes()).as_bytes());
+    }
+    let summary = [&args[..at], &args[at + 2..]].concat();
+    Some((path, summary.join(&b' ')))
 }
 
 /// Imprime só o `text` da resposta, ou o `error` dela.

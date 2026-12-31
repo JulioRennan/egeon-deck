@@ -26,6 +26,9 @@ class SocketVoiceRepository implements VoiceRepository {
       _request('voice_mode_start', {'workbench': workbenchId, 'node': nodeId});
 
   @override
+  Future<void> startDuo(String duo) => _request('voice_mode_duo', {'duo': duo});
+
+  @override
   Future<void> stop() => _request('voice_mode_stop');
 
   @override

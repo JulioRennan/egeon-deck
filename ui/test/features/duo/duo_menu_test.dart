@@ -43,6 +43,7 @@ void main() {
     onOpen: (duo, {job}) => opened.add('duo $duo ${job ?? ''}'.trim()),
     onBench: (bench) => opened.add('bancada $bench'),
     onCreate: () => opened.add('criar'),
+    onAll: () => opened.add('todos'),
   );
 
   testWidgets('sem Duo, o ovo convida a criar', (tester) async {
@@ -76,6 +77,15 @@ void main() {
     await tester.tap(byKey('menu-duo-job-abrindo'));
     await tester.tap(find.text('Egeon'));
     expect(opened, ['bancada b1', 'duo egeon abrindo', 'duo egeon']);
+  });
+
+  testWidgets('com um Duo, ainda dá para criar outro e ver todos', (
+    tester,
+  ) async {
+    await pumpDuo(tester, repository, section());
+    await tester.tap(byKey('menu-duo-all'));
+    await tester.tap(find.bySemanticsLabel('Criar um Duo'));
+    expect(opened, ['todos', 'criar']);
   });
 
   testWidgets('fecha e abre a lista de bancadas', (tester) async {

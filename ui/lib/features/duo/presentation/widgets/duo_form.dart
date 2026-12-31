@@ -1,7 +1,5 @@
 import 'dart:async';
 
-import 'package:egeon_client/commons/utils/effort_names.dart';
-import 'package:egeon_client/features/node/agent/domain/entities/node_form_view.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -10,8 +8,6 @@ import '../../../../commons/widgets/duo_avatar.dart';
 import '../../../../commons/widgets/eg/banner.dart';
 import '../../../../commons/widgets/eg/button.dart';
 import '../../../../commons/widgets/eg/field.dart';
-import '../../../../commons/widgets/eg/framed_dialog.dart';
-import '../../../../commons/widgets/eg/select.dart';
 import '../../../../commons/widgets/eg/spinner.dart';
 import '../../../../commons/widgets/eg/step_dialog.dart';
 import '../../../../commons/widgets/eg/text_field.dart';
@@ -20,27 +16,20 @@ import '../../../../core/adapters/injector.dart';
 import '../../../../core/domain/entities/organization.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
-import '../../../node/agent/presentation/widgets/cli_cards.dart';
-import '../../domain/entities/duo.dart';
-import '../../domain/entities/duo_agent.dart';
 import '../../domain/entities/duo_profile.dart';
 import '../cubit/duo_form_cubit.dart';
 import '../cubit/duos_cubit.dart';
+import 'duo_agent_fields.dart';
 import 'duo_face.dart';
 import 'duo_face_picker.dart';
 import 'duo_parts.dart';
 import 'duo_scope.dart';
 import 'duo_words.dart';
 
-/// Cria um Duo em três passos ou, com [duo], ajusta o que já existe. Volta com
-/// o nome guardado; nulo, nada foi guardado.
-Future<String?> showDuoForm(BuildContext context, {Duo? duo}) {
-  final workspaces = context
-      .read<DuosCubit>()
-      .state
-      .board
-      .organization
-      .workspaces;
+/// Cria um Duo em três passos. Volta com o nome guardado; nulo, nada foi
+/// guardado.
+Future<String?> showDuoForm(BuildContext context) {
+  final board = context.read<DuosCubit>().state.board;
   // A pergunta de teste leva um tempo: um clique fora não pode esconder a
   // resposta dela.
   var saving = false;
@@ -51,8 +40,8 @@ Future<String?> showDuoForm(BuildContext context, {Duo? duo}) {
     builder: (context, close) => BlocProvider(
       create: (_) => inject<DuoFormCubit>(),
       child: _DuoForm(
-        duo: duo,
-        workspaces: workspaces,
+        workspaces: board.organization.workspaces,
+        taken: board.takenFrom(null),
         onSaving: (on) => saving = on,
         close: close,
       ),
@@ -62,14 +51,16 @@ Future<String?> showDuoForm(BuildContext context, {Duo? duo}) {
 
 class _DuoForm extends StatefulWidget {
   const _DuoForm({
-    required this.duo,
     required this.workspaces,
+    required this.taken,
     required this.onSaving,
     required this.close,
   });
 
-  final Duo? duo;
   final List<OrgWorkspace> workspaces;
+
+  /// Os projetos que já têm um Duo.
+  final Map<String, String> taken;
   final ValueChanged<bool> onSaving;
   final void Function([String? name]) close;
 
@@ -78,13 +69,12 @@ class _DuoForm extends StatefulWidget {
 }
 
 class _DuoFormState extends State<_DuoForm> {
-  late final DuoProfile? _old = widget.duo?.profile;
-  late final _name = TextEditingController(text: _old?.name);
-  late String _face = duoFace(_old?.face ?? '');
-  late Set<String> _projects = {...?_old?.projects};
-  late String? _model = _old?.model;
-  late String? _effort = _old?.effort;
-  late String? _config = _old?.config;
+  final _name = TextEditingController();
+  String _face = duoFace('');
+  Set<String> _projects = {};
+  String? _model;
+  String? _effort;
+  String? _config;
   int _step = 0;
 
   static const _steps = [
@@ -107,7 +97,6 @@ class _DuoFormState extends State<_DuoForm> {
   bool get _named => _name.text.trim().isNotEmpty;
 
   DuoProfile get _profile => DuoProfile(
-    id: _old?.id ?? '',
     name: _name.text.trim(),
     face: _face,
     projects: [
@@ -115,6 +104,10 @@ class _DuoFormState extends State<_DuoForm> {
       for (final workspace in widget.workspaces)
         for (final project in workspace.projects)
           if (_projects.contains(project.id)) project.id,
+    ],
+    workspaces: [
+      for (final workspace in widget.workspaces)
+        if (isWholeWorkspace(workspace, _projects)) workspace.id,
     ],
     config: _config,
     model: _model,
@@ -128,27 +121,11 @@ class _DuoFormState extends State<_DuoForm> {
     }
   }
 
-  Future<void> _dismiss(Duo duo) async {
-    final cubit = context.read<DuoFormCubit>();
-    final sure = await confirmDialog(
-      context,
-      title: 'Apagar ${duo.name}?',
-      message:
-          'Somem a conversa, os combinados e as rotinas dele, e as tarefas em '
-          'andamento param. As bancadas e as branches ficam com você.',
-      confirmLabel: 'Apagar',
-      destructive: true,
-    );
-    if (!sure) return;
-    if (await cubit.dismiss(duo.id) && mounted) widget.close();
-  }
-
   @override
   Widget build(BuildContext context) =>
       BlocConsumer<DuoFormCubit, DuoFormState>(
         listener: (_, state) => widget.onSaving(state.isSaving),
-        builder: (context, state) =>
-            widget.duo == null ? _create(context, state) : _adjust(state),
+        builder: _create,
       );
 
   Widget _create(BuildContext context, DuoFormState state) {
@@ -206,52 +183,6 @@ class _DuoFormState extends State<_DuoForm> {
     );
   }
 
-  Widget _adjust(DuoFormState state) {
-    final duo = widget.duo!;
-    return FramedDialog(
-      title: 'Configurar ${duo.name}',
-      height: 680,
-      actions: [
-        Button(
-          label: 'Cancelar',
-          kind: ButtonKind.ghost,
-          onPressed: state.isSaving ? null : widget.close,
-        ),
-        Button(
-          key: const ValueKey('duo-form-save'),
-          label: 'Salvar',
-          kind: ButtonKind.primary,
-          loading: state.isSaving,
-          onPressed: _named && _projects.isNotEmpty
-              ? () => unawaited(_save())
-              : null,
-        ),
-      ],
-      child: _Scroll(
-        children: [
-          ..._failure(state),
-          _Title(_steps[0], first: true),
-          ..._identity(),
-          _Title(_steps[1]),
-          ..._scope(),
-          _Title(_steps[2]),
-          ..._agent(state),
-          const SizedBox(height: EgeonSpace.s6),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Button(
-              key: const ValueKey('duo-form-dismiss'),
-              label: 'Apagar este Duo',
-              kind: ButtonKind.danger,
-              size: ButtonSize.sm,
-              onPressed: state.isSaving ? null : () => unawaited(_dismiss(duo)),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   List<Widget> _failure(DuoFormState state) => [
     if (state case DuoFormFailed(:final error)) ...[
       NoticeBanner(
@@ -267,19 +198,14 @@ class _DuoFormState extends State<_DuoForm> {
     Row(
       spacing: EgeonSpace.s5,
       children: [
-        DuoAvatar(
-          _face,
-          duo: widget.duo?.id ?? 'novo',
-          task: duoTaskOf(DuoDoing.idle),
-          size: 96,
-        ),
+        DuoAvatar(_face, duo: 'novo', state: DuoScenery.still.state, size: 96),
         Expanded(
           child: TextField(
             key: const ValueKey('duo-form-name'),
             controller: _name,
             label: 'Nome',
             placeholder: 'Como você quer chamar',
-            autofocus: widget.duo == null,
+            autofocus: true,
             onChanged: (_) => _edit(() {}),
             onSubmitted: onSubmitted == null ? null : (_) => onSubmitted(),
           ),
@@ -295,13 +221,15 @@ class _DuoFormState extends State<_DuoForm> {
 
   List<Widget> _scope() => [
     Text(
-      'Ele só vê e só abre bancadas no que estiver marcado.',
+      'Ele só vê e só abre bancadas no que estiver marcado. Cada projeto tem '
+      'um Duo só.',
       style: duoSmall(context),
     ),
     const SizedBox(height: EgeonSpace.s3),
     DuoScope(
       workspaces: widget.workspaces,
       chosen: _projects,
+      taken: widget.taken,
       onChanged: (projects) => _edit(() => _projects = projects),
     ),
   ];
@@ -317,79 +245,16 @@ class _DuoFormState extends State<_DuoForm> {
           ),
       ];
     }
-    final screen = agent.screen;
-    final fallback = screen.models.firstOrNull?.label ?? 'padrão do CLI';
-    final mine = [
-      for (final cli in agent.clis)
-        if (cli.key == DuoAgentChoices.cli)
-          CliChoice(key: cli.key, name: cli.name),
-    ];
     return [
-      if (mine.isEmpty)
-        const NoticeBanner(
-          tone: BannerTone.attention,
-          child: Text(
-            'O Duo usa o Claude Code, e ele não foi encontrado nesta máquina.',
-          ),
-        )
-      else
-        CliCards(clis: mine, selected: DuoAgentChoices.cli, onSelected: (_) {}),
-      const SizedBox(height: EgeonSpace.s2),
-      Text(
-        'Por enquanto ele trabalha só com o Claude Code, e abre as bancadas '
-        'com ele também.',
-        style: duoSmall(context),
+      DuoAgentFields(
+        agent: agent,
+        model: _model,
+        effort: _effort,
+        config: _config,
+        onModel: (model) => _edit(() => _model = model),
+        onEffort: (effort) => _edit(() => _effort = effort),
+        onConfig: (config) => _edit(() => _config = config),
       ),
-      const SizedBox(height: EgeonSpace.s4),
-      Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: EgeonSpace.s3,
-        children: [
-          Expanded(
-            child: Select<String?>(
-              key: const ValueKey('duo-form-model'),
-              label: 'Modelo',
-              placeholder: fallback,
-              options: [
-                for (final m in screen.models) SelectOption(m.id, m.label),
-              ],
-              value: _model,
-              onChanged: screen.offersModel
-                  ? (id) => _edit(() => _model = id)
-                  : null,
-            ),
-          ),
-          Expanded(
-            child: Select<String?>(
-              key: const ValueKey('duo-form-effort'),
-              label: 'Esforço',
-              placeholder: fallback,
-              options: [
-                SelectOption(null, fallback),
-                for (final e in screen.efforts) SelectOption(e, effortName(e)),
-              ],
-              value: _effort,
-              onChanged: screen.offersEffort
-                  ? (effort) => _edit(() => _effort = effort)
-                  : null,
-            ),
-          ),
-        ],
-      ),
-      if (screen.offersConfig) ...[
-        const SizedBox(height: EgeonSpace.s4),
-        Select<String?>(
-          key: const ValueKey('duo-form-config'),
-          label: 'Conta',
-          placeholder: 'usa a do sistema',
-          mono: true,
-          options: [
-            for (final c in screen.configItems) SelectOption(c.value, c.title),
-          ],
-          value: _config,
-          onChanged: (config) => _edit(() => _config = config),
-        ),
-      ],
       const SizedBox(height: EgeonSpace.s4),
       DuoBox(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -399,9 +264,10 @@ class _DuoFormState extends State<_DuoForm> {
           children: [
             Text('Já vem assim', style: duoText(context, strong: true)),
             Text(
-              'Sem limite de gasto. Cuida de uma tarefa por vez, e as outras '
-              'esperam na fila. Merge na principal, deploy, apagar trabalho '
-              'não salvo e falar com pessoas pedem o seu sim.',
+              'Até ${DuoProfile.defaultLimit} bancadas trabalham ao mesmo tempo, e as outras '
+              'esperam a vez. Pôr na main, publicar e apagar trabalho não '
+              'salvo pedem o seu sim. Dá para mudar o limite na configuração '
+              'dele.',
               style: duoSmall(context),
             ),
           ],
@@ -409,22 +275,6 @@ class _DuoFormState extends State<_DuoForm> {
       ),
     ];
   }
-}
-
-class _Title extends StatelessWidget {
-  const _Title(this.text, {this.first = false});
-
-  final String text;
-  final bool first;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.only(
-      top: first ? EgeonSpace.s2 : EgeonSpace.s6,
-      bottom: EgeonSpace.s3,
-    ),
-    child: Text(text, style: duoText(context, strong: true)),
-  );
 }
 
 class _Scroll extends StatelessWidget {

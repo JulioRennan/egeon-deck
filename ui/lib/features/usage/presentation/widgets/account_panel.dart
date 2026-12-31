@@ -54,7 +54,9 @@ class AccountPanel extends StatelessWidget {
                 ),
               ),
               Text(
-                spend != null
+                account.waiting
+                    ? 'esperando o número'
+                    : spend != null
                     ? 'limite desconhecido'
                     : seenAgo(account.changedAt, now),
                 style: _caption(c),
@@ -63,6 +65,11 @@ class AccountPanel extends StatelessWidget {
           ),
           if (spend != null)
             _Spend(spend)
+          else if (account.waiting)
+            Text(
+              'O limite aparece na próxima resposta de um agente desta conta.',
+              style: _caption(c),
+            )
           else ...[
             _Window(
               '5 horas',

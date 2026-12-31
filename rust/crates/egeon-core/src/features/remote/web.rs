@@ -1,4 +1,4 @@
-//! A página do computador na prévia do celular (decisão 153): cada conexão que
+//! A página do computador na prévia do celular (decisão 165): cada conexão que
 //! o navegador dele abre vira um fluxo numerado no mesmo canal cifrado da
 //! conversa. O quadro começa pelo byte 0, que nenhuma linha de JSON tem.
 //!

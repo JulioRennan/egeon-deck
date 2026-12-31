@@ -7,7 +7,7 @@ use super::super::decider::{self, Decision, Request};
 use super::super::model::DuoId;
 use super::super::routine::{OnFind, Routine, RoutineEffect, RoutineForm, RunResult};
 use super::super::talk::Card;
-use super::{Done, Lane, Office, Order, What, Write, is_limit, slug};
+use super::{Done, Lane, Office, Order, Wanted, What, Write, is_limit, slug};
 
 const MAX_ROUTINES: usize = 20;
 
@@ -276,7 +276,6 @@ impl Office {
             return;
         }
         self.tell_routine(id, key, &note, on_find == OnFind::Suggest, now);
-        self.notify_routine(id, key, &note);
         if on_find != OnFind::OpenTask {
             return;
         }
@@ -286,12 +285,21 @@ impl Office {
                 project,
                 brief,
                 items,
+                ..
             } = action
             else {
                 continue;
             };
-            let asked = Some(request.as_str());
-            match self.open_task(id, &title, &project, &brief, &items, asked, now) {
+            let wanted = Wanted {
+                title: &title,
+                project: &project,
+                brief: &brief,
+                items: &items,
+                photos: vec![],
+                after: &[],
+                asked: Some(&request),
+            };
+            match self.open_task(id, wanted, now) {
                 Ok(task) => self.speak(id, "", Some(Card::Task { task }), now),
                 Err(why) => {
                     let text = format!("Não consegui abrir a tarefa: {why}.");
@@ -340,7 +348,6 @@ impl Office {
         };
         let text = format!("A rotina \"{name}\" falhou três vezes seguidas e eu a pausei: {why}.");
         self.tell_routine(id, key, &text, false, now);
-        self.notify_routine(id, key, &text);
     }
 
     fn tell_routine(&mut self, id: &DuoId, key: &str, text: &str, suggests: bool, now: u64) {
@@ -351,19 +358,7 @@ impl Office {
         self.speak(id, text, Some(card), now);
     }
 
-    fn notify_routine(&mut self, id: &DuoId, key: &str, body: &str) {
-        let (Ok(duo), Some(routine)) = (self.duo(id), self.routine(id, key)) else {
-            return;
-        };
-        let title = format!("{} · {}", duo.profile.name, routine.name);
-        self.orders.push(Order::Notify {
-            workbench: None,
-            title,
-            body: body.chars().take(200).collect(),
-        });
-    }
-
-    fn routine(&self, id: &DuoId, key: &str) -> Option<&Routine> {
+    pub(super) fn routine(&self, id: &DuoId, key: &str) -> Option<&Routine> {
         self.duo(id).ok()?.routines.iter().find(|r| r.id == key)
     }
 

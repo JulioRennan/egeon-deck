@@ -17,6 +17,8 @@ mod chat_commands;
 mod chat_queue;
 mod dispatch_commands;
 mod duo_commands;
+mod duo_reach;
+mod duo_result;
 mod exists;
 mod launch;
 mod library_commands;
@@ -568,6 +570,7 @@ impl Actor {
                 let gone = self.clients.remove(&client).map(|c| c.topics);
                 self.chat_release(gone.into_iter().flatten());
                 self.files_client_gone(client);
+                self.duo_client_gone(client);
                 self.voice_client_gone(client, SystemTime::now());
                 self.dictation_client_gone(client);
             }
@@ -776,6 +779,7 @@ impl Actor {
                 None => return,
             },
             kind @ (CommandKind::VoiceModeStart(_)
+            | CommandKind::VoiceModeDuo(_)
             | CommandKind::VoiceModeStop
             | CommandKind::VoiceModeInterrupt
             | CommandKind::VoiceModeMute(_)
@@ -795,7 +799,10 @@ impl Actor {
                 None => return,
             },
             CommandKind::DuoSet(form) => self.duo_set(re, form.profile),
-            CommandKind::DuoSay(said) => self.duo_say(re, said),
+            CommandKind::DuoSay(said) => match self.duo_say(client, re, said) {
+                Some(reply) => reply,
+                None => return,
+            },
             CommandKind::DuoAnswer(answer) => self.duo_answer(re, answer),
             CommandKind::DuoForget(forget) => self.duo_forget(re, forget),
             CommandKind::DuoRoutineSave(asked) => self.duo_routine_save(re, asked),
@@ -805,6 +812,17 @@ impl Actor {
             },
             CommandKind::DuoRoutine(asked) => self.duo_routine(re, &asked),
             CommandKind::DuoRemove(gone) => self.duo_remove(re, &gone.duo),
+            CommandKind::DuoAdopt(asked) => self.duo_adopt(re, &asked),
+            CommandKind::DuoShow(asked) => self.duo_show(re, &asked),
+            CommandKind::DuoCheck(mark) => self.duo_check(re, &mark),
+            CommandKind::DuoHistory(asked) => match self.duo_history(client, re, &asked) {
+                Some(reply) => reply,
+                None => return,
+            },
+            CommandKind::UiDuo(seen) => {
+                self.duo_viewed(client, seen.duo);
+                Reply::ok(re)
+            }
             CommandKind::UiFocus(f) => {
                 // Sair do app com uma bancada na tela é sair dela: o "terminou"
                 // que você estava vendo não volta como número no ícone
@@ -1140,6 +1158,7 @@ impl Actor {
                 let gone = self.clients.remove(&client).map(|c| c.topics);
                 self.chat_release(gone.into_iter().flatten());
                 self.files_client_gone(client);
+                self.duo_client_gone(client);
                 false
             }
         }

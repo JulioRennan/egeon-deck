@@ -11,27 +11,42 @@ import '../../domain/entities/chat_room.dart';
 import '../cubit/chat_attachments_cubit.dart';
 import '../cubit/chat_composer_cubit.dart';
 import '../cubit/chat_conversation_cubit.dart';
+import '../cubit/chat_dictation_cubit.dart';
 import 'chat_block_view.dart';
 import 'chat_composer.dart';
 import 'chat_drop_overlay.dart';
 import 'chat_people.dart';
+import 'chat_talk.dart';
 import 'chat_thread_view.dart';
+import 'dictation_button.dart';
 import 'permission_trays.dart';
 import 'size_reporter.dart';
 
 /// A conversa de um nó sem terminal, no corpo do card: a thread privada dele,
 /// o composer e as bandejas de permissão e pergunta. É a mesma peça do chat
 /// da bancada, presa a um nó só.
+///
+/// No card, o modelo, o esforço e a voz já estão na faixa dele; fora do card
+/// quem a abre os entrega em [traits], [talk] e [talkStarter], e liga o ditado.
 class NodeConversation extends StatelessWidget {
   const NodeConversation({
     required this.workbenchId,
     required this.nodeId,
     this.onStop,
+    this.traits,
+    this.talk,
+    this.talkStarter,
+    this.dictates = false,
     super.key,
   });
 
   final String workbenchId;
   final String nodeId;
+  final Widget? traits;
+  final ChatTalk? talk;
+  final Widget Function(Widget Function(VoidCallback? start) builder)?
+  talkStarter;
+  final bool dictates;
 
   /// O botão parar, quando o agente está com um turno em andamento.
   final VoidCallback? onStop;
@@ -53,22 +68,23 @@ class NodeConversation extends StatelessWidget {
         ))..openRoom(nodeId),
       ),
       BlocProvider(create: (_) => inject<ChatAttachmentsCubit>()),
+      if (dictates) BlocProvider(create: (_) => inject<ChatDictationCubit>()),
     ],
-    child: _Conversation(nodeId: nodeId, onStop: onStop),
+    child: _Conversation(widget: this),
   );
 }
 
 class _Conversation extends StatefulWidget {
-  const _Conversation({required this.nodeId, this.onStop});
+  const _Conversation({required this.widget});
 
-  final String nodeId;
-  final VoidCallback? onStop;
+  final NodeConversation widget;
 
   @override
   State<_Conversation> createState() => _ConversationState();
 }
 
 class _ConversationState extends State<_Conversation> {
+  NodeConversation get _node => widget.widget;
   final _thread = GlobalKey<ChatThreadViewState>();
   final _composer = FocusNode(debugLabel: 'node-composer');
   final _composerHeight = ValueNotifier<double>(0);
@@ -103,7 +119,7 @@ class _ConversationState extends State<_Conversation> {
     return BlocBuilder<ChatConversationCubit, ChatConversationState>(
       builder: (context, state) {
         final me = state.participants
-            .where((p) => p.id == widget.nodeId)
+            .where((p) => p.id == _node.nodeId)
             .firstOrNull;
         // Só os pedidos deste nó: a bancada pode ter outros pedindo.
         final mine = ChatShown(
@@ -111,7 +127,7 @@ class _ConversationState extends State<_Conversation> {
           participants: state.participants,
           permissions: [
             for (final p in state.permissions)
-              if (p.agent == widget.nodeId ||
+              if (p.agent == _node.nodeId ||
                   (me != null && p.address == me.address))
                 p,
           ],
@@ -131,7 +147,7 @@ class _ConversationState extends State<_Conversation> {
                     builder: (context, height, _) => ChatThreadView(
                       key: _thread,
                       blocks: nodeState.blocks,
-                      busy: busyAgents(state.participants, widget.nodeId),
+                      busy: busyAgents(state.participants, _node.nodeId),
                       bottomInset: height,
                       mentions: const {},
                       onTop: node.loadMore,
@@ -157,39 +173,53 @@ class _ConversationState extends State<_Conversation> {
                   bottom: 0,
                   child: SizeReporter(
                     onHeight: (h) => _composerHeight.value = h,
-                    child: ChatComposer(
-                      focusNode: _composer,
-                      onTyped: cubit.seen,
-                      participants: [?me],
-                      fixedTarget: true,
-                      target: me,
-                      quote: composer.state.quote,
-                      onClearQuote: composer.clearQuote,
-                      onComplete: composer.complete,
-                      onSend: (typed) {
-                        final text = attachments.take(typed);
-                        if (text.isEmpty) return;
-                        composer.send(text);
-                      },
-                      returned: composer.returned,
-                      attachments: attached,
-                      onRemoveAttachment: attachments.remove,
-                      above: [
-                        ...permissionTrays(mine, cubit),
-                        if (widget.onStop != null && _isRunning(me))
-                          // Row: o botão fica do tamanho dele; o Align esticava-o até
-                          // a largura do composer.
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            children: [
-                              Button(
-                                key: const ValueKey('acp-stop'),
-                                label: 'Parar',
-                                size: ButtonSize.sm,
-                                onPressed: widget.onStop,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        ?_node.talk?.stage,
+                        ChatComposer(
+                          traits: _node.traits,
+                          talk: _node.talk,
+                          talkStarter: _node.talkStarter,
+                          dictation: _node.dictates
+                              ? ComposerDictation.of(
+                                  context.watch<ChatDictationCubit>(),
+                                )
+                              : null,
+                          focusNode: _composer,
+                          onTyped: cubit.seen,
+                          participants: [?me],
+                          fixedTarget: true,
+                          target: me,
+                          quote: composer.state.quote,
+                          onClearQuote: composer.clearQuote,
+                          onComplete: composer.complete,
+                          onSend: (typed) {
+                            final text = attachments.take(typed);
+                            if (text.isEmpty) return;
+                            composer.send(text);
+                          },
+                          returned: composer.returned,
+                          attachments: attached,
+                          onRemoveAttachment: attachments.remove,
+                          above: [
+                            ...permissionTrays(mine, cubit),
+                            if (_node.onStop != null && _isRunning(me))
+                              // Row: o botão fica do tamanho dele; o Align esticava-o até
+                              // a largura do composer.
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.end,
+                                children: [
+                                  Button(
+                                    key: const ValueKey('acp-stop'),
+                                    label: 'Parar',
+                                    size: ButtonSize.sm,
+                                    onPressed: _node.onStop,
+                                  ),
+                                ],
                               ),
-                            ],
-                          ),
+                          ],
+                        ),
                       ],
                     ),
                   ),

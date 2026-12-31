@@ -14,7 +14,7 @@ mod node_view;
 mod org;
 
 #[cfg(test)]
-mod fakes;
+pub(crate) mod fakes;
 pub mod install;
 #[cfg(test)]
 mod tests;

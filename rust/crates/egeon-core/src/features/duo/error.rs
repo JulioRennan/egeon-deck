@@ -18,6 +18,8 @@ pub enum DuoError {
     UnknownStep(String),
     #[error("item não encontrado: {0}")]
     UnknownItem(String),
+    #[error("isto já não está entre o que dá para conferir")]
+    UnknownCheck,
     #[error("item repetido: {0}")]
     DuplicateItem(String),
     #[error("a etapa está em {from:?} e não aceita isto")]
@@ -38,6 +40,8 @@ pub enum DuoError {
     ReviewerIsAuthor(String),
     #[error("só o Duo tira um item que ele escreveu")]
     NotYourItem,
+    #[error("a bancada está com você: devolva para ele continuar")]
+    WithYou,
     #[error("a bancada já está com outra etapa: {0}")]
     WorkbenchTaken(String),
     #[error("a tarefa ainda não está pronta")]

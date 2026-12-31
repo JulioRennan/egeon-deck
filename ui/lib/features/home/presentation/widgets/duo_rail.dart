@@ -36,7 +36,7 @@ class DuoRail extends StatelessWidget {
     final state = context.watch<DuosCubit>().state;
     if (state is DuosWaiting) return const SizedBox.shrink();
     final board = state.board;
-    final onScreen = context.watch<DuoScreenCubit>().state.duo;
+    final screen = context.watch<DuoScreenCubit>().state;
     return Column(
       mainAxisSize: MainAxisSize.min,
       spacing: EgeonSpace.s2,
@@ -52,9 +52,9 @@ class DuoRail extends StatelessWidget {
           _Pill(
             duo: duo,
             board: board,
-            selected: duo.id == onScreen,
+            selected: duo.id == screen.duo,
             // Com o Duo na tela, a bancada de trás não está à vista.
-            benchInFront: onScreen == null,
+            benchInFront: !screen.isOpen,
             onOpen: () => onOpen(duo.id),
             onBench: onBench,
           ),

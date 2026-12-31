@@ -348,12 +348,19 @@ impl Dispatcher {
 
     /// O recado do Duo à bancada que ele toca: responde à pergunta escrita dela.
     /// `false` quando o alvo não existe.
-    pub fn enqueue_from_duo(&mut self, address: &str, prompt: String) -> bool {
+    pub fn enqueue_from_duo(&mut self, address: &str, prompt: String, images: Vec<String>) -> bool {
         let Some(target) = self.targets.get_mut(address) else {
             return false;
         };
-        target.enqueue_from_duo(prompt);
+        target.enqueue_from_duo(prompt, images);
         true
+    }
+
+    /// O que ainda está na fila deste terminal, por escrito.
+    pub fn queued(&self, address: &str) -> Vec<String> {
+        let target = self.targets.get(address);
+        let queue = target.into_iter().flat_map(|t| &t.queue);
+        queue.map(|q| q.prompt.clone()).collect()
     }
 
     /// Tira da fila um recado do Duo que ainda não foi lido.

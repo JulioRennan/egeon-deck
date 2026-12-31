@@ -17,16 +17,21 @@ class UiRequestCubit extends Cubit<void> {
     required this._reply,
     required this._activate,
     required Stream<void> activations,
+    required this._openDuo,
+    required Stream<String> duoOpenings,
   }) : super(null) {
     _subscription = watch().listen(_onRequest);
     _activations = activations.listen((_) => _activate());
+    _duoOpenings = duoOpenings.listen(_openDuo);
   }
 
   final AnswerUiRequest _answer;
   final ReplyUiRequest _reply;
   final Future<void> Function() _activate;
+  final void Function(String duo) _openDuo;
   StreamSubscription<UiRequest>? _subscription;
   StreamSubscription<void>? _activations;
+  StreamSubscription<String>? _duoOpenings;
 
   Future<void> _onRequest(UiRequest request) async {
     UiReply reply;
@@ -48,8 +53,12 @@ class UiRequestCubit extends Cubit<void> {
 
   @override
   Future<void> close() async {
-    // As duas saem juntas: esperar a primeira atrasaria o corte da segunda.
-    await Future.wait([?_subscription?.cancel(), ?_activations?.cancel()]);
+    // Todas saem juntas: esperar a primeira atrasaria o corte das outras.
+    await Future.wait([
+      ?_subscription?.cancel(),
+      ?_activations?.cancel(),
+      ?_duoOpenings?.cancel(),
+    ]);
     return super.close();
   }
 }

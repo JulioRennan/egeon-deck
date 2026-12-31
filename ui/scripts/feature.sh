@@ -75,6 +75,27 @@ json.dump([{"id": secrets.token_hex(4), "name": label, "projects": [project]}],
 PY
 }
 
+# O binário do Claude não traz mais a tabela de modelos: esforço e janela de
+# contexto só se herdam do catálogo que já está na pasta. Sem ele, o dev mostra
+# "sem esforço" e o contexto sem número.
+seed_models() {
+  local from="$HOME/.egeon-next-dev/claude-models.json" to="$FEATURE_HOME/claude-models.json"
+  grep -q '"defaultEffort"' "$from" 2>/dev/null || return 0
+  grep -q '"defaultEffort"' "$to" 2>/dev/null || cp "$from" "$to"
+}
+
+# Sem a pasta da voz, o chat e o Duo não mostram nem o ditado nem a conversa. O
+# `-c` clona no APFS: são gigas que não ocupam disco de novo.
+seed_voice() {
+  local from
+  [ -e "$FEATURE_HOME/voice" ] && return 0
+  for from in "$HOME/.egeon-voz/voice" "$HOME/.egeon-next-dev/voice"; do
+    [ -f "$from/speaker.py" ] || continue
+    cp -Rc "$from" "$FEATURE_HOME/voice" || echo "aviso: a voz não foi copiada; o dev abre sem ela" >&2
+    return 0
+  done
+}
+
 up() {
   setup
   local old_root
@@ -92,6 +113,8 @@ up() {
   echo "$COLOR" | grep -qE '^#[0-9A-Fa-f]{6}$' || fail "cor inválida: $COLOR (use #RRGGBB)"
 
   [ -d "$FEATURE_HOME" ] || seed
+  seed_models
+  seed_voice
   printf 'app=%s\nlabel=%s\ncolor=%s\nroot=%s\n' "$FEATURE_APP" "$LABEL" "$COLOR" "$ROOT" > "$FEATURE_HOME/$MARK"
   FEATURE_ICON="$FEATURE_HOME/icon.png"
   swift "$UI_DIR/scripts/feature_icon.swift" "$ROOT/design/brand/logo/app-icon-dev.png" \

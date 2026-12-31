@@ -2,6 +2,9 @@ import '../../../../commons/utils/wire.dart';
 
 /// Em que pé está uma tarefa do Duo.
 enum DuoJobState {
+  /// A bancada está com ele, sem pedido.
+  standby('standby'),
+
   /// Espera a vez.
   queued('queued'),
 
@@ -21,6 +24,9 @@ enum DuoJobState {
 
   /// Tudo conferido, falta o merge.
   ready('ready'),
+
+  /// Você deu o sim, e a bancada a leva para a principal do servidor.
+  landing('landing'),
   merged('merged'),
   dropped('dropped');
 
@@ -38,7 +44,7 @@ enum DuoJobState {
   };
 
   bool get isRunning => switch (this) {
-    opening || listing || working || checking || fixing => true,
+    opening || listing || working || checking || fixing || landing => true,
     _ => false,
   };
 
@@ -58,7 +64,13 @@ enum DuoItemState {
   /// O maestro diz que fez; falta o Duo conferir.
   claimed,
   verified,
+
+  /// Você aceitou como está, sem prova.
+  waived,
   removed;
+
+  /// Entra na conta dos prontos.
+  bool get isDone => this == verified || this == waived;
 
   static DuoItemState fromWire(Object? raw) =>
       values.firstWhere((s) => s.name == raw, orElse: () => pending);
@@ -120,6 +132,84 @@ class DuoDelivery {
   );
 }
 
+/// O que se abre para ver o que a tarefa fez.
+class DuoResult {
+  const DuoResult({required this.tab, this.web = false});
+
+  /// Endereço ou `preview:<arquivo>`, como a prévia o abre.
+  final String tab;
+
+  /// Uma página, que pode estar parada e precisar subir.
+  final bool web;
+
+  factory DuoResult.fromMap(Map<String, Object?> map) => DuoResult(
+    tab: map['tab'] as String? ?? '',
+    web: map['web'] as bool? ?? false,
+  );
+}
+
+/// Um ponto que você confere se quiser. Não conta na lista.
+class DuoCheck {
+  const DuoCheck({required this.text, this.seen = false});
+
+  final String text;
+  final bool seen;
+
+  factory DuoCheck.fromMap(Map<String, Object?> map) => DuoCheck(
+    text: map['text'] as String? ?? '',
+    seen: map['seen'] as bool? ?? false,
+  );
+}
+
+/// Uma linha do registro da tarefa.
+class DuoHappened {
+  const DuoHappened({required this.at, required this.text});
+
+  /// Quando, em ms.
+  final int at;
+  final String text;
+
+  factory DuoHappened.fromMap(Map<String, Object?> map) => DuoHappened(
+    at: map['at'] as int? ?? 0,
+    text: map['text'] as String? ?? '',
+  );
+}
+
+/// Por que a tarefa ainda não começou.
+sealed class DuoWait {
+  const DuoWait();
+
+  static DuoWait? fromMap(Object? raw) {
+    if (raw is! Map<String, Object?>) return null;
+    return switch (raw['why']) {
+      'held' => const DuoWaitHeld(),
+      'after' => DuoWaitAfter([
+        for (final id in (raw['tasks'] as List<Object?>? ?? const []))
+          id! as String,
+      ]),
+      'full' => const DuoWaitFull(),
+      _ => null,
+    };
+  }
+}
+
+/// Você mandou parar tudo.
+class DuoWaitHeld extends DuoWait {
+  const DuoWaitHeld();
+}
+
+/// Precisa do que estas tarefas vão pôr na principal.
+class DuoWaitAfter extends DuoWait {
+  const DuoWaitAfter(this.jobs);
+
+  final List<String> jobs;
+}
+
+/// Todas as vagas estão ocupadas.
+class DuoWaitFull extends DuoWait {
+  const DuoWaitFull();
+}
+
 /// Uma tarefa que você pediu ao Duo.
 class DuoJob {
   const DuoJob({
@@ -128,16 +218,25 @@ class DuoJob {
     required this.request,
     required this.project,
     required this.state,
+    this.waits,
+    this.updating = false,
     this.done = 0,
     this.total = 0,
     this.items = const [],
     this.workbench,
     this.branch,
     this.base,
+    this.link,
+    this.inPlace = false,
+    this.stays = false,
     this.delivery,
+    this.result,
+    this.checks = const [],
+    this.kept,
     this.question,
     this.notice,
     this.createdAt = 0,
+    this.closedAt,
   });
 
   final String id;
@@ -150,7 +249,14 @@ class DuoJob {
   final String project;
   final DuoJobState state;
 
-  /// Itens conferidos, de [total].
+  /// Na fila: o que a segura.
+  final DuoWait? waits;
+
+  /// Já estava pronta, e agora traz o que entrou na principal para ser
+  /// conferida de novo.
+  final bool updating;
+
+  /// Itens conferidos ou aceitos por você, de [total].
   final int done;
   final int total;
   final List<DuoItem> items;
@@ -161,7 +267,26 @@ class DuoJob {
 
   /// Para onde vai o merge.
   final String? base;
+
+  /// O pull request que a leva para lá, enquanto não entra.
+  final String? link;
+
+  /// Trabalha direto na pasta do projeto: o seu sim manda fazer o commit, e
+  /// não há merge.
+  final bool inPlace;
+
+  /// A bancada continua com ele depois deste pedido.
+  final bool stays;
   final DuoDelivery? delivery;
+
+  /// Nulo quando não há o que abrir.
+  final DuoResult? result;
+
+  /// O que conferir antes do sim, se você quiser.
+  final List<DuoCheck> checks;
+
+  /// Já entrou, e a bancada ficou: o que só existe nela.
+  final String? kept;
 
   /// A pergunta que espera você.
   final String? question;
@@ -171,6 +296,9 @@ class DuoJob {
 
   /// Quando foi pedida, em ms.
   final int createdAt;
+
+  /// Quando terminou, em ms; nulo na aberta.
+  final int? closedAt;
 
   /// Os que contam: o que saiu da lista não volta à conta.
   Iterable<DuoItem> get counted =>
@@ -182,19 +310,31 @@ class DuoJob {
     request: map['request'] as String? ?? '',
     project: map['project'] as String? ?? '',
     state: DuoJobState.fromWire(map['state']),
+    waits: DuoWait.fromMap(map['waits']),
+    updating: map['updating'] as bool? ?? false,
     done: map['done'] as int? ?? 0,
     total: map['total'] as int? ?? 0,
     items: mapList(map['items'], DuoItem.fromMap),
     workbench: map['workbench'] as String?,
     branch: map['branch'] as String?,
     base: map['base'] as String?,
+    link: map['link'] as String?,
+    inPlace: map['in_place'] as bool? ?? false,
+    stays: map['stays'] as bool? ?? false,
     delivery: switch (map['delivery']) {
       final Map<String, Object?> delivery => DuoDelivery.fromMap(delivery),
       _ => null,
     },
+    result: switch (map['result']) {
+      final Map<String, Object?> result => DuoResult.fromMap(result),
+      _ => null,
+    },
+    checks: mapList(map['checks'], DuoCheck.fromMap),
+    kept: map['kept'] as String?,
     question: map['question'] as String?,
     notice: map['notice'] as String?,
     createdAt: map['created_at'] as int? ?? 0,
+    closedAt: map['closed_at'] as int?,
   );
 }
 
@@ -212,7 +352,14 @@ enum DuoMove {
   merge('merge'),
 
   /// O merge já foi feito por fora.
-  merged('merged');
+  merged('merged'),
+
+  /// Apaga a bancada que ficou, com o que só existe nela.
+  clear('clear'),
+
+  /// Tira do histórico, ou põe de volta.
+  hide('hide'),
+  unhide('unhide');
 
   const DuoMove(this.wire);
 

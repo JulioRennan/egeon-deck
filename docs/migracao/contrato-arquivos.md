@@ -619,7 +619,7 @@ não depende do painel Arquivos (`side`).
   não está aberta responde `ok` do mesmo jeito. É público, para o celular; o
   `files_layout` é só da janela.
 
-### A página no celular (decisão 153)
+### A página no celular (decisão 165)
 
 - `{"id", "cmd": "preview_web", "workbench", "tab"}` →
   `{"re", "ok": true, "url"}`: onde o celular abre a aba (`preview:<página>.html`,

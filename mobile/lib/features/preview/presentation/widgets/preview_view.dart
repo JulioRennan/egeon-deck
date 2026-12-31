@@ -15,7 +15,7 @@ import 'page_view.dart';
 import 'preview_tabs.dart';
 
 /// O que os agentes abriram na prévia do computador, para acompanhar daqui: os
-/// documentos (decisões 152 e 163) e as páginas (decisão 153).
+/// documentos (decisões 152 e 163) e as páginas (decisão 165).
 class PreviewView extends StatelessWidget {
   const PreviewView({
     required this.benchId,

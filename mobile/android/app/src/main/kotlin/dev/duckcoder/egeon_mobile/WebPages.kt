@@ -29,7 +29,7 @@ import org.json.JSONException
 import org.json.JSONObject
 
 /**
- * A página web da prévia (decisão 153): uma `WebView` por página, comandada pelo
+ * A página web da prévia (decisão 165): uma `WebView` por página, comandada pelo
  * canal `egeon/web` e mostrada como `egeon/web-view`, como no computador. O que é
  * `localhost` sai pelo proxy do app, até o computador pareado.
  */

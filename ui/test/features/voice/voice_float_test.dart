@@ -15,10 +15,13 @@ VoiceConversation talk(
   VoicePhase phase, {
   bool muted = false,
   String? notice,
+  VoiceWith partner = const VoiceWithAgent(
+    workbenchId: 'b1',
+    nodeId: 'revisor',
+    bench: 'deck',
+  ),
 }) => VoiceConversation(
-  workbenchId: 'b1',
-  nodeId: 'revisor',
-  bench: 'deck',
+  partner: partner,
   phase: phase,
   voice: 'female',
   options: const [
@@ -146,5 +149,14 @@ void main() {
     expect(find.text('A voz caiu; o motivo está no log.'), findsOneWidget);
     await tap(tester, 'voice-retry');
     expect(voice.sent, ['start b1/revisor']);
+  });
+
+  testEg('com o Duo, diz o nome dele e tenta de novo com ele', (tester) async {
+    await host(tester);
+    const duo = VoiceWithDuo(id: 'egeon', name: 'Egeon');
+    await show(tester, talk(VoicePhase.failed, partner: duo));
+    expect(find.text('Egeon'), findsOneWidget);
+    await tap(tester, 'voice-retry');
+    expect(voice.sent, ['start duo egeon']);
   });
 }

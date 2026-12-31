@@ -322,10 +322,28 @@ pub fn apply(wiring: &dyn MaestroWiring, body: &[u8], caller: Option<&str>, dry:
             effects: Vec::new(),
         };
     }
+    carry_out(wiring, &bench, &me.id, &plan, dry)
+}
 
+/// O plano do Duo para uma bancada dos projetos dele: as mesmas conferências, só
+/// que ninguém de dentro dela o mandou.
+pub fn apply_for_duo(wiring: &dyn MaestroWiring, bench: &str, plan: &MaestroPlan) -> Reply {
+    match wiring.bench(bench) {
+        Some(bench) => carry_out(wiring, &bench, "", plan, false),
+        None => Reply::refuse(404, "bancada desconhecida"),
+    }
+}
+
+fn carry_out(
+    wiring: &dyn MaestroWiring,
+    bench: &WorkbenchConfig,
+    caller: &str,
+    plan: &MaestroPlan,
+    dry: bool,
+) -> Reply {
     let outcome = {
-        let context = wiring.context(&bench, &me.id);
-        planner::plan(&plan, &bench, &context)
+        let context = wiring.context(bench, caller);
+        planner::plan(plan, bench, &context)
     };
     if !outcome.errors.is_empty() {
         return Reply {
@@ -352,7 +370,7 @@ pub fn apply(wiring: &dyn MaestroWiring, body: &[u8], caller: Option<&str>, dry:
         notes: Vec::new(),
     };
     if dry {
-        payload.result = Some(snapshot::bench(&outcome.next, &me.id, &|_| None));
+        payload.result = Some(snapshot::bench(&outcome.next, caller, &|_| None));
         payload.detail =
             Some("prévia — nada mudou. `egeon apply` com o mesmo plano aplica.".to_owned());
         return Reply::ok(payload);
@@ -363,7 +381,7 @@ pub fn apply(wiring: &dyn MaestroWiring, body: &[u8], caller: Option<&str>, dry:
     }
 
     let name = bench.name.clone();
-    let address = format!("{name}/{}", me.id);
+    let address = format!("{name}/{caller}");
     let mut effects = vec![MaestroEffect::Commit(Box::new(outcome.next.clone()))];
     let each = |ids: &[String], make: fn(String, String) -> MaestroEffect| {
         ids.iter()

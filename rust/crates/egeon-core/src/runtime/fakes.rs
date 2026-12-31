@@ -36,6 +36,32 @@ use crate::protocol::screen::{
     PointerKind, Scroll, Scrollbar, Size, Span, Style,
 };
 
+/// Roda o comando ali mesmo, com o ambiente pedido e nada mais.
+pub struct RealRunner;
+
+impl crate::ports::runner::CommandRunner for RealRunner {
+    fn run(
+        &self,
+        command: &crate::ports::runner::OneShot,
+    ) -> Result<String, crate::ports::runner::RunError> {
+        let done = std::process::Command::new(&command.line[0])
+            .args(&command.line[1..])
+            .current_dir(&command.cwd)
+            .env_clear()
+            .envs(command.env.iter().map(|(k, v)| (k, v)))
+            .output()
+            .map_err(crate::ports::runner::RunError::Spawn)?;
+        if done.status.success() {
+            return Ok(String::from_utf8_lossy(&done.stdout).into_owned());
+        }
+        Err(crate::ports::runner::RunError::Failed {
+            code: done.status.code(),
+            stderr: String::from_utf8_lossy(&done.stderr).into_owned(),
+            stdout: String::new(),
+        })
+    }
+}
+
 #[derive(Default)]
 pub struct ChildLog {
     pub writes: Mutex<Vec<u8>>,
@@ -625,6 +651,8 @@ pub struct FakeNotifier {
     pub posted: Mutex<Vec<Notice>>,
     pub withdrawn: Mutex<Vec<String>>,
     pub sounds: Mutex<Vec<(String, f64)>>,
+    /// A central que não avisa: sem permissão, ou o sistema não tem uma.
+    pub denied: std::sync::atomic::AtomicBool,
 }
 
 impl Notifier for FakeNotifier {
@@ -636,7 +664,7 @@ impl Notifier for FakeNotifier {
         rx
     }
     fn authorized(&self) -> bool {
-        true
+        !self.denied.load(Ordering::SeqCst)
     }
     fn post(&self, notice: Notice) {
         self.posted.lock().unwrap().push(notice);
@@ -809,6 +837,10 @@ impl crate::ports::runner::CommandRunner for FakeRunner {
         &self,
         command: &crate::ports::runner::OneShot,
     ) -> Result<String, crate::ports::runner::RunError> {
+        // Falso é o CLI do agente. O git trabalha em pastas do teste.
+        if command.line.first().is_some_and(|c| c == "git") {
+            return RealRunner.run(command);
+        }
         if let Ok(mut ran) = self.ran.lock() {
             ran.push(command.clone());
         }

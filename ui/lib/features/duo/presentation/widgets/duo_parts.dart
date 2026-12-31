@@ -1,18 +1,15 @@
 import 'package:flutter/widgets.dart';
 
-import '../../../../commons/utils/bench_identity.dart';
 import '../../../../commons/widgets/eg/button.dart';
 import '../../../../commons/widgets/eg/done_check.dart';
 import '../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../commons/widgets/eg/spinner.dart';
 import '../../../../commons/widgets/eg/status.dart';
 import '../../../../commons/widgets/eg/status_dot.dart';
-import '../../../../commons/widgets/eg/pressable.dart';
 import '../../../../commons/widgets/eg/tooltip.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
-import '../../../../core/domain/entities/organization.dart';
 import '../../domain/entities/duo_job.dart';
 import 'duo_words.dart';
 
@@ -83,7 +80,7 @@ class JobBar extends StatelessWidget {
                 height: 4,
                 decoration: BoxDecoration(
                   color: switch (item.state) {
-                    DuoItemState.verified => c.success,
+                    DuoItemState.verified || DuoItemState.waived => c.success,
                     DuoItemState.doing || DuoItemState.claimed => c.running,
                     DuoItemState.pending || DuoItemState.removed => c.lineHover,
                   },
@@ -131,6 +128,7 @@ class _Item extends StatelessWidget {
     final c = context.eg;
     final (glyph, state) = switch (item.state) {
       DuoItemState.verified => (const DoneCheck(size: 14), 'Conferido'),
+      DuoItemState.waived => (const DoneCheck(size: 14), 'Aceito por você'),
       DuoItemState.claimed => (
         EgIcon(EgIcons.check, size: EgIconSize.sm, color: c.textSecondary),
         'Falta conferir',
@@ -147,6 +145,7 @@ class _Item extends StatelessWidget {
     };
     final note = switch (item.state) {
       DuoItemState.claimed => 'Feito, falta $duo conferir',
+      DuoItemState.waived => 'Aceito por você',
       DuoItemState.removed when item.note == null => 'Saiu da lista',
       _ => item.note,
     };
@@ -186,89 +185,6 @@ class _Item extends StatelessWidget {
   }
 }
 
-/// A bancada da tarefa numa linha: as iniciais e o nome na cor dela, o que faz
-/// e, à direita, o que ela pede.
-class JobBenchRow extends StatelessWidget {
-  const JobBenchRow({
-    required this.bench,
-    required this.job,
-    required this.onPressed,
-    this.trailing,
-    super.key,
-  });
-
-  final OrgBench bench;
-  final DuoJob job;
-  final VoidCallback onPressed;
-  final Widget? trailing;
-
-  static const tile = 32.0;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.eg;
-    final color = BenchIdentity.of(bench.color).color(c);
-    final note = benchNote(job.state);
-    return Pressable(
-      onPressed: onPressed,
-      semanticLabel: 'Abrir a bancada ${bench.name}',
-      builder: (context, s) => Container(
-        padding: const EdgeInsets.all(EgeonSpace.s2),
-        decoration: BoxDecoration(
-          color: s.hovered ? EgeonColors.overlay4 : null,
-          borderRadius: BorderRadius.circular(EgeonRadius.md),
-        ),
-        child: Row(
-          spacing: 10,
-          children: [
-            Container(
-              width: tile,
-              height: tile,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.14),
-                shape: BoxShape.circle,
-              ),
-              child: Text(
-                benchInitials(bench.name),
-                style: EgeonType.caption.copyWith(
-                  color: color,
-                  fontWeight: FontWeight.w600,
-                  decoration: TextDecoration.none,
-                ),
-              ),
-            ),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    bench.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: duoText(context, strong: true, color: color),
-                  ),
-                  Text(
-                    jobNow(job),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: duoSmall(context),
-                  ),
-                ],
-              ),
-            ),
-            if (note != null)
-              Text(note, style: duoSmall(context, color: jobTone(c, job.state)))
-            else if (job.state.isRunning)
-              const Spinner(size: 12),
-            ?trailing,
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 /// O botão miúdo do pé de um cartão, só texto.
 class DuoLink extends StatelessWidget {
   const DuoLink(this.label, {required this.onPressed, super.key});
@@ -285,9 +201,10 @@ class DuoLink extends StatelessWidget {
   );
 }
 
-/// A cor da linha "agora" de uma tarefa: só o que espera você chama.
+/// A cor do estado de uma tarefa.
 Color jobTone(EgeonColors c, DuoJobState state) => switch (state) {
   DuoJobState.asking || DuoJobState.blocked => c.attention,
   DuoJobState.ready || DuoJobState.merged => c.success,
-  _ => c.textSecondary,
+  _ when state.isRunning => c.running,
+  _ => c.textPrimary,
 };

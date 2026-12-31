@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../commons/utils/agent_avatar.dart';
 import '../../../../commons/utils/agent_identity.dart';
 import '../../../../commons/widgets/agent_portrait.dart';
+import '../../../../commons/widgets/eg/status.dart';
 import '../../../../commons/widgets/moving_avatar.dart';
 import '../../../../core/adapters/injector.dart';
 import '../../../../theme/egeon_colors.dart';
@@ -38,7 +39,8 @@ class NodePortrait extends StatelessWidget {
         size: size,
         full: true,
         color: agentIdentity(nodeId, chosen: card?.color).color(c),
-        art: avatarMotion && status != null
+        // Como no chat: o encerrado fica na cor cheia.
+        art: avatarMotion && status != null && status != Status.dead
             ? MovingAvatar(
                 sprite,
                 status: status,

@@ -8,7 +8,7 @@ use super::Subject::{
 use super::{CommandSpec, Example, shape};
 use crate::features::processes::view::ProcessesView;
 use crate::protocol::app::AssistantView;
-use crate::protocol::duo::DuoRoutineTried;
+use crate::protocol::duo::{DuoHistory, DuoRoutineTried};
 use crate::protocol::files::*;
 use crate::protocol::message::TerminalInfo;
 use crate::protocol::org::{
@@ -23,10 +23,11 @@ pub const COMMANDS: &[CommandSpec] = &[
 CommandSpec::new("assistant_settings",System,Public,Reads,"O CLI, a conta e o modelo que o Egeon usa para tarefas pequenas, e as opções.",shape::<AssistantView>,Example::Fixture("assistant_settings")),
 CommandSpec::new("set_assistant",System,Public,Changes,"Troca o CLI, a conta e o modelo das tarefas pequenas do Egeon.",shape::<Confirmed>,Example::Confirmed),
 CommandSpec::new("voice_mode_start",Talk,Internal,Changes,"Abre a conversa por voz com um agente, com o microfone deste computador.",shape::<Confirmed>,Example::Confirmed),
+CommandSpec::new("voice_mode_duo",Talk,Internal,Changes,"Abre a conversa por voz com o Duo, com o microfone deste computador.",shape::<Confirmed>,Example::Confirmed),
 CommandSpec::new("voice_mode_stop",Talk,Internal,Changes,"Encerra a conversa por voz.",shape::<Confirmed>,Example::Confirmed),
 CommandSpec::new("voice_mode_interrupt",Talk,Internal,Changes,"Cala a fala do agente.",shape::<Confirmed>,Example::Confirmed),
 CommandSpec::new("voice_mode_mute",Talk,Internal,Changes,"Desliga ou liga o microfone na conversa.",shape::<Confirmed>,Example::Confirmed),
-CommandSpec::new("voice_mode_voice",Talk,Internal,Changes,"Escolhe a voz do agente da conversa.",shape::<Confirmed>,Example::Confirmed),
+CommandSpec::new("voice_mode_voice",Talk,Internal,Changes,"Escolhe a voz de quem está na conversa.",shape::<Confirmed>,Example::Confirmed),
 CommandSpec::new("dictation_start",Talk,Internal,Changes,"Começa a ditar para um campo.",shape::<Confirmed>,Example::Confirmed),
 CommandSpec::new("dictation_finish",Talk,Internal,Changes,"Para de ouvir e transcreve o que falta.",shape::<Confirmed>,Example::Confirmed),
 CommandSpec::new("dictation_cancel",Talk,Internal,Changes,"Desiste do ditado.",shape::<Confirmed>,Example::Confirmed),
@@ -37,8 +38,12 @@ CommandSpec::new("duo_create",Talk,Public,Changes,"Cria o Duo: nome, rosto, proj
 CommandSpec::new("duo_set",Talk,Public,Changes,"Muda a ficha do Duo.",shape::<Confirmed>,Example::Confirmed).note("A bancada já aberta segue com a conta e o modelo de quando nasceu."),
 CommandSpec::new("duo_say",Talk,Public,Changes,"Fala com o Duo.",shape::<Confirmed>,Example::Confirmed).note("A resposta dele chega pelo tópico duos. \"Para tudo\" não passa pelo modelo: interrompe as bancadas na hora."),
 CommandSpec::new("duo_answer",Talk,Public,Changes,"Responde a pergunta que espera numa tarefa.",shape::<Confirmed>,Example::Confirmed),
-CommandSpec::new("duo_task",Talk,Public,Careful,"Decide numa tarefa: assumir, devolver, tentar de novo, encerrar ou fazer o merge.",shape::<Confirmed>,Example::Confirmed).note("merge junta a branch da tarefa na branch de onde ela saiu, sem push. Se a pasta do projeto não deixar, vem o motivo em error."),
-CommandSpec::new("duo_forget",Talk,Public,Changes,"Tira um combinado da memória do Duo.",shape::<Confirmed>,Example::Confirmed),
+CommandSpec::new("duo_task",Talk,Public,Careful,"Decide numa tarefa: assumir, devolver, tentar de novo, encerrar, fazer o merge ou tirar do histórico.",shape::<Confirmed>,Example::Confirmed).note("merge é o seu sim para a tarefa entrar na branch principal. Sem servidor, o app junta ali mesmo. Com servidor, quem leva é a bancada, do jeito do projeto, e a tarefa fica em landing até o git mostrar que entrou. Na bancada que trabalha direto na pasta do projeto, ela faz o commit. O que impedir vem em error. Depois que ela entra, a bancada que nasceu com ela é apagada; se há nela algo que não está na principal, ela fica (kept), e clear apaga assim mesmo."),
+CommandSpec::new("duo_adopt",Talk,Public,Changes,"Deixa com o Duo uma bancada que já existe.",shape::<Confirmed>,Example::Confirmed).note("Nada nela para nem recomeça: se está trabalhando, segue, e ele conta no que deu; se está parada, fica em espera de um pedido. Vale para as bancadas dos projetos dele que não estão com outro Duo."),
+CommandSpec::new("duo_show",Talk,Public,Changes,"Abre o resultado de uma tarefa ao lado da conversa com o Duo, ou o fecha.",shape::<Confirmed>,Example::Confirmed).note("O que está aberto vem em showing, no tópico duos. Se o site da tarefa não responde, a bancada o sobe antes, e isso pode levar até 3 minutos."),
+CommandSpec::new("duo_check",Talk,Public,Changes,"Marca um dos pontos a conferir de uma tarefa pronta.",shape::<Confirmed>,Example::Confirmed).note("É opcional: não muda a conta da tarefa nem libera o merge."),
+CommandSpec::new("duo_history",Talk,Public,Reads,"O que aconteceu numa tarefa, do pedido ao fim.",shape::<DuoHistory>,Example::Fixture("duo_history")),
+CommandSpec::new("duo_forget",Talk,Public,Changes,"Tira algo da memória do Duo ou, com `back`, põe de volta.",shape::<Confirmed>,Example::Confirmed),
 CommandSpec::new("duo_routine_save",Talk,Public,Changes,"Cria uma rotina do Duo, ou muda a que já existe.",shape::<Confirmed>,Example::Confirmed).note("Ela só lê. Se olha issues e PRs, no máximo sugere uma tarefa, mesmo marcada para abrir."),
 CommandSpec::new("duo_routine_try",Talk,Public,Reads,"Roda uma rotina uma vez, sem guardar nada nem avisar ninguém.",shape::<DuoRoutineTried>,Example::Fixture("duo_routine_try")).note("A resposta espera a leitura e o modelo, e pode levar alguns segundos."),
 CommandSpec::new("duo_routine",Talk,Public,Changes,"Para, religa, roda agora ou tira uma rotina do Duo.",shape::<Confirmed>,Example::Confirmed),
@@ -204,5 +209,6 @@ CommandSpec::new("update_answer",System,Internal,Careful,"Aceita ou recusa a ver
 CommandSpec::new("update_auto",System,Internal,Changes,"Liga a atualização automática.",shape::<Confirmed>,Example::Confirmed),
 CommandSpec::new("open_url",System,Internal,Changes,"Abre um link no navegador deste computador.",shape::<Confirmed>,Example::Confirmed),
 CommandSpec::new("ui_focus",System,Internal,Changes,"A janela conta o que está na frente.",shape::<Confirmed>,Example::Confirmed),
+CommandSpec::new("ui_duo",System,Internal,Changes,"A janela conta que conversa do Duo está na frente.",shape::<Confirmed>,Example::Confirmed),
 CommandSpec::new("ui_reply",System,Internal,Changes,"A janela responde a um pedido do core.",shape::<Confirmed>,Example::Confirmed),
 ];

@@ -81,7 +81,7 @@ impl Actor {
 
     /// Os nós do template, onde a bancada nova os poria: o que não tem lugar
     /// gravado entra no layout padrão.
-    fn template_cards(&self, nodes: Vec<NodeConfig>) -> Vec<TemplateCard> {
+    pub(super) fn template_cards(&self, nodes: Vec<NodeConfig>) -> Vec<TemplateCard> {
         let mut bench = WorkbenchConfig::new("", "", nodes);
         frames::apply_default_frames(&mut bench, self.window);
         bench

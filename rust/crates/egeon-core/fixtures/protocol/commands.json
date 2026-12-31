@@ -443,12 +443,26 @@
     "node": "1a2b3c4d.claude",
     "png": "iVBORw0KGgo="
   },
+  "duo_adopt": {
+    "cmd": "duo_adopt",
+    "duo": "egeon",
+    "id": 489,
+    "workbench": "1a2b3c4d"
+  },
   "duo_answer": {
     "cmd": "duo_answer",
     "duo": "egeon",
     "id": 482,
     "task": "chat-rapido",
     "text": "Pode apagar"
+  },
+  "duo_check": {
+    "check": 0,
+    "cmd": "duo_check",
+    "duo": "egeon",
+    "id": 491,
+    "seen": true,
+    "task": "chat-rapido"
   },
   "duo_create": {
     "cmd": "duo_create",
@@ -458,18 +472,31 @@
       "effort": "high",
       "face": "dragao",
       "id": "",
+      "limit": 3,
       "model": "opus",
       "name": "Egeon",
       "projects": [
         "p1"
+      ],
+      "routine_model": "haiku",
+      "tone": "warm",
+      "workspaces": [
+        "w1"
       ]
     }
   },
   "duo_forget": {
+    "back": true,
     "cmd": "duo_forget",
     "duo": "egeon",
     "fact": 1,
     "id": 484
+  },
+  "duo_history": {
+    "cmd": "duo_history",
+    "duo": "egeon",
+    "id": 492,
+    "task": "chat-rapido"
   },
   "duo_remove": {
     "cmd": "duo_remove",
@@ -524,6 +551,9 @@
     "cmd": "duo_say",
     "duo": "egeon",
     "id": 481,
+    "images": [
+      "/Users/eu/Desktop/print.png"
+    ],
     "text": "O chat demora para abrir"
   },
   "duo_set": {
@@ -534,12 +564,24 @@
       "effort": "high",
       "face": "dragao",
       "id": "egeon",
+      "limit": 3,
       "model": "opus",
       "name": "Egeon",
       "projects": [
         "p1"
+      ],
+      "routine_model": "haiku",
+      "tone": "warm",
+      "workspaces": [
+        "w1"
       ]
     }
+  },
+  "duo_show": {
+    "cmd": "duo_show",
+    "duo": "egeon",
+    "id": 490,
+    "task": "chat-rapido"
   },
   "duo_task": {
     "action": "merge",
@@ -1906,6 +1948,15 @@
     "spoken": "quéche",
     "voice": "male"
   },
+  "ui_duo": {
+    "cmd": "ui_duo",
+    "duo": "egeon",
+    "id": 334
+  },
+  "ui_duo_nenhum": {
+    "cmd": "ui_duo",
+    "id": 335
+  },
   "ui_focus": {
     "app_active": true,
     "cmd": "ui_focus",
@@ -1970,6 +2021,11 @@
     "id": 240,
     "to": "claude",
     "workbench": "1a2b3c4d"
+  },
+  "voice_mode_duo": {
+    "cmd": "voice_mode_duo",
+    "duo": "egeon",
+    "id": 466
   },
   "voice_mode_interrupt": {
     "cmd": "voice_mode_interrupt",

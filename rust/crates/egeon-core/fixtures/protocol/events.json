@@ -17,6 +17,11 @@
       "state": "idle"
     }
   },
+  "app_open_duo": {
+    "duo": "egeon",
+    "effect": "open_duo",
+    "topic": "app"
+  },
   "app_show_processes": {
     "effect": "show_processes",
     "topic": "app"
@@ -100,14 +105,70 @@
     "topic": "dictation"
   },
   "duos": {
+    "benches": [
+      {
+        "cards": [
+          {
+            "agent": "claude",
+            "avatar": "mago",
+            "description": "Orquestra a bancada",
+            "frame": {
+              "h": 420.0,
+              "w": 640.0,
+              "x": 120.0,
+              "y": 80.5
+            },
+            "id": "claude",
+            "maestro": true,
+            "model": "Opus 5.5",
+            "type": "agent"
+          },
+          {
+            "frame": {
+              "h": 420.0,
+              "w": 640.0,
+              "x": 900.0,
+              "y": 80.5
+            },
+            "id": "sh",
+            "type": "shell"
+          }
+        ],
+        "links": [
+          {
+            "a": "claude",
+            "a_to_b": true,
+            "b": "sh",
+            "b_to_a": true
+          }
+        ],
+        "workbench": "1a2b3c4d",
+        "working": [
+          "claude"
+        ]
+      }
+    ],
     "duos": [
       {
         "about": "chat-rapido",
         "config": "/Users/eu/.claude-pessoal",
         "effort": "high",
+        "errands": [
+          {
+            "at": 1798000010000,
+            "back": "Falta só o rodapé.",
+            "bench": "Site",
+            "id": 1,
+            "node": "claude",
+            "state": "back",
+            "text": "Em que pé está o menu?",
+            "workbench": "3c4d5e6f"
+          }
+        ],
         "face": "dragao",
         "held": false,
         "id": "egeon",
+        "limit": 3,
         "lines": [
           {
             "at": 1798000000000,
@@ -132,6 +193,58 @@
               "suggests": true
             },
             "text": "Chegou a issue 41. Quer que eu abra uma tarefa?"
+          },
+          {
+            "at": 1798000010000,
+            "by": "duo",
+            "card": {
+              "errand": 1,
+              "kind": "errand"
+            },
+            "text": "Perguntei a ele."
+          },
+          {
+            "at": 1798000011000,
+            "by": "duo",
+            "card": {
+              "benches": [
+                "1a2b3c4d",
+                "3c4d5e6f"
+              ],
+              "kind": "benches"
+            },
+            "text": "Estas são as de lá."
+          },
+          {
+            "at": 1798000012000,
+            "by": "duo",
+            "card": {
+              "benches": [
+                "3c4d5e6f"
+              ],
+              "kind": "remove",
+              "name": "Site"
+            },
+            "text": "Quem apaga é você."
+          },
+          {
+            "at": 1798000013000,
+            "by": "duo",
+            "card": {
+              "fact": 1,
+              "kind": "memory",
+              "text": "Comentar em issue sem perguntar"
+            },
+            "text": "Pode deixar."
+          },
+          {
+            "at": 1798000100000,
+            "by": "duo",
+            "card": {
+              "kind": "kept",
+              "task": "rodape"
+            },
+            "text": "A bancada de \"Rodapé\" ficou."
           }
         ],
         "memory": [
@@ -148,6 +261,7 @@
           "p1"
         ],
         "queued": 1,
+        "routine_model": "haiku",
         "routines": [
           {
             "always_tell": false,
@@ -178,6 +292,11 @@
             }
           }
         ],
+        "showing": {
+          "state": "failed",
+          "task": "contato",
+          "why": "nada respondeu em http://localhost:5173/chat"
+        },
         "tasks": [
           {
             "base": "main",
@@ -208,6 +327,10 @@
             ],
             "project": "p1",
             "request": "O chat demora para abrir",
+            "result": {
+              "tab": "http://localhost:5173/chat",
+              "web": true
+            },
             "state": "checking",
             "title": "Chat rápido",
             "total": 2,
@@ -229,11 +352,137 @@
             "request": "Refaz o menu",
             "state": "queued",
             "title": "Menu novo",
-            "total": 1
+            "total": 1,
+            "waits": {
+              "tasks": [
+                "chat-rapido"
+              ],
+              "why": "after"
+            }
+          },
+          {
+            "base": "main",
+            "branch": "duo/busca",
+            "created_at": 1798000000000,
+            "delivery": {
+              "approved": false,
+              "commit": "9f8e7d6c5b",
+              "files": 6,
+              "summary": "O chat abre do índice"
+            },
+            "done": 1,
+            "id": "busca",
+            "items": [
+              {
+                "id": "1",
+                "state": "waived",
+                "technical": false,
+                "text": "Acha pelo nome"
+              }
+            ],
+            "link": "https://github.com/exemplo/app/pull/7",
+            "project": "p1",
+            "request": "A busca não acha nada",
+            "result": {
+              "tab": "http://localhost:5173/chat",
+              "web": true
+            },
+            "state": "landing",
+            "title": "Busca",
+            "total": 1,
+            "workbench": "2b3c4d5e"
+          },
+          {
+            "base": "main",
+            "branch": "duo/chat-rapido",
+            "created_at": 1798000000000,
+            "done": 0,
+            "id": "site",
+            "in_place": true,
+            "items": [],
+            "project": "p1",
+            "request": "",
+            "state": "standby",
+            "stays": true,
+            "title": "Site",
+            "total": 0,
+            "workbench": "3c4d5e6f"
+          },
+          {
+            "base": "main",
+            "branch": "duo/contato",
+            "checks": [
+              {
+                "seen": true,
+                "text": "Abra Contato e envie sem nome: ele pede o nome"
+              }
+            ],
+            "created_at": 1798000000000,
+            "delivery": {
+              "approved": false,
+              "commit": "9f8e7d6c5b",
+              "files": 6,
+              "summary": "O chat abre do índice"
+            },
+            "done": 1,
+            "id": "contato",
+            "items": [
+              {
+                "id": "1",
+                "note": "abriu em 80 ms",
+                "state": "verified",
+                "technical": false,
+                "text": "Envia a mensagem"
+              }
+            ],
+            "project": "p1",
+            "request": "Quero uma página de contato",
+            "result": {
+              "tab": "http://localhost:5173/chat",
+              "web": true
+            },
+            "state": "ready",
+            "title": "Contato",
+            "total": 1,
+            "workbench": "4d5e6f70"
+          },
+          {
+            "base": "main",
+            "branch": "duo/busca",
+            "closed_at": 1798000100000,
+            "created_at": 1798000000000,
+            "delivery": {
+              "approved": false,
+              "commit": "9f8e7d6c5b",
+              "files": 6,
+              "summary": "O chat abre do índice"
+            },
+            "done": 1,
+            "id": "rodape",
+            "items": [
+              {
+                "id": "1",
+                "state": "waived",
+                "technical": false,
+                "text": "Acha pelo nome"
+              }
+            ],
+            "kept": "1 arquivo dela não está na main: notas.txt",
+            "link": "https://github.com/exemplo/app/pull/7",
+            "project": "p1",
+            "request": "Arruma o rodapé",
+            "state": "merged",
+            "title": "Rodapé",
+            "total": 1,
+            "workbench": "2b3c4d5e"
           }
         ],
         "thinking": true,
-        "waiting": 0
+        "tone": "warm",
+        "waiting": 0,
+        "workspaces": [
+          "w1"
+        ]
       }
     ],
     "topic": "duos"
@@ -1583,6 +1832,24 @@
     },
     "topic": "workbench/1a2b3c4d/usage",
     "workbench": "1a2b3c4d"
+  },
+  "voice_mode_duo_ouvindo": {
+    "topic": "voice_mode",
+    "voice_mode": {
+      "duo": {
+        "id": "egeon",
+        "name": "Egeon"
+      },
+      "muted": false,
+      "options": [
+        {
+          "label": "Feminina",
+          "value": "female"
+        }
+      ],
+      "phase": "listening",
+      "voice": "female"
+    }
   },
   "voice_mode_falando": {
     "topic": "voice_mode",

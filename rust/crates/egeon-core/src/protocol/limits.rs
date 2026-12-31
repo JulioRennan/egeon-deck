@@ -28,6 +28,9 @@ pub struct AccountLimits {
     /// A semana passou de 80% e o aviso ainda não foi fechado.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub seven_day_alert: bool,
+    /// Tem limite, mas nenhum número chegou ainda: vem na próxima resposta.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub waiting: bool,
     /// O gasto, no lugar das janelas, da conta que não tem limite.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub spend: Option<AccountSpend>,
@@ -92,4 +95,7 @@ pub struct LimitsReport {
     /// A pasta da conta, quando ela respondeu sem informar limite nenhum.
     #[serde(default)]
     pub unlimited_dir: Option<String>,
+    /// A conta tem assinatura e respondeu, mas o número ainda não veio.
+    #[serde(default)]
+    pub subscription: bool,
 }

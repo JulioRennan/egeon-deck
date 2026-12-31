@@ -33,7 +33,7 @@ class MenuTools extends StatelessWidget {
         context.select<TemplateCubit, bool>(
           (t) => t.state is! TemplateOnScreen,
         ) &&
-        context.select<DuoScreenCubit, bool>((d) => d.state.duo == null);
+        context.select<DuoScreenCubit, bool>((d) => !d.state.isOpen);
     final library = context.read<LibraryPanelCubit>();
     return Column(
       mainAxisSize: MainAxisSize.min,

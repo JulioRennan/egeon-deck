@@ -1,32 +1,53 @@
 import 'package:flutter/widgets.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../commons/utils/duo_faces.dart';
-import '../../../../commons/utils/pixel_motion/duo/duo_tale.dart';
-import '../../../../commons/utils/pixel_motion/duo/duo_tales.dart';
+import '../../../../commons/utils/pixel_motion/duo/duo_states.dart';
 import '../../../../commons/widgets/duo_avatar.dart';
 import '../../../../theme/egeon_duo_art.dart';
 import '../../domain/entities/duo.dart';
+import '../cubit/duo_presence_cubit.dart';
 
-final _tasks = {for (final task in duoTasks) task.id: task};
+/// As sete cenas do rosto (decisão 156), pelo que ele está fazendo.
+enum DuoScenery {
+  still('parado'),
+  listening('ouvindo'),
+  thinking('pensando'),
+  speaking('falando'),
+  working('trabalhando'),
+  waiting('esperando'),
+  trouble('problema');
 
-/// As histórias de cada estado (decisão 149).
-DuoTask duoTaskOf(DuoDoing doing) =>
-    _tasks[switch (doing) {
-      DuoDoing.idle => 'folga',
-      DuoDoing.listing => 'montando',
-      DuoDoing.calling => 'chamando',
-      DuoDoing.following => 'acompanhando',
-      DuoDoing.checking => 'conferindo',
-      DuoDoing.sendingBack => 'devolvendo',
-      DuoDoing.waitingYou => 'esperando',
-      DuoDoing.delivered => 'entregou',
-      DuoDoing.stuck => 'travou',
-    }]!;
+  const DuoScenery(this._id);
+
+  final String _id;
+
+  DuoState get state => duoStates.firstWhere((s) => s.id == _id);
+
+  /// O que você faz com ele agora passa na frente do que ele faz sozinho.
+  static DuoScenery of(Duo duo, DuoPresenceState presence) =>
+      switch (presence) {
+        DuoListening(duo: final id) when id == duo.id => listening,
+        _ when duo.thinking => thinking,
+        DuoSpeaking(duo: final id) when id == duo.id => speaking,
+        _ when duo.held => still,
+        _ => switch (duo.doing) {
+          DuoDoing.idle => still,
+          DuoDoing.listing ||
+          DuoDoing.calling ||
+          DuoDoing.following ||
+          DuoDoing.checking ||
+          DuoDoing.sendingBack => working,
+          DuoDoing.waitingYou || DuoDoing.delivered => waiting,
+          DuoDoing.stuck => trouble,
+        },
+      };
+}
 
 /// A cor dele em toda tela: a do rosto.
 Color duoColor(String face) => EgeonDuoArt.faceColors[duoFace(face)]!;
 
-/// O rosto do Duo contando o que ele faz agora.
+/// O rosto do Duo mostrando o que ele faz agora.
 class DuoFace extends StatelessWidget {
   const DuoFace(this.duo, {this.size = 28, super.key});
 
@@ -37,7 +58,7 @@ class DuoFace extends StatelessWidget {
   Widget build(BuildContext context) => DuoAvatar(
     duo.profile.face,
     duo: duo.id,
-    task: duoTaskOf(duo.held ? DuoDoing.idle : duo.doing),
+    state: DuoScenery.of(duo, context.watch<DuoPresenceCubit>().state).state,
     size: size,
   );
 }

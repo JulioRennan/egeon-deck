@@ -8,6 +8,7 @@ use super::model::{
 use super::step::{Effect, Event, STALL_MS};
 use super::store::{DuoStore, LogEntry};
 use super::task::{Progress, Status};
+use crate::protocol::duo::DuoTone;
 
 fn id(raw: &str) -> DuoId {
     DuoId::new(raw).unwrap()
@@ -27,10 +28,16 @@ fn profile(name: &str) -> Profile {
         name: name.to_owned(),
         face: String::new(),
         projects: vec![],
+        workspaces: None,
         config: None,
         model: None,
         effort: None,
+        voice: None,
         held: false,
+        limit: 3,
+        routine_model: None,
+        maestro_model: None,
+        tone: DuoTone::Direct,
     }
 }
 
@@ -53,13 +60,16 @@ fn verify(item: &str, commit: &str) -> Event {
 }
 
 fn deliver(commit: &str) -> Event {
-    Event::Deliver(Delivery {
-        commit: commit.into(),
-        authors: vec!["back".into()],
-        touches_code: true,
-        files: 1,
-        summary: None,
-    })
+    Event::Deliver {
+        delivery: Delivery {
+            commit: commit.into(),
+            authors: vec!["back".into()],
+            touches_code: true,
+            files: 1,
+            summary: None,
+        },
+        show: None,
+    }
 }
 
 fn reviewed(by: &str, commit: &str) -> Event {
@@ -122,11 +132,13 @@ fn from_request_to_merge() {
         ]
     });
     assert_eq!(t.progress(), Progress { done: 1, total: 2 });
-    assert_eq!(t.merged(), Err(DuoError::NotReady));
+    assert_eq!(t.merged(5), Err(DuoError::NotReady));
     assert_eq!(accept(&mut t, "m").last(), Some(&Effect::AskMerge));
     assert_eq!(t.status(), Status::Ready);
-    t.merged().unwrap();
+    assert_eq!(t.ended_at(), None);
+    t.merged(5).unwrap();
     assert_eq!(t.status(), Status::Closed(Outcome::Merged));
+    assert_eq!(t.ended_at(), Some(5));
     assert_eq!(t.apply("s", Event::Retry, 0), Err(DuoError::Closed));
 }
 
@@ -230,6 +242,7 @@ fn d15_a_workbench_has_one_owner() {
         profile: profile(name),
         tasks: vec![task(vec![step("s", &[])])],
         routines: vec![],
+        errands: vec![],
     };
     let mut book = Book {
         duos: vec![duo("egeon"), duo("agro")],
@@ -246,7 +259,7 @@ fn d15_a_workbench_has_one_owner() {
     assert_eq!(t.status(), Status::WithYou);
     assert_eq!(t.tick(100 * STALL_MS, 0), vec![]);
     assert_eq!(book.owner("b"), Owner::You);
-    assert_eq!(book.duos[0].current(), None);
+    assert_eq!(book.duos[0].working(), 0);
     // Assumida, ela ainda pode voltar: outro Duo não a pega.
     assert_eq!(book.start(&id("agro"), &id("t-1"), "s", "b", 0), taken);
 
@@ -386,12 +399,14 @@ fn a_task_waiting_for_you_lets_the_next_one_run() {
     run(&mut first, "s", vec![Event::Block { why: "x".into() }]);
     let mut second = task(vec![step("s", &[])]);
     second.id = id("t-2");
-    let duo = Duo {
+    let mut duo = Duo {
         profile: profile("egeon"),
         tasks: vec![first, second],
         routines: vec![],
+        errands: vec![],
     };
-    assert_eq!(duo.current().map(|t| t.id.as_str()), Some("t-2"));
+    duo.profile.limit = 1;
+    assert_eq!(duo.wait_of(&duo.tasks[1]), None);
 }
 
 #[test]
@@ -402,6 +417,7 @@ fn d5_everything_comes_back_from_disk() {
         profile: profile("egeon"),
         tasks: vec![checking()],
         routines: vec![],
+        errands: vec![],
     };
     store.save_profile(&duo.profile).unwrap();
     store.save_task(&duo.profile.id, &duo.tasks[0]).unwrap();

@@ -149,6 +149,20 @@
     "re": 325,
     "text": "cargo test\nok"
   },
+  "duo_history": {
+    "entries": [
+      {
+        "at": 1798000000000,
+        "text": "Você pediu"
+      },
+      {
+        "at": 1798000100000,
+        "text": "Entrou na main"
+      }
+    ],
+    "ok": true,
+    "re": 492
+  },
   "duo_routine_try": {
     "found": true,
     "ok": true,

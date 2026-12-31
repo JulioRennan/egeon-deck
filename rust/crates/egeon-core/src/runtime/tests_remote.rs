@@ -321,7 +321,7 @@ async fn dev_server(answer: Vec<u8>) -> u16 {
     port
 }
 
-/// A página do computador no celular (decisão 153): com ela à vista ele alcança
+/// A página do computador no celular (decisão 165): com ela à vista ele alcança
 /// as portas que ela chama, cada uma no registro; fechada, nenhuma.
 #[tokio::test]
 async fn a_pagina_a_vista_alcanca_as_portas_e_so_enquanto_aberta() {

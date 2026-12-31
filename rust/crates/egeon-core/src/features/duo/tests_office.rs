@@ -9,45 +9,54 @@ use super::bench::{MAESTRO, REVIEWER};
 use super::book::Book;
 use super::decider::ProjectLine;
 use super::git::{Inspection, Refused};
-use super::model::{DuoId, Place, Profile, Role, Site};
+use super::look::{Agent, Bench};
+use super::model::{Cast, DuoId, Place, Profile, Role, Site};
 use super::office::{
     Ask, Lane, MAX_NUDGES, Move, Office, Order, Report, RoutineMove, World, Write, slug,
 };
 use super::routine::{OnFind, RETRY_MS, RoutineForm, Source, When};
 use super::view;
-use crate::protocol::duo::{DuoCardKind, DuoMood, DuoTask, DuoTaskState, DuoView};
+use crate::features::activity::model::Activity;
+use crate::protocol::duo::{DuoCardKind, DuoMood, DuoTask, DuoTaskState, DuoTone, DuoView};
 
-const MINUTE: u64 = 60 * 1000;
+pub(super) const MINUTE: u64 = 60 * 1000;
 
-fn id(raw: &str) -> DuoId {
+pub(super) fn id(raw: &str) -> DuoId {
     DuoId::new(raw).unwrap()
 }
 
 /// O Duo com o que o runtime faria, guardado para conferir.
-struct Desk {
-    office: Office,
-    world: World,
-    now: u64,
-    orders: Vec<Order>,
+pub(super) struct Desk {
+    pub(super) office: Office,
+    pub(super) world: World,
+    pub(super) now: u64,
+    pub(super) orders: Vec<Order>,
 }
 
 impl Desk {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         let mut office = Office::load(Book::default(), BTreeMap::new());
         office.set_projects(vec![ProjectLine {
             id: "p1".into(),
             name: "Egeon".into(),
             space: "Jotabyte".into(),
+            space_id: "s1".into(),
         }]);
         let profile = Profile {
             id: id("egeon"),
             name: "Egeon".into(),
             face: "dragao".into(),
             projects: vec!["p1".into()],
+            workspaces: None,
             config: None,
             model: None,
             effort: None,
+            voice: None,
             held: false,
+            limit: 3,
+            routine_model: None,
+            maestro_model: None,
+            tone: DuoTone::Direct,
         };
         office.born(profile, "Oi, sou o Egeon.", 1);
         let mut desk = Desk {
@@ -60,29 +69,36 @@ impl Desk {
         desk
     }
 
-    fn collect(&mut self) {
+    pub(super) fn collect(&mut self) {
         self.orders.extend(self.office.take());
     }
 
-    fn duo(&self) -> DuoView {
+    pub(super) fn duo(&self) -> DuoView {
         view::state(&self.office).duos.remove(0)
     }
 
-    fn task(&self) -> DuoTask {
+    pub(super) fn task(&self) -> DuoTask {
         self.duo().tasks.remove(0)
     }
 
-    fn last_line(&self) -> String {
+    pub(super) fn last_line(&self) -> String {
         self.duo().lines.last().unwrap().text.clone()
     }
 
-    fn say(&mut self, text: &str) {
+    pub(super) fn limit(&mut self, limit: u32) {
+        let mut profile = self.office.duos()[0].profile.clone();
+        profile.limit = limit;
+        self.office.edit(profile).unwrap();
+        self.collect();
+    }
+
+    pub(super) fn say(&mut self, text: &str) {
         self.office.say(&id("egeon"), text, self.now).unwrap();
         self.collect();
     }
 
     /// Um tique por segundo, como o relógio do core, durante `ms`.
-    fn wait(&mut self, ms: u64) {
+    pub(super) fn wait(&mut self, ms: u64) {
         for _ in 0..(ms / 1000).max(1) {
             self.now += 1000;
             self.office.tick(self.now, &self.world);
@@ -91,7 +107,7 @@ impl Desk {
     }
 
     /// O pedido ao modelo que está sem resposta nesta raia.
-    fn asked(&self, wanted: Lane) -> Option<(u64, String)> {
+    pub(super) fn asked(&self, wanted: Lane) -> Option<(u64, String)> {
         self.orders.iter().rev().find_map(|o| match o {
             Order::Ask {
                 call,
@@ -105,7 +121,7 @@ impl Desk {
         })
     }
 
-    fn answer(&mut self, lane: Lane, reply: &str, actions: Value) {
+    pub(super) fn answer(&mut self, lane: Lane, reply: &str, actions: Value) {
         let (call, _) = self.asked(lane).expect("ninguém perguntou ao modelo");
         self.orders
             .retain(|o| !matches!(o, Order::Ask { call: c, .. } if *c == call));
@@ -115,7 +131,7 @@ impl Desk {
         self.collect();
     }
 
-    fn fail(&mut self, lane: Lane, why: &str) {
+    pub(super) fn fail(&mut self, lane: Lane, why: &str) {
         let (call, _) = self.asked(lane).expect("ninguém perguntou ao modelo");
         self.orders
             .retain(|o| !matches!(o, Order::Ask { call: c, .. } if *c == call));
@@ -123,7 +139,7 @@ impl Desk {
         self.collect();
     }
 
-    fn open_task(&mut self, title: &str) {
+    pub(super) fn open_task(&mut self, title: &str) {
         self.say(&format!("Quero {title}"));
         self.answer(
             Lane::Talk,
@@ -134,7 +150,7 @@ impl Desk {
     }
 
     /// O runtime abriu a bancada que ele pediu.
-    fn bench(&mut self) {
+    pub(super) fn bench(&mut self) {
         self.wait(1000);
         let found = self
             .orders
@@ -153,11 +169,12 @@ impl Desk {
     }
 
     /// O último recado que saiu para este agente, já lido por ele.
-    fn letter(&mut self, to: Role) -> String {
+    pub(super) fn letter(&mut self, to: Role) -> String {
+        let to = Cast::default().node(to).to_owned();
         let found = self
             .orders
             .iter()
-            .position(|o| matches!(o, Order::Send { to: t, .. } if *t == to))
+            .position(|o| matches!(o, Order::Send { node, .. } if *node == to))
             .expect("nenhum recado");
         let Order::Send {
             text, workbench, ..
@@ -165,12 +182,12 @@ impl Desk {
         else {
             unreachable!()
         };
-        self.office.read(&workbench, to.node());
+        self.office.read(&workbench, &to, &[]);
         self.collect();
         text
     }
 
-    fn report(&mut self, node: &str, report: Report) -> Result<String, String> {
+    pub(super) fn report(&mut self, node: &str, report: Report) -> Result<String, String> {
         let bench = self.task().workbench.unwrap();
         let said = self.office.report(&bench, node, report, self.now);
         self.collect();
@@ -178,14 +195,14 @@ impl Desk {
         said
     }
 
-    fn stopped(&mut self, node: &str, asking: bool, said: &str) {
+    pub(super) fn stopped(&mut self, node: &str, asking: bool, said: &str) {
         let bench = self.task().workbench.unwrap();
         self.office.stopped(&bench, node, asking, said, self.now);
         self.collect();
         self.wait(1000);
     }
 
-    fn act(&mut self, what: Move) -> Result<(), String> {
+    pub(super) fn act(&mut self, what: Move) -> Result<(), String> {
         let task = id(&self.task().id);
         let done = self.office.act(&id("egeon"), &task, what, self.now);
         self.collect();
@@ -194,7 +211,7 @@ impl Desk {
     }
 
     /// Até a bancada trabalhar com a lista aprovada.
-    fn working() -> Self {
+    pub(super) fn working() -> Self {
         let mut desk = Desk::new();
         desk.open_task("Chat rápido");
         desk.bench();
@@ -207,7 +224,7 @@ impl Desk {
         desk
     }
 
-    fn deliver(&mut self, commit: &str) {
+    pub(super) fn deliver(&mut self, commit: &str) {
         for item in ["1", "2", "3"] {
             let how = Some("abrir o chat".into());
             self.report(
@@ -221,12 +238,19 @@ impl Desk {
         }
         let summary = Some("Ficou pronto".into());
         let seen = seen(commit);
-        self.report(MAESTRO, Report::Deliver { seen, summary })
-            .unwrap();
+        self.report(
+            MAESTRO,
+            Report::Deliver {
+                seen,
+                summary,
+                show: None,
+            },
+        )
+        .unwrap();
     }
 
     /// Até a tarefa estar pronta para o merge.
-    fn ready() -> Self {
+    pub(super) fn ready() -> Self {
         let mut desk = Desk::working();
         desk.deliver("abc");
         desk.letter(Role::Reviewer);
@@ -236,15 +260,56 @@ impl Desk {
         desk
     }
 
-    fn notices(&self) -> usize {
-        self.orders
-            .iter()
-            .filter(|o| matches!(o, Order::Notify { .. }))
-            .count()
+    /// As bancadas do app como o ator as vê agora.
+    pub(super) fn scene(&mut self, benches: Vec<Bench>) {
+        self.world.benches = benches.iter().map(|b| b.id.clone()).collect();
+        self.office.set_benches(benches);
+    }
+
+    /// Você pede, e ele responde com estas ações.
+    pub(super) fn ask(&mut self, said: &str, actions: Value) {
+        self.say(said);
+        self.answer(Lane::Talk, "Certo.", actions);
+        self.wait(1000);
+    }
+
+    pub(super) fn has(&self, wanted: impl Fn(&Order) -> bool) -> bool {
+        self.orders.iter().any(wanted)
+    }
+
+    /// Os avisos desde a última vez: título, texto e se ele espera você.
+    pub(super) fn notices(&mut self) -> Vec<(String, String, bool)> {
+        let all = std::mem::take(&mut self.orders);
+        let (heard, rest): (Vec<_>, Vec<_>) =
+            all.into_iter().partition(|o| matches!(o, Order::Notify(_)));
+        self.orders = rest;
+        heard
+            .into_iter()
+            .filter_map(|o| match o {
+                Order::Notify(n) => Some((n.title, n.body, n.waits)),
+                _ => None,
+            })
+            .collect()
     }
 }
 
-fn site(bench: &str, task: &str) -> Site {
+/// Uma bancada do projeto dele, com o maestro e o que ele faz agora.
+pub(super) fn bench(id: &str, name: &str, activity: Activity) -> Bench {
+    Bench {
+        id: id.into(),
+        name: name.into(),
+        project: "p1".into(),
+        project_name: "Egeon".into(),
+        agents: vec![Agent {
+            node: "claude".into(),
+            maestro: true,
+            activity,
+        }],
+        asks: vec![],
+    }
+}
+
+pub(super) fn site(bench: &str, task: &str) -> Site {
     Site {
         workbench: bench.into(),
         branch: format!("duo/{task}"),
@@ -253,16 +318,80 @@ fn site(bench: &str, task: &str) -> Site {
             root: "/p".into(),
             path: "/w".into(),
             base: "main".into(),
+            remote: false,
+            since: None,
         }],
+        cast: Cast::default(),
     }
 }
 
-fn seen(commit: &str) -> Inspection {
+pub(super) fn seen(commit: &str) -> Inspection {
     Inspection {
         commit: commit.into(),
         files: 3,
         touches_code: true,
     }
+}
+
+/// A foto do pedido chega a quem faz e a quem confere, e não vira texto.
+#[test]
+fn a_foto_do_pedido_segue_para_a_bancada() {
+    let mut desk = Desk::new();
+    let photos = vec!["1-1.png".to_owned(), "1-2.png".to_owned()];
+    desk.office
+        .say_with(&id("egeon"), "", photos.clone(), desk.now)
+        .unwrap();
+    desk.collect();
+    assert!(desk.office.say(&id("egeon"), " ", desk.now).is_err());
+    let asked = desk.orders.iter().find_map(|o| match o {
+        Order::Ask { request, .. } => Some(request.clone()),
+        _ => None,
+    });
+    let asked = asked.unwrap();
+    assert_eq!(asked.photos, photos);
+    assert!(asked.context.contains("pessoa:  [mandou foto 1, foto 2]"));
+    desk.answer(
+        Lane::Talk,
+        "Vou abrir.",
+        json!([{"do": "open_task", "title": "Chat rápido", "project": "p1",
+                "items": ["Como na foto"], "photos": [2, 9]}]),
+    );
+    assert_eq!(desk.duo().lines[1].images, photos);
+    desk.bench();
+    let sent = |desk: &Desk, to: Role| {
+        desk.orders.iter().find_map(|o| match o {
+            Order::Send { node, photos, .. } if *node == Cast::default().node(to) => {
+                Some(photos.clone())
+            }
+            _ => None,
+        })
+    };
+    assert_eq!(sent(&desk, Role::Maestro).unwrap(), ["1-2.png"]);
+    desk.letter(Role::Maestro);
+    desk.report(MAESTRO, Report::Items(vec![])).unwrap();
+    assert_eq!(
+        desk.asked(Lane::Work)
+            .map(|(_, sent)| sent.contains("fotos")),
+        Some(true)
+    );
+    desk.answer(Lane::Work, "", json!([{"do": "approve_list"}]));
+    desk.wait(1000);
+    assert!(sent(&desk, Role::Maestro).unwrap().is_empty());
+    desk.letter(Role::Maestro);
+    let how = None;
+    let item = "1".into();
+    desk.report(MAESTRO, Report::Done { item, how }).unwrap();
+    let (seen, summary) = (seen("abc"), None);
+    desk.report(
+        MAESTRO,
+        Report::Deliver {
+            seen,
+            summary,
+            show: None,
+        },
+    )
+    .unwrap();
+    assert_eq!(sent(&desk, Role::Reviewer).unwrap(), ["1-2.png"]);
 }
 
 #[test]
@@ -334,22 +463,119 @@ fn do_pedido_ao_merge() {
     let duo = desk.duo();
     assert_eq!((duo.mood, duo.waiting), (DuoMood::Delivered, 1));
     assert_eq!((duo.tasks[0].done, duo.tasks[0].total), (3, 3));
-    assert_eq!(desk.notices(), 1);
+    let last = desk.notices().pop().unwrap();
+    assert_eq!(last.0, "Egeon precisa de você · Chat rápido");
+    assert!(
+        last.1.contains("falta o seu sim para entrar na main"),
+        "{last:?}"
+    );
 
     // D9: só com o seu sim.
-    let (site, commit, _) = desk
+    let (work, commit, _) = desk
         .office
         .mergeable(&id("egeon"), &id("chat-rapido"))
         .unwrap();
-    assert_eq!((site.base.as_str(), commit.as_str()), ("main", "abc"));
+    assert_eq!((work.site.base.as_str(), commit.as_str()), ("main", "abc"));
     desk.act(Move::Merged).unwrap();
     assert_eq!(desk.task().state, DuoTaskState::Merged);
     assert_eq!(desk.duo().mood, DuoMood::Idle);
 }
 
+fn heard(title: &str, body: &str, waits: bool) -> (String, String, bool) {
+    (title.into(), body.into(), waits)
+}
+
 #[test]
-fn d3_uma_bancada_por_vez_e_a_que_espera_voce_nao_segura_a_fila() {
+fn cada_fala_dele_e_um_aviso_so() {
+    let mut desk = Desk::new();
+    assert_eq!(desk.notices(), [], "a primeira fala é de quem o criou");
+
+    desk.say("Oi");
+    assert_eq!(desk.notices(), [], "a sua fala não avisa");
+    desk.answer(Lane::Talk, "Oi! Tudo certo por aqui.", json!([]));
+    let said = [heard("Egeon", "Oi! Tudo certo por aqui.", false)];
+    assert_eq!(desk.notices(), said);
+    desk.wait(5000);
+    assert_eq!(desk.notices(), [], "não repete");
+
+    desk.say("Arruma a tela");
+    desk.answer(Lane::Talk, "Em qual projeto?", json!([]));
+    let said = [heard("Egeon precisa de você", "Em qual projeto?", true)];
+    assert_eq!(desk.notices(), said);
+
+    // A resposta e o cartão da tarefa saem juntos.
+    desk.open_task("Chat rápido");
+    let said = [heard("Egeon · Chat rápido", "Vou abrir.", false)];
+    assert_eq!(desk.notices(), said);
+    // Só o cartão, sem texto: o aviso não vai vazio.
+    desk.bench();
+    let said = [heard("Egeon · Chat rápido", "Abri a bancada.", false)];
+    assert_eq!(desk.notices(), said);
+}
+
+#[test]
+fn a_pergunta_com_resposta_junto_avisa_uma_vez_e_diz_que_espera() {
     let mut desk = Desk::working();
+    desk.notices();
+    desk.stopped(MAESTRO, true, "Apago a tabela velha?");
+    desk.answer(
+        Lane::Work,
+        "Perguntei a você.",
+        json!([{"do": "ask_you", "text": "Posso apagar a tabela velha?"}]),
+    );
+    let title = "Egeon precisa de você · Chat rápido";
+    let body = "Posso apagar a tabela velha? Perguntei a você.";
+    assert_eq!(desk.notices(), [heard(title, body, true)]);
+}
+
+#[test]
+fn a_bancada_que_nao_abre_vai_para_a_conversa_e_avisa_com_o_motivo() {
+    let mut desk = Desk::new();
+    desk.open_task("Chat rápido");
+    desk.wait(1000);
+    desk.notices();
+    let lines = desk.duo().lines.len();
+    let (duo, task) = (id("egeon"), id("chat-rapido"));
+    desk.office
+        .opened(&duo, &task, Err("sem git".into()), desk.now);
+    desk.collect();
+    let said = desk.duo().lines;
+    assert_eq!(said.len(), lines + 1);
+    let card = said.last().and_then(|l| l.card.clone()).unwrap();
+    assert_eq!(card.kind, DuoCardKind::Stuck);
+    let title = "Egeon precisa de você · Chat rápido";
+    let body = "Não consegui abrir a bancada: sem git";
+    assert_eq!(desk.notices(), [heard(title, body, true)]);
+}
+
+#[test]
+fn a_conversa_que_veio_do_disco_nao_avisa_de_novo() {
+    use super::office::Room;
+    use super::talk::{Line, Speaker};
+    let mut desk = Desk::ready();
+    desk.collect();
+    let book = Book {
+        duos: desk.office.duos().to_vec(),
+    };
+    let line = Line {
+        at: 1,
+        by: Speaker::Duo,
+        text: "Posso apagar?".into(),
+        card: None,
+        photos: vec![],
+    };
+    let room = Room::remembering(vec![line], vec![]);
+    desk.office = Office::load(book, BTreeMap::from([(id("egeon"), room)]));
+    desk.orders.clear();
+    desk.collect();
+    desk.wait(5000);
+    assert_eq!(desk.notices(), []);
+}
+
+#[test]
+fn d3_com_uma_vaga_a_que_espera_voce_nao_segura_a_fila() {
+    let mut desk = Desk::working();
+    desk.limit(1);
     desk.open_task("Menu novo");
     desk.wait(2000);
     assert!(!desk.orders.iter().any(|o| matches!(o, Order::Open { .. })));
@@ -405,26 +631,18 @@ fn d20_o_maestro_para_calado_e_o_core_lembra_antes_de_gastar_o_modelo() {
 fn d4_sem_avanco_interrompe_depois_reinicia_depois_impede() {
     let mut desk = Desk::working();
     desk.wait(15 * MINUTE);
-    let maestro = Some(Role::Maestro);
+    let maestro = Some(MAESTRO.to_owned());
     assert!(
         desk.orders
             .iter()
-            .any(|o| matches!(o, Order::Interrupt { who, .. } if *who == maestro))
+            .any(|o| matches!(o, Order::Interrupt { node, .. } if *node == maestro))
     );
     desk.letter(Role::Maestro);
     desk.wait(30 * MINUTE);
     let restarts = desk
         .orders
         .iter()
-        .filter(|o| {
-            matches!(
-                o,
-                Order::Restart {
-                    who: Role::Maestro,
-                    ..
-                }
-            )
-        })
+        .filter(|o| matches!(o, Order::Restart { node, .. } if node == MAESTRO))
         .count();
     assert_eq!(restarts, 2);
     // O recado que ele não leu sai de novo no terminal reiniciado, um só.
@@ -635,6 +853,7 @@ fn revisao_que_falta_devolve_ate_a_terceira_volta() {
                 Report::Deliver {
                     seen,
                     summary: None,
+                    show: None,
                 },
             )
             .unwrap();
@@ -699,11 +918,14 @@ fn d26_para_tudo_nao_passa_pelo_modelo_e_segura_a_fila() {
     let position = |wanted: fn(&Order) -> bool| desk.orders.iter().position(wanted);
     let withdrawn = position(|o| matches!(o, Order::Withdraw { .. })).expect("tira o recado");
     let interrupted =
-        position(|o| matches!(o, Order::Interrupt { who: None, .. })).expect("interrompe");
+        position(|o| matches!(o, Order::Interrupt { node: None, .. })).expect("interrompe");
     assert!(withdrawn < interrupted);
     assert_eq!(desk.task().state, DuoTaskState::WithYou);
     desk.wait(MINUTE);
     assert!(!desk.orders.iter().any(|o| matches!(o, Order::Open { .. })));
+    assert!(desk.duo().held);
+    // Salvar a ficha não é mandar seguir.
+    desk.limit(2);
     assert!(desk.duo().held);
 
     desk.act(Move::HandBack).unwrap();
@@ -771,15 +993,19 @@ fn d8_projeto_que_nao_e_dele_e_acao_de_outra_raia_sao_recusados() {
 }
 
 #[test]
-fn d11_o_combinado_entra_e_sai_pela_conversa() {
+fn d11_d46_a_memoria_nasce_na_conversa_e_o_aviso_desfaz() {
     let mut desk = Desk::new();
     desk.say("Sempre em português");
     desk.answer(
         Lane::Talk,
-        "Combinado.",
+        "Pode deixar.",
         json!([{"do": "remember", "text": "Escrever em português"}]),
     );
     assert_eq!(desk.duo().memory[0].text, "Escrever em português");
+    let card = |desk: &Desk| desk.duo().lines.last().unwrap().card.clone().unwrap();
+    assert_eq!(card(&desk).kind, DuoCardKind::Memory);
+    assert_eq!(card(&desk).fact, Some(1));
+    assert_eq!(card(&desk).text.as_deref(), Some("Escrever em português"));
     desk.say("E agora?");
     assert!(
         desk.asked(Lane::Talk)
@@ -789,6 +1015,20 @@ fn d11_o_combinado_entra_e_sai_pela_conversa() {
     );
     desk.answer(Lane::Talk, "Tirei.", json!([{"do": "forget", "fact": 1}]));
     assert!(desk.duo().memory.is_empty());
+    // O aviso continua na conversa, e dali se põe de volta.
+    assert_eq!(card(&desk).text.as_deref(), Some("Escrever em português"));
+    desk.office.forget(&id("egeon"), 1, true).unwrap();
+    assert_eq!(desk.duo().memory[0].number, 1);
+    assert!(desk.office.forget(&id("egeon"), 1, true).is_err());
+    // Dizer de novo o que já está lá não repete.
+    desk.say("Em português, viu?");
+    desk.answer(
+        Lane::Talk,
+        "Sim.",
+        json!([{"do": "remember", "text": "Escrever em português"}]),
+    );
+    assert_eq!(desk.duo().memory.len(), 1);
+    assert!(desk.duo().lines.last().unwrap().card.is_none());
 }
 
 #[test]
@@ -835,7 +1075,7 @@ fn d5_reaberto_o_app_o_que_nao_foi_lido_sai_de_novo() {
             .count()
     };
     assert_eq!(sent(&office.take()), 1);
-    office.read("w-chat-rapido", MAESTRO);
+    office.read("w-chat-rapido", MAESTRO, &[]);
     office.tick(desk.now + 1000, &world);
     assert_eq!(sent(&office.take()), 0);
 }
@@ -900,7 +1140,7 @@ fn desistir_no_meio_interrompe_e_a_bancada_que_abria_nao_comeca() {
     assert!(
         desk.orders
             .iter()
-            .any(|o| matches!(o, Order::Interrupt { who: None, .. }))
+            .any(|o| matches!(o, Order::Interrupt { node: None, .. }))
     );
 
     let mut desk = Desk::new();
@@ -1018,7 +1258,7 @@ fn d30_na_hora_ela_olha_e_so_fala_se_achar() {
     let card = line.card.as_ref().unwrap();
     assert_eq!((card.kind, card.suggests), (DuoCardKind::Routine, false));
     assert!(desk.orders.iter().any(|o| matches!(o,
-        Order::Notify { title, .. } if title == "Egeon · Vigia")));
+        Order::Notify(n) if n.title == "Egeon · Vigia" && !n.waits)));
 }
 
 #[test]
@@ -1045,7 +1285,7 @@ fn d30_a_tarefa_que_ela_abre_entra_na_fila() {
     );
     let duo = desk.duo();
     assert_eq!(duo.tasks.len(), 2);
-    assert_eq!(duo.tasks[1].state, DuoTaskState::Queued);
+    assert_eq!(duo.tasks[1].state, DuoTaskState::Opening);
     // O pedido dela é a rotina, e não a sua última fala.
     assert_eq!(duo.tasks[1].request, "Vê se algo travou");
 }

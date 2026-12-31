@@ -1,7 +1,7 @@
 import 'package:egeon_ds/commons/widgets/web_surface.dart';
 
 /// As páginas que o celular mostra, e o acesso delas ao computador (decisão
-/// 153). O computador atende uma por vez: a que abriu por último.
+/// 165). O computador atende uma por vez: a que abriu por último.
 abstract interface class ComputerPages {
   /// Este aparelho consegue levar uma página até o computador?
   Future<bool> get reaches;

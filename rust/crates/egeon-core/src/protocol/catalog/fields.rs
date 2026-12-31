@@ -321,6 +321,7 @@ pub const EVENT: &[(&str, &str)] = &[
     ),
     ("screen/<terminal>.text", "o texto do pedido"),
     ("app.id", "número do pedido, para responder com ui_reply"),
+    ("app.duo", "o Duo da conversa a abrir"),
     ("app.route", "a rota que pediu"),
     ("app.params", "os parâmetros da rota"),
     ("app.title", "o título da janela de aviso"),

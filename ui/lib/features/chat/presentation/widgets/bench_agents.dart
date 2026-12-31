@@ -25,11 +25,32 @@ import '../cubit/chat_conversation_cubit.dart';
 import 'chat_people.dart';
 import 'chat_palette.dart';
 import 'chat_rooms.dart';
+import 'chat_talk.dart';
 import 'node_conversation.dart';
 import 'permission_trays.dart';
 
 /// O retrato de um agente, que é de outra feature.
 typedef AgentFaceBuilder = Widget Function(String nodeId, double size);
+
+/// O que o composer do mini chat tem de outras features, para ser o mesmo do
+/// chat da bancada: o "modelo · esforço · contexto" e a conversa por voz.
+class MiniChatParts {
+  const MiniChatParts({
+    required this.traitsFor,
+    required this.talkStarter,
+    this.talk,
+  });
+
+  final Widget Function(String nodeId) traitsFor;
+  final Widget Function(
+    String nodeId,
+    Widget Function(VoidCallback? start) builder,
+  )
+  talkStarter;
+
+  /// A conversa por voz aberta com um agente desta bancada.
+  final ChatTalk? talk;
+}
 
 /// [child] com o mini chat e os pedidos de permissão dos agentes por cima
 /// (decisão 123). As cabecinhas são o [AgentsStrip], que o [child] põe onde
@@ -39,12 +60,14 @@ class BenchAgents extends StatelessWidget {
     required this.workbenchId,
     required this.face,
     required this.child,
+    this.parts,
     this.quiet = false,
     super.key,
   });
 
   final String workbenchId;
   final AgentFaceBuilder face;
+  final MiniChatParts? parts;
   final Widget child;
 
   /// O chat da bancada está à vista e já mostra os pedidos: aqui não repete.
@@ -62,6 +85,7 @@ class BenchAgents extends StatelessWidget {
       workbenchId: workbenchId,
       face: face,
       quiet: quiet,
+      parts: parts,
       child: child,
     ),
   );
@@ -72,12 +96,14 @@ class _BenchAgents extends StatefulWidget {
     required this.workbenchId,
     required this.face,
     required this.quiet,
+    required this.parts,
     required this.child,
   });
 
   final String workbenchId;
   final AgentFaceBuilder face;
   final bool quiet;
+  final MiniChatParts? parts;
   final Widget child;
 
   @override
@@ -169,6 +195,7 @@ class _BenchAgentsState extends State<_BenchAgents> {
                               workbenchId: widget.workbenchId,
                               agent: open,
                               face: widget.face,
+                              parts: widget.parts,
                               onClose: _close,
                             ),
                           ),
@@ -554,6 +581,7 @@ class _MiniChat extends StatelessWidget {
     required this.workbenchId,
     required this.agent,
     required this.face,
+    required this.parts,
     required this.onClose,
     super.key,
   });
@@ -561,6 +589,7 @@ class _MiniChat extends StatelessWidget {
   final String workbenchId;
   final ChatParticipantInfo agent;
   final AgentFaceBuilder face;
+  final MiniChatParts? parts;
   final VoidCallback onClose;
 
   @override
@@ -627,6 +656,19 @@ class _MiniChat extends StatelessWidget {
                 child: NodeConversation(
                   workbenchId: workbenchId,
                   nodeId: agent.id,
+                  dictates: true,
+                  traits: parts?.traitsFor(agent.id),
+                  talk: switch (parts?.talk) {
+                    final talk? when talk.agent == agent.id => talk,
+                    _ => null,
+                  },
+                  talkStarter: switch (parts) {
+                    final parts? => (builder) => parts.talkStarter(
+                      agent.id,
+                      builder,
+                    ),
+                    null => null,
+                  },
                 ),
               ),
             ],

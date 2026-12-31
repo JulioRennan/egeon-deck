@@ -106,6 +106,10 @@
               }
             ],
             "description": "O gasto, no lugar das janelas, da conta que não tem limite."
+          },
+          "waiting": {
+            "description": "Tem limite, mas nenhum número chegou ainda: vem na próxima resposta.",
+            "type": "boolean"
           }
         },
         "required": [
@@ -565,6 +569,23 @@
             },
             "required": [
               "effect"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "Abrir a conversa com este Duo: o clique na notificação dele. O\n`activate` vem em seguida.",
+            "properties": {
+              "duo": {
+                "type": "string"
+              },
+              "effect": {
+                "const": "open_duo",
+                "type": "string"
+              }
+            },
+            "required": [
+              "effect",
+              "duo"
             ],
             "type": "object"
           },
@@ -3793,6 +3814,24 @@
         ],
         "type": "object"
       },
+      "DuoAdopt": {
+        "description": "`duo_adopt`: deixar uma bancada que já existe com ele. Nada nela para.",
+        "properties": {
+          "duo": {
+            "description": "id do Duo",
+            "type": "string"
+          },
+          "workbench": {
+            "description": "id da bancada, de um projeto dele",
+            "type": "string"
+          }
+        },
+        "required": [
+          "duo",
+          "workbench"
+        ],
+        "type": "object"
+      },
       "DuoAnswer": {
         "description": "`duo_answer`: responder a pergunta de uma tarefa.",
         "properties": {
@@ -3815,11 +3854,84 @@
         ],
         "type": "object"
       },
+      "DuoBench": {
+        "description": "Uma bancada na tela do Duo: o desenho dela e quem faz o quê agora.",
+        "properties": {
+          "asking": {
+            "description": "ids dos que esperam você",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "cards": {
+            "description": "os agentes e os terminais, no lugar que têm no canvas",
+            "items": {
+              "$ref": "#/components/schemas/TemplateCard"
+            },
+            "type": "array"
+          },
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/LinkView"
+            },
+            "type": "array"
+          },
+          "workbench": {
+            "description": "id da bancada",
+            "type": "string"
+          },
+          "working": {
+            "description": "ids dos agentes que trabalham agora",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "workbench",
+          "cards"
+        ],
+        "type": "object"
+      },
       "DuoCard": {
         "description": "O que a fala mostra junto. O conteúdo sai da tarefa, que está sempre em dia.",
         "properties": {
+          "benches": {
+            "description": "ids das bancadas",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "errand": {
+            "description": "id do recado",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "fact": {
+            "description": "o número na memória; se não está em `memory`, já saiu dela",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "kind": {
             "$ref": "#/components/schemas/DuoCardKind"
+          },
+          "name": {
+            "description": "o nome da bancada quando ele falou dela",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "routine": {
             "description": "id da rotina",
@@ -3834,6 +3946,13 @@
           },
           "task": {
             "description": "id da tarefa; sem isto, todas as abertas",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "description": "as palavras guardadas na memória",
             "type": [
               "string",
               "null"
@@ -3859,11 +3978,82 @@
             "type": "string"
           },
           {
+            "const": "kept",
+            "description": "A bancada da tarefa que entrou ficou, e o porquê está em `kept` dela.",
+            "type": "string"
+          },
+          {
             "const": "routine",
             "description": "O que uma rotina achou, ou a rotina que nasceu na conversa.",
             "type": "string"
+          },
+          {
+            "const": "errand",
+            "description": "Um recado a uma bancada, e o que voltou.",
+            "type": "string"
+          },
+          {
+            "const": "benches",
+            "description": "As bancadas de que ele fala.",
+            "type": "string"
+          },
+          {
+            "const": "remove",
+            "description": "Remover uma bancada: o botão é seu.",
+            "type": "string"
+          },
+          {
+            "const": "memory",
+            "description": "O que ele guardou na memória, ou tirou dela.",
+            "type": "string"
           }
         ]
+      },
+      "DuoCheck": {
+        "properties": {
+          "seen": {
+            "description": "você marcou",
+            "type": "boolean"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "seen"
+        ],
+        "type": "object"
+      },
+      "DuoCheckMark": {
+        "description": "`duo_check`: marcar um dos pontos a conferir.",
+        "properties": {
+          "check": {
+            "description": "a posição em `checks`, a partir de 0",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "duo": {
+            "description": "id do Duo",
+            "type": "string"
+          },
+          "seen": {
+            "description": "marcado ou não",
+            "type": "boolean"
+          },
+          "task": {
+            "description": "id da tarefa",
+            "type": "string"
+          }
+        },
+        "required": [
+          "duo",
+          "task",
+          "check",
+          "seen"
+        ],
+        "type": "object"
       },
       "DuoDelivery": {
         "properties": {
@@ -3901,6 +4091,81 @@
         ],
         "type": "object"
       },
+      "DuoErrand": {
+        "description": "Um recado que ele mandou a uma bancada, e o que voltou.",
+        "properties": {
+          "at": {
+            "description": "quando, em ms",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "back": {
+            "description": "a resposta, ou por que ela não vem",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "bench": {
+            "description": "o nome da bancada quando ele mandou: ela pode não existir mais",
+            "type": "string"
+          },
+          "id": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "node": {
+            "description": "o agente",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/DuoErrandState"
+          },
+          "text": {
+            "type": "string"
+          },
+          "workbench": {
+            "description": "id da bancada",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "workbench",
+          "bench",
+          "node",
+          "text",
+          "state"
+        ],
+        "type": "object"
+      },
+      "DuoErrandState": {
+        "oneOf": [
+          {
+            "const": "waiting",
+            "description": "O agente ainda está em outra coisa.",
+            "type": "string"
+          },
+          {
+            "const": "working",
+            "description": "Leu, e trabalha nisso.",
+            "type": "string"
+          },
+          {
+            "const": "back",
+            "description": "Respondeu.",
+            "type": "string"
+          },
+          {
+            "const": "lost",
+            "description": "Não vem resposta; `back` diz por quê.",
+            "type": "string"
+          }
+        ]
+      },
       "DuoFact": {
         "properties": {
           "at": {
@@ -3926,14 +4191,18 @@
         "type": "object"
       },
       "DuoForget": {
-        "description": "`duo_forget`: tirar um combinado da memória.",
+        "description": "`duo_forget`: tirar algo da memória, ou pôr de volta.",
         "properties": {
+          "back": {
+            "description": "põe de volta o que saiu",
+            "type": "boolean"
+          },
           "duo": {
             "description": "id do Duo",
             "type": "string"
           },
           "fact": {
-            "description": "o número do combinado",
+            "description": "o número na memória",
             "format": "uint32",
             "minimum": 0,
             "type": "integer"
@@ -3955,6 +4224,58 @@
         },
         "required": [
           "profile"
+        ],
+        "type": "object"
+      },
+      "DuoHappened": {
+        "properties": {
+          "at": {
+            "description": "quando, em ms",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "text"
+        ],
+        "type": "object"
+      },
+      "DuoHistory": {
+        "description": "O que `duo_history` devolve.",
+        "properties": {
+          "entries": {
+            "description": "do mais antigo para o mais novo",
+            "items": {
+              "$ref": "#/components/schemas/DuoHappened"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "entries"
+        ],
+        "type": "object"
+      },
+      "DuoHistoryOf": {
+        "description": "`duo_history`: o que aconteceu numa tarefa.",
+        "properties": {
+          "duo": {
+            "description": "id do Duo",
+            "type": "string"
+          },
+          "task": {
+            "description": "id da tarefa",
+            "type": "string"
+          }
+        },
+        "required": [
+          "duo",
+          "task"
         ],
         "type": "object"
       },
@@ -4004,6 +4325,11 @@
             "const": "claimed",
             "description": "O maestro diz que fez; falta conferir.",
             "type": "string"
+          },
+          {
+            "const": "waived",
+            "description": "Você aceitou como está, sem prova.",
+            "type": "string"
           }
         ]
       },
@@ -4028,8 +4354,15 @@
               }
             ]
           },
+          "images": {
+            "description": "as fotos que foram junto, em caminho absoluto",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "text": {
-            "description": "vazio quando a fala é só o cartão",
+            "description": "vazio quando a fala é só o cartão ou só fotos",
             "type": "string"
           }
         },
@@ -4104,12 +4437,27 @@
           },
           {
             "const": "merge",
-            "description": "Fazer o merge na branch de onde a tarefa saiu.",
+            "description": "Levar para a principal: por um merge aqui, ou pela bancada quando a\nprincipal fica num servidor.",
             "type": "string"
           },
           {
             "const": "merged",
             "description": "O merge já foi feito por fora.",
+            "type": "string"
+          },
+          {
+            "const": "clear",
+            "description": "Apagar a bancada que ficou, com o que só existe nela.",
+            "type": "string"
+          },
+          {
+            "const": "hide",
+            "description": "Tirar do histórico a que já terminou.",
+            "type": "string"
+          },
+          {
+            "const": "unhide",
+            "description": "Pôr de volta no histórico.",
             "type": "string"
           }
         ]
@@ -4140,6 +4488,20 @@
             "description": "vazio ao criar: o core escolhe",
             "type": "string"
           },
+          "limit": {
+            "default": 3,
+            "description": "quantas bancadas trabalham ao mesmo tempo; 0 é sem limite",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "maestro_model": {
+            "description": "o modelo do maestro das bancadas que ele abrir; sem isto, o mesmo da\nconversa",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "model": {
             "description": "sem isto, o padrão do CLI",
             "type": [
@@ -4156,6 +4518,28 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "routine_model": {
+            "description": "o modelo das rotinas; sem isto, o mesmo da conversa",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tone": {
+            "$ref": "#/components/schemas/DuoTone",
+            "default": "direct",
+            "description": "como ele fala com você"
+          },
+          "workspaces": {
+            "description": "ids dos workspaces dados inteiros: o projeto que entrar neles depois\ntambém é dele; sem isto, os que têm todos os projetos marcados",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           }
         },
         "required": [
@@ -4175,6 +4559,23 @@
         },
         "required": [
           "duo"
+        ],
+        "type": "object"
+      },
+      "DuoResult": {
+        "properties": {
+          "tab": {
+            "description": "a aba, como o editor a chama: o endereço de uma página deste computador,\nou um arquivo da bancada (`preview:` na frente quando abre desenhado)",
+            "type": "string"
+          },
+          "web": {
+            "description": "é uma página",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "tab",
+          "web"
         ],
         "type": "object"
       },
@@ -4542,13 +4943,81 @@
             "description": "id do Duo",
             "type": "string"
           },
+          "images": {
+            "description": "fotos, em caminho absoluto: PNG, JPG, GIF, WebP ou HEIC, até 10; o Duo\nguarda uma cópia",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "text": {
+            "description": "pode vir vazio, se houver foto",
             "type": "string"
           }
         },
         "required": [
           "duo",
           "text"
+        ],
+        "type": "object"
+      },
+      "DuoShow": {
+        "description": "`duo_show`: abrir o resultado de uma tarefa ao lado da conversa.",
+        "properties": {
+          "duo": {
+            "description": "id do Duo",
+            "type": "string"
+          },
+          "task": {
+            "description": "id da tarefa; sem isto, fecha o que está aberto",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "duo"
+        ],
+        "type": "object"
+      },
+      "DuoShowState": {
+        "oneOf": [
+          {
+            "enum": [
+              "open",
+              "failed"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "rising",
+            "description": "O site não estava no ar, e está subindo.",
+            "type": "string"
+          }
+        ]
+      },
+      "DuoShowing": {
+        "description": "O resultado de uma tarefa ao lado da conversa. O que abrir está em `result`\nda tarefa.",
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/DuoShowState"
+          },
+          "task": {
+            "description": "id da tarefa",
+            "type": "string"
+          },
+          "why": {
+            "description": "por que não abriu",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "task",
+          "state"
         ],
         "type": "object"
       },
@@ -4574,6 +5043,22 @@
               "null"
             ]
           },
+          "checks": {
+            "description": "pronta: o que você pode conferir antes do seu sim, se quiser",
+            "items": {
+              "$ref": "#/components/schemas/DuoCheck"
+            },
+            "type": "array"
+          },
+          "closed_at": {
+            "description": "quando terminou, em ms",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "created_at": {
             "description": "quando foi pedida, em ms",
             "format": "uint64",
@@ -4591,7 +5076,7 @@
             ]
           },
           "done": {
-            "description": "itens conferidos",
+            "description": "itens conferidos, ou que você aceitou como estão",
             "format": "uint",
             "minimum": 0,
             "type": "integer"
@@ -4599,11 +5084,29 @@
           "id": {
             "type": "string"
           },
+          "in_place": {
+            "description": "trabalha direto na pasta do projeto: o seu sim manda fazer o commit, e\nnão há merge",
+            "type": "boolean"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/DuoItem"
             },
             "type": "array"
+          },
+          "kept": {
+            "description": "entrou, e a bancada dela não foi apagada: o que só existe nela",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "link": {
+            "description": "o pull request que a leva para lá, ou por onde ela entrou",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "notice": {
             "description": "por que parou, ou por que o merge não saiu",
@@ -4627,8 +5130,23 @@
             "description": "o que você pediu, nas suas palavras",
             "type": "string"
           },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DuoResult"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "o que abrir para ver o que ela fez"
+          },
           "state": {
             "$ref": "#/components/schemas/DuoTaskState"
+          },
+          "stays": {
+            "description": "a bancada continua com ele depois deste pedido",
+            "type": "boolean"
           },
           "title": {
             "type": "string"
@@ -4639,8 +5157,23 @@
             "minimum": 0,
             "type": "integer"
           },
+          "updating": {
+            "description": "já estava pronta, e agora traz o que entrou na base para ser conferida\nde novo",
+            "type": "boolean"
+          },
+          "waits": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DuoWait"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "na fila: o que a segura"
+          },
           "workbench": {
-            "description": "id da bancada",
+            "description": "id da bancada; some quando ela foi apagada",
             "type": [
               "string",
               "null"
@@ -4665,7 +5198,7 @@
         "properties": {
           "action": {
             "$ref": "#/components/schemas/DuoMove",
-            "description": "take_over, hand_back, hand_back_done, retry, drop, merge ou merged"
+            "description": "take_over, hand_back, hand_back_done, retry, drop, merge, merged, clear,\nhide ou unhide"
           },
           "duo": {
             "description": "id do Duo",
@@ -4699,6 +5232,11 @@
             "type": "string"
           },
           {
+            "const": "standby",
+            "description": "A bancada está com ele, sem pedido.",
+            "type": "string"
+          },
+          {
             "const": "queued",
             "description": "Espera a vez.",
             "type": "string"
@@ -4722,8 +5260,22 @@
             "const": "ready",
             "description": "Tudo conferido, falta o merge.",
             "type": "string"
+          },
+          {
+            "const": "landing",
+            "description": "Você deu o sim, e ela está indo para a principal do servidor.",
+            "type": "string"
           }
         ]
+      },
+      "DuoTone": {
+        "description": "O jeito de falar com você.",
+        "enum": [
+          "direct",
+          "warm",
+          "formal"
+        ],
+        "type": "string"
       },
       "DuoView": {
         "description": "A ficha: quem ele é, do que cuida e que agente usa.",
@@ -4749,6 +5301,13 @@
               "null"
             ]
           },
+          "errands": {
+            "description": "os recados a bancadas fora de tarefa que a conversa cita",
+            "items": {
+              "$ref": "#/components/schemas/DuoErrand"
+            },
+            "type": "array"
+          },
           "face": {
             "description": "o rosto, um id da lista da tela",
             "type": "string"
@@ -4762,6 +5321,13 @@
             "description": "vazio ao criar: o core escolhe",
             "type": "string"
           },
+          "limit": {
+            "default": 3,
+            "description": "quantas bancadas trabalham ao mesmo tempo; 0 é sem limite",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
           "lines": {
             "description": "as últimas falas, da mais antiga para a mais nova",
             "items": {
@@ -4769,8 +5335,15 @@
             },
             "type": "array"
           },
+          "maestro_model": {
+            "description": "o modelo do maestro das bancadas que ele abrir; sem isto, o mesmo da\nconversa",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "memory": {
-            "description": "o que ficou combinado",
+            "description": "o que você disse na conversa e ele segue sempre",
             "items": {
               "$ref": "#/components/schemas/DuoFact"
             },
@@ -4803,12 +5376,30 @@
             "minimum": 0,
             "type": "integer"
           },
+          "routine_model": {
+            "description": "o modelo das rotinas; sem isto, o mesmo da conversa",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "routines": {
             "description": "o que ele olha sozinho, na hora marcada",
             "items": {
               "$ref": "#/components/schemas/DuoRoutine"
             },
             "type": "array"
+          },
+          "showing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DuoShowing"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "o resultado aberto ao lado da conversa"
           },
           "tasks": {
             "description": "da mais antiga para a mais nova",
@@ -4821,11 +5412,26 @@
             "description": "escreve uma resposta para você neste momento",
             "type": "boolean"
           },
+          "tone": {
+            "$ref": "#/components/schemas/DuoTone",
+            "default": "direct",
+            "description": "como ele fala com você"
+          },
           "waiting": {
             "description": "tarefas que esperam você",
             "format": "uint",
             "minimum": 0,
             "type": "integer"
+          },
+          "workspaces": {
+            "description": "ids dos workspaces dados inteiros: o projeto que entrar neles depois\ntambém é dele; sem isto, os que têm todos os projetos marcados",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           }
         },
         "required": [
@@ -4833,6 +5439,8 @@
           "name",
           "face",
           "projects",
+          "limit",
+          "tone",
           "mood",
           "held",
           "thinking",
@@ -4845,11 +5453,56 @@
         ],
         "type": "object"
       },
+      "DuoWait": {
+        "properties": {
+          "tasks": {
+            "description": "ids das tarefas que ela espera",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "why": {
+            "$ref": "#/components/schemas/DuoWaitReason"
+          }
+        },
+        "required": [
+          "why"
+        ],
+        "type": "object"
+      },
+      "DuoWaitReason": {
+        "description": "Por que a tarefa ainda não começou.",
+        "oneOf": [
+          {
+            "const": "held",
+            "description": "Você mandou parar tudo.",
+            "type": "string"
+          },
+          {
+            "const": "after",
+            "description": "Precisa do que `tasks` vão pôr na principal.",
+            "type": "string"
+          },
+          {
+            "const": "full",
+            "description": "Todas as vagas estão ocupadas.",
+            "type": "string"
+          }
+        ]
+      },
       "DuosState": {
         "description": "O estado inteiro, a cada mudança.",
         "properties": {
+          "benches": {
+            "description": "as bancadas que algum deles alcança, com quem está nelas",
+            "items": {
+              "$ref": "#/components/schemas/DuoBench"
+            },
+            "type": "array"
+          },
           "duos": {
-            "description": "os Duos; por enquanto, no máximo um",
+            "description": "os Duos, na ordem do menu",
             "items": {
               "$ref": "#/components/schemas/DuoView"
             },
@@ -6457,6 +7110,11 @@
               }
             ],
             "default": null
+          },
+          "subscription": {
+            "default": false,
+            "description": "A conta tem assinatura e respondeu, mas o número ainda não veio.",
+            "type": "boolean"
           },
           "unlimited_dir": {
             "default": null,
@@ -13432,6 +14090,19 @@
         ],
         "type": "object"
       },
+      "UiDuo": {
+        "description": "`ui_duo`: a conversa com um Duo que está à vista, com o app na frente. É o\nque decide se a fala dele vira notificação (decisão 151). Sem `duo`, nenhuma.",
+        "properties": {
+          "duo": {
+            "description": "id do Duo; sem isto, nenhuma conversa está na frente",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "UiFocus": {
         "description": "Decisão 33: o app foi para a frente ou para trás, e qual terminal tem o\nfoco — o `NSApp.isActive` e o first responder do Swift. Decide se o aviso\nvira notificação e se a tecla é do usuário.",
         "properties": {
@@ -13786,7 +14457,7 @@
         ]
       },
       "VoiceChoice": {
-        "description": "`voice_mode_voice`: a voz do agente da conversa; vale da próxima fala.",
+        "description": "`voice_mode_voice`: a voz de quem está na conversa; vale da próxima fala.",
         "properties": {
           "voice": {
             "type": "string"
@@ -13797,12 +14468,41 @@
         ],
         "type": "object"
       },
+      "VoiceDuo": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
       "VoiceMode": {
         "description": "O estado inteiro, a cada mudança. Sem conversa, `null`.",
         "properties": {
           "bench": {
             "description": "O nome da bancada, para a tela.",
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "duo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VoiceDuo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "O Duo com quem se fala, no lugar do agente."
           },
           "heard": {
             "type": [
@@ -13814,7 +14514,14 @@
             "type": "boolean"
           },
           "node": {
-            "$ref": "#/components/schemas/NodeId"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NodeId"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "notice": {
             "description": "O que atrapalha a conversa: microfone sem som, processo que caiu.",
@@ -13842,13 +14549,18 @@
             "type": "string"
           },
           "workbench": {
-            "$ref": "#/components/schemas/WorkbenchId"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkbenchId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A bancada e o nó do agente; com o Duo, faltam os três."
           }
         },
         "required": [
-          "workbench",
-          "node",
-          "bench",
           "phase",
           "muted",
           "voice",
@@ -15635,6 +16347,24 @@
             "description": "o número do item, no done",
             "in": "query",
             "name": "item",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "no deliver, o que abrir para ver o resultado: uma página deste computador ou um arquivo da bancada",
+            "in": "query",
+            "name": "show",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "a pasta de onde sai o caminho relativo de show",
+            "in": "query",
+            "name": "cwd",
             "required": false,
             "schema": {
               "type": "string"

@@ -1,9 +1,9 @@
 import 'package:egeon_deck/commons/forms/clock_text.dart';
-import 'package:egeon_deck/commons/utils/pixel_motion/duo/duo_tales.dart';
 import 'package:egeon_deck/features/duo/domain/entities/duo.dart';
 import 'package:egeon_deck/features/duo/domain/entities/duo_board.dart';
 import 'package:egeon_deck/features/duo/domain/entities/duo_job.dart';
 import 'package:egeon_deck/features/duo/domain/entities/duo_routine.dart';
+import 'package:egeon_deck/features/duo/presentation/cubit/duo_presence_cubit.dart';
 import 'package:egeon_deck/features/duo/presentation/widgets/duo_face.dart';
 import 'package:egeon_deck/features/duo/presentation/widgets/duo_words.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -19,11 +19,35 @@ void main() {
   int at(int year, int month, int day) =>
       DateTime(year, month, day, 8).millisecondsSinceEpoch;
 
-  test('cada estado conta uma história que existe', () {
-    final known = {for (final task in duoTasks) task.id};
-    for (final doing in DuoDoing.values) {
-      expect(known, contains(duoTaskOf(doing).id));
+  test('o rosto mostra o que você faz com ele antes do que ele faz só', () {
+    DuoScenery face(
+      DuoDoing doing, {
+      bool thinking = false,
+      bool held = false,
+      DuoPresenceState presence = const DuoPresenceNone(),
+    }) => DuoScenery.of(
+      duoWith(doing: doing, thinking: thinking, held: held),
+      presence,
+    );
+    for (final scenery in DuoScenery.values) {
+      expect(scenery.state.name, isNotEmpty);
     }
+    expect(face(DuoDoing.idle), DuoScenery.still);
+    expect(face(DuoDoing.following), DuoScenery.working);
+    expect(face(DuoDoing.delivered), DuoScenery.waiting);
+    expect(face(DuoDoing.stuck), DuoScenery.trouble);
+    expect(face(DuoDoing.following, held: true), DuoScenery.still);
+    expect(face(DuoDoing.stuck, thinking: true), DuoScenery.thinking);
+    const mine = DuoListening('egeon'), other = DuoListening('agro');
+    expect(
+      face(DuoDoing.stuck, thinking: true, presence: mine),
+      DuoScenery.listening,
+    );
+    expect(face(DuoDoing.stuck, presence: other), DuoScenery.trouble);
+    expect(
+      face(DuoDoing.following, presence: const DuoSpeaking('egeon')),
+      DuoScenery.speaking,
+    );
   });
 
   test('sem lista não há conta: número antes dela é chute', () {
@@ -40,26 +64,124 @@ void main() {
     expect(jobCount(jobWith('a', items: items)), '1 de 3');
   });
 
-  test('o que ele faz agora, com a tarefa ou o progresso', () {
-    final job = jobWith(
-      'a',
-      title: 'Chat rápido',
-      workbench: 'b1',
-      items: itemsIn([DuoItemState.verified, DuoItemState.doing]),
+  test('a que traz o que entrou não diz que voltou da revisão', () {
+    String now(DuoJobState state, {bool updating = false, String? link}) =>
+        jobNow(
+          DuoJob(
+            id: 'a',
+            title: 'a',
+            request: '',
+            project: 'p1',
+            state: state,
+            updating: updating,
+            base: 'main',
+            link: link,
+          ),
+        );
+    expect(now(DuoJobState.fixing), 'Corrigindo o que voltou');
+    expect(
+      now(DuoJobState.fixing, updating: true),
+      'Trazendo o que acabou de entrar',
     );
-    (String, String) say(DuoDoing doing, {bool held = false}) => duoNow(
-      duoWith(doing: doing, about: 'a', held: held, jobs: [job]),
-      board,
+    expect(now(DuoJobState.checking, updating: true), 'Conferindo de novo');
+    expect(now(DuoJobState.landing), 'Indo para a main');
+    expect(
+      now(DuoJobState.landing, link: 'https://x/pull/7'),
+      'Falta aprovarem o pull request',
+    );
+    expect(now(DuoJobState.standby), 'Em espera');
+  });
+
+  test('o que ele faz agora, em palavras, é a cena do rosto', () {
+    final job = jobWith('a', title: 'Chat rápido', workbench: 'b1');
+    (String, String) say(
+      DuoDoing doing, {
+      bool held = false,
+      List<DuoJob>? jobs,
+      DuoPresenceState presence = const DuoPresenceNone(),
+    }) => duoNow(
+      duoWith(doing: doing, about: 'a', held: held, jobs: jobs ?? [job]),
+      presence,
       now,
     );
-    expect(say(DuoDoing.listing), ('Montando a lista', 'Chat rápido'));
-    expect(say(DuoDoing.following), (
-      'Acompanhando chat-rápido',
-      '1 de 2 itens prontos',
-    ));
-    expect(say(DuoDoing.waitingYou), ('Esperando você', 'Chat rápido'));
+    expect(say(DuoDoing.listing), ('Trabalhando', '1 bancada trabalhando'));
+    expect(
+      say(
+        DuoDoing.waitingYou,
+        jobs: [
+          job,
+          jobWith('b', state: DuoJobState.asking),
+        ],
+      ),
+      ('Esperando você', '1 pedido para você, 1 bancada trabalhando'),
+    );
+    expect(say(DuoDoing.stuck), ('Deu problema', 'Chat rápido'));
     expect(say(DuoDoing.following, held: true).$1, 'Parado por você');
-    expect(duoNow(duoWith(), board, now), ('Sem tarefa', 'Peça o que quiser'));
+    expect(
+      say(DuoDoing.following, presence: const DuoListening('egeon')).$1,
+      'Ouvindo você',
+    );
+    expect(say(DuoDoing.idle, jobs: []), ('Parado', 'Nenhuma tarefa andando'));
+    expect(
+      duoNow(
+        duoWith(
+          routines: [
+            routineWith('r', nextAt: at(2027, 1, 1)),
+            routineWith('p', nextAt: at(2026, 12, 31), paused: true),
+          ],
+        ),
+        const DuoPresenceNone(),
+        now,
+      ),
+      ('Parado', 'Próxima rotina amanhã, 08:00'),
+    );
+  });
+
+  test('a tarefa que espera diz pelo quê', () {
+    String why(DuoWait waits, {int limit = 3, List<DuoJob> others = const []}) {
+      final job = jobWith('x', state: DuoJobState.queued, waits: waits);
+      return jobWhy(job, duoWith(limit: limit, jobs: [...others, job]), board);
+    }
+
+    expect(
+      why(const DuoWaitFull()),
+      'Já são 3 ao mesmo tempo. Começa quando uma terminar.',
+    );
+    expect(
+      why(const DuoWaitFull(), limit: 1),
+      'Ele faz uma por vez. Começa quando a outra terminar.',
+    );
+    expect(
+      why(const DuoWaitAfter(['a']), others: [jobWith('a', title: 'Índice')]),
+      'Depende de “Índice”. Começa quando ela entrar.',
+    );
+    expect(why(const DuoWaitHeld()), startsWith('Você mandou parar.'));
+  });
+
+  test('a pronta diz o que foi conferido e o que você aceitou', () {
+    String why(List<DuoItemState> items) => jobWhy(
+      DuoJob(
+        id: 'a',
+        title: 'a',
+        request: '',
+        project: 'p1',
+        state: DuoJobState.ready,
+        items: itemsIn(items),
+        done: items.length,
+        total: items.length,
+      ),
+      duoWith(),
+      board,
+    );
+    const ok = DuoItemState.verified, waived = DuoItemState.waived;
+    expect(why([ok, ok]), '2 de 2 itens conferidos');
+    expect(why([ok, waived, waived]), '1 conferido, 2 aceitos por você');
+  });
+
+  test('os dias do histórico', () {
+    expect(dayTitle(at(2026, 12, 31), now), 'Hoje');
+    expect(dayTitle(at(2026, 12, 30), now), 'Ontem');
+    expect(dayTitle(at(2026, 12, 29), now), 'Terça, 29 de dezembro');
   });
 
   test('o resumo põe na frente o que espera você', () {

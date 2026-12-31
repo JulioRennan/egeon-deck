@@ -14,20 +14,34 @@ use tokio::sync::mpsc;
 /// Um aviso para a central de notificações.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Notice {
-    /// Um por terminal: aviso novo com o mesmo identificador substitui o
+    /// Um por terminal, e um por fala do Duo: aviso novo com o mesmo identificador substitui o
     /// anterior em vez de empilhar.
     pub identifier: String,
     pub title: String,
     pub body: String,
-    pub workbench: String,
-    pub node: String,
+    /// O que chega de volta quando clicam nele.
+    pub click: NoticeClick,
 }
 
-/// O aviso clicado: o terminal para onde trazer o usuário.
+/// O aviso clicado: para onde trazer o usuário.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct NoticeClick {
-    pub workbench: String,
-    pub node: String,
+pub enum NoticeClick {
+    Terminal {
+        workbench: String,
+        node: String,
+    },
+    /// A conversa com um Duo, pelo id.
+    Duo(String),
+}
+
+/// Como o log chama o destino.
+impl std::fmt::Display for NoticeClick {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            NoticeClick::Terminal { workbench, node } => write!(f, "{workbench}/{node}"),
+            NoticeClick::Duo(duo) => write!(f, "duo {duo}"),
+        }
+    }
 }
 
 #[derive(Debug, Error, PartialEq, Eq)]

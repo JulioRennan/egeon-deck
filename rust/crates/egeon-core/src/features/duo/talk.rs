@@ -1,4 +1,4 @@
-//! A conversa com o Duo e o que ficou combinado nela.
+//! A conversa com o Duo e a memória que nasce nela.
 
 use serde::{Deserialize, Serialize};
 
@@ -34,6 +34,31 @@ pub enum Card {
     Stuck {
         task: DuoId,
     },
+    /// A bancada da tarefa que entrou ficou: há nela algo que se perderia.
+    Kept {
+        task: DuoId,
+    },
+    /// O recado que ele mandou a uma bancada, e o que voltou.
+    Errand {
+        errand: u32,
+    },
+    /// As bancadas de que ele fala.
+    Benches {
+        benches: Vec<String>,
+    },
+    /// Remover uma bancada: quem apaga é você, no botão.
+    Remove {
+        workbench: String,
+        /// O nome na hora: depois de removida, ela não diz mais o dela.
+        name: String,
+    },
+    /// O que ele guardou na memória, ou tirou dela. Se ainda vale, quem diz é a
+    /// memória (D46).
+    Memory {
+        fact: u32,
+        /// As palavras na hora: a memória não mostra o que saiu dela.
+        text: String,
+    },
     /// O que uma rotina disse, ou a rotina que acabou de nascer.
     Routine {
         routine: String,
@@ -50,9 +75,12 @@ pub struct Line {
     pub text: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub card: Option<Card>,
+    /// As fotos que foram junto: o nome de cada uma na pasta de fotos dele.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub photos: Vec<String>,
 }
 
-/// Um combinado, com o número por que ele é chamado.
+/// Um item da memória, com o número por que ele é chamado.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Fact {
     pub number: u32,
@@ -97,6 +125,7 @@ mod tests {
     fn fala_antiga_sem_cartao_abre() {
         let line: Line = serde_json::from_str(r#"{"at":1,"by":"you","text":"oi"}"#).unwrap();
         assert_eq!(line.card, None);
+        assert!(line.photos.is_empty());
         let card = Card::Task {
             task: DuoId::new("chat").unwrap(),
         };

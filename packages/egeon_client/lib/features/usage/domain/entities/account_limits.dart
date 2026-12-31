@@ -89,6 +89,7 @@ class AccountLimits {
     this.fiveHour,
     this.sevenDay,
     this.sevenDayAlert = false,
+    this.waiting = false,
     this.spend,
   });
 
@@ -102,6 +103,9 @@ class AccountLimits {
 
   /// A semana está acabando e o aviso ainda não foi fechado.
   final bool sevenDayAlert;
+
+  /// Tem limite, mas nenhum número chegou ainda.
+  final bool waiting;
   final AccountSpend? spend;
 
   String get name => accountName(account);
@@ -125,6 +129,7 @@ class AccountLimits {
     fiveHour: LimitWindow.fromMap(map['five_hour']),
     sevenDay: LimitWindow.fromMap(map['seven_day']),
     sevenDayAlert: map['seven_day_alert'] as bool? ?? false,
+    waiting: map['waiting'] as bool? ?? false,
     spend: AccountSpend.fromMap(map['spend']),
   );
 }

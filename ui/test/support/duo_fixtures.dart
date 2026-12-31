@@ -1,6 +1,7 @@
 import 'package:egeon_deck/core/domain/entities/activity_summary.dart';
 import 'package:egeon_deck/core/domain/entities/organization.dart';
 import 'package:egeon_deck/features/duo/domain/entities/duo.dart';
+import 'package:egeon_deck/features/duo/domain/entities/duo_errand.dart';
 import 'package:egeon_deck/features/duo/domain/entities/duo_job.dart';
 import 'package:egeon_deck/features/duo/domain/entities/duo_line.dart';
 import 'package:egeon_deck/features/duo/domain/entities/duo_profile.dart';
@@ -18,12 +19,17 @@ Duo duoWith({
   List<DuoLine> lines = const [],
   List<DuoFact> memory = const [],
   List<DuoRoutine> routines = const [],
+  int limit = DuoProfile.defaultLimit,
+  List<String> projects = const ['p1'],
+  List<DuoErrand> errands = const [],
+  DuoShowing? showing,
 }) => Duo(
   profile: DuoProfile(
     id: id,
     name: name,
     face: 'dragao',
-    projects: const ['p1'],
+    projects: projects,
+    limit: limit,
   ),
   doing: doing,
   about: about,
@@ -35,6 +41,8 @@ Duo duoWith({
   lines: lines,
   memory: memory,
   routines: routines,
+  errands: errands,
+  showing: showing,
 );
 
 DuoJob jobWith(
@@ -46,6 +54,13 @@ DuoJob jobWith(
   String? question,
   String? notice,
   DuoDelivery? delivery,
+  DuoWait? waits,
+  DuoResult? result,
+  List<DuoCheck> checks = const [],
+  String? kept,
+  String? link,
+  bool inPlace = false,
+  DateTime? closed,
 }) => DuoJob(
   id: id,
   title: title ?? id,
@@ -60,6 +75,13 @@ DuoJob jobWith(
   question: question,
   notice: notice,
   delivery: delivery,
+  waits: waits,
+  result: result,
+  checks: checks,
+  kept: kept,
+  link: link,
+  inPlace: inPlace,
+  closedAt: closed?.millisecondsSinceEpoch,
 );
 
 /// Um item por estado dado, com o texto "item N".

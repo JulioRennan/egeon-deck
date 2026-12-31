@@ -65,6 +65,9 @@ class AccountReading {
         tight: spend.isUnusual,
       );
     }
+    if (account.waiting) {
+      return AccountReading('na próxima', c.textPrimary, 'resposta');
+    }
     final blocked = account.blockedBy;
     final week = account.sevenDay;
     if (blocked == null && week != null && week.usedPercentage >= 80) {

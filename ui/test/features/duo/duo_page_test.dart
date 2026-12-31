@@ -1,18 +1,28 @@
 import 'dart:async';
 
+import 'package:egeon_client/features/workbench/domain/entities/bench_template.dart';
+import 'package:egeon_deck/commons/widgets/bench_thumb.dart';
 import 'package:egeon_deck/commons/widgets/eg/icon_button.dart';
+import 'package:egeon_deck/commons/widgets/preview_slot.dart';
+import 'package:egeon_deck/core/adapters/injector.dart';
+import 'package:egeon_deck/core/adapters/path_picker.dart';
+import 'package:egeon_deck/core/domain/entities/workbench_node.dart';
 import 'package:egeon_deck/features/duo/domain/entities/duo.dart';
+import 'package:egeon_deck/features/duo/domain/entities/duo_drawing.dart';
+import 'package:egeon_deck/features/duo/domain/entities/duo_errand.dart';
 import 'package:egeon_deck/features/duo/domain/entities/duo_job.dart';
 import 'package:egeon_deck/features/duo/domain/entities/duo_line.dart';
 import 'package:egeon_deck/features/duo/domain/entities/duo_routine.dart';
 import 'package:egeon_deck/features/duo/presentation/cubit/duo_screen_cubit.dart';
 import 'package:egeon_deck/features/duo/presentation/page/duo_page.dart';
+import 'package:egeon_deck/features/duo/presentation/widgets/duo_jobs.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/duo_fixtures.dart';
 import '../../support/fake_duo_repository.dart';
+import '../../support/fake_path_picker.dart';
 import '../../support/pump_duo.dart';
 
 void main() {
@@ -34,7 +44,14 @@ void main() {
     return pumpDuo(
       tester,
       repository,
-      DuoPage(onBench: benches.add),
+      PreviewSlot(
+        builder: (asked) => Text('prévia ${asked.workbenchId} ${asked.tab}'),
+        child: DuoPage(
+          onBench: benches.add,
+          onCreate: () => benches.add('criar'),
+          onRemoveBench: (id, name) => benches.add('remover $id $name'),
+        ),
+      ),
       open: duo.id,
       size: size,
     );
@@ -50,6 +67,69 @@ void main() {
       )
       .controller
       .text;
+
+  group('a conversa à vista', () {
+    void lifecycle(WidgetTester tester, AppLifecycleState state) =>
+        tester.binding.handleAppLifecycleStateChanged(state);
+
+    testWidgets('conta ao core ao entrar, e ao sair do app e da tela', (
+      tester,
+    ) async {
+      addTearDown(() => lifecycle(tester, AppLifecycleState.resumed));
+      final screen = await open(tester, duoWith());
+      expect(repository.seen, ['egeon']);
+
+      lifecycle(tester, AppLifecycleState.inactive);
+      expect(repository.seen, ['egeon', null], reason: 'em segundo plano');
+      lifecycle(tester, AppLifecycleState.resumed);
+      expect(repository.seen, ['egeon', null, 'egeon']);
+
+      screen.hide();
+      await settleDuo(tester);
+      expect(repository.seen, ['egeon', null, 'egeon', null]);
+    });
+
+    testWidgets('na janela estreita, outra aba não é a conversa', (
+      tester,
+    ) async {
+      final screen = await open(tester, duoWith(), size: const Size(600, 800));
+      expect(repository.seen, ['egeon']);
+      screen.showTab(DuoTab.memory);
+      await settleDuo(tester);
+      expect(repository.seen, ['egeon', null]);
+      screen.showTab(DuoTab.talk);
+      await settleDuo(tester);
+      expect(repository.seen, ['egeon', null, 'egeon']);
+    });
+
+    testWidgets('na larga, a conversa segue ao lado das outras abas', (
+      tester,
+    ) async {
+      final screen = await open(tester, duoWith());
+      screen.showTab(DuoTab.memory);
+      await settleDuo(tester);
+      expect(repository.seen, ['egeon']);
+    });
+
+    testWidgets('na volta da conexão, conta de novo', (tester) async {
+      final screen = await open(tester, duoWith());
+      repository.reconnect();
+      await settleDuo(tester);
+      expect(repository.seen, ['egeon', 'egeon']);
+      screen.hide();
+      await settleDuo(tester);
+      repository.reconnect();
+      await settleDuo(tester);
+      expect(repository.seen, ['egeon', 'egeon', null]);
+    });
+  });
+
+  /// O cartão de tarefa é o mesmo na conversa e na coluna: a coluna vem depois.
+  Future<void> press(WidgetTester tester, Finder at) async {
+    await tester.ensureVisible(at);
+    await tester.tap(at);
+    await settleDuo(tester);
+  }
 
   group('a conversa', () {
     testWidgets('Enter manda, Shift+Enter quebra a linha', (tester) async {
@@ -91,7 +171,7 @@ void main() {
         ),
       );
       expect(find.text('Escrevendo para você'), findsOneWidget);
-      expect(tester.widget<Text>(byKey('duo-now')).data, 'Montando a lista');
+      expect(tester.widget<Text>(byKey('duo-now')).data, 'Pensando');
     });
 
     testWidgets('o cartão mostra a tarefa de agora, não a de antes', (
@@ -136,7 +216,9 @@ void main() {
       expect(find.text('Bancada aberta: Chat rápido'), findsOneWidget);
       expect(find.textContaining('Entregue e conferida'), findsNothing);
       expect(find.text('Tarefa: Menu novo'), findsNothing);
-      expect(find.text('Abrir a tarefa'), findsNWidgets(2));
+      // Um na conversa e um na coluna, de cada tarefa.
+      expect(find.text('Chat rápido'), findsNWidgets(2));
+      expect(find.text('Menu novo'), findsNWidgets(2));
     });
 
     testWidgets('o que foi apagado não deixa cartão vazio', (tester) async {
@@ -149,7 +231,7 @@ void main() {
         ),
       );
       expect(find.textContaining('Feito.', findRichText: true), findsOneWidget);
-      expect(find.text('Abrir a tarefa'), findsNothing);
+      expect(find.byType(DuoJobCard), findsNothing);
     });
 
     testWidgets('a sugestão da rotina pergunta até você falar', (tester) async {
@@ -208,9 +290,10 @@ void main() {
         tester,
         duoWith(jobs: [jobWith('menu', state: DuoJobState.ready)]),
       );
-      expect(find.text('Aprovar o merge em main'), findsOneWidget);
-      await tester.tap(byKey('duo-merge-menu'));
-      await tester.tap(find.text('Já fiz o merge'));
+      expect(find.text('Juntar na main?'), findsOneWidget);
+      await press(tester, byKey('duo-merge-menu'));
+      await press(tester, byKey('duo-job-more-menu'));
+      await press(tester, find.text('Já fiz o merge'));
       expect(repository.calls, ['merge egeon/menu', 'merged egeon/menu']);
     });
 
@@ -283,10 +366,127 @@ void main() {
       expect(find.textContaining('abriu em 80 ms'), findsOneWidget);
     });
 
-    testWidgets('a bancada dela abre na bancada', (tester) async {
+    testWidgets('clicar no cartão abre a lista e não sai da tela', (
+      tester,
+    ) async {
       await open(tester, duoWith(jobs: [running]));
-      await tester.tap(byKey('duo-job-bench-chat'));
+      for (final (at, shown) in [
+        (find.text('Trabalhando').last, findsOneWidget),
+        (find.text('Chat rápido'), findsNothing),
+      ]) {
+        await tester.tap(at);
+        await settleDuo(tester);
+        expect(find.text('Abre rápido'), shown);
+      }
+      expect(benches, isEmpty);
+    });
+
+    testWidgets('na conversa também: o cartão abre a lista ali mesmo', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        duoWith(
+          lines: [
+            said('Abri.', card: const DuoCard(DuoCardKind.bench, job: 'chat')),
+          ],
+          jobs: [running],
+        ),
+      );
+      await press(tester, find.text('Chat rápido').first);
+      expect(find.text('Abre rápido'), findsOneWidget);
+      expect(benches, isEmpty);
+    });
+
+    testWidgets('a bancada aparece desenhada, com o time dela', (tester) async {
+      repository.drawings = const [
+        DuoDrawing(
+          workbench: 'b1',
+          cards: [
+            TemplateCard(
+              id: 'maestro',
+              kind: NodeKind.agent,
+              frame: Rect.fromLTWH(0, 0, 640, 420),
+            ),
+            TemplateCard(
+              id: 'revisora',
+              kind: NodeKind.agent,
+              frame: Rect.fromLTWH(0, 0, 640, 420),
+            ),
+          ],
+        ),
+      ];
+      await open(tester, duoWith(jobs: [running]));
+      expect(find.byType(BenchThumb), findsOneWidget);
+      expect(find.text('maestro, revisora'), findsOneWidget);
+    });
+
+    testWidgets(
+      'as feitas ficam por dia, com o registro, e saem se você quiser',
+      (tester) async {
+        final now = DateTime.now();
+        final done = jobWith(
+          'feita',
+          title: 'Menu novo',
+          state: DuoJobState.merged,
+          closed: now,
+          link: 'https://x/pull/7',
+        );
+        final old = jobWith(
+          'velha',
+          title: 'Coisa antiga',
+          state: DuoJobState.merged,
+          closed: now.subtract(const Duration(days: 9)),
+        );
+        repository.happened = [
+          DuoHappened(
+            at: now.millisecondsSinceEpoch,
+            text: 'A bancada foi apagada',
+          ),
+        ];
+        await open(tester, duoWith(jobs: [old, done]));
+        expect(find.text('Hoje'), findsOneWidget);
+        expect(find.text('Menu novo'), findsOneWidget);
+        expect(find.text('Coisa antiga'), findsNothing, reason: 'dia fechado');
+
+        await press(tester, find.text('Menu novo'));
+        expect(find.text('o pedido'), findsOneWidget);
+        expect(find.text('A bancada foi apagada'), findsOneWidget);
+        await press(tester, find.text('Ver no GitHub'));
+        await press(tester, byKey('duo-hide-feita'));
+        await press(tester, find.text('Desfazer'));
+        expect(repository.calls, [
+          'history egeon/feita',
+          'open https://x/pull/7',
+          'hide egeon/feita',
+          'unhide egeon/feita',
+        ]);
+      },
+    );
+
+    testWidgets('a bancada que ficou diz por quê, e apagar pergunta antes', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        duoWith(
+          jobs: [
+            jobWith(
+              'rodape',
+              state: DuoJobState.merged,
+              workbench: 'b1',
+              kept: 'notas.txt',
+            ),
+          ],
+        ),
+      );
+      expect(find.text('A bancada chat-rapido ficou'), findsOneWidget);
+      await press(tester, byKey('duo-kept-open-rodape'));
       expect(benches, ['b1']);
+      await press(tester, byKey('duo-kept-clear-rodape'));
+      expect(repository.calls, isEmpty);
+      await press(tester, find.text('Apagar'));
+      expect(repository.calls, ['clear egeon/rodape']);
     });
 
     testWidgets('só se assume o que está andando', (tester) async {
@@ -346,7 +546,191 @@ void main() {
     });
   });
 
-  testWidgets('a memória: apagar um combinado', (tester) async {
+  group('conferir o resultado', () {
+    final ready = jobWith(
+      'menu',
+      title: 'Menu novo',
+      state: DuoJobState.ready,
+      workbench: 'b1',
+      result: const DuoResult(tab: 'http://localhost:5173/', web: true),
+      checks: const [
+        DuoCheck(text: 'O menu abre', seen: true),
+        DuoCheck(text: 'O menu fecha'),
+      ],
+    );
+
+    testWidgets('marca o que conferiu, abre o resultado e pede ajuste', (
+      tester,
+    ) async {
+      await open(tester, duoWith(jobs: [ready]));
+      await press(tester, byKey('duo-check-menu-1'));
+      await press(tester, byKey('duo-result-menu'));
+      expect(repository.calls, ['check egeon/menu: 1 true', 'show egeon/menu']);
+      await press(tester, byKey('duo-adjust-menu'));
+      expect(typed(tester, byKey('duo-composer-egeon')), 'Em “Menu novo”, ');
+    });
+
+    testWidgets('aberto, fica ao lado da conversa com o seu sim', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        duoWith(
+          jobs: [ready],
+          showing: const DuoShowing(job: 'menu', state: DuoShowState.open),
+          lines: [
+            said('Pronta.', card: const DuoCard(DuoCardKind.task, job: 'menu')),
+          ],
+        ),
+      );
+      expect(find.text('prévia b1 http://localhost:5173/'), findsOneWidget);
+      expect(find.text('Aberta ao lado'), findsOneWidget);
+      expect(find.text('Algo errado? Diga aqui'), findsOneWidget);
+      expect(find.textContaining('1 de 2', findRichText: true), findsOneWidget);
+      await press(tester, byKey('duo-merge-menu').last);
+      await press(tester, byKey('duo-result-close'));
+      expect(repository.calls, ['merge egeon/menu', 'show egeon/nada']);
+    });
+
+    testWidgets('subindo, espera; se não subiu, diz por quê', (tester) async {
+      Duo at(DuoShowState state) => duoWith(
+        jobs: [ready],
+        showing: DuoShowing(job: 'menu', state: state, why: 'Nada respondeu'),
+      );
+      await open(tester, at(DuoShowState.rising));
+      expect(find.text('Subindo o site…'), findsOneWidget);
+      repository.push([at(DuoShowState.failed)]);
+      await settleDuo(tester);
+      expect(find.text('Nada respondeu'), findsOneWidget);
+      expect(find.text('Ver o resultado'), findsOneWidget);
+    });
+  });
+
+  group('os cartões da conversa', () {
+    testWidgets('guardou na memória: desfaz e guarda de novo', (tester) async {
+      final line = said(
+        '',
+        card: const DuoCard(
+          DuoCardKind.memory,
+          fact: 3,
+          text: 'Commits em português',
+        ),
+      );
+      const fact = DuoFact(number: 3, text: 'Commits em português', at: 1);
+      await open(tester, duoWith(lines: [line], memory: [fact]));
+      expect(
+        find.text('Guardei na memória: Commits em português'),
+        findsOneWidget,
+      );
+      await press(tester, find.text('Desfazer'));
+      repository.push([
+        duoWith(lines: [line]),
+      ]);
+      await settleDuo(tester);
+      expect(find.text('Esqueci: Commits em português'), findsOneWidget);
+      await press(tester, find.text('Guardar de novo'));
+      expect(repository.calls, ['forget egeon/3', 'remember egeon/3']);
+    });
+
+    testWidgets('o recado abre no que ele mandou e no que voltou', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        duoWith(
+          lines: [said('', card: const DuoCard(DuoCardKind.errand, errand: 1))],
+          errands: const [
+            DuoErrand(
+              id: 1,
+              workbench: 'b1',
+              bench: 'chat-rapido',
+              node: 'claude',
+              text: 'Em que pé está?',
+              state: DuoErrandState.back,
+              back: 'Falta o rodapé.',
+            ),
+          ],
+        ),
+      );
+      expect(find.text('Respondeu'), findsOneWidget);
+      expect(find.text('Falta o rodapé.'), findsNothing);
+      await press(tester, byKey('duo-errand-1'));
+      expect(find.text('Falta o rodapé.'), findsOneWidget);
+    });
+
+    testWidgets('remover uma bancada passa pela pergunta de sempre', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        duoWith(
+          lines: [
+            said(
+              '',
+              card: const DuoCard(
+                DuoCardKind.remove,
+                benches: ['b1'],
+                name: 'chat-rapido',
+              ),
+            ),
+          ],
+        ),
+      );
+      await press(tester, byKey('duo-remove-b1'));
+      expect(benches, ['remover b1 chat-rapido']);
+      expect(repository.calls, isEmpty);
+    });
+
+    testWidgets('as fotos vão com a fala, e voltam se o core não recebeu', (
+      tester,
+    ) async {
+      final paths = FakePathPicker()..nextImage = '/tmp/nao-existe.png';
+      await open(tester, duoWith());
+      Injector.singleton<PathPicker>(paths);
+      await press(tester, byKey('duo-photo-add'));
+      expect(byKey('duo-photo-draft-/tmp/nao-existe.png'), findsOneWidget);
+      repository.refuse = 'sem espaço em disco';
+      await press(tester, byKey('duo-send'));
+      expect(byKey('duo-photo-draft-/tmp/nao-existe.png'), findsOneWidget);
+      repository.refuse = null;
+      await press(tester, byKey('duo-send'));
+      expect(byKey('duo-photo-draft-/tmp/nao-existe.png'), findsNothing);
+      expect(repository.calls.last, 'say egeon:  + /tmp/nao-existe.png');
+    });
+  });
+
+  testWidgets('as bancadas: as dele e as suas, que podem ficar com ele', (
+    tester,
+  ) async {
+    repository.organization = duoOrganization([
+      duoBench('b1', 'chat-rapido'),
+      duoBench('b2', 'minha'),
+    ]);
+    final screen = await open(
+      tester,
+      duoWith(jobs: [jobWith('chat', workbench: 'b1')]),
+    );
+    screen.showTab(DuoTab.benches);
+    await settleDuo(tester);
+    expect(byKey('duo-adopt-b1'), findsNothing);
+    await press(tester, byKey('duo-adopt-b2'));
+    expect(repository.calls, ['adopt egeon/b2']);
+    await press(tester, find.text('minha'));
+    expect(benches, ['b2']);
+  });
+
+  testWidgets('escrever muda o rosto para ouvindo', (tester) async {
+    await open(tester, duoWith());
+    expect(tester.widget<Text>(byKey('duo-now')).data, 'Parado');
+    await tester.enterText(byKey('duo-composer'), 'O chat');
+    await tester.pump();
+    expect(tester.widget<Text>(byKey('duo-now')).data, 'Ouvindo você');
+    await tester.enterText(byKey('duo-composer'), '');
+    await tester.pump();
+    expect(tester.widget<Text>(byKey('duo-now')).data, 'Parado');
+  });
+
+  testWidgets('a memória: apagar uma frase', (tester) async {
     final screen = await open(
       tester,
       duoWith(

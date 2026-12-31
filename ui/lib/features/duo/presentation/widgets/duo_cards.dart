@@ -9,12 +9,15 @@ import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../domain/entities/duo.dart';
 import '../../domain/entities/duo_board.dart';
+import '../../domain/entities/duo_errand.dart';
 import '../../domain/entities/duo_job.dart';
 import '../../domain/entities/duo_line.dart';
 import '../../domain/entities/duo_routine.dart';
 import '../cubit/duo_screen_cubit.dart';
 import '../cubit/duos_cubit.dart';
-import 'duo_ask.dart';
+import 'duo_bench_thumb.dart';
+import 'duo_benches.dart';
+import 'duo_jobs.dart';
 import 'duo_parts.dart';
 import 'duo_words.dart';
 
@@ -26,6 +29,7 @@ class DuoCardView extends StatelessWidget {
     required this.board,
     required this.card,
     required this.onBench,
+    this.onRemoveBench,
     this.answered = false,
     this.past = false,
     super.key,
@@ -36,6 +40,9 @@ class DuoCardView extends StatelessWidget {
   final DuoCard card;
   final ValueChanged<String> onBench;
 
+  /// Abre a pergunta de remover, a mesma do menu: ela mostra o que se perde.
+  final void Function(String id, String name)? onRemoveBench;
+
   /// Você já falou depois deste cartão: a sugestão não pergunta mais.
   final bool answered;
 
@@ -43,7 +50,7 @@ class DuoCardView extends StatelessWidget {
   /// só, e este vira uma linha com o que valia ali.
   final bool past;
 
-  static const width = 560.0;
+  static const width = 520.0;
 
   @override
   Widget build(BuildContext context) {
@@ -58,62 +65,288 @@ class DuoCardView extends StatelessWidget {
     );
   }
 
-  /// Nulo, a tarefa ou a rotina de que ele falava já não existe, ou há um
-  /// quadro mais novo.
+  /// Nulo, aquilo de que ele falava já não existe, ou há um quadro mais novo.
   Widget? _body(BuildContext context) {
-    if (card.kind == DuoCardKind.status) {
-      return past ? null : _Status(duo, board);
+    switch (card.kind) {
+      case DuoCardKind.status:
+        return past ? null : _Status(duo, board);
+      case DuoCardKind.routine:
+        final routine = duo.routine(card.routine);
+        return routine == null
+            ? null
+            : _Routine(
+                duo: duo,
+                routine: routine,
+                suggests: card.suggests && !answered,
+              );
+      case DuoCardKind.errand:
+        final errand = duo.errand(card.errand);
+        return errand == null
+            ? null
+            : _Errand(errand, board: board, onBench: onBench);
+      case DuoCardKind.benches:
+        final benches = [
+          for (final id in card.benches) ?board.organization.bench(id),
+        ];
+        return benches.isEmpty
+            ? null
+            : DuoBox(
+                padding: const EdgeInsets.all(6),
+                child: Column(
+                  children: [
+                    for (final bench in benches)
+                      DuoBenchRow(
+                        key: ValueKey('duo-card-bench-${bench.id}'),
+                        bench: bench,
+                        board: board,
+                        detail: board.projectOf(bench.id),
+                        onPressed: () => onBench(bench.id),
+                      ),
+                  ],
+                ),
+              );
+      case DuoCardKind.remove:
+        return _Remove(card, board: board, onRemove: onRemoveBench);
+      case DuoCardKind.memory:
+        return _Memory(duo, card);
+      case DuoCardKind.task ||
+          DuoCardKind.bench ||
+          DuoCardKind.delivery ||
+          DuoCardKind.question ||
+          DuoCardKind.stuck ||
+          DuoCardKind.kept:
+        final job = duo.job(card.job);
+        if (job == null) return null;
+        return past
+            ? _Past(duo: duo, job: job, kind: card.kind)
+            : DuoJobCard(duo: duo, board: board, job: job, onBench: onBench);
     }
-    if (card.kind == DuoCardKind.routine) {
-      final routine = duo.routine(card.routine);
-      if (routine == null) return null;
-      return _Routine(
-        duo: duo,
-        routine: routine,
-        suggests: card.suggests && !answered,
-      );
-    }
-    final job = duo.job(card.job);
-    if (job == null) return null;
-    if (past) return _Past(duo: duo, job: job, kind: card.kind);
-    return switch (card.kind) {
-      DuoCardKind.bench => _Bench(
-        job: job,
-        board: board,
-        onBench: onBench,
-        duo: duo,
-      ),
-      DuoCardKind.delivery => _Delivery(duo: duo, job: job),
-      DuoCardKind.question ||
-      DuoCardKind.stuck when job.state.waitsYou => DuoBox(
-        border: context.eg.attention.withValues(alpha: 0.5),
-        padding: const EdgeInsets.all(EgeonSpace.s2),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                EgeonSpace.s2,
-                EgeonSpace.s1,
-                EgeonSpace.s2,
-                EgeonSpace.s2,
-              ),
-              child: Text(
-                'Precisa de você, em ${job.title}',
-                style: duoSmall(context, color: context.eg.attention),
-              ),
-            ),
-            DuoAsk(duo: duo, job: job),
-          ],
-        ),
-      ),
-      _ => _Job(duo: duo, job: job),
-    };
   }
 }
 
 void _openJob(BuildContext context, Duo duo, DuoJob job) =>
     context.read<DuoScreenCubit>().show(duo.id, job: job.id);
+
+/// Guardou ou esqueceu algo que você disse: uma linha discreta, e a volta.
+class _Memory extends StatelessWidget {
+  const _Memory(this.duo, this.card);
+
+  final Duo duo;
+  final DuoCard card;
+
+  @override
+  Widget build(BuildContext context) {
+    final number = card.fact;
+    final kept = duo.memory.any((fact) => fact.number == number);
+    return Row(
+      spacing: EgeonSpace.s1,
+      children: [
+        Flexible(
+          child: Text(
+            '${kept ? 'Guardei na memória' : 'Esqueci'}: ${card.text}',
+            style: duoSmall(context),
+          ),
+        ),
+        if (number != null)
+          Button(
+            key: ValueKey('duo-memory-undo-$number'),
+            label: kept ? 'Desfazer' : 'Guardar de novo',
+            kind: ButtonKind.ghost,
+            size: ButtonSize.sm,
+            onPressed: () => unawaited(
+              context.read<DuosCubit>().forget(duo.id, number, back: !kept),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Um recado a um agente e o que voltou dele.
+class _Errand extends StatefulWidget {
+  const _Errand(this.errand, {required this.board, required this.onBench});
+
+  final DuoErrand errand;
+  final DuoBoard board;
+  final ValueChanged<String> onBench;
+
+  @override
+  State<_Errand> createState() => _ErrandState();
+}
+
+class _ErrandState extends State<_Errand> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.eg;
+    final (:errand, :board) = (errand: widget.errand, board: widget.board);
+    final bench = board.organization.bench(errand.workbench);
+    final back = errand.back;
+    return DuoBox(
+      padding: const EdgeInsets.all(6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Pressable(
+            key: ValueKey('duo-errand-${errand.id}'),
+            onPressed: () => setState(() => _open = !_open),
+            semanticLabel:
+                'Recado para ${errand.node}, em ${errand.bench}. '
+                '${errandNow(errand)}',
+            builder: (context, s) => Container(
+              padding: const EdgeInsets.all(EgeonSpace.s2),
+              decoration: BoxDecoration(
+                color: s.hovered ? EgeonColors.overlay4 : null,
+                borderRadius: BorderRadius.circular(EgeonRadius.md),
+              ),
+              child: Row(
+                spacing: EgeonSpace.s3,
+                children: [
+                  DuoBenchThumb(
+                    board: board,
+                    workbench: errand.workbench,
+                    size: DuoBenchThumb.small,
+                  ),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          errand.bench,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: duoText(
+                            context,
+                            strong: true,
+                            color: benchColor(context, board, errand.workbench),
+                          ),
+                        ),
+                        Text(
+                          errand.text.isEmpty
+                              ? 'Acompanhando ${errand.node}'
+                              : 'Para ${errand.node}: ${errand.text}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: duoSmall(context),
+                        ),
+                        Text(
+                          errandNow(errand),
+                          style: duoSmall(
+                            context,
+                            color: switch (errand.state) {
+                              DuoErrandState.working => c.running,
+                              DuoErrandState.back => c.success,
+                              DuoErrandState.lost => c.attention,
+                              DuoErrandState.waiting => null,
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (_open)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 6, 10, 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (errand.text.isNotEmpty) ...[
+                    Text('Ele mandou', style: duoSmall(context)),
+                    Text(errand.text, style: duoText(context)),
+                  ],
+                  if (back != null) ...[
+                    const SizedBox(height: EgeonSpace.s3),
+                    Text('Voltou', style: duoSmall(context)),
+                    Text(back, style: duoText(context)),
+                  ],
+                  if (bench != null) ...[
+                    const SizedBox(height: EgeonSpace.s2),
+                    Transform.translate(
+                      // O texto do botão começa na linha dos outros.
+                      offset: const Offset(-EgeonSpace.s3, 0),
+                      child: DuoLink(
+                        'Abrir a bancada',
+                        onPressed: () => widget.onBench(bench.id),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Remover uma bancada: ele prepara, o clique é seu.
+class _Remove extends StatelessWidget {
+  const _Remove(this.card, {required this.board, required this.onRemove});
+
+  final DuoCard card;
+  final DuoBoard board;
+  final void Function(String id, String name)? onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final id = card.benches.firstOrNull;
+    final bench = id == null ? null : board.organization.bench(id);
+    if (bench == null) {
+      return Text(
+        'A bancada ${card.name ?? ''} foi removida',
+        style: duoSmall(context),
+      );
+    }
+    return DuoBox(
+      padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+      child: Row(
+        spacing: EgeonSpace.s3,
+        children: [
+          DuoBenchThumb(
+            board: board,
+            workbench: bench.id,
+            size: DuoBenchThumb.small,
+          ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  bench.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: duoText(
+                    context,
+                    strong: true,
+                    color: benchColor(context, board, bench.id),
+                  ),
+                ),
+                Text(
+                  'Antes de remover, você vê o que se perde.',
+                  style: duoSmall(context),
+                ),
+              ],
+            ),
+          ),
+          Button(
+            key: ValueKey('duo-remove-${bench.id}'),
+            label: 'Remover',
+            kind: ButtonKind.danger,
+            size: ButtonSize.sm,
+            onPressed: onRemove == null
+                ? null
+                : () => onRemove!(bench.id, bench.name),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 class _Past extends StatelessWidget {
   const _Past({required this.duo, required this.job, required this.kind});
@@ -217,192 +450,6 @@ class _Status extends StatelessWidget {
                   ),
               ],
             ),
-    );
-  }
-}
-
-/// O pé comum aos cartões de tarefa: abrir a lista ali mesmo ou ir à tarefa.
-class _Foot extends StatelessWidget {
-  const _Foot({
-    required this.open,
-    required this.onToggle,
-    required this.onOpen,
-    this.hasList = true,
-  });
-
-  final bool open;
-  final bool hasList;
-  final VoidCallback onToggle;
-  final VoidCallback onOpen;
-
-  @override
-  Widget build(BuildContext context) => Transform.translate(
-    // O texto do botão começa na linha do título.
-    offset: const Offset(-EgeonSpace.s3, 0),
-    child: Padding(
-      padding: const EdgeInsets.only(top: EgeonSpace.s1),
-      child: Row(
-        spacing: EgeonSpace.s1,
-        children: [
-          if (hasList)
-            DuoLink(
-              open ? 'Esconder a lista' : 'Ver a lista',
-              onPressed: onToggle,
-            ),
-          DuoLink('Abrir a tarefa', onPressed: onOpen),
-        ],
-      ),
-    ),
-  );
-}
-
-class _Job extends StatefulWidget {
-  const _Job({required this.duo, required this.job});
-
-  final Duo duo;
-  final DuoJob job;
-
-  @override
-  State<_Job> createState() => _JobState();
-}
-
-class _JobState extends State<_Job> {
-  bool _open = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final job = widget.job;
-    return DuoBox(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            spacing: EgeonSpace.s3,
-            children: [
-              Expanded(
-                child: Text(job.title, style: duoText(context, strong: true)),
-              ),
-              Text(jobCount(job), style: duoSmall(context)),
-            ],
-          ),
-          if (job.total > 0 && job.state != DuoJobState.listing)
-            Padding(
-              padding: const EdgeInsets.only(top: 10, bottom: EgeonSpace.s1),
-              child: JobBar(job),
-            ),
-          const SizedBox(height: EgeonSpace.s1),
-          Text(
-            jobNow(job),
-            style: duoSmall(context, color: jobTone(context.eg, job.state)),
-          ),
-          if (_open) ...[
-            const SizedBox(height: EgeonSpace.s1),
-            JobItems(job, duo: widget.duo.name),
-          ],
-          _Foot(
-            open: _open,
-            hasList: job.items.isNotEmpty,
-            onToggle: () => setState(() => _open = !_open),
-            onOpen: () => _openJob(context, widget.duo, job),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Bench extends StatelessWidget {
-  const _Bench({
-    required this.duo,
-    required this.job,
-    required this.board,
-    required this.onBench,
-  });
-
-  final Duo duo;
-  final DuoJob job;
-  final DuoBoard board;
-  final ValueChanged<String> onBench;
-
-  @override
-  Widget build(BuildContext context) {
-    final bench = board.benchOf(job);
-    if (bench == null) return _Job(duo: duo, job: job);
-    return DuoBox(
-      padding: const EdgeInsets.all(6),
-      child: JobBenchRow(
-        bench: bench,
-        job: job,
-        onPressed: () => onBench(bench.id),
-        trailing: Text(jobCount(job), style: duoSmall(context)),
-      ),
-    );
-  }
-}
-
-/// O que chegou da bancada: o que mudou e quanto da lista está conferido.
-class _Delivery extends StatefulWidget {
-  const _Delivery({required this.duo, required this.job});
-
-  final Duo duo;
-  final DuoJob job;
-
-  @override
-  State<_Delivery> createState() => _DeliveryState();
-}
-
-class _DeliveryState extends State<_Delivery> {
-  bool _open = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.eg;
-    final job = widget.job;
-    final delivery = job.delivery;
-    final whole = job.total > 0 && job.done == job.total;
-    return DuoBox(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            spacing: EgeonSpace.s3,
-            children: [
-              Expanded(
-                child: Text(job.title, style: duoText(context, strong: true)),
-              ),
-              if (jobCount(job).isNotEmpty)
-                Text(
-                  '${jobCount(job)} conferidos',
-                  style: duoSmall(context, color: whole ? c.success : null),
-                ),
-            ],
-          ),
-          if (delivery?.summary case final summary?) ...[
-            const SizedBox(height: 6),
-            Text(summary, style: duoText(context)),
-          ],
-          const SizedBox(height: EgeonSpace.s1),
-          Text(
-            [
-              jobNow(job),
-              if (delivery != null) deliveryText(delivery),
-            ].join(' · '),
-            style: duoSmall(context, color: jobTone(c, job.state)),
-          ),
-          if (_open) ...[
-            const SizedBox(height: EgeonSpace.s1),
-            JobItems(job, duo: widget.duo.name),
-          ],
-          _Foot(
-            open: _open,
-            hasList: job.items.isNotEmpty,
-            onToggle: () => setState(() => _open = !_open),
-            onOpen: () => _openJob(context, widget.duo, job),
-          ),
-        ],
-      ),
     );
   }
 }

@@ -27,7 +27,7 @@ class RelayTransport implements EgeonTransport {
   RelayLink? _link;
 
   /// Os quadros das páginas do computador, que dividem o canal com a conversa, e
-  /// o fim da conexão em que vinham (decisão 153).
+  /// o fim da conexão em que vinham (decisão 165).
   void Function(Uint8List frame)? onFrame;
   void Function()? onDrop;
 

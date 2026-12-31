@@ -3,7 +3,7 @@ import Network
 import UIKit
 import WebKit
 
-/// A página web da prévia (decisão 153): uma `WKWebView` por página, comandada
+/// A página web da prévia (decisão 165): uma `WKWebView` por página, comandada
 /// pelo canal `egeon/web` e mostrada como `egeon/web-view`, como no computador.
 /// O que é `localhost` sai pelo proxy do app, até o computador pareado.
 final class WebPages: NSObject, FlutterPlugin {

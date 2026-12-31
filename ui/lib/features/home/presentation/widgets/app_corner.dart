@@ -111,7 +111,7 @@ class _AppCornerState extends State<AppCorner> {
         .firstOrNull;
     final shown =
         tight ??
-        accounts.where((a) => a.spend == null).firstOrNull ??
+        accounts.where((a) => a.spend == null && !a.waiting).firstOrNull ??
         accounts.firstOrNull;
     return OverlayPortal(
       controller: _alert,
