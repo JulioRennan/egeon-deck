@@ -132,8 +132,7 @@ Map<String, Object?> sampleUsage() => {
           'values': ['1,00', '5,00', '1,25', '2,00', '0,10'],
         },
       ],
-      'origin_note':
-          'Preços do Claude Code instalado · ✎ = seu pricing.json · modo rápido custa 2×',
+      'origin_note': 'Preços do Claude Code instalado · ✎ = seu pricing.json · modo rápido custa 2×',
       'rule_note':
           'Custo no preço do dia do gasto: tabela nova vale daqui para frente.',
       'file_note': 'Exceções em ~/.egeon/pricing.json',

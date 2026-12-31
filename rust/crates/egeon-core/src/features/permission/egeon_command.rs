@@ -15,9 +15,10 @@
 
 /// Os subcomandos que qualquer nó roda sem perguntar: leem a bancada, falam
 /// com um vizinho ou abrem a prévia ao lado (`preview`, decisão 100: só muda
-/// o layout do editor). Os de maestro (`bench`, `models`, `avatars`,
+/// o layout do editor). O `pronounce` só muda como a voz fala, e só se você
+/// deixou nas Configurações. Os de maestro (`bench`, `models`, `avatars`,
 /// `permissions`) só respondem a quem é maestro; para os outros, a recusa é do próprio `egeon`.
-const NEIGHBOR: [&str; 12] = [
+const NEIGHBOR: [&str; 13] = [
     "peers",
     "status",
     "peek",
@@ -30,6 +31,7 @@ const NEIGHBOR: [&str; 12] = [
     "guide",
     "tasks",
     "preview",
+    "pronounce",
 ];
 /// As ações do `egeon task`: o protocolo da fila de prompts, como o `send` e
 /// o `trace`. `ask` e `note` leem o texto do stdin; o `done` leva a nota nos

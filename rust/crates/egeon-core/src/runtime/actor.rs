@@ -39,6 +39,7 @@ mod remote_commands;
 mod resume;
 mod shell_commands;
 mod skills_commands;
+mod speech_commands;
 mod suspend;
 mod terminal_commands;
 mod trace_commands;
@@ -46,6 +47,7 @@ mod trust_commands;
 mod ui_requests;
 mod update_commands;
 mod voice_commands;
+mod voice_words_commands;
 mod worktree_copy;
 
 /// Onde a resposta de uma rota HTTP vai: quem bloqueia a leva para fora do
@@ -256,6 +258,8 @@ pub struct Actor {
     component_usage: Vec<(String, String)>,
     naming: crate::features::workbench::naming::Naming,
     voice: voice_commands::VoiceDesk,
+    speech: speech_commands::SpeechDesk,
+    words: voice_words_commands::WordsDesk,
     /// O app está na frente (decisão 33); sem a UI dizer, não está.
     pub(super) app_active: bool,
     /// A última conferência de agentes ociosos (decisão 108).
@@ -315,6 +319,8 @@ impl Actor {
             component_usage: Vec::new(),
             naming: crate::features::workbench::naming::Naming::default(),
             voice: voice_commands::VoiceDesk::default(),
+            speech: speech_commands::SpeechDesk::default(),
+            words: voice_words_commands::WordsDesk::default(),
             app_active: false,
             suspension_checked: None,
             unfinished: None,
@@ -450,6 +456,7 @@ impl Actor {
             | Status | Peek | Dispatch => self.dispatch_route(route, request, reply),
             Trace => self.trace_route(route, request, reply),
             Preview => self.preview_route(request, reply),
+            Pronounce => self.words_route(&request, reply),
             Worktree | NodeClear | WorkbenchClear | Remove | Model => {
                 self.node_route(route, request, reply);
             }
@@ -488,6 +495,7 @@ impl Actor {
         self.exists_tick(now);
         self.files_tick(now);
         self.activity_tick();
+        self.speech_tick(now);
         self.limits_tick(now);
         self.remote_tick(now);
     }
@@ -556,6 +564,7 @@ impl Actor {
                 self.chat_release(gone.into_iter().flatten());
                 self.files_client_gone(client);
                 self.voice_client_gone(client, SystemTime::now());
+                self.dictation_client_gone(client);
             }
             Msg::Pty {
                 node,
@@ -760,6 +769,17 @@ impl Actor {
                 Some(reply) => reply,
                 None => return,
             },
+            kind @ (CommandKind::VoiceModeStart(_)
+            | CommandKind::VoiceModeStop
+            | CommandKind::VoiceModeInterrupt
+            | CommandKind::VoiceModeMute(_)
+            | CommandKind::VoiceModeVoice(_)) => self.speech_command(re, kind),
+            kind @ (CommandKind::DictationStart(_)
+            | CommandKind::DictationFinish(_)
+            | CommandKind::DictationCancel(_)) => self.dictation_command(client, re, kind),
+            CommandKind::SetVoiceWords(set) => self.words_set(re, set.words),
+            CommandKind::VoiceWordsAgents(allow) => self.words_allow(re, allow.on),
+            CommandKind::TryVoiceWord(attempt) => self.words_try(re, attempt),
             CommandKind::UiFocus(f) => {
                 // Sair do app com uma bancada na tela é sair dela: o "terminou"
                 // que você estava vendo não volta como número no ícone
@@ -1001,6 +1021,9 @@ impl Actor {
                 return;
             }
             Topic::App => self.app_snapshot(),
+            Topic::VoiceMode => self.speech_snapshot(),
+            Topic::Dictation => self.dictation_snapshot(),
+            Topic::VoiceWords => self.words_snapshot(),
             Topic::Workspaces => Event {
                 topic: topic.clone(),
                 body: EventBody::Workspaces(self.workspaces_state()),

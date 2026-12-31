@@ -19,3 +19,4 @@ pub mod relay;
 pub mod runner;
 pub mod screen;
 pub mod vault;
+pub mod voice;

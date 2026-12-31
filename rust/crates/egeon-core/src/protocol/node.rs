@@ -61,6 +61,10 @@ pub struct AgentDetail {
     pub modes: Vec<ModeChoice>,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub mode_hint: String,
+    /// O modo voz (docs/05-voz.md): se a conversa falada é com ele. Ausente
+    /// onde a voz não está instalada, e a UI não mostra o botão.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub voice_mode: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

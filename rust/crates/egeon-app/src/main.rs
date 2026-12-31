@@ -69,6 +69,7 @@ fn real_main() -> ExitCode {
     // Antes de tudo: o app aberto pelo Finder não tem stderr para ler.
     let paths = Paths::new(home);
     egeon_core::commons::log::to_file(paths.log_file());
+    let voice = egeon_driver::SystemVoice::new(paths.home().join("voice"));
     let config = Config {
         paths,
         flavor,
@@ -106,6 +107,7 @@ fn real_main() -> ExitCode {
         vault: vault(),
         machine: Arc::new(egeon_driver::SystemMachine),
         relay: Arc::new(egeon_relay_client::WebSocketRelay),
+        voice: Arc::new(voice),
     };
 
     let runtime = match tokio::runtime::Builder::new_multi_thread()

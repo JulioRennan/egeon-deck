@@ -204,6 +204,8 @@ impl Actor {
     /// ficam guardados para a revisão.
     pub(super) fn bench_prompted(&mut self, address: &str, prompt: &str) {
         self.skills_prompted(address);
+        // Na conversa por voz, a mensagem nova corta a fala dele.
+        self.speech_prompted(address);
         let prompt = prompt.trim();
         // Comando de barra não é o pedido: espera o próximo prompt.
         if prompt.is_empty() || naming::is_command(prompt) {

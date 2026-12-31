@@ -25,7 +25,7 @@ use std::io::Write;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
 use crate::encode::{quote, quote_all};
 use crate::http::{self, Limit};
@@ -173,6 +173,17 @@ pub fn run(event: &[u8], payload: &[u8], setup: &Setup, out: &mut dyn Write) {
             }
             post(sock, "/activity?event=start");
         }
+        b"say" => {
+            if let Some(body) = said_line(trimmed) {
+                let _ = http::request(
+                    sock,
+                    "POST",
+                    b"/activity?event=say",
+                    Some(&body),
+                    Limit::Total(POST_LIMIT),
+                );
+            }
+        }
         b"ask" => post(sock, "/activity?event=ask"),
         b"failure" => {
             let query = failure_query(trimmed);
@@ -283,6 +294,22 @@ fn run_statusline(command: &str, payload: &[u8]) -> Option<Vec<u8>> {
 fn trim_newlines(bytes: &[u8]) -> &[u8] {
     let end = bytes.iter().rposition(|&b| b != b'\n').map_or(0, |i| i + 1);
     &bytes[..end]
+}
+
+/// `MessageDisplay`: as linhas que o agente acabou de escrever, para a conversa
+/// por voz. As de um subagente não são a resposta.
+fn said_line(payload: &[u8]) -> Option<Vec<u8>> {
+    let d = parse_object(payload)?;
+    if d.get("agent_id").is_some_and(truthy) {
+        return None;
+    }
+    serde_json::to_vec(&json!({
+        "message": d.get("message_id")?.as_str()?,
+        "index": d.get("index")?.as_u64()?,
+        "last": d.get("final").is_some_and(truthy),
+        "text": d.get("delta")?.as_str()?,
+    }))
+    .ok()
 }
 
 /// Aviso sem resposta que importe: app fora do ar não pode atrasar nem

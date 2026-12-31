@@ -12,14 +12,18 @@ import '../../../../core/adapters/injector.dart';
 import '../../../../core/domain/entities/workbench.dart';
 import '../../../../core/domain/entities/workbench_node.dart';
 import '../../../canvas/domain/entities/canvas_card.dart';
+
 import 'package:egeon_client/features/canvas/domain/entities/canvas_component.dart';
 import 'package:egeon_client/features/canvas/domain/entities/canvas_tool.dart';
+
 import '../../../../theme/egeon_colors.dart';
+
 import 'package:egeon_client/features/canvas/domain/entities/canvas_probe.dart';
 import 'package:egeon_client/features/canvas/domain/errors/canvas_error.dart';
 import 'package:egeon_client/features/canvas/domain/usecase/open_in_editor.dart';
 import 'package:egeon_client/features/canvas/domain/usecase/open_node_folder.dart';
 import 'package:egeon_client/features/canvas/domain/usecase/remove_node.dart';
+
 import '../../../canvas/presentation/cubit/canvas_commands.dart';
 import '../../../canvas/presentation/page/canvas_page.dart';
 import '../../../canvas/presentation/widgets/canvas_bench_actions.dart';
@@ -39,11 +43,13 @@ import '../../../sidebar/domain/usecase/copy_project_path.dart';
 import '../../../skills/presentation/page/skills_canvas_scope.dart';
 import '../../../skills/presentation/widgets/node_skills_chip.dart';
 import '../../../skills/presentation/widgets/skills_card_decorator.dart';
+
 import 'package:egeon_client/features/workbench/domain/entities/worktree_info.dart';
 import 'package:egeon_client/features/workbench/domain/entities/worktree_source.dart';
 import 'package:egeon_client/features/workbench/domain/errors/workbench_error.dart';
 import 'package:egeon_client/features/workbench/domain/usecase/bench_creation.dart';
 import 'package:egeon_client/features/workbench/domain/usecase/change_bench_color.dart';
+
 import '../../../workbench/presentation/widgets/node_worktree_form.dart';
 import '../forms/app_forms.dart';
 import '../forms/form_request.dart';

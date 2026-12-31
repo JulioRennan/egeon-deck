@@ -41,6 +41,7 @@ class AgentTraits extends StatelessWidget {
             onEffortAuto: cubit.toggleEffortAuto,
             onEffortSettle: cubit.settleEffort,
             onUltracode: (on) => cubit.setUltracode(on: on),
+            onVoiceMode: (on) => cubit.setVoiceMode(on: on),
             onClear: cubit.clearConversation,
             onRestart: cubit.restartTerminal,
           ),

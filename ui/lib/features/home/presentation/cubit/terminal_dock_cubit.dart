@@ -7,11 +7,13 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/domain/entities/workbench_node.dart';
 import '../../../../theme/egeon_editor.dart';
 import '../../../canvas/domain/entities/canvas_card.dart';
+
 import 'package:egeon_client/features/canvas/domain/entities/canvas_tool.dart';
 import 'package:egeon_client/features/canvas/domain/errors/canvas_error.dart';
 import 'package:egeon_client/features/canvas/domain/repository/canvas_repository.dart';
 import 'package:egeon_client/features/canvas/domain/usecase/place_node.dart';
 import 'package:egeon_client/features/canvas/domain/usecase/watch_canvas.dart';
+
 import '../../../canvas/presentation/cubit/canvas_memory.dart';
 import 'terminal_dock_memory.dart';
 

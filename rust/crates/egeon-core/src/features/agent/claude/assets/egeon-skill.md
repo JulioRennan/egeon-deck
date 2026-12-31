@@ -63,6 +63,9 @@ inventar um substituto.
     pedido: … — entrega: …
     MB
     egeon preview <arquivo|url>     abre na prévia ao lado do usuário
+    egeon pronounce                 como a voz fala cada palavra corrigida
+    egeon pronounce <palavra> <como soa>   corrige, se o usuário deixou
+    egeon pronounce --remove <palavra>     tira a correção
 
 `peers` devolve `address`, `cli` e `role` de cada vizinho — escolha pelo
 papel, não pela ordem. O endereço é `bancada/id`; entre irmãos da mesma

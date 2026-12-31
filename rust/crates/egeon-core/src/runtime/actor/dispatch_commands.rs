@@ -300,6 +300,20 @@ impl Actor {
             Permissions => self.with_coordination(|c, w| permission::list(c, &request, now, w)),
             PermissionOpen => self.with_coordination(|c, w| permission::open(c, &request, now, w)),
             PermissionPoll => self.with_coordination(|c, w| permission::poll(c, &request, now, w)),
+            // As linhas que o agente está escrevendo: só interessam à conversa
+            // por voz, e não são estado do turno.
+            Activity if request.param("event") == Some("say") => {
+                let caller = self
+                    .dispatch
+                    .coordination
+                    .hook_caller(request.origin.as_deref(), request.param("target"));
+                if let (Some(address), Ok(delta)) = (caller, serde_json::from_slice(&request.body))
+                {
+                    self.speech_line(&address, delta);
+                }
+                let _ = reply.send(RouteReply::ok(json!({"ok": true})));
+                return;
+            }
             Activity => self.with_coordination(|c, w| dispatch::activity(c, &request, now, w)),
             Retry => self.with_coordination(|c, w| dispatch::retry(c, &request, now, w)),
             Message => self.with_coordination(|c, w| dispatch::message(c, &request, now, w)),

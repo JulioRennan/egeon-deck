@@ -28,6 +28,7 @@ pub mod pty;
 pub mod runner;
 pub mod signals;
 pub mod vault;
+pub mod voice;
 
 pub use apps::SystemApps;
 pub use executable::is_executable;
@@ -45,3 +46,4 @@ pub use procs::SystemProcs;
 pub use pty::SystemPty;
 pub use runner::SystemRunner;
 pub use vault::SystemVault;
+pub use voice::SystemVoice;

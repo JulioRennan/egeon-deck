@@ -23,6 +23,7 @@ use crate::protocol::message::{Command, CommandKind, NodeId, Topic};
 struct Harness {
     pty: Arc<FakePty>,
     pipes: Arc<crate::runtime::fakes::FakePipes>,
+    voice: Arc<crate::runtime::fakes::FakeVoice>,
     notifier: Arc<FakeNotifier>,
     procs: Arc<FakeProcs>,
     local: Arc<FakeLocal>,
@@ -106,6 +107,16 @@ impl Harness {
         Self::start_built(local, ui_parent, move |_| files).await
     }
 
+    /// O app de dev com a voz instalada.
+    async fn start_with_voice(files: &[(&str, String)]) -> Self {
+        let files: Vec<(String, String)> = files
+            .iter()
+            .map(|(name, text)| ((*name).to_owned(), text.clone()))
+            .collect();
+        let local = Arc::new(FakeLocal::default());
+        Self::start_opts(local, false, true, move |_| files).await
+    }
+
     /// Com os arquivos montados a partir da pasta de dados — para o teste que
     /// precisa apontar um nó para dentro dela.
     async fn start_with_data(
@@ -117,6 +128,15 @@ impl Harness {
     async fn start_built(
         local: Arc<FakeLocal>,
         ui_parent: bool,
+        build: impl FnOnce(&std::path::Path) -> Vec<(String, String)>,
+    ) -> Self {
+        Self::start_opts(local, ui_parent, false, build).await
+    }
+
+    async fn start_opts(
+        local: Arc<FakeLocal>,
+        ui_parent: bool,
+        voiced: bool,
         build: impl FnOnce(&std::path::Path) -> Vec<(String, String)>,
     ) -> Self {
         let home = TempHome::new();
@@ -145,9 +165,14 @@ impl Harness {
         let runner = Arc::new(FakeRunner::default());
         let fs_watch = Arc::new(crate::runtime::fakes::FakeFsWatch::default());
         let relay = crate::runtime::fakes::FakeRelay::default();
+        let voice = Arc::new(crate::runtime::fakes::FakeVoice {
+            installed: voiced,
+            ..Default::default()
+        });
         let drivers = Drivers {
             pty: pty.clone(),
             pipes: pipes.clone(),
+            voice: voice.clone(),
             screens: Arc::new(FakeScreens),
             local: local.clone(),
             procs: procs.clone(),
@@ -168,6 +193,7 @@ impl Harness {
         let (stop, stopped) = oneshot::channel::<()>();
         let config = Config {
             ui_parent,
+            flavor: if voiced { Flavor::Dev } else { Flavor::Stable },
             ..config(&home)
         };
         let task = tokio::spawn(serve(config, drivers, async {
@@ -176,6 +202,7 @@ impl Harness {
         Self {
             pty,
             pipes,
+            voice,
             notifier,
             procs,
             local,
@@ -816,6 +843,7 @@ async fn cliente_lento_perde_deltas_e_recebe_a_tela_inteira() {
     let drivers = Drivers {
         pty: Arc::new(FakePty::default()),
         pipes: Arc::new(crate::runtime::fakes::FakePipes::default()),
+        voice: Arc::new(crate::runtime::fakes::FakeVoice::default()),
         screens: Arc::new(FakeScreens),
         local: Arc::new(FakeLocal::default()),
         procs: Arc::new(FakeProcs::default()),

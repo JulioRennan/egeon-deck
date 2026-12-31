@@ -1653,7 +1653,7 @@ fn ganchos_gravam_settings_que_chamam_o_egeon() {
     write(&dir.path().join("agent-hook.sh"), "velho");
     write(&dir.path().join("report-session.sh"), "velho");
     let egeon = Path::new("/Users/eu com espaço/bin/egeon");
-    hooks::install(dir.path(), egeon).expect("instala");
+    hooks::install(dir.path(), egeon, false).expect("instala");
 
     assert!(
         !dir.path().join("agent-hook.sh").exists(),
@@ -2121,8 +2121,8 @@ fn prefixo_de_plugin_na_listagem_da_sessao() {
 fn gravacao_atomica_nao_deixa_arquivo_temporario() {
     let dir = fresh_dir("atomic-");
     let egeon = Path::new("/bin/egeon");
-    hooks::install(dir.path(), egeon).expect("instala");
-    hooks::install(dir.path(), egeon).expect("reinstala");
+    hooks::install(dir.path(), egeon, false).expect("instala");
+    hooks::install(dir.path(), egeon, false).expect("reinstala");
     let names: Vec<String> = fs::read_dir(dir.path())
         .expect("lista")
         .flatten()

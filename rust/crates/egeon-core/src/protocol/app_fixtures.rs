@@ -1,7 +1,12 @@
 //! Exemplos do tópico `app` (decisão 34) que vão para as fixtures do `/ui`.
 
 use super::app::*;
+use super::dictation::*;
 use super::message::{Command, CommandKind, Event, EventBody, Reply, Topic};
+use super::node::NodeTarget;
+use super::voice_mode::*;
+use super::voice_words::*;
+use crate::commons::ids::{NodeId, WorkbenchId};
 
 pub fn commands() -> Vec<(&'static str, Command)> {
     let c = |id, kind| Command { id, kind };
@@ -9,6 +14,99 @@ pub fn commands() -> Vec<(&'static str, Command)> {
         (
             "subscribe_app",
             c(400, CommandKind::Subscribe { topic: Topic::App }),
+        ),
+        (
+            "subscribe_dictation",
+            c(
+                470,
+                CommandKind::Subscribe {
+                    topic: Topic::Dictation,
+                },
+            ),
+        ),
+        (
+            "dictation_start",
+            c(471, CommandKind::DictationStart(dictation_key())),
+        ),
+        (
+            "dictation_finish",
+            c(472, CommandKind::DictationFinish(dictation_key())),
+        ),
+        (
+            "dictation_cancel",
+            c(473, CommandKind::DictationCancel(dictation_key())),
+        ),
+        (
+            "subscribe_voice_words",
+            c(
+                474,
+                CommandKind::Subscribe {
+                    topic: Topic::VoiceWords,
+                },
+            ),
+        ),
+        (
+            "set_voice_words",
+            c(
+                475,
+                CommandKind::SetVoiceWords(VoiceWords {
+                    words: vec![voice_word()],
+                }),
+            ),
+        ),
+        (
+            "voice_words_agents",
+            c(
+                477,
+                CommandKind::VoiceWordsAgents(VoiceWordsAgents { on: true }),
+            ),
+        ),
+        (
+            "try_voice_word",
+            c(
+                476,
+                CommandKind::TryVoiceWord(TryVoiceWord {
+                    spoken: "quéche".into(),
+                    voice: "male".into(),
+                }),
+            ),
+        ),
+        (
+            "subscribe_voice_mode",
+            c(
+                460,
+                CommandKind::Subscribe {
+                    topic: Topic::VoiceMode,
+                },
+            ),
+        ),
+        (
+            "voice_mode_start",
+            c(
+                461,
+                CommandKind::VoiceModeStart(NodeTarget {
+                    workbench: WorkbenchId::new("1a2b3c4d").unwrap(),
+                    node: NodeId::new("claude").unwrap(),
+                }),
+            ),
+        ),
+        ("voice_mode_stop", c(462, CommandKind::VoiceModeStop)),
+        (
+            "voice_mode_interrupt",
+            c(463, CommandKind::VoiceModeInterrupt),
+        ),
+        (
+            "voice_mode_mute",
+            c(464, CommandKind::VoiceModeMute(VoiceMute { on: true })),
+        ),
+        (
+            "voice_mode_voice",
+            c(
+                465,
+                CommandKind::VoiceModeVoice(VoiceChoice {
+                    voice: "male".into(),
+                }),
+            ),
         ),
         ("update_menu", c(401, CommandKind::UpdateMenu)),
         (
@@ -99,8 +197,97 @@ fn effect(effect: AppEffect) -> Event {
     }
 }
 
+fn dictation_key() -> DictationKey {
+    DictationKey { key: "c1".into() }
+}
+
+fn voice_word() -> VoiceWord {
+    VoiceWord {
+        word: "cache".into(),
+        spoken: "quéche".into(),
+    }
+}
+
+fn voice_words() -> Event {
+    let option = |value: &str, label: &str| VoiceOption {
+        value: value.into(),
+        label: label.into(),
+    };
+    Event {
+        topic: Topic::VoiceWords,
+        body: EventBody::VoiceWords {
+            voice_words: VoiceWordsState {
+                available: true,
+                words: vec![voice_word()],
+                agents: true,
+                options: vec![option("female", "Feminina"), option("male", "Masculina")],
+                trying: Some(VoiceTrying {
+                    spoken: "quéche".into(),
+                    playing: true,
+                }),
+                notice: None,
+            },
+        },
+    }
+}
+
+fn dictation(current: Option<DictationText>) -> Event {
+    Event {
+        topic: Topic::Dictation,
+        body: EventBody::Dictation {
+            dictation: DictationState {
+                available: true,
+                current,
+            },
+        },
+    }
+}
+
+fn voice_mode(voice_mode: Option<VoiceMode>) -> Event {
+    Event {
+        topic: Topic::VoiceMode,
+        body: EventBody::VoiceMode { voice_mode },
+    }
+}
+
 pub fn events() -> Vec<(&'static str, Event)> {
     vec![
+        ("voice_words", voice_words()),
+        ("dictation_parado", dictation(None)),
+        (
+            "dictation_gravando",
+            dictation(Some(DictationText {
+                key: "c1".into(),
+                phase: DictationPhase::Recording,
+                text: "A tela de login precisa de dois campos.".into(),
+                notice: None,
+            })),
+        ),
+        ("voice_mode_fechado", voice_mode(None)),
+        (
+            "voice_mode_falando",
+            voice_mode(Some(VoiceMode {
+                workbench: WorkbenchId::new("1a2b3c4d").unwrap(),
+                node: NodeId::new("claude").unwrap(),
+                bench: "nexus".into(),
+                phase: VoicePhase::Speaking,
+                muted: false,
+                voice: "female".into(),
+                options: vec![
+                    VoiceOption {
+                        value: "female".into(),
+                        label: "Feminina".into(),
+                    },
+                    VoiceOption {
+                        value: "male".into(),
+                        label: "Masculina".into(),
+                    },
+                ],
+                heard: Some("Terminou a revisão?".into()),
+                reply: Some("Terminei. Achei dois problemas.".into()),
+                notice: None,
+            })),
+        ),
         (
             "app_idle",
             state(

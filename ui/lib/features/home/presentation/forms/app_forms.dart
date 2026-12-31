@@ -4,16 +4,21 @@ import '../../../../commons/widgets/form_dialog.dart';
 import '../../../../core/adapters/injector.dart';
 import '../../../template/domain/entities/template_board.dart';
 import '../../../template/presentation/widgets/template_actions.dart';
+
 import 'package:egeon_client/features/workbench/domain/errors/workbench_error.dart';
+
 import '../../../workspace/domain/errors/workspace_error.dart';
 import '../../../../core/adapters/path_picker.dart';
+
 import 'package:egeon_client/features/workbench/domain/entities/removal_plan.dart';
 import 'package:egeon_client/features/workbench/domain/entities/template_plan.dart';
 import 'package:egeon_client/features/workbench/domain/entities/worktree_info.dart';
 import 'package:egeon_client/features/workbench/domain/entities/worktree_source.dart';
 import 'package:egeon_client/features/workbench/domain/usecase/bench_creation.dart';
+
 import '../../../workbench/presentation/widgets/new_bench_dialog.dart';
 import '../../../workbench/presentation/widgets/worktree_form.dart';
+
 import 'package:egeon_client/features/workbench/domain/usecase/auto_name_workbench.dart';
 import 'package:egeon_client/features/workbench/domain/usecase/change_bench_color.dart';
 import 'package:egeon_client/features/workbench/domain/usecase/clear_workbench.dart';
@@ -21,6 +26,7 @@ import 'package:egeon_client/features/workbench/domain/usecase/edit_workbench_ru
 import 'package:egeon_client/features/workbench/domain/usecase/remove_workbench.dart';
 import 'package:egeon_client/features/workbench/domain/usecase/rename_workbench.dart';
 import 'package:egeon_client/features/workbench/domain/usecase/save_bench_template.dart';
+
 import '../../../workbench/presentation/widgets/color_palette_dialog.dart';
 import '../../../workbench/presentation/widgets/multi_worktree_form.dart';
 import '../../../workspace/domain/entities/workspace_draft.dart';

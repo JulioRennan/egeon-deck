@@ -9,6 +9,7 @@ use super::{TopicSpec, shape};
 use crate::features::chat::view::BlockOp;
 use crate::protocol::app::{AppEffect, AppState};
 use crate::protocol::chat::VoiceNotice;
+use crate::protocol::dictation::DictationState;
 use crate::protocol::files::{FileState, FilesState};
 use crate::protocol::library::LibraryState;
 use crate::protocol::limits::LimitsState;
@@ -19,6 +20,26 @@ use crate::protocol::replies::TerminalList;
 use crate::protocol::screen::{Effect, Frame};
 use crate::protocol::skills::SkillsState;
 use crate::protocol::template::TemplateState;
+use crate::protocol::voice_mode::VoiceMode;
+use crate::protocol::voice_words::VoiceWordsState;
+
+#[derive(Serialize, JsonSchema)]
+pub struct VoiceModeEvent {
+    /// a conversa aberta, ou null
+    voice_mode: Option<VoiceMode>,
+}
+
+#[derive(Serialize, JsonSchema)]
+pub struct VoiceWordsEvent {
+    /// o dicionário inteiro
+    voice_words: VoiceWordsState,
+}
+
+#[derive(Serialize, JsonSchema)]
+pub struct DictationEvent {
+    /// se há como ditar, e o ditado em curso
+    dictation: DictationState,
+}
 
 /// O nó por dentro, ou um pedido à janela.
 #[derive(Serialize, JsonSchema)]
@@ -141,6 +162,30 @@ pub const TOPICS: &[TopicSpec] = &[
         about: "O acesso pelo celular: a conexão com o relay, os aparelhos e o pareamento.",
         event: shape::<RemoteState>,
         example: "remote",
+    },
+    TopicSpec {
+        pattern: "voice_mode",
+        subject: Talk,
+        audience: Internal,
+        about: "A conversa por voz aberta, ou null.",
+        event: shape::<VoiceModeEvent>,
+        example: "voice_mode_falando",
+    },
+    TopicSpec {
+        pattern: "voice_words",
+        subject: System,
+        audience: Internal,
+        about: "O dicionário de pronúncia da voz.",
+        event: shape::<VoiceWordsEvent>,
+        example: "voice_words",
+    },
+    TopicSpec {
+        pattern: "dictation",
+        subject: Talk,
+        audience: Internal,
+        about: "O ditado em curso, e se há como ditar.",
+        event: shape::<DictationEvent>,
+        example: "dictation_gravando",
     },
     TopicSpec {
         pattern: "library",

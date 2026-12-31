@@ -18,11 +18,11 @@ class SegmentOption<T> {
   final Widget? trailing;
 }
 
-enum SegmentedSize { md, lg }
+enum SegmentedSize { sm, md, lg }
 
 /// Escolha entre poucas visões (Canvas | Chat; Log | Por agente | Por modelo;
 /// Todas | Ativas), como o `.eg-seg` do DS: fundo `obsidian`, borda `line`,
-/// respiro de 3 e vão de 2; itens de 28 (lg 32) em `textMuted`; hover
+/// respiro de 3 e vão de 2; itens de 28 (sm 22, lg 32) em `textMuted`; hover
 /// `textPrimary`; pressionado `steel`; selecionado `steelActive` com
 /// `textPrimary`.
 class SegmentedControl<T> extends StatelessWidget {
@@ -50,7 +50,11 @@ class SegmentedControl<T> extends StatelessWidget {
     final c = context.eg;
     final enabled = onChanged != null;
     final lg = size == SegmentedSize.lg;
-    final itemHeight = lg ? 32.0 : 28.0;
+    final itemHeight = switch (size) {
+      SegmentedSize.sm => 22.0,
+      SegmentedSize.md => 28.0,
+      SegmentedSize.lg => 32.0,
+    };
     return Semantics(
       label: label,
       child: DecoratedBox(
@@ -120,8 +124,12 @@ class SegmentedControl<T> extends StatelessWidget {
                           ],
                           Text(
                             options[i].label,
-                            style: (lg ? EgeonType.label : EgeonType.small)
-                                .copyWith(
+                            style:
+                                switch (size) {
+                                  SegmentedSize.sm => EgeonType.caption,
+                                  SegmentedSize.md => EgeonType.small,
+                                  SegmentedSize.lg => EgeonType.label,
+                                }.copyWith(
                                   fontWeight: FontWeight.w500,
                                   color: foreground,
                                   decoration: TextDecoration.none,

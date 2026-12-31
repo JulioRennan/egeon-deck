@@ -23,14 +23,18 @@ import '../../../../core/domain/entities/bench_panels.dart';
 import '../../../../core/domain/entities/view_mode.dart';
 import '../../../../core/domain/entities/workbench.dart';
 import '../../../../theme/egeon_colors.dart';
+
 import 'package:egeon_client/features/canvas/domain/entities/canvas_probe.dart';
+
 import '../../../canvas/presentation/cubit/canvas_commands.dart';
 import '../../../canvas/presentation/page/node_face.dart';
 import '../../../canvas/presentation/page/node_status_dot.dart';
 import '../../../files/presentation/page/files_scope.dart';
 import '../../../files/presentation/cubit/files_cubit.dart';
 import '../../../goto/presentation/page/goto_page.dart';
+
 import 'package:egeon_client/features/library/domain/entities/library.dart';
+
 import '../../../library/presentation/cubit/library_panel_cubit.dart';
 import '../../../library/presentation/page/library_panel_page.dart';
 import '../../../library/presentation/widgets/library_panel.dart';
@@ -64,6 +68,8 @@ import '../cubit/ui_request_cubit.dart';
 import '../forms/app_forms.dart';
 import '../forms/form_request.dart';
 import '../widgets/bench_preview.dart';
+import '../../../voice/presentation/cubit/voice_cubit.dart';
+import '../../../voice/presentation/widgets/voice_float.dart';
 import '../widgets/app_menu.dart';
 import '../widgets/app_overflow_menu.dart';
 import '../widgets/bench_division.dart';
@@ -83,8 +89,10 @@ import 'shell_screen_control.dart';
 
 /// Atende um pedido de formulário. [context] está abaixo do `Overlay` da casca,
 /// que é onde as janelas se abrem.
-typedef FormsHandler =
-    FutureOr<void> Function(BuildContext context, FormRequest request);
+typedef FormsHandler = FutureOr<void> Function(
+  BuildContext context,
+  FormRequest request,
+);
 
 /// A casca do app: barra lateral, barra de cima, faixa de abas e o conteúdo da
 /// bancada — canvas ou chat. Só compõe; as janelas se abrem por [onForm].
@@ -180,6 +188,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
       BlocProvider(lazy: false, create: (_) => inject<TabsCubit>()),
       BlocProvider(lazy: false, create: (_) => inject<SidebarCubit>()),
       BlocProvider(lazy: false, create: (_) => inject<NavigationCubit>()),
+      BlocProvider(lazy: false, create: (_) => inject<VoiceCubit>()),
       BlocProvider(create: (_) => PanelDragCubit()),
       BlocProvider(create: (_) => PanelRevealCubit()),
       // O painel de skills e o arrasto de uma skill são um só: o botão da
@@ -263,9 +272,8 @@ class _HomeShellPageState extends State<HomeShellPage> {
   Future<bool> _leaveTemplate(BuildContext context) {
     final cubit = context.read<TemplateCubit>();
     if (cubit.state is TemplateClosed) return Future.value(true);
-    return _leaving ??= leaveTemplate(
-      context,
-    ).whenComplete(() => _leaving = null);
+    return _leaving ??= leaveTemplate(context)
+        .whenComplete(() => _leaving = null);
   }
 
   /// ⌘K, a trilha e o menu: a paleta "Ir para…".
@@ -283,7 +291,10 @@ class _HomeShellPageState extends State<HomeShellPage> {
   bool _settingsOpen = false;
 
   /// Uma por vez: o ⌘, também chega com ela aberta.
-  Future<void> _openSettings(BuildContext overlayContext) async {
+  Future<void> _openSettings(
+    BuildContext overlayContext, {
+    SettingsSection section = SettingsSection.accounts,
+  }) async {
     final updates = _updates;
     if (_settingsOpen || updates == null) return;
     _settingsOpen = true;
@@ -291,6 +302,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
       overlayContext,
       updates,
       overlayContext.read<RemoteCubit>(),
+      section: section,
     );
     _settingsOpen = false;
   }
@@ -320,6 +332,11 @@ class _HomeShellPageState extends State<HomeShellPage> {
     void showProcesses() =>
         unawaited(showProcessesWindow(appName: widget.title));
     void openSettings() => unawaited(_openSettings(overlayContext));
+    void openVoiceWords() => unawaited(
+      overlayContext.read<VoiceCubit>().pausedDuring(
+        () => _openSettings(overlayContext, section: SettingsSection.voice),
+      ),
+    );
     final menuActions = AppMenuActions(
       showCanvas: () => showPanel(PanelKind.canvas),
       showChat: () => showPanel(PanelKind.chat),
@@ -565,12 +582,32 @@ class _HomeShellPageState extends State<HomeShellPage> {
                             ),
                             benchColor: onView.bench.color == null
                                 ? null
-                                : BenchIdentity.of(
-                                    onView.bench.color,
-                                  ).color(context.eg),
+                                : BenchIdentity.of(onView.bench.color)
+                                      .color(context.eg),
                           ),
                         ),
-                  body: body,
+                  body: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      NotificationListener<VoiceWordsRequested>(
+                        onNotification: (_) {
+                          openVoiceWords();
+                          return true;
+                        },
+                        child: body,
+                      ),
+                      VoiceFloat(
+                        onWords: openVoiceWords,
+                        hidden: (talk) =>
+                            template == null &&
+                            divisions.any(
+                              (d) =>
+                                  d.bench.id == talk.workbenchId &&
+                                  d.bench.panels.isOpen(PanelKind.chat),
+                            ),
+                      ),
+                    ],
+                  ),
                   corner: BlocProvider(
                     create: (_) => inject<LimitsCubit>(),
                     child: AppCorner(

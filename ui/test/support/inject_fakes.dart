@@ -28,6 +28,9 @@ import 'package:egeon_deck/features/template/domain/repository/template_reposito
 import 'package:egeon_deck/features/update/domain/repository/app_repository.dart';
 import 'package:egeon_client/features/usage/domain/repository/usage_repository.dart';
 import 'package:egeon_client/features/workbench/domain/repository/workbench_repository.dart';
+import 'package:egeon_deck/features/chat/domain/repository/dictation_repository.dart';
+import 'package:egeon_deck/features/voice/domain/repository/voice_repository.dart';
+import 'package:egeon_deck/features/voice/domain/repository/voice_words_repository.dart';
 import 'package:egeon_deck/features/workspace/domain/repository/workspace_repository.dart';
 import 'package:egeon_deck/core/di/injection.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -44,6 +47,9 @@ import 'fake_skills_repository.dart';
 import 'fake_template_repository.dart';
 import 'fake_usage_repository.dart';
 import 'in_memory_canvas_repository.dart';
+import 'fake_dictation_repository.dart';
+import 'fake_voice_repository.dart';
+import 'fake_voice_words_repository.dart';
 import 'in_memory_queue_repository.dart';
 
 /// Registra o domínio do app (usecases, cubits, registros da casca) sobre os
@@ -77,6 +83,9 @@ void injectFakes({
   ClipboardWriter? clipboard,
   AppWindows? windows,
   ChromeLogins? chrome,
+  VoiceRepository? voice,
+  DictationRepository? dictation,
+  VoiceWordsRepository? voiceWords,
   AssistantRepository? assistant,
   RemoteRepository? remote,
 }) {
@@ -125,6 +134,12 @@ void injectFakes({
   } else {
     put<PreviewRepository>(FakeFilesRepository());
   }
+  // A casca sempre o assina: sem falso dado, o modo voz fica fechado.
+  put<VoiceRepository>(voice ?? FakeVoiceRepository());
+  // Todo composer o assina: sem falso dado, não há microfone.
+  put<DictationRepository>(dictation ?? FakeDictationRepository());
+  // As Configurações o assinam: sem falso dado, não há voz.
+  put<VoiceWordsRepository>(voiceWords ?? FakeVoiceWordsRepository());
   put(createWebController);
   // O + do painel do terminal cria nós: sem falso dado, um em memória.
   put<NodeFormRepository>(nodeForms ?? FakeNodeFormRepository());

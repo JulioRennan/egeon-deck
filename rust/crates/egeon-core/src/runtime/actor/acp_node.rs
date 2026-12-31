@@ -314,6 +314,11 @@ fn peek_of(turn: &ChatTurn) -> Vec<String> {
 
 /// Erro de login: o `-32000` do protocolo (`auth_required`) ou a mensagem
 /// que diz. Palavra inteira: "auth" solto casaria "author".
+/// O nome de uma fala do turno para quem a acompanha.
+fn speech_id(turn: &TurnBuilder, number: usize) -> String {
+    format!("{}/{number}", turn.id())
+}
+
 fn needs_login(error: &RpcError) -> bool {
     if error.code == -32000 {
         return true;
@@ -661,7 +666,7 @@ impl Actor {
                     usage: usage.tokens(),
                 });
                 let (bench, node) = (acp.bench.clone(), acp.node.clone());
-                self.acp_close_turn(id, turn.turn().clone(), now);
+                self.acp_close_turn(id, &turn, now);
                 if let Some(entry) = spent {
                     let out = self
                         .chat_with(|rt, host| rt.usage_reported(host, &bench, &node, entry, now));
@@ -762,15 +767,21 @@ impl Actor {
             return;
         }
         let snapshot = turn.turn().clone();
+        let said = turn
+            .speech()
+            .map(|s| (speech_id(turn, s.number), s.text.to_owned(), s.closed));
         acp.peek = peek_of(&snapshot);
         let (bench, node) = (acp.bench.clone(), acp.node.clone());
         let out = self.chat_with(|rt, host| rt.live_turn(host, &bench, &node, snapshot, now));
         self.chat_out(out);
+        if let Some((message, text, closed)) = said {
+            self.speech_writing((bench.as_str(), node.as_str()), &message, &text, closed);
+        }
     }
 
     /// O turno fechado vai ao histórico, e os pedidos dele saem da mesa: o
     /// agente não espera mais por eles.
-    fn acp_close_turn(&mut self, id: &NodeId, turn: ChatTurn, now: SystemTime) {
+    fn acp_close_turn(&mut self, id: &NodeId, turn: &TurnBuilder, now: SystemTime) {
         let Some(acp) = self.acp_mut(id) else { return };
         let (bench, node) = (acp.bench.clone(), acp.node.clone());
         let open: Vec<String> = acp.permissions.drain(..).map(|p| p.desk).collect();
@@ -780,6 +791,13 @@ impl Actor {
                 .desk
                 .withdraw(&desk, "o turno acabou");
         }
+        // Antes de o turno fechar no histórico: é lá que a conversa por voz vê
+        // que ele acabou, e só fala o que ainda não disse.
+        if let Some(said) = turn.speech() {
+            let message = speech_id(turn, said.number);
+            self.speech_writing((bench.as_str(), node.as_str()), &message, said.text, true);
+        }
+        let turn = turn.turn().clone();
         let out = self.chat_with(|rt, host| rt.record_turn(host, &bench, &node, turn, now));
         self.chat_out(out);
     }
@@ -797,7 +815,7 @@ impl Actor {
                 if let Some(mut turn) = acp.turn.take() {
                     turn.fail(&error.message, now);
                     acp.peek = peek_of(turn.turn());
-                    self.acp_close_turn(id, turn.turn().clone(), now);
+                    self.acp_close_turn(id, &turn, now);
                 }
                 let mut hook = Hook::new(HookEvent::Failure);
                 hook.failure = Some(failure_of(error));
@@ -849,7 +867,7 @@ impl Actor {
             .session_ended(&address);
         if let Some(mut turn) = turn {
             turn.fail("o agente saiu no meio do turno", now);
-            self.acp_close_turn(id, turn.turn().clone(), now);
+            self.acp_close_turn(id, &turn, now);
         }
         if let Some(question) = self.acp_mut(id).and_then(|acp| acp.question.take()) {
             self.dispatch
