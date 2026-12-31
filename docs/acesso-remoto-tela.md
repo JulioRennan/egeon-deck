@@ -10,7 +10,8 @@ janela só**, porque o monitor é ultra-wide. A tela inteira fica como opção.
 ## Resumo
 
 - **Caminho recomendado:** fazer com WebRTC, a mesma base que o áudio vai usar. O
-  RustDesk fica como fonte de peças prontas para as partes difíceis do computador.
+  RustDesk fica como referência e, resolvida a licença de uma parte dele, como fonte
+  de peças para o Windows e o Linux.
 - **Uma janela só reforça essa escolha.** O RustDesk mostra monitores inteiros;
   mudar isso mexeria em quase todas as partes dele. No Mac, o sistema já entrega uma
   janela sozinha, e o Egeon já usa isso num script de gravação.
@@ -37,7 +38,7 @@ direto, cifra tudo e baixa a qualidade quando a rede piora.
 | Complexidade | Média; alta no Windows e no Linux | Alta, e continua alta a cada atualização | Média, peça por peça |
 | Relay e pareamento de hoje | Aproveita | Não aproveita: ele tem os dele | Aproveita |
 | Serve para o áudio | Sim | Não: seria uma segunda base | Não muda |
-| Maior risco | Janela coberta, mouse e teclado variam por app e por sistema | Dois pareamentos, duas listas de aparelhos, dois cortes | Peças presas ao resto do RustDesk |
+| Maior risco | Janela coberta, mouse e teclado variam por app e por sistema | Dois pareamentos, duas listas de aparelhos, dois cortes | Peças presas à `hbb_common`, que está sem licença clara |
 
 O RustDesk é um aplicativo completo, com 9,4 MB só de código Rust, e não uma peça
 de encaixe. Trazê-lo inteiro criaria um segundo lugar para autorizar e cortar
@@ -177,8 +178,11 @@ O TURN também não vê a tela: o vídeo passa cifrado entre as pontas.
 Dois cuidados:
 
 - **`hbb_common`, a base comum do RustDesk, está num repositório sem arquivo de
-  licença.** Não copiar dela sem confirmar com os autores. `scrap` (captura) e
-  `enigo` (mouse e teclado) se declaram MIT nas pastas deles.
+  licença.** Não copiar dela sem confirmar com os autores. As peças `scrap` (captura)
+  e `enigo` (mouse e teclado) do RustDesk se declaram MIT, mas **as duas dependem da
+  `hbb_common`**: até essa confirmação, só servem com ela retirada. O caminho
+  recomendado não depende disso: a captura é nossa ou do LiveKit, e o `enigo` é o
+  [original](https://github.com/enigo-rs/enigo), MIT.
 - **iPhone e App Store.** A FSF, autora da licença, considera os termos da loja
   incompatíveis com a GPL e a AGPL. O dono do código pode abrir exceção para o que
   é dele, não para o dos outros. O RustDesk está na loja, mas não achei
@@ -191,7 +195,8 @@ Dois cuidados:
 | WebRTC, na versão do LiveKit | BSD de 3 cláusulas | Sim |
 | `libwebrtc` em Rust, do LiveKit | Apache 2.0 | Sim |
 | `flutter_webrtc` | MIT | Sim |
-| `enigo` | MIT | Sim |
+| `enigo`, o original | MIT | Sim |
+| `scrap` e `enigo` do RustDesk | MIT, mas dependem da `hbb_common` | Só sem ela, ou com o sim dos autores |
 | `coturn`, no servidor | BSD de 3 cláusulas | Sim |
 | Vídeo VP8 | Livre, sem cobrança | Sim |
 | Vídeo H.264 | O código é livre, mas o formato tem patentes | Usar o que já vem no sistema; conferir antes de vender |
@@ -337,6 +342,7 @@ passar arquivos, ouvir o som do computador e gravar a sessão.
 
 - [RustDesk](https://github.com/rustdesk/rustdesk): AGPL 3, as pastas e o tamanho.
   [`hbb_common`](https://github.com/rustdesk/hbb_common): sem arquivo de licença.
+  `scrap` e `enigo` a pedem no `Cargo.toml` de cada uma.
 - [Consumo do RustDesk](https://github.com/rustdesk/rustdesk/wiki/FAQ): de 30 KB/s a
   3 MB/s em 1920x1080, cerca de 100 KB/s em uso de escritório.
 - RustDesk só com monitores: a mensagem `SwitchDisplay` em
@@ -407,7 +413,7 @@ Se 1, 2, 4 ou 7 falhar, reveja o caminho antes da etapa 1.
 
 | Escolha | Recomendação |
 |---|---|
-| Caminho | WebRTC no Egeon; RustDesk só como peças, e só no computador |
+| Caminho | WebRTC no Egeon; RustDesk como referência, e peças dele só no computador e com a licença resolvida |
 | O que abre primeiro | A lista de janelas, com a última usada no topo; a tela inteira é opção |
 | Ajustar a janela ao celular | Só ao tocar no botão, porque muda o que está no Mac |
 | Áudio ou tela primeiro | O áudio, se ele já vai ser feito: constrói a base com menos risco |
