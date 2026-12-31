@@ -6,7 +6,7 @@ use super::super::decider::{self, Action, Decision};
 use super::super::errand::{Errand, ErrandState, KEPT, MAX_TURNS};
 use super::super::look::Bench;
 use super::super::model::DuoId;
-use super::{Lane, Office, Order, WORK_CALLS, What, World, Write};
+use super::{Lane, Office, Order, WORK_CALLS, What, World, Write, is_limit, is_queued};
 
 /// Parado por este tempo depois de ler, o agente não vai responder: alguém o
 /// interrompeu, ou o turno acabou sem o app ver.
@@ -86,9 +86,9 @@ impl Office {
     pub(super) fn save_errands(&mut self, id: &DuoId) {
         if let Ok(duo) = self.duo(id) {
             let write = Write::Errands(id.clone(), duo.errands.clone());
-            self.orders.push(Order::Write(write));
+            self.out.write(write);
         }
-        self.changed = true;
+        self.out.touch();
     }
 
     /// Há recado aberto para alguém desta bancada.
@@ -143,7 +143,7 @@ impl Office {
                 photos: errand.photos.clone(),
             });
         }
-        self.orders.append(&mut out);
+        self.out.extend(out);
     }
 
     /// O terminal ainda não estava pronto: sai de novo no próximo tique.
@@ -161,7 +161,7 @@ impl Office {
     pub(super) fn errand_read(&mut self, workbench: &str, node: &str, queued: &[String]) {
         let read = |e: &Errand| {
             let text = bench::aside(e.text.as_deref().unwrap_or_default());
-            e.state == ErrandState::Waiting && e.sent && !super::is_queued(queued, &text)
+            e.state == ErrandState::Waiting && e.sent && !is_queued(queued, &text)
         };
         if let Some((id, key)) = self.errand_at(workbench, node, read)
             && let Some(errand) = self.errand_mut(&id, key)
@@ -270,7 +270,7 @@ impl Office {
             errand.told = true;
         }
         if !out.is_empty() {
-            self.orders.append(&mut out);
+            self.out.extend(out);
             self.save_errands(id);
         }
         for key in cut {
@@ -282,15 +282,6 @@ impl Office {
 
     pub(super) fn ask_errands(&mut self, id: &DuoId) {
         let Ok(duo) = self.duo(id) else { return };
-        let asked: Vec<u32> = self
-            .calls
-            .values()
-            .filter(|c| c.duo == *id)
-            .filter_map(|c| match c.what {
-                What::Errand { errand, .. } => Some(errand),
-                _ => None,
-            })
-            .collect();
         let (facts, lines) = self
             .rooms
             .get(id)
@@ -299,11 +290,11 @@ impl Office {
         let next: Vec<_> = duo
             .errands
             .iter()
-            .filter(|e| e.state == ErrandState::Back && !e.told && !asked.contains(&e.id))
-            .take(WORK_CALLS.saturating_sub(self.work_calls(id)))
+            .filter(|e| e.state == ErrandState::Back && !e.told && !self.calls.has_errand(id, e.id))
+            .take(WORK_CALLS.saturating_sub(self.calls.deciding(id)))
             .map(|e| {
                 let request = decider::errand(duo, &projects, e, facts, lines);
-                let retried = self.retried.contains(&(id.clone(), e.id));
+                let retried = self.setbacks.was_misread(id, e.id);
                 let errand = e.id;
                 (What::Errand { errand, retried }, request)
             })
@@ -323,8 +314,8 @@ impl Office {
     ) {
         let done = decision.and_then(|d| self.errand_decided(id, key, d, now));
         if let Err(why) = done {
-            if !retried && !super::is_limit(&why) {
-                self.retried.insert((id.clone(), key));
+            if !retried && !is_limit(&why) {
+                self.setbacks.misread(id, key);
                 return;
             }
             // Sem o modelo, o que voltou ainda vale: vai como veio.
@@ -336,7 +327,7 @@ impl Office {
             let text = format!("\"{}\" respondeu:\n\n{said}", errand.bench);
             self.told(id, key, &text, now);
         }
-        self.retried.remove(&(id.clone(), key));
+        self.setbacks.told(id, key);
     }
 
     fn told(&mut self, id: &DuoId, key: u32, text: &str, now: u64) {

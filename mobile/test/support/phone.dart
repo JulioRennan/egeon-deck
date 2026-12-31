@@ -5,6 +5,7 @@ import 'package:egeon_mobile/commons/texts.dart';
 import 'package:egeon_mobile/commons/widgets/ticking.dart';
 import 'package:egeon_mobile/core/adapters/dependencies.dart';
 import 'package:egeon_mobile/core/adapters/injector.dart';
+import 'package:egeon_mobile/core/cubits/duos_cubit.dart';
 import 'package:egeon_mobile/core/cubits/session_cubit.dart';
 import 'package:egeon_mobile/core/cubits/tab_cubit.dart';
 import 'package:egeon_mobile/core/cubits/team_cubit.dart';
@@ -106,6 +107,7 @@ Future<void> showPhone(
           ),
           BlocProvider(create: (_) => inject<GuardCubit>()),
           BlocProvider(lazy: false, create: (_) => inject<TeamCubit>()),
+          BlocProvider(lazy: false, create: (_) => inject<DuosCubit>()),
           BlocProvider(create: (_) => inject<TabCubit>()..open(tab)),
           BlocProvider(create: (_) => inject<PairingCubit>()),
         ],

@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../commons/utils/duo_faces.dart';
+import '../../../../commons/utils/pixel_motion/duo/duo_states.dart';
 import '../../../../commons/widgets/duo_avatar.dart';
 import '../../../../commons/widgets/eg/banner.dart';
 import '../../../../commons/widgets/eg/button.dart';
@@ -228,7 +229,7 @@ class _DuoSettingsState extends State<DuoSettings> {
       DuoAvatar(
         _face,
         duo: widget.duo.id,
-        state: DuoScenery.still.state,
+        state: duoStateOf(DuoScenery.still.id),
         size: 72,
       ),
       Flexible(

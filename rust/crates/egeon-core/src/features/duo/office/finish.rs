@@ -39,7 +39,7 @@ impl Office {
             format!("\"{title}\" ainda nem começou; se não precisa mais dela, eu desisto")
         })?;
         let midway = state != Some(StepState::Accepted);
-        self.orders.push(Order::Settle { work, midway });
+        self.out.push(Order::Settle { work, midway });
         Ok(())
     }
 
@@ -204,7 +204,7 @@ impl Office {
         };
         let workbench = site.workbench.clone();
         let node = None;
-        self.orders.push(Order::Interrupt { workbench, node });
+        self.out.push(Order::Interrupt { workbench, node });
     }
 
     pub(super) fn commit_as_it_is(&mut self, id: &DuoId, task: &DuoId, step: &str, now: u64) {

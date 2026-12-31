@@ -16,7 +16,7 @@ Além delas, cada bicho tem duas coisas só dele:
 
 ## Como funciona
 
-| Peça (`ui/lib/commons/utils/pixel_motion/duo/`) | Faz |
+| Peça (`packages/egeon_ds/lib/commons/utils/pixel_motion/duo/`) | Faz |
 |---|---|
 | `duo_face.dart`, `duo_rigs.dart` | o rosto em quatro camadas (corpo, objeto, olhos, boca) e onde fica cada coisa nele |
 | `duo_stage.dart` | o palco de 92×92 pontos: pinta, mistura, recorta |
@@ -27,7 +27,7 @@ Além delas, cada bicho tem duas coisas só dele:
 | `duo_state_show.dart` | o que passa: a cena do estado, a mania na hora dela e a troca sem corte seco |
 | `../../../widgets/duo_player.dart` | o relógio: um quadro a cada 100 ms, uma imagem por rosto, dividida por quem mostra o mesmo Duo |
 
-As cores moram em `ui/lib/theme/egeon_duo_art.dart`. Quem decide o estado é o core (o `mood` do tópico `duos`); a tela
+As cores moram em `packages/egeon_ds/lib/theme/egeon_duo_art.dart`. Quem decide o estado é o core (o `mood` do tópico `duos`); a tela
 só traduz.
 
 **Nada pisca, e nenhum estado depende só da cor.** Com "Reduzir movimento", fica o retrato. Só ficam sempre parados a
@@ -53,6 +53,6 @@ cd ../../../../ui && fvm dart format lib/commons/utils/pixel_motion/duo
 ```
 
 Precisa de PIL e numpy. Lê as criaturas de [`../rostos-duo/`](../rostos-duo/gerar.md) e os Bichinhos de
-`packages/egeon_ds/assets/avatars/`, separa cada um em partes e grava `ui/assets/duos/<id>.png` (92×368: as quatro camadas, uma
+`packages/egeon_ds/assets/avatars/`, separa cada um em partes e grava `packages/egeon_ds/assets/duos/<id>.png` (92×368: as quatro camadas, uma
 embaixo da outra) e `duo_rigs.dart`. Rosto novo precisa da marcação dele em `partes.py` (o que ele segura) e em
 `exportar.py` (pescoço, pata, manga, ombro).

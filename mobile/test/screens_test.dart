@@ -13,6 +13,7 @@ import 'package:egeon_mobile/features/agent/presentation/page/agent_settings_pag
 import 'package:egeon_mobile/features/agent/presentation/page/equip_page.dart';
 import 'package:egeon_mobile/features/bench/presentation/page/bench_page.dart';
 import 'package:egeon_mobile/features/canvas/presentation/widgets/team_sheet.dart';
+import 'package:egeon_mobile/features/duo/presentation/page/duo_page.dart';
 import 'package:egeon_mobile/features/library/presentation/page/component_form_page.dart';
 import 'package:egeon_mobile/features/library/presentation/page/component_page.dart';
 import 'package:egeon_mobile/features/library/presentation/page/template_page.dart';
@@ -29,6 +30,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/design_duos.dart';
 import 'support/design_team.dart';
 import 'support/fake_computer.dart';
 import 'support/fake_pages.dart';
@@ -208,6 +210,68 @@ void main() {
       _preview,
       computer: designComputer(previews: const {}, seen: null),
     ),
+    'Duo-inicio': (t, show) =>
+        show(t, const ShellPage(), computer: duoComputer()),
+    'Duos': (t, show) =>
+        show(t, const ShellPage(), tab: AppTab.duos, computer: duoComputer()),
+    'Duos-vazio': (t, show) => show(t, const ShellPage(), tab: AppTab.duos),
+    'Duo-conversa': (t, show) =>
+        show(t, const DuoPage('egeon'), computer: duoComputer()),
+    'Duo-pergunta': (t, show) => show(
+      t,
+      const DuoPage('egeon'),
+      computer: duoComputer(
+        first: designDuo(
+          jobs: [
+            workingJob(
+              state: 'asking',
+              question: 'Qual ambiente uso no teste: sandbox ou produção?',
+            ),
+          ],
+        ),
+      ),
+    ),
+    'Duo-calado': (t, show) =>
+        show(t, const DuoPage('clarinha'), computer: duoComputer()),
+    'Duo-tarefas': (t, show) => show(
+      t,
+      const DuoPage('egeon', side: DuoSide.jobs),
+      computer: duoComputer(),
+    ),
+    'Duo-resultado': (t, show) => _result(t, show),
+    'Duo-resultado-escolhido': (t, show) async {
+      final page = await _result(t, show);
+      await t.tap(find.byKey(const ValueKey('page-pick')));
+      page.pick();
+      await settle(t);
+    },
+    'Duo-resultado-citado': (t, show) async {
+      final page = await _result(t, show);
+      await t.tap(find.byKey(const ValueKey('page-pick')));
+      page.pick();
+      await settle(t);
+      await t.tap(find.byKey(const ValueKey('page-cite')));
+      await settle(t);
+    },
+    'Duo-resultado-subindo': (t, show) => show(
+      t,
+      const DuoPage('egeon', side: DuoSide.results, job: 'busca'),
+      computer: duoComputer(),
+    ),
+    'Duo-resultado-documento': (t, show) => show(
+      t,
+      const DuoPage('egeon', side: DuoSide.results, job: 'busca'),
+      computer: duoComputer(first: designDuo(jobs: [readyJob(web: false)])),
+    ),
+    'Duo-bancada': (t, show) =>
+        show(t, const BenchPage(benchId: 'vitrine'), computer: duoComputer()),
+    'Duo-assumida': (t, show) => show(
+      t,
+      const BenchPage(benchId: 'vitrine'),
+      computer: duoComputer(
+        first: designDuo(jobs: [workingJob(state: 'with_you')]),
+      ),
+    ),
     'Time': (t, show) async {
       await show(t, const BenchPage(benchId: 'loja'));
       await t.tap(find.byKey(const ValueKey('team')));
@@ -333,6 +397,22 @@ Future<FakePage> _page(WidgetTester t, _Show show) async {
   return pages.page;
 }
 
+/// O resultado da busca, com o site já de pé.
+Future<FakePage> _result(WidgetTester t, _Show show) async {
+  final pages = FakePages();
+  await show(
+    t,
+    const DuoPage('egeon', side: DuoSide.results, job: 'busca'),
+    computer: duoComputer(
+      first: designDuo(showing: {'task': 'busca', 'state': 'open'}),
+    ),
+    pages: pages,
+  );
+  pages.page.at(designPage);
+  await settle(t);
+  return pages.page;
+}
+
 const _preview = BenchPage(benchId: 'loja', side: BenchSide.preview);
 
 class _Gate extends StatelessWidget {
@@ -360,11 +440,12 @@ Future<void> _library(WidgetTester t, _Show show, String section) async {
   await settle(t);
 }
 
-typedef _Show = Future<void> Function(
-  WidgetTester tester,
-  Widget page, {
-  FakeComputer? computer,
-  AppTab tab,
-  RemoteTrouble? trouble,
-  FakePages? pages,
-});
+typedef _Show =
+    Future<void> Function(
+      WidgetTester tester,
+      Widget page, {
+      FakeComputer? computer,
+      AppTab tab,
+      RemoteTrouble? trouble,
+      FakePages? pages,
+    });

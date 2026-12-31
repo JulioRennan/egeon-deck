@@ -524,6 +524,7 @@ FakeComputer designComputer({
   };
   computer.topics.addAll({
     'workspaces': benches(),
+    'duos': {'duos': <Object?>[], 'benches': <Object?>[]},
     'chat/loja': _chat(
       [
         _person(_maestro, 'awaiting', 'aguardando front'),

@@ -1,3 +1,4 @@
+import 'package:egeon_client/features/duo/domain/duo_order.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -18,6 +19,8 @@ import '../cubit/duo_screen_cubit.dart';
 import '../cubit/duos_cubit.dart';
 import 'duo_face.dart';
 import 'duo_words.dart';
+
+export 'package:egeon_client/features/duo/domain/duo_order.dart';
 
 /// Os Duos no menu lateral aberto (decisão 148): cada um com as bancadas em
 /// que trabalha, que por isso não aparecem em "Suas bancadas".
@@ -177,30 +180,6 @@ TextStyle _detail(Color color) => EgeonType.caption.copyWith(
   letterSpacing: 0,
   decoration: TextDecoration.none,
 );
-
-/// O que espera você vem primeiro.
-int _weight(DuoJobState state) => switch (state) {
-  DuoJobState.asking || DuoJobState.blocked => 0,
-  DuoJobState.ready => 1,
-  _ => 2,
-};
-
-/// As tarefas que têm (ou estão abrindo) bancada, na ordem do menu.
-List<DuoJob> duoMenuJobs(Duo duo) {
-  final jobs = [
-    for (final job in duo.jobs)
-      if (!job.state.isOver &&
-          (job.workbench != null || job.state != DuoJobState.queued))
-        job,
-  ];
-  // `sort` não promete manter a ordem dos iguais: o índice desempata.
-  final order = [for (final (i, job) in jobs.indexed) (job, i)]
-    ..sort((a, b) {
-      final byWeight = _weight(a.$1.state).compareTo(_weight(b.$1.state));
-      return byWeight != 0 ? byWeight : a.$2.compareTo(b.$2);
-    });
-  return [for (final (job, _) in order) job];
-}
 
 class _DuoEntry extends StatelessWidget {
   const _DuoEntry({
@@ -427,7 +406,7 @@ class _DuoBench extends StatelessWidget {
             if (note != null)
               Text(
                 note,
-                style: _detail(switch (_weight(job.state)) {
+                style: _detail(switch (duoWeight(job.state)) {
                   0 => c.attention,
                   1 => c.success,
                   _ => c.textSecondary,

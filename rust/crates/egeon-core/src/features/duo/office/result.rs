@@ -55,7 +55,9 @@ impl Office {
     pub fn show(&mut self, id: &DuoId, task: Option<&DuoId>, now: u64) -> Done {
         self.duo(id)?;
         let Some(task) = task else {
-            self.changed |= self.showing.remove(id).is_some();
+            if self.showing.remove(id).is_some() {
+                self.out.touch();
+            }
             return Ok(());
         };
         let found = self.task(id, task).ok_or("tarefa desconhecida")?;
@@ -73,7 +75,7 @@ impl Office {
             said: None,
         };
         self.showing.insert(id.clone(), showing);
-        self.changed = true;
+        self.out.touch();
         self.knock(id);
         Ok(())
     }
@@ -107,7 +109,7 @@ impl Office {
             Some(url) if show::is_page(&url) => {
                 showing.knocked_at = None;
                 let duo = id.clone();
-                self.orders.push(Order::Knock { duo, task, url });
+                self.out.push(Order::Knock { duo, task, url });
             }
             _ => showing.state = ShowState::Open,
         }
@@ -123,7 +125,7 @@ impl Office {
         };
         if up {
             showing.state = ShowState::Open;
-            self.changed = true;
+            self.out.touch();
             return;
         }
         showing.knocked_at = Some(now);
@@ -131,7 +133,7 @@ impl Office {
             && let Some(workbench) = workbench
         {
             let duo = id.clone();
-            self.orders.push(Order::Rouse { duo, workbench });
+            self.out.push(Order::Rouse { duo, workbench });
         }
     }
 
@@ -150,7 +152,7 @@ impl Office {
         let Some(url) = found.and_then(Task::result).map(str::to_owned) else {
             // Ela fechou, e a bancada vai embora com o que estava aberto.
             self.showing.remove(id);
-            self.changed = true;
+            self.out.touch();
             return;
         };
         let Some(knocked_at) = showing
@@ -228,7 +230,7 @@ impl Office {
             return;
         };
         showing.state = ShowState::Failed(why.clone());
-        self.changed = true;
+        self.out.touch();
         let task = showing.task.clone();
         let title = self.task(id, &task).map(|t| t.title.clone());
         let title = title.unwrap_or_default();

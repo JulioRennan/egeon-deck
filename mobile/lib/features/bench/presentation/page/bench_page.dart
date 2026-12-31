@@ -12,7 +12,6 @@ import 'package:egeon_ds/commons/widgets/eg/pressable.dart';
 import 'package:egeon_ds/commons/widgets/eg/spinner.dart';
 import 'package:egeon_ds/commons/widgets/markdown_reader/markdown_reader.dart';
 import 'package:egeon_ds/theme/egeon_colors.dart';
-import 'package:egeon_ds/theme/egeon_tokens.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -23,6 +22,7 @@ import '../../../../commons/widgets/attempt.dart';
 import '../../../../commons/widgets/people.dart';
 import '../../../../commons/widgets/screen.dart';
 import '../../../../commons/widgets/section.dart';
+import '../../../../commons/widgets/side_tab.dart';
 import '../../../../commons/widgets/stage.dart';
 import '../../../../commons/widgets/touch_button.dart';
 import '../../../../commons/widgets/trouble_view.dart';
@@ -35,10 +35,12 @@ import '../../../chat/presentation/cubit/chat_cubit.dart';
 import '../../../chat/presentation/widgets/cast_strip.dart';
 import '../../../chat/presentation/widgets/chat_view.dart';
 import '../../../chat/presentation/widgets/people.dart';
+import '../../../duo/presentation/widgets/duo_strip.dart';
 import '../../../preview/presentation/cubit/page_cubit.dart';
 import '../../../preview/presentation/cubit/preview_cubit.dart';
 import '../../../preview/presentation/cubit/review_cubit.dart';
 import '../../../preview/presentation/widgets/address_sheet.dart';
+import '../../../preview/presentation/widgets/leave_full.dart';
 import '../../../preview/presentation/widgets/preview_view.dart';
 import '../../../queue/presentation/cubit/queues_cubit.dart';
 import '../../../queue/presentation/widgets/queue_view.dart';
@@ -134,8 +136,9 @@ class _BenchState extends State<_Bench> {
   void _drop(PreviewState preview) {
     final page = _page;
     if (page == null) return;
-    if (preview case PreviewOpen(:final tabs)
-        when tabs.any((t) => t.tab == page.tab)) {
+    if (preview case PreviewOpen(
+      :final tabs,
+    ) when tabs.any((t) => t.tab == page.tab)) {
       return;
     }
     if (preview is PreviewWaiting) return;
@@ -217,6 +220,7 @@ class _BenchState extends State<_Bench> {
                     children: [
                       if (!full) _header(context, team, bench, shown, preview),
                       const LinkBanner(),
+                      if (!full) DuoStrip(widget.id),
                       Expanded(
                         child: shown == null
                             ? const Center(child: Spinner(size: 24))
@@ -260,7 +264,7 @@ class _BenchState extends State<_Bench> {
 
   /// O botão de sair sai da frente do que sobe de baixo.
   Widget _leaveFull(PreviewState preview) {
-    final leave = _LeaveFull(low: _low, onPressed: () => _fill(false));
+    final leave = LeaveFull(low: _low, onPressed: () => _fill(false));
     return switch (preview) {
       PreviewOpen(shown: PreviewItem(:final path?)) =>
         BlocBuilder<ReviewCubit, ReviewState>(
@@ -423,122 +427,21 @@ class _BenchState extends State<_Bench> {
     setState(() => _side = side);
   }
 
-  /// [label] é para o leitor de tela; [asks] põe o ponto de quem espera você.
   Widget _tab(
     BenchSide side,
     EgIconData icon,
     String label, {
     int count = 0,
     bool asks = false,
-  }) {
-    final on = side == _side;
-    return Semantics(
-      selected: on,
-      child: Pressable(
-        key: ValueKey('side-${side.name}'),
-        semanticLabel: label,
-        onPressed: () => _go(side),
-        builder: (context, s) {
-          final c = context.eg;
-          final color = on ? c.textPrimary : c.textSecondary;
-          return Stack(
-            children: [
-              Container(
-                height: touchTarget,
-                constraints: const BoxConstraints(minWidth: touchTarget),
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                decoration: BoxDecoration(
-                  color: on || s.pressed ? c.steelActive : EgeonColors.clear,
-                  borderRadius: BorderRadius.circular(EgeonRadius.md),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    EgIcon.scaled(icon, dimension: 18, color: color),
-                    if (count > 0) ...[
-                      const SizedBox(width: 6),
-                      ExcludeSemantics(
-                        child: Text(
-                          '$count',
-                          style: TouchType.mono(13).copyWith(color: color),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              if (asks)
-                Positioned(
-                  key: const ValueKey('chat-asks'),
-                  right: 7,
-                  top: 8,
-                  child: Container(
-                    width: 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: c.attention,
-                      boxShadow: [
-                        BoxShadow(color: c.obsidian, spreadRadius: 2),
-                      ],
-                    ),
-                  ),
-                ),
-            ],
-          );
-        },
-      ),
-    );
-  }
-}
-
-/// Sai da tela cheia: em pé, no canto do polegar; deitado, na borda segura, ao
-/// lado do texto.
-class _LeaveFull extends StatelessWidget {
-  const _LeaveFull({required this.low, required this.onPressed});
-
-  final bool low;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.eg;
-    final safe = MediaQuery.viewPaddingOf(context);
-    return Positioned(
-      right: safe.right < touchTarget ? 16 : (safe.right - touchTarget) / 2,
-      top: low ? 12 : null,
-      bottom: low ? null : safe.bottom + 8,
-      child: DecoratedBox(
-        decoration: const BoxDecoration(
-          shape: BoxShape.circle,
-          boxShadow: EgeonShadow.glass,
-        ),
-        child: Pressable(
-          key: const ValueKey('leave-full'),
-          semanticLabel: 'Sair da tela cheia',
-          onPressed: onPressed,
-          builder: (context, s) => Container(
-            width: touchTarget,
-            height: touchTarget,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: s.pressed
-                  ? c.steelActive
-                  : c.obsidian.withValues(alpha: 0.86),
-              border: Border.all(color: EgeonColors.overlay14),
-            ),
-            child: EgIcon.scaled(
-              EgIcons.x,
-              dimension: 20,
-              color: c.textPrimary,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  }) => SideTab(
+    key: ValueKey('side-${side.name}'),
+    icon: icon,
+    label: label,
+    count: count,
+    asks: asks,
+    on: side == _side,
+    onPressed: () => _go(side),
+  );
 }
 
 /// Parada no computador: abrir sobe os terminais dela lá, então é escolha sua.

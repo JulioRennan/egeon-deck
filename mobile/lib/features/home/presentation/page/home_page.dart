@@ -1,3 +1,4 @@
+import 'package:egeon_client/features/duo/domain/duo_order.dart';
 import 'package:egeon_ds/commons/widgets/eg/eg_icon.dart';
 import 'package:egeon_ds/commons/widgets/eg/spinner.dart';
 import 'package:flutter/widgets.dart';
@@ -8,10 +9,14 @@ import '../../../../commons/navigation.dart';
 import '../../../../commons/widgets/screen.dart';
 import '../../../../commons/widgets/section.dart';
 import '../../../../commons/widgets/stage.dart';
+import '../../../../core/cubits/duos_cubit.dart';
 import '../../../../core/cubits/team_cubit.dart';
 import '../../../agent/presentation/page/agent_page.dart';
 import '../../../bench/presentation/page/bench_page.dart';
 import '../../../connection/presentation/widgets/lost_computer.dart';
+import '../../../duo/presentation/page/duo_page.dart';
+import '../../../duo/presentation/widgets/duo_ask_card.dart';
+import '../../../duo/presentation/widgets/duo_heads.dart';
 import '../../../search/presentation/page/search_page.dart';
 import '../../../chat/presentation/answer_ask.dart';
 import '../../domain/home_board.dart';
@@ -26,8 +31,9 @@ class HomePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => BlocBuilder<TeamCubit, TeamState>(
     builder: (context, team) {
-      final board = HomeBoard.of(team);
-      final waiting = board.waiting.length;
+      final duos = context.watch<DuosCubit>().state;
+      final board = HomeBoard.of(team, duos);
+      final waiting = board.calls;
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -46,6 +52,14 @@ class HomePage extends StatelessWidget {
               ),
             ],
           ),
+          if (duos != null && duos.duos.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: DuoHeads(
+                duosInOrder(duos.duos),
+                onOpen: (duo) => push(context, DuoPage(duo.id)),
+              ),
+            ),
           Expanded(
             child: team.org == null
                 ? const LostComputer(orElse: Center(child: Spinner(size: 24)))
@@ -72,7 +86,7 @@ class _Board extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final calm = board.waiting.isEmpty;
+    final calm = board.calls == 0;
     if (calm && board.working.isEmpty && board.finished.isEmpty) {
       return ListView(
         padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -90,13 +104,28 @@ class _Board extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
       children: [
         const LostComputer(),
+        for (final (i, (duo, job)) in board.asks.indexed)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: DuoAskCard(
+              key: ValueKey('duo-asks-${job.id}'),
+              duo: duo,
+              job: job,
+              large: i == 0,
+              onOpen: () => push(context, DuoPage(duo.id, job: job.id)),
+              onResult: () => push(
+                context,
+                DuoPage(duo.id, side: DuoSide.results, job: job.id),
+              ),
+            ),
+          ),
         for (final (i, who) in board.waiting.indexed)
           Padding(
             padding: const EdgeInsets.only(bottom: 14),
             child: AskCard(
               key: ValueKey('ask-${who.key}'),
               who: who,
-              large: i == 0,
+              large: i == 0 && board.asks.isEmpty,
               onOpen: () => _open(context, who),
               onAnswer: ({answer, choice}) => answerAsk(
                 context,
