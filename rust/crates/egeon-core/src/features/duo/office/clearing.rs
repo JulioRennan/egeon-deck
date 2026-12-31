@@ -52,7 +52,7 @@ impl Office {
     fn send_away(&mut self, id: &DuoId, task: &Task, force: bool) {
         if let Some(work) = self.work_of(id, task) {
             self.clearing.insert((id.clone(), task.id.clone()));
-            self.orders.push(Order::Clear { work, force });
+            self.out.push(Order::Clear { work, force });
         }
     }
 

@@ -8,11 +8,8 @@ use super::super::model::{DuoId, Role, StepState};
 use super::super::step::{Effect, Event};
 use super::super::talk::Card;
 use super::errands::Note;
-use super::{Done, Office, Order, Seen};
+use super::{Done, Office, Order};
 use crate::features::workbench::model::fold;
-
-/// Quantas vezes ele pode ir olhar antes de responder à mesma fala.
-pub(super) const MAX_LOOKS: u32 = 3;
 
 /// A quem vai um recado, como o modelo disse.
 #[derive(Debug, Default)]
@@ -134,33 +131,20 @@ impl Office {
             }
         }
         if let Some(room) = self.rooms.get_mut(id) {
-            let seen = room.seen.get_or_insert_with(Seen::default);
-            seen.rounds += 1;
-            seen.reading = !found.is_empty();
-            for why in missing {
-                seen.text.push_str(&format!("{why}\n"));
-            }
-            room.pending |= found.is_empty();
+            room.look(!found.is_empty(), &missing);
         }
         if !found.is_empty() {
             let (duo, benches) = (id.clone(), found);
-            self.orders.push(Order::Inspect { duo, benches });
+            self.out.push(Order::Inspect { duo, benches });
         }
     }
 
     /// O que o runtime leu das bancadas que ele quis olhar.
     pub fn inspected(&mut self, id: &DuoId, text: &str, now: u64) {
-        let Some(room) = self.rooms.get_mut(id) else {
+        if !self.rooms.get_mut(id).is_some_and(|room| room.read(text)) {
             return;
-        };
-        let Some(seen) = room.seen.as_mut().filter(|s| s.reading) else {
-            return;
-        };
-        seen.reading = false;
-        seen.text.push_str(text);
-        seen.text.push_str("\n\n");
-        room.pending = true;
-        self.changed = true;
+        }
+        self.out.touch();
         self.pump(now);
     }
 
@@ -251,14 +235,14 @@ impl Office {
             }
             Action::Allow { bench, agent } => {
                 let ask = self.permission_at(id, &bench, agent.as_deref())?;
-                self.orders.push(Order::Allow { ask: ask.id });
+                self.out.push(Order::Allow { ask: ask.id });
                 Ok(None)
             }
             Action::Deny { bench, agent, why } => {
                 let ask = self.permission_at(id, &bench, agent.as_deref())?;
                 let why = said(why.as_deref()).unwrap_or("O usuário não liberou.");
                 let why = why.to_owned();
-                self.orders.push(Order::Refuse { ask: ask.id, why });
+                self.out.push(Order::Refuse { ask: ask.id, why });
                 Ok(None)
             }
             Action::Stop { bench, agent } => {
@@ -292,7 +276,7 @@ impl Office {
 
     fn change(&mut self, id: &DuoId, bench: &str, what: Change) -> Result<Option<Card>, String> {
         let workbench = self.bench_named(id, bench)?.id;
-        self.orders.push(Order::Change {
+        self.out.push(Order::Change {
             duo: id.clone(),
             workbench,
             what,
@@ -323,7 +307,7 @@ impl Office {
             return self.pause(id, &task, &step, now);
         }
         let workbench = bench.id;
-        self.orders.push(Order::Interrupt { workbench, node });
+        self.out.push(Order::Interrupt { workbench, node });
         Ok(())
     }
 
@@ -342,7 +326,7 @@ impl Office {
             return Ok(());
         }
         let workbench = bench.id;
-        self.orders.push(Order::Restart { workbench, node });
+        self.out.push(Order::Restart { workbench, node });
         Ok(())
     }
 }

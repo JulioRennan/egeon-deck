@@ -12,23 +12,28 @@ Os números (prazos, tetos) são ponto de partida, não medida. O que está meno
 | Peça | No código (`rust/crates/egeon-core/src/features/duo/`) |
 |---|---|
 | Ficha, Tarefas, Lista | `model.rs`, `step.rs`, `task.rs` |
-| Despertador | `Task::tick` e o relógio de `office.rs`, chamado pelo app |
-| Decisor, Portaria | `decider.rs` (o que vai ao modelo e o que ele pode pedir) e `office.rs` (confere e executa) |
-| Posse | `book.rs` |
-| Vigia | `office.rs`, avisado por `runtime/actor/duo_commands.rs`: permissão, pergunta, fim de turno, falha |
+| Despertador | `Task::tick` e `office/clock.rs`, chamado pelo app; `office/opening.rs` (a tarefa que espera a vez) e `office/setbacks.rs` (as novas tentativas) |
+| Decisor, Portaria | `decider.rs` (o que vai ao modelo e o que ele pode pedir), `office/thinking.rs` e `office/calls.rs` (as chamadas), `office/deciding.rs` (confere) e `office/steps.rs` (executa) |
+| Posse | `book.rs`, `office/holding.rs` e `office/scope.rs` (os projetos de cada um) |
+| Vigia | `office/reports.rs` e `office/clock.rs`, avisados por `runtime/actor/duo_commands.rs`: permissão, pergunta, fim de turno, falha |
 | Conferência | `git.rs` (commit e arquivos) e `bench.rs` (o que a revisora responde) |
 | Junção | `git/main_line.rs` (qual é a principal), `git/join.rs` (o que falta para entrar), `office/junction.rs`, `office/landing.rs` e `office/finish.rs` ("está bom") |
 | Resultado | `show.rs` (o que abre), `office/result.rs` (abrir, subir o site, os pontos a conferir) e `runtime/actor/duo_result.rs` |
 | Faxina | `git/leave.rs` (o que só existe na bancada) e `office/clearing.rs` (quando ela sai, e o histórico) |
-| Recados | `errand.rs` e `office/errands.rs` |
+| Recados | `errand.rs` e `office/errands.rs`; os da bancada de uma tarefa, `office/letters.rs` |
 | Alcance | `office/reach.rs`, `office/benches.rs` e `look/near.rs` (a bancada de perto), executados por `runtime/actor/duo_reach.rs` |
-| Conversa, Memória | `talk.rs`, `photos.rs` |
+| Conversa, Memória | `talk.rs`, `photos.rs`, `office/conversation.rs` e `office/room.rs` |
 | o aviso de cada fala | `notice.rs` |
 | Rotinas | `routine.rs` (o relógio de cada uma), `office/routines.rs` (a rodada) e `look.rs` (o que ela lê) |
 | gravação | `store.rs` |
+| o que sai para o app, em ordem | `office/orders.rs` (o contrato) e `office/outbox.rs` |
 | o que a tela vê | `view.rs`: uma foto só, no tópico `duos` |
 | a tela | `ui/lib/features/duo/` no computador e `mobile/lib/features/duo/` no celular (decisão 167) |
 | o que as duas telas dizem | `packages/egeon_client/lib/features/duo/`: entidades, textos e ordem |
+
+`office.rs` só junta o estado. O que tem regra própria guarda o seu, e o resto só o alcança pelas funções dele: a conversa
+(`Room`), as chamadas em curso (`Calls`), as falhas e novas tentativas (`Setbacks`) e o que sai para o app (`Outbox`).
+Regra nova entra no arquivo do assunto, e não no `office.rs`.
 
 | Documento | Responde |
 |---|---|

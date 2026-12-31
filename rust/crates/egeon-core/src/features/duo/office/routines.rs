@@ -140,9 +140,7 @@ impl Office {
         for effect in effects {
             match effect {
                 RoutineEffect::Run { routine } => self.look(id, &routine),
-                RoutineEffect::Stop { routine } => self.calls.retain(|_, c| {
-                    c.duo != *id || !matches!(&c.what, What::Routine { key, .. } if *key == routine)
-                }),
+                RoutineEffect::Stop { routine } => self.calls.forget_routine(id, &routine),
                 RoutineEffect::TellPaused { routine } => {
                     self.tell_paused(id, &routine, "passou do tempo", now);
                 }
@@ -197,9 +195,9 @@ impl Office {
                 since,
                 sources: routine.looks_at.clone(),
             };
-            self.orders.push(order);
+            self.out.push(order);
         }
-        self.changed = true;
+        self.out.touch();
     }
 
     /// O core leu o que a rotina pode olhar.
@@ -370,8 +368,8 @@ impl Office {
     pub(super) fn save_routines(&mut self, id: &DuoId) {
         if let Ok(duo) = self.duo(id) {
             let write = Write::Routines(id.clone(), duo.routines.clone());
-            self.orders.push(Order::Write(write));
+            self.out.write(write);
         }
-        self.changed = true;
+        self.out.touch();
     }
 }
