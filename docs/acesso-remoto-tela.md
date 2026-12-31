@@ -55,8 +55,9 @@ direto, cifra tudo e baixa a qualidade quando a rede piora.
 **O RustDesk ganha em tempo** se servir como é: instalado ao lado do Egeon, funciona sem
 obra. Mas mostra o monitor inteiro, tem outro app no celular e outra lista de aparelhos.
 
-**Usar só peças dele** ajuda pouco agora: a captura no Mac é por monitor, e as peças
-dependem da `hbb_common`, sem licença clara.
+**Usar só peças dele** ajuda pouco agora: a captura no Mac é por monitor. E há um risco
+de licença: as peças (`scrap` e `enigo`) dependem da `hbb_common`, que está sem licença.
+Até os autores confirmarem, só servem com ela retirada.
 
 **Recomendação: fazer com WebRTC.** O que o RustDesk traz pronto é a parte que as
 bibliotecas também trazem. O que a primeira versão tem de próprio, uma janela só, o
@@ -499,6 +500,7 @@ Se 1, 2, 4 ou 7 falhar, reveja o caminho antes da etapa 1.
 | Quem usa o servidor reserva | Só você, até decidir como cobrar pelo relay |
 | Primeiro sistema | Mac; Windows e Linux na etapa 5 |
 | Tela bloqueada | Fora da primeira versão |
+| Proteção extra para acessar de outro computador (futuro) | Pedir a senha ou a digital do computador que acessa ao abrir a tela, como a biometria no celular |
 
 O próximo passo é a etapa 0. Aprovado o caminho, a decisão entra em
 `docs/migracao/3-proposta.html` antes de virar código.
