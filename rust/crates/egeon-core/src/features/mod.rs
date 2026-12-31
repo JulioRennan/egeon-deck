@@ -12,6 +12,7 @@ pub mod assistant;
 pub mod canvas;
 pub mod chat;
 pub mod dispatch;
+pub mod duo;
 pub mod edge;
 pub mod files;
 pub mod json_file;

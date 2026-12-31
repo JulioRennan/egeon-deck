@@ -7,6 +7,7 @@ import '../widgets/bench_actions.dart';
 import '../widgets/group_actions.dart';
 import '../widgets/sidebar_commands.dart';
 import '../widgets/sidebar_drop.dart';
+import '../widgets/sidebar_item.dart';
 import '../widgets/sidebar_panel.dart';
 
 /// A barra lateral. Escolher, recolher e guardar vão ao core; o que abre
@@ -18,18 +19,32 @@ class SidebarPage extends StatelessWidget {
     this.onSelect,
     this.onCollapse,
     this.onAppMenu,
-    this.conversations,
-    this.chat = false,
+    required this.onSearch,
+    this.tools,
+    this.duos,
+    this.taken = const {},
+    this.ownerOf,
+    this.wrapBench,
     super.key,
   });
 
-  /// Tipo chat: a coluna fixa do modo chat, com as conversas da bancada na
-  /// tela abertas embaixo dela.
-  final Widget? conversations;
+  /// "Procurar": a paleta "Ir para…".
+  final VoidCallback onSearch;
 
-  /// Tipo chat: as bancadas em linhas de chat, sem o fio da árvore (a
-  /// barra lateral é a coluna fixa ao lado das bancadas).
-  final bool chat;
+  /// Skills, Componentes e Templates, montados por quem compõe a casca.
+  final Widget? tools;
+
+  /// A seção dos Duos, montada por quem compõe a casca.
+  final Widget? duos;
+
+  /// As bancadas que já aparecem na seção dos Duos: saem de "Suas bancadas".
+  final Set<String> taken;
+
+  /// O rosto de quem trabalha na bancada, na linha dela em "Workspaces".
+  final BenchFace? ownerOf;
+
+  /// Envolve o cartão de "Suas bancadas" (arrastar até uma divisão).
+  final BenchWrap? wrapBench;
 
   final SidebarCommands commands;
 
@@ -37,7 +52,7 @@ class SidebarPage extends StatelessWidget {
   /// isso, vai direto.
   final ValueChanged<String>? onSelect;
 
-  /// Recolher a gaveta: o último botão do cabeçalho.
+  /// Recolher o menu: o último botão da linha de cima.
   final VoidCallback? onCollapse;
 
   /// O menu ☰ do app, fora do macOS (decisão 55).
@@ -58,8 +73,12 @@ class SidebarPage extends StatelessWidget {
           commands: commands,
           onCollapse: onCollapse,
           onAppMenu: onAppMenu,
-          conversations: conversations,
-          chat: chat,
+          onSearch: onSearch,
+          tools: tools,
+          duos: duos,
+          taken: taken,
+          ownerOf: ownerOf,
+          wrapBench: wrapBench,
           onDrop: (item, target) => _drop(cubit, item, target),
           onPlan: cubit.planMove,
           groups: GroupActions(

@@ -11,7 +11,6 @@ import '../../../../commons/widgets/eg/menu.dart';
 import '../../../../commons/widgets/eg/popover.dart';
 import '../../../../commons/widgets/eg/pressable.dart';
 import '../../../../commons/widgets/eg/tooltip.dart';
-import '../../../../commons/widgets/eg/view_switch.dart';
 import '../../../../commons/widgets/path_text.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
@@ -157,7 +156,7 @@ class ChatHeader extends StatelessWidget {
               if (onShowCanvas != null)
                 eg.IconButton(
                   key: const ValueKey('chat-show-canvas'),
-                  icon: viewCanvasIcon,
+                  icon: EgIcons.viewCanvas,
                   tooltip: 'Ver a bancada no canvas',
                   onPressed: onShowCanvas,
                 ),

@@ -11,7 +11,6 @@ import '../../domain/entities/sidebar_bench.dart';
 import '../../domain/entities/sidebar_tree.dart';
 import '../../domain/repository/sidebar_repository.dart';
 import 'bench_actions.dart';
-import 'chat_bench_row.dart';
 import 'drag_hooks.dart';
 import 'group_actions.dart';
 import 'sidebar_commands.dart';
@@ -19,8 +18,6 @@ import 'sidebar_drop.dart';
 import 'sidebar_item.dart';
 import 'sidebar_menus.dart';
 
-/// A aba Todas: workspace → projeto → bancada. Arrastar uma linha mostra uma
-/// guia de inserção onde ela vai cair; soltar avisa por [onDrop].
 /// Pergunta ao core onde o item cairia: `null` se ele recusa.
 typedef PlanDrop =
     Future<MoveLanding?> Function(
@@ -30,6 +27,8 @@ typedef PlanDrop =
       required int to,
     });
 
+/// A seção Workspaces: workspace → projeto → bancada. Arrastar uma linha mostra
+/// uma guia de inserção onde ela vai cair; soltar avisa por [onDrop].
 class SidebarTreeView extends StatefulWidget {
   const SidebarTreeView({
     required this.tree,
@@ -38,18 +37,9 @@ class SidebarTreeView extends StatefulWidget {
     required this.onDrop,
     required this.onPlan,
     required this.commands,
-    this.conversations,
-    this.chat = false,
+    this.ownerOf,
     super.key,
   });
-
-  /// Tipo chat: as bancadas viram linhas de chat, e a da tela abre com estas
-  /// conversas embaixo.
-  final Widget? conversations;
-
-  /// Tipo chat: as bancadas em linhas de chat, sem o fio da árvore (a
-  /// barra lateral é a coluna fixa ao lado das bancadas).
-  final bool chat;
 
   final SidebarTree tree;
   final GroupActions groups;
@@ -57,6 +47,7 @@ class SidebarTreeView extends StatefulWidget {
   final void Function(DragItem item, Drop target) onDrop;
   final PlanDrop onPlan;
   final SidebarCommands commands;
+  final BenchFace? ownerOf;
 
   @override
   State<SidebarTreeView> createState() => _SidebarTreeViewState();
@@ -287,8 +278,15 @@ class _SidebarTreeViewState extends State<SidebarTreeView> {
               drag: _hooks(DragWorkspace(ws.id)),
             ),
             if (!ws.collapsed)
-              Padding(
-                padding: const EdgeInsets.only(top: 2),
+              // O fio desce do meio da foto do workspace.
+              Container(
+                margin: const EdgeInsets.only(left: 21),
+                padding: const EdgeInsets.only(left: 10, top: 2),
+                decoration: BoxDecoration(
+                  border: Border(
+                    left: BorderSide(color: context.eg.lineSubtle),
+                  ),
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -313,8 +311,7 @@ class _SidebarTreeViewState extends State<SidebarTreeView> {
           ],
         ),
       ),
-      // 18 entre um workspace e o seguinte (a v3).
-      const SizedBox(height: 18),
+      const SizedBox(height: EgeonSpace.s3),
     ],
   );
 
@@ -352,21 +349,13 @@ class _SidebarTreeViewState extends State<SidebarTreeView> {
               ),
             ),
             if (open)
-              Container(
-                margin: const EdgeInsets.fromLTRB(18, 6, 0, 14),
-                padding: const EdgeInsets.only(left: 10),
-                decoration: BoxDecoration(
-                  border: Border(
-                    left: BorderSide(color: context.eg.lineSubtle),
-                  ),
-                ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 0, 0, EgeonSpace.s1),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    ..._spaced([
-                      for (final bench in project.benches)
-                        _bench(bench, project: project),
-                    ]),
+                    for (final bench in project.benches)
+                      _bench(bench, project: project),
                   ],
                 ),
               ),
@@ -375,14 +364,6 @@ class _SidebarTreeViewState extends State<SidebarTreeView> {
       ),
     );
   }
-
-  /// Entre uma bancada e outra: um vão de 4, sem fio (a v3).
-  List<Widget> _spaced(List<Widget> items) => [
-    for (var i = 0; i < items.length; i++) ...[
-      if (i > 0) const SizedBox(height: EgeonSpace.s1),
-      items[i],
-    ],
-  ];
 
   Widget _bench(SidebarBench bench, {SidebarProject? project}) {
     void menu(Rect anchor) => _menu(
@@ -400,20 +381,13 @@ class _SidebarTreeViewState extends State<SidebarTreeView> {
       padding: EdgeInsets.zero,
       child: KeyedSubtree(
         key: _key('bench:${bench.id}'),
-        child: !widget.chat
-            ? SidebarItem.bench(
-                bench: bench,
-                onPressed: () => widget.benches.onSelect(bench.id),
-                onMenu: menu,
-                drag: _hooks(DragBench(bench.id)),
-              )
-            : ChatBenchRow(
-                bench: bench,
-                conversations: bench.selected ? widget.conversations : null,
-                onPressed: () => widget.benches.onSelect(bench.id),
-                onMenu: menu,
-                drag: _hooks(DragBench(bench.id)),
-              ),
+        child: SidebarItem.bench(
+          bench: bench,
+          onPressed: () => widget.benches.onSelect(bench.id),
+          onMenu: menu,
+          ownerOf: widget.ownerOf,
+          drag: _hooks(DragBench(bench.id)),
+        ),
       ),
     );
   }
@@ -453,7 +427,7 @@ class _SidebarTreeViewState extends State<SidebarTreeView> {
               children: [
                 // Órfã se arrasta como as outras: soltar num projeto é como ela
                 // ganha casa (`Sidebar.swift` liga o arrasto também nela).
-                ..._spaced([for (final bench in orphans) _bench(bench)]),
+                for (final bench in orphans) _bench(bench),
               ],
             ),
           ),

@@ -165,7 +165,7 @@ class _SelectState<T> extends State<Select<T>> {
                 const SizedBox(width: EgeonSpace.s2),
                 EgIcon(
                   EgIcons.chevronDown,
-                  size: EgeonSize.iconSm,
+                  size: EgIconSize.sm,
                   color: enabled ? c.textMuted : c.textDisabled,
                 ),
               ],

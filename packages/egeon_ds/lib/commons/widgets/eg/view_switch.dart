@@ -10,14 +10,6 @@ import 'tooltip.dart';
 
 enum ViewSwitchMode { canvas, chat, files }
 
-/// O ícone de Canvas da barra de topo (o do header da v3): dois cartões e a
-/// ligação entre eles. Não é o `EgIcons.canvas` (a grade de quatro).
-const viewCanvasIcon = EgIconData('view-canvas', [
-  EgRect(1.75, 2.75, 5.5, 4.5, 1),
-  EgRect(8.75, 8.75, 5.5, 4.5, 1),
-  EgPath('M7.25 5h1.5a2 2 0 0 1 2 2v1.75'),
-]);
-
 /// A troca Canvas | Chat da barra de topo, só ícones (o `role="group"` da v3):
 /// botões de 32, raio 8, num grupo de respiro 2, vão 2, raio 10 sobre
 /// `overlay2`. Repouso `textSecondary` (como voltar e avançar); hover
@@ -36,7 +28,7 @@ class ViewSwitch extends StatelessWidget {
       ViewSwitchMode.canvas,
       'Canvas',
       appShortcutLabel('1', alt: true, macOnly: true),
-      viewCanvasIcon,
+      EgIcons.viewCanvas,
     ),
     (
       ViewSwitchMode.chat,

@@ -59,12 +59,12 @@ class EditorTabChip extends StatelessWidget {
               FileTab() => FileTypeIcon(path),
               PreviewTab() => EgIcon(
                 EgIcons.eye,
-                size: EgeonEditorSize.iconXs + 2,
+                size: EgIconSize.sm,
                 color: c.textSecondary,
               ),
               WebTab() => EgIcon(
                 EgIcons.globe,
-                size: EgeonEditorSize.iconXs + 2,
+                size: EgIconSize.sm,
                 color: c.textSecondary,
               ),
             },
@@ -103,7 +103,7 @@ class EditorTabChip extends StatelessWidget {
                         alignment: Alignment.center,
                         child: EgIcon(
                           EgIcons.x,
-                          size: EgeonEditorSize.iconXs,
+                          size: EgIconSize.xs,
                           color: c.textSecondary,
                         ),
                       ),

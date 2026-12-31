@@ -48,7 +48,11 @@ class FileQuoteChips extends StatelessWidget {
                   if (q.path case final path?)
                     FileTypeIcon(path, size: 12)
                   else
-                    EgIcon(EgIcons.crosshair, size: 12, color: c.accent),
+                    EgIcon(
+                      EgIcons.crosshair,
+                      size: EgIconSize.xs,
+                      color: c.accent,
+                    ),
                   Tooltip(
                     message: q.path ?? q.snippet ?? q.chip,
                     child: Text(

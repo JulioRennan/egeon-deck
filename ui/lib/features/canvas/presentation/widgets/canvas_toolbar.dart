@@ -140,7 +140,7 @@ class CanvasToolbar extends StatelessWidget {
               _MenuButton(
                 key: const ValueKey('template-menu'),
                 tooltip: 'Template da bancada',
-                icon: EgIcons.template,
+                icon: EgIcons.templates,
                 chevron: true,
                 onPressed: (anchor, onClosed) => showTemplateMenu(
                   context,
@@ -411,7 +411,7 @@ class _MenuButtonState extends State<_MenuButton> {
                     const SizedBox(width: 3),
                     EgIcon(
                       EgIcons.chevronDown,
-                      size: 8,
+                      size: EgIconSize.xs,
                       color: lit ? c.accent : c.textSecondary,
                     ),
                   ],

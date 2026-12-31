@@ -113,6 +113,39 @@ fn closing_ask_holds_the_peer_and_your_chat_goes_first() {
     assert!(sent.contains("do vizinho"), "{sent}");
 }
 
+/// Na bancada de um Duo, o `[[ED:ask]]` pergunta a ele: o recado dele é a
+/// resposta. Diante do diálogo do CLI ele espera, senão o texto escolheria uma
+/// opção.
+#[test]
+fn the_duo_answers_the_written_ask_and_waits_for_the_dialog() {
+    let mut d = bench(&["a", "b"]);
+    let w = linked();
+    boot(&mut d, &w, "deck/b");
+    turn_starts(&mut d, &w, "deck/b", 5_000);
+    hook(
+        &mut d,
+        "deck/b",
+        HookEvent::Stop,
+        None,
+        stop_with("posso começar?\n[[ED:ask]]"),
+        None,
+        at(5_500),
+        &w,
+    );
+    assert!(d.target("deck/b").unwrap().question_open());
+    d.enqueue("deck/b", "aviso do app".into());
+    assert!(d.enqueue_from_duo("deck/b", "Lista aprovada".into()));
+    let sent = ticks(&mut d, &w, "deck/b", 6_000, 9_000);
+    assert!(sent.contains("Lista aprovada"), "{sent}");
+    assert!(!sent.contains("aviso do app"), "{sent}");
+
+    turn_starts(&mut d, &w, "deck/b", 9_100);
+    d.dialog_opened("deck/b", false);
+    assert!(d.enqueue_from_duo("deck/b", "Mais rápido".into()));
+    let sent = ticks(&mut d, &w, "deck/b", 9_250, 12_000);
+    assert!(!sent.contains("Mais rápido"), "{sent}");
+}
+
 /// Quem trabalha para outro agente e fecha com `[[ED:ask]]` pergunta a ELE
 /// (decisão 61): a volta dele é a resposta, e não espera.
 #[test]

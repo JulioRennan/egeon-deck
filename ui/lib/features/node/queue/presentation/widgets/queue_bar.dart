@@ -142,7 +142,11 @@ class _TargetPicker extends StatelessWidget {
           ),
           if (enabled) ...[
             const SizedBox(width: 4),
-            EgIcon(EgIcons.chevronDown, size: 12, color: context.eg.textMuted),
+            EgIcon(
+              EgIcons.chevronDown,
+              size: EgIconSize.xs,
+              color: context.eg.textMuted,
+            ),
           ],
         ],
       ),

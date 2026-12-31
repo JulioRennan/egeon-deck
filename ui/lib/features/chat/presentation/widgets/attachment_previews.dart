@@ -115,7 +115,11 @@ class _Preview extends StatelessWidget {
                 shape: BoxShape.circle,
                 color: s.hovered ? c.steelActive : c.scrim,
               ),
-              child: EgIcon(EgIcons.x, size: 10, color: c.textPrimary),
+              child: EgIcon.scaled(
+                EgIcons.x,
+                dimension: 10,
+                color: c.textPrimary,
+              ),
             ),
           ),
         ),

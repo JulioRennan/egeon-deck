@@ -1,6 +1,5 @@
-import 'package:egeon_deck/features/sidebar/presentation/widgets/chat_bench_row.dart';
-import 'package:egeon_deck/commons/widgets/eg/status_dot.dart';
-import 'package:egeon_deck/commons/widgets/eg/spinner.dart';
+import 'package:egeon_deck/features/sidebar/presentation/widgets/bench_signal.dart';
+import 'package:egeon_deck/features/sidebar/presentation/widgets/bench_card.dart';
 import 'package:egeon_deck/core/adapters/injector.dart';
 import 'package:egeon_deck/core/domain/entities/activity_summary.dart';
 import 'package:egeon_deck/features/sidebar/domain/entities/sidebar_bench.dart';
@@ -11,8 +10,6 @@ import 'package:egeon_deck/features/sidebar/domain/entities/sidebar_tab.dart';
 import 'package:egeon_deck/features/sidebar/presentation/cubit/sidebar_cubit.dart';
 import 'package:egeon_deck/features/sidebar/presentation/page/sidebar_page.dart';
 import 'package:egeon_deck/features/sidebar/presentation/widgets/sidebar_commands.dart';
-import 'package:egeon_deck/features/sidebar/presentation/widgets/sidebar_header.dart';
-import 'package:egeon_client/features/usage/domain/entities/usage_view.dart';
 import 'package:egeon_deck/theme/egeon_colors.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind, kSecondaryButton;
 import 'package:flutter/services.dart';
@@ -56,7 +53,6 @@ Future<SidebarCubit> mount(
   Calls calls, {
   SidebarTree? tree,
   FakeUsageRepository? usage,
-  // A barra abre na Recentes; quase todo teste daqui olha a árvore inteira.
   SidebarTab? tab = SidebarTab.all,
 }) async {
   tester.view.physicalSize = const Size(340, 900);
@@ -70,11 +66,13 @@ Future<SidebarCubit> mount(
       size: const Size(340, 900),
       BlocProvider(
         create: (_) => cubit = inject<SidebarCubit>(),
-        child: SidebarPage(commands: calls.commands),
+        child: SidebarPage(commands: calls.commands, onSearch: () {}),
       ),
     ),
   );
-  repository.push(tree ?? sampleTree());
+  // Sem as recentes: quase todo teste daqui olha a árvore, e cada bancada
+  // apareceria também no cartão.
+  repository.push(tree ?? _treeOnly());
   await tester.pump();
   if (tab != null) {
     cubit.showTab(tab);
@@ -84,6 +82,11 @@ Future<SidebarCubit> mount(
   }
   await tester.pump();
   return cubit;
+}
+
+SidebarTree _treeOnly({bool storedOpen = false, bool collapsed = false}) {
+  final all = sampleTree(storedOpen: storedOpen, collapsed: collapsed);
+  return SidebarTree(workspaces: all.workspaces, orphans: all.orphans);
 }
 
 /// O botão pelo rótulo que ele dá ao leitor de tela (o `Semantics` do
@@ -114,14 +117,14 @@ void main() {
     calls = Calls();
   });
 
-  testWidgets('a barra abre na aba Recentes', (tester) async {
+  testWidgets('o menu abre pela árvore', (tester) async {
     final cubit = await mount(
       tester,
       FakeSidebarRepository(),
       Calls(),
       tab: null,
     );
-    expect(cubit.state, isA<SidebarActive>());
+    expect(cubit.state, isA<SidebarAll>());
   });
 
   testWidgets('mostra workspaces, projetos e bancadas, com as contagens', (
@@ -130,9 +133,8 @@ void main() {
     await mount(tester, repository, calls);
 
     expect(find.text('Duck'), findsOneWidget);
-    expect(find.text('3 bancadas'), findsOneWidget);
+    expect(find.text('3'), findsOneWidget);
     expect(find.text('Casa'), findsOneWidget);
-    expect(find.text('0 bancadas'), findsOneWidget);
     expect(find.text('egeon'), findsOneWidget);
     expect(find.text('deck'), findsOneWidget);
     expect(find.text('nexus'), findsOneWidget);
@@ -145,30 +147,14 @@ void main() {
     expect(find.text('solta'), findsOneWidget);
   });
 
-  testWidgets('o cabeçalho conta as bancadas das duas visões', (tester) async {
-    await mount(tester, repository, calls);
-    expect(find.text('Todas'), findsOneWidget);
-    expect(find.text('Recentes'), findsOneWidget);
-    // sampleTree: 4 bancadas (3 em projeto e 1 órfã); 2 de pé.
-    final header = find.byType(SidebarHeader);
-    expect(
-      find.descendant(of: header, matching: find.text('4')),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(of: header, matching: find.text('2')),
-      findsOneWidget,
-    );
-  });
-
   testWidgets('a gaveta aberta mostra os projetos guardados', (tester) async {
-    await mount(tester, repository, calls, tree: sampleTree(storedOpen: true));
+    await mount(tester, repository, calls, tree: _treeOnly(storedOpen: true));
     expect(find.text('velho'), findsOneWidget);
     expect(find.text('antigo'), findsOneWidget);
   });
 
   testWidgets('workspace recolhido esconde os projetos', (tester) async {
-    await mount(tester, repository, calls, tree: sampleTree(collapsed: true));
+    await mount(tester, repository, calls, tree: _treeOnly(collapsed: true));
     expect(find.text('Duck'), findsOneWidget);
     expect(find.text('egeon'), findsNothing);
     expect(find.text('deck'), findsNothing);
@@ -183,10 +169,12 @@ void main() {
       calls,
       tree: SidebarTree(orphans: [bench('perdida', pathExists: false)]),
     );
-    final text = tester.widget<Text>(
-      find.text('caminho não existe — ~/code/perdida'),
-    );
+    final text = tester.widget<Text>(find.text('perdida'));
     expect(text.style!.color, EgeonColors.dark.danger);
+    expect(
+      BenchSignal.textOf(bench('perdida', pathExists: false)),
+      contains('caminho não existe'),
+    );
   });
 
   testWidgets('clicar escolhe a bancada e recolhe os grupos', (tester) async {
@@ -225,97 +213,6 @@ void main() {
     await tester.pump();
     expect(calls.log, ['nova-em:p1']);
     await mouse.removePointer();
-  });
-
-  testWidgets('o custo da bancada vai na ponta da linha; sem consumo, nada', (
-    tester,
-  ) async {
-    final usage = FakeUsageRepository(
-      const UsageView(pill: UsagePillView(text: 'US\$ 0,00', empty: true)),
-    );
-    await mount(tester, repository, calls, usage: usage);
-    expect(usage.watched, isNotEmpty, reason: 'cada linha assina a sua');
-    expect(find.text('US\$ 0,00'), findsNothing);
-
-    usage.push(
-      const UsageView(
-        pill: UsagePillView(text: 'US\$ 1,23', tooltip: 'Consumo da bancada'),
-      ),
-    );
-    await tester.pump();
-    await tester.pump();
-    expect(find.text('US\$ 1,23'), findsWidgets);
-  });
-
-  group('estado da bancada', () {
-    Future<void> show(WidgetTester tester, SidebarBench b) =>
-        mount(tester, repository, calls, tree: SidebarTree(orphans: [b]));
-
-    testWidgets('esperando você: ponto laranja e texto', (tester) async {
-      await show(
-        tester,
-        bench('a', activity: const ActivitySummary(attention: 2, working: 1)),
-      );
-      final text = tester.widget<Text>(find.text('2 esperando você'));
-      expect(text.style!.color, EgeonColors.dark.attention);
-    });
-
-    testWidgets('terminou: aparece na bancada de fora', (tester) async {
-      await show(tester, bench('a', activity: const ActivitySummary(done: 1)));
-      expect(find.text('1 terminou'), findsOneWidget);
-    });
-
-    testWidgets('terminou: aparece também na bancada que está na tela', (
-      tester,
-    ) async {
-      await show(
-        tester,
-        bench('a', selected: true, activity: const ActivitySummary(done: 1)),
-      );
-      expect(find.text('1 terminou'), findsOneWidget);
-      expect(find.text('Parada'), findsNothing);
-    });
-
-    testWidgets('trabalhando: spinner e a contagem', (tester) async {
-      await show(
-        tester,
-        bench('a', activity: const ActivitySummary(working: 3)),
-      );
-      expect(find.text('3 em trabalho'), findsOneWidget);
-      expect(find.byType(Spinner), findsOneWidget);
-    });
-
-    testWidgets('parada: ponto vazado e "Parada"', (tester) async {
-      await show(tester, bench('a'));
-      expect(find.text('Parada'), findsOneWidget);
-    });
-
-    testWidgets('saindo e subindo se anunciam por extenso', (tester) async {
-      await mount(
-        tester,
-        repository,
-        calls,
-        tree: SidebarTree(
-          orphans: [
-            bench('saindo', removing: true),
-            bench('subindo', activity: const ActivitySummary(starting: 1)),
-          ],
-        ),
-      );
-      expect(find.text('removendo…'), findsOneWidget);
-      expect(find.text('preparando…'), findsOneWidget);
-    });
-
-    testWidgets('a selecionada leva o traço e o nome em 600 na cor dela', (
-      tester,
-    ) async {
-      await mount(tester, repository, calls);
-      final name = tester.widget<Text>(find.text('deck'));
-      expect(name.style!.fontWeight, FontWeight.w600);
-      expect(name.style!.color, EgeonColors.dark.idSlate);
-      final other = tester.widget<Text>(find.text('nexus'));
-      expect(other.style!.fontWeight, FontWeight.w500);
-    });
   });
 
   group('menus ⋯', () {
@@ -456,12 +353,7 @@ void main() {
     });
 
     testWidgets('projeto guardado oferece tirar da gaveta', (tester) async {
-      await mount(
-        tester,
-        repository,
-        calls,
-        tree: sampleTree(storedOpen: true),
-      );
+      await mount(tester, repository, calls, tree: _treeOnly(storedOpen: true));
       await rightClick(tester, find.text('velho'));
       await chooseMenu(tester, 'Tirar da gaveta');
       expect(repository.stored, [('w1', 'p3', false)]);
@@ -479,157 +371,86 @@ void main() {
       await mouse.removePointer();
     });
 
-    testWidgets('"Novo" abre o menu de criação', (tester) async {
+    testWidgets('o + de cada seção cria o que ela lista', (tester) async {
       await mount(tester, repository, calls);
-      await tester.tap(find.bySemanticsLabel('Novo'));
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text('Novo workspace…'), findsOneWidget);
-      expect(find.textContaining('template'), findsNothing);
-      await chooseMenu(tester, 'Nova bancada…');
+      await tester.tap(byLabel('Nova bancada').first);
+      await tester.pump();
       expect(calls.log, ['nova-bancada']);
+      expect(byLabel('Novo workspace'), findsOneWidget);
     });
   });
 
-  group('visão Ativas', () {
-    testWidgets('separa as últimas 24 horas das paradas', (tester) async {
-      await mount(tester, repository, calls);
-      expect(find.textContaining('Atuais', findRichText: true), findsNothing);
+  group('Suas bancadas', () {
+    SidebarTree many() => SidebarTree(
+      recent: [
+        bench(
+          'deck',
+          live: true,
+          owner: const BenchOwner(id: 'w1', name: 'Duck'),
+          project: 'egeon',
+        ),
+        bench('nexus', activity: const ActivitySummary(attention: 2)),
+      ],
+      stale: [bench('antigo'), bench('velha')],
+    );
 
-      await tester.tap(find.text('Recentes'));
-      await tester.pump();
-
-      expect(find.textContaining('Atuais', findRichText: true), findsOneWidget);
-      expect(
-        find.textContaining('Paradas há mais de 24 horas', findRichText: true),
-        findsOneWidget,
-      );
-      expect(find.text('Duck'), findsNothing, reason: 'a árvore sai de cena');
-      expect(find.text('deck'), findsOneWidget);
-      expect(find.text('antigo'), findsOneWidget);
-    });
-
-    testWidgets('sem nada de pé, diz como abrir uma', (tester) async {
-      await mount(
-        tester,
-        repository,
-        calls,
-        tree: SidebarTree(orphans: [bench('a')]),
-      );
-      await tester.tap(find.text('Recentes'));
-      await tester.pump();
-      expect(find.textContaining('Nenhuma bancada de pé'), findsOneWidget);
-    });
-
-    testWidgets('a linha diz de onde a bancada vem', (tester) async {
-      final tree = SidebarTree(
-        recent: [
-          bench(
-            'deck',
-            owner: const BenchOwner(id: 'w1', name: 'Duck'),
-            project: 'egeon',
-          ),
-        ],
-      );
-      await mount(tester, repository, calls, tree: tree);
-      await tester.tap(find.text('Recentes'));
-      await tester.pump();
-      expect(find.text('egeon'), findsOneWidget, reason: 'o projeto');
-      expect(
-        find.byKey(const ValueKey('bench-origin-initial')),
-        findsOneWidget,
-        reason: 'a inicial do workspace',
-      );
-      expect(
-        tester
-            .widget<Text>(find.byKey(const ValueKey('bench-origin-initial')))
-            .data,
-        'D',
-      );
-    });
-
-    testWidgets('no chat, o card também diz de onde a bancada vem', (
+    testWidgets('mostra as três últimas; Ver todas abre o resto', (
       tester,
     ) async {
-      injectFakes(sidebar: repository);
-      await tester.pumpWidget(
-        egHost(
-          SizedBox(
-            width: 300,
-            child: ChatBenchRow(
-              bench: bench(
-                'deck',
-                owner: const BenchOwner(id: 'w1', name: 'Duck'),
-                project: 'egeon',
-              ),
-              showOrigin: true,
-              onPressed: () {},
-              onMenu: (_) {},
-            ),
-          ),
-        ),
-      );
+      await mount(tester, repository, calls, tree: many());
+      expect(find.byType(BenchCard), findsNWidgets(3));
+      expect(find.text('velha'), findsNothing);
+      await tester.tap(find.text('Ver todas'));
       await tester.pump();
+      expect(find.byType(BenchCard), findsNWidgets(4));
+      await tester.tap(find.text('Ver menos'));
+      await tester.pump();
+      expect(find.byType(BenchCard), findsNWidgets(3));
+    });
+
+    testWidgets('o cartão diz de onde a bancada vem, e o clique a abre', (
+      tester,
+    ) async {
+      await mount(tester, repository, calls, tree: many());
       expect(find.text('egeon'), findsOneWidget, reason: 'o projeto');
       expect(
         tester
             .widget<Text>(find.byKey(const ValueKey('bench-origin-initial')))
             .data,
         'D',
-        reason: 'a inicial do workspace, como no canvas',
       );
-    });
-
-    testWidgets('no chat, a bancada fechada só apaga fora de Atuais', (
-      tester,
-    ) async {
-      injectFakes(sidebar: repository);
-      double opacity() => tester
-          .widget<Opacity>(
-            find
-                .ancestor(of: find.text('deck'), matching: find.byType(Opacity))
-                .last,
-          )
-          .opacity;
-      Future<void> show({required bool fadeClosed}) => tester.pumpWidget(
-        egHost(
-          SizedBox(
-            width: 300,
-            child: ChatBenchRow(
-              bench: bench('deck'),
-              fadeClosed: fadeClosed,
-              onPressed: () {},
-              onMenu: (_) {},
-            ),
-          ),
-        ),
-      );
-      await show(fadeClosed: true);
-      expect(opacity(), 0.6);
-      await show(fadeClosed: false);
-      expect(opacity(), 1);
-      expect(find.text('Parada'), findsOneWidget, reason: 'o estado diz');
-    });
-
-    testWidgets('o menu da Ativas não oferece bancada no projeto', (
-      tester,
-    ) async {
-      await mount(
-        tester,
-        repository,
-        calls,
-        tree: SidebarTree(recent: [bench('deck')]),
-      );
-      await tester.tap(find.text('Recentes'));
+      await tester.tap(find.text('deck'));
       await tester.pump();
+      expect(repository.selected, ['deck']);
+    });
+
+    testWidgets('fechada, diz quantas esperam você', (tester) async {
+      await mount(tester, repository, calls, tree: many());
+      expect(find.text('2'), findsNothing);
+      await tester.tap(find.text('Suas bancadas'));
+      await tester.pump();
+      expect(find.byType(BenchCard), findsNothing);
+      expect(find.text('2'), findsOneWidget);
+    });
+
+    testWidgets('o menu do cartão não oferece bancada no projeto', (
+      tester,
+    ) async {
+      await mount(tester, repository, calls, tree: many());
       await rightClick(tester, find.text('deck'));
       expect(find.text('Renomear…'), findsOneWidget);
       expect(find.text('Nova bancada neste projeto…'), findsNothing);
     });
+
+    testWidgets('sem nenhuma, a seção explica para que serve', (tester) async {
+      await mount(tester, repository, calls);
+      expect(find.textContaining('aparecem aqui'), findsOneWidget);
+    });
   });
 
-  testWidgets('sem bancada nenhuma, a visão Todas ensina o +', (tester) async {
+  testWidgets('sem workspace nenhum, a seção ensina o +', (tester) async {
     await mount(tester, repository, calls, tree: const SidebarTree());
-    expect(find.textContaining('Nenhuma bancada.'), findsOneWidget);
+    expect(find.textContaining('Nenhum workspace.'), findsOneWidget);
   });
 
   group('filtros', () {
@@ -658,36 +479,6 @@ void main() {
         const SidebarWorkspace(id: 'w2', name: 'Casa'),
       ],
     );
-
-    testWidgets('o ponto de atenção nas abas não escreve texto por cima', (
-      tester,
-    ) async {
-      await mount(
-        tester,
-        repository,
-        calls,
-        tree: SidebarTree(
-          workspaces: [
-            SidebarWorkspace(
-              id: 'w1',
-              name: 'Duck',
-              activity: const ActivitySummary(attention: 1),
-              projects: [
-                SidebarProject(id: 'p1', name: 'egeon', benches: [bench('a')]),
-              ],
-            ),
-          ],
-        ),
-      );
-      expect(
-        find.descendant(
-          of: find.byKey(const ValueKey('tab-active')),
-          matching: find.byType(StatusDot),
-        ),
-        findsOneWidget,
-      );
-      expect(find.text('Alguma precisa de você'), findsNothing);
-    });
 
     testWidgets('o painel traz Mostrar, Agrupar por e Workspace', (
       tester,
@@ -750,71 +541,25 @@ void main() {
       expect(find.text('Nenhuma bancada com esses filtros.'), findsOneWidget);
     });
 
-    testWidgets('"Última atividade" troca para a visão Ativas', (tester) async {
-      await mount(tester, repository, calls);
+    testWidgets('"Última atividade" fecha a árvore e mostra todas', (
+      tester,
+    ) async {
+      await mount(
+        tester,
+        repository,
+        calls,
+        tree: SidebarTree(
+          workspaces: _treeOnly().workspaces,
+          recent: [for (var i = 0; i < 5; i++) bench('b$i')],
+        ),
+      );
+      expect(find.byType(BenchCard), findsNWidgets(3));
       await openFilters(tester);
       await tester.tap(find.text('Última atividade'));
       await tester.pump();
       await tester.pump();
-      expect(find.textContaining('Atuais', findRichText: true), findsOneWidget);
-    });
-  });
-
-  group('busca', () {
-    testWidgets('abre pelo botão, filtra por bancada, projeto e workspace', (
-      tester,
-    ) async {
-      await mount(tester, repository, calls);
-      await tester.tap(find.bySemanticsLabel('Buscar bancada ou projeto'));
-      await tester.pump();
-      await tester.pump();
-      expect(find.text('Buscar bancada ou projeto'), findsOneWidget);
-
-      tester.testTextInput.enterText('nex');
-      await tester.pump();
-      expect(find.text('nexus'), findsOneWidget);
-      expect(find.text('deck'), findsNothing);
-      expect(find.text('egeon'), findsOneWidget, reason: 'o projeto da achada');
-
-      tester.testTextInput.enterText('egeon');
-      await tester.pump();
-      expect(find.text('deck'), findsOneWidget, reason: 'o projeto traz tudo');
-      expect(find.text('nexus'), findsOneWidget);
-
-      tester.testTextInput.enterText('duck');
-      await tester.pump();
-      expect(
-        find.text('egeon'),
-        findsOneWidget,
-        reason: 'o workspace traz tudo',
-      );
-      expect(find.text('solta'), findsNothing);
-    });
-
-    testWidgets('sem resultado: a frase e "Limpar filtros"', (tester) async {
-      await mount(tester, repository, calls);
-      await tester.tap(find.bySemanticsLabel('Buscar bancada ou projeto'));
-      await tester.pump();
-      await tester.pump();
-      tester.testTextInput.enterText('zzz');
-      await tester.pump();
-      expect(find.text('Nenhuma bancada com esses filtros.'), findsOneWidget);
-      await tester.tap(find.text('Limpar filtros'));
-      await tester.pump();
-      expect(find.text('deck'), findsOneWidget);
-    });
-
-    testWidgets('Esc e o ✕ fecham a busca e limpam o filtro', (tester) async {
-      await mount(tester, repository, calls);
-      await tester.tap(find.bySemanticsLabel('Buscar bancada ou projeto'));
-      await tester.pump();
-      await tester.pump();
-      tester.testTextInput.enterText('nex');
-      await tester.pump();
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pump();
-      expect(find.text('deck'), findsOneWidget);
-      expect(find.text('Buscar bancada ou projeto'), findsNothing);
+      expect(find.byType(BenchCard), findsNWidgets(5));
+      expect(find.text('egeon'), findsNothing);
     });
   });
 
@@ -1028,10 +773,7 @@ void main() {
   testWidgets('onde se clica, o ponteiro diz: mão em tudo da barra', (
     tester,
   ) async {
-    await mount(tester, repository, calls, tree: sampleTree(storedOpen: true));
-    expectHandOnEveryClickable(tester);
-    await tester.tap(find.text('Recentes'));
-    await tester.pump();
+    await mount(tester, repository, calls, tree: _treeOnly(storedOpen: true));
     expectHandOnEveryClickable(tester);
   });
 
@@ -1047,7 +789,7 @@ void main() {
         size: const Size(340, 900),
         BlocProvider.value(
           value: cubit,
-          child: SidebarPage(commands: calls.commands),
+          child: SidebarPage(commands: calls.commands, onSearch: () {}),
         ),
       ),
     );

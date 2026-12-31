@@ -97,7 +97,11 @@ class _CliCard extends StatelessWidget {
               else
                 SizedBox.square(
                   dimension: 26,
-                  child: EgIcon(EgIcons.agent, size: 20, color: c.textMuted),
+                  child: EgIcon(
+                    EgIcons.agent,
+                    size: EgIconSize.lg,
+                    color: c.textMuted,
+                  ),
                 ),
               const SizedBox(width: EgeonSpace.s2),
               Expanded(

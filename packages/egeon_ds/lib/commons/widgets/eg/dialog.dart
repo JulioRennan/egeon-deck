@@ -106,7 +106,11 @@ class Dialog extends StatelessWidget {
                           borderRadius: BorderRadius.circular(EgeonRadius.sm),
                         ),
                         child: Center(
-                          child: EgIcon(icon!, size: 16, color: c.danger),
+                          child: EgIcon(
+                            icon!,
+                            size: EgIconSize.md,
+                            color: c.danger,
+                          ),
                         ),
                       ),
                     ),

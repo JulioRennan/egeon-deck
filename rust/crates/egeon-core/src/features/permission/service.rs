@@ -11,7 +11,7 @@ use std::time::{Duration, SystemTime};
 
 use serde_json::{Value, json};
 
-use super::model::{PermissionAnswer, PermissionAsk};
+use super::model::{PermissionAnswer, PermissionAsk, denial};
 use crate::features::agent::claude::hooks::PERMISSION_WAIT;
 use crate::log;
 use crate::protocol::handler::wire;
@@ -165,6 +165,19 @@ impl PermissionDesk {
             ask.address,
             answer.as_str()
         );
+        true
+    }
+
+    /// Nega dizendo por quê: é o que o agente lê no lugar da resposta (D13).
+    pub fn refuse(&mut self, id: &str, why: &str, by: &str, now: SystemTime) -> bool {
+        self.expire(now);
+        let Some(index) = self.asks.iter().position(|a| a.id == id) else {
+            return false;
+        };
+        let ask = self.asks.remove(index);
+        self.answers
+            .insert(id.to_owned(), (PermissionAnswer::Deny, denial(why), now));
+        log!("permissão[{}]: negada {by} — {id}", ask.address);
         true
     }
 

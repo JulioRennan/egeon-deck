@@ -505,7 +505,7 @@ class _CanvasState extends State<_Canvas> implements ComponentCarrier {
             ? MainAxisAlignment.end
             : MainAxisAlignment.start,
         children: [
-          EgIcon(EgIcons.trash, size: 20, color: c.danger),
+          EgIcon(EgIcons.trash, size: EgIconSize.lg, color: c.danger),
           const SizedBox(width: 10),
           Text(
             'Solte para tirar',
@@ -679,7 +679,11 @@ class _CanvasState extends State<_Canvas> implements ComponentCarrier {
                       color: s.pressed ? c.primaryPressed : c.primary,
                       borderRadius: BorderRadius.circular(EgeonRadius.lg),
                     ),
-                    child: EgIcon(EgIcons.plus, size: 20, color: c.onPrimary),
+                    child: EgIcon(
+                      EgIcons.plus,
+                      size: EgIconSize.lg,
+                      color: c.onPrimary,
+                    ),
                   ),
                 ),
                 TouchIcon(

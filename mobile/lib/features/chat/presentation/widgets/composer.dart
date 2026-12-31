@@ -150,9 +150,9 @@ class _ComposerState extends State<Composer> {
       padding: EdgeInsets.only(left: nudge),
       alignment: Alignment.center,
       color: s.pressed ? context.eg.primaryPressed : EgeonColors.clear,
-      child: EgIcon(
+      child: EgIcon.scaled(
         icon,
-        size: size,
+        dimension: size,
         color: context.eg.onPrimary.withValues(
           alpha: onPressed == null ? 0.5 : 1,
         ),

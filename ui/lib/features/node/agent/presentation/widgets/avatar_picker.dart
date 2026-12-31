@@ -56,7 +56,7 @@ class _AvatarPickerState extends State<_AvatarPicker> {
     subtitle: TextSpan(
       text:
           '${widget.name.isEmpty ? '' : '${widget.name} · '}'
-          '${agentAvatars.length} opções em '
+          '${offeredAvatars.length} opções em '
           '${agentAvatarGroups.length} personas',
     ),
     leading: AgentPortrait(_chosen, size: 80, color: _color.color(context.eg)),

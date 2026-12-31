@@ -87,7 +87,7 @@ class FilesCardBadge extends StatelessWidget {
             children: [
               EgIcon(
                 web ? EgIcons.globe : EgIcons.file,
-                size: EgeonEditorSize.iconXs,
+                size: EgIconSize.xs,
                 color: c.accent,
               ),
               Text(

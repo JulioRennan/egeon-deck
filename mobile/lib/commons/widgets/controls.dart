@@ -62,8 +62,8 @@ class CheckSquare extends StatelessWidget {
       child: on
           ? EgIcon(
               EgIcons.check,
-              size: 14,
-              strokeWidth: 2.25,
+              size: EgIconSize.sm,
+              bold: true,
               color: c.onAccent,
             )
           : null,

@@ -6,10 +6,10 @@ import 'app_corner.dart';
 import 'bench_rail.dart';
 import 'top_bar.dart';
 
-/// A raiz (decisão 102): a faixa de cima e, embaixo, o trilho de 60 sempre à
-/// esquerda e, ao lado dele, no máximo um painel: a barra lateral aberta (a
-/// coluna fixa do tipo chat, no fundo), a biblioteca ou as skills ([side]). O
-/// painel empurra as bancadas.
+/// A raiz (decisões 102 e 148): a faixa de cima e, embaixo à esquerda, o menu
+/// lateral, aberto ([column]) ou recolhido ([rail]), nunca os dois. Recolhido,
+/// cabe ao lado dele um painel: a biblioteca ou as skills ([side]). Tudo
+/// empurra as bancadas.
 class RootLayout extends StatelessWidget {
   const RootLayout({
     required this.header,
@@ -31,14 +31,13 @@ class RootLayout extends StatelessWidget {
   /// O painel da biblioteca ou o de skills; nulo, fechado.
   final Widget? side;
 
-  /// O botão do app no pé do trilho; com a barra lateral aberta, avança por
-  /// baixo dela.
+  /// O botão do app, fixo no pé do menu, aberto ou recolhido.
   final Widget? corner;
 
-  /// A barra lateral aberta.
+  /// O menu aberto.
   final Widget column;
 
-  /// A barra lateral está recolhida: só o trilho.
+  /// O menu está recolhido: só o trilho.
   final bool collapsed;
 
   /// O menor tamanho de janela que o app aceita (o `contentMinSize` do runner
@@ -46,21 +45,23 @@ class RootLayout extends StatelessWidget {
   /// `macos/Runner/MainFlutterWindow.swift`.
   static const minWindow = Size(1000, 600);
 
-  /// A coluna da barra de bancadas recolhida.
+  /// A coluna do menu recolhido.
   static const railColumn = 60.0;
 
-  /// A coluna da barra lateral aberta.
-  static const sidebarColumn = 324.0;
+  /// A coluna do menu aberto, e o respiro dos lados.
+  static const sidebarColumn = 288.0;
+  static const _sidebarInset = 10.0;
 
   /// O respiro das teclas dentro da coluna.
   static const canvasInset = (railColumn - BenchRail.width) / 2;
 
-  /// O que o trilho e a barra lateral deixam livre no pé para o [corner].
-  static const _underCorner = AppCorner.height + 10 + EgeonSpace.s2;
+  /// O que o menu deixa livre no pé para o [corner].
+  static const _underCorner = AppCorner.height + 10 + _cornerGap;
+  static const _cornerGap = 6.0;
 
-  /// A largura que a barra lateral ocupa agora.
+  /// A largura que o menu ocupa agora.
   static double leftColumn({required bool collapsed}) =>
-      collapsed ? railColumn : railColumn + sidebarColumn;
+      collapsed ? railColumn : sidebarColumn;
 
   @override
   Widget build(BuildContext context) => ColoredBox(
@@ -76,27 +77,27 @@ class RootLayout extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  SizedBox(
-                    key: const ValueKey('rail'),
-                    width: railColumn,
-                    child: Padding(
-                      padding: EdgeInsets.only(
-                        top: EgeonSpace.s1,
-                        bottom: corner == null ? EgeonSpace.s1 : _underCorner,
+                  if (collapsed)
+                    SizedBox(
+                      key: const ValueKey('rail'),
+                      width: railColumn,
+                      child: Padding(
+                        padding: EdgeInsets.only(
+                          top: EgeonSpace.s1,
+                          bottom: corner == null ? EgeonSpace.s1 : _underCorner,
+                        ),
+                        child: rail,
                       ),
-                      child: rail,
-                    ),
-                  ),
-                  // A coluna do chat: no `obsidian`, sem caixa nem vidro.
-                  if (!collapsed)
+                    )
+                  else
                     SizedBox(
                       width: sidebarColumn,
                       child: Padding(
                         key: const ValueKey('sidebar-column'),
                         padding: EdgeInsets.fromLTRB(
-                          0,
+                          _sidebarInset,
                           EgeonSpace.s1,
-                          EgeonSpace.s3,
+                          _sidebarInset,
                           corner == null ? EgeonSpace.s3 : _underCorner,
                         ),
                         child: column,
@@ -117,9 +118,25 @@ class RootLayout extends StatelessWidget {
               ),
               if (corner case final corner?)
                 Positioned(
-                  left: (railColumn - AppCorner.height) / 2,
+                  left: collapsed
+                      ? (railColumn - AppCorner.height) / 2
+                      : _sidebarInset,
+                  width: collapsed
+                      ? AppCorner.height
+                      : sidebarColumn - 2 * _sidebarInset,
                   bottom: 10,
-                  child: corner,
+                  child: DecoratedBox(
+                    position: DecorationPosition.foreground,
+                    decoration: BoxDecoration(
+                      border: Border(
+                        top: BorderSide(color: context.eg.lineSubtle),
+                      ),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: _cornerGap),
+                      child: corner,
+                    ),
+                  ),
                 ),
             ],
           ),

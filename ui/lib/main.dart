@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart' show Theme;
 
 import 'commons/widgets/file_type_icon.dart';
 import 'core/adapters/app_windows.dart';
+import 'core/adapters/custom_icons.dart';
 import 'core/adapters/egeon_paths.dart';
 import 'core/adapters/injector.dart';
 import 'core/adapters/screen_sleep.dart';
@@ -21,10 +22,11 @@ import 'theme/egeon_colors.dart';
 import 'theme/egeon_theme.dart';
 import 'theme/egeon_type.dart';
 
-void main(List<String> args) {
+Future<void> main(List<String> args) async {
   ScreenSleep.listen(EgeonBinding.ensureInitialized());
   final window = WindowArguments.fromEntrypoint(args);
   unawaited(FileTypeIcon.load());
+  await loadIcons(EgeonPaths(Platform.environment));
   runApp(
     window == null
         ? createEgeonDeckApp(Platform.environment)

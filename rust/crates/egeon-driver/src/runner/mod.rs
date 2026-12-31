@@ -1,7 +1,7 @@
 //! Roda um programa até o fim, fora de pty, com prazo. O que muda por sistema
 //! é como a árvore do processo morre quando o prazo estoura.
 
-use std::io::Read;
+use std::io::{Read, Write};
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc;
 use std::thread;
@@ -40,11 +40,15 @@ impl CommandRunner for SystemRunner {
             .envs(command.env.iter().map(|(k, v)| (k, v)))
             // Sem stdin o CLI não espera o usuário: um pedido de confirmação
             // vira erro em vez de pendurar até o prazo.
-            .stdin(Stdio::null())
+            .stdin(match command.input {
+                Some(_) => Stdio::piped(),
+                None => Stdio::null(),
+            })
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
         platform::own_group(&mut builder);
         let mut child = builder.spawn().map_err(RunError::Spawn)?;
+        feed(child.stdin.take(), command.input.as_deref());
         // Ler os canos em paralelo: um CLI que escreve mais que o buffer do
         // cano trava esperando quem leia, e o prazo estouraria à toa.
         let stdout = drain(child.stdout.take());
@@ -68,8 +72,20 @@ impl CommandRunner for SystemRunner {
         Err(RunError::Failed {
             code: status.code(),
             stderr: err[start..].trim().to_owned(),
+            stdout: out,
         })
     }
+}
+
+/// Em paralelo, pelo mesmo motivo do [`drain`]. Fechar o cano no fim é o que
+/// diz ao filho que o pedido acabou; quem saiu sem ler não é erro daqui.
+fn feed(pipe: Option<impl Write + Send + 'static>, input: Option<&str>) {
+    let (Some(mut pipe), Some(input)) = (pipe, input.map(str::to_owned)) else {
+        return;
+    };
+    thread::spawn(move || {
+        let _ = pipe.write_all(input.as_bytes());
+    });
 }
 
 fn drain(pipe: Option<impl Read + Send + 'static>) -> mpsc::Receiver<String> {
@@ -124,8 +140,19 @@ mod tests {
             line: vec!["/bin/sh".into(), "-c".into(), script.into()],
             cwd: PathBuf::from("/"),
             env: vec![("PATH".into(), "/usr/bin:/bin".into())],
+            input: None,
             timeout,
         }
+    }
+
+    #[test]
+    fn a_entrada_chega_inteira_mesmo_maior_que_o_cano() {
+        let mut command = shell("wc -c | tr -d ' '", Duration::from_secs(10));
+        command.input = Some("x".repeat(300_000));
+        assert_eq!(SystemRunner.run(&command).unwrap(), "300000\n");
+        // Quem não lê a entrada não pendura ninguém.
+        command.line[2] = "echo oi".into();
+        assert_eq!(SystemRunner.run(&command).unwrap(), "oi\n");
     }
 
     #[test]
@@ -145,7 +172,7 @@ mod tests {
             .run(&shell("echo ruim >&2; exit 3", Duration::from_secs(5)))
             .unwrap_err();
         match err {
-            RunError::Failed { code, stderr } => {
+            RunError::Failed { code, stderr, .. } => {
                 assert_eq!(code, Some(3));
                 assert_eq!(stderr, "ruim");
             }

@@ -649,7 +649,7 @@ class _SendNowButton extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             spacing: 6,
             children: [
-              EgIcon(EgIcons.sendPlane, size: 12, color: color),
+              EgIcon(EgIcons.sendPlane, size: EgIconSize.xs, color: color),
               Text(
                 'Enviar agora',
                 style: EgeonType.caption.copyWith(
@@ -791,7 +791,7 @@ class StepTitle extends StatelessWidget {
               duration: const Duration(milliseconds: 140),
               child: EgIcon(
                 EgIcons.chevronRight,
-                size: 12,
+                size: EgIconSize.xs,
                 color: hovered ? c.textPrimary : c.textSecondary,
               ),
             ),
@@ -943,7 +943,11 @@ class GroupCover extends StatelessWidget {
               AnimatedRotation(
                 turns: open ? 0.25 : 0,
                 duration: const Duration(milliseconds: 140),
-                child: EgIcon(EgIcons.chevronRight, size: 12, color: color),
+                child: EgIcon(
+                  EgIcons.chevronRight,
+                  size: EgIconSize.xs,
+                  color: color,
+                ),
               ),
             ],
           ),

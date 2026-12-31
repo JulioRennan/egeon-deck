@@ -310,7 +310,7 @@ class _CompletionMenuState extends State<CompletionMenu> {
             children: [
               EgIcon(
                 EgIcons.skill,
-                size: EgeonSize.iconSm,
+                size: EgIconSize.sm,
                 color: library ? c.textMuted : c.accent,
               ),
               Expanded(

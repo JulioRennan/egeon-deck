@@ -92,7 +92,7 @@ class _PickProjectPageState extends State<PickProjectPage> {
                       semanticLabel: 'Novo projeto',
                       leading: EgIcon(
                         EgIcons.plus,
-                        size: 20,
+                        size: EgIconSize.lg,
                         color: context.eg.textSecondary,
                       ),
                       title: 'Novo projeto…',
@@ -115,7 +115,11 @@ class _PickProjectPageState extends State<PickProjectPage> {
     return ListRow(
       key: ValueKey('project-${project.id}'),
       semanticLabel: project.name,
-      leading: EgIcon(EgIcons.folder, size: 20, color: c.textSecondary),
+      leading: EgIcon(
+        EgIcons.folder,
+        size: EgIconSize.lg,
+        color: c.textSecondary,
+      ),
       title: project.name,
       detailSpan: TextSpan(
         text: project.exists

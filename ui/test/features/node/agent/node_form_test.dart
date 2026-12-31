@@ -159,7 +159,7 @@ void main() {
     expect(result(), 'revisor');
   });
 
-  testWidgets('o avatar abre os 56 retratos e o escolhido vai junto', (
+  testWidgets('o avatar abre os 48 retratos e o escolhido vai junto', (
     tester,
   ) async {
     await mount(tester);
@@ -168,7 +168,7 @@ void main() {
     final before = portrait(tester);
     await tester.tap(key('node-avatar'));
     await settle(tester);
-    expect(rich('56 opções em 5 personas'), findsOneWidget);
+    expect(rich('48 opções em 4 personas'), findsOneWidget);
     expectHandOnEveryClickable(tester);
 
     // Cancelar não troca.

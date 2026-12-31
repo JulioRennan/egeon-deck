@@ -389,8 +389,8 @@ class OptionTile extends StatelessWidget {
                 child: multi && checked
                     ? EgIcon(
                         EgIcons.check,
-                        size: 12,
-                        strokeWidth: 2,
+                        size: EgIconSize.xs,
+                        bold: true,
                         color: c.onAccent,
                       )
                     : null,

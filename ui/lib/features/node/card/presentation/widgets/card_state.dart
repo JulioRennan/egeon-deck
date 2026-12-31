@@ -90,7 +90,7 @@ class CardStatusPill extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (status == Status.retrying)
-                EgIcon(EgIcons.refresh, size: 12, color: color)
+                EgIcon(EgIcons.refresh, size: EgIconSize.xs, color: color)
               else
                 StatusDot(status, size: StatusDotSize.sm, animated: true),
               const SizedBox(width: 5),

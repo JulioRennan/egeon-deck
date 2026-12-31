@@ -29,6 +29,11 @@ pub trait World: Surface {
     fn in_view(&self, address: &str) -> bool;
     /// A central de notificações vai tocar o som dela.
     fn notifier_authorized(&self) -> bool;
+    /// Um Duo toca esta bancada: quem ouve o terminal é ele, e o aviso não
+    /// chega a você.
+    fn attended(&self, _address: &str) -> bool {
+        false
+    }
 }
 
 /// As arestas que valem para as guardas e o `egeon peers`: as desenhadas mais
@@ -256,6 +261,9 @@ impl Coordination {
                     sound,
                     volume,
                 } => {
+                    if world.attended(&address) {
+                        continue;
+                    }
                     if matches!(activity, Activity::Waiting | Activity::Asking) {
                         out.push(Outward::Spoke {
                             address: address.clone(),

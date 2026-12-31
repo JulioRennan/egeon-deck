@@ -14,7 +14,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../commons/doing.dart';
 import '../../../../commons/navigation.dart';
-import '../../../../commons/touch_icons.dart';
 import '../../../../commons/touch_type.dart';
 import '../../../../commons/widgets/attempt.dart';
 import '../../../../commons/widgets/people.dart';
@@ -169,7 +168,7 @@ class _BenchState extends State<_Bench> {
                   ),
                   Expanded(child: _title(c, bench, team.of(widget.id).spent)),
                   _tab(BenchSide.chat, EgIcons.message, 'Conversa'),
-                  _tab(BenchSide.canvas, TouchIcons.nodes, 'Canvas'),
+                  _tab(BenchSide.canvas, EgIcons.viewCanvas, 'Canvas'),
                   if (promptQueues)
                     BlocBuilder<QueuesCubit, QueuesState>(
                       builder: (context, queues) => _tab(
@@ -251,7 +250,7 @@ class _BenchState extends State<_Bench> {
               mainAxisAlignment: MainAxisAlignment.center,
               mainAxisSize: MainAxisSize.min,
               children: [
-                EgIcon(icon, size: 18, color: color),
+                EgIcon.scaled(icon, dimension: 18, color: color),
                 if (count > 0) ...[
                   const SizedBox(width: 6),
                   Text(

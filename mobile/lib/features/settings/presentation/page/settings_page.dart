@@ -9,7 +9,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../commons/navigation.dart';
-import '../../../../commons/touch_icons.dart';
 import '../../../../commons/widgets/controls.dart';
 import '../../../../commons/widgets/screen.dart';
 import '../../../../commons/widgets/section.dart';
@@ -81,8 +80,8 @@ class _SettingsPageState extends State<SettingsPage> {
                           key: const ValueKey('computer'),
                           semanticLabel: computer.name,
                           leading: EgIcon(
-                            TouchIcons.laptop,
-                            size: 20,
+                            EgIcons.laptop,
+                            size: EgIconSize.lg,
                             color: c.textSecondary,
                           ),
                           title: computer.name,
@@ -96,7 +95,7 @@ class _SettingsPageState extends State<SettingsPage> {
                           semanticLabel: 'Processos',
                           leading: EgIcon(
                             EgIcons.cpu,
-                            size: 20,
+                            size: EgIconSize.lg,
                             color: c.textSecondary,
                           ),
                           title: 'Processos',

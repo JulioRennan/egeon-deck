@@ -362,7 +362,7 @@ class _Row extends StatelessWidget {
                       child: item.checked == true
                           ? EgIcon(
                               EgIcons.check,
-                              size: EgeonSize.iconSm,
+                              size: EgIconSize.sm,
                               color: s.enabled ? c.accent : c.textDisabled,
                             )
                           : null,
@@ -432,7 +432,7 @@ class _Row extends StatelessWidget {
                     const SizedBox(width: 10),
                     EgIcon(
                       item.trailing!,
-                      size: EgeonSize.iconSm,
+                      size: EgIconSize.sm,
                       color: active ? c.textSecondary : c.textMuted,
                     ),
                   ],
@@ -456,7 +456,7 @@ class _Row extends StatelessWidget {
                     const SizedBox(width: EgeonSpace.s2),
                     EgIcon(
                       EgIcons.chevronRight,
-                      size: EgeonSize.iconSm,
+                      size: EgIconSize.sm,
                       color: c.textSecondary,
                     ),
                   ],

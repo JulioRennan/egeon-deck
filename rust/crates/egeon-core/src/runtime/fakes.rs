@@ -800,6 +800,8 @@ impl crate::ports::folder_access::FolderPermissions for FakeFolders {
 pub struct FakeRunner {
     pub ran: Mutex<Vec<crate::ports::runner::OneShot>>,
     pub answer: Mutex<Option<String>>,
+    /// Uma por pedido, na ordem; acabadas, vale `answer`.
+    pub answers: Mutex<std::collections::VecDeque<String>>,
 }
 
 impl crate::ports::runner::CommandRunner for FakeRunner {
@@ -810,7 +812,8 @@ impl crate::ports::runner::CommandRunner for FakeRunner {
         if let Ok(mut ran) = self.ran.lock() {
             ran.push(command.clone());
         }
-        match self.answer.lock().ok().and_then(|a| a.clone()) {
+        let next = self.answers.lock().ok().and_then(|mut a| a.pop_front());
+        match next.or_else(|| self.answer.lock().ok().and_then(|a| a.clone())) {
             Some(text) => Ok(text),
             None => Err(crate::ports::runner::RunError::Spawn(
                 std::io::ErrorKind::NotFound.into(),

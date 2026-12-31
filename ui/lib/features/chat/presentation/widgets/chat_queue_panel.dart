@@ -167,7 +167,7 @@ class _ChatQueuePanelState extends State<ChatQueuePanel> {
                             _doneOpen
                                 ? EgIcons.chevronDown
                                 : EgIcons.chevronRight,
-                            size: 12,
+                            size: EgIconSize.xs,
                             color: c.textMuted,
                           ),
                         ],
@@ -201,7 +201,7 @@ class _ChatQueuePanelState extends State<ChatQueuePanel> {
           Row(
             spacing: 6,
             children: [
-              EgIcon(EgIcons.play, size: 12, color: c.running),
+              EgIcon(EgIcons.play, size: EgIconSize.xs, color: c.running),
               Flexible(
                 child: QueueDestination(
                   id: item.sentTo,
@@ -308,7 +308,7 @@ class _ChatQueuePanelState extends State<ChatQueuePanel> {
         children: [
           Padding(
             padding: const EdgeInsets.only(top: 2),
-            child: EgIcon(EgIcons.check, size: 12, color: c.success),
+            child: EgIcon(EgIcons.check, size: EgIconSize.xs, color: c.success),
           ),
           Expanded(
             child: Column(

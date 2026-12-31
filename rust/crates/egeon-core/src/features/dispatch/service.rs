@@ -346,6 +346,26 @@ impl Dispatcher {
         true
     }
 
+    /// O recado do Duo à bancada que ele toca: responde à pergunta escrita dela.
+    /// `false` quando o alvo não existe.
+    pub fn enqueue_from_duo(&mut self, address: &str, prompt: String) -> bool {
+        let Some(target) = self.targets.get_mut(address) else {
+            return false;
+        };
+        target.enqueue_from_duo(prompt);
+        true
+    }
+
+    /// Tira da fila um recado do Duo que ainda não foi lido.
+    pub fn withdraw(&mut self, address: &str, prompt: &str) -> bool {
+        let Some(target) = self.targets.get_mut(address) else {
+            return false;
+        };
+        let before = target.queue.len();
+        target.queue.retain(|q| q.prompt != prompt);
+        target.queue.len() != before
+    }
+
     /// O que você mandou a `address` e espera o turno em curso acabar.
     pub fn held(&self, address: &str, now: SystemTime) -> Vec<String> {
         self.targets

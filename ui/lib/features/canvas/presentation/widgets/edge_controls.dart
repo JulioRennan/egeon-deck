@@ -55,7 +55,7 @@ class EdgeControlsLayer extends StatelessWidget {
           context,
           rects.remove,
           onRemove,
-          EgIcon(EgIcons.x, size: 14, color: c.accent),
+          EgIcon(EgIcons.x, size: EgIconSize.sm, color: c.accent),
         ),
       ],
     );

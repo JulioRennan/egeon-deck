@@ -3,7 +3,6 @@ import 'package:flutter/widgets.dart';
 import '../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../commons/widgets/eg/pressable.dart';
 import '../../../../theme/egeon_colors.dart';
-import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
 import '../../domain/entities/sidebar_filters.dart';
 import '../../domain/entities/sidebar_tab.dart';
@@ -248,7 +247,11 @@ class _Option extends StatelessWidget {
                         ),
                       ),
                     if (mark != null && picked)
-                      EgIcon(EgIcons.check, size: 14, color: c.accent),
+                      EgIcon(
+                        EgIcons.check,
+                        size: EgIconSize.sm,
+                        color: c.accent,
+                      ),
                   ],
                 ),
               ),
@@ -290,10 +293,10 @@ class _Box extends StatelessWidget {
         ),
         child: !circle && on
             ? Center(
-                child: EgIcon(
+                child: EgIcon.scaled(
                   EgIcons.check,
-                  size: 10,
-                  strokeWidth: 2,
+                  dimension: 10,
+                  bold: true,
                   color: c.onAccent,
                 ),
               )
@@ -319,8 +322,7 @@ class SidebarFilterSummary extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.eg;
     return Padding(
-      // 10 do painel e 10 da linha (a v3).
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, EgeonSpace.s2),
+      padding: const EdgeInsets.symmetric(horizontal: 10),
       child: Row(
         children: [
           Expanded(

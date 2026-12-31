@@ -11,6 +11,8 @@ Egeon Deck — falar com os outros terminais desta bancada.
   egeon task done <id> [nota]   marca a tarefa como feita
   egeon task ask <id>      pergunta sobre a tarefa (texto no stdin)
   egeon task note <id>     comenta na tarefa (texto no stdin)
+  egeon duo                a tarefa do Duo que abriu esta bancada
+  egeon duo items|done|deliver|review   o que você relata a ele
   egeon ps [--orphans]     processos lançados pelo Egeon, e os órfãos
   egeon ps --kill [pid…]   encerra os órfãos (ou os pids dados)
 

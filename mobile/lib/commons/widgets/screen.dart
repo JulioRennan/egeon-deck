@@ -98,9 +98,9 @@ class TouchIcon extends StatelessWidget {
           borderRadius: BorderRadius.circular(EgeonRadius.md),
           color: selected || s.pressed ? c.steelActive : EgeonColors.clear,
         ),
-        child: EgIcon(
+        child: EgIcon.scaled(
           icon,
-          size: size,
+          dimension: size,
           color:
               color ??
               (onPressed == null

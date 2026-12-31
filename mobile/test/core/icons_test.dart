@@ -1,6 +1,5 @@
 import 'package:egeon_ds/commons/widgets/eg/eg_icon.dart';
 import 'package:egeon_ds/commons/widgets/eg/icon_set.dart';
-import 'package:egeon_mobile/commons/touch_icons.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -9,11 +8,11 @@ void main() {
     () {
       final set = EgIconSet.current;
       for (final icon in const [
-        TouchIcons.home,
-        TouchIcons.library,
-        TouchIcons.benches,
-        TouchIcons.nodes,
-        TouchIcons.laptop,
+        EgIcons.home,
+        EgIcons.library,
+        EgIcons.benches,
+        EgIcons.viewCanvas,
+        EgIcons.laptop,
         EgIcons.settings,
       ]) {
         final shape = set.shapeOf(icon);

@@ -173,7 +173,7 @@ class _UsagePageState extends State<UsagePage> {
     children: [
       Row(
         children: [
-          EgIcon(icon, size: 16, color: color),
+          EgIcon(icon, color: color),
           const SizedBox(width: 8),
           Flexible(
             child: Text(

@@ -64,7 +64,20 @@ const agentAvatars = <String, String>{
   'd-patrulheiro': 'Patrulheiro',
 };
 
-/// Os mesmos retratos na ordem em que aparecem para escolher.
+/// Os retratos que passaram a ser rosto de Duo (decisão 140). Continuam em
+/// [agentAvatars] por causa de quem já tinha escolhido um deles.
+const duoCritters = <String>[
+  'caranguejo',
+  'slime',
+  'agua-viva',
+  'nuvem-maga',
+  'besouro',
+  'cogumelo',
+  'fantasminha',
+  'dragaozinho',
+];
+
+/// Os retratos de agente na ordem em que aparecem para escolher.
 const agentAvatarGroups = <String, List<String>>{
   'Artistas': [
     'pintora',
@@ -122,22 +135,20 @@ const agentAvatarGroups = <String, List<String>>{
     'revisor',
     'leitora',
   ],
-  'Bichinhos': [
-    'caranguejo',
-    'slime',
-    'agua-viva',
-    'nuvem-maga',
-    'besouro',
-    'cogumelo',
-    'fantasminha',
-    'dragaozinho',
-  ],
 };
+
+/// Os de todos os grupos, em sequência.
+final offeredAvatars = [for (final group in agentAvatarGroups.values) ...group];
 
 /// O retrato do agente: o escolhido ([chosen]) ou, sem escolha ou com um id que
 /// este app não conhece, um tirado do id do nó — o mesmo em toda sessão.
 String agentAvatar(String id, {String? chosen}) {
   if (chosen != null && agentAvatars.containsKey(chosen)) return chosen;
-  final sprites = agentAvatars.keys;
-  return sprites.elementAt(stableHash(id) % sprites.length);
+  final hash = stableHash(id);
+  final drawn = agentAvatars.keys.elementAt(hash % agentAvatars.length);
+  // Sortear só entre os oferecidos trocaria o rosto de todo mundo: sorteia de
+  // novo apenas quem cairia num que hoje é do Duo.
+  return duoCritters.contains(drawn)
+      ? offeredAvatars[hash % offeredAvatars.length]
+      : drawn;
 }

@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/icons.dart';
+
 /// Os testes de consumo medem com as fontes do app: com a Ahem (a de todo
 /// teste) cada letra ocupa um quadrado e o segmentado estoura só aqui.
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
@@ -17,5 +19,6 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
     'JetBrains Mono',
     'packages/egeon_ds/fonts/JetBrainsMono-Variable.ttf',
   );
+  useAppIcons();
   await testMain();
 }

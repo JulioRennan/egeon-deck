@@ -28,4 +28,4 @@ dist/
 
 # Rust
 rust/target/
-docs/migracao/__pycache__/
+__pycache__/

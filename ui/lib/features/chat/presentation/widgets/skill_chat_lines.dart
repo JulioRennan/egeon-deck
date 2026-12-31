@@ -23,7 +23,7 @@ class SkillUseLine extends StatelessWidget {
       child: Row(
         spacing: EgeonSpace.s2,
         children: [
-          EgIcon(EgIcons.skill, size: EgeonSize.iconSm, color: c.accent),
+          EgIcon(EgIcons.skill, size: EgIconSize.sm, color: c.accent),
           Flexible(
             child: Text.rich(
               TextSpan(

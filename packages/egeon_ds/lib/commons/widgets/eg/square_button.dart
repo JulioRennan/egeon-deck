@@ -76,8 +76,8 @@ class SquareButton extends StatelessWidget {
                 child: EgIcon(
                   icon,
                   size: size < EgeonSize.controlMd
-                      ? EgeonSize.iconSm
-                      : EgeonSize.icon,
+                      ? EgIconSize.sm
+                      : EgIconSize.md,
                   color: foreground,
                 ),
               ),

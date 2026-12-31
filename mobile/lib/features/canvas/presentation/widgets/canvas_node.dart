@@ -147,7 +147,7 @@ class CanvasNode extends StatelessWidget {
                             NodeKind.queue => EgIcons.queue,
                             _ => EgIcons.terminal,
                           },
-                          size: 20,
+                          size: EgIconSize.lg,
                           color: c.textSecondary,
                         ),
                       ),
@@ -175,7 +175,7 @@ class CanvasNode extends StatelessWidget {
                                 const SizedBox(width: 6),
                                 EgIcon(
                                   EgIcons.crown,
-                                  size: 14,
+                                  size: EgIconSize.sm,
                                   color: persona.tint(c),
                                 ),
                               ],

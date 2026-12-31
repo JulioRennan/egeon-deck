@@ -82,7 +82,7 @@ class TouchButton extends StatelessWidget {
                   Spinner(size: 16, color: ink),
                   const SizedBox(width: 8),
                 ] else if (icon case final icon?) ...[
-                  EgIcon(icon, size: 18, color: ink),
+                  EgIcon.scaled(icon, dimension: 18, color: ink),
                   const SizedBox(width: 8),
                 ],
                 Flexible(
@@ -168,7 +168,7 @@ class PickButton extends StatelessWidget {
               ),
             ),
             if (onPressed != null)
-              EgIcon(EgIcons.chevronDown, size: 16, color: c.textSecondary),
+              EgIcon(EgIcons.chevronDown, color: c.textSecondary),
           ],
         ),
       ),

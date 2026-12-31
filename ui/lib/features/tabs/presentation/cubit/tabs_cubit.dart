@@ -39,22 +39,35 @@ class TabsCubit extends Cubit<TabsState> {
   /// A aba ativa e a posição dela; `-1` sem nenhuma.
   int get _active => state.tabs.indexWhere((t) => t.isActive);
 
+  /// As que o trilho mostra: as de um Duo ([skip]) ficam na seção dele, e
+  /// contá-las aqui daria a ⌘1 uma bancada que não é a primeira que se vê.
+  List<WorkbenchTab> _without(Set<String> skip) => [
+    for (final tab in state.tabs)
+      if (!skip.contains(tab.id)) tab,
+  ];
+
   /// ⌘→ / ⌘]: a aba da direita, e da última volta à primeira.
-  void next() => _step(1);
+  void next({Set<String> skip = const {}}) => _step(1, skip);
 
   /// ⌘← / ⌘[: a da esquerda, e da primeira volta à última.
-  void previous() => _step(-1);
+  void previous({Set<String> skip = const {}}) => _step(-1, skip);
 
-  void _step(int by) {
-    final tabs = state.tabs;
+  void _step(int by, Set<String> skip) {
+    final tabs = _without(skip);
+    final at = tabs.indexWhere((t) => t.isActive);
+    if (at < 0 && _active >= 0) {
+      // Numa bancada de fora da lista: entra por uma das pontas.
+      if (tabs.isNotEmpty) select((by > 0 ? tabs.first : tabs.last).id);
+      return;
+    }
     if (tabs.length < 2) return;
-    final at = _active < 0 ? 0 : _active;
-    select(tabs[(at + by) % tabs.length].id);
+    select(tabs[((at < 0 ? 0 : at) + by) % tabs.length].id);
   }
 
   /// ⌘1…⌘9: a aba de número [n] (a primeira é 1); número sem aba não faz nada.
-  void selectNumber(int n) {
-    if (n >= 1 && n <= state.tabs.length) select(state.tabs[n - 1].id);
+  void selectNumber(int n, {Set<String> skip = const {}}) {
+    final tabs = _without(skip);
+    if (n >= 1 && n <= tabs.length) select(tabs[n - 1].id);
   }
 
   /// ⌘W: fecha a aba da frente. A bancada continua rodando e volta pela barra.

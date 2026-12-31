@@ -10,6 +10,7 @@ use crate::features::chat::view::BlockOp;
 use crate::protocol::app::{AppEffect, AppState};
 use crate::protocol::chat::VoiceNotice;
 use crate::protocol::dictation::DictationState;
+use crate::protocol::duo::DuosState;
 use crate::protocol::files::{FileState, FilesState};
 use crate::protocol::library::LibraryState;
 use crate::protocol::limits::LimitsState;
@@ -178,6 +179,14 @@ pub const TOPICS: &[TopicSpec] = &[
         about: "O dicionário de pronúncia da voz.",
         event: shape::<VoiceWordsEvent>,
         example: "voice_words",
+    },
+    TopicSpec {
+        pattern: "duos",
+        subject: Talk,
+        audience: Public,
+        about: "O Duo: a ficha, o que ele faz agora, as tarefas, a conversa e a memória.",
+        event: shape::<DuosState>,
+        example: "duos",
     },
     TopicSpec {
         pattern: "dictation",

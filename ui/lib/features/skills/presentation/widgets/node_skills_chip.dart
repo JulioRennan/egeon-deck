@@ -141,8 +141,8 @@ class _NodeSkillsChipState extends State<NodeSkillsChip> {
                       children: [
                         if (active.isEmpty)
                           EgIcon(
-                            EgIcons.sparkle,
-                            size: EgeonSize.iconSm - 2,
+                            EgIcons.skill,
+                            size: EgIconSize.xs,
                             color: color,
                           )
                         else

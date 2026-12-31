@@ -48,7 +48,12 @@ class Counter extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 if (icon != null) ...[
-                  EgIcon(icon!, size: 10, strokeWidth: 1.75, color: foreground),
+                  EgIcon.scaled(
+                    icon!,
+                    dimension: 10,
+                    bold: true,
+                    color: foreground,
+                  ),
                   const SizedBox(width: 2),
                 ],
                 Text(

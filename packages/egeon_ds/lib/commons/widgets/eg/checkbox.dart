@@ -199,8 +199,8 @@ class Checkbox extends StatelessWidget {
               child: on
                   ? EgIcon(
                       indeterminate ? EgIcons.minus : EgIcons.check,
-                      size: 12,
-                      strokeWidth: 2,
+                      size: EgIconSize.xs,
+                      bold: true,
                       color: enabled ? c.onAccent : c.textDisabled,
                     )
                   : null,

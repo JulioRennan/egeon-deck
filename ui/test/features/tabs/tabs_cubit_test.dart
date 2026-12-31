@@ -85,4 +85,18 @@ void main() {
     expect(repo.closed, ['a']);
     expect(repo.picked, ['b', 'c']);
   });
+
+  test('as de um Duo ficam fora da conta de ⌘n, ⌘] e ⌘[', () async {
+    await settle();
+    repo.push([a, b, c]);
+    await settle();
+    cubit
+      ..selectNumber(2, skip: {'b'})
+      ..next(skip: {'b'})
+      ..next(skip: {'a'})
+      ..previous(skip: {'a'});
+    await settle();
+    // Na bancada de fora da conta, ⌘] entra pela primeira e ⌘[ pela última.
+    expect(repo.picked, ['c', 'c', 'b', 'c']);
+  });
 }

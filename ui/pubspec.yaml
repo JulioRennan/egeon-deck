@@ -48,6 +48,8 @@ flutter:
   assets:
     - assets/file_icons/
     - assets/file_icons/icons/
+    - assets/duos/
+    - assets/menu/
     - assets/form/
   fonts:
     - family: Noto Sans

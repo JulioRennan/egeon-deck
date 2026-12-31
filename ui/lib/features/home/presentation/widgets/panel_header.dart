@@ -97,15 +97,6 @@ class _Header extends StatelessWidget {
   final VoidCallback onDragEnd;
   final VoidCallback onClose;
 
-  static const _grip = EgIconData('grip', [
-    EgRect(5, 3.5, 2, 2, 1),
-    EgRect(9, 3.5, 2, 2, 1),
-    EgRect(5, 7, 2, 2, 1),
-    EgRect(9, 7, 2, 2, 1),
-    EgRect(5, 10.5, 2, 2, 1),
-    EgRect(9, 10.5, 2, 2, 1),
-  ]);
-
   @override
   Widget build(BuildContext context) {
     final c = context.eg;
@@ -139,7 +130,7 @@ class _Header extends StatelessWidget {
                 child: Row(
                   spacing: EgeonSpace.s2,
                   children: [
-                    EgIcon(_grip, color: c.textMuted),
+                    EgIcon(EgIcons.grip, color: c.textMuted),
                     EgIcon(PanelToggles.iconOf(panel), color: c.textSecondary),
                     Text(panel.label, style: title),
                     Flexible(

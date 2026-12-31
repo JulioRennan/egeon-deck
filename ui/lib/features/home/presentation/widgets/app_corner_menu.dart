@@ -331,7 +331,11 @@ class _AccountRow extends StatelessWidget {
           maxLines: 1,
           style: _aside(c),
         ),
-        EgIcon(EgIcons.chevronRight, size: 12, color: c.textSecondary),
+        EgIcon(
+          EgIcons.chevronRight,
+          size: EgIconSize.xs,
+          color: c.textSecondary,
+        ),
       ],
     );
   }

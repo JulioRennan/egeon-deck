@@ -131,7 +131,11 @@ class TemplatePage extends StatelessWidget {
         leading: SizedBox.square(
           dimension: 40,
           child: Center(
-            child: EgIcon(EgIcons.terminal, size: 20, color: c.textSecondary),
+            child: EgIcon(
+              EgIcons.terminal,
+              size: EgIconSize.lg,
+              color: c.textSecondary,
+            ),
           ),
         ),
         title: card.id,

@@ -6,6 +6,7 @@ pub mod app;
 pub mod catalog;
 pub mod chat;
 pub mod dictation;
+pub mod duo;
 pub mod files;
 pub mod handler;
 pub mod http;

@@ -136,9 +136,9 @@ class AddSlot extends StatelessWidget {
             color: s.pressed ? c.steelActive : null,
             borderRadius: BorderRadius.circular(radius),
           ),
-          child: EgIcon(
+          child: EgIcon.scaled(
             EgIcons.plus,
-            size: size > 50 ? 20 : 16,
+            dimension: size > 50 ? 20 : 16,
             color: c.textSecondary,
           ),
         ),

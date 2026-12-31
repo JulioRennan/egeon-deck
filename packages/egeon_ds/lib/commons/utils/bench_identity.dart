@@ -66,10 +66,17 @@ abstract final class BenchIdentity {
   static Iterable<String> get oldNames => _fromName.keys;
 }
 
-/// As iniciais da bancada: a primeira letra em maiúscula e a segunda como
-/// está.
+/// As iniciais da bancada: a primeira letra das duas primeiras palavras, ou as
+/// duas primeiras letras do nome de uma palavra só.
 String benchInitials(String name) {
-  final letters = name.trim().characters.take(2).toList();
-  if (letters.isEmpty) return '?';
+  final words = name
+      .split(RegExp(r'[\s\-_/.]+'))
+      .where((w) => w.isNotEmpty)
+      .toList();
+  if (words.isEmpty) return '?';
+  if (words.length > 1) {
+    return words.take(2).map((w) => w.characters.first.toUpperCase()).join();
+  }
+  final letters = words.single.characters.take(2).toList();
   return [letters.first.toUpperCase(), ...letters.skip(1)].join();
 }

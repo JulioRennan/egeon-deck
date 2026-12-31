@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:egeon_deck/commons/utils/agent_avatar.dart';
+import 'package:egeon_deck/commons/utils/agent_identity.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -26,9 +27,29 @@ void main() {
     expect(agentAvatar('claude', chosen: 'nao-existe'), agentAvatar('claude'));
   });
 
-  test('os grupos trazem cada retrato uma vez', () {
-    final grouped = agentAvatarGroups.values.expand((g) => g).toList();
-    expect(grouped.toSet(), agentAvatars.keys.toSet());
-    expect(grouped, hasLength(agentAvatars.length));
+  test('os grupos e os rostos do Duo trazem cada retrato uma vez', () {
+    final all = [...offeredAvatars, ...duoCritters];
+    expect(all.toSet(), agentAvatars.keys.toSet());
+    expect(all, hasLength(agentAvatars.length));
+  });
+
+  test('ninguém mais ganha um Bichinho, e o resto fica como estava', () {
+    final sprites = agentAvatars.keys.toList();
+    var redrawn = 0;
+    for (var i = 0; i < 1000; i++) {
+      final before = sprites[stableHash('agente-$i') % sprites.length];
+      final now = agentAvatar('agente-$i');
+      expect(offeredAvatars, contains(now));
+      if (duoCritters.contains(before)) {
+        redrawn++;
+      } else {
+        expect(now, before);
+      }
+    }
+    expect(redrawn, greaterThan(0));
+  });
+
+  test('quem já tinha escolhido um Bichinho continua com ele', () {
+    expect(agentAvatar('claude', chosen: 'slime'), 'slime');
   });
 }

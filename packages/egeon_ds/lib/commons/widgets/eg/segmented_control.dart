@@ -117,7 +117,7 @@ class SegmentedControl<T> extends StatelessWidget {
                           if (options[i].icon != null) ...[
                             EgIcon(
                               options[i].icon!,
-                              size: EgeonSize.iconSm,
+                              size: EgIconSize.sm,
                               color: foreground,
                             ),
                             const SizedBox(width: 6),

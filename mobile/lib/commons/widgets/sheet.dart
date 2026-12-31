@@ -238,7 +238,7 @@ Future<void> showActions(
               constraints: const BoxConstraints(minHeight: 52),
               child: Row(
                 children: [
-                  EgIcon(action.icon, size: 20, color: color),
+                  EgIcon(action.icon, size: EgIconSize.lg, color: color),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Text(

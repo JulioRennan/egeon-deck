@@ -140,7 +140,7 @@ class _PreviewCrumb extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 6),
               child: EgIcon(
                 EgIcons.chevronRight,
-                size: EgeonEditorSize.iconXs,
+                size: EgIconSize.xs,
                 color: c.textMuted,
               ),
             ),

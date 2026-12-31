@@ -66,7 +66,11 @@ class MessageQuoteChips extends StatelessWidget {
                         if (q.path case final path?)
                           FileTypeIcon(path, size: 12)
                         else
-                          EgIcon(EgIcons.crosshair, size: 12, color: color),
+                          EgIcon(
+                            EgIcons.crosshair,
+                            size: EgIconSize.xs,
+                            color: color,
+                          ),
                         Flexible(
                           child: Text(
                             q.chip,

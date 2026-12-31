@@ -173,7 +173,7 @@ class _Empty extends StatelessWidget {
             ),
             child: Column(
               children: [
-                EgIcon(EgIcons.folder, size: 26, color: c.accent),
+                EgIcon.scaled(EgIcons.folder, dimension: 26, color: c.accent),
                 const SizedBox(height: EgeonSpace.s2),
                 Text(
                   'Adicionar pastas…',

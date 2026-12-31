@@ -1,0 +1,120 @@
+import 'dart:async';
+
+import 'package:egeon_deck/core/domain/entities/organization.dart';
+import 'package:egeon_deck/features/duo/domain/entities/duo.dart';
+import 'package:egeon_deck/features/duo/domain/entities/duo_job.dart';
+import 'package:egeon_deck/features/duo/domain/entities/duo_profile.dart';
+import 'package:egeon_deck/features/duo/domain/entities/duo_routine.dart';
+import 'package:egeon_deck/features/duo/domain/errors/duo_error.dart';
+import 'package:egeon_deck/features/duo/domain/repository/duo_repository.dart';
+
+/// Os Duos em memória: entrega os [duos] ao assinar, guarda cada comando em
+/// [calls] e recusa com [refuse] quando dado.
+class FakeDuoRepository implements DuoRepository {
+  FakeDuoRepository({
+    this.duos = const [],
+    this.organization = const Organization(),
+  });
+
+  List<Duo> duos;
+  Organization organization;
+  final calls = <String>[];
+  String? refuse;
+
+  /// O último formulário mandado.
+  DuoProfile? profile;
+  DuoRoutineForm? form;
+
+  /// O que o teste de uma rotina acha.
+  DuoRoutineTried tried = const DuoRoutineTried(found: true, text: 'Achou.');
+
+  /// Dado, o próximo comando espera por ele.
+  Completer<void>? gate;
+
+  final _duos = StreamController<List<Duo>>.broadcast();
+  final _organizations = StreamController<Organization>.broadcast();
+
+  void push(List<Duo> next) {
+    duos = next;
+    _duos.add(next);
+  }
+
+  void pushOrganization(Organization next) {
+    organization = next;
+    _organizations.add(next);
+  }
+
+  @override
+  Stream<List<Duo>> watch() async* {
+    yield duos;
+    yield* _duos.stream;
+  }
+
+  @override
+  Stream<Organization> watchOrganization() async* {
+    yield organization;
+    yield* _organizations.stream;
+  }
+
+  Future<void> _command(String call) async {
+    calls.add(call);
+    await gate?.future;
+    if (refuse case final message?) throw DuoRefused(message);
+  }
+
+  @override
+  Future<void> create(DuoProfile profile) {
+    this.profile = profile;
+    return _command('create ${profile.name}');
+  }
+
+  @override
+  Future<void> update(DuoProfile profile) {
+    this.profile = profile;
+    return _command('update ${profile.id}');
+  }
+
+  @override
+  Future<void> dismiss(String duo) => _command('dismiss $duo');
+
+  @override
+  Future<void> say(String duo, String text) => _command('say $duo: $text');
+
+  @override
+  Future<void> answer(String duo, String job, String text) =>
+      _command('answer $duo/$job: $text');
+
+  @override
+  Future<void> move(String duo, String job, DuoMove move) =>
+      _command('${move.name} $duo/$job');
+
+  @override
+  Future<void> forget(String duo, int fact) => _command('forget $duo/$fact');
+
+  @override
+  Future<void> openLink(String url) => _command('open $url');
+
+  @override
+  Future<void> saveRoutine(String duo, DuoRoutineForm form, {String? routine}) {
+    this.form = form;
+    return _command('routine $duo/${routine ?? 'nova'}');
+  }
+
+  @override
+  Future<DuoRoutineTried> tryRoutine(
+    String duo,
+    DuoRoutineForm form, {
+    String? routine,
+  }) async {
+    this.form = form;
+    await _command('try $duo/${routine ?? 'nova'}');
+    return tried;
+  }
+
+  @override
+  Future<void> actOnRoutine(
+    String duo,
+    String routine,
+    DuoRoutineAction action,
+  ) => _command('${action.name} $duo/$routine');
+}

@@ -1,27 +1,37 @@
 import 'package:flutter/widgets.dart';
 
-import '../../../../commons/widgets/eg/button.dart';
+import '../../../../commons/utils/app_shortcut.dart';
 import '../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../commons/widgets/eg/menu.dart';
 import '../../../../commons/widgets/eg/popover.dart';
+import '../../../../commons/widgets/eg/pressable.dart';
+import '../../../../commons/widgets/menu_entry.dart';
+import '../../../../commons/widgets/side_header.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
+import '../../domain/entities/sidebar_bench.dart';
 import '../../domain/entities/sidebar_filters.dart';
 import '../../domain/entities/sidebar_tab.dart';
 import '../../domain/entities/sidebar_tree.dart';
 import 'bench_actions.dart';
+import 'bench_card.dart';
 import 'group_actions.dart';
-import 'sidebar_active_view.dart';
 import 'sidebar_commands.dart';
 import 'sidebar_drop.dart';
 import 'sidebar_filters_panel.dart';
-import 'sidebar_header.dart';
+import 'sidebar_item.dart';
+import 'sidebar_menus.dart';
+import 'sidebar_section.dart';
 import 'sidebar_tree_view.dart';
 
-/// A barra lateral por inteiro, para dentro da gaveta: cabeçalho (visão, busca
-/// e "Novo") e a lista que rola — a árvore ou as ativas, já filtradas pela
-/// busca.
+/// Quem monta a casca envolve o cartão da bancada para ele se arrastar até uma
+/// divisão da janela.
+typedef BenchWrap = Widget Function(SidebarBench bench, Widget child);
+
+/// O menu lateral aberto (decisão 148): em cima, Procurar e as ferramentas;
+/// embaixo, rolando juntos, os Duos, "Suas bancadas" (as últimas em que se
+/// mexeu) e "Workspaces" (a árvore inteira, em ordem fixa).
 class SidebarPanel extends StatefulWidget {
   const SidebarPanel({
     required this.tree,
@@ -32,20 +42,16 @@ class SidebarPanel extends StatefulWidget {
     required this.commands,
     required this.onDrop,
     required this.onPlan,
+    required this.onSearch,
+    this.tools,
+    this.duos,
+    this.taken = const {},
+    this.ownerOf,
+    this.wrapBench,
     this.onCollapse,
     this.onAppMenu,
-    this.conversations,
-    this.chat = false,
     super.key,
   });
-
-  /// Tipo chat (a coluna fixa do modo chat): as bancadas viram linhas de chat,
-  /// e a da tela abre com estas conversas embaixo.
-  final Widget? conversations;
-
-  /// Tipo chat: as bancadas em linhas de chat, sem o fio da árvore (a
-  /// barra lateral é a coluna fixa ao lado das bancadas).
-  final bool chat;
 
   final SidebarTree tree;
   final SidebarTab tab;
@@ -56,43 +62,50 @@ class SidebarPanel extends StatefulWidget {
   final void Function(DragItem item, Drop target) onDrop;
   final PlanDrop onPlan;
 
-  /// Recolher a gaveta (o último botão do cabeçalho).
+  /// "Procurar": a paleta "Ir para…".
+  final VoidCallback onSearch;
+
+  /// Skills, Componentes e Templates: são de outras features, e quem compõe a
+  /// casca os monta.
+  final Widget? tools;
+
+  /// A seção dos Duos, também de outra feature.
+  final Widget? duos;
+
+  /// As bancadas que já aparecem na seção dos Duos.
+  final Set<String> taken;
+  final BenchFace? ownerOf;
+  final BenchWrap? wrapBench;
   final VoidCallback? onCollapse;
 
   /// O menu ☰ do app (fora do macOS): quem o abre recebe o `context` da
   /// barra, que é onde os cubits do app estão.
   final void Function(BuildContext context, Rect anchor)? onAppMenu;
 
+  /// Quantas de "Suas bancadas" aparecem antes de "Ver todas".
+  static const shownBenches = 3;
+
   @override
   State<SidebarPanel> createState() => _SidebarPanelState();
 }
 
 class _SidebarPanelState extends State<SidebarPanel> {
-  final _query = TextEditingController();
-  final _focus = FocusNode(debugLabel: 'busca da barra lateral');
-  bool _searching = false;
-  String _text = '';
   final _filters = ValueNotifier(SidebarFilters.none);
+  bool _benchesOpen = true;
 
-  void _toggleSearch() {
-    setState(() {
-      _searching = !_searching;
-      if (!_searching) {
-        _query.clear();
-        _text = '';
-      }
-    });
-  }
-
-  void _clear() {
-    _query.clear();
-    _filters.value = SidebarFilters.none;
-    setState(() => _text = '');
-  }
+  /// "Última atividade" fecha a árvore e mostra todas as suas; dá para mexer
+  /// nas duas coisas à mão depois.
+  late bool _workspacesOpen = widget.tab == SidebarTab.all;
+  late bool _allBenches = widget.tab == SidebarTab.active;
 
   @override
   void didUpdateWidget(SidebarPanel old) {
     super.didUpdateWidget(old);
+    if (old.tab != widget.tab) {
+      _workspacesOpen = widget.tab == SidebarTab.all;
+      _allBenches = widget.tab == SidebarTab.active;
+      _benchesOpen = _benchesOpen || _allBenches;
+    }
     // O popover aberto relê a visão e a árvore: uma cópia nova o reconstrói
     // (fora da construção, que não deixa avisar ouvintes).
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -106,11 +119,12 @@ class _SidebarPanelState extends State<SidebarPanel> {
 
   @override
   void dispose() {
-    _query.dispose();
-    _focus.dispose();
     _filters.dispose();
     super.dispose();
   }
+
+  void _filter(SidebarFilters filters) =>
+      setState(() => _filters.value = filters);
 
   void _filtersPopover(Rect anchor) => showPopover(
     context,
@@ -122,10 +136,7 @@ class _SidebarPanelState extends State<SidebarPanel> {
       listenable: _filters,
       builder: (_, _) => SidebarFiltersPanel(
         filters: _filters.value,
-        onFilters: (f) {
-          _filters.value = f;
-          setState(() {});
-        },
+        onFilters: _filter,
         tab: widget.tab,
         onTab: widget.onTab,
         tree: widget.tree,
@@ -133,95 +144,45 @@ class _SidebarPanelState extends State<SidebarPanel> {
     ),
   );
 
-  void _newMenu(Rect anchor) => showMenu(
-    context,
-    anchor: anchor,
-    placement: PopoverPlacement.bottomEnd,
-    width: 260,
-    items: [
-      MenuItem(
-        'Novo workspace…',
-        icon: EgIcons.layers,
-        onSelected: widget.commands.onCreateWorkspace,
-      ),
-      const MenuSeparator(),
-      MenuItem(
-        'Nova bancada…',
-        icon: EgIcons.plus,
-        onSelected: widget.commands.onCreateBench,
-      ),
-    ],
-  );
+  void _benchMenu(BuildContext context, SidebarBench bench, Rect anchor) =>
+      showMenu(
+        context,
+        anchor: anchor,
+        placement: PopoverPlacement.bottomEnd,
+        width: 232,
+        items: benchMenu(
+          context,
+          bench: bench,
+          actions: widget.benches,
+          commands: widget.commands,
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
     final filters = _filters.value;
-    final searching = _text.trim().isNotEmpty || !filters.isEmpty;
-    final shown = widget.tree.filtered(_text).narrowed(filters);
-    final active = widget.tab == SidebarTab.active;
-    final empty = active ? shown.activeCount == 0 : shown.isEmpty;
+    final shown = widget.tree.narrowed(filters);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SidebarHeader(
-          tab: widget.tab,
-          onTab: widget.onTab,
-          allCount: widget.tree.allCount,
-          activeCount: widget.tree.activeCount,
-          wantsAttention: widget.tree.wantsAttention,
-          searching: _searching,
-          onToggleSearch: _toggleSearch,
-          query: _query,
-          searchFocus: _focus,
-          onQuery: (value) => setState(() => _text = value),
-          onNew: _newMenu,
-          onFilters: _filtersPopover,
-          filterCount: filters.count,
-          onCollapse: widget.onCollapse,
-          onAppMenu: widget.onAppMenu == null
-              ? null
-              : (anchor) => widget.onAppMenu!(context, anchor),
-        ),
-        const SizedBox(height: EgeonSpace.s2),
-        if (!filters.isEmpty)
+        _top(filters),
+        ?widget.tools,
+        if (!filters.isEmpty) ...[
+          const SizedBox(height: EgeonSpace.s3),
           SidebarFilterSummary(
             count: filters.count,
-            onClear: () {
-              _filters.value = SidebarFilters.none;
-              setState(() {});
-            },
+            onClear: () => _filter(SidebarFilters.none),
           ),
+        ],
         Expanded(
           child: SingleChildScrollView(
-            // 10 do painel e 2 da lista (a v3), 4 de ar em cima; na coluna do
-            // chat o respiro é da coluna.
-            padding: !widget.chat
-                ? const EdgeInsets.fromLTRB(12, 4, 12, 10)
-                : const EdgeInsets.only(top: EgeonSpace.s1),
+            padding: const EdgeInsets.only(bottom: EgeonSpace.s6),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (!active)
-                  SidebarTreeView(
-                    tree: shown,
-                    groups: widget.groups,
-                    benches: widget.benches,
-                    commands: widget.commands,
-                    onDrop: widget.onDrop,
-                    onPlan: widget.onPlan,
-                    conversations: widget.conversations,
-                    chat: widget.chat,
-                  )
-                else
-                  SidebarActiveView(
-                    tree: shown,
-                    benches: widget.benches,
-                    commands: widget.commands,
-                    conversations: widget.conversations,
-                    chat: widget.chat,
-                  ),
-                if (empty)
-                  _Empty(searching: searching, active: active, onClear: _clear),
+                ?widget.duos,
+                _yours(context, shown, filtered: !filters.isEmpty),
+                _workspaces(shown, filtered: !filters.isEmpty),
               ],
             ),
           ),
@@ -229,55 +190,195 @@ class _SidebarPanelState extends State<SidebarPanel> {
       ],
     );
   }
-}
 
-class _Empty extends StatelessWidget {
-  const _Empty({
-    required this.searching,
-    required this.active,
-    required this.onClear,
-  });
-
-  final bool searching;
-  final bool active;
-  final VoidCallback onClear;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.eg;
-    final message = searching
-        ? 'Nenhuma bancada com esses filtros.'
-        : active
-        ? 'Nenhuma bancada de pé.\nAbra uma na visão Todas.'
-        : 'Nenhuma bancada.\nUse + para criar,\nvazia ou de um template.';
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        EgeonSpace.s4,
-        EgeonSpace.s6,
-        EgeonSpace.s4,
-        0,
+  Widget _top(SidebarFilters filters) => Row(
+    children: [
+      Expanded(
+        child: MenuEntry(
+          icon: EgIcons.search,
+          label: 'Procurar',
+          // Fora do macOS o atalho é comprido e o ☰ já toma um lugar.
+          shortcut: usesCommandKey ? appShortcutLabel('K') : null,
+          wide: true,
+          onPressed: widget.onSearch,
+        ),
       ),
-      child: Column(
-        children: [
-          Text(
-            message,
-            textAlign: TextAlign.center,
-            style: EgeonType.small.copyWith(
-              color: c.textMuted,
-              decoration: TextDecoration.none,
-            ),
+      _Anchored(
+        onPressed: _filtersPopover,
+        builder: (open) => SideHeaderButton(
+          icon: EgIcons.filter,
+          tooltip: switch (filters.count) {
+            0 => 'Filtros',
+            1 => 'Filtros · 1 ligado',
+            final n => 'Filtros · $n ligados',
+          },
+          selected: !filters.isEmpty,
+          onPressed: open,
+        ),
+      ),
+      if (widget.onAppMenu case final onAppMenu?)
+        _Anchored(
+          onPressed: (anchor) => onAppMenu(context, anchor),
+          builder: (open) => SideHeaderButton(
+            icon: EgIcons.menu,
+            tooltip: 'Menu do app',
+            onPressed: open,
           ),
-          if (searching) ...[
-            const SizedBox(height: EgeonSpace.s3),
-            Button(
-              label: 'Limpar filtros',
-              size: ButtonSize.sm,
-              kind: ButtonKind.ghost,
-              onPressed: onClear,
+        ),
+      if (widget.onCollapse != null)
+        SideHeaderButton(
+          icon: sideCollapseIcon,
+          tooltip: 'Recolher o menu',
+          onPressed: widget.onCollapse,
+        ),
+    ],
+  );
+
+  Widget _yours(
+    BuildContext context,
+    SidebarTree shown, {
+    required bool filtered,
+  }) {
+    final all = [
+      for (final bench in [...shown.recent, ...shown.stale])
+        if (!widget.taken.contains(bench.id)) bench,
+    ];
+    final list = _allBenches
+        ? all
+        : all.take(SidebarPanel.shownBenches).toList();
+    final hidden = all.length > SidebarPanel.shownBenches;
+    return SidebarSection(
+      icon: EgIcons.benches,
+      title: 'Suas bancadas',
+      open: _benchesOpen,
+      onToggle: () => setState(() => _benchesOpen = !_benchesOpen),
+      attention: all.fold(0, (sum, b) => sum + b.activity.attention),
+      addTooltip: 'Nova bancada',
+      onAdd: widget.commands.onCreateBench,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: EgeonSpace.s1,
+        children: [
+          for (final bench in list)
+            KeyedSubtree(
+              key: ValueKey('yours-${bench.id}'),
+              child: _wrapped(
+                bench,
+                BenchCard(
+                  bench: bench,
+                  onPressed: () => widget.benches.onSelect(bench.id),
+                  onMenu: (anchor) => _benchMenu(context, bench, anchor),
+                ),
+              ),
             ),
-          ],
+          if (hidden)
+            _More(
+              _allBenches ? 'Ver menos' : 'Ver todas',
+              onPressed: () => setState(() => _allBenches = !_allBenches),
+            ),
+          if (all.isEmpty)
+            _Note(
+              filtered
+                  ? 'Nenhuma com esses filtros.'
+                  : 'As bancadas em que você mexer aparecem aqui.',
+            ),
         ],
       ),
     );
   }
+
+  Widget _wrapped(SidebarBench bench, Widget card) =>
+      widget.wrapBench?.call(bench, card) ?? card;
+
+  Widget _workspaces(SidebarTree shown, {required bool filtered}) =>
+      SidebarSection(
+        icon: EgIcons.workspaces,
+        title: 'Workspaces',
+        open: _workspacesOpen,
+        onToggle: () => setState(() => _workspacesOpen = !_workspacesOpen),
+        attention:
+            shown.workspaces.fold(0, (sum, w) => sum + w.activity.attention) +
+            shown.orphans.fold(0, (sum, b) => sum + b.activity.attention),
+        addTooltip: 'Novo workspace',
+        onAdd: widget.commands.onCreateWorkspace,
+        child: shown.workspaces.isEmpty && shown.orphans.isEmpty
+            ? _Note(
+                filtered
+                    ? 'Nenhuma bancada com esses filtros.'
+                    : 'Nenhum workspace. Use + para criar.',
+              )
+            : SidebarTreeView(
+                tree: shown,
+                groups: widget.groups,
+                benches: widget.benches,
+                commands: widget.commands,
+                onDrop: widget.onDrop,
+                onPlan: widget.onPlan,
+                ownerOf: widget.ownerOf,
+              ),
+      );
+}
+
+/// O botão que abre algo embaixo de si: entrega a âncora na hora do clique.
+class _Anchored extends StatelessWidget {
+  const _Anchored({required this.onPressed, required this.builder});
+
+  final ValueChanged<Rect> onPressed;
+  final Widget Function(VoidCallback open) builder;
+
+  @override
+  Widget build(BuildContext context) => Builder(
+    builder: (context) => builder(() {
+      final box = context.findRenderObject()! as RenderBox;
+      onPressed(box.localToGlobal(Offset.zero) & box.size);
+    }),
+  );
+}
+
+/// O texto começa onde começam os nomes dos cartões.
+const _noteInset = 54.0;
+
+class _More extends StatelessWidget {
+  const _More(this.label, {required this.onPressed});
+
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => Pressable(
+    onPressed: onPressed,
+    semanticLabel: label,
+    builder: (context, s) => Container(
+      height: MenuEntry.height,
+      padding: const EdgeInsets.only(left: _noteInset),
+      alignment: Alignment.centerLeft,
+      child: Text(
+        label,
+        style: EgeonType.caption.copyWith(
+          color: s.hovered ? context.eg.textPrimary : context.eg.textSecondary,
+          decoration: TextDecoration.none,
+        ),
+      ),
+    ),
+  );
+}
+
+class _Note extends StatelessWidget {
+  const _Note(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(MenuEntry.inset, 6, MenuEntry.inset, 6),
+    child: Text(
+      text,
+      style: EgeonType.caption.copyWith(
+        color: context.eg.textMuted,
+        fontWeight: FontWeight.w400,
+        letterSpacing: 0,
+        decoration: TextDecoration.none,
+      ),
+    ),
+  );
 }

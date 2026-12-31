@@ -2,11 +2,13 @@
 
 use super::app::*;
 use super::dictation::*;
+use super::duo::*;
 use super::message::{Command, CommandKind, Event, EventBody, Reply, Topic};
 use super::node::NodeTarget;
 use super::voice_mode::*;
 use super::voice_words::*;
 use crate::commons::ids::{NodeId, WorkbenchId};
+use crate::features::duo::routine::{OnFind, Run, RunResult, Source, TimeOfDay, When};
 
 pub fn commands() -> Vec<(&'static str, Command)> {
     let c = |id, kind| Command { id, kind };
@@ -51,6 +53,115 @@ pub fn commands() -> Vec<(&'static str, Command)> {
                 475,
                 CommandKind::SetVoiceWords(VoiceWords {
                     words: vec![voice_word()],
+                }),
+            ),
+        ),
+        (
+            "subscribe_duos",
+            c(478, CommandKind::Subscribe { topic: Topic::Duos }),
+        ),
+        (
+            "duo_create",
+            c(
+                479,
+                CommandKind::DuoCreate(DuoForm {
+                    profile: duo_profile(""),
+                }),
+            ),
+        ),
+        (
+            "duo_set",
+            c(
+                480,
+                CommandKind::DuoSet(DuoForm {
+                    profile: duo_profile("egeon"),
+                }),
+            ),
+        ),
+        (
+            "duo_say",
+            c(
+                481,
+                CommandKind::DuoSay(DuoSay {
+                    duo: "egeon".into(),
+                    text: "O chat demora para abrir".into(),
+                }),
+            ),
+        ),
+        (
+            "duo_answer",
+            c(
+                482,
+                CommandKind::DuoAnswer(DuoAnswer {
+                    duo: "egeon".into(),
+                    task: "chat-rapido".into(),
+                    text: "Pode apagar".into(),
+                }),
+            ),
+        ),
+        (
+            "duo_task",
+            c(
+                483,
+                CommandKind::DuoTask(DuoTaskMove {
+                    duo: "egeon".into(),
+                    task: "chat-rapido".into(),
+                    action: DuoMove::Merge,
+                }),
+            ),
+        ),
+        (
+            "duo_forget",
+            c(
+                484,
+                CommandKind::DuoForget(DuoForget {
+                    duo: "egeon".into(),
+                    fact: 1,
+                }),
+            ),
+        ),
+        (
+            "duo_routine_save",
+            c(
+                486,
+                CommandKind::DuoRoutineSave(DuoRoutineSave {
+                    duo: "egeon".into(),
+                    routine: None,
+                    form: routine_form(),
+                }),
+            ),
+        ),
+        (
+            "duo_routine_try",
+            c(
+                487,
+                CommandKind::DuoRoutineTry(DuoRoutineSave {
+                    duo: "egeon".into(),
+                    routine: Some("issues-novas".into()),
+                    form: DuoRoutineForm {
+                        when: When::Every { minutes: 60 },
+                        ..routine_form()
+                    },
+                }),
+            ),
+        ),
+        (
+            "duo_routine",
+            c(
+                488,
+                CommandKind::DuoRoutine(DuoRoutineMove {
+                    duo: "egeon".into(),
+                    routine: "issues-novas".into(),
+                    action: DuoRoutineAction::Pause,
+                }),
+            ),
+        ),
+        (
+            "duo_remove",
+            c(
+                485,
+                CommandKind::DuoRemove(DuoRef {
+                    duo: "egeon".into(),
                 }),
             ),
         ),
@@ -177,7 +288,27 @@ pub fn replies() -> Vec<(&'static str, Reply)> {
             },
         ],
     };
-    vec![("assistant_settings", Reply::with(405, &view))]
+    let tried = DuoRoutineTried {
+        found: true,
+        text: "Chegou a issue 41, sobre a rolagem no Linux.".into(),
+    };
+    vec![
+        ("assistant_settings", Reply::with(405, &view)),
+        ("duo_routine_try", Reply::with(487, &tried)),
+    ]
+}
+
+fn routine_form() -> DuoRoutineForm {
+    DuoRoutineForm {
+        name: "Issues novas".into(),
+        request: "Vê se chegou issue nova".into(),
+        when: When::Weekdays {
+            at: TimeOfDay::try_from("08:00".to_owned()).unwrap_or_default(),
+        },
+        looks_at: vec![Source::IssuesAndPrs],
+        on_find: OnFind::Suggest,
+        always_tell: false,
+    }
 }
 
 fn state(update: UpdateView, enabled: bool) -> Event {
@@ -205,6 +336,147 @@ fn voice_word() -> VoiceWord {
     VoiceWord {
         word: "cache".into(),
         spoken: "quéche".into(),
+    }
+}
+
+fn duo_profile(id: &str) -> DuoProfile {
+    DuoProfile {
+        id: id.into(),
+        name: "Egeon".into(),
+        face: "dragao".into(),
+        projects: vec!["p1".into()],
+        config: Some("/Users/eu/.claude-pessoal".into()),
+        model: Some("opus".into()),
+        effort: Some("high".into()),
+    }
+}
+
+fn duos() -> Event {
+    let item = |id: &str, text: &str, state: DuoItemState, technical: bool| DuoItem {
+        id: id.into(),
+        text: text.into(),
+        state,
+        technical,
+        note: (state == DuoItemState::Verified).then(|| "abriu em 80 ms".into()),
+    };
+    let line = |at: u64, by: Speaker, text: &str, card: Option<DuoCard>| DuoLine {
+        at,
+        by,
+        text: text.into(),
+        card,
+    };
+    let working = DuoTask {
+        id: "chat-rapido".into(),
+        title: "Chat rápido".into(),
+        request: "O chat demora para abrir".into(),
+        project: "p1".into(),
+        state: DuoTaskState::Checking,
+        done: 1,
+        total: 2,
+        items: vec![
+            item("1", "Abre rápido", DuoItemState::Verified, false),
+            item("2", "Índice novo", DuoItemState::Claimed, true),
+        ],
+        workbench: Some("1a2b3c4d".into()),
+        branch: Some("duo/chat-rapido".into()),
+        base: Some("main".into()),
+        delivery: Some(DuoDelivery {
+            commit: "9f8e7d6c5b".into(),
+            files: 6,
+            summary: Some("O chat abre do índice".into()),
+            approved: false,
+            review: None,
+        }),
+        question: None,
+        notice: None,
+        created_at: 1_798_000_000_000,
+    };
+    let waiting = DuoTask {
+        id: "menu-novo".into(),
+        title: "Menu novo".into(),
+        request: "Refaz o menu".into(),
+        state: DuoTaskState::Queued,
+        done: 0,
+        total: 1,
+        items: vec![item(
+            "1",
+            "Mostra os projetos",
+            DuoItemState::Pending,
+            false,
+        )],
+        workbench: None,
+        branch: None,
+        base: None,
+        delivery: None,
+        ..working.clone()
+    };
+    Event {
+        topic: Topic::Duos,
+        body: EventBody::Duos(DuosState {
+            duos: vec![DuoView {
+                profile: duo_profile("egeon"),
+                held: false,
+                mood: DuoMood::Checking,
+                about: Some("chat-rapido".into()),
+                thinking: true,
+                waiting: 0,
+                queued: 1,
+                tasks: vec![working, waiting],
+                lines: vec![
+                    line(
+                        1_798_000_000_000,
+                        Speaker::You,
+                        "O chat demora para abrir",
+                        None,
+                    ),
+                    line(
+                        1_798_000_004_000,
+                        Speaker::Duo,
+                        "Vou abrir uma tarefa.",
+                        Some(DuoCard {
+                            kind: DuoCardKind::Task,
+                            task: Some("chat-rapido".into()),
+                            routine: None,
+                            suggests: false,
+                        }),
+                    ),
+                    line(
+                        1_798_000_009_000,
+                        Speaker::Duo,
+                        "Chegou a issue 41. Quer que eu abra uma tarefa?",
+                        Some(DuoCard {
+                            kind: DuoCardKind::Routine,
+                            task: None,
+                            routine: Some("issues-novas".into()),
+                            suggests: true,
+                        }),
+                    ),
+                ],
+                routines: vec![DuoRoutine {
+                    id: "issues-novas".into(),
+                    form: routine_form(),
+                    next_at: 1_798_100_000_000,
+                    paused: false,
+                    running: false,
+                    last: Some("Chegou a issue 41.".into()),
+                    history: vec![
+                        Run {
+                            at: 1_797_900_000_000,
+                            result: RunResult::Quiet,
+                        },
+                        Run {
+                            at: 1_798_000_009_000,
+                            result: RunResult::Found,
+                        },
+                    ],
+                }],
+                memory: vec![DuoFact {
+                    number: 1,
+                    text: "Escrever em português".into(),
+                    at: 1_798_000_000_000,
+                }],
+            }],
+        }),
     }
 }
 
@@ -253,6 +525,7 @@ fn voice_mode(voice_mode: Option<VoiceMode>) -> Event {
 pub fn events() -> Vec<(&'static str, Event)> {
     vec![
         ("voice_words", voice_words()),
+        ("duos", duos()),
         ("dictation_parado", dictation(None)),
         (
             "dictation_gravando",

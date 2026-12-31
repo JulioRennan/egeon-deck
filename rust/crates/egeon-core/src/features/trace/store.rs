@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::SystemTime;
 
-use super::model::{TraceEntry, header, last_entry_text, recent_entry_texts};
+use super::model::{TraceEntry, header, last_entry_text, recent_entry_lines, recent_entry_texts};
 use crate::features::chat::time::format_clock;
 
 pub const CURRENT_NAME: &str = "trace.md";
@@ -49,6 +49,11 @@ pub fn recent_texts(
     count: usize,
 ) -> Vec<String> {
     tail(workbenches, workbench_id).map_or_else(Vec::new, |t| recent_entry_texts(&t, node, count))
+}
+
+/// As `count` últimas entradas, com a hora e o nó de cada uma.
+pub fn recent_entries(workbenches: &Path, workbench_id: &str, count: usize) -> Vec<String> {
+    tail(workbenches, workbench_id).map_or_else(Vec::new, |t| recent_entry_lines(&t, count))
 }
 
 fn tail(workbenches: &Path, workbench_id: &str) -> Option<String> {

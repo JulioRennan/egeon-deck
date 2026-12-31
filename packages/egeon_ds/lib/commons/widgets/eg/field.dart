@@ -56,7 +56,7 @@ class Field extends StatelessWidget {
             padding: const EdgeInsets.only(top: 6),
             child: Row(
               children: [
-                EgIcon(EgIcons.alert, size: EgeonSize.iconSm, color: c.danger),
+                EgIcon(EgIcons.alert, size: EgIconSize.sm, color: c.danger),
                 const SizedBox(width: 6),
                 Expanded(child: Text(error!, style: fieldText(c.danger))),
               ],

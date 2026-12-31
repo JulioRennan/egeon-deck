@@ -5,7 +5,6 @@ import 'package:egeon_ds/theme/egeon_type.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../../commons/touch_icons.dart';
 import '../../../../commons/touch_type.dart';
 import '../../../../commons/widgets/screen.dart';
 import '../../../../core/cubits/session_cubit.dart';
@@ -67,9 +66,9 @@ class _TabBar extends StatelessWidget {
       child: Row(
         children: [
           for (final (tab, icon, label) in const [
-            (AppTab.home, TouchIcons.home, 'Início'),
-            (AppTab.benches, TouchIcons.benches, 'Bancadas'),
-            (AppTab.library, TouchIcons.library, 'Biblioteca'),
+            (AppTab.home, EgIcons.home, 'Início'),
+            (AppTab.benches, EgIcons.benches, 'Bancadas'),
+            (AppTab.library, EgIcons.library, 'Biblioteca'),
             (AppTab.settings, EgIcons.settings, 'Ajustes'),
           ])
             Expanded(child: _tab(context, c, tab, icon, label)),
@@ -101,7 +100,7 @@ class _TabBar extends StatelessWidget {
               Stack(
                 clipBehavior: Clip.none,
                 children: [
-                  EgIcon(icon, size: 22, color: color),
+                  EgIcon.scaled(icon, dimension: 22, color: color),
                   if (tab == AppTab.home)
                     const Positioned(top: -4, left: 14, child: _Badge()),
                 ],

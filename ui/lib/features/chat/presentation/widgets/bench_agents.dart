@@ -368,7 +368,7 @@ class AgentsStrip extends StatelessWidget {
             Expanded(child: child),
             EgIcon(
               grid ? EgIcons.chevronUp : EgIcons.chevronDown,
-              size: EgeonSize.iconSm,
+              size: EgIconSize.sm,
               color: s.hovered ? c.textPrimary : c.textMuted,
             ),
           ],

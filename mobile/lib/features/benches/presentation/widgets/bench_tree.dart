@@ -163,11 +163,14 @@ class _BenchTreeState extends State<BenchTree> {
                 children: [
                   EgIcon(
                     open ? EgIcons.chevronDown : EgIcons.chevronRight,
-                    size: 16,
                     color: c.textSecondary,
                   ),
                   const SizedBox(width: 10),
-                  EgIcon(EgIcons.folder, size: 18, color: c.textSecondary),
+                  EgIcon.scaled(
+                    EgIcons.folder,
+                    dimension: 18,
+                    color: c.textSecondary,
+                  ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
@@ -244,11 +247,7 @@ class _BenchTreeState extends State<BenchTree> {
                         ),
                         if (worktree) ...[
                           const SizedBox(width: 8),
-                          EgIcon(
-                            EgIcons.branch,
-                            size: 16,
-                            color: c.textSecondary,
-                          ),
+                          EgIcon(EgIcons.branch, color: c.textSecondary),
                         ],
                       ],
                     ),

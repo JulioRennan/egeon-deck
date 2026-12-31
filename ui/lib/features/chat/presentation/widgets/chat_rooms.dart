@@ -415,6 +415,8 @@ class _IconAvatar extends StatelessWidget {
       // Redondo, como num mensageiro: o círculo diz "conversa".
       shape: BoxShape.circle,
     ),
-    child: Center(child: EgIcon(icon, size: 14, color: color)),
+    child: Center(
+      child: EgIcon(icon, size: EgIconSize.sm, color: color),
+    ),
   );
 }

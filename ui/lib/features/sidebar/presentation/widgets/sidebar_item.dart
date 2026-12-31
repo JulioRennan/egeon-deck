@@ -1,13 +1,10 @@
 import 'package:flutter/widgets.dart';
 
 import '../../../../commons/utils/bench_identity.dart';
-import '../../../../commons/widgets/eg/done_check.dart';
 import '../../../../commons/widgets/eg/eg_icon.dart';
 import '../../../../commons/widgets/eg/icon_button.dart';
-import '../../../../commons/widgets/eg/live_dot.dart';
 import '../../../../commons/widgets/eg/motion.dart';
 import '../../../../commons/widgets/eg/pressable.dart';
-import '../../../../commons/widgets/eg/spinner.dart';
 import '../../../../commons/widgets/eg/status.dart';
 import '../../../../commons/widgets/eg/status_dot.dart';
 import '../../../../commons/widgets/eg/tooltip.dart';
@@ -20,8 +17,7 @@ import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
 import '../../domain/entities/sidebar_bench.dart';
 import '../../domain/entities/sidebar_tree.dart';
-import 'bench_cost_label.dart';
-import 'bench_origin.dart';
+import 'bench_signal.dart';
 import 'drag_hooks.dart';
 import 'stack_badges.dart';
 
@@ -29,13 +25,16 @@ import 'stack_badges.dart';
 /// coordenadas globais (o botão, ou o ponto do clique).
 typedef ItemMenu = void Function(Rect anchor);
 
+/// O rosto de quem trabalha na bancada, já com o vão até o nome; nas suas, nada.
+typedef BenchFace = Widget Function(String benchId);
+
 /// A linha da barra lateral (DS `SidebarItem`) nos três níveis — workspace,
 /// projeto e bancada —, com o mesmo corpo: hover `steel`, selecionada com o
 /// fundo da cor da bancada, `⋯` que aparece no hover, clique, botão direito e
 /// arrasto. Só o miolo muda de nível.
 class SidebarItem extends StatefulWidget {
-  /// Workspace: 36 de altura, a inicial em quadrado (ou a foto), o nome e
-  /// "N bancadas"; o ponto laranja diz que algo precisa de você.
+  /// Workspace: a foto (ou a inicial), o nome e a contagem de bancadas; o ponto
+  /// laranja diz que algo precisa de você.
   const SidebarItem.workspace({
     required SidebarWorkspace this.workspace,
     required this.onPressed,
@@ -46,11 +45,11 @@ class SidebarItem extends StatefulWidget {
        bench = null,
        owner = null,
        onAdd = null,
-       showOrigin = false,
+       ownerOf = null,
        kind = SidebarItemKind.workspace;
 
-  /// Projeto: 32 de altura, a pasta, o nome e a contagem; o `+` cria bancada
-  /// ali.
+  /// Projeto: o nome e a contagem; fechado, um ponto diz que algo ali espera
+  /// você ou terminou. O `+` cria bancada ali.
   const SidebarItem.project({
     required SidebarProject this.project,
     required SidebarWorkspace this.owner,
@@ -61,17 +60,15 @@ class SidebarItem extends StatefulWidget {
     super.key,
   }) : workspace = null,
        bench = null,
-       showOrigin = false,
+       ownerOf = null,
        kind = SidebarItemKind.project;
 
-  /// Bancada: o nome na cor dela (até duas linhas), embaixo os estados e, à
-  /// direita, o custo. Na visão Ativas [showOrigin] põe a inicial do workspace
-  /// e o projeto entre o nome e os estados.
+  /// Bancada: o nome e, à direita, um sinal só ([BenchSignal]).
   const SidebarItem.bench({
     required SidebarBench this.bench,
     required this.onPressed,
     required this.onMenu,
-    this.showOrigin = false,
+    this.ownerOf,
     this.drag,
     super.key,
   }) : workspace = null,
@@ -85,7 +82,7 @@ class SidebarItem extends StatefulWidget {
   final SidebarProject? project;
   final SidebarWorkspace? owner;
   final SidebarBench? bench;
-  final bool showOrigin;
+  final BenchFace? ownerOf;
   final VoidCallback onPressed;
   final ItemMenu onMenu;
   final VoidCallback? onAdd;
@@ -93,7 +90,8 @@ class SidebarItem extends StatefulWidget {
   /// Sem isto a linha não se arrasta.
   final DragHooks? drag;
 
-  static const workspaceHeight = 44.0;
+  static const workspaceHeight = 40.0;
+  static const rowHeight = 36.0;
 
   @override
   State<SidebarItem> createState() => _SidebarItemState();
@@ -147,17 +145,16 @@ class _SidebarItemState extends State<SidebarItem> {
                   child: switch (widget.kind) {
                     SidebarItemKind.workspace => _WorkspaceBody(
                       workspace: widget.workspace!,
-                      hovered: _hovered,
+                      hovered: shown,
                     ),
                     SidebarItemKind.project => _ProjectBody(
                       project: widget.project!,
-                      hovered: _hovered,
-                      showActions: shown,
+                      hovered: shown,
                     ),
                     SidebarItemKind.bench => _BenchBody(
                       bench: widget.bench!,
-                      hovered: _hovered,
-                      showOrigin: widget.showOrigin,
+                      owner: widget.ownerOf?.call(widget.bench!.id),
+                      hovered: shown,
                     ),
                   },
                 ),
@@ -165,9 +162,8 @@ class _SidebarItemState extends State<SidebarItem> {
             ),
             if (widget.kind == SidebarItemKind.project)
               Positioned(
-                // O vão de 14 que o projeto reserva depois da contagem.
-                right: 28,
-                top: 1,
+                right: 30,
+                top: 4,
                 child: _Reveal(
                   shown: shown,
                   child: IconButton(
@@ -180,7 +176,7 @@ class _SidebarItemState extends State<SidebarItem> {
               ),
             Positioned(
               right: 4,
-              top: widget.kind == SidebarItemKind.bench ? 8 : 3,
+              top: widget.kind == SidebarItemKind.workspace ? 6 : 4,
               child: KeyedSubtree(
                 key: _moreKey,
                 child: _Reveal(
@@ -253,60 +249,87 @@ class _WorkspaceBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.eg;
     final ws = workspace;
-    final count = ws.benchCount;
-    return DecoratedBox(
+    return Container(
+      height: SidebarItem.workspaceHeight,
+      padding: const EdgeInsets.fromLTRB(7, 0, 10, 0),
       decoration: BoxDecoration(
         color: hovered ? EgeonColors.overlay4 : null,
         borderRadius: BorderRadius.circular(EgeonRadius.sm),
       ),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(
-          minHeight: SidebarItem.workspaceHeight,
-        ),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(EgeonSpace.s2, 6, 36, 6),
-          child: Row(
-            children: [
-              _Chevron(open: !ws.collapsed),
-              const SizedBox(width: EgeonSpace.s2),
-              WorkspaceMark(name: ws.name, iconPath: ws.icon),
-              const SizedBox(width: EgeonSpace.s2),
-              Expanded(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      ws.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: _text(
-                        EgeonType.small,
-                        c.textPrimary,
-                        weight: FontWeight.w600,
-                      ),
-                    ),
-                    Text(
-                      count == 1 ? '1 bancada' : '$count bancadas',
-                      maxLines: 1,
-                      style: _text(
-                        EgeonType.caption,
-                        c.textMuted,
-                        weight: FontWeight.w400,
-                      ).copyWith(letterSpacing: 0),
-                    ),
-                  ],
-                ),
+      child: Row(
+        children: [
+          WorkspaceMark(name: ws.name, iconPath: ws.icon, side: 28),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              ws.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: _text(
+                EgeonType.label,
+                c.textPrimary,
+                weight: FontWeight.w600,
               ),
-              if (ws.activity.wantsAttention) ...[
-                const SizedBox(width: EgeonSpace.s2),
-                const StatusDot(Status.attention, size: StatusDotSize.sm),
-              ],
-            ],
+            ),
           ),
-        ),
+          _Tail(
+            count: ws.benchCount,
+            activity: ws.collapsed ? ws.activity : null,
+            open: !ws.collapsed,
+            hovered: hovered,
+          ),
+        ],
       ),
+    );
+  }
+}
+
+/// A ponta direita do workspace e do projeto: o ponto (só fechado: aberto, o
+/// sinal está na bancada), a contagem e a seta. No hover o ⋯ toma o lugar dela.
+class _Tail extends StatelessWidget {
+  const _Tail({
+    required this.count,
+    required this.activity,
+    required this.open,
+    required this.hovered,
+  });
+
+  final int count;
+  final ActivitySummary? activity;
+  final bool open;
+  final bool hovered;
+
+  @override
+  Widget build(BuildContext context) {
+    final status = switch (activity?.ring) {
+      BenchState.attention => Status.attention,
+      BenchState.done => Status.success,
+      _ => null,
+    };
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (status != null) ...[
+          const SizedBox(width: EgeonSpace.s2),
+          StatusDot(status, size: StatusDotSize.sm),
+        ],
+        if (count > 0) ...[
+          const SizedBox(width: EgeonSpace.s2),
+          Text(
+            '$count',
+            style: _text(
+              EgeonType.monoMeta,
+              context.eg.textMuted,
+              weight: FontWeight.w400,
+            ),
+          ),
+          const SizedBox(width: EgeonSpace.s2),
+          Visibility.maintain(
+            visible: !hovered,
+            child: _Chevron(open: open),
+          ),
+        ],
+      ],
     );
   }
 }
@@ -320,341 +343,128 @@ class _Chevron extends StatelessWidget {
   Widget build(BuildContext context) => AnimatedRotation(
     turns: open ? 0.25 : 0,
     duration: egDuration(context, EgeonMotion.fast),
-    child: EgIcon(EgIcons.chevronRight, size: 12, color: context.eg.textMuted),
+    child: EgIcon(
+      EgIcons.chevronRight,
+      size: EgIconSize.xs,
+      color: context.eg.textMuted,
+    ),
   );
 }
 
 class _ProjectBody extends StatelessWidget {
-  const _ProjectBody({
-    required this.project,
-    required this.hovered,
-    required this.showActions,
-  });
+  const _ProjectBody({required this.project, required this.hovered});
 
   final SidebarProject project;
   final bool hovered;
-  final bool showActions;
 
   @override
   Widget build(BuildContext context) {
     final c = context.eg;
     final p = project;
-    final empty = p.benches.isEmpty;
     final missing = !p.isMulti && !p.pathExists;
-    return DecoratedBox(
+    return Container(
+      constraints: const BoxConstraints(minHeight: SidebarItem.rowHeight),
+      padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
       decoration: BoxDecoration(
         color: hovered ? EgeonColors.overlay4 : null,
         borderRadius: BorderRadius.circular(EgeonRadius.sm),
       ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 4, 36, 4),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 24),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(top: 3),
-                child: Row(
-                  children: [
-                    if (empty)
-                      const SizedBox(width: 12)
-                    else
-                      _Chevron(open: !p.collapsed),
-                    const SizedBox(width: EgeonSpace.s2),
-                    EgIcon(
-                      p.stored ? EgIcons.archive : EgIcons.folder,
-                      size: 14,
-                      color: hovered ? c.textPrimary : c.textSecondary,
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Tooltip(
+                  message: missing
+                      ? 'caminho não existe — ${p.path}'
+                      : p.isMulti
+                      ? p.joins.join(' + ')
+                      : p.path,
+                  child: Text(
+                    p.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: _text(
+                      EgeonType.small,
+                      missing ? c.danger : c.textPrimary,
+                      weight: FontWeight.w400,
                     ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: EgeonSpace.s2),
-              Expanded(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Tooltip(
-                      message: missing
-                          ? 'caminho não existe — ${p.path}'
-                          : p.isMulti
-                          ? p.joins.join(' + ')
-                          : p.path,
-                      child: Text(
-                        p.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: _text(
-                          EgeonType.small,
-                          missing ? c.danger : c.textPrimary,
-                          weight: FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                    StackBadges(p.stacks),
-                  ],
-                ),
-              ),
-              const SizedBox(width: EgeonSpace.s2),
-              if (missing)
-                Padding(
-                  padding: const EdgeInsets.only(top: 2),
-                  child: EgIcon(
-                    EgIcons.alert,
-                    size: EgeonSize.iconSm,
-                    color: c.danger,
                   ),
-                )
-              else if (p.benches.isNotEmpty)
-                Text(
-                  '${p.benches.length}',
-                  style: _text(
-                    EgeonType.monoMeta,
-                    c.textMuted,
-                  ).copyWith(fontWeight: FontWeight.w400),
                 ),
-              // O vão do `+` (14), que aparece no hover por cima dele.
-              const SizedBox(width: EgeonSpace.s2 + 14),
-            ],
+                StackBadges(p.stacks),
+              ],
+            ),
           ),
-        ),
+          if (missing) ...[
+            const SizedBox(width: EgeonSpace.s2),
+            EgIcon(EgIcons.alert, size: EgIconSize.sm, color: c.danger),
+          ],
+          // No hover o `+` entra no lugar da contagem.
+          Visibility.maintain(
+            visible: !hovered,
+            child: _Tail(
+              count: p.benches.length,
+              activity: p.collapsed ? p.activity : null,
+              open: !p.collapsed,
+              hovered: hovered,
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
 class _BenchBody extends StatelessWidget {
-  const _BenchBody({
-    required this.bench,
-    required this.hovered,
-    required this.showOrigin,
-  });
+  const _BenchBody({required this.bench, required this.hovered, this.owner});
 
   final SidebarBench bench;
+  final Widget? owner;
   final bool hovered;
-  final bool showOrigin;
 
   @override
   Widget build(BuildContext context) {
     final c = context.eg;
-    final color = BenchIdentity.of(bench.color).color(c);
     final selected = bench.selected;
-    final lit = selected || hovered;
-    // O foco vence o aviso na linha, como no Swift: a bancada selecionada
-    // está na tela, e os cards dela já mostram quem parou.
-    final ring = selected
-        ? null
-        : switch (bench.activity.ring) {
-            BenchState.attention => LiveDot(color: c.attention),
-            BenchState.done => const DoneCheck(),
-            _ => null,
-          };
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        // O fundo da cor dela a 12% (selecionada ou sob o mouse), raio 6.
-        DecoratedBox(
-          decoration: BoxDecoration(
-            color: lit ? color.withValues(alpha: 0.12) : null,
-            borderRadius: BorderRadius.circular(EgeonRadius.sm),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(right: 26),
-                  child: TypedText(
-                    bench.name,
-                    key: ValueKey('bench-name-${bench.id}'),
-                    typing: bench.autoName,
-                    maxLines: 2,
-                    style: _text(
-                      EgeonType.label,
-                      bench.removing ? c.textDisabled : color,
-                      weight: selected ? FontWeight.w600 : FontWeight.w500,
-                    ),
-                  ),
-                ),
-                if (showOrigin && bench.project != null) ...[
-                  const SizedBox(height: EgeonSpace.s2),
-                  BenchOrigin(owner: bench.owner, project: bench.project!),
-                ],
-                const SizedBox(height: EgeonSpace.s2),
-                BenchStatusLine(bench: bench),
-              ],
-            ),
-          ),
-        ),
-        // O aviso, parado na lateral direita, no meio da altura. No
-        // hover sai: o ⋯ aparece no mesmo lugar.
-        if (ring != null && !hovered)
-          Positioned(
-            // Folga do texto, que pode ir até o respiro de 14 do cartão.
-            right: 4,
-            top: 0,
-            bottom: 0,
-            child: Center(child: IgnorePointer(child: ring)),
-          ),
-        // O traço sobre o fio da árvore, 11 à esquerda do cartão: curto e a
-        // 60% em repouso; no hover e na selecionada, de ponta a ponta e a 100%.
-        Positioned(
-          left: -11,
-          top: lit ? 0 : 12,
-          bottom: lit ? 0 : 12,
-          width: 2,
-          child: IgnorePointer(
-            child: DecoratedBox(
-              key: const ValueKey('bench-bar'),
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: lit ? 1 : 0.6),
-                borderRadius: BorderRadius.circular(2),
+    final color = BenchIdentity.of(bench.color).color(c);
+    return Container(
+      height: SidebarItem.rowHeight,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      decoration: BoxDecoration(
+        color: selected
+            ? color.withValues(alpha: 0.12)
+            : hovered
+            ? EgeonColors.overlay4
+            : null,
+        borderRadius: BorderRadius.circular(EgeonRadius.sm),
+      ),
+      child: Row(
+        children: [
+          ?owner,
+          Expanded(
+            child: TypedText(
+              bench.name,
+              key: ValueKey('bench-name-${bench.id}'),
+              typing: bench.autoName,
+              maxLines: 1,
+              style: _text(
+                EgeonType.small,
+                bench.removing
+                    ? c.textDisabled
+                    : !bench.pathExists
+                    ? c.danger
+                    : c.textPrimary,
+                weight: selected ? FontWeight.w600 : FontWeight.w400,
               ),
             ),
           ),
-        ),
-      ],
-    );
-  }
-}
-
-/// A linha de baixo da bancada: os estados que ela tem, todos de uma vez
-/// ("1 terminou", "2 em trabalho"…), e o custo na ponta. Pedido esperando você
-/// em laranja, "terminou" em verde,
-/// trabalhando com o giro. Sem nada disso, "Pronta" (luz acesa) com os
-/// terminais de pé, e "Parada" (apagada) só quando ela não está aberta.
-class BenchStatusLine extends StatelessWidget {
-  const BenchStatusLine({required this.bench, this.showCost = true, super.key});
-
-  final SidebarBench bench;
-
-  /// Sem o custo embaixo: a linha de chat o põe ao lado do nome.
-  final bool showCost;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.eg;
-    final a = bench.activity;
-    final small = _text(
-      EgeonType.caption,
-      c.textSecondary,
-      weight: FontWeight.w400,
-    ).copyWith(letterSpacing: 0);
-    Widget status(
-      Widget glyph,
-      String text,
-      Color color, {
-      FontWeight? weight,
-      Key? key,
-    }) => Row(
-      key: key,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        SizedBox(width: 12, height: 12, child: Center(child: glyph)),
-        const SizedBox(width: 6),
-        Flexible(
-          child: Text(
-            text,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: small.copyWith(color: color, fontWeight: weight),
-          ),
-        ),
-      ],
-    );
-
-    final states = <Widget>[];
-    if (!bench.pathExists) {
-      states.add(
-        Text(
-          'caminho não existe — ${bench.path}',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: small.copyWith(color: c.danger),
-        ),
-      );
-    } else if (bench.removing) {
-      states.add(status(const Spinner(size: 12), 'removendo…', c.danger));
-    } else {
-      for (final state in a.states) {
-        final text = a.label(state);
-        final key = ValueKey('state-${state.name}');
-        states.add(switch (state) {
-          BenchState.attention => status(
-            const StatusDot(
-              Status.attention,
-              size: StatusDotSize.sm,
-              animated: true,
-            ),
-            text,
-            c.attention,
-            weight: FontWeight.w500,
-            key: key,
-          ),
-          BenchState.done => status(
-            const StatusDot(Status.success, size: StatusDotSize.sm),
-            text,
-            c.success,
-            weight: FontWeight.w500,
-            key: key,
-          ),
-          BenchState.preparing => status(
-            const Spinner(size: 12),
-            text,
-            c.textMuted,
-            key: key,
-          ),
-          BenchState.working => status(
-            const Spinner(size: 12),
-            text,
-            c.textPrimary,
-            key: key,
-          ),
-          BenchState.background => status(
-            const StatusDot(Status.background, size: StatusDotSize.sm),
-            text,
-            c.textPrimary,
-            key: key,
-          ),
-        });
-      }
-      if (states.isEmpty) {
-        states.add(
-          bench.live
-              ? status(
-                  const StatusDot(Status.ready, size: StatusDotSize.sm),
-                  'Pronta',
-                  c.textSecondary,
-                  key: const ValueKey('state-ready'),
-                )
-              : status(
-                  const StatusDot(Status.idle, size: StatusDotSize.sm),
-                  'Parada',
-                  c.textSecondary,
-                  key: const ValueKey('state-idle'),
-                ),
-        );
-      }
-    }
-    // O título, os estados e o preço são três linhas: o preço fica sempre
-    // embaixo, numa linha só dele, mesmo quando cabia ao lado dos estados
-    // (pedido do Julio).
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Wrap(
-          spacing: 12,
-          runSpacing: EgeonSpace.s1,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: states,
-        ),
-        if (showCost) BenchCostLabel(workbenchId: bench.id, gap: EgeonSpace.s1),
-      ],
+          const SizedBox(width: EgeonSpace.s2),
+          // No hover o ⋯ aparece no mesmo lugar.
+          Visibility.maintain(visible: !hovered, child: BenchSignal(bench)),
+        ],
+      ),
     );
   }
 }
@@ -708,7 +518,7 @@ class DrawerRow extends StatelessWidget {
                   const SizedBox(width: EgeonSpace.s2),
                 ] else
                   const SizedBox(width: 30),
-                EgIcon(EgIcons.archive, size: 14, color: color),
+                EgIcon(EgIcons.archive, size: EgIconSize.sm, color: color),
                 const SizedBox(width: EgeonSpace.s2),
                 Expanded(
                   child: Text(

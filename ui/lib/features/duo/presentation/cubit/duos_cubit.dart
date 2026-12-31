@@ -1,0 +1,84 @@
+import 'dart:async';
+
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../../domain/entities/duo.dart';
+import '../../domain/entities/duo_board.dart';
+import '../../domain/entities/duo_job.dart';
+import '../../domain/entities/duo_routine.dart';
+import '../../domain/errors/duo_error.dart';
+import '../../domain/usecase/keep_routine.dart';
+import '../../domain/usecase/talk_to_duo.dart';
+import '../../domain/usecase/watch_duos.dart';
+
+part 'duos_state.dart';
+
+/// Os Duos, para o menu, a tela deles e a faixa nas bancadas. Um só para a
+/// casca. O core manda o estado inteiro depois de cada comando; a recusa sai
+/// por [failures], para a tela avisar.
+class DuosCubit extends Cubit<DuosState> {
+  DuosCubit({
+    required WatchDuos watch,
+    required this._talk,
+    required this._routines,
+  }) : super(const DuosWaiting()) {
+    _subscription = watch().listen((board) => emit(DuosListed(board)));
+  }
+
+  final TalkToDuo _talk;
+  final KeepRoutine _routines;
+  final _failures = StreamController<DuoError>.broadcast();
+  StreamSubscription<DuoBoard>? _subscription;
+
+  Stream<DuoError> get failures => _failures.stream;
+
+  /// O Duo de nome [name], assim que o core o mostrar: o que acabou de nascer.
+  Future<Duo?> named(String name) async {
+    Duo? find(DuosState state) =>
+        state.board.duos.where((d) => d.name == name).firstOrNull;
+    if (find(state) case final duo?) return duo;
+    return find(
+      await stream.firstWhere(
+        (next) => find(next) != null,
+        orElse: () => const DuosWaiting(),
+      ),
+    );
+  }
+
+  /// Falso, o core não recebeu: quem escreveu guarda o texto.
+  Future<bool> say(String duo, String text) => _run(() => _talk.say(duo, text));
+
+  Future<bool> answer(String duo, String job, String text) =>
+      _run(() => _talk.answer(duo, job, text));
+
+  Future<bool> move(String duo, String job, DuoMove move) =>
+      _run(() => _talk.move(duo, job, move));
+
+  Future<bool> forget(String duo, int fact) =>
+      _run(() => _talk.forget(duo, fact));
+
+  Future<bool> openLink(String url) => _run(() => _talk.openLink(url));
+
+  Future<bool> actOnRoutine(
+    String duo,
+    String routine,
+    DuoRoutineAction action,
+  ) => _run(() => _routines.act(duo, routine, action));
+
+  Future<bool> _run(Future<void> Function() command) async {
+    try {
+      await command();
+      return true;
+    } on DuoError catch (error) {
+      if (!_failures.isClosed) _failures.add(error);
+      return false;
+    }
+  }
+
+  @override
+  Future<void> close() async {
+    await _subscription?.cancel();
+    await _failures.close();
+    return super.close();
+  }
+}

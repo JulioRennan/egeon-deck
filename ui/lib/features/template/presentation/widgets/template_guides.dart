@@ -35,7 +35,7 @@ class TemplateHint extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                EgIcon(EgIcons.info, size: 13, color: c.textMuted),
+                EgIcon(EgIcons.info, size: EgIconSize.sm, color: c.textMuted),
                 const SizedBox(width: EgeonSpace.s2),
                 Flexible(
                   child: Text(
@@ -77,7 +77,11 @@ class TemplateEmpty extends StatelessWidget {
                 child: SizedBox.square(
                   dimension: 56,
                   child: Center(
-                    child: EgIcon(EgIcons.plus, size: 20, color: c.textMuted),
+                    child: EgIcon(
+                      EgIcons.plus,
+                      size: EgIconSize.lg,
+                      color: c.textMuted,
+                    ),
                   ),
                 ),
               ),
@@ -146,7 +150,7 @@ class TemplateTools extends StatelessWidget {
                 children: [
                   EgIcon(
                     EgIcons.terminal,
-                    size: 14,
+                    size: EgIconSize.sm,
                     color: active ? c.accent : c.textPrimary,
                   ),
                   Text(

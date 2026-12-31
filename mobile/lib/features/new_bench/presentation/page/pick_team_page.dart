@@ -223,7 +223,11 @@ class _PickTeamPageState extends State<PickTeamPage> {
       child: SizedBox(
         height: 118,
         child: Center(
-          child: EgIcon(EgIcons.plus, size: 28, color: c.textSecondary),
+          child: EgIcon.scaled(
+            EgIcons.plus,
+            dimension: 28,
+            color: c.textSecondary,
+          ),
         ),
       ),
     ),

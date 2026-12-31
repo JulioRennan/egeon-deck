@@ -1,5 +1,5 @@
 //! Os personagens que o maestro pode dar a um agente (decisão 128): os mesmos
-//! 56 retratos e as 12 cores do formulário. Quem desenha é a UI; aqui fica só
+//! 48 retratos e as 12 cores do formulário. Quem desenha é a UI; aqui fica só
 //! o que o `egeon avatars` lista e o plano confere.
 
 use crate::protocol::handler::wire;
@@ -7,7 +7,7 @@ use crate::protocol::route_replies::{AvatarCatalog, AvatarGroup, AvatarRow};
 use serde_json::Value;
 
 /// `(id, nome)`, nos grupos em que o formulário os mostra.
-pub const GROUPS: [(&str, &[(&str, &str)]); 5] = [
+pub const GROUPS: [(&str, &[(&str, &str)]); 4] = [
     (
         "Artistas",
         &[
@@ -76,19 +76,6 @@ pub const GROUPS: [(&str, &[(&str, &str)]); 5] = [
             ("leitora", "Leitora"),
         ],
     ),
-    (
-        "Bichinhos",
-        &[
-            ("caranguejo", "Caranguejo"),
-            ("slime", "Slime"),
-            ("agua-viva", "Água-viva"),
-            ("nuvem-maga", "Nuvem maga"),
-            ("besouro", "Besouro"),
-            ("cogumelo", "Cogumelo"),
-            ("fantasminha", "Fantasminha"),
-            ("dragaozinho", "Dragãozinho"),
-        ],
-    ),
 ];
 
 /// As cores de identidade do design system.
@@ -133,6 +120,7 @@ mod tests {
     use super::*;
 
     /// A lista é da UI: retrato novo lá tem de entrar aqui, com o mesmo nome.
+    /// O que é rosto de Duo (decisão 140) não é de agente, e fica fora.
     #[test]
     fn sao_os_mesmos_da_ui() {
         let ui = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../packages/egeon_ds");
@@ -147,10 +135,15 @@ mod tests {
             .flat_map(|(_, avatars)| avatars.iter().map(|(id, _)| *id))
             .collect();
         known.sort_unstable();
-        assert_eq!(known, files);
-
         let dart = std::fs::read_to_string(format!("{ui}/lib/commons/utils/agent_avatar.dart"))
             .expect("a lista da UI");
+        let critters = dart
+            .split_once("duoCritters = <String>[")
+            .and_then(|(_, rest)| rest.split_once("];"))
+            .expect("os rostos do Duo")
+            .0;
+        files.retain(|id| !critters.contains(&format!("'{id}'")));
+        assert_eq!(known, files);
         for (group, avatars) in GROUPS {
             assert!(dart.contains(&format!("'{group}': [")), "{group}");
             for (id, name) in avatars {

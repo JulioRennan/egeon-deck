@@ -451,7 +451,7 @@ class _Fold extends StatelessWidget {
               const SizedBox(width: 6),
               EgIcon(
                 open ? EgIcons.chevronDown : EgIcons.chevronRight,
-                size: 14,
+                size: EgIconSize.sm,
                 color: color,
               ),
             ],
@@ -503,7 +503,7 @@ class _StepLine extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: 32),
           child: Row(
             children: [
-              EgIcon(icon, size: 16, color: c.textSecondary),
+              EgIcon(icon, color: c.textSecondary),
               const SizedBox(width: 10),
               Expanded(child: _text(step, color, c.steel)),
               if (step.diffCounts case (:final added, :final removed)?) ...[
@@ -716,7 +716,7 @@ class _Exchange extends StatelessWidget {
                   const SizedBox(width: 10),
                   EgIcon(
                     block.open ? EgIcons.chevronDown : EgIcons.chevronRight,
-                    size: 14,
+                    size: EgIconSize.sm,
                     color: c.textSecondary,
                   ),
                 ],

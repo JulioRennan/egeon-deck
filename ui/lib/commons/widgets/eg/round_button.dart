@@ -56,7 +56,7 @@ class RoundButton extends StatelessWidget {
             ),
             child: EgIcon(
               icon,
-              size: EgeonSize.icon,
+              size: EgIconSize.md,
               color: filled ? c.onPrimary : c.textPrimary,
             ),
           ),

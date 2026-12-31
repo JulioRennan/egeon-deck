@@ -254,7 +254,7 @@ class _TeamState extends State<_Team> {
                 NodeKind.queue => EgIcons.queue,
                 _ => EgIcons.terminal,
               },
-              size: 20,
+              size: EgIconSize.lg,
               color: c.textSecondary,
             ),
           ),
@@ -488,7 +488,11 @@ class ComponentFigure extends StatelessWidget {
                 ),
                 child: busy
                     ? Spinner(size: 12, color: c.onPrimary)
-                    : EgIcon(EgIcons.plus, size: 14, color: c.onPrimary),
+                    : EgIcon(
+                        EgIcons.plus,
+                        size: EgIconSize.sm,
+                        color: c.onPrimary,
+                      ),
               ),
             ),
         ],

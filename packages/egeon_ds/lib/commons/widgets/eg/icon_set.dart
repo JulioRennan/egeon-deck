@@ -50,10 +50,6 @@ class EgIconSet {
 
   static EgIconSet? _current;
 
-  /// O conjunto em uso; nulo no app que ainda não o carrega, que fica com os
-  /// desenhos de antes.
-  static EgIconSet? get loaded => _current;
-
   /// O conjunto em uso. Só vale depois do [load].
   static EgIconSet get current =>
       _current ??

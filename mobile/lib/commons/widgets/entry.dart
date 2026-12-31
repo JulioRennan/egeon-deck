@@ -72,7 +72,11 @@ class Entry extends StatelessWidget {
           ? null
           : Padding(
               padding: const EdgeInsets.only(left: 11),
-              child: EgIcon(icon!, size: 18, color: c.textSecondary),
+              child: EgIcon.scaled(
+                icon!,
+                dimension: 18,
+                color: c.textSecondary,
+              ),
             ),
       padding: EdgeInsets.fromLTRB(icon == null ? inset : 11, 10, inset, 10),
       decoration: BoxDecoration(

@@ -142,6 +142,11 @@ reply!(Pronunciation {
     /// As palavras e como cada uma se fala.
     words: Vec<VoiceWord>
 });
+reply!(DuoSaid {
+    ok: bool,
+    /// A tarefa por escrito, ou o que fazer em seguida.
+    text: String
+});
 reply!(OpenPermissions {
     /// Os pedidos, com ferramenta, resumo e perguntas.
     open: Vec<PermissionRow>,

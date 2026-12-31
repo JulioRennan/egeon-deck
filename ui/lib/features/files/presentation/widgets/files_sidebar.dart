@@ -104,11 +104,7 @@ class _GoToField extends StatelessWidget {
           child: Row(
             spacing: EgeonSpace.s2,
             children: [
-              EgIcon(
-                EgIcons.search,
-                size: EgeonSize.iconSm,
-                color: c.textMuted,
-              ),
+              EgIcon(EgIcons.search, size: EgIconSize.sm, color: c.textMuted),
               Expanded(
                 child: Text(
                   'Ir para arquivo',

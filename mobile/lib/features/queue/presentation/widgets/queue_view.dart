@@ -330,7 +330,7 @@ class _Done extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: 52),
       child: Row(
         children: [
-          EgIcon(EgIcons.check, size: 16, color: c.success),
+          EgIcon(EgIcons.check, color: c.success),
           const SizedBox(width: 12),
           Expanded(
             child: Text(

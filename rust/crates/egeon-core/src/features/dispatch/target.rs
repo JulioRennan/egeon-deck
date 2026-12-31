@@ -126,6 +126,10 @@ pub(super) struct Queued {
     /// Você mandou agora — o chat, um `curl` seu. Passa pela pergunta aberta:
     /// pode ser a própria resposta.
     pub from_user: bool,
+    /// Do Duo que toca a bancada: o `[[ED:ask]]` dela pergunta a ele, e isto
+    /// pode ser a resposta. No diálogo do CLI ele responde por fora da tela, e
+    /// o texto espera.
+    pub from_duo: bool,
     /// Você pediu "enviar agora": sai sem esperar o turno em curso acabar.
     pub now: bool,
 }
@@ -467,16 +471,19 @@ impl Target {
         matches!(self.question, Some(Question::Dialog | Question::Choices))
     }
 
-    /// A próxima da fila que pode sair: com pergunta aberta, só o que você
-    /// mandou; o resto espera na ordem.
+    /// A próxima da fila que pode sair: com pergunta aberta, só o que pode
+    /// respondê-la; o resto espera na ordem.
     fn next_deliverable(&self) -> Option<usize> {
         if self.voice {
             return None;
         }
-        if self.question.is_some() {
-            self.queue.iter().position(|q| q.from_user)
-        } else {
-            (!self.queue.is_empty()).then_some(0)
+        match self.question {
+            None => (!self.queue.is_empty()).then_some(0),
+            Some(kind) => {
+                let written = kind == Question::Written;
+                let answers = |q: &Queued| q.from_user || (written && q.from_duo);
+                self.queue.iter().position(answers)
+            }
         }
     }
 
@@ -651,6 +658,7 @@ impl Target {
             chain,
             images,
             from_user,
+            from_duo: false,
             now: false,
         });
         let held = if self.question.is_some() && !from_user {
@@ -663,6 +671,14 @@ impl Target {
             self.address,
             self.queue.len()
         );
+    }
+
+    /// O recado do Duo que toca esta bancada.
+    pub(super) fn enqueue_from_duo(&mut self, prompt: String) {
+        self.enqueue(prompt, None, Vec::new(), Vec::new(), false);
+        if let Some(last) = self.queue.back_mut() {
+            last.from_duo = true;
+        }
     }
 
     fn protocol(&self) -> bool {

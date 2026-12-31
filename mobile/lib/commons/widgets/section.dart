@@ -154,7 +154,11 @@ class ListRow extends StatelessWidget {
           ],
           if (opens) ...[
             const SizedBox(width: 12),
-            EgIcon(EgIcons.chevronRight, size: 14, color: c.textSecondary),
+            EgIcon(
+              EgIcons.chevronRight,
+              size: EgIconSize.sm,
+              color: c.textSecondary,
+            ),
           ],
         ],
       ),

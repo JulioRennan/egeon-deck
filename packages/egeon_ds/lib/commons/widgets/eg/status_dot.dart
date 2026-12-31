@@ -70,7 +70,7 @@ class StatusDot extends StatelessWidget {
       Status.background || Status.waiting => const Hourglass(),
       Status.retrying => EgIcon(
         EgIcons.refresh,
-        size: 12,
+        size: EgIconSize.xs,
         color: c.textSecondary,
       ),
       Status.ready => solid(c.textSecondary),

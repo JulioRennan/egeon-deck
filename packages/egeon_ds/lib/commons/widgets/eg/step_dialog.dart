@@ -54,7 +54,9 @@ class StepDialog extends StatelessWidget {
               margin: const EdgeInsets.symmetric(horizontal: EgeonSpace.s2),
               color: context.eg.lineStrong,
             ),
-          _Step(number: i + 1, label: label, current: current),
+          Flexible(
+            child: _Step(number: i + 1, label: label, current: current),
+          ),
         ],
       ],
     ),
@@ -100,7 +102,7 @@ class _Step extends StatelessWidget {
             alignment: Alignment.center,
             decoration: BoxDecoration(color: fill, shape: BoxShape.circle),
             child: done
-                ? EgIcon(EgIcons.check, size: 12, color: ink)
+                ? EgIcon(EgIcons.check, size: EgIconSize.xs, color: ink)
                 : Text(
                     '$number',
                     style: style.copyWith(
@@ -111,7 +113,14 @@ class _Step extends StatelessWidget {
                   ),
           ),
           const SizedBox(width: 6),
-          Text(label, style: style),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: style,
+            ),
+          ),
         ],
       ),
     );

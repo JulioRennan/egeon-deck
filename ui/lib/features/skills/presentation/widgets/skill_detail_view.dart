@@ -307,7 +307,7 @@ class _AgentRow extends StatelessWidget {
                       ? [
                           EgIcon(
                             EgIcons.terminal,
-                            size: EgeonSize.iconSm - 2,
+                            size: EgIconSize.xs,
                             color: context.eg.textDisabled,
                           ),
                           Text(
@@ -480,7 +480,7 @@ class _TextLink extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         if (icon != null) ...[
-          EgIcon(icon!, size: EgeonSize.iconSm, color: color),
+          EgIcon(icon!, size: EgIconSize.sm, color: color),
           const SizedBox(width: EgeonSpace.s1),
         ],
         Text(

@@ -121,9 +121,9 @@ class TeamMap extends StatelessWidget {
       color: c.steel,
       borderRadius: BorderRadius.circular(EgeonRadius.lg),
     ),
-    child: EgIcon(
+    child: EgIcon.scaled(
       EgIcons.terminal,
-      size: face > 60 ? 30 : 22,
+      dimension: face > 60 ? 30 : 22,
       color: c.textSecondary,
     ),
   );

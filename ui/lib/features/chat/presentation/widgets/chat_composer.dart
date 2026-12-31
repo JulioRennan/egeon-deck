@@ -1020,7 +1020,11 @@ class _ChatComposerState extends State<ChatComposer> {
                 ),
                 if (!fixed) ...[
                   const SizedBox(width: 6),
-                  EgIcon(EgIcons.chevronDown, size: 12, color: c.textSecondary),
+                  EgIcon(
+                    EgIcons.chevronDown,
+                    size: EgIconSize.xs,
+                    color: c.textSecondary,
+                  ),
                 ],
               ],
             ),
@@ -1117,7 +1121,7 @@ class _SendButton extends StatelessWidget {
           color: _fill(c, s, on: enabled),
           child: EgIcon(
             EgIcons.chevronDown,
-            size: 12,
+            size: EgIconSize.xs,
             color: enabled ? c.onPrimary : c.textSecondary,
           ),
         ),
@@ -1150,7 +1154,7 @@ class _SendButton extends StatelessWidget {
                 _ => EgIcons.sendPlane,
               },
               key: ValueKey('composer-send-${mode.runtimeType}'),
-              size: 16,
+              size: EgIconSize.md,
               color: color,
             ),
             if (mode is SendToQueue)

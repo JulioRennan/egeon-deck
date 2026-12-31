@@ -78,7 +78,11 @@ class CastStrip extends StatelessWidget {
                 shape: BoxShape.circle,
                 color: s.pressed ? c.steel : EgeonColors.clear,
               ),
-              child: EgIcon(EgIcons.plus, size: 20, color: c.textPrimary),
+              child: EgIcon(
+                EgIcons.plus,
+                size: EgIconSize.lg,
+                color: c.textPrimary,
+              ),
             ),
           ),
         ),
@@ -314,7 +318,7 @@ class _BeyondState extends State<_Beyond> {
             children: [
               Text('$hidden', style: TouchType.mono(13).copyWith(color: ink)),
               const SizedBox(width: 2),
-              EgIcon(EgIcons.chevronRight, size: 14, color: ink),
+              EgIcon(EgIcons.chevronRight, size: EgIconSize.sm, color: ink),
             ],
           ),
         ),

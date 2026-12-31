@@ -96,7 +96,11 @@ class TemplateDragPreview extends StatelessWidget {
                     height: _head,
                     child: Row(
                       children: [
-                        EgIcon(EgIcons.linkedNodes, size: 12, color: c.accent),
+                        EgIcon(
+                          EgIcons.templates,
+                          size: EgIconSize.xs,
+                          color: c.accent,
+                        ),
                         const SizedBox(width: 6),
                         Flexible(
                           child: Text(
@@ -252,7 +256,7 @@ class _Ghost extends StatelessWidget {
   Widget _icon(EgeonColors c, EgIconData icon, double size) => SizedBox.square(
     dimension: size,
     child: Center(
-      child: EgIcon(icon, size: size * 0.7, color: c.textSecondary),
+      child: EgIcon.scaled(icon, dimension: size * 0.7, color: c.textSecondary),
     ),
   );
 }
