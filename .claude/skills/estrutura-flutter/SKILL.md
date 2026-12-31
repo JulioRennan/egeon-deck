@@ -80,7 +80,13 @@ features/
 
 - Cada coisa é um módulo. Features planas por padrão; agrupar dentro de uma
   maior só quando fizer sentido (como `node/`).
-- A `home` é a feature que compõe as outras.
+- A `home` é a feature que compõe as outras. A casca é montada em
+  `home/presentation/shell/`, um arquivo por região, e a feature nova entra só
+  no dela: `shell_cover` (toma o lugar da bancada), `shell_side` (painel ao lado
+  do trilho), `shell_sidebar` (barra lateral e trilho), `shell_division_view` (a
+  bancada), `shell_providers` (cubit da casca inteira), `shell_rules` (uma parte
+  mexe em outra) e `shell_actions` (o que se pede à casca). A página
+  `home_shell_page.dart` só junta as peças: não cresce.
 - As pastas internas de uma feature nascem quando ela for implementada.
 
 ## Papel de cada peça

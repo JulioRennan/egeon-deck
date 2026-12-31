@@ -101,6 +101,14 @@ UI (Flutter) ──socket──▶ CORE (Rust) ──interfaces──▶ DRIVER 
 | `relay/` | `cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace` |
 | `ui/` · `mobile/` · `packages/*` | `fvm flutter analyze && fvm flutter test`, em cada uma (o `egeon_ds` não tem testes próprios) |
 
+**Enquanto trabalha, só os testes do que mudou; a suíte inteira, uma vez, no fim.**
+
+1. Implementando, testando e revisando: os testes dos arquivos modificados e dos
+   que cobrem o que eles fazem (`fvm flutter test test/features/<feature>`,
+   `cargo test -p <crate> <módulo>`).
+2. Só com a tarefa pronta, testada e revisada, a tabela acima inteira, antes do
+   commit. Falhou algo: corrija, rode o que falhou e, no fim, a suíte de novo.
+
 **Verificar é executar, compilar não é verificar.** O core roda sem janela e
 responde pelo socket; quando houver rota, confira por `curl`, como se faz hoje
 no Swift.
