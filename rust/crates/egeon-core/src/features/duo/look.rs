@@ -60,6 +60,14 @@ pub struct Agent {
 }
 
 impl Agent {
+    /// Faz algo agora, sozinho ou com quem ele acionou.
+    pub fn is_working(&self) -> bool {
+        matches!(
+            self.activity,
+            Activity::Starting | Activity::Working | Activity::Background | Activity::Awaiting(_)
+        )
+    }
+
     /// Alguém, que não é você, tem o próximo passo.
     pub fn is_busy(&self) -> bool {
         matches!(
@@ -295,6 +303,7 @@ fn github(
 fn reason(project: &str, error: &RunError) -> String {
     let said = match error {
         RunError::Failed { stderr, .. } => stderr.trim(),
+        RunError::Stopped => return "a leitura foi interrompida".to_owned(),
         RunError::Timeout(_) => return "o GitHub demorou demais para responder".to_owned(),
         RunError::Spawn(_) => return "falta o `gh`, o comando do GitHub, nesta máquina".to_owned(),
         RunError::Empty => return error.to_string(),

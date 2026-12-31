@@ -35,6 +35,8 @@ use super::store::LogEntry;
 use super::talk::{Card, Fact, Line, Speaker, is_stop};
 use super::task::Status;
 
+use crate::protocol::duo::DuoPause;
+
 pub use reach::Change;
 use reach::{MAX_LOOKS, To};
 pub use result::{ShowState, Showing};
@@ -106,6 +108,10 @@ pub enum Order {
         duo: DuoId,
         lane: Lane,
         request: Request,
+    },
+    /// Encerrar uma chamada cuja resposta já não serve.
+    Cancel {
+        call: u64,
     },
     /// Abrir a bancada da tarefa; volta em [`Office::opened`].
     Open {
@@ -245,6 +251,11 @@ pub struct World {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Report {
     Items(Vec<String>),
+    /// Em que itens a bancada está agora; com `only`, só neles.
+    Start {
+        items: Vec<String>,
+        only: bool,
+    },
     Done {
         item: String,
         how: Option<String>,
@@ -278,7 +289,6 @@ pub enum Move {
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum What {
     Talk {
-        heard: usize,
         /// As fotos que ele viu, na ordem dos números.
         photos: Vec<String>,
     },
@@ -309,8 +319,7 @@ struct Call {
 pub struct Room {
     pub lines: Vec<Line>,
     pub facts: Vec<Fact>,
-    /// Quantas falas suas já houve: a que chega durante uma resposta pede outra.
-    heard: usize,
+    /// Há fala sua sem resposta.
     pending: bool,
     /// A resposta falhou uma vez e está sendo refeita.
     retried: bool,
@@ -334,7 +343,6 @@ impl Room {
         Room {
             lines,
             facts,
-            heard: 0,
             pending,
             retried: false,
             seen: None,
@@ -371,6 +379,10 @@ pub struct Office {
     /// As bancadas que estão sendo apagadas agora.
     clearing: BTreeSet<(DuoId, DuoId)>,
     showing: BTreeMap<DuoId, Showing>,
+    /// Desde quando ninguém trabalha em cada bancada dele que devia andar.
+    quiet: BTreeMap<String, u64>,
+    /// As que estão paradas, e o que as segura.
+    pauses: BTreeMap<String, DuoPause>,
     last_tick: Option<u64>,
     orders: Vec<Order>,
     /// O que ele falou desde a última entrega de ordens.
@@ -411,6 +423,8 @@ impl Office {
             compared: BTreeMap::new(),
             clearing: BTreeSet::new(),
             showing: BTreeMap::new(),
+            quiet: BTreeMap::new(),
+            pauses: BTreeMap::new(),
             last_tick: None,
             orders: Vec::new(),
             said: Vec::new(),
@@ -535,6 +549,7 @@ impl Office {
         self.book.duos.retain(|d| d.profile.id != *id);
         self.rooms.remove(id);
         self.showing.remove(id);
+        self.drop_talk(id);
         self.calls.retain(|_, c| c.duo != *id);
         self.changed = true;
         Ok(())
@@ -563,7 +578,15 @@ impl Office {
                 photos,
             },
         );
+        // A resposta em curso não leu isto: sai uma só, que leu tudo.
+        self.drop_talk(id);
         if is_stop(text) {
+            // O que ele ainda ia fazer não acontece depois do "para tudo".
+            if let Some(room) = self.rooms.get_mut(id) {
+                room.pending = false;
+                room.retried = false;
+                room.seen = None;
+            }
             let stopped = self.stop_all(id, now);
             let said = match stopped {
                 0 => "Parei. Nada estava andando, e nada novo começa até você mandar.".to_owned(),
@@ -582,10 +605,33 @@ impl Office {
         }
         if let Some(room) = self.rooms.get_mut(id) {
             room.pending = true;
-            room.heard += 1;
+            room.retried = false;
+            // O que ele já leu serve ainda, e a pergunta nova pode pedir mais.
+            if let Some(seen) = &mut room.seen {
+                seen.rounds = 0;
+            }
         }
         self.pump(now);
         Ok(())
+    }
+
+    /// Descarta a resposta a você que ainda está sendo pensada, antes de ela
+    /// fazer qualquer coisa.
+    fn drop_talk(&mut self, id: &DuoId) {
+        let talk = |c: &Call| c.duo == *id && matches!(c.what, What::Talk { .. });
+        let dropped: Vec<u64> = self
+            .calls
+            .iter()
+            .filter(|(_, c)| talk(c))
+            .map(|(call, _)| *call)
+            .collect();
+        for call in dropped {
+            self.calls.remove(&call);
+            // Pode nem ter saído ainda, se as duas falas vieram juntas.
+            self.orders
+                .retain(|o| !matches!(o, Order::Ask { call: c, .. } if *c == call));
+            self.orders.push(Order::Cancel { call });
+        }
     }
 
     /// Só com o core (D26): interrompe e passa as bancadas para você.
@@ -765,7 +811,6 @@ impl Office {
             return;
         };
         room.pending = false;
-        let heard = room.heard;
         let Some(duo) = self.book.duos.iter().find(|d| d.profile.id == *id) else {
             return;
         };
@@ -783,7 +828,7 @@ impl Office {
             },
         );
         let photos = request.photos.clone();
-        self.call(id, Lane::Talk, What::Talk { heard, photos }, request);
+        self.call(id, Lane::Talk, What::Talk { photos }, request);
     }
 
     fn ask_work(&mut self, id: &DuoId, now: u64) {
@@ -864,7 +909,7 @@ impl Office {
         self.changed = true;
         let decision = answer.and_then(|out| decider::read(&out));
         match what {
-            What::Talk { heard, photos } => {
+            What::Talk { photos } => {
                 let retried = self.rooms.get(&duo).is_some_and(|r| r.retried);
                 let mut looking = false;
                 let again = match decision {
@@ -889,7 +934,7 @@ impl Office {
                 };
                 if let Some(room) = self.rooms.get_mut(&duo) {
                     room.retried = again;
-                    room.pending |= again || room.heard > heard;
+                    room.pending |= again;
                     // O que ele leu serve a esta resposta, e envelhece logo.
                     if !looking && !again {
                         room.seen = None;
@@ -1501,6 +1546,17 @@ impl Office {
         }
         let said = match report {
             Report::Items(texts) => self.listed(&id, &task, &step, texts, now)?,
+            Report::Start { items, only } => {
+                if state == Some(StepState::Listing) {
+                    return Err("a lista ainda não foi aprovada: ninguém altera nada antes".into());
+                }
+                if items.is_empty() {
+                    return Err("diga o número do item: `egeon duo start 2`".into());
+                }
+                self.apply(&id, &task, &step, Event::Begin { items, only }, now)?;
+                let doing = self.ids_in(&id, &task, &step, |s| s == ItemState::Doing);
+                format!("Em andamento agora: {}.", doing.join(", "))
+            }
             Report::Done { item, how } => {
                 if state == Some(StepState::Listing) {
                     return Err("a lista ainda não foi aprovada: ninguém altera nada antes".into());
@@ -1544,10 +1600,22 @@ impl Office {
     }
 
     fn undone(&self, id: &DuoId, task: &DuoId, step: &str) -> Vec<String> {
+        self.ids_in(id, task, step, |s| {
+            matches!(s, ItemState::Pending | ItemState::Doing)
+        })
+    }
+
+    fn ids_in(
+        &self,
+        id: &DuoId,
+        task: &DuoId,
+        step: &str,
+        wanted: fn(ItemState) -> bool,
+    ) -> Vec<String> {
         self.step(id, task, step)
             .into_iter()
             .flat_map(Step::live_items)
-            .filter(|i| matches!(i.state, ItemState::Pending | ItemState::Doing))
+            .filter(|i| wanted(i.state))
             .map(|i| i.id.clone())
             .collect()
     }
@@ -1863,6 +1931,7 @@ impl Office {
             self.clear_benches(&id, now, world);
             self.watch_showing(&id, now);
         }
+        self.note_pauses(now);
         self.pump(now);
     }
 

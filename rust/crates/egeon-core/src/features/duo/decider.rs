@@ -3,6 +3,7 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
 use jiff::tz::TimeZone;
@@ -943,13 +944,14 @@ pub struct Consult {
 }
 
 impl Consult {
-    /// Roda até o fim e devolve o que o processo disse. BLOQUEANTE.
-    pub fn run(mut self, runner: &dyn CommandRunner) -> Result<String, String> {
+    /// Roda até o fim, ou até `stop`, e devolve o que o processo disse.
+    /// BLOQUEANTE.
+    pub fn run(mut self, runner: &dyn CommandRunner, stop: &AtomicBool) -> Result<String, String> {
         if !self.photos.is_empty() {
             let context = self.command.input.take().unwrap_or_default();
             self.command.input = Some(photos::message(&context, &self.photos));
         }
-        spoken(runner.run(&self.command))
+        spoken(runner.run_until(&self.command, stop))
     }
 }
 

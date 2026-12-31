@@ -111,6 +111,11 @@ pub enum StepState {
 }
 
 impl StepState {
+    /// A bancada mexe nos itens: é onde um deles pode estar em andamento.
+    pub fn is_making(self) -> bool {
+        matches!(self, Self::Working | Self::Fixing)
+    }
+
     /// A bancada está com o Duo e alguém deve avançar.
     pub fn is_active(self) -> bool {
         matches!(

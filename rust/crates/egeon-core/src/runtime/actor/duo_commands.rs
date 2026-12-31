@@ -3,6 +3,8 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, SystemTime};
 
 use super::{Actor, ClientId, HttpReply, Replier};
@@ -58,6 +60,8 @@ pub(super) struct DuoDesk {
     /// Lido no primeiro uso, que é o primeiro tique: as rotinas não esperam a
     /// tela abrir.
     pub(super) office: Option<Office>,
+    /// As chamadas ao modelo em curso, e como encerrar cada uma.
+    asking: BTreeMap<u64, Arc<AtomicBool>>,
     looked: Option<SystemTime>,
     watched: Option<SystemTime>,
     /// A última escrita vista na conversa de cada bancada.
@@ -262,6 +266,11 @@ impl Actor {
                 lane,
                 request,
             } => self.duo_ask(call, &duo, lane, &request),
+            Order::Cancel { call } => {
+                if let Some(stop) = self.duo.asking.remove(&call) {
+                    stop.store(true, Ordering::Relaxed);
+                }
+            }
             Order::Open {
                 duo,
                 task,
@@ -399,9 +408,12 @@ impl Actor {
             return self.office().answered(call, missing, now());
         };
         let runner = self.drivers.runner.clone();
+        let stop = Arc::new(AtomicBool::new(false));
+        self.duo.asking.insert(call, stop.clone());
         self.blocking(
-            move || consult.run(&*runner),
+            move || consult.run(&*runner, &stop),
             Box::new(move |actor: &mut Actor, done| {
+                actor.duo.asking.remove(&call);
                 actor.duo_see();
                 actor.office().answered(call, done.and_then(|a| a), now());
                 actor.duo_run();
@@ -867,6 +879,17 @@ impl Actor {
                 return;
             }
             (_, Some("items")) => Report::Items(body.lines().map(str::to_owned).collect()),
+            (_, Some("start")) => Report::Start {
+                items: request
+                    .param("item")
+                    .unwrap_or_default()
+                    .split(',')
+                    .map(str::trim)
+                    .filter(|i| !i.is_empty())
+                    .map(str::to_owned)
+                    .collect(),
+                only: request.param("only") == Some("1"),
+            },
             (_, Some("done")) => Report::Done {
                 item: request.param("item").unwrap_or_default().to_owned(),
                 how: text,
@@ -890,7 +913,10 @@ impl Actor {
                 );
             }
             _ => {
-                let _ = reply.send(HttpReply::err(400, "use do=items, done, deliver ou review"));
+                let _ = reply.send(HttpReply::err(
+                    400,
+                    "use do=items, start, done, deliver ou review",
+                ));
                 return;
             }
         };
@@ -1115,7 +1141,11 @@ impl Actor {
         self.duo.creating = true;
         let runner = self.drivers.runner.clone();
         self.blocking(
-            move || consult.run(&*runner).and_then(|out| decider::read(&out)),
+            move || {
+                consult
+                    .run(&*runner, &AtomicBool::new(false))
+                    .and_then(|out| decider::read(&out))
+            },
             Box::new(
                 move |actor: &mut Actor,
                       done: Result<Result<decider::Decision, String>, String>| {
@@ -1301,7 +1331,7 @@ impl Actor {
                 let runner = actor.drivers.runner.clone();
                 actor.blocking(
                     move || {
-                        let decision = decider::read(&consult.run(&*runner)?)?;
+                        let decision = decider::read(&consult.run(&*runner, &AtomicBool::new(false))?)?;
                         Ok(DuoRoutineTried {
                             found: decider::finding(&decision)?,
                             text: decision.reply,

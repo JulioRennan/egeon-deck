@@ -455,6 +455,7 @@ fn duos() -> Event {
         project: "p1".into(),
         state: DuoTaskState::Checking,
         waits: None,
+        pause: None,
         updating: false,
         done: 1,
         total: 2,
@@ -554,6 +555,21 @@ fn duos() -> Event {
         }],
         ..working.clone()
     };
+    let paused = DuoTask {
+        id: "avisos".into(),
+        title: "Avisos".into(),
+        request: "Quero avisos por e-mail".into(),
+        state: DuoTaskState::Working,
+        pause: Some(DuoPause::Deciding),
+        done: 0,
+        total: 1,
+        items: vec![item("1", "Manda o e-mail", DuoItemState::Pending, false)],
+        delivery: None,
+        result: None,
+        workbench: Some("5e6f7081".into()),
+        branch: Some("duo/avisos".into()),
+        ..working.clone()
+    };
     let merged = DuoTask {
         id: "rodape".into(),
         title: "Rodapé".into(),
@@ -585,7 +601,7 @@ fn duos() -> Event {
                 thinking: true,
                 waiting: 0,
                 queued: 1,
-                tasks: vec![working, waiting, landing, standby, ready, merged],
+                tasks: vec![working, waiting, landing, standby, ready, merged, paused],
                 lines: vec![
                     line(
                         1_798_000_000_000,

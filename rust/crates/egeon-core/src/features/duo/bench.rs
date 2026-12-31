@@ -98,6 +98,9 @@ const TALKING: &str = "Como você e o Duo se falam:\n\
      - Você responde a ele com `egeon duo`, nunca com `egeon send`. Sozinho, ele mostra a tarefa, a \
      lista de pronto e em que pé está.\n\
      - Não altere arquivo nenhum antes de a lista ser aprovada.\n\
+     - `egeon duo start <número>` diz em que item você está, antes de mexer nele: o usuário \
+     acompanha por aí. Vários números, só se andam ao mesmo tempo; com `--only`, os outros que você \
+     tinha começado voltam a ficar por fazer.\n\
      - `egeon duo done <número> \"como conferir\"` marca um item feito.\n\
      - `egeon duo deliver \"resumo\"` entrega o trabalho pronto. Com `--show <endereço ou \
      arquivo>`, o usuário abre o resultado com um clique.\n\
@@ -282,6 +285,7 @@ const SHOWING: &str = "O usuário pode querer ver o resultado antes do sim dele.
 pub fn start(task: &Task, step: &Step) -> String {
     format!(
         "Lista aprovada, pode trabalhar.\n\n{}\n\n\
+         Ao começar cada item: egeon duo start <número>\n\
          A cada item feito: egeon duo done <número> \"como conferir\"\n{}",
         list(step),
         ending(task.site.as_ref())
@@ -293,7 +297,7 @@ pub fn more(task: &Task, step: &Step, said: &str) -> String {
     format!(
         "Chegou mais um pedido para esta tarefa: {said}\n\nA lista agora:\n{}\n\n\
          O que já estava combinado continua valendo. Faltou algo do lado técnico? `egeon duo \
-         items`.\n{}",
+         items`. Ao começar cada item, `egeon duo start <número>`.\n{}",
         list(step),
         ending(task.site.as_ref())
     )
@@ -401,7 +405,7 @@ pub fn correct(step: &Step, why: &str, other_agent: bool) -> String {
     };
     format!(
         "A entrega voltou: {why}{last}\n\n{}\n\n\
-         Corrija, marque de novo com `egeon duo done` o que voltou e entregue com `egeon duo \
+         Ao retomar cada item, `egeon duo start <número>`. Corrija, marque de novo com `egeon duo done` o que voltou e entregue com `egeon duo \
          deliver`.",
         list(step)
     )
@@ -467,7 +471,7 @@ pub fn nudge(state: StepState, to: Role) -> &'static str {
         }
         (Role::Maestro, _) => {
             "Você parou sem entregar. Terminou? `egeon duo done` nos itens e `egeon duo deliver`. \
-             Senão, continue."
+             Senão, diga em que item está com `egeon duo start` e continue."
         }
     }
 }

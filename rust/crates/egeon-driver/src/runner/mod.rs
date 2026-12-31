@@ -3,6 +3,7 @@
 
 use std::io::{Read, Write};
 use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant};
@@ -29,6 +30,10 @@ pub struct SystemRunner;
 
 impl CommandRunner for SystemRunner {
     fn run(&self, command: &OneShot) -> Result<String, RunError> {
+        self.run_until(command, &AtomicBool::new(false))
+    }
+
+    fn run_until(&self, command: &OneShot, stop: &AtomicBool) -> Result<String, RunError> {
         let deadline = Instant::now() + command.timeout;
         let line = platform::resolve(&command.line, &command.env);
         let (program, arguments) = line.split_first().ok_or(RunError::Empty)?;
@@ -53,7 +58,7 @@ impl CommandRunner for SystemRunner {
         // cano trava esperando quem leia, e o prazo estouraria à toa.
         let stdout = drain(child.stdout.take());
         let stderr = drain(child.stderr.take());
-        let status = wait(&mut child, deadline, command.timeout)?;
+        let status = wait(&mut child, deadline, command.timeout, stop)?;
         // O prazo vale também depois da saída: um neto que herdou o stdout (um
         // servidor MCP, um gancho) seguraria a leitura para sempre.
         let (Some(out), Some(err)) = (collect(&stdout, deadline), collect(&stderr, deadline))
@@ -110,10 +115,16 @@ fn wait(
     child: &mut Child,
     deadline: Instant,
     timeout: Duration,
+    stop: &AtomicBool,
 ) -> Result<std::process::ExitStatus, RunError> {
     loop {
         match child.try_wait() {
             Ok(Some(status)) => return Ok(status),
+            Ok(None) if stop.load(Ordering::Relaxed) => {
+                platform::kill_tree(child);
+                let _ = child.wait();
+                return Err(RunError::Stopped);
+            }
             Ok(None) if Instant::now() < deadline => thread::sleep(POLL),
             Ok(None) => {
                 platform::kill_tree(child);
@@ -189,6 +200,22 @@ mod tests {
         assert!(matches!(err, RunError::Timeout(_)), "{err:?}");
         // O neto segurava o cano do stdout aberto: sem matar o grupo, ler o
         // stdout esperaria os 30 s.
+        assert!(started.elapsed() < Duration::from_secs(10));
+    }
+
+    #[test]
+    fn quem_desiste_da_resposta_encerra_o_processo_na_hora() {
+        let stop = std::sync::Arc::new(AtomicBool::new(false));
+        let late = stop.clone();
+        thread::spawn(move || {
+            thread::sleep(Duration::from_millis(200));
+            late.store(true, Ordering::Relaxed);
+        });
+        let started = Instant::now();
+        let err = SystemRunner
+            .run_until(&shell("sleep 30", Duration::from_secs(30)), &stop)
+            .unwrap_err();
+        assert!(matches!(err, RunError::Stopped), "{err:?}");
         assert!(started.elapsed() < Duration::from_secs(10));
     }
 

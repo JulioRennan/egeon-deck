@@ -224,6 +224,20 @@ pub struct DuoWait {
     pub tasks: Vec<String>,
 }
 
+/// Por que ninguém trabalha numa tarefa que devia andar.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum DuoPause {
+    /// Os agentes pararam.
+    Stopped,
+    /// A bancada espera o Duo decidir ou responder.
+    Deciding,
+    /// Um pedido ou uma pergunta está aberta na tela de um agente.
+    Asking,
+    /// O serviço do modelo falhou.
+    Failed,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct DuoTask {
     pub id: String,
@@ -236,6 +250,9 @@ pub struct DuoTask {
     /// na fila: o que a segura
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub waits: Option<DuoWait>,
+    /// ninguém trabalha nela agora, e nenhum item está em andamento
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pause: Option<DuoPause>,
     /// já estava pronta, e agora traz o que entrou na base para ser conferida
     /// de novo
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]

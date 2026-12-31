@@ -12874,10 +12874,6 @@
                   "null"
                 ]
               },
-              "held": {
-                "description": "Espera o turno do agente acabar, e pode ir já: a bolha mostra\n\"Enviar agora\".",
-                "type": "boolean"
-              },
               "images": {
                 "description": "Quantas imagens o prompt levava. O `text` vem sem elas — sem o\ncaminho colado e sem o `[Image #N]` do Claude —, e a bolha mostra o\nchip.",
                 "format": "uint",
@@ -12916,6 +12912,17 @@
               },
               "to": {
                 "$ref": "#/components/schemas/Who"
+              },
+              "waits": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/Hold"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Ainda não pôde ir ao agente: o que ela espera. Sai sozinha."
               }
             },
             "required": [
@@ -13991,7 +13998,7 @@
         "type": "object"
       },
       "ChatSendNow": {
-        "description": "\"Enviar agora\" na bolha de `message_key`, que espera o turno do agente\nacabar: ela entra no turno em curso (decisão 122).",
+        "description": "A mensagem de `message_key`, que espera o turno do agente acabar, entra no\nturno em curso (decisão 122). O que se escreve no chat já entra sozinho.",
         "properties": {
           "message_key": {
             "type": "string"
@@ -15757,6 +15764,31 @@
           }
         ]
       },
+      "DuoPause": {
+        "description": "Por que ninguém trabalha numa tarefa que devia andar.",
+        "oneOf": [
+          {
+            "const": "stopped",
+            "description": "Os agentes pararam.",
+            "type": "string"
+          },
+          {
+            "const": "deciding",
+            "description": "A bancada espera o Duo decidir ou responder.",
+            "type": "string"
+          },
+          {
+            "const": "asking",
+            "description": "Um pedido ou uma pergunta está aberta na tela de um agente.",
+            "type": "string"
+          },
+          {
+            "const": "failed",
+            "description": "O serviço do modelo falhou.",
+            "type": "string"
+          }
+        ]
+      },
       "DuoProfile": {
         "description": "A ficha: quem ele é, do que cuida e que agente usa.",
         "properties": {
@@ -16409,6 +16441,17 @@
               "string",
               "null"
             ]
+          },
+          "pause": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DuoPause"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ninguém trabalha nela agora, e nenhum item está em andamento"
           },
           "project": {
             "description": "id do projeto",
@@ -18198,6 +18241,31 @@
           {
             "const": "C",
             "description": "Em conflito.",
+            "type": "string"
+          }
+        ]
+      },
+      "Hold": {
+        "description": "O que uma mensagem sua espera para sair.",
+        "oneOf": [
+          {
+            "const": "question",
+            "description": "Um diálogo aberto na tela: o texto cairia nele.",
+            "type": "string"
+          },
+          {
+            "const": "starting",
+            "description": "O agente ainda está abrindo.",
+            "type": "string"
+          },
+          {
+            "const": "turn",
+            "description": "O terminal só aceita texto entre um turno, ou comando, e outro.",
+            "type": "string"
+          },
+          {
+            "const": "voice",
+            "description": "A voz está com o prompt.",
             "type": "string"
           }
         ]

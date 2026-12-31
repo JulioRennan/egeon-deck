@@ -134,6 +134,12 @@ fn duo_mostra_a_tarefa_e_relata_uma_linha_por_item() {
             "/duo?do=items",
             "um\ndois",
         ),
+        (&["duo", "start", "2"][..], "/duo?do=start&item=2", ""),
+        (
+            &["duo", "start", "2", "3", "--only"][..],
+            "/duo?do=start&item=2%2C3&only=1",
+            "",
+        ),
         (&["duo", "done", "2"][..], "/duo?do=done&item=2", ""),
         (
             &["duo", "done", "2", "abrir o", "chat"][..],
@@ -197,6 +203,8 @@ fn duo_recusado_diz_so_o_motivo() {
     assert_eq!(outcome.out_text(), "");
     let server = FakeServer::ok("{}");
     assert_eq!(egeon(&server, &["duo", "done"], b"").code, 2);
+    assert_eq!(egeon(&server, &["duo", "start"], b"").code, 2);
+    assert_eq!(egeon(&server, &["duo", "start", "--only"], b"").code, 2);
     assert_eq!(egeon(&server, &["duo", "nada"], b"").code, 2);
     assert!(server.seen().is_empty());
 }

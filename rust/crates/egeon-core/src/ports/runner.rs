@@ -9,6 +9,7 @@
 
 use std::io;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use thiserror::Error;
@@ -35,6 +36,8 @@ pub enum RunError {
     Spawn(io::Error),
     #[error("passou de {}s e foi encerrado", .0.as_secs())]
     Timeout(Duration),
+    #[error("encerrado a pedido")]
+    Stopped,
     #[error("saiu com {code:?}: {stderr}")]
     Failed {
         code: Option<i32>,
@@ -48,4 +51,13 @@ pub trait CommandRunner: Send + Sync {
     /// Roda até o fim e devolve o stdout. Estourado o prazo, o processo e os
     /// filhos dele são encerrados.
     fn run(&self, command: &OneShot) -> Result<String, RunError>;
+
+    /// O mesmo, e encerra tudo assim que `stop` virar verdadeiro: ninguém quer
+    /// mais a resposta.
+    fn run_until(&self, command: &OneShot, stop: &AtomicBool) -> Result<String, RunError> {
+        if stop.load(Ordering::Relaxed) {
+            return Err(RunError::Stopped);
+        }
+        self.run(command)
+    }
 }

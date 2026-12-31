@@ -33,6 +33,8 @@ mod tests_clearing;
 #[cfg(test)]
 mod tests_finish;
 #[cfg(test)]
+mod tests_live;
+#[cfg(test)]
 mod tests_many;
 #[cfg(test)]
 mod tests_office;

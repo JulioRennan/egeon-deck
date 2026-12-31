@@ -65,7 +65,9 @@ fn profile(office: &Office, profile: &Profile) -> DuoProfile {
 
 fn duo(office: &Office, duo: &Duo) -> DuoView {
     let shown = duo.tasks.iter().filter(|t| !t.hidden);
-    let tasks: Vec<DuoTask> = shown.map(|t| task(t, office.wait_of(duo, t))).collect();
+    let tasks: Vec<DuoTask> = shown
+        .map(|t| task(office, t, office.wait_of(duo, t)))
+        .collect();
     let (mood, about) = mood(&tasks);
     let count = |wanted: fn(DuoTaskState) -> bool| tasks.iter().filter(|t| wanted(t.state)).count();
     let room = office.room(&duo.profile.id);
@@ -232,8 +234,11 @@ fn step_of(task: &Task) -> Option<&Step> {
     open.or(task.steps.last())
 }
 
-fn task(task: &Task, wait: Option<Wait>) -> DuoTask {
+fn task(office: &Office, task: &Task, wait: Option<Wait>) -> DuoTask {
     let step = step_of(task);
+    let bench = step.and_then(|s| s.workbench.as_deref());
+    let pause = bench.and_then(|b| office.pause_of(b));
+    let underway = pause.is_none() && step.is_some_and(|s| s.is_moving() && s.state.is_making());
     let progress = task.progress();
     let known = |of: fn(&Site) -> &String| {
         let text = task.site.as_ref().map(of).filter(|t| !t.is_empty());
@@ -256,10 +261,13 @@ fn task(task: &Task, wait: Option<Wait>) -> DuoTask {
                 tasks: tasks.iter().map(|t| t.as_str().to_owned()).collect(),
             }
         }),
+        pause,
         updating: step.is_some_and(|s| s.catching_up),
         done: progress.done,
         total: progress.total,
-        items: step.map_or_else(Vec::new, |s| s.items.iter().map(item).collect()),
+        items: step.map_or_else(Vec::new, |s| {
+            s.items.iter().map(|i| item(i, underway)).collect()
+        }),
         workbench: task
             .site
             .as_ref()
@@ -326,13 +334,16 @@ fn standing(task: &Task, step: Option<&Step>, waits: bool) -> DuoTaskState {
     }
 }
 
-fn item(item: &Item) -> DuoItem {
+/// `underway`: alguém trabalha na tarefa. Sem isso o item começado espera, e
+/// volta a andar sozinho quando a bancada voltar.
+fn item(item: &Item, underway: bool) -> DuoItem {
     DuoItem {
         id: item.id.clone(),
         text: item.text.clone(),
         state: match item.state {
             ItemState::Pending => DuoItemState::Pending,
-            ItemState::Doing => DuoItemState::Doing,
+            ItemState::Doing if underway => DuoItemState::Doing,
+            ItemState::Doing => DuoItemState::Pending,
             ItemState::Claimed => DuoItemState::Claimed,
             ItemState::Verified => DuoItemState::Verified,
             ItemState::Waived => DuoItemState::Waived,

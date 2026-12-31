@@ -475,6 +475,28 @@
             "title": "Rodapé",
             "total": 1,
             "workbench": "2b3c4d5e"
+          },
+          {
+            "base": "main",
+            "branch": "duo/avisos",
+            "created_at": 1798000000000,
+            "done": 0,
+            "id": "avisos",
+            "items": [
+              {
+                "id": "1",
+                "state": "pending",
+                "technical": false,
+                "text": "Manda o e-mail"
+              }
+            ],
+            "pause": "deciding",
+            "project": "p1",
+            "request": "Quero avisos por e-mail",
+            "state": "working",
+            "title": "Avisos",
+            "total": 1,
+            "workbench": "5e6f7081"
           }
         ],
         "thinking": true,

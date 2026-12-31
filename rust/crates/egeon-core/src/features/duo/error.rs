@@ -20,6 +20,8 @@ pub enum DuoError {
     UnknownItem(String),
     #[error("isto já não está entre o que dá para conferir")]
     UnknownCheck,
+    #[error("o item {0} já está conferido ou aceito")]
+    AlreadyDone(String),
     #[error("item repetido: {0}")]
     DuplicateItem(String),
     #[error("a etapa está em {from:?} e não aceita isto")]
