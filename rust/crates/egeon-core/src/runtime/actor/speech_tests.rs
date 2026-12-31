@@ -252,13 +252,21 @@ async fn fora_do_modo_a_sessao_acaba_e_sem_agente_a_conversa_acaba() {
 }
 
 #[tokio::test]
-async fn sem_instalar_no_estavel_ou_num_shell_nao_ha_modo() {
-    for (flavor, installed) in [(Flavor::Dev, false), (Flavor::Stable, true)] {
-        let mut d = deck(flavor, installed);
-        assert!(d.enter("a").is_some());
-        let node = NodeId::new("a").unwrap();
-        assert_eq!(d.rig.actor.speech_with(&d.bench, &node), None);
+async fn a_voz_instalada_vale_no_dev_e_no_estavel() {
+    let node = NodeId::new("a").unwrap();
+    for flavor in [Flavor::Dev, Flavor::Stable] {
+        let mut d = deck(flavor, true);
+        assert_eq!(d.enter("a"), None);
+        assert_eq!(d.rig.actor.speech_with(&d.bench, &node), Some(true));
     }
+}
+
+#[tokio::test]
+async fn sem_instalar_ou_num_shell_nao_ha_modo() {
+    let mut d = deck(Flavor::Stable, false);
+    assert!(d.enter("a").is_some());
+    let node = NodeId::new("a").unwrap();
+    assert_eq!(d.rig.actor.speech_with(&d.bench, &node), None);
     let mut d = deck(Flavor::Dev, true);
     assert!(d.enter("sh").is_some());
     assert!(d.enter("mudo").is_some(), "a resposta dele não chega");

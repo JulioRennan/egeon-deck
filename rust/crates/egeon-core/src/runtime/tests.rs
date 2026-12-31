@@ -208,7 +208,6 @@ impl Harness {
         let (stop, stopped) = oneshot::channel::<()>();
         let config = Config {
             ui_parent,
-            flavor: if voiced { Flavor::Dev } else { Flavor::Stable },
             ..config(&home)
         };
         let task = tokio::spawn(serve(config, drivers, async {

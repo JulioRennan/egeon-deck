@@ -38,6 +38,8 @@ rm -rf "$APP"
 ditto "$BUILT" "$APP"
 xattr -dr com.apple.quarantine "$APP" 2>/dev/null || true
 echo "instalado em $APP"
+source scripts/voice_home.sh
+seed_voice "$HOME/.egeon-next" "$(cd .. && pwd)"
 
 # O grep da linha de comando também casa com o padrão: fica de fora.
 running=""
