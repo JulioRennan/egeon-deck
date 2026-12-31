@@ -99,11 +99,10 @@ fn packaged(has_appimage: bool, exe: &Path) -> bool {
     has_appimage || exe.starts_with("/usr") || exe.starts_with("/opt")
 }
 
-/// Um aviso entregue: o id que a central deu e o terminal dele.
+/// Um aviso entregue: o id que a central deu e o que o clique devolve.
 struct Delivered {
     id: u32,
-    workbench: String,
-    node: String,
+    click: NoticeClick,
 }
 
 /// O dono da conexão: entrega os avisos em ordem e traduz os sinais da
@@ -193,20 +192,13 @@ async fn post(connection: &Connection, delivered: &mut HashMap<String, Delivered
     let reply = connection
         .call_method(Some(SERVICE), PATH, Some(SERVICE), "Notify", &body)
         .await;
-    let (workbench, node) = (notice.workbench, notice.node);
+    let click = notice.click;
     match reply.and_then(|reply| reply.body().deserialize::<u32>()) {
         Ok(id) => {
-            log!("notificação[{workbench}/{node}]: {}", notice.body);
-            delivered.insert(
-                notice.identifier,
-                Delivered {
-                    id,
-                    workbench,
-                    node,
-                },
-            );
+            log!("notificação[{click}]: {}", notice.body);
+            delivered.insert(notice.identifier, Delivered { id, click });
         }
-        Err(error) => log!("notificação[{workbench}/{node}]: falhou — {error}"),
+        Err(error) => log!("notificação[{click}]: falhou — {error}"),
     }
 }
 
@@ -241,10 +233,7 @@ fn on_signal(
             }
             if let Some(d) = delivered.values().find(|d| d.id == id) {
                 // Cheio é a UI sem ler cliques: o mais novo não vale esperar.
-                let _ = clicks.try_send(NoticeClick {
-                    workbench: d.workbench.clone(),
-                    node: d.node.clone(),
-                });
+                let _ = clicks.try_send(d.click.clone());
             }
         }
         // Fechado (clicado, dispensado, expirado): um aviso novo do terminal
@@ -337,8 +326,10 @@ mod tests {
             identifier: identifier.into(),
             title: title.into(),
             body: "rodar um comando".into(),
-            workbench: "deck".into(),
-            node: identifier.into(),
+            click: NoticeClick::Terminal {
+                workbench: "deck".into(),
+                node: identifier.into(),
+            },
         }
     }
 
@@ -388,11 +379,24 @@ mod tests {
             .flatten();
         assert_eq!(
             click,
-            Some(NoticeClick {
+            Some(NoticeClick::Terminal {
                 workbench: "deck".into(),
                 node: "t2".into()
             })
         );
+
+        // O do Duo devolve o id dele.
+        let mut duo = notice("egeon.duo/egeon/1", "Egeon");
+        duo.click = NoticeClick::Duo("egeon".into());
+        let _ = commands.send(Command::Post(duo)).await;
+        let fourth = got(tokio::time::timeout(step, log.recv()).await.ok().flatten());
+        assert_eq!(fourth, ("Notify".into(), 3, "Egeon".into()));
+        let action = (3u32, DEFAULT_ACTION);
+        server
+            .emit_signal(None::<&str>, PATH, SERVICE, "ActionInvoked", &action)
+            .await?;
+        let click = tokio::time::timeout(step, clicked.recv()).await;
+        assert_eq!(click.ok().flatten(), Some(NoticeClick::Duo("egeon".into())));
 
         let _ = commands.send(Command::Withdraw("t1".into())).await;
         let closed = got(tokio::time::timeout(step, log.recv()).await.ok().flatten());

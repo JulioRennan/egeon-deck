@@ -27,6 +27,7 @@ use tokio::sync::mpsc;
 const CLICK_CAPACITY: usize = 16;
 const WORKBENCH_KEY: &str = "workbench";
 const NODE_KEY: &str = "node";
+const DUO_KEY: &str = "duo";
 
 struct DelegateState {
     clicks: mpsc::Sender<NoticeClick>,
@@ -45,8 +46,8 @@ define_class!(
 
     unsafe impl UNUserNotificationCenterDelegate for Delegate {
         /// Com o app na frente o macOS engole o aviso, a não ser que o
-        /// delegate peça para mostrar. O core só manda aviso de terminal fora
-        /// da vista (outra bancada, decisão 56), então mostrar é sempre o certo.
+        /// delegate peça para mostrar. O core só manda aviso do que está fora
+        /// da vista (decisões 56 e 151), então mostrar é sempre o certo.
         #[unsafe(method(userNotificationCenter:willPresentNotification:withCompletionHandler:))]
         fn will_present(
             &self,
@@ -71,12 +72,16 @@ define_class!(
                 let value = info.objectForKey(&NSString::from_str(key))?;
                 value.downcast::<NSString>().ok().map(|s| s.to_string())
             };
-            if let (Some(workbench), Some(node)) = (text(WORKBENCH_KEY), text(NODE_KEY)) {
+            let click = match (text(DUO_KEY), text(WORKBENCH_KEY), text(NODE_KEY)) {
+                (Some(duo), ..) => Some(NoticeClick::Duo(duo)),
+                (None, Some(workbench), Some(node)) => {
+                    Some(NoticeClick::Terminal { workbench, node })
+                }
+                _ => None,
+            };
+            if let Some(click) = click {
                 // Cheio é a UI sem ler cliques: o mais novo não vale esperar.
-                let _ = self
-                    .ivars()
-                    .clicks
-                    .try_send(NoticeClick { workbench, node });
+                let _ = self.ivars().clicks.try_send(click);
             }
             completion.call(());
         }
@@ -207,15 +212,18 @@ fn add(center: &UNUserNotificationCenter, notice: &Notice) {
     let content = UNMutableNotificationContent::new();
     content.setTitle(&NSString::from_str(&notice.title));
     content.setBody(&NSString::from_str(&notice.body));
-    let (workbench_key, node_key) = (
-        NSString::from_str(WORKBENCH_KEY),
-        NSString::from_str(NODE_KEY),
-    );
-    let keys = [&*workbench_key, &*node_key];
-    let values: [Retained<AnyObject>; 2] = [
-        NSString::from_str(&notice.workbench).into(),
-        NSString::from_str(&notice.node).into(),
-    ];
+    let pairs = match &notice.click {
+        NoticeClick::Terminal { workbench, node } => {
+            vec![(WORKBENCH_KEY, workbench), (NODE_KEY, node)]
+        }
+        NoticeClick::Duo(duo) => vec![(DUO_KEY, duo)],
+    };
+    let keys: Vec<_> = pairs.iter().map(|(k, _)| NSString::from_str(k)).collect();
+    let keys: Vec<&NSString> = keys.iter().map(|k| &**k).collect();
+    let values: Vec<Retained<AnyObject>> = pairs
+        .iter()
+        .map(|(_, v)| NSString::from_str(v).into())
+        .collect();
     let info = NSDictionary::from_retained_objects(&keys, &values);
     // SAFETY: os genéricos do `NSDictionary` só existem no tipo, não no objeto;
     // a API pede as chaves como `AnyObject` e elas são `NSString`. O `userInfo`
@@ -230,19 +238,15 @@ fn add(center: &UNUserNotificationCenter, notice: &Notice) {
         &content,
         None,
     );
-    let (workbench, node, body) = (
-        notice.workbench.clone(),
-        notice.node.clone(),
-        notice.body.clone(),
-    );
+    let (target, body) = (notice.click.to_string(), notice.body.clone());
     let handler = RcBlock::new(move |error: *mut NSError| {
         // SAFETY: nulo ou um `NSError` vivo durante a chamada.
         match unsafe { error.as_ref() } {
             Some(e) => log!(
-                "notificação[{workbench}/{node}]: falhou — {}",
+                "notificação[{target}]: falhou — {}",
                 e.localizedDescription()
             ),
-            None => log!("notificação[{workbench}/{node}]: {body}"),
+            None => log!("notificação[{target}]: {body}"),
         }
     });
     center.addNotificationRequest_withCompletionHandler(&request, Some(&handler));

@@ -60,7 +60,7 @@ pub fn system_notice(
     let body = if extra.is_empty() {
         node.clone()
     } else {
-        format!("{node}: {}", clip(extra, 180))
+        format!("{node}: {}", clip(extra))
     };
     Some(SystemNotice {
         identifier: identifier(address),
@@ -71,10 +71,13 @@ pub fn system_notice(
     })
 }
 
-fn clip(text: &str, limit: usize) -> String {
+/// O tamanho do que se lê num aviso.
+const CLIP: usize = 180;
+
+pub(crate) fn clip(text: &str) -> String {
     let flat = text.replace('\n', " ");
-    if flat.chars().count() > limit {
-        let mut out: String = flat.chars().take(limit).collect();
+    if flat.chars().count() > CLIP {
+        let mut out: String = flat.chars().take(CLIP).collect();
         out.push('…');
         out
     } else {
@@ -114,6 +117,26 @@ impl Announcer {
         self.last_sound = self.before;
     }
 
+    /// O som de atenção, com o intervalo mínimo entre dois. Nome vazio ou volume
+    /// zero não toca.
+    pub fn sound(
+        &mut self,
+        name: Option<&str>,
+        volume: f64,
+        now: SystemTime,
+    ) -> Option<(String, f64)> {
+        let name = name.filter(|name| !name.is_empty() && volume > 0.0)?;
+        let early = self.last_sound.is_some_and(|last| {
+            now.duration_since(last).unwrap_or(Duration::ZERO) < SOUND_INTERVAL
+        });
+        if early {
+            return None;
+        }
+        self.before = self.last_sound;
+        self.last_sound = Some(now);
+        Some((name.to_owned(), volume.clamp(0.0, 1.0)))
+    }
+
     /// `in_view`: o terminal está à vista (app na frente, bancada na tela) —
     /// a borda já diz tudo, e a
     /// notificação seria o mesmo aviso duas vezes. `authorized`: a central
@@ -131,19 +154,8 @@ impl Announcer {
         now: SystemTime,
     ) -> Announcement {
         let will_sound = authorized && !in_view;
-        let sound = sound
-            .filter(|_| activity.needs_attention() && !will_sound)
-            .filter(|name| !name.is_empty() && volume > 0.0)
-            .filter(|_| {
-                self.last_sound.is_none_or(|last| {
-                    now.duration_since(last).unwrap_or(Duration::ZERO) >= SOUND_INTERVAL
-                })
-            })
-            .map(|name| {
-                self.before = self.last_sound;
-                self.last_sound = Some(now);
-                (name.to_owned(), volume.clamp(0.0, 1.0))
-            });
+        let sound = sound.filter(|_| activity.needs_attention() && !will_sound);
+        let sound = self.sound(sound, volume, now);
         let notice = system_notice(address, activity, detail);
         let notice = match notice {
             Some(n) if in_view => {

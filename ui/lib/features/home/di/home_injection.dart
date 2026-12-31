@@ -27,6 +27,7 @@ import '../presentation/cubit/ui_request_cubit.dart';
 typedef UiRequestHost = ({
   ScreenControl screen,
   Future<void> Function() activate,
+  void Function(String duo) openDuo,
 });
 
 /// A casca falando com o core Rust: a vista da bancada e os pedidos de tela.
@@ -72,6 +73,8 @@ void registerHomeDomain() {
       reply: inject(),
       activate: host.activate,
       activations: inject<UiRequestRepository>().activations(),
+      openDuo: host.openDuo,
+      duoOpenings: inject<UiRequestRepository>().duoOpenings(),
     ),
   );
 

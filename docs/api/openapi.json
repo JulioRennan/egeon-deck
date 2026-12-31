@@ -573,6 +573,23 @@
             "type": "object"
           },
           {
+            "description": "Abrir a conversa com este Duo: o clique na notificação dele. O\n`activate` vem em seguida.",
+            "properties": {
+              "duo": {
+                "type": "string"
+              },
+              "effect": {
+                "const": "open_duo",
+                "type": "string"
+              }
+            },
+            "required": [
+              "effect",
+              "duo"
+            ],
+            "type": "object"
+          },
+          {
             "description": "Decisão 35: uma rota de tela do Swift (`/layout`, `/sidebar`,\n`/geometry`, `/shot`) que o `egeon` ou um teste chamou. A UI faz e\nresponde com `ui_reply{request: id, status, body}`.",
             "properties": {
               "effect": {
@@ -13398,6 +13415,19 @@
           "prompt",
           "together"
         ],
+        "type": "object"
+      },
+      "UiDuo": {
+        "description": "`ui_duo`: a conversa com um Duo que está à vista, com o app na frente. É o\nque decide se a fala dele vira notificação (decisão 151). Sem `duo`, nenhuma.",
+        "properties": {
+          "duo": {
+            "description": "id do Duo; sem isto, nenhuma conversa está na frente",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
         "type": "object"
       },
       "UiFocus": {

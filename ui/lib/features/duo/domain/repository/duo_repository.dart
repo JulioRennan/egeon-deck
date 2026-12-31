@@ -21,6 +21,13 @@ abstract interface class DuoRepository {
   Future<void> move(String duo, String job, DuoMove move);
   Future<void> forget(String duo, int fact);
 
+  /// A conversa que está à vista, com o app na frente; nulo, nenhuma. É por
+  /// aqui que o core sabe quando a fala dele vira notificação.
+  Future<void> look(String? duo);
+
+  /// A conexão voltou: o core esqueceu o que esta janela mostrava.
+  Stream<void> reconnections();
+
   /// Um link da conversa, no navegador do sistema.
   Future<void> openLink(String url);
 

@@ -16,6 +16,7 @@ ponto de partida, não medida. O que ficou menor do que as regras pedem está em
 | Vigia | `office.rs`, avisado por `runtime/actor/duo_commands.rs`: permissão, pergunta, fim de turno, falha |
 | Conferência | `git.rs` (commit e arquivos) e `bench.rs` (o que a revisora responde) |
 | Conversa, Memória | `talk.rs` |
+| o aviso de cada fala | `notice.rs` |
 | Rotinas | `routine.rs` (o relógio de cada uma), `office/routines.rs` (a rodada) e `look.rs` (o que ela lê) |
 | gravação | `store.rs` |
 | o que a tela vê | `view.rs`: uma foto só, no tópico `duos` |
@@ -290,6 +291,16 @@ Detalhes do que está no código. São a leitura das regras acima, não regras n
 - A escrita no fim do turno é ao Duo, e o recado dele passa na frente da fila do terminal. Sem isto a resposta ficaria
   presa atrás da própria pergunta.
 - Na caixa de escolha e na de permissão ele responde por fora da tela, e o texto espera ela fechar.
+
+**Avisos do sistema** (decisão 151)
+- Cada fala dele é uma notificação, menos com a conversa à sua vista. O que ele diz de uma vez é um aviso só.
+- "Precisa de você" no título quando a fala é pergunta, etapa impedida, entrega ou sugestão de rotina, ou quando a última
+  linha pergunta algo.
+- Abrir a conversa retira os avisos dela; o clique num aviso abre a conversa.
+- Não avisam a primeira fala de quem acabou de nascer nem as que vêm do disco (D5). A bancada que não abre não tem fala
+  na conversa, mas avisa.
+- Limites conhecidos, aceitos pelo Julio: no Windows não há aviso nem clique (decisão 54), só o som; e abrir a
+  conversa não retira os avisos de antes de o app reiniciar.
 
 **Você no meio**
 - Assumir vale de listando a corrigindo, também com pergunta aberta. Pergunta a você não segura a fila.

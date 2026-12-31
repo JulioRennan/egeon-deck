@@ -9541,6 +9541,63 @@
             ]
           }
         },
+        "ui_duo_reply": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "ok": {
+                    "const": true
+                  },
+                  "re": {
+                    "description": "O `id` do pedido.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "re",
+                  "ok"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/Confirmed"
+              }
+            ]
+          }
+        },
+        "ui_duo_request": {
+          "payload": {
+            "allOf": [
+              {
+                "properties": {
+                  "id": {
+                    "description": "Número seu; a resposta o repete em `re`.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "id"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/UiDuo",
+                "description": "A conversa do Duo que está na frente.",
+                "properties": {
+                  "cmd": {
+                    "const": "ui_duo",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "cmd"
+                ],
+                "type": "object"
+              }
+            ]
+          }
+        },
         "ui_focus_reply": {
           "payload": {
             "allOf": [
@@ -11411,6 +11468,23 @@
             },
             "required": [
               "effect"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "Abrir a conversa com este Duo: o clique na notificação dele. O\n`activate` vem em seguida.",
+            "properties": {
+              "duo": {
+                "type": "string"
+              },
+              "effect": {
+                "const": "open_duo",
+                "type": "string"
+              }
+            },
+            "required": [
+              "effect",
+              "duo"
             ],
             "type": "object"
           },
@@ -24242,6 +24316,19 @@
         ],
         "type": "object"
       },
+      "UiDuo": {
+        "description": "`ui_duo`: a conversa com um Duo que está à vista, com o app na frente. É o\nque decide se a fala dele vira notificação (decisão 151). Sem `duo`, nenhuma.",
+        "properties": {
+          "duo": {
+            "description": "id do Duo; sem isto, nenhuma conversa está na frente",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "UiFocus": {
         "description": "Decisão 33: o app foi para a frente ou para trás, e qual terminal tem o\nfoco — o `NSApp.isActive` e o first responder do Swift. Decide se o aviso\nvira notificação e se a tecla é do usuário.",
         "properties": {
@@ -31543,6 +31630,39 @@
         ]
       },
       "summary": "Diz uma palavra em voz alta, para conferir a pronúncia.",
+      "tags": [
+        {
+          "name": "Consumo e sistema"
+        }
+      ],
+      "x-egeon-audience": "internal",
+      "x-egeon-effect": "changes"
+    },
+    "ui_duo": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/ui"
+      },
+      "description": "",
+      "messages": [
+        {
+          "$ref": "#/channels/ui/messages/ui_duo_request"
+        }
+      ],
+      "reply": {
+        "channel": {
+          "$ref": "#/channels/ui"
+        },
+        "messages": [
+          {
+            "$ref": "#/channels/ui/messages/ui_duo_reply"
+          },
+          {
+            "$ref": "#/channels/ui/messages/failure"
+          }
+        ]
+      },
+      "summary": "A janela conta que conversa do Duo está na frente.",
       "tags": [
         {
           "name": "Consumo e sistema"

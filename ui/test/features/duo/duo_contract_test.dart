@@ -88,6 +88,8 @@ void main() {
       'duo_answer': () =>
           repository.answer('egeon', 'chat-rapido', 'Pode apagar'),
       'duo_task': () => repository.move('egeon', 'chat-rapido', DuoMove.merge),
+      'ui_duo': () => repository.look('egeon'),
+      'ui_duo_nenhum': () => repository.look(null),
       'duo_forget': () => repository.forget('egeon', 1),
       'duo_routine_save': () =>
           repository.saveRoutine('egeon', form('duo_routine_save')),

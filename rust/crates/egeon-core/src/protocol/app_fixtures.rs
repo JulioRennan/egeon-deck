@@ -651,5 +651,11 @@ pub fn events() -> Vec<(&'static str, Event)> {
         ("app_terminate", effect(AppEffect::Terminate)),
         ("app_show_processes", effect(AppEffect::ShowProcesses)),
         ("app_activate", effect(AppEffect::Activate)),
+        (
+            "app_open_duo",
+            effect(AppEffect::OpenDuo {
+                duo: "egeon".into(),
+            }),
+        ),
     ]
 }

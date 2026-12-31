@@ -1890,6 +1890,15 @@
     "spoken": "quéche",
     "voice": "male"
   },
+  "ui_duo": {
+    "cmd": "ui_duo",
+    "duo": "egeon",
+    "id": 334
+  },
+  "ui_duo_nenhum": {
+    "cmd": "ui_duo",
+    "id": 335
+  },
   "ui_focus": {
     "app_active": true,
     "cmd": "ui_focus",

@@ -1137,7 +1137,7 @@ async fn clique_na_notificacao_ativa_a_bancada_e_foca_o_no() {
     assert_eq!(ui.reply(2).await["ok"], true);
     let click = h.notifier.clicks.lock().unwrap().clone().unwrap();
     click
-        .send(NoticeClick {
+        .send(NoticeClick::Terminal {
             workbench: "deck".into(),
             node: "sh".into(),
         })
@@ -1152,7 +1152,7 @@ async fn clique_na_notificacao_ativa_a_bancada_e_foca_o_no() {
 
     // Bancada fora da faixa: nada muda.
     click
-        .send(NoticeClick {
+        .send(NoticeClick::Terminal {
             workbench: "sumiu".into(),
             node: "x".into(),
         })

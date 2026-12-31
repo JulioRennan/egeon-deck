@@ -12,6 +12,7 @@ pub mod error;
 pub mod git;
 pub mod look;
 pub mod model;
+pub mod notice;
 pub mod office;
 pub mod routine;
 pub mod step;

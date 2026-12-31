@@ -12,6 +12,7 @@ import '../cubit/duo_screen_cubit.dart';
 import '../cubit/duos_cubit.dart';
 import '../widgets/duo_face.dart';
 import '../widgets/duo_form.dart';
+import '../widgets/duo_in_view.dart';
 import '../widgets/duo_parts.dart';
 import '../widgets/duo_side.dart';
 import '../widgets/duo_talk.dart';
@@ -42,12 +43,16 @@ class DuoPage extends StatelessWidget {
         Expanded(
           child: LayoutBuilder(
             builder: (context, box) {
-              final talk = DuoTalk(
-                key: ValueKey('duo-talk-${duo.id}'),
-                duo: duo,
-                board: board,
-                onBench: onBench,
-                voice: voice,
+              final talk = DuoInView(
+                key: ValueKey('duo-in-view-${duo.id}'),
+                duo: duo.id,
+                child: DuoTalk(
+                  key: ValueKey('duo-talk-${duo.id}'),
+                  duo: duo,
+                  board: board,
+                  onBench: onBench,
+                  voice: voice,
+                ),
               );
               final wide = box.maxWidth >= DuoTabBody.sideBySide;
               final tab = wide && open.tab == DuoTab.talk

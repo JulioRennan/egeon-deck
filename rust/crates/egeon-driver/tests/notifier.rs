@@ -2,7 +2,7 @@
 //! `.app` no macOS; um AppImage ou o `.deb` no Linux), que é justamente o caso
 //! em que a central não existe.
 
-use egeon_core::ports::notifier::{Notice, Notifier, SoundError};
+use egeon_core::ports::notifier::{Notice, NoticeClick, Notifier, SoundError};
 use egeon_driver::SystemNotifier;
 
 fn notice() -> Notice {
@@ -10,8 +10,10 @@ fn notice() -> Notice {
         identifier: "egeon.teste/terminal".into(),
         title: "A bancada teste precisa de você".into(),
         body: "rodar um comando".into(),
-        workbench: "teste".into(),
-        node: "terminal".into(),
+        click: NoticeClick::Terminal {
+            workbench: "teste".into(),
+            node: "terminal".into(),
+        },
     }
 }
 

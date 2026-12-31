@@ -8,4 +8,7 @@ abstract interface class UiRequestRepository {
 
   /// O core pediu a janela para a frente (clique numa notificação).
   Stream<void> activations();
+
+  /// O core pediu a conversa de um Duo, pelo id (clique na notificação dele).
+  Stream<String> duoOpenings();
 }

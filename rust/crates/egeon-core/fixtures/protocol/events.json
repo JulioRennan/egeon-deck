@@ -17,6 +17,11 @@
       "state": "idle"
     }
   },
+  "app_open_duo": {
+    "duo": "egeon",
+    "effect": "open_duo",
+    "topic": "app"
+  },
   "app_show_processes": {
     "effect": "show_processes",
     "topic": "app"

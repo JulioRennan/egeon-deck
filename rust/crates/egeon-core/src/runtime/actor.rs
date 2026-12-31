@@ -568,6 +568,7 @@ impl Actor {
                 let gone = self.clients.remove(&client).map(|c| c.topics);
                 self.chat_release(gone.into_iter().flatten());
                 self.files_client_gone(client);
+                self.duo_client_gone(client);
                 self.voice_client_gone(client, SystemTime::now());
                 self.dictation_client_gone(client);
             }
@@ -806,6 +807,10 @@ impl Actor {
             },
             CommandKind::DuoRoutine(asked) => self.duo_routine(re, &asked),
             CommandKind::DuoRemove(gone) => self.duo_remove(re, &gone.duo),
+            CommandKind::UiDuo(seen) => {
+                self.duo_viewed(client, seen.duo);
+                Reply::ok(re)
+            }
             CommandKind::UiFocus(f) => {
                 // Sair do app com uma bancada na tela é sair dela: o "terminou"
                 // que você estava vendo não volta como número no ícone
@@ -1138,6 +1143,7 @@ impl Actor {
                 let gone = self.clients.remove(&client).map(|c| c.topics);
                 self.chat_release(gone.into_iter().flatten());
                 self.files_client_gone(client);
+                self.duo_client_gone(client);
                 false
             }
         }

@@ -27,6 +27,14 @@ class SocketUiRequestRepository implements UiRequestRepository {
       _client.subscribe('app').where((event) => event['effect'] == 'activate');
 
   @override
+  Stream<String> duoOpenings() => _client
+      .subscribe('app')
+      .where((event) => event['effect'] == 'open_duo')
+      .map((event) => event['duo'])
+      .where((duo) => duo is String)
+      .cast<String>();
+
+  @override
   Future<void> reply(Object request, UiReply reply) async {
     await _request('ui_reply', {'request': request, 'value': reply.value});
   }

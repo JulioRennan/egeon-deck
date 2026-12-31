@@ -13,7 +13,10 @@ impl Actor {
     /// que já não está na faixa não faz nada, como o `activateWorkbench`
     /// que devolve falso.
     pub(crate) fn notice_clicked(&mut self, click: NoticeClick) {
-        let name = click.workbench;
+        let (name, node) = match click {
+            NoticeClick::Terminal { workbench, node } => (workbench, node),
+            NoticeClick::Duo(duo) => return self.duo_clicked(duo),
+        };
         let (reply, effects) = org_routes::activate(
             &self.org.state,
             &request("/activate", &[("target", name.clone())]),
@@ -23,7 +26,7 @@ impl Actor {
             return;
         }
         self.apply_org(effects);
-        let focus = request("/chat", &[("target", name), ("focus", click.node)]);
+        let focus = request("/chat", &[("target", name), ("focus", node)]);
         // O mesmo caminho do `/chat?focus=`; ninguém espera a resposta.
         let (reply, _) = tokio::sync::oneshot::channel();
         self.feature_route(FeatureRoute::Chat, focus, reply);

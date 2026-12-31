@@ -7,6 +7,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 
 use super::{Harness, TempHome, Ui, env_of, eventually, git_in, repo_with_env, saved_eventually};
+use crate::ports::notifier::{Notice, NoticeClick};
 use crate::ports::pty::PtyEvent;
 use crate::runtime::fakes::process;
 
@@ -283,7 +284,10 @@ async fn do_pedido_ao_merge_com_git_de_verdade() {
     desk.hook("revisora", "stop").await;
     assert_eq!(desk.badge().await, 1);
     assert_eq!(desk.signal().await, (json!(1), json!(0)));
-    assert_eq!(desk.h.notifier.posted.lock().unwrap().len(), 1);
+    let last = desk.h.notifier.posted.lock().unwrap().last().cloned();
+    let last = last.unwrap();
+    assert_eq!(last.title, "Egeon precisa de você · Chat rápido");
+    assert_eq!(last.click, NoticeClick::Duo("egeon".into()));
     assert!(!desk.repo.join("indice.rs").exists(), "só com o seu sim");
 
     let merged = desk
@@ -520,5 +524,115 @@ async fn a_rotina_olha_as_bancadas_e_avisa() {
             "looks_at": ["workbenches"], "on_find": "tell"}}))
         .await;
     assert_eq!(empty["error"], "diga o que ela faz");
+    desk.h.stop().await.unwrap();
+}
+
+/// Você fala e ele responde `reply`; os avisos que saíram por isso.
+async fn heard(desk: &mut Desk, reply: &str) -> Vec<Notice> {
+    let before = desk.h.notifier.posted.lock().unwrap().len();
+    desk.answers(&[says(reply, json!([]))]);
+    let said = desk
+        .command(json!({"cmd": "duo_say", "duo": "egeon", "text": "Oi"}))
+        .await;
+    assert_eq!(said["ok"], true, "{said}");
+    desk.seen(|d| {
+        let last = d["lines"].as_array().and_then(|l| l.last());
+        last.is_some_and(|l| l["text"] == reply)
+    })
+    .await;
+    desk.h.notifier.posted.lock().unwrap()[before..].to_vec()
+}
+
+#[tokio::test]
+async fn a_fala_dele_avisa_menos_com_a_conversa_na_sua_frente() {
+    let mut desk = Desk::start().await;
+    desk.born().await;
+    assert!(desk.h.notifier.posted.lock().unwrap().is_empty());
+
+    // O app na frente, em outra tela.
+    desk.command(json!({"cmd": "ui_focus", "app_active": true}))
+        .await;
+    let first = heard(&mut desk, "Terminei a **leitura**.").await;
+    assert_eq!(first.len(), 1, "{first:?}");
+    assert_eq!(first[0].title, "Egeon");
+    assert_eq!(first[0].body, "Terminei a leitura.");
+    assert_eq!(first[0].click, NoticeClick::Duo("egeon".into()));
+
+    // Em segundo plano. O aviso novo não apaga o que você ainda não leu.
+    desk.command(json!({"cmd": "ui_focus", "app_active": false}))
+        .await;
+    let second = heard(&mut desk, "Qual projeto?").await;
+    assert_eq!(second.len(), 1, "{second:?}");
+    assert_eq!(second[0].title, "Egeon precisa de você");
+    assert_ne!(first[0].identifier, second[0].identifier);
+
+    // Abrir a conversa tira os dois da central, e dali em diante ele não avisa.
+    desk.command(json!({"cmd": "ui_duo", "duo": "egeon"})).await;
+    let withdrawn = desk.h.notifier.withdrawn.lock().unwrap().clone();
+    for old in [&first[0], &second[0]] {
+        assert!(withdrawn.contains(&old.identifier), "{withdrawn:?}");
+    }
+    assert_eq!(heard(&mut desk, "Você está vendo.").await, []);
+
+    // A conversa de outro Duo na frente não cala este.
+    desk.command(json!({"cmd": "ui_duo", "duo": "outro"})).await;
+    assert_eq!(heard(&mut desk, "Outro na frente.").await.len(), 1);
+    desk.command(json!({"cmd": "ui_duo"})).await;
+    assert_eq!(heard(&mut desk, "Nenhum na frente.").await.len(), 1);
+    // A central toca o som dela: o de atenção cala.
+    assert!(desk.h.notifier.sounds.lock().unwrap().is_empty());
+    desk.h.stop().await.unwrap();
+}
+
+#[tokio::test]
+async fn a_janela_que_cai_nao_deixa_a_conversa_como_lida() {
+    let mut desk = Desk::start().await;
+    desk.born().await;
+    let mut other = desk.h.ui().await;
+    other
+        .send(json!({"id": 1, "cmd": "ui_duo", "duo": "egeon"}))
+        .await;
+    other.reply(1).await;
+    assert_eq!(heard(&mut desk, "Lido.").await, []);
+    drop(other);
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert_eq!(heard(&mut desk, "Sem ninguém lendo.").await.len(), 1);
+    desk.h.stop().await.unwrap();
+}
+
+#[tokio::test]
+async fn o_clique_no_aviso_abre_a_conversa_dele() {
+    let mut desk = Desk::start().await;
+    desk.born().await;
+    desk.command(json!({"cmd": "subscribe", "topic": "app"}))
+        .await;
+    let click = desk.h.notifier.clicks.lock().unwrap().clone().unwrap();
+    click.send(NoticeClick::Duo("egeon".into())).await.unwrap();
+    let first = desk.ui.until(|v| v["effect"].is_string()).await;
+    assert_eq!(
+        (&first["effect"], &first["duo"]),
+        (&json!("open_duo"), &json!("egeon"))
+    );
+    desk.ui.until(|v| v["effect"] == "activate").await;
+
+    // Dispensado: só a janela vem para a frente.
+    desk.command(json!({"cmd": "duo_remove", "duo": "egeon"}))
+        .await;
+    click.send(NoticeClick::Duo("egeon".into())).await.unwrap();
+    let next = desk.ui.until(|v| v["effect"].is_string()).await;
+    assert_eq!(next["effect"], "activate");
+    desk.h.stop().await.unwrap();
+}
+
+#[tokio::test]
+async fn sem_central_so_o_que_espera_voce_toca_o_som_de_atencao() {
+    let mut desk = Desk::start().await;
+    desk.born().await;
+    let denied = &desk.h.notifier.denied;
+    denied.store(true, std::sync::atomic::Ordering::SeqCst);
+    heard(&mut desk, "Terminei.").await;
+    assert!(desk.h.notifier.sounds.lock().unwrap().is_empty());
+    heard(&mut desk, "Qual projeto?").await;
+    assert_eq!(desk.h.notifier.sounds.lock().unwrap().len(), 1);
     desk.h.stop().await.unwrap();
 }
