@@ -105,8 +105,9 @@ citados entre parênteses.
 
 ### Corrigido
 
+- O modelo, o esforço e o contexto não somem mais do chat quando ele divide a tela com o canvas ou os arquivos: no espaço estreito ganham uma linha própria. A conversa que abre ao lado dos arquivos tem os mesmos controles, o microfone e o botão de voz.
 - O esforço do agente aparece antes da primeira resposta dele, também com o modelo padrão da conta. Ficava "—".
-- No topo do chat, o rosto do agente com o terminal fechado não fica mais apagado.
+- No topo do chat e ao lado dos arquivos, o rosto do agente com o terminal fechado não fica mais apagado.
 - Com o teclado numa página da prévia, os atalhos do app que não estão no menu (⌘J, ⌥⌘\, ⌃`) voltam a funcionar, uma vez por aperto.
 - A conta do Claude com assinatura não aparece mais com limite desconhecido: enquanto o número não chega, o menu diz que ele vem na próxima resposta do agente.
 - No chat, o texto selecionado continua selecionado quando o mouse passa por outros balões ou sai deles, também depois de rolar e na seleção por clique duplo.

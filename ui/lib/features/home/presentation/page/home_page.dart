@@ -64,31 +64,33 @@ class HomePage extends StatelessWidget {
             ? const HomeContent()
             : _fileLinks(_BenchCanvas(bench: bench)),
         files: (context, bench) => _fileLinks(
-          BenchAgents(
-            workbenchId: bench.id,
-            quiet: bench.panels.isOpen(PanelKind.chat),
-            face: (node, size) =>
-                NodePortrait(workbenchId: bench.id, nodeId: node, size: size),
-            child: _BenchFiles(chatOpen: bench.panels.isOpen(PanelKind.chat)),
+          _whileTalking(
+            bench,
+            (context, talking) => BenchAgents(
+              workbenchId: bench.id,
+              quiet: bench.panels.isOpen(PanelKind.chat),
+              parts: MiniChatParts(
+                traitsFor: (nodeId) =>
+                    AgentTraits(workbenchId: bench.id, nodeId: nodeId),
+                talkStarter: (nodeId, builder) => AgentTalk(
+                  workbenchId: bench.id,
+                  nodeId: nodeId,
+                  builder: builder,
+                ),
+                talk: talking == null ? null : _chatTalk(context, talking),
+              ),
+              face: (node, size) =>
+                  NodePortrait(workbenchId: bench.id, nodeId: node, size: size),
+              child: _BenchFiles(chatOpen: bench.panels.isOpen(PanelKind.chat)),
+            ),
           ),
         ),
         chat: (context, bench) => SkillsScope(
           workbenchId: bench.id,
           child: _fileLinks(
-            // Só abrir, fechar ou trocar de agente refaz o chat: as peças da
-            // voz ouvem o resto sozinhas.
-            BlocSelector<VoiceCubit, VoiceState, String?>(
-              selector: (state) => switch (state) {
-                VoiceOpen(
-                  conversation: VoiceConversation(
-                    partner: VoiceWithAgent(:final workbenchId, :final nodeId),
-                  ),
-                )
-                    when workbenchId == bench.id =>
-                  nodeId,
-                _ => null,
-              },
-              builder: (context, talking) => ChatPage(
+            _whileTalking(
+              bench,
+              (context, talking) => ChatPage(
                 workbenchId: bench.id,
                 talk: talking == null ? null : _chatTalk(context, talking),
                 selectable: (focus, thread) => BlocProvider(
@@ -140,6 +142,26 @@ class HomePage extends StatelessWidget {
       ),
     );
   }
+
+  /// Com o agente de [bench] que está na conversa por voz, se houver. Só abrir,
+  /// fechar ou trocar de agente refaz o chat: as peças da voz ouvem o resto
+  /// sozinhas.
+  Widget _whileTalking(
+    Workbench bench,
+    Widget Function(BuildContext context, String? talking) builder,
+  ) => BlocSelector<VoiceCubit, VoiceState, String?>(
+    selector: (state) => switch (state) {
+      VoiceOpen(
+        conversation: VoiceConversation(
+          partner: VoiceWithAgent(:final workbenchId, :final nodeId),
+        ),
+      )
+          when workbenchId == bench.id =>
+        nodeId,
+      _ => null,
+    },
+    builder: builder,
+  );
 
   /// O modo voz no chat (docs/05-voz.md): a esfera em cima da barra e, nela, o
   /// mudo, o encerrar e as vozes.

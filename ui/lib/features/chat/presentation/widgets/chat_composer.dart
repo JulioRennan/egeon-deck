@@ -597,6 +597,22 @@ class _ChatComposerState extends State<ChatComposer> {
                                         child: _field(style, canSend),
                                       ),
                                       const SizedBox(height: EgeonSpace.s1),
+                                      // Estreito (o chat dividido com o canvas
+                                      // ou os arquivos), ganham a linha deles:
+                                      // esconder deixava cada bancada com um
+                                      // chat diferente.
+                                      if (!roomy && !widget.toAll)
+                                        if (widget.traits case final traits?)
+                                          Align(
+                                            alignment: Alignment.centerLeft,
+                                            child: Transform.translate(
+                                              offset: const Offset(
+                                                _recipientInset,
+                                                0,
+                                              ),
+                                              child: traits,
+                                            ),
+                                          ),
                                       _tools(c, target, roomy: roomy),
                                     ],
                                   ),

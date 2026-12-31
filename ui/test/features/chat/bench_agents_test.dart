@@ -1,6 +1,8 @@
+import 'package:egeon_deck/commons/widgets/eg/talk_button.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_participant.dart';
 import 'package:egeon_deck/features/chat/domain/entities/permission_request.dart';
 import 'package:egeon_deck/features/chat/presentation/widgets/bench_agents.dart';
+import 'package:egeon_deck/features/chat/presentation/widgets/dictation_button.dart';
 import 'package:egeon_deck/features/chat/presentation/widgets/node_conversation.dart';
 import 'package:egeon_deck/theme/egeon_editor.dart';
 import 'package:egeon_deck/theme/egeon_tokens.dart';
@@ -11,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../support/chat_fixtures.dart';
 import '../../support/eg_host.dart';
 import '../../support/fake_chat_repository.dart';
+import '../../support/fake_dictation_repository.dart';
 import '../../support/inject_fakes.dart';
 
 const _asker = ChatParticipantInfo(
@@ -41,12 +44,14 @@ Future<FakeChatRepository> _mount(
   ],
   List<PermissionRequest> permissions = const [],
   bool quiet = false,
+  MiniChatParts? parts,
+  FakeDictationRepository? dictation,
 }) async {
   tester.view.physicalSize = const Size(1200, 800);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final chat = FakeChatRepository();
-  injectFakes(chat: chat);
+  injectFakes(chat: chat, dictation: dictation);
   await tester.pumpWidget(
     egHost(
       size: const Size(1200, 800),
@@ -54,6 +59,7 @@ Future<FakeChatRepository> _mount(
       BenchAgents(
         workbenchId: 'b1',
         quiet: quiet,
+        parts: parts,
         face: (node, size) => SizedBox.square(dimension: size),
         child: const Align(
           alignment: Alignment.topLeft,
@@ -125,6 +131,31 @@ void main() {
 
     await press();
     expect(find.byKey(const ValueKey('agents-grid')), findsNothing);
+    await _unmount(tester);
+  });
+
+  testWidgets('o mini chat tem o modelo, o ditado e o botão de voz do chat', (
+    tester,
+  ) async {
+    final started = <String>[];
+    final dictation = FakeDictationRepository();
+    await _mount(
+      tester,
+      dictation: dictation,
+      parts: MiniChatParts(
+        traitsFor: (id) => Text('modelo de $id'),
+        talkStarter: (id, builder) => builder(() => started.add(id)),
+      ),
+    );
+    await tester.tap(_head('front'));
+    await tester.pump();
+    dictation.push(null);
+    await tester.pump();
+    expect(find.text('modelo de front'), findsOneWidget);
+    expect(find.byType(DictationButton), findsOneWidget);
+    await tester.tap(find.byType(TalkButton));
+    expect(started, ['front']);
+    expect(tester.takeException(), isNull);
     await _unmount(tester);
   });
 
