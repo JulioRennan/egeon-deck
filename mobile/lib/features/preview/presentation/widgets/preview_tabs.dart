@@ -5,8 +5,10 @@ import 'package:flutter/widgets.dart';
 
 import '../../../../commons/touch_type.dart';
 import '../../../../commons/widgets/screen.dart';
-import '../../../chat/presentation/widgets/people.dart';
-import '../cubit/preview_cubit.dart';
+
+/// Uma aba: o [id] dela, o nome, se é página ou documento e a cor de quem a
+/// abriu.
+typedef TabLook = ({String id, String title, bool web, Color? color});
 
 /// As prévias abertas, uma aba para cada, com o risco na cor de quem a abriu.
 class PreviewTabs extends StatelessWidget {
@@ -18,10 +20,12 @@ class PreviewTabs extends StatelessWidget {
     super.key,
   });
 
-  final List<PreviewItem> tabs;
-  final PreviewItem shown;
-  final ValueChanged<PreviewItem> onPick;
-  final ValueChanged<PreviewItem> onClose;
+  final List<TabLook> tabs;
+
+  /// O [TabLook.id] da que se vê.
+  final String shown;
+  final ValueChanged<String> onPick;
+  final ValueChanged<String> onClose;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -39,10 +43,10 @@ class PreviewTabs extends StatelessWidget {
             for (final item in tabs)
               _Tab(
                 item,
-                key: ValueKey(item.tab),
-                on: item.tab == shown.tab,
-                onPressed: () => onPick(item),
-                onClose: () => onClose(item),
+                key: ValueKey(item.id),
+                on: item.id == shown,
+                onPressed: () => onPick(item.id),
+                onClose: () => onClose(item.id),
               ),
           ],
         ),
@@ -60,7 +64,7 @@ class _Tab extends StatefulWidget {
     super.key,
   });
 
-  final PreviewItem item;
+  final TabLook item;
   final bool on;
   final VoidCallback onPressed;
   final VoidCallback onClose;
@@ -92,7 +96,6 @@ class _TabState extends State<_Tab> {
   @override
   Widget build(BuildContext context) {
     final c = context.eg;
-    final opener = widget.item.opener;
     return Container(
       constraints: const BoxConstraints(maxWidth: _widest),
       color: widget.on ? c.graphite : null,
@@ -102,9 +105,7 @@ class _TabState extends State<_Tab> {
             width: 2,
             color: !widget.on
                 ? EgeonColors.clear
-                : opener == null
-                ? c.textSecondary
-                : People.colorOf(context, opener),
+                : widget.item.color ?? c.textSecondary,
           ),
           right: BorderSide(color: c.lineSubtle),
         ),
@@ -116,7 +117,7 @@ class _TabState extends State<_Tab> {
             child: Semantics(selected: widget.on, child: _name(c)),
           ),
           Pressable(
-            key: ValueKey('close-${widget.item.tab}'),
+            key: ValueKey('close-${widget.item.id}'),
             semanticLabel: 'Fechar ${widget.item.title}',
             onPressed: widget.onClose,
             builder: (context, s) => Container(
@@ -136,7 +137,7 @@ class _TabState extends State<_Tab> {
   }
 
   Widget _name(EgeonColors c) => Pressable(
-    key: ValueKey('preview-${widget.item.tab}'),
+    key: ValueKey('preview-${widget.item.id}'),
     onPressed: widget.onPressed,
     builder: (context, s) => Container(
       height: touchTarget,
@@ -147,7 +148,7 @@ class _TabState extends State<_Tab> {
         spacing: 8,
         children: [
           EgIcon(
-            widget.item.path == null ? EgIcons.globe : EgIcons.eye,
+            widget.item.web ? EgIcons.globe : EgIcons.eye,
             color: c.textSecondary,
           ),
           Flexible(

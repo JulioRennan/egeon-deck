@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:egeon_client/features/duo/domain/duo_order.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -145,7 +146,7 @@ class _DuoTalkState extends State<DuoTalk> {
     final lastMine = lines.lastIndexWhere((l) => l.mine);
     // A última fala com cartão de cada tarefa, e a do quadro.
     final newest = {
-      for (final (at, line) in lines.indexed) ?_subject(line): at,
+      for (final (at, line) in lines.indexed) ?duoSubject(line): at,
     };
     final talk = Column(
       children: [
@@ -169,7 +170,7 @@ class _DuoTalkState extends State<DuoTalk> {
                     duo: duo,
                     board: widget.board,
                     answered: at < lastMine,
-                    past: (newest[_subject(lines[at])] ?? at) != at,
+                    past: (newest[duoSubject(lines[at])] ?? at) != at,
                     onBench: widget.onBench,
                     onRemoveBench: widget.onRemoveBench,
                     beside: widget.beside,
@@ -195,24 +196,6 @@ class _DuoTalkState extends State<DuoTalk> {
     );
   }
 }
-
-/// Do que é o cartão desta fala: a tarefa, ou o quadro de todas. Nulo, sem
-/// cartão ou de algo que não se repete na conversa.
-String? _subject(DuoLine line) => switch (line.card?.kind) {
-  null ||
-  DuoCardKind.routine ||
-  DuoCardKind.errand ||
-  DuoCardKind.benches ||
-  DuoCardKind.remove ||
-  DuoCardKind.memory => null,
-  DuoCardKind.status => '',
-  DuoCardKind.task ||
-  DuoCardKind.bench ||
-  DuoCardKind.delivery ||
-  DuoCardKind.question ||
-  DuoCardKind.stuck ||
-  DuoCardKind.kept => line.card?.job,
-};
 
 class _Line extends StatelessWidget {
   const _Line({

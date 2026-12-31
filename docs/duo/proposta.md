@@ -98,7 +98,7 @@ Toda bancada é tocada por **você** ou por **um Duo**. Nunca pelos dois.
 - **O menu lateral é uma lista só**, no lugar do trilho mais a gaveta (desenho aprovado em 2026-12-30),
   na hierarquia do app do Claude. Em cima, com ícone e nome: Procurar, Skills, Componentes e Templates
   (em contorno liso, com tema medieval; só o dragão dos Duos e o ovo de criar um são coloridos, em
-  `ui/assets/menu/`). No meio,
+  `packages/egeon_ds/assets/menu/`). No meio,
   três seções que abrem e fecham e rolam juntas. Embaixo, fixo: Contas e configurações.
 - **Duos:** cada um com as bancadas que toca, com o projeto embaixo do nome; a que
   espera você vem primeiro e as da fila viram um número que abre com um clique. Fechada, a seção mostra quantas coisas esperam você.

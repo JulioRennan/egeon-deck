@@ -27,7 +27,8 @@ Os números (prazos, tetos) são ponto de partida, não medida. O que está meno
 | Rotinas | `routine.rs` (o relógio de cada uma), `office/routines.rs` (a rodada) e `look.rs` (o que ela lê) |
 | gravação | `store.rs` |
 | o que a tela vê | `view.rs`: uma foto só, no tópico `duos` |
-| a tela | `ui/lib/features/duo/` |
+| a tela | `ui/lib/features/duo/` no computador e `mobile/lib/features/duo/` no celular (decisão 167) |
+| o que as duas telas dizem | `packages/egeon_client/lib/features/duo/`: entidades, textos e ordem |
 
 | Documento | Responde |
 |---|---|

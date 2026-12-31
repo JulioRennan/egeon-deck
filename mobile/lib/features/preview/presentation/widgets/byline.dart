@@ -18,6 +18,7 @@ class Byline extends StatelessWidget {
     required this.opener,
     this.writer,
     this.last,
+    this.face,
     this.says,
     this.onBack,
     this.actions = const [],
@@ -29,6 +30,9 @@ class Byline extends StatelessWidget {
   /// Quem escreve agora.
   final String? writer;
   final PreviewTouch? last;
+
+  /// No lugar do rosto de quem mexe.
+  final Widget? face;
 
   /// No lugar de quem mexe: o que a tela espera, ou onde se está.
   final Widget? says;
@@ -61,7 +65,10 @@ class Byline extends StatelessWidget {
                 color: c.textPrimary,
                 onPressed: onBack,
               )
-            else if (who != null) ...[
+            else if (face case final face?) ...[
+              face,
+              const SizedBox(width: 10),
+            ] else if (who != null) ...[
               RoundFace(
                 People.persona(context, who),
                 size: 28,
