@@ -34,6 +34,13 @@ enum RemoteTrouble implements Exception {
     'O código não vale mais',
     'Ele vale por 2 minutos e uma vez só. Gere outro no computador.',
   ),
+
+  /// O código é de um relay que só existe dentro do computador.
+  relayInside(
+    'O celular não alcança este relay',
+    'O relay deste código só existe dentro do computador. Troque o endereço '
+        'em Configurações › Acesso remoto, no computador, e gere outro código.',
+  ),
   tooManyTries(
     'Tentativas demais',
     'Espere um pouco antes de tentar parear de novo.',

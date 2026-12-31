@@ -3,6 +3,7 @@ import 'dart:async';
 
 import 'package:egeon_client/commons/utils/markdown.dart';
 import 'package:egeon_client/features/chat/domain/entities/chat_block.dart';
+import 'package:egeon_client/features/files/domain/entities/editor_layout.dart';
 import 'package:egeon_ds/commons/utils/code_spans.dart';
 import 'package:egeon_ds/commons/utils/diff_rows.dart';
 import 'package:egeon_ds/commons/widgets/eg/code_block.dart' show highlightLine;
@@ -28,15 +29,19 @@ import 'people.dart';
 /// Uma fala: a sua à direita, a do agente à esquerda com o rosto, a troca entre
 /// agentes numa pílula no meio.
 class MessageView extends StatelessWidget {
-  const MessageView(this.message, {super.key});
+  const MessageView(this.message, {required this.onPreview, super.key});
 
   final ChatMessage message;
+
+  /// Vai ver o que um agente abriu.
+  final ValueChanged<PreviewBlock> onPreview;
 
   @override
   Widget build(BuildContext context) => switch (message.blocks.first) {
     final PromptBlock b => _Mine(b),
     final AnswerBlock b => _MyAnswer(b),
     final ConversationBlock b => _Exchange(b),
+    final PreviewBlock b => _Opened(b, onPressed: () => onPreview(b)),
     SkillsNoteBlock(:final text) => Text(
       text,
       textAlign: TextAlign.center,
@@ -80,8 +85,9 @@ class BusyRow extends StatelessWidget {
 const _sharp = Radius.circular(4);
 const _round = Radius.circular(EgeonRadius.xl);
 
-class _Clock extends StatelessWidget {
-  const _Clock(this.at);
+/// A hora no pé de um balão.
+class BubbleClock extends StatelessWidget {
+  const BubbleClock(this.at, {super.key});
 
   final DateTime at;
 
@@ -93,8 +99,8 @@ class _Clock extends StatelessWidget {
 }
 
 /// O balão do que você disse.
-class _Bubble extends StatelessWidget {
-  const _Bubble({required this.children});
+class MyBubble extends StatelessWidget {
+  const MyBubble({required this.children, super.key});
 
   final List<Widget> children;
 
@@ -122,6 +128,31 @@ class _Bubble extends StatelessWidget {
         ),
       ),
     ),
+  );
+}
+
+/// O balão de quem responde a você. O recheio cuida das margens dos lados.
+class TheirBubble extends StatelessWidget {
+  const TheirBubble({required this.child, this.continues = false, super.key});
+
+  final Widget child;
+
+  /// Segue a fala de cima: sem a ponta do rosto.
+  final bool continues;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(vertical: 10),
+    decoration: BoxDecoration(
+      color: context.eg.carbon,
+      borderRadius: BorderRadius.only(
+        topLeft: continues ? _round : _sharp,
+        topRight: _round,
+        bottomLeft: _round,
+        bottomRight: _round,
+      ),
+    ),
+    child: child,
   );
 }
 
@@ -154,7 +185,7 @@ class _To extends StatelessWidget {
           ),
         ),
         if (state case final state?) Text(state),
-        if (at case final at?) _Clock(at),
+        if (at case final at?) BubbleClock(at),
       ],
     ),
   );
@@ -176,7 +207,7 @@ class _Mine extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        _Bubble(
+        MyBubble(
           children: [
             if (extras.isNotEmpty)
               Text(
@@ -217,7 +248,7 @@ class _MyAnswer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.eg;
-    return _Bubble(
+    return MyBubble(
       children: [
         for (final item in block.items) ...[
           Text(
@@ -265,17 +296,8 @@ class _Theirs extends StatelessWidget {
           ),
         const SizedBox(width: 10),
         Flexible(
-          child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            decoration: BoxDecoration(
-              color: c.carbon,
-              borderRadius: BorderRadius.only(
-                topLeft: message.continues ? _round : _sharp,
-                topRight: _round,
-                bottomLeft: _round,
-                bottomRight: _round,
-              ),
-            ),
+          child: TheirBubble(
+            continues: message.continues,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
@@ -320,7 +342,7 @@ class _Theirs extends StatelessWidget {
                     child: _inset(
                       Padding(
                         padding: const EdgeInsets.only(top: 2),
-                        child: _Clock(at),
+                        child: BubbleClock(at),
                       ),
                     ),
                   ),
@@ -346,7 +368,7 @@ class _Theirs extends StatelessWidget {
     final c = context.eg;
     final chat = context.read<ChatCubit>();
     return switch (block) {
-      ProseBlock(:final blocks) => [_inset(_Prose(blocks))],
+      ProseBlock(:final blocks) => [_inset(Prose(blocks))],
       CodeBlock(:final code, :final lines) => [
         _inset(
           CodeBox(
@@ -397,8 +419,9 @@ class _Theirs extends StatelessWidget {
   ];
 }
 
-class _Prose extends StatelessWidget {
-  const _Prose(this.blocks);
+/// O texto de um balão, com o nome de cada agente na cor dele.
+class Prose extends StatelessWidget {
+  const Prose(this.blocks, {super.key});
 
   final List<MdBlock> blocks;
 
@@ -671,6 +694,63 @@ class _Diff extends StatelessWidget {
   }
 }
 
+/// "front abriu pedidos.md", no fim da fala dele: tocar leva à prévia.
+class _Opened extends StatelessWidget {
+  const _Opened(this.block, {required this.onPressed});
+
+  final PreviewBlock block;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.eg;
+    final title = EditorTab.of(block.tab).title;
+    return Center(
+      child: Pressable(
+        key: ValueKey('opened-${block.id}'),
+        onPressed: onPressed,
+        builder: (context, s) => Container(
+          constraints: const BoxConstraints(minHeight: touchTarget),
+          padding: const EdgeInsets.fromLTRB(8, 6, 16, 6),
+          decoration: BoxDecoration(
+            color: s.pressed ? c.steel : c.carbon,
+            borderRadius: BorderRadius.circular(22),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 10,
+            children: [
+              RoundFace(
+                People.persona(context, block.node),
+                size: 28,
+                surface: c.carbon,
+              ),
+              Flexible(
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      People.name(context, block.node),
+                      TextSpan(text: ' abriu $title'),
+                    ],
+                  ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TouchType.hint.copyWith(color: c.textSecondary),
+                ),
+              ),
+              EgIcon(
+                EgIcons.chevronRight,
+                size: EgIconSize.sm,
+                color: c.textSecondary,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// A troca entre agentes: os rostos e o resumo numa pílula; aberta, as falas.
 class _Exchange extends StatelessWidget {
   const _Exchange(this.block);
@@ -758,7 +838,7 @@ class _Exchange extends StatelessWidget {
                         style: TouchType.small.copyWith(color: c.textSecondary),
                       ),
                     ),
-                    _Clock(message.at),
+                    BubbleClock(message.at),
                   ],
                 ),
                 Text(message.text, style: TouchType.hint),

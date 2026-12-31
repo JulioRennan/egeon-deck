@@ -614,6 +614,26 @@ não depende do painel Arquivos (`side`).
   dos `groups` do editor.
 - `opened_by` continua valendo, agora para as abas de `preview` também.
 - `files_layout` grava `pane` e `preview` como grava o resto do layout.
+- `{"cmd": "preview_close", "workbench", "tab"}` fecha só essa aba de `preview`
+  (decisão 152): a ativa dá lugar à vizinha, e a última fecha a janela. Aba que
+  não está aberta responde `ok` do mesmo jeito. É público, para o celular; o
+  `files_layout` é só da janela.
+
+### A página no celular (decisão 165)
+
+- `{"id", "cmd": "preview_web", "workbench", "tab"}` →
+  `{"re", "ok": true, "url"}`: onde o celular abre a aba (`preview:<página>.html`,
+  o caminho dela, ou um endereço `http(s)` desta máquina). Dali em diante, até
+  `{"cmd": "preview_web_close"}`, o fim da conexão ou outra `preview_web`, as
+  conexões da página alcançam as portas do computador, menos as do Egeon.
+  Só vale pelo acesso remoto.
+- As conexões vão no canal cifrado, em quadros binários que se misturam às
+  linhas de JSON: `0 | tipo (u8) | fluxo (u32) | corpo`. Tipos: `1` abre (porta,
+  u16), `2` aberta (`0`) ou recusada (`1`), `3` dados, `4` dados comprimidos
+  (deflate), `5` fecha, `6` crédito (bytes lidos, u32; fluxo `0` é o total). Quem
+  manda só passa do crédito quando o outro lado devolve.
+- A primeira conexão a cada porta entra em `remote-log.jsonl` como
+  `preview_web`, com `localhost:<porta>`.
 
 ### `egeon preview`
 

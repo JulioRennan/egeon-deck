@@ -372,6 +372,14 @@ impl ChatMessage {
         }
     }
 
+    /// Quando começou o turno da mensagem: a hora do pedido.
+    pub fn asked_at(&self) -> SystemTime {
+        match self {
+            ChatMessage::Prompt { at, .. } | ChatMessage::Pending { at, .. } => *at,
+            ChatMessage::Reply { turn, .. } => turn.prompt_at,
+        }
+    }
+
     /// Identidade estável da mensagem entre remontagens — alvo de citação.
     pub fn key(&self) -> String {
         match self {

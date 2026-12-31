@@ -1,11 +1,11 @@
 """Separa os 24 rostos do Duo em partes e grava o que o app usa.
 
 uso: python3 exportar.py
-Grava ui/assets/duos/<id>.png (92x368: corpo, objeto, olhos e boca, um embaixo do outro) e a tabela
-duo_rigs.dart. Depois: cd ui && fvm dart format lib/commons/utils/pixel_motion/duo
+Grava packages/egeon_ds/assets/duos/<id>.png (92x368: corpo, objeto, olhos e boca, um embaixo do outro) e a tabela
+duo_rigs.dart. Depois: cd packages/egeon_ds && fvm dart format lib/commons/utils/pixel_motion/duo
 """
 from cega import *
-UI=R/'ui'
+DS=R/'packages/egeon_ds'
 # pescoço, cor da pata, cor da manga, ombro, subida, alto da cabeça
 X={
 'dragao':(58,(42,83),(22,80),19,0,None),'hidra':(60,(40,85),None,21,0,None),'unicornio':(61,(47,85),(24,80),18,4,24),'kitsune':(57,(63,64),(22,80),19,0,None),
@@ -27,6 +27,6 @@ def tabela():
         l.append(f"  '{n}': DuoRig(eyes: ["+", ".join(f"({x}, {y}, {w}, {h})" for x,y,w,h in es)+"], mouths: ["+", ".join(f"({x}, {y})" for x,y in ms)+f"], neck: {nk}, paw: {pw}"+(f", sleeve: {sl}" if sl else "")+(f", crown: {cr}" if cr else "")+f", shoulder: {sh}"+(f", lift: {li}" if li else "")+",),")
     return "\n".join(l+["};\n"])
 if __name__=='__main__':
-    (UI/'assets/duos').mkdir(exist_ok=True)
-    for n in ORD+BI: Image.fromarray(np.concatenate(camadas(n))).save(UI/'assets/duos'/f'{n}.png',optimize=True)
-    (UI/'lib/commons/utils/pixel_motion/duo/duo_rigs.dart').write_text(tabela())
+    (DS/'assets/duos').mkdir(exist_ok=True)
+    for n in ORD+BI: Image.fromarray(np.concatenate(camadas(n))).save(DS/'assets/duos'/f'{n}.png',optimize=True)
+    (DS/'lib/commons/utils/pixel_motion/duo/duo_rigs.dart').write_text(tabela())

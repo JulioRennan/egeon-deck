@@ -20,6 +20,9 @@ class PairingCode {
   final String secret;
   final String computer;
 
+  /// O relay de desenvolvimento, dentro do computador.
+  bool get isRelayInside => !relay.startsWith('wss:');
+
   /// Nulo quando o texto não é um código do Egeon que esta versão lê.
   static PairingCode? tryParse(String text) {
     final uri = Uri.tryParse(text.trim());

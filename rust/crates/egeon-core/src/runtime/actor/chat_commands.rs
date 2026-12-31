@@ -22,7 +22,7 @@ use crate::features::activity::model::Activity;
 use crate::features::agent::claude::command_registry::CommandRegistry;
 use crate::features::agent::slash::SlashCommand;
 use crate::features::chat::model::Quoted;
-use crate::features::chat::notes::ChatNote;
+use crate::features::chat::notes::{ChatNote, NoteKind};
 use crate::features::chat::routes::{chat_compose, chat_get};
 use crate::features::chat::runtime::{
     Answer, BenchInfo, ChatDone, ChatHost, ChatJob, ChatRuntime, Complete, Identity, JobKind, Out,
@@ -556,9 +556,10 @@ impl Actor {
         self.chat.runtime.as_ref()
     }
 
-    /// Um aviso solto na conversa da bancada (a mudança de skills).
-    pub(super) fn chat_note(&mut self, workbench: &str, note: ChatNote) {
+    /// Um aviso solto na conversa da bancada.
+    pub(super) fn chat_note(&mut self, workbench: &str, note: NoteKind) {
         let now = SystemTime::now();
+        let note = ChatNote::new(note);
         let out = self.chat_with(|rt, host| rt.note(host, workbench, note, now));
         self.chat_out(out);
     }

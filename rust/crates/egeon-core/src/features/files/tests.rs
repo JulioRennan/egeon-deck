@@ -1071,6 +1071,38 @@ fn a_previa_do_agente_abre_na_janela_a_parte() {
     );
 }
 
+/// O × da prévia no celular (decisão 152): o mesmo que o da janela.
+#[test]
+fn fechar_a_aba_da_previa_mostra_a_vizinha_e_a_ultima_fecha_a_janela() {
+    let (a, b, c) = ("preview:a.md", "preview:b.md", "http://localhost:5173/");
+    let open = EditorLayout::default()
+        .open_tab(a, "back")
+        .open_preview(a, "claude")
+        .open_preview(b, "claude")
+        .open_preview(c, "front")
+        .open_preview(b, "claude");
+    let shown = |l: &EditorLayout| l.preview.active.clone();
+
+    let other = open.clone().close_preview(a);
+    assert_eq!(other.preview.tabs, [b, c]);
+    assert_eq!(shown(&other).as_deref(), Some(b), "a que se lê fica");
+    assert_eq!(other.groups, open.groups, "a do editor é outra aba");
+    assert_eq!(other.opened_by[a], open.opened_by[a]);
+
+    let next = open.clone().close_preview(b);
+    assert_eq!(shown(&next).as_deref(), Some(c), "a vizinha da direita");
+    assert!(!next.opened_by.contains_key(b));
+    let last = next.clone().close_preview(c);
+    assert_eq!(shown(&last).as_deref(), Some(a), "a do fim volta uma");
+
+    let none = last.close_preview(a);
+    assert!(none.preview.tabs.is_empty());
+    assert_eq!(none.preview.active, None);
+    assert_eq!(none.pane, EditorPane::Editor);
+    assert!(none.side, "o painel Arquivos não é dela");
+    assert_eq!(open.clone().close_preview("preview:nada.md"), open);
+}
+
 #[test]
 fn layout_aparado_e_editor_ilegivel_vira_ausente() {
     let layout = EditorLayout {

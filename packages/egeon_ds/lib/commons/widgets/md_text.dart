@@ -61,6 +61,7 @@ List<InlineSpan> mdSpans(
   List<MdSpan> spans, {
   required TextStyle base,
   required EgeonColors colors,
+  double codeSize = 13,
   ValueChanged<String>? onLink,
   MdPlainSpans? plain,
   List<MdHighlight> highlights = const [],
@@ -75,7 +76,7 @@ List<InlineSpan> mdSpans(
       MdCode() => base.copyWith(
         fontFamily: EgeonType.mono,
         fontFamilyFallback: EgeonType.monoFallback,
-        fontSize: 13,
+        fontSize: codeSize,
         // O fundo do trecho é pintado por cima do realce da seleção: sólido,
         // ele o esconde. Translúcido, o realce aparece por baixo.
         backgroundColor: EgeonColors.overlay6,
@@ -169,6 +170,8 @@ class MdStyle {
     required this.headings,
     this.gap = 6,
     this.bodyColor,
+    this.codeSize = 13,
+    this.sideways = false,
   });
 
   /// A prosa da resposta do chat.
@@ -197,12 +200,48 @@ class MdStyle {
     );
   }
 
+  /// O documento na tela do celular: 16/26, e o que não cabe rola para o lado.
+  factory MdStyle.touch(EgeonColors c) {
+    final desk = MdStyle.document(c);
+    final title = c.textPrimary;
+    return MdStyle(
+      base: EgeonPreviewType.touchBody.merge(
+        TextStyle(color: c.previewBody, decoration: TextDecoration.none),
+      ),
+      headings: [
+        desk.headings.first,
+        EgeonPreviewType.touchH2.copyWith(color: title),
+        EgeonPreviewType.touchH3.copyWith(color: title),
+      ],
+      gap: desk.gap,
+      bodyColor: desk.bodyColor,
+      codeSize: EgeonPreviewSize.touchCode,
+      sideways: true,
+    );
+  }
+
   final TextStyle base;
 
   /// O estilo do título de nível 1, 2 e 3; os mais fundos usam o último.
   final List<TextStyle> headings;
   final double gap;
   final Color? bodyColor;
+
+  /// O tamanho do código no meio do texto.
+  final double codeSize;
+
+  /// O bloco de código e a tabela rolam para o lado em vez de quebrar a linha:
+  /// na largura de um celular, quebrados eles não se leem.
+  final bool sideways;
+
+  /// Este estilo dentro de uma citação.
+  MdStyle quoted(EgeonColors c) => MdStyle(
+    base: base.copyWith(color: c.textSecondary),
+    headings: headings,
+    gap: gap,
+    codeSize: codeSize,
+    sideways: sideways,
+  );
 
   TextStyle heading(int level) =>
       headings[math.min(math.max(level, 1), headings.length) - 1];
@@ -241,6 +280,7 @@ class MdBlockView extends StatelessWidget {
                 spans,
                 base: textStyle ?? base,
                 colors: c,
+                codeSize: style.codeSize,
                 onLink: onLink,
                 plain: plain,
                 highlights: highlights,
@@ -312,10 +352,11 @@ class MdBlockView extends StatelessWidget {
         padding: EdgeInsets.only(left: depth * 16.0),
         child: text(spans),
       ),
-      MdCodeBlock(:final text) => CodeBox(code: text),
+      MdCodeBlock(:final text) => CodeBox(code: text, sideways: style.sideways),
       MdTable(:final header, :final rows) => MdTableView(
         header: header,
         rows: rows,
+        sideways: style.sideways,
         cell: (spans, {required bool head}) => text(
           spans,
           textStyle: head ? base.copyWith(fontWeight: FontWeight.w600) : null,
@@ -326,14 +367,7 @@ class MdBlockView extends StatelessWidget {
         decoration: BoxDecoration(
           border: Border(left: BorderSide(color: c.lineStrong, width: 2)),
         ),
-        child: inner(
-          blocks,
-          innerStyle: MdStyle(
-            base: base.copyWith(color: c.textSecondary),
-            headings: style.headings,
-            gap: style.gap,
-          ),
-        ),
+        child: inner(blocks, innerStyle: style.quoted(c)),
       ),
       final MdAlert alert => MdAlertBox(
         alert: alert,
@@ -466,18 +500,21 @@ class MdColumn extends StatelessWidget {
 
 /// A tabela: fio de 6% em volta e entre as linhas, cabeçalho em `steel` e
 /// negrito. As colunas dividem a largura pelo conteúdo, e o texto longo quebra
-/// na célula em vez de empurrar a bolha.
+/// na célula em vez de empurrar a bolha. Com [sideways], cada coluna fica do
+/// tamanho do que diz, e a tabela que passar da largura rola para o lado.
 class MdTableView extends StatelessWidget {
   const MdTableView({
     required this.header,
     required this.rows,
     required this.cell,
+    this.sideways = false,
     super.key,
   });
 
   final List<List<MdSpan>> header;
   final List<List<List<MdSpan>>> rows;
   final Widget Function(List<MdSpan> spans, {required bool head}) cell;
+  final bool sideways;
 
   @override
   Widget build(BuildContext context) {
@@ -486,11 +523,16 @@ class MdTableView extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       child: child,
     );
-    return ClipRRect(
+    final table = ClipRRect(
       borderRadius: BorderRadius.circular(8),
       child: Table(
         key: const ValueKey('md-table'),
-        defaultColumnWidth: const IntrinsicColumnWidth(flex: 1),
+        defaultColumnWidth: sideways
+            ? const MinColumnWidth(
+                IntrinsicColumnWidth(),
+                FixedColumnWidth(EgeonPreviewSize.touchColumn),
+              )
+            : const IntrinsicColumnWidth(flex: 1),
         border: TableBorder(
           top: BorderSide(color: c.lineSubtle),
           bottom: BorderSide(color: c.lineSubtle),
@@ -512,6 +554,16 @@ class MdTableView extends StatelessWidget {
         ],
       ),
     );
+    if (!sideways) return table;
+    return LayoutBuilder(
+      builder: (context, room) => SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minWidth: room.maxWidth),
+          child: table,
+        ),
+      ),
+    );
   }
 }
 
@@ -519,38 +571,55 @@ class MdTableView extends StatelessWidget {
 /// caixa que abre com "$ " é uma sessão de comando e se pinta como a v3: o
 /// `$` em `accent`, o andamento em `textMuted`, o que passou em `success` e o
 /// que falhou em `danger`. [spans] é o código já colorido por quem sabe (o
-/// chat, pelos trechos do core).
+/// chat, pelos trechos do core). Com [sideways], a linha comprida rola para o
+/// lado em vez de quebrar.
 class CodeBox extends StatelessWidget {
-  const CodeBox({required this.code, this.spans, super.key});
+  const CodeBox({
+    required this.code,
+    this.spans,
+    this.sideways = false,
+    super.key,
+  });
 
   final String code;
   final List<InlineSpan>? spans;
+  final bool sideways;
 
   @override
   Widget build(BuildContext context) {
     final c = context.eg;
+    const inset = EdgeInsets.symmetric(horizontal: 14, vertical: 10);
+    final text = Text.rich(
+      TextSpan(
+        children:
+            spans ??
+            (isShellSession(code)
+                ? shellSession(code, c)
+                : [TextSpan(text: code)]),
+      ),
+      softWrap: !sideways,
+      style: EgeonType.code.copyWith(
+        height: 20 / 13,
+        color: c.termFg,
+        decoration: TextDecoration.none,
+      ),
+    );
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      padding: sideways ? null : inset,
       decoration: BoxDecoration(
         color: c.obsidian,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: c.lineSubtle),
       ),
-      child: Text.rich(
-        TextSpan(
-          children:
-              spans ??
-              (isShellSession(code)
-                  ? shellSession(code, c)
-                  : [TextSpan(text: code)]),
-        ),
-        style: EgeonType.code.copyWith(
-          height: 20 / 13,
-          color: c.termFg,
-          decoration: TextDecoration.none,
-        ),
-      ),
+      // A margem rola junto: a linha comprida passa até a borda da caixa.
+      child: sideways
+          ? SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: inset,
+              child: text,
+            )
+          : text,
     );
   }
 }

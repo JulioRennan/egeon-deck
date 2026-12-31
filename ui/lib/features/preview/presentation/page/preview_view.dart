@@ -29,6 +29,7 @@ class PreviewView extends StatelessWidget {
     this.onNavigate,
     this.onMissing,
     this.onOpenFile,
+    this.onTalkTo,
     super.key,
   });
 
@@ -47,6 +48,9 @@ class PreviewView extends StatelessWidget {
 
   /// "Abrir `<arquivo>`" do elemento escolhido na página.
   final void Function(String path, int? line)? onOpenFile;
+
+  /// Abre a conversa com o agente de um pedido.
+  final ValueChanged<String>? onTalkTo;
 
   @override
   Widget build(BuildContext context) => switch (PreviewSource.of(tab)) {
@@ -71,6 +75,7 @@ class PreviewView extends StatelessWidget {
         path: path,
         follow: opener != null,
         onMissing: onMissing,
+        onTalkTo: onTalkTo,
       ),
     ),
     PreviewHtml(:final path) => _web(context, url: tab, file: path),

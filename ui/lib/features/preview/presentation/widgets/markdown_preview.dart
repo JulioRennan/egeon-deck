@@ -30,6 +30,7 @@ class MarkdownPreview extends StatefulWidget {
     required this.path,
     this.follow = false,
     this.onMissing,
+    this.onTalkTo,
     super.key,
   });
 
@@ -38,6 +39,9 @@ class MarkdownPreview extends StatefulWidget {
 
   /// "Fechar a aba" quando o arquivo some; sem isso, só o aviso.
   final VoidCallback? onMissing;
+
+  /// Abre a conversa com o agente de um pedido.
+  final ValueChanged<String>? onTalkTo;
 
   @override
   State<MarkdownPreview> createState() => _MarkdownPreviewState();
@@ -68,13 +72,20 @@ class _MarkdownPreviewState extends State<MarkdownPreview> {
     }
   }
 
+  void _received(MarkdownPreviewState state) {
+    _author(state);
+    if (state case PreviewShown(:final text)) {
+      context.read<PreviewReviewCubit>().carry(text.split('\n'));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final pending = context.select(
       (PreviewReviewCubit r) => r.state.pending.length,
     );
     return BlocConsumer<MarkdownPreviewCubit, MarkdownPreviewState>(
-      listener: (context, state) => _author(state),
+      listener: (context, state) => _received(state),
       builder: (context, state) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -101,6 +112,7 @@ class _MarkdownPreviewState extends State<MarkdownPreview> {
                 path: widget.path,
                 shown: shown,
                 follow: widget.follow,
+                onTalkTo: widget.onTalkTo,
               ),
             },
           ),
@@ -171,11 +183,13 @@ class _PreviewBody extends StatefulWidget {
     required this.path,
     required this.shown,
     required this.follow,
+    required this.onTalkTo,
   });
 
   final String path;
   final PreviewShown shown;
   final bool follow;
+  final ValueChanged<String>? onTalkTo;
 
   @override
   State<_PreviewBody> createState() => _PreviewBodyState();
@@ -248,9 +262,17 @@ class _PreviewBodyState extends State<_PreviewBody> {
     final agent = review.agent;
     final tint = agent == null ? c.accent : agentIdentity(agent).color(c);
     final blocks = shown.blocks;
+    final sent = sentBadges(
+      shown.document,
+      review.sent,
+      tintOf: (agent) => agentIdentity(agent).color(c),
+      onTalk: widget.onTalkTo,
+      onDismiss: cubit.dismiss,
+    );
     final reader = MarkdownReader(
       document: shown.document,
       controller: _reader,
+      showsChanges: review.sent.isNotEmpty,
       marks: [
         // O trecho é do bloco onde foi feito: se o arquivo mudou e o bloco
         // já não cobre as linhas do comentário, ele não pinta texto alheio.
@@ -273,7 +295,7 @@ class _PreviewBodyState extends State<_PreviewBody> {
             ids: [for (final (_, c) in starting) c],
           );
         }
-        return review.sentIn(b.from, b.to) ? const ReaderDone() : null;
+        return sent[i];
       },
       belowOf: (context, i) => draft == null || draft.lastBlock != i
           ? null

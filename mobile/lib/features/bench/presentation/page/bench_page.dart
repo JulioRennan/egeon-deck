@@ -2,13 +2,16 @@ import 'dart:async';
 
 import 'package:egeon_client/features/node/queue/domain/entities/queues_on.dart';
 import 'package:egeon_client/core/adapters/organization_feed.dart';
+import 'package:egeon_client/core/domain/entities/message_quote.dart';
 import 'package:egeon_client/core/domain/entities/organization.dart';
+import 'package:egeon_client/core/domain/repository/composer_focus.dart';
+import 'package:egeon_client/features/chat/domain/entities/chat_block.dart';
 import 'package:egeon_client/features/chat/domain/entities/chat_participant.dart';
 import 'package:egeon_ds/commons/widgets/eg/eg_icon.dart';
 import 'package:egeon_ds/commons/widgets/eg/pressable.dart';
 import 'package:egeon_ds/commons/widgets/eg/spinner.dart';
+import 'package:egeon_ds/commons/widgets/markdown_reader/markdown_reader.dart';
 import 'package:egeon_ds/theme/egeon_colors.dart';
-import 'package:egeon_ds/theme/egeon_tokens.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -19,6 +22,7 @@ import '../../../../commons/widgets/attempt.dart';
 import '../../../../commons/widgets/people.dart';
 import '../../../../commons/widgets/screen.dart';
 import '../../../../commons/widgets/section.dart';
+import '../../../../commons/widgets/side_tab.dart';
 import '../../../../commons/widgets/stage.dart';
 import '../../../../commons/widgets/touch_button.dart';
 import '../../../../commons/widgets/trouble_view.dart';
@@ -31,13 +35,20 @@ import '../../../chat/presentation/cubit/chat_cubit.dart';
 import '../../../chat/presentation/widgets/cast_strip.dart';
 import '../../../chat/presentation/widgets/chat_view.dart';
 import '../../../chat/presentation/widgets/people.dart';
+import '../../../duo/presentation/widgets/duo_strip.dart';
+import '../../../preview/presentation/cubit/page_cubit.dart';
+import '../../../preview/presentation/cubit/preview_cubit.dart';
+import '../../../preview/presentation/cubit/review_cubit.dart';
+import '../../../preview/presentation/widgets/address_sheet.dart';
+import '../../../preview/presentation/widgets/leave_full.dart';
+import '../../../preview/presentation/widgets/preview_view.dart';
 import '../../../queue/presentation/cubit/queues_cubit.dart';
 import '../../../queue/presentation/widgets/queue_view.dart';
 import '../../../usage/presentation/page/usage_page.dart';
 
-enum BenchSide { chat, canvas, queue }
+enum BenchSide { chat, canvas, preview, queue }
 
-/// Uma bancada por dentro: a conversa, o canvas e a fila.
+/// Uma bancada por dentro: a conversa, o canvas, a prévia e a fila.
 class BenchPage extends StatelessWidget {
   const BenchPage({
     required this.benchId,
@@ -59,6 +70,7 @@ class BenchPage extends StatelessWidget {
         create: (_) => inject<ChatCubit>((bench: benchId, to: room)),
       ),
       BlocProvider(create: (_) => inject<QueuesCubit>(benchId)),
+      BlocProvider(create: (_) => inject<PreviewCubit>(benchId)),
     ],
     child: _Bench(benchId, side),
   );
@@ -77,44 +89,210 @@ class _Bench extends StatefulWidget {
 class _BenchState extends State<_Bench> {
   late var _side = widget.side;
 
+  /// Um leitor por aba da prévia: ir à conversa e voltar continua dali.
+  final _readers = <String, MarkdownReaderController>{};
+
+  /// Os comentários de cada documento, pelo mesmo motivo.
+  final _reviews = <String, ReviewCubit>{};
+
+  /// A página web aberta por último: ir à conversa e voltar a encontra como
+  /// estava. Uma só, porque o computador abre as portas a uma por vez.
+  PageCubit? _page;
+
+  /// O que se escreve na conversa.
+  final _draft = TextEditingController();
+
+  /// A tela cheia que você escolheu, e se foi com o celular deitado.
+  ({bool low, bool full})? _choice;
+
+  /// O celular deitado: não cabem o cabeçalho, as abas e o texto.
+  bool get _low => MediaQuery.sizeOf(context).height < 500;
+
   @override
-  Widget build(BuildContext context) => Screen(
-    bottom: false,
-    child: BlocBuilder<TeamCubit, TeamState>(
-      builder: (context, team) {
-        final bench = team.org?.bench(widget.id);
-        if (bench != null && !bench.live) return _Asleep(bench);
-        return BlocConsumer<ChatCubit, ChatState>(
-          listener: (context, state) {
-            if (state is ChatShown) {
-              context.read<QueuesCubit>().follow(state.queues);
-            }
-          },
-          builder: (context, state) {
-            final shown = state is ChatShown ? state : null;
-            return People(
-              agents: shown?.agents ?? const [],
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _header(context, team, bench, shown),
-                  const LinkBanner(),
-                  Expanded(
-                    child: shown == null
-                        ? const Center(child: Spinner(size: 24))
-                        : switch (_side) {
-                            BenchSide.chat => ChatView(shown),
-                            BenchSide.queue => QueueView(shown),
-                            BenchSide.canvas => _canvas(team, shown),
-                          },
-                  ),
-                ],
-              ),
-            );
-          },
-        );
+  void dispose() {
+    for (final reader in _readers.values) {
+      reader.dispose();
+    }
+    for (final review in _reviews.values) {
+      unawaited(review.close());
+    }
+    unawaited(_page?.close());
+    _draft.dispose();
+    super.dispose();
+  }
+
+  ReviewCubit _reviewOf(String path) => _reviews.putIfAbsent(
+    path,
+    () => inject<ReviewCubit>((bench: widget.id, path: path)),
+  );
+
+  PageCubit _pageOf(PreviewItem item) {
+    if (_page case final page? when page.tab == item.tab) return page;
+    unawaited(_page?.close());
+    return _page = inject<PageCubit>((bench: widget.id, tab: item.tab));
+  }
+
+  /// A aba saiu, aqui ou no computador: a página dela também.
+  void _drop(PreviewState preview) {
+    final page = _page;
+    if (page == null) return;
+    if (preview case PreviewOpen(
+      :final tabs,
+    ) when tabs.any((t) => t.tab == page.tab)) {
+      return;
+    }
+    if (preview is PreviewWaiting) return;
+    _page = null;
+    // Depois do quadro: a tela ainda mostra a página que sai.
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => unawaited(page.close()),
+    );
+  }
+
+  /// O que se escolheu na prévia vai ao campo da conversa.
+  void _cite(MessageQuote quote, {String? to}) {
+    context.read<ChatCubit>().cite(quote);
+    _talk(to);
+  }
+
+  /// Vai à conversa e, com [to], já escreve para ele.
+  void _talk([String? to]) {
+    if (to != null) context.read<ChatCubit>().sendTo(to);
+    if (_choice?.full ?? false) _choice = null;
+    setState(() => _side = BenchSide.chat);
+  }
+
+  void _address(PreviewItem item) {
+    final page = _pageOf(item);
+    if (!page.isFile) unawaited(showAddress(context, page));
+  }
+
+  void _fill(bool full) => setState(() => _choice = (low: _low, full: full));
+
+  /// Deitar o celular já põe o documento em tela cheia, e a sua escolha vale
+  /// até você virar o celular.
+  bool _fills(PreviewState preview) {
+    if (_side != BenchSide.preview || !preview.readable) return false;
+    return switch (_choice) {
+      (:final low, :final full) when low == _low => full,
+      _ => _low,
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final team = context.watch<TeamCubit>().state;
+    final bench = team.org?.bench(widget.id);
+    if (bench != null && !bench.live) {
+      return Screen(bottom: false, child: _Asleep(bench));
+    }
+    final preview = context.watch<PreviewCubit>().state;
+    _drop(preview);
+    final full = _fills(preview);
+    return PopScope(
+      canPop: !full,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped) _fill(false);
       },
-    ),
+      child: Stack(
+        children: [
+          Screen(
+            bottom: false,
+            child: BlocConsumer<ChatCubit, ChatState>(
+              listener: (context, state) {
+                if (state is ChatShown) {
+                  context.read<QueuesCubit>().follow(state.queues);
+                  // Sem quem tenha gravado o arquivo, o comentário vai para
+                  // quem recebe o que se escreve aqui.
+                  inject<ComposerFocus>().publish(
+                    widget.id,
+                    agent: state.everyone ? null : state.to.firstOrNull?.id,
+                    agents: [for (final agent in state.agents) agent.id],
+                  );
+                }
+              },
+              builder: (context, state) {
+                final shown = state is ChatShown ? state : null;
+                return People(
+                  agents: shown?.agents ?? const [],
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (!full) _header(context, team, bench, shown, preview),
+                      const LinkBanner(),
+                      if (!full) DuoStrip(widget.id),
+                      Expanded(
+                        child: shown == null
+                            ? const Center(child: Spinner(size: 24))
+                            : switch (_side) {
+                                BenchSide.chat => ChatView(
+                                  shown,
+                                  draft: _draft,
+                                  onPreview: _look,
+                                ),
+                                BenchSide.queue => QueueView(shown),
+                                BenchSide.canvas => _canvas(team, shown),
+                                BenchSide.preview => PreviewView(
+                                  benchId: widget.id,
+                                  readerOf: (tab) => _readers.putIfAbsent(
+                                    tab,
+                                    () =>
+                                        MarkdownReaderController(follow: true),
+                                  ),
+                                  reviewOf: _reviewOf,
+                                  pageOf: _pageOf,
+                                  onAddress: _address,
+                                  onCite: _cite,
+                                  onTalk: _talk,
+                                  onClose: _dismiss,
+                                  full: full,
+                                  onFull: () => _fill(true),
+                                ),
+                              },
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+          if (full) _leaveFull(preview),
+        ],
+      ),
+    );
+  }
+
+  /// O botão de sair sai da frente do que sobe de baixo.
+  Widget _leaveFull(PreviewState preview) {
+    final leave = LeaveFull(low: _low, onPressed: () => _fill(false));
+    return switch (preview) {
+      PreviewOpen(shown: PreviewItem(:final path?)) =>
+        BlocBuilder<ReviewCubit, ReviewState>(
+          bloc: _reviewOf(path),
+          builder: (_, review) =>
+              review is ReviewIdle ? leave : const SizedBox.shrink(),
+        ),
+      _ => leave,
+    };
+  }
+
+  /// O que o aviso da conversa conta que abriu.
+  void _look(PreviewBlock block) {
+    context.read<PreviewCubit>().look(
+      PreviewItem(block.tab, opener: block.node),
+    );
+    setState(() => _side = BenchSide.preview);
+  }
+
+  /// Fecha a aba aqui e no computador; sem mais nenhuma, volta à conversa.
+  void _dismiss(PreviewItem item) {
+    final preview = context.read<PreviewCubit>();
+    unawaited(attempt(context, () => preview.dismiss(item)));
+    if (preview.state is PreviewEmpty) setState(() => _side = BenchSide.chat);
+  }
+
+  void _open(ChatParticipantInfo agent) => unawaited(
+    push(context, AgentPage(benchId: widget.id, agentId: agent.id)),
   );
 
   Widget _canvas(TeamState team, ChatShown shown) {
@@ -143,8 +321,16 @@ class _BenchState extends State<_Bench> {
     TeamState team,
     OrgBench? bench,
     ChatShown? shown,
+    PreviewState preview,
   ) {
     final c = context.eg;
+    final asks =
+        _side != BenchSide.chat &&
+        shown != null &&
+        (shown.permissions.isNotEmpty ||
+            shown.agents.any(
+              (a) => a.needsAttention && a.activity != 'waiting',
+            ));
     return Container(
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: c.line)),
@@ -167,21 +353,34 @@ class _BenchState extends State<_Bench> {
                     onPressed: () => Navigator.of(context).maybePop(),
                   ),
                   Expanded(child: _title(c, bench, team.of(widget.id).spent)),
-                  _tab(BenchSide.chat, EgIcons.message, 'Conversa'),
+                  _tab(
+                    BenchSide.chat,
+                    EgIcons.message,
+                    asks ? 'Conversa, alguém precisa de você' : 'Conversa',
+                    asks: asks,
+                  ),
                   _tab(BenchSide.canvas, EgIcons.viewCanvas, 'Canvas'),
+                  _tab(BenchSide.preview, EgIcons.eye, switch (preview.count) {
+                    0 => 'Prévia',
+                    1 => 'Prévia, 1 aberta',
+                    final count => 'Prévia, $count abertas',
+                  }, count: preview.count),
                   if (promptQueues)
                     BlocBuilder<QueuesCubit, QueuesState>(
                       builder: (context, queues) => _tab(
                         BenchSide.queue,
                         EgIcons.queue,
-                        'Fila',
+                        queues.next.isEmpty
+                            ? 'Fila'
+                            : 'Fila, ${queues.next.length}',
                         count: queues.next.length,
                       ),
                     ),
                 ],
               ),
             ),
-            if (_side != BenchSide.canvas && shown != null)
+            if (shown != null &&
+                (_side == BenchSide.chat || _side == BenchSide.queue))
               CastStrip(
                 agents: shown.agents,
                 to: shown.everyone ? null : shown.to.firstOrNull?.id,
@@ -198,10 +397,6 @@ class _BenchState extends State<_Bench> {
       ),
     );
   }
-
-  void _open(ChatParticipantInfo agent) => unawaited(
-    push(context, AgentPage(benchId: widget.id, agentId: agent.id)),
-  );
 
   Widget _title(EgeonColors c, OrgBench? bench, String? spent) => Pressable(
     key: const ValueKey('bench-usage'),
@@ -227,44 +422,26 @@ class _BenchState extends State<_Bench> {
     ),
   );
 
-  Widget _tab(BenchSide side, EgIconData icon, String label, {int count = 0}) {
-    final on = side == _side;
-    return Semantics(
-      selected: on,
-      child: Pressable(
-        key: ValueKey('side-${side.name}'),
-        semanticLabel: count > 0 ? '$label, $count' : label,
-        onPressed: () => setState(() => _side = side),
-        builder: (context, s) {
-          final c = context.eg;
-          final color = on ? c.textPrimary : c.textSecondary;
-          return Container(
-            height: touchTarget,
-            constraints: const BoxConstraints(minWidth: touchTarget),
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            decoration: BoxDecoration(
-              color: on || s.pressed ? c.steelActive : EgeonColors.clear,
-              borderRadius: BorderRadius.circular(EgeonRadius.md),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                EgIcon.scaled(icon, dimension: 18, color: color),
-                if (count > 0) ...[
-                  const SizedBox(width: 6),
-                  Text(
-                    '$count',
-                    style: TouchType.mono(13).copyWith(color: color),
-                  ),
-                ],
-              ],
-            ),
-          );
-        },
-      ),
-    );
+  void _go(BenchSide side) {
+    if (side == BenchSide.preview) context.read<PreviewCubit>().enter();
+    setState(() => _side = side);
   }
+
+  Widget _tab(
+    BenchSide side,
+    EgIconData icon,
+    String label, {
+    int count = 0,
+    bool asks = false,
+  }) => SideTab(
+    key: ValueKey('side-${side.name}'),
+    icon: icon,
+    label: label,
+    count: count,
+    asks: asks,
+    on: side == _side,
+    onPressed: () => _go(side),
+  );
 }
 
 /// Parada no computador: abrir sobe os terminais dela lá, então é escolha sua.

@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ed25519_dalek::SigningKey;
-use egeon_core::ports::relay::{Guests, Relay, RelayAccount, RelayDuty, Visit};
+use egeon_core::ports::relay::{Guests, Relay, RelayAccount, RelayDuty, RelayError, Visit};
 use egeon_relay::{Limits, serve};
 use egeon_relay_client::WebSocketRelay;
 use egeon_relay_protocol::{Challenge, Proof, Role, prove, public_of, ticket_of};
@@ -126,12 +126,15 @@ async fn o_teste_diz_o_que_ha_no_endereco() {
         ..Limits::default()
     };
     let mut account = account(limits).await;
-    let why = |result: Result<(), _>| result.map_err(|e: egeon_core::ports::relay::RelayError| e.0);
     let relay = WebSocketRelay;
-    let refused = why(relay.test(&account).await).unwrap_err();
-    assert!(refused.contains("chave de acesso"), "{refused}");
+    let missing = relay.test(&account).await.unwrap_err();
+    assert!(matches!(&missing, RelayError::Locked(_)), "{missing}");
+    account.access = Some("outra".to_owned());
+    let wrong = relay.test(&account).await.unwrap_err();
+    assert!(matches!(&wrong, RelayError::Locked(_)), "{wrong}");
+    assert_ne!(missing, wrong);
     account.access = Some("chave".to_owned());
-    why(relay.test(&account).await).unwrap();
+    relay.test(&account).await.unwrap();
     account.address = "ws://127.0.0.1:1".to_owned();
     assert!(relay.test(&account).await.is_err());
 }

@@ -94,6 +94,7 @@ EgeonMessage _bench(
   int agents = 1,
   bool live = true,
   EgeonMessage activity = const {},
+  EgeonMessage? editor,
 }) => {
   'id': id,
   'name': id,
@@ -106,6 +107,93 @@ EgeonMessage _bench(
   'agents': agents,
   'activity': activity,
   'clock': {'running': 112.0, 'waiting': 56.0, 'failed': 0.0},
+  'editor': ?editor,
+};
+
+/// As abas da janela de prévia do computador, na conta do `workspaces`: cada uma
+/// com quem a abriu.
+EgeonMessage previewEditor(Map<String, String> openers, String? active) => {
+  'pane': 'preview',
+  'preview': {'tabs': openers.keys.toList(), 'active': active},
+  'opened_by': openers,
+};
+
+const designPage = 'http://localhost:5173/';
+const designDocument = 'preview:docs/pedidos.md';
+
+/// O documento que o back está escrevendo; sem [ending], antes do último trecho.
+String designText({bool ending = true}) =>
+    '''
+# Rota de pedidos
+
+O que `GET /pedidos` responde.
+
+## Casos cobertos
+
+- Lista os pedidos de quem entrou
+- Devolve 401 sem login
+- Filtra por situação
+
+## Resposta
+
+```json
+{
+  "itens": [
+    { "id": 1042, "total": 189.9 }
+  ],
+  "proxima": 2
+}
+```
+${ending ? '''
+
+## O que falta
+
+A última página ainda não tem teste: o banco de exemplo só tem 12 pedidos. Vou criar 45 e conferir a página 3.
+''' : ''}''';
+
+/// O arquivo [path] como o computador o manda. [writer] está no meio da resposta
+/// em que mexeu nele; [by] foi o último, há [ago] segundos.
+EgeonMessage fileNow(
+  String path, {
+  String? text,
+  String? writer,
+  String by = 'back',
+  String kind = 'edit',
+  int ago = 12,
+}) => {
+  'path': path,
+  'exists': text != null,
+  'binary': false,
+  'too_large': false,
+  'text': ?text,
+  'last': {
+    'node': by,
+    'kind': kind,
+    'at': designNow.subtract(Duration(seconds: ago)).toUtc().toIso8601String(),
+  },
+  'locked_by': writer,
+};
+
+/// O quadro da bancada quando [by] grava [path]; [added] muda a cada gravação.
+EgeonMessage filesNow({
+  required String path,
+  required String by,
+  required int added,
+}) => {
+  'root': '/Users/ana/projetos/loja',
+  'changes': [
+    {
+      'node': by,
+      'files': [
+        {
+          'path': path,
+          'at': designNow.toUtc().toIso8601String(),
+          'added': added,
+          'removed': 0,
+        },
+      ],
+    },
+  ],
 };
 
 EgeonMessage _project(String id, List<String> benches) => {
@@ -369,38 +457,74 @@ EgeonMessage _process(
   'command': command,
 };
 
-/// [calm] é a hora em que ninguém precisa de você. [steps] abre o balão com os
-/// passos no lugar da conversa do maestro.
-FakeComputer designComputer({bool calm = false, bool steps = false}) {
-  final computer = FakeComputer();
-  final asking = calm ? 'working' : 'asking';
-  computer.topics.addAll({
-    'workspaces': {
-      'kind': 'workspaces',
-      'workspaces': [
-        {
-          'id': 'estudio',
-          'name': 'Estúdio',
-          'projects': [
-            _project('loja', ['loja', 'vitrine', 'checkout']),
-            _project('blog', ['blog']),
-            _project('pagamentos', ['pagamentos']),
-          ],
-        },
-      ],
-      'workbenches': [
-        _bench(
-          'loja',
-          'blue',
-          agents: 4,
-          activity: {'attention': calm ? 0 : 1, 'working': 1},
-        ),
-        _bench('pagamentos', 'sand', activity: {'attention': calm ? 0 : 1}),
-        _bench('vitrine', 'pink', activity: {'working': 1}),
-        _bench('blog', 'teal', activity: {'done': 1}),
-        _bench('checkout', 'purple', live: false),
+const _routes = '''
+import { lista } from './pedidos';
+
+// Só os pedidos de quem entrou.
+export async function pedidos(req, res) {
+\tconst conta = await quemEntrou(req);
+\tif (!conta) return res.status(401).end();
+\tres.json(await lista({ conta, situacao: req.query.situacao, pagina: req.query.pagina ?? 1 }));
+}
+''';
+
+EgeonMessage _benches(bool calm, EgeonMessage editor) => {
+  'kind': 'workspaces',
+  'workspaces': [
+    {
+      'id': 'estudio',
+      'name': 'Estúdio',
+      'projects': [
+        _project('loja', ['loja', 'vitrine', 'checkout']),
+        _project('blog', ['blog']),
+        _project('pagamentos', ['pagamentos']),
       ],
     },
+  ],
+  'workbenches': [
+    _bench(
+      'loja',
+      'blue',
+      agents: 4,
+      activity: {'attention': calm ? 0 : 1, 'working': 1},
+      editor: editor,
+    ),
+    _bench('pagamentos', 'sand', activity: {'attention': calm ? 0 : 1}),
+    _bench('vitrine', 'pink', activity: {'working': 1}),
+    _bench('blog', 'teal', activity: {'done': 1}),
+    _bench('checkout', 'purple', live: false),
+  ],
+};
+
+/// [calm] é a hora em que ninguém precisa de você. [steps] abre o balão com os
+/// passos no lugar da conversa do maestro. [opened] põe nela o aviso da prévia
+/// que o front abriu; [previews] diz quem abriu cada aba e [seen], a que o
+/// computador mostra.
+FakeComputer designComputer({
+  bool calm = false,
+  bool steps = false,
+  bool opened = false,
+  Map<String, String> previews = const {
+    designPage: 'front',
+    designDocument: 'back',
+  },
+  String? seen = designDocument,
+}) {
+  final computer = FakeComputer();
+  final asking = calm ? 'working' : 'asking';
+  final open = {...previews};
+  EgeonMessage benches() => _benches(calm, previewEditor(open, seen));
+  computer.news['preview_close'] = (asked) {
+    open.remove(asked['tab']);
+    if (!open.containsKey(seen)) seen = open.keys.firstOrNull;
+    computer.say({
+      'topic': 'workspaces',
+      ...computer.topics['workspaces'] = benches(),
+    });
+  };
+  computer.topics.addAll({
+    'workspaces': benches(),
+    'duos': {'duos': <Object?>[], 'benches': <Object?>[]},
     'chat/loja': _chat(
       [
         _person(_maestro, 'awaiting', 'aguardando front'),
@@ -469,6 +593,12 @@ FakeComputer designComputer({bool calm = false, bool steps = false}) {
                 },
             ],
           }),
+          if (opened)
+            _block('m5', 'preview', {
+              'node': 'front',
+              'tab': designPage,
+              'at': _at(20, 22, 40),
+            }),
         ],
         if (!steps) _doing('b1', 'back', '→', 'Leu rotas.ts'),
         if (calm) _doing('b2', 'front', r'$', 'npm run build'),
@@ -548,6 +678,18 @@ FakeComputer designComputer({bool calm = false, bool steps = false}) {
         'O rascunho está em posts/vitrine.md',
         _at(20, 11),
       ),
+    ),
+    'file/loja/docs%2Fpedidos.md': fileNow(
+      'docs/pedidos.md',
+      text: designText(),
+      writer: 'back',
+    ),
+    'file/loja/src%2Frotas.ts': fileNow(
+      'src/rotas.ts',
+      text: _routes,
+      kind: 'read',
+      by: 'revisor',
+      ago: 190,
     ),
     'workbench/loja/usage': {
       ..._pill(r'US$ 1,46'),

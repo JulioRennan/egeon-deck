@@ -7,7 +7,8 @@ import 'package:egeon_deck/commons/utils/pixel_motion/duo/duo_rigs.dart';
 
 /// Um rosto do Duo direto do PNG dos assets.
 Future<DuoFace> readDuoFace(String id) async {
-  final file = await File('assets/duos/$id.png').readAsBytes();
+  final file = await File('../packages/egeon_ds/assets/duos/$id.png')
+      .readAsBytes();
   final codec = await ui.instantiateImageCodec(file);
   final image = (await codec.getNextFrame()).image;
   if (image.width != 92 || image.height != 92 * 4) {

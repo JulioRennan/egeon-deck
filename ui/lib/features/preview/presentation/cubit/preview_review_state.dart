@@ -134,9 +134,6 @@ sealed class PreviewReviewState {
     final i = pending.indexWhere((c) => identical(c.id, comment.id));
     return i < 0 ? null : i + 1;
   }
-
-  /// Algum trecho já enviado termina nas linhas [from]..[to].
-  bool sentIn(int from, int to) => sent.any((s) => s.to >= from && s.to <= to);
 }
 
 /// Nada aberto.

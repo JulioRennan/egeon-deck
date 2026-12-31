@@ -313,6 +313,13 @@ pub struct FilesLayout {
     pub layout: EditorLayout,
 }
 
+/// Uma aba da janela de prévia, como o layout a guarda.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct PreviewTabRef {
+    pub workbench: WorkbenchId,
+    pub tab: String,
+}
+
 /// Um trecho citado no composer (`quotes` do `chat_send`): as linhas de um
 /// arquivo (`path`, `from`, `to`), um trecho solto da prévia web (`snippet`,
 /// `language`), ou os dois. `label` é o rótulo do chip na bolha; `comment` vai

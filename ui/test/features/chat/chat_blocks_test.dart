@@ -9,13 +9,9 @@ import 'package:flutter_test/flutter_test.dart';
 
 // As fixtures são gravadas pelo core Rust: aqui só se prova que a UI lê o que
 // ele fala e reconstrói a lista como ele a reconstrói.
-Map<String, Object?> fixture(String name) =>
-    jsonDecode(
-          File(
-            '../rust/crates/egeon-core/fixtures/chat/$name.json',
-          ).readAsStringSync(),
-        )
-        as Map<String, Object?>;
+Map<String, Object?> fixture(String name) => jsonDecode(
+  File('../rust/crates/egeon-core/fixtures/chat/$name.json').readAsStringSync(),
+) as Map<String, Object?>;
 
 List<ChatBlock> blocksOf(Object? raw) => [
   for (final b in raw! as List<Object?>)
@@ -39,7 +35,27 @@ void main() {
       'AnswerBlock',
       'SkillUseBlock',
       'SkillsNoteBlock',
+      'PreviewBlock',
     });
+  });
+
+  test('o aviso da prévia é só do celular, e a linha que esta versão não '
+      'conhece guarda o lugar (decisão 152)', () {
+    final opened = blocks.whereType<PreviewBlock>().single;
+    expect((opened.node, opened.tab), ('front', 'preview:docs/plano.md'));
+    expect(opened.at, DateTime.utc(1970, 1, 1, 0, 17, 35));
+
+    final next = ChatBlock.fromMap(const {
+      'id': 'x1',
+      'message_key': 'x1',
+      'kind': 'coisa-de-amanha',
+      'first': true,
+      'last': true,
+    });
+    expect(next, isA<UnknownBlock>());
+    expect(deskBlocks([opened, blocks.first, next]), [blocks.first]);
+    final plain = [blocks.first];
+    expect(deskBlocks(plain), same(plain));
   });
 
   test('a mensagem guarda as citações para o chip da bolha (decisão 98)', () {

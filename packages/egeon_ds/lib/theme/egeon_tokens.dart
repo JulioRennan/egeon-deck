@@ -1,4 +1,4 @@
-import 'package:flutter/animation.dart' show Cubic, Curve, Curves;
+import 'package:flutter/animation.dart' show Cubic, Curve, Curves, Interval;
 import 'package:flutter/painting.dart';
 
 /// Espaçamento, grade de 4.
@@ -162,12 +162,16 @@ abstract final class EgeonMotion {
   static const Curve wheelCurve = Curves.easeOut;
 
   /// Um trecho que o agente acabou de escrever na prévia (decisão 100):
-  /// entra com fade e uma leve subida, e o fundo de destaque dele some aos
-  /// poucos, devagar no começo.
+  /// entra com fade e uma leve subida; o fundo de destaque dele fica por três
+  /// segundos e some aos poucos, para dar tempo de ver o que mudou (decisão
+  /// 164).
   static const Duration arrive = base;
   static const Curve arriveCurve = Curves.easeOut;
-  static const Duration arrivalGlow = Duration(milliseconds: 1500);
-  static const Curve arrivalGlowCurve = Curves.easeIn;
+  static const Duration arrivalGlow = Duration(seconds: 10);
+  static const Curve arrivalGlowCurve = Interval(0.3, 1);
+
+  /// O ✓ de um pedido terminado, antes de sair da margem.
+  static const Duration doneMark = Duration(seconds: 3);
 }
 
 /// Sombras discretas: profundidade, não decoração.

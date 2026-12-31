@@ -1,51 +1,22 @@
+import 'package:egeon_client/features/duo/domain/duo_scenery.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../../commons/utils/duo_faces.dart';
 import '../../../../commons/utils/pixel_motion/duo/duo_states.dart';
 import '../../../../commons/widgets/duo_avatar.dart';
-import '../../../../theme/egeon_duo_art.dart';
 import '../../domain/entities/duo.dart';
 import '../cubit/duo_presence_cubit.dart';
 
-/// As sete cenas do rosto (decisão 156), pelo que ele está fazendo.
-enum DuoScenery {
-  still('parado'),
-  listening('ouvindo'),
-  thinking('pensando'),
-  speaking('falando'),
-  working('trabalhando'),
-  waiting('esperando'),
-  trouble('problema');
+export 'package:egeon_client/features/duo/domain/duo_scenery.dart';
+export 'package:egeon_ds/commons/widgets/duo_avatar.dart' show duoColor;
+export 'package:egeon_ds/commons/widgets/duo_emblem.dart';
 
-  const DuoScenery(this._id);
-
-  final String _id;
-
-  DuoState get state => duoStates.firstWhere((s) => s.id == _id);
-
-  /// O que você faz com ele agora passa na frente do que ele faz sozinho.
-  static DuoScenery of(Duo duo, DuoPresenceState presence) =>
-      switch (presence) {
-        DuoListening(duo: final id) when id == duo.id => listening,
-        _ when duo.thinking => thinking,
-        DuoSpeaking(duo: final id) when id == duo.id => speaking,
-        _ when duo.held => still,
-        _ => switch (duo.doing) {
-          DuoDoing.idle => still,
-          DuoDoing.listing ||
-          DuoDoing.calling ||
-          DuoDoing.following ||
-          DuoDoing.checking ||
-          DuoDoing.sendingBack => working,
-          DuoDoing.waitingYou || DuoDoing.delivered => waiting,
-          DuoDoing.stuck => trouble,
-        },
-      };
-}
-
-/// A cor dele em toda tela: a do rosto.
-Color duoColor(String face) => EgeonDuoArt.faceColors[duoFace(face)]!;
+/// A cena do rosto, com o que você faz com ele nesta janela.
+DuoScenery sceneryOf(Duo duo, DuoPresenceState presence) => DuoScenery.of(
+  duo,
+  listens: presence is DuoListening && presence.duo == duo.id,
+  speaks: presence is DuoSpeaking && presence.duo == duo.id,
+);
 
 /// O rosto do Duo mostrando o que ele faz agora.
 class DuoFace extends StatelessWidget {
@@ -58,30 +29,9 @@ class DuoFace extends StatelessWidget {
   Widget build(BuildContext context) => DuoAvatar(
     duo.profile.face,
     duo: duo.id,
-    state: DuoScenery.of(duo, context.watch<DuoPresenceCubit>().state).state,
-    size: size,
-  );
-}
-
-/// O dragão da seção e o ovo de quem ainda não tem um Duo: os únicos ícones
-/// coloridos do menu (decisão 148).
-class DuoEmblem extends StatelessWidget {
-  const DuoEmblem.section({this.size = 22, super.key})
-    : _asset = 'assets/menu/duos.png';
-
-  const DuoEmblem.egg({this.size = 28, super.key})
-    : _asset = 'assets/menu/ovo.png';
-
-  final double size;
-  final String _asset;
-
-  @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: Image.asset(
-      _asset,
-      width: size,
-      height: size,
-      filterQuality: FilterQuality.medium,
+    state: duoStateOf(
+      sceneryOf(duo, context.watch<DuoPresenceCubit>().state).id,
     ),
+    size: size,
   );
 }

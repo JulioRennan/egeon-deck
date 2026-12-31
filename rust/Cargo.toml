@@ -53,6 +53,8 @@ tempfile = "3"
 # O build do egeon-terminal confere e abre o libghostty-vt baixado; no core, o
 # sha2 nomeia o cache das imagens do chat pelo conteúdo.
 sha2 = "0.11"
+# Comprime a página do computador a caminho do celular (decisão 165).
+flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 thiserror = "2"
 # Leitura do catálogo de modelos e comandos dentro do binário do Claude Code.

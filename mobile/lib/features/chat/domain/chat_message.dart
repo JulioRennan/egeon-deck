@@ -34,11 +34,14 @@ ChatWho? _author(ChatBlock block) => switch (block) {
 };
 
 /// As falas de [blocks], na ordem. O que o agente faz agora fica de fora: a
-/// conversa mostra isso no fim, por agente.
+/// conversa mostra isso no fim, por agente. A linha que esta versão não conhece
+/// também.
 List<ChatMessage> messagesOf(List<ChatBlock> blocks) {
   final out = <List<ChatBlock>>[];
   for (final block in blocks) {
-    if (block is StatusBlock || block is TypingBlock) continue;
+    if (block is StatusBlock || block is TypingBlock || block is UnknownBlock) {
+      continue;
+    }
     final last = out.lastOrNull?.last;
     final same =
         last != null &&

@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/domain/repository/message_reveals.dart';
 import '../../domain/entities/chat_block.dart';
 import '../../domain/entities/chat_participant.dart';
+import '../../domain/entities/chat_room.dart';
 import '../../domain/entities/chat_thread.dart';
 import '../../domain/entities/chat_voice.dart';
 import '../../domain/entities/permission_request.dart';
@@ -56,7 +57,7 @@ class ChatConversationCubit extends Cubit<ChatConversationState> {
     _thread = thread;
     emit(
       ChatShown(
-        blocks: thread.blocks,
+        blocks: deskBlocks(thread.blocks),
         participants: thread.participants,
         permissions: thread.permissions,
       ),

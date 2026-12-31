@@ -5,6 +5,7 @@ import 'package:egeon_deck/commons/widgets/eg/glass_surface.dart';
 import 'package:egeon_deck/commons/widgets/eg/tooltip.dart';
 import 'package:egeon_deck/core/adapters/injector.dart';
 import 'package:egeon_deck/core/domain/repository/composer_focus.dart';
+import 'package:egeon_deck/core/domain/repository/conversation_requests.dart';
 import 'package:egeon_deck/core/domain/repository/preview_reviews.dart';
 import 'package:egeon_deck/core/domain/repository/web_previews.dart';
 import 'package:egeon_deck/features/chat/presentation/cubit/chat_pending_reviews_cubit.dart';
@@ -15,6 +16,7 @@ import 'package:egeon_deck/features/files/domain/entities/files_board.dart';
 import 'package:egeon_deck/features/files/domain/errors/files_error.dart';
 import 'package:egeon_deck/features/files/presentation/cubit/files_cubit.dart';
 import 'package:egeon_deck/features/preview/domain/errors/preview_error.dart';
+import 'package:egeon_deck/features/preview/domain/usecase/follow_reviews.dart';
 import 'package:egeon_deck/features/preview/presentation/cubit/markdown_preview_cubit.dart';
 import 'package:egeon_deck/features/preview/presentation/cubit/preview_review_cubit.dart';
 import 'package:egeon_deck/features/files/presentation/page/files_scope.dart';
@@ -67,9 +69,9 @@ FileDocument spec({String text = specText, String node = 'claude'}) =>
     });
 
 /// Um grupo só, vazio: a prévia é a única coisa aberta.
-FilesBoard board() => FilesBoard.fromMap(
-  contractFilesEvent()..remove('topic'),
-).withLayout(const EditorLayout());
+FilesBoard board() =>
+    FilesBoard.fromMap(contractFilesEvent()..remove('topic'))
+        .withLayout(const EditorLayout());
 
 FakeFilesRepository fakeWithSpec() {
   final repo = FakeFilesRepository(board: board(), files: {specPath: spec()});
@@ -168,11 +170,11 @@ void main() {
       expect(cubit.state.agent, 'codex', reason: 'sem autor, o do composer');
       cubit.author('claude');
       expect(cubit.state.agent, 'claude');
-      expect(
-        cubit.state.agents,
-        ['claude', 'revisor', 'codex'],
-        reason: 'o destino e depois os agents do core, na ordem dele',
-      );
+      expect(cubit.state.agents, [
+        'claude',
+        'revisor',
+        'codex',
+      ], reason: 'o destino e depois os agents do core, na ordem dele');
       cubit.retarget('revisor');
       expect(cubit.state.agent, 'revisor', reason: 'a escolha vence');
       await cubit.close();
@@ -221,11 +223,9 @@ void main() {
         ],
       );
       expect(cubit.state.pending, isEmpty);
-      expect(cubit.state.sentIn(13, 13), isTrue, reason: 'vira ✓');
       expect(
-        cubit.state.sentIn(12, 12),
-        isFalse,
-        reason: 'o ✓ fica no fim do trecho, como o selo',
+        [for (final s in cubit.state.sent) (s.from, s.to)],
+        [(7, 7), (12, 13)],
       );
       expect(inject<PreviewReviews>().pending(bench), isEmpty);
       await cubit.close();
@@ -356,7 +356,75 @@ void main() {
       expect((quote.from, quote.comment), (12, 'bloquear'));
       expect(quote.snippet, isNull, reason: 'o bloco inteiro, sem trecho');
       expect(find.byKey(const ValueKey('review-bar')), findsNothing);
-      expect(find.byKey(const ValueKey('marker-sent')), findsOneWidget);
+      expect(find.byKey(const ValueKey('marker-working')), findsOneWidget);
+      await unmount(tester);
+    });
+
+    testWidgets('o sinal do pedido segue o agente e, terminado, some; o que '
+        'mudou fica destacado', (tester) async {
+      final repo = await mount(tester);
+      files(tester).openPreview(specPath);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('preview-answer')));
+      await tester.pump();
+      await tester.enterText(
+        find.byKey(const ValueKey('comment-field')),
+        'bloquear',
+      );
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('comment-send-now')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      Finder mark(String name) => find.byKey(ValueKey('marker-$name'));
+      expect(mark('working'), findsOneWidget);
+
+      Future<void> tell(String state) async {
+        repo.agentStates.add(('claude', state));
+        for (var i = 0; i < 3; i++) {
+          await tester.pump(const Duration(milliseconds: 10));
+        }
+      }
+
+      await tell('working');
+      await tell('asking');
+      await tester.tap(mark('asking'));
+      expect(
+        inject<ConversationRequests>().take(bench)?.agent,
+        'claude',
+        reason: 'abre a conversa com ele',
+      );
+
+      await tell('working');
+      expect(mark('asking'), findsNothing);
+      final before = tester.getTopLeft(mark('working')).dy;
+      // Aberto por você, sem seguir ninguém: o que mudou se destaca assim
+      // mesmo, e o sinal desce com o bloco.
+      repo.pushFile(spec(text: 'Uma linha nova.\n\n$specText'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(tester.getTopLeft(mark('working')).dy, greaterThan(before));
+      double glow() => tester
+          .widgetList<DecoratedBox>(
+            find.byKey(const ValueKey('preview-arrival')),
+          )
+          .map((b) => (b.decoration as BoxDecoration).color!.a)
+          .reduce((a, b) => a > b ? a : b);
+      expect(glow(), closeTo(0.2, 0.01));
+
+      await tell('waiting');
+      await tester.pump(FollowReviews.settle);
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(mark('done'), findsOneWidget);
+      expect(glow(), inExclusiveRange(0, 0.2), reason: 'sumindo aos poucos');
+      await tester.pump(const Duration(seconds: 2));
+      expect(mark('done'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 1100));
+      await tester.pump();
+      expect(mark('done'), findsNothing);
+      await tester.pump(const Duration(seconds: 5));
+      expect(glow(), 0);
       await unmount(tester);
     });
 
@@ -757,9 +825,11 @@ void main() {
 
       // O hover num bloco acende o trecho inteiro, nos três; o outro
       // comentário fica como está.
-      Color? background(String text) => tinted(
-        tester,
-      ).firstWhere((t) => t.text!.contains(text)).style!.backgroundColor;
+      Color? background(String text) =>
+          tinted(tester)
+              .firstWhere((t) => t.text!.contains(text))
+              .style!
+              .backgroundColor;
       final calm = background('frete zero');
       final other = background('Só para o Sudeste');
       final hover = await tester.createGesture(kind: PointerDeviceKind.mouse);
@@ -1280,9 +1350,8 @@ Chame `calcFrete()` antes do total.
           matching: find.byWidgetPredicate(
             (w) =>
                 w.key is ValueKey<String> &&
-                RegExp(
-                  r'^toc-\d+$',
-                ).hasMatch((w.key! as ValueKey<String>).value),
+                RegExp(r'^toc-\d+$')
+                    .hasMatch((w.key! as ValueKey<String>).value),
           ),
         );
         final key = tester.widget(item.first).key! as ValueKey<String>;
@@ -1366,29 +1435,27 @@ Chame `calcFrete()` antes do total.
       await unmount(tester);
     });
 
-    testWidgets(
-      '⌘⇧V alterna entre o .md e a prévia; a trilha abre o texto',
-      (tester) async {
-        await mount(tester);
-        final cubit = files(tester)..open(specPath);
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 50));
-        await tester.pump();
-        expect(find.byKey(const ValueKey('file-open-preview')), findsOneWidget);
+    testWidgets('⌘⇧V alterna entre o .md e a prévia; a trilha abre o texto', (
+      tester,
+    ) async {
+      await mount(tester);
+      final cubit = files(tester)..open(specPath);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('file-open-preview')), findsOneWidget);
 
-        await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
-        await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
-        await tester.sendKeyEvent(LogicalKeyboardKey.keyV);
-        await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
-        await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
-        await tester.pump();
-        expect(cubit.layout.activePath, EditorTab.preview(specPath));
-        expect(find.byType(MarkdownPreview), findsOneWidget);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyV);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      await tester.pump();
+      expect(cubit.layout.activePath, EditorTab.preview(specPath));
+      expect(find.byType(MarkdownPreview), findsOneWidget);
 
-        expect(find.byKey(const ValueKey('preview-source')), findsNothing);
-        await unmount(tester);
-      },
-      variant: TargetPlatformVariant.only(TargetPlatform.macOS),
-    );
+      expect(find.byKey(const ValueKey('preview-source')), findsNothing);
+      await unmount(tester);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
   });
 }

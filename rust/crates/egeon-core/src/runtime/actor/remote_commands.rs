@@ -2,7 +2,7 @@
 //! pareamento. O plantão no relay roda fora ([`host`]) e lê o plano que sai
 //! daqui.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -15,6 +15,7 @@ use crate::features::remote::ledger::{Ledger, Seen};
 use crate::features::remote::model::{
     DEFAULT_RELAY, Device, Keys, Pairing, Settings, check_relay, clean_label, qr_rows,
 };
+use crate::features::remote::web::Pass;
 use crate::features::remote::{noise, store};
 use crate::ports::vault::VaultError;
 use crate::protocol::catalog::{self, Effect};
@@ -56,6 +57,10 @@ pub(super) struct RemoteDesk {
     /// Conexões abertas de cada aparelho.
     online: BTreeMap<String, usize>,
     kicks: HashMap<String, u64>,
+    /// Os aparelhos com uma página do computador à vista: qual é a vez e a
+    /// porta dela, quando quem a serve é o Egeon.
+    pages: HashMap<String, (u64, Option<u16>)>,
+    page_term: u64,
     ledger: Ledger,
     awake: Option<Box<dyn Send>>,
 }
@@ -150,12 +155,16 @@ impl Actor {
 
     /// O que mudou passa a valer: para a tela e para o plantão.
     fn remote_changed(&mut self) {
+        self.remote_replan();
+        self.publish_remote();
+    }
+
+    fn remote_replan(&mut self) {
         if let Some(plan) = self.remote_plan()
             && let Some(running) = &self.remote.running
         {
             running.plan.send_replace(Arc::new(plan));
         }
-        self.publish_remote();
     }
 
     fn remote_plan(&mut self) -> Option<Plan> {
@@ -167,6 +176,7 @@ impl Actor {
             devices: settings.devices,
             pairing: self.remote.pairing.as_ref().map(|p| p.secret),
             kicks: self.remote.kicks.clone(),
+            passes: self.remote_passes(),
         })
     }
 
@@ -247,6 +257,7 @@ impl Actor {
         desk.pairing = None;
         desk.asking = None;
         desk.online.clear();
+        desk.pages.clear();
         desk.awake = None;
     }
 
@@ -316,6 +327,8 @@ impl Actor {
     }
 
     fn remote_set(&mut self, re: u64, set: RemoteSet) -> Reply {
+        // Colada, a chave costuma vir com um espaço ou uma quebra de linha.
+        let access = set.access_key.map(|key| key.trim().to_owned());
         let relay = match set.relay.as_deref().filter(|r| !r.trim().is_empty()) {
             Some(relay) => match check_relay(relay) {
                 Ok(relay) => Some(relay),
@@ -334,8 +347,8 @@ impl Actor {
         self.remote_save();
         if !after.enabled {
             self.remote_stop();
-        } else if !before.enabled || before.relay() != after.relay() || set.access_key.is_some() {
-            self.remote_start(set.access_key);
+        } else if !before.enabled || before.relay() != after.relay() || access.is_some() {
+            self.remote_start(access);
         }
         self.remote_awake();
         self.publish_remote();
@@ -358,7 +371,11 @@ impl Actor {
             return Some(Reply::err(re, "sem fonte de acaso"));
         };
         let current = self.remote.keys.as_ref().and_then(|k| k.access.clone());
-        keys.access = test.access_key.filter(|k| !k.is_empty()).or(current);
+        keys.access = test
+            .access_key
+            .map(|k| k.trim().to_owned())
+            .filter(|k| !k.is_empty())
+            .or(current);
         let account = keys.account(&relay);
         let relay = self.drivers.relay.clone();
         let inbox = self.inbox.clone();
@@ -411,6 +428,14 @@ impl Actor {
         Reply::ok(re)
     }
 
+    fn remote_cut_off(&mut self, link: RemoteLink, reason: String) {
+        crate::log!("acesso remoto: sem relay — {reason}");
+        self.remote.link = link;
+        self.remote.problem = Some(reason);
+        self.remote.online.clear();
+        self.remote.pages.clear();
+    }
+
     fn remote_host_event(&mut self, event: HostEvent) {
         match event {
             HostEvent::Link(Link::Connecting) => {
@@ -423,10 +448,10 @@ impl Actor {
                 self.remote.problem = None;
             }
             HostEvent::Link(Link::Lost(reason)) => {
-                crate::log!("acesso remoto: sem relay — {reason}");
-                self.remote.link = RemoteLink::Reconnecting;
-                self.remote.problem = Some(reason);
-                self.remote.online.clear();
+                self.remote_cut_off(RemoteLink::Reconnecting, reason);
+            }
+            HostEvent::Link(Link::Locked(reason)) => {
+                self.remote_cut_off(RemoteLink::Failed, reason);
             }
             HostEvent::Asking { device, answer } => {
                 // O código vale uma vez: o segundo que chegar já não o encontra,
@@ -452,6 +477,8 @@ impl Actor {
                 stream,
             } => {
                 *self.remote.online.entry(device.clone()).or_default() += 1;
+                // O que a conexão de antes abriu não vale para esta.
+                self.remote_page_closed(&device);
                 self.remote_learned(&device, unit);
                 self.remote_seen(&device);
                 tokio::spawn(conn::serve_remote(
@@ -465,9 +492,21 @@ impl Actor {
                     *open -= 1;
                     if *open == 0 {
                         self.remote.online.remove(&device);
+                        self.remote_page_closed(&device);
                     }
                 }
                 self.remote_seen(&device);
+            }
+            HostEvent::Reached { device, port } => {
+                if let Some(name) = self.remote_name(&device) {
+                    self.remote_write(
+                        &device,
+                        name,
+                        "preview_web",
+                        Some(format!("localhost:{port}")),
+                    );
+                }
+                return;
             }
         }
         self.publish_remote();
@@ -510,13 +549,7 @@ impl Actor {
         command: Command,
     ) {
         // Revogado com linhas ainda na fila do ator: nada mais dele roda.
-        let Some(name) = self
-            .remote_settings()
-            .devices
-            .iter()
-            .find(|d| d.id == device)
-            .map(|d| d.shown().to_owned())
-        else {
+        let Some(name) = self.remote_name(device) else {
             return self.send_reply(client, &Reply::err(command.id, "aparelho revogado"));
         };
         if let Some(key) = key {
@@ -528,7 +561,66 @@ impl Actor {
             }
         }
         self.remote_log(device, name, &command.kind);
+        match &command.kind {
+            CommandKind::PreviewWeb(page) => {
+                let reply = match self.preview_web(command.id, page) {
+                    Ok(page) => {
+                        self.remote_page_opened(device, page.port);
+                        Reply::with(command.id, &page.reply)
+                    }
+                    Err(reply) => reply,
+                };
+                return self.send_reply(client, &reply);
+            }
+            CommandKind::PreviewWebClose => self.remote_page_closed(device),
+            _ => {}
+        }
         self.command(client, command);
+    }
+
+    fn remote_name(&mut self, device: &str) -> Option<String> {
+        let devices = &self.remote_settings().devices;
+        let known = devices.iter().find(|d| d.id == device)?;
+        Some(known.shown().to_owned())
+    }
+
+    /// `port` é a do servidor do Egeon que a página usa, se é ele que a serve.
+    fn remote_page_opened(&mut self, device: &str, port: Option<u16>) {
+        self.remote.page_term += 1;
+        let page = (self.remote.page_term, port);
+        self.remote.pages.insert(device.to_owned(), page);
+        self.remote_replan();
+    }
+
+    fn remote_page_closed(&mut self, device: &str) {
+        if self.remote.pages.remove(device).is_some() {
+            self.remote_replan();
+        }
+    }
+
+    /// Um servidor do Egeon subiu ou saiu: a porta dele não é de página alheia.
+    pub(super) fn remote_ports_changed(&mut self) {
+        if !self.remote.pages.is_empty() {
+            self.remote_replan();
+        }
+    }
+
+    fn remote_passes(&self) -> HashMap<String, Pass> {
+        let ours: HashSet<u16> = self.files_ports().collect();
+        let pages = self.remote.pages.iter();
+        pages
+            .map(|(device, (term, own))| {
+                let mut blocked = ours.clone();
+                if let Some(own) = own {
+                    blocked.remove(own);
+                }
+                let pass = Pass {
+                    term: *term,
+                    blocked,
+                };
+                (device.clone(), pass)
+            })
+            .collect()
     }
 
     fn remote_log(&self, device: &str, name: String, kind: &CommandKind) {
@@ -542,11 +634,15 @@ impl Actor {
             (Some(bench), Some(node)) => Some(format!("{bench}/{node}")),
             (one, other) => one.or(other).map(str::to_owned),
         };
+        self.remote_write(device, name, &cmd, target);
+    }
+
+    fn remote_write(&self, device: &str, name: String, cmd: &str, target: Option<String>) {
         let line = store::LogLine {
             at: seconds(SystemTime::now()),
             device: device.to_owned(),
             name,
-            cmd,
+            cmd: cmd.to_owned(),
             target,
         };
         let path = self.config.paths.config(store::LOG);

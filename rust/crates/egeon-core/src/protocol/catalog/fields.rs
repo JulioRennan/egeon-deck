@@ -152,6 +152,14 @@ pub const INPUT: &[(&str, &str)] = &[
     ("force", "grava mesmo que o arquivo tenha mudado"),
     ("range", "o que comparar: pending, branch, commit ou turns"),
     ("file_syntax.base", "a versão de onde as mudanças partem"),
+    (
+        "preview_web.tab",
+        "a aba, como preview.tabs a traz em workspaces, ou o endereço",
+    ),
+    (
+        "preview_close.tab",
+        "a aba, como preview.tabs a traz em workspaces",
+    ),
     ("edits", "as mudanças no texto desde a base"),
     ("rev", "número desta versão do texto"),
     ("layout", "as abas e divisões"),

@@ -13,6 +13,7 @@ import 'package:flutter/widgets.dart';
 import 'commons/texts.dart';
 import 'commons/widgets/screen.dart';
 import 'core/adapters/injector.dart';
+import 'core/cubits/duos_cubit.dart';
 import 'core/cubits/session_cubit.dart';
 import 'core/cubits/tab_cubit.dart';
 import 'core/cubits/team_cubit.dart';
@@ -121,6 +122,7 @@ class _EgeonMobileAppState extends State<EgeonMobileApp> {
         BlocProvider.value(value: _pairing),
         BlocProvider(create: (_) => inject<GuardCubit>()),
         BlocProvider(create: (_) => inject<TeamCubit>()),
+        BlocProvider(create: (_) => inject<DuosCubit>()),
         BlocProvider(create: (_) => inject<TabCubit>()),
       ],
       child: WidgetsApp(

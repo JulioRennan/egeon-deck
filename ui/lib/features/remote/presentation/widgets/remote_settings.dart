@@ -147,7 +147,10 @@ class _PairRow extends StatelessWidget {
       children: [
         SettingsRow(
           'Parear celular',
-          about: 'Leia o código com o app do Egeon no celular.',
+          about: access.relayIsHere
+              ? 'O relay em uso só existe neste computador, e um celular de '
+                    'verdade não chega nele. Troque o endereço do relay abaixo.'
+              : 'Leia o código com o app do Egeon no celular.',
           control: Button(
             key: const ValueKey('remote-pair'),
             label: showing ? 'Cancelar' : 'Mostrar código',

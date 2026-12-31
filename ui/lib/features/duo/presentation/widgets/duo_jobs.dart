@@ -48,24 +48,14 @@ class DuoJobs extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final running = duoMenuJobs(duo);
-    final shown = {for (final job in running) job.id};
-    var cards = [
-      ...running,
-      for (final job in duo.jobs)
-        if (!shown.contains(job.id) && (!job.state.isOver || job.kept != null))
-          job,
-    ];
+    var cards = duoOpenJobs(duo);
     if (focus != null) {
       cards = [
         ...duo.jobs.where((j) => j.id == focus),
         ...cards.where((j) => j.id != focus),
       ];
     }
-    final past = [
-      for (final job in duo.jobs)
-        if (job.state.isOver && job.kept == null && job.id != focus) job,
-    ]..sort((a, b) => _closed(b).compareTo(_closed(a)));
+    final past = duoPastJobs(duo).where((job) => job.id != focus);
     if (cards.isEmpty && past.isEmpty) {
       return DuoEmpty(
         'As tarefas aparecem aqui quando você pedir a primeira.',
@@ -75,7 +65,7 @@ class DuoJobs extends StatelessWidget {
     final now = DateTime.now();
     final days = <String, List<DuoJob>>{};
     for (final job in past) {
-      (days[dayTitle(_closed(job), now)] ??= []).add(job);
+      (days[dayTitle(closedAtOf(job), now)] ??= []).add(job);
     }
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
@@ -116,9 +106,6 @@ class DuoJobs extends StatelessWidget {
       ],
     );
   }
-
-  /// A de antes de haver a hora do fim conta no dia em que foi pedida.
-  static int _closed(DuoJob job) => job.closedAt ?? job.createdAt;
 }
 
 /// O aviso de uma aba vazia.

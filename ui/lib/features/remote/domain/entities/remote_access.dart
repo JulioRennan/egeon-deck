@@ -92,6 +92,13 @@ class RemoteAccess {
   final List<RemoteDevice> devices;
   final RemotePairing? pairing;
 
+  /// O relay é o de desenvolvimento, dentro deste computador: um celular de
+  /// verdade procuraria por ele em si mesmo.
+  bool get relayIsHere => switch (Uri.tryParse(relay)?.host) {
+    '127.0.0.1' || 'localhost' => true,
+    _ => false,
+  };
+
   List<RemoteDevice> get connected => [
     for (final device in devices)
       if (device.online) device,

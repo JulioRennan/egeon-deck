@@ -109,6 +109,10 @@ UI (Flutter) ──socket──▶ CORE (Rust) ──interfaces──▶ DRIVER 
 2. Só com a tarefa pronta, testada e revisada, a tabela acima inteira, antes do
    commit. Falhou algo: corrija, rode o que falhou e, no fim, a suíte de novo.
 
+O app do celular tem dois flavors, que convivem no aparelho: `prod` ("Egeon", o
+de verdade) e `dev` ("Egeon Dev", o que sai sem `--flavor`). O de verdade:
+`cd mobile && fvm flutter build ios --release --flavor prod` (ou `apk`).
+
 **Verificar é executar, compilar não é verificar.** O core roda sem janela e
 responde pelo socket; quando houver rota, confira por `curl`, como se faz hoje
 no Swift.

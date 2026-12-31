@@ -23,6 +23,10 @@ class FakeComputer implements EgeonTransport, EgeonConnection {
   /// O que a resposta de um comando leva a mais.
   final replies = <String, EgeonMessage>{};
 
+  /// O que muda no computador com um comando aceito; ele o conta antes de
+  /// responder.
+  final news = <String, void Function(EgeonMessage asked)>{};
+
   /// O que cada tópico manda a quem o assina.
   final topics = <String, EgeonMessage>{};
 
@@ -47,6 +51,7 @@ class FakeComputer implements EgeonTransport, EgeonConnection {
       final no = internal == null
           ? refusals[cmd]
           : '`$internal` é interno: só a janela do app usa';
+      if (no == null) news[cmd]?.call(message);
       say({
         're': message['id'],
         'ok': no == null,

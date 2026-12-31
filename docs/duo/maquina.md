@@ -28,7 +28,8 @@ Os números (prazos, tetos) são ponto de partida, não medida. O que está meno
 | gravação | `store.rs` |
 | o que sai para o app, em ordem | `office/orders.rs` (o contrato) e `office/outbox.rs` |
 | o que a tela vê | `view.rs`: uma foto só, no tópico `duos` |
-| a tela | `ui/lib/features/duo/` |
+| a tela | `ui/lib/features/duo/` no computador e `mobile/lib/features/duo/` no celular (decisão 167) |
+| o que as duas telas dizem | `packages/egeon_client/lib/features/duo/`: entidades, textos e ordem |
 
 `office.rs` só junta o estado. O que tem regra própria guarda o seu, e o resto só o alcança pelas funções dele: a conversa
 (`Room`), as chamadas em curso (`Calls`), as falhas e novas tentativas (`Setbacks`) e o que sai para o app (`Outbox`).

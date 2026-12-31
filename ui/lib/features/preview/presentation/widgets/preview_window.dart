@@ -22,6 +22,7 @@ class PreviewWindow extends StatelessWidget {
     required this.onSelect,
     required this.onClose,
     required this.onNavigate,
+    this.onTalkTo,
     super.key,
   });
 
@@ -36,6 +37,9 @@ class PreviewWindow extends StatelessWidget {
 
   /// A aba [from] passou a ser o endereço [to] (a barra da prévia web).
   final void Function(String from, String to) onNavigate;
+
+  /// Abre a conversa com o agente de um pedido.
+  final ValueChanged<String>? onTalkTo;
 
   @override
   Widget build(BuildContext context) {
@@ -63,6 +67,7 @@ class PreviewWindow extends StatelessWidget {
                     opener: openerOf(active),
                     onNavigate: (to) => onNavigate(active, to),
                     onMissing: () => onClose(active),
+                    onTalkTo: onTalkTo,
                   ),
           ),
         ],

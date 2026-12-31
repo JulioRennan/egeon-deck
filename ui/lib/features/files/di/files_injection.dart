@@ -5,6 +5,7 @@ import '../domain/repository/socket_files_repository.dart';
 import '../domain/usecase/edit_files.dart';
 import '../domain/usecase/query_files.dart';
 import '../domain/usecase/show_turn.dart';
+import '../domain/usecase/talk_to_agent.dart';
 import '../domain/usecase/review_changes.dart';
 import '../domain/usecase/open_in_browser.dart';
 import '../domain/usecase/web_preview_requests.dart';
@@ -39,6 +40,9 @@ void registerFilesDomain() {
   Injector.factoryParam<EditFiles, String>(
     (workbenchId) => EditFiles(inject(), workbenchId),
   );
+  Injector.factoryParam<TalkToAgent, String>(
+    (workbenchId) => TalkToAgent(inject(), workbenchId),
+  );
   Injector.factoryParam<ShowTurn, String>(
     (workbenchId) => ShowTurn(inject(), workbenchId),
   );
@@ -64,6 +68,7 @@ void registerFilesDomain() {
       watchEditor: inject(),
       edit: inject(workbenchId),
       turn: inject(workbenchId),
+      talk: inject(workbenchId),
       session: inject(),
       previews: inject(workbenchId),
       browser: inject(),
