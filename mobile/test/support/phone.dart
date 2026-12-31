@@ -21,6 +21,7 @@ import 'package:material_ui/material_ui.dart' show Theme;
 
 import 'design_team.dart';
 import 'fake_computer.dart';
+import 'fake_pages.dart';
 
 class _Session extends Cubit<SessionState> implements SessionCubit {
   _Session(super.state);
@@ -66,21 +67,30 @@ Future<void> showPhone(
   AppTab tab = AppTab.home,
   RemoteTrouble? trouble,
   Size size = const Size(390, 844),
+  EdgeInsets safe = const EdgeInsets.only(top: 47, bottom: 34),
   double text = 1,
   bool guarded = false,
   OwnerAnswer owner = OwnerAnswer.yes,
+  FakePages? pages,
 }) async {
+  final border = FakeViewPadding(
+    left: safe.left * 2,
+    top: safe.top * 2,
+    right: safe.right * 2,
+    bottom: safe.bottom * 2,
+  );
   tester.view
     ..physicalSize = size * 2
     ..devicePixelRatio = 2
-    ..padding = const FakeViewPadding(top: 94, bottom: 68)
-    ..viewPadding = const FakeViewPadding(top: 94, bottom: 68);
+    ..padding = border
+    ..viewPadding = border;
   addTearDown(tester.view.reset);
   final fake = computer ?? designComputer();
   setUpDependencies(
     client: fake.client,
     vault: _Vault(on: guarded),
     owner: _Owner(owner),
+    pages: pages ?? FakePages(),
   );
   TickingClock.clock = () => designNow;
   addTearDown(() => TickingClock.clock = DateTime.now);

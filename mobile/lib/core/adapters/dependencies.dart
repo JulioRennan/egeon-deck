@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:egeon_client/core/adapters/egeon_socket_client.dart';
 import 'package:egeon_client/core/adapters/organization_feed.dart';
+import 'package:egeon_client/core/domain/repository/composer_focus.dart';
+import 'package:egeon_client/core/domain/repository/preview_reviews.dart';
 import 'package:egeon_client/features/chat/domain/repository/socket_chat_repository.dart';
 import 'package:egeon_client/features/node/agent/domain/repository/socket_agent_repository.dart';
 import 'package:egeon_client/features/node/queue/domain/repository/socket_queue_repository.dart';
@@ -15,6 +17,11 @@ import 'package:egeon_client/features/canvas/domain/repository/canvas_repository
 import 'package:egeon_client/features/canvas/domain/repository/socket_canvas_repository.dart';
 import 'package:egeon_client/features/skills/domain/repository/skills_repository.dart';
 import 'package:egeon_client/features/skills/domain/repository/socket_skills_repository.dart';
+import 'package:egeon_client/features/preview/domain/repository/preview_repository.dart';
+import 'package:egeon_client/features/preview/domain/repository/socket_preview_repository.dart';
+import 'package:egeon_client/features/preview/domain/usecase/follow_reviews.dart';
+import 'package:egeon_client/features/preview/domain/usecase/review_preview.dart';
+import 'package:egeon_client/features/preview/domain/usecase/watch_preview.dart';
 import 'package:egeon_client/features/processes/domain/repository/processes_repository.dart';
 import 'package:egeon_client/features/processes/domain/repository/socket_processes_repository.dart';
 import 'package:egeon_client/features/workbench/domain/repository/workbench_repository.dart';
@@ -23,6 +30,8 @@ import 'package:egeon_client/features/node/terminal/domain/repository/terminal_r
 import 'package:egeon_client/features/node/agent/domain/repository/agent_repository.dart';
 import 'package:egeon_client/features/node/agent/domain/repository/node_form_repository.dart';
 import 'package:egeon_client/features/node/agent/domain/repository/socket_node_form_repository.dart';
+import 'package:egeon_ds/commons/widgets/web_preview/web_page.dart';
+import 'package:egeon_ds/theme/egeon_colors.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../features/access/presentation/cubit/access_cubit.dart';
@@ -33,15 +42,22 @@ import '../../features/pairing/presentation/cubit/pairing_cubit.dart';
 import '../../features/terminal/presentation/cubit/screen_cubit.dart';
 import '../../features/access/presentation/cubit/guard_cubit.dart';
 import '../../features/agent/presentation/cubit/agent_cubit.dart';
+import '../../features/preview/presentation/cubit/document_cubit.dart';
+import '../../features/preview/presentation/cubit/page_cubit.dart';
+import '../../features/preview/presentation/cubit/preview_cubit.dart';
+import '../../features/preview/presentation/cubit/review_cubit.dart';
 import '../../features/queue/presentation/cubit/queues_cubit.dart';
 import '../cubits/session_cubit.dart';
 import '../cubits/tab_cubit.dart';
 import '../cubits/team_cubit.dart';
 import 'node_settings.dart';
+import '../domain/repository/computer_pages.dart';
 import '../domain/repository/device_vault.dart';
 import '../domain/repository/owner_check.dart';
 import 'injector.dart';
 import 'relay_transport.dart';
+import 'tunnel_pages.dart';
+import 'web_tunnel.dart';
 import 'secure_device_vault.dart';
 import 'system_owner_check.dart';
 
@@ -58,11 +74,12 @@ const resentCommands = {
   'queue_add',
 };
 
-/// O teste passa o computador, o cofre e o dono de mentira.
+/// O teste passa o computador, o cofre, o dono e as páginas de mentira.
 void setUpDependencies({
   EgeonSocketClient? client,
   DeviceVault? vault,
   OwnerCheck? owner,
+  ComputerPages? pages,
 }) {
   // O nome que a pessoa deu ao aparelho o iOS não conta a apps.
   final deviceName = Platform.isIOS ? 'iPhone' : 'Android';
@@ -102,6 +119,24 @@ void setUpDependencies({
     ),
   );
   _repositories();
+  Injector.lazySingleton<ComputerPages>(
+    () =>
+        pages ??
+        TunnelPages(
+          inject<PreviewRepository>(),
+          WebTunnel(inject<RelayTransport>()),
+          inject<EgeonSocketClient>(),
+        ),
+  );
+  Injector.factoryParam<PageCubit, ({String bench, String tab})>(
+    (p) => PageCubit(
+      bench: p.bench,
+      tab: p.tab,
+      pages: inject<ComputerPages>(),
+      watch: WatchPreviewBench(inject<PreviewRepository>()),
+      script: webPreviewScript(EgeonColors.dark),
+    ),
+  );
   Injector.factory<GuardCubit>(
     () => GuardCubit(inject<DeviceVault>(), inject<OwnerCheck>()),
   );
@@ -140,6 +175,40 @@ void setUpDependencies({
   Injector.factoryParam<ScreenCubit, String>(
     (screen) => ScreenCubit(inject<TerminalRepository>(), screen),
   );
+  Injector.factoryParam<PreviewCubit, String>(
+    (bench) => PreviewCubit(
+      bench,
+      inject<OrganizationFeed>().watch(),
+      inject<PreviewRepository>(),
+    ),
+  );
+  Injector.factoryParam<
+    DocumentCubit,
+    ({String bench, String path, bool prose})
+  >(
+    (p) => DocumentCubit(
+      WatchPreviewFile(inject<PreviewRepository>())(p.bench, p.path),
+      prose: p.prose,
+    ),
+  );
+  // Únicos: a revisão e os pedidos em aberto sobrevivem à tela.
+  Injector.lazySingleton(PreviewReviews.new);
+  Injector.lazySingleton(ComposerFocus.new);
+  Injector.lazySingleton(
+    () => FollowReviews(inject<PreviewRepository>(), inject<PreviewReviews>()),
+  );
+  Injector.factoryParam<ReviewCubit, ({String bench, String path})>(
+    (p) => ReviewCubit(
+      path: p.path,
+      review: ReviewPreview(
+        inject<PreviewRepository>(),
+        inject<PreviewReviews>(),
+        inject<ComposerFocus>(),
+        inject<FollowReviews>(),
+        p.bench,
+      ),
+    ),
+  );
 }
 
 void _repositories() {
@@ -157,6 +226,9 @@ void _repositories() {
   );
   Injector.lazySingleton<SkillsRepository>(
     () => SocketSkillsRepository(inject<EgeonSocketClient>()),
+  );
+  Injector.lazySingleton<PreviewRepository>(
+    () => SocketPreviewRepository(inject<EgeonSocketClient>()),
   );
   Injector.lazySingleton<ProcessesRepository>(
     () => SocketProcessesRepository(inject<EgeonSocketClient>()),

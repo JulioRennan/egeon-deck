@@ -38,6 +38,12 @@ abstract final class EgeonPreviewType {
     height: 24 / 14,
     fontWeight: FontWeight.w400,
   );
+
+  /// Na mão (decisão 152): o corpo de 16, com os títulos acompanhando; o do
+  /// documento é o mesmo.
+  static final touchBody = body.copyWith(fontSize: 16, height: 26 / 16);
+  static final touchH2 = h2.copyWith(fontSize: 19, height: 28 / 19);
+  static final touchH3 = h3.copyWith(fontSize: 17, height: 26 / 17);
 }
 
 /// As medidas da prévia: a coluna de leitura, o índice à direita, o
@@ -47,6 +53,18 @@ abstract final class EgeonPreviewSize {
   /// ao menos isto.
   static const double readMin = 480.0;
   static const EdgeInsets readPadding = EdgeInsets.fromLTRB(56, 28, 40, 120);
+
+  /// Na mão: a margem, o vão entre os itens de uma lista, o código no meio do
+  /// texto e a coluna mais larga de uma tabela, que rola para o lado.
+  static const EdgeInsets touchPadding = EdgeInsets.fromLTRB(20, 20, 20, 48);
+  static const double touchItemGap = 6.0;
+
+  /// O selo de um comentário na margem, e o respiro entre o trecho comentado
+  /// e o que sobe de baixo.
+  static const double touchMarker = 18.0;
+  static const double touchHeld = 16.0;
+  static const double touchCode = 14.0;
+  static const double touchColumn = 240.0;
 
   /// O índice "Neste documento": a coluna, o respiro (20 em cima e à
   /// direita), o lugar da marca da seção da leitura e o recuo por nível.
@@ -130,7 +148,7 @@ extension EgeonPreviewColors on EgeonColors {
   Color get previewMark => accent.withValues(alpha: 0.2);
 
   /// O fundo do trecho que o agente acabou de escrever, antes de sumir.
-  Color get previewArrival => accent.withValues(alpha: 0.14);
+  Color get previewArrival => accent.withValues(alpha: 0.2);
 
   /// O trecho selecionado enquanto a caixa de comentário está aberta.
   TextStyle get previewDraft => TextStyle(backgroundColor: previewMark);
@@ -144,6 +162,10 @@ extension EgeonPreviewColors on EgeonColors {
     decorationColor: accent.withValues(alpha: 0.9),
     decorationThickness: 1.5,
   );
+
+  /// Na mão, o trecho juntado fica na cor de quem o recebe.
+  TextStyle previewPendingTouch(Color tint) =>
+      TextStyle(backgroundColor: tint.withValues(alpha: 0.24));
 
   /// A faixa de um comentário, do primeiro ao último bloco dele, ao lado do
   /// selo: mais forte com o mouse nele.

@@ -18,6 +18,7 @@ logo/
 ├─ app-icon.png       mestre do ícone, PNG 1024 × 1024
 └─ app-icon-dev.png   mestre da variante dev, PNG 1024 × 1024
 export.sh             leva o mestre a todo lugar que o usa
+mobile_icon.swift     o ícone do celular, sem a margem e os cantos do macOS
 ```
 
 O mestre é o único lugar para editar. Ao refazer o logo, guarde aqui também as
@@ -29,6 +30,8 @@ fontes vetoriais (`logo/*.svg`, o arquivo do editor) junto dos PNG.
 |---|---|---|
 | App novo, estável (`ui/macos/Runner/Assets.xcassets/AppIcon.appiconset`, 16 a 1024) | `app-icon.png` | `export.sh` |
 | Site (`site/assets/icon.png` 1024 e `icon-256.png`) | `app-icon.png` | `export.sh` |
+| Celular, `prod` (iOS `AppIcon.appiconset`, Android `src/prod/res`) | `app-icon.png` | `export.sh`, com o desenho enchendo o quadro (`mobile_icon.swift`) |
+| Celular, `dev` (iOS `AppIcon-dev.appiconset`, Android `src/dev/res`) | `app-icon-dev.png` | idem |
 | App novo, dev (`AppIconDev.icns` dentro do bundle) | `app-icon-dev.png` | o `ui/scripts/make.sh` gera a cada montagem |
 
 ## Trocar o logo

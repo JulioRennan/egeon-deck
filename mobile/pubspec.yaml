@@ -37,6 +37,8 @@ dev_dependencies:
     sdk: flutter
 
 flutter:
+  # Sem `--flavor`, compila o de desenvolvimento: o de verdade é sempre pedido.
+  default-flavor: dev
   assets:
     - assets/gate/
   fonts:

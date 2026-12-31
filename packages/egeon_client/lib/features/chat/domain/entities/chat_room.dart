@@ -23,6 +23,8 @@ Map<String, Set<String>> ownersByMessage(List<ChatBlock> blocks) {
       TypingBlock(:final from) => {from.id},
       // Da bancada inteira: não é de um agente só.
       SkillsNoteBlock(:final node) => {?node},
+      PreviewBlock(:final node) => {node},
+      UnknownBlock() => const {},
     };
   }
   return owners;
@@ -43,6 +45,17 @@ List<ChatBlock> roomBlocks(List<ChatBlock> blocks, String agent) {
       })
         block,
   ];
+}
+
+/// O que o computador mostra da conversa. O aviso da prévia é só do celular:
+/// aqui a janela dela já se abre ao lado (decisão 152). Sem nada a tirar, é a
+/// mesma lista.
+List<ChatBlock> deskBlocks(List<ChatBlock> blocks) {
+  final shown = [
+    for (final block in blocks)
+      if (block is! PreviewBlock && block is! UnknownBlock) block,
+  ];
+  return shown.length == blocks.length ? blocks : shown;
 }
 
 /// As conversas privadas por agente estão escondidas até o Julio decidir que

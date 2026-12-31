@@ -800,6 +800,7 @@ dependencies = [
  "base64 0.22.1",
  "ed25519-dalek",
  "fancy-regex",
+ "flate2",
  "getrandom 0.3.4",
  "ignore",
  "jiff",

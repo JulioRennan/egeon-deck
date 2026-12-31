@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Leva o ícone mestre de design/brand/logo para todo lugar que o usa.
-# O ícone do app dev (app-icon-dev.png) não é exportado: o ui/scripts/make.sh
-# o lê daqui a cada montagem.
+# O ícone do app dev do computador não é exportado: o ui/scripts/make.sh o lê
+# daqui a cada montagem.
 #
 #   design/brand/export.sh            exporta
 #   design/brand/export.sh --check    só diz se algum destino está desatualizado
@@ -35,10 +35,46 @@ TARGETS=(
   "$SITE/icon-256.png:256"
 )
 
+# O celular tem um ícone por flavor: `prod` com o do app estável, `dev` com o
+# azul. No Android, o legado (mipmap) e a frente do adaptável (drawable).
+IOS="$ROOT/mobile/ios/Runner/Assets.xcassets"
+ANDROID="$ROOT/mobile/android/app/src"
+MOBILE=()
+for flavor in prod dev; do
+  suffix=""; [[ "$flavor" == dev ]] && suffix="-dev"
+  while read -r name px; do
+    MOBILE+=("app-icon$suffix.png:824:$IOS/AppIcon$suffix.appiconset/$name:$px")
+  done < <(/usr/bin/python3 -I - "$IOS/AppIcon$suffix.appiconset/Contents.json" <<'PY'
+import json, sys
+seen = {}
+for i in json.load(open(sys.argv[1]))["images"]:
+    seen[i["filename"]] = round(float(i["size"].split("x")[0]) * int(i["scale"][0]))
+print("\n".join(f"{n} {px}" for n, px in seen.items()))
+PY
+)
+  for d in mdpi:48:108 hdpi:72:162 xhdpi:96:216 xxhdpi:144:324 xxxhdpi:192:432; do
+    IFS=: read -r density legacy front <<<"$d"
+    MOBILE+=("app-icon$suffix.png:824:$ANDROID/$flavor/res/mipmap-$density/ic_launcher.png:$legacy")
+    MOBILE+=("app-icon$suffix.png:1236:$ANDROID/$flavor/res/mipmap-$density/ic_launcher_foreground.png:$front")
+  done
+done
+
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
 stale=0
+place() {
+  local tmp="$1" out="$2" px="$3"
+  if [[ "$CHECK" == 1 ]]; then
+    cmp -s "$tmp" "$out" || { echo "desatualizado: ${out#"$ROOT"/}"; stale=1; }
+  else
+    mkdir -p "$(dirname "$out")"
+    cp "$tmp" "$out"
+    echo "ok  ${out#"$ROOT"/} ($px)"
+  fi
+}
+CHECK=0; [[ "${1:-}" == "--check" ]] && CHECK=1
+
 for t in "${TARGETS[@]}"; do
   out="${t%:*}"
   px="${t##*:}"
@@ -49,15 +85,14 @@ for t in "${TARGETS[@]}"; do
   else
     sips -z "$px" "$px" "$MASTER" --out "$tmp" >/dev/null
   fi
-  if [[ "${1:-}" == "--check" ]]; then
-    if ! cmp -s "$tmp" "$out"; then
-      echo "desatualizado: ${out#"$ROOT"/}"
-      stale=1
-    fi
-  else
-    cp "$tmp" "$out"
-    echo "ok  ${out#"$ROOT"/} ($px)"
-  fi
+  place "$tmp" "$out" "$px"
+done
+
+swiftc -O "$BRAND/mobile_icon.swift" -o "$WORK/mobile_icon"
+for m in "${MOBILE[@]}"; do
+  IFS=: read -r master frame out px <<<"$m"
+  "$WORK/mobile_icon" "$BRAND/logo/$master" "$WORK/mobile.png" "$px" "$frame"
+  place "$WORK/mobile.png" "$out" "$px"
 done
 
 exit "$stale"

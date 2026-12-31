@@ -377,6 +377,27 @@ pub fn commands() -> Vec<(&'static str, Command)> {
             ),
         ),
         (
+            "preview_web",
+            c(
+                625,
+                CommandKind::PreviewWeb(PreviewTabRef {
+                    workbench: wb(),
+                    tab: "preview:site/página inicial.html".into(),
+                }),
+            ),
+        ),
+        ("preview_web_close", c(626, CommandKind::PreviewWebClose)),
+        (
+            "preview_close",
+            c(
+                624,
+                CommandKind::PreviewClose(PreviewTabRef {
+                    workbench: wb(),
+                    tab: "preview:docs/plano.md".into(),
+                }),
+            ),
+        ),
+        (
             "files_changes",
             c(
                 620,
@@ -651,6 +672,17 @@ pub fn replies() -> Vec<(&'static str, Reply)> {
             ),
         ),
         ("files_layout", Reply::ok(608)),
+        ("preview_close", Reply::ok(624)),
+        (
+            "preview_web",
+            Reply::with(
+                625,
+                &FileServeReply {
+                    url: crate::features::files::serve::url_of(52814, "site/página inicial.html"),
+                },
+            ),
+        ),
+        ("preview_web_close", Reply::ok(626)),
         ("files_changes", Reply::with(620, &changes_reply())),
         ("files_commits", Reply::with(622, &commits_reply())),
         ("files_turns", Reply::with(623, &turns_reply())),

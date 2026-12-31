@@ -5,13 +5,12 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Write as _;
 use std::path::PathBuf;
-use std::time::SystemTime;
 
 use super::Actor;
 use crate::commons::ids::WorkbenchId;
 use crate::features::agent::model::AgentProfile;
 use crate::features::agent::slash::{SlashCommand, SlashSource};
-use crate::features::chat::notes::{ChatNote, SkillsAction};
+use crate::features::chat::notes::{NoteKind, SkillsAction};
 use crate::features::node::model::{NodeConfig, NodeKind};
 use crate::features::skills::model::{SKILL_FILE, SkillName, SkillsError};
 use crate::features::skills::service::{self, AgentInfo, Catalog, Mount};
@@ -743,9 +742,7 @@ impl Actor {
             delivery,
             on_restart,
         );
-        let note = ChatNote {
-            id: 0,
-            at: SystemTime::UNIX_EPOCH,
+        let note = NoteKind::Skills {
             text,
             action: change.action,
             skills: vec![change.name.to_owned()],

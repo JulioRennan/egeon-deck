@@ -3900,6 +3900,21 @@ fn fixtures_do_contrato_do_dart() {
         private: false,
         bubble: 0,
     });
+    // O aviso de que o agente abriu a prévia (decisão 152).
+    with_answer.push(ChatBlock {
+        id: "n|2".into(),
+        message_key: "n|2".into(),
+        kind: BlockKind::Preview {
+            node: "front".into(),
+            tab: "preview:docs/plano.md".into(),
+            at: at(1_055.0),
+        },
+        first: true,
+        last: true,
+        depth: 0,
+        private: false,
+        bubble: 0,
+    });
     // O prompt com citações de arquivo: chips no lugar dos blocos de código, e
     // o texto só com o que foi digitado (decisão 98).
     with_answer.extend(build_blocks(
@@ -4910,7 +4925,7 @@ fn a_ferramenta_skill_vira_passo_proprio_fora_da_capa() {
 
 #[test]
 fn aviso_de_skills_entra_pela_hora() {
-    use super::notes::{ChatNote, SkillsAction, place};
+    use super::notes::{ChatNote, NoteKind, SkillsAction, place};
     let front = agent("front", Activity::Ready);
     let messages = vec![
         ChatMessage::prompt(&front, "u1", "faz", at(1_000.0)),
@@ -4920,10 +4935,12 @@ fn aviso_de_skills_entra_pela_hora() {
     let note = |id: u64, secs: f64, node: Option<&str>| ChatNote {
         id,
         at: at(secs),
-        text: format!("aviso {id}"),
-        action: SkillsAction::Added,
-        skills: vec!["x".into()],
-        node: node.map(str::to_owned),
+        kind: NoteKind::Skills {
+            text: format!("aviso {id}"),
+            action: SkillsAction::Added,
+            skills: vec!["x".into()],
+            node: node.map(str::to_owned),
+        },
     };
     let notes = [
         note(1, 1_050.0, None),
@@ -4938,6 +4955,78 @@ fn aviso_de_skills_entra_pela_hora() {
     // Mais velho que a janela carregada: fica de fora.
     let old = place(rows, &messages, &notes[2..], None);
     assert_eq!(ids(&old), ["p|u1", "p|u2"]);
+}
+
+/// O aviso da prévia fecha o turno em que o agente a abriu, e continua ali
+/// enquanto a resposta cresce (decisão 152).
+#[test]
+fn aviso_da_previa_fecha_o_turno_de_quem_abriu() {
+    use super::notes::{ChatNote, NoteKind, place};
+    let front = agent("front", Activity::Working);
+    let back = agent("back", Activity::Ready);
+    let reply = |who: &ChatParticipant, id: &str, asked: f64, said: f64| {
+        let mut turn = ChatTurn::new(id, "faz", at(asked), None);
+        turn.reply_text = "feito".into();
+        turn.parts = vec![ChatPart::Text("feito".into())];
+        turn.reply_at = Some(at(said));
+        ChatMessage::reply(who, turn)
+    };
+    let opened = |id: u64, secs: f64, node: &str| ChatNote {
+        id,
+        at: at(secs),
+        kind: NoteKind::Preview {
+            node: node.into(),
+            tab: "preview:docs/plano.md".into(),
+        },
+    };
+    // Só a primeira linha de cada mensagem interessa aqui.
+    let order = |messages: &[ChatMessage], notes: &[ChatNote], solo: Option<&str>| {
+        let placed = place(plain(messages), messages, notes, solo);
+        let mut keys: Vec<String> = placed.into_iter().map(|b| b.message_key).collect();
+        keys.dedup();
+        keys
+    };
+
+    // O front abriu a prévia aos 1.020 e seguiu escrevendo: a resposta anda para
+    // depois dela, e o aviso não sobe por isso.
+    let asked = ChatMessage::prompt(&front, "f1", "faz", at(1_000.0));
+    let note = [opened(1, 1_020.0, "front")];
+    let started = [asked.clone()];
+    assert_eq!(order(&started, &note, None), ["p|f1", "n|1"]);
+    for said in [1_010.0, 1_090.0] {
+        let messages = [asked.clone(), reply(&front, "f1", 1_000.0, said)];
+        assert_eq!(order(&messages, &note, None), ["p|f1", "r|f1", "n|1"]);
+    }
+
+    // Com outro trabalhando junto e um pedido novo depois, ele fica no turno
+    // de quem abriu.
+    let messages = [
+        asked.clone(),
+        ChatMessage::prompt(&back, "b1", "faz", at(1_005.0)),
+        reply(&front, "f1", 1_000.0, 1_030.0),
+        ChatMessage::prompt(&front, "f2", "mais", at(1_060.0)),
+        reply(&back, "b1", 1_005.0, 1_070.0),
+    ];
+    let notes = [opened(1, 1_020.0, "front"), opened(2, 1_065.0, "front")];
+    assert_eq!(
+        order(&messages, &notes, None),
+        ["p|f1", "p|b1", "r|f1", "n|1", "p|f2", "n|2", "r|b1"]
+    );
+
+    // Quem não tem turno na conversa (um terminal comum) entra pela hora.
+    let shell = [opened(3, 1_020.0, "sh")];
+    assert_eq!(
+        order(&messages, &shell, None),
+        ["p|f1", "p|b1", "n|3", "r|f1", "p|f2", "r|b1"]
+    );
+    // Na conversa de um nó, só o que ele abriu.
+    let both = [opened(1, 1_020.0, "front"), opened(4, 1_066.0, "back")];
+    let own: Vec<ChatMessage> = messages
+        .iter()
+        .filter(|m| m.participant_id() == "back")
+        .cloned()
+        .collect();
+    assert_eq!(order(&own, &both, Some("back")), ["p|b1", "r|b1", "n|4"]);
 }
 
 /// A capa do trecho diz os arquivos da bancada que ele editou (decisão 94):

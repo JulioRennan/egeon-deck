@@ -1024,8 +1024,8 @@ impl ChatRuntime {
         out
     }
 
-    /// Um aviso solto na conversa da bancada (a mudança de skills que você
-    /// fez); `id` e `at` o runtime põe.
+    /// Um aviso solto na conversa da bancada ([`super::notes::NoteKind`]); `id`
+    /// e `at` o runtime põe.
     pub fn note(
         &mut self,
         host: &dyn ChatHost,

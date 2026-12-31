@@ -41,8 +41,14 @@ pub struct Visit {
 
 /// O texto aparece para o usuário.
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
-#[error("{0}")]
-pub struct RelayError(pub String);
+pub enum RelayError {
+    #[error("{0}")]
+    Failed(String),
+    /// O relay é fechado, e a chave de acesso falta ou não serve: insistir não
+    /// muda nada, só trocar a chave.
+    #[error("{0}")]
+    Locked(String),
+}
 
 pub trait Relay: Send + Sync {
     /// Há um relay do Egeon neste endereço, e ele aceita a chave de acesso?

@@ -31,6 +31,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'support/design_team.dart';
 import 'support/fake_computer.dart';
+import 'support/fake_pages.dart';
 import 'support/phone.dart';
 
 /// Com `EGEON_SHOTS=<pasta>`, cada tela vira um PNG lá, do tamanho das pranchas
@@ -121,6 +122,92 @@ void main() {
     },
     'Canvas': (t, show) =>
         show(t, const BenchPage(benchId: 'loja', side: BenchSide.canvas)),
+    'Previa-aviso': (t, show) => show(
+      t,
+      const BenchPage(benchId: 'loja'),
+      computer: designComputer(opened: true),
+    ),
+    'Previa-documento': (t, show) async {
+      final computer = designComputer();
+      computer.topics['file/loja/docs%2Fpedidos.md'] = fileNow(
+        'docs/pedidos.md',
+        text: designText(ending: false),
+        writer: 'back',
+      );
+      await show(t, _preview, computer: computer);
+      computer.say({
+        'topic': 'file/loja/docs%2Fpedidos.md',
+        ...fileNow('docs/pedidos.md', text: designText(), writer: 'back'),
+      });
+      await settle(t);
+    },
+    'Previa-indice': (t, show) async {
+      await show(t, _preview);
+      await t.tap(find.byKey(const ValueKey('sections')));
+      await settle(t);
+    },
+    'Previa-cheia': (t, show) async {
+      await show(t, _preview);
+      await t.tap(find.byKey(const ValueKey('full')));
+      await settle(t);
+    },
+    'Previa-codigo': (t, show) => show(
+      t,
+      _preview,
+      computer: designComputer(
+        previews: const {designDocument: 'back', 'src/rotas.ts': 'back'},
+        seen: 'src/rotas.ts',
+      ),
+    ),
+    'Previa-pagina': (t, show) => _page(t, show),
+    'Previa-pagina-escolhido': (t, show) async {
+      final page = await _page(t, show);
+      page.at('${designPage}carrinho', canGoBack: true);
+      await t.tap(find.byKey(const ValueKey('page-pick')));
+      page.pick();
+      await settle(t);
+    },
+    'Previa-pagina-citado': (t, show) async {
+      final page = await _page(t, show);
+      await t.tap(find.byKey(const ValueKey('page-pick')));
+      page.pick();
+      await settle(t);
+      await t.tap(find.byKey(const ValueKey('page-cite')));
+      await settle(t);
+    },
+    'Previa-pagina-console': (t, show) async {
+      final page = await _page(t, show);
+      page
+        ..say({
+          'type': 'console',
+          'level': 'error',
+          'text': 'TypeError: total is null (Resumo.tsx:41)',
+        })
+        ..say({
+          'type': 'console',
+          'level': 'warn',
+          'text': 'Each child in a list should have a unique "key" prop.',
+        });
+      await settle(t);
+      await snap(t, 'Previa-pagina-reclama');
+      await t.tap(find.byKey(const ValueKey('page-console')));
+      await settle(t);
+    },
+    'Previa-pagina-endereco': (t, show) async {
+      await _page(t, show);
+      await t.tap(find.byKey(const ValueKey('preview-$designPage')));
+      await settle(t);
+    },
+    'Previa-pagina-parada': (t, show) async {
+      final page = await _page(t, show);
+      page.at(designPage, failed: true);
+      await settle(t);
+    },
+    'Previa-vazia': (t, show) => show(
+      t,
+      _preview,
+      computer: designComputer(previews: const {}, seen: null),
+    ),
     'Time': (t, show) async {
       await show(t, const BenchPage(benchId: 'loja'));
       await t.tap(find.byKey(const ValueKey('team')));
@@ -194,6 +281,17 @@ void main() {
     'Conectar': (t, show) => show(t, PairingPage(scanner: (_, aim) => aim)),
   };
 
+  testWidgets('Previa-deitada cabe na tela', (tester) async {
+    await showPhone(
+      tester,
+      _preview,
+      size: const Size(844, 390),
+      safe: const EdgeInsets.fromLTRB(47, 0, 47, 21),
+    );
+    await snap(tester, 'Previa-deitada');
+    await leavePhone(tester);
+  });
+
   for (final MapEntry(key: name, value: open) in screens.entries) {
     testWidgets('$name cabe na tela', (tester) async {
       await open(tester, showPhone);
@@ -205,12 +303,13 @@ void main() {
     ) async {
       await open(
         tester,
-        (t, page, {computer, tab = AppTab.home, trouble}) => showPhone(
+        (t, page, {computer, tab = AppTab.home, trouble, pages}) => showPhone(
           t,
           page,
           computer: computer,
           tab: tab,
           trouble: trouble,
+          pages: pages,
           size: const Size(320, 640),
           text: 1.3,
         ),
@@ -219,6 +318,22 @@ void main() {
     });
   }
 }
+
+/// A página da loja aberta na prévia.
+Future<FakePage> _page(WidgetTester t, _Show show) async {
+  final pages = FakePages();
+  await show(
+    t,
+    _preview,
+    computer: designComputer(seen: designPage),
+    pages: pages,
+  );
+  pages.page.at(designPage);
+  await settle(t);
+  return pages.page;
+}
+
+const _preview = BenchPage(benchId: 'loja', side: BenchSide.preview);
 
 class _Gate extends StatelessWidget {
   const _Gate(this.state);
@@ -251,4 +366,5 @@ typedef _Show = Future<void> Function(
   FakeComputer? computer,
   AppTab tab,
   RemoteTrouble? trouble,
+  FakePages? pages,
 });

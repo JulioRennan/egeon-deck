@@ -81,9 +81,7 @@ class WebPreviewCubit extends Cubit<WebPreviewState> {
   String? _agent;
   String? _profileId;
 
-  /// O que cada agente mudou em cada arquivo no último quadro: o que muda de
-  /// um quadro ao outro é gravação nova.
-  Map<(String, String), (DateTime?, int, int)>? _seen;
+  final _writes = FreshWrites();
   String? _wrote;
 
   void _mount(PreviewProfile? profile) {
@@ -121,26 +119,15 @@ class WebPreviewCubit extends Cubit<WebPreviewState> {
     if (isClosed) return;
     preview.root = board.root;
     _mount(board.profile);
-    final now = {
-      for (final w in board.writes)
-        (w.node, w.path): (w.at, w.added, w.removed),
-    };
     // O `.html` servido recarrega pelo script do servidor: o quadro só dá a
     // raiz (o arquivo do elemento escolhido).
     if (file != null) return;
-    final seen = _seen;
-    _seen = now;
-    if (seen == null) {
-      // O quadro de antes de a aba abrir: quem salvou por último é quem a
-      // barra promete seguir, mas não é motivo de recarregar.
-      final last = _latest(now.entries);
-      if (last != null && opener == null) _follow(last.$1);
-      return;
-    }
-    final fresh = _latest(now.entries.where((e) => seen[e.key] != e.value));
-    if (fresh == null) return;
-    _follow(opener ?? fresh.$1);
-    _schedule(fresh.$2);
+    final last = _writes.next(board);
+    if (last == null) return;
+    _follow(opener ?? last.write.node);
+    // O quadro de antes de a aba abrir: quem salvou por último é quem a
+    // barra promete seguir, mas não é motivo de recarregar.
+    if (last.fresh) _schedule(last.write.path);
   }
 
   void _follow(String agent) {
@@ -158,22 +145,6 @@ class WebPreviewCubit extends Cubit<WebPreviewState> {
       _wrote = null;
       if (!isClosed) unawaited(preview.reload(file: wrote));
     });
-  }
-
-  /// O par (agente, arquivo) gravado por último entre [entries].
-  static (String, String)? _latest(
-    Iterable<MapEntry<(String, String), (DateTime?, int, int)>> entries,
-  ) {
-    MapEntry<(String, String), (DateTime?, int, int)>? best;
-    for (final e in entries) {
-      final at = e.value.$1;
-      final bestAt = best?.value.$1;
-      if (best == null ||
-          (at != null && (bestAt == null || at.isAfter(bestAt)))) {
-        best = e;
-      }
-    }
-    return best?.key;
   }
 
   /// ⌘R e o botão.

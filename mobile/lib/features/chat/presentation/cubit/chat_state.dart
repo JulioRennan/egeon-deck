@@ -21,6 +21,7 @@ final class ChatShown extends ChatState {
     required this.permissions,
     required this.queued,
     required this.queues,
+    this.quotes = const [],
   });
 
   final List<ChatMessage> messages;
@@ -39,6 +40,9 @@ final class ChatShown extends ChatState {
 
   /// As filas da bancada, pelo id do nó.
   final List<String> queues;
+
+  /// O que você citou e ainda não mandou.
+  final List<MessageQuote> quotes;
 
   ChatParticipantInfo? agent(String? id) {
     for (final a in agents) {

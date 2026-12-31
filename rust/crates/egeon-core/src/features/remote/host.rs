@@ -14,6 +14,7 @@ use tokio::time::timeout;
 
 use super::model::{Device, Keys, clean_name, clean_unit, decode, encode};
 use super::noise::{self, Cipher, MAX_PLAIN, Peer};
+use super::web::{self, Pass, Streams};
 use crate::ports::relay::{Guests, Relay, RelayAccount, RelayError, RelayLine, Visit};
 
 /// A versão da conversa entre as pontas, dita no `hello`.
@@ -36,6 +37,8 @@ pub struct Plan {
     pub pairing: Option<[u8; 32]>,
     /// Quantas vezes cada aparelho foi desconectado à mão.
     pub kicks: HashMap<String, u64>,
+    /// Os aparelhos com uma página do computador à vista.
+    pub passes: HashMap<String, Pass>,
 }
 
 impl Plan {
@@ -61,6 +64,8 @@ pub enum Link {
     Online,
     /// Sem conexão, com o motivo; tenta de novo sozinho.
     Lost(String),
+    /// O relay não deixa entrar com esta chave: não se tenta de novo.
+    Locked(String),
 }
 
 pub enum HostEvent {
@@ -82,6 +87,11 @@ pub enum HostEvent {
     },
     Closed {
         device: String,
+    },
+    /// A página à vista no aparelho alcançou uma porta deste computador.
+    Reached {
+        device: String,
+        port: u16,
     },
 }
 
@@ -123,7 +133,13 @@ pub async fn run(
         }
         let started = Instant::now();
         let mut online = false;
-        let RelayError(reason) = attend(&relay, plan.clone(), &events, &mut online).await;
+        let reason = match attend(&relay, plan.clone(), &events, &mut online).await {
+            RelayError::Failed(reason) => reason,
+            RelayError::Locked(reason) => {
+                let _ = events.send(HostEvent::Link(Link::Locked(reason))).await;
+                return;
+            }
+        };
         if online && started.elapsed() > STEADY {
             wait = FIRST_RETRY;
         }
@@ -176,7 +192,7 @@ async fn attend(
             },
             changed = plan.changed() => {
                 if changed.is_err() {
-                    return RelayError("o acesso remoto foi desligado".to_owned());
+                    return RelayError::Failed("o acesso remoto foi desligado".to_owned());
                 }
                 let guests = plan.borrow_and_update().guests();
                 if guests != sent {
@@ -346,14 +362,21 @@ async fn session(
         mut open,
     } = tunnel;
     let (mut from_core, mut to_core) = tokio::io::split(ours);
+    let (web_out, mut from_web) = mpsc::channel::<Vec<u8>>(4);
+    let mut web = Streams::new(device, plan.clone(), events.clone(), web_out);
     let sending = async {
         let mut plain = vec![0u8; MAX_PLAIN];
         loop {
-            let size = match from_core.read(&mut plain).await {
-                Ok(0) | Err(_) => return,
-                Ok(size) => size,
+            // A conversa passa na frente da página.
+            let sealed = tokio::select! {
+                biased;
+                read = from_core.read(&mut plain) => match read {
+                    Ok(0) | Err(_) => return,
+                    Ok(size) => seal.seal(&plain[..size]),
+                },
+                Some(frame) = from_web.recv() => seal.seal(&frame),
             };
-            let Ok(sealed) = seal.seal(&plain[..size]) else {
+            let Ok(sealed) = sealed else {
                 return;
             };
             if sender.send(sealed).await.is_err() {
@@ -366,6 +389,10 @@ async fn session(
             let Ok(plain) = open.open(&sealed) else {
                 return;
             };
+            if plain.first() == Some(&web::MARK) {
+                web.receive(&plain);
+                continue;
+            }
             if to_core.write_all(&plain).await.is_err() {
                 return;
             }

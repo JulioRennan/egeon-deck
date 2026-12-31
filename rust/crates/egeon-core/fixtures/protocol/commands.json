@@ -1125,6 +1125,22 @@
     "x": 12.25,
     "y": 4.0
   },
+  "preview_close": {
+    "cmd": "preview_close",
+    "id": 624,
+    "tab": "preview:docs/plano.md",
+    "workbench": "7f3c2a"
+  },
+  "preview_web": {
+    "cmd": "preview_web",
+    "id": 625,
+    "tab": "preview:site/página inicial.html",
+    "workbench": "7f3c2a"
+  },
+  "preview_web_close": {
+    "cmd": "preview_web_close",
+    "id": 626
+  },
   "processes": {
     "cmd": "processes",
     "id": 334

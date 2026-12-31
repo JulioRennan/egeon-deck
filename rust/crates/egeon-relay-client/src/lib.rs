@@ -30,7 +30,7 @@ const PATIENCE: Duration = Duration::from_secs(15);
 const SILENCE: Duration = Duration::from_secs(80);
 
 fn failed(why: impl ToString) -> RelayError {
-    RelayError(why.to_string())
+    RelayError::Failed(why.to_string())
 }
 
 fn stranger<E>(_: E) -> RelayError {
@@ -92,7 +92,13 @@ async fn dial(account: &RelayAccount, path: &str) -> Result<Socket, RelayError> 
     match timeout(PATIENCE, connect_async(request)).await {
         Ok(Ok((socket, _))) => Ok(socket),
         Ok(Err(WsError::Http(answer))) if answer.status() == StatusCode::UNAUTHORIZED => {
-            Err(failed("este relay pede uma chave de acesso"))
+            Err(RelayError::Locked(
+                match account.access {
+                    Some(_) => "o relay não aceitou esta chave de acesso; confira e ponha de novo",
+                    None => "este relay pede uma chave de acesso; ponha a chave abaixo",
+                }
+                .to_owned(),
+            ))
         }
         Ok(Err(WsError::Http(answer))) => {
             Err(failed(format!("o relay respondeu {}", answer.status())))

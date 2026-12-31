@@ -237,6 +237,19 @@ class FakeFilesRepository implements FilesRepository, PreviewRepository {
     push((board ?? const FilesBoard()).withLayout(layout));
   }
 
+  @override
+  Future<String> openPage(String workbenchId, String tab) =>
+      throw UnimplementedError('só o celular');
+
+  @override
+  Future<void> closePage() => throw UnimplementedError('só o celular');
+
+  @override
+  Future<void> closeTab(String workbenchId, String tab) async {
+    final now = board ?? const FilesBoard();
+    push(now.withLayout(now.layout.closingPreview(tab)));
+  }
+
   /// Segura a resposta do `files_layout` até completar.
   Completer<void>? holdLayout;
 

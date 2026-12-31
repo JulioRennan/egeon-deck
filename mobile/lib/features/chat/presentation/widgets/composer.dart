@@ -1,9 +1,11 @@
+import 'package:egeon_client/core/domain/entities/message_quote.dart';
 import 'package:egeon_ds/commons/widgets/eg/eg_icon.dart';
 import 'package:egeon_ds/commons/widgets/eg/pressable.dart';
 import 'package:egeon_ds/theme/egeon_colors.dart';
 import 'package:egeon_ds/theme/egeon_tokens.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../../../commons/touch_type.dart';
 import '../../../../commons/widgets/screen.dart';
 import '../../../../commons/widgets/touch_field.dart';
 
@@ -15,6 +17,9 @@ class Composer extends StatefulWidget {
     required this.onSend,
     required this.onOptions,
     this.ask,
+    this.draft,
+    this.quotes = const [],
+    this.onUncite,
     super.key,
   });
 
@@ -25,23 +30,30 @@ class Composer extends StatefulWidget {
   final VoidCallback? onOptions;
   final Widget? ask;
 
+  /// Onde o texto fica quando ele tem de sobreviver a este campo.
+  final TextEditingController? draft;
+
+  /// O que vai junto da mensagem: basta isso para poder enviar.
+  final List<MessageQuote> quotes;
+  final ValueChanged<MessageQuote>? onUncite;
+
   @override
   State<Composer> createState() => _ComposerState();
 }
 
 class _ComposerState extends State<Composer> {
-  final _text = TextEditingController();
+  late final _text = widget.draft ?? TextEditingController();
   var _sending = false;
 
   @override
   void dispose() {
-    _text.dispose();
+    if (widget.draft == null) _text.dispose();
     super.dispose();
   }
 
   Future<void> _send() async {
     final sent = _text.text.trim();
-    if (_sending || sent.isEmpty) return;
+    if (_sending || sent.isEmpty && widget.quotes.isEmpty) return;
     setState(() => _sending = true);
     _text.clear();
     final went = await widget.onSend!(sent);
@@ -73,6 +85,7 @@ class _ComposerState extends State<Composer> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             ?widget.ask,
+            if (widget.quotes.isNotEmpty) _Quotes(widget),
             Padding(
               padding: const EdgeInsets.fromLTRB(10, 4, 6, 4),
               child: Row(
@@ -159,4 +172,73 @@ class _ComposerState extends State<Composer> {
       ),
     ),
   );
+}
+
+/// O que se citou, com o × de cada um.
+class _Quotes extends StatelessWidget {
+  const _Quotes(this.composer);
+
+  final Composer composer;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.eg;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final quote in composer.quotes)
+            // Dois trechos da mesma seção têm o mesmo nome.
+            KeyedSubtree(
+              key: ValueKey(quote),
+              child: Container(
+                key: ValueKey('quote-${quote.chip}'),
+                height: 36,
+                padding: const EdgeInsets.only(left: 10),
+                decoration: BoxDecoration(
+                  color: c.accentSoft,
+                  borderRadius: BorderRadius.circular(EgeonRadius.md),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 8,
+                  children: [
+                    EgIcon(
+                      quote.path == null ? EgIcons.crosshair : EgIcons.file,
+                      color: c.accent,
+                    ),
+                    Flexible(
+                      child: Text(
+                        quote.chip,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TouchType.code.copyWith(color: c.accent),
+                      ),
+                    ),
+                    Pressable(
+                      key: ValueKey('uncite-${quote.chip}'),
+                      semanticLabel: 'Tirar a citação ${quote.chip}',
+                      onPressed: () => composer.onUncite?.call(quote),
+                      builder: (context, s) => SizedBox(
+                        width: touchTarget,
+                        height: 36,
+                        child: Center(
+                          child: EgIcon.scaled(
+                            EgIcons.x,
+                            dimension: 14,
+                            color: s.pressed ? c.textPrimary : c.textSecondary,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }

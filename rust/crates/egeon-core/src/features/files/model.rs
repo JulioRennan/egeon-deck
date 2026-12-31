@@ -210,6 +210,20 @@ impl EditorLayout {
         self.normalized()
     }
 
+    /// Sem a aba `tab` na janela de prévia: a ativa que sai dá lugar à vizinha,
+    /// e a última fecha a janela. O editor fica como estava.
+    pub fn close_preview(mut self, tab: &str) -> Self {
+        let tabs = &mut self.preview.tabs;
+        let Some(at) = tabs.iter().position(|t| t == tab) else {
+            return self;
+        };
+        tabs.remove(at);
+        if self.preview.active.as_deref() == Some(tab) {
+            self.preview.active = tabs.get(at).or(tabs.last()).cloned();
+        }
+        self.normalized()
+    }
+
     /// A aba `tab` aberta no editor pelo nó `node` (o ⌥⌘-clique), ativa e com o painel ao lado aberto. Já aberta num grupo, é ativada
     /// lá, e o foco vai para ele; senão entra no grupo em foco.
     pub fn open_tab(mut self, tab: &str, node: &str) -> Self {

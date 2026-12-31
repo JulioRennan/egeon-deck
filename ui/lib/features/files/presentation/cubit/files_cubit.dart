@@ -7,6 +7,7 @@ import '../../domain/entities/files_board.dart';
 import '../../domain/errors/files_error.dart';
 import '../../domain/usecase/edit_files.dart';
 import '../../domain/usecase/show_turn.dart';
+import '../../domain/usecase/talk_to_agent.dart';
 import '../../domain/usecase/watch_files.dart';
 import '../../../../core/domain/repository/web_previews.dart';
 import '../../domain/usecase/open_in_browser.dart';
@@ -30,6 +31,7 @@ class FilesCubit extends Cubit<FilesState> {
     required WatchEditorLayout watchEditor,
     required this._edit,
     required this._turn,
+    required this._talk,
     required this._session,
     WebPreviewRequests? previews,
     this._browser,
@@ -101,10 +103,8 @@ class FilesCubit extends Cubit<FilesState> {
     _subscription = null;
     _core = null;
     final hidden = FilesHidden(shown, _editor?.root ?? state.root);
-    if (state case FilesHidden(
-      :final layout,
-      :final root,
-    ) when identical(layout, hidden.layout) && root == hidden.root) {
+    if (state case FilesHidden(:final layout, :final root)
+        when identical(layout, hidden.layout) && root == hidden.root) {
       return;
     }
     emit(hidden);
@@ -139,6 +139,7 @@ class FilesCubit extends Cubit<FilesState> {
 
   final EditFiles _edit;
   final ShowTurn _turn;
+  final TalkToAgent _talk;
   final FilesSession _session;
 
   /// O último quadro do core e o layout mudado na tela que ele ainda não
@@ -151,6 +152,9 @@ class FilesCubit extends Cubit<FilesState> {
 
   /// "Ver turno na conversa": o chat rola até a mensagem [messageKey].
   void showTurn(String messageKey) => _turn(messageKey);
+
+  /// Abre a conversa com [node] no chat da bancada.
+  void talkTo(String node) => _talk(node);
   final _failures = StreamController<FilesError>.broadcast();
   final _reveals = StreamController<FileReveal>.broadcast();
   FileReveal? _pending;

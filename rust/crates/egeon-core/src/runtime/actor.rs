@@ -957,6 +957,9 @@ impl Actor {
             | CommandKind::FileSyntax(_)
             | CommandKind::FileSyntaxClose(_)
             | CommandKind::FilesLayout(_)
+            | CommandKind::PreviewClose(_)
+            | CommandKind::PreviewWeb(_)
+            | CommandKind::PreviewWebClose
             | CommandKind::FilesChanges(_)
             | CommandKind::FilesCommits(_)
             | CommandKind::FilesTurns(_)

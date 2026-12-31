@@ -234,6 +234,8 @@ class ChatBlockView extends StatelessWidget {
       SkillUseBlock() => _piece(SkillUseLine(block: block as SkillUseBlock)),
       // Fora de qualquer balão: é um aviso da conversa, não fala de alguém.
       SkillsNoteBlock() => SkillsNoteLine(block: block as SkillsNoteBlock),
+      // Não chegam aqui ([deskBlocks]).
+      PreviewBlock() || UnknownBlock() => const SizedBox.shrink(),
     };
   }
 
@@ -250,7 +252,11 @@ class ChatBlockView extends StatelessWidget {
     StatusBlock(:final from) ||
     SkillUseBlock(:final from) ||
     TypingBlock(:final from) => from,
-    PromptBlock() || AnswerBlock() || SkillsNoteBlock() => null,
+    PromptBlock() ||
+    AnswerBlock() ||
+    SkillsNoteBlock() ||
+    PreviewBlock() ||
+    UnknownBlock() => null,
   };
 
   Widget _boxed(Widget child) => Padding(

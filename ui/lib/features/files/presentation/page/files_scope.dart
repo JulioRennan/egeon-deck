@@ -42,7 +42,8 @@ class FilesScope extends StatelessWidget {
   /// Na tela inteira o ⌘⇧E mostra o Explorador em vez de abrir o painel.
   final bool full;
 
-  /// Leva a bancada ao chat: o "Ver turno na conversa".
+  /// Leva a bancada ao chat: o "Ver turno na conversa" e o sinal de um
+  /// pedido.
   final VoidCallback? onShowChat;
 
   /// Na tela inteira, um agente abriu uma aba (decisão 100): a bancada sai
@@ -79,6 +80,10 @@ class FilesScope extends StatelessWidget {
       builder: (context) {
         final files = context.read<FilesCubit>();
         return FilesActions(
+          onTalkTo: (node) {
+            files.talkTo(node);
+            onShowChat?.call();
+          },
           onShowTurn: (message) {
             files.showTurn(message);
             onShowChat?.call();

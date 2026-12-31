@@ -2020,6 +2020,31 @@
             "type": "object"
           },
           {
+            "description": "O nó abriu algo na prévia: um aviso depois do turno dele, que leva à aba\n(decisão 152). `tab` é a aba como a janela de prévia a guarda. Só o\ncelular o desenha.",
+            "properties": {
+              "at": {
+                "type": "string"
+              },
+              "kind": {
+                "const": "preview",
+                "type": "string"
+              },
+              "node": {
+                "type": "string"
+              },
+              "tab": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "node",
+              "tab",
+              "at"
+            ],
+            "type": "object"
+          },
+          {
             "description": "A linha de status no fim da bolha ao vivo.",
             "properties": {
               "from": {
@@ -9868,6 +9893,22 @@
         },
         "required": [
           "ok",
+          "tab"
+        ],
+        "type": "object"
+      },
+      "PreviewTabRef": {
+        "description": "Uma aba da janela de prévia, como o layout a guarda.",
+        "properties": {
+          "tab": {
+            "type": "string"
+          },
+          "workbench": {
+            "$ref": "#/components/schemas/WorkbenchId"
+          }
+        },
+        "required": [
+          "workbench",
           "tab"
         ],
         "type": "object"
