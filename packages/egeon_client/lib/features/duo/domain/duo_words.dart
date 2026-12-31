@@ -37,6 +37,12 @@ String duoBrief(Duo duo) =>
 
 /// O que a tarefa vive agora, em uma linha.
 String jobNow(DuoJob job) => switch (job.state) {
+  _ when job.pause != null => switch (job.pause!) {
+    DuoPause.stopped => 'Parada',
+    DuoPause.deciding => 'Espera o Duo',
+    DuoPause.asking => 'Espera uma resposta',
+    DuoPause.failed => 'O serviço falhou',
+  },
   DuoJobState.standby => 'Em espera',
   DuoJobState.queued => 'Na fila',
   DuoJobState.opening => 'Abrindo a bancada',
@@ -81,16 +87,17 @@ String mainName(DuoJob job) => job.base ?? 'principal';
 /// a dizer, o projeto.
 String jobWhy(DuoJob job, Duo duo, DuoBoard board) {
   final project = board.projectName(job.project);
-  final doing = job.items
-      .where((i) => i.state == DuoItemState.doing)
-      .firstOrNull
-      ?.text;
   return switch (job.state) {
+    _ when job.pause != null => switch (job.pause!) {
+      DuoPause.stopped => 'Ninguém trabalha nela agora',
+      DuoPause.deciding => 'A bancada parou, e ${duo.name} vai responder',
+      DuoPause.asking => 'Há uma pergunta aberta na bancada',
+      DuoPause.failed => 'O modelo não respondeu na bancada',
+    },
     DuoJobState.standby when job.request.isEmpty =>
       'Começa no seu primeiro pedido',
     DuoJobState.standby => 'Começa no seu próximo pedido',
     DuoJobState.queued => _waits(job, duo) ?? project,
-    DuoJobState.working || DuoJobState.fixing => doing ?? project,
     DuoJobState.withYou => '${duo.name} não mexe nela até você devolver',
     DuoJobState.ready when job.total > 0 => _checked(job),
     DuoJobState.landing when job.link != null =>

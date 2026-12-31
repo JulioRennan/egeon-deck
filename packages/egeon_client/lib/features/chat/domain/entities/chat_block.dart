@@ -381,7 +381,7 @@ sealed class ChatBlock {
           at: DateTime.parse(map['at']! as String),
           quote: quote,
           pending: map['pending'] as bool? ?? false,
-          held: map['held'] as bool? ?? false,
+          waits: ChatHold.fromWire(map['waits']),
           mention: map['mention'] as bool? ?? false,
           images: map['images'] as int? ?? 0,
           attachments: mapList(map['attachments'], ChatAttachment.fromMap),
@@ -633,6 +633,22 @@ class AnswerBlock extends ChatBlock {
   final List<ChatAnswerItem> items;
 }
 
+/// O que segura uma mensagem sua onde o texto cairia no lugar errado.
+enum ChatHold {
+  question('question', 'Espera a pergunta aberta'),
+  starting('starting', 'Espera o agente abrir'),
+  turn('turn', 'Espera o turno acabar'),
+  voice('voice', 'Espera a gravação acabar');
+
+  const ChatHold(this.wire, this.text);
+
+  final String wire;
+  final String text;
+
+  static ChatHold? fromWire(Object? raw) =>
+      values.where((h) => h.wire == raw).firstOrNull;
+}
+
 /// Prompt seu. O que um agente manda a outro vem num [ConversationBlock].
 class PromptBlock extends ChatBlock {
   const PromptBlock({
@@ -647,7 +663,7 @@ class PromptBlock extends ChatBlock {
     required this.at,
     required this.pending,
     required this.mention,
-    this.held = false,
+    this.waits,
     this.from,
     this.quote,
     this.images = 0,
@@ -667,8 +683,9 @@ class PromptBlock extends ChatBlock {
   /// Saiu agora e o transcript ainda não confirmou.
   final bool pending;
 
-  /// Espera o turno do agente acabar, e pode ir já.
-  final bool held;
+  /// Por que ainda não chegou ao agente; nulo quando nada a segura. Ela sai
+  /// sozinha assim que puder.
+  final ChatHold? waits;
 
   /// Mostra `@destinatário` no começo: só quando a mensagem não é contínua.
   final bool mention;

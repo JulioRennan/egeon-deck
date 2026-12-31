@@ -255,6 +255,12 @@ class _DuoJobCardState extends State<DuoJobCard> {
                 child: head,
               ),
             ),
+          // Aberta, a própria lista o mostra.
+          if (!_open && job.underway.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: EgeonSpace.s1),
+              child: JobUnderway(job),
+            ),
           // Com o resultado aberto, o mesmo pedido está ao lado, junto dele.
           if (job.state.waitsYou && !_isBeside(widget.duo, job))
             Padding(
@@ -309,7 +315,7 @@ class _DuoJobCardState extends State<DuoJobCard> {
             ),
             if (_open)
               Padding(
-                padding: const EdgeInsets.fromLTRB(10, 0, 8, 8),
+                padding: const EdgeInsets.only(bottom: 8),
                 child: JobItems(job, duo: widget.duo.name),
               ),
           ],
@@ -359,7 +365,7 @@ class JobBench extends StatelessWidget {
                 style: duoText(
                   context,
                   strong: true,
-                  color: jobTone(context.eg, job.state),
+                  color: jobTone(context.eg, job),
                 ),
               ),
               if (why.isNotEmpty)

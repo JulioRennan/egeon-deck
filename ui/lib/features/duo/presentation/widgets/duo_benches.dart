@@ -22,7 +22,7 @@ import 'duo_words.dart';
 Color benchTone(BuildContext context, DuoBoard board, String workbench) {
   final c = context.eg;
   if (board.ofBench(workbench) case (_, final job)) {
-    return jobTone(c, job.state);
+    return jobTone(c, job);
   }
   final drawing = board.drawing(workbench);
   return drawing == null

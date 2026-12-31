@@ -366,6 +366,50 @@ void main() {
       expect(find.textContaining('abriu em 80 ms'), findsOneWidget);
     });
 
+    testWidgets('o item em andamento se vê com a lista fechada', (
+      tester,
+    ) async {
+      DuoJob job(List<DuoItemState> states, {DuoPause? pause}) =>
+          jobWith('chat', items: itemsIn(states), pause: pause);
+      final (verified, claimed, doing, pending) = (
+        DuoItemState.verified,
+        DuoItemState.claimed,
+        DuoItemState.doing,
+        DuoItemState.pending,
+      );
+      await open(
+        tester,
+        duoWith(jobs: [job([verified, claimed, doing, doing, pending])]),
+      );
+      for (final (i, shown) in [false, false, true, true, false].indexed) {
+        expect(byKey('duo-now-chat-${i + 1}').evaluate().isNotEmpty, shown);
+        expect(
+          find.text('item ${i + 1}'),
+          shown ? findsOneWidget : findsNothing,
+        );
+      }
+      // Aberta, cada um aparece uma vez só, e o de agora diz que é ele.
+      await tester.tap(byKey('duo-job-list-chat'));
+      await settleDuo(tester);
+      expect(find.text('item 3'), findsOneWidget);
+      expect(find.text('Fazendo agora'), findsNWidgets(2));
+      expect(find.text('Feito, falta Egeon conferir'), findsOneWidget);
+    });
+
+    testWidgets('parada, diz por quê e não mostra item em andamento', (
+      tester,
+    ) async {
+      final job = jobWith(
+        'chat',
+        items: itemsIn([DuoItemState.pending]),
+        pause: DuoPause.asking,
+      );
+      await open(tester, duoWith(jobs: [job]));
+      expect(find.text('Espera uma resposta'), findsWidgets);
+      expect(find.text('Trabalhando'), findsNothing);
+      expect(byKey('duo-now-chat-1'), findsNothing);
+    });
+
     testWidgets('clicar no cartão abre a lista e não sai da tela', (
       tester,
     ) async {

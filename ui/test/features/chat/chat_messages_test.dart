@@ -144,10 +144,9 @@ void main() {
     },
   );
 
-  testWidgets('a que espera o agente tem "Enviar agora" num balão curto', (
+  testWidgets('a que espera diz por quê num balão curto', (
     tester,
   ) async {
-    final sent = <String>[];
     await tester.pumpWidget(
       egHost(
         SizedBox(
@@ -160,7 +159,7 @@ void main() {
                 'text': 'Monte o time',
                 'at': '2026-11-19T22:40:00',
                 'pending': true,
-                'held': true,
+                'waits': 'question',
                 'mention': false,
               }),
             ),
@@ -168,7 +167,6 @@ void main() {
               onToggleStep: (_) {},
               onCycleGroup: (_) {},
               onQuote: (_) {},
-              onSendNow: sent.add,
             ),
           ),
         ),
@@ -181,10 +179,9 @@ void main() {
           w.decoration is BoxDecoration &&
           (w.decoration as BoxDecoration).color == EgeonColors.outgoing,
     );
-    expect(tester.getSize(bubble).width, lessThan(300));
-    expect(find.text('22:40'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('message-send-now')));
-    expect(sent, hasLength(1));
+    expect(tester.getSize(bubble).width, lessThan(420));
+    expect(find.textContaining('22:40'), findsOneWidget);
+    expect(find.textContaining('Espera a pergunta aberta'), findsOneWidget);
   });
 
   group('prompt com imagem', () {

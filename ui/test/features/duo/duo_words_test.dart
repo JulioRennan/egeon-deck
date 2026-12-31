@@ -159,6 +159,20 @@ void main() {
     expect(why(const DuoWaitHeld()), startsWith('Você mandou parar.'));
   });
 
+  test('a parada diz por quê, no lugar de "Trabalhando"', () {
+    for (final (pause, now, why) in [
+      (DuoPause.stopped, 'Parada', 'Ninguém trabalha nela agora'),
+      (DuoPause.deciding, 'Espera o Duo', 'e Egeon vai responder'),
+      (DuoPause.asking, 'Espera uma resposta', 'Há uma pergunta aberta'),
+      (DuoPause.failed, 'O serviço falhou', 'O modelo não respondeu'),
+    ]) {
+      final job = jobWith('x', pause: pause);
+      expect(jobNow(job), now);
+      expect(jobWhy(job, duoWith(jobs: [job]), board), contains(why));
+    }
+    expect(jobNow(jobWith('x')), 'Trabalhando');
+  });
+
   test('a pronta diz o que foi conferido e o que você aceitou', () {
     String why(List<DuoItemState> items) => jobWhy(
       DuoJob(

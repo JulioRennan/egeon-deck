@@ -216,7 +216,8 @@ stateDiagram-v2
   state "Conferido" as v
   state "Aceito por você" as a
   [*] --> p
-  p --> f
+  p --> f: a bancada começa
+  f --> p: larga por outro
   f --> c: o maestro diz que fez
   c --> v: há prova
   c --> f: prova reprovada
@@ -225,7 +226,7 @@ stateDiagram-v2
 ```
 
 Contam o **conferido** e o **aceito por você**, que vale de qualquer ponto e fica escrito assim. Prova reprovada volta
-para `fazendo`. Item pode ser `retirado`, com motivo, e continua à vista.
+para `fazendo`. Quem diz que começou é a bancada, com `egeon duo start` (D49). Item pode ser `retirado`, com motivo, e continua à vista.
 
 ### Pergunta
 
@@ -325,12 +326,18 @@ Cada linha tem um número fixo, para citar em teste, commit e revisão. Número 
   exceção é a que você aceitou como está.
 - **D23.** Projeto sem testes aparece como "sem teste automático", nunca como aprovado.
 
+- **D49.** O item em andamento é o que a bancada disse que começou, nunca um palpite. Pode haver mais de um; sem ela
+  dizer, a tarefa mostra só "Trabalhando". Com a bancada parada, nenhum aparece em andamento e a tarefa diz por quê; ao
+  voltar, o item volta sozinho.
+
 **Vários Duos**
 - **D45.** Cada projeto tem um Duo só. Quem tem o workspace inteiro não leva os que já são de outro. Um Duo não vê as
   tarefas, a memória nem as rotinas do outro.
 
 **Memória e conversa**
 - **D24.** Cada Duo tem uma memória só, e só o core escreve nela.
+- **D48.** Mensagem nova substitui a resposta que ele ainda está pensando: a antiga é descartada antes de fazer qualquer
+  coisa, e sai uma só, que leu tudo. O que uma resposta já dada pediu continua valendo.
 - **D46.** O que ele guarda aparece na conversa na hora, com Desfazer. Guardar não pede o sim; esquecer é seu, ali, na aba
   ou na configuração.
 - **D47.** O tom vale só com você. Os recados às bancadas não mudam.
@@ -395,6 +402,21 @@ O que está no código. São a leitura das regras acima, não regras novas.
 - A mesma permissão negada 3 vezes impede a etapa, com o que faltou. O comando `egeon` da própria bancada é aprovado
   sozinho.
 - Reaberto o app, o tempo fechado não conta como parado. O agente que não volta em 2 minutos é chamado.
+
+**Mensagens na hora (D48)**
+- A chamada descartada é encerrada na hora. O que ela ainda devolver, resposta ou falha, ninguém ouve: não vira fala, não
+  abre tarefa, não vira aviso nem conta como tentativa.
+- Se ele está lendo uma bancada para responder, a leitura termina, e a resposta seguinte considera as duas coisas.
+- "Para tudo" também descarta a resposta em curso. Reaberto o app, as falas sem resposta são respondidas juntas.
+- Só vale para a resposta a você: o trabalho com as bancadas e as rotinas não param por causa de uma mensagem (D2).
+
+**O item em andamento (D49)**
+- `egeon duo start <número>…`, só do maestro e só com a lista aprovada. Item conferido ou aceito não reabre. `--only`
+  devolve os outros começados a "por fazer". Um número errado no meio, nada muda.
+- Os recados do Duo ao maestro pedem o comando ao começar cada item. Ele não conta como avanço para a D4.
+- Parada é nenhum agente da bancada trabalhando por 5 segundos, visto pelos terminais. O motivo: espera o Duo decidir,
+  há pergunta ou permissão aberta, o serviço do modelo falhou, ou só parou. Não é gravado: o item continua `fazendo` no
+  disco.
 
 **"Para tudo" (D26)**
 - Interrompe as bancadas e as passa para você, segura a fila e as rotinas e corta a rodada em curso. Recado na fila sai

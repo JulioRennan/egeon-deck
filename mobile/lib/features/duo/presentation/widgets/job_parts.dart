@@ -72,7 +72,7 @@ class JobHead extends StatelessWidget {
         const SizedBox(height: 10),
         Text(
           jobNow(job),
-          style: TouchType.button.copyWith(color: jobTone(c, job.state)),
+          style: TouchType.button.copyWith(color: jobTone(c, job)),
         ),
         if (where)
           Text.rich(
@@ -124,7 +124,8 @@ class _Bar extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: switch (item.state) {
                     DuoItemState.verified || DuoItemState.waived => c.success,
-                    DuoItemState.doing || DuoItemState.claimed => c.running,
+                    DuoItemState.doing => c.running,
+                    DuoItemState.claimed => c.running.withValues(alpha: 0.45),
                     DuoItemState.pending ||
                     DuoItemState.removed => c.steelActive,
                   },
@@ -169,9 +170,9 @@ class _Item extends StatelessWidget {
         EgIcon(EgIcons.check, color: c.textSecondary),
         'Aceito por você',
       ),
-      DuoItemState.doing => (const Spinner(size: 14), 'Fazendo'),
+      DuoItemState.doing => (const Spinner(size: 14), 'Fazendo agora'),
       DuoItemState.claimed => (
-        const Spinner(size: 14),
+        EgIcon(EgIcons.check, color: c.textSecondary),
         'Feito, falta conferir',
       ),
       DuoItemState.removed => (
@@ -195,9 +196,12 @@ class _Item extends StatelessWidget {
         item.state == DuoItemState.removed;
     final note = switch (item.state) {
       DuoItemState.waived => 'Aceito por você',
+      DuoItemState.doing => 'Fazendo agora',
+      DuoItemState.claimed => 'Feito, falta conferir',
       _ => item.note,
     };
-    return Semantics(
+    final now = item.state == DuoItemState.doing;
+    final row = Semantics(
       label: state,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -212,6 +216,7 @@ class _Item extends StatelessWidget {
                   item.text,
                   style: TouchType.hint.copyWith(
                     color: off ? c.textSecondary : c.textPrimary,
+                    fontWeight: now ? FontWeight.w600 : null,
                     decoration: item.state == DuoItemState.removed
                         ? TextDecoration.lineThrough
                         : null,
@@ -227,6 +232,15 @@ class _Item extends StatelessWidget {
           ),
         ],
       ),
+    );
+    if (!now) return row;
+    return DecoratedBox(
+      key: ValueKey('duo-now-${item.id}'),
+      decoration: BoxDecoration(
+        color: c.running.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Padding(padding: const EdgeInsets.all(8), child: row),
     );
   }
 }

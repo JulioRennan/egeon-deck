@@ -364,7 +364,7 @@ class _DuoBench extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.eg;
-    final note = benchNote(job.state);
+    final note = benchNote(job.state) ?? (job.pause == null ? null : 'Parada');
     return Pressable(
       onPressed: onPressed,
       semanticLabel: '$name, ${note ?? jobNow(job)}',

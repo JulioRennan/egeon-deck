@@ -75,12 +75,14 @@ void main() {
     expect(job.delivery?.summary, 'O chat abre do índice');
     expect((job.waits, job.inPlace, job.stays), (null, false, false));
 
-    final [_, queued, landing, standby, ready, merged] = duo.jobs;
+    final [_, queued, landing, standby, ready, merged, paused] =
+        duo.jobs;
     expect(queued.state, DuoJobState.queued);
     expect(
       queued.waits,
       isA<DuoWaitAfter>().having((w) => w.jobs, 'quem', ['chat-rapido']),
     );
+    expect((paused.pause, job.pause), (DuoPause.deciding, null));
     expect(landing.state, DuoJobState.landing);
     expect(landing.link, 'https://github.com/exemplo/app/pull/7');
     expect(landing.items.single.state, DuoItemState.waived);

@@ -178,7 +178,10 @@ com um traço por item e o que acontece agora ("A revisora está lendo"). Sem po
   que saiu fica riscado, também com o motivo. A conta nunca muda calada.
 - **Um lugar só.** O cartão da tarefa, a bolha da bancada e a resposta na conversa leem a mesma lista.
   Ela substitui o antigo "Ver a revisão": a prova de cada item está nela.
-- **Parado não parece andando.** Sem sinal da bancada, vale a regra de prazo de "Por que ele não trava".
+- **O item de agora se vê sem abrir a lista.** Quem diz é a bancada, ao começar; mais de um, aparecem todos. Se ela não
+  disse, o cartão diz só "Trabalhando".
+- **Parado não parece andando.** Com a bancada parada, nenhum item aparece em andamento, e o cartão diz se ela espera o
+  Duo, uma resposta, ou se só parou. Sem sinal da bancada, vale a regra de prazo de "Por que ele não trava".
 
 **Como os outros fazem** (conferido em 2026-12-30):
 

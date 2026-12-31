@@ -41,7 +41,11 @@ EgeonMessage readyJob({String state = 'ready', bool web = true}) => {
   'created_at': _ms(9, 2),
 };
 
-EgeonMessage workingJob({String state = 'working', String? question}) => {
+EgeonMessage workingJob({
+  String state = 'working',
+  String? question,
+  String? pause,
+}) => {
   'id': 'pedidos',
   'title': 'Teste da rota de pedidos',
   'request': 'A rota de pedidos ainda está sem teste',
@@ -50,12 +54,13 @@ EgeonMessage workingJob({String state = 'working', String? question}) => {
   'workbench': 'vitrine',
   'base': 'main',
   'question': ?question,
+  'pause': ?pause,
   'done': 2,
   'total': 5,
   'items': [
     _item('0', 'Lista os pedidos de quem entrou', 'verified'),
     _item('1', 'Devolve 401 sem login', 'verified'),
-    _item('2', 'Cobre a última página', 'doing'),
+    _item('2', 'Cobre a última página', pause == null ? 'doing' : 'pending'),
     _item('3', 'Filtra por situação'),
     _item('4', 'Roda junto com os outros'),
   ],

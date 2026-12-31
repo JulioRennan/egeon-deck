@@ -116,10 +116,11 @@ EgeonMessage _who(String id) => {
   'is_agent': true,
 };
 
-EgeonMessage prompt(String key, String to, String text) => {
+EgeonMessage prompt(String key, String to, String text, {String? waits}) => {
   'id': key,
   'message_key': key,
   'kind': 'prompt',
+  'waits': ?waits,
   'to': _who(to),
   'text': text,
   'at': '2026-12-29T12:00:00Z',

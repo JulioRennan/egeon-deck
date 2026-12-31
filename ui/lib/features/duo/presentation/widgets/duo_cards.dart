@@ -429,7 +429,7 @@ class _Status extends StatelessWidget {
                                   overflow: TextOverflow.ellipsis,
                                   style: duoSmall(
                                     context,
-                                    color: jobTone(context.eg, job.state),
+                                    color: jobTone(context.eg, job),
                                   ),
                                 ),
                               ],

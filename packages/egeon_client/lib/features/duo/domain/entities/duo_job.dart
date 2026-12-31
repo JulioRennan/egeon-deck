@@ -210,6 +210,24 @@ class DuoWaitFull extends DuoWait {
   const DuoWaitFull();
 }
 
+/// Por que ninguém trabalha numa tarefa que devia andar.
+enum DuoPause {
+  /// Os agentes pararam.
+  stopped,
+
+  /// A bancada espera o Duo decidir ou responder.
+  deciding,
+
+  /// Um pedido ou uma pergunta está aberta na tela de um agente.
+  asking,
+
+  /// O serviço do modelo falhou.
+  failed;
+
+  static DuoPause? fromWire(Object? raw) =>
+      values.where((p) => p.name == raw).firstOrNull;
+}
+
 /// Uma tarefa que você pediu ao Duo.
 class DuoJob {
   const DuoJob({
@@ -219,6 +237,7 @@ class DuoJob {
     required this.project,
     required this.state,
     this.waits,
+    this.pause,
     this.updating = false,
     this.done = 0,
     this.total = 0,
@@ -251,6 +270,9 @@ class DuoJob {
 
   /// Na fila: o que a segura.
   final DuoWait? waits;
+
+  /// Devia andar e está parada: nenhum item está em andamento.
+  final DuoPause? pause;
 
   /// Já estava pronta, e agora traz o que entrou na principal para ser
   /// conferida de novo.
@@ -304,6 +326,10 @@ class DuoJob {
   Iterable<DuoItem> get counted =>
       items.where((i) => i.state != DuoItemState.removed);
 
+  /// Os itens em que a bancada está agora. Vazio quando ela não disse.
+  Iterable<DuoItem> get underway =>
+      items.where((i) => i.state == DuoItemState.doing);
+
   factory DuoJob.fromMap(Map<String, Object?> map) => DuoJob(
     id: map['id']! as String,
     title: map['title'] as String? ?? '',
@@ -311,6 +337,7 @@ class DuoJob {
     project: map['project'] as String? ?? '',
     state: DuoJobState.fromWire(map['state']),
     waits: DuoWait.fromMap(map['waits']),
+    pause: DuoPause.fromWire(map['pause']),
     updating: map['updating'] as bool? ?? false,
     done: map['done'] as int? ?? 0,
     total: map['total'] as int? ?? 0,

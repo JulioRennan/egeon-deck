@@ -214,6 +214,28 @@ void main() {
   });
 
   group('a bancada', () {
+    testWidgets('o item em andamento, e a parada sem nenhum', (tester) async {
+      final computer = duoComputer(first: designDuo(jobs: [workingJob()]));
+      await showPhone(
+        tester,
+        const ShellPage(),
+        tab: AppTab.duos,
+        computer: computer,
+      );
+      await tap(tester, 'duo-bench-pedidos');
+      expect(key('duo-now-2'), findsOne);
+      expect(find.text('Fazendo agora'), findsOne);
+      computer.say({
+        'topic': 'duos',
+        ...designDuos(designDuo(jobs: [workingJob(pause: 'deciding')])),
+      });
+      await settle(tester);
+      expect(key('duo-now-2'), findsNothing);
+      expect(find.text('Espera o Duo'), findsWidgets);
+      expect(find.text('Trabalhando'), findsNothing);
+      await leavePhone(tester);
+    });
+
     testWidgets('assumir e devolver', (tester) async {
       final computer = duoComputer();
       await showPhone(

@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:async';
 
 import 'package:egeon_client/commons/utils/markdown.dart';
 import 'package:egeon_client/features/chat/domain/entities/chat_block.dart';
@@ -18,10 +17,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../commons/clock_text.dart';
 import '../../../../commons/touch_type.dart';
-import '../../../../commons/widgets/attempt.dart';
 import '../../../../commons/widgets/people.dart';
 import '../../../../commons/widgets/screen.dart';
-import '../../../../commons/widgets/touch_button.dart';
 import '../../domain/chat_message.dart';
 import '../cubit/chat_cubit.dart';
 import 'people.dart';
@@ -203,7 +200,6 @@ class _Mine extends StatelessWidget {
       for (final quote in block.quotes) quote.chip,
       ?block.imagesLabel,
     ];
-    final chat = context.read<ChatCubit>();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
@@ -217,24 +213,13 @@ class _Mine extends StatelessWidget {
             if (block.text.isNotEmpty) Text(block.text, style: TouchType.body),
             _To(
               block.to.id,
-              at: block.pending || block.held ? null : block.at,
-              state: block.pending
-                  ? 'enviando…'
-                  : block.held
-                  ? 'espera o turno acabar'
-                  : null,
+              at: block.pending || block.waits != null ? null : block.at,
+              state:
+                  block.waits?.text.toLowerCase() ??
+                  (block.pending ? 'enviando…' : null),
             ),
           ],
         ),
-        if (block.held)
-          TouchButton(
-            label: 'Enviar agora',
-            kind: TouchKind.ghost,
-            padding: 8,
-            onPressed: () => unawaited(
-              attempt(context, () => chat.sendNow(block.messageKey)),
-            ),
-          ),
       ],
     );
   }
