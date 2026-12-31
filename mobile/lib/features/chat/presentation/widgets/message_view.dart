@@ -85,8 +85,9 @@ class BusyRow extends StatelessWidget {
 const _sharp = Radius.circular(4);
 const _round = Radius.circular(EgeonRadius.xl);
 
-class _Clock extends StatelessWidget {
-  const _Clock(this.at);
+/// A hora no pé de um balão.
+class BubbleClock extends StatelessWidget {
+  const BubbleClock(this.at, {super.key});
 
   final DateTime at;
 
@@ -98,8 +99,8 @@ class _Clock extends StatelessWidget {
 }
 
 /// O balão do que você disse.
-class _Bubble extends StatelessWidget {
-  const _Bubble({required this.children});
+class MyBubble extends StatelessWidget {
+  const MyBubble({required this.children, super.key});
 
   final List<Widget> children;
 
@@ -127,6 +128,31 @@ class _Bubble extends StatelessWidget {
         ),
       ),
     ),
+  );
+}
+
+/// O balão de quem responde a você. O recheio cuida das margens dos lados.
+class TheirBubble extends StatelessWidget {
+  const TheirBubble({required this.child, this.continues = false, super.key});
+
+  final Widget child;
+
+  /// Segue a fala de cima: sem a ponta do rosto.
+  final bool continues;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(vertical: 10),
+    decoration: BoxDecoration(
+      color: context.eg.carbon,
+      borderRadius: BorderRadius.only(
+        topLeft: continues ? _round : _sharp,
+        topRight: _round,
+        bottomLeft: _round,
+        bottomRight: _round,
+      ),
+    ),
+    child: child,
   );
 }
 
@@ -159,7 +185,7 @@ class _To extends StatelessWidget {
           ),
         ),
         if (state case final state?) Text(state),
-        if (at case final at?) _Clock(at),
+        if (at case final at?) BubbleClock(at),
       ],
     ),
   );
@@ -181,7 +207,7 @@ class _Mine extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        _Bubble(
+        MyBubble(
           children: [
             if (extras.isNotEmpty)
               Text(
@@ -222,7 +248,7 @@ class _MyAnswer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.eg;
-    return _Bubble(
+    return MyBubble(
       children: [
         for (final item in block.items) ...[
           Text(
@@ -270,17 +296,8 @@ class _Theirs extends StatelessWidget {
           ),
         const SizedBox(width: 10),
         Flexible(
-          child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            decoration: BoxDecoration(
-              color: c.carbon,
-              borderRadius: BorderRadius.only(
-                topLeft: message.continues ? _round : _sharp,
-                topRight: _round,
-                bottomLeft: _round,
-                bottomRight: _round,
-              ),
-            ),
+          child: TheirBubble(
+            continues: message.continues,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
@@ -325,7 +342,7 @@ class _Theirs extends StatelessWidget {
                     child: _inset(
                       Padding(
                         padding: const EdgeInsets.only(top: 2),
-                        child: _Clock(at),
+                        child: BubbleClock(at),
                       ),
                     ),
                   ),
@@ -351,7 +368,7 @@ class _Theirs extends StatelessWidget {
     final c = context.eg;
     final chat = context.read<ChatCubit>();
     return switch (block) {
-      ProseBlock(:final blocks) => [_inset(_Prose(blocks))],
+      ProseBlock(:final blocks) => [_inset(Prose(blocks))],
       CodeBlock(:final code, :final lines) => [
         _inset(
           CodeBox(
@@ -402,8 +419,9 @@ class _Theirs extends StatelessWidget {
   ];
 }
 
-class _Prose extends StatelessWidget {
-  const _Prose(this.blocks);
+/// O texto de um balão, com o nome de cada agente na cor dele.
+class Prose extends StatelessWidget {
+  const Prose(this.blocks, {super.key});
 
   final List<MdBlock> blocks;
 
@@ -820,7 +838,7 @@ class _Exchange extends StatelessWidget {
                         style: TouchType.small.copyWith(color: c.textSecondary),
                       ),
                     ),
-                    _Clock(message.at),
+                    BubbleClock(message.at),
                   ],
                 ),
                 Text(message.text, style: TouchType.hint),

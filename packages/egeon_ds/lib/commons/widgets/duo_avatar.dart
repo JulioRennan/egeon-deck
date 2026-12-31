@@ -47,15 +47,41 @@ class DuoAvatar extends StatelessWidget {
         image: true,
         label: duoFaces[id],
         child: ClipOval(
-          child: RepaintBoundary(
-            child: state == null || !avatarMotion
-                ? _Portrait(id)
-                : _Moving(duo!, id, state!),
-          ),
+          child: _face(id, duo, state),
         ),
       ),
     );
   }
+}
+
+Widget _face(String id, String? duo, DuoState? state) => RepaintBoundary(
+  child: state == null || !avatarMotion
+      ? _Portrait(id)
+      : _Moving(duo!, id, state),
+);
+
+/// O Duo sem moldura, de pé num palco.
+class DuoFigure extends StatelessWidget {
+  const DuoFigure(
+    this.face, {
+    required this.duo,
+    required this.state,
+    required this.size,
+    super.key,
+  });
+
+  final String face;
+  final String duo;
+  final DuoState state;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: SizedBox.square(
+      dimension: size,
+      child: _face(duoFace(face), duo, state),
+    ),
+  );
 }
 
 class _Moving extends StatefulWidget {

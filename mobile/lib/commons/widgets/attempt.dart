@@ -1,6 +1,7 @@
 import 'package:egeon_client/core/adapters/egeon_socket_client.dart';
 import 'package:egeon_client/features/canvas/domain/errors/canvas_error.dart';
 import 'package:egeon_client/features/chat/domain/errors/chat_error.dart';
+import 'package:egeon_client/features/duo/domain/errors/duo_error.dart';
 import 'package:egeon_client/features/library/domain/errors/library_error.dart';
 import 'package:egeon_client/features/node/agent/domain/errors/agent_error.dart';
 import 'package:egeon_client/features/node/queue/domain/errors/queue_error.dart';
@@ -18,6 +19,7 @@ const offlineWords =
 /// O que dizer de um [error] do computador; nulo se não é um erro dele.
 String? wordsOf(Object error) => switch (error) {
   ChatRefused(:final message) ||
+  DuoRefused(:final message) ||
   QueueRefused(:final message) ||
   AgentRefused(:final message) ||
   TerminalRefused(:final message) ||
@@ -29,6 +31,7 @@ String? wordsOf(Object error) => switch (error) {
   WorkbenchRefused(:final message) => message,
   EgeonCommandError(:final message) => message,
   ChatOffline() ||
+  DuoOffline() ||
   QueueOffline() ||
   AgentOffline() ||
   TerminalOffline() ||

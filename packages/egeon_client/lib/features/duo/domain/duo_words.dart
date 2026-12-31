@@ -31,6 +31,10 @@ String duoSummary(Duo duo) {
   return parts.isEmpty ? 'Sem tarefa' : parts.join(', ');
 }
 
+/// O mesmo onde não cabe tudo: esperando você, é só isso que importa.
+String duoBrief(Duo duo) =>
+    duo.waiting > 0 ? '${duo.waiting} esperando você' : duoSummary(duo);
+
 /// O que a tarefa vive agora, em uma linha.
 String jobNow(DuoJob job) => switch (job.state) {
   DuoJobState.standby => 'Em espera',
@@ -52,6 +56,23 @@ String jobNow(DuoJob job) => switch (job.state) {
   DuoJobState.merged => 'Na ${mainName(job)}',
   DuoJobState.dropped => 'Encerrada sem merge',
 };
+
+/// "Para tudo", como o core o entende (D26): só a frase inteira conta. A tela
+/// pergunta para não mandar a ordem como resposta a uma pergunta dele.
+bool isDuoStop(String text) =>
+    const {
+      'para tudo',
+      'pare tudo',
+      'pára tudo',
+      'parar tudo',
+      'stop',
+    }.contains(
+      text
+          .trim()
+          .replaceFirst(RegExp(r'[.!]+$'), '')
+          .toLowerCase()
+          .replaceAll(RegExp(r'\s+'), ' '),
+    );
 
 /// A branch para onde a tarefa vai.
 String mainName(DuoJob job) => job.base ?? 'principal';

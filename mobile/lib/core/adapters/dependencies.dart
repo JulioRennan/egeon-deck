@@ -9,6 +9,9 @@ import 'package:egeon_client/features/node/agent/domain/repository/socket_agent_
 import 'package:egeon_client/features/node/queue/domain/repository/socket_queue_repository.dart';
 import 'package:egeon_client/features/node/terminal/domain/repository/socket_terminal_repository.dart';
 import 'package:egeon_client/features/chat/domain/repository/chat_repository.dart';
+import 'package:egeon_client/features/duo/domain/repository/duo_repository.dart';
+import 'package:egeon_client/features/duo/domain/repository/socket_duo_repository.dart';
+import 'package:egeon_client/features/duo/domain/usecase/watch_duos.dart';
 import 'package:egeon_client/features/usage/domain/repository/usage_repository.dart';
 import 'package:egeon_client/features/usage/domain/repository/socket_usage_repository.dart';
 import 'package:egeon_client/features/library/domain/repository/library_repository.dart';
@@ -47,6 +50,7 @@ import '../../features/preview/presentation/cubit/page_cubit.dart';
 import '../../features/preview/presentation/cubit/preview_cubit.dart';
 import '../../features/preview/presentation/cubit/review_cubit.dart';
 import '../../features/queue/presentation/cubit/queues_cubit.dart';
+import '../cubits/duos_cubit.dart';
 import '../cubits/session_cubit.dart';
 import '../cubits/tab_cubit.dart';
 import '../cubits/team_cubit.dart';
@@ -148,6 +152,9 @@ void setUpDependencies({
       inject<UsageRepository>(),
     ),
   );
+  Injector.factory<DuosCubit>(
+    () => DuosCubit(WatchDuos(inject<DuoRepository>())()),
+  );
   Injector.factoryParam<BenchCastCubit, String>(
     (bench) => BenchCastCubit(inject<EgeonSocketClient>(), bench),
   );
@@ -214,6 +221,12 @@ void setUpDependencies({
 void _repositories() {
   Injector.lazySingleton<ChatRepository>(
     () => SocketChatRepository(inject<EgeonSocketClient>()),
+  );
+  Injector.lazySingleton<DuoRepository>(
+    () => SocketDuoRepository(
+      inject<EgeonSocketClient>(),
+      inject<OrganizationFeed>(),
+    ),
   );
   Injector.lazySingleton<UsageRepository>(
     () => SocketUsageRepository(inject<EgeonSocketClient>()),

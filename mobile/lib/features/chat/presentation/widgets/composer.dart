@@ -15,7 +15,8 @@ class Composer extends StatefulWidget {
   const Composer({
     required this.placeholder,
     required this.onSend,
-    required this.onOptions,
+    this.onOptions,
+    this.options = true,
     this.ask,
     this.draft,
     this.quotes = const [],
@@ -28,6 +29,9 @@ class Composer extends StatefulWidget {
   /// Falso se não foi: o texto volta para o campo. Nulo, ninguém para receber.
   final Future<bool> Function(String text)? onSend;
   final VoidCallback? onOptions;
+
+  /// Falso onde só há uma pessoa para receber: fica só o avião.
+  final bool options;
   final Widget? ask;
 
   /// Onde o texto fica quando ele tem de sobreviver a este campo.
@@ -127,18 +131,20 @@ class _ComposerState extends State<Composer> {
               size: 18,
               width: 46,
               // O avião pende para a esquerda; o vão o põe no meio.
-              nudge: 6,
+              nudge: widget.options ? 6 : 2,
               onPressed: widget.onSend == null ? null : _send,
             ),
-            Container(width: 1, color: c.onPrimary.withValues(alpha: 0.2)),
-            _half(
-              key: 'send-options',
-              label: 'Para quem e como enviar',
-              icon: EgIcons.chevronDown,
-              size: 14,
-              width: 44,
-              onPressed: widget.onOptions,
-            ),
+            if (widget.options) ...[
+              Container(width: 1, color: c.onPrimary.withValues(alpha: 0.2)),
+              _half(
+                key: 'send-options',
+                label: 'Para quem e como enviar',
+                icon: EgIcons.chevronDown,
+                size: 14,
+                width: 44,
+                onPressed: widget.onOptions,
+              ),
+            ],
           ],
         ),
       ),

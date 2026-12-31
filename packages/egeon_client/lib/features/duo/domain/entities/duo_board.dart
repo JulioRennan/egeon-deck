@@ -31,6 +31,20 @@ class DuoBoard {
         if (!job.state.isOver) ?job.workbench,
   };
 
+  /// As que um Duo toca de verdade: quem responde aos terminais delas é ele, e
+  /// um pedido parado ali não é para você. A que leva a tarefa ao servidor pode
+  /// pedir a sua permissão, e a que está com você ou travou é sua.
+  Set<String> get quietBenches => {
+    for (final duo in duos)
+      for (final job in duo.jobs)
+        if (switch (job.state) {
+          DuoJobState.landing => false,
+          DuoJobState.asking || DuoJobState.ready => true,
+          _ => job.state.isRunning,
+        })
+          ?job.workbench,
+  };
+
   /// O Duo e a tarefa de uma bancada; nulos, ela é só sua.
   (Duo, DuoJob)? ofBench(String? workbench) {
     if (workbench == null) return null;

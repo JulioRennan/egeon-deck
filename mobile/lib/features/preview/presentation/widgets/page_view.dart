@@ -27,6 +27,9 @@ import 'console_sheet.dart';
 /// Leva o elemento escolhido ao campo da conversa; com [to], para esse agente.
 typedef Cite = void Function(MessageQuote quote, {String? to});
 
+/// Quem responde pela página: o rosto, o nome e o que dizer dela.
+typedef PageOwner = ({Widget face, String name, String says});
+
 /// A página da aba: em cima, quem mexe nela e o que fazer com ela; embaixo, o
 /// elemento escolhido ou o que o console disse.
 class WebPageView extends StatefulWidget {
@@ -35,10 +38,14 @@ class WebPageView extends StatefulWidget {
     required this.onCite,
     required this.full,
     required this.onFull,
+    this.owner,
     super.key,
   });
 
   final String? opener;
+
+  /// No lugar do agente que a abriu: é para ele que vai o que se escolhe.
+  final PageOwner? owner;
   final Cite onCite;
   final bool full;
   final VoidCallback onFull;
@@ -91,6 +98,7 @@ class _WebPageViewState extends State<WebPageView> {
     final preview = _page.preview;
     return Byline(
       opener: widget.opener,
+      face: widget.owner?.face,
       last: state.last,
       onBack: back ? () => unawaited(_page.back()) : null,
       says: picking
@@ -100,7 +108,10 @@ class _WebPageViewState extends State<WebPageView> {
             )
           : back
           ? Text(_place(page!.shownUrl))
-          : null,
+          : switch (widget.owner) {
+              null => null,
+              final owner => Text(owner.says),
+            },
       actions: [
         TouchIcon(
           EgIcons.refresh,
@@ -181,6 +192,7 @@ class _WebPageViewState extends State<WebPageView> {
             WebPickChosen(:final element) => _Picked(
               element,
               agent: _agent(context, last?.node),
+              owner: widget.owner?.name,
               onCite: (to) => _cite(element, to: to),
               onCancel: () => unawaited(_page.preview.cancelPick()),
             ),
@@ -271,12 +283,16 @@ class _Picked extends StatelessWidget {
   const _Picked(
     this.element, {
     required this.agent,
+    required this.owner,
     required this.onCite,
     required this.onCancel,
   });
 
   final PickedElement element;
   final String? agent;
+
+  /// Um só para receber, que não é agente: um botão só.
+  final String? owner;
   final ValueChanged<String?> onCite;
   final VoidCallback onCancel;
 
@@ -321,12 +337,12 @@ class _Picked extends StatelessWidget {
         ButtonRow([
           TouchButton(
             key: const ValueKey('page-cite'),
-            label: 'Citar no composer',
+            label: owner == null ? 'Citar no composer' : 'Mandar para $owner',
             kind: TouchKind.primary,
             padding: 8,
             onPressed: () => onCite(null),
           ),
-          if (agent case final agent?)
+          if (agent case final agent? when owner == null)
             TouchButton(
               key: const ValueKey('page-send'),
               label: 'Mandar para ${People.nameOf(context, agent)}',

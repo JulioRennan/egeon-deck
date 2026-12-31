@@ -1,5 +1,6 @@
 import 'entities/duo.dart';
 import 'entities/duo_job.dart';
+import 'entities/duo_line.dart';
 
 /// O que espera você vem primeiro.
 int duoWeight(DuoJobState state) => switch (state) {
@@ -46,3 +47,29 @@ List<DuoJob> duoPastJobs(Duo duo) => [
 
 /// A de antes de haver a hora do fim conta no dia em que foi pedida.
 int closedAtOf(DuoJob job) => job.closedAt ?? job.createdAt;
+
+/// Do que é o cartão desta fala: a tarefa, ou o quadro de todas. Nulo, sem
+/// cartão ou de algo que não se repete na conversa.
+String? duoSubject(DuoLine line) => switch (line.card?.kind) {
+  null ||
+  DuoCardKind.routine ||
+  DuoCardKind.errand ||
+  DuoCardKind.benches ||
+  DuoCardKind.remove ||
+  DuoCardKind.memory => null,
+  DuoCardKind.status => '',
+  DuoCardKind.task ||
+  DuoCardKind.bench ||
+  DuoCardKind.delivery ||
+  DuoCardKind.question ||
+  DuoCardKind.stuck ||
+  DuoCardKind.kept => line.card?.job,
+};
+
+/// Quem espera você vem primeiro; o resto fica na ordem do computador.
+List<Duo> duosInOrder(List<Duo> duos) => [
+  for (final duo in duos)
+    if (duo.waiting > 0) duo,
+  for (final duo in duos)
+    if (duo.waiting == 0) duo,
+];
