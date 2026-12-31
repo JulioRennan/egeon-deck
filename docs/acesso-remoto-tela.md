@@ -7,6 +7,13 @@ em [Confirmado](#confirmado); o resto está em [Suposições](#suposições).
 computador fica para uma etapa futura. No celular, o principal é ver e usar **uma
 janela só**, porque o monitor é ultra-wide. A tela inteira fica como opção.
 
+**A primeira versão tem:** escolher uma janela ou a tela inteira, clique, zoom, rolagem
+e o teclado do celular, que aparece quando o foco está num campo de texto. A permissão
+é por aparelho.
+
+**Ficam para depois:** botão direito, arrastar objetos, teclas como Esc e Cmd, copiar e
+colar entre os dois, abrir apps, ajustar o tamanho da janela, som, arquivos e gravação.
+
 ## Resumo
 
 - **Caminho recomendado:** fazer com WebRTC, a mesma base que o áudio vai usar. O
@@ -30,19 +37,33 @@ janela só**, porque o monitor é ultra-wide. A tela inteira fica como opção.
 WebRTC é a tecnologia das chamadas de vídeo do navegador: liga dois aparelhos
 direto, cifra tudo e baixa a qualidade quando a rede piora.
 
-| | WebRTC no Egeon | RustDesk inteiro dentro do Egeon | Só peças do RustDesk |
-|---|---|---|---|
-| Mostrar uma janela só | O Mac já entrega; falta ligar ao vídeo e ao toque | Não tem: só o monitor inteiro | Não ajuda: a captura dele no Mac é por monitor |
-| O que vem pronto | Vídeo, som e rede | Tudo para o monitor inteiro, inclusive mouse e teclado | Captura, mouse e teclado |
-| O que falta fazer | Captura da janela, permissões, aviso, mouse e teclado, telas do app | Tirar o que sobra, unir dois sistemas e criar o modo janela | Adaptar cada peça |
-| Complexidade | Média; alta no Windows e no Linux | Alta, e continua alta a cada atualização | Média, peça por peça |
-| Relay e pareamento de hoje | Aproveita | Não aproveita: ele tem os dele | Aproveita |
-| Serve para o áudio | Sim | Não: seria uma segunda base | Não muda |
-| Maior risco | Janela coberta, mouse e teclado variam por app e por sistema | Dois pareamentos, duas listas de aparelhos, dois cortes | Peças presas à `hbb_common`, que está sem licença clara |
+| Para a primeira versão | Fazer com WebRTC | Adaptar o RustDesk para dentro do Egeon |
+|---|---|---|
+| Vídeo ao vivo pela rede | Pronto na biblioteca | Pronto |
+| Imagem da tela inteira | O Mac entrega; falta ligar | Pronto |
+| **Imagem de uma janela só** | O Mac entrega; falta ligar | **Não tem.** Muda quase todas as partes |
+| Clique, rolagem e texto no computador | Biblioteca pronta (`enigo`); falta acertar a janela | Pronto para o monitor inteiro |
+| Zoom e gestos no celular | A fazer, pequeno | Pronto, no app dele |
+| **Teclado que aparece sozinho** | A fazer | **Não tem** no computador: o app dele usa um botão |
+| **Permissão por aparelho do Egeon** | Aproveita a que existe | Tem a dele, separada: unir ou desligar |
+| Relay do Egeon para combinar a conexão | Aproveita | Usa servidores próprios |
+| Aviso e corte | A fazer, num lugar só | Tem os dele; precisa obedecer aos do Egeon |
+| Serve para o áudio | Sim | Não: seria uma segunda base |
+| **Tamanho do trabalho** | **Três etapas médias**, depois do protótipo | **Maior:** unir os dois sistemas e ainda fazer o que ele não tem; volta a cada atualização dele |
+| **Maior risco** | Janela coberta e foco variam por app; só o protótipo responde | Manter uma versão só nossa, e a licença no iPhone |
 
-O RustDesk é um aplicativo completo, com 9,4 MB só de código Rust, e não uma peça
-de encaixe. Trazê-lo inteiro criaria um segundo lugar para autorizar e cortar
-aparelhos, o oposto do que a segurança pede.
+**O RustDesk ganha em tempo** se servir como é: instalado ao lado do Egeon, funciona sem
+obra. Mas mostra o monitor inteiro, tem outro app no celular e outra lista de aparelhos.
+
+**Usar só peças dele** ajuda pouco agora: a captura no Mac é por monitor, e as peças
+dependem da `hbb_common`, sem licença clara.
+
+**Recomendação: fazer com WebRTC.** O que o RustDesk traz pronto é a parte que as
+bibliotecas também trazem. O que a primeira versão tem de próprio, uma janela só, o
+teclado automático e a permissão por aparelho, teria de ser feito nos dois caminhos, e
+no RustDesk dentro de um código que não é nosso. São 9,4 MB só de Rust. A condição é o
+protótipo passar; se não passar, o RustDesk instalado ao lado é a saída enquanto se
+repensa.
 
 **Como ficaria.** No computador, a biblioteca Rust `libwebrtc`, do LiveKit, comprime
 e envia o vídeo. No Mac, a captura é nossa, com a ScreenCaptureKit, a ferramenta da
@@ -61,9 +82,6 @@ listar e escolher janelas, mudar o serviço de vídeo, refazer a conta de onde o
 cai e mudar o app. Isso viraria uma versão só nossa, a conciliar a cada atualização.
 O zoom dele no monitor inteiro ajuda, mas não resolve: a imagem do ultra-wide viaja
 toda, e o texto depende de aproximar e arrastar.
-
-**Se o WebRTC emperrar no protótipo,** a saída sem obra é instalar o RustDesk ao
-lado do Egeon, com o servidor dele. Funciona, mas fica fora do app e do pareamento.
 
 ## Uma janela só
 
@@ -87,13 +105,12 @@ há menos imagem para enviar: 1000x700 é 1/7 daquela tela.
   frente. Se alguém mexer no Mac, o controle pausa. Mandar o toque a uma janela no
   fundo não é confiável: há relatos de cliques ignorados.
 
-### Escolher, trocar e abrir
+### Escolher e trocar
 
 - **Escolher:** o botão "Ver o computador" abre a lista de janelas, com ícone, nome e
   miniatura. O Egeon e o navegador vêm primeiro; "Tela inteira" fica no fim.
 - **Trocar:** o nome da janela, no alto, abre a mesma lista. A conexão continua.
-- **Abrir:** no fim da lista, "Abrir app" mostra os apps do Mac; o navegador pode abrir
-  já num endereço. Só apps instalados, nunca um comando. Exige a permissão Controlar.
+- **Abrir um app** fica para depois. Até lá, abra pela tela inteira, no Dock.
 - **Fechou a janela:** o celular volta à lista. Nunca passa sozinho a outra janela nem
   à tela inteira.
 - **Nem tudo precisa disto:** conversa, terminais e páginas do `localhost` já abrem no
@@ -102,11 +119,8 @@ há menos imagem para enviar: 1000x700 é 1/7 daquela tela.
 ### Caber na tela pequena
 
 - **Ver:** a janela ocupa a largura do celular, com zoom e arrastar. Nada muda no Mac.
-- **"Ajustar ao celular"**, com Controlar: muda o tamanho da janela no Mac para a
-  proporção do celular, em pé ou deitado. Páginas da web se rearrumam sozinhas.
-- Ao trocar ou sair, a janela volta ao tamanho e ao lugar de antes. Se a conexão cair,
-  também.
-- Alguns apps têm largura mínima. Neles, vale o menor tamanho possível, mais o zoom.
+- **Depois da primeira versão, "Ajustar ao celular":** muda o tamanho da janela no Mac
+  para a proporção do celular e o devolve ao sair. Páginas da web se rearrumam sozinhas.
 
 ### Se a janela não está à vista
 
@@ -120,6 +134,60 @@ há menos imagem para enviar: 1000x700 é 1/7 daquela tela.
 
 Sem Controlar, o celular nunca mexe na janela: explica por que a imagem parou e
 oferece outra.
+
+## Os controles
+
+| No celular | No computador |
+|---|---|
+| Tocar | Clique naquele ponto |
+| Abrir ou fechar dois dedos | Nada: o zoom é só no celular, sem mudar o app do Mac |
+| Arrastar com um dedo | Rolagem |
+| Arrastar com dois dedos | Nada: move a imagem ampliada |
+| Digitar | O texto, com acento, mais Enter e apagar |
+
+Os gestos são iguais na janela e na tela inteira. O corretor do celular fica desligado,
+para não trocar o que você digita num terminal.
+
+### O teclado que aparece sozinho
+
+O vídeo é só imagem: ele não diz onde há um campo de texto. Quem sabe é o computador.
+
+**Com WebRTC no Mac.** A mesma permissão de Acessibilidade que deixa clicar também diz
+qual item está com o foco. Depois de cada clique, e quando o foco muda, o Egeon pergunta
+se ele aceita texto e avisa o celular, com a posição do campo. O teclado sobe, e a
+imagem se move para o campo não ficar coberto. Por app:
+
+- **Safari e apps comuns do Mac:** devem responder direto.
+- **Chrome e apps feitos com Electron:** só respondem quando alguém pede. O pedido é
+  documentado pelos dois; pode deixá-los mais pesados enquanto dura.
+- **O próprio Egeon:** a interface sabe onde está o foco e diz ao core. O terminal conta
+  como campo de texto.
+
+**Com o RustDesk.** O app do celular abre o teclado por um botão. Não achei nele, para
+computadores, a detecção do campo. Seria a mesma obra acima, mais uma mensagem nova
+entre as duas pontas dele.
+
+**Quando não der para detectar:** um botão de teclado fica sempre visível. Sem certeza,
+o teclado não sobe sozinho, e o botão se destaca depois do clique. Se você o abriu pelo
+botão, só você o fecha. O texto passa pela mesma conferência da janela certa.
+
+## A permissão por aparelho
+
+O Egeon já tem a lista de aparelhos, e cada um tem identidade própria. A tela entra
+nela, sem cadastro novo.
+
+| Já existe no código | Serve para a tela? |
+|---|---|
+| Cada aparelho com chaves, nome e último acesso, em `remote.json` | Sim: ganha dois campos, Ver e Controlar |
+| Lista em Configurações › Acesso remoto, com renomear e revogar | Sim: ganha as duas opções em cada linha |
+| Só a janela do computador muda os aparelhos | Sim, igual |
+| Quem está conectado agora | Sim, para a faixa de aviso |
+| Desconectar e revogar na hora | Em parte: falta fechar também o vídeo direto |
+| Registro do que cada aparelho mandou, sem o conteúdo | Sim: registrar quando viu, controlou e que app; nunca o texto |
+| Biometria no celular | Sim: hoje protege o app e o "permitir" |
+| **Permissão diferente para cada aparelho** | **Não existe:** hoje, pareado pode tudo o que o celular alcança |
+
+Parear de novo o mesmo celular começa com Ver e Controlar desligados.
 
 ## O relay de hoje
 
@@ -232,7 +300,8 @@ computador, e cada aparelho tem chaves próprias.
 - Controlar exige Ver. No celular, abrir a tela pede a biometria ou a senha dele.
 - O computador confere a permissão ao abrir e durante a conexão.
 - **Escolher uma janela é conforto, não trava.** Quem pode Ver escolhe qualquer janela
-  e lê os títulos de todas. Quem pode Controlar abre qualquer app.
+  e lê os títulos de todas. Quem pode Controlar usa qualquer app
+  aberto.
 
 **Um limite honesto:** o celular pareado já usa os terminais, então já consegue
 muito no computador. A permissão da tela protege o que está à vista; não transforma
@@ -286,8 +355,9 @@ Cada uma termina com algo que dá para usar ou decidir.
 | 0 | **Protótipo** descartável, Mac e iPhone na mesma rede | As perguntas abaixo têm resposta | Pequeno |
 | 1 | **Ver uma janela pelo celular**, no Mac, na mesma rede: lista, troca, zoom, tela inteira como opção, permissão, faixa e corte | Você vê o Egeon ou o navegador, troca de janela e corta em menos de 1 s | Médio |
 | 2 | **De qualquer rede**, com STUN, TURN e limites próprios | Funciona no 4G, direto e pelo reserva | Médio |
-| 3 | **Controlar a janela**, com a permissão à parte: toque, teclado, abrir, restaurar e ajustar ao celular | Clica, rola e digita com acento, sempre na janela certa | Médio a grande |
-| 4 | **Windows e Linux** como computador acessado | Os mesmos testes passam em cada um | Grande |
+| 3 | **Controlar**, com a permissão à parte: clique, rolagem, teclado automático e o botão reserva | Clica, rola e digita com acento, sempre na janela certa. **Fecha a primeira versão** | Médio |
+| 4 | **O que ficou para depois**, na ordem do uso: abrir apps, ajustar ao celular, botão direito, teclas especiais | Cada um sai sozinho | Pequeno, cada um |
+| 5 | **Windows e Linux** como computador acessado | Os mesmos testes passam em cada um | Grande |
 
 A segurança entra na etapa 1, não depois. Se o áudio vier antes, a base e parte da
 etapa 2 já estarão prontas.
@@ -296,14 +366,8 @@ etapa 2 já estarão prontas.
 
 - **Onde fica:** um botão "Ver o computador" no computador pareado. Sem a permissão, ele
   explica como ligá-la no computador.
-- **Ver:** zoom com dois dedos, arrastar e girar. Na tela inteira, escolher o monitor.
-- **Controlar uma janela:** o toque clica onde o dedo está. Segurar abre o menu, e
-  arrastar com dois dedos rola.
-- **Controlar a tela inteira:** o dedo move um ponteiro, como num trackpad, porque os
-  alvos ficam pequenos demais.
-- **Zoom e rolagem usam os mesmos dois dedos.** Separar os gestos é trabalho da
-  etapa 3; se confundir, um botão alterna entre mover a imagem e controlar.
-- **Teclado:** o do celular, mais uma barra com Esc, Tab, Ctrl, Option, Cmd e setas.
+- **Ver:** em pé ou deitado. Na tela inteira, escolher o monitor.
+- **Controlar:** os gestos de [Os controles](#os-controles).
 - **Saiu do app ou bloqueou o celular:** a transmissão para. Voltar pede a biometria.
 - **iPhone e Android:** a mesma tela do app serve aos dois, e os dois são testados em
   cada etapa.
@@ -332,6 +396,10 @@ passar arquivos, ouvir o som do computador e gravar a sessão.
   desconectar: `features/remote/host.rs`. As duas em `rust/crates/egeon-core/src/`.
 - Comandos só da janela: `window_only`, em `runtime/actor.rs`, e `remote_*`, em
   `protocol/catalog/commands.rs`, na mesma pasta.
+- Aparelhos: `Device`, em `features/remote/model.rs`; a tela deles em
+  `ui/lib/features/remote/presentation/widgets/remote_settings.dart`; o registro em
+  `features/remote/store.rs`; a biometria em
+  `mobile/lib/features/access/presentation/cubit/guard_cubit.dart`.
 - Janela só, no Mac: `scripts/site/gravar.swift`. O Egeon coberto para de desenhar:
   `scripts/site/cenas.sh`, que também muda o tamanho da janela pela Acessibilidade.
 - Aviso de hoje: `ui/lib/features/remote/presentation/widgets/remote_presence.dart`.
@@ -350,6 +418,13 @@ passar arquivos, ouvir o som do computador e gravar a sessão.
   a captura em [`capturer.rs`](https://github.com/rustdesk/rustdesk/blob/master/libs/scrap/src/quartz/capturer.rs)
   e "seguir a janela" (`get_focused_display`) em
   [`macos.rs`](https://github.com/rustdesk/rustdesk/blob/master/src/platform/macos.rs).
+- Teclado do RustDesk por botão: `openKeyboard`, em
+  [`remote_page.dart`](https://github.com/rustdesk/rustdesk/blob/master/flutter/lib/mobile/pages/remote_page.dart).
+- Foco no Mac: [item com o foco](https://developer.apple.com/documentation/applicationservices/kaxfocuseduielementattribute)
+  e [aviso de mudança](https://developer.apple.com/documentation/applicationservices/kaxfocuseduielementchangednotification).
+  O pedido ao [Chrome](https://www.chromium.org/developers/design-documents/accessibility/)
+  e ao [Electron](https://github.com/electron/electron/blob/main/docs/tutorial/accessibility.md).
+  No Windows, para depois, [o equivalente](https://learn.microsoft.com/windows/win32/api/uiautomationclient/nf-uiautomationclient-iuiautomation-getfocusedelement).
 - Apple, [captura de uma janela](https://developer.apple.com/videos/play/wwdc2022/10155/):
   segue completa se coberta ou fora da tela, para se minimizada, não inclui menus; e
   [as janelas filhas](https://developer.apple.com/documentation/screencapturekit/scstreamconfiguration/includechildwindows).
@@ -384,6 +459,8 @@ passar arquivos, ouvir o som do computador e gravar a sessão.
   geral, sem fonte aberta neste estudo.
 - Quais navegadores param de desenhar quando cobertos, e se o Egeon pode deixar de
   parar sem gastar demais.
+- O Safari e os apps comuns do Mac responderem direto sobre o foco, e o Chrome aceitar
+  o pedido na versão atual.
 - Os gestos do celular são proposta, sem teste com ninguém.
 - O tamanho das etapas é estimativa pelo código lido.
 - As permissões do Mac (Acessibilidade para controlar), a falta delas no Windows e
@@ -394,8 +471,7 @@ passar arquivos, ouvir o som do computador e gravar a sessão.
 
 ### O que o protótipo tem de provar
 
-1. O texto de uma janela do Egeon e do navegador fica legível no iPhone, com e sem
-   "Ajustar ao celular".
+1. O texto de uma janela do Egeon e do navegador fica legível no iPhone, com o zoom.
 2. O atraso entre mexer no Mac e ver no celular fica abaixo de 200 ms na mesma rede.
 3. Quanto consome cada tipo de uso, para refazer a tabela do relay.
 4. A captura funciona no processo do core, com qual permissão, e quando o Mac volta
@@ -405,7 +481,8 @@ passar arquivos, ouvir o som do computador e gravar a sessão.
 7. Um clique e um texto com acento chegam à janela certa, mesmo se ela for movida.
 8. Egeon, Chrome e Safari cobertos, minimizados e em outro espaço: o que cada um mostra.
 9. Os menus e avisos do app aparecem na imagem e aceitam o toque.
-10. A janela volta ao tamanho de antes, inclusive depois de uma queda.
+10. O computador diz se o foco está num campo de texto no Egeon, no Safari, no Chrome e
+    num app Electron, e quanto isso pesa neles.
 
 Se 1, 2, 4 ou 7 falhar, reveja o caminho antes da etapa 1.
 
@@ -415,12 +492,12 @@ Se 1, 2, 4 ou 7 falhar, reveja o caminho antes da etapa 1.
 |---|---|
 | Caminho | WebRTC no Egeon; RustDesk como referência, e peças dele só no computador e com a licença resolvida |
 | O que abre primeiro | A lista de janelas, com a última usada no topo; a tela inteira é opção |
-| Ajustar a janela ao celular | Só ao tocar no botão, porque muda o que está no Mac |
+| Abrir apps e ajustar a janela ao celular | Depois da primeira versão: não são mouse nem teclado, e o zoom e a tela inteira cobrem o começo |
 | Áudio ou tela primeiro | O áudio, se ele já vai ser feito: constrói a base com menos risco |
 | Conectar sem ninguém no computador | Permitir, escolhendo "sempre" em cada aparelho; ao ligar, o app sugere "perguntar" |
 | Vídeo pelo servidor quando a direta falhar | Sim, com limite próprio, a definir depois do protótipo |
 | Quem usa o servidor reserva | Só você, até decidir como cobrar pelo relay |
-| Primeiro sistema | Mac; Windows e Linux na etapa 4 |
+| Primeiro sistema | Mac; Windows e Linux na etapa 5 |
 | Tela bloqueada | Fora da primeira versão |
 
 O próximo passo é a etapa 0. Aprovado o caminho, a decisão entra em
