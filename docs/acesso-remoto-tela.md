@@ -1,7 +1,10 @@
-# Ver e controlar o computador de longe: o plano
+# Ver e controlar o computador pelo celular: o plano
 
 Estudo de 2026-12-31. Nada aqui foi construído nem decidido. O que tem fonte está
 em [Confirmado](#confirmado); o resto está em [Suposições](#suposições).
+
+**Decidido pelo Julio:** o acesso é pelo app do Egeon no celular. Acessar de outro
+computador fica para uma etapa futura.
 
 ## Resumo
 
@@ -12,8 +15,10 @@ em [Confirmado](#confirmado); o resto está em [Suposições](#suposições).
   visível fora do Egeon e um corte que alcance o vídeo.
 - **O relay de hoje apresenta os aparelhos, mas não deve levar o vídeo.** Falta a
   ele ajudar na conexão direta e ter um caminho reserva próprio para vídeo.
-- **Ordem:** protótipo, ver pelo celular no Mac, conexão de qualquer rede,
-  controlar, outro computador, Windows e Linux.
+- **Ordem:** protótipo, ver o Mac pelo celular, conexão de qualquer rede, controlar,
+  Windows e Linux.
+- **Outro computador, no futuro:** o caminho recomendado permite, sem refazer o que
+  for construído agora.
 
 ## Fazer com WebRTC ou aproveitar o RustDesk
 
@@ -198,26 +203,34 @@ Cada uma termina com algo que dá para usar ou decidir.
 | 1 | **Ver pelo celular**, no Mac, na mesma rede, com permissão, faixa e corte | Você vê a tela e corta em menos de 1 s | Médio |
 | 2 | **De qualquer rede**, com STUN, TURN e limites próprios | Funciona no 4G, direto e pelo reserva | Médio |
 | 3 | **Controlar pelo celular**, com a permissão à parte | Clica, rola e digita com acento | Médio |
-| 4 | **De outro computador**, ver e controlar | Um Mac usa o outro | Médio |
-| 5 | **Windows e Linux** como computador acessado | Os mesmos testes passam em cada um | Grande |
+| 4 | **Windows e Linux** como computador acessado | Os mesmos testes passam em cada um | Grande |
 
 A segurança entra na etapa 1, não depois. Se o áudio vier antes, a base e parte da
 etapa 2 já estarão prontas.
 
-### Celular ou outro computador
+### No celular
 
-O computador acessado é igual nos dois casos. Muda quem olha:
+- **Onde fica:** um botão "Ver a tela" no computador pareado. Sem a permissão, ele
+  explica como ligá-la no computador.
+- **Ver:** tela cheia, zoom com dois dedos, arrastar, girar e escolher o monitor.
+- **Controlar:** o dedo move um ponteiro, como num trackpad. Toque clica, toque com
+  dois dedos abre o menu, arrastar com dois dedos rola.
+- **Zoom e rolagem usam os mesmos dois dedos.** Separar os gestos é trabalho da
+  etapa 3; se confundir, um botão alterna entre mover a imagem e controlar.
+- **Teclado:** o do celular, mais uma barra com Esc, Tab, Ctrl, Option, Cmd e setas.
+- **Saiu do app ou bloqueou o celular:** a transmissão para. Voltar pede a biometria.
+- **iPhone e Android:** a mesma tela do app serve aos dois, e os dois são testados em
+  cada etapa.
 
-| | Celular | Outro computador |
-|---|---|---|
-| Conexão | O app já tem | O Egeon do computador ainda não sabe visitar outro: levar o código do celular para `packages/` |
-| Parear | Câmera no código | Sem câmera: colar o link do código |
-| Tela | Pequena: zoom, arrastar e girar | Janela ou tela cheia; escolher o monitor |
-| Mouse | O dedo move um ponteiro; toque clica | Direto |
-| Teclado | O do celular, mais uma barra com Esc, Tab, Ctrl e Cmd | Direto, com troca de Cmd e Ctrl entre sistemas |
-| Proteção extra | Biometria | Senha do computador, a definir |
+### E de outro computador, depois?
 
-Fora deste plano: controlar o celular pelo computador, passar arquivos, ouvir o som
+O caminho recomendado permite. A captura, o controle, as permissões, o aviso, o corte
+e o servidor reserva são do computador acessado e não mudam. Faltariam o Egeon do
+computador aprender a visitar outro, o que hoje só o app do celular sabe, parear sem
+câmera e a tela de quem olha. O pacote `flutter_webrtc` já funciona no Mac, no Windows
+e no Linux.
+
+Fora deste plano: acessar de outro computador, controlar o celular pelo computador, passar arquivos, ouvir o som
 do computador e gravar a sessão.
 
 ## Confirmado
@@ -266,6 +279,7 @@ do computador e gravar a sessão.
 - Os limites do relay no ar são os padrões. Não vi a configuração nem o tráfego
   contratado do servidor.
 - Os prazos de corte, de 1 e 5 segundos, são metas, sem medição.
+- Os gestos do celular são proposta, sem teste com ninguém.
 - O tamanho das etapas é estimativa pelo código lido.
 - As permissões do Mac (Acessibilidade para controlar), a falta delas no Windows e
   no X11, e o serviço para a tela bloqueada do Windows: conhecimento geral, a
@@ -295,7 +309,7 @@ Se 1, 2 ou 4 falhar, reveja o caminho antes da etapa 1.
 | Conectar sem ninguém no computador | Permitir, escolhendo "sempre" em cada aparelho; ao ligar, o app sugere "perguntar" |
 | Vídeo pelo servidor quando a direta falhar | Sim, com limite próprio, a definir depois do protótipo |
 | Quem usa o servidor reserva | Só você, até decidir como cobrar pelo relay |
-| Primeiro sistema | Mac; Windows e Linux na etapa 5 |
+| Primeiro sistema | Mac; Windows e Linux na etapa 4 |
 | Tela bloqueada | Fora da primeira versão |
 
 O próximo passo é a etapa 0. Aprovado o caminho, a decisão entra em
