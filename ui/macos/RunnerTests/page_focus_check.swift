@@ -58,21 +58,39 @@ struct PageFocusCheck {
     focus.returned(to: window)
     check(!focus.allows(composer, over: page), "na volta de outro app ele é da página")
 
-    func key(_ code: UInt16, at time: TimeInterval) -> NSEvent {
+    func key(
+      _ code: UInt16, at time: TimeInterval, _ flags: NSEvent.ModifierFlags = .command
+    ) -> NSEvent {
       NSEvent.keyEvent(
-        with: .keyDown, location: .zero, modifierFlags: .command, timestamp: time,
+        with: .keyDown, location: .zero, modifierFlags: flags, timestamp: time,
         windowNumber: 0, context: nil, characters: "j", charactersIgnoringModifiers: "j",
         isARepeat: false, keyCode: code)!
     }
     let stub = StubPage(frame: .zero)
     let shortcut = key(38, at: 1)
+    focus.saw(click(300), in: window)
     check(focus.perform(shortcut, on: stub), "o atalho é da página primeiro")
+    check(!focus.allows(composer, over: page), "o atalho que a página usa não tira o teclado dela")
     stub.returning = true
     check(!focus.perform(shortcut, on: stub), "o que ela não quer segue ao menu e à Flutter")
+    check(focus.allows(composer, over: page), "o que o atalho abrir pode tomar o teclado")
     stub.returning = false
     check(!focus.perform(shortcut, on: stub), "devolvido pela Flutter, não volta à página")
     check(stub.asked == 2, "a página não o vê de novo")
     check(focus.perform(key(38, at: 2), on: stub), "o próximo aperto é outro atalho")
+
+    // O ⌃` não passa por performKeyEquivalent: a página o recebe como tecla, e o
+    // WebKit devolve à janela o que ela não quis.
+    focus.saw(click(300), in: window)
+    window.makeFirstResponder(page)
+    focus.saw(key(50, at: 3, .control), in: window)
+    check(!focus.allows(composer, over: page), "o ⌃ vai primeiro à página")
+    focus.saw(key(50, at: 3, .control), in: window)
+    check(focus.allows(composer, over: page), "devolvido, o que ele abrir pode tomar o teclado")
+    focus.saw(click(300), in: window)
+    focus.saw(key(26, at: 4, []), in: window)
+    focus.saw(key(26, at: 4, []), in: window)
+    check(!focus.allows(composer, over: page), "uma letra devolvida não tira o teclado da página")
     print("ok")
   }
 }

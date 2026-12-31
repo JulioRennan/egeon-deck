@@ -30,6 +30,14 @@ final class PageFocus {
       let root = window.contentView?.superview ?? window.contentView
       let hit = root?.hitTest(root?.convert(event.locationInWindow, from: nil) ?? .zero)
       released = Self.page(of: hit) == nil
+    case .keyDown:
+      // O atalho com ⌃ chega à página como tecla comum, e o WebKit manda de volta
+      // à janela o que ela não quis. Só atalho: a letra devolvida não abre nada.
+      guard !event.modifierFlags.isDisjoint(with: [.control, .command]),
+        Self.page(of: window.firstResponder) != nil
+      else { return }
+      if let sent, sent == (event.timestamp, event.keyCode) { release() }
+      sent = (event.timestamp, event.keyCode)
     default:
       break
     }
@@ -44,6 +52,9 @@ final class PageFocus {
     if Self.page(of: window.firstResponder) != nil { released = false }
   }
 
+  /// O último atalho que a janela entregou à página como tecla.
+  private var sent: (at: TimeInterval, key: UInt16)?
+
   /// O último atalho que a página recusou.
   private var refused: (at: TimeInterval, key: UInt16)?
 
@@ -54,6 +65,7 @@ final class PageFocus {
     if let refused, refused == (event.timestamp, event.keyCode) { return false }
     if page.performKeyEquivalent(with: event) { return true }
     refused = (event.timestamp, event.keyCode)
+    release()
     return false
   }
 
