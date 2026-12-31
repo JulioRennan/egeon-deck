@@ -518,7 +518,7 @@ List<MdSpan> parseInline(String text) {
       final close = text.indexOf(mark, i + 2);
       if (close > i + 2) {
         flush();
-        out.add(MdBold(mdPlain(parseInline(text.substring(i + 2, close)))));
+        out.addAll(_styled(text.substring(i + 2, close), MdBold.new));
         i = close + 2;
         continue;
       }
@@ -538,7 +538,7 @@ List<MdSpan> parseInline(String text) {
       final close = _closing(text, ch, i + 1);
       if (close > i + 1) {
         flush();
-        out.add(MdItalic(mdPlain(parseInline(text.substring(i + 1, close)))));
+        out.addAll(_styled(text.substring(i + 1, close), MdItalic.new));
         i = close + 1;
         continue;
       }
@@ -572,6 +572,29 @@ List<MdSpan> parseInline(String text) {
     }
     plain.write(ch);
     i++;
+  }
+  flush();
+  return out;
+}
+
+/// O miolo do negrito ou do itálico: o resto vira texto com [style], mas o link
+/// continua link. Achatado junto, `**[rótulo](url)**` perdia o clique.
+List<MdSpan> _styled(String inner, MdSpan Function(String text) style) {
+  final out = <MdSpan>[];
+  final plain = StringBuffer();
+  void flush() {
+    if (plain.isEmpty) return;
+    out.add(style(plain.toString()));
+    plain.clear();
+  }
+
+  for (final span in parseInline(inner)) {
+    if (span is MdLink) {
+      flush();
+      out.add(span);
+    } else {
+      plain.write(span.plain);
+    }
   }
   flush();
   return out;

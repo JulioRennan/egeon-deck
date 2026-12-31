@@ -346,7 +346,7 @@ pub fn spans(text: &str) -> Vec<Span> {
         {
             flush(&mut out, &mut plain);
             out.push(Span::Link {
-                label: label.to_owned(),
+                label: spans(label).iter().map(span_text).collect(),
                 url: url.to_owned(),
             });
             index = end;
@@ -355,10 +355,7 @@ pub fn spans(text: &str) -> Vec<Span> {
             && close > 0
         {
             flush(&mut out, &mut plain);
-            let bold = &text[index + 2..index + 2 + close];
-            out.push(whole_link(bold).unwrap_or_else(|| Span::Bold {
-                text: bold.to_owned(),
-            }));
+            out.extend(bold_spans(&text[index + 2..index + 2 + close]));
             index += 2 + close + 2;
         } else {
             plain.push(c);
@@ -369,7 +366,19 @@ pub fn spans(text: &str) -> Vec<Span> {
     out
 }
 
-/// O trecho inteiro é uma URL: vira link mesmo entre crases ou em negrito.
+/// O miolo do negrito é lido como o resto do texto: guardá-lo cru mostrava os
+/// colchetes de `**[rótulo](url)**` e tirava o clique (decisão 90).
+fn bold_spans(text: &str) -> Vec<Span> {
+    spans(text)
+        .into_iter()
+        .map(|span| match span {
+            Span::Text { text } => Span::Bold { text },
+            span => span,
+        })
+        .collect()
+}
+
+/// O trecho inteiro é uma URL: vira link mesmo entre crases.
 fn whole_link(text: &str) -> Option<Span> {
     match linked(text).as_slice() {
         [Span::Link { label, url }] if label == text => Some(Span::Link {
@@ -715,6 +724,39 @@ mod tests {
         assert_eq!(
             spans("o localhost: e mylocalhost:1"),
             [text("o localhost: e mylocalhost:1")]
+        );
+    }
+
+    /// O agente destaca o link com negrito, em volta dele ou no rótulo: segue
+    /// link, sem os sinais na tela (decisão 90).
+    #[test]
+    fn link_e_codigo_no_negrito_continuam_o_que_sao() {
+        let url = "https://x.dev/p";
+        assert_eq!(
+            spans("**[o PR](https://x.dev/p)**"),
+            [link_span("o PR", url)]
+        );
+        assert_eq!(
+            spans("**Veja [o PR](https://x.dev/p) antes**, hoje"),
+            [
+                bold("Veja "),
+                link_span("o PR", url),
+                bold(" antes"),
+                text(", hoje")
+            ]
+        );
+        assert_eq!(
+            spans("**Abra https://x.dev/p e rode `npm test`**"),
+            [
+                bold("Abra "),
+                link_span(url, url),
+                bold(" e rode "),
+                code("npm test")
+            ]
+        );
+        assert_eq!(
+            spans("[**o PR** de `main`](https://x.dev/p)"),
+            [link_span("o PR de main", url)]
         );
     }
 

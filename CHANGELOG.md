@@ -110,6 +110,7 @@ citados entre parênteses.
 - No chat, o texto selecionado continua selecionado quando o mouse passa por outros balões ou sai deles, também depois de rolar e na seleção por clique duplo.
 - Na prévia de sites, ⌘C, ⌘V, ⌘X, ⌘A e ⌘Z agem na página em que você clicou, e não no campo do chat. De volta ao chat ou ao terminal, agem neles.
 - Na prévia de sites, a seleção e o campo em que você digitava continuam lá quando você troca de app e volta.
+- Link dentro de negrito (`**[nome](endereço)**`) abre no clique, no chat e no leitor de documentos. No chat aparecia o texto cru, com colchetes e endereço; negrito ou crase no nome do link, e código dentro de negrito, também deixam de mostrar os sinais (decisão 90).
 - O custo volta a contar o Fable 5.2, o Opus 5.6 e o Sonnet 5.6 em quem instalou o Egeon há pouco: o Claude Code deixou de trazer a tabela de preços, e a do Egeon estava desatualizada. A leitura de cache do Sonnet 5.5 também estava com o dobro do preço.
 - Arrastar o mouse no campo de mensagem do chat seleciona o texto e mostra a seleção; antes nada acontecia. Vale também para o texto dos itens da fila.
 - Os modelos novos do Claude Code (como o Opus 5.6 e o Sonnet 5.6) voltam a aparecer na escolha do agente: desde a versão 2.1.338 do CLI o Egeon parava no catálogo antigo (decisão 119).
