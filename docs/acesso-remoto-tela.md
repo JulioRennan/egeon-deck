@@ -109,7 +109,8 @@ há menos imagem para enviar: 1000x700 é 1/7 daquela tela.
 ### Escolher e trocar
 
 - **Escolher:** o botão "Ver o computador" abre a lista de janelas, com ícone, nome e
-  miniatura. O Egeon e o navegador vêm primeiro; "Tela inteira" fica no fim.
+  miniatura. A última usada vem no topo, depois o Egeon e o navegador; "Tela inteira"
+  fica no fim.
 - **Trocar:** o nome da janela, no alto, abre a mesma lista. A conexão continua.
 - **Abrir um app** fica para depois. Até lá, abra pela tela inteira, no Dock.
 - **Fechou a janela:** o celular volta à lista. Nunca passa sozinho a outra janela nem
@@ -492,7 +493,7 @@ Se 1, 2, 4 ou 7 falhar, reveja o caminho antes da etapa 1.
 | Escolha | Recomendação |
 |---|---|
 | Caminho | WebRTC no Egeon; RustDesk como referência, e peças dele só no computador e com a licença resolvida |
-| O que abre primeiro | A lista de janelas, com a última usada no topo; a tela inteira é opção |
+| O que abre primeiro | A lista de janelas: a última usada, o Egeon, o navegador e as outras; a tela inteira no fim |
 | Abrir apps e ajustar a janela ao celular | Depois da primeira versão: não são mouse nem teclado, e o zoom e a tela inteira cobrem o começo |
 | Áudio ou tela primeiro | O áudio, se ele já vai ser feito: constrói a base com menos risco |
 | Conectar sem ninguém no computador | Permitir, escolhendo "sempre" em cada aparelho; ao ligar, o app sugere "perguntar" |
