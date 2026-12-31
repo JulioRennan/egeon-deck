@@ -1,15 +1,28 @@
-//! O git da tarefa: o que foi entregue e o merge na principal.
+//! O git da tarefa: de onde ela sai, o que foi entregue e a entrada na
+//! principal.
 //!
 //! BLOQUEANTE: o runtime chama de fora do ator.
 
+use std::collections::BTreeMap;
+use std::hash::{DefaultHasher, Hasher};
 use std::path::Path;
 
-use super::model::{Place, Site};
+mod glance;
+mod join;
+mod leave;
+mod main_line;
+
+pub use glance::glance;
+pub use join::{Joined, Refused, Settled, join, landed, settle, settle_midway};
+pub use leave::{clearable, drop_branch};
+
+use super::model::{Place, Since, Site};
 use crate::features::path_text;
 use crate::features::worktree::git::Git;
 use crate::features::worktree::model::Failure;
 use crate::features::worktree::routes::OrgSnapshot;
 use crate::features::worktree::{new_bench, service};
+use crate::ports::runner::CommandRunner;
 
 /// O que o core viu na entrega, sem depender da palavra de quem fez.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -19,17 +32,28 @@ pub struct Inspection {
     pub touches_code: bool,
 }
 
-/// Por que o merge não saiu, e com quem fica resolver.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Refused {
-    /// A bancada resolve: conflito, ou commit novo depois da conferência.
-    Bench(String),
-    /// A pasta do projeto está de um jeito que só você muda.
-    You(String),
+/// O que falta para o que está no git valer como entrega. O texto é para o
+/// agente.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum Undelivered {
+    #[error("há mudança sem commit em {0}: faça o commit e entregue de novo")]
+    Loose(String),
+    #[error(
+        "a {base} andou desde que esta branch saiu: rode `git merge {tip}` em {path}, resolva o \
+         que conflitar, rode a verificação do projeto e entregue de novo"
+    )]
+    Behind {
+        base: String,
+        tip: String,
+        path: String,
+    },
+    #[error("não há commit novo nesta branch: faça o commit e entregue de novo")]
+    Empty,
+    #[error("{0}")]
+    Git(String),
 }
 
 /// Os repositórios do projeto e onde cada um ficou na bancada aberta em `root`.
-/// Chamado antes de abrir: a base é a branch em que a pasta está agora.
 pub fn places(
     git: &Git,
     org: &OrgSnapshot,
@@ -38,18 +62,145 @@ pub fn places(
     home: &str,
 ) -> Result<Vec<Place>, String> {
     let (multi, folders) = new_bench::folders(git, org, project, home)?;
-    Ok(folders
-        .into_iter()
-        .map(|f| Place {
+    let place = |f: new_bench::Folder| {
+        let (base, remote) = main_line::find(git, &f.folder, &f.branch);
+        Place {
             path: if multi {
                 path_text::join(root, &f.name)
             } else {
                 root.to_owned()
             },
             root: f.folder,
-            base: f.branch,
-        })
+            base,
+            remote,
+            since: None,
+        }
+    };
+    Ok(folders.into_iter().map(place).collect())
+}
+
+/// Traz do servidor o que entrou na principal de cada repositório do projeto, e
+/// diz de onde a branch nova sai em cada um, pela pasta dele.
+pub fn starts(
+    git: &Git,
+    runner: &dyn CommandRunner,
+    org: &OrgSnapshot,
+    project: &str,
+    home: &str,
+) -> Result<BTreeMap<String, String>, String> {
+    let (_, folders) = new_bench::folders(git, org, project, home)?;
+    for f in &folders {
+        main_line::fetch(git, runner, &f.folder, &f.branch);
+    }
+    let places = places(git, org, project, "", home)?;
+    Ok(places
+        .into_iter()
+        .map(|p| (p.root.clone(), p.tip()))
         .collect())
+}
+
+/// A tarefa com a principal de agora: traz do servidor o que entrou nela, e vê
+/// de novo qual ela é.
+pub fn refresh(git: &Git, runner: &dyn CommandRunner, mut site: Site) -> Site {
+    for place in site.places.iter_mut().filter(|p| !p.in_place()) {
+        main_line::fetch(git, runner, &place.root, &place.base);
+        (place.base, place.remote) = main_line::find(git, &place.root, &place.base);
+    }
+    if let Some(first) = site.places.first() {
+        site.base.clone_from(&first.base);
+    }
+    site
+}
+
+/// As pastas de uma bancada que já existe e a branch de cada uma, vistas na
+/// hora: você pode ter trocado a branch dela.
+pub fn located(
+    git: &Git,
+    org: &OrgSnapshot,
+    project: &str,
+    path: &str,
+    home: &str,
+) -> Result<Vec<(Place, String)>, String> {
+    let top = |folder: &str| service::top_level(git, folder);
+    let mut found = Vec::new();
+    for mut place in places(git, org, project, path, home)? {
+        // A pasta que falta na bancada não é dela.
+        let Some(here) = service::current_branch(git, &place.path) else {
+            continue;
+        };
+        if top(&place.path) == top(&place.root) || here == place.base {
+            place.root.clone_from(&place.path);
+            place.base.clone_from(&here);
+            place.remote = false;
+        }
+        found.push((place, here));
+    }
+    Ok(found)
+}
+
+/// O mesmo, para um pedido que começa agora: a branch, e como cada pasta sem
+/// branch própria está.
+pub fn survey(
+    git: &Git,
+    org: &OrgSnapshot,
+    project: &str,
+    path: &str,
+    home: &str,
+) -> Result<(String, Vec<Place>), String> {
+    let mut branches: Vec<String> = Vec::new();
+    let mut places = Vec::new();
+    for (mut place, branch) in located(git, org, project, path, home)? {
+        if place.in_place() {
+            place.since = since(git, &place.path);
+        }
+        if !branches.contains(&branch) {
+            branches.push(branch);
+        }
+        places.push(place);
+    }
+    Ok((branches.join(" + "), places))
+}
+
+/// Como a pasta está agora, sem mexer nela: o `stash create` só cria um commit
+/// solto com o que já estava alterado.
+fn since(git: &Git, folder: &str) -> Option<Since> {
+    let commit = run(git, &["stash", "create"], folder)
+        .ok()
+        .filter(|c| c.len() >= 40 && c.chars().all(|c| c.is_ascii_hexdigit()))
+        .or_else(|| run(git, &["rev-parse", "HEAD"], folder).ok())?;
+    Some(Since {
+        commit,
+        loose: names(git, LOOSE, folder).len(),
+    })
+}
+
+/// Os arquivos novos que o git ainda não conhece.
+const LOOSE: &[&str] = &["ls-files", "--others", "--exclude-standard", "-z"];
+
+/// Os arquivos que a bancada criou e o git ainda não conhece. Não contam os que
+/// vieram copiados da pasta do projeto, nem o que uma ferramenta guarda em pasta
+/// escondida.
+fn strays(git: &Git, place: &Place) -> Vec<String> {
+    let copied = names(git, LOOSE, &place.root);
+    let mut new = names(git, LOOSE, &place.path);
+    new.retain(|f| !is_of_tool(f) && !copied.contains(f));
+    new
+}
+
+/// O estado que uma ferramenta guarda em pasta escondida: muda sozinho a cada
+/// turno, e não é trabalho de ninguém.
+fn is_of_tool(file: &str) -> bool {
+    file.starts_with('.') && file.contains('/') && !file.starts_with(".github/")
+}
+
+fn names(git: &Git, args: &[&str], folder: &str) -> Vec<String> {
+    let out = git
+        .stdout_bytes(args, Path::new(folder))
+        .unwrap_or_default();
+    out.split(|b| *b == 0)
+        .filter(|n| !n.is_empty())
+        .map(|n| String::from_utf8_lossy(n).into_owned())
+        .collect()
 }
 
 /// Uma branch que nenhum repositório do projeto tem.
@@ -93,6 +244,13 @@ fn head(git: &Git, site: &Site) -> Result<String, String> {
     Ok(heads?.join("+"))
 }
 
+/// Quantos commits a principal tem que esta branch ainda não trouxe.
+fn missing(git: &Git, place: &Place) -> Result<u32, String> {
+    let range = format!("HEAD..{}", place.tip());
+    let count = run(git, &["rev-list", "--count", &range], &place.path)?;
+    Ok(count.parse().unwrap_or(0))
+}
+
 const PROSE: &[&str] = &["md", "markdown", "txt", "rst", "adoc"];
 
 fn is_code(file: &str) -> bool {
@@ -102,223 +260,76 @@ fn is_code(file: &str) -> bool {
         .is_none_or(|e| !PROSE.contains(&e.to_lowercase().as_str()))
 }
 
-pub fn inspect(git: &Git, site: &Site) -> Result<Inspection, String> {
+/// Na pasta do projeto não há commit a cobrar: conta o que mudou nela desde o
+/// pedido. O que não mexe em arquivo, como um anúncio publicado, também se
+/// entrega (D36).
+fn inspect_in_place(git: &Git, site: &Site) -> Inspection {
+    let mut print = DefaultHasher::new();
+    let mut files = 0;
+    let mut touches_code = false;
+    for place in &site.places {
+        let from = place.since.as_ref().map_or("HEAD", |s| s.commit.as_str());
+        let changed = names(git, &["diff", "--name-only", "-z", from], &place.path);
+        let loose = names(git, LOOSE, &place.path);
+        let before = place.since.as_ref().map_or(0, |s| s.loose);
+        let new = loose.len().saturating_sub(before);
+        files += changed.len() + new;
+        touches_code |= changed.iter().any(|f| is_code(f));
+        touches_code |= new > 0 && loose.iter().any(|f| is_code(f));
+        let folder = Path::new(&place.path);
+        print.write(
+            &git.stdout_bytes(&["diff", from], folder)
+                .unwrap_or_default(),
+        );
+        print.write(loose.join("\n").as_bytes());
+    }
+    Inspection {
+        commit: format!("{:016x}", print.finish())[..10].to_owned(),
+        files: u32::try_from(files).unwrap_or(u32::MAX),
+        touches_code,
+    }
+}
+
+pub fn inspect(git: &Git, site: &Site) -> Result<Inspection, Undelivered> {
+    if let Some(gone) = site.places.iter().find(|p| !Path::new(&p.path).is_dir()) {
+        return Err(Undelivered::Git(format!(
+            "a pasta da bancada não existe mais: {}",
+            gone.path
+        )));
+    }
+    if site.in_place() {
+        return Ok(inspect_in_place(git, site));
+    }
     let mut files: Vec<String> = Vec::new();
     let mut commits = 0;
     for place in &site.places {
-        if dirty(git, &place.path)? {
-            return Err(format!(
-                "há mudança sem commit em {}: faça o commit e entregue de novo",
-                place.path
-            ));
+        let ask = |args: &[&str]| run(git, args, &place.path).map_err(Undelivered::Git);
+        if dirty(git, &place.path).map_err(Undelivered::Git)? {
+            return Err(Undelivered::Loose(place.path.clone()));
         }
-        let ahead = format!("{}..HEAD", place.base);
-        commits += run(git, &["rev-list", "--count", &ahead], &place.path)?
+        let tip = place.tip();
+        commits += ask(&["rev-list", "--count", &format!("{tip}..HEAD")])?
             .parse::<u32>()
             .unwrap_or(0);
-        let since = format!("{}...HEAD", place.base);
-        let changed = run(git, &["diff", "--name-only", &since], &place.path)?;
+        if missing(git, place).map_err(Undelivered::Git)? > 0 {
+            return Err(Undelivered::Behind {
+                base: place.base.clone(),
+                path: place.path.clone(),
+                tip,
+            });
+        }
+        let changed = ask(&["diff", "--name-only", &format!("{tip}...HEAD")])?;
         files.extend(changed.lines().map(str::to_owned));
     }
     if commits == 0 {
-        return Err("não há commit novo nesta branch: faça o commit e entregue de novo".to_owned());
+        return Err(Undelivered::Empty);
     }
     Ok(Inspection {
-        commit: head(git, site)?,
+        commit: head(git, site).map_err(Undelivered::Git)?,
         files: u32::try_from(files.len()).unwrap_or(u32::MAX),
         touches_code: files.iter().any(|f| is_code(f)),
     })
 }
 
-/// Leva a branch da tarefa para a de onde ela saiu, em todos os repositórios ou
-/// em nenhum: tudo o que dá para recusar é visto antes do primeiro merge.
-pub fn merge(git: &Git, site: &Site, commit: &str, title: &str) -> Result<(), Refused> {
-    let you = Refused::You;
-    if head(git, site).map_err(you)? != commit {
-        return Err(Refused::Bench(
-            "a branch mudou depois da conferência; entregue de novo".to_owned(),
-        ));
-    }
-    for place in &site.places {
-        let (folder, base) = (&place.root, &place.base);
-        let now = service::current_branch(git, folder).unwrap_or_default();
-        if now != *base {
-            return Err(you(format!(
-                "a pasta {folder} está na branch {now}; volte para {base} e tente de novo"
-            )));
-        }
-        if dirty(git, folder).map_err(you)? {
-            return Err(you(format!(
-                "há mudança sem commit em {folder}; guarde e tente de novo"
-            )));
-        }
-        if let Some(files) = conflicts(git, folder, base, &site.branch) {
-            return Err(Refused::Bench(format!(
-                "conflito com {base} em {files}; traga {base} para a sua branch, resolva e \
-                 entregue de novo"
-            )));
-        }
-    }
-    let message = format!("Merge da tarefa: {title}");
-    let mut done: Vec<&str> = Vec::new();
-    for place in &site.places {
-        let merged = run(
-            git,
-            &["merge", "--no-ff", "-m", &message, &site.branch],
-            &place.root,
-        );
-        if let Err(why) = merged {
-            let _ = run(git, &["merge", "--abort"], &place.root);
-            let before = if done.is_empty() {
-                String::new()
-            } else {
-                format!(" (já entrou em {})", done.join(", "))
-            };
-            return Err(you(format!(
-                "o merge não saiu em {}: {why}{before}",
-                place.root
-            )));
-        }
-        done.push(&place.root);
-    }
-    Ok(())
-}
-
-/// Os arquivos em conflito, sem tocar em nada. O git antigo não tem o
-/// `merge-tree --write-tree`: aí quem diz é o próprio merge.
-fn conflicts(git: &Git, folder: &str, base: &str, branch: &str) -> Option<String> {
-    let args = ["merge-tree", "--write-tree", "--name-only", base, branch];
-    let output = match git.run(&args, Path::new(folder)) {
-        Err(Failure::Git { output, .. }) => output,
-        _ => return None,
-    };
-    let listed: Vec<&str> = output
-        .lines()
-        .skip(1)
-        .take_while(|l| !l.trim().is_empty())
-        .collect();
-    let refused = output.contains("usage:") || output.contains("unknown option");
-    (!refused).then(|| {
-        if listed.is_empty() {
-            folder.to_owned()
-        } else {
-            listed.join(", ")
-        }
-    })
-}
-
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    struct Repo {
-        dir: std::path::PathBuf,
-        site: Site,
-    }
-
-    impl Drop for Repo {
-        fn drop(&mut self) {
-            let _ = std::fs::remove_dir_all(&self.dir);
-        }
-    }
-
-    /// Um repositório de verdade com a worktree da tarefa ao lado.
-    fn repo(name: &str) -> (Git, Repo) {
-        let git = Git::inheriting();
-        let dir = std::env::temp_dir().join(format!("egeon-duo-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        let root = dir.join("app");
-        std::fs::create_dir_all(&root).unwrap();
-        let (root, path) = (
-            root.to_string_lossy().into_owned(),
-            dir.join("tarefa").to_string_lossy().into_owned(),
-        );
-        let go = |args: &[&str]| run(&git, args, &root).unwrap();
-        go(&["init", "-b", "main"]);
-        go(&["config", "user.email", "teste@exemplo.com"]);
-        go(&["config", "user.name", "Teste"]);
-        go(&["config", "commit.gpgsign", "false"]);
-        write(&root, "a.rs", "um\n");
-        go(&["add", "."]);
-        go(&["commit", "-m", "base"]);
-        go(&["worktree", "add", "-b", "duo/chat", &path]);
-        let site = Site {
-            workbench: "w".into(),
-            branch: "duo/chat".into(),
-            base: "main".into(),
-            places: vec![Place {
-                root,
-                path,
-                base: "main".into(),
-            }],
-        };
-        (git, Repo { dir, site })
-    }
-
-    fn write(dir: &str, file: &str, text: &str) {
-        std::fs::write(Path::new(dir).join(file), text).unwrap();
-    }
-
-    fn commit(git: &Git, dir: &str, file: &str, text: &str) {
-        write(dir, file, text);
-        run(git, &["add", "."], dir).unwrap();
-        run(git, &["commit", "-m", "mudança"], dir).unwrap();
-    }
-
-    #[test]
-    fn entrega_sem_commit_ou_com_sobra_volta() {
-        let (git, repo) = repo("entrega");
-        let path = repo.site.places[0].path.clone();
-        assert!(
-            inspect(&git, &repo.site)
-                .unwrap_err()
-                .contains("não há commit novo")
-        );
-        commit(&git, &path, "LEIAME.md", "oi\n");
-        let seen = inspect(&git, &repo.site).unwrap();
-        assert_eq!((seen.files, seen.touches_code), (1, false));
-        write(&path, "a.rs", "dois\n");
-        assert!(
-            inspect(&git, &repo.site)
-                .unwrap_err()
-                .contains("sem commit")
-        );
-        commit(&git, &path, "a.rs", "dois\n");
-        let seen = inspect(&git, &repo.site).unwrap();
-        assert_eq!((seen.files, seen.touches_code), (2, true));
-    }
-
-    #[test]
-    fn merge_entra_na_principal_so_com_o_commit_conferido() {
-        let (git, repo) = repo("merge");
-        let place = repo.site.places[0].clone();
-        commit(&git, &place.path, "a.rs", "dois\n");
-        let seen = inspect(&git, &repo.site).unwrap();
-        commit(&git, &place.path, "b.rs", "depois\n");
-        let refused = merge(&git, &repo.site, &seen.commit, "Chat").unwrap_err();
-        assert!(matches!(refused, Refused::Bench(why) if why.contains("mudou depois")));
-        let seen = inspect(&git, &repo.site).unwrap();
-        write(&place.root, "a.rs", "seu\n");
-        let refused = merge(&git, &repo.site, &seen.commit, "Chat").unwrap_err();
-        assert!(matches!(refused, Refused::You(why) if why.contains("sem commit")));
-        run(&git, &["checkout", "a.rs"], &place.root).unwrap();
-        merge(&git, &repo.site, &seen.commit, "Chat").unwrap();
-        let text = std::fs::read_to_string(Path::new(&place.root).join("a.rs")).unwrap();
-        assert_eq!(text, "dois\n");
-    }
-
-    #[test]
-    fn conflito_e_visto_antes_e_nao_deixa_merge_pela_metade() {
-        let (git, repo) = repo("conflito");
-        let place = repo.site.places[0].clone();
-        commit(&git, &place.path, "a.rs", "da tarefa\n");
-        commit(&git, &place.root, "a.rs", "da principal\n");
-        let seen = inspect(&git, &repo.site).unwrap();
-        let refused = merge(&git, &repo.site, &seen.commit, "Chat").unwrap_err();
-        assert!(
-            matches!(&refused, Refused::Bench(why) if why.contains("conflito") && why.contains("a.rs")),
-            "{refused:?}"
-        );
-        assert!(!dirty(&git, &place.root).unwrap());
-    }
-}
+mod tests;

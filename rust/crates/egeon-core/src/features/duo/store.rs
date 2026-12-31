@@ -4,9 +4,11 @@
 //! duos/<id>/duo.json              a ficha
 //! duos/<id>/trabalhos/<id>.json   cada tarefa, inteira
 //! duos/<id>/rotinas.json          as rotinas
-//! duos/<id>/memoria.json          o que ficou combinado
+//! duos/<id>/recados.json          os recados fora de tarefa, e o que voltou
+//! duos/<id>/memoria.json          o que ela disse e vale sempre
 //! duos/<id>/conversa.jsonl        as falas, só anexa
 //! duos/<id>/registro.jsonl        o que aconteceu, só anexa
+//! duos/<id>/fotos/                as fotos que você mandou
 //! duos-dispensados/<id>-<hora>/   o Duo que você dispensou, inteiro
 //! ```
 //!
@@ -27,6 +29,7 @@ use serde::{Deserialize, Serialize};
 use super::book::{Book, Duo};
 use super::model::{DuoId, Profile, Task};
 use super::office::{LINES, Room, Write};
+use super::photos;
 use super::routine::Routine;
 use super::talk::{Fact, Line};
 use crate::features::json_file::{PersistError, parse, read_bytes, write_pretty};
@@ -35,6 +38,7 @@ pub const DIRECTORY: &str = "duos";
 const PROFILE: &str = "duo.json";
 const TASKS: &str = "trabalhos";
 const ROUTINES: &str = "rotinas.json";
+const ERRANDS: &str = "recados.json";
 const LOG: &str = "registro.jsonl";
 const TALK: &str = "conversa.jsonl";
 const MEMORY: &str = "memoria.json";
@@ -101,6 +105,7 @@ impl DuoStore {
                 .collect();
             tasks.sort_by(|a, b| (a.created_at, &a.id).cmp(&(b.created_at, &b.id)));
             let routines = loaded.read(&directory.join(ROUTINES)).unwrap_or_default();
+            let errands = loaded.read(&directory.join(ERRANDS)).unwrap_or_default();
             let facts: Vec<Fact> = loaded.read(&directory.join(MEMORY)).unwrap_or_default();
             let lines: Vec<Line> = recent(&directory.join(TALK), LINES);
             loaded
@@ -110,6 +115,7 @@ impl DuoStore {
                 profile,
                 tasks,
                 routines,
+                errands,
             });
         }
         loaded
@@ -136,6 +142,13 @@ impl DuoStore {
         recent(&self.directory(duo).join(LOG), count)
     }
 
+    /// Tudo o que ficou registrado de uma tarefa, na ordem.
+    pub fn history(&self, duo: &DuoId, task: &DuoId) -> Vec<LogEntry> {
+        let mut entries = self.recent_log(duo, usize::MAX);
+        entries.retain(|e| e.task.as_deref() == Some(task.as_str()));
+        entries
+    }
+
     /// Grava o que o [`super::office::Office`] mandou.
     pub fn write(&self, write: &Write) -> Result<(), PersistError> {
         match write {
@@ -145,6 +158,9 @@ impl DuoStore {
             Write::Facts(duo, facts) => write_pretty(&self.directory(duo).join(MEMORY), facts),
             Write::Log(duo, entry) => self.log(duo, entry),
             Write::Routines(duo, routines) => self.save_routines(duo, routines),
+            Write::Errands(duo, errands) => {
+                write_pretty(&self.directory(duo).join(ERRANDS), errands)
+            }
             Write::Dismiss(duo, at) => self.dismiss(duo, *at),
         }
     }
@@ -170,6 +186,10 @@ impl DuoStore {
 
     fn directory(&self, duo: &DuoId) -> PathBuf {
         self.root.join(duo.as_str())
+    }
+
+    pub fn photos(&self, duo: &DuoId) -> PathBuf {
+        self.directory(duo).join(photos::DIRECTORY)
     }
 }
 

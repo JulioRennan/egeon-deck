@@ -8,13 +8,13 @@ import '../utils/pixel_motion/duo/duo_face.dart';
 import '../utils/pixel_motion/duo/duo_natures.dart';
 import '../utils/pixel_motion/duo/duo_rigs.dart';
 import '../utils/pixel_motion/duo/duo_scene.dart';
-import '../utils/pixel_motion/duo/duo_show.dart';
 import '../utils/pixel_motion/duo/duo_stage.dart';
-import '../utils/pixel_motion/duo/duo_tale.dart';
+import '../utils/pixel_motion/duo/duo_state_show.dart';
+import '../utils/pixel_motion/duo/duo_states.dart';
 import 'eg/motion_clock.dart';
 
 /// Um rosto lido do disco: a imagem com as partes, para o retrato parado, e as
-/// partes soltas, para as histórias.
+/// partes soltas, para as cenas.
 class DuoSheet {
   DuoSheet._(this.image, this.face);
 
@@ -59,27 +59,27 @@ class DuoSheet {
 }
 
 /// O que está passando no rosto de um Duo. Um só por Duo: o do menu e o da
-/// conversa contam a mesma história juntos. Anda enquanto alguém o vê.
+/// conversa mostram a mesma cena juntos. Anda enquanto alguém o vê.
 class DuoPlayer {
-  DuoPlayer._(this.duo, this._face, DuoTask task, int? seed)
-    : _show = DuoShow(task, nature: duoNatures[_face], seed: seed);
+  DuoPlayer._(this.duo, this._face, DuoState state)
+    : _show = DuoStateShow(state, nature: duoNatures[_face]);
 
   /// O do Duo [duo]. Quem pede devolve com [release].
   factory DuoPlayer.of(
     String duo, {
     required String face,
-    required DuoTask task,
-    @visibleForTesting int? seed,
-  }) => (_live[duo] ??= DuoPlayer._(duo, face, task, seed))
+    required DuoState state,
+    bool still = false,
+  }) => (_live[duo] ??= DuoPlayer._(duo, face, state))
     .._users += 1
-    ..play(face, task);
+    ..play(face, state, still: still);
 
   static final _live = <String, DuoPlayer>{};
 
   @visibleForTesting
   static int get liveCount => _live.length;
 
-  /// O passo das histórias, em batidas inteiras do relógio do app: assim todos
+  /// O passo das cenas, em batidas inteiras do relógio do app: assim todos
   /// os Duos trocam de quadro na mesma batida, 10 vezes por segundo.
   static final step = MotionClock.step * 3;
 
@@ -88,24 +88,32 @@ class DuoPlayer {
   static const _patience = 5;
 
   final String duo;
-  final DuoShow _show;
+  final DuoStateShow _show;
   final _stage = DuoStage();
   String _face;
   DuoScene? _scene;
   final _image = ValueNotifier<ui.Image?>(null);
   Duration _last = Duration.zero;
   int _users = 0, _viewers = 0;
-  bool _drawing = false;
+  bool _drawing = false, _again = false;
+
+  /// Com "reduzir movimento": só o quadro que resume o estado.
+  bool _still = false;
 
   /// O quadro da vez; nulo até o rosto ser lido.
   ValueListenable<ui.Image?> get image => _image;
 
   @visibleForTesting
-  DuoShow get show => _show;
+  DuoStateShow get show => _show;
 
-  void play(String face, DuoTask task) {
-    _show.task = task;
-    if (face == _face && _scene != null) return;
+  void play(String face, DuoState state, {bool still = false}) {
+    final posed = still && (!_still || state.id != _show.state.id);
+    _show.state = state;
+    _still = still;
+    if (face == _face && _scene != null) {
+      if (posed) _draw();
+      return;
+    }
     _face = face;
     _show.nature = duoNatures[face];
     if (DuoSheet.ready(face) case final sheet?) return _wear(sheet);
@@ -169,9 +177,15 @@ class DuoPlayer {
   /// anterior ainda não chegou, este quadro fica de fora.
   void _draw() {
     final scene = _scene;
-    if (scene == null || _drawing) return;
+    if (scene == null) return;
+    if (_drawing) {
+      // Parado não há próxima batida que o desenhe.
+      _again = _still;
+      return;
+    }
     _drawing = true;
-    _show.paint(scene);
+    final state = _show.state;
+    _still ? state.paint(scene, state.entry + state.pose) : _show.paint(scene);
     // A versão síncrona só existe no Impeller; no Skia (Linux, Windows e os
     // testes) ela lança.
     ui.decodeImageFromPixels(
@@ -185,6 +199,10 @@ class DuoPlayer {
         final old = _image.value;
         _image.value = decoded;
         old?.dispose();
+        if (_again) {
+          _again = false;
+          _draw();
+        }
       },
     );
   }

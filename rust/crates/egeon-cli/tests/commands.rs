@@ -154,6 +154,38 @@ fn duo_mostra_a_tarefa_e_relata_uma_linha_por_item() {
 }
 
 #[test]
+fn a_entrega_leva_o_que_abrir_de_onde_o_show_estiver() {
+    for args in [
+        &[
+            "duo",
+            "deliver",
+            "--show",
+            "http://localhost:3000/a b?x=1&y=2",
+            "ficou",
+            "pronto",
+        ][..],
+        &[
+            "duo",
+            "deliver",
+            "ficou",
+            "--show",
+            "http://localhost:3000/a b?x=1&y=2",
+            "pronto",
+        ][..],
+    ] {
+        let server = FakeServer::ok(r#"{"ok":true,"text":"ok"}"#);
+        assert_eq!(egeon(&server, args, b"").code, 0);
+        let seen = server.seen();
+        let wanted = "/duo?do=deliver&show=http%3A//localhost%3A3000/a%20b%3Fx%3D1%26y%3D2&cwd=/";
+        assert!(seen[0].target.starts_with(wanted), "{}", seen[0].target);
+        assert_eq!(seen[0].body, b"ficou pronto");
+    }
+    let server = FakeServer::ok("{}");
+    assert_eq!(egeon(&server, &["duo", "deliver", "--show"], b"").code, 2);
+    assert!(server.seen().is_empty());
+}
+
+#[test]
 fn duo_recusado_diz_so_o_motivo() {
     let refused = |_: &common::Seen| (409, r#"{"error":"falta o item 2"}"#.into());
     let server = FakeServer::start(refused);
@@ -405,7 +437,7 @@ fn sem_argumento_ou_comando_desconhecido_imprime_o_uso_e_sai_com_2() {
     assert!(
         usage.ends_with("  egeon allow <id> [--always]  permite (--always: não pergunta mais)\n")
     );
-    assert_eq!(usage.lines().count(), 29);
+    assert_eq!(usage.lines().count(), 30);
     assert!(usage.contains("\n  egeon preview <arquivo|url>"));
     assert!(!usage.contains("deny"));
     let server = FakeServer::ok("{}");

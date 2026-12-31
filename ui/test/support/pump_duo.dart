@@ -1,4 +1,5 @@
 import 'package:egeon_deck/core/adapters/injector.dart';
+import 'package:egeon_deck/features/duo/presentation/cubit/duo_presence_cubit.dart';
 import 'package:egeon_deck/features/duo/presentation/cubit/duo_screen_cubit.dart';
 import 'package:egeon_deck/features/duo/presentation/cubit/duos_cubit.dart';
 import 'package:flutter/widgets.dart';
@@ -30,6 +31,7 @@ Future<DuoScreenCubit> pumpDuo(
       providers: [
         BlocProvider<DuosCubit>(create: (_) => inject(), lazy: false),
         BlocProvider<DuoScreenCubit>(create: (_) => screen),
+        BlocProvider<DuoPresenceCubit>(create: (_) => inject()),
       ],
       child: egHost(child, size: size, fill: fill),
     ),

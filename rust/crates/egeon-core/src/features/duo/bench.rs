@@ -1,27 +1,44 @@
 //! A bancada que o Duo abre: quem trabalha nela, o que ele escreve a cada um e
 //! como o veredito da revisora volta.
 
-use super::model::{Author, Delivery, Item, ItemState, Profile, Role, Site, Step, StepState, Task};
+use super::model::{
+    Author, Bond, Cast, Delivery, Item, ItemState, Place, Profile, Role, Site, Step, StepState,
+    Task,
+};
+use super::show;
 use crate::features::node::model::{NodeConfig, NodeKind};
+use crate::features::terminal::model::shell_quote;
 use crate::features::workbench::model::{ViewMode, WorkbenchTemplate};
 
 pub const MAESTRO: &str = "maestro";
 pub const REVIEWER: &str = "revisora";
 
-impl Role {
-    pub fn node(self) -> &'static str {
-        match self {
-            Role::Maestro => MAESTRO,
-            Role::Reviewer => REVIEWER,
+impl Default for Cast {
+    fn default() -> Self {
+        Cast {
+            maestro: MAESTRO.to_owned(),
+            reviewer: REVIEWER.to_owned(),
+        }
+    }
+}
+
+impl Cast {
+    /// Os dois com que a bancada do Duo nasce.
+    pub fn is_ours(&self) -> bool {
+        *self == Cast::default()
+    }
+
+    pub fn node(&self, role: Role) -> &str {
+        match role {
+            Role::Maestro => &self.maestro,
+            Role::Reviewer => &self.reviewer,
         }
     }
 
-    pub fn of(node: &str) -> Option<Role> {
-        match node {
-            MAESTRO => Some(Role::Maestro),
-            REVIEWER => Some(Role::Reviewer),
-            _ => None,
-        }
+    pub fn role(&self, node: &str) -> Option<Role> {
+        [Role::Maestro, Role::Reviewer]
+            .into_iter()
+            .find(|r| self.node(*r) == node)
     }
 }
 
@@ -30,14 +47,25 @@ pub fn signature(profile: &Profile) -> String {
     format!("{} (Duo)", profile.name)
 }
 
+/// O papel de quem confere, e o que ele faz em poucas palavras.
+pub fn reviewing(profile: &Profile) -> (String, &'static str) {
+    (reviewer(profile), "Confere a entrega sem alterar nada")
+}
+
 /// Os dois agentes com que a bancada nasce. O maestro nasce ligado pelo core: é
 /// a única bancada em que isso não é um clique seu.
 pub fn template(profile: &Profile, agent: &str) -> WorkbenchTemplate {
+    let cast = Cast::default();
+    let (role, about) = reviewing(profile);
     let node = |role: Role, prompt: String, about: &str| {
-        let mut node = NodeConfig::new(NodeKind::Agent, role.node());
+        let mut node = NodeConfig::new(NodeKind::Agent, cast.node(role));
         node.agent = Some(agent.to_owned());
         node.config.clone_from(&profile.config);
-        node.model.clone_from(&profile.model);
+        let lead = profile.maestro_model.as_ref();
+        node.model = lead
+            .filter(|_| role == Role::Maestro)
+            .or(profile.model.as_ref())
+            .cloned();
         node.effort.clone_from(&profile.effort);
         node.prompt = Some(prompt);
         node.description = Some(about.to_owned());
@@ -47,11 +75,7 @@ pub fn template(profile: &Profile, agent: &str) -> WorkbenchTemplate {
     WorkbenchTemplate {
         nodes: vec![
             node(Role::Maestro, maestro(profile), "Faz o que o Duo pediu"),
-            node(
-                Role::Reviewer,
-                reviewer(profile),
-                "Confere a entrega sem alterar nada",
-            ),
+            node(Role::Reviewer, role, about),
         ],
         base_path: None,
         view: Some(ViewMode::Chat),
@@ -64,17 +88,31 @@ fn maestro(profile: &Profile) -> String {
     format!(
         "Você é o maestro de uma bancada aberta pelo {duo}. Quem pede é ele, em mensagens que \
          começam com \"[ED] mensagem de {duo}\". O usuário pode falar com você a qualquer hora, e \
-         a palavra dele vale mais.\n\n\
-         Como você e o Duo se falam:\n\
-         - Você responde a ele com `egeon duo`, nunca com `egeon send`. Sozinho, ele mostra a \
-         tarefa, a lista de pronto e em que pé está.\n\
-         - Não altere arquivo nenhum antes de a lista ser aprovada.\n\
-         - `egeon duo done <número> \"como conferir\"` marca um item feito.\n\
-         - `egeon duo deliver \"resumo\"` entrega, com tudo em commit nesta branch.\n\
-         - Escolha que dá para desfazer: decida e registre com `egeon trace`. A que não dá: \
-         pergunte e termine com [[ED:ask]]; a resposta chega por mensagem.\n\n\
-         Nunca faça merge na principal, push, release nem deploy. Para dividir o trabalho, crie \
-         agentes com `egeon apply`; a revisora não escreve código, só confere a entrega."
+         a palavra dele vale mais.\n\n{TALKING}\n\n\
+         Para dividir o trabalho, crie agentes com `egeon apply`; a revisora não escreve código, \
+         só confere a entrega."
+    )
+}
+
+const TALKING: &str = "Como você e o Duo se falam:\n\
+     - Você responde a ele com `egeon duo`, nunca com `egeon send`. Sozinho, ele mostra a tarefa, a \
+     lista de pronto e em que pé está.\n\
+     - Não altere arquivo nenhum antes de a lista ser aprovada.\n\
+     - `egeon duo done <número> \"como conferir\"` marca um item feito.\n\
+     - `egeon duo deliver \"resumo\"` entrega o trabalho pronto. Com `--show <endereço ou \
+     arquivo>`, o usuário abre o resultado com um clique.\n\
+     - Escolha que dá para desfazer: decida e registre com `egeon trace`. A que não dá: pergunte e \
+     termine com [[ED:ask]]; a resposta chega por mensagem.\n\n\
+     Merge na principal e push, só quando o Duo disser que o usuário deu o sim. Release e deploy, \
+     nunca.";
+
+/// Quem já trabalhava na bancada não nasceu sabendo do Duo.
+fn terms(profile: &Profile) -> String {
+    let duo = signature(profile);
+    format!(
+        "O usuário deixou esta bancada comigo, o {duo}. O que você já sabe e as suas regras \
+         continuam valendo; o usuário pode falar com você a qualquer hora, e a palavra dele vale \
+         mais.\n\n{TALKING}\n\n---\n\n"
     )
 }
 
@@ -95,6 +133,7 @@ fn mark(item: &Item) -> &'static str {
         ItemState::Doing => "em andamento",
         ItemState::Claimed => "feito, falta conferir",
         ItemState::Verified => "conferido",
+        ItemState::Waived => "aceito pelo usuário como está",
         ItemState::Removed => "retirado",
     }
 }
@@ -123,6 +162,7 @@ fn list(step: &Step) -> String {
 
 fn standing(step: &Step) -> &'static str {
     match step.state {
+        StepState::Standby => "em espera de um pedido",
         StepState::Queued => "na fila",
         StepState::Listing => "montando a lista: ninguém altera arquivo ainda",
         StepState::Working => "lista aprovada, trabalhando",
@@ -143,13 +183,23 @@ pub fn sheet(task: &Task, step: &Step) -> String {
         task.request,
         standing(step)
     );
+    let in_place = task.site.as_ref().is_some_and(Site::in_place);
     if let Some(site) = &task.site {
-        out.push_str(&format!("Branch: {} (sai de {})\n", site.branch, site.base));
+        out.push_str(&if in_place {
+            "Onde: direto na pasta do projeto, sem branch própria\n".to_owned()
+        } else {
+            format!("Branch: {} (sai de {})\n", site.branch, site.base)
+        });
     }
     if let Some(delivery) = &step.delivery {
+        let commit = if in_place {
+            "sem commit ainda".to_owned()
+        } else {
+            format!("commit {}", delivery.commit)
+        };
         out.push_str(&format!(
-            "Entrega: commit {}, {} arquivo(s) alterado(s)\n",
-            delivery.commit, delivery.files
+            "Entrega: {commit}, {} arquivo(s) alterado(s)\n",
+            delivery.files
         ));
         if let Some(summary) = &delivery.summary {
             out.push_str(&format!("O maestro disse: {summary}\n"));
@@ -169,6 +219,9 @@ pub fn sheet(task: &Task, step: &Step) -> String {
             out.push_str(&format!("Observação da revisão: {note}\n"));
         }
     }
+    if let Some(shown) = &step.show {
+        out.push_str(&format!("Dá para ver em: {}\n", show::plain(shown)));
+    }
     if step.rounds > 0 {
         out.push_str(&format!("Voltas da revisão: {}\n", step.rounds));
     }
@@ -177,9 +230,14 @@ pub fn sheet(task: &Task, step: &Step) -> String {
 }
 
 /// O primeiro recado: o pedido, e a lista para completar.
-pub fn brief(task: &Task, step: &Step, again: bool) -> String {
-    let again = if again {
-        "Esta é uma nova tentativa: o que já foi feito continua nesta branch.\n\n"
+pub fn brief(profile: &Profile, task: &Task, step: &Step) -> String {
+    let terms = if task.bond == Bond::Adopted {
+        terms(profile)
+    } else {
+        String::new()
+    };
+    let again = if step.tries > 0 {
+        "Esta é uma nova tentativa: o que já foi feito continua aí.\n\n"
     } else {
         ""
     };
@@ -189,7 +247,7 @@ pub fn brief(task: &Task, step: &Step, again: bool) -> String {
         format!("{}\n\n", task.brief.trim())
     };
     format!(
-        "Tarefa: {}\n\n{again}{brief}O que o usuário pediu: \"{}\"\n\n\
+        "{terms}Tarefa: {}\n\n{again}{brief}O que o usuário pediu: \"{}\"\n\n\
          O que tem de estar pronto no fim:\n{}\n\n\
          Antes de alterar qualquer arquivo, leia o código e complete a lista com o que falta do \
          lado técnico, um item por linha:\n\n\
@@ -202,30 +260,134 @@ pub fn brief(task: &Task, step: &Step, again: bool) -> String {
     )
 }
 
-pub fn start(step: &Step) -> String {
+/// Quando entregar: a bancada sem branch própria só faz commit depois do sim.
+fn ending(site: Option<&Site>) -> String {
+    let when = if site.is_some_and(Site::in_place) {
+        "Você trabalha direto na pasta do projeto: não faça commit, ele vem depois do sim do \
+         usuário. No fim: egeon duo deliver \"resumo em uma ou duas linhas\""
+    } else {
+        "No fim, com tudo em commit nesta branch: egeon duo deliver \"resumo em uma ou duas linhas\""
+    };
+    format!("{when}\n\n{SHOWING}")
+}
+
+/// O usuário não vai atrás de como abrir: quem entrega diz (D41).
+const SHOWING: &str = "O usuário pode querer ver o resultado antes do sim dele. Se ele se vê no \
+                       navegador, deixe o site rodando num terminal `shell` desta bancada (crie \
+                       com `egeon apply`, com o comando em `cmd` e numa porta livre) e entregue com \
+                       o endereço da página que mudou: egeon duo deliver --show \
+                       http://localhost:<porta>/<página> \"resumo\". Se é um documento, --show \
+                       <arquivo>. Se não há o que ver, entregue sem --show.";
+
+pub fn start(task: &Task, step: &Step) -> String {
     format!(
         "Lista aprovada, pode trabalhar.\n\n{}\n\n\
-         A cada item feito: egeon duo done <número> \"como conferir\"\n\
-         No fim, com tudo em commit nesta branch: egeon duo deliver \"resumo em uma ou duas \
-         linhas\"",
-        list(step)
+         A cada item feito: egeon duo done <número> \"como conferir\"\n{}",
+        list(step),
+        ending(task.site.as_ref())
+    )
+}
+
+/// Outro pedido para quem já trabalha, ou já tinha entregado.
+pub fn more(task: &Task, step: &Step, said: &str) -> String {
+    format!(
+        "Chegou mais um pedido para esta tarefa: {said}\n\nA lista agora:\n{}\n\n\
+         O que já estava combinado continua valendo. Faltou algo do lado técnico? `egeon duo \
+         items`.\n{}",
+        list(step),
+        ending(task.site.as_ref())
+    )
+}
+
+/// Você aprovou o que foi feito direto na pasta do projeto.
+pub fn commit(title: &str) -> String {
+    format!(
+        "O usuário aprovou \"{title}\". Faça o commit nesta branch só do que é desta tarefa, sem \
+         push. Se já está em commit, ou se nenhum arquivo mudou, não faça nada. Termine dizendo em \
+         uma linha como ficou."
+    )
+}
+
+/// Você deu o resultado por bom, e parte dele ainda não está em commit.
+pub const AS_IT_IS: &str = "O usuário aceitou o resultado como está: não mude mais nada. Faça o \
+                            commit do que falta desta tarefa, com os arquivos novos dela, e \
+                            entregue com `egeon duo deliver`.";
+
+/// Você deu o sim, e a principal fica num servidor.
+pub fn land(title: &str, site: &Site) -> String {
+    let base = &site.base;
+    let folders = if let [only] = site.places.as_slice() {
+        format!("em {}", only.path)
+    } else {
+        let all: Vec<&str> = site.places.iter().map(|p| p.path.as_str()).collect();
+        format!("em cada um destes repositórios: {}", all.join(", "))
+    };
+    format!(
+        "O usuário deu o sim: leve \"{title}\" para a {base} do servidor. É a branch {branch}, \
+         {folders}.\n\n\
+         Faça do jeito que este projeto faz. Se for por pull request, abra ou atualize o desta \
+         branch, espere a verificação automática e faça o merge dele. Este sim vale para o push da \
+         branch e para esse merge, e para mais nada: não mude o código, não force o push, não pule \
+         verificação, não faça release nem deploy.\n\n\
+         Se faltar a aprovação de alguém ou uma permissão, pare aí. Termine dizendo em uma linha \
+         como ficou, com o link do pull request, se houver.",
+        branch = site.branch
     )
 }
 
 pub fn check(task: &Task, step: &Step, site: &Site, delivery: &Delivery) -> String {
     let said = delivery.summary.as_deref().unwrap_or("(sem resumo)");
+    let what = if site.in_place() {
+        let since: Vec<String> = site
+            .places
+            .iter()
+            .filter_map(|p| {
+                let from = &p.since.as_ref()?.commit;
+                Some(format!("`git -C {} diff {from}`", shell_quote(&p.path)))
+            })
+            .collect();
+        if since.is_empty() {
+            "foi feita direto na pasta, que não tem git".to_owned()
+        } else {
+            format!(
+                "foi feita direto na pasta do projeto, ainda sem commit. O que mudou desde o \
+                 pedido: {}; arquivo novo aparece no `git status`",
+                since.join(", ")
+            )
+        }
+    } else {
+        let mut tips: Vec<String> = site.places.iter().map(Place::tip).collect();
+        tips.dedup();
+        format!(
+            "commit {} da branch {}, que vai para {}. Só o que está em commit entra lá: se ficou \
+             arquivo novo da tarefa fora do git (`git status`), é falta",
+            delivery.commit,
+            site.branch,
+            tips.join(" e ")
+        )
+    };
+    let shown = step.show.as_deref().map_or_else(String::new, |s| {
+        format!(
+            " O resultado abre em {}: confira por lá também, como quem usa.",
+            show::plain(s)
+        )
+    });
+    let waived = if step.live_items().any(|i| i.state == ItemState::Waived) {
+        "\n\nO que o usuário aceitou como está não se julga. Se algo quebrou fora dos itens, \
+         escreva a linha \"geral falta <o que quebrou>\"; se está tudo certo, \"geral ok <o que \
+         provou>\"."
+    } else {
+        ""
+    };
     format!(
-        "Confira a entrega da tarefa \"{}\": commit {} da branch {}, que saiu de {}.\n\
+        "Confira a entrega da tarefa \"{}\": {what}.\n\
          O maestro disse: {said}\n\n{}\n\n\
-         Leia o que mudou, rode os testes do projeto e julgue cada item. Não altere nada. \
-         Responda com uma linha por item, começando pelo número:\n\n\
+         Leia o que mudou, rode os testes do projeto e julgue cada item. Não altere \
+         nada.{shown} Responda com uma linha por item, começando pelo número:\n\n\
          egeon duo review <<'MB'\n1 ok <o que provou>\n2 falta <o que está errado>\nMB\n\n\
          Linha sem número vale como observação. Se o projeto não tem teste automático, escreva \
-         \"sem teste automático\".",
+         \"sem teste automático\".{waived}",
         task.title,
-        delivery.commit,
-        site.branch,
-        site.base,
         list(step)
     )
 }
@@ -242,6 +404,41 @@ pub fn correct(step: &Step, why: &str, other_agent: bool) -> String {
          Corrija, marque de novo com `egeon duo done` o que voltou e entregue com `egeon duo \
          deliver`.",
         list(step)
+    )
+}
+
+/// A principal andou: trazer o que entrou e entregar de novo.
+pub fn catch_up(site: &Site, entered: &str) -> String {
+    let folders: Vec<String> = site
+        .places
+        .iter()
+        .map(|p| format!("git -C {} merge {}", shell_quote(&p.path), p.tip()))
+        .collect();
+    format!(
+        "Entrou na {}: {entered}. Com tudo o que é seu em commit, traga isso para a sua \
+         branch:\n\n{}\n\n\
+         Se conflitar, resolva sem perder o que entrou. Rode a verificação do projeto e entregue de \
+         novo com `egeon duo deliver`. A lista não muda: a revisora confere tudo outra vez.",
+        site.base,
+        folders.join("\n")
+    )
+}
+
+/// Você quis ver o resultado, e o site não está mais no ar.
+pub fn rise(url: &str) -> String {
+    format!(
+        "O usuário quer ver o resultado desta tarefa, e nada responde em {url}. Suba o site de novo \
+         num terminal `shell` desta bancada, nesse mesmo endereço, e deixe rodando. Não altere mais \
+         nada. Se não der, diga por quê em uma linha."
+    )
+}
+
+/// Um recado fora de tarefa. Quem não nasceu com o Duo tentaria responder pelo
+/// `egeon send`, e ele não é um terminal.
+pub fn aside(text: &str) -> String {
+    format!(
+        "{text}\n\n(Responda aqui mesmo, sem `egeon send`: eu leio a sua última mensagem quando o \
+         turno acabar.)"
     )
 }
 
@@ -280,11 +477,24 @@ pub fn nudge(state: StepState, to: Role) -> &'static str {
 pub struct Verdict {
     /// `(item, aprovado, o que provou ou o que falta)`.
     pub items: Vec<(String, bool, String)>,
+    /// Algo quebrou fora dos itens.
+    pub broken: bool,
     pub note: Option<String>,
 }
 
+impl Verdict {
+    pub fn approved(&self) -> bool {
+        !self.broken && self.items.iter().all(|(_, ok, _)| *ok)
+    }
+}
+
+/// O que ela escreve no lugar do número quando fala da entrega inteira.
+const WHOLE: &str = "geral";
+
 pub fn verdict(step: &Step, text: &str) -> Result<Verdict, String> {
-    let known: Vec<&str> = step.live_items().map(|i| i.id.as_str()).collect();
+    let judged = step.live_items().filter(|i| i.state != ItemState::Waived);
+    let known: Vec<&str> = judged.map(|i| i.id.as_str()).collect();
+    let mut broken = false;
     let clean = |word: &str| {
         word.trim_matches(|c: char| !c.is_alphanumeric())
             .to_lowercase()
@@ -306,6 +516,11 @@ pub fn verdict(step: &Step, text: &str) -> Result<Verdict, String> {
                 continue;
             }
         };
+        if id == WHOLE {
+            broken |= !approved;
+            notes.push(line);
+            continue;
+        }
         if !known.contains(&id.as_str()) {
             return Err(format!("não há item {id} na lista"));
         }
@@ -323,8 +538,12 @@ pub fn verdict(step: &Step, text: &str) -> Result<Verdict, String> {
     if !missing.is_empty() {
         return Err(format!("faltou julgar: {}", missing.join(", ")));
     }
+    if items.is_empty() && notes.is_empty() {
+        return Err(format!("faltou a linha \"{WHOLE}\""));
+    }
     Ok(Verdict {
         items,
+        broken,
         note: (!notes.is_empty()).then(|| notes.join("\n")),
     })
 }
@@ -379,11 +598,16 @@ mod tests {
             name: "Egeon".into(),
             face: "dragao".into(),
             projects: vec![],
+            workspaces: None,
             config: Some("/tmp/conta".into()),
             model: Some("opus".into()),
             effort: None,
             voice: None,
             held: false,
+            limit: 3,
+            routine_model: Some("haiku".into()),
+            maestro_model: Some("sonnet".into()),
+            tone: crate::protocol::duo::DuoTone::Direct,
         };
         let template = template(&profile, "claude");
         let [maestro, reviewer] = template.nodes.as_slice() else {
@@ -391,7 +615,14 @@ mod tests {
         };
         assert!(maestro.is_maestro() && !reviewer.is_maestro());
         assert_eq!(maestro.config.as_deref(), Some("/tmp/conta"));
+        assert_eq!(maestro.model.as_deref(), Some("sonnet"));
+        assert_eq!(reviewer.model.as_deref(), Some("opus"));
+        assert_eq!(
+            profile.clone().for_lane(false).model.as_deref(),
+            Some("opus")
+        );
+        assert_eq!(profile.for_lane(true).model.as_deref(), Some("haiku"));
         assert!(maestro.prompt.as_deref().unwrap().contains("Egeon (Duo)"));
-        assert_eq!(Role::of(&reviewer.id), Some(Role::Reviewer));
+        assert_eq!(Cast::default().role(&reviewer.id), Some(Role::Reviewer));
     }
 }

@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import '../../../../core/domain/entities/organization.dart';
-import '../entities/duo.dart';
 import '../entities/duo_board.dart';
 import '../repository/duo_repository.dart';
 
@@ -12,17 +11,19 @@ class WatchDuos {
   final DuoRepository _repository;
 
   Stream<DuoBoard> call() => Stream.multi((out) {
-    List<Duo>? duos;
+    DuosSeen? seen;
     var organization = const Organization();
     void push() {
-      if (duos case final duos?) {
-        out.add(DuoBoard(duos: duos, organization: organization));
+      if (seen case (:final duos, :final drawings)) {
+        out.add(
+          DuoBoard(duos: duos, drawings: drawings, organization: organization),
+        );
       }
     }
 
     final parts = [
       _repository.watch().listen((next) {
-        duos = next;
+        seen = next;
         push();
       }, onError: out.addError),
       _repository.watchOrganization().listen((next) {

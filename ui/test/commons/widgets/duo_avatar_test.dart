@@ -1,5 +1,4 @@
-import 'package:egeon_deck/commons/utils/pixel_motion/duo/duo_tale.dart';
-import 'package:egeon_deck/commons/utils/pixel_motion/duo/duo_tales.dart';
+import 'package:egeon_deck/commons/utils/pixel_motion/duo/duo_states.dart';
 import 'package:egeon_deck/commons/widgets/duo_avatar.dart';
 import 'package:egeon_deck/commons/widgets/duo_player.dart';
 import 'package:egeon_deck/commons/widgets/eg/motion_clock.dart';
@@ -9,7 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/eg_host.dart';
 
-DuoTask task(String id) => duoTasks.firstWhere((t) => t.id == id);
+DuoState state(String id) => duoStates.firstWhere((s) => s.id == id);
 
 // ignore: invalid_use_of_protected_member
 bool get ticking => MotionClock.instance.hasListeners;
@@ -54,7 +53,7 @@ class SwapState extends State<Swap> {
 }
 
 void main() {
-  testWidgets('sem tarefa é o retrato, e o relógio não anda', (tester) async {
+  testWidgets('sem estado é o retrato, e o relógio não anda', (tester) async {
     await tester.pumpWidget(egHost(const DuoAvatar('dragao')));
     await settle(tester);
     expect(painter(tester, find.byType(DuoAvatar)), '_PortraitPainter');
@@ -63,11 +62,11 @@ void main() {
     await leave(tester);
   });
 
-  testWidgets('conta a história a no máximo 10 quadros por segundo', (
+  testWidgets('mostra a cena a no máximo 10 quadros por segundo', (
     tester,
   ) async {
     await tester.pumpWidget(
-      egHost(DuoAvatar('dragao', duo: 'egeon', task: task('acompanhando'))),
+      egHost(DuoAvatar('dragao', duo: 'egeon', state: state('trabalhando'))),
     );
     await settle(tester);
     final avatar = find.byType(DuoAvatar);
@@ -88,9 +87,9 @@ void main() {
     await leave(tester);
   });
 
-  testWidgets('os rostos do mesmo Duo passam a mesma história', (tester) async {
+  testWidgets('os rostos do mesmo Duo mostram a mesma cena', (tester) async {
     Widget face(String duo, double size) =>
-        DuoAvatar('hidra', duo: duo, task: task('folga'), size: size);
+        DuoAvatar('hidra', duo: duo, state: state('parado'), size: size);
     await tester.pumpWidget(
       egHost(
         Row(children: [face('agro', 28), face('agro', 92), face('outro', 28)]),
@@ -101,30 +100,36 @@ void main() {
     await leave(tester);
   });
 
-  testWidgets('trocar a tarefa e o rosto troca o que passa', (tester) async {
+  testWidgets('trocar o estado e o rosto troca o que passa', (tester) async {
     final host = GlobalKey<SwapState>();
     Widget face(String face, String what) =>
-        DuoAvatar(face, duo: 'egeon', task: task(what));
-    await tester.pumpWidget(egHost(Swap(face('dragao', 'folga'), key: host)));
+        DuoAvatar(face, duo: 'egeon', state: state(what));
+    await tester.pumpWidget(egHost(Swap(face('dragao', 'parado'), key: host)));
     await settle(tester);
-    final player = DuoPlayer.of('egeon', face: 'dragao', task: task('folga'));
+    final player = DuoPlayer.of(
+      'egeon',
+      face: 'dragao',
+      state: state('parado'),
+    );
     host.currentState!.to(face('yeti', 'esperando'));
     await settle(tester);
-    expect(player.show.task.id, 'esperando');
+    expect(player.show.state.id, 'esperando');
     expect(find.bySemanticsLabel('Yeti'), findsOneWidget);
     player.release();
     await leave(tester);
   });
 
-  testWidgets('com "reduzir movimento" fica parado no retrato', (tester) async {
+  testWidgets('com "reduzir movimento" fica só o quadro que resume o estado', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       egHost(
-        DuoAvatar('fenix', duo: 'egeon', task: task('acompanhando')),
+        DuoAvatar('fenix', duo: 'egeon', state: state('trabalhando')),
         reduceMotion: true,
       ),
     );
     await settle(tester);
-    expect(painter(tester, find.byType(DuoAvatar)), '_PortraitPainter');
+    expect(painter(tester, find.byType(DuoAvatar)), '_FramePainter');
     expect(ticking, isFalse);
     await leave(tester);
   });
@@ -133,7 +138,7 @@ void main() {
     final host = GlobalKey<SwapState>();
     Widget face(bool shown) => TickerMode(
       enabled: shown,
-      child: DuoAvatar('kraken', duo: 'egeon', task: task('folga')),
+      child: DuoAvatar('kraken', duo: 'egeon', state: state('parado')),
     );
     await tester.pumpWidget(egHost(Swap(face(true), key: host)));
     await settle(tester);

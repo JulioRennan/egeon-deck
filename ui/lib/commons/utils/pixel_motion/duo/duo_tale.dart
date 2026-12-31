@@ -11,6 +11,14 @@ class DuoReel {
 
   void act(int frames, DuoAct draw) => _acts.add((frames, draw));
 
+  void paint(DuoScene k, int frame) {
+    var i = frame;
+    for (final (long, draw) in _acts) {
+      if (i < long) return draw(k, long == 1 ? 1 : i / (long - 1), i);
+      i -= long;
+    }
+  }
+
   /// Guarda o que ele segura e sobe o balcão; [also] entra junto. ([x], [y]) é
   /// onde a história o deixa sentado.
   void open([void Function(DuoScene k)? also, num y = 0, num x = 0]) =>
@@ -38,8 +46,8 @@ class DuoReel {
       });
 }
 
-/// Uma história: o que ele faz enquanto a tarefa dura. Começa e termina na pose
-/// parada, para qualquer uma emendar com qualquer outra.
+/// Uma história que só um bicho faz, quando está parado há um tempo. Começa e
+/// termina na pose do retrato, para emendar com a cena de antes e a de depois.
 class DuoTale {
   DuoTale(this.id, this.name, this.line, void Function(DuoReel r) write) {
     write(_reel);
@@ -55,19 +63,15 @@ class DuoTale {
 
   /// [beat] deixa a respiração andar com a história parada no mesmo quadro.
   void paint(DuoScene k, int frame, {int? beat}) {
-    var i = frame % frames;
     k
       ..frame = beat ?? frame
       ..sink = 0
       ..stage.clear();
-    for (final (long, draw) in _reel._acts) {
-      if (i < long) return draw(k, long == 1 ? 1 : i / (long - 1), i);
-      i -= long;
-    }
+    _reel.paint(k, frame % frames);
   }
 }
 
-/// Um cacoete do bicho: para uma história qualquer num quadro calmo, passa por
+/// Um cacoete do bicho: para a cena num quadro calmo, passa por
 /// cima da pose e devolve a cena no mesmo lugar.
 class DuoQuirk {
   const DuoQuirk(this.id, this.name, this.line, this.mood, this.draw);
@@ -78,9 +82,9 @@ class DuoQuirk {
   final DuoMood Function(DuoScene k, int i) mood;
   final void Function(DuoScene k, int i) draw;
 
-  void paint(DuoScene k, DuoTale tale, int frame, int i) {
+  void over(DuoScene k, int i, void Function() scene) {
     k.mood = mood(k, i);
-    tale.paint(k, frame, beat: frame + i);
+    scene();
     draw(k, i);
     k.mood = null;
   }
@@ -92,26 +96,4 @@ class DuoNature {
 
   final DuoQuirk quirk;
   final List<DuoTale> tales;
-}
-
-/// O que o Duo está fazendo, e as histórias que podem passar nessa hora.
-class DuoTask {
-  const DuoTask(
-    this.id,
-    this.name,
-    this.when,
-    this.tales, {
-    this.rest = (1, 2),
-    this.long = false,
-  });
-
-  final String id, name, when;
-  final List<DuoTale> tales;
-
-  /// Quantas respirações entre uma história e outra, a menor e a maior.
-  final (int, int) rest;
-
-  /// Os estados em que ele passa mais tempo: é onde cabe a história que é só
-  /// do bicho.
-  final bool long;
 }

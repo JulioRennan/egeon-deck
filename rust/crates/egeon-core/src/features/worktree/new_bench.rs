@@ -10,6 +10,7 @@
 //! BLOQUEANTE, como [`super::routes::worktree`]: o git leva de segundos a
 //! minutos, e o ator aplica o [`WorktreeEffect`] que sai daqui.
 
+use std::collections::BTreeMap;
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -373,13 +374,34 @@ fn judge(
     (verdict, plans)
 }
 
+/// De onde a branch nova sai.
+#[derive(Debug, Clone, Copy, Default)]
+pub enum Base<'a> {
+    /// Da branch em que cada repositório está.
+    #[default]
+    Current,
+    /// Da mesma em todos.
+    Same(&'a str),
+    /// De uma em cada repositório, pela pasta dele.
+    Each(&'a BTreeMap<String, String>),
+}
+
+impl<'a> Base<'a> {
+    fn of(self, repo: &'a Repo) -> &'a str {
+        match self {
+            Base::Current => &repo.branch,
+            Base::Same(base) => base,
+            Base::Each(bases) => bases.get(&repo.folder).unwrap_or(&repo.branch),
+        }
+    }
+}
+
 /// O que a janela pediu.
 #[derive(Debug, Clone, Copy)]
 pub struct Request<'a> {
     pub project: &'a str,
     pub branch: &'a str,
-    /// De onde a branch sai; nada, da branch em que cada repositório está.
-    pub base: Option<&'a str>,
+    pub base: Base<'a>,
     /// Em branco, a bancada leva o nome da branch até o primeiro prompt dar um
     /// a ela (decisão 77).
     pub name: Option<&'a str>,
@@ -509,7 +531,7 @@ fn open_all<'a>(
     git: &Git,
     repos: &[(&'a Repo, BranchPlan)],
     branch: &BranchName,
-    base: Option<&str>,
+    base: Base<'a>,
     root: &str,
     multi: bool,
     make_link: &dyn Fn(&Path, &Path) -> io::Result<()>,
@@ -544,9 +566,7 @@ fn open_all<'a>(
                 reference: reference.clone(),
                 commit: commit(reference)?,
             }),
-            BranchPlan::New => {
-                Step::Open(BranchStart::Commit(commit(base.unwrap_or(&repo.branch))?))
-            }
+            BranchPlan::New => Step::Open(BranchStart::Commit(commit(base.of(repo))?)),
             BranchPlan::ExistingLocal => Step::Open(BranchStart::Existing),
             // A que está em uso já foi recusada antes de chegar aqui.
             BranchPlan::AlreadyCheckedOut(at) => Step::Reopen(at.clone()),

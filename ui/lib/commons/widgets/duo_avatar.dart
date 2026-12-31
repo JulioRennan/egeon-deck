@@ -6,21 +6,21 @@ import 'package:flutter/widgets.dart';
 
 import '../../theme/egeon_duo_art.dart';
 import '../utils/duo_faces.dart';
-import '../utils/pixel_motion/duo/duo_tale.dart';
+import '../utils/pixel_motion/duo/duo_states.dart';
 import 'duo_player.dart';
 import 'moving_avatar.dart';
 
-/// O rosto do Duo num disco da cor dele (decisões 140 e 149). Com [task] conta
-/// uma história conforme o que o Duo está fazendo; sem ela, é o retrato parado.
+/// O rosto do Duo num disco da cor dele (decisões 140 e 156). Com [state]
+/// mostra o que o Duo está fazendo; sem ele, é o retrato parado.
 class DuoAvatar extends StatelessWidget {
-  const DuoAvatar(this.face, {this.duo, this.task, this.size = 40, super.key})
-    : assert((duo == null) == (task == null), 'quem conta história tem dono');
+  const DuoAvatar(this.face, {this.duo, this.state, this.size = 40, super.key})
+    : assert((duo == null) == (state == null), 'quem se mexe tem dono');
 
   final String face;
 
-  /// De quem é: os rostos do mesmo Duo contam a mesma história juntos.
+  /// De quem é: os rostos do mesmo Duo mostram a mesma cena juntos.
   final String? duo;
-  final DuoTask? task;
+  final DuoState? state;
   final double size;
 
   @override
@@ -45,9 +45,9 @@ class DuoAvatar extends StatelessWidget {
         label: duoFaces[id],
         child: ClipOval(
           child: RepaintBoundary(
-            child: task == null || !avatarMotion
+            child: state == null || !avatarMotion
                 ? _Portrait(id)
-                : _Moving(duo!, id, task!),
+                : _Moving(duo!, id, state!),
           ),
         ),
       ),
@@ -56,38 +56,45 @@ class DuoAvatar extends StatelessWidget {
 }
 
 class _Moving extends StatefulWidget {
-  const _Moving(this.duo, this.face, this.task);
+  const _Moving(this.duo, this.face, this.scene);
 
   final String duo, face;
-  final DuoTask task;
+  final DuoState scene;
 
   @override
   State<_Moving> createState() => _MovingState();
 }
 
 class _MovingState extends State<_Moving> {
-  late DuoPlayer _player = _join();
+  DuoPlayer? _joined;
   var _watching = false;
   var _still = false;
 
-  DuoPlayer _join() =>
-      DuoPlayer.of(widget.duo, face: widget.face, task: widget.task);
+  DuoPlayer get _player => _joined ??= DuoPlayer.of(
+    widget.duo,
+    face: widget.face,
+    state: widget.scene,
+    still: _still,
+  );
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _still = MediaQuery.disableAnimationsOf(context);
+    _player.play(widget.face, widget.scene, still: _still);
     _watch(!_still && TickerMode.valuesOf(context).enabled);
   }
 
   @override
   void didUpdateWidget(_Moving old) {
     super.didUpdateWidget(old);
-    if (old.duo == widget.duo) return _player.play(widget.face, widget.task);
+    if (old.duo == widget.duo) {
+      return _player.play(widget.face, widget.scene, still: _still);
+    }
     final watching = _watching;
     _watch(false);
     _player.release();
-    _player = _join();
+    _joined = null;
     _watch(watching);
   }
 
@@ -106,7 +113,6 @@ class _MovingState extends State<_Moving> {
 
   @override
   Widget build(BuildContext context) {
-    if (_still) return _Portrait(widget.face);
     return CustomPaint(
       size: Size.infinite,
       painter: _FramePainter(

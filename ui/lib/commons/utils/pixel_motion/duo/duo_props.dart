@@ -104,6 +104,15 @@ extension DuoProps on DuoStage {
     );
   }
 
+  /// Uma onda de som do lado direito de ([x], [y]).
+  void arc(num x, num y, num r, int color, double alpha) {
+    for (var a = -.75; a <= .75; a += .8 / r) {
+      for (final wide in const [0, 1]) {
+        dot(x + cos(a) * (r + wide), y + sin(a) * (r + wide), color, alpha);
+      }
+    }
+  }
+
   /// Riscos de batida em volta de um ponto.
   void knock(num x, num y, int beat, {int color = _Art.white, num r = 7}) {
     for (var i = 0; i < 6; i++) {

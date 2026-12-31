@@ -6,6 +6,7 @@ import '../domain/usecase/shape_duo.dart';
 import '../domain/usecase/talk_to_duo.dart';
 import '../domain/usecase/watch_duos.dart';
 import '../presentation/cubit/duo_form_cubit.dart';
+import '../presentation/cubit/duo_presence_cubit.dart';
 import '../presentation/cubit/duo_screen_cubit.dart';
 import '../presentation/cubit/duos_cubit.dart';
 import '../presentation/cubit/routine_form_cubit.dart';
@@ -26,6 +27,7 @@ void registerDuoDomain() {
     () => DuosCubit(watch: inject(), talk: inject(), routines: inject()),
   );
   Injector.factory(DuoScreenCubit.new);
+  Injector.factory(DuoPresenceCubit.new);
   Injector.factory(() => DuoFormCubit(inject()));
   Injector.factoryParam<RoutineFormCubit, RoutineTarget>(
     (target) => RoutineFormCubit(target, inject()),

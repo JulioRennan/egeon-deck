@@ -32,6 +32,7 @@ import '../../../files/presentation/page/files_scope.dart';
 import '../../../files/presentation/cubit/files_cubit.dart';
 import '../../../goto/presentation/page/goto_page.dart';
 import '../../../duo/domain/errors/duo_error.dart';
+import '../../../duo/presentation/cubit/duo_presence_cubit.dart';
 import '../../../duo/presentation/cubit/duo_screen_cubit.dart';
 import '../../../duo/presentation/cubit/duos_cubit.dart';
 import '../../../duo/presentation/page/duo_page.dart';
@@ -211,6 +212,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
       BlocProvider(create: (_) => inject<TemplateCubit>()),
       BlocProvider(lazy: false, create: (_) => inject<DuosCubit>()),
       BlocProvider(create: (_) => inject<DuoScreenCubit>()),
+      BlocProvider(create: (_) => inject<DuoPresenceCubit>()),
       BlocProvider(lazy: false, create: (_) => inject<RemoteCubit>()),
       BlocProvider(
         lazy: false,
@@ -331,6 +333,12 @@ class _HomeShellPageState extends State<HomeShellPage> {
     unawaited(_openDuo(context, duo));
   }
 
+  /// Todos os Duos, no lugar da bancada.
+  Future<void> _showDuos(BuildContext context) async {
+    final screen = context.read<DuoScreenCubit>();
+    if (await _leaveTemplate(context)) screen.showAll();
+  }
+
   Future<void> _createDuo(BuildContext context) async {
     final duos = context.read<DuosCubit>();
     final name = await showDuoForm(context);
@@ -383,7 +391,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
     // Um template ou um Duo no lugar da bancada.
     bool covered() =>
         overlayContext.read<TemplateCubit>().state is TemplateOnScreen ||
-        overlayContext.read<DuoScreenCubit>().state.duo != null;
+        overlayContext.read<DuoScreenCubit>().state.isOpen;
     // Com um deles na tela, trocar de bancada sai dele antes…
     Future<void> toBench(VoidCallback go) async {
       if (await _toFront(overlayContext)) go();
@@ -399,6 +407,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
     void openDuo(String duo, {String? job}) =>
         unawaited(_openDuo(overlayContext, duo, job: job));
     void createDuo() => unawaited(_createDuo(overlayContext));
+    void showDuos() => unawaited(_showDuos(overlayContext));
     void closeTab() =>
         covered() ? unawaited(_toFront(overlayContext)) : tabs.closeActive();
     void showPanel(PanelKind panel) => onBench(() => shell.togglePanel(panel));
@@ -455,7 +464,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
                     },
                   );
                   final duo = context.select<DuoScreenCubit, bool>(
-                    (d) => d.state.duo != null,
+                    (d) => d.state.isOpen,
                   );
                   // As bancadas dos Duos moram na seção deles: saem de "Suas
                   // bancadas" e do trilho. Em texto, para só mudar com o conjunto.
@@ -497,6 +506,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
                                       .select(id),
                                 ),
                                 onCreate: createDuo,
+                                onAll: showDuos,
                               ),
                               taken: theirs,
                               ownerOf: DuoBenchFace.new,
@@ -574,15 +584,21 @@ class _HomeShellPageState extends State<HomeShellPage> {
                           split: false,
                           focused: true,
                           beside: !collapsed,
-                          child: DuoPage(
-                            voice: (duo, builder) => DuoVoiceHost(
-                              duo: duo,
-                              shown: _duoTalk,
-                              builder: builder,
-                            ),
-                            onBench: (id) => toBench(
-                              () => overlayContext.read<SidebarCubit>().select(
-                                id,
+                          child: PreviewSlot(
+                            builder: benchPreviewView,
+                            child: DuoPage(
+                              voice: (duo, builder) => DuoVoiceHost(
+                                duo: duo,
+                                shown: _duoTalk,
+                                builder: builder,
+                              ),
+                              onCreate: createDuo,
+                              onRemoveBench: (id, name) =>
+                                  ask(RemoveBench(id, name)),
+                              onBench: (id) => toBench(
+                                () => overlayContext
+                                    .read<SidebarCubit>()
+                                    .select(id),
                               ),
                             ),
                           ),

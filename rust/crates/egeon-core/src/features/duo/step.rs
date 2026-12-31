@@ -2,7 +2,9 @@
 //! em `docs/duo/maquina.md`, "Os estados".
 
 use super::error::DuoError;
-use super::model::{Author, Delivery, Item, ItemState, Proof, Review, Role, Step, StepState};
+use super::model::{
+    Author, Check, Delivery, Item, ItemState, Proof, Review, Role, Step, StepState,
+};
 
 /// Sem avanço por este tempo, o core age. Ponto de partida, não medida.
 pub const STALL_MS: u64 = 15 * 60 * 1000;
@@ -10,6 +12,8 @@ pub const STALL_MS: u64 = 15 * 60 * 1000;
 pub const MAX_RESTARTS: u32 = 2;
 /// Voltas da revisão; a última é com outro agente.
 pub const MAX_ROUNDS: u32 = 3;
+/// O que entrou na principal quando não foi outra tarefa dele.
+pub const ELSEWHERE: &str = "trabalho feito fora desta tarefa";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Event {
@@ -27,7 +31,12 @@ pub enum Event {
         item: String,
         how: Option<String>,
     },
-    Deliver(Delivery),
+    Deliver {
+        delivery: Delivery,
+        /// O que abrir para ver o resultado (D41). Sem isto, vale o da entrega
+        /// anterior.
+        show: Option<String>,
+    },
     Verify {
         item: String,
         proof: Proof,
@@ -46,10 +55,23 @@ pub enum Event {
     SendBack {
         why: String,
     },
+    /// Você pediu algo a uma bancada que já está com ele: em espera, ela
+    /// começa; trabalhando ou pronta, o pedido soma (D34).
+    Request {
+        items: Vec<(String, String)>,
+    },
     /// Estava aceita, mas o merge pediu mais trabalho da bancada.
     Reopen {
         why: String,
     },
+    /// A base andou depois da conferência: trazer o que entrou e conferir de
+    /// novo (D32). `entered` é o que entrou.
+    CatchUp {
+        entered: String,
+    },
+    /// Você deu o resultado por bom como está, com item por conferir ou não
+    /// (D40).
+    Settle(Good),
     /// Houve avanço que não mexe na lista, como um commit.
     Progress,
     /// Só você sabe responder: a etapa espera sem segurar a fila (D1).
@@ -66,6 +88,17 @@ pub enum Event {
     },
     Retry,
     Abandon,
+}
+
+/// Em que pé está no git o que você deu por bom.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Good {
+    /// Em commit e em dia com a principal: é isto que entra.
+    Delivered(Delivery),
+    /// Falta a bancada pôr em commit o que já fez.
+    Loose,
+    /// Falta trazer o que entrou na principal, e isso é conferido.
+    Behind,
 }
 
 /// O que o core tem de fazer. Este módulo só decide; quem executa é o runtime.
@@ -86,6 +119,18 @@ pub enum Effect {
         step: String,
         why: String,
         other_agent: bool,
+    },
+    CatchUp {
+        step: String,
+        entered: String,
+    },
+    /// Parar quem estiver no meio de algo: você já deu por bom.
+    Halt {
+        step: String,
+    },
+    /// Pôr em commit o que já existe, sem mudar mais nada.
+    Commit {
+        step: String,
     },
     /// Levar a etapa aceita para a branch da tarefa.
     Join {
@@ -125,6 +170,8 @@ impl Step {
             items,
             delivery: None,
             review: None,
+            show: None,
+            checks: vec![],
             rounds: 0,
             stalls: 0,
             progress_at: now,
@@ -135,6 +182,10 @@ impl Step {
             wake: None,
             question: None,
             nudges: 0,
+            behind: false,
+            catching_up: false,
+            waived: false,
+            tries: 0,
         }
     }
 
@@ -171,19 +222,52 @@ impl Step {
         Ok(())
     }
 
+    /// A bancada está aberta, e nada foi pedido a ela.
+    pub(super) fn park(&mut self, workbench: &str, now: u64) -> Result<(), DuoError> {
+        self.expect(&[StepState::Queued])?;
+        self.workbench = Some(workbench.to_owned());
+        self.state = StepState::Standby;
+        self.progress_at = now;
+        Ok(())
+    }
+
     fn change(&mut self, event: Event) -> Result<Vec<Effect>, DuoError> {
-        use StepState::{Abandoned, Accepted, Blocked, Checking, Fixing, Listing, Queued, Working};
+        use StepState::{
+            Abandoned, Accepted, Blocked, Checking, Fixing, Listing, Queued, Standby, Working,
+        };
         let step = self.id.clone();
         match event {
             Event::Propose { items, by, note } => {
                 self.expect(&[Listing, Working, Checking, Fixing])?;
-                for (id, text) in items {
-                    if self.items.iter().any(|i| i.id == id) {
-                        return Err(DuoError::DuplicateItem(id));
+                self.add(items, by, note.as_deref())?;
+                Ok(vec![])
+            }
+            Event::Request { items } => {
+                if self.state == StepState::WithYou {
+                    return Err(DuoError::WithYou);
+                }
+                self.expect(&[
+                    Standby, Queued, Listing, Working, Checking, Fixing, Accepted, Blocked,
+                ])?;
+                self.add(items, Author::Duo, None)?;
+                self.catching_up = false;
+                self.waived = false;
+                match self.state {
+                    // Quem confere não tem a entrega com o que entrou agora.
+                    Checking | Accepted => {
+                        self.letters.retain(|l| l.to == Role::Maestro);
+                        self.rounds = 0;
+                        self.delivery = None;
+                        self.review = None;
+                        self.wake = None;
+                        self.state = Fixing;
                     }
-                    let mut item = Item::new(&id, &text, by);
-                    item.note.clone_from(&note);
-                    self.items.push(item);
+                    Standby => {
+                        self.wake = None;
+                        self.state = Queued;
+                    }
+                    Blocked => return self.change(Event::Retry),
+                    _ => {}
                 }
                 Ok(vec![])
             }
@@ -203,11 +287,14 @@ impl Step {
             Event::Claim { item, how } => {
                 self.expect(&[Working, Fixing])?;
                 let item = self.item(&item)?;
-                item.state = ItemState::Claimed;
-                item.claim = how.or(item.claim.take());
+                // O que você aceitou não volta a pedir prova.
+                if item.state != ItemState::Waived {
+                    item.state = ItemState::Claimed;
+                    item.claim = how.or(item.claim.take());
+                }
                 Ok(vec![])
             }
-            Event::Deliver(delivery) => {
+            Event::Deliver { delivery, show } => {
                 // Em conferência, só quando você devolveu dizendo que terminou:
                 // ali a entrega ainda não tem commit.
                 if self.state != Checking || self.delivery.is_some() {
@@ -218,7 +305,13 @@ impl Step {
                     return Err(DuoError::Undone(undone));
                 }
                 self.delivery = Some(delivery);
+                self.show = show.or(self.show.take());
                 self.review = None;
+                self.behind = false;
+                if std::mem::take(&mut self.waived) {
+                    self.state = Accepted;
+                    return Ok(vec![Effect::Join { step }]);
+                }
                 self.state = Checking;
                 Ok(vec![Effect::Check { step }])
             }
@@ -263,6 +356,11 @@ impl Step {
                 self.expect(&[Checking])?;
                 self.provable()?;
                 self.state = Accepted;
+                self.catching_up = false;
+                if self.behind {
+                    let entered = "outra tarefa, enquanto esta era conferida".to_owned();
+                    return self.change(Event::CatchUp { entered });
+                }
                 Ok(vec![Effect::Join { step }])
             }
             Event::SendBack { why } => {
@@ -287,6 +385,59 @@ impl Step {
                     why,
                     other_agent: false,
                 }])
+            }
+            Event::CatchUp { entered } => {
+                self.expect(&[Accepted])?;
+                self.rounds = 0;
+                self.behind = false;
+                self.catching_up = true;
+                self.state = Fixing;
+                Ok(vec![Effect::CatchUp { step, entered }])
+            }
+            Event::Settle(good) => {
+                self.expect(&[
+                    Listing,
+                    Working,
+                    Checking,
+                    Fixing,
+                    Blocked,
+                    StepState::WithYou,
+                ])?;
+                // A que está com você só para quando você mandar.
+                let halt = self.state.is_active().then(|| step.clone());
+                let mut effects: Vec<Effect> =
+                    halt.map(|step| Effect::Halt { step }).into_iter().collect();
+                for item in &mut self.items {
+                    item.waive();
+                }
+                self.settle();
+                self.paused = false;
+                self.return_to = None;
+                self.blocked_by = None;
+                self.review = None;
+                self.rounds = 0;
+                self.behind = false;
+                self.checks.clear();
+                self.catching_up = matches!(good, Good::Behind);
+                self.waived = matches!(good, Good::Loose);
+                self.state = Fixing;
+                effects.push(match good {
+                    Good::Delivered(delivery) => {
+                        self.delivery = Some(delivery);
+                        self.state = Accepted;
+                        Effect::Join { step }
+                    }
+                    Good::Loose => {
+                        self.delivery = None;
+                        Effect::Commit { step }
+                    }
+                    Good::Behind => {
+                        self.delivery = None;
+                        let entered = ELSEWHERE.to_owned();
+                        Effect::CatchUp { step, entered }
+                    }
+                });
+                Ok(effects)
             }
             Event::Progress => {
                 self.expect(&[Listing, Working, Checking, Fixing])?;
@@ -345,6 +496,10 @@ impl Step {
                 self.delivery = None;
                 self.review = None;
                 self.rounds = 0;
+                self.behind = false;
+                self.catching_up = false;
+                self.waived = false;
+                self.tries += 1;
                 Ok(vec![])
             }
             Event::Abandon => {
@@ -357,6 +512,28 @@ impl Step {
                 Ok(vec![Effect::StopWriting { step }])
             }
         }
+    }
+
+    /// A principal andou antes do commit do que você aceitou: o que entrar
+    /// junto com ele ninguém viu, e volta a ser conferido (D32).
+    pub(super) fn fell_behind(&mut self) {
+        if std::mem::take(&mut self.waived) {
+            self.catching_up = true;
+        }
+    }
+
+    /// O que você pode conferir nesta entrega. O que já tinha marcado continua,
+    /// se for o mesmo.
+    pub(super) fn set_checks(&mut self, texts: Vec<String>) {
+        let before = std::mem::take(&mut self.checks);
+        let seen = |text: &str| before.iter().any(|c| c.seen && c.text == text);
+        self.checks = texts
+            .into_iter()
+            .map(|text| Check {
+                seen: seen(&text),
+                text,
+            })
+            .collect();
     }
 
     /// O prazo de quem não avança: interrompe, reinicia e, por fim, impede.
@@ -395,6 +572,23 @@ impl Step {
         self.question = None;
     }
 
+    fn add(
+        &mut self,
+        items: Vec<(String, String)>,
+        by: Author,
+        note: Option<&str>,
+    ) -> Result<(), DuoError> {
+        for (id, text) in items {
+            if self.items.iter().any(|i| i.id == id) {
+                return Err(DuoError::DuplicateItem(id));
+            }
+            let mut item = Item::new(&id, &text, by);
+            item.note = note.map(str::to_owned);
+            self.items.push(item);
+        }
+        Ok(())
+    }
+
     /// Os itens que contam: os retirados ficam só para mostrar o motivo.
     pub fn live_items(&self) -> impl Iterator<Item = &Item> {
         self.items.iter().filter(|i| i.state != ItemState::Removed)
@@ -403,8 +597,10 @@ impl Step {
     fn provable(&self) -> Result<(), DuoError> {
         let delivery = self.delivery.as_ref().ok_or(DuoError::NoDelivery)?;
         let unproven = self.ids(|i| {
-            i.state != ItemState::Verified
-                || i.proof.as_ref().is_none_or(|p| p.commit != delivery.commit)
+            let proof = i.proof.as_ref();
+            i.state != ItemState::Waived
+                && (i.state != ItemState::Verified
+                    || proof.is_none_or(|p| p.commit != delivery.commit))
         });
         if !unproven.is_empty() {
             return Err(DuoError::Unproven(unproven));

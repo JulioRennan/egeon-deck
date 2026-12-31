@@ -26,8 +26,8 @@ use super::chat::{
 };
 use super::dictation::{DictationKey, DictationState};
 use super::duo::{
-    DuoAnswer, DuoForget, DuoForm, DuoRef, DuoRoutineMove, DuoRoutineSave, DuoSay, DuoTaskMove,
-    DuosState,
+    DuoAdopt, DuoAnswer, DuoCheckMark, DuoForget, DuoForm, DuoHistoryOf, DuoRef, DuoRoutineMove,
+    DuoRoutineSave, DuoSay, DuoShow, DuoTaskMove, DuosState,
 };
 use super::files::{
     FileRef, FileState, FileSyntax, FileWrite, FilesChanges, FilesFind, FilesLayout, FilesList,
@@ -407,6 +407,14 @@ pub enum CommandKind {
     /// Responder a pergunta que espera numa tarefa, direto na bancada dela.
     DuoAnswer(DuoAnswer),
     DuoTask(DuoTaskMove),
+    /// Deixar uma bancada que já existe com ele: nada nela para nem recomeça.
+    DuoAdopt(DuoAdopt),
+    /// Abrir o resultado de uma tarefa ao lado da conversa, ou fechá-lo.
+    DuoShow(DuoShow),
+    /// Marcar um dos pontos a conferir. Não muda a conta da tarefa.
+    DuoCheck(DuoCheckMark),
+    /// O que aconteceu numa tarefa, do pedido ao fim.
+    DuoHistory(DuoHistoryOf),
     DuoForget(DuoForget),
     /// Criar uma rotina, ou mudar a que já existe.
     DuoRoutineSave(DuoRoutineSave),

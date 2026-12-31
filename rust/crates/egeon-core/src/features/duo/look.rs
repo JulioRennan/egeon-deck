@@ -2,9 +2,14 @@
 //!
 //! BLOQUEANTE: o runtime chama de fora do ator.
 
+mod near;
+
+pub use near::{Close, Near, Places, near};
+
 use std::path::PathBuf;
 use std::time::Duration;
 
+use super::model::Cast;
 use super::routine::Source;
 use crate::features::activity::model::Activity;
 use crate::features::trace::store::recent_entries;
@@ -18,14 +23,96 @@ const READ_LIMIT: Duration = Duration::from_secs(20);
 /// As últimas anotações de cada bancada.
 const ENTRIES: usize = 6;
 
-/// Uma bancada dos projetos do Duo, como o ator a vê agora.
+/// Uma bancada do app, como o ator a vê agora.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Bench {
     pub id: String,
     pub name: String,
+    /// O id do projeto, e o nome.
     pub project: String,
-    /// Cada terminal e o que ele faz.
-    pub nodes: Vec<(String, String)>,
+    pub project_name: String,
+    pub agents: Vec<Agent>,
+    /// O que os agentes dela esperam de alguém agora.
+    pub asks: Vec<Ask>,
+}
+
+/// Um pedido aberto numa bancada, como a mesa de permissões o tem.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Ask {
+    pub id: String,
+    pub workbench: String,
+    pub node: String,
+    /// A ferramenta e o que ela faria, numa linha.
+    pub what: String,
+    /// É só o `egeon`, o canal da própria bancada: quem confere é o core.
+    pub ours: bool,
+    /// `Some` quando é pergunta, e não permissão: o texto e as opções.
+    pub question: Option<(String, Vec<String>)>,
+    pub opened_at: u64,
+}
+
+/// Um terminal com IA e o que ele faz.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Agent {
+    pub node: String,
+    pub maestro: bool,
+    pub activity: Activity,
+}
+
+impl Agent {
+    /// Alguém, que não é você, tem o próximo passo.
+    pub fn is_busy(&self) -> bool {
+        matches!(
+            self.activity,
+            Activity::Working
+                | Activity::Background
+                | Activity::Awaiting(_)
+                | Activity::Retrying { .. }
+        )
+    }
+}
+
+impl Bench {
+    /// Quem faz e quem confere: o maestro dela, ou o primeiro agente; e o que
+    /// tem nome de revisor, ou a nossa, que nasce na primeira conferência.
+    pub fn cast(&self) -> Option<Cast> {
+        let lead = self
+            .agents
+            .iter()
+            .find(|a| a.maestro)
+            .or(self.agents.first())?;
+        let reviews = |node: &str| {
+            let node = node.to_lowercase();
+            node.contains("revis") || node.contains("review")
+        };
+        let reviewer = self
+            .agents
+            .iter()
+            .map(|a| &a.node)
+            .find(|n| **n != lead.node && reviews(n));
+        Some(Cast {
+            maestro: lead.node.clone(),
+            reviewer: reviewer.cloned().unwrap_or(Cast::default().reviewer),
+        })
+    }
+
+    pub fn agent(&self, node: &str) -> Option<&Agent> {
+        self.agents.iter().find(|a| a.node == node)
+    }
+
+    /// "maestro: trabalhando, revisora: parado".
+    pub fn doing(&self) -> String {
+        let agents: Vec<String> = self
+            .agents
+            .iter()
+            .map(|a| format!("{}: {}", a.node, doing(&a.activity)))
+            .collect();
+        if agents.is_empty() {
+            "nenhum".to_owned()
+        } else {
+            agents.join(", ")
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -116,11 +203,6 @@ fn benches(sight: &Sight) -> String {
         .benches
         .iter()
         .map(|bench| {
-            let nodes: Vec<String> = bench
-                .nodes
-                .iter()
-                .map(|(node, state)| format!("{node}: {state}"))
-                .collect();
             let notes = recent_entries(&sight.workbenches, &bench.id, ENTRIES);
             let notes = if notes.is_empty() {
                 "nada anotado".to_owned()
@@ -130,12 +212,8 @@ fn benches(sight: &Sight) -> String {
             format!(
                 "- {} ({}). Terminais: {}. Últimas anotações:\n  {notes}",
                 bench.name,
-                bench.project,
-                if nodes.is_empty() {
-                    "nenhum".to_owned()
-                } else {
-                    nodes.join(", ")
-                },
+                bench.project_name,
+                bench.doing(),
             )
         })
         .collect();
@@ -268,8 +346,14 @@ mod tests {
             benches: vec![Bench {
                 id: "aaaa1111".into(),
                 name: "Chat".into(),
-                project: "deck".into(),
-                nodes: vec![("maestro".into(), "trabalhando".into())],
+                project: "p1".into(),
+                project_name: "deck".into(),
+                agents: vec![Agent {
+                    node: "maestro".into(),
+                    maestro: true,
+                    activity: Activity::Working,
+                }],
+                asks: vec![],
             }],
             folders: vec![Folder {
                 project: "deck".into(),

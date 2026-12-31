@@ -1788,7 +1788,7 @@ fn request<'a>(project: &'a str, branch: &'a str) -> new_bench::Request<'a> {
     new_bench::Request {
         project,
         branch,
-        base: None,
+        base: new_bench::Base::Current,
         name: None,
         template: None,
     }
@@ -2068,7 +2068,7 @@ fn bancada_nova_sai_da_base_com_o_nome_e_o_template_e_sem_o_que_esta_alterado() 
 
     let template = dupla();
     let (reply, effects) = p.open(new_bench::Request {
-        base: Some("develop"),
+        base: new_bench::Base::Same("develop"),
         name: Some(" Login "),
         template: Some(&template),
         ..request(&p.single, "feat/x")

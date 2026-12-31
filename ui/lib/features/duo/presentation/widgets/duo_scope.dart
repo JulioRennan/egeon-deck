@@ -11,17 +11,28 @@ import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
 import 'duo_parts.dart';
 
+/// O workspace foi dado inteiro: o projeto que entrar nele depois também é do
+/// Duo. O de pasta ausente não dá para marcar, e não conta.
+bool isWholeWorkspace(OrgWorkspace workspace, Set<String> chosen) {
+  final possible = workspace.projects.where((p) => p.exists);
+  return possible.isNotEmpty && possible.every((p) => chosen.contains(p.id));
+}
+
 /// Do que ele cuida: os projetos sob o workspace deles. Marcar o workspace
-/// marca os projetos que ele tem hoje.
+/// marca os projetos que ele tem.
 class DuoScope extends StatefulWidget {
   const DuoScope({
     required this.workspaces,
     required this.chosen,
     required this.onChanged,
+    this.taken = const {},
     super.key,
   });
 
   final List<OrgWorkspace> workspaces;
+
+  /// Os projetos que já são de outro Duo, com o nome dele.
+  final Map<String, String> taken;
 
   /// Ids dos projetos marcados.
   final Set<String> chosen;
@@ -61,7 +72,7 @@ class _DuoScopeState extends State<DuoScope> {
   void _set(Iterable<OrgProject> projects, {required bool on}) {
     final ids = {
       for (final p in projects)
-        if (p.exists || !on) p.id,
+        if (!widget.taken.containsKey(p.id) && (p.exists || !on)) p.id,
     };
     widget.onChanged(
       on ? {...widget.chosen, ...ids} : widget.chosen.difference(ids),
@@ -99,6 +110,7 @@ class _DuoScopeState extends State<DuoScope> {
               workspace: workspace,
               projects: projects,
               chosen: widget.chosen,
+              taken: widget.taken,
               onSet: _set,
             ),
           ),
@@ -112,6 +124,7 @@ class _Workspace extends StatelessWidget {
     required this.workspace,
     required this.projects,
     required this.chosen,
+    required this.taken,
     required this.onSet,
   });
 
@@ -120,14 +133,18 @@ class _Workspace extends StatelessWidget {
   /// Os que a busca deixou.
   final List<OrgProject> projects;
   final Set<String> chosen;
+  final Map<String, String> taken;
   final void Function(Iterable<OrgProject> projects, {required bool on}) onSet;
 
   @override
   Widget build(BuildContext context) {
     final all = workspace.projects;
     final marked = all.where((p) => chosen.contains(p.id)).length;
-    final possible = all.where((p) => p.exists).length;
-    final whole = marked > 0 && marked >= possible;
+    final whole = isWholeWorkspace(workspace, chosen);
+    // Com um projeto de outro Duo no meio, o workspace nunca fica inteiro: o
+    // clique marca e desmarca o que sobra.
+    final free = all.where((p) => p.exists && !taken.containsKey(p.id));
+    final full = free.isNotEmpty && free.every((p) => chosen.contains(p.id));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -141,12 +158,14 @@ class _Workspace extends StatelessWidget {
             side: 20,
             radius: 6,
           ),
-          note: marked == 0
+          note: whole
+              ? 'Tudo, e os projetos novos'
+              : marked == 0
               ? '${all.length} ${all.length == 1 ? 'projeto' : 'projetos'}'
               : '$marked de ${all.length}',
           checked: whole,
           partly: marked > 0 && !whole,
-          onPressed: possible == 0 ? null : () => onSet(all, on: !whole),
+          onPressed: free.isEmpty ? null : () => onSet(all, on: !full),
         ),
         Container(
           margin: const EdgeInsets.only(left: 17),
@@ -161,9 +180,15 @@ class _Workspace extends StatelessWidget {
                 _Row(
                   key: ValueKey('duo-scope-${project.id}'),
                   label: project.name,
-                  note: project.exists ? project.path : 'pasta ausente',
+                  note: switch (taken[project.id]) {
+                    final owner? => 'É do $owner',
+                    null => project.exists ? project.path : 'pasta ausente',
+                  },
                   checked: chosen.contains(project.id),
-                  onPressed: project.exists || chosen.contains(project.id)
+                  box: !taken.containsKey(project.id),
+                  onPressed: taken.containsKey(project.id)
+                      ? null
+                      : project.exists || chosen.contains(project.id)
                       ? () => onSet([project], on: !chosen.contains(project.id))
                       : null,
                 ),
@@ -183,6 +208,7 @@ class _Row extends StatelessWidget {
     required this.onPressed,
     this.partly = false,
     this.strong = false,
+    this.box = true,
     this.leading,
     super.key,
   });
@@ -194,6 +220,9 @@ class _Row extends StatelessWidget {
   /// Uma parte do workspace: o traço, em vez do certo.
   final bool partly;
   final bool strong;
+
+  /// O que é de outro Duo não tem o que marcar.
+  final bool box;
   final Widget? leading;
   final VoidCallback? onPressed;
 
@@ -232,19 +261,20 @@ class _Row extends StatelessWidget {
                   style: duoSmall(context),
                 ),
               ),
-              ControlBox(
-                on: checked || partly,
-                state: s,
-                shape: BoxShape.rectangle,
-                child: checked || partly
-                    ? EgIcon(
-                        partly ? EgIcons.minus : EgIcons.check,
-                        size: EgIconSize.xs,
-                        bold: true,
-                        color: c.onAccent,
-                      )
-                    : null,
-              ),
+              if (box)
+                ControlBox(
+                  on: checked || partly,
+                  state: s,
+                  shape: BoxShape.rectangle,
+                  child: checked || partly
+                      ? EgIcon(
+                          partly ? EgIcons.minus : EgIcons.check,
+                          size: EgIconSize.xs,
+                          bold: true,
+                          color: c.onAccent,
+                        )
+                      : null,
+                ),
             ],
           ),
         ),

@@ -96,6 +96,28 @@ void main() {
     expect(cubit.state, isA<DuoScreenClosed>());
   });
 
+  test('a tela: configurar e ver todos também cobrem a bancada', () {
+    final cubit = DuoScreenCubit();
+    addTearDown(cubit.close);
+    expect(cubit.state.isOpen, isFalse);
+    cubit.configure('egeon');
+    expect((cubit.state.duo, cubit.state.isOpen), ('egeon', true));
+    cubit.showAll();
+    expect((cubit.state.duo, cubit.state.isOpen), (null, true));
+    cubit.hide();
+    expect(cubit.state.isOpen, isFalse);
+  });
+
+  test('o começo de frase leva à conversa e só vale para aquele Duo', () {
+    final cubit = DuoScreenCubit()..show('egeon', job: 'a');
+    addTearDown(cubit.close);
+    cubit.draft('egeon', 'Em “a”, ');
+    expect((cubit.state as DuoScreenOpen).tab, DuoTab.talk);
+    expect(cubit.takeDraft('aurora'), isNull);
+    expect(cubit.takeDraft('egeon'), 'Em “a”, ');
+    expect(cubit.takeDraft('egeon'), isNull);
+  });
+
   group('o formulário', () {
     late DuoFormCubit cubit;
     setUp(() {

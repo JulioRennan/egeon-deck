@@ -674,8 +674,8 @@ impl Target {
     }
 
     /// O recado do Duo que toca esta bancada.
-    pub(super) fn enqueue_from_duo(&mut self, prompt: String) {
-        self.enqueue(prompt, None, Vec::new(), Vec::new(), false);
+    pub(super) fn enqueue_from_duo(&mut self, prompt: String, images: Vec<String>) {
+        self.enqueue(prompt, None, Vec::new(), images, false);
         if let Some(last) = self.queue.back_mut() {
             last.from_duo = true;
         }

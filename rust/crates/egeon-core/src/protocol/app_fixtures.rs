@@ -83,6 +83,7 @@ pub fn commands() -> Vec<(&'static str, Command)> {
             c(
                 481,
                 CommandKind::DuoSay(DuoSay {
+                    images: vec!["/Users/eu/Desktop/print.png".into()],
                     duo: "egeon".into(),
                     text: "O chat demora para abrir".into(),
                 }),
@@ -117,6 +118,7 @@ pub fn commands() -> Vec<(&'static str, Command)> {
                 CommandKind::DuoForget(DuoForget {
                     duo: "egeon".into(),
                     fact: 1,
+                    back: true,
                 }),
             ),
         ),
@@ -153,6 +155,48 @@ pub fn commands() -> Vec<(&'static str, Command)> {
                     duo: "egeon".into(),
                     routine: "issues-novas".into(),
                     action: DuoRoutineAction::Pause,
+                }),
+            ),
+        ),
+        (
+            "duo_adopt",
+            c(
+                489,
+                CommandKind::DuoAdopt(DuoAdopt {
+                    duo: "egeon".into(),
+                    workbench: "1a2b3c4d".into(),
+                }),
+            ),
+        ),
+        (
+            "duo_show",
+            c(
+                490,
+                CommandKind::DuoShow(DuoShow {
+                    duo: "egeon".into(),
+                    task: Some("chat-rapido".into()),
+                }),
+            ),
+        ),
+        (
+            "duo_check",
+            c(
+                491,
+                CommandKind::DuoCheck(DuoCheckMark {
+                    duo: "egeon".into(),
+                    task: "chat-rapido".into(),
+                    check: 0,
+                    seen: true,
+                }),
+            ),
+        ),
+        (
+            "duo_history",
+            c(
+                492,
+                CommandKind::DuoHistory(DuoHistoryOf {
+                    duo: "egeon".into(),
+                    task: "chat-rapido".into(),
                 }),
             ),
         ),
@@ -301,9 +345,22 @@ pub fn replies() -> Vec<(&'static str, Reply)> {
         found: true,
         text: "Chegou a issue 41, sobre a rolagem no Linux.".into(),
     };
+    let history = DuoHistory {
+        entries: vec![
+            DuoHappened {
+                at: 1_798_000_000_000,
+                text: "Você pediu".into(),
+            },
+            DuoHappened {
+                at: 1_798_000_100_000,
+                text: "Entrou na main".into(),
+            },
+        ],
+    };
     vec![
         ("assistant_settings", Reply::with(405, &view)),
         ("duo_routine_try", Reply::with(487, &tried)),
+        ("duo_history", Reply::with(492, &history)),
     ]
 }
 
@@ -354,9 +411,14 @@ fn duo_profile(id: &str) -> DuoProfile {
         name: "Egeon".into(),
         face: "dragao".into(),
         projects: vec!["p1".into()],
+        workspaces: Some(vec!["w1".into()]),
         config: Some("/Users/eu/.claude-pessoal".into()),
         model: Some("opus".into()),
         effort: Some("high".into()),
+        limit: 3,
+        routine_model: Some("haiku".into()),
+        maestro_model: None,
+        tone: DuoTone::Warm,
     }
 }
 
@@ -373,6 +435,18 @@ fn duos() -> Event {
         by,
         text: text.into(),
         card,
+        images: vec![],
+    };
+    let card = |kind: DuoCardKind| DuoCard {
+        kind,
+        task: None,
+        routine: None,
+        suggests: false,
+        errand: None,
+        benches: vec![],
+        name: None,
+        fact: None,
+        text: None,
     };
     let working = DuoTask {
         id: "chat-rapido".into(),
@@ -380,6 +454,8 @@ fn duos() -> Event {
         request: "O chat demora para abrir".into(),
         project: "p1".into(),
         state: DuoTaskState::Checking,
+        waits: None,
+        updating: false,
         done: 1,
         total: 2,
         items: vec![
@@ -389,6 +465,9 @@ fn duos() -> Event {
         workbench: Some("1a2b3c4d".into()),
         branch: Some("duo/chat-rapido".into()),
         base: Some("main".into()),
+        link: None,
+        in_place: false,
+        stays: false,
         delivery: Some(DuoDelivery {
             commit: "9f8e7d6c5b".into(),
             files: 6,
@@ -396,15 +475,26 @@ fn duos() -> Event {
             approved: false,
             review: None,
         }),
+        result: Some(DuoResult {
+            tab: "http://localhost:5173/chat".into(),
+            web: true,
+        }),
+        checks: vec![],
+        kept: None,
         question: None,
         notice: None,
         created_at: 1_798_000_000_000,
+        closed_at: None,
     };
     let waiting = DuoTask {
         id: "menu-novo".into(),
         title: "Menu novo".into(),
         request: "Refaz o menu".into(),
         state: DuoTaskState::Queued,
+        waits: Some(DuoWait {
+            why: DuoWaitReason::After,
+            tasks: vec!["chat-rapido".into()],
+        }),
         done: 0,
         total: 1,
         items: vec![item(
@@ -417,11 +507,76 @@ fn duos() -> Event {
         branch: None,
         base: None,
         delivery: None,
+        result: None,
         ..working.clone()
+    };
+    let landing = DuoTask {
+        id: "busca".into(),
+        title: "Busca".into(),
+        request: "A busca não acha nada".into(),
+        state: DuoTaskState::Landing,
+        done: 1,
+        total: 1,
+        items: vec![item("1", "Acha pelo nome", DuoItemState::Waived, false)],
+        workbench: Some("2b3c4d5e".into()),
+        branch: Some("duo/busca".into()),
+        link: Some("https://github.com/exemplo/app/pull/7".into()),
+        ..working.clone()
+    };
+    let standby = DuoTask {
+        id: "site".into(),
+        title: "Site".into(),
+        request: String::new(),
+        state: DuoTaskState::Standby,
+        done: 0,
+        total: 0,
+        items: vec![],
+        workbench: Some("3c4d5e6f".into()),
+        in_place: true,
+        stays: true,
+        delivery: None,
+        result: None,
+        ..working.clone()
+    };
+    let ready = DuoTask {
+        id: "contato".into(),
+        title: "Contato".into(),
+        request: "Quero uma página de contato".into(),
+        state: DuoTaskState::Ready,
+        done: 1,
+        total: 1,
+        items: vec![item("1", "Envia a mensagem", DuoItemState::Verified, false)],
+        workbench: Some("4d5e6f70".into()),
+        branch: Some("duo/contato".into()),
+        checks: vec![DuoCheck {
+            text: "Abra Contato e envie sem nome: ele pede o nome".into(),
+            seen: true,
+        }],
+        ..working.clone()
+    };
+    let merged = DuoTask {
+        id: "rodape".into(),
+        title: "Rodapé".into(),
+        request: "Arruma o rodapé".into(),
+        state: DuoTaskState::Merged,
+        result: None,
+        kept: Some("1 arquivo dela não está na main: notas.txt".into()),
+        closed_at: Some(1_798_000_100_000),
+        ..landing.clone()
     };
     Event {
         topic: Topic::Duos,
         body: EventBody::Duos(DuosState {
+            benches: {
+                let drawn = super::org_fixtures::template_view();
+                vec![DuoBench {
+                    workbench: "1a2b3c4d".into(),
+                    cards: drawn.cards,
+                    links: drawn.links,
+                    working: vec!["claude".into()],
+                    asking: vec![],
+                }]
+            },
             duos: vec![DuoView {
                 profile: duo_profile("egeon"),
                 held: false,
@@ -430,7 +585,7 @@ fn duos() -> Event {
                 thinking: true,
                 waiting: 0,
                 queued: 1,
-                tasks: vec![working, waiting],
+                tasks: vec![working, waiting, landing, standby, ready, merged],
                 lines: vec![
                     line(
                         1_798_000_000_000,
@@ -443,10 +598,8 @@ fn duos() -> Event {
                         Speaker::Duo,
                         "Vou abrir uma tarefa.",
                         Some(DuoCard {
-                            kind: DuoCardKind::Task,
                             task: Some("chat-rapido".into()),
-                            routine: None,
-                            suggests: false,
+                            ..card(DuoCardKind::Task)
                         }),
                     ),
                     line(
@@ -454,13 +607,74 @@ fn duos() -> Event {
                         Speaker::Duo,
                         "Chegou a issue 41. Quer que eu abra uma tarefa?",
                         Some(DuoCard {
-                            kind: DuoCardKind::Routine,
-                            task: None,
                             routine: Some("issues-novas".into()),
                             suggests: true,
+                            ..card(DuoCardKind::Routine)
+                        }),
+                    ),
+                    line(
+                        1_798_000_010_000,
+                        Speaker::Duo,
+                        "Perguntei a ele.",
+                        Some(DuoCard {
+                            errand: Some(1),
+                            ..card(DuoCardKind::Errand)
+                        }),
+                    ),
+                    line(
+                        1_798_000_011_000,
+                        Speaker::Duo,
+                        "Estas são as de lá.",
+                        Some(DuoCard {
+                            benches: vec!["1a2b3c4d".into(), "3c4d5e6f".into()],
+                            ..card(DuoCardKind::Benches)
+                        }),
+                    ),
+                    line(
+                        1_798_000_012_000,
+                        Speaker::Duo,
+                        "Quem apaga é você.",
+                        Some(DuoCard {
+                            benches: vec!["3c4d5e6f".into()],
+                            name: Some("Site".into()),
+                            ..card(DuoCardKind::Remove)
+                        }),
+                    ),
+                    line(
+                        1_798_000_013_000,
+                        Speaker::Duo,
+                        "Pode deixar.",
+                        Some(DuoCard {
+                            fact: Some(1),
+                            text: Some("Comentar em issue sem perguntar".into()),
+                            ..card(DuoCardKind::Memory)
+                        }),
+                    ),
+                    line(
+                        1_798_000_100_000,
+                        Speaker::Duo,
+                        "A bancada de \"Rodapé\" ficou.",
+                        Some(DuoCard {
+                            task: Some("rodape".into()),
+                            ..card(DuoCardKind::Kept)
                         }),
                     ),
                 ],
+                showing: Some(DuoShowing {
+                    task: "contato".into(),
+                    state: DuoShowState::Failed,
+                    why: Some("nada respondeu em http://localhost:5173/chat".into()),
+                }),
+                errands: vec![DuoErrand {
+                    id: 1,
+                    at: 1_798_000_010_000,
+                    workbench: "3c4d5e6f".into(),
+                    bench: "Site".into(),
+                    node: "claude".into(),
+                    text: "Em que pé está o menu?".into(),
+                    state: ErrandState::Back,
+                    back: Some("Falta só o rodapé.".into()),
+                }],
                 routines: vec![DuoRoutine {
                     id: "issues-novas".into(),
                     form: routine_form(),

@@ -30,9 +30,18 @@ pub struct DuoNotice {
 /// Cartões em que o próximo passo é seu.
 pub fn card_waits(card: &Card) -> bool {
     match card {
-        Card::Question { .. } | Card::Stuck { .. } | Card::Delivery { .. } => true,
+        Card::Question { .. }
+        | Card::Stuck { .. }
+        | Card::Delivery { .. }
+        | Card::Remove { .. } => true,
         Card::Routine { suggests, .. } => *suggests,
-        Card::Status | Card::Task { .. } | Card::Bench { .. } => false,
+        Card::Status
+        | Card::Task { .. }
+        | Card::Bench { .. }
+        | Card::Kept { .. }
+        | Card::Memory { .. }
+        | Card::Errand { .. }
+        | Card::Benches { .. } => false,
     }
 }
 
@@ -45,6 +54,11 @@ pub fn card_text(card: &Card) -> &'static str {
         Card::Delivery { .. } => "Está pronta: falta o seu sim para o merge.",
         Card::Question { .. } => "Tenho uma pergunta para você.",
         Card::Stuck { .. } => "A tarefa travou e preciso de você.",
+        Card::Kept { .. } => "A bancada da tarefa ficou.",
+        Card::Memory { .. } => "Mudei a minha memória.",
+        Card::Errand { .. } => "Mandei o recado.",
+        Card::Benches { .. } => "Estas são as bancadas.",
+        Card::Remove { .. } => "Falta o seu clique para apagar a bancada.",
         Card::Routine { suggests: true, .. } => "Sugiro abrir uma tarefa. Posso?",
         Card::Routine { .. } => "A rotina está pronta.",
     }

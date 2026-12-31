@@ -53,7 +53,8 @@ class DuosCubit extends Cubit<DuosState> {
   }
 
   /// Falso, o core não recebeu: quem escreveu guarda o texto.
-  Future<bool> say(String duo, String text) => _run(() => _talk.say(duo, text));
+  Future<bool> say(String duo, String text, {List<String> images = const []}) =>
+      _run(() => _talk.say(duo, text, images: images));
 
   Future<bool> answer(String duo, String job, String text) =>
       _run(() => _talk.answer(duo, job, text));
@@ -61,8 +62,24 @@ class DuosCubit extends Cubit<DuosState> {
   Future<bool> move(String duo, String job, DuoMove move) =>
       _run(() => _talk.move(duo, job, move));
 
-  Future<bool> forget(String duo, int fact) =>
-      _run(() => _talk.forget(duo, fact));
+  Future<bool> forget(String duo, int fact, {bool back = false}) =>
+      _run(() => _talk.forget(duo, fact, back: back));
+
+  Future<bool> showResult(String duo, String? job) =>
+      _run(() => _talk.show(duo, job));
+
+  Future<bool> check(String duo, String job, int check, {required bool seen}) =>
+      _run(() => _talk.check(duo, job, check, seen: seen));
+
+  Future<bool> adopt(String duo, String workbench) =>
+      _run(() => _talk.adopt(duo, workbench));
+
+  /// O que aconteceu na tarefa; nulo, o core não respondeu.
+  Future<List<DuoHappened>?> history(String duo, String job) async {
+    List<DuoHappened>? happened;
+    await _run(() async => happened = await _talk.history(duo, job));
+    return happened;
+  }
 
   /// A conversa de [duo] entrou na sua frente.
   void see(String duo) {
