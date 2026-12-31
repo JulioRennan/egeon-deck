@@ -1,3 +1,4 @@
+import 'package:egeon_ds/commons/widgets/duo_emblem.dart';
 import 'package:egeon_ds/commons/widgets/eg/eg_icon.dart';
 import 'package:egeon_ds/commons/widgets/eg/pressable.dart';
 import 'package:egeon_ds/theme/egeon_colors.dart';
@@ -7,16 +8,18 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../commons/touch_type.dart';
 import '../../../../commons/widgets/screen.dart';
+import '../../../../core/cubits/duos_cubit.dart';
 import '../../../../core/cubits/session_cubit.dart';
 import '../../../../core/cubits/tab_cubit.dart';
 import '../../../../core/cubits/team_cubit.dart';
 import '../../../benches/presentation/page/benches_page.dart';
+import '../../../duo/presentation/page/duos_page.dart';
 import '../../../home/domain/home_board.dart';
 import '../../../home/presentation/page/home_page.dart';
 import '../../../library/presentation/page/library_page.dart';
 import '../../../settings/presentation/page/settings_page.dart';
 
-/// O app pareado: as quatro abas e a barra que troca entre elas.
+/// O app pareado: as cinco abas e a barra que troca entre elas.
 class ShellPage extends StatelessWidget {
   const ShellPage({super.key});
 
@@ -33,6 +36,7 @@ class ShellPage extends StatelessWidget {
               children: [
                 for (final (i, page) in const [
                   HomePage(),
+                  DuosPage(),
                   BenchesPage(),
                   LibraryPage(),
                   SettingsPage(),
@@ -67,6 +71,7 @@ class _TabBar extends StatelessWidget {
         children: [
           for (final (tab, icon, label) in const [
             (AppTab.home, EgIcons.home, 'Início'),
+            (AppTab.duos, null, 'Duos'),
             (AppTab.benches, EgIcons.benches, 'Bancadas'),
             (AppTab.library, EgIcons.library, 'Biblioteca'),
             (AppTab.settings, EgIcons.settings, 'Ajustes'),
@@ -81,7 +86,7 @@ class _TabBar extends StatelessWidget {
     BuildContext context,
     EgeonColors c,
     AppTab tab,
-    EgIconData icon,
+    EgIconData? icon,
     String label,
   ) {
     final on = tab == current;
@@ -100,12 +105,16 @@ class _TabBar extends StatelessWidget {
               Stack(
                 clipBehavior: Clip.none,
                 children: [
-                  EgIcon.scaled(icon, dimension: 22, color: color),
+                  // O Duo tem a marca dele, colorida.
+                  if (icon == null)
+                    const DuoEmblem.section(size: 24)
+                  else
+                    EgIcon.scaled(icon, dimension: 22, color: color),
                   if (tab == AppTab.home)
                     const Positioned(top: -4, left: 14, child: _Badge()),
                 ],
               ),
-              const SizedBox(height: 4),
+              SizedBox(height: icon == null ? 2 : 4),
               Text(
                 label,
                 maxLines: 1,
@@ -137,8 +146,9 @@ class _Badge extends StatelessWidget {
       },
     );
     if (offline) return const SizedBox.shrink();
+    final duos = context.watch<DuosCubit>().state;
     return BlocSelector<TeamCubit, TeamState, int>(
-      selector: (team) => HomeBoard.of(team).waiting.length,
+      selector: (team) => HomeBoard.of(team, duos).calls,
       builder: (context, waiting) => waiting == 0
           ? const SizedBox.shrink()
           : Container(

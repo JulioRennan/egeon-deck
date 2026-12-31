@@ -3,6 +3,10 @@ import 'package:egeon_client/features/chat/domain/entities/chat_block.dart';
 import 'package:egeon_client/features/chat/domain/entities/chat_participant.dart';
 import 'package:egeon_client/features/chat/domain/entities/chat_thread.dart';
 import 'package:egeon_client/features/chat/domain/entities/permission_request.dart';
+import 'package:egeon_client/features/duo/domain/duo_order.dart';
+import 'package:egeon_client/features/duo/domain/entities/duo.dart';
+import 'package:egeon_client/features/duo/domain/entities/duo_board.dart';
+import 'package:egeon_client/features/duo/domain/entities/duo_job.dart';
 
 import '../../../core/cubits/team_cubit.dart';
 
@@ -31,12 +35,16 @@ class HomeAgent {
 /// bancadas de pé.
 class HomeBoard {
   const HomeBoard({
+    this.asks = const [],
     this.waiting = const [],
     this.working = const [],
     this.finished = const [],
   });
 
-  factory HomeBoard.of(TeamState team) {
+  /// Numa bancada que um Duo toca, quem responde aos terminais é ele: o que
+  /// chama você dali é o pedido do Duo.
+  factory HomeBoard.of(TeamState team, DuoBoard? duos) {
+    final quiet = duos?.quietBenches ?? const <String>{};
     final waiting = <HomeAgent>[];
     final working = <HomeAgent>[];
     final finished = <HomeAgent>[];
@@ -45,7 +53,10 @@ class HomeBoard {
       if (!bench.live || thread == null) continue;
       for (final agent in thread.participants) {
         if (!agent.isAgent) continue;
-        final asks = thread.permissions.where((ask) => _asks(agent, ask));
+        final yours = !quiet.contains(bench.id);
+        final asks = !yours
+            ? const <PermissionRequest>[]
+            : thread.permissions.where((ask) => _asks(agent, ask));
         for (final ask in asks) {
           waiting.add(
             HomeAgent(
@@ -63,10 +74,10 @@ class HomeBoard {
           since: turnStart(thread, agent.id),
         );
         if (agent.needsAttention && agent.activity != 'waiting') {
-          waiting.add(plain());
+          if (yours) waiting.add(plain());
         } else if (_busy.contains(agent.activity)) {
           working.add(plain());
-        } else if (agent.activity == 'waiting') {
+        } else if (agent.activity == 'waiting' && yours) {
           finished.add(plain());
         }
       }
@@ -82,14 +93,28 @@ class HomeBoard {
       }
       return to.compareTo(from);
     });
-    return HomeBoard(waiting: waiting, working: working, finished: finished);
+    return HomeBoard(
+      asks: [
+        for (final duo in duosInOrder(duos?.duos ?? const []))
+          for (final job in duoMenuJobs(duo))
+            if (job.state.waitsYou) (duo, job),
+      ],
+      waiting: waiting,
+      working: working,
+      finished: finished,
+    );
   }
 
   static const _busy = {'starting', 'working', 'retrying', 'background'};
 
+  /// O que os Duos esperam de você.
+  final List<(Duo, DuoJob)> asks;
   final List<HomeAgent> waiting;
   final List<HomeAgent> working;
   final List<HomeAgent> finished;
+
+  /// Quantos esperam você, entre Duos e agentes.
+  int get calls => asks.length + waiting.length;
 
   static bool _asks(ChatParticipantInfo agent, PermissionRequest ask) =>
       ask.agent == agent.id || ask.address == agent.address;

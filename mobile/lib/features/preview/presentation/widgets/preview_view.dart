@@ -5,13 +5,12 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../commons/widgets/section.dart';
 import '../../../../commons/widgets/stage.dart';
-import '../../../../core/adapters/injector.dart';
-import '../cubit/document_cubit.dart';
+import '../../../chat/presentation/widgets/people.dart';
 import '../cubit/page_cubit.dart';
 import '../cubit/preview_cubit.dart';
 import '../cubit/review_cubit.dart';
-import 'document_view.dart';
 import 'page_view.dart';
+import 'preview_pane.dart';
 import 'preview_tabs.dart';
 
 /// O que os agentes abriram na prévia do computador, para acompanhar daqui: os
@@ -74,53 +73,46 @@ class PreviewView extends StatelessWidget {
         children: [
           if (!full)
             PreviewTabs(
-              tabs: tabs,
-              shown: shown,
-              onPick: (item) => item.tab == shown.tab && item.path == null
-                  ? onAddress(item)
-                  : context.read<PreviewCubit>().look(item),
-              onClose: onClose,
+              tabs: [
+                for (final item in tabs)
+                  (
+                    id: item.tab,
+                    title: item.title,
+                    web: item.path == null,
+                    color: switch (item.opener) {
+                      null => null,
+                      final opener => People.colorOf(context, opener),
+                    },
+                  ),
+              ],
+              shown: shown.tab,
+              onPick: (tab) => tab == shown.tab && shown.path == null
+                  ? onAddress(shown)
+                  : context.read<PreviewCubit>().look(_item(tabs, tab)),
+              onClose: (tab) => onClose(_item(tabs, tab)),
             ),
-          Expanded(child: _shown(context, shown)),
+          Expanded(
+            child: PreviewPane(
+              key: ValueKey(shown.tab),
+              benchId: benchId,
+              item: shown,
+              reader: () => readerOf(shown.tab),
+              reviewOf: reviewOf,
+              page: () => pageOf(shown),
+              onCite: onCite,
+              onTalk: onTalk,
+              full: full,
+              onFull: onFull,
+            ),
+          ),
         ],
       ),
     },
   );
-
-  Widget _shown(BuildContext context, PreviewItem item) => switch (item.path) {
-    null => BlocProvider.value(
-      key: ValueKey(item.tab),
-      value: pageOf(item),
-      child: WebPageView(
-        opener: item.opener,
-        onCite: onCite,
-        full: full,
-        onFull: onFull,
-      ),
-    ),
-    final path => MultiBlocProvider(
-      key: ValueKey(item.tab),
-      providers: [
-        BlocProvider(
-          create: (_) => inject<DocumentCubit>((
-            bench: benchId,
-            path: path,
-            prose: item.prose,
-          )),
-        ),
-        BlocProvider.value(value: reviewOf(path)),
-      ],
-      child: DocumentView(
-        opener: item.opener,
-        reader: readerOf(item.tab),
-        full: full,
-        onFull: onFull,
-        onCite: onCite,
-        onTalk: onTalk,
-      ),
-    ),
-  };
 }
+
+PreviewItem _item(List<PreviewItem> tabs, String tab) =>
+    tabs.firstWhere((item) => item.tab == tab);
 
 /// Um recado no meio da tela, que rola quando ela é baixa.
 class _Scrolled extends StatelessWidget {

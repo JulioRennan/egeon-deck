@@ -25,5 +25,7 @@ flutter:
   assets:
     - assets/icons/
     - assets/avatars/
+    - assets/duos/
+    - assets/menu/
     - assets/skill_items/
     - assets/cli/

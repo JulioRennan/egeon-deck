@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../commons/utils/duo_faces.dart';
+import '../../../../commons/utils/pixel_motion/duo/duo_states.dart';
 import '../../../../commons/widgets/duo_avatar.dart';
 import '../../../../commons/widgets/eg/banner.dart';
 import '../../../../commons/widgets/eg/button.dart';
@@ -198,7 +199,12 @@ class _DuoFormState extends State<_DuoForm> {
     Row(
       spacing: EgeonSpace.s5,
       children: [
-        DuoAvatar(_face, duo: 'novo', state: DuoScenery.still.state, size: 96),
+        DuoAvatar(
+          _face,
+          duo: 'novo',
+          state: duoStateOf(DuoScenery.still.id),
+          size: 96,
+        ),
         Expanded(
           child: TextField(
             key: const ValueKey('duo-form-name'),

@@ -7,7 +7,6 @@ import '../../../../commons/widgets/eg/pressable.dart';
 import '../../../../commons/widgets/eg/tooltip.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
-import 'duo_face.dart';
 import 'duo_parts.dart';
 
 /// A grade dos rostos (decisão 140), parados: vinte e quatro se mexendo ao
