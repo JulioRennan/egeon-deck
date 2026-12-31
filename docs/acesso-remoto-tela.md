@@ -117,8 +117,9 @@ há menos imagem para enviar: 1000x700 é 1/7 daquela tela.
 - **Uma coisa por vez:** ou uma janela, ou a tela inteira. A janela do navegador mostra a
   aba que está aberta nela; para ver outra, toque nela na própria imagem.
 - **Escolher a aba já na lista** é viável no Mac com Chrome e Safari, e fica para depois.
-  Os dois deixam outro app ler o nome das abas e trocar a que está aberta. Custa mais uma
-  autorização do Mac, uma para cada navegador, e a aba troca também na tela do computador.
+  Os dois deixam outro app ler o nome das abas e trocar a que está aberta. Deve custar
+  mais uma autorização do Mac para cada navegador (a confirmar), e a aba troca também na
+  tela do computador.
   Não dá para ver uma aba sem abri-la. Outros navegadores precisam ser conferidos um a um.
 - **Trocar:** o nome da janela, no alto, abre a mesma lista. A conexão continua.
 - **Abrir um app** fica para depois. Até lá, abra pela tela inteira, no Dock.
@@ -478,6 +479,7 @@ passar arquivos, ouvir o som do computador e gravar a sessão.
 
 ## Suposições
 
+- Ler e trocar as abas pede uma autorização do Mac para cada navegador. Não testamos.
 - O consumo de 0,1 a 1 MB/s por qualidade. Só a tela quase parada tem apoio no
   número do RustDesk; o resto é estimativa.
 - Quanto a conexão direta falha. O número repetido é um em cada cinco, de medições

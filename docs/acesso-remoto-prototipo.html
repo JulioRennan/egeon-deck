@@ -219,7 +219,7 @@ function goOff(){show('off');$('#offtext').textContent='Ele também pode estar d
 function pick(c){comp=c;last=null;cur=null;c.on?connect(()=>show('list')):goOff()}
 function open(id){cur=last=id;const w=win(id);if(screen!=='view')show('view');$('#sheet').hidden=true;type(false);foc=null;paint();const cv=$('#cv');cv.innerHTML='';cv.append(place(id));cv.style.width=w.w+'px';cv.style.height=w.h+'px';$('#wn').textContent=w.app;$('#ws').textContent=comp.name+(comp.ctl?' · controlando':' · só vendo');desk.querySelector('.bandt').textContent=`Seu iPhone está ${comp.ctl?'controlando':'vendo'} a tela inteira`;$('#kb').style.visibility=comp.ctl?'':'hidden';fit();const c=EL.egeon.querySelector('.chat');c.scrollTop=1e5}
 function end(){show('done')}
-function setLost(v){lost=v;$('#lost').hidden=!v;$('#view').classList.toggle('lost',v);$('#lt').textContent='Conexão perdida';$('#lp').textContent='Esta é a última imagem que chegou. O que você tocar agora não vai para o Mac.';$('#again').disabled=false;$('#s-net').textContent=v?'Voltar a conexão':'Derrubar a conexão'}
+function setLost(v){lost=v;if(v)$('#toast').classList.remove('on');$('#lost').hidden=!v;$('#view').classList.toggle('lost',v);$('#lt').textContent='Conexão perdida';$('#lp').textContent='Esta é a última imagem que chegou. O que você tocar agora não vai para o Mac.';$('#again').disabled=false;$('#s-net').textContent=v?'Voltar a conexão':'Derrubar a conexão'}
 function retry(){$('#lt').textContent='Tentando de novo…';$('#again').disabled=true;later(()=>{setLost(false);toast('Conectado de novo')},1200)}
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2600)}
 /* ---------- zoom e movimento ---------- */
