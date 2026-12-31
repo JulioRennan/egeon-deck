@@ -10,7 +10,7 @@ import '../../../../commons/widgets/eg/popover.dart';
 import '../../../../commons/widgets/eg/pressable.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_type.dart';
-import '../../domain/entities/canvas_component.dart';
+import 'package:egeon_client/features/canvas/domain/entities/canvas_component.dart';
 
 /// V3 — o menu do botão de terminal de agente: "Componentes salvos" (nome e a
 /// linha "CLI · modelo · esforço") e "Configurar novo agente…".

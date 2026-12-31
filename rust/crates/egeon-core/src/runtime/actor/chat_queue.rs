@@ -58,7 +58,7 @@ impl Actor {
             && let Some(bench) = self.org.state.workbenches.get_mut(index)
         {
             let mut edges = bench.edge_list().to_vec();
-            edges.push(EdgeConfig::with_default_limit(queue.clone(), agent.clone()));
+            edges.push(EdgeConfig::new(queue.clone(), agent.clone()));
             bench.edges = Some(edges);
             crate::log!("aresta[{}]: {queue} → {agent}", bench.name);
             self.apply_org(vec![OrgEffect::PersistWorkbenches]);

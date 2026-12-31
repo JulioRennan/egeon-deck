@@ -163,8 +163,9 @@ void main() {
   test('cada retrato tem a sua história, e ninguém repete a de outro', () {
     final stories = {
       for (final rig in avatarRigs.values)
-        [for (final pose in clipOf(Status.running, rig).poses) pose.key]
-            .toString(),
+        [
+          for (final pose in clipOf(Status.running, rig).poses) pose.key,
+        ].toString(),
     };
     expect(stories, hasLength(avatarRigs.length));
     // `conjure` é de quem não tem marcação: os itens das skills.

@@ -1,10 +1,10 @@
 import 'dart:async';
 
-import 'package:egeon_deck/features/skills/domain/entities/skill_document.dart';
-import 'package:egeon_deck/features/skills/domain/entities/skill_look.dart';
-import 'package:egeon_deck/features/skills/domain/entities/skills_board.dart';
-import 'package:egeon_deck/features/skills/domain/errors/skills_error.dart';
-import 'package:egeon_deck/features/skills/domain/repository/skills_repository.dart';
+import 'package:egeon_client/features/skills/domain/entities/skill_document.dart';
+import 'package:egeon_client/features/skills/domain/entities/skill_look.dart';
+import 'package:egeon_client/features/skills/domain/entities/skills_board.dart';
+import 'package:egeon_client/features/skills/domain/errors/skills_error.dart';
+import 'package:egeon_client/features/skills/domain/repository/skills_repository.dart';
 
 /// As skills em memória: entrega o [board] dado ao assinar (nenhum, se nulo),
 /// guarda cada comando em [calls] e recusa com [refuse] quando dado.

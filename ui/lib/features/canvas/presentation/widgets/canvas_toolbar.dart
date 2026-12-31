@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:egeon_client/features/node/queue/domain/entities/queues_on.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 
@@ -15,8 +16,10 @@ import '../../../../commons/widgets/shell_layers.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
-import '../../domain/entities/canvas_component.dart';
-import '../../domain/entities/canvas_tool.dart';
+
+import 'package:egeon_client/features/canvas/domain/entities/canvas_component.dart';
+import 'package:egeon_client/features/canvas/domain/entities/canvas_tool.dart';
+
 import 'canvas_bench_actions.dart';
 import 'canvas_menus.dart';
 
@@ -96,24 +99,25 @@ class CanvasToolbar extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          for (final t in CanvasTool.values) ...[
-            if (t != CanvasTool.cursor) const SizedBox(width: 2),
-            t == CanvasTool.agent
-                ? _AgentButton(
-                    selected: tool == t,
-                    onPressed: () => onSelect(t),
-                    components: components,
-                    onPickComponent: onPickComponent,
-                    onConfigureTerminal: onConfigureTerminal,
-                  )
-                : ToolButton(
-                    key: ValueKey('tool-${t.name}'),
-                    icon: _icon(t),
-                    tooltip: _name(t),
-                    selected: tool == t,
-                    onPressed: () => onSelect(t),
-                  ),
-          ],
+          for (final t in CanvasTool.values)
+            if (promptQueues || t != CanvasTool.queue) ...[
+              if (t != CanvasTool.cursor) const SizedBox(width: 2),
+              t == CanvasTool.agent
+                  ? _AgentButton(
+                      selected: tool == t,
+                      onPressed: () => onSelect(t),
+                      components: components,
+                      onPickComponent: onPickComponent,
+                      onConfigureTerminal: onConfigureTerminal,
+                    )
+                  : ToolButton(
+                      key: ValueKey('tool-${t.name}'),
+                      icon: _icon(t),
+                      tooltip: _name(t),
+                      selected: tool == t,
+                      onPressed: () => onSelect(t),
+                    ),
+            ],
           const _Separator(),
           ToolButton(
             key: const ValueKey('zoom-out'),

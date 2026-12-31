@@ -2,11 +2,11 @@ import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../domain/entities/worktree_info.dart';
-import '../../domain/entities/worktree_plan.dart';
-import '../../domain/entities/worktree_source.dart';
-import '../../domain/errors/workbench_error.dart';
-import '../../domain/usecase/bench_creation.dart';
+import 'package:egeon_client/features/workbench/domain/entities/worktree_info.dart';
+import 'package:egeon_client/features/workbench/domain/entities/worktree_plan.dart';
+import 'package:egeon_client/features/workbench/domain/entities/worktree_source.dart';
+import 'package:egeon_client/features/workbench/domain/errors/workbench_error.dart';
+import 'package:egeon_client/features/workbench/domain/usecase/bench_creation.dart';
 
 part 'worktree_form_state.dart';
 

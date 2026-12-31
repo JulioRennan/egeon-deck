@@ -3789,14 +3789,6 @@
             },
             "type": "array"
           },
-          "max_sends": {
-            "description": "Nulo: sem limite. Não vem quando a ligação saiu.",
-            "format": "int64",
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
           "ok": {
             "type": "boolean"
           }
@@ -5479,14 +5471,6 @@
           "from": {
             "$ref": "#/components/schemas/NodeId"
           },
-          "max_sends": {
-            "format": "uint32",
-            "minimum": 0,
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
           "to": {
             "$ref": "#/components/schemas/NodeId"
           },
@@ -5549,14 +5533,6 @@
           "b_to_a": {
             "description": "`b` pode acionar `a`: ponta do lado de `a`.",
             "type": "boolean"
-          },
-          "max_sends": {
-            "format": "uint32",
-            "minimum": 0,
-            "type": [
-              "integer",
-              "null"
-            ]
           }
         },
         "required": [
@@ -5722,21 +5698,13 @@
           "from": {
             "type": "string"
           },
-          "max_sends": {
-            "format": "int64",
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
           "to": {
             "type": "string"
           }
         },
         "required": [
           "from",
-          "to",
-          "max_sends"
+          "to"
         ],
         "type": "object"
       },
@@ -6665,6 +6633,13 @@
           "state": {
             "description": "`starting`, `ready`, `working`, `waiting`, `asking`, `background`,\n`awaiting`, `retrying`, `failed` ou `dead`.",
             "type": "string"
+          },
+          "talking_to": {
+            "description": "Os endereços (`bancada/nó`) a quem este agente falou e que ainda não\nresponderam, com ele trabalhando ou parado: a ligação que se mexe no\ncanvas.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "tone": {
             "description": "A cor do texto: `green` (terminou), `orange` (depende de você) ou\n`red` (falhou, encerrado). Ausente mantém o acento do tipo de nó.",
@@ -7778,6 +7753,15 @@
           "id": {
             "type": "string"
           },
+          "opened_at": {
+            "description": "Desde quando espera, em segundos do Unix.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "questions": {
             "items": {
               "$ref": "#/components/schemas/QuestionCard"
@@ -8594,6 +8578,13 @@
       },
       "QuestionCard": {
         "properties": {
+          "details": {
+            "description": "O que o agente explicou de cada opção, na ordem delas; vazia se não\nexplicou nenhuma.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "multi_select": {
             "type": "boolean"
           },
@@ -9284,6 +9275,275 @@
         ],
         "type": "object"
       },
+      "RemoteConfirm": {
+        "properties": {
+          "accept": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "accept"
+        ],
+        "type": "object"
+      },
+      "RemoteDevice": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "last_seen": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "O nome que você deu ou, sem ele, o que o aparelho se dá.",
+            "type": "string"
+          },
+          "online": {
+            "description": "Está conectado agora.",
+            "type": "boolean"
+          },
+          "paired_at": {
+            "description": "Em segundos desde 1970, como `last_seen`.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "paired_at",
+          "online"
+        ],
+        "type": "object"
+      },
+      "RemoteDeviceRef": {
+        "properties": {
+          "device": {
+            "description": "O `id` do aparelho, como vem no tópico `remote`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "device"
+        ],
+        "type": "object"
+      },
+      "RemoteLink": {
+        "description": "Como está a conexão com o relay.",
+        "oneOf": [
+          {
+            "const": "off",
+            "description": "O acesso remoto está desligado.",
+            "type": "string"
+          },
+          {
+            "const": "connecting",
+            "description": "Abrindo a primeira conexão.",
+            "type": "string"
+          },
+          {
+            "const": "online",
+            "description": "Conectado ao relay.",
+            "type": "string"
+          },
+          {
+            "const": "reconnecting",
+            "description": "Caiu e está tentando de novo.",
+            "type": "string"
+          },
+          {
+            "const": "failed",
+            "description": "Não dá para ligar; o motivo está em `problem`.",
+            "type": "string"
+          }
+        ]
+      },
+      "RemotePair": {
+        "properties": {
+          "on": {
+            "description": "Mostra um código novo, ou o tira da tela.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "type": "object"
+      },
+      "RemotePairing": {
+        "description": "O código na tela, ou o aparelho que o usou e espera a sua confirmação.",
+        "properties": {
+          "asking": {
+            "description": "O nome do aparelho que pede para entrar.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expires_at": {
+            "description": "Quando o código vence, em segundos desde 1970.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "link": {
+            "description": "O mesmo código em texto, para colar no celular.",
+            "type": "string"
+          },
+          "qr": {
+            "description": "O desenho do QR, uma linha de `0` e `1` por fileira.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "replaces": {
+            "description": "Ele já está pareado, com este nome: aceitar troca a conexão antiga pela\nnova.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "expires_at"
+        ],
+        "type": "object"
+      },
+      "RemoteRename": {
+        "properties": {
+          "device": {
+            "description": "O `id` do aparelho, como vem no tópico `remote`.",
+            "type": "string"
+          },
+          "name": {
+            "description": "Vazio volta ao nome que o aparelho se dá.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "device",
+          "name"
+        ],
+        "type": "object"
+      },
+      "RemoteSet": {
+        "description": "Muda só o que vier.",
+        "properties": {
+          "access_key": {
+            "description": "A chave de um relay fechado; vazia tira.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "enabled": {
+            "description": "Liga ou desliga o acesso remoto.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "keep_awake": {
+            "description": "Impede o computador de dormir enquanto o acesso remoto estiver ligado.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "relay": {
+            "description": "Vazio volta ao padrão.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "RemoteState": {
+        "properties": {
+          "default_relay": {
+            "description": "O endereço que vem no app, para o \"Voltar ao padrão\".",
+            "type": "string"
+          },
+          "devices": {
+            "description": "Os celulares pareados.",
+            "items": {
+              "$ref": "#/components/schemas/RemoteDevice"
+            },
+            "type": "array"
+          },
+          "enabled": {
+            "description": "O acesso remoto está ligado.",
+            "type": "boolean"
+          },
+          "keep_awake": {
+            "description": "O computador não dorme enquanto o acesso remoto estiver ligado.",
+            "type": "boolean"
+          },
+          "link": {
+            "$ref": "#/components/schemas/RemoteLink",
+            "description": "Como está a conexão com o relay."
+          },
+          "pairing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RemotePairing"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "O pareamento em curso."
+          },
+          "problem": {
+            "description": "Por que não está conectado.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "relay": {
+            "description": "O endereço em uso; vazio quando não há nenhum.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "link",
+          "relay",
+          "default_relay",
+          "keep_awake",
+          "devices"
+        ],
+        "type": "object"
+      },
+      "RemoteTest": {
+        "properties": {
+          "access_key": {
+            "description": "A chave de um relay fechado; sem ela, vale a que já está guardada.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "relay": {
+            "description": "O endereço a testar; vazio é o padrão.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "relay"
+        ],
+        "type": "object"
+      },
       "RemovalPlan": {
         "properties": {
           "live": {
@@ -9648,7 +9908,7 @@
         "type": "object"
       },
       "SetEdge": {
-        "description": "Muda o par `from`/`to`: a direção, o limite (`null` tira), ou os dois.",
+        "description": "Muda a direção do par `from`/`to`.",
         "properties": {
           "direction": {
             "anyOf": [
@@ -9662,14 +9922,6 @@
           },
           "from": {
             "$ref": "#/components/schemas/NodeId"
-          },
-          "max_sends": {
-            "format": "uint32",
-            "minimum": 0,
-            "type": [
-              "integer",
-              "null"
-            ]
           },
           "to": {
             "$ref": "#/components/schemas/NodeId"
@@ -11066,6 +11318,12 @@
       "TemplateCard": {
         "description": "Um nó do template, com o que a miniatura desenha.",
         "properties": {
+          "agent": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "avatar": {
             "type": [
               "string",
@@ -11078,11 +11336,27 @@
               "null"
             ]
           },
+          "description": {
+            "description": "O que o agente faz, o CLI e o modelo dele com nome de gente: a ficha do\ntemplate os mostra antes de a bancada existir.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "frame": {
             "$ref": "#/components/schemas/Rect"
           },
           "id": {
             "type": "string"
+          },
+          "maestro": {
+            "type": "boolean"
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "type": {
             "$ref": "#/components/schemas/NodeKind"
@@ -11253,35 +11527,6 @@
               },
               "op": {
                 "const": "turn",
-                "type": "string"
-              },
-              "to": {
-                "$ref": "#/components/schemas/NodeId"
-              }
-            },
-            "required": [
-              "op",
-              "from",
-              "to"
-            ],
-            "type": "object"
-          },
-          {
-            "description": "Sem `max_sends`, sem limite.",
-            "properties": {
-              "from": {
-                "$ref": "#/components/schemas/NodeId"
-              },
-              "max_sends": {
-                "format": "uint32",
-                "minimum": 0,
-                "type": [
-                  "integer",
-                  "null"
-                ]
-              },
-              "op": {
-                "const": "limit",
                 "type": "string"
               },
               "to": {
@@ -13623,7 +13868,7 @@
     }
   },
   "info": {
-    "description": "As chamadas HTTP do socket local do Egeon. Os campos com mais de uma palavra ainda vêm também com o nome antigo (`maxSends` ao lado de `max_sends`): use o novo. Gerado do código (`egeon-core::protocol::catalog`); não edite à mão.",
+    "description": "As chamadas HTTP do socket local do Egeon. Os campos com mais de uma palavra ainda vêm também com o nome antigo (`usedBy` ao lado de `used_by`): use o novo. Gerado do código (`egeon-core::protocol::catalog`); não edite à mão.",
     "license": {
       "identifier": "AGPL-3.0-only",
       "name": "AGPL-3.0-only"
@@ -14276,7 +14521,6 @@
                   "edges": [
                     "claude→rev"
                   ],
-                  "max_sends": 10,
                   "ok": true
                 },
                 "schema": {
@@ -14357,7 +14601,6 @@
                   "edges": [
                     "claude→rev"
                   ],
-                  "max_sends": 10,
                   "ok": true
                 },
                 "schema": {
@@ -14834,7 +15077,6 @@
                     "edges": [
                       {
                         "from": "rev",
-                        "max_sends": 10,
                         "to": "claude"
                       }
                     ],
@@ -14990,7 +15232,6 @@
                   "edges": [
                     {
                       "from": "claude",
-                      "max_sends": 3,
                       "to": "rev"
                     }
                   ],

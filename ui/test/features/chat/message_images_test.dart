@@ -82,18 +82,20 @@ void main() {
   final viewer = find.byKey(const ValueKey('image-viewer'));
 
   test('o prompt lê os anexos; o que não é imagem fica de fora', () {
-    final block = ChatBlock.fromMap(
-      prompt(
-        const [],
-        images: 1,
-        extra: {
-          'attachments': [
-            {'path': '/tmp/a.png', 'kind': 'image'},
-            {'path': '/tmp/b.mp3', 'kind': 'audio'},
-          ],
-        },
-      ),
-    ) as PromptBlock;
+    final block =
+        ChatBlock.fromMap(
+              prompt(
+                const [],
+                images: 1,
+                extra: {
+                  'attachments': [
+                    {'path': '/tmp/a.png', 'kind': 'image'},
+                    {'path': '/tmp/b.mp3', 'kind': 'audio'},
+                  ],
+                },
+              ),
+            )
+            as PromptBlock;
     expect(block.attachments, hasLength(2));
     expect(block.imagePaths, ['/tmp/a.png']);
     expect(block.imagesLabel, 'imagem');

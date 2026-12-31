@@ -4,7 +4,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../commons/utils/app_shortcut.dart';
 import '../../../../commons/widgets/failure_toasts.dart';
 import '../../../../core/adapters/injector.dart';
-import '../../../canvas/domain/errors/canvas_error.dart';
+
+import 'package:egeon_client/features/canvas/domain/errors/canvas_error.dart';
+
 import '../cubit/terminal_dock_cubit.dart';
 
 /// O painel do terminal da bancada (decisão 94), acima da casca: o atalho e

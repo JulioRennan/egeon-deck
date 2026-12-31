@@ -1,6 +1,6 @@
 import 'dart:ui';
 
-import 'package:egeon_deck/features/canvas/domain/entities/canvas_viewport.dart';
+import 'package:egeon_client/features/canvas/domain/entities/canvas_viewport.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Zoom com âncora no cursor, detente e enquadrar tudo (CanvasContainer).

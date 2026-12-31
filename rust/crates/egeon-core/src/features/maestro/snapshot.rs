@@ -40,7 +40,6 @@ pub fn bench(
             .map(|e| MaestroEdge {
                 from: e.from.clone(),
                 to: e.to.clone(),
-                max_sends: e.max_sends,
             })
             .collect(),
         note: "edges são as desenhadas; o maestro alcança todo terminal sem aresta, e todo agente alcança o maestro".to_owned(),

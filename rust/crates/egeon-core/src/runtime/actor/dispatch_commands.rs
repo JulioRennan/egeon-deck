@@ -1264,10 +1264,7 @@ mod tests {
             vec![agent("a"), b, NodeConfig::new(NodeKind::Shell, "sh")],
         );
         let mut bench = bench;
-        bench.edges = Some(vec![
-            EdgeConfig::with_default_limit("a", "b"),
-            EdgeConfig::with_default_limit("b", "a"),
-        ]);
+        bench.edges = Some(vec![EdgeConfig::new("a", "b"), EdgeConfig::new("b", "a")]);
         let id = bench.id.clone();
         rig.actor.org.state.workbenches.push(bench);
         rig.actor
@@ -2090,6 +2087,37 @@ mod tests {
         );
         assert_eq!(two.label, s("aguardando back, front"));
         assert_eq!(two.tone, None);
+    }
+
+    /// A ligação do canvas anda do envio à resposta: com quem mandou ainda
+    /// trabalhando, com ele parado à espera, e para quando a volta chega.
+    #[tokio::test]
+    async fn a_conversa_aparece_do_envio_a_resposta() {
+        let (mut rig, _) = deck();
+        let talking = |rig: &Rig| rig.actor.dispatch.coordination.dispatcher.conversations();
+        let say = |from: &str, to: &str| {
+            let mut send = request("POST", &format!("/message?target={to}"), Some(from));
+            send.body = b"revisa".to_vec();
+            send
+        };
+        hook(&mut rig, "deck/a", "event=prompt").await;
+        assert!(talking(&rig).is_empty());
+
+        rig.call(FeatureRoute::Message, say("deck/a", "b")).await;
+        assert_eq!(talking(&rig)["deck/a"], ["deck/b"], "ainda no turno");
+        let nodes = rig.actor.nodes_state(0).unwrap().nodes;
+        let shown = |id: &str| {
+            let node = nodes.iter().find(|n| n.id.as_str() == id).unwrap();
+            node.activity.clone().unwrap().talking_to
+        };
+        assert_eq!(shown("a"), ["deck/b"]);
+        assert!(shown("b").is_empty());
+
+        hook(&mut rig, "deck/a", "event=stop&last=[[ED:ok]]").await;
+        assert_eq!(talking(&rig)["deck/a"], ["deck/b"], "parado, à espera");
+
+        rig.call(FeatureRoute::Message, say("deck/b", "a")).await;
+        assert!(talking(&rig).is_empty(), "respondido");
     }
 
     fn chat_answer(

@@ -1,9 +1,9 @@
 import 'dart:ui';
 
 import 'package:egeon_deck/core/domain/entities/workbench_node.dart';
-import 'package:egeon_deck/features/library/domain/entities/library.dart';
-import 'package:egeon_deck/features/library/domain/errors/library_error.dart';
-import 'package:egeon_deck/features/library/domain/repository/socket_library_repository.dart';
+import 'package:egeon_client/features/library/domain/entities/library.dart';
+import 'package:egeon_client/features/library/domain/errors/library_error.dart';
+import 'package:egeon_client/features/library/domain/repository/socket_library_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/protocol_fixtures.dart';

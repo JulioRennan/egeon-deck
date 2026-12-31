@@ -1,6 +1,6 @@
-import '../../../../commons/utils/search_fold.dart';
+import 'package:egeon_client/commons/utils/search_fold.dart';
 import 'goto_bench.dart';
-import 'goto_conversation.dart';
+import 'package:egeon_client/features/chat/domain/entities/bench_conversation.dart';
 import 'goto_section.dart';
 
 /// Tudo que a paleta pode abrir agora: as bancadas e as conversas das que
@@ -12,7 +12,7 @@ class GotoCatalog {
   final List<GotoBench> benches;
 
   /// As conversas por id de bancada; ausente até o core mandar a thread.
-  final Map<String, List<GotoConversation>> conversations;
+  final Map<String, List<BenchConversation>> conversations;
 
   GotoBench? get current => benches.where((b) => b.current).firstOrNull;
 
@@ -32,7 +32,7 @@ class GotoCatalog {
 
     // A bancada sozinha não traz os agentes dela: ao menos uma palavra tem de
     // ser do nome da conversa.
-    bool talks(GotoBench b, GotoConversation c) {
+    bool talks(GotoBench b, BenchConversation c) {
       if (!searching) return true;
       final name = searchFold(c.title);
       return words.any(name.contains) &&
@@ -41,7 +41,7 @@ class GotoCatalog {
 
     final waiting = [
       for (final b in benches)
-        for (final c in conversations[b.id] ?? const <GotoConversation>[])
+        for (final c in conversations[b.id] ?? const <BenchConversation>[])
           if (c.needsYou && talks(b, c)) GotoRoomEntry(b, c, waiting: true),
     ];
     final shown = [
@@ -54,7 +54,7 @@ class GotoCatalog {
       for (final b in [?here, ...benches.where((b) => !b.current)])
         if (searching || b.current)
           GotoSection(GotoSectionKind.conversations, [
-            for (final c in conversations[b.id] ?? const <GotoConversation>[])
+            for (final c in conversations[b.id] ?? const <BenchConversation>[])
               if (talks(b, c)) GotoRoomEntry(b, c),
           ], bench: b),
     ];

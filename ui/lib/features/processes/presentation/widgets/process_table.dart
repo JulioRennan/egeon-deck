@@ -10,7 +10,7 @@ import '../../../../commons/widgets/eg/status_dot.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
-import '../../domain/entities/processes_view.dart';
+import 'package:egeon_client/features/processes/domain/entities/processes_view.dart';
 
 /// A tabela de processos do DS (`ProcessTable`): processo (com o dot de estado
 /// e, órfão, a etiqueta), nó na cor dele, PID e tempo. CPU e memória não vêm do

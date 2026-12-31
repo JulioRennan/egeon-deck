@@ -799,7 +799,7 @@ mod tests {
         let queue = NodeConfig::new(NodeKind::Queue, "fila");
         let agent = NodeConfig::new(NodeKind::Agent, "dev");
         let mut bench = WorkbenchConfig::new("deck", "/tmp/deck", vec![queue, agent]);
-        bench.edges = Some(vec![EdgeConfig::new("fila", "dev", None)]);
+        bench.edges = Some(vec![EdgeConfig::new("fila", "dev")]);
         let id = bench.id.clone();
         rig.actor.org.state.workbenches.push(bench);
         rig.actor.org.live.insert(id.clone());

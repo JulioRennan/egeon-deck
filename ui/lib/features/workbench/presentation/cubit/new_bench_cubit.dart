@@ -2,11 +2,11 @@ import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../domain/entities/bench_template.dart';
-import '../../domain/entities/new_bench.dart';
-import '../../domain/entities/project_choice.dart';
-import '../../domain/errors/workbench_error.dart';
-import '../../domain/usecase/bench_creation.dart';
+import 'package:egeon_client/features/workbench/domain/entities/bench_template.dart';
+import 'package:egeon_client/features/workbench/domain/entities/new_bench.dart';
+import 'package:egeon_client/features/workbench/domain/entities/project_choice.dart';
+import 'package:egeon_client/features/workbench/domain/errors/workbench_error.dart';
+import 'package:egeon_client/features/workbench/domain/usecase/bench_creation.dart';
 
 part 'new_bench_state.dart';
 

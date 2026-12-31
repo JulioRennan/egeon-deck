@@ -1,11 +1,10 @@
 import 'package:flutter/widgets.dart';
 
 import '../../../../commons/widgets/md_text.dart';
-import '../../../../theme/egeon_colors.dart';
-import '../../domain/entities/chat_block.dart';
 import 'chat_palette.dart';
 import 'chat_people.dart';
 
+export 'package:egeon_ds/commons/utils/code_spans.dart';
 export '../../../../commons/widgets/md_text.dart';
 
 /// O texto com os nomes dos agentes da conversa na cor de cada um (a v3 pinta
@@ -53,29 +52,3 @@ MdPlainSpans? mentionPainter(BuildContext context, Set<String> ids) =>
     ids.isEmpty
     ? null
     : (text, base) => mentionSpans(text, base, context, ids, named: false);
-
-/// A cor de cada tipo de trecho de código (`syn-*` do DS): o core classifica, e
-/// aqui só se pinta pelo `kind`.
-Color syntaxColor(EgeonColors c, String kind) => switch (kind) {
-  'keyword' => c.synKeyword,
-  'type' => c.synType,
-  'string' => c.synString,
-  'comment' => c.synComment,
-  'number' => c.synNumber,
-  'tag' => c.synTag,
-  'attribute' => c.synConstant,
-  _ => c.synText,
-};
-
-/// O código em trechos coloridos pelo core, uma lista por linha, para a
-/// [CodeBox].
-List<InlineSpan> codeTokenSpans(List<List<CodeToken>> lines, EgeonColors c) => [
-  for (final (i, line) in lines.indexed) ...[
-    for (final token in line)
-      TextSpan(
-        text: token.text,
-        style: TextStyle(color: syntaxColor(c, token.kind)),
-      ),
-    if (i < lines.length - 1) const TextSpan(text: '\n'),
-  ],
-];

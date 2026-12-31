@@ -5,7 +5,7 @@ import 'package:egeon_deck/features/skills/presentation/cubit/skills_panel_cubit
 import 'package:egeon_deck/features/skills/presentation/page/skills_canvas_scope.dart';
 import 'package:egeon_deck/features/skills/presentation/widgets/node_skills_chip.dart';
 import 'package:egeon_deck/features/skills/presentation/widgets/skill_drag.dart';
-import 'package:egeon_deck/features/skills/presentation/widgets/skill_item.dart';
+import 'package:egeon_ds/commons/widgets/skill_item.dart';
 import 'package:egeon_deck/features/skills/presentation/widgets/skills_card_decorator.dart';
 import 'package:egeon_deck/theme/egeon_colors.dart';
 import 'package:egeon_deck/theme/egeon_tokens.dart';

@@ -138,8 +138,9 @@ class _LibraryRowState extends State<LibraryRow> {
                         if (widget.fresh)
                           Text(
                             'acabou de salvar',
-                            style: libraryMeta(context)
-                                .copyWith(color: c.accent),
+                            style: libraryMeta(
+                              context,
+                            ).copyWith(color: c.accent),
                           ),
                       ],
                     ),

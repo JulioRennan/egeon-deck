@@ -1,8 +1,8 @@
 import 'package:egeon_deck/commons/widgets/agent_avatar.dart';
 import 'package:egeon_deck/commons/widgets/eg/button.dart';
 import 'package:egeon_deck/core/domain/entities/workbench_node.dart';
-import 'package:egeon_deck/features/node/agent/domain/entities/node_form_view.dart';
-import 'package:egeon_deck/features/node/agent/domain/entities/node_template.dart';
+import 'package:egeon_client/features/node/agent/domain/entities/node_form_view.dart';
+import 'package:egeon_client/features/node/agent/domain/entities/node_template.dart';
 import 'package:egeon_deck/features/node/agent/presentation/widgets/node_form.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -339,28 +339,34 @@ void main() {
       await tester.pump();
     }
 
-    testWidgets('esvaziar uma e clicar no × de outra tira a outra', (
-      tester,
-    ) async {
-      await emptyFirst(tester);
-      await click(
-        tester,
-        find.descendant(
-          of: key('rule-2'),
-          matching: find.bySemanticsLabel('Tirar regra'),
-        ),
-      );
-      expect(await saved(tester), 'duas\nquatro');
-    }, variant: TargetPlatformVariant.desktop());
+    testWidgets(
+      'esvaziar uma e clicar no × de outra tira a outra',
+      (tester) async {
+        await emptyFirst(tester);
+        await click(
+          tester,
+          find.descendant(
+            of: key('rule-2'),
+            matching: find.bySemanticsLabel('Tirar regra'),
+          ),
+        );
+        expect(await saved(tester), 'duas\nquatro');
+      },
+      variant: TargetPlatformVariant.desktop(),
+    );
 
-    testWidgets('esvaziar uma e clicar em outra edita a outra', (tester) async {
-      await emptyFirst(tester);
-      await click(tester, find.text('três'));
-      expect(text(tester, 'rule-edit'), 'três');
-      await tester.enterText(field('rule-edit'), 'três!');
-      await tester.pump();
-      expect(await saved(tester), 'duas\ntrês!\nquatro');
-    }, variant: TargetPlatformVariant.desktop());
+    testWidgets(
+      'esvaziar uma e clicar em outra edita a outra',
+      (tester) async {
+        await emptyFirst(tester);
+        await click(tester, find.text('três'));
+        expect(text(tester, 'rule-edit'), 'três');
+        await tester.enterText(field('rule-edit'), 'três!');
+        await tester.pump();
+        expect(await saved(tester), 'duas\ntrês!\nquatro');
+      },
+      variant: TargetPlatformVariant.desktop(),
+    );
 
     testWidgets('Esc desfaz a regra em edição e o formulário fica', (
       tester,

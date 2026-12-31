@@ -76,7 +76,6 @@ pub struct PlanEdge {
     pub to: String,
     /// Ida e volta: cria (ou ajusta) as duas setas.
     pub both: bool,
-    pub max_sends: PlanField<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -337,6 +336,8 @@ const NODE_KEYS: [&str; 16] = [
 /// plano não pode falhar por causa deles.
 const READ_ONLY: [&str; 5] = ["state", "you", "maestro", "approves_permissions", "name"];
 const FRAME_KEYS: [&str; 4] = ["x", "y", "w", "h"];
+/// `max_sends` já não faz nada (decisão 145), mas um plano antigo que o traga
+/// continua valendo.
 const EDGE_KEYS: [&str; 4] = ["from", "to", "both", "max_sends"];
 const UNLINK_KEYS: [&str; 3] = ["from", "to", "both"];
 
@@ -454,7 +455,6 @@ fn edge(value: &Value, path: &[Step]) -> Result<PlanEdge, Failure> {
     check(map, &EDGE_KEYS, &format!("aresta {from}→{to}"), &[])?;
     Ok(PlanEdge {
         both: optional(map, "both", path)?.unwrap_or(false),
-        max_sends: field(map, "max_sends", path)?,
         from,
         to,
     })

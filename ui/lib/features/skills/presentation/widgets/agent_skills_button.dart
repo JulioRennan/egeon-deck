@@ -15,14 +15,14 @@ import '../../../../commons/widgets/eg/toggle.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
-import '../../domain/entities/node_skills.dart';
-import '../../domain/entities/skill_entry.dart';
-import '../../domain/entities/skills_board.dart';
+import 'package:egeon_client/features/skills/domain/entities/node_skills.dart';
+import 'package:egeon_client/features/skills/domain/entities/skill_entry.dart';
+import 'package:egeon_client/features/skills/domain/entities/skills_board.dart';
 import '../cubit/skills_cubit.dart';
 import '../cubit/skills_panel_cubit.dart';
 import 'skill_detail_view.dart';
 import 'skill_drag.dart';
-import 'skill_item.dart';
+import 'package:egeon_ds/commons/widgets/skill_item.dart';
 import 'skill_open.dart';
 import 'skill_tiles.dart';
 

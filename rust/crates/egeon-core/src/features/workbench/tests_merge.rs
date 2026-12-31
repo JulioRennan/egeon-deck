@@ -33,11 +33,11 @@ fn spot(node: &NodeConfig) -> (f64, f64) {
 #[test]
 fn entra_no_ponto_solto_com_o_mesmo_arranjo_e_sem_mexer_no_que_havia() {
     let mut bench = WorkbenchConfig::new("deck", "~/deck", vec![node("front", 5.0, 6.0)]);
-    bench.edges = Some(vec![EdgeConfig::new("front", "front", Some(9))]);
+    bench.edges = Some(vec![EdgeConfig::new("front", "front")]);
     let before = bench.clone();
     let duo = template(
         vec![node("a", 300.0, 200.0), node("b", 100.0, 900.0)],
-        vec![EdgeConfig::new("a", "b", Some(7))],
+        vec![EdgeConfig::new("a", "b")],
     );
     let added = add_template(&mut bench, &duo, (1000.0, 2000.0), None);
     assert_eq!(ids(&added), ["a", "b"]);
@@ -48,11 +48,6 @@ fn entra_no_ponto_solto_com_o_mesmo_arranjo_e_sem_mexer_no_que_havia() {
     let edges = bench.edge_list();
     assert_eq!(edges[0], before.edge_list()[0]);
     assert_eq!((edges[1].from.as_str(), edges[1].to.as_str()), ("a", "b"));
-    assert_eq!(
-        edges[1].max_sends,
-        Some(7),
-        "o limite do template vai junto"
-    );
     assert_eq!(edges.len(), 2);
 }
 
@@ -75,7 +70,7 @@ fn nome_ocupado_ganha_numero_e_a_ligacao_vai_com_ele() {
             node("sh-2", 800.0, 0.0),
             node("qa", 0.0, 500.0),
         ],
-        vec![EdgeConfig::new("sh", "sh-2", None)],
+        vec![EdgeConfig::new("sh", "sh-2")],
     );
     let pair = |bench: &WorkbenchConfig| {
         let last = bench.edge_list().last().unwrap();

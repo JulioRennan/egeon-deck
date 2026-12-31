@@ -224,7 +224,6 @@ pub struct MaestroBench {
 reply!(MaestroEdge {
     from: String,
     to: String,
-    max_sends: Option<i64>,
 });
 /// Um nó no mesmo vocabulário. `state`, `you` e `maestro` são só de leitura.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -496,9 +495,6 @@ reply!(EdgeSet {
     b: String,
     /// A direção que ficou.
     direction: String,
-    /// Nulo: sem limite. Não vem quando a ligação saiu.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    max_sends: Option<Option<i64>>,
     /// `claude→rev`, uma por sentido.
     edges: Vec<String>,
 });

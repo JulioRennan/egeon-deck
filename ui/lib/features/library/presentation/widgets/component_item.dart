@@ -9,8 +9,8 @@ import '../../../../core/domain/entities/workbench_node.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
-import '../../../canvas/domain/entities/component_drag.dart';
-import '../../../node/agent/domain/entities/node_form_view.dart';
+import 'package:egeon_client/features/canvas/domain/entities/component_drag.dart';
+import 'package:egeon_client/features/node/agent/domain/entities/node_form_view.dart';
 import '../../../node/agent/presentation/widgets/component_picker.dart';
 
 /// Um componente na barra. Não se clica: arrasta-se para o canvas de uma

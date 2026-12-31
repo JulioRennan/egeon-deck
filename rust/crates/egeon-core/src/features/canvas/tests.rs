@@ -16,7 +16,7 @@ fn config() -> WorkbenchConfig {
 }
 
 fn edge(from: &str, to: &str) -> EdgeConfig {
-    EdgeConfig::with_default_limit(from, to)
+    EdgeConfig::new(from, to)
 }
 
 fn pairs(cfg: &WorkbenchConfig) -> Vec<String> {
@@ -120,7 +120,7 @@ fn as_direcoes_da_rota_e_a_resposta_com_as_chaves_de_hoje() {
     let (r, _) = apply(&mut cfg, "b", "a", "->");
     assert_eq!(
         r,
-        json!({"ok": true, "a": "a", "b": "b", "direction": "<-", "max_sends": 2, "edges": ["b→a"]})
+        json!({"ok": true, "a": "a", "b": "b", "direction": "<-", "edges": ["b→a"]})
     );
     assert_eq!(
         apply(&mut cfg, "a", "b", "<->").0["edges"],
@@ -138,21 +138,6 @@ fn as_direcoes_da_rota_e_a_resposta_com_as_chaves_de_hoje() {
     );
     let (none, _) = apply(&mut config(), "a", "b", "cycle");
     assert_eq!(none["error"], "não há ligação entre 'a' e 'b' para ciclar");
-}
-
-// O limite da ligação sobrevive a trocar a direção; null vira o padrão (quirk
-// do Swift: `existente?.max_sends ?? defaultSends`).
-#[test]
-fn o_limite_acompanha_a_ligacao() {
-    let mut cfg = config();
-    cfg.edges = Some(vec![
-        EdgeConfig::new("a", "b", Some(7)),
-        EdgeConfig::new("b", "a", Some(7)),
-    ]);
-    let (r, _) = apply(&mut cfg, "a", "b", "->");
-    assert_eq!(r["max_sends"], 7);
-    cfg.edges = Some(vec![EdgeConfig::new("a", "b", None)]);
-    assert_eq!(apply(&mut cfg, "a", "b", "<->").0["max_sends"], 2);
 }
 
 // Na posição da primeira que existia, e não no fim: o arquivo é lido à mão.
@@ -176,64 +161,18 @@ fn reescrever_mantem_a_posicao_no_arquivo() {
     assert_eq!(outcome.notes, ["aresta[ws]: a ← b"]);
 }
 
-#[test]
-fn o_limite_digitado() {
-    let mut cfg = config();
-    add(&mut cfg, edge("a", "b"));
-    let link = link_of(&cfg);
-
-    let outcome = edit_limit(&mut cfg, &link, " 5 ");
-    assert!(outcome.changed);
-    assert_eq!(outcome.notes, ["aresta[ws]: a ↔ b limite 5"]);
-    assert!(
-        cfg.edge_list().iter().all(|e| e.max_sends == Some(5)),
-        "nos dois sentidos"
-    );
-
-    // Zero e negativo sobem para 1: travar de vez não é um limite.
-    {
-        let l = link_of(&cfg);
-        edit_limit(&mut cfg, &l, "0")
-    };
-    assert!(cfg.edge_list().iter().all(|e| e.max_sends == Some(1)));
-
-    // Vazio é sem limite — e só aperta de novo se alguém digitar.
-    let outcome = {
-        let l = link_of(&cfg);
-        edit_limit(&mut cfg, &l, "")
-    };
-    assert_eq!(outcome.notes, ["aresta[ws]: a ↔ b limite nenhum"]);
-    assert!(cfg.edge_list().iter().all(|e| e.max_sends.is_none()));
-
-    // Texto que não é número não vira "sem limite": não muda nada.
-    {
-        let l = link_of(&cfg);
-        edit_limit(&mut cfg, &l, "3")
-    };
-    let before = cfg.clone();
-    let outcome = {
-        let l = link_of(&cfg);
-        edit_limit(&mut cfg, &l, "muito")
-    };
-    assert!(!outcome.changed);
-    assert_eq!(cfg, before);
-}
-
-// O aviso de ciclo é só para o que o teto da bancada segura: três nós ou mais.
+// O aviso de ciclo é só para três nós ou mais.
 #[test]
 fn o_ciclo_e_achado_em_largura() {
     let edges = [
-        EdgeConfig::new("a", "b", None),
-        EdgeConfig::new("b", "c", None),
-        EdgeConfig::new("c", "a", None),
+        EdgeConfig::new("a", "b"),
+        EdgeConfig::new("b", "c"),
+        EdgeConfig::new("c", "a"),
     ];
-    let found = cycle(&EdgeConfig::new("c", "a", None), &edges);
+    let found = cycle(&EdgeConfig::new("c", "a"), &edges);
     assert_eq!(found, Some(["a", "b", "c", "a"].map(String::from).to_vec()));
     assert_eq!(
-        cycle(
-            &EdgeConfig::new("a", "b", None),
-            &[EdgeConfig::new("a", "b", None)]
-        ),
+        cycle(&EdgeConfig::new("a", "b"), &[EdgeConfig::new("a", "b")]),
         None
     );
 }
@@ -245,10 +184,7 @@ fn o_ciclo_e_achado_em_largura() {
 #[test]
 fn o_aviso_de_ciclo_de_tres_nunca_dispara_pelo_add_como_no_swift() {
     let mut cfg = config();
-    cfg.edges = Some(vec![
-        EdgeConfig::new("a", "b", None),
-        EdgeConfig::new("b", "c", None),
-    ]);
+    cfg.edges = Some(vec![EdgeConfig::new("a", "b"), EdgeConfig::new("b", "c")]);
     let outcome = add(&mut cfg, edge("c", "a"));
     assert!(outcome.changed);
     assert_eq!(outcome.banner, None);

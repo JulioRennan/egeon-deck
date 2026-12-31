@@ -1,9 +1,9 @@
 import '../../../core/adapters/injector.dart';
-import '../../canvas/domain/usecase/edit_links.dart';
-import '../../canvas/domain/usecase/remove_node.dart';
-import '../../canvas/domain/usecase/save_frames.dart';
-import '../../canvas/domain/usecase/set_ui_focus.dart';
-import '../../canvas/domain/usecase/watch_canvas.dart';
+import 'package:egeon_client/features/canvas/domain/usecase/edit_links.dart';
+import 'package:egeon_client/features/canvas/domain/usecase/remove_node.dart';
+import 'package:egeon_client/features/canvas/domain/usecase/save_frames.dart';
+import 'package:egeon_client/features/canvas/domain/usecase/set_ui_focus.dart';
+import 'package:egeon_client/features/canvas/domain/usecase/watch_canvas.dart';
 import '../domain/repository/socket_template_repository.dart';
 import '../domain/repository/template_canvas_repository.dart';
 import '../domain/repository/template_repository.dart';

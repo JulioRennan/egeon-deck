@@ -158,8 +158,9 @@ Cubic _cubic(String value) {
 
 Color _rgba(String value) {
   if (value.startsWith('#')) return _hex(value);
-  final m = RegExp(r'rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)')
-      .firstMatch(value)!;
+  final m = RegExp(
+    r'rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)',
+  ).firstMatch(value)!;
   return Color.fromARGB(
     (double.parse(m.group(4)!) * 255).round(),
     int.parse(m.group(1)!),

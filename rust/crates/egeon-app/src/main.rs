@@ -104,6 +104,9 @@ fn real_main() -> ExitCode {
         folders: Arc::new(egeon_driver::SystemFolderPermissions),
         runner: Arc::new(egeon_driver::SystemRunner),
         fs_watch: Arc::new(egeon_driver::SystemFsWatch),
+        vault: vault(),
+        machine: Arc::new(egeon_driver::SystemMachine),
+        relay: Arc::new(egeon_relay_client::WebSocketRelay),
         voice: Arc::new(voice),
     };
 
@@ -143,6 +146,14 @@ fn real_main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+fn vault() -> Arc<dyn egeon_core::ports::vault::Vault> {
+    #[cfg(debug_assertions)]
+    if let Some(folder) = std::env::var_os("EGEON_DEV_VAULT") {
+        return Arc::new(egeon_driver::vault::FolderVault(folder.into()));
+    }
+    Arc::new(egeon_driver::SystemVault)
 }
 
 /// Resolve quando o stdin chega ao fim.

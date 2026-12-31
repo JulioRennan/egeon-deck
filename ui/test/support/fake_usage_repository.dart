@@ -1,8 +1,8 @@
 import 'dart:async';
 
-import 'package:egeon_deck/features/usage/domain/entities/account_limits.dart';
-import 'package:egeon_deck/features/usage/domain/entities/usage_view.dart';
-import 'package:egeon_deck/features/usage/domain/repository/usage_repository.dart';
+import 'package:egeon_client/features/usage/domain/entities/account_limits.dart';
+import 'package:egeon_client/features/usage/domain/entities/usage_view.dart';
+import 'package:egeon_client/features/usage/domain/repository/usage_repository.dart';
 
 /// O consumo de mentira: o teste empurra o que o core mandaria.
 class FakeUsageRepository implements UsageRepository {

@@ -11,7 +11,7 @@ import '../../../../commons/widgets/picker_parts.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
-import 'skill_item.dart';
+import 'package:egeon_ds/commons/widgets/skill_item.dart';
 import 'skill_tiles.dart';
 
 /// Os itens e as cores para escolher, a partir do [current]. Devolve a escolha,
@@ -160,8 +160,9 @@ class _ItemPickerState extends State<_ItemPicker> {
                 children: [
                   Text(
                     group.key,
-                    style: libraryText(context)
-                        .copyWith(fontWeight: FontWeight.w500),
+                    style: libraryText(
+                      context,
+                    ).copyWith(fontWeight: FontWeight.w500),
                   ),
                   Text(
                     '${group.value.length}',

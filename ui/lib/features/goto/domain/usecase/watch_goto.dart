@@ -4,7 +4,7 @@ import '../../../chat/domain/entities/chat_thread.dart';
 import '../../../chat/domain/usecase/watch_chat.dart';
 import '../entities/goto_bench.dart';
 import '../entities/goto_catalog.dart';
-import '../entities/goto_conversation.dart';
+import 'package:egeon_client/features/chat/domain/entities/bench_conversation.dart';
 import '../repository/goto_repository.dart';
 
 /// O catálogo da paleta, vivo: as bancadas do core e a thread das que
@@ -23,7 +23,7 @@ class WatchGoto {
     StreamSubscription<List<GotoBench>>? benches;
     StreamSubscription<void>? searches;
     final threads = <String, StreamSubscription<ChatThread>>{};
-    final conversations = <String, List<GotoConversation>>{};
+    final conversations = <String, List<BenchConversation>>{};
     List<GotoBench>? list;
     var everyone = false;
 
@@ -44,7 +44,7 @@ class WatchGoto {
       }
       for (final id in wanted) {
         threads[id] ??= _chat(id).listen((thread) {
-          conversations[id] = GotoConversation.listOf(thread);
+          conversations[id] = BenchConversation.listOf(thread);
           emit();
         }, onError: out.addError);
       }

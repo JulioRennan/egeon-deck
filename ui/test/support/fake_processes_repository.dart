@@ -1,5 +1,5 @@
-import 'package:egeon_deck/features/processes/domain/entities/processes_view.dart';
-import 'package:egeon_deck/features/processes/domain/repository/processes_repository.dart';
+import 'package:egeon_client/features/processes/domain/entities/processes_view.dart';
+import 'package:egeon_client/features/processes/domain/repository/processes_repository.dart';
 
 /// Os processos de mentira: o teste decide a lista e lê o que a UI pediu.
 class FakeProcessesRepository implements ProcessesRepository {

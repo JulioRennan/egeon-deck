@@ -3,7 +3,7 @@ import 'package:flutter/widgets.dart';
 import '../../../../commons/widgets/eg/pressable.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_type.dart';
-import '../../domain/entities/bench_template.dart';
+import 'package:egeon_client/features/workbench/domain/entities/bench_template.dart';
 
 const _columns = 3;
 const _gap = 10.0;

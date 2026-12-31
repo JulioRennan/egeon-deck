@@ -1,9 +1,9 @@
 import '../../../../core/adapters/injector.dart';
-import '../domain/entities/node_form_target.dart';
+import 'package:egeon_client/features/node/agent/domain/entities/node_form_target.dart';
 import '../domain/repository/agent_repository.dart';
-import '../domain/repository/node_form_repository.dart';
+import 'package:egeon_client/features/node/agent/domain/repository/node_form_repository.dart';
 import '../domain/repository/socket_agent_repository.dart';
-import '../domain/repository/socket_node_form_repository.dart';
+import 'package:egeon_client/features/node/agent/domain/repository/socket_node_form_repository.dart';
 import '../domain/usecase/cancel_agent_turn.dart';
 import '../domain/usecase/choose_agent_option.dart';
 import '../domain/usecase/clear_agent.dart';

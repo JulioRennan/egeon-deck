@@ -31,6 +31,7 @@ struct Harness {
     runner: Arc<FakeRunner>,
     /// As vigias do servidor da prévia (decisão 99).
     fs_watch: Arc<crate::runtime::fakes::FakeFsWatch>,
+    relay: crate::runtime::fakes::FakeRelay,
     stop: Option<oneshot::Sender<()>>,
     task: tokio::task::JoinHandle<Result<(), RuntimeError>>,
     _home: TempHome,
@@ -163,6 +164,7 @@ impl Harness {
         let opener = Arc::new(FakeOpener::default());
         let runner = Arc::new(FakeRunner::default());
         let fs_watch = Arc::new(crate::runtime::fakes::FakeFsWatch::default());
+        let relay = crate::runtime::fakes::FakeRelay::default();
         let voice = Arc::new(crate::runtime::fakes::FakeVoice {
             installed: voiced,
             ..Default::default()
@@ -184,6 +186,9 @@ impl Harness {
             folders: Arc::new(FakeFolders::default()),
             runner: runner.clone(),
             fs_watch: fs_watch.clone(),
+            vault: Arc::new(crate::runtime::fakes::FakeVault::default()),
+            machine: Arc::new(crate::runtime::fakes::FakeMachine),
+            relay: Arc::new(relay.clone()),
         };
         let (stop, stopped) = oneshot::channel::<()>();
         let config = Config {
@@ -204,6 +209,7 @@ impl Harness {
             opener,
             runner,
             fs_watch,
+            relay,
             stop: Some(stop),
             task,
             _home: home,
@@ -851,6 +857,9 @@ async fn cliente_lento_perde_deltas_e_recebe_a_tela_inteira() {
         folders: Arc::new(FakeFolders::default()),
         runner: Arc::new(FakeRunner::default()),
         fs_watch: Arc::new(crate::runtime::fakes::FakeFsWatch::default()),
+        vault: Arc::new(crate::runtime::fakes::FakeVault::default()),
+        machine: Arc::new(crate::runtime::fakes::FakeMachine),
+        relay: Arc::new(crate::runtime::fakes::FakeRelay::default()),
     };
     let (inbox, _rx) = mpsc::channel(64);
     let mut actor = Actor::new(config(&home), drivers, inbox);
@@ -1539,9 +1548,7 @@ async fn nos_da_bancada_com_cwd_inexistente_e_ligacoes_colapsadas() {
     assert_eq!(state["nodes"][0]["exists"], true);
     assert_eq!(
         state["links"],
-        // Aresta gravada sem `maxSends` ganha o limite padrão da casa, como no
-        // Swift.
-        json!([{"a": "claude", "b": "sh", "a_to_b": true, "b_to_a": false, "max_sends": 2}])
+        json!([{"a": "claude", "b": "sh", "a_to_b": true, "b_to_a": false}])
     );
 
     ui.send(json!({"id": 2, "cmd": "subscribe", "topic": "workbench/ffffffff/nodes"}))
@@ -1748,7 +1755,7 @@ async fn cards_e_ligacoes_mudam_no_topico_e_no_disco() {
         .await;
     assert_eq!(
         state["links"],
-        json!([{"a": "claude", "b": "sh", "a_to_b": true, "b_to_a": false, "max_sends": 2}])
+        json!([{"a": "claude", "b": "sh", "a_to_b": true, "b_to_a": false}])
     );
     ui.send(
         json!({"id": 4, "cmd": "set_edge", "workbench": "1a2b3c4d", "from": "claude",
@@ -1762,7 +1769,10 @@ async fn cards_e_ligacoes_mudam_no_topico_e_no_disco() {
     let state = ui.until(|v| v["topic"] == "workbench/1a2b3c4d/nodes").await;
     assert_eq!(state["links"][0]["a_to_b"], true);
     assert_eq!(state["links"][0]["b_to_a"], true);
-    assert_eq!(state["links"][0]["max_sends"], 5);
+    assert!(
+        state["links"][0].get("max_sends").is_none(),
+        "o limite de um cliente antigo não faz nada"
+    );
 
     ui.send(json!({"id": 6, "cmd": "link", "workbench": "1a2b3c4d", "from": "sh", "to": "sh"}))
         .await;
@@ -4328,6 +4338,7 @@ async fn a_biblioteca_mostra_duplica_e_exclui_templates() {
         "templates.json",
         json!({"dupla": {"nodes": [
             {"type": "agent", "id": "rev", "agent": "claude", "avatar": "juiz",
+             "description": "Revisa", "maestro": true, "model": "um-modelo-novo",
              "x": 10, "y": 20, "w": 720, "h": 460},
             {"type": "web", "id": "web", "url": "http://localhost"},
             {"type": "shell", "id": "sh"}]}})
@@ -4341,6 +4352,11 @@ async fn a_biblioteca_mostra_duplica_e_exclui_templates() {
     let cards = template["cards"].as_array().unwrap();
     assert_eq!(cards.len(), 3, "{template}");
     assert_eq!(cards[0]["avatar"], "juiz");
+    assert_eq!(cards[0]["description"], "Revisa");
+    assert_eq!(cards[0]["agent"], "claude");
+    assert_eq!(cards[0]["model"], "um-modelo-novo");
+    assert_eq!(cards[0]["maestro"], true);
+    assert_eq!(cards[2].get("maestro"), None);
     assert_eq!(cards[0]["frame"]["x"], 10.0);
     assert!(
         cards[1]["frame"]["w"].as_f64().unwrap() > 0.0,
@@ -4541,8 +4557,8 @@ async fn o_template_solto_na_bancada_se_soma_ao_que_havia() {
     let edges = benches[0]["edges"].as_array().unwrap();
     let last = edges.last().unwrap();
     assert_eq!(
-        (&last["from"], &last["to"], &last["maxSends"]),
-        (&json!("novo-2"), &json!("log-2"), &json!(4))
+        (&last["from"], &last["to"], last.get("maxSends")),
+        (&json!("novo-2"), &json!("log-2"), None)
     );
 
     ui.send(drop(4, "vazio")).await;
@@ -4993,3 +5009,6 @@ mod files;
 
 #[path = "tests_shell.rs"]
 mod shell;
+
+#[path = "tests_remote.rs"]
+mod remote;

@@ -9,9 +9,13 @@ import 'package:flutter_test/flutter_test.dart';
 
 // As fixtures são gravadas pelo core Rust: aqui só se prova que a UI lê o que
 // ele fala e reconstrói a lista como ele a reconstrói.
-Map<String, Object?> fixture(String name) => jsonDecode(
-  File('../rust/crates/egeon-core/fixtures/chat/$name.json').readAsStringSync(),
-) as Map<String, Object?>;
+Map<String, Object?> fixture(String name) =>
+    jsonDecode(
+          File(
+            '../rust/crates/egeon-core/fixtures/chat/$name.json',
+          ).readAsStringSync(),
+        )
+        as Map<String, Object?>;
 
 List<ChatBlock> blocksOf(Object? raw) => [
   for (final b in raw! as List<Object?>)

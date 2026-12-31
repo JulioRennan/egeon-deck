@@ -1,12 +1,12 @@
 import 'dart:ui';
 
 import 'package:egeon_deck/core/domain/entities/workbench_node.dart';
-import 'package:egeon_deck/features/canvas/domain/entities/canvas_tool.dart';
-import 'package:egeon_deck/features/canvas/domain/entities/canvas_viewport.dart';
-import 'package:egeon_deck/features/canvas/domain/entities/component_drag.dart';
-import 'package:egeon_deck/features/canvas/domain/entities/edge_link.dart';
-import 'package:egeon_deck/features/canvas/domain/usecase/add_template.dart';
-import 'package:egeon_deck/features/canvas/domain/usecase/place_node.dart';
+import 'package:egeon_client/features/canvas/domain/entities/canvas_tool.dart';
+import 'package:egeon_client/features/canvas/domain/entities/canvas_viewport.dart';
+import 'package:egeon_client/features/canvas/domain/entities/component_drag.dart';
+import 'package:egeon_client/features/canvas/domain/entities/edge_link.dart';
+import 'package:egeon_client/features/canvas/domain/usecase/add_template.dart';
+import 'package:egeon_client/features/canvas/domain/usecase/place_node.dart';
 import 'package:egeon_deck/features/canvas/presentation/cubit/canvas_cubit.dart';
 import 'package:egeon_deck/features/canvas/presentation/cubit/canvas_tool_cubit.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -412,13 +412,10 @@ void main() {
       await cubit.close();
     });
 
-    test('remover a ligação e editar o limite passam pelo core', () async {
+    test('remover a ligação passa pelo core', () async {
       final (:cubit, repository: _) = await canvasCubitFor(
         links: const [EdgeLink(a: 'a', b: 'b')],
       );
-      await cubit.setLimit(cubit.state.links.single, null);
-      await pump();
-      expect(cubit.state.links.single.maxSends, isNull);
       await cubit.removeLink(cubit.state.links.single);
       await pump();
       expect(cubit.state.links, isEmpty);

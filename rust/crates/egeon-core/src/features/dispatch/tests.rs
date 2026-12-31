@@ -57,12 +57,12 @@ fn at(ms: u64) -> SystemTime {
     t0() + Duration::from_millis(ms)
 }
 
-fn edge(from: &str, to: &str, max: Option<i64>) -> Edge {
-    Edge::new(from, to, max)
+fn edge(from: &str, to: &str) -> Edge {
+    Edge::new(from, to)
 }
 
-fn both(a: &str, b: &str, max: Option<i64>) -> Vec<Edge> {
-    vec![edge(a, b, max), edge(b, a, max)]
+fn both(a: &str, b: &str) -> Vec<Edge> {
+    vec![edge(a, b), edge(b, a)]
 }
 
 fn agent() -> Option<TargetProfile> {
@@ -190,72 +190,38 @@ fn agent_needs_an_edge_and_may_name_only_the_id() {
         err.to_string(),
         "não existe ligação de deck/a para deck/b — desenhe a aresta no canvas"
     );
-    w.edges = both("a", "b", Some(2));
+    w.edges = both("a", "b");
     let ok = d.dispatch(&to("b", "oi"), Some("deck/a"), &w).unwrap();
-    assert_eq!(ok, "enfileirado para deck/b; 1 na fila; envio 1/2");
+    assert_eq!(ok, "enfileirado para deck/b; 1 na fila");
 }
 
+/// O limite de envios saiu (decisão 145): nem mensagem por ler nem ida e volta
+/// repetida corta a conversa.
 #[test]
-fn backlog_per_sender_refuses_a_loop() {
+fn linked_agents_talk_as_much_as_they_need() {
     let mut d = bench(&["a", "b"]);
     let w = World {
-        edges: both("a", "b", Some(2)),
+        edges: both("a", "b"),
         ..World::default()
     };
-    d.dispatch(&to("deck/b", "1"), Some("deck/a"), &w).unwrap();
-    d.dispatch(&to("deck/b", "2"), Some("deck/a"), &w).unwrap();
-    let err = d
-        .dispatch(&to("deck/b", "3"), Some("deck/a"), &w)
-        .unwrap_err();
-    assert_eq!(
-        err.to_string(),
-        "cadeia recusada: deck/b ainda tem 2 mensagens suas por ler (limite 2). \
-         Espere ele responder antes de mandar outra."
-    );
-}
-
-#[test]
-fn unlimited_edge_has_no_backlog_ceiling() {
-    let mut d = bench(&["a", "b"]);
-    let w = World {
-        edges: both("a", "b", None),
-        ..World::default()
-    };
-    for i in 0..8 {
+    for i in 1..=8 {
         let ok = d
             .dispatch(&to("deck/b", &i.to_string()), Some("deck/a"), &w)
             .unwrap();
-        assert!(ok.ends_with("envio 1/∞"), "{ok}");
+        assert_eq!(ok, format!("enfileirado para deck/b; {i} na fila"));
     }
-}
 
-/// `a → b → a → b` com limite 1: a segunda ida de `a` para `b` na mesma
-/// cadeia é cortada, contando a seta e não o comprimento.
-#[test]
-fn edge_limit_counts_sends_in_the_chain() {
     let mut d = bench(&["a", "b"]);
-    let w = World {
-        edges: both("a", "b", Some(1)),
-        ..World::default()
-    };
     boot(&mut d, &w, "deck/a");
     boot(&mut d, &w, "deck/b");
-
-    d.dispatch(&to("deck/b", "faz"), Some("deck/a"), &w)
-        .unwrap();
-    d.tick(at(5_000), &w);
-    assert_eq!(d.target("deck/b").unwrap().pending(), 0, "b recebeu");
-    d.dispatch(&to("deck/a", "feito"), Some("deck/b"), &w)
-        .unwrap();
-    d.tick(at(6_000), &w);
-    let err = d
-        .dispatch(&to("deck/b", "de novo"), Some("deck/a"), &w)
-        .unwrap_err();
-    assert_eq!(
-        err.to_string(),
-        "cadeia recusada: a ligação deck/a → deck/b já disparou 1× nesta conversa \
-         (deck/a → deck/b → deck/a → deck/b). Volte a falar com o usuário."
-    );
+    let mut now = 5_000;
+    for _ in 0..6 {
+        for (from, target) in [("deck/a", "deck/b"), ("deck/b", "deck/a")] {
+            d.dispatch(&to(target, "de novo"), Some(from), &w).unwrap();
+            d.tick(at(now), &w);
+            now += 1_000;
+        }
+    }
 }
 
 #[test]
@@ -263,7 +229,7 @@ fn shell_gets_raw_text_and_agent_the_envelope() {
     let mut d = bench(&["a"]);
     d.register("deck/sh", None, false, t0());
     let w = World {
-        edges: vec![edge("a", "sh", Some(2)), edge("sh", "a", Some(2))],
+        edges: vec![edge("a", "sh"), edge("sh", "a")],
         ..World::default()
     };
     d.output("deck/sh", at(100), &w);
@@ -767,7 +733,7 @@ fn cancel_retry_turns_into_finished() {
 fn handoff_awaits_the_peer_and_reply_does_not_reopen() {
     let mut d = bench(&["a", "b"]);
     let w = World {
-        edges: both("a", "b", Some(2)),
+        edges: both("a", "b"),
         ..World::default()
     };
     boot(&mut d, &w, "deck/a");
@@ -819,7 +785,7 @@ fn handoff_awaits_the_peer_and_reply_does_not_reopen() {
 fn work_for_another_agent_changes_state_without_calling_you() {
     let mut d = bench(&["a", "b"]);
     let w = World {
-        edges: both("a", "b", Some(4)),
+        edges: both("a", "b"),
         ..World::default()
     };
     boot(&mut d, &w, "deck/a");
@@ -896,7 +862,7 @@ fn work_for_another_agent_changes_state_without_calling_you() {
 fn peer_that_settles_without_reply_releases_the_waiter() {
     let mut d = bench(&["a", "b"]);
     let w = World {
-        edges: both("a", "b", Some(2)),
+        edges: both("a", "b"),
         ..World::default()
     };
     boot(&mut d, &w, "deck/a");
@@ -956,7 +922,7 @@ fn peer_that_settles_without_reply_releases_the_waiter() {
 fn slash_command_goes_raw_with_a_notice_and_opens_no_wait() {
     let mut d = bench(&["a", "b"]);
     let w = World {
-        edges: both("a", "b", None),
+        edges: both("a", "b"),
         ..World::default()
     };
     boot(&mut d, &w, "deck/b");
@@ -973,7 +939,7 @@ fn slash_command_goes_raw_with_a_notice_and_opens_no_wait() {
 fn typing_resets_the_chain() {
     let mut d = bench(&["a", "b"]);
     let w = World {
-        edges: both("a", "b", Some(1)),
+        edges: both("a", "b"),
         ..World::default()
     };
     boot(&mut d, &w, "deck/a");
@@ -1264,11 +1230,7 @@ fn peers_are_asked_at_runtime() {
     let mut d = bench(&["a", "rev"]);
     d.register("deck/sh", None, false, t0());
     let w = World {
-        edges: vec![
-            edge("a", "rev", Some(2)),
-            edge("a", "sh", Some(2)),
-            edge("a", "fora", None),
-        ],
+        edges: vec![edge("a", "rev"), edge("a", "sh"), edge("a", "fora")],
         ..World::default()
     };
     let peers = d.peers("deck/a", &w);
@@ -1289,7 +1251,7 @@ fn peers_are_asked_at_runtime() {
 fn rekey_follows_the_waits() {
     let mut d = bench(&["a", "b"]);
     let w = World {
-        edges: both("a", "b", Some(2)),
+        edges: both("a", "b"),
         ..World::default()
     };
     d.dispatch(&to("deck/b", "oi"), Some("deck/a"), &w).unwrap();

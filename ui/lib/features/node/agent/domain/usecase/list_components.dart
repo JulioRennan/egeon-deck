@@ -1,9 +1,9 @@
-import '../../../../../commons/utils/effort_names.dart';
-import '../../../../canvas/domain/entities/canvas_component.dart';
-import '../entities/node_form_view.dart';
-import '../entities/node_template.dart';
+import 'package:egeon_client/commons/utils/effort_names.dart';
+import 'package:egeon_client/features/canvas/domain/entities/canvas_component.dart';
+import 'package:egeon_client/features/node/agent/domain/entities/node_form_view.dart';
+import 'package:egeon_client/features/node/agent/domain/entities/node_template.dart';
 import '../errors/agent_error.dart';
-import '../repository/node_form_repository.dart';
+import 'package:egeon_client/features/node/agent/domain/repository/node_form_repository.dart';
 
 /// Os nomes dos componentes salvos, na ordem do core: o menu de segurar o
 /// botão Terminal.

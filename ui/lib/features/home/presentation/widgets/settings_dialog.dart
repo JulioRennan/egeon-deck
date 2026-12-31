@@ -15,6 +15,8 @@ import '../../../../theme/egeon_type.dart';
 import '../../../assistant/domain/errors/assistant_error.dart';
 import '../../../assistant/presentation/cubit/assistant_cubit.dart';
 import '../../../assistant/presentation/widgets/assistant_fields.dart';
+import '../../../remote/presentation/cubit/remote_cubit.dart';
+import '../../../remote/presentation/widgets/remote_settings.dart';
 import '../../../update/domain/entities/app_snapshot.dart';
 import '../../../update/presentation/cubit/update_cubit.dart';
 import '../../../usage/presentation/cubit/limits_cubit.dart';
@@ -25,6 +27,7 @@ import '../../../voice/presentation/widgets/voice_words_panel.dart';
 enum SettingsSection {
   accounts('Provedores', EgIcons.dial, title: 'Provedores cadastrados'),
   assistant('IA do Egeon', EgIcons.star),
+  remote('Acesso remoto', EgIcons.phone),
   voice('Voz', EgIcons.wave, title: 'Pronúncia da voz'),
   system('Sistema', EgIcons.sliders);
 
@@ -47,14 +50,19 @@ class VoiceWordsRequested extends Notification {
 /// "Salvar".
 Future<void> showSettings(
   BuildContext context,
-  UpdateCubit updates, {
+  UpdateCubit updates,
+  RemoteCubit remote, {
   SettingsSection section = SettingsSection.accounts,
 }) => showEgDialog<void>(
   context,
   barrierColor: EgeonColors.settingsVeil,
+  // Só o X fecha: um clique fora levaria o código de pareamento ou o que se
+  // está digitando.
+  barrierDismissible: false,
   builder: (_, close) => MultiBlocProvider(
     providers: [
       BlocProvider.value(value: updates),
+      BlocProvider.value(value: remote),
       BlocProvider(create: (_) => inject<LimitsCubit>()),
       BlocProvider(create: (_) => inject<VoiceWordsCubit>()),
     ],
@@ -172,6 +180,9 @@ class _SettingsPanelState extends State<SettingsPanel> {
                                 create: (_) => inject<AssistantCubit>(),
                                 child: const _Assistant(),
                               ),
+                            ),
+                            SettingsSection.remote => const _Scrolled(
+                              RemoteSettings(),
                             ),
                             SettingsSection.system => const _Scrolled(
                               _System(),

@@ -3,10 +3,10 @@ import 'dart:ui';
 import 'package:egeon_deck/core/adapters/egeon_socket_client.dart';
 import 'package:egeon_deck/core/domain/entities/workbench_node.dart';
 import 'package:egeon_deck/features/canvas/domain/entities/canvas_card.dart';
-import 'package:egeon_deck/features/canvas/domain/entities/canvas_tool.dart';
-import 'package:egeon_deck/features/canvas/domain/entities/edge_link.dart';
-import 'package:egeon_deck/features/canvas/domain/repository/canvas_repository.dart';
-import 'package:egeon_deck/features/canvas/domain/repository/socket_canvas_repository.dart';
+import 'package:egeon_client/features/canvas/domain/entities/canvas_tool.dart';
+import 'package:egeon_client/features/canvas/domain/entities/edge_link.dart';
+import 'package:egeon_client/features/canvas/domain/repository/canvas_repository.dart';
+import 'package:egeon_client/features/canvas/domain/repository/socket_canvas_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/fake_transport.dart';
@@ -181,10 +181,8 @@ void main() {
       expect(snapshot.links, hasLength(2));
       final one = snapshot.links[0];
       expect((one.a, one.b, one.aToB, one.bToA), ('claude', 'sh', true, false));
-      expect(one.maxSends, isNull);
       final both = snapshot.links[1];
       expect(both.isBidirectional, isTrue);
-      expect(both.maxSends, 2);
     });
   });
 
@@ -255,9 +253,7 @@ void main() {
         final sent = await sentAfter(
           () => repository.createLink(wb, 'claude', 'rev'),
         );
-        final fixture = {...withoutId(commands['link_ida_e_volta']!)}
-          ..remove('max_sends');
-        expect(sent, fixture, reason: 'o limite de envios é gesto do botão');
+        expect(sent, withoutId(commands['link_ida_e_volta']!));
       },
     );
 
@@ -274,32 +270,6 @@ void main() {
       );
       expect(sent, withoutId(commands['set_edge_ciclo']!));
     });
-
-    test(
-      'limite vazio vai com a chave e valor nulo; com número, o número',
-      () async {
-        final none = await sentAfter(
-          () => repository.setLinkLimit(
-            wb,
-            const EdgeLink(a: 'claude', b: 'rev'),
-            null,
-          ),
-        );
-        expect(none.containsKey('max_sends'), isTrue);
-        expect(none['max_sends'], isNull);
-        expect(none['cmd'], 'set_edge');
-        expect(none['from'], 'claude');
-
-        final three = await sentAfter(
-          () => repository.setLinkLimit(
-            wb,
-            const EdgeLink(a: 'claude', b: 'rev'),
-            3,
-          ),
-        );
-        expect(three['max_sends'], 3);
-      },
-    );
 
     test(
       'o foco da interface: app ativo com nó, e em segundo plano sem nó',

@@ -1,3 +1,4 @@
+import 'package:egeon_client/features/node/queue/domain/entities/queues_on.dart';
 import 'package:egeon_deck/commons/widgets/eg/eg_icon.dart';
 import 'package:egeon_deck/commons/widgets/eg/icon_button.dart';
 import 'package:egeon_deck/features/chat/domain/entities/chat_completion.dart';
@@ -121,6 +122,8 @@ Future<void> typeAndEnter(WidgetTester tester, String text) async {
 }
 
 void main() {
+  setUp(() => promptQueues = true);
+  tearDown(() => promptQueues = false);
   // O privado está guardado na tela (decisão 68); os testes dele seguem.
   setUp(() => privateRooms = true);
   tearDown(() => privateRooms = false);
@@ -132,6 +135,16 @@ void main() {
       '12 min',
     );
     expect(sinceLabel(now.subtract(const Duration(hours: 2)), now), '2 h');
+  });
+
+  testWidgets('guardada, some do chat mesmo com itens (decisão 141)', (
+    tester,
+  ) async {
+    promptQueues = false;
+    await mount(tester);
+    for (final key in ['queue-strip', 'chat-queue-toggle', 'composer-mode']) {
+      expect(find.byKey(ValueKey(key)), findsNothing);
+    }
   });
 
   group('faixa da fila', () {

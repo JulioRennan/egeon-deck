@@ -1,8 +1,8 @@
 import '../../../core/adapters/injector.dart';
-import '../domain/repository/library_repository.dart';
-import '../domain/repository/socket_library_repository.dart';
-import '../domain/usecase/edit_library.dart';
-import '../domain/usecase/watch_library.dart';
+import 'package:egeon_client/features/library/domain/repository/library_repository.dart';
+import 'package:egeon_client/features/library/domain/repository/socket_library_repository.dart';
+import 'package:egeon_client/features/library/domain/usecase/edit_library.dart';
+import 'package:egeon_client/features/library/domain/usecase/watch_library.dart';
 import '../presentation/cubit/library_cubit.dart';
 import '../presentation/cubit/library_panel_cubit.dart';
 

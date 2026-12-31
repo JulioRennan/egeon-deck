@@ -2,12 +2,14 @@ import 'package:egeon_deck/commons/widgets/eg/toggle.dart';
 import 'package:egeon_deck/core/adapters/injector.dart';
 import 'package:egeon_deck/features/home/presentation/widgets/app_corner.dart';
 import 'package:egeon_deck/features/home/presentation/widgets/settings_dialog.dart';
+import 'package:egeon_deck/features/remote/presentation/cubit/remote_cubit.dart';
 import 'package:egeon_deck/features/update/presentation/cubit/update_cubit.dart';
-import 'package:egeon_deck/features/usage/domain/entities/account_limits.dart';
+import 'package:egeon_client/features/usage/domain/entities/account_limits.dart';
 import 'package:egeon_deck/features/usage/presentation/cubit/limits_cubit.dart';
 import 'package:egeon_deck/features/usage/presentation/widgets/account_panel.dart';
 import 'package:egeon_deck/features/usage/presentation/widgets/spend_bars.dart';
 import 'package:egeon_deck/theme/egeon_colors.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,6 +18,7 @@ import '../../support/account_fixtures.dart';
 import '../../support/eg_host.dart';
 import '../../support/fake_app_repository.dart';
 import '../../support/fake_assistant_repository.dart';
+import '../../support/fake_remote_repository.dart';
 import '../../support/fake_usage_repository.dart';
 import '../../support/inject_fakes.dart';
 
@@ -34,7 +37,12 @@ class _Rig {
       ..physicalSize = const Size(1100, 800)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    injectFakes(usage: usage, app: app, assistant: assistant);
+    injectFakes(
+      usage: usage,
+      app: app,
+      assistant: assistant,
+      remote: FakeRemoteRepository(),
+    );
     addTearDown(Injector.reset);
     await tester.pumpWidget(
       egHost(
@@ -43,14 +51,18 @@ class _Rig {
           providers: [
             BlocProvider(create: (_) => inject<UpdateCubit>()),
             BlocProvider(create: (_) => inject<LimitsCubit>()),
+            BlocProvider(create: (_) => inject<RemoteCubit>()),
           ],
           child: Builder(
             builder: (context) => Align(
               alignment: Alignment.bottomLeft,
               child: AppCorner(
                 wide: wide,
-                onSettings: () =>
-                    showSettings(context, context.read<UpdateCubit>()),
+                onSettings: () => showSettings(
+                  context,
+                  context.read<UpdateCubit>(),
+                  context.read<RemoteCubit>(),
+                ),
                 onProcesses: () => log.add('processos'),
               ),
             ),
@@ -207,6 +219,21 @@ void main() {
     expect(rig.usage.weekAlerts, [false]);
     await rig.push(tester, both, alerts: false);
     expect(tester.widget<Toggle>(find.byType(Toggle)).on, isFalse);
+  });
+
+  testWidgets('as configurações só fecham no X', (tester) async {
+    await _Rig().pump(tester, both);
+    await open(tester);
+    await tester.tap(find.text('Configurações'));
+    await settle(tester);
+    expect(find.byType(SettingsPanel), findsOneWidget);
+    await tester.tapAt(const Offset(2, 2));
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await settle(tester);
+    expect(find.byType(SettingsPanel), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Fechar'));
+    await settle(tester);
+    expect(find.byType(SettingsPanel), findsNothing);
   });
 
   testWidgets(

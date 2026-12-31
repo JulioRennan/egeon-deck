@@ -11,7 +11,7 @@ import '../../../../../commons/widgets/eg/toggle.dart';
 import '../../../../../theme/egeon_colors.dart';
 import '../../../../../theme/egeon_tokens.dart';
 import '../../../../../theme/egeon_type.dart';
-import '../../domain/entities/node_form_view.dart';
+import 'package:egeon_client/features/node/agent/domain/entities/node_form_view.dart';
 import '../../domain/errors/agent_error.dart';
 
 /// As peças que o formulário do agente e o do terminal comum repartem.

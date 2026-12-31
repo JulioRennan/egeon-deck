@@ -4,8 +4,8 @@ import 'dart:ui' as ui;
 
 import 'package:egeon_deck/core/domain/entities/workbench_node.dart';
 import 'package:egeon_deck/features/canvas/domain/entities/canvas_card.dart';
-import 'package:egeon_deck/features/canvas/domain/entities/canvas_probe.dart';
-import 'package:egeon_deck/features/canvas/domain/entities/canvas_viewport.dart';
+import 'package:egeon_client/features/canvas/domain/entities/canvas_probe.dart';
+import 'package:egeon_client/features/canvas/domain/entities/canvas_viewport.dart';
 
 import '../../../support/in_memory_canvas_repository.dart';
 

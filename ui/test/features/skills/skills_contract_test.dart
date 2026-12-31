@@ -1,10 +1,10 @@
-import 'package:egeon_deck/features/skills/domain/entities/node_skills.dart';
-import 'package:egeon_deck/features/skills/domain/entities/skill_document.dart';
-import 'package:egeon_deck/features/skills/domain/entities/skill_entry.dart';
-import 'package:egeon_deck/features/skills/domain/entities/skill_look.dart';
-import 'package:egeon_deck/features/skills/domain/entities/skills_board.dart';
-import 'package:egeon_deck/features/skills/domain/errors/skills_error.dart';
-import 'package:egeon_deck/features/skills/domain/repository/socket_skills_repository.dart';
+import 'package:egeon_client/features/skills/domain/entities/node_skills.dart';
+import 'package:egeon_client/features/skills/domain/entities/skill_document.dart';
+import 'package:egeon_client/features/skills/domain/entities/skill_entry.dart';
+import 'package:egeon_client/features/skills/domain/entities/skill_look.dart';
+import 'package:egeon_client/features/skills/domain/entities/skills_board.dart';
+import 'package:egeon_client/features/skills/domain/errors/skills_error.dart';
+import 'package:egeon_client/features/skills/domain/repository/socket_skills_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/protocol_fixtures.dart';

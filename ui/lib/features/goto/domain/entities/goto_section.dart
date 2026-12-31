@@ -1,5 +1,5 @@
 import 'goto_bench.dart';
-import 'goto_conversation.dart';
+import 'package:egeon_client/features/chat/domain/entities/bench_conversation.dart';
 
 /// Uma linha escolhível da paleta.
 sealed class GotoEntry {
@@ -23,7 +23,7 @@ final class GotoBenchEntry extends GotoEntry {
 final class GotoRoomEntry extends GotoEntry {
   const GotoRoomEntry(super.bench, this.conversation, {this.waiting = false});
 
-  final GotoConversation conversation;
+  final BenchConversation conversation;
 
   /// A linha do grupo "Esperando você".
   final bool waiting;

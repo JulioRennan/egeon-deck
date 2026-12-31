@@ -1,3 +1,5 @@
+import 'package:egeon_client/features/node/queue/domain/entities/queues_on.dart';
+
 import 'dart:async';
 
 import 'package:egeon_deck/commons/widgets/eg/attention_ring.dart';
@@ -357,6 +359,8 @@ void main() {
   testWidgets('em Fila a voz não vale: ela vai direto ao agente', (
     tester,
   ) async {
+    promptQueues = true;
+    addTearDown(() => promptQueues = false);
     final repository = await _open(tester);
     await tester.tap(find.byKey(const ValueKey('composer-mode')));
     await _settle(tester);

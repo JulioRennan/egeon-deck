@@ -157,7 +157,7 @@ para o Codex é o primeiro passo.
 
 ## App mobile do Egeon
 
-**Estado:** ideia (o protocolo e a interface já foram pensados para ele)
+**Estado:** v0 em construção (decisões 137 e 138)
 
 Acompanhar e dirigir a sua bancada pelo celular: ver quem está trabalhando,
 quem parou e precisa de você, responder um pedido de permissão, mandar um prompt
@@ -171,13 +171,30 @@ conexão.
 
 ### Em aberto
 
-- **Como o celular alcança o Egeon.** Hoje o core escuta num socket local, que
-  só funciona na mesma máquina. Pela rede é preciso outro transporte e, fora de
-  casa, um caminho até o computador (relay ou VPN).
-- **Autenticação e pareamento.** Hoje o Egeon sabe quem fala com ele pelo
-  processo que conecta; pela rede, o aparelho precisa ser pareado e autenticado.
 - **Com a janela fechada.** Se o Egeon deve responder ao celular sem o app de
   desktop aberto.
+- **Aviso com o app do celular fechado.** Precisa de push (APNs e FCM), que exige
+  um serviço com credencial da Apple e do Google.
+- **O domínio do relay público e o teto mensal da VPS.**
+
+### Voz no celular
+
+**Estado:** ideia
+
+Conversar com o agente como no Claude e no ChatGPT: fala contínua, e interromper a
+qualquer momento. Depende do modo voz do computador, que ainda está em outra
+branch: o celular capta e toca, o computador transcreve e gera a fala.
+
+1. **Pelo relay de hoje**, com o áudio atrás de uma interface própria. O corte da
+   fala é no celular, sem esperar o computador. O relay passa a aceitar uma segunda
+   conexão por aparelho, para o áudio não disputar com o terminal.
+2. **WebRTC atrás da mesma interface**, só para o áudio: não engasga em rede ruim
+   e liga os dois direto quando a rede deixa. A negociação vai pelo canal cifrado
+   que já existe.
+3. **O TURN é um módulo do relay**, para quando não há conexão direta: o mesmo
+   binário e o mesmo `docker compose up`. É opcional, porque pede portas UDP
+   abertas; desligado, o áudio volta ao caminho do passo 1. Vale a mesma
+   autorização, por credencial de vida curta, e os mesmos limites de tráfego.
 
 ## Uma tela para ver e excluir o histórico de cada chat
 
@@ -201,3 +218,14 @@ com o tamanho de cada um, e deixa excluir um por um ou vários de uma vez.
 - O que se pode excluir à parte: a conversa, as conversas arquivadas, a
   trilha, o gasto?
 - Apagar a bancada passa a oferecer apagar o histórico junto?
+
+---
+
+## Fila de prompts
+
+**Estado:** ideia
+
+Uma lista de prompts que os agentes pegam um a um. Existiu e saiu das telas
+(decisão 141): do jeito que estava, acabaria virando uma lista de tarefas. Volta
+quando estiver definido o que entra nela, quem a esvazia e em que ela difere de
+um todo list.

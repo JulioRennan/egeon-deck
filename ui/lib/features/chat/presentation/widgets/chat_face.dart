@@ -1,16 +1,9 @@
 import 'package:flutter/widgets.dart';
 
 import '../../../../commons/utils/agent_avatar.dart';
-import '../../../../commons/widgets/agent_portrait.dart';
-import '../../../../commons/widgets/eg/eg_icon.dart';
-import '../../../../commons/widgets/eg/identity.dart';
-import '../../../../commons/widgets/eg/spinner.dart';
-import '../../../../commons/widgets/eg/status.dart';
-import '../../../../commons/widgets/moving_avatar.dart';
-import '../../../../theme/egeon_colors.dart';
-import '../../../../theme/egeon_type.dart';
-import '../../../node/card/domain/entities/card_activity.dart';
-import '../../../node/card/presentation/widgets/card_state.dart';
+
+import 'package:egeon_ds/commons/widgets/agent_face.dart';
+
 import 'chat_palette.dart';
 import 'chat_people.dart';
 
@@ -43,90 +36,16 @@ class ChatFace extends StatelessWidget {
   final Color? surface;
 
   @override
-  Widget build(BuildContext context) {
-    final c = context.eg;
-    final person = ChatPeople.of(context, id);
-    final activity = this.activity;
-    final badge = activity == null || !badged ? null : _state(c, activity);
-    final cut = surface ?? c.graphite;
-    final sprite = agentAvatar(id, chosen: person?.avatar);
-    final status = activity == null
-        ? null
-        : cardStatus(CardActivity(state: activity));
-    return SizedBox.square(
-      key: const ValueKey('chat-avatar'),
-      dimension: size,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          AgentPortrait(
-            sprite,
-            size: size,
-            color: ChatPalette.ofId(context, id),
-            full: true,
-            art: avatarMotion && status != null
-                ? MovingAvatar(
-                    sprite,
-                    status: status,
-                    tint: cardStatusColor(c, status),
-                    size: size,
-                  )
-                : null,
-          ),
-          if (crown)
-            Positioned(
-              left: -6,
-              top: -6,
-              child: _Badge(
-                fill: Identity.sand.color(c),
-                cut: cut,
-                child: EgIcon(EgIcons.crown, size: 10, color: c.graphite),
-              ),
-            ),
-          if (badge != null)
-            Positioned(
-              right: -5,
-              bottom: -5,
-              child: _Badge(
-                fill: badge.$1 ?? cut,
-                cut: cut,
-                halo: activity == 'asking' ? c.attentionSoft : null,
-                child: badge.$2,
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
-  /// A cor do selo (nula, a de trás) e o desenho dele.
-  (Color?, Widget)? _state(EgeonColors c, String activity) {
-    final status = cardStatus(CardActivity(state: activity));
-    final color = cardStatusColor(c, status);
-    Widget icon(EgIconData data) =>
-        EgIcon(data, size: 10, strokeWidth: 2.5, color: c.graphite);
-    return switch (status) {
-      Status.running || Status.retrying => (null, const Spinner(size: 12)),
-      Status.background || Status.waiting => (color, icon(EgIcons.hourglass)),
-      Status.success => (color, icon(EgIcons.check)),
-      Status.danger => (color, icon(EgIcons.x)),
-      Status.attention => (
-        color,
-        Text(
-          '!',
-          style: EgeonType.label.copyWith(
-            fontSize: 12,
-            height: 1,
-            fontWeight: FontWeight.w700,
-            color: c.onAttention,
-            decoration: TextDecoration.none,
-          ),
-        ),
-      ),
-      Status.dead => (c.lineStrong, const SizedBox.shrink()),
-      Status.idle || Status.ready => null,
-    };
-  }
+  Widget build(BuildContext context) => AgentFace(
+    agentAvatar(id, chosen: ChatPeople.of(context, id)?.avatar),
+    key: const ValueKey('chat-avatar'),
+    color: ChatPalette.ofId(context, id),
+    size: size,
+    activity: activity,
+    badged: badged,
+    crown: crown,
+    surface: surface,
+  );
 }
 
 /// Os rostos de uma conversa entre agentes, um por cima do outro.
@@ -207,38 +126,5 @@ class ChatFacePair extends StatelessWidget {
     size: ChatFaces.size,
     activity: person.$2,
     badged: false,
-  );
-}
-
-class _Badge extends StatelessWidget {
-  const _Badge({
-    required this.fill,
-    required this.cut,
-    required this.child,
-    this.halo,
-  });
-
-  static const size = 16.0;
-
-  /// O brilho em volta de quem pede você.
-  final Color? halo;
-  final Color fill;
-  final Color cut;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: size + 4,
-    height: size + 4,
-    alignment: Alignment.center,
-    decoration: BoxDecoration(
-      shape: BoxShape.circle,
-      color: fill,
-      border: Border.all(color: cut, width: 2),
-      boxShadow: [
-        if (halo case final halo?) BoxShadow(color: halo, spreadRadius: 3),
-      ],
-    ),
-    child: child,
   );
 }

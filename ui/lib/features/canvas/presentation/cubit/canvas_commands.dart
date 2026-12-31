@@ -1,4 +1,4 @@
-import '../../domain/entities/canvas_tool.dart';
+import 'package:egeon_client/features/canvas/domain/entities/canvas_tool.dart';
 import 'canvas_cubit.dart';
 import 'canvas_tool_cubit.dart';
 

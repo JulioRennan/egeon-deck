@@ -4,7 +4,7 @@ import 'package:egeon_deck/features/node/agent/domain/entities/context_reading.d
 import 'package:egeon_deck/features/node/agent/domain/entities/effort_dial_view.dart';
 import 'package:egeon_deck/features/node/agent/domain/entities/model_choice.dart';
 import 'package:egeon_deck/features/node/agent/presentation/widgets/agent_accessory.dart';
-import 'package:egeon_deck/commons/utils/effort_names.dart';
+import 'package:egeon_client/commons/utils/effort_names.dart';
 import 'package:egeon_deck/commons/widgets/cli_logo.dart';
 import 'package:egeon_deck/theme/egeon_colors.dart';
 import 'package:flutter/gestures.dart';

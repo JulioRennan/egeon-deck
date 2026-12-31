@@ -1,5 +1,5 @@
-import 'package:egeon_deck/features/usage/domain/entities/usage_view.dart';
-import 'package:egeon_deck/features/usage/domain/repository/socket_usage_repository.dart';
+import 'package:egeon_client/features/usage/domain/entities/usage_view.dart';
+import 'package:egeon_client/features/usage/domain/repository/socket_usage_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/protocol_fixtures.dart';

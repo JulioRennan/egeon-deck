@@ -22,7 +22,7 @@
   },
   "add_template": {
     "cmd": "add_template",
-    "id": 716,
+    "id": 715,
     "template": "dupla",
     "workbench": "1a2b3c4d",
     "x": 900.0,
@@ -715,7 +715,6 @@
     "cmd": "link",
     "from": "claude",
     "id": 131,
-    "max_sends": 3,
     "to": "rev",
     "workbench": "1a2b3c4d"
   },
@@ -1115,6 +1114,44 @@
     "id": 404,
     "on": false
   },
+  "remote_confirm": {
+    "accept": true,
+    "cmd": "remote_confirm",
+    "id": 423
+  },
+  "remote_disconnect": {
+    "cmd": "remote_disconnect",
+    "device": "Zk3v",
+    "id": 425
+  },
+  "remote_pair": {
+    "cmd": "remote_pair",
+    "id": 422,
+    "on": true
+  },
+  "remote_rename": {
+    "cmd": "remote_rename",
+    "device": "Zk3v",
+    "id": 426,
+    "name": "Meu iPhone"
+  },
+  "remote_revoke": {
+    "cmd": "remote_revoke",
+    "device": "Zk3v",
+    "id": 424
+  },
+  "remote_set": {
+    "cmd": "remote_set",
+    "enabled": true,
+    "id": 420,
+    "keep_awake": true,
+    "relay": "wss://relay.exemplo.dev"
+  },
+  "remote_test": {
+    "cmd": "remote_test",
+    "id": 421,
+    "relay": "wss://relay.exemplo.dev"
+  },
   "removal_losses": {
     "cmd": "removal_losses",
     "id": 167,
@@ -1329,12 +1366,11 @@
     "to": "rev",
     "workbench": "1a2b3c4d"
   },
-  "set_edge_sem_limite": {
+  "set_edge_dois_sentidos": {
     "cmd": "set_edge",
     "direction": "<->",
     "from": "claude",
     "id": 134,
-    "max_sends": null,
     "to": "rev",
     "workbench": "1a2b3c4d"
   },
@@ -1604,7 +1640,7 @@
   "template_close": {
     "cmd": "template_close",
     "draft": "7e3f0a11",
-    "id": 715
+    "id": 714
   },
   "template_edit_add": {
     "cmd": "template_edit",
@@ -1634,17 +1670,6 @@
       "op": "add"
     },
     "id": 706
-  },
-  "template_edit_limit": {
-    "cmd": "template_edit",
-    "draft": "7e3f0a11",
-    "edit": {
-      "from": "claude",
-      "max_sends": 5,
-      "op": "limit",
-      "to": "sh"
-    },
-    "id": 713
   },
   "template_edit_link": {
     "cmd": "template_edit",
@@ -1742,7 +1767,7 @@
   "template_save": {
     "cmd": "template_save",
     "draft": "7e3f0a11",
-    "id": 714,
+    "id": 713,
     "replace": true
   },
   "templates": {

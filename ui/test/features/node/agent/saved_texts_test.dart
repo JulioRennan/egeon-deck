@@ -1,6 +1,6 @@
 import 'package:egeon_deck/core/domain/entities/workbench_node.dart';
-import 'package:egeon_deck/features/node/agent/domain/entities/node_form_view.dart';
-import 'package:egeon_deck/features/node/agent/domain/entities/node_template.dart';
+import 'package:egeon_client/features/node/agent/domain/entities/node_form_view.dart';
+import 'package:egeon_client/features/node/agent/domain/entities/node_template.dart';
 import 'package:egeon_deck/features/node/agent/presentation/widgets/saved_texts.dart';
 import 'package:flutter_test/flutter_test.dart';
 

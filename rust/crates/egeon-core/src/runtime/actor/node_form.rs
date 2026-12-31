@@ -264,11 +264,15 @@ impl Actor {
     /// O modelo do componente no CLI dele, pelo nome que o catálogo dá.
     fn component_model(&self, component: &NodeTemplate) -> Option<String> {
         let agent = component.agent.as_deref()?;
-        let model = component.resolved(Some(agent)).model?;
-        let label = self
-            .org
-            .profiles
-            .get(agent)
+        self.model_name(Some(agent), component.resolved(Some(agent)).model)
+    }
+
+    /// O nome de gente de um modelo do [`agent`]; fora do catálogo, o que está
+    /// gravado.
+    pub(super) fn model_name(&self, agent: Option<&str>, model: Option<String>) -> Option<String> {
+        let model = model?;
+        let label = agent
+            .and_then(|agent| self.org.profiles.get(agent))
             .and_then(|profile| self.model_catalog(profile))
             .and_then(|catalog| catalog.label_for(Some(&model)).map(str::to_owned));
         Some(label.unwrap_or(model))

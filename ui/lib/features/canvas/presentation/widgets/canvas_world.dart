@@ -1,8 +1,12 @@
 import 'package:flutter/widgets.dart';
 
 import '../../../../theme/egeon_colors.dart';
-import '../../domain/entities/edge_link.dart';
+import 'package:egeon_client/features/canvas/domain/entities/edge_flow.dart';
+import 'package:egeon_client/features/canvas/domain/entities/edge_link.dart';
+import 'package:egeon_client/features/canvas/domain/entities/edge_traffic.dart';
+import 'package:egeon_ds/commons/widgets/eg/motion_clock.dart';
 import '../cubit/canvas_cubit.dart';
+import 'edge_flow_painter.dart';
 import 'edge_painter.dart';
 
 /// O documento do canvas na vista de agora: as ligações atrás e os [cards]
@@ -24,6 +28,7 @@ class CanvasWorld extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final view = state.viewport;
+    final traffic = EdgeTraffic.of(state.links, state.cards);
     final matrix = Matrix4.diagonal3Values(view.zoom, view.zoom, 1)
       ..translateByDouble(-view.origin.dx, -view.origin.dy, 0, 1);
     // O hit test de cada caixa confere o ponto contra o tamanho DELA: o
@@ -67,6 +72,24 @@ class CanvasWorld extends StatelessWidget {
                   ),
                 ),
               ),
+              if (traffic.isNotEmpty)
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: RepaintBoundary(
+                      child: CustomPaint(
+                        painter: EdgeFlowPainter(
+                          traffic: traffic,
+                          frames: state.frames,
+                          screenPoint: EdgePainter.pointAt(view.zoom),
+                          color: context.eg.running,
+                          progress: MediaQuery.disableAnimationsOf(context)
+                              ? kAlwaysDismissedAnimation
+                              : MotionClock.cycle(EdgeFlow.period),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               ...cards,
             ],
           ),

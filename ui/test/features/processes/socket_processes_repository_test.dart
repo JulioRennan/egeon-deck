@@ -1,4 +1,4 @@
-import 'package:egeon_deck/features/processes/domain/repository/socket_processes_repository.dart';
+import 'package:egeon_client/features/processes/domain/repository/socket_processes_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/protocol_fixtures.dart';

@@ -142,38 +142,40 @@ void main() {
     await unmount(tester);
   }, variant: macOS);
 
-  testWidgets('ícone pelo tipo na árvore, na aba e nas mudanças (decisão 97)', (
-    tester,
-  ) async {
-    await mount(
-      tester,
-      dirs: {
-        '': const [
-          FileEntry(name: 'src', dir: true),
-          FileEntry(name: 'Cargo.toml', dir: false),
-        ],
-        'src': const [FileEntry(name: 'main.rs', dir: false)],
-      },
-    );
-    Iterable<FileTypeIcon> icons() =>
-        tester.widgetList<FileTypeIcon>(find.byType(FileTypeIcon));
-    expect(
-      icons().where((i) => i.path == cartPath && !i.folder),
-      hasLength(1),
-      reason: 'a aba',
-    );
+  testWidgets(
+    'ícone pelo tipo na árvore, na aba e nas mudanças (decisão 97)',
+    (tester) async {
+      await mount(
+        tester,
+        dirs: {
+          '': const [
+            FileEntry(name: 'src', dir: true),
+            FileEntry(name: 'Cargo.toml', dir: false),
+          ],
+          'src': const [FileEntry(name: 'main.rs', dir: false)],
+        },
+      );
+      Iterable<FileTypeIcon> icons() =>
+          tester.widgetList<FileTypeIcon>(find.byType(FileTypeIcon));
+      expect(
+        icons().where((i) => i.path == cartPath && !i.folder),
+        hasLength(1),
+        reason: 'a aba',
+      );
 
-    FileTypeIcon src() => icons().singleWhere((i) => i.path == 'src');
-    expect((src().folder, src().open), (true, false));
-    expect(icons().where((i) => i.path == 'Cargo.toml'), hasLength(1));
+      FileTypeIcon src() => icons().singleWhere((i) => i.path == 'src');
+      expect((src().folder, src().open), (true, false));
+      expect(icons().where((i) => i.path == 'Cargo.toml'), hasLength(1));
 
-    await tester.tap(find.byKey(const ValueKey('tree-src')));
-    await tester.pump();
-    await tester.pump();
-    expect(src().open, isTrue, reason: 'pasta aberta, ícone aberto');
-    expect(icons().where((i) => i.path == 'src/main.rs'), hasLength(1));
-    await unmount(tester);
-  }, variant: macOS);
+      await tester.tap(find.byKey(const ValueKey('tree-src')));
+      await tester.pump();
+      await tester.pump();
+      expect(src().open, isTrue, reason: 'pasta aberta, ícone aberto');
+      expect(icons().where((i) => i.path == 'src/main.rs'), hasLength(1));
+      await unmount(tester);
+    },
+    variant: macOS,
+  );
 
   testWidgets('⌘⇧E fecha e abre o painel', (tester) async {
     final repo = await mount(tester);

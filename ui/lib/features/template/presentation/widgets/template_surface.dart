@@ -6,8 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../commons/widgets/eg/layer.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../canvas/domain/entities/canvas_card.dart';
-import '../../../canvas/domain/entities/component_drag.dart';
-import '../../../canvas/domain/entities/edge_link.dart';
+import 'package:egeon_client/features/canvas/domain/entities/component_drag.dart';
 import '../../../canvas/presentation/cubit/canvas_commands.dart';
 import '../../../canvas/presentation/cubit/canvas_cubit.dart';
 import '../../../canvas/presentation/widgets/canvas_gestures.dart';
@@ -15,7 +14,6 @@ import '../../../canvas/presentation/widgets/canvas_grid.dart';
 import '../../../canvas/presentation/widgets/canvas_world.dart';
 import '../../../canvas/presentation/widgets/component_drop_area.dart';
 import '../../../canvas/presentation/widgets/edge_controls.dart';
-import '../../../canvas/presentation/widgets/edge_limit_dialog.dart';
 import '../../../../core/domain/entities/workbench_node.dart';
 import '../../domain/entities/template_board.dart';
 import '../cubit/template_cubit.dart';
@@ -132,11 +130,6 @@ class _TemplateSurfaceState extends State<TemplateSurface> {
     );
   }
 
-  Future<void> _limit(EdgeLink link) async {
-    final asked = await askEdgeLimit(context, link);
-    if (asked != null) await _canvas.setLimit(link, asked.limit);
-  }
-
   void _drop(ComponentDrag component, Offset corner) => unawaited(
     _template.add(
       _canvas.state.viewport.toDocument(corner),
@@ -241,14 +234,6 @@ class _TemplateSurfaceState extends State<TemplateSurface> {
               ],
             ),
           ),
-          Positioned.fill(
-            child: EdgeLabelsLayer(
-              links: state.links,
-              frames: state.frames,
-              viewport: state.viewport,
-              hidden: hovered,
-            ),
-          ),
           if (hovered != null)
             Positioned.fill(
               child: EdgeControlsLayer(
@@ -256,7 +241,6 @@ class _TemplateSurfaceState extends State<TemplateSurface> {
                 frames: state.frames,
                 viewport: state.viewport,
                 onCycle: () => _canvas.cycleDirection(hovered),
-                onLimit: () => unawaited(_limit(hovered)),
                 onRemove: () => _canvas.removeLink(hovered),
               ),
             ),

@@ -6,9 +6,9 @@ import '../../../../commons/widgets/form_kit.dart';
 import '../../../../core/adapters/injector.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_type.dart';
-import '../../domain/entities/worktree_info.dart';
-import '../../domain/entities/worktree_plan.dart';
-import '../../domain/entities/worktree_source.dart';
+import 'package:egeon_client/features/workbench/domain/entities/worktree_info.dart';
+import 'package:egeon_client/features/workbench/domain/entities/worktree_plan.dart';
+import 'package:egeon_client/features/workbench/domain/entities/worktree_source.dart';
 import '../cubit/worktree_branch_cubit.dart';
 import '../cubit/worktree_form_cubit.dart';
 
@@ -247,8 +247,9 @@ class _BodyState extends State<_Body> {
                   key: ValueKey('node-${node.node}-detail'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: _hint(context)
-                      .copyWith(color: warns ? context.eg.attention : null),
+                  style: _hint(
+                    context,
+                  ).copyWith(color: warns ? context.eg.attention : null),
                 ),
               ],
             ),

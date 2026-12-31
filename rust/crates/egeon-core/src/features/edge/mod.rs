@@ -2,4 +2,4 @@
 
 pub mod model;
 
-pub use model::{DEFAULT_SENDS, EdgeConfig, EdgeLink};
+pub use model::{EdgeConfig, EdgeLink};

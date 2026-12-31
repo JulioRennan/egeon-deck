@@ -72,13 +72,6 @@ pub enum TemplateChange {
         from: NodeId,
         to: NodeId,
     },
-    /// Sem `max_sends`, sem limite.
-    Limit {
-        from: NodeId,
-        to: NodeId,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        max_sends: Option<u32>,
-    },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]

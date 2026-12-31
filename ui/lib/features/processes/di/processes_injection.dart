@@ -1,7 +1,7 @@
 import '../../../core/adapters/injector.dart';
-import '../domain/repository/processes_repository.dart';
-import '../domain/repository/socket_processes_repository.dart';
-import '../domain/usecase/manage_processes.dart';
+import 'package:egeon_client/features/processes/domain/repository/processes_repository.dart';
+import 'package:egeon_client/features/processes/domain/repository/socket_processes_repository.dart';
+import 'package:egeon_client/features/processes/domain/usecase/manage_processes.dart';
 import '../presentation/cubit/processes_cubit.dart';
 
 void registerProcessesRepositories() {

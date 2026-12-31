@@ -2,7 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../../../../commons/utils/agent_avatar.dart';
 import '../../../../../commons/utils/agent_identity.dart';
-import '../../../../../commons/utils/effort_names.dart';
+import 'package:egeon_client/commons/utils/effort_names.dart';
 import '../../../../../commons/widgets/agent_portrait.dart';
 import '../../../../../commons/widgets/cli_logo.dart';
 import '../../../../../commons/widgets/eg/identity.dart';
@@ -13,7 +13,7 @@ import '../../../../../commons/widgets/eg/text_field.dart';
 import '../../../../../theme/egeon_colors.dart';
 import '../../../../../theme/egeon_tokens.dart';
 import '../../../../../theme/egeon_type.dart';
-import '../../domain/entities/node_form_view.dart';
+import 'package:egeon_client/features/node/agent/domain/entities/node_form_view.dart';
 import 'form_blocks.dart';
 import 'rules_field.dart';
 
@@ -213,8 +213,9 @@ class _ComponentCard extends StatelessWidget {
                 own?.prompt ?? component.prompt ?? 'Sem papel escrito.',
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: formHint(context)
-                    .copyWith(height: 18 / 12, color: c.textSecondary),
+                style: formHint(
+                  context,
+                ).copyWith(height: 18 / 12, color: c.textSecondary),
               ),
             ),
             Container(

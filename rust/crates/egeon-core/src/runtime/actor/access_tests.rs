@@ -69,6 +69,18 @@ async fn quem_nao_e_a_janela_fica_com_o_publico() {
     assert_eq!(ask(&mut rig, &mut duo, topic)["ok"], true);
 }
 
+/// O canvas do celular arrasta os cards (decisão 143).
+#[tokio::test]
+async fn o_celular_muda_um_card_de_lugar() {
+    let mut rig = Rig::new();
+    let mut phone = connect(&mut rig, false, Vec::new());
+    let frame = json!({"x": 10.0, "y": 20.0, "w": 720.0, "h": 460.0});
+    let drag =
+        json!({"id": 5, "cmd": "move_node", "workbench": "nenhuma", "node": "a", "frame": frame});
+    let error = ask(&mut rig, &mut phone, drag)["error"].to_string();
+    assert!(!error.contains("é interno"), "{error}");
+}
+
 #[tokio::test]
 async fn a_janela_usa_tudo() {
     let mut rig = Rig::new();

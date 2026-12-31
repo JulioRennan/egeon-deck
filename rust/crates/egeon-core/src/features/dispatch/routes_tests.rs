@@ -71,10 +71,7 @@ fn world() -> Bench {
             NodeConfig::new(NodeKind::Shell, "sh"),
         ],
     );
-    bench.edges = Some(vec![
-        EdgeConfig::with_default_limit("a", "b"),
-        EdgeConfig::with_default_limit("b", "a"),
-    ]);
+    bench.edges = Some(vec![EdgeConfig::new("a", "b"), EdgeConfig::new("b", "a")]);
     Bench {
         bench,
         active: false,
@@ -179,10 +176,7 @@ fn message_from_an_agent_goes_through_the_edges() {
         &w,
     )
     .0;
-    assert_eq!(
-        ok.json["detail"],
-        "enfileirado para deck/b; 1 na fila; envio 1/2"
-    );
+    assert_eq!(ok.json["detail"], "enfileirado para deck/b; 1 na fila");
     let refused = routes::message(
         &mut s,
         &req("POST", "/message?target=sh", b"ls", Some("deck/a")),
@@ -197,7 +191,7 @@ fn message_from_an_agent_goes_through_the_edges() {
     );
 }
 
-/// O maestro alcança todos sem aresta desenhada, e a volta não tem limite.
+/// O maestro alcança todos sem aresta desenhada, e a volta chega.
 #[test]
 fn maestro_reaches_everyone_through_the_implicit_links() {
     let (mut s, w) = (state(), world());
@@ -210,7 +204,7 @@ fn maestro_reaches_everyone_through_the_implicit_links() {
     .0;
     assert_eq!(
         to_shell.json["detail"],
-        "enfileirado para deck/sh; 1 na fila; envio 1/∞"
+        "enfileirado para deck/sh; 1 na fila"
     );
     let back = routes::message(
         &mut s,
@@ -646,7 +640,7 @@ fn open_question_holds_the_message_until_answered() {
     .0;
     assert_eq!(
         sent.json["detail"],
-        "enfileirado para deck/b; 1 na fila; envio 1/2; esperando a pergunta aberta"
+        "enfileirado para deck/b; 1 na fila; esperando a pergunta aberta"
     );
     for ms in (6_000..10_000).step_by(250) {
         s.tick(t(ms), &w);

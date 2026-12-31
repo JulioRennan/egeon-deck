@@ -9,7 +9,7 @@ import '../../../../commons/widgets/eg/toggle.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_tokens.dart';
 import '../../../../theme/egeon_type.dart';
-import '../../domain/entities/new_bench.dart';
+import 'package:egeon_client/features/workbench/domain/entities/new_bench.dart';
 import '../cubit/new_bench_branch_cubit.dart';
 
 /// O bloco "Criar numa worktree nova": o interruptor, a branch e de onde ela

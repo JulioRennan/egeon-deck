@@ -6,7 +6,7 @@ import 'package:egeon_deck/commons/widgets/eg/status_dot.dart';
 import 'package:egeon_deck/commons/widgets/workspace_mark.dart';
 import 'package:egeon_deck/core/domain/entities/activity_summary.dart';
 import 'package:egeon_deck/features/sidebar/domain/entities/sidebar_tree.dart';
-import 'package:egeon_deck/features/usage/domain/entities/usage_view.dart';
+import 'package:egeon_client/features/usage/domain/entities/usage_view.dart';
 import 'package:egeon_deck/features/sidebar/domain/entities/stack_badge.dart';
 import 'package:egeon_deck/features/sidebar/presentation/widgets/sidebar_item.dart';
 import 'package:egeon_deck/theme/egeon_colors.dart';

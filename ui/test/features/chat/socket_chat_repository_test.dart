@@ -106,10 +106,13 @@ void main() {
   );
 
   test('os eventos de participantes e permissão do core são lidos', () {
-    final events = jsonDecode(
-      File('../rust/crates/egeon-core/fixtures/chat/events.json')
-          .readAsStringSync(),
-    ) as Map<String, Object?>;
+    final events =
+        jsonDecode(
+              File(
+                '../rust/crates/egeon-core/fixtures/chat/events.json',
+              ).readAsStringSync(),
+            )
+            as Map<String, Object?>;
     final updates = [
       for (final e in events['events']! as List<Object?>)
         ChatUpdate.fromMap(e! as Map<String, Object?>),
@@ -141,28 +144,35 @@ void main() {
   });
 
   test('a assinatura traz tudo: linhas, participantes e permissão', () {
-    final events = jsonDecode(
-      File('../rust/crates/egeon-core/fixtures/chat/events.json')
-          .readAsStringSync(),
-    ) as Map<String, Object?>;
+    final events =
+        jsonDecode(
+              File(
+                '../rust/crates/egeon-core/fixtures/chat/events.json',
+              ).readAsStringSync(),
+            )
+            as Map<String, Object?>;
     final thread = const ChatThread().apply(
       ChatUpdate.fromMap(events['subscribe']! as Map<String, Object?>),
     );
     expect(thread.rev, greaterThan(0));
     expect(thread.blocks, isEmpty);
     expect(thread.participants.map((p) => p.id), ['front', 'back']);
-    expect(thread.participants.map((p) => p.voice), [
-      true,
-      false,
-    ], reason: 'só quem tem voz traz o campo');
+    expect(
+      thread.participants.map((p) => p.voice),
+      [true, false],
+      reason: 'só quem tem voz traz o campo',
+    );
     expect(thread.permissions, isEmpty);
   });
 
   test('evento a evento, a thread guarda a barra e o pedido', () {
-    final events = jsonDecode(
-      File('../rust/crates/egeon-core/fixtures/chat/events.json')
-          .readAsStringSync(),
-    ) as Map<String, Object?>;
+    final events =
+        jsonDecode(
+              File(
+                '../rust/crates/egeon-core/fixtures/chat/events.json',
+              ).readAsStringSync(),
+            )
+            as Map<String, Object?>;
     var thread = const ChatThread();
     final seen = <String?>[];
     for (final e in events['events']! as List<Object?>) {
@@ -321,8 +331,9 @@ void main() {
         fixture('chat_send'),
       );
       expect(
-        (await answered(repository.send(wb, to: ['claude'], text: 'oi')))
-            .containsKey('quote'),
+        (await answered(
+          repository.send(wb, to: ['claude'], text: 'oi'),
+        )).containsKey('quote'),
         isFalse,
       );
     },
@@ -348,8 +359,9 @@ void main() {
     );
     expect(sent, fixture('chat_send_quotes'));
     expect(
-      (await answered(repository.send(wb, to: ['claude'], text: 'oi')))
-          .containsKey('quotes'),
+      (await answered(
+        repository.send(wb, to: ['claude'], text: 'oi'),
+      )).containsKey('quotes'),
       isFalse,
     );
   });

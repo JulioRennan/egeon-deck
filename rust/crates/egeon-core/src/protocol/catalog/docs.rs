@@ -317,7 +317,7 @@ fn openapi(schemas: &Schemas) -> Value {
             "title": "Egeon Deck: HTTP",
             "version": "1",
             "license": {"name": "AGPL-3.0-only", "identifier": "AGPL-3.0-only"},
-            "description": "As chamadas HTTP do socket local do Egeon. Os campos com mais de uma palavra ainda vêm também com o nome antigo (`maxSends` ao lado de `max_sends`): use o novo. Gerado do código \
+            "description": "As chamadas HTTP do socket local do Egeon. Os campos com mais de uma palavra ainda vêm também com o nome antigo (`usedBy` ao lado de `used_by`): use o novo. Gerado do código \
                 (`egeon-core::protocol::catalog`); não edite à mão.",
         },
         "servers": [{"url": "http://eg",

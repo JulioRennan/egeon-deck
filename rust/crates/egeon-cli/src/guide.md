@@ -256,18 +256,14 @@ Regra demais dilui todas. Trocar as regras da bancada reinicia os
 outros agentes (com a mesma conversa); as suas valem no seu próximo
 arranque.
 
-## Arestas e limites de conversa
+## Arestas
 
 Entre os outros terminais, o app só deixa um acionar outro por
-**aresta**; entre você e qualquer um, a ligação já existe. O único
-limite é o da aresta:
-
-- `max_sends` (por aresta desenhada, padrão 2): quantas vezes aquela
-  seta dispara numa mesma cadeia, e quantas mensagens do mesmo
-  remetente podem esperar leitura no destino. As suas ligações
-  implícitas não têm esse limite.
-- A cadeia zera quando o usuário digita. Recusa por limite não é erro
-  seu para contornar: volte a falar com o usuário.
+**aresta**; entre você e qualquer um, a ligação já existe. Ligados,
+eles conversam quanto precisarem: o app não corta. Cabe a você desenhar
+o fim — diga no papel de cada um quando a conversa termina ("duas
+rodadas de revisão e me responda") — e, se dois girarem sem avançar,
+parar e voltar a falar com o usuário.
 
 ## O plano
 
@@ -298,7 +294,7 @@ exemplos, `maestro` é o SEU id — use o que `egeon status` mostrar.
   "remove": ["velho"],
   "edges": [
     { "from": "back", "to": "revisor", "both": true },
-    { "from": "back", "to": "web", "both": true, "max_sends": 4 }
+    { "from": "back", "to": "web", "both": true }
   ],
   "unlink": [ { "from": "web", "to": "back", "both": true } ],
   "force": false
@@ -357,9 +353,7 @@ para não jogar um card em cima de outro. Coordenadas do canvas, `y`
 crescendo para baixo; tamanho mínimo 320×200. Você não se move — seu
 lugar é do usuário.
 
-**`edges`** — `from`, `to`, `both` (as duas setas) e `max_sends`
-(de 1 a 10; tirar o limite é só do usuário). Aresta que já existe só
-tem o limite ajustado. **`unlink`** — `from`, `to`, `both`.
+**`edges`** — `from`, `to` e `both` (as duas setas). **`unlink`** — `from`, `to`, `both`.
 
 **`force`** — `true` deixa reiniciar ou remover terminal em segundo
 plano (veja abaixo). Nunca vale para terminal em turno.

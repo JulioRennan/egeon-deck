@@ -1,10 +1,10 @@
 import 'package:egeon_deck/features/home/presentation/forms/app_forms.dart';
-import 'package:egeon_deck/features/workbench/domain/entities/project_choice.dart';
-import 'package:egeon_deck/features/workbench/domain/entities/worktree_info.dart';
-import 'package:egeon_deck/features/workbench/domain/entities/worktree_plan.dart';
+import 'package:egeon_client/features/workbench/domain/entities/project_choice.dart';
+import 'package:egeon_client/features/workbench/domain/entities/worktree_info.dart';
+import 'package:egeon_client/features/workbench/domain/entities/worktree_plan.dart';
 import 'package:egeon_deck/features/home/presentation/forms/form_request.dart';
-import 'package:egeon_deck/features/workbench/domain/entities/removal_plan.dart';
-import 'package:egeon_deck/features/workbench/domain/entities/template_plan.dart';
+import 'package:egeon_client/features/workbench/domain/entities/removal_plan.dart';
+import 'package:egeon_client/features/workbench/domain/entities/template_plan.dart';
 import 'package:egeon_deck/features/workspace/domain/entities/workspace_saved.dart';
 import 'package:egeon_deck/core/adapters/injector.dart';
 import 'package:egeon_deck/features/template/presentation/cubit/template_cubit.dart';

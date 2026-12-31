@@ -1,4 +1,4 @@
-import 'package:egeon_deck/features/skills/domain/entities/skills_board.dart';
+import 'package:egeon_client/features/skills/domain/entities/skills_board.dart';
 
 /// O exemplo do tópico `skills/<bancada>` do contrato
 /// (docs/migracao/contrato-skills.md), como o core o manda.

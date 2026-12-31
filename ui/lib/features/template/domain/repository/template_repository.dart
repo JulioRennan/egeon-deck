@@ -1,6 +1,6 @@
 import 'dart:ui';
 
-import '../../../canvas/domain/entities/edge_link.dart';
+import 'package:egeon_client/features/canvas/domain/entities/edge_link.dart';
 import '../entities/template_board.dart';
 
 /// O template aberto no modo canvas. Quem o guarda é o core, em memória, até
@@ -35,9 +35,6 @@ abstract interface class TemplateRepository {
 
   /// Ida, ida e volta, volta.
   Future<void> turn(String draft, EdgeLink link);
-
-  /// Nulo tira o limite.
-  Future<void> limit(String draft, EdgeLink link, int? maxSends);
 
   /// Com o nome de outro já salvo, só grava com [replace].
   Future<TemplateSaved> save(String draft, {required bool replace});

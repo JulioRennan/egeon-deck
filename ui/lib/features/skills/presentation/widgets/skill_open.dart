@@ -3,10 +3,10 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 
 import '../../../../commons/widgets/form_dialog.dart';
-import '../../domain/entities/skill_entry.dart';
-import '../../domain/entities/skills_board.dart';
+import 'package:egeon_client/features/skills/domain/entities/skill_entry.dart';
+import 'package:egeon_client/features/skills/domain/entities/skills_board.dart';
 import 'skill_editor_dialog.dart';
-import 'skill_item.dart';
+import 'package:egeon_ds/commons/widgets/skill_item.dart';
 
 /// Abre uma skill: a do Egeon para editar, as de fora para ler.
 void openSkill(BuildContext context, SkillsBoard board, String name) {

@@ -1,8 +1,8 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../domain/entities/skill_document.dart';
-import '../../domain/errors/skills_error.dart';
-import '../../domain/usecase/skill_library.dart';
+import 'package:egeon_client/features/skills/domain/entities/skill_document.dart';
+import 'package:egeon_client/features/skills/domain/errors/skills_error.dart';
+import 'package:egeon_client/features/skills/domain/usecase/skill_library.dart';
 
 part 'skill_document_state.dart';
 

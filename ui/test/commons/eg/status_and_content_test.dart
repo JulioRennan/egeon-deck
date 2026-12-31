@@ -7,7 +7,6 @@ import 'package:egeon_deck/commons/widgets/eg/code_block.dart';
 import 'package:egeon_deck/commons/widgets/eg/context_ring.dart';
 import 'package:egeon_deck/commons/widgets/eg/counter.dart';
 import 'package:egeon_deck/commons/widgets/eg/diff_view.dart';
-import 'package:egeon_deck/commons/widgets/eg/edge_label.dart';
 import 'package:egeon_deck/commons/widgets/eg/eg_icon.dart';
 import 'package:egeon_deck/commons/widgets/eg/identity.dart';
 import 'package:egeon_deck/commons/widgets/eg/info_pill.dart';
@@ -357,7 +356,7 @@ void main() {
     );
   });
 
-  group('InfoPill, EdgeLabel e Banner', () {
+  group('InfoPill e Banner', () {
     testEg('pastilha: ghost e atenção', (tester) async {
       await tester.pumpWidget(
         egHost(const InfoPill('medium', icon: EgIcons.gauge)),
@@ -373,34 +372,6 @@ void main() {
         tester.widget<Text>(find.text('pede você')).style!.color,
         _c.attention,
       );
-    });
-
-    testEg('rótulo de aresta: usados/limite, infinito e estados', (
-      tester,
-    ) async {
-      await tester.pumpWidget(egHost(const EdgeLabel(used: 3, max: 5)));
-      expect(find.text('3/5'), findsOneWidget);
-      await tester.pumpWidget(egHost(const EdgeLabel()));
-      expect(find.text('∞'), findsOneWidget);
-      await tester.pumpWidget(
-        egHost(
-          const EdgeLabel(used: 1, max: 2, state: EdgeLabelState.selected),
-        ),
-      );
-      expect(tester.widget<Text>(find.text('1/2')).style!.color, _c.accent);
-      await tester.pumpWidget(
-        egHost(const EdgeLabel(used: 5, max: 5, state: EdgeLabelState.spent)),
-      );
-      expect(
-        tester.widget<Text>(find.text('5/5')).style!.color,
-        _c.textDisabled,
-      );
-      await tester.pumpWidget(
-        egHost(const EdgeLabel(used: 2, max: 5, state: EdgeLabelState.active)),
-      );
-      expect(tester.widget<Text>(find.text('2/5')).style!.color, _c.running);
-      await tester.pumpWidget(egHost(const EdgeLabel(used: 0, max: 5)));
-      expect(tester.widget<Text>(find.text('0/5')).style!.color, _c.textMuted);
     });
 
     testEg('banner: ícone do tom, texto, ação e Fechar', (tester) async {
@@ -427,19 +398,22 @@ void main() {
   });
 
   group('CodeBlock', () {
-    test('o realçador pinta comentário em itálico, texto, número, palavra-chave e função', () {
-      final spans = highlightLine("const x = f(42, 'a'); // fim", _c);
-      Color? colorOf(String t) =>
-          spans.firstWhere((s) => s.text == t).style?.color;
-      expect(colorOf('const'), _c.synKeyword);
-      expect(colorOf('f'), _c.synFunction);
-      expect(colorOf('42'), _c.synNumber);
-      expect(colorOf("'a'"), _c.synString);
-      final comment = spans.firstWhere((s) => s.text!.startsWith('//'));
-      expect(comment.style!.color, _c.synComment);
-      expect(comment.style!.fontStyle, FontStyle.italic);
-      expect(spans.map((s) => s.text).join(), "const x = f(42, 'a'); // fim");
-    });
+    test(
+      'o realçador pinta comentário em itálico, texto, número, palavra-chave e função',
+      () {
+        final spans = highlightLine("const x = f(42, 'a'); // fim", _c);
+        Color? colorOf(String t) =>
+            spans.firstWhere((s) => s.text == t).style?.color;
+        expect(colorOf('const'), _c.synKeyword);
+        expect(colorOf('f'), _c.synFunction);
+        expect(colorOf('42'), _c.synNumber);
+        expect(colorOf("'a'"), _c.synString);
+        final comment = spans.firstWhere((s) => s.text!.startsWith('//'));
+        expect(comment.style!.color, _c.synComment);
+        expect(comment.style!.fontStyle, FontStyle.italic);
+        expect(spans.map((s) => s.text).join(), "const x = f(42, 'a'); // fim");
+      },
+    );
 
     testEg('números de linha a partir de start, cabeçalho e copiar', (
       tester,

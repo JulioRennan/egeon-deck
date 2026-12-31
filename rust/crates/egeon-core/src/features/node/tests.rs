@@ -1041,10 +1041,10 @@ mod edit_tests {
     fn remover_o_no_leva_as_ligacoes_dele() {
         let mut config = bench(&["a", "b", "c"]);
         config.edges = Some(vec![
-            EdgeConfig::new("a", "b", Some(2)),
-            EdgeConfig::new("b", "a", Some(2)),
-            EdgeConfig::new("b", "c", None),
-            EdgeConfig::new("c", "a", None),
+            EdgeConfig::new("a", "b"),
+            EdgeConfig::new("b", "a"),
+            EdgeConfig::new("b", "c"),
+            EdgeConfig::new("c", "a"),
         ]);
         let removed = remove_node(&mut config, "a").unwrap();
         assert_eq!(removed.edges, 3);

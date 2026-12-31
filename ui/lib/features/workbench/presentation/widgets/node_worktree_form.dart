@@ -6,7 +6,7 @@ import '../../../../commons/widgets/form_kit.dart';
 import '../../../../core/adapters/injector.dart';
 import '../../../../theme/egeon_colors.dart';
 import '../../../../theme/egeon_type.dart';
-import '../../domain/entities/worktree_source.dart';
+import 'package:egeon_client/features/workbench/domain/entities/worktree_source.dart';
 import '../cubit/worktree_branch_cubit.dart';
 
 /// Pergunta a branch da worktree de UM terminal (`NodeWorktreePlanner.ask`):

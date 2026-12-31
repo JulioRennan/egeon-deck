@@ -67,9 +67,9 @@ FileDocument spec({String text = specText, String node = 'claude'}) =>
     });
 
 /// Um grupo só, vazio: a prévia é a única coisa aberta.
-FilesBoard board() =>
-    FilesBoard.fromMap(contractFilesEvent()..remove('topic'))
-        .withLayout(const EditorLayout());
+FilesBoard board() => FilesBoard.fromMap(
+  contractFilesEvent()..remove('topic'),
+).withLayout(const EditorLayout());
 
 FakeFilesRepository fakeWithSpec() {
   final repo = FakeFilesRepository(board: board(), files: {specPath: spec()});
@@ -168,11 +168,11 @@ void main() {
       expect(cubit.state.agent, 'codex', reason: 'sem autor, o do composer');
       cubit.author('claude');
       expect(cubit.state.agent, 'claude');
-      expect(cubit.state.agents, [
-        'claude',
-        'revisor',
-        'codex',
-      ], reason: 'o destino e depois os agents do core, na ordem dele');
+      expect(
+        cubit.state.agents,
+        ['claude', 'revisor', 'codex'],
+        reason: 'o destino e depois os agents do core, na ordem dele',
+      );
       cubit.retarget('revisor');
       expect(cubit.state.agent, 'revisor', reason: 'a escolha vence');
       await cubit.close();
@@ -757,11 +757,9 @@ void main() {
 
       // O hover num bloco acende o trecho inteiro, nos três; o outro
       // comentário fica como está.
-      Color? background(String text) =>
-          tinted(tester)
-              .firstWhere((t) => t.text!.contains(text))
-              .style!
-              .backgroundColor;
+      Color? background(String text) => tinted(
+        tester,
+      ).firstWhere((t) => t.text!.contains(text)).style!.backgroundColor;
       final calm = background('frete zero');
       final other = background('Só para o Sudeste');
       final hover = await tester.createGesture(kind: PointerDeviceKind.mouse);
@@ -1282,8 +1280,9 @@ Chame `calcFrete()` antes do total.
           matching: find.byWidgetPredicate(
             (w) =>
                 w.key is ValueKey<String> &&
-                RegExp(r'^toc-\d+$')
-                    .hasMatch((w.key! as ValueKey<String>).value),
+                RegExp(
+                  r'^toc-\d+$',
+                ).hasMatch((w.key! as ValueKey<String>).value),
           ),
         );
         final key = tester.widget(item.first).key! as ValueKey<String>;
@@ -1367,27 +1366,29 @@ Chame `calcFrete()` antes do total.
       await unmount(tester);
     });
 
-    testWidgets('⌘⇧V alterna entre o .md e a prévia; a trilha abre o texto', (
-      tester,
-    ) async {
-      await mount(tester);
-      final cubit = files(tester)..open(specPath);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
-      await tester.pump();
-      expect(find.byKey(const ValueKey('file-open-preview')), findsOneWidget);
+    testWidgets(
+      '⌘⇧V alterna entre o .md e a prévia; a trilha abre o texto',
+      (tester) async {
+        await mount(tester);
+        final cubit = files(tester)..open(specPath);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+        await tester.pump();
+        expect(find.byKey(const ValueKey('file-open-preview')), findsOneWidget);
 
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
-      await tester.sendKeyEvent(LogicalKeyboardKey.keyV);
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
-      await tester.pump();
-      expect(cubit.layout.activePath, EditorTab.preview(specPath));
-      expect(find.byType(MarkdownPreview), findsOneWidget);
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyV);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+        await tester.pump();
+        expect(cubit.layout.activePath, EditorTab.preview(specPath));
+        expect(find.byType(MarkdownPreview), findsOneWidget);
 
-      expect(find.byKey(const ValueKey('preview-source')), findsNothing);
-      await unmount(tester);
-    }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+        expect(find.byKey(const ValueKey('preview-source')), findsNothing);
+        await unmount(tester);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+    );
   });
 }

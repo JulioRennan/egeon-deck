@@ -1,6 +1,6 @@
-import '../../domain/entities/node_skills.dart';
-import '../../domain/entities/skill_entry.dart';
-import '../../domain/entities/skills_board.dart';
+import 'package:egeon_client/features/skills/domain/entities/node_skills.dart';
+import 'package:egeon_client/features/skills/domain/entities/skill_entry.dart';
+import 'package:egeon_client/features/skills/domain/entities/skills_board.dart';
 
 /// O quadro da bancada separado como a janela o mostra: o que vale para todos
 /// os agentes, em três grupos, e o que é só de cada um.

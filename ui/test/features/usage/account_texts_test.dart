@@ -1,4 +1,4 @@
-import 'package:egeon_deck/features/usage/domain/entities/account_limits.dart';
+import 'package:egeon_client/features/usage/domain/entities/account_limits.dart';
 import 'package:egeon_deck/features/usage/presentation/widgets/account_texts.dart';
 import 'package:egeon_deck/theme/egeon_colors.dart';
 import 'package:flutter_test/flutter_test.dart';

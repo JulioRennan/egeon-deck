@@ -1,0 +1,52 @@
+name: egeon_mobile
+description: "O Egeon no celular: as bancadas do seu computador, pelo relay"
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  # O link egeon://pair aberto de fora do app.
+  app_links: ^7.2.2
+  collection: ^1.19.1
+  # X25519, Ed25519, ChaCha20-Poly1305 e BLAKE2s em Dart, para o Noise.
+  cryptography: ^2.9.0
+  # O campo de texto e a volta com o dedo, que são do sistema.
+  cupertino_ui: ^1.1.8
+  egeon_client:
+    path: ../packages/egeon_client
+  egeon_ds:
+    path: ../packages/egeon_ds
+  flutter:
+    sdk: flutter
+  flutter_bloc: ^9.1.1
+  flutter_secure_storage: ^11.2.0
+  # O leitor de QR. Não o mobile_scanner: no Android ele usa o ML Kit, que é
+  # proprietário e não cabe na AGPL.
+  flutter_zxing: ^4.2.0
+  get_it: ^9.3.0
+  local_auth: ^3.0.4
+  material_ui: ^1.11.1
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter
+  integration_test:
+    sdk: flutter
+
+flutter:
+  assets:
+    - assets/gate/
+  fonts:
+    - family: Noto Sans
+      fonts:
+        - asset: packages/egeon_ds/fonts/NotoSans-Variable.ttf
+        - asset: packages/egeon_ds/fonts/NotoSans-Italic-Variable.ttf
+          style: italic
+    - family: JetBrains Mono
+      fonts:
+        - asset: packages/egeon_ds/fonts/JetBrainsMono-Variable.ttf
+        - asset: packages/egeon_ds/fonts/JetBrainsMono-Italic-Variable.ttf
+          style: italic
