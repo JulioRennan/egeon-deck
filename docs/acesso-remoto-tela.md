@@ -115,7 +115,11 @@ há menos imagem para enviar: 1000x700 é 1/7 daquela tela.
   miniatura. O Egeon e o navegador vêm primeiro; "Tela inteira" fica no fim. A última
   usada vem marcada.
 - **Uma coisa por vez:** ou uma janela, ou a tela inteira. A janela do navegador mostra a
-  guia que está aberta nela; para ver outra guia, toque nela.
+  aba que está aberta nela; para ver outra, toque nela na própria imagem.
+- **Escolher a aba já na lista** é viável no Mac com Chrome e Safari, e fica para depois.
+  Os dois deixam outro app ler o nome das abas e trocar a que está aberta. Custa mais uma
+  autorização do Mac, uma para cada navegador, e a aba troca também na tela do computador.
+  Não dá para ver uma aba sem abri-la. Outros navegadores precisam ser conferidos um a um.
 - **Trocar:** o nome da janela, no alto, abre a mesma lista. A conexão continua.
 - **Abrir um app** fica para depois. Até lá, abra pela tela inteira, no Dock.
 - **Fechou a janela:** o celular volta à lista. Nunca passa sozinho a outra janela nem
@@ -463,6 +467,8 @@ passar arquivos, ouvir o som do computador e gravar a sessão.
   [`coturn`](https://github.com/coturn/coturn).
 - [VP8 e H.264 são os formatos obrigatórios do WebRTC](https://www.rfc-editor.org/rfc/rfc7742.txt).
 - [FSF sobre a App Store](https://www.fsf.org/blogs/licensing/more-about-the-app-store-gpl-enforcement).
+- Abas no Mac: o arquivo de comandos que vem em cada navegador, lido nesta máquina:
+  `active tab index` e `title` em `scripting.sdef` (Chrome); `current tab` em `Safari.sdef`.
 - Mac: [autorização de captura contínua](https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.developer.persistent-content-capture)
   e [o pedido repetido de permissão](https://9to5mac.com/2024/08/14/macos-sequoia-screen-recording-prompt-monthly/),
   este noticiado em 2024.
@@ -518,7 +524,8 @@ Se 1, 2, 4 ou 7 falhar, reveja o caminho antes da etapa 1.
 | Escolha | Recomendação |
 |---|---|
 | Vários computadores no celular | Começar com um, se ele só usa um; a lista entra depois |
-| O que abre primeiro | A lista de janelas: o Egeon, o navegador e as outras; a tela inteira no fim |
+| Ordem da lista de janelas | O Egeon, o navegador e as outras; a tela inteira no fim. Pode mudar depois de ver o protótipo |
+| Escolher a aba do navegador na lista | Depois da primeira versão: tocar na aba, na imagem, já resolve |
 | Abrir apps e ajustar a janela ao celular | Depois da primeira versão: não são mouse nem teclado, e o zoom e a tela inteira cobrem o começo |
 | Áudio ou tela primeiro | O áudio, se ele já vai ser feito: constrói a base com menos risco |
 | Conectar sem ninguém no computador | Permitir, escolhendo "sempre" em cada aparelho; ao ligar, o app sugere "perguntar" |
