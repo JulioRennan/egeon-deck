@@ -301,8 +301,9 @@ Detalhes do que está no código. São a leitura das regras acima, não regras n
   inclusive o "para tudo" (D26). O texto que vai ao modelo não muda.
 - Na conversa por voz, ele diz em voz alta tudo o que escreve, também o que avisa por conta própria. O aviso não conta
   como a resposta que ele ainda deve. Os cartões só aparecem na tela.
-- Há um microfone só: abrir a conversa com o Duo encerra a com um agente e o ditado, e vice-versa. Dispensar o Duo
-  encerra a dele. Fora da conversa ele não fala nem escuta.
+- Há um microfone só: a conversa com o Duo e a com um agente se encerram uma à outra, e abrir qualquer uma encerra o
+  ditado. O contrário não vale: ditar durante uma conversa é recusado. Dispensar o Duo encerra a dele. Fora da
+  conversa ele não fala nem escuta.
 - A voz escolhida fica na ficha, e se troca na própria conversa.
 
 **Merge**

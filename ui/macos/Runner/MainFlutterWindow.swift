@@ -80,13 +80,14 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
     return super.makeFirstResponder(responder)
   }
 
-  /// Com o foco na página, o atalho é dela e, se ela não o quiser, do menu: a
-  /// hierarquia inteira passaria antes pelo campo de texto da Flutter.
+  /// Com o foco na página, o atalho é dela e, se ela não o quiser, do menu e da
+  /// Flutter, que o recebe pela cadeia de responders. A hierarquia inteira
+  /// passaria antes pelo campo de texto da Flutter.
   override func performKeyEquivalent(with event: NSEvent) -> Bool {
     guard let page = PageFocus.page(of: firstResponder) else {
       return super.performKeyEquivalent(with: event)
     }
-    return page.performKeyEquivalent(with: event)
+    return pageFocus.perform(event, on: page)
   }
 
   override func layoutIfNeeded() {

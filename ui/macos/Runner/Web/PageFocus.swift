@@ -44,6 +44,19 @@ final class PageFocus {
     if Self.page(of: window.firstResponder) != nil { released = false }
   }
 
+  /// O último atalho que a página recusou.
+  private var refused: (at: TimeInterval, key: UInt16)?
+
+  /// Entrega o atalho à página em foco. O que ela recusa volta por aqui duas
+  /// vezes: do WebKit, para o menu e a Flutter o verem, e da Flutter, se ela
+  /// também não o quiser. Na segunda a página o tomaria de novo, sem fim.
+  func perform(_ event: NSEvent, on page: WKWebView) -> Bool {
+    if let refused, refused == (event.timestamp, event.keyCode) { return false }
+    if page.performKeyEquivalent(with: event) { return true }
+    refused = (event.timestamp, event.keyCode)
+    return false
+  }
+
   /// Se `next` pode tomar o lugar de `current`.
   func allows(_ next: NSResponder?, over current: NSResponder?) -> Bool {
     guard !released, let page = Self.page(of: current), page.window != nil,

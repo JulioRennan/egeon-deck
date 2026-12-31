@@ -105,6 +105,7 @@ citados entre parênteses.
 
 ### Corrigido
 
+- Com o teclado numa página da prévia, os atalhos do app que não estão no menu (⌘J, ⌥⌘\, ⌃`) voltam a funcionar, uma vez por aperto.
 - A conta do Claude com assinatura não aparece mais com limite desconhecido: enquanto o número não chega, o menu diz que ele vem na próxima resposta do agente.
 - No chat, o texto selecionado continua selecionado quando o mouse passa por outros balões ou sai deles, também depois de rolar e na seleção por clique duplo.
 - Na prévia de sites, ⌘C, ⌘V, ⌘X, ⌘A e ⌘Z agem na página em que você clicou, e não no campo do chat. De volta ao chat ou ao terminal, agem neles.

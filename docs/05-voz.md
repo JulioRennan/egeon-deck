@@ -63,7 +63,8 @@ no Claude, e não o agente falando toda resposta. Fora dele ninguém fala nem es
 
 - **Entrar:** no chat, o botão azul de onda, que toma o lugar do enviar com o
   campo vazio; no card, o botão "voz". Uma conversa por vez, com um agente ou com
-  o Duo: abrir uma encerra a outra e o ditado.
+  o Duo: abrir uma encerra a outra e o ditado. Ditar durante uma conversa é
+  recusado, com o aviso de encerrá-la antes.
 - **Com o Duo**, é a mesma conversa, na tela dele: o mesmo botão, a esfera em cima
   do campo, mudo, encerrar e as vozes, estas no "⋯". Ele já fala curto e sem
   formatação, então não recebe a instrução que o agente recebe. Diz em voz alta

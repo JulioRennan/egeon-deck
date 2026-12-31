@@ -335,10 +335,10 @@ class _HomeShellPageState extends State<HomeShellPage> {
     );
   }
 
-  /// O cubit do app nasce abaixo do contexto que abre as janelas.
-
   /// O Duo cuja conversa está à vista: a esfera da voz fica nela.
   final _duoTalk = ValueNotifier<String?>(null);
+
+  /// O cubit do app nasce abaixo do contexto que abre as janelas.
   UpdateCubit? _updates;
   bool _settingsOpen = false;
 
