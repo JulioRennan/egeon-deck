@@ -39,3 +39,10 @@ Map<String, Object?> unlimited(double today, {double? usual = 20}) => {
     ],
   },
 };
+
+/// Uma conta com assinatura cujo número ainda não chegou.
+Map<String, Object?> waitingFor(String account) => {
+  'account': account,
+  'changed_at': _seconds(DateTime.now()),
+  'waiting': true,
+};

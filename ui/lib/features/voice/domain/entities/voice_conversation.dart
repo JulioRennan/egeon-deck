@@ -27,12 +27,46 @@ class VoiceOption {
   Map<String, Object?> toMap() => {'value': value, 'label': label};
 }
 
-/// O modo voz aberto: a conversa falada com um agente. Uma só para o app.
-class VoiceConversation {
-  const VoiceConversation({
+/// Com quem se fala.
+sealed class VoiceWith {
+  const VoiceWith();
+
+  /// Quem é, para onde a conversa não está à vista.
+  String get label;
+}
+
+final class VoiceWithAgent extends VoiceWith {
+  const VoiceWithAgent({
     required this.workbenchId,
     required this.nodeId,
     required this.bench,
+  });
+
+  final String workbenchId;
+  final String nodeId;
+
+  /// O nome da bancada.
+  final String bench;
+
+  @override
+  String get label => '$nodeId · $bench';
+}
+
+final class VoiceWithDuo extends VoiceWith {
+  const VoiceWithDuo({required this.id, required this.name});
+
+  final String id;
+  final String name;
+
+  @override
+  String get label => name;
+}
+
+/// O modo voz aberto: a conversa falada com um agente ou com o Duo. Uma só
+/// para o app.
+class VoiceConversation {
+  const VoiceConversation({
+    required this.partner,
     required this.phase,
     required this.voice,
     this.options = const [],
@@ -42,11 +76,7 @@ class VoiceConversation {
     this.notice,
   });
 
-  final String workbenchId;
-  final String nodeId;
-
-  /// O nome da bancada.
-  final String bench;
+  final VoiceWith partner;
   final VoicePhase phase;
   final String voice;
   final List<VoiceOption> options;
@@ -61,9 +91,17 @@ class VoiceConversation {
 
   factory VoiceConversation.fromMap(Map<String, Object?> map) =>
       VoiceConversation(
-        workbenchId: map['workbench']! as String,
-        nodeId: map['node']! as String,
-        bench: map['bench'] as String? ?? '',
+        partner: switch (map['duo']) {
+          final Map<String, Object?> duo => VoiceWithDuo(
+            id: duo['id']! as String,
+            name: duo['name']! as String,
+          ),
+          _ => VoiceWithAgent(
+            workbenchId: map['workbench']! as String,
+            nodeId: map['node']! as String,
+            bench: map['bench'] as String? ?? '',
+          ),
+        },
         phase: VoicePhase.parse(map['phase']),
         voice: map['voice'] as String? ?? '',
         options: [
@@ -77,9 +115,16 @@ class VoiceConversation {
       );
 
   Map<String, Object?> toMap() => {
-    'workbench': workbenchId,
-    'node': nodeId,
-    'bench': bench,
+    ...switch (partner) {
+      VoiceWithAgent(:final workbenchId, :final nodeId, :final bench) => {
+        'workbench': workbenchId,
+        'node': nodeId,
+        'bench': bench,
+      },
+      VoiceWithDuo(:final id, :final name) => {
+        'duo': {'id': id, 'name': name},
+      },
+    },
     'phase': phase.name,
     'voice': voice,
     'options': [for (final o in options) o.toMap()],

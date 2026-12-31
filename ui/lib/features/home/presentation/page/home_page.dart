@@ -25,6 +25,7 @@ import '../../../node/agent/presentation/widgets/node_form.dart';
 import '../../../skills/presentation/page/skills_scope.dart';
 import '../../../skills/presentation/widgets/agent_skills_button.dart';
 import '../../../skills/presentation/cubit/skills_panel_cubit.dart';
+import '../../../voice/domain/entities/voice_conversation.dart';
 import '../../../voice/presentation/cubit/voice_cubit.dart';
 import '../../../voice/presentation/cubit/voice_words_cubit.dart';
 import '../../../voice/presentation/widgets/pronounceable_region.dart';
@@ -78,9 +79,13 @@ class HomePage extends StatelessWidget {
             // voz ouvem o resto sozinhas.
             BlocSelector<VoiceCubit, VoiceState, String?>(
               selector: (state) => switch (state) {
-                VoiceOpen(:final conversation)
-                    when conversation.workbenchId == bench.id =>
-                  conversation.nodeId,
+                VoiceOpen(
+                  conversation: VoiceConversation(
+                    partner: VoiceWithAgent(:final workbenchId, :final nodeId),
+                  ),
+                )
+                    when workbenchId == bench.id =>
+                  nodeId,
                 _ => null,
               },
               builder: (context, talking) => ChatPage(

@@ -236,8 +236,16 @@ fn limits_report(status: &Map<String, Value>, claude_dir: &Path) -> Option<Value
             .get("total_api_duration_ms")?
             .as_f64()
             .is_some_and(|ms| ms > 0.0);
-        return answered
-            .then(|| serde_json::json!({"account": account, "unlimited_dir": claude_dir}));
+        if !answered {
+            return None;
+        }
+        // Uma conversa retomada já traz o tempo das respostas de antes, e os
+        // limites só voltam na próxima: com assinatura, é só esperar.
+        return Some(if has_subscription(claude_dir) {
+            serde_json::json!({"account": account, "subscription": true})
+        } else {
+            serde_json::json!({"account": account, "unlimited_dir": claude_dir})
+        });
     };
     let window = |key: &str| {
         let window = limits.get(key)?;
@@ -253,6 +261,43 @@ fn limits_report(status: &Map<String, Value>, claude_dir: &Path) -> Option<Value
         return None;
     }
     Some(serde_json::json!({"account": account, "five_hour": five_hour, "seven_day": seven_day}))
+}
+
+/// O que faz o Claude Code deixar a conta logada de lado e cobrar por uso.
+const PAID_BY_USE: [&str; 6] = [
+    "ANTHROPIC_API_KEY",
+    "ANTHROPIC_AUTH_TOKEN",
+    "ANTHROPIC_BASE_URL",
+    "CLAUDE_CODE_USE_BEDROCK",
+    "CLAUDE_CODE_USE_VERTEX",
+    "CLAUDE_CODE_USE_FOUNDRY",
+];
+
+/// Há uma conta do Claude logada na pasta, e é ela que responde. Do arquivo só
+/// interessa se a conta está lá; token ele não guarda.
+fn has_subscription(claude_dir: &Path) -> bool {
+    let read = |file: &Path| parse_object(&std::fs::read(file).ok()?);
+    let logged = [
+        Some(claude_dir.join(".claude.json")),
+        // A pasta padrão guarda o dela ao lado, na home.
+        (claude_dir.file_name() == Some(".claude".as_ref()))
+            .then(|| claude_dir.with_file_name(".claude.json")),
+    ]
+    .into_iter()
+    .flatten()
+    .filter_map(|file| read(&file))
+    .any(|config| config.get("oauthAccount").is_some_and(Value::is_object));
+    let settings = read(&claude_dir.join("settings.json")).unwrap_or_default();
+    let filled = |v: &Value| v.as_str().is_some_and(|v| !v.is_empty());
+    let by_use = settings.get("apiKeyHelper").is_some_and(filled)
+        || PAID_BY_USE.iter().any(|key| {
+            std::env::var_os(key).is_some_and(|v| !v.is_empty())
+                || settings
+                    .get("env")
+                    .and_then(|env| env.get(key))
+                    .is_some_and(filled)
+        });
+    logged && !by_use
 }
 
 /// O comando da linha de status do projeto ou da sua configuração, na ordem em

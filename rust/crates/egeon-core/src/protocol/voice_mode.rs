@@ -1,4 +1,4 @@
-//! O modo voz (docs/05-voz.md): a conversa falada com um agente. O tópico é
+//! O modo voz (docs/05-voz.md): a conversa falada com um agente ou com o Duo. O tópico é
 //! `voice_mode`, um só para o app: há um microfone e uma conversa por vez.
 
 use schemars::JsonSchema;
@@ -10,10 +10,17 @@ pub use crate::features::speech::mode::Phase as VoicePhase;
 /// O estado inteiro, a cada mudança. Sem conversa, `null`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct VoiceMode {
-    pub workbench: WorkbenchId,
-    pub node: NodeId,
+    /// A bancada e o nó do agente; com o Duo, faltam os três.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workbench: Option<WorkbenchId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub node: Option<NodeId>,
     /// O nome da bancada, para a tela.
-    pub bench: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bench: Option<String>,
+    /// O Duo com quem se fala, no lugar do agente.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub duo: Option<VoiceDuo>,
     pub phase: VoicePhase,
     pub muted: bool,
     pub voice: String,
@@ -28,6 +35,12 @@ pub struct VoiceMode {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct VoiceDuo {
+    pub id: String,
+    pub name: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct VoiceOption {
     pub value: String,
     pub label: String,
@@ -39,7 +52,7 @@ pub struct VoiceMute {
     pub on: bool,
 }
 
-/// `voice_mode_voice`: a voz do agente da conversa; vale da próxima fala.
+/// `voice_mode_voice`: a voz de quem está na conversa; vale da próxima fala.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct VoiceChoice {
     pub voice: String,

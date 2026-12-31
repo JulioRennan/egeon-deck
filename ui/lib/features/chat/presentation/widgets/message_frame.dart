@@ -323,13 +323,17 @@ class BubbleCorner extends InheritedWidget {
 
   static Widget wrap(BuildContext context, Color fill, bool first, Widget box) {
     final corner = first
-        ? context.dependOnInheritedWidgetOfExactType<BubbleCorner>()?.builder
+        ? context.dependOnInheritedWidgetOfExactType<BubbleCorner>()
         : null;
     if (corner == null) return box;
+    // A pilha fica mesmo sem a setinha: pô-la só no hover remontaria o texto
+    // do balão, e a seleção dele se perderia.
     return Stack(
+      fit: StackFit.passthrough,
       children: [
         box,
-        Positioned(top: 4, right: 4, child: corner(fill)),
+        if (corner.builder case final builder?)
+          Positioned(top: 4, right: 4, child: builder(fill)),
       ],
     );
   }

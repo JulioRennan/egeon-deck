@@ -103,9 +103,7 @@ class AppMenu extends StatelessWidget {
   static List<PlatformMenuItem> _group(List<PlatformMenuItem> members) =>
       members.isEmpty ? const [] : [PlatformMenuItemGroup(members: members)];
 
-  /// O item do menu Editar: o atalho padrão do macOS. A ação vai primeiro ao
-  /// widget focado da Flutter (terminal, caixa de texto) e, se nenhum a quiser,
-  /// à cadeia de responders, onde a página web a atende.
+  /// O item do menu Editar: o atalho padrão do macOS.
   PlatformMenuItem _edit(
     String label,
     EditAction action,
@@ -114,9 +112,7 @@ class AppMenu extends StatelessWidget {
   }) => PlatformMenuItem(
     label: label,
     shortcut: SingleActivator(key, meta: true, shift: shift),
-    onSelected: () {
-      if (!invokeFocusedEdit(action)) unawaited(actions.edit.send(action));
-    },
+    onSelected: () => unawaited(runEdit(action, actions.edit)),
   );
 
   static SingleActivator _meta(

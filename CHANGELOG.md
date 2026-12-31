@@ -21,6 +21,7 @@ citados entre parênteses.
 - Com um celular conectado, um ícone no topo diz qual é e deixa desconectá-lo (decisão 138).
 - Protótipo, só no app de dev: modo voz. Com o campo vazio, o botão azul da barra de mensagem abre uma conversa falada com o agente (decisão 136): a esfera mostra de quem é a vez, ele escuta, responde em voz alta, já enquanto escreve, e volta a escutar, até você encerrar. Falar por cima faz ele se calar, com fone ou na caixa de som. Dá para digitar no meio, desligar o microfone e, no "+", escolher entre a voz feminina e a masculina.
 - Protótipo, só no app de dev: ditar a mensagem. Clique no microfone, fale à vontade e clique de novo: o texto entra no campo a cada pausa, para você revisar e enviar. Vale para qualquer agente, para todos e para a fila; onde ele existe, substitui o de segurar, que é do Claude.
+- Protótipo, só no app de dev: a conversa com o Duo tem voz, como a do chat. Dite no campo ou, com ele vazio, abra a conversa falada: ele escuta, responde em voz alta e pode ser interrompido, posto no mudo e encerrado, com a voz que você escolher. Abrir a conversa com ele encerra a com um agente, e vice-versa (decisão 150).
 - Protótipo, só no app de dev: "Voz", nas Configurações, e "Corrigir pronúncia…", no menu da conversa por voz: quando a voz errar uma palavra, escreva como ela soa, ouça as duas, sem e com a correção, e guarde. No chat, basta selecionar a palavra e clicar em "Corrigir pronúncia". Já vem com alguns termos, como "cache" e "JSON"; vale para todos os agentes, e só na fala (decisão 136). Com "Agentes podem corrigir", que já vem ligado, basta pedir a um agente, por voz ou no chat, e ele corrige com o `egeon pronounce`.
 - "IA do Egeon", nas Configurações: escolha o CLI, a conta e o modelo que o Egeon usa para tarefas pequenas, como dar nome às bancadas. Sem escolher, vale o CLI que você mais usa, com o modelo leve dele (decisão 133).
 - O agente que ficou com o nome do CLI ("claude", "claude-2") ganha um nome pelo que você pede a ele, revisto conforme o trabalho anda, no card, no chat, no "Ir para…" e nos avisos. "Nomear automaticamente" no ⋯ do terminal liga e desliga; o nome que você deu fica como está (decisão 134).
@@ -104,6 +105,10 @@ citados entre parênteses.
 
 ### Corrigido
 
+- A conta do Claude com assinatura não aparece mais com limite desconhecido: enquanto o número não chega, o menu diz que ele vem na próxima resposta do agente.
+- No chat, o texto selecionado continua selecionado quando o mouse passa por outros balões ou sai deles, também depois de rolar e na seleção por clique duplo.
+- Na prévia de sites, ⌘C, ⌘V, ⌘X, ⌘A e ⌘Z agem na página em que você clicou, e não no campo do chat. De volta ao chat ou ao terminal, agem neles.
+- Na prévia de sites, a seleção e o campo em que você digitava continuam lá quando você troca de app e volta.
 - O custo volta a contar o Fable 5.2, o Opus 5.6 e o Sonnet 5.6 em quem instalou o Egeon há pouco: o Claude Code deixou de trazer a tabela de preços, e a do Egeon estava desatualizada. A leitura de cache do Sonnet 5.5 também estava com o dobro do preço.
 - Arrastar o mouse no campo de mensagem do chat seleciona o texto e mostra a seleção; antes nada acontecia. Vale também para o texto dos itens da fila.
 - Os modelos novos do Claude Code (como o Opus 5.6 e o Sonnet 5.6) voltam a aparecer na escolha do agente: desde a versão 2.1.338 do CLI o Egeon parava no catálogo antigo (decisão 119).

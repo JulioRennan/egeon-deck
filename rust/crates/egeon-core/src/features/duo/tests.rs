@@ -30,6 +30,7 @@ fn profile(name: &str) -> Profile {
         config: None,
         model: None,
         effort: None,
+        voice: None,
         held: false,
     }
 }

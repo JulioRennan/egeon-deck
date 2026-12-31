@@ -6,10 +6,16 @@ class DriveVoice {
   const DriveVoice(this._repository);
   final VoiceRepository _repository;
 
-  Future<void> restart(VoiceConversation conversation) => _repository.start(
-    workbenchId: conversation.workbenchId,
-    nodeId: conversation.nodeId,
-  );
+  Future<void> restart(VoiceConversation conversation) =>
+      switch (conversation.partner) {
+        VoiceWithAgent(:final workbenchId, :final nodeId) => _repository.start(
+          workbenchId: workbenchId,
+          nodeId: nodeId,
+        ),
+        VoiceWithDuo(:final id) => _repository.startDuo(id),
+      };
+
+  Future<void> startDuo(String duo) => _repository.startDuo(duo);
 
   Future<void> stop() => _repository.stop();
 

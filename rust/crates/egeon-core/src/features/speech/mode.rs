@@ -47,10 +47,20 @@ pub enum Order {
     Hush,
 }
 
+/// Com quem se fala.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum With {
+    Agent {
+        workbench: String,
+        node: String,
+    },
+    /// O id do Duo.
+    Duo(String),
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Mode {
-    pub workbench: String,
-    pub node: String,
+    pub with: With,
     pub phase: Phase,
     pub muted: bool,
     /// O que você disse por último, como foi entendido.
@@ -77,9 +87,15 @@ pub struct Mode {
 
 impl Mode {
     pub fn new(workbench: &str, node: &str) -> Self {
-        Self {
+        Self::talking(With::Agent {
             workbench: workbench.to_owned(),
             node: node.to_owned(),
+        })
+    }
+
+    pub fn talking(with: With) -> Self {
+        Self {
+            with,
             phase: Phase::Loading,
             muted: false,
             heard: None,
@@ -96,7 +112,11 @@ impl Mode {
     }
 
     pub fn is_with(&self, workbench: &str, node: &str) -> bool {
-        self.workbench == workbench && self.node == node
+        matches!(&self.with, With::Agent { workbench: w, node: n } if w == workbench && n == node)
+    }
+
+    pub fn is_with_duo(&self, duo: &str) -> bool {
+        matches!(&self.with, With::Duo(id) if id == duo)
     }
 
     /// O agente ainda deve a resposta.
@@ -344,6 +364,14 @@ impl Mode {
             self.phase = Phase::Thinking;
         }
         hush
+    }
+
+    /// Ele falou de outra coisa: a resposta à sua última pergunta ainda vem.
+    pub fn still_owes(&mut self) {
+        self.waiting = true;
+        if self.phase == Phase::Listening {
+            self.phase = Phase::Thinking;
+        }
     }
 
     /// O que você disse não tinha para quem ir.

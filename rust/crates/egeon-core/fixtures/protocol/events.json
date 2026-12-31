@@ -1584,6 +1584,24 @@
     "topic": "workbench/1a2b3c4d/usage",
     "workbench": "1a2b3c4d"
   },
+  "voice_mode_duo_ouvindo": {
+    "topic": "voice_mode",
+    "voice_mode": {
+      "duo": {
+        "id": "egeon",
+        "name": "Egeon"
+      },
+      "muted": false,
+      "options": [
+        {
+          "label": "Feminina",
+          "value": "female"
+        }
+      ],
+      "phase": "listening",
+      "voice": "female"
+    }
+  },
   "voice_mode_falando": {
     "topic": "voice_mode",
     "voice_mode": {

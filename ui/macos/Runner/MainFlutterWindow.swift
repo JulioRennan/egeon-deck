@@ -68,6 +68,27 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
     alignTrafficLights()
   }
 
+  private let pageFocus = PageFocus()
+
+  override func sendEvent(_ event: NSEvent) {
+    pageFocus.saw(event, in: self)
+    super.sendEvent(event)
+  }
+
+  override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
+    guard pageFocus.allows(responder, over: firstResponder) else { return false }
+    return super.makeFirstResponder(responder)
+  }
+
+  /// Com o foco na página, o atalho é dela e, se ela não o quiser, do menu: a
+  /// hierarquia inteira passaria antes pelo campo de texto da Flutter.
+  override func performKeyEquivalent(with event: NSEvent) -> Bool {
+    guard let page = PageFocus.page(of: firstResponder) else {
+      return super.performKeyEquivalent(with: event)
+    }
+    return page.performKeyEquivalent(with: event)
+  }
+
   override func layoutIfNeeded() {
     super.layoutIfNeeded()
     alignTrafficLights()
@@ -96,6 +117,15 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
         forName: name, object: self, queue: .main
       ) { [weak self] _ in self?.alignTrafficLights() }
     }
+    NotificationCenter.default.addObserver(
+      forName: NSWindow.didBecomeKeyNotification, object: self, queue: nil
+    ) { [weak self] _ in self.map { $0.pageFocus.returned(to: $0) } }
+    NotificationCenter.default.addObserver(
+      forName: NSApplication.willResignActiveNotification, object: nil, queue: nil
+    ) { [weak self] _ in self.map { $0.pageFocus.returned(to: $0) } }
+    NotificationCenter.default.addObserver(
+      forName: NSMenu.willSendActionNotification, object: nil, queue: nil
+    ) { [weak self] _ in self?.pageFocus.release() }
     // A saída da tela cheia pode falhar (sem `didExit`): entrando de novo, a
     // barra deixa de esperar por ela.
     NotificationCenter.default.addObserver(
@@ -184,8 +214,13 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
       name: "egeon/edit",
       binaryMessenger: flutterViewController.engine.binaryMessenger)
     editChannel.setMethodCallHandler { call, result in
-      guard call.method == "send", let name = call.arguments as? String else {
-        return result(FlutterMethodNotImplemented)
+      guard call.method == "send" || call.method == "sendToPage",
+        let name = call.arguments as? String
+      else { return result(FlutterMethodNotImplemented) }
+      if call.method == "sendToPage",
+        PageFocus.page(of: NSApp.keyWindow?.firstResponder) == nil
+      {
+        return result(false)
       }
       let selectors: [String: Selector] = [
         "undo": Selector(("undo:")),

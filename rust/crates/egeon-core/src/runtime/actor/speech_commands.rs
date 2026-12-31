@@ -1,5 +1,5 @@
 //! O modo voz e o ditado (docs/05-voz.md) dentro do ator: ligam a conversa
-//! ([`Mode`]) ao agente e o ditado ([`Dictation`]) ao campo que o pediu, sobre a
+//! ([`Mode`]) ao agente, ou ao Duo, e o ditado ([`Dictation`]) ao campo que o pediu, sobre a
 //! mesma sessão de áudio do driver (`ports::voice`).
 //!
 //! Protótipo: só no app de dev.
@@ -13,14 +13,16 @@ use super::{Actor, ClientId, Msg};
 use crate::commons::ids::{NodeId, WorkbenchId};
 use crate::features::chat::runtime::{Out, Said};
 use crate::features::node::model::{NodeConfig, NodeKind};
+use crate::features::speech::mode::With;
 use crate::features::speech::{self, Delta, Dictation, Lap, Mode, Order, Writing};
 use crate::features::workspace::routes::OrgEffect;
 use crate::log;
 use crate::ports::voice::{VoiceEvent, VoiceOrder, VoiceSession};
 use crate::protocol::dictation::{DictationState, DictationText};
+use crate::protocol::duo::DuoRef;
 use crate::protocol::message::{CommandKind, Event, EventBody, Reply, Topic};
 use crate::protocol::node::NodeTarget;
-use crate::protocol::voice_mode::{VoiceMode, VoiceOption};
+use crate::protocol::voice_mode::{VoiceDuo, VoiceMode, VoiceOption};
 
 /// Fora do modo por este tempo, a sessão se encerra e devolve a memória, que
 /// passa de 2 GB. Curto porque voltar custa pouco: o microfone abre antes de os
@@ -93,16 +95,29 @@ impl Actor {
 
     fn speech_state(&self) -> Option<VoiceMode> {
         let mode = self.speech.mode.as_ref()?;
-        let bench = self
-            .org
-            .state
-            .workbenches
-            .iter()
-            .find(|b| b.id == mode.workbench)?;
+        let (mut workbench, mut node, mut bench, mut duo) = (None, None, None, None);
+        match &mode.with {
+            With::Agent {
+                workbench: id,
+                node: agent,
+            } => {
+                let benches = &self.org.state.workbenches;
+                bench = Some(benches.iter().find(|b| b.id == *id)?.name.clone());
+                workbench = Some(WorkbenchId::new(id).ok()?);
+                node = Some(NodeId::new(agent).ok()?);
+            }
+            With::Duo(id) => {
+                duo = Some(VoiceDuo {
+                    id: id.clone(),
+                    name: self.duo_profile_of(id)?.name.clone(),
+                });
+            }
+        }
         Some(VoiceMode {
-            workbench: WorkbenchId::new(&mode.workbench).ok()?,
-            node: NodeId::new(&mode.node).ok()?,
-            bench: bench.name.clone(),
+            workbench,
+            node,
+            bench,
+            duo,
             phase: mode.phase,
             muted: mode.muted,
             voice: self.speech_voice(),
@@ -119,25 +134,32 @@ impl Actor {
         })
     }
 
-    fn speech_node(&mut self) -> Option<&mut NodeConfig> {
-        let mode = self.speech.mode.as_ref()?;
-        self.org
-            .state
-            .workbenches
-            .iter_mut()
-            .find(|b| b.id == mode.workbench)?
-            .nodes
-            .iter_mut()
-            .find(|n| n.id == mode.node && n.kind == NodeKind::Agent)
+    /// O agente da conversa, se é com um e ele ainda existe.
+    fn speech_node(&self) -> Option<&NodeConfig> {
+        let With::Agent { workbench, node } = &self.speech.mode.as_ref()?.with else {
+            return None;
+        };
+        let benches = &self.org.state.workbenches;
+        let bench = benches.iter().find(|b| b.id == *workbench)?;
+        let mut nodes = bench.nodes.iter();
+        nodes.find(|n| n.id == *node && n.kind == NodeKind::Agent)
+    }
+
+    /// Com quem se fala ainda está aqui.
+    fn speech_there(&self) -> bool {
+        match self.speech.mode.as_ref().map(|m| &m.with) {
+            Some(With::Duo(id)) => self.duo_profile_of(id).is_some(),
+            Some(With::Agent { .. }) => self.speech_node().is_some(),
+            None => false,
+        }
     }
 
     fn speech_voice(&self) -> String {
-        let node = self.speech.mode.as_ref().and_then(|mode| {
-            let benches = &self.org.state.workbenches;
-            let bench = benches.iter().find(|b| b.id == mode.workbench)?;
-            bench.nodes.iter().find(|n| n.id == mode.node)
-        });
-        node.and_then(|n| n.voice.clone())
+        let chosen = match self.speech.mode.as_ref().map(|m| &m.with) {
+            Some(With::Duo(id)) => self.duo_profile_of(id).and_then(|p| p.voice.clone()),
+            _ => self.speech_node().and_then(|n| n.voice.clone()),
+        };
+        chosen
             .filter(|v| speech::is_voice(v))
             .unwrap_or_else(|| speech::DEFAULT_VOICE.to_owned())
     }
@@ -145,6 +167,7 @@ impl Actor {
     pub(super) fn speech_command(&mut self, re: u64, kind: CommandKind) -> Reply {
         let outcome = match kind {
             CommandKind::VoiceModeStart(at) => self.speech_enter(&at),
+            CommandKind::VoiceModeDuo(who) => self.speech_enter_duo(&who),
             CommandKind::VoiceModeStop => {
                 self.speech_leave();
                 Ok(())
@@ -185,12 +208,22 @@ impl Actor {
         if !speech::is_voice(&voice) {
             return Err(format!("voz desconhecida '{voice}'"));
         }
-        let node = self
-            .speech_node()
-            .ok_or_else(|| "o modo voz não está aberto".to_owned())?;
-        node.voice = Some(voice);
-        self.apply_org(vec![OrgEffect::PersistWorkbenches]);
-        Ok(())
+        let closed = || "o modo voz não está aberto".to_owned();
+        let with = self.speech.mode.as_ref().map(|m| m.with.clone());
+        match with.ok_or_else(closed)? {
+            With::Duo(id) => self.duo_voice(&id, voice),
+            With::Agent { workbench, node } => {
+                let benches = &mut self.org.state.workbenches;
+                let agent = benches
+                    .iter_mut()
+                    .find(|b| b.id == workbench)
+                    .and_then(|b| b.nodes.iter_mut().find(|n| n.id == node))
+                    .ok_or_else(closed)?;
+                agent.voice = Some(voice);
+                self.apply_org(vec![OrgEffect::PersistWorkbenches]);
+                Ok(())
+            }
+        }
     }
 
     fn speech_enter(&mut self, at: &NodeTarget) -> Result<(), String> {
@@ -209,15 +242,35 @@ impl Actor {
                     .to_owned(),
             );
         }
+        self.speech_open(With::Agent {
+            workbench: at.workbench.to_string(),
+            node: at.node.to_string(),
+        });
+        Ok(())
+    }
+
+    fn speech_enter_duo(&mut self, who: &DuoRef) -> Result<(), String> {
+        if !self.speech_installed() {
+            return Err("A voz não está instalada".to_owned());
+        }
+        self.duo_ready();
+        if self.duo_profile_of(&who.duo).is_none() {
+            return Err(format!("Duo desconhecido: {}", who.duo));
+        }
+        self.speech_open(With::Duo(who.duo.clone()));
+        Ok(())
+    }
+
+    /// Há um microfone só: a conversa que havia e o ditado acabam.
+    fn speech_open(&mut self, with: With) {
         self.speech_leave();
         self.dictation_drop();
         self.words_hush();
-        self.speech.mode = Some(Mode::new(at.workbench.as_str(), at.node.as_str()));
+        self.speech.mode = Some(Mode::talking(with.clone()));
         self.speech.briefed = false;
         self.speech.writing = Writing::default();
         self.speech_tell(VoiceOrder::Listen(true));
-        self.speech_header(at.workbench.as_str(), at.node.as_str());
-        Ok(())
+        self.speech_header(&with);
     }
 
     /// Sai do modo: fecha o microfone na hora. A sessão fica um tempo, para
@@ -231,12 +284,14 @@ impl Actor {
             self.speech_tell(VoiceOrder::Listen(false));
             self.speech_tell(VoiceOrder::Hush);
         }
-        self.speech_header(&mode.workbench, &mode.node);
+        self.speech_header(&mode.with);
     }
 
     /// O botão no cabeçalho do agente acende e apaga com a conversa.
-    fn speech_header(&mut self, bench: &str, node: &str) {
-        if let (Ok(bench), Ok(node)) = (WorkbenchId::new(bench), NodeId::new(node)) {
+    fn speech_header(&mut self, with: &With) {
+        if let With::Agent { workbench, node } = with
+            && let (Ok(bench), Ok(node)) = (WorkbenchId::new(workbench), NodeId::new(node))
+        {
             self.publish_node(&bench, &node);
         }
     }
@@ -264,6 +319,32 @@ impl Actor {
         }
         self.speech_lap_check();
         self.speech_publish();
+    }
+
+    /// O Duo falou: responde você, ou avisa algo por conta própria. `owes` diz
+    /// que a resposta à sua última mensagem ainda vem.
+    pub(super) fn speech_duo_said(&mut self, duo: &str, text: &str, owes: bool) {
+        let Some(mode) = self.speech.mode.as_mut().filter(|m| m.is_with_duo(duo)) else {
+            return;
+        };
+        let order = mode.replied(text, speech::text::pieces(text));
+        if owes {
+            mode.still_owes();
+        }
+        self.speech_do(order);
+        if !owes && let Some(lap) = &mut self.speech.lap {
+            lap.written(SystemTime::now());
+        }
+        self.speech_lap_check();
+        self.speech_publish();
+    }
+
+    /// O Duo recebeu uma mensagem, daqui ou digitada.
+    pub(super) fn speech_duo_prompted(&mut self, duo: &str) {
+        let ours = self.speech.mode.as_ref();
+        if ours.is_some_and(|m| m.is_with_duo(duo)) {
+            self.speech_asked();
+        }
     }
 
     /// Escreve no log o tempo da resposta que acabou, ou que você cortou.
@@ -322,26 +403,32 @@ impl Actor {
 
     /// A conversa é com `address`.
     fn speech_at(&self, address: &str) -> bool {
-        self.speech.mode.as_ref().is_some_and(|mode| {
-            self.org.state.workbenches.iter().any(|b| {
-                b.id == mode.workbench
-                    && b.nodes
-                        .iter()
-                        .any(|n| n.id == mode.node && b.address_of(n) == address)
-            })
+        let Some(With::Agent { workbench, node }) = self.speech.mode.as_ref().map(|m| &m.with)
+        else {
+            return false;
+        };
+        self.org.state.workbenches.iter().any(|b| {
+            b.id == *workbench
+                && b.nodes
+                    .iter()
+                    .any(|n| n.id == *node && b.address_of(n) == address)
         })
     }
 
     /// `address` recebeu uma mensagem, daqui ou digitada.
     pub(super) fn speech_prompted(&mut self, address: &str) {
         if self.speech_at(address) {
-            if let Some(lap) = &mut self.speech.lap {
-                lap.accepted(SystemTime::now());
-            }
-            let order = self.speech.mode.as_mut().and_then(Mode::prompted);
-            self.speech_do(order);
-            self.speech_publish();
+            self.speech_asked();
         }
+    }
+
+    fn speech_asked(&mut self) {
+        if let Some(lap) = &mut self.speech.lap {
+            lap.accepted(SystemTime::now());
+        }
+        let order = self.speech.mode.as_mut().and_then(Mode::prompted);
+        self.speech_do(order);
+        self.speech_publish();
     }
 
     fn speech_do(&mut self, order: Option<Order>) {
@@ -368,7 +455,18 @@ impl Actor {
                 let Some(mode) = &self.speech.mode else {
                     return;
                 };
-                let (bench, node) = (mode.workbench.clone(), mode.node.clone());
+                let (bench, node) = match mode.with.clone() {
+                    With::Agent { workbench, node } => (workbench, node),
+                    // Ele já fala curto e sem formatação: nada a instruir.
+                    With::Duo(id) => {
+                        if let Err(why) = self.duo_hear(&id, &text)
+                            && let Some(mode) = &mut self.speech.mode
+                        {
+                            mode.undelivered(&format!("Sua mensagem não foi: {why}."));
+                        }
+                        return;
+                    }
+                };
                 if !std::mem::replace(&mut self.speech.briefed, true) {
                     text.push_str(speech::BRIEF);
                     if self.lexicon().agents {
@@ -504,8 +602,8 @@ impl Actor {
     }
 
     pub(super) fn speech_tick(&mut self, now: SystemTime) {
-        // O agente ou a bancada saiu: não há mais com quem falar.
-        if self.speech.mode.is_some() && self.speech_node().is_none() {
+        // O agente, a bancada ou o Duo saiu: não há mais com quem falar.
+        if self.speech.mode.is_some() && !self.speech_there() {
             self.speech_leave();
             self.speech_publish();
         }

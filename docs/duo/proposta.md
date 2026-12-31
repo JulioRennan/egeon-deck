@@ -103,6 +103,9 @@ Usa o que você já conhece da bancada, um nível acima:
   da tarefa, com os botões. As tarefas que esperam você vêm primeiro, e a aba Tarefas mostra em
   laranja quantos pedidos há, mesmo com outra aba aberta. O cartão não muda de lugar ao ser
   respondido. Na conversa, o Duo só avisa; responder escrevendo também vale.
+- **Voz** (pedido do Julio, 2026-12-31): o campo tem o microfone para ditar e, vazio, o botão azul
+  para conversar falando, com as mesmas peças do chat com os agentes: a esfera, interromper, mudo,
+  encerrar e a escolha de voz.
 - **Seus Duos:** em cima, uma lista só com tudo o que espera você nos três: perguntas, merges,
   etapas impedidas e sugestões de rotina. Embaixo, os Duos lado a lado, com o que cada um decidiu sozinho e a
   próxima rotina. O número no rosto soma tudo o que espera você: perguntas e merges.

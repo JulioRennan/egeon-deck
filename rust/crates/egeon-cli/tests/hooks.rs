@@ -363,3 +363,44 @@ fn a_linha_de_status_conta_os_limites_e_roda_a_sua() {
         serde_json::json!({"account": ".claude-conta", "unlimited_dir": dir})
     );
 }
+
+/// O caso da conversa retomada: já houve resposta, e o número ainda não veio.
+#[cfg(unix)]
+#[test]
+fn conta_com_assinatura_sem_o_numero_espera_em_vez_de_virar_sem_limite() {
+    let server = FakeServer::ok("{}");
+    let home = tempfile::tempdir().unwrap();
+    let report = |dir: &std::path::Path| {
+        let payload = br#"{"cost":{"total_api_duration_ms":1200}}"#;
+        egeon_cli::hook::limits(payload, &server.sock, dir, &mut Vec::new());
+        serde_json::from_slice::<serde_json::Value>(&server.seen()[0].body).unwrap()
+    };
+    let logged = r#"{"oauthAccount": {"organizationType": "claude_max"}}"#;
+
+    let own = home.path().join(".claude-pessoal");
+    std::fs::create_dir(&own).unwrap();
+    std::fs::write(own.join(".claude.json"), logged).unwrap();
+    assert_eq!(
+        report(&own),
+        serde_json::json!({"account": ".claude-pessoal", "subscription": true})
+    );
+
+    let default = home.path().join(".claude");
+    std::fs::create_dir(&default).unwrap();
+    std::fs::write(home.path().join(".claude.json"), logged).unwrap();
+    assert_eq!(
+        report(&default),
+        serde_json::json!({"account": ".claude", "subscription": true})
+    );
+
+    std::fs::write(
+        own.join("settings.json"),
+        r#"{"env": {"ANTHROPIC_BASE_URL": "https://gateway"}}"#,
+    )
+    .unwrap();
+    assert_eq!(
+        report(&own),
+        serde_json::json!({"account": ".claude-pessoal", "unlimited_dir": own}),
+        "logada, mas quem responde é o gateway"
+    );
+}

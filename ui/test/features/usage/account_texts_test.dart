@@ -64,4 +64,10 @@ void main() {
     expect((high.color, high.tight), (_c.attention, true));
     expect(read(unlimited(46, usual: null)).tight, isFalse);
   });
+
+  test('assinatura sem número espera: nem gasto, nem 0%', () {
+    final waiting = read(waitingFor('.claude-personal'));
+    expect('${waiting.value} ${waiting.rest}', 'esperando a próxima resposta');
+    expect(waiting.tight, isFalse);
+  });
 }

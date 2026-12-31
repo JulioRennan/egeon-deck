@@ -29,6 +29,8 @@ class VoiceCubit extends Cubit<VoiceState> {
   void restart(VoiceConversation conversation) =>
       _fire(_drive.restart(conversation));
 
+  void startDuo(String duo) => _fire(_drive.startDuo(duo));
+
   void stop() => _fire(_drive.stop());
 
   void interrupt() => _fire(_drive.interrupt());

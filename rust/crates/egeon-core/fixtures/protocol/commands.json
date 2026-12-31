@@ -1955,6 +1955,11 @@
     "to": "claude",
     "workbench": "1a2b3c4d"
   },
+  "voice_mode_duo": {
+    "cmd": "voice_mode_duo",
+    "duo": "egeon",
+    "id": 466
+  },
   "voice_mode_interrupt": {
     "cmd": "voice_mode_interrupt",
     "id": 463

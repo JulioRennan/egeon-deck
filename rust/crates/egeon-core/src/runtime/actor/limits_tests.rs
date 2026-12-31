@@ -53,3 +53,29 @@ async fn conta_sem_limite_mostra_o_gasto_ate_passar_a_ter() {
     assert_eq!(seen.as_array().unwrap().len(), 1);
     assert_eq!(seen[0]["spend"], Value::Null);
 }
+
+#[tokio::test]
+async fn assinatura_lida_como_sem_limite_passa_a_esperar_o_numero() {
+    let mut rig = Rig::new();
+    let dir = rig.dir.path().join(".claude-pessoal");
+    std::fs::create_dir_all(dir.join("projects")).unwrap();
+    let wrong = json!({"account": ".claude-pessoal", "unlimited_dir": dir});
+    report(&mut rig, wrong).await;
+    rig.actor.read_spend(SystemTime::now());
+    rig.pump_until(|actor| !actor.accounts.reading).await;
+
+    let logged = json!({"account": ".claude-pessoal", "subscription": true});
+    report(&mut rig, logged.clone()).await;
+    let seen = accounts(&mut rig).await;
+    assert_eq!(seen.as_array().unwrap().len(), 1);
+    assert_eq!(seen[0]["waiting"], true);
+    assert_eq!(seen[0]["spend"], Value::Null);
+
+    let window = json!({"used_percentage": 3.0, "resets_at": 4_000_000_000_u64});
+    let number = json!({"account": ".claude-pessoal", "five_hour": window});
+    report(&mut rig, number).await;
+    report(&mut rig, logged).await;
+    let seen = accounts(&mut rig).await;
+    assert_eq!(seen[0]["five_hour"]["used_percentage"], 3.0);
+    assert_eq!(seen[0]["waiting"], Value::Null);
+}

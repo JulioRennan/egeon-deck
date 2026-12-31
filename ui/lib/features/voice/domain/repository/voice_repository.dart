@@ -7,6 +7,9 @@ abstract interface class VoiceRepository {
   /// Começa de novo com o mesmo agente, depois de uma falha.
   Future<void> start({required String workbenchId, required String nodeId});
 
+  /// Abre a conversa com o Duo; a que houver com outro acaba.
+  Future<void> startDuo(String duo);
+
   Future<void> stop();
 
   /// Corta a fala do agente: a vez volta a ser sua.

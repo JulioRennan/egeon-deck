@@ -201,6 +201,15 @@ pub fn commands() -> Vec<(&'static str, Command)> {
                 }),
             ),
         ),
+        (
+            "voice_mode_duo",
+            c(
+                466,
+                CommandKind::VoiceModeDuo(DuoRef {
+                    duo: "egeon".into(),
+                }),
+            ),
+        ),
         ("voice_mode_stop", c(462, CommandKind::VoiceModeStop)),
         (
             "voice_mode_interrupt",
@@ -540,9 +549,10 @@ pub fn events() -> Vec<(&'static str, Event)> {
         (
             "voice_mode_falando",
             voice_mode(Some(VoiceMode {
-                workbench: WorkbenchId::new("1a2b3c4d").unwrap(),
-                node: NodeId::new("claude").unwrap(),
-                bench: "nexus".into(),
+                workbench: Some(WorkbenchId::new("1a2b3c4d").unwrap()),
+                node: Some(NodeId::new("claude").unwrap()),
+                bench: Some("nexus".into()),
+                duo: None,
                 phase: VoicePhase::Speaking,
                 muted: false,
                 voice: "female".into(),
@@ -558,6 +568,28 @@ pub fn events() -> Vec<(&'static str, Event)> {
                 ],
                 heard: Some("Terminou a revisão?".into()),
                 reply: Some("Terminei. Achei dois problemas.".into()),
+                notice: None,
+            })),
+        ),
+        (
+            "voice_mode_duo_ouvindo",
+            voice_mode(Some(VoiceMode {
+                workbench: None,
+                node: None,
+                bench: None,
+                duo: Some(VoiceDuo {
+                    id: "egeon".into(),
+                    name: "Egeon".into(),
+                }),
+                phase: VoicePhase::Listening,
+                muted: false,
+                voice: "female".into(),
+                options: vec![VoiceOption {
+                    value: "female".into(),
+                    label: "Feminina".into(),
+                }],
+                heard: None,
+                reply: None,
                 notice: None,
             })),
         ),

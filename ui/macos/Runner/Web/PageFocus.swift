@@ -1,0 +1,54 @@
+import Cocoa
+import WebKit
+
+/// Quem fica com o teclado entre a Flutter e a página web da mesma janela.
+///
+/// O motor da Flutter não sabe que a página tem o foco. Na volta de outro app
+/// ele restaura o dele e chama `makeFirstResponder` por cima da página: a
+/// seleção dela some e o que se digita cai no composer. E o plugin de texto,
+/// que continua na janela enquanto um campo da Flutter tem o foco, atende o ⌘C
+/// e o ⌘V antes da página. Aqui a página clicada fica com o teclado até um
+/// gesto de quem usa tirá-lo dela.
+final class PageFocus {
+  /// Um gesto fora da página (clique, atalho, item de menu) liberou o foco.
+  private var released = true
+
+  /// A página de que `responder` faz parte, se faz.
+  static func page(of responder: NSResponder?) -> WKWebView? {
+    var view = responder as? NSView
+    while let current = view {
+      if let page = current as? WKWebView { return page }
+      view = current.superview
+    }
+    return nil
+  }
+
+  /// Um evento chegou à janela, antes de ela o entregar.
+  func saw(_ event: NSEvent, in window: NSWindow) {
+    switch event.type {
+    case .leftMouseDown, .rightMouseDown, .otherMouseDown:
+      let root = window.contentView?.superview ?? window.contentView
+      let hit = root?.hitTest(root?.convert(event.locationInWindow, from: nil) ?? .zero)
+      released = Self.page(of: hit) == nil
+    default:
+      break
+    }
+  }
+
+  /// Um atalho ou um item de menu pode abrir algo que precisa do teclado (a
+  /// paleta, um diálogo).
+  func release() { released = true }
+
+  /// Voltou-se à janela: o motor vai restaurar o foco dele.
+  func returned(to window: NSWindow) {
+    if Self.page(of: window.firstResponder) != nil { released = false }
+  }
+
+  /// Se `next` pode tomar o lugar de `current`.
+  func allows(_ next: NSResponder?, over current: NSResponder?) -> Bool {
+    guard !released, let page = Self.page(of: current), page.window != nil,
+      let view = next as? NSView
+    else { return true }
+    return Self.page(of: view) != nil
+  }
+}

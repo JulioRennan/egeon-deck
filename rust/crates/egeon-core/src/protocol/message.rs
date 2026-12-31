@@ -380,6 +380,8 @@ pub enum CommandKind {
     /// O modo voz (docs/05-voz.md): começar a conversa falada com um agente.
     /// Havendo outra, ela termina.
     VoiceModeStart(NodeTarget),
+    /// O mesmo, com o Duo.
+    VoiceModeDuo(DuoRef),
     VoiceModeStop,
     /// Corta a fala do agente: a vez volta a ser sua.
     VoiceModeInterrupt,

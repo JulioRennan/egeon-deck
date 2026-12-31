@@ -106,6 +106,10 @@
               }
             ],
             "description": "O gasto, no lugar das janelas, da conta que não tem limite."
+          },
+          "waiting": {
+            "description": "Tem limite, mas nenhum número chegou ainda: vem na próxima resposta.",
+            "type": "boolean"
           }
         },
         "required": [
@@ -6432,6 +6436,11 @@
               }
             ],
             "default": null
+          },
+          "subscription": {
+            "default": false,
+            "description": "A conta tem assinatura e respondeu, mas o número ainda não veio.",
+            "type": "boolean"
           },
           "unlimited_dir": {
             "default": null,
@@ -13745,7 +13754,7 @@
         ]
       },
       "VoiceChoice": {
-        "description": "`voice_mode_voice`: a voz do agente da conversa; vale da próxima fala.",
+        "description": "`voice_mode_voice`: a voz de quem está na conversa; vale da próxima fala.",
         "properties": {
           "voice": {
             "type": "string"
@@ -13756,12 +13765,41 @@
         ],
         "type": "object"
       },
+      "VoiceDuo": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
       "VoiceMode": {
         "description": "O estado inteiro, a cada mudança. Sem conversa, `null`.",
         "properties": {
           "bench": {
             "description": "O nome da bancada, para a tela.",
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "duo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VoiceDuo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "O Duo com quem se fala, no lugar do agente."
           },
           "heard": {
             "type": [
@@ -13773,7 +13811,14 @@
             "type": "boolean"
           },
           "node": {
-            "$ref": "#/components/schemas/NodeId"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NodeId"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "notice": {
             "description": "O que atrapalha a conversa: microfone sem som, processo que caiu.",
@@ -13801,13 +13846,18 @@
             "type": "string"
           },
           "workbench": {
-            "$ref": "#/components/schemas/WorkbenchId"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkbenchId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A bancada e o nó do agente; com o Duo, faltam os três."
           }
         },
         "required": [
-          "workbench",
-          "node",
-          "bench",
           "phase",
           "muted",
           "voice",

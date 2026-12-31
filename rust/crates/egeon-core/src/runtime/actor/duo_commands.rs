@@ -19,6 +19,7 @@ use crate::features::duo::office::{
 };
 use crate::features::duo::routine::Source;
 use crate::features::duo::store::DuoStore;
+use crate::features::duo::talk::Speaker;
 use crate::features::duo::{bench, look, office, view};
 use crate::features::json_file::free_key;
 use crate::features::permission::egeon_command::{self, Caller};
@@ -298,7 +299,16 @@ impl Actor {
                 title,
                 body,
             } => self.duo_notify(workbench.as_deref(), title, body),
-            Order::Write(write) => self.duo.unsaved.push(write),
+            Order::Write(write) => {
+                if let Write::Line(duo, line) = &write
+                    && line.by == Speaker::Duo
+                    && !line.text.is_empty()
+                {
+                    let owes = self.office().is_answering(duo);
+                    self.speech_duo_said(duo.as_str(), &line.text, owes);
+                }
+                self.duo.unsaved.push(write);
+            }
         }
     }
 
@@ -834,6 +844,10 @@ impl Actor {
         if projects.is_empty() {
             return Err("Escolha pelo menos um projeto".to_owned());
         }
+        // A voz se escolhe na conversa, e não na ficha.
+        let voice = self
+            .duo_profile_of(id.as_str())
+            .and_then(|p| p.voice.clone());
         Ok(Profile {
             id,
             name,
@@ -842,6 +856,7 @@ impl Actor {
             config: filled(asked.config),
             model: filled(asked.model),
             effort: filled(asked.effort),
+            voice,
             held: false,
         })
     }
@@ -907,10 +922,66 @@ impl Actor {
         self.duo_done(re, done)
     }
 
+    /// O que você disse a ele, digitado ou falado.
+    fn duo_tell(&mut self, id: &DuoId, text: &str) -> Result<(), String> {
+        self.office().say(id, text, now())?;
+        // Antes das ordens: o "para tudo" responde nelas mesmas.
+        self.speech_duo_prompted(id.as_str());
+        Ok(())
+    }
+
+    /// O mesmo, pela conversa por voz.
+    pub(super) fn duo_hear(&mut self, duo: &str, text: &str) -> Result<(), String> {
+        let done = DuoId::new(duo)
+            .map_err(|e| e.to_string())
+            .and_then(|id| self.duo_tell(&id, text));
+        self.duo_run();
+        done
+    }
+
+    /// A ficha dele, se ainda existe.
+    pub(super) fn duo_profile_of(&self, duo: &str) -> Option<&Profile> {
+        let duos = self.duo.office.as_ref()?.duos();
+        let found = duos.iter().find(|d| d.profile.id.as_str() == duo)?;
+        Some(&found.profile)
+    }
+
+    /// Um Duo já na mesa, sem o modelo: para os testes da voz.
+    #[cfg(test)]
+    pub(super) fn duo_born(&mut self, profile: Profile) {
+        self.office().born(profile, "Oi.", 1);
+        self.duo_run();
+    }
+
+    #[cfg(test)]
+    pub(super) fn duo_lines(&mut self, duo: &str) -> Vec<String> {
+        let duos = view::state(self.office()).duos;
+        let found = duos.into_iter().filter(|d| d.profile.id == duo);
+        found
+            .flat_map(|d| d.lines.into_iter().map(|l| l.text))
+            .collect()
+    }
+
+    /// Lê os Duos do disco, se ninguém os pediu ainda.
+    pub(super) fn duo_ready(&mut self) {
+        self.office();
+    }
+
+    pub(super) fn duo_voice(&mut self, duo: &str, voice: String) -> Result<(), String> {
+        let mut profile = self
+            .duo_profile_of(duo)
+            .cloned()
+            .ok_or_else(|| "o Duo foi dispensado".to_owned())?;
+        profile.voice = Some(voice);
+        let done = self.office().edit(profile);
+        self.duo_run();
+        done
+    }
+
     pub(super) fn duo_say(&mut self, re: u64, said: DuoSay) -> Reply {
         let done = DuoId::new(&said.duo)
             .map_err(|e| e.to_string())
-            .and_then(|id| self.office().say(&id, &said.text, now()));
+            .and_then(|id| self.duo_tell(&id, &said.text));
         self.duo_done(re, done)
     }
 
