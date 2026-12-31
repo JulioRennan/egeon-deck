@@ -8,7 +8,8 @@ String? doing(ChatThread? thread, String agent) {
     if (block case StatusBlock(:final from, :final live)
         when from.id == agent) {
       return switch (live) {
-        LiveStep(:final step) => step.text,
+        LiveStep(:final step) when step.text.isNotEmpty => step.text,
+        LiveStep() => const LiveWorking().label,
         _ => live.label,
       };
     }

@@ -27,7 +27,7 @@ class ModelTag extends StatelessWidget {
     children: [
       if (cli case final cli? when cliHasLogo(cli)) ...[
         CliLogo(cli, size: logo),
-        SizedBox(width: logo > 14 ? 5 : 6),
+        const SizedBox(width: 6),
       ],
       Flexible(
         child: Text(

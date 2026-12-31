@@ -24914,7 +24914,7 @@
           "name": "Agentes e ligações"
         }
       ],
-      "x-egeon-audience": "internal",
+      "x-egeon-audience": "public",
       "x-egeon-effect": "changes"
     },
     "move_tab": {

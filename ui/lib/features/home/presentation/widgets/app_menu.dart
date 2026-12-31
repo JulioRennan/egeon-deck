@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:egeon_client/features/node/queue/domain/entities/queues_on.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -7,7 +8,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../commons/utils/focused_edit.dart';
 import '../../../../core/adapters/native_edit.dart';
 import '../../../../core/domain/entities/view_mode.dart';
+
 import 'package:egeon_client/features/canvas/domain/entities/canvas_tool.dart';
+
 import '../../../canvas/presentation/cubit/canvas_commands.dart';
 import '../../../update/domain/entities/app_snapshot.dart';
 import '../../../update/presentation/cubit/update_cubit.dart';
@@ -332,7 +335,7 @@ class AppMenu extends StatelessWidget {
                 ('Novo agente', CanvasTool.agent),
                 ('Novo terminal comum', CanvasTool.shell),
                 ('Novo web', CanvasTool.web),
-                ('Nova fila', CanvasTool.queue),
+                if (promptQueues) ('Nova fila', CanvasTool.queue),
               ])
                 PlatformMenuItem(
                   label: label,

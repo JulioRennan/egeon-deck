@@ -1,3 +1,4 @@
+import 'package:egeon_client/features/node/queue/domain/entities/queues_on.dart';
 import 'package:egeon_deck/core/domain/entities/workbench_node.dart';
 
 import 'dart:ui';
@@ -284,6 +285,8 @@ void main() {
   testWidgets('ferramenta armada: o clique cria o nó e volta ao cursor', (
     tester,
   ) async {
+    promptQueues = true;
+    addTearDown(() => promptQueues = false);
     final repo = InMemoryCanvasRepository(cards: cards, links: const []);
     await pumpCanvas(tester, repo);
     expect(find.byType(ToolOverlay), findsNothing);
@@ -415,6 +418,8 @@ void main() {
     }
 
     testWidgets('mão em tudo que responde a clique', (tester) async {
+      promptQueues = true;
+      addTearDown(() => promptQueues = false);
       final repo = InMemoryCanvasRepository(cards: cards, links: const []);
       await pumpCanvas(tester, repo);
       final clickable = <String, Finder>{

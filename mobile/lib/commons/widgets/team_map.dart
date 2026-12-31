@@ -10,24 +10,56 @@ import 'package:flutter/widgets.dart';
 import 'people.dart';
 import 'stage.dart';
 
+/// Os tamanhos do mapa: numa escolha, num cartão da biblioteca e na página.
+enum MapSize {
+  choice(
+    team: (height: 118, face: 36, across: 90 / 174, top: 26, bottom: 26),
+    pair: (height: 118, face: 44, across: 70 / 174, top: 59, bottom: 59),
+  ),
+  card(
+    team: (height: 142, face: 46, across: 190 / 358, top: 36, bottom: 30),
+    pair: (height: 108, face: 52, across: 138 / 358, top: 54, bottom: 54),
+  ),
+  page(
+    team: (height: 268, face: 72, across: 210 / 390, top: 52, bottom: 54),
+    pair: (height: 180, face: 72, across: 150 / 390, top: 90, bottom: 90),
+  );
+
+  const MapSize({required this.team, required this.pair});
+
+  final MapShape team;
+
+  /// Um ou dois: rostos maiores e mais juntos.
+  final MapShape pair;
+}
+
+/// [across] é a fração da largura entre o primeiro e o último; [top] e [bottom],
+/// da borda ao centro de quem está mais em cima e mais embaixo.
+typedef MapShape = ({
+  double height,
+  double face,
+  double across,
+  double top,
+  double bottom,
+});
+
 /// O time de um template no palco: cada rosto no lugar que tem no canvas e a
 /// linha de quem aciona quem.
 class TeamMap extends StatelessWidget {
-  const TeamMap(
-    this.template, {
-    required this.height,
-    required this.face,
-    super.key,
-  });
+  const TeamMap(this.template, {required this.size, this.edge = 0, super.key});
 
   final BenchTemplate template;
-  final double height;
-  final double face;
+  final MapSize size;
+
+  /// O fio do cartão em volta, que conta na largura.
+  final double edge;
 
   @override
   Widget build(BuildContext context) {
     final c = context.eg;
     final crew = template.crew;
+    final shape = crew.length > 2 ? size.team : size.pair;
+    final (:height, :face, across: _, top: _, bottom: _) = shape;
     return Stage(
       glow: glowOf(c, template),
       at: const Offset(0.4, 0.3),
@@ -38,7 +70,7 @@ class TeamMap extends StatelessWidget {
         width: double.infinity,
         child: LayoutBuilder(
           builder: (context, box) {
-            final spots = _spots(crew, Size(box.maxWidth, height));
+            final spots = _spots(crew, shape, box.maxWidth + edge * 2);
             return Stack(
               children: [
                 Positioned.fill(
@@ -59,7 +91,7 @@ class TeamMap extends StatelessWidget {
                       left: spot.dx - face / 2,
                       top: spot.dy - face / 2,
                       child: card.kind == NodeKind.shell
-                          ? _shell(c)
+                          ? _shell(c, face)
                           : DecoratedBox(
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
@@ -81,7 +113,7 @@ class TeamMap extends StatelessWidget {
     );
   }
 
-  Widget _shell(EgeonColors c) => Container(
+  Widget _shell(EgeonColors c, double face) => Container(
     width: face,
     height: face,
     alignment: Alignment.center,
@@ -89,12 +121,20 @@ class TeamMap extends StatelessWidget {
       color: c.steel,
       borderRadius: BorderRadius.circular(EgeonRadius.lg),
     ),
-    child: EgIcon(EgIcons.terminal, size: face * 0.42, color: c.textSecondary),
+    child: EgIcon(
+      EgIcons.terminal,
+      size: face > 60 ? 30 : 22,
+      color: c.textSecondary,
+    ),
   );
 
   /// O centro de cada um: o desenho do canvas encolhido até caber, sem
   /// aumentar a distância de quem já está perto.
-  Map<String, Offset> _spots(List<TemplateCard> crew, Size area) {
+  static Map<String, Offset> _spots(
+    List<TemplateCard> crew,
+    MapShape shape,
+    double width,
+  ) {
     if (crew.isEmpty) return const {};
     final centers = [for (final card in crew) card.frame.center];
     final xs = centers.map((p) => p.dx);
@@ -103,22 +143,17 @@ class TeamMap extends StatelessWidget {
     final top = ys.reduce(math.min);
     final wide = xs.reduce(math.max) - left;
     final tall = ys.reduce(math.max) - top;
-    final margin = face * 0.75;
-    // Dois lado a lado ficam mais juntos do que um time.
-    final across = area.width * (crew.length == 2 ? 0.39 : 0.53);
-    final down = area.height - margin * 2;
-    double at(
-      double value,
-      double from,
-      double span,
-      double space,
-      double all,
-    ) => span < 1 ? all / 2 : (all - space) / 2 + (value - from) / span * space;
+    final across = width * shape.across;
+    final down = shape.height - shape.top - shape.bottom;
     return {
       for (final (i, card) in crew.indexed)
         card.id: Offset(
-          at(centers[i].dx, left, wide, across, area.width),
-          at(centers[i].dy, top, tall, down, area.height),
+          wide < 1
+              ? width / 2
+              : (width - across) / 2 + (centers[i].dx - left) / wide * across,
+          tall < 1
+              ? shape.height / 2
+              : shape.top + (centers[i].dy - top) / tall * down,
         ),
     };
   }
@@ -127,14 +162,14 @@ class TeamMap extends StatelessWidget {
 Persona personaOf(TemplateCard card) =>
     Persona(card.id, avatar: card.avatar, color: card.color);
 
-/// A cor do primeiro do time, que ilumina o palco; o maestro só coordena.
+/// A cor que ilumina o palco: a do primeiro ou, num time com maestro, a de quem
+/// fecha o trabalho.
 Color glowOf(EgeonColors c, BenchTemplate template) {
-  for (final card in template.crew) {
-    if (card.kind == NodeKind.agent && !card.maestro) {
-      return personaOf(card).tint(c);
-    }
-  }
-  return c.textSecondary;
+  final agents = template.crew.where((card) => card.kind == NodeKind.agent);
+  final led = agents.any((card) => card.maestro);
+  final crew = agents.where((card) => !card.maestro);
+  final lit = led ? crew.lastOrNull : crew.firstOrNull;
+  return lit == null ? c.textSecondary : personaOf(lit).tint(c);
 }
 
 /// "4 agentes", "1 agente e um terminal".
@@ -166,15 +201,16 @@ class _LinksPainter extends CustomPainter {
       ..strokeWidth = 2;
     final dash = Paint()
       ..color = color
+      ..strokeCap = StrokeCap.round
       ..strokeWidth = 2;
     for (final (a, b) in lines) {
       canvas.drawLine(a, b, base);
       final way = b - a;
       final step = way / way.distance;
-      for (var at = 0.0; at < way.distance; at += 16) {
+      for (var at = 0.0; at < way.distance; at += 20) {
         canvas.drawLine(
           a + step * at,
-          a + step * math.min(at + 8, way.distance),
+          a + step * math.min(at + 6, way.distance),
           dash,
         );
       }

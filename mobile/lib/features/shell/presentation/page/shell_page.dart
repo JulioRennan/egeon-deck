@@ -68,7 +68,7 @@ class _TabBar extends StatelessWidget {
         children: [
           for (final (tab, icon, label) in const [
             (AppTab.home, TouchIcons.home, 'Início'),
-            (AppTab.benches, EgIcons.layers, 'Bancadas'),
+            (AppTab.benches, TouchIcons.benches, 'Bancadas'),
             (AppTab.library, TouchIcons.library, 'Biblioteca'),
             (AppTab.settings, EgIcons.settings, 'Ajustes'),
           ])

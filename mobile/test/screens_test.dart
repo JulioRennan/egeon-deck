@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:egeon_client/features/node/queue/domain/entities/queues_on.dart';
 import 'package:egeon_mobile/commons/widgets/people.dart';
 import 'package:egeon_mobile/core/cubits/tab_cubit.dart';
 import 'package:egeon_mobile/core/domain/errors/remote_trouble.dart';
@@ -11,6 +12,7 @@ import 'package:egeon_mobile/features/agent/presentation/page/agent_page.dart';
 import 'package:egeon_mobile/features/agent/presentation/page/agent_settings_page.dart';
 import 'package:egeon_mobile/features/agent/presentation/page/equip_page.dart';
 import 'package:egeon_mobile/features/bench/presentation/page/bench_page.dart';
+import 'package:egeon_mobile/features/canvas/presentation/widgets/team_sheet.dart';
 import 'package:egeon_mobile/features/library/presentation/page/component_form_page.dart';
 import 'package:egeon_mobile/features/library/presentation/page/component_page.dart';
 import 'package:egeon_mobile/features/library/presentation/page/template_page.dart';
@@ -84,6 +86,11 @@ void main() {
       await t.tap(find.byKey(const ValueKey('avatar-d-inventora')));
       FocusManager.instance.primaryFocus?.unfocus();
       await settle(t);
+      await t.drag(
+        find.byKey(const ValueKey('avatar-d-inventora')),
+        const Offset(0, 300),
+      );
+      await settle(t);
     },
     'Template': (t, show) => show(t, const TemplatePage('Time completo')),
     'Skill': (t, show) =>
@@ -114,8 +121,47 @@ void main() {
     },
     'Canvas': (t, show) =>
         show(t, const BenchPage(benchId: 'loja', side: BenchSide.canvas)),
-    'Fila': (t, show) =>
-        show(t, const BenchPage(benchId: 'loja', side: BenchSide.queue)),
+    'Time': (t, show) async {
+      await show(t, const BenchPage(benchId: 'loja'));
+      await t.tap(find.byKey(const ValueKey('team')));
+      await settle(t);
+    },
+    'Time-tirar': (t, show) async {
+      await show(t, const BenchPage(benchId: 'loja'));
+      await t.tap(find.byKey(const ValueKey('team')));
+      await settle(t);
+      await t.ensureVisible(find.byKey(const ValueKey('remove-revisor')));
+      await t.tap(find.byKey(const ValueKey('remove-revisor')));
+      await settle(t);
+    },
+    'Soltar': (t, show) async {
+      await show(t, const BenchPage(benchId: 'loja', side: BenchSide.canvas));
+      final card = find.byKey(const ValueKey('card-front'));
+      final finger = await t.startGesture(t.getCenter(card));
+      await t.pump(const Duration(milliseconds: 600));
+      await finger.moveBy(const Offset(20, 20));
+      await t.pump();
+      await finger.moveTo(
+        t.getCenter(find.byKey(const ValueKey('bin'))) - const Offset(80, 30),
+      );
+      await settle(t);
+    },
+    'Trazer': (t, show) async {
+      await show(t, const BenchPage(benchId: 'loja', side: BenchSide.canvas));
+      await t.tap(find.byKey(const ValueKey('team')));
+      await settle(t);
+      final first = find.byType(ComponentFigure).first;
+      await t.ensureVisible(first);
+      final finger = await t.startGesture(t.getCenter(first));
+      await t.pump(const Duration(milliseconds: 600));
+      await finger.moveTo(const Offset(200, 400));
+      await settle(t);
+    },
+    'Fila': (t, show) {
+      promptQueues = true;
+      addTearDown(() => promptQueues = false);
+      return show(t, const BenchPage(benchId: 'loja', side: BenchSide.queue));
+    },
     'Ficha': (t, show) =>
         show(t, const AgentPage(benchId: 'loja', agentId: 'front')),
     'Agente': (t, show) =>

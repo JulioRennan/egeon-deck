@@ -17,6 +17,7 @@ class Entry extends StatelessWidget {
     this.autofocus = false,
     this.color,
     this.capitalize = false,
+    this.inset = 12,
     this.onChanged,
     this.onSubmitted,
     super.key,
@@ -33,6 +34,9 @@ class Entry extends StatelessWidget {
   /// A cor do que se escreve: o nome já na cor de quem o terá.
   final Color? color;
   final bool capitalize;
+
+  /// Da moldura ao texto.
+  final double inset;
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
 
@@ -40,8 +44,10 @@ class Entry extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.eg;
     final long = lines > 1;
-    final style = TouchType.input.copyWith(
+    final style = (long ? TouchType.body : TouchType.input).copyWith(
       color: color ?? c.textPrimary,
+      // Sem isto vale o aperto que o campo do iOS traz.
+      letterSpacing: 0,
       fontWeight: color == null ? null : FontWeight.w600,
     );
     return CupertinoTextField(
@@ -65,10 +71,10 @@ class Entry extends StatelessWidget {
       prefix: icon == null
           ? null
           : Padding(
-              padding: const EdgeInsets.only(left: 12),
+              padding: const EdgeInsets.only(left: 11),
               child: EgIcon(icon!, size: 18, color: c.textSecondary),
             ),
-      padding: EdgeInsets.fromLTRB(icon == null ? 12 : 10, 10, 12, 10),
+      padding: EdgeInsets.fromLTRB(icon == null ? inset : 11, 10, inset, 10),
       decoration: BoxDecoration(
         color: c.carbon,
         borderRadius: BorderRadius.circular(EgeonRadius.md),
@@ -96,14 +102,13 @@ class Labeled extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Text(label, style: TouchType.label),
-      if (hint case final hint?)
+      if (hint case final hint?) ...[
+        const SizedBox(height: 2),
         Text(
           hint,
-          style: TouchType.small.copyWith(
-            height: 20 / 13,
-            color: context.eg.textSecondary,
-          ),
+          style: TouchType.small.copyWith(color: context.eg.textSecondary),
         ),
+      ],
       const SizedBox(height: 6),
       child,
     ],

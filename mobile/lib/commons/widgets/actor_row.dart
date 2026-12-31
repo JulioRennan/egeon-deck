@@ -16,6 +16,8 @@ class ActorRow extends StatelessWidget {
     this.glow,
     this.strength = 0.26,
     this.gap = 12,
+    this.at = const Offset(0.14, 0.9),
+    this.padding = const EdgeInsets.fromLTRB(12, 8, 14, 0),
     this.onPressed,
     this.semanticLabel,
     super.key,
@@ -30,6 +32,10 @@ class ActorRow extends StatelessWidget {
   final Color? glow;
   final double strength;
   final double gap;
+
+  /// De onde vem a luz.
+  final Offset at;
+  final EdgeInsets padding;
   final VoidCallback? onPressed;
   final String? semanticLabel;
 
@@ -41,10 +47,10 @@ class ActorRow extends StatelessWidget {
     semanticLabel: semanticLabel,
     child: Stage(
       glow: glow ?? who.tint(context.eg),
-      at: const Offset(0.14, 0.9),
+      at: at,
       strength: strength,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 14, 0),
+        padding: padding,
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [

@@ -40,7 +40,7 @@ class TouchField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.eg;
-    // 16 é o mínimo em que o iOS não dá zoom, e o que se lê com o braço esticado.
+    // 16 é o que se lê com o braço esticado.
     final style = (mono ? EgeonType.code : EgeonType.body).copyWith(
       fontSize: 16,
       height: 22 / 16,
@@ -66,12 +66,15 @@ class TouchField extends StatelessWidget {
           : TextCapitalization.sentences,
       textInputAction: action,
       onSubmitted: onSubmitted,
-      padding: EdgeInsets.symmetric(horizontal: plain ? 4 : 14, vertical: 11),
+      padding: EdgeInsets.symmetric(
+        horizontal: plain ? 4 : 12,
+        vertical: plain ? 11 : 10,
+      ),
       decoration: plain
           ? const BoxDecoration()
           : BoxDecoration(
               color: c.carbon,
-              borderRadius: BorderRadius.circular(EgeonRadius.lg),
+              borderRadius: BorderRadius.circular(EgeonRadius.md),
               border: Border.all(color: c.lineStrong),
             ),
     );

@@ -121,7 +121,8 @@ class _AskCardState extends State<AskCard> {
                         overflow: TextOverflow.ellipsis,
                         style: TouchType.title.copyWith(color: color),
                       ),
-                      if (_role(widget.who) case final role?)
+                      if (_role(widget.who) case final role?) ...[
+                        const SizedBox(height: 2),
                         Text(
                           role,
                           maxLines: 1,
@@ -130,6 +131,7 @@ class _AskCardState extends State<AskCard> {
                             color: c.textSecondary,
                           ),
                         ),
+                      ],
                       const SizedBox(height: 10),
                       Row(
                         children: [
@@ -145,7 +147,7 @@ class _AskCardState extends State<AskCard> {
                           ),
                           if (widget.who.since case final since?) ...[
                             const SizedBox(width: 8),
-                            TickingClock(since, color: c.attention),
+                            TickingClock(since, line: 20, color: c.attention),
                           ],
                         ],
                       ),
@@ -166,22 +168,22 @@ class _AskCardState extends State<AskCard> {
     final color = persona.tint(c);
     return Stage(
       glow: color,
-      at: const Offset(0.22, 0.8),
-      strength: 0.3,
+      at: const Offset(0.12, 0.9),
+      strength: 0.26,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(10, 0, 14, 0),
+        padding: const EdgeInsets.fromLTRB(12, 8, 14, 0),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: Figure(persona, size: 64, activity: agent.activity),
-            ),
-            const SizedBox(width: 14),
+            Figure(persona, size: 64, activity: agent.activity),
+            const SizedBox(width: 12),
             Expanded(
-              child: Padding(
-                padding: const EdgeInsets.only(top: 8, bottom: 6),
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 64),
+                padding: const EdgeInsets.only(bottom: 6),
                 child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
@@ -191,8 +193,8 @@ class _AskCardState extends State<AskCard> {
                             agent.title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TouchType.name.copyWith(
-                              fontSize: 15,
+                            style: TouchType.body.copyWith(
+                              fontWeight: FontWeight.w600,
                               color: color,
                             ),
                           ),

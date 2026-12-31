@@ -33,7 +33,7 @@ abstract final class TouchType {
   static final strong = _sans(15, 20, FontWeight.w600);
   static final body = _sans(15, 22, FontWeight.w400);
 
-  /// O que se digita: abaixo de 16 o iOS aproxima a tela sozinho. O zero é de
+  /// O que se digita numa linha. O zero é de
   /// propósito: sem ele o campo do Cupertino aperta as letras.
   static final input = _sans(
     16,
@@ -48,9 +48,10 @@ abstract final class TouchType {
   static final tiny = _sans(12, 16, FontWeight.w400);
   static final code = mono(13, 20);
 
+  /// Sem [line], a entrelinha do corpo.
   static TextStyle mono(double size, [double? line]) => EgeonType.code.copyWith(
     fontSize: size,
-    height: (line ?? size + 6) / size,
+    height: (line ?? 22) / size,
     fontFeatures: const [
       FontFeature.tabularFigures(),
       FontFeature.disable('liga'),

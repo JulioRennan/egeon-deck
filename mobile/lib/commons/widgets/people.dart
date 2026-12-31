@@ -86,12 +86,13 @@ class RoundFace extends StatelessWidget {
       size: size,
       activity: activity,
       crown: crown,
+      crownAt: -5,
       surface: surface ?? context.eg.obsidian,
     ),
   );
 }
 
-/// Rostos encostados um no outro, cada um recortado do anterior.
+/// Rostos encostados um no outro, com um vão só em volta do grupo.
 class FaceStack extends StatelessWidget {
   const FaceStack(
     this.faces, {
@@ -117,17 +118,24 @@ class FaceStack extends StatelessWidget {
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          for (final (i, who) in shown.indexed)
+          // Os recortes todos antes dos rostos: entre eles não sobra vão.
+          for (final i in Iterable<int>.generate(shown.length))
             Positioned(
               left: (size - 6) * i,
-              child: DecoratedBox(
+              child: Container(
+                width: size,
+                height: size,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: cut,
                   boxShadow: [BoxShadow(color: cut, spreadRadius: 2)],
                 ),
-                child: RoundFace(who, size: size, surface: cut),
               ),
+            ),
+          for (final (i, who) in shown.indexed)
+            Positioned(
+              left: (size - 6) * i,
+              child: RoundFace(who, size: size, surface: cut),
             ),
         ],
       ),

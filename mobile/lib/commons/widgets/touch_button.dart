@@ -8,7 +8,8 @@ import 'package:flutter/widgets.dart';
 import '../touch_type.dart';
 import 'screen.dart';
 
-enum TouchKind { primary, secondary, ghost, danger, selected }
+/// `danger` é o que leva a algo sem volta; `destroy`, o que faz na hora.
+enum TouchKind { primary, secondary, ghost, danger, destroy, selected }
 
 /// O botão do celular: 44 de altura e texto de 15. O do DS tem altura de mouse.
 class TouchButton extends StatelessWidget {
@@ -49,6 +50,7 @@ class TouchButton extends StatelessWidget {
         c.textSecondary,
       ),
       TouchKind.danger => (EgeonColors.clear, c.lineStrong, c.danger),
+      TouchKind.destroy => (c.danger, c.danger, c.onDanger),
       TouchKind.selected => (c.accentSoft, c.accent, c.accent),
     };
     return Pressable(
@@ -66,6 +68,8 @@ class TouchButton extends StatelessWidget {
                   ? background
                   : kind == TouchKind.primary
                   ? c.primaryPressed
+                  : kind == TouchKind.destroy
+                  ? c.dangerPressed
                   : c.steelActive,
               borderRadius: BorderRadius.circular(EgeonRadius.md),
               border: Border.all(color: border),

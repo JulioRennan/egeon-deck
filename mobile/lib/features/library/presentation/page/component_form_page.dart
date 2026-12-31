@@ -361,22 +361,21 @@ class _ComponentFormPageState extends State<ComponentFormPage> {
         semanticLabel: 'Cor ${color.name}',
         onPressed: () => setState(() => _color = color),
         builder: (context, s) => SizedBox(
-          width: 34,
+          width: 32,
           height: touchTarget,
           child: Center(
             child: Container(
-              width: on ? 34 : 26,
-              height: on ? 34 : 26,
-              padding: on ? const EdgeInsets.all(2) : null,
+              width: 26,
+              height: 26,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                border: on ? Border.all(color: c.textPrimary, width: 2) : null,
-              ),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: color.color(c),
-                ),
+                color: color.color(c),
+                boxShadow: [
+                  if (on) ...[
+                    BoxShadow(color: c.textPrimary, spreadRadius: 4),
+                    BoxShadow(color: c.obsidian, spreadRadius: 2),
+                  ],
+                ],
               ),
             ),
           ),

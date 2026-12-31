@@ -225,7 +225,7 @@ class _Next extends StatelessWidget {
     final c = context.eg;
     return Container(
       key: ValueKey('task-${task.item.id}'),
-      constraints: const BoxConstraints(minHeight: 62),
+      constraints: const BoxConstraints(minHeight: 61),
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
         children: [
@@ -247,6 +247,7 @@ class _Next extends StatelessWidget {
               style: TouchType.button.copyWith(fontWeight: FontWeight.w400),
             ),
           ),
+          const SizedBox(width: 12),
           TouchIcon(
             EgIcons.more,
             label: 'Mudar esta tarefa',

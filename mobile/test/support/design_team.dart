@@ -616,8 +616,8 @@ FakeComputer designComputer({bool calm = false, bool steps = false}) {
           'Time completo',
           const {
             _maestro: [500, 0],
-            _front: [0, 600],
-            _back: [1000, 600],
+            _front: [0, 556],
+            _back: [1000, 556],
             _revisor: [500, 1000],
           },
           const [('front', 'revisor'), ('back', 'revisor')],

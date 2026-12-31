@@ -149,7 +149,7 @@ class _AgentSettingsPageState extends State<AgentSettingsPage> {
               ],
             ),
           ),
-          actions: [RoundFace(who, size: 44), const SizedBox(width: 8)],
+          actions: [RoundFace(who, size: 44), const SizedBox(width: 12)],
         ),
         if (_saved == null)
           const Expanded(child: Center(child: Spinner(size: 24)))

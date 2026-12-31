@@ -4,11 +4,18 @@ import 'dart:convert';
 import 'package:egeon_client/core/adapters/egeon_socket_client.dart';
 import 'package:egeon_client/core/adapters/egeon_transport.dart';
 
+import 'public_catalog.dart';
+
 /// Um computador de mentira do outro lado do canal: guarda o que o celular
-/// mandou e responde "ok" a tudo, menos ao que estiver em [refusals].
+/// mandou e responde "ok" a tudo, menos ao que estiver em [refusals] e ao que
+/// o de verdade não deixa um celular pedir.
 class FakeComputer implements EgeonTransport, EgeonConnection {
   final _input = StreamController<List<int>>();
   final sent = <EgeonMessage>[];
+
+  /// O que se pediu e é só da janela do computador. Todo teste termina com isto
+  /// vazio.
+  static final forbidden = <String>[];
 
   /// O motivo da recusa, por comando.
   final refusals = <String, String>{};
@@ -35,7 +42,11 @@ class FakeComputer implements EgeonTransport, EgeonConnection {
       final message = jsonDecode(line) as EgeonMessage;
       sent.add(message);
       final cmd = message['cmd']! as String;
-      final no = refusals[cmd];
+      final internal = PublicCatalog.refusal(message);
+      if (internal != null) forbidden.add(internal);
+      final no = internal == null
+          ? refusals[cmd]
+          : '`$internal` é interno: só a janela do app usa';
       say({
         're': message['id'],
         'ok': no == null,

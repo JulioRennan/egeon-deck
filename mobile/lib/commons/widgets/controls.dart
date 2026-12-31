@@ -129,15 +129,15 @@ class ToggleRow extends StatelessWidget {
                   duration: EgeonMotion.fast,
                   width: 44,
                   height: 26,
-                  padding: const EdgeInsets.all(4),
+                  padding: const EdgeInsets.all(3.5),
                   alignment: on ? Alignment.centerRight : Alignment.centerLeft,
                   decoration: BoxDecoration(
                     color: on ? c.accent : c.steelActive,
                     borderRadius: BorderRadius.circular(EgeonRadius.full),
                   ),
                   child: Container(
-                    width: 18,
-                    height: 18,
+                    width: 19,
+                    height: 19,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       color: on ? c.obsidian : c.textSecondary,

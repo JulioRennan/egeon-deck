@@ -1,3 +1,4 @@
+import 'package:egeon_client/features/node/queue/domain/entities/queues_on.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 
 import 'package:egeon_deck/commons/widgets/eg/glass_surface.dart';
@@ -56,6 +57,8 @@ void main() {
   testWidgets('ligar a ferramenta mostra a dica com "Esc cancela"', (
     tester,
   ) async {
+    promptQueues = true;
+    addTearDown(() => promptQueues = false);
     await pumpCanvas(tester, InMemoryCanvasRepository());
     expect(find.byType(ToolHint), findsNothing);
     await tester.tap(find.byKey(const ValueKey('tool-queue')));
@@ -65,6 +68,14 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Esc cancela'), findsOneWidget);
+  });
+
+  testWidgets('a fila está guardada: a barra não a oferece (decisão 141)', (
+    tester,
+  ) async {
+    await pumpCanvas(tester, InMemoryCanvasRepository());
+    expect(find.byKey(const ValueKey('tool-queue')), findsNothing);
+    expect(find.byKey(const ValueKey('tool-web')), findsOneWidget);
   });
 
   testWidgets('Esc devolve o cursor e a dica some', (tester) async {

@@ -9,6 +9,7 @@ import 'package:egeon_ds/commons/widgets/eg/spinner.dart';
 import 'package:egeon_ds/theme/egeon_colors.dart';
 import 'package:egeon_ds/theme/egeon_tokens.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../commons/navigation.dart';
 import '../../../../commons/touch_type.dart';
@@ -17,12 +18,14 @@ import '../../../../commons/widgets/controls.dart';
 import '../../../../commons/widgets/entry.dart';
 import '../../../../commons/widgets/footer.dart';
 import '../../../../commons/widgets/panel.dart';
+import '../../../../commons/widgets/people.dart';
 import '../../../../commons/widgets/screen.dart';
 import '../../../../commons/widgets/skill_tile.dart';
 import '../../../../commons/widgets/stage.dart';
 import '../../../../commons/widgets/team_map.dart';
 import '../../../../commons/widgets/touch_button.dart';
 import '../../../../core/adapters/injector.dart';
+import '../../../../core/cubits/team_cubit.dart';
 import '../../../bench/presentation/page/bench_page.dart';
 
 /// O segundo passo: quem vai trabalhar, e se numa worktree.
@@ -110,6 +113,14 @@ class _PickTeamPageState extends State<PickTeamPage> {
   Widget build(BuildContext context) {
     final c = context.eg;
     final templates = _templates;
+    // O projeto não tem cor própria: vale a da primeira bancada dele.
+    final sibling = context
+        .read<TeamCubit>()
+        .state
+        .org
+        ?.workbenches
+        .where((bench) => bench.project == widget.project.id)
+        .firstOrNull;
     return Screen(
       bottom: false,
       child: Column(
@@ -121,7 +132,10 @@ class _PickTeamPageState extends State<PickTeamPage> {
               TextSpan(
                 children: [
                   const TextSpan(text: 'Nova bancada em '),
-                  named(widget.project.name, c.accent),
+                  named(
+                    widget.project.name,
+                    sibling == null ? c.accent : benchColor(c, sibling),
+                  ),
                 ],
               ),
             ),
@@ -189,7 +203,11 @@ class _PickTeamPageState extends State<PickTeamPage> {
     id: item.name,
     name: item.name,
     detail: crewText(item),
-    top: TeamMap(item, height: 118, face: item.crew.length > 2 ? 36 : 44),
+    top: TeamMap(
+      item,
+      size: MapSize.choice,
+      edge: (_picked ?? '') == item.name ? 2 : 1,
+    ),
   );
 
   Widget _empty(EgeonColors c) => _card(
@@ -198,7 +216,9 @@ class _PickTeamPageState extends State<PickTeamPage> {
     name: 'Vazia',
     detail: 'Você chama quem quiser',
     top: Stage(
-      glow: null,
+      glow: c.accent,
+      at: const Offset(0.5, 0.5),
+      strength: 0.08,
       ground: c.obsidian,
       child: SizedBox(
         height: 118,
@@ -231,7 +251,7 @@ class _PickTeamPageState extends State<PickTeamPage> {
           children: [
             top,
             Padding(
-              padding: EdgeInsets.fromLTRB(on ? 11 : 12, 7, 12, 9),
+              padding: const EdgeInsets.fromLTRB(12, 7, 12, 9),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [

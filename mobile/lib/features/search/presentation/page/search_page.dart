@@ -9,6 +9,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../commons/clock_text.dart';
 import '../../../../commons/navigation.dart';
+import '../../../../commons/touch_icons.dart';
 import '../../../../commons/touch_type.dart';
 import '../../../../commons/widgets/entry.dart';
 import '../../../../commons/widgets/people.dart';
@@ -140,7 +141,7 @@ class _SearchPageState extends State<SearchPage> {
                 dimension: 36,
                 child: Center(
                   child: EgIcon(
-                    EgIcons.layers,
+                    TouchIcons.benches,
                     size: 20,
                     color: benchColor(c, bench),
                   ),

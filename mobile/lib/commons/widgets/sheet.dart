@@ -4,6 +4,7 @@ import 'package:egeon_ds/commons/widgets/eg/eg_icon.dart';
 import 'package:egeon_ds/commons/widgets/eg/pressable.dart';
 import 'package:egeon_ds/theme/egeon_colors.dart';
 import 'package:egeon_ds/theme/egeon_tokens.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../touch_type.dart';
@@ -11,17 +12,45 @@ import 'controls.dart';
 import 'screen.dart';
 import 'touch_button.dart';
 
-/// Uma gaveta que sobe de baixo. Fecha tocando fora ou puxando.
-Future<T?> showSheet<T>(BuildContext context, WidgetBuilder builder) =>
-    Navigator.of(context).push(_SheetRoute<T>(builder, context.eg.scrim));
+/// Uma gaveta que sobe de baixo. Fecha tocando fora ou puxando. Enquanto
+/// [aside] for verdade ela sai da frente sem fechar: fechar cancelaria o gesto
+/// que começou nela.
+Future<T?> showSheet<T>(
+  BuildContext context,
+  WidgetBuilder builder, {
+  ValueListenable<bool>? aside,
+}) =>
+    Navigator.of(context)
+        .push(_SheetRoute<T>(builder, context.eg.scrim, aside));
 
 class _SheetRoute<T> extends PopupRoute<T> {
-  _SheetRoute(this.builder, this.barrierColor);
+  _SheetRoute(this.builder, this.barrierColor, this.aside);
 
   final WidgetBuilder builder;
+  final ValueListenable<bool>? aside;
 
   @override
   final Color barrierColor;
+
+  Widget _unlessAside(Widget child, Widget Function(bool away, Widget) hide) =>
+      switch (aside) {
+        null => child,
+        final aside => ValueListenableBuilder(
+          valueListenable: aside,
+          builder: (_, away, child) => hide(away, child!),
+          child: child,
+        ),
+      };
+
+  @override
+  Widget buildModalBarrier() => _unlessAside(
+    super.buildModalBarrier(),
+    (away, child) => AnimatedOpacity(
+      opacity: away ? 0 : 1,
+      duration: EgeonMotion.base,
+      child: child,
+    ),
+  );
 
   @override
   bool get barrierDismissible => true;
@@ -50,7 +79,15 @@ class _SheetRoute<T> extends PopupRoute<T> {
         key: const ValueKey('sheet'),
         direction: DismissDirection.down,
         onDismissed: (_) => Navigator.of(context).pop(),
-        child: _Sheet(child: Builder(builder: builder)),
+        child: _unlessAside(
+          _Sheet(child: Builder(builder: builder)),
+          (away, child) => AnimatedSlide(
+            offset: Offset(0, away ? 1 : 0),
+            duration: EgeonMotion.base,
+            curve: EgeonMotion.easeStandard,
+            child: child,
+          ),
+        ),
       ),
     ),
   );
@@ -71,7 +108,7 @@ class _Sheet extends StatelessWidget {
         constraints: BoxConstraints(
           maxHeight: MediaQuery.sizeOf(context).height * 0.86,
         ),
-        padding: EdgeInsets.fromLTRB(16, 8, 16, footerInset(context)),
+        padding: EdgeInsets.only(top: 8, bottom: footerInset(context)),
         decoration: BoxDecoration(
           color: c.carbon,
           borderRadius: const BorderRadius.vertical(
@@ -99,7 +136,13 @@ class _Sheet extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 16),
-              Flexible(child: SingleChildScrollView(child: child)),
+              Flexible(
+                // A margem rola junto: uma linha pode passar dela.
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: child,
+                ),
+              ),
             ],
           ),
         ),

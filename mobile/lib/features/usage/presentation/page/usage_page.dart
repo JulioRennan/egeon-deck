@@ -216,29 +216,37 @@ class _UsagePageState extends State<UsagePage> {
             child: Column(
               children: [
                 Row(
+                  crossAxisAlignment: _byModel
+                      ? CrossAxisAlignment.center
+                      : CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  spacing: 8,
                   children: [
                     Expanded(
-                      child: Text.rich(
-                        TextSpan(
-                          children: [
-                            TextSpan(
-                              text: row.name,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        spacing: 8,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              row.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 color: _byModel ? c.textPrimary : color,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
-                            if (row.tag case final tag?)
-                              TextSpan(
-                                text: '  $tag',
-                                style: TouchType.small.copyWith(
-                                  color: c.textSecondary,
-                                ),
+                          ),
+                          if (row.tag case final tag?)
+                            Text(
+                              tag,
+                              style: TouchType.small.copyWith(
+                                color: c.textSecondary,
                               ),
-                          ],
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                            ),
+                        ],
                       ),
                     ),
                     Text(
@@ -263,7 +271,12 @@ class _UsagePageState extends State<UsagePage> {
                             widthFactor: row.fraction,
                             child: SizedBox(
                               height: 6,
-                              child: ColoredBox(color: color),
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: color,
+                                  borderRadius: BorderRadius.circular(2),
+                                ),
+                              ),
                             ),
                           ),
                         ),

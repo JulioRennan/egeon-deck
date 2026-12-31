@@ -146,7 +146,7 @@ class ContextRow extends StatelessWidget {
       label: 'Limpar contexto…',
       kind: TouchKind.ghost,
       padding: 0,
-      style: TouchType.hint,
+      style: TouchType.label,
       onPressed: status?.clearable ?? false ? () => _clear(context) : null,
     );
     return LayoutBuilder(

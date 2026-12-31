@@ -131,6 +131,9 @@ class _Carrier extends StatelessWidget {
     return ActorRow(
       who: who,
       strength: 0.24,
+      at: const Offset(0.1, 0.9),
+      padding: const EdgeInsets.fromLTRB(8, 6, 12, 0),
+      gap: 8,
       child: LayoutBuilder(
         builder: (context, box) {
           // O nome vem antes: num celular estreito mostram-se menos itens.
@@ -149,7 +152,7 @@ class _Carrier extends StatelessWidget {
                 ),
               ),
               for (final name in own.take(fit)) ...[
-                SkillItem(skillFigure(board, name), size: 44),
+                BoxedSkill(skillFigure(board, name), size: 44),
                 const SizedBox(width: 6),
               ],
               if (own.length > fit)

@@ -242,7 +242,7 @@ class _Aim extends StatelessWidget {
       fit: BoxFit.scaleDown,
       alignment: Alignment.topCenter,
       child: CustomPaint(
-        size: const Size.square(268),
+        size: const Size(268, 273.5),
         painter: _CornersPainter(context.eg.accent),
       ),
     ),

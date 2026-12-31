@@ -81,7 +81,7 @@ CommandSpec::new("retry",Agents,Public,Changes,"Tenta agora, ou cancela, a tenta
 CommandSpec::new("link",Agents,Public,Changes,"Liga dois agentes: um pode acionar o outro.",shape::<Confirmed>,Example::Confirmed),
 CommandSpec::new("unlink",Agents,Public,Changes,"Desfaz a ligação.",shape::<Confirmed>,Example::Confirmed),
 CommandSpec::new("set_edge",Agents,Public,Changes,"Muda a direção e o limite de envios da ligação.",shape::<Confirmed>,Example::Confirmed),
-CommandSpec::new("move_node",Agents,Internal,Changes,"Muda posição e tamanho do card no canvas.",shape::<Confirmed>,Example::Confirmed),
+CommandSpec::new("move_node",Agents,Public,Changes,"Muda posição e tamanho do card no canvas.",shape::<Confirmed>,Example::Confirmed),
 CommandSpec::new("effort_move",Agents,Internal,Changes,"Mexe no botão de esforço, sem aplicar ainda.",shape::<Confirmed>,Example::Confirmed),
 CommandSpec::new("effort_toggle_auto",Agents,Internal,Changes,"Liga ou desliga o esforço automático.",shape::<Confirmed>,Example::Confirmed),
 CommandSpec::new("effort_settle",Agents,Internal,Changes,"Aplica o esforço mexido.",shape::<Confirmed>,Example::Confirmed),

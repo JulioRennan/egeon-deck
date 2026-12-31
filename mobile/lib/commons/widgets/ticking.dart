@@ -11,12 +11,14 @@ class TickingClock extends StatefulWidget {
     this.since, {
     required this.color,
     this.size = 13,
+    this.line = 22,
     super.key,
   });
 
   final DateTime since;
   final Color color;
   final double size;
+  final double line;
 
   /// A hora de todos os relógios; o teste a troca.
   static DateTime Function() clock = DateTime.now;
@@ -43,6 +45,9 @@ class _TickingClockState extends State<TickingClock> {
   @override
   Widget build(BuildContext context) => Text(
     elapsedText(TickingClock.clock().difference(widget.since)),
-    style: TouchType.mono(widget.size).copyWith(color: widget.color),
+    style: TouchType.mono(
+      widget.size,
+      widget.line,
+    ).copyWith(color: widget.color),
   );
 }

@@ -23,6 +23,7 @@ class AgentFace extends StatelessWidget {
     this.activity,
     this.badged = true,
     this.crown = false,
+    this.crownAt = -6,
     this.surface,
     super.key,
   });
@@ -37,6 +38,9 @@ class AgentFace extends StatelessWidget {
   /// Sem, o estado aparece só no movimento.
   final bool badged;
   final bool crown;
+
+  /// Onde a coroa fica, a partir do canto de cima do rosto.
+  final double crownAt;
 
   /// A cor de trás, que recorta os selos do retrato.
   final Color? surface;
@@ -71,8 +75,8 @@ class AgentFace extends StatelessWidget {
           ),
           if (crown)
             Positioned(
-              left: -6,
-              top: -6,
+              left: crownAt,
+              top: crownAt,
               child: _Badge(
                 fill: Identity.sand.color(c),
                 cut: cut,

@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import '../../../theme/egeon_colors.dart';
 import '../../../theme/egeon_tokens.dart';
 import 'icon_data.dart';
+import 'icon_set.dart';
 import 'svg_path.dart';
 
 export 'icon_data.dart';
@@ -33,13 +34,24 @@ class EgIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fallback = DefaultTextStyle.of(context).style.color;
+    final ink = color ?? fallback ?? context.eg.textSecondary;
+    if (EgIconSet.loaded case final set?) {
+      if (set.shapeOf(icon) case final shape?) {
+        return CustomPaint(
+          size: Size.square(size),
+          painter: _ShapePainter(
+            shape,
+            ink,
+            // Quem pede traço próprio é marca pequena sobre cor.
+            set.strokeFor(size) * (strokeWidth == null ? 1 : set.bold),
+            set.grid,
+          ),
+        );
+      }
+    }
     return CustomPaint(
       size: Size.square(size),
-      painter: _IconPainter(
-        icon,
-        color ?? fallback ?? context.eg.textSecondary,
-        strokeWidth ?? icon.strokeWidth,
-      ),
+      painter: _IconPainter(icon, ink, strokeWidth ?? icon.strokeWidth),
     );
   }
 }
@@ -88,4 +100,37 @@ class _IconPainter extends CustomPainter {
   @override
   bool shouldRepaint(_IconPainter old) =>
       old.icon != icon || old.color != color || old.strokeWidth != strokeWidth;
+}
+
+/// O desenho do `icons.json`: só contorno, com o traço medido em pixels.
+class _ShapePainter extends CustomPainter {
+  _ShapePainter(this.shape, this.color, this.stroke, this.grid);
+
+  final EgIconShape shape;
+  final Color color;
+  final double stroke;
+  final double grid;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final scale = size.width / grid;
+    canvas
+      ..scale(scale)
+      ..drawPath(
+        shape.path,
+        Paint()
+          ..color = color
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = stroke * shape.weight / scale
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round,
+      );
+  }
+
+  @override
+  bool shouldRepaint(_ShapePainter old) =>
+      old.shape != shape ||
+      old.color != color ||
+      old.stroke != stroke ||
+      old.grid != grid;
 }

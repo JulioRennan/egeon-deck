@@ -162,7 +162,10 @@ class _Sheet extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 12),
-                    _StatePill(agent),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: _StatePill(agent),
+                    ),
                   ],
                 ),
                 if (request case final ask?) ...[
@@ -295,17 +298,21 @@ class _Sheet extends StatelessWidget {
     final c = context.eg;
     final board = sheet.skills;
     final skills = board?.node(agent.id)?.effective ?? const [];
-    Widget slot(String name, Widget child) => SizedBox(
-      width: 80,
+    // O nome comprido alarga a coluna dele, em vez de encostar no vizinho.
+    Widget slot(String name, Widget child) => ConstrainedBox(
+      constraints: const BoxConstraints(minWidth: 76, maxWidth: 120),
       child: Column(
         children: [
           child,
           const SizedBox(height: 6),
-          Text(
-            name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TouchType.tiny.copyWith(color: c.textSecondary),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2),
+            child: Text(
+              name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TouchType.tiny.copyWith(color: c.textSecondary),
+            ),
           ),
         ],
       ),
@@ -314,7 +321,7 @@ class _Sheet extends StatelessWidget {
       title: 'Equipamento',
       gap: 10,
       children: [
-        // A coluna de 80 centra um item de 60: o recuo o alinha à margem.
+        // A coluna de 76 centra um item de 60: o recuo o alinha à margem.
         SizedBox(
           height: 82,
           child: OverflowBox(
@@ -322,7 +329,7 @@ class _Sheet extends StatelessWidget {
             child: ListView(
               scrollDirection: Axis.horizontal,
               clipBehavior: Clip.none,
-              padding: const EdgeInsets.symmetric(horizontal: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
               children: [
                 for (final skill in skills)
                   Semantics(
@@ -337,10 +344,9 @@ class _Sheet extends StatelessWidget {
                       ),
                       child: slot(
                         skill.name,
-                        SkillItem(
+                        BoxedSkill(
                           skillFigure(board!, skill.name),
                           size: 60,
-                          badge: 20,
                           global: board.skill(skill.name)?.global ?? false,
                         ),
                       ),
@@ -404,7 +410,10 @@ class _Sheet extends StatelessWidget {
             label: 'Gasto',
             child: Text(
               spent?.amount ?? 'US\$ 0,00',
-              style: TouchType.mono(14, 20),
+              style: TouchType.mono(
+                14,
+                20,
+              ).copyWith(fontWeight: FontWeight.w500),
             ),
           ),
         ),

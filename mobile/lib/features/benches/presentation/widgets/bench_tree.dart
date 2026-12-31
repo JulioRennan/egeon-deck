@@ -182,7 +182,10 @@ class _BenchTreeState extends State<BenchTree> {
                   ),
                   Text(
                     '${project.benches.length}',
-                    style: TouchType.mono(13).copyWith(color: c.textSecondary),
+                    style: TouchType.mono(13).copyWith(
+                      fontWeight: FontWeight.w500,
+                      color: c.textSecondary,
+                    ),
                   ),
                 ],
               ),
@@ -243,7 +246,7 @@ class _BenchTreeState extends State<BenchTree> {
                           const SizedBox(width: 8),
                           EgIcon(
                             EgIcons.branch,
-                            size: 14,
+                            size: 16,
                             color: c.textSecondary,
                           ),
                         ],

@@ -125,6 +125,41 @@ class _Bubble extends StatelessWidget {
   );
 }
 
+/// "para front 20:19", no pé do seu balão.
+class _To extends StatelessWidget {
+  const _To(this.id, {this.at, this.state});
+
+  final String id;
+  final DateTime? at;
+
+  /// O que falta para chegar, no lugar da hora.
+  final String? state;
+
+  @override
+  Widget build(BuildContext context) => DefaultTextStyle.merge(
+    style: TouchType.tiny.copyWith(
+      height: 22 / 12,
+      color: context.eg.textSecondary,
+    ),
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.end,
+      spacing: 6,
+      children: [
+        const Text('para'),
+        Flexible(
+          child: Text.rich(
+            People.name(context, id),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        if (state case final state?) Text(state),
+        if (at case final at?) _Clock(at),
+      ],
+    ),
+  );
+}
+
 class _Mine extends StatelessWidget {
   const _Mine(this.block);
 
@@ -149,27 +184,14 @@ class _Mine extends StatelessWidget {
                 style: TouchType.small.copyWith(color: c.accent),
               ),
             if (block.text.isNotEmpty) Text(block.text, style: TouchType.body),
-            Text.rich(
-              TextSpan(
-                children: [
-                  const TextSpan(text: 'para '),
-                  People.name(context, block.to.id),
-                  if (block.pending)
-                    const TextSpan(text: ' enviando…')
-                  else if (block.held)
-                    const TextSpan(text: ' espera o turno acabar')
-                  else
-                    TextSpan(
-                      text: ' ${clockText(block.at)}',
-                      style: TouchType.mono(12, 22),
-                    ),
-                ],
-              ),
-              textAlign: TextAlign.right,
-              style: TouchType.tiny.copyWith(
-                height: 22 / 12,
-                color: c.textSecondary,
-              ),
+            _To(
+              block.to.id,
+              at: block.pending || block.held ? null : block.at,
+              state: block.pending
+                  ? 'enviando…'
+                  : block.held
+                  ? 'espera o turno acabar'
+                  : null,
             ),
           ],
         ),
@@ -207,23 +229,7 @@ class _MyAnswer extends StatelessWidget {
             style: TouchType.body,
           ),
         ],
-        Text.rich(
-          TextSpan(
-            children: [
-              const TextSpan(text: 'para '),
-              People.name(context, block.to.id),
-              TextSpan(
-                text: ' ${clockText(block.at)}',
-                style: TouchType.mono(12, 22),
-              ),
-            ],
-          ),
-          textAlign: TextAlign.right,
-          style: TouchType.tiny.copyWith(
-            height: 22 / 12,
-            color: c.textSecondary,
-          ),
-        ),
+        _To(block.to.id, at: block.at),
       ],
     );
   }
@@ -277,22 +283,28 @@ class _Theirs extends StatelessWidget {
               children: [
                 if (!message.continues)
                   _inset(
-                    Text.rich(
-                      TextSpan(
-                        children: [
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      spacing: 8,
+                      children: [
+                        Text.rich(
                           People.name(context, id),
-                          if (about != null && about.isNotEmpty)
-                            TextSpan(
-                              text: '  ${about.split('\n').first}',
+                          style: TouchType.body,
+                        ),
+                        if (about != null && about.isNotEmpty)
+                          Flexible(
+                            child: Text(
+                              about.split('\n').first,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: TouchType.small.copyWith(
                                 color: c.textSecondary,
                               ),
                             ),
-                        ],
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TouchType.body,
+                          ),
+                      ],
                     ),
                   ),
                 for (final (i, block) in message.blocks.indexed)
@@ -300,11 +312,17 @@ class _Theirs extends StatelessWidget {
                     context,
                     block,
                     after: i == 0 ? null : message.blocks[i - 1],
+                    before: message.blocks.elementAtOrNull(i + 1),
                   ),
                 if (message.at case final at?)
                   Align(
                     alignment: Alignment.centerRight,
-                    child: _inset(_Clock(at)),
+                    child: _inset(
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: _Clock(at),
+                      ),
+                    ),
                   ),
               ],
             ),
@@ -323,6 +341,7 @@ class _Theirs extends StatelessWidget {
     BuildContext context,
     ChatBlock block, {
     ChatBlock? after,
+    ChatBlock? before,
   }) {
     final c = context.eg;
     final chat = context.read<ChatCubit>();
@@ -350,6 +369,7 @@ class _Theirs extends StatelessWidget {
           _StepLine(
             b,
             ruled: after is StepBlock,
+            joined: before is StepBlock && !b.expanded,
             onPressed: () => chat.toggle(b.id),
           ),
         ),
@@ -418,9 +438,10 @@ class _Fold extends StatelessWidget {
       onPressed: onPressed,
       builder: (context, s) {
         final color = s.pressed ? c.textPrimary : c.textSecondary;
-        return ConstrainedBox(
+        return Container(
           // O alvo é de 44; o vão do balão entra nele.
           constraints: const BoxConstraints(minHeight: 32),
+          padding: const EdgeInsets.only(top: 2),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -442,12 +463,20 @@ class _Fold extends StatelessWidget {
 }
 
 class _StepLine extends StatelessWidget {
-  const _StepLine(this.block, {required this.ruled, required this.onPressed});
+  const _StepLine(
+    this.block, {
+    required this.ruled,
+    required this.joined,
+    required this.onPressed,
+  });
 
   final StepBlock block;
 
   /// Um fio a separa do passo de cima.
   final bool ruled;
+
+  /// Outro passo vem logo embaixo.
+  final bool joined;
   final VoidCallback onPressed;
 
   @override
@@ -465,28 +494,32 @@ class _StepLine extends StatelessWidget {
     return Pressable(
       onPressed: step.isExpandable ? onPressed : null,
       builder: (context, s) => Container(
-        constraints: const BoxConstraints(minHeight: touchTarget - 6),
+        // 44 por linha; o vão de 6 entre os blocos do balão entra na conta.
+        padding: EdgeInsets.only(top: ruled ? 6 : 2, bottom: joined ? 0 : 6),
         decoration: BoxDecoration(
           border: ruled ? Border(top: BorderSide(color: c.line)) : null,
         ),
-        child: Row(
-          children: [
-            EgIcon(icon, size: 16, color: c.textSecondary),
-            const SizedBox(width: 10),
-            Expanded(child: _text(step, color, c.steel)),
-            if (step.diffCounts case (:final added, :final removed)?) ...[
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 32),
+          child: Row(
+            children: [
+              EgIcon(icon, size: 16, color: c.textSecondary),
               const SizedBox(width: 10),
-              Text(
-                '+$added',
-                style: TouchType.code.copyWith(color: c.diffAddFg),
-              ),
-              const SizedBox(width: 10),
-              Text(
-                '−$removed',
-                style: TouchType.code.copyWith(color: c.diffDelFg),
-              ),
+              Expanded(child: _text(step, color, c.steel)),
+              if (step.diffCounts case (:final added, :final removed)?) ...[
+                const SizedBox(width: 10),
+                Text(
+                  '+$added',
+                  style: TouchType.code.copyWith(color: c.diffAddFg),
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  '−$removed',
+                  style: TouchType.code.copyWith(color: c.diffDelFg),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -517,7 +550,8 @@ class _StepLine extends StatelessWidget {
             text: step.text.substring(0, step.text.length - file.length),
           ),
           WidgetSpan(
-            alignment: PlaceholderAlignment.middle,
+            alignment: PlaceholderAlignment.baseline,
+            baseline: TextBaseline.alphabetic,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
               decoration: BoxDecoration(
@@ -528,7 +562,7 @@ class _StepLine extends StatelessWidget {
                 file,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TouchType.mono(13, 17).copyWith(color: color),
+                style: TouchType.mono(13, 17.5).copyWith(color: color),
               ),
             ),
           ),
@@ -604,7 +638,7 @@ class _Diff extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
-            width: cell.n > 999 ? 42 : 34,
+            width: cell.n > 999 ? 44 : 36,
             child: Padding(
               padding: const EdgeInsets.only(right: 8),
               child: Text(
@@ -625,6 +659,7 @@ class _Diff extends StatelessWidget {
                 children: highlightLine(
                   cell.text.substring(math.min(indent, cell.text.length)),
                   c,
+                  quiet: true,
                 ),
               ),
               style: style,

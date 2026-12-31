@@ -113,6 +113,8 @@ class _ComposerState extends State<Composer> {
               icon: EgIcons.sendPlane,
               size: 18,
               width: 46,
+              // O avião pende para a esquerda; o vão o põe no meio.
+              nudge: 6,
               onPressed: widget.onSend == null ? null : _send,
             ),
             Container(width: 1, color: c.onPrimary.withValues(alpha: 0.2)),
@@ -136,6 +138,7 @@ class _ComposerState extends State<Composer> {
     required EgIconData icon,
     required double size,
     required double width,
+    double nudge = 0,
     required VoidCallback? onPressed,
   }) => Pressable(
     key: ValueKey(key),
@@ -144,6 +147,7 @@ class _ComposerState extends State<Composer> {
     builder: (context, s) => Container(
       width: width,
       height: touchTarget,
+      padding: EdgeInsets.only(left: nudge),
       alignment: Alignment.center,
       color: s.pressed ? context.eg.primaryPressed : EgeonColors.clear,
       child: EgIcon(

@@ -43,12 +43,6 @@ class BenchChoice extends StatelessWidget {
             borderRadius: BorderRadius.circular(EgeonRadius.lg),
             border: Border.all(color: on ? c.accent : c.line),
           ),
-          foregroundDecoration: on
-              ? BoxDecoration(
-                  color: c.accentSoft,
-                  borderRadius: BorderRadius.circular(EgeonRadius.lg),
-                )
-              : null,
           child: Row(
             children: [
               RadioDot(on: on),

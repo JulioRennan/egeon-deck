@@ -117,7 +117,7 @@ class _ComponentState extends State<_Component> {
           danger: false,
         ),
         (
-          icon: EgIcons.layers,
+          icon: EgIcons.copy,
           label: 'Duplicar',
           run: () => unawaited(
             attempt(

@@ -163,11 +163,13 @@ class _ProcessesPageState extends State<ProcessesPage> {
         : row.node ?? 'pid ${row.pid}',
     trailing: Row(
       children: [
-        if (!row.orphan)
+        if (!row.orphan) ...[
           Text(
             row.age,
             style: TouchType.mono(13).copyWith(color: c.textSecondary),
           ),
+          const SizedBox(width: 12),
+        ],
         TouchIcon(
           EgIcons.x,
           label: 'Encerrar ${row.command}',

@@ -80,6 +80,10 @@ class SkillItem extends StatelessWidget {
     this.off = false,
     this.global = false,
     this.badge,
+    this.badgeIcon,
+    this.badgeEdge,
+    this.border,
+    this.surface,
     super.key,
   });
 
@@ -90,6 +94,16 @@ class SkillItem extends StatelessWidget {
 
   /// O tamanho do globo; nulo, proporcional ao item.
   final double? badge;
+
+  /// O globo dentro dele e quanto ele sobra do item; nulos, proporcionais.
+  final double? badgeIcon;
+  final double? badgeEdge;
+
+  /// A espessura do fio; nula, proporcional ao item.
+  final double? border;
+
+  /// A cor de trás, que recorta o globo; nula, a dos cartões.
+  final Color? surface;
 
   static double radiusOf(double size) => (size * 0.27).roundToDouble();
 
@@ -117,7 +131,7 @@ class SkillItem extends StatelessWidget {
         borderRadius: BorderRadius.circular(radiusOf(size)),
         border: Border.all(
           color: off ? c.line : color.withValues(alpha: 0.45),
-          width: size > 60 ? 2 : 1.5,
+          width: border ?? (size > 60 ? 2 : 1.5),
         ),
       ),
       child: off
@@ -128,7 +142,7 @@ class SkillItem extends StatelessWidget {
           : image,
     );
     if (!global) return box;
-    final edge = size <= 34 ? -5.0 : -4.0;
+    final edge = -(badgeEdge ?? (size <= 34 ? 5.0 : 4.0));
     return Stack(
       clipBehavior: Clip.none,
       children: [
@@ -138,7 +152,9 @@ class SkillItem extends StatelessWidget {
           bottom: edge,
           child: GlobalBadge(
             size: badge ?? (size * 0.4).roundToDouble().clamp(13, 28),
+            icon: badgeIcon,
             off: off,
+            surface: surface,
           ),
         ),
       ],
@@ -150,15 +166,21 @@ class SkillItem extends StatelessWidget {
 class GlobalBadge extends StatelessWidget {
   const GlobalBadge({
     required this.size,
+    this.icon,
     this.off = false,
     this.ringed = true,
+    this.surface,
     super.key,
   });
 
   final double size;
+  final double? icon;
 
   /// O aro que o descola do item.
   final bool ringed;
+
+  /// A cor desse aro; nula, a dos cartões.
+  final Color? surface;
   final bool off;
 
   @override
@@ -172,12 +194,12 @@ class GlobalBadge extends StatelessWidget {
         shape: BoxShape.circle,
         color: off ? c.line : c.accent,
         boxShadow: ringed
-            ? [BoxShadow(color: c.graphite, spreadRadius: 2)]
+            ? [BoxShadow(color: surface ?? c.graphite, spreadRadius: 2)]
             : null,
       ),
       child: EgIcon(
         EgIcons.globe,
-        size: size - 4,
+        size: icon ?? size - 4,
         color: off ? c.textSecondary : c.onAccent,
       ),
     );

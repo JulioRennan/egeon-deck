@@ -120,22 +120,33 @@ class _Lost extends StatelessWidget {
                     style: TouchType.hint.copyWith(color: c.textSecondary),
                   ),
                   const SizedBox(height: 12),
-                  ButtonRow([
-                    if (trouble != RemoteTrouble.revoked)
-                      TouchButton(
-                        key: const ValueKey('retry'),
-                        label: 'Tentar agora',
-                        kind: TouchKind.primary,
-                        padding: 8,
-                        onPressed: context.read<SessionCubit>().retry,
+                  Row(
+                    children: [
+                      if (trouble != RemoteTrouble.revoked) ...[
+                        Expanded(
+                          flex: 1604,
+                          child: TouchButton(
+                            key: const ValueKey('retry'),
+                            label: 'Tentar agora',
+                            kind: TouchKind.primary,
+                            padding: 8,
+                            onPressed: context.read<SessionCubit>().retry,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                      Expanded(
+                        flex: 1556,
+                        child: TouchButton(
+                          key: const ValueKey('change-computer'),
+                          label: 'Trocar computador',
+                          padding: 4,
+                          onPressed: () =>
+                              unawaited(changeComputer(context, name)),
+                        ),
                       ),
-                    TouchButton(
-                      key: const ValueKey('change-computer'),
-                      label: 'Trocar computador',
-                      padding: 8,
-                      onPressed: () => unawaited(changeComputer(context, name)),
-                    ),
-                  ]),
+                    ],
+                  ),
                 ],
               ),
             ),

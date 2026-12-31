@@ -26,7 +26,13 @@ class _ScreenViewState extends State<ScreenView> {
   /// Letra de 13.
   static final double _reading = 13 / TerminalMetrics.baseStyle.fontSize!;
 
-  final _metrics = TerminalMetrics.measure();
+  static final _measured = TerminalMetrics.measure();
+
+  /// A entrelinha de 20 com a letra de 13: mais solta que a do computador.
+  final _metrics = TerminalMetrics(
+    cellWidth: _measured.cellWidth,
+    cellHeight: 20 / _reading,
+  );
   final _pictures = TerminalLinePictures();
 
   /// Nulo é "cabe na largura". Abre no tamanho de ler: a tela do computador

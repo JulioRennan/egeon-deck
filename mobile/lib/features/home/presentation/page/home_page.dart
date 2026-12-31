@@ -122,7 +122,9 @@ class _Board extends StatelessWidget {
                     figure: calm ? 96 : 64,
                     says:
                         doing(team.of(who.bench.id).thread, who.agent.id) ??
-                        who.agent.status,
+                        (who.agent.status.isEmpty
+                            ? 'trabalhando'
+                            : who.agent.status),
                     onOpen: () => _open(context, who, sheet: true),
                   ),
               ]),

@@ -50,37 +50,54 @@ class EquipPage extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(
-            child: Stage(
-              glow: who.tint(c),
-              at: const Offset(0.5, 0.62),
-              strength: 0.34,
-              child: Stack(
-                children: [
-                  Align(
-                    alignment: Alignment.bottomCenter,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Figure(
-                        who,
-                        size: 256,
-                        activity: agent?.activity == 'asking'
-                            ? null
-                            : agent?.activity,
+            // Entra 3 por trás da gaveta, cujos cantos são redondos.
+            child: LayoutBuilder(
+              builder: (context, box) => OverflowBox(
+                alignment: Alignment.topCenter,
+                minHeight: box.maxHeight + 3,
+                maxHeight: box.maxHeight + 3,
+                child: Container(
+                  foregroundDecoration: BoxDecoration(
+                    border: Border(
+                      bottom: BorderSide(
+                        color: who.tint(c).withValues(alpha: 0.35),
                       ),
                     ),
                   ),
-                  Positioned(
-                    left: 6,
-                    top: MediaQuery.viewPaddingOf(context).top + 3,
-                    child: TouchIcon(
-                      EgIcons.chevronLeft,
-                      key: const ValueKey('back'),
-                      label: 'Voltar',
-                      color: c.textPrimary,
-                      onPressed: () => Navigator.of(context).maybePop(),
+                  child: Stage(
+                    glow: who.tint(c),
+                    at: const Offset(0.5, 0.78),
+                    strength: 0.34,
+                    child: Stack(
+                      children: [
+                        Align(
+                          alignment: Alignment.bottomCenter,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Figure(
+                              who,
+                              size: 256,
+                              activity: agent?.activity == 'asking'
+                                  ? null
+                                  : agent?.activity,
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          left: 6,
+                          top: MediaQuery.viewPaddingOf(context).top + 3,
+                          child: TouchIcon(
+                            EgIcons.chevronLeft,
+                            key: const ValueKey('back'),
+                            label: 'Voltar',
+                            color: c.textPrimary,
+                            onPressed: () => Navigator.of(context).maybePop(),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ],
+                ),
               ),
             ),
           ),
@@ -94,7 +111,7 @@ class EquipPage extends StatelessWidget {
               borderRadius: const BorderRadius.vertical(
                 top: Radius.circular(EgeonRadius.xl),
               ),
-              border: Border.all(color: c.lineStrong),
+              border: Border(top: BorderSide(color: c.lineStrong)),
             ),
             child: Feed<SkillsBoard>(
               open: () => inject<SkillsRepository>().watch(benchId),
@@ -190,7 +207,10 @@ class _MissingState extends State<_Missing> {
         Text.rich(widget.name, style: TouchType.sheet),
         Text(
           'O que falta no equipamento',
-          style: TouchType.hint.copyWith(color: c.textSecondary),
+          style: TouchType.hint.copyWith(
+            height: 22 / 14,
+            color: c.textSecondary,
+          ),
         ),
         const SizedBox(height: 16),
         Flexible(

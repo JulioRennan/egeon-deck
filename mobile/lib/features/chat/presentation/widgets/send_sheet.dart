@@ -1,3 +1,4 @@
+import 'package:egeon_client/features/node/queue/domain/entities/queues_on.dart';
 import 'package:egeon_client/features/chat/domain/entities/chat_participant.dart';
 import 'package:egeon_client/features/node/agent/domain/entities/agent_status.dart';
 import 'package:egeon_client/features/node/agent/domain/entities/model_choice.dart';
@@ -12,6 +13,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../commons/feed.dart';
 import '../../../../commons/touch_type.dart';
 import '../../../../commons/widgets/attempt.dart';
+import '../../../../commons/widgets/bleed.dart';
 import '../../../../commons/widgets/controls.dart';
 import '../../../../commons/widgets/people.dart';
 import '../../../../commons/widgets/screen.dart';
@@ -22,7 +24,7 @@ import '../../../../core/adapters/node_settings.dart';
 import '../../../agent/presentation/widgets/dials.dart';
 import '../cubit/chat_cubit.dart';
 
-/// A gaveta de envio: para quem, com que modelo e esforço, agora ou na fila.
+/// A gaveta de envio: para quem, com que modelo e esforço, e quando.
 Future<void> showSendSheet(BuildContext context) {
   final chat = context.read<ChatCubit>();
   return showSheet<void>(
@@ -49,26 +51,28 @@ class _SendSheet extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Para', style: TouchType.sheet),
-        const SizedBox(height: 10),
-        for (final agent in state.agents)
-          if (!agent.isDead)
-            _row(
-              c,
-              key: agent.id,
-              label: agent.title,
-              on: agent.id == one?.id,
-              onPressed: () => chat.sendTo(agent.id),
-              face: RoundFace(
-                Persona.of(agent),
-                activity: agent.activity,
-                crown: agent.maestro,
-                surface: c.carbon,
-              ),
-              text: _who(c, agent),
+        Text('Para', style: TouchType.bar),
+        const SizedBox(height: 12),
+        for (final (i, agent)
+            in state.agents.where((a) => !a.isDead).indexed) ...[
+          if (i > 0) const SizedBox(height: 2),
+          _row(
+            c,
+            key: agent.id,
+            label: agent.title,
+            on: agent.id == one?.id,
+            onPressed: () => chat.sendTo(agent.id),
+            face: RoundFace(
+              Persona.of(agent),
+              activity: agent.activity,
+              crown: agent.maestro,
+              surface: c.carbon,
             ),
+            text: _who(c, agent),
+          ),
+        ],
         if (one != null) ...[
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           Feed<AgentStatus>(
             key: ValueKey(one.id),
             open: () => inject<AgentRepository>(chat.benchId).watch(one.id),
@@ -100,28 +104,30 @@ class _SendSheet extends StatelessWidget {
             ),
           ),
         ],
-        const SizedBox(height: 14),
-        Text(
-          'Ao enviar',
-          style: TouchType.hint.copyWith(color: c.textSecondary),
-        ),
-        const SizedBox(height: 6),
-        ButtonRow([
-          TouchButton(
-            key: const ValueKey('when-now'),
-            label: 'Agora',
-            kind: state.queued ? TouchKind.secondary : TouchKind.selected,
-            onPressed: () => chat.queueNext(on: false),
+        if (promptQueues) ...[
+          const SizedBox(height: 16),
+          Text(
+            'Ao enviar',
+            style: TouchType.hint.copyWith(color: c.textSecondary),
           ),
-          TouchButton(
-            key: const ValueKey('when-queue'),
-            label: 'Fila',
-            icon: EgIcons.queue,
-            kind: state.queued ? TouchKind.selected : TouchKind.secondary,
-            // A fila é de um agente só.
-            onPressed: one == null ? null : () => chat.queueNext(on: true),
-          ),
-        ]),
+          const SizedBox(height: 8),
+          ButtonRow([
+            TouchButton(
+              key: const ValueKey('when-now'),
+              label: 'Agora',
+              kind: state.queued ? TouchKind.secondary : TouchKind.selected,
+              onPressed: () => chat.queueNext(on: false),
+            ),
+            TouchButton(
+              key: const ValueKey('when-queue'),
+              label: 'Fila',
+              icon: EgIcons.queue,
+              kind: state.queued ? TouchKind.selected : TouchKind.secondary,
+              // A fila é de um agente só.
+              onPressed: one == null ? null : () => chat.queueNext(on: true),
+            ),
+          ]),
+        ],
       ],
     );
   }
@@ -153,27 +159,33 @@ class _SendSheet extends StatelessWidget {
       key: ValueKey('send-to-$key'),
       semanticLabel: label,
       onPressed: onPressed,
-      builder: (context, s) => Container(
-        constraints: const BoxConstraints(minHeight: 52),
-        margin: const EdgeInsets.only(bottom: 2),
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: BoxDecoration(
-          color: on || s.pressed ? c.steelActive : EgeonColors.clear,
-          borderRadius: BorderRadius.circular(EgeonRadius.md),
-        ),
-        child: Row(
-          children: [
-            face,
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text.rich(
-                text,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+      builder: (context, s) => Bleed(
+        by: 4,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 52),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          decoration: BoxDecoration(
+            color: s.pressed
+                ? c.steelActive
+                : on
+                ? c.accentSoft
+                : EgeonColors.clear,
+            borderRadius: BorderRadius.circular(EgeonRadius.md),
+          ),
+          child: Row(
+            children: [
+              face,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text.rich(
+                  text,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
-            ),
-            RadioDot(on: on),
-          ],
+              RadioDot(on: on),
+            ],
+          ),
         ),
       ),
     ),

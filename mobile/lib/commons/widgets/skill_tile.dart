@@ -4,10 +4,36 @@ import 'package:egeon_ds/commons/widgets/eg/eg_icon.dart';
 import 'package:egeon_ds/commons/widgets/eg/pressable.dart';
 import 'package:egeon_ds/commons/widgets/skill_item.dart';
 import 'package:egeon_ds/theme/egeon_colors.dart';
-import 'package:flutter/rendering.dart' show OverflowBoxFit;
 import 'package:flutter/widgets.dart';
 
 import '../touch_type.dart';
+import 'bleed.dart';
+
+/// O item de uma skill com o fio e o globo do celular, que não crescem com ele.
+class BoxedSkill extends StatelessWidget {
+  const BoxedSkill(
+    this.figure, {
+    required this.size,
+    this.global = false,
+    super.key,
+  });
+
+  final SkillFigure figure;
+  final double size;
+  final bool global;
+
+  @override
+  Widget build(BuildContext context) => SkillItem(
+    figure,
+    size: size,
+    global: global,
+    badge: 18,
+    badgeIcon: 12,
+    badgeEdge: 2.5,
+    border: 1.5,
+    surface: context.eg.obsidian,
+  );
+}
 
 /// Uma skill na prateleira: o item e o nome embaixo.
 class SkillTile extends StatelessWidget {
@@ -39,21 +65,28 @@ class SkillTile extends StatelessWidget {
         builder: (context, s) => Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            DecoratedBox(
-              position: DecorationPosition.foreground,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(
-                  SkillItem.radiusOf(size) + 3,
-                ),
-                border: selected
-                    ? Border.all(
-                        color: c.accent,
-                        width: 2,
-                        strokeAlign: BorderSide.strokeAlignOutside,
-                      )
-                    : null,
-              ),
-              child: SkillItem(figure, size: size, global: global, badge: 20),
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                BoxedSkill(figure, size: size, global: global),
+                if (selected)
+                  Positioned.fill(
+                    left: -5,
+                    top: -5,
+                    right: -5,
+                    bottom: -5,
+                    child: IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(
+                            SkillItem.radiusOf(size) + 5,
+                          ),
+                          border: Border.all(color: c.accent, width: 2),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
             const SizedBox(height: 6),
             Text(
@@ -93,6 +126,8 @@ class AddSlot extends StatelessWidget {
       builder: (context, s) => DashedBorder(
         color: c.lineStrong,
         radius: radius,
+        width: 1.5,
+        dash: const (3, 1.5),
         child: Container(
           width: size,
           height: size,
@@ -120,20 +155,9 @@ class SkillTiles extends StatelessWidget {
   final List<Widget> tiles;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, box) => Transform.translate(
-      offset: const Offset(-4, 0),
-      child: SizedBox(
-        width: box.maxWidth,
-        child: OverflowBox(
-          alignment: Alignment.topLeft,
-          fit: OverflowBoxFit.deferToChild,
-          minWidth: box.maxWidth + 8,
-          maxWidth: box.maxWidth + 8,
-          child: Tiles(columns: 4, gap: 0, rowGap: 16, children: tiles),
-        ),
-      ),
-    ),
+  Widget build(BuildContext context) => Bleed(
+    by: 4,
+    child: Tiles(columns: 4, gap: 0, rowGap: 16, children: tiles),
   );
 }
 

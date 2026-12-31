@@ -1,10 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:egeon_ds/commons/widgets/eg/icon_set.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Com a fonte do app: a de teste tem todo glifo quadrado, e nenhuma linha
+import 'support/fake_computer.dart';
+
+/// Com os ícones e a fonte do app: a de teste tem todo glifo quadrado, e nenhuma linha
 /// caberia na largura de um celular.
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -17,5 +20,11 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
     }
     await loader.load();
   }
+  await EgIconSet.load();
+  tearDown(() {
+    final asked = {...FakeComputer.forbidden};
+    FakeComputer.forbidden.clear();
+    expect(asked, isEmpty, reason: 'o celular pediu o que é só da janela');
+  });
   await testMain();
 }

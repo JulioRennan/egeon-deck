@@ -218,3 +218,14 @@ com o tamanho de cada um, e deixa excluir um por um ou vários de uma vez.
 - O que se pode excluir à parte: a conversa, as conversas arquivadas, a
   trilha, o gasto?
 - Apagar a bancada passa a oferecer apagar o histórico junto?
+
+---
+
+## Fila de prompts
+
+**Estado:** ideia
+
+Uma lista de prompts que os agentes pegam um a um. Existiu e saiu das telas
+(decisão 141): do jeito que estava, acabaria virando uma lista de tarefas. Volta
+quando estiver definido o que entra nela, quem a esvazia e em que ela difere de
+um todo list.

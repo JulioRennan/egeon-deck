@@ -66,10 +66,7 @@ class TerminalPage extends StatelessWidget {
                     ? ColoredBox(
                         color: EgeonTerminalPalette.background,
                         child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 12,
-                          ),
+                          padding: const EdgeInsets.fromLTRB(14, 13, 14, 12),
                           child: ScreenView(
                             buffer: cubit.buffer,
                             onScroll: cubit.scroll,
@@ -97,7 +94,7 @@ class TerminalPage extends StatelessWidget {
           .firstOrNull
           ?.activity,
     );
-    return DecoratedBox(
+    return Container(
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: c.line)),
       ),

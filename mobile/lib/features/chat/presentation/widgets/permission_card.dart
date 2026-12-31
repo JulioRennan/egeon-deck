@@ -302,6 +302,7 @@ class _QuestionAskState extends State<QuestionAsk> {
                     key: const ValueKey('other-answer'),
                     controller: _other,
                     placeholder: 'Outra resposta…',
+                    inset: 14,
                     capitalize: true,
                     onChanged: (_) => setState(_picked.clear),
                   ),

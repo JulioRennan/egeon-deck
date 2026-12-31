@@ -170,22 +170,24 @@ class _SkillState extends State<_Skill> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Stage(
-              glow: figure.color.color(c),
-              at: const Offset(0.5, 0.35),
-              strength: 0.24,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(6, 3, 6, 16),
-                child: Stack(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(10, 12, 10, 4),
+            Stack(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 7),
+                  child: Stage(
+                    glow: figure.color.color(c),
+                    at: const Offset(0.5, 0.4),
+                    strength: 0.26,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           Center(
                             child: SkillItem(
                               figure,
+                              border: 1.5,
+                              surface: c.obsidian,
                               size: 160,
                               global: skill.global,
                             ),
@@ -208,26 +210,31 @@ class _SkillState extends State<_Skill> {
                         ],
                       ),
                     ),
-                    TouchIcon(
-                      EgIcons.chevronLeft,
-                      key: const ValueKey('back'),
-                      label: 'Voltar',
-                      color: c.textPrimary,
-                      onPressed: () => Navigator.of(context).maybePop(),
-                    ),
-                    if (skill.editable)
-                      Positioned(
-                        right: 0,
-                        child: TouchIcon(
-                          EgIcons.edit,
-                          label: 'Editar ou apagar',
-                          color: c.textPrimary,
-                          onPressed: _more,
-                        ),
-                      ),
-                  ],
+                  ),
                 ),
-              ),
+                Positioned(
+                  left: 6,
+                  top: 3,
+                  child: TouchIcon(
+                    EgIcons.chevronLeft,
+                    key: const ValueKey('back'),
+                    label: 'Voltar',
+                    color: c.textPrimary,
+                    onPressed: () => Navigator.of(context).maybePop(),
+                  ),
+                ),
+                if (skill.editable)
+                  Positioned(
+                    right: 6,
+                    top: 3,
+                    child: TouchIcon(
+                      EgIcons.edit,
+                      label: 'Editar ou apagar',
+                      color: c.textPrimary,
+                      onPressed: _more,
+                    ),
+                  ),
+              ],
             ),
             Expanded(
               child: ListView(
@@ -252,7 +259,7 @@ class _SkillState extends State<_Skill> {
                       ]).toList(),
                     ),
                     const SizedBox(height: 6),
-                    DecoratedBox(
+                    Container(
                       decoration: BoxDecoration(
                         border: Border(top: BorderSide(color: c.lineSubtle)),
                       ),

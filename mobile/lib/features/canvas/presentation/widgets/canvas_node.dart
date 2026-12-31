@@ -22,7 +22,11 @@ class CanvasNode extends StatelessWidget {
     required this.says,
     required this.picked,
     required this.onPressed,
-    required this.onLongPress,
+    required this.lifted,
+    required this.onLift,
+    required this.onDrag,
+    required this.onDrop,
+    required this.onDragCancel,
     super.key,
   });
 
@@ -31,33 +35,50 @@ class CanvasNode extends StatelessWidget {
   final String says;
   final bool picked;
   final VoidCallback onPressed;
-  final VoidCallback onLongPress;
+
+  /// Segurado pelo dedo, para mudar de lugar.
+  final bool lifted;
+  final VoidCallback onLift;
+
+  /// Quanto o dedo andou desde que o levantou, e onde está na tela.
+  final void Function(Offset by, Offset at) onDrag;
+  final VoidCallback onDrop;
+  final VoidCallback onDragCancel;
 
   /// Abaixo disto o conteúdo encolhe junto.
   static const _narrowest = 178.0;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, box) {
-      final width = math.max(box.maxWidth, _narrowest);
-      final scale = box.maxWidth / width;
-      return GestureDetector(
-        onLongPress: onLongPress,
-        child: Pressable(
-          semanticLabel: '${card.title}. $_state',
-          onPressed: onPressed,
-          builder: (context, s) => FittedBox(
-            fit: BoxFit.fill,
-            child: SizedBox(
-              width: width,
-              height: box.maxHeight / scale,
-              child: _card(context, pressed: s.pressed),
-            ),
+  Widget build(BuildContext context) => Listener(
+    // O sistema pode tomar o dedo no meio, e o gesto não conta isso.
+    onPointerCancel: (_) {
+      if (lifted) onDragCancel();
+    },
+    child: LayoutBuilder(builder: _build),
+  );
+
+  Widget _build(BuildContext context, BoxConstraints box) {
+    final width = math.max(box.maxWidth, _narrowest);
+    final scale = box.maxWidth / width;
+    return GestureDetector(
+      onLongPressStart: (_) => onLift(),
+      onLongPressMoveUpdate: (d) =>
+          onDrag(d.offsetFromOrigin, d.globalPosition),
+      onLongPressEnd: (_) => onDrop(),
+      child: Pressable(
+        semanticLabel: '${card.title}. $_state',
+        onPressed: onPressed,
+        builder: (context, s) => FittedBox(
+          fit: BoxFit.fill,
+          child: SizedBox(
+            width: width,
+            height: box.maxHeight / scale,
+            child: _card(context, pressed: s.pressed),
           ),
         ),
-      );
-    },
-  );
+      ),
+    );
+  }
 
   String get _state => switch (card.kind) {
     NodeKind.agent =>
@@ -84,12 +105,12 @@ class CanvasNode extends StatelessWidget {
         color: c.obsidian,
         borderRadius: BorderRadius.circular(EgeonRadius.xl),
         border: Border.all(
-          color: picked
+          color: picked || lifted
               ? c.accent
               : asks
               ? c.attention.withValues(alpha: 0.55)
               : c.lineStrong,
-          width: picked ? 2 : 1,
+          width: picked || lifted ? 2 : 1,
         ),
       ),
       child: ClipRRect(

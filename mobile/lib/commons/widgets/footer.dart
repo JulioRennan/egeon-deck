@@ -20,7 +20,7 @@ class Footer extends StatelessWidget {
     return Container(
       padding: EdgeInsets.fromLTRB(
         16,
-        ruled ? 12 : 10,
+        ruled && note != null ? 12 : 10,
         16,
         footerInset(context),
       ),

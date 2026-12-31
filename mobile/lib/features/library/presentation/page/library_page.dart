@@ -276,11 +276,7 @@ class _TemplateCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          TeamMap(
-            item,
-            height: item.crew.length > 2 ? 142 : 108,
-            face: item.crew.length > 2 ? 46 : 52,
-          ),
+          TeamMap(item, size: MapSize.card, edge: 1),
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
             child: Column(

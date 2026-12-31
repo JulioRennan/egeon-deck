@@ -890,8 +890,7 @@ void main() {
       tester,
       const ShellSnapshot(
         bench: bench,
-        banner:
-            'Copiando o que o git não versiona em repo (.env, node_modules, build…)',
+        banner: 'Copiando o que o git não versiona em repo (.env, node_modules, build…)',
       ),
     );
     expect(find.byKey(const ValueKey('shell-banner')), findsOneWidget);
@@ -1283,7 +1282,6 @@ void main() {
         'Novo agente',
         'Novo terminal comum',
         'Novo web',
-        'Nova fila',
         'Aproximar',
         'Afastar',
         'Zoom 100%',

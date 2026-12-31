@@ -122,6 +122,8 @@ class _Messages extends StatelessWidget {
       for (final busy in state.busy)
         (id: 'busy-${busy.agent.id}', build: () => BusyRow(busy)),
     ];
+    // A pergunta toma o lugar do campo e a conversa respira mais.
+    final loose = state.permissions.firstOrNull?.isQuestion ?? false;
     final places = {for (final (i, row) in rows.indexed) row.id: i};
     return NotificationListener<ScrollEndNotification>(
       onNotification: (end) {
@@ -135,7 +137,7 @@ class _Messages extends StatelessWidget {
           // Conversa curta começa em cima, como no computador.
           shrinkWrap: rows.length < 8,
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: const EdgeInsets.fromLTRB(12, 14, 12, 8),
+          padding: EdgeInsets.fromLTRB(12, loose ? 16 : 14, 12, loose ? 16 : 8),
           itemCount: rows.length,
           findChildIndexCallback: (key) {
             final place = places[(key as ValueKey<String>).value];
@@ -145,7 +147,7 @@ class _Messages extends StatelessWidget {
             final at = rows.length - 1 - i;
             return Padding(
               key: ValueKey(rows[at].id),
-              padding: EdgeInsets.only(top: at == 0 ? 0 : 14),
+              padding: EdgeInsets.only(top: at == 0 ? 0 : (loose ? 20 : 14)),
               child: rows[at].build(),
             );
           },

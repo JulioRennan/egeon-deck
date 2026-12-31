@@ -103,7 +103,7 @@ class TemplatePage extends StatelessWidget {
     return ListView(
       padding: EdgeInsets.zero,
       children: [
-        TeamMap(item, height: item.crew.length > 2 ? 268 : 180, face: 72),
+        TeamMap(item, size: MapSize.page),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
           child: Column(
@@ -179,7 +179,7 @@ class TemplatePage extends StatelessWidget {
       title: name,
       actions: [
         (
-          icon: EgIcons.layers,
+          icon: EgIcons.copy,
           label: 'Duplicar',
           run: () => unawaited(
             attempt(

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 
 import '../../../../../theme/egeon_terminal_palette.dart';
@@ -61,13 +62,21 @@ class TerminalLinePainter extends CustomPainter {
       }
       if (run.text.trim().isEmpty && !style.underline) continue;
       final painter = TextPainter(
-        text: TextSpan(text: run.text, style: _textStyle(style, fg)),
+        text: TextSpan(text: drawn(run.text), style: _textStyle(style, fg)),
         textDirection: TextDirection.ltr,
       )..layout();
       painter.paint(canvas, Offset(x, 0));
       painter.dispose();
     }
   }
+
+  /// O iOS só tem ⏺ e ⏸ como emoji, azul e de duas células, que empurra o resto
+  /// da linha: lá vai o sinal parecido que a fonte tem.
+  @visibleForTesting
+  static String drawn(String text) =>
+      defaultTargetPlatform == TargetPlatform.iOS
+      ? text.replaceAll('⏺', '●').replaceAll('⏸', '║')
+      : text;
 
   static Color? _resolve(TerminalColor? color) {
     if (color == null) return null;

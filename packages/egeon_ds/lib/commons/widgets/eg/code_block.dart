@@ -11,14 +11,24 @@ final _keywords = RegExp(
   r'^(const|let|var|function|return|if|else|for|while|import|from|export|default|class|new|await|async|try|catch|throw|type|interface|extends|implements|final|void|static|this|super|of|in)$',
 );
 
+final _opensTag = RegExp(r'</?$');
+
+final _prose = RegExp(
+  r'^\s*\p{Lu}\p{L}*(?: \p{L}+)+[.!?…]?\s*$',
+  unicode: true,
+);
+
 final _token = RegExp(
   r'''(//.*$)|('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|`[^`]*`)|(\b\d+(?:\.\d+)?\b|\btrue\b|\bfalse\b|\bnull\b)|([A-Za-z_$][\w$]*)(?=\s*\()|([A-Z][\w$]*)|([A-Za-z_$][\w$]*)|([{}()\[\];,.:=<>+\-*/!?&|]+)|(\s+)''',
 );
 
 /// Realça uma linha de código com as cores `syn-*` (o realçador do DS: não
 /// entende a linguagem, só comentários, textos, números, palavras-chave,
-/// funções e tipos). Comentário em itálico.
-List<TextSpan> highlightLine(String line, EgeonColors c) {
+/// funções e tipos). Comentário em itálico. [quiet] deixa na cor do texto as
+/// palavras-chave e a pontuação, para telas pequenas; uma linha de prosa, como o
+/// texto dentro de uma tag, fica inteira nela.
+List<TextSpan> highlightLine(String line, EgeonColors c, {bool quiet = false}) {
+  if (quiet && _prose.hasMatch(line)) return [TextSpan(text: line)];
   final spans = <TextSpan>[];
   for (final m in _token.allMatches(line)) {
     final text = m.group(0)!;
@@ -30,15 +40,19 @@ List<TextSpan> highlightLine(String line, EgeonColors c) {
     } else if (m.group(3) != null) {
       style = TextStyle(color: c.synNumber);
     } else if (m.group(4) != null) {
-      style = TextStyle(
-        color: _keywords.hasMatch(text) ? c.synKeyword : c.synFunction,
-      );
+      final word = _keywords.hasMatch(text);
+      style = quiet && word
+          ? null
+          : TextStyle(color: word ? c.synKeyword : c.synFunction);
     } else if (m.group(5) != null) {
-      style = TextStyle(color: c.synType);
+      final tag = quiet && _opensTag.hasMatch(line.substring(0, m.start));
+      style = TextStyle(color: tag ? c.synTag : c.synType);
     } else if (m.group(6) != null) {
-      style = _keywords.hasMatch(text) ? TextStyle(color: c.synKeyword) : null;
+      style = !quiet && _keywords.hasMatch(text)
+          ? TextStyle(color: c.synKeyword)
+          : null;
     } else if (m.group(7) != null) {
-      style = TextStyle(color: c.synPunct);
+      style = quiet ? null : TextStyle(color: c.synPunct);
     }
     spans.add(TextSpan(text: text, style: style));
   }

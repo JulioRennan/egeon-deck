@@ -1,3 +1,5 @@
+import 'package:egeon_client/features/node/queue/domain/entities/queues_on.dart';
+
 import 'dart:convert';
 import 'dart:io';
 
@@ -9,14 +11,13 @@ import 'package:flutter_test/flutter_test.dart';
 // O chat não mostra mais as filas (a coluna é só a Geral e as conversas de cada
 // participante); o op `queues` continua chegando do core e tem de ser lido.
 void main() {
+  setUp(() => promptQueues = true);
+  tearDown(() => promptQueues = false);
   test('o op queues da fixture do core vira a lista de filas', () {
-    final raw =
-        jsonDecode(
-              File(
-                '../rust/crates/egeon-core/fixtures/chat/events.json',
-              ).readAsStringSync(),
-            )
-            as Map<String, Object?>;
+    final raw = jsonDecode(
+      File('../rust/crates/egeon-core/fixtures/chat/events.json')
+          .readAsStringSync(),
+    ) as Map<String, Object?>;
     final ops = <Map<String, Object?>>[];
     void walk(Object? node) {
       if (node is Map<String, Object?>) {

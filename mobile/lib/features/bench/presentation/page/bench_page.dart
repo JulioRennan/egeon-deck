@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:egeon_client/features/node/queue/domain/entities/queues_on.dart';
 import 'package:egeon_client/core/adapters/organization_feed.dart';
 import 'package:egeon_client/core/domain/entities/organization.dart';
 import 'package:egeon_client/features/chat/domain/entities/chat_participant.dart';
@@ -26,6 +27,7 @@ import '../../../../core/adapters/injector.dart';
 import '../../../../core/cubits/team_cubit.dart';
 import '../../../agent/presentation/page/agent_page.dart';
 import '../../../canvas/presentation/widgets/canvas_view.dart';
+import '../../../canvas/presentation/widgets/team_sheet.dart';
 import '../../../chat/presentation/cubit/chat_cubit.dart';
 import '../../../chat/presentation/widgets/cast_strip.dart';
 import '../../../chat/presentation/widgets/chat_view.dart';
@@ -120,6 +122,7 @@ class _BenchState extends State<_Bench> {
     final thread = team.of(widget.id).thread;
     return CanvasView(
       benchId: widget.id,
+      bench: team.org?.bench(widget.id),
       agents: {for (final agent in shown.agents) agent.id: agent},
       onQueue: () => setState(() => _side = BenchSide.queue),
       says: (id) {
@@ -143,7 +146,7 @@ class _BenchState extends State<_Bench> {
     ChatShown? shown,
   ) {
     final c = context.eg;
-    return DecoratedBox(
+    return Container(
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: c.line)),
       ),
@@ -167,20 +170,19 @@ class _BenchState extends State<_Bench> {
                   Expanded(child: _title(c, bench, team.of(widget.id).spent)),
                   _tab(BenchSide.chat, EgIcons.message, 'Conversa'),
                   _tab(BenchSide.canvas, TouchIcons.nodes, 'Canvas'),
-                  BlocBuilder<QueuesCubit, QueuesState>(
-                    builder: (context, queues) => _tab(
-                      BenchSide.queue,
-                      EgIcons.queue,
-                      'Fila',
-                      count: queues.next.length,
+                  if (promptQueues)
+                    BlocBuilder<QueuesCubit, QueuesState>(
+                      builder: (context, queues) => _tab(
+                        BenchSide.queue,
+                        EgIcons.queue,
+                        'Fila',
+                        count: queues.next.length,
+                      ),
                     ),
-                  ),
                 ],
               ),
             ),
-            if (_side != BenchSide.canvas &&
-                shown != null &&
-                shown.agents.isNotEmpty)
+            if (_side != BenchSide.canvas && shown != null)
               CastStrip(
                 agents: shown.agents,
                 to: shown.everyone ? null : shown.to.firstOrNull?.id,
@@ -188,6 +190,9 @@ class _BenchState extends State<_Bench> {
                     context.read<ChatCubit>().sendTo(ChatCubit.everyone),
                 onAgent: (agent) => context.read<ChatCubit>().sendTo(agent.id),
                 onSheet: _open,
+                onTeam: () => unawaited(
+                  showTeam(context, benchId: widget.id, bench: bench),
+                ),
               ),
           ],
         ),

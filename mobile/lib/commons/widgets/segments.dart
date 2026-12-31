@@ -72,7 +72,8 @@ class Segments extends StatelessWidget {
                     const SizedBox(width: 8),
                     Text(
                       '$count',
-                      style: TouchType.mono(12).copyWith(color: color),
+                      style: TouchType.mono(12)
+                          .copyWith(fontWeight: FontWeight.w500, color: color),
                     ),
                   ],
                 ],

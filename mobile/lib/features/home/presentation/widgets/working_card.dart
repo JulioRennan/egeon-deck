@@ -54,7 +54,7 @@ class WorkingCard extends StatelessWidget {
                   if (!finished)
                     if (who.since case final since?)
                       Positioned(
-                        top: 4,
+                        top: 3.5,
                         right: 0,
                         child: TickingClock(
                           since,

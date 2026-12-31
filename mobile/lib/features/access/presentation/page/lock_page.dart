@@ -1,12 +1,12 @@
-import 'package:egeon_ds/commons/widgets/eg/button.dart';
 import 'package:egeon_ds/commons/widgets/eg/eg_icon.dart';
 import 'package:egeon_ds/theme/egeon_colors.dart';
-import 'package:egeon_ds/theme/egeon_type.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../commons/touch_type.dart';
 import '../../../../commons/widgets/screen.dart';
 import '../../../../commons/widgets/stage.dart';
+import '../../../../commons/widgets/touch_button.dart';
 import '../cubit/access_cubit.dart';
 import '../widgets/gatekeeper.dart';
 
@@ -92,7 +92,7 @@ class _Words extends StatelessWidget {
         Text(
           noPassword ? 'Seu celular está sem senha' : 'Egeon bloqueado',
           textAlign: TextAlign.center,
-          style: EgeonType.title.copyWith(color: c.textPrimary),
+          style: TouchType.title,
         ),
         const SizedBox(height: 8),
         Text(
@@ -101,15 +101,15 @@ class _Words extends StatelessWidget {
                     'Ajustes do celular e volte.'
               : 'Só você abre os seus terminais.',
           textAlign: TextAlign.center,
-          style: EgeonType.body.copyWith(color: c.textSecondary),
+          style: TouchType.body.copyWith(color: c.textSecondary),
         ),
         const SizedBox(height: 24),
-        Button(
+        TouchButton(
           key: const ValueKey('unlock'),
           label: noPassword ? 'Conferir de novo' : 'Desbloquear',
           icon: EgIcons.lock,
-          kind: ButtonKind.primary,
-          size: ButtonSize.lg,
+          kind: TouchKind.primary,
+          tall: true,
           loading: state is AccessAsking,
           onPressed: context.read<AccessCubit>().unlock,
         ),

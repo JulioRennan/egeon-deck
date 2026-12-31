@@ -58,7 +58,7 @@ class BenchCard extends StatelessWidget {
               ),
             ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(14, 8, 14, 9),
+            padding: const EdgeInsets.fromLTRB(14, 9, 14, 11),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -87,7 +87,7 @@ class BenchCard extends StatelessWidget {
                     ],
                   ],
                 ),
-                const SizedBox(height: 3),
+                const SizedBox(height: 1),
                 Text(
                   text,
                   maxLines: 1,
