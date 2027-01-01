@@ -147,7 +147,7 @@ class DuoCard extends StatelessWidget {
                 maxLines: 1,
                 textAlign: TextAlign.end,
                 overflow: TextOverflow.ellipsis,
-                style: TouchType.hint.copyWith(color: jobTone(c, job.state)),
+                style: TouchType.hint.copyWith(color: jobTone(c, job)),
               ),
             ),
             const SizedBox(width: 12),

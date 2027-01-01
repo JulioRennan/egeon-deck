@@ -47,9 +47,13 @@ class DuoStanding extends StatelessWidget {
 TextSpan duoSpan(Duo duo) => named(duo.name, duoColor(duo.profile.face));
 
 /// A cor do estado de uma tarefa. Aqui a pronta também chama: falta você.
-Color jobTone(EgeonColors c, DuoJobState state) => switch (state) {
-  _ when state.waitsYou => c.attention,
-  _ when state.isRunning => c.running,
-  DuoJobState.merged => c.success,
+Color jobTone(EgeonColors c, DuoJob job) => switch (job.state) {
+  _ when job.pause != null => switch (job.pause!) {
+    DuoPause.asking || DuoPause.failed => c.attention,
+    DuoPause.stopped || DuoPause.deciding => c.textPrimary,
+  },
+  _ when job.state.waitsYou => c.attention,
+  _ when job.state.isRunning => c.running,
+  DuoJobState.merged || DuoJobState.done => c.success,
   _ => c.textSecondary,
 };

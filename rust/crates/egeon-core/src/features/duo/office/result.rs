@@ -74,8 +74,16 @@ impl Office {
             errand: None,
             said: None,
         };
+        let gone = found.outcome.is_some() && !self.has_bench(found);
+        let task = found.clone();
         self.showing.insert(id.clone(), showing);
         self.out.touch();
+        // A bancada foi removida, e a branch guarda o que ela fez: volta com ela.
+        if gone {
+            return self.reopen(id, &task).inspect_err(|_| {
+                self.showing.remove(id);
+            });
+        }
         self.knock(id);
         Ok(())
     }
@@ -91,13 +99,13 @@ impl Office {
                 with.find(|t| has(t) && t.status() == Status::Ready)
                     .or_else(|| also.find(has))
                     .map(|t| t.id.clone())
-                    .ok_or("nenhuma tarefa aberta tem o que mostrar")?
+                    .ok_or("nenhuma tarefa tem o que mostrar")?
             }
         };
         self.show(id, Some(&task), now)
     }
 
-    fn knock(&mut self, id: &DuoId) {
+    pub(super) fn knock(&mut self, id: &DuoId) {
         let task = self.showing.get(id).map(|s| s.task.clone());
         let Some(task) = task else { return };
         let url = self.task(id, &task).and_then(Task::result);
@@ -225,7 +233,7 @@ impl Office {
         waits
     }
 
-    fn not_shown(&mut self, id: &DuoId, why: String, now: u64) {
+    pub(super) fn not_shown(&mut self, id: &DuoId, why: String, now: u64) {
         let Some(showing) = self.showing.get_mut(id) else {
             return;
         };

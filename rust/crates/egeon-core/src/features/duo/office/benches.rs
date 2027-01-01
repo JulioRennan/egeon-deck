@@ -3,7 +3,7 @@
 
 use super::super::bench;
 use super::super::look::Bench;
-use super::super::model::{Bond, Cast, DuoId, Item, Role, Site, Step, StepState, Task};
+use super::super::model::{Apart, Bond, Cast, DuoId, Item, Role, Site, Step, StepState, Task};
 use super::super::step::Event;
 use super::super::talk::Card;
 use super::errands::Note;
@@ -166,6 +166,12 @@ impl Office {
         found.merge_error = None;
         found.photos.extend(wanted.photos.iter().cloned());
         found.after.extend(after);
+        // Pedir uma mudança no app a quem fazia um plano muda o destino dela. O
+        // contrário não: o que ela já fez continua indo.
+        found.apart = match found.apart {
+            _ if fresh => wanted.apart.then_some(Apart::Duo),
+            before => before.filter(|_| wanted.apart),
+        };
         if fresh {
             super::short(wanted.title).clone_into(&mut found.title);
             found.request = said;

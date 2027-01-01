@@ -3,6 +3,8 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, SystemTime};
 
 use super::{Actor, ClientId, HttpReply, Replier};
@@ -13,7 +15,7 @@ use crate::features::dispatch::request::TAG;
 use crate::features::duo::book::Book;
 use crate::features::duo::decider::{self, Consult, ProjectLine, Request};
 use crate::features::duo::git::{self, Joined, Refused, Settled, Undelivered};
-use crate::features::duo::model::{Cast, DuoId, Profile, Role, Site, Task};
+use crate::features::duo::model::{Cast, DuoId, Outcome, Profile, Role, Site, Task};
 use crate::features::duo::notice::DuoNotice;
 use crate::features::duo::office::{
     Ask, Lane, Move, Office, Order, Report, RoutineMove, Work, World, Write,
@@ -58,6 +60,8 @@ pub(super) struct DuoDesk {
     /// Lido no primeiro uso, que é o primeiro tique: as rotinas não esperam a
     /// tela abrir.
     pub(super) office: Option<Office>,
+    /// As chamadas ao modelo em curso, e como encerrar cada uma.
+    asking: BTreeMap<u64, Arc<AtomicBool>>,
     looked: Option<SystemTime>,
     watched: Option<SystemTime>,
     /// A última escrita vista na conversa de cada bancada.
@@ -262,6 +266,11 @@ impl Actor {
                 lane,
                 request,
             } => self.duo_ask(call, &duo, lane, &request),
+            Order::Cancel { call } => {
+                if let Some(stop) = self.duo.asking.remove(&call) {
+                    stop.store(true, Ordering::Relaxed);
+                }
+            }
             Order::Open {
                 duo,
                 task,
@@ -347,6 +356,7 @@ impl Actor {
                     }),
                 );
             }
+            Order::Closed { duo, task } => self.duo_closed(&duo, &task),
             Order::Compare { work, fetch } => self.duo_compare(work, fetch),
             Order::Knock { duo, task, url } => self.duo_knock(duo, task, url),
             Order::Rouse { duo, workbench } => self.duo_rouse(&duo, &workbench),
@@ -399,9 +409,12 @@ impl Actor {
             return self.office().answered(call, missing, now());
         };
         let runner = self.drivers.runner.clone();
+        let stop = Arc::new(AtomicBool::new(false));
+        self.duo.asking.insert(call, stop.clone());
         self.blocking(
-            move || consult.run(&*runner),
+            move || consult.run(&*runner, &stop),
             Box::new(move |actor: &mut Actor, done| {
+                actor.duo.asking.remove(&call);
                 actor.duo_see();
                 actor.office().answered(call, done.and_then(|a| a), now());
                 actor.duo_run();
@@ -455,7 +468,10 @@ impl Actor {
         name: String,
     ) {
         let found = self.office().duos().iter().find(|d| d.profile.id == duo);
-        let Some(profile) = found.map(|d| d.profile.clone()) else {
+        let Some((profile, closed)) = found.map(|d| {
+            let done = |t: &Task| t.id == task && t.outcome == Some(Outcome::Done);
+            (d.profile.clone(), d.tasks.iter().any(done))
+        }) else {
             return;
         };
         let snapshot = OrgSnapshot {
@@ -474,6 +490,11 @@ impl Actor {
             // tarefa sai da principal de agora (D39).
             let starts = git::starts(&git, &*runner, &snapshot, &project, &home)?;
             let branch = if again {
+                // Sem a branch, uma nova sairia vazia no lugar do que ela fez.
+                if closed && git::free_branch(&git, &snapshot, &project, &branch, &home)? == branch
+                {
+                    return Err(format!("a branch {branch}, onde estava, não existe mais"));
+                }
                 branch
             } else {
                 git::free_branch(&git, &snapshot, &project, &branch, &home)?
@@ -867,6 +888,17 @@ impl Actor {
                 return;
             }
             (_, Some("items")) => Report::Items(body.lines().map(str::to_owned).collect()),
+            (_, Some("start")) => Report::Start {
+                items: request
+                    .param("item")
+                    .unwrap_or_default()
+                    .split(',')
+                    .map(str::trim)
+                    .filter(|i| !i.is_empty())
+                    .map(str::to_owned)
+                    .collect(),
+                only: request.param("only") == Some("1"),
+            },
             (_, Some("done")) => Report::Done {
                 item: request.param("item").unwrap_or_default().to_owned(),
                 how: text,
@@ -890,7 +922,10 @@ impl Actor {
                 );
             }
             _ => {
-                let _ = reply.send(HttpReply::err(400, "use do=items, done, deliver ou review"));
+                let _ = reply.send(HttpReply::err(
+                    400,
+                    "use do=items, start, done, deliver ou review",
+                ));
                 return;
             }
         };
@@ -963,9 +998,9 @@ impl Actor {
                 let site = git::refresh(&git, &*runner, work.site);
                 let accepted = work.accepted.as_deref();
                 let seen = if midway {
-                    git::settle_midway(&git, &site, accepted)
+                    git::settle_midway(&git, &site, accepted, work.apart)
                 } else {
-                    git::settle(&git, &site, accepted)
+                    git::settle(&git, &site, accepted, work.apart)
                 };
                 (site, seen)
             },
@@ -992,6 +1027,7 @@ impl Actor {
             task,
             site,
             accepted,
+            ..
         } = work;
         let Some(commits) = accepted else { return };
         let (git, runner) = (self.user_git(), self.drivers.runner.clone());
@@ -1115,7 +1151,11 @@ impl Actor {
         self.duo.creating = true;
         let runner = self.drivers.runner.clone();
         self.blocking(
-            move || consult.run(&*runner).and_then(|out| decider::read(&out)),
+            move || {
+                consult
+                    .run(&*runner, &AtomicBool::new(false))
+                    .and_then(|out| decider::read(&out))
+            },
             Box::new(
                 move |actor: &mut Actor,
                       done: Result<Result<decider::Decision, String>, String>| {
@@ -1301,7 +1341,7 @@ impl Actor {
                 let runner = actor.drivers.runner.clone();
                 actor.blocking(
                     move || {
-                        let decision = decider::read(&consult.run(&*runner)?)?;
+                        let decision = decider::read(&consult.run(&*runner, &AtomicBool::new(false))?)?;
                         Ok(DuoRoutineTried {
                             found: decider::finding(&decision)?,
                             text: decision.reply,

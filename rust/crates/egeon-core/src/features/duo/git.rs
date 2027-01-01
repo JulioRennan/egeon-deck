@@ -30,6 +30,8 @@ pub struct Inspection {
     pub commit: String,
     pub files: u32,
     pub touches_code: bool,
+    /// Mudou ou apagou código que o projeto já tinha.
+    pub alters: bool,
 }
 
 /// O que falta para o que está no git valer como entrega. O texto é para o
@@ -260,6 +262,31 @@ fn is_code(file: &str) -> bool {
         .is_none_or(|e| !PROSE.contains(&e.to_lowercase().as_str()))
 }
 
+/// Onde mora o que se escreve sobre o projeto. Um protótipo ou um diagrama em
+/// HTML ali não é o app.
+const PAPERS: &[&str] = &["docs", "doc", "design", "designs"];
+
+/// Código que já existia e saiu ou mudou. Arquivo novo sozinho não muda o que o
+/// app faz.
+fn alters(git: &Git, range: &str, folder: &str) -> bool {
+    let args = [
+        "diff",
+        "--name-only",
+        "--no-renames",
+        "--diff-filter=MDT",
+        "-z",
+        range,
+    ];
+    let paper = |file: &str| {
+        let folders = file.rsplit_once('/').map_or("", |(folders, _)| folders);
+        folders
+            .split('/')
+            .any(|f| PAPERS.contains(&f.to_lowercase().as_str()))
+    };
+    let changed = names(git, &args, folder);
+    changed.iter().any(|f| is_code(f) && !paper(f))
+}
+
 /// Na pasta do projeto não há commit a cobrar: conta o que mudou nela desde o
 /// pedido. O que não mexe em arquivo, como um anúncio publicado, também se
 /// entrega (D36).
@@ -267,6 +294,7 @@ fn inspect_in_place(git: &Git, site: &Site) -> Inspection {
     let mut print = DefaultHasher::new();
     let mut files = 0;
     let mut touches_code = false;
+    let mut altered = false;
     for place in &site.places {
         let from = place.since.as_ref().map_or("HEAD", |s| s.commit.as_str());
         let changed = names(git, &["diff", "--name-only", "-z", from], &place.path);
@@ -274,6 +302,7 @@ fn inspect_in_place(git: &Git, site: &Site) -> Inspection {
         let before = place.since.as_ref().map_or(0, |s| s.loose);
         let new = loose.len().saturating_sub(before);
         files += changed.len() + new;
+        altered |= alters(git, from, &place.path);
         touches_code |= changed.iter().any(|f| is_code(f));
         touches_code |= new > 0 && loose.iter().any(|f| is_code(f));
         let folder = Path::new(&place.path);
@@ -287,10 +316,13 @@ fn inspect_in_place(git: &Git, site: &Site) -> Inspection {
         commit: format!("{:016x}", print.finish())[..10].to_owned(),
         files: u32::try_from(files).unwrap_or(u32::MAX),
         touches_code,
+        alters: altered,
     }
 }
 
-pub fn inspect(git: &Git, site: &Site) -> Result<Inspection, Undelivered> {
+/// `apart`: ela não vai para a principal. Não importa se a principal andou, e um
+/// desenho feito fora do git também é entrega (D50).
+pub fn inspect(git: &Git, site: &Site, apart: bool) -> Result<Inspection, Undelivered> {
     if let Some(gone) = site.places.iter().find(|p| !Path::new(&p.path).is_dir()) {
         return Err(Undelivered::Git(format!(
             "a pasta da bancada não existe mais: {}",
@@ -302,6 +334,7 @@ pub fn inspect(git: &Git, site: &Site) -> Result<Inspection, Undelivered> {
     }
     let mut files: Vec<String> = Vec::new();
     let mut commits = 0;
+    let mut altered = false;
     for place in &site.places {
         let ask = |args: &[&str]| run(git, args, &place.path).map_err(Undelivered::Git);
         if dirty(git, &place.path).map_err(Undelivered::Git)? {
@@ -311,7 +344,7 @@ pub fn inspect(git: &Git, site: &Site) -> Result<Inspection, Undelivered> {
         commits += ask(&["rev-list", "--count", &format!("{tip}..HEAD")])?
             .parse::<u32>()
             .unwrap_or(0);
-        if missing(git, place).map_err(Undelivered::Git)? > 0 {
+        if !apart && missing(git, place).map_err(Undelivered::Git)? > 0 {
             return Err(Undelivered::Behind {
                 base: place.base.clone(),
                 path: place.path.clone(),
@@ -320,14 +353,16 @@ pub fn inspect(git: &Git, site: &Site) -> Result<Inspection, Undelivered> {
         }
         let changed = ask(&["diff", "--name-only", &format!("{tip}...HEAD")])?;
         files.extend(changed.lines().map(str::to_owned));
+        altered |= alters(git, &format!("{tip}...HEAD"), &place.path);
     }
-    if commits == 0 {
+    if commits == 0 && !apart {
         return Err(Undelivered::Empty);
     }
     Ok(Inspection {
         commit: head(git, site).map_err(Undelivered::Git)?,
         files: u32::try_from(files.len()).unwrap_or(u32::MAX),
         touches_code: files.iter().any(|f| is_code(f)),
+        alters: altered,
     })
 }
 

@@ -21,6 +21,14 @@ impl Outbox {
         self.orders.extend(orders);
     }
 
+    /// A resposta desta chamada já não serve. O pedido pode nem ter saído
+    /// ainda, se as duas falas vieram juntas.
+    pub fn cancel(&mut self, call: u64) {
+        self.orders
+            .retain(|o| !matches!(o, Order::Ask { call: c, .. } if *c == call));
+        self.push(Order::Cancel { call });
+    }
+
     pub fn write(&mut self, write: Write) {
         self.push(Order::Write(write));
     }

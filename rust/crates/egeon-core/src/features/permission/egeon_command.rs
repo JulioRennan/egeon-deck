@@ -334,6 +334,7 @@ mod tests {
             // A tarefa do Duo.
             "egeon duo",
             "egeon duo items --none",
+            "egeon duo start 1 2 --only",
             "egeon duo done 1 \"abrir o chat\" && egeon duo deliver \"ficou pronto\"",
             "egeon duo review <<'MB'\n1 ok `x`\nMB",
         ] {

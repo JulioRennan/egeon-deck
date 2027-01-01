@@ -35,6 +35,7 @@ class LineCard extends StatelessWidget {
     required this.answered,
     required this.past,
     required this.onJob,
+    required this.onResult,
     this.top = 0,
     super.key,
   });
@@ -49,6 +50,7 @@ class LineCard extends StatelessWidget {
   /// Há um cartão mais novo da mesma tarefa: este vira uma linha.
   final bool past;
   final ValueChanged<DuoJob> onJob;
+  final ValueChanged<DuoJob> onResult;
 
   /// O vão até a fala, que só existe se houver cartão.
   final double top;
@@ -104,7 +106,20 @@ class LineCard extends StatelessWidget {
     onPressed: () => onJob(job),
     child: Padding(
       padding: _inner,
-      child: JobHead(duo: duo, board: board, job: job),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          JobHead(duo: duo, board: board, job: job),
+          if (job.underway.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            JobUnderway(job),
+          ],
+          if (job.state == DuoJobState.done && job.result != null) ...[
+            const SizedBox(height: 12),
+            KeptButton(job, onPressed: () => onResult(job)),
+          ],
+        ],
+      ),
     ),
   );
 

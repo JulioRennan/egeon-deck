@@ -24,8 +24,11 @@ pub enum Event {
         note: Option<String>,
     },
     ApproveList,
+    /// A bancada está nestes itens agora. `only`: em nenhum outro, e o que ela
+    /// largou volta a ficar por fazer.
     Begin {
-        item: String,
+        items: Vec<String>,
+        only: bool,
     },
     Claim {
         item: String,
@@ -157,6 +160,8 @@ pub enum Effect {
         step: String,
     },
     AskMerge,
+    /// Aceita, e não vai para a principal (D50).
+    Conclude,
 }
 
 impl Step {
@@ -279,9 +284,22 @@ impl Step {
                 self.state = Working;
                 Ok(vec![Effect::StartWork { step }])
             }
-            Event::Begin { item } => {
+            Event::Begin { items, only } => {
                 self.expect(&[Working, Fixing])?;
-                self.item(&item)?.state = ItemState::Doing;
+                if only {
+                    for item in &mut self.items {
+                        if item.state == ItemState::Doing {
+                            item.state = ItemState::Pending;
+                        }
+                    }
+                }
+                for id in items {
+                    let item = self.item(&id)?;
+                    if item.state.is_done() {
+                        return Err(DuoError::AlreadyDone(id));
+                    }
+                    item.state = ItemState::Doing;
+                }
                 Ok(vec![])
             }
             Event::Claim { item, how } => {
@@ -328,7 +346,7 @@ impl Step {
             Event::Refute { item, why } => {
                 self.expect(&[Working, Checking, Fixing])?;
                 let item = self.item(&item)?;
-                item.state = ItemState::Doing;
+                item.state = ItemState::Pending;
                 item.proof = None;
                 item.note = Some(why);
                 Ok(vec![])

@@ -66,7 +66,7 @@ impl Office {
                     .ok_or("tarefa desconhecida")?
                     .abandon(now)
                     .map_err(|e| e.to_string())?;
-                self.log(id, task, "Tarefa encerrada sem merge", now);
+                self.log(id, task, "Você desistiu da tarefa", now);
                 self.save(id, task);
                 // Desistir do pedido não tira a bancada dele; tirar é encerrar
                 // a que está em espera.
@@ -206,14 +206,16 @@ impl Office {
                 self.speak_with(id, "", Some(card), Some(&why), now);
                 self.log(id, task_id, format!("Impedida: {why}"), now);
             }
+            Effect::Conclude => self.conclude(id, task_id, now),
             Effect::AskMerge => {
+                let base = task.base().to_owned();
+                if task.apart.is_some() {
+                    self.goes_after_all(id, task_id, now);
+                }
                 let card = Card::Delivery {
                     task: task_id.clone(),
                 };
-                let body = format!(
-                    "Está pronta: falta o seu sim para entrar na {}.",
-                    task.base()
-                );
+                let body = format!("Está pronta: falta o seu sim para entrar na {}.", base);
                 self.speak_with(id, "", Some(card), Some(&body), now);
                 self.log(id, task_id, "Pronta, falta o seu sim", now);
             }

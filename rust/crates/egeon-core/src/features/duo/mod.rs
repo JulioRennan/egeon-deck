@@ -27,11 +27,15 @@ pub mod view;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+mod tests_apart;
+#[cfg(test)]
 mod tests_benches;
 #[cfg(test)]
 mod tests_clearing;
 #[cfg(test)]
 mod tests_finish;
+#[cfg(test)]
+mod tests_live;
 #[cfg(test)]
 mod tests_many;
 #[cfg(test)]

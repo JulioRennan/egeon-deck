@@ -16,13 +16,14 @@ impl Office {
             task: task.id.clone(),
             site: task.site.clone()?,
             accepted: task.accepted().map(str::to_owned),
+            apart: task.apart.is_some(),
         })
     }
 
     pub(super) fn finish(&mut self, id: &DuoId, wanted: &str) -> Done {
         let task = self.task_named(id, wanted)?;
         let title = &task.title;
-        if task.outcome == Some(Outcome::Merged) {
+        if matches!(task.outcome, Some(Outcome::Merged | Outcome::Done)) {
             return Err(format!("\"{title}\" já está concluída"));
         }
         let state = task.steps.last().map(|s| s.state);

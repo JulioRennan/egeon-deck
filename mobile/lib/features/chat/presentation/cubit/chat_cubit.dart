@@ -77,8 +77,6 @@ class ChatCubit extends Cubit<ChatState> {
     _derive();
   }
 
-  Future<void> sendNow(String messageKey) => _chat.sendNow(benchId, messageKey);
-
   void toggle(String block) => _quiet(_chat.toggleStep(benchId, block));
 
   void cycle(String block) => _quiet(_chat.cycleGroup(benchId, block));

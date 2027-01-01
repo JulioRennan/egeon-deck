@@ -32,7 +32,13 @@ impl Office {
                 photos,
             },
         );
+        // A resposta em curso não leu isto: sai uma só, que leu tudo.
+        self.drop_talk(id);
         if is_stop(text) {
+            // O que ele ainda ia fazer não acontece depois do "para tudo".
+            if let Some(room) = self.rooms.get_mut(id) {
+                room.drop_reply();
+            }
             let stopped = self.stop_all(id, now);
             let said = match stopped {
                 0 => "Parei. Nada estava andando, e nada novo começa até você mandar.".to_owned(),
@@ -234,6 +240,7 @@ impl Office {
                 photos: chosen,
                 after,
                 bench,
+                apart,
             } => {
                 let wanted = Wanted {
                     title: &title,
@@ -241,6 +248,7 @@ impl Office {
                     brief: &brief,
                     items: &items,
                     photos: self.pictured(id, photos, &chosen),
+                    apart,
                     after: &after,
                     asked: None,
                 };
@@ -309,6 +317,14 @@ impl Office {
                 Ok(None)
             }
             Action::Done { task } => self.finish(id, &task).map(|()| None),
+            Action::SkipMerge { task } => {
+                let task = self.task_named(id, &task)?.id.clone();
+                self.skip_merge(id, &task, now).map(|()| None)
+            }
+            Action::BringMerge { task } => {
+                let task = self.set_apart(id, &task)?;
+                self.bring(id, &task, now).map(|()| None)
+            }
             Action::OpenResult { task } => {
                 self.open_result(id, task.as_deref(), now).map(|()| None)
             }

@@ -136,6 +136,10 @@ impl Office {
     ) -> Vec<String> {
         // Direto na pasta do projeto não há branch para ficar para trás.
         let shares = |task: &Task| {
+            // A que não vai para a principal não tem o que trazer dela.
+            if task.apart.is_some() {
+                return false;
+            }
             let theirs = task.site.iter().flat_map(|s| &s.places);
             theirs.filter(|t| !t.in_place()).any(|t| {
                 let same = |p: &Place| p.root == t.root && p.base == t.base;

@@ -330,6 +330,7 @@ pub(super) fn seen(commit: &str) -> Inspection {
         commit: commit.into(),
         files: 3,
         touches_code: true,
+        alters: false,
     }
 }
 
@@ -743,16 +744,6 @@ fn a_conversa_refaz_uma_vez_e_depois_avisa() {
     desk.fail(Lane::Talk, "caiu");
     assert!(!desk.duo().thinking);
     assert!(desk.last_line().contains("caiu"));
-}
-
-#[test]
-fn a_fala_que_chega_no_meio_da_resposta_pede_outra() {
-    let mut desk = Desk::new();
-    desk.say("Oi");
-    desk.say("E o menu?");
-    desk.answer(Lane::Talk, "Oi!", json!([]));
-    let (_, sent) = desk.asked(Lane::Talk).expect("responde a segunda");
-    assert!(sent.contains("E o menu?"));
 }
 
 #[test]

@@ -707,6 +707,76 @@ impl Desk {
     }
 }
 
+/// D50: concluída fora da principal, o que ela fez abre mesmo com a bancada
+/// removida, e o merge só vem se você pedir.
+#[tokio::test]
+async fn a_que_nao_vai_para_a_principal_guarda_o_que_fez_na_branch() {
+    let mut desk = Desk::start().await;
+    let folder = desk.working().await;
+    desk.hook("maestro", "prompt").await;
+    desk.speak_as("maestro").await;
+    std::fs::write(folder.join("plano.md"), "# Plano\n").unwrap();
+    git_in(&folder, &["add", "plano.md"]);
+    git_in(&folder, &["commit", "-qm", "plano"]);
+    // A principal andou, e não importa: ela não vai para lá.
+    std::fs::write(desk.repo.join("outro.rs"), "x\n").unwrap();
+    git_in(&desk.repo, &["add", "outro.rs"]);
+    git_in(&desk.repo, &["commit", "-qm", "outro"]);
+    for item in [1, 2] {
+        desk.egeon(&format!("/duo?do=done&item={item}"), "ler")
+            .await;
+    }
+    let apart = json!([{"do": "skip_merge", "task": "Chat rápido"}]);
+    desk.says("Não precisa ir para a main", &[says("Certo.", apart)])
+        .await;
+    desk.seen(|d| d["tasks"][0]["apart"] == true).await;
+    let shown = "/duo?do=deliver&show=plano.md";
+    desk.egeon(shown, "O plano está em plano.md").await;
+    desk.hook("maestro", "stop").await;
+    desk.boots("revisora").await;
+    desk.typed("revisora", "não vai para a principal").await;
+    desk.hook("revisora", "prompt").await;
+    desk.answers(&[says("", json!([{"do": "accept"}]))]);
+    desk.speak_as("revisora").await;
+    desk.egeon("/duo?do=review", "1 ok li\n2 ok li").await;
+    let task = desk.task("done").await;
+    assert_eq!(task["result"]["web"], false, "{task}");
+    assert_eq!(desk.badge().await, 0, "não espera você");
+    assert!(folder.join("plano.md").exists(), "a bancada fica");
+    let duo = desk.seen(|_| true).await;
+    assert!(!duo["lines"].to_string().contains("\"delivery\""), "{duo}");
+
+    let bench = task["workbench"].clone();
+    let gone = json!({"cmd": "remove_workbench", "workbench": bench, "worktrees": true});
+    let gone = desk.command(gone).await;
+    assert_eq!(gone["ok"], true, "{gone}");
+    for _ in 0..100 {
+        if !folder.exists() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert!(!folder.exists(), "a worktree saiu do disco");
+
+    let show = json!({"cmd": "duo_show", "duo": "egeon", "task": "chat-rapido"});
+    assert_eq!(desk.command(show.clone()).await["ok"], true);
+    let back = desk.seen(|d| d["showing"]["state"] == "open").await;
+    assert_ne!(back["tasks"][0]["workbench"], bench);
+    assert_eq!(back["tasks"][0]["state"], "done");
+    assert!(folder.join("plano.md").exists(), "o plano voltou da branch");
+
+    let bring = json!([{"do": "bring_merge", "task": "Chat rápido"}]);
+    desk.says("Leva para a main", &[says("Certo.", bring)])
+        .await;
+    let ready = desk.task("ready").await;
+    assert!(ready.get("apart").is_none(), "{ready}");
+    assert!(
+        !desk.repo.join("plano.md").exists(),
+        "o merge é no seu clique"
+    );
+    desk.h.stop().await.unwrap();
+}
+
 /// D39 e D40: você diz que está bom, dá o sim, e a bancada leva até o servidor.
 #[tokio::test]
 async fn esta_bom_fecha_e_so_conta_como_feito_quando_entra_na_main_do_servidor() {

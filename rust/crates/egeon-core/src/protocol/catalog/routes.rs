@@ -293,10 +293,19 @@ docs/plano.md"#,
         subject: FromAgents,
         audience: Public,
         effect: Changes,
-        about: "O que a bancada relata ao Duo: itens da lista, item feito, entrega e veredito.",
+        about: "O que a bancada relata ao Duo: itens da lista, item começado, item feito, entrega e veredito.",
         params: &[
-            required("do", Text, "items, done, deliver ou review"),
-            optional("item", Text, "o número do item, no done"),
+            required("do", Text, "items, start, done, deliver ou review"),
+            optional(
+                "item",
+                Text,
+                "o número do item, no done; no start, um ou mais, separados por vírgula",
+            ),
+            optional(
+                "only",
+                Flag,
+                "no start, 1 devolve à lista os outros começados",
+            ),
             optional(
                 "show",
                 Text,

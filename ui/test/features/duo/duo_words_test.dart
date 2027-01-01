@@ -159,6 +159,20 @@ void main() {
     expect(why(const DuoWaitHeld()), startsWith('Você mandou parar.'));
   });
 
+  test('a parada diz por quê, no lugar de "Trabalhando"', () {
+    for (final (pause, now, why) in [
+      (DuoPause.stopped, 'Parada', 'Ninguém trabalha nela agora'),
+      (DuoPause.deciding, 'Espera o Duo', 'e Egeon vai responder'),
+      (DuoPause.asking, 'Espera uma resposta', 'Há uma pergunta aberta'),
+      (DuoPause.failed, 'O serviço falhou', 'O modelo não respondeu'),
+    ]) {
+      final job = jobWith('x', pause: pause);
+      expect(jobNow(job), now);
+      expect(jobWhy(job, duoWith(jobs: [job]), board), contains(why));
+    }
+    expect(jobNow(jobWith('x')), 'Trabalhando');
+  });
+
   test('a pronta diz o que foi conferido e o que você aceitou', () {
     String why(List<DuoItemState> items) => jobWhy(
       DuoJob(
@@ -177,6 +191,27 @@ void main() {
     const ok = DuoItemState.verified, waived = DuoItemState.waived;
     expect(why([ok, ok]), '2 de 2 itens conferidos');
     expect(why([ok, waived, waived]), '1 conferido, 2 aceitos por você');
+  });
+
+  test('a concluída fora da principal não é desistida', () {
+    final plan = jobWith('p', state: DuoJobState.done, apart: true);
+    expect(jobNow(plan), 'Concluída');
+    expect(resultPlace(plan), 'Fora da main');
+    expect(pastParts(plan), ['Fora da main']);
+    expect(plan.state.isOver && !plan.state.waitsYou, isTrue);
+    final out = jobWith('d', state: DuoJobState.dropped);
+    expect(pastCount([plan, out]), '1 feita, 1 desistida');
+    final open = jobWith('a', apart: true);
+    expect(jobWhy(open, duoWith(jobs: [open]), board), contains('não vai'));
+    expect(resultPlace(jobWith('b')), 'Ainda não está na main');
+  });
+
+  test('os links do que ela entregou', () {
+    expect(
+      linksIn('Em [telas](https://x.y/a?b=1) e https://z.w/c. Só: http://k.'),
+      ['https://x.y/a?b=1', 'https://z.w/c', 'http://k'],
+    );
+    expect(linksIn(null), isEmpty);
   });
 
   test('os dias do histórico', () {

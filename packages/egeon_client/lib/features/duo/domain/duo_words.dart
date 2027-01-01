@@ -37,6 +37,12 @@ String duoBrief(Duo duo) =>
 
 /// O que a tarefa vive agora, em uma linha.
 String jobNow(DuoJob job) => switch (job.state) {
+  _ when job.pause != null => switch (job.pause!) {
+    DuoPause.stopped => 'Parada',
+    DuoPause.deciding => 'Espera o Duo',
+    DuoPause.asking => 'Espera uma resposta',
+    DuoPause.failed => 'O serviço falhou',
+  },
   DuoJobState.standby => 'Em espera',
   DuoJobState.queued => 'Na fila',
   DuoJobState.opening => 'Abrindo a bancada',
@@ -54,8 +60,41 @@ String jobNow(DuoJob job) => switch (job.state) {
   DuoJobState.landing => 'Indo para a ${mainName(job)}',
   DuoJobState.merged when job.inPlace => 'Concluída',
   DuoJobState.merged => 'Na ${mainName(job)}',
-  DuoJobState.dropped => 'Encerrada sem merge',
+  DuoJobState.done => 'Concluída',
+  DuoJobState.dropped => 'Desistida',
 };
+
+/// Onde está o que ela fez, para quem o vê aberto.
+String resultPlace(DuoJob job) => switch (job) {
+  DuoJob(state: DuoJobState.merged) || DuoJob(inPlace: true) => jobNow(job),
+  DuoJob(state: DuoJobState.done) ||
+  DuoJob(apart: true) => 'Fora da ${mainName(job)}',
+  _ => 'Ainda não está na ${mainName(job)}',
+};
+
+/// O histórico numa linha: "4 de 4", "Fora da main", "desistida".
+List<String> pastParts(DuoJob job) => [
+  if (jobCount(job) case final count when count.isNotEmpty) count,
+  if (job.state == DuoJobState.done && !job.inPlace) 'Fora da ${mainName(job)}',
+  if (job.state == DuoJobState.dropped) 'desistida',
+];
+
+/// "2 feitas, 1 desistida".
+String pastCount(List<DuoJob> jobs) {
+  final done = jobs.where((j) => j.state.isDone).length;
+  return [
+    if (done > 0) _many(done, 'feita', 'feitas'),
+    if (done < jobs.length)
+      _many(jobs.length - done, 'desistida', 'desistidas'),
+  ].join(', ');
+}
+
+/// Os endereços citados num texto. Um design feito fora do projeto só abre por
+/// aqui.
+List<String> linksIn(String? text) => {
+  for (final found in RegExp(r'https?://[^\s<>"\])]+').allMatches(text ?? ''))
+    found[0]!.replaceFirst(RegExp(r'[.,;:!?*]+$'), ''),
+}.toList();
 
 /// "Para tudo", como o core o entende (D26): só a frase inteira conta. A tela
 /// pergunta para não mandar a ordem como resposta a uma pergunta dele.
@@ -81,20 +120,24 @@ String mainName(DuoJob job) => job.base ?? 'principal';
 /// a dizer, o projeto.
 String jobWhy(DuoJob job, Duo duo, DuoBoard board) {
   final project = board.projectName(job.project);
-  final doing = job.items
-      .where((i) => i.state == DuoItemState.doing)
-      .firstOrNull
-      ?.text;
   return switch (job.state) {
+    _ when job.pause != null => switch (job.pause!) {
+      DuoPause.stopped => 'Ninguém trabalha nela agora',
+      DuoPause.deciding => 'A bancada parou, e ${duo.name} vai responder',
+      DuoPause.asking => 'Há uma pergunta aberta na bancada',
+      DuoPause.failed => 'O modelo não respondeu na bancada',
+    },
     DuoJobState.standby when job.request.isEmpty =>
       'Começa no seu primeiro pedido',
     DuoJobState.standby => 'Começa no seu próximo pedido',
     DuoJobState.queued => _waits(job, duo) ?? project,
-    DuoJobState.working || DuoJobState.fixing => doing ?? project,
     DuoJobState.withYou => '${duo.name} não mexe nela até você devolver',
     DuoJobState.ready when job.total > 0 => _checked(job),
     DuoJobState.landing when job.link != null =>
       'Ela fecha sozinha quando entrar',
+    DuoJobState.done => 'O que ela fez está guardado',
+    _ when job.apart && !job.state.isOver =>
+      '$project · não vai para a ${mainName(job)}',
     _ => project,
   };
 }

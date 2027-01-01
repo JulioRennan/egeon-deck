@@ -136,6 +136,50 @@ void main() {
     });
   });
 
+  group('a concluída fora da principal', () {
+    final plan = {
+      ...readyJob(web: false),
+      'state': 'done',
+      'apart': true,
+      'closed_at': DateTime.now().millisecondsSinceEpoch,
+    };
+
+    testWidgets('abre pelo histórico, sem o botão do sim', (tester) async {
+      final computer = duoComputer(first: designDuo(jobs: [plan]));
+      const jobs = DuoPage('egeon', side: DuoSide.jobs);
+      await showPhone(tester, jobs, computer: computer);
+      expect(key('duo-approve'), findsNothing);
+      await tap(tester, 'duo-kept-busca');
+      // A bancada pode ter sido removida: quem a traz é o computador.
+      expect(only(computer, 'duo_show'), {
+        'cmd': 'duo_show',
+        'duo': 'egeon',
+        'task': 'busca',
+      });
+      expect(key('result-busca'), findsNothing);
+      computer.say({
+        'topic': 'duos',
+        ...designDuos(
+          designDuo(jobs: [plan], showing: {'task': 'busca', 'state': 'open'}),
+        ),
+      });
+      await settle(tester);
+      expect(key('result-busca'), findsOne);
+      expect(key('duo-approve'), findsNothing);
+      await leavePhone(tester);
+    });
+
+    testWidgets('na conversa, o cartão diz concluída e abre', (tester) async {
+      final computer = duoComputer(first: designDuo(jobs: [plan]));
+      await showPhone(tester, const DuoPage('egeon'), computer: computer);
+      expect(find.text('Concluída'), findsOne);
+      expect(key('duo-approve'), findsNothing);
+      await tap(tester, 'duo-kept-busca');
+      expect(computer.of('duo_show'), hasLength(1));
+      await leavePhone(tester);
+    });
+  });
+
   group('o resultado', () {
     const page = DuoPage('egeon', side: DuoSide.results, job: 'busca');
 
@@ -214,6 +258,68 @@ void main() {
   });
 
   group('a bancada', () {
+    testWidgets('o cartão na conversa diz o item em andamento', (tester) async {
+      final computer = duoComputer();
+      await showPhone(tester, const DuoPage('egeon'), computer: computer);
+      expect(key('duo-now-pedidos-2'), findsOne);
+      computer.say({
+        'topic': 'duos',
+        ...designDuos(designDuo(jobs: [workingJob(pause: 'stopped')])),
+      });
+      await settle(tester);
+      expect(key('duo-now-pedidos-2'), findsNothing);
+      expect(find.text('Parada'), findsWidgets);
+      await leavePhone(tester);
+    });
+
+    testWidgets('o item em andamento, e a parada sem nenhum', (tester) async {
+      final computer = duoComputer(first: designDuo(jobs: [workingJob()]));
+      await showPhone(
+        tester,
+        const ShellPage(),
+        tab: AppTab.duos,
+        computer: computer,
+      );
+      await tap(tester, 'duo-bench-pedidos');
+      expect(key('duo-now-2'), findsOne);
+      expect(find.text('Fazendo agora'), findsOne);
+      computer.say({
+        'topic': 'duos',
+        ...designDuos(designDuo(jobs: [workingJob(pause: 'deciding')])),
+      });
+      await settle(tester);
+      expect(key('duo-now-2'), findsNothing);
+      expect(find.text('Espera o Duo'), findsWidgets);
+      expect(find.text('Trabalhando'), findsNothing);
+      await leavePhone(tester);
+    });
+
+    testWidgets('o reprovado volta a fazer, com o motivo à vista', (
+      tester,
+    ) async {
+      final refused = {
+        ...workingJob(),
+        'state': 'fixing',
+        'items': [
+          {
+            'id': '2',
+            'text': 'Cobre a última página',
+            'state': 'pending',
+            'note': 'a página vazia dá erro',
+          },
+        ],
+      };
+      await showPhone(
+        tester,
+        const DuoPage('egeon', side: DuoSide.jobs),
+        computer: duoComputer(first: designDuo(jobs: [refused])),
+      );
+      expect(find.text('a página vazia dá erro'), findsOne);
+      expect(key('duo-now-2'), findsNothing);
+      expect(find.text('Fazendo agora'), findsNothing);
+      await leavePhone(tester);
+    });
+
     testWidgets('assumir e devolver', (tester) async {
       final computer = duoComputer();
       await showPhone(

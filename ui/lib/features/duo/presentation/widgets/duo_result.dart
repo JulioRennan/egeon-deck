@@ -73,9 +73,7 @@ class _DuoResultPaneState extends State<DuoResultPane> {
                     style: duoText(context, strong: true),
                     children: [
                       TextSpan(
-                        text: job.state.isOver || job.inPlace
-                            ? '   ${jobNow(job)}'
-                            : '   Ainda não está na ${mainName(job)}',
+                        text: '   ${resultPlace(job)}',
                         style: duoSmall(context),
                       ),
                     ],

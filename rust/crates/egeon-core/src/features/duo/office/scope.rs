@@ -83,6 +83,7 @@ impl Office {
         self.book.duos.retain(|d| d.profile.id != *id);
         self.rooms.remove(id);
         self.showing.remove(id);
+        self.drop_talk(id);
         self.calls.forget(id);
         self.out.touch();
         Ok(())

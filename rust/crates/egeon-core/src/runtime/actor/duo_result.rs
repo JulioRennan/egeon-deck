@@ -89,6 +89,8 @@ impl Actor {
         let task = asked.task.as_deref();
         let done = ids(&asked.duo, task.unwrap_or("nenhuma")).and_then(|(duo, id)| {
             let wanted = task.map(|_| &id);
+            // A bancada pode ter saído neste instante, e então é reaberta.
+            self.duo_see();
             self.office().show(&duo, wanted, now())
         });
         self.duo_done(re, done)

@@ -393,22 +393,24 @@ void main() {
     expect(opacity.opacity, 0.6);
   });
 
-  testWidgets('a mensagem que espera o agente tem "Enviar agora"', (
+  testWidgets('a mensagem que espera diz por quê, e não tem botão', (
     tester,
   ) async {
     final repository = await mount(tester);
-    await deliver(tester, repository, 1, [prompt(1, pending: true)]);
-    expect(find.text('Enviar agora'), findsNothing, reason: 'já está indo');
-
-    await deliver(tester, repository, 2, [
-      prompt(1, pending: true, held: true),
-    ]);
-    await tester.tap(find.text('Enviar agora'));
-    await tester.pump();
-    expect(repository.sentNow, ['p|u1']);
-
-    await deliver(tester, repository, 3, [prompt(1)]);
-    expect(find.text('Enviar agora'), findsNothing);
+    for (final (i, (wire, text)) in const [
+      ('question', 'Espera a pergunta aberta'),
+      ('starting', 'Espera o agente abrir'),
+      ('turn', 'Espera o turno acabar'),
+      ('voice', 'Espera a gravação acabar'),
+    ].indexed) {
+      await deliver(tester, repository, i + 1, [
+        prompt(1, pending: true, waits: wire),
+      ]);
+      expect(find.textContaining(text), findsOneWidget);
+      expect(find.text('Enviar agora'), findsNothing);
+    }
+    await deliver(tester, repository, 5, [prompt(1)]);
+    expect(find.textContaining('Espera'), findsNothing);
   });
 
   testWidgets(

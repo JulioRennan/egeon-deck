@@ -65,6 +65,7 @@ fn deliver(commit: &str) -> Event {
             commit: commit.into(),
             authors: vec!["back".into()],
             touches_code: true,
+            alters: false,
             files: 1,
             summary: None,
         },

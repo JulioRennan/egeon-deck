@@ -58,6 +58,10 @@ pub enum Order {
         lane: Lane,
         request: Request,
     },
+    /// Encerrar uma chamada cuja resposta já não serve.
+    Cancel {
+        call: u64,
+    },
     /// Abrir a bancada da tarefa; volta em [`Office::opened`].
     Open {
         duo: DuoId,
@@ -147,6 +151,12 @@ pub enum Order {
         /// Mesmo com algo que só existe nela.
         force: bool,
     },
+    /// A tarefa acabou sem um clique seu: o "terminou" dos agentes dela não é
+    /// novidade.
+    Closed {
+        duo: DuoId,
+        task: DuoId,
+    },
     /// Ler o que a rotina pode olhar; volta em [`Office::looked`].
     Look {
         duo: DuoId,
@@ -180,6 +190,8 @@ pub struct Work {
     pub site: Site,
     /// O commit da última entrega aceita.
     pub accepted: Option<String>,
+    /// Ela não vai para a principal.
+    pub apart: bool,
 }
 
 /// O que o runtime viu desde o último tique.
@@ -196,6 +208,11 @@ pub struct World {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Report {
     Items(Vec<String>),
+    /// Em que itens a bancada está agora; com `only`, só neles.
+    Start {
+        items: Vec<String>,
+        only: bool,
+    },
     Done {
         item: String,
         how: Option<String>,

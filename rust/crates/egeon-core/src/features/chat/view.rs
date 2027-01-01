@@ -45,6 +45,7 @@ use super::thread::{
 };
 use crate::features::activity::model::Activity;
 use crate::features::agent::claude::transcript::{LastBlock, LiveTurn};
+use crate::features::dispatch::Hold;
 use crate::features::usage::PriceTable;
 use crate::protocol::replies::{ChatState, PermissionCard};
 use crate::protocol::route_replies::{ChatBlockRow, ChatMessageRow, ChatQuoteRow};
@@ -129,7 +130,7 @@ pub struct ChatView {
     groups: BTreeMap<String, ChatGroupLevel>,
     pending: Vec<Pending>,
     /// Os envios, por `(agente, texto)`, que esperam o turno dele acabar.
-    held: BTreeSet<(String, String)>,
+    held: BTreeMap<(String, String), Hold>,
     messages: Vec<ChatMessage>,
     blocks: Vec<ChatBlock>,
     participants: Vec<ParticipantInfo>,
@@ -159,7 +160,7 @@ impl ChatView {
             expanded: BTreeSet::new(),
             groups: BTreeMap::new(),
             pending: Vec::new(),
-            held: BTreeSet::new(),
+            held: BTreeMap::new(),
             messages: Vec::new(),
             blocks: Vec::new(),
             participants: Vec::new(),
@@ -282,8 +283,8 @@ impl ChatView {
         })
     }
 
-    /// Os envios que esperam o turno acabar mudaram?
-    pub fn set_held(&mut self, held: &BTreeSet<(String, String)>) -> bool {
+    /// Mudou o que espera para ir, ou o motivo?
+    pub fn set_held(&mut self, held: &BTreeMap<(String, String), Hold>) -> bool {
         if &self.held == held {
             return false;
         }
@@ -364,15 +365,15 @@ impl ChatView {
             }
         }
 
-        let held: BTreeSet<String> = messages
+        let held: BTreeMap<String, Hold> = messages
             .iter()
-            .filter(|m| match m {
+            .filter_map(|m| match m {
                 ChatMessage::Pending { to, text, .. } => {
-                    self.held.contains(&(to.id.clone(), text.clone()))
+                    let hold = self.held.get(&(to.id.clone(), text.clone()))?;
+                    Some((m.key(), *hold))
                 }
-                _ => false,
+                _ => None,
             })
-            .map(ChatMessage::key)
             .collect();
 
         // O turno ao vivo de cada agente que trabalha: o que ele faz agora vai

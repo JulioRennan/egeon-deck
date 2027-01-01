@@ -65,7 +65,9 @@ fn profile(office: &Office, profile: &Profile) -> DuoProfile {
 
 fn duo(office: &Office, duo: &Duo) -> DuoView {
     let shown = duo.tasks.iter().filter(|t| !t.hidden);
-    let tasks: Vec<DuoTask> = shown.map(|t| task(t, office.wait_of(duo, t))).collect();
+    let tasks: Vec<DuoTask> = shown
+        .map(|t| task(office, t, office.wait_of(duo, t)))
+        .collect();
     let (mood, about) = mood(&tasks);
     let count = |wanted: fn(DuoTaskState) -> bool| tasks.iter().filter(|t| wanted(t.state)).count();
     let room = office.room(&duo.profile.id);
@@ -222,6 +224,7 @@ fn mood_of(task: &DuoTask) -> DuoMood {
         | DuoTaskState::Queued
         | DuoTaskState::WithYou
         | DuoTaskState::Merged
+        | DuoTaskState::Done
         | DuoTaskState::Dropped => DuoMood::Idle,
     }
 }
@@ -232,8 +235,11 @@ fn step_of(task: &Task) -> Option<&Step> {
     open.or(task.steps.last())
 }
 
-fn task(task: &Task, wait: Option<Wait>) -> DuoTask {
+fn task(office: &Office, task: &Task, wait: Option<Wait>) -> DuoTask {
     let step = step_of(task);
+    let bench = step.and_then(|s| s.workbench.as_deref());
+    let pause = bench.and_then(|b| office.pause_of(b));
+    let underway = pause.is_none() && step.is_some_and(|s| s.is_moving() && s.state.is_making());
     let progress = task.progress();
     let known = |of: fn(&Site) -> &String| {
         let text = task.site.as_ref().map(of).filter(|t| !t.is_empty());
@@ -256,10 +262,13 @@ fn task(task: &Task, wait: Option<Wait>) -> DuoTask {
                 tasks: tasks.iter().map(|t| t.as_str().to_owned()).collect(),
             }
         }),
+        pause,
         updating: step.is_some_and(|s| s.catching_up),
         done: progress.done,
         total: progress.total,
-        items: step.map_or_else(Vec::new, |s| s.items.iter().map(item).collect()),
+        items: step.map_or_else(Vec::new, |s| {
+            s.items.iter().map(|i| item(i, underway)).collect()
+        }),
         workbench: task
             .site
             .as_ref()
@@ -277,6 +286,7 @@ fn task(task: &Task, wait: Option<Wait>) -> DuoTask {
             .site
             .as_ref()
             .is_some_and(|s| !s.branch.is_empty() && s.in_place()),
+        apart: task.apart.is_some(),
         stays: task.bond.stays(),
         delivery: step.and_then(delivery),
         result: task.result().map(|tab| DuoResult {
@@ -308,6 +318,7 @@ fn task(task: &Task, wait: Option<Wait>) -> DuoTask {
 fn standing(task: &Task, step: Option<&Step>, waits: bool) -> DuoTaskState {
     match task.status() {
         Status::Closed(Outcome::Merged) => DuoTaskState::Merged,
+        Status::Closed(Outcome::Done) => DuoTaskState::Done,
         Status::Closed(Outcome::Abandoned) => DuoTaskState::Dropped,
         Status::Ready if task.landing.is_some() => DuoTaskState::Landing,
         Status::Ready => DuoTaskState::Ready,
@@ -326,13 +337,16 @@ fn standing(task: &Task, step: Option<&Step>, waits: bool) -> DuoTaskState {
     }
 }
 
-fn item(item: &Item) -> DuoItem {
+/// `underway`: alguém trabalha na tarefa. Sem isso o item começado espera, e
+/// volta a andar sozinho quando a bancada voltar.
+fn item(item: &Item, underway: bool) -> DuoItem {
     DuoItem {
         id: item.id.clone(),
         text: item.text.clone(),
         state: match item.state {
             ItemState::Pending => DuoItemState::Pending,
-            ItemState::Doing => DuoItemState::Doing,
+            ItemState::Doing if underway => DuoItemState::Doing,
+            ItemState::Doing => DuoItemState::Pending,
             ItemState::Claimed => DuoItemState::Claimed,
             ItemState::Verified => DuoItemState::Verified,
             ItemState::Waived => DuoItemState::Waived,

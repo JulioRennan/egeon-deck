@@ -148,12 +148,6 @@ class SocketChatRepository implements ChatRepository {
   });
 
   @override
-  Future<void> sendNow(String workbenchId, String messageKey) => _request(
-    'chat_send_now',
-    {'workbench': workbenchId, 'message_key': messageKey},
-  );
-
-  @override
   Future<void> holdVoice(String workbenchId, String to) =>
       _request('voice_hold', {'workbench': workbenchId, 'to': to});
 

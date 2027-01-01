@@ -42,6 +42,7 @@ impl Office {
             self.clear_benches(&id, now, world);
             self.watch_showing(&id, now);
         }
+        self.note_pauses(now);
         self.pump(now);
     }
 

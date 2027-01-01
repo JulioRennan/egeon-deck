@@ -14,7 +14,7 @@ use thiserror::Error;
 use super::profile::TargetProfile;
 use super::request::DispatchRequest;
 use super::stop::PeerWait;
-use super::target::{Effect, Hook, Keystroke, Out, Surface, Target};
+use super::target::{Effect, Hold, Hook, Keystroke, Out, Surface, Target};
 use crate::features::activity::model::ActivitySummary;
 use crate::features::edge::model::EdgeConfig;
 use crate::log;
@@ -208,6 +208,20 @@ impl Dispatcher {
         self.deliver(request, origin, topology, true)
     }
 
+    /// O que você escreve ou fala no chat: vai na hora, mesmo com o agente no
+    /// meio de um turno. Comando do CLI (`/clear`, `/compact`) não é conversa, e
+    /// espera o turno acabar para não mexer no trabalho em andamento.
+    pub fn dispatch_chat(
+        &mut self,
+        request: &DispatchRequest,
+        topology: &dyn Topology,
+    ) -> Result<String, DispatchError> {
+        let said = self.deliver(request, None, topology, true)?;
+        self.target_mut(&request.target)?
+            .mark_chat(!request.is_slash_command());
+        Ok(said)
+    }
+
     /// O item da fila de prompts: é seu, mas anotado antes — não é a resposta
     /// da pergunta aberta agora, e espera por ela como mensagem de agente.
     pub fn dispatch_queued(
@@ -373,15 +387,17 @@ impl Dispatcher {
         target.queue.len() != before
     }
 
-    /// O que você mandou a `address` e espera o turno em curso acabar.
-    pub fn held(&self, address: &str, now: SystemTime) -> Vec<String> {
-        self.targets
-            .get(address)
-            .map(|t| t.held(now).map(str::to_owned).collect())
-            .unwrap_or_default()
+    /// O que você mandou a `address` e ainda não pôde ir, com o motivo.
+    pub fn held(&self, address: &str, now: SystemTime) -> Vec<(String, Hold)> {
+        let held = self.targets.get(address).map(|t| t.held(now));
+        held.into_iter()
+            .flatten()
+            .map(|(text, hold)| (text.to_owned(), hold))
+            .collect()
     }
 
-    /// "Enviar agora" de uma mensagem que espera: entra no turno em curso.
+    /// Uma mensagem que esperava o turno acabar passa a entrar nele. É do app do
+    /// celular que ainda mostra o "Enviar agora".
     pub fn send_now(
         &mut self,
         address: &str,

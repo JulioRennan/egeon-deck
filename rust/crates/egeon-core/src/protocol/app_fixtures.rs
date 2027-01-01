@@ -455,6 +455,7 @@ fn duos() -> Event {
         project: "p1".into(),
         state: DuoTaskState::Checking,
         waits: None,
+        pause: None,
         updating: false,
         done: 1,
         total: 2,
@@ -467,6 +468,7 @@ fn duos() -> Event {
         base: Some("main".into()),
         link: None,
         in_place: false,
+        apart: false,
         stays: false,
         delivery: Some(DuoDelivery {
             commit: "9f8e7d6c5b".into(),
@@ -554,6 +556,21 @@ fn duos() -> Event {
         }],
         ..working.clone()
     };
+    let paused = DuoTask {
+        id: "avisos".into(),
+        title: "Avisos".into(),
+        request: "Quero avisos por e-mail".into(),
+        state: DuoTaskState::Working,
+        pause: Some(DuoPause::Deciding),
+        done: 0,
+        total: 1,
+        items: vec![item("1", "Manda o e-mail", DuoItemState::Pending, false)],
+        delivery: None,
+        result: None,
+        workbench: Some("5e6f7081".into()),
+        branch: Some("duo/avisos".into()),
+        ..working.clone()
+    };
     let merged = DuoTask {
         id: "rodape".into(),
         title: "Rodapé".into(),
@@ -563,6 +580,29 @@ fn duos() -> Event {
         kept: Some("1 arquivo dela não está na main: notas.txt".into()),
         closed_at: Some(1_798_000_100_000),
         ..landing.clone()
+    };
+    let done = DuoTask {
+        id: "plano-do-site".into(),
+        title: "Plano do site".into(),
+        request: "Quero um plano do site novo".into(),
+        state: DuoTaskState::Done,
+        apart: true,
+        done: 1,
+        total: 1,
+        items: vec![item(
+            "1",
+            "Diz por onde começar",
+            DuoItemState::Verified,
+            false,
+        )],
+        workbench: Some("6f708192".into()),
+        branch: Some("duo/plano-do-site".into()),
+        result: Some(DuoResult {
+            tab: "preview:docs/plano.md".into(),
+            web: false,
+        }),
+        closed_at: Some(1_798_000_200_000),
+        ..working.clone()
     };
     Event {
         topic: Topic::Duos,
@@ -585,7 +625,9 @@ fn duos() -> Event {
                 thinking: true,
                 waiting: 0,
                 queued: 1,
-                tasks: vec![working, waiting, landing, standby, ready, merged],
+                tasks: vec![
+                    working, waiting, landing, standby, ready, merged, paused, done,
+                ],
                 lines: vec![
                     line(
                         1_798_000_000_000,

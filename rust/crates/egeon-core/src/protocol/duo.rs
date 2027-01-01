@@ -201,6 +201,8 @@ pub enum DuoTaskState {
     /// Você deu o sim, e ela está indo para a principal do servidor.
     Landing,
     Merged,
+    /// Concluída sem ir para a principal: o que ela fez fica guardado.
+    Done,
     Dropped,
 }
 
@@ -224,6 +226,20 @@ pub struct DuoWait {
     pub tasks: Vec<String>,
 }
 
+/// Por que ninguém trabalha numa tarefa que devia andar.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum DuoPause {
+    /// Os agentes pararam.
+    Stopped,
+    /// A bancada espera o Duo decidir ou responder.
+    Deciding,
+    /// Um pedido ou uma pergunta está aberta na tela de um agente.
+    Asking,
+    /// O serviço do modelo falhou.
+    Failed,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct DuoTask {
     pub id: String,
@@ -236,6 +252,9 @@ pub struct DuoTask {
     /// na fila: o que a segura
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub waits: Option<DuoWait>,
+    /// ninguém trabalha nela agora, e nenhum item está em andamento
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pause: Option<DuoPause>,
     /// já estava pronta, e agora traz o que entrou na base para ser conferida
     /// de novo
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -260,12 +279,17 @@ pub struct DuoTask {
     /// não há merge
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub in_place: bool,
+    /// plano, pesquisa, design ou protótipo: não vai para a principal, e não
+    /// pede o seu sim
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub apart: bool,
     /// a bancada continua com ele depois deste pedido
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub stays: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub delivery: Option<DuoDelivery>,
-    /// o que abrir para ver o que ela fez
+    /// o que abrir para ver o que ela fez; na concluída fora da principal,
+    /// continua aqui
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub result: Option<DuoResult>,
     /// pronta: o que você pode conferir antes do seu sim, se quiser

@@ -75,12 +75,14 @@ void main() {
     expect(job.delivery?.summary, 'O chat abre do índice');
     expect((job.waits, job.inPlace, job.stays), (null, false, false));
 
-    final [_, queued, landing, standby, ready, merged] = duo.jobs;
+    final [_, queued, landing, standby, ready, merged, paused, plan] =
+        duo.jobs;
     expect(queued.state, DuoJobState.queued);
     expect(
       queued.waits,
       isA<DuoWaitAfter>().having((w) => w.jobs, 'quem', ['chat-rapido']),
     );
+    expect((paused.pause, job.pause), (DuoPause.deciding, null));
     expect(landing.state, DuoJobState.landing);
     expect(landing.link, 'https://github.com/exemplo/app/pull/7');
     expect(landing.items.single.state, DuoItemState.waived);
@@ -96,6 +98,9 @@ void main() {
     expect(ready.checks.single.seen, true);
     expect(merged.kept, contains('notas.txt'));
     expect(merged.closedAt, 1798000100000);
+    expect((plan.state, plan.apart), (DuoJobState.done, true));
+    expect(plan.result?.tab, 'preview:docs/plano.md');
+    expect(merged.apart, false);
     expect(
       (duo.showing?.job, duo.showing?.state),
       ('contato', DuoShowState.failed),

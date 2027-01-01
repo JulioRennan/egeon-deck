@@ -28,7 +28,7 @@ use crate::features::chat::runtime::{
     Answer, BenchInfo, ChatDone, ChatHost, ChatJob, ChatRuntime, Complete, Identity, JobKind, Out,
     SlashInputs, Source,
 };
-use crate::features::dispatch::DispatchError;
+use crate::features::dispatch::{DispatchError, Hold};
 use crate::features::node::model::NodeKind;
 use crate::features::queue::chat::ChatQueue;
 use crate::features::usage::PriceTable;
@@ -104,7 +104,7 @@ impl ChatHost for OrgHost<'_> {
         self.dispatch.activity(address)
     }
 
-    fn held(&self, address: &str) -> Vec<String> {
+    fn held(&self, address: &str) -> Vec<(String, Hold)> {
         self.dispatch.held(address, self.now)
     }
 
@@ -357,8 +357,10 @@ impl Actor {
                 let to: Vec<String> = s.to.iter().map(ToString::to_string).collect();
                 s.text = self.skills_rewrite(&s.workbench, &to, &s.text);
                 if s.quotes.is_empty() {
-                    self.chat_send_now(&s, &to);
-                    return Some(Reply::ok(re));
+                    return Some(match self.chat_send_quoted(&s, &to, None) {
+                        Ok(()) => Reply::ok(re),
+                        Err(error) => Reply::err(re, error),
+                    });
                 }
                 // Os trechos citados saem do disco, fora do ator; o envio
                 // segue quando eles voltam.
@@ -369,8 +371,10 @@ impl Actor {
                     let reply = match done {
                         Ok((text, quoted)) => {
                             s.text = text;
-                            actor.chat_send_quoted(&s, &to, Some(quoted));
-                            Reply::ok(re)
+                            match actor.chat_send_quoted(&s, &to, Some(quoted)) {
+                                Ok(()) => Reply::ok(re),
+                                Err(error) => Reply::err(re, error),
+                            }
                         }
                         Err(error) => Reply::err(re, error),
                     };
@@ -520,28 +524,36 @@ impl Actor {
             .clone()
     }
 
-    fn chat_send_now(&mut self, s: &crate::protocol::chat::ChatSend, to: &[String]) {
-        self.chat_send_quoted(s, to, None);
-    }
-
     /// Com citações de arquivo, a bolha mostra os chips no lugar dos blocos
-    /// (decisão 98); o texto ao agente é o mesmo.
+    /// (decisão 98); o texto ao agente é o mesmo. Sem ninguém para receber,
+    /// recusa: um "ok" ali perderia a mensagem calado.
     fn chat_send_quoted(
         &mut self,
         s: &crate::protocol::chat::ChatSend,
         to: &[String],
         quoted: Option<Quoted>,
-    ) {
+    ) -> Result<(), String> {
         let id = s.workbench.to_string();
-        let out = self.chat_with(|rt, _| {
+        let out = self.chat_with(|rt, host| {
+            // Logo que o app abre, o chat ainda não conhece a bancada.
+            let mut out = Out::default();
+            rt.sync(host, &mut out);
             let text = rt.quoted(&id, s.quote.as_deref(), &s.text);
             if let Some(quoted) = quoted {
                 rt.will_send(&id, &text, quoted);
             }
-            rt.send(&id, to, &text, s.private)
+            let sent = rt.send(&id, to, &text, s.private);
+            (out, sent)
         });
+        let (synced, out) = out;
+        self.chat_out(synced);
+        let nobody = out.deliveries.is_empty() && !s.text.trim().is_empty();
         self.chat_out(out);
         self.bench_moved(&id);
+        if nobody {
+            return Err("ninguém recebeu a mensagem: o agente não está aberto".into());
+        }
+        Ok(())
     }
 
     /// A bancada se remonta no próximo tique do chat.

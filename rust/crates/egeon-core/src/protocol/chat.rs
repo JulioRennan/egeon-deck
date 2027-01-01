@@ -56,8 +56,8 @@ pub struct ChatReveal {
     pub message_key: String,
 }
 
-/// "Enviar agora" na bolha de `message_key`, que espera o turno do agente
-/// acabar: ela entra no turno em curso (decisão 122).
+/// A mensagem de `message_key`, que espera o turno do agente acabar, entra no
+/// turno em curso (decisão 122). O que se escreve no chat já entra sozinho.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ChatSendNow {
     pub workbench: WorkbenchId,

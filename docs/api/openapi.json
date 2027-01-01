@@ -1579,10 +1579,6 @@
                   "null"
                 ]
               },
-              "held": {
-                "description": "Espera o turno do agente acabar, e pode ir já: a bolha mostra\n\"Enviar agora\".",
-                "type": "boolean"
-              },
               "images": {
                 "description": "Quantas imagens o prompt levava. O `text` vem sem elas — sem o\ncaminho colado e sem o `[Image #N]` do Claude —, e a bolha mostra o\nchip.",
                 "format": "uint",
@@ -1621,6 +1617,17 @@
               },
               "to": {
                 "$ref": "#/components/schemas/Who"
+              },
+              "waits": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/Hold"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Ainda não pôde ir ao agente: o que ela espera. Sai sozinha."
               }
             },
             "required": [
@@ -2696,7 +2703,7 @@
         "type": "object"
       },
       "ChatSendNow": {
-        "description": "\"Enviar agora\" na bolha de `message_key`, que espera o turno do agente\nacabar: ela entra no turno em curso (decisão 122).",
+        "description": "A mensagem de `message_key`, que espera o turno do agente acabar, entra no\nturno em curso (decisão 122). O que se escreve no chat já entra sozinho.",
         "properties": {
           "message_key": {
             "type": "string"
@@ -4462,6 +4469,31 @@
           }
         ]
       },
+      "DuoPause": {
+        "description": "Por que ninguém trabalha numa tarefa que devia andar.",
+        "oneOf": [
+          {
+            "const": "stopped",
+            "description": "Os agentes pararam.",
+            "type": "string"
+          },
+          {
+            "const": "deciding",
+            "description": "A bancada espera o Duo decidir ou responder.",
+            "type": "string"
+          },
+          {
+            "const": "asking",
+            "description": "Um pedido ou uma pergunta está aberta na tela de um agente.",
+            "type": "string"
+          },
+          {
+            "const": "failed",
+            "description": "O serviço do modelo falhou.",
+            "type": "string"
+          }
+        ]
+      },
       "DuoProfile": {
         "description": "A ficha: quem ele é, do que cuida e que agente usa.",
         "properties": {
@@ -5030,6 +5062,10 @@
       },
       "DuoTask": {
         "properties": {
+          "apart": {
+            "description": "plano, pesquisa, design ou protótipo: não vai para a principal, e não\npede o seu sim",
+            "type": "boolean"
+          },
           "base": {
             "description": "para onde vai o merge",
             "type": [
@@ -5115,6 +5151,17 @@
               "null"
             ]
           },
+          "pause": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DuoPause"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ninguém trabalha nela agora, e nenhum item está em andamento"
+          },
           "project": {
             "description": "id do projeto",
             "type": "string"
@@ -5139,7 +5186,7 @@
                 "type": "null"
               }
             ],
-            "description": "o que abrir para ver o que ela fez"
+            "description": "o que abrir para ver o que ela fez; na concluída fora da principal,\ncontinua aqui"
           },
           "state": {
             "$ref": "#/components/schemas/DuoTaskState"
@@ -5264,6 +5311,11 @@
           {
             "const": "landing",
             "description": "Você deu o sim, e ela está indo para a principal do servidor.",
+            "type": "string"
+          },
+          {
+            "const": "done",
+            "description": "Concluída sem ir para a principal: o que ela fez fica guardado.",
             "type": "string"
           }
         ]
@@ -6903,6 +6955,31 @@
           {
             "const": "C",
             "description": "Em conflito.",
+            "type": "string"
+          }
+        ]
+      },
+      "Hold": {
+        "description": "O que uma mensagem sua espera para sair.",
+        "oneOf": [
+          {
+            "const": "question",
+            "description": "Um diálogo aberto na tela: o texto cairia nele.",
+            "type": "string"
+          },
+          {
+            "const": "starting",
+            "description": "O agente ainda está abrindo.",
+            "type": "string"
+          },
+          {
+            "const": "turn",
+            "description": "O terminal só aceita texto entre um turno, ou comando, e outro.",
+            "type": "string"
+          },
+          {
+            "const": "voice",
+            "description": "A voz está com o prompt.",
             "type": "string"
           }
         ]
@@ -16335,7 +16412,7 @@
         "operationId": "post_duo",
         "parameters": [
           {
-            "description": "items, done, deliver ou review",
+            "description": "items, start, done, deliver ou review",
             "in": "query",
             "name": "do",
             "required": true,
@@ -16344,11 +16421,23 @@
             }
           },
           {
-            "description": "o número do item, no done",
+            "description": "o número do item, no done; no start, um ou mais, separados por vírgula",
             "in": "query",
             "name": "item",
             "required": false,
             "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "no start, 1 devolve à lista os outros começados",
+            "in": "query",
+            "name": "only",
+            "required": false,
+            "schema": {
+              "enum": [
+                "1"
+              ],
               "type": "string"
             }
           },
@@ -16407,7 +16496,7 @@
             "description": "Não deu: `ok` é false e `error` diz por quê."
           }
         },
-        "summary": "O que a bancada relata ao Duo: itens da lista, item feito, entrega e veredito.",
+        "summary": "O que a bancada relata ao Duo: itens da lista, item começado, item feito, entrega e veredito.",
         "tags": [
           "Para os próprios agentes"
         ],

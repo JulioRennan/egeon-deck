@@ -10,7 +10,7 @@ use super::marker::{HookEvent, LastMarker, Marker, MarkerConfig};
 use super::profile::TargetProfile;
 use super::request::DispatchRequest;
 use super::stop::StopReport;
-use super::{DispatchError, Dispatcher, Effect, Hook, Keystroke, Surface, Topology};
+use super::{DispatchError, Dispatcher, Effect, Hold, Hook, Keystroke, Surface, Topology};
 use crate::features::activity::model::Activity;
 use crate::features::edge::model::EdgeConfig as Edge;
 
@@ -1294,57 +1294,107 @@ fn agent_may_always_peek_itself() {
 #[path = "tests_question.rs"]
 mod question;
 
-/// Com o agente trabalhando a mensagem espera; "enviar agora" a cola no turno
-/// em curso, uma vez, e o que não foi pedido continua esperando.
+/// O que você escreve no chat entra no turno em curso, na ordem e uma vez cada,
+/// sem mexer em quem espera o trabalho; o que não veio do chat espera o fim.
 #[test]
-fn send_now_goes_into_the_running_turn() {
-    let mut d = bench(&["b"]);
-    let w = World::default();
-    let prompt = |d: &mut Dispatcher, ms: u64| {
-        hook(
-            d,
-            "deck/b",
-            HookEvent::Prompt,
-            None,
-            StopReport::default(),
-            None,
-            at(ms),
-            &w,
-        );
-        d.output("deck/b", at(ms), &w);
+fn the_chat_goes_into_the_running_turn() {
+    let mut d = bench(&["a", "b"]);
+    let w = World {
+        edges: both("a", "b"),
+        ..World::default()
     };
+    boot(&mut d, &w, "deck/a");
     boot(&mut d, &w, "deck/b");
-    d.dispatch(&to("deck/b", "parado"), None, &w).unwrap();
-    assert!(d.held("deck/b", at(5_000)).is_empty(), "sai sozinha");
+    d.dispatch(&to("deck/b", "revisa"), Some("deck/a"), &w)
+        .unwrap();
     d.tick(at(5_000), &w);
     d.tick(at(5_400), &w);
-    prompt(&mut d, 5_500);
-
-    d.dispatch(&to("deck/b", "um"), None, &w).unwrap();
-    d.dispatch(&to("deck/b", "dois"), None, &w).unwrap();
-    d.output("deck/b", at(5_900), &w);
-    assert!(writes(&d.tick(at(6_000), &w), "deck/b").is_empty());
-    assert_eq!(d.held("deck/b", at(6_000)), ["um", "dois"]);
-
-    d.send_now("deck/b", "dois", at(6_000)).unwrap();
-    assert_eq!(d.held("deck/b", at(6_000)), ["um"]);
-    assert_eq!(
-        d.send_now("deck/b", "dois", at(6_000)),
-        Err(DispatchError::NotHeld),
-        "o segundo clique não manda de novo"
+    hook(
+        &mut d,
+        "deck/b",
+        HookEvent::Prompt,
+        None,
+        StopReport::default(),
+        None,
+        at(5_500),
+        &w,
     );
-    let pasted = writes(&d.tick(at(6_100), &w), "deck/b");
-    assert_eq!(pasted.len(), 1);
-    assert!(pasted[0].contains("dois"));
-    d.output("deck/b", at(6_200), &w);
-    assert_eq!(writes(&d.tick(at(6_600), &w), "deck/b"), ["\r"]);
-    d.output("deck/b", at(8_000), &w);
-    assert!(writes(&d.tick(at(8_100), &w), "deck/b").is_empty());
-    assert_eq!(d.held("deck/b", at(8_100)), ["um"]);
+    d.output("deck/b", at(5_500), &w);
+    let chain = d.target("deck/b").unwrap().chain.clone();
+
+    d.dispatch(&to("deck/b", "do script"), None, &w).unwrap();
+    for text in ["um", "dois", "/compact"] {
+        d.dispatch_chat(&to("deck/b", text), &w).unwrap();
+    }
+    assert_eq!(
+        d.held("deck/b", at(5_600)),
+        [("/compact".to_owned(), Hold::Turn)],
+        "comando do CLI não é conversa"
+    );
+    // O agente trabalha o tempo todo: a tela dele não para.
+    let mut sent = String::new();
+    for ms in (5_600..14_000).step_by(100) {
+        d.output("deck/b", at(ms), &w);
+        sent.extend(writes(&d.tick(at(ms), &w), "deck/b"));
+    }
+    let count = |text: &str| sent.matches(text).count();
+    assert_eq!((count("um"), count("dois")), (1, 1), "{sent}");
+    assert!(sent.find("um") < sent.find("dois"), "{sent}");
+    assert_eq!((count("do script"), count("/compact")), (0, 0), "{sent}");
+    assert_eq!(d.target("deck/b").unwrap().chain, chain);
+}
+
+/// Mandadas com um diálogo aberto, elas esperam você responder e saem sozinhas.
+#[test]
+fn the_chat_waits_for_the_dialog_and_leaves_by_itself() {
+    let mut d = bench(&["b"]);
+    let w = World::default();
+    d.dispatch_chat(&to("deck/b", "cedo"), &w).unwrap();
+    assert_eq!(
+        d.held("deck/b", at(10)),
+        [("cedo".to_owned(), Hold::Starting)]
+    );
+    boot(&mut d, &w, "deck/b");
+    d.tick(at(5_000), &w);
+    d.tick(at(5_400), &w);
+    hook(
+        &mut d,
+        "deck/b",
+        HookEvent::Prompt,
+        None,
+        StopReport::default(),
+        None,
+        at(5_500),
+        &w,
+    );
+    d.output("deck/b", at(5_500), &w);
+    d.dialog_opened("deck/b", false);
+    d.dispatch_chat(&to("deck/b", "um"), &w).unwrap();
+    d.dispatch_chat(&to("deck/b", "dois"), &w).unwrap();
+    let run = |d: &mut Dispatcher, from: u64, to: u64| -> String {
+        (from..to)
+            .step_by(250)
+            .flat_map(|ms| writes(&d.tick(at(ms), &w), "deck/b"))
+            .collect()
+    };
+    assert_eq!(run(&mut d, 6_000, 10_000), "");
+    let held = d.held("deck/b", at(10_000));
+    assert_eq!(held.len(), 2);
+    assert!(held.iter().all(|(_, hold)| *hold == Hold::Question));
+
+    d.permission_answered("deck/b", at(10_100));
+    d.output("deck/b", at(10_100), &w);
+    assert!(d.held("deck/b", at(10_200)).is_empty());
+    let mut sent = String::new();
+    for ms in (10_200..16_000).step_by(100) {
+        d.output("deck/b", at(ms), &w);
+        sent.extend(writes(&d.tick(at(ms), &w), "deck/b"));
+    }
+    assert!(sent.contains("um") && sent.contains("dois"), "{sent}");
 }
 
 /// Com um diálogo aberto o texto cairia nele, e o shell o daria ao comando que
-/// está rodando: aí não há "enviar agora".
+/// está rodando: ali a mensagem do chat espera.
 #[test]
 fn send_now_is_refused_where_the_text_would_land_wrong() {
     let mut d = bench(&["b"]);
@@ -1361,9 +1411,8 @@ fn send_now_is_refused_where_the_text_would_land_wrong() {
         &w,
     );
     d.output("deck/b", at(5_000), &w);
-    d.dispatch(&to("deck/b", "oi"), None, &w).unwrap();
+    d.dispatch_chat(&to("deck/b", "oi"), &w).unwrap();
     d.dialog_opened("deck/b", false);
-    assert!(d.held("deck/b", at(5_100)).is_empty());
     assert_eq!(
         d.send_now("deck/b", "oi", at(5_100)),
         Err(DispatchError::NotHeld)
@@ -1371,6 +1420,103 @@ fn send_now_is_refused_where_the_text_would_land_wrong() {
 
     d.register("deck/sh", None, false, t0());
     d.output("deck/sh", at(5_000), &w);
-    d.dispatch(&to("deck/sh", "ls"), None, &w).unwrap();
-    assert!(d.held("deck/sh", at(5_100)).is_empty());
+    d.dispatch_chat(&to("deck/sh", "ls"), &w).unwrap();
+    assert_eq!(
+        d.held("deck/sh", at(5_100)),
+        [("ls".to_owned(), Hold::Turn)]
+    );
+}
+
+/// Chegou tarde demais para ser lida no turno, e o CLI abre outro com ela sem
+/// gancho: as próximas entram nele, e o agente não aparece parado.
+#[test]
+fn a_late_chat_message_opens_a_turn_without_hook() {
+    let mut d = bench(&["b"]);
+    let w = World::default();
+    let stop = |d: &mut Dispatcher, ms: u64| {
+        let report = StopReport {
+            last_message: Some("pronto\n[[ED:ok]]".into()),
+            ..StopReport::default()
+        };
+        hook(d, "deck/b", HookEvent::Stop, None, report, None, at(ms), &w);
+    };
+    boot(&mut d, &w, "deck/b");
+    hook(
+        &mut d,
+        "deck/b",
+        HookEvent::Prompt,
+        None,
+        StopReport::default(),
+        None,
+        at(5_000),
+        &w,
+    );
+    d.dispatch_chat(&to("deck/b", "um"), &w).unwrap();
+    let run = |d: &mut Dispatcher, from: u64, to: u64, busy: bool| {
+        let mut sent = String::new();
+        for ms in (from..to).step_by(100) {
+            if busy {
+                d.output("deck/b", at(ms), &w);
+            }
+            sent.extend(writes(&d.tick(at(ms), &w), "deck/b"));
+        }
+        sent
+    };
+    assert!(run(&mut d, 5_100, 8_000, true).contains("um"));
+    stop(&mut d, 8_000);
+    d.dispatch_chat(&to("deck/b", "dois"), &w).unwrap();
+    assert!(run(&mut d, 8_100, 14_000, true).contains("dois"));
+    assert_eq!(d.target("deck/b").unwrap().activity(), &Activity::Working);
+    // O fim de verdade: a tela se cala, e ele não fica preso trabalhando.
+    stop(&mut d, 14_000);
+    run(&mut d, 14_100, 19_500, false);
+    assert_ne!(d.target("deck/b").unwrap().activity(), &Activity::Working);
+
+    // Era só a TUI se redesenhando: o silêncio desfaz.
+    hook(
+        &mut d,
+        "deck/b",
+        HookEvent::Prompt,
+        None,
+        StopReport::default(),
+        None,
+        at(20_000),
+        &w,
+    );
+    d.dispatch_chat(&to("deck/b", "três"), &w).unwrap();
+    run(&mut d, 20_100, 23_000, true);
+    stop(&mut d, 23_000);
+    run(&mut d, 23_100, 25_000, true);
+    assert_eq!(d.target("deck/b").unwrap().activity(), &Activity::Working);
+    run(&mut d, 25_000, 30_000, false);
+    assert_ne!(d.target("deck/b").unwrap().activity(), &Activity::Working);
+}
+
+/// O Esc interrompe o turno sem gancho: a tela calada diz que ele parou; a que
+/// anda diz que o Esc só fechou um menu.
+#[test]
+fn an_interrupted_turn_ends_when_the_screen_goes_quiet() {
+    let mut d = bench(&["b"]);
+    let w = World::default();
+    boot(&mut d, &w, "deck/b");
+    hook(
+        &mut d,
+        "deck/b",
+        HookEvent::Prompt,
+        None,
+        StopReport::default(),
+        None,
+        at(5_000),
+        &w,
+    );
+    d.user_typed("deck/b", Keystroke::Cancel, at(6_000));
+    for ms in (6_000..12_000).step_by(100) {
+        d.output("deck/b", at(ms), &w);
+        d.tick(at(ms), &w);
+    }
+    assert_eq!(d.target("deck/b").unwrap().activity(), &Activity::Working);
+    for ms in (12_000..17_000).step_by(100) {
+        d.tick(at(ms), &w);
+    }
+    assert_eq!(d.target("deck/b").unwrap().activity(), &Activity::Ready);
 }

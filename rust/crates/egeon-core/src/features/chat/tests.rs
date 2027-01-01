@@ -33,6 +33,7 @@ use crate::features::agent::claude::transcript::{
     self, Context, LastBlock, LiveTurn, agent_envelope, context_tokens, heredoc_body, last_model,
     send_target,
 };
+use crate::features::dispatch::Hold;
 use crate::features::dispatch::marker::Marker;
 use crate::features::queue::chat::ChatQueue;
 use crate::features::usage::{PriceTable, TokenUsage};
@@ -1626,13 +1627,14 @@ fn build_blocks(
         groups,
         prices: &PRICES,
         private: &NO_PRIVATE,
-        held: &NO_PRIVATE,
+        held: &NO_HOLD,
         talks: true,
         roots: REPO.as_slice(),
     })
 }
 
 static NO_PRIVATE: LazyLock<BTreeSet<String>> = LazyLock::new(BTreeSet::new);
+static NO_HOLD: LazyLock<BTreeMap<String, Hold>> = LazyLock::new(BTreeMap::new);
 static REPO: LazyLock<[String; 1]> = LazyLock::new(|| ["/repo".to_owned()]);
 
 fn plain(messages: &[ChatMessage]) -> Vec<ChatBlock> {
@@ -2972,7 +2974,7 @@ fn sample_blocks() -> Vec<ChatBlock> {
         groups: &BTreeMap::new(),
         prices: &PRICES,
         private: &BTreeSet::from(["p|s1".to_owned()]),
-        held: &NO_PRIVATE,
+        held: &NO_HOLD,
         talks: true,
         roots: REPO.as_slice(),
     }));

@@ -32,9 +32,9 @@ impl Office {
     }
 
     fn ask_talk(&mut self, id: &DuoId) {
-        let Some(heard) = self.rooms.get_mut(id).and_then(Room::take_pending) else {
+        if !self.rooms.get_mut(id).is_some_and(Room::take_pending) {
             return;
-        };
+        }
         let (Ok(duo), Some(room)) = (self.duo(id), self.rooms.get(id)) else {
             return;
         };
@@ -50,7 +50,7 @@ impl Office {
             },
         );
         let photos = request.photos.clone();
-        self.call(id, Lane::Talk, What::Talk { heard, photos }, request);
+        self.call(id, Lane::Talk, What::Talk { photos }, request);
     }
 
     fn ask_work(&mut self, id: &DuoId, now: u64) {
@@ -79,6 +79,14 @@ impl Office {
         }
     }
 
+    /// Descarta a resposta a você que ainda está sendo pensada, antes de ela
+    /// fazer qualquer coisa (D48).
+    pub(super) fn drop_talk(&mut self, id: &DuoId) {
+        for call in self.calls.drop_talk(id) {
+            self.out.cancel(call);
+        }
+    }
+
     pub(super) fn call(&mut self, id: &DuoId, lane: Lane, what: What, request: Request) {
         let call = self.calls.start(id, what);
         self.out.push(Order::Ask {
@@ -98,10 +106,10 @@ impl Office {
         self.out.touch();
         let decision = answer.and_then(|out| decider::read(&out));
         match what {
-            What::Talk { heard, photos } => {
+            What::Talk { photos } => {
                 let reply = self.replied(&duo, decision, &photos, now);
                 if let Some(room) = self.rooms.get_mut(&duo) {
-                    room.settle(heard, reply);
+                    room.settle(reply);
                 }
             }
             What::Work { task, step, wake } => {

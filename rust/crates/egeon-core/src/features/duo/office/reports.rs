@@ -43,6 +43,17 @@ impl Office {
         }
         let said = match report {
             Report::Items(texts) => self.listed(&id, &task, &step, texts, now)?,
+            Report::Start { items, only } => {
+                if state == Some(StepState::Listing) {
+                    return Err("a lista ainda não foi aprovada: ninguém altera nada antes".into());
+                }
+                if items.is_empty() {
+                    return Err("diga o número do item: `egeon duo start 2`".into());
+                }
+                self.apply(&id, &task, &step, Event::Begin { items, only }, now)?;
+                let doing = self.ids_in(&id, &task, &step, |s| s == ItemState::Doing);
+                format!("Em andamento agora: {}.", doing.join(", "))
+            }
             Report::Done { item, how } => {
                 if state == Some(StepState::Listing) {
                     return Err("a lista ainda não foi aprovada: ninguém altera nada antes".into());
@@ -86,10 +97,22 @@ impl Office {
     }
 
     fn undone(&self, id: &DuoId, task: &DuoId, step: &str) -> Vec<String> {
+        self.ids_in(id, task, step, |s| {
+            matches!(s, ItemState::Pending | ItemState::Doing)
+        })
+    }
+
+    fn ids_in(
+        &self,
+        id: &DuoId,
+        task: &DuoId,
+        step: &str,
+        wanted: fn(ItemState) -> bool,
+    ) -> Vec<String> {
         self.step(id, task, step)
             .into_iter()
             .flat_map(Step::live_items)
-            .filter(|i| matches!(i.state, ItemState::Pending | ItemState::Doing))
+            .filter(|i| wanted(i.state))
             .map(|i| i.id.clone())
             .collect()
     }
@@ -255,6 +278,7 @@ pub(super) fn delivery(seen: Inspection, author: &str, summary: Option<String>) 
         commit: seen.commit,
         authors: vec![author.to_owned()],
         touches_code: seen.touches_code,
+        alters: seen.alters,
         files: seen.files,
         summary: summary.filter(|s| !s.trim().is_empty()),
     }

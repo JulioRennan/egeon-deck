@@ -366,6 +366,78 @@ void main() {
       expect(find.textContaining('abriu em 80 ms'), findsOneWidget);
     });
 
+    testWidgets('o item em andamento se vê com a lista fechada', (
+      tester,
+    ) async {
+      DuoJob job(List<DuoItemState> states, {DuoPause? pause}) =>
+          jobWith('chat', items: itemsIn(states), pause: pause);
+      final (verified, claimed, doing, pending) = (
+        DuoItemState.verified,
+        DuoItemState.claimed,
+        DuoItemState.doing,
+        DuoItemState.pending,
+      );
+      await open(
+        tester,
+        duoWith(
+          jobs: [
+            job([verified, claimed, doing, doing, pending]),
+          ],
+        ),
+      );
+      for (final (i, shown) in [false, false, true, true, false].indexed) {
+        expect(byKey('duo-now-chat-${i + 1}').evaluate().isNotEmpty, shown);
+        expect(
+          find.text('item ${i + 1}'),
+          shown ? findsOneWidget : findsNothing,
+        );
+      }
+      // Aberta, cada um aparece uma vez só, e o de agora diz que é ele.
+      await tester.tap(byKey('duo-job-list-chat'));
+      await settleDuo(tester);
+      expect(find.text('item 3'), findsOneWidget);
+      expect(find.text('Fazendo agora'), findsNWidgets(2));
+      expect(find.text('Feito, falta Egeon conferir'), findsOneWidget);
+    });
+
+    testWidgets('o reprovado volta a fazer, com o motivo à vista', (
+      tester,
+    ) async {
+      const item = DuoItem(
+        id: '1',
+        text: 'a busca filtra',
+        state: DuoItemState.pending,
+        note: 'não acha com acento',
+      );
+      await open(
+        tester,
+        duoWith(
+          jobs: [
+            jobWith('chat', items: [item]),
+          ],
+        ),
+      );
+      expect(byKey('duo-now-chat-1'), findsNothing);
+      await tester.tap(byKey('duo-job-list-chat'));
+      await settleDuo(tester);
+      expect(find.text('não acha com acento'), findsOneWidget);
+      expect(find.text('Fazendo agora'), findsNothing);
+    });
+
+    testWidgets('parada, diz por quê e não mostra item em andamento', (
+      tester,
+    ) async {
+      final job = jobWith(
+        'chat',
+        items: itemsIn([DuoItemState.pending]),
+        pause: DuoPause.asking,
+      );
+      await open(tester, duoWith(jobs: [job]));
+      expect(find.text('Espera uma resposta'), findsWidgets);
+      expect(find.text('Trabalhando'), findsNothing);
+      expect(byKey('duo-now-chat-1'), findsNothing);
+    });
+
     testWidgets('clicar no cartão abre a lista e não sai da tela', (
       tester,
     ) async {
@@ -463,6 +535,35 @@ void main() {
         ]);
       },
     );
+
+    testWidgets('a concluída fora da principal abre pelo histórico, sem pedir '
+        'o merge', (tester) async {
+      final plan = jobWith(
+        'plano',
+        title: 'Plano do site',
+        state: DuoJobState.done,
+        apart: true,
+        workbench: 'sumiu',
+        result: const DuoResult(tab: 'preview:plano.md'),
+        delivery: const DuoDelivery(
+          commit: 'abc',
+          summary: 'Em plano.md e https://design/x',
+        ),
+        closed: DateTime.now(),
+      );
+      await open(tester, duoWith(jobs: [plan]));
+      expect(find.text('1 feita'), findsOneWidget);
+      expect(find.textContaining('Fora da main'), findsOneWidget);
+      await press(tester, find.text('Plano do site'));
+      expect(find.text('Aprovar merge'), findsNothing);
+      await press(tester, find.text('Ver o resultado'));
+      await press(tester, find.text('Abrir o link'));
+      expect(repository.calls, [
+        'history egeon/plano',
+        'show egeon/plano',
+        'open https://design/x',
+      ]);
+    });
 
     testWidgets('a bancada que ficou diz por quê, e apagar pergunta antes', (
       tester,

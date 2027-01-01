@@ -119,6 +119,7 @@ class DuoTalkView extends StatelessWidget {
                         answered: at < lastMine,
                         past: (newest[duoSubject(line)] ?? at) != at,
                         onJob: onJob,
+                        onResult: onResult,
                       ),
                     );
                   },
@@ -205,6 +206,7 @@ class _Line extends StatelessWidget {
     required this.answered,
     required this.past,
     required this.onJob,
+    required this.onResult,
   });
 
   final DuoLine line;
@@ -213,6 +215,7 @@ class _Line extends StatelessWidget {
   final bool answered;
   final bool past;
   final ValueChanged<DuoJob> onJob;
+  final ValueChanged<DuoJob> onResult;
 
   @override
   Widget build(BuildContext context) {
@@ -225,10 +228,13 @@ class _Line extends StatelessWidget {
           if (photos > 0)
             Text(
               photos == 1 ? '1 foto' : '$photos fotos',
-              style: TouchType.small.copyWith(color: context.eg.accent),
+              style: TouchType.small.copyWith(color: context.eg.onPrimary),
             ),
           if (line.text.isNotEmpty) Text(line.text, style: TouchType.body),
-          Align(alignment: Alignment.centerRight, child: BubbleClock(at)),
+          Align(
+            alignment: Alignment.centerRight,
+            child: BubbleClock(at, color: context.eg.onPrimary),
+          ),
         ],
       );
     }
@@ -271,6 +277,7 @@ class _Line extends StatelessWidget {
             answered: answered,
             past: past,
             onJob: onJob,
+            onResult: onResult,
             top: line.text.isEmpty ? 0 : 14,
           ),
       ],

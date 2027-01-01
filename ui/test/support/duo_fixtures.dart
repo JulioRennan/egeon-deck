@@ -55,11 +55,13 @@ DuoJob jobWith(
   String? notice,
   DuoDelivery? delivery,
   DuoWait? waits,
+  DuoPause? pause,
   DuoResult? result,
   List<DuoCheck> checks = const [],
   String? kept,
   String? link,
   bool inPlace = false,
+  bool apart = false,
   DateTime? closed,
 }) => DuoJob(
   id: id,
@@ -76,11 +78,13 @@ DuoJob jobWith(
   notice: notice,
   delivery: delivery,
   waits: waits,
+  pause: pause,
   result: result,
   checks: checks,
   kept: kept,
   link: link,
   inPlace: inPlace,
+  apart: apart,
   closedAt: closed?.millisecondsSinceEpoch,
 );
 

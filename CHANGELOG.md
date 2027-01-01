@@ -18,6 +18,8 @@ citados entre parênteses.
 - Tarefa do Duo que entrou na branch principal apaga a bancada que nasceu com ela, com a pasta e a branch daqui. Se sobrou nela algo que não está na principal, ela fica e o Duo diz o quê; a que você deixou com ele volta a esperar (decisão 158).
 - Tenha quantos Duos quiser, cada um com nome, rosto, projetos, memória, rotinas e conta próprios. "Ver todos", no menu, mostra o que cada um está fazendo e o que espera você. Cada projeto tem um Duo só (decisão 159).
 - A tela do Duo: a conversa e, ao lado, as tarefas, separadas por dia, as bancadas, as rotinas e a memória. Cada tarefa mostra a bancada em miniatura, como nos templates, e abre a lista item a item, com a prova de cada um. No menu, ele mostra as bancadas em que trabalha e quantas coisas esperam você; o ⌘J leva até ele (decisões 147, 148 e 158).
+- A tarefa do Duo mostra o item em que a bancada está agora, sem abrir a lista, no computador e no celular. Com a bancada parada, ela diz por quê: espera o Duo, espera uma resposta ou só parou. O item reprovado na conferência volta para "a fazer", com o motivo, até a bancada o retomar (decisão 169).
+- Design, plano, pesquisa e protótipo pedidos ao Duo se concluem sem merge: conferidos, contam como feitos, ninguém pede o seu sim, e o resultado abre depois pelo histórico, no computador e no celular, mesmo se a bancada foi removida. Quer na principal? É só pedir. O que muda o app continua esperando o seu sim (decisão 170).
 - "Ver o resultado" abre o que o Duo fez, a página ou o arquivo, ao lado da conversa, com até 5 pontos para você conferir, se quiser, antes de aprovar (decisão 157).
 - O Duo guarda na memória o que você pede para sempre e avisa na hora, com "Desfazer". A mesma lista está na aba Memória e na configuração (decisão 160).
 - Configuração do Duo, na engrenagem da conversa: nome, rosto, projetos, modelo, conta, jeito de falar, quantas bancadas trabalham ao mesmo tempo e a memória. Vale na hora, sem Salvar (decisão 162).
@@ -68,13 +70,15 @@ citados entre parênteses.
 - No histórico do arquivo, cada commit tem "Ver o que mudou" (decisão 124).
 - Peça uma mudança no próprio trecho, no editor e no diff: a caixa de comentário da prévia abre ali, você escolhe o agente (Tab troca) e manda na hora ou junta numa revisão; as linhas ficam marcadas e dizem se o agente está resolvendo, precisa de você ou terminou (decisão 125).
 - A prévia web importa os logins de um perfil do Chrome, por um botão na barra dela, e os mantém em dia a cada 5 minutos, sempre do Chrome para a prévia. Dá para parar de sincronizar e limpar o que veio. Só no macOS (decisão 121).
-- No chat, a mensagem que espera o agente acabar ganha o botão "Enviar agora" na própria bolha: ela entra no turno em curso e o agente a lê entre um passo e outro, sem parar o que está fazendo (decisão 122).
 - O topo do chat mostra os agentes da bancada pelo retrato, com um selo do estado (trabalhando, precisa de você, terminou): um clique fala com ele; outro abre a ficha, com ver só a conversa com ele, abrir o terminal, ir ao card no canvas e editar o papel. Os que não cabem ficam no "+N" (decisão 126).
 - O terminal do chat e dos arquivos fica numa faixa no rodapé, como no VS Code, com os terminais da bancada à vista: clicar num deles, em "Terminal" ou usar ⌃` sobe o painel dali, com maximizar e um "+" que cria um terminal ou abre o de um agente. O botão da faixa de cima saiu. Maximizado, o pedido de permissão continua à vista (decisão 126).
 - O retrato do agente se mexe conforme o estado: conta uma historinha enquanto trabalha, bate na tela quando precisa de você, comemora quando termina. Cada um tem a sua. Vale no card do canvas, no topo e no campo de mensagem do chat e nas cabecinhas dos arquivos. Quem terminou ou falhou segue respirando em vez de congelar, e nos outros lugares (mensagens, componentes, formulários) ele respira, pisca e olha para os lados, cada um no seu tempo. Com "Reduzir movimento" ligado no sistema todos ficam parados (decisão 127).
 
 ### Alterado
 
+- Acesso remoto: no celular, as mensagens que você manda aparecem em azul, no chat das bancadas e no do Duo.
+- No chat das bancadas, toda mensagem vai na hora: o agente a lê entre um passo e outro, sem parar o que faz, e várias seguidas chegam todas, em ordem. A que não pode entrar agora, por causa de uma pergunta aberta, por exemplo, diz por que espera e sai sozinha. Vale no computador e no celular (decisão 168).
+- No chat do Duo, escreva em quantas mensagens quiser: a nova substitui a resposta que ele ainda está pensando, e ele responde a tudo de uma vez (decisão 168).
 - O app do celular tem a logo do Egeon, a mesma do computador (decisão 166).
 - Na prévia de um documento, o ✓ que ficava parado ao lado do trecho comentado agora mostra o andamento: gira enquanto o agente trabalha, avisa se ele precisa de você ou parou no meio e, quando termina, aparece por um instante e some. O que o agente mudou fica destacado por mais tempo e vai sumindo aos poucos. Vale no computador e no celular (decisão 164).
 - Menu lateral novo: Procurar, Skills, Componentes e Templates em cima; "Suas bancadas", com as últimas em que você mexeu, e "Workspaces", com todos os projetos e a foto de cada um, no meio; contas e configurações no pé. Aberto, ele ocupa o lugar do trilho; recolhido, mostra também as fotos dos workspaces. O estado da bancada é um sinal à direita do nome, o preço saiu da lista e a busca passa a ser o "Ir para…" (decisão 148).
@@ -121,6 +125,8 @@ citados entre parênteses.
 
 ### Corrigido
 
+- A mensagem mandada no chat logo ao abrir o app não se perde mais. Se não há agente aberto para receber, o app avisa e devolve o texto ao campo (decisão 168).
+- O agente que você interrompe com Esc deixa de aparecer como trabalhando (decisão 169).
 - A voz, no chat e no Duo, aparece também no app instalado, e reinstalar não a tira mais. Antes só o app de dev a mostrava (decisão 136).
 - Acesso remoto: quando o relay pede uma chave de acesso, ou não aceita a que você pôs, o Egeon diz isso e para de tentar, em vez de ficar em "Reconectando…" para sempre (decisão 138).
 - Acesso remoto: com um relay que só existe dentro do computador, a tela de parear e o celular dizem isso, em vez de culpar a internet do celular (decisão 138).

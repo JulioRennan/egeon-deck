@@ -11,8 +11,7 @@ const MAX_FACT: usize = 280;
 pub struct Room {
     pub lines: Vec<Line>,
     pub facts: Vec<Fact>,
-    /// Quantas falas suas já houve: a que chega durante uma resposta pede outra.
-    heard: usize,
+    /// Há fala sua sem resposta.
     pending: bool,
     /// A resposta falhou uma vez e está sendo refeita.
     retried: bool,
@@ -68,22 +67,33 @@ impl Room {
     /// Você falou: ele deve uma resposta.
     pub(super) fn hear(&mut self) {
         self.pending = true;
-        self.heard += 1;
+        self.retried = false;
+        // O que ele já leu serve ainda, e a pergunta nova pode pedir mais.
+        if let Some(seen) = &mut self.seen {
+            seen.rounds = 0;
+        }
     }
 
-    /// Há resposta a dar: devolve até que fala ela vai, para [`Room::settle`].
-    pub(super) fn take_pending(&mut self) -> Option<usize> {
-        std::mem::take(&mut self.pending).then_some(self.heard)
+    /// Ele não deve mais resposta nenhuma: o "para tudo" já respondeu.
+    pub(super) fn drop_reply(&mut self) {
+        self.pending = false;
+        self.retried = false;
+        self.seen = None;
+    }
+
+    /// Se há resposta a dar; quem pergunta a dá, até [`Room::settle`].
+    pub(super) fn take_pending(&mut self) -> bool {
+        std::mem::take(&mut self.pending)
     }
 
     pub(super) fn has_failed(&self) -> bool {
         self.retried
     }
 
-    /// A chamada que ia até a fala `heard` terminou.
-    pub(super) fn settle(&mut self, heard: usize, reply: Reply) {
+    /// A chamada de conversa terminou.
+    pub(super) fn settle(&mut self, reply: Reply) {
         self.retried = reply == Reply::Again;
-        self.pending |= self.retried || self.heard > heard;
+        self.pending |= self.retried;
         // O que ele leu serve a esta resposta, e envelhece logo.
         if reply == Reply::Said {
             self.seen = None;

@@ -11,7 +11,7 @@ const front = {
 ChatBlock imagePrompt(int i, {int images = 1, String text = ''}) =>
     ChatBlock.fromMap({...prompt(i).raw, 'text': text, 'images': images});
 
-ChatBlock prompt(int i, {bool pending = false, bool held = false}) =>
+ChatBlock prompt(int i, {bool pending = false, String? waits}) =>
     ChatBlock.fromMap({
       'id': 'p|u$i',
       'message_key': 'p|u$i',
@@ -21,7 +21,7 @@ ChatBlock prompt(int i, {bool pending = false, bool held = false}) =>
       'depth': 0,
       'mention': false,
       'pending': pending,
-      if (held) 'held': true,
+      'waits': ?waits,
       'quote': null,
       'at': '1970-01-01T00:16:40.000Z',
       'from': null,

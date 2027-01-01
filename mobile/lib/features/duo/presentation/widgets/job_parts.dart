@@ -14,6 +14,7 @@ import '../../../../commons/touch_type.dart';
 import '../../../../commons/widgets/controls.dart';
 import '../../../../commons/widgets/people.dart';
 import '../../../../commons/widgets/screen.dart';
+import '../../../../commons/widgets/touch_button.dart';
 import '../duo_actions.dart';
 import 'duo_face.dart';
 
@@ -72,7 +73,7 @@ class JobHead extends StatelessWidget {
         const SizedBox(height: 10),
         Text(
           jobNow(job),
-          style: TouchType.button.copyWith(color: jobTone(c, job.state)),
+          style: TouchType.button.copyWith(color: jobTone(c, job)),
         ),
         if (where)
           Text.rich(
@@ -96,6 +97,22 @@ class JobHead extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Abre o que ficou guardado numa concluída fora da principal.
+class KeptButton extends StatelessWidget {
+  const KeptButton(this.job, {required this.onPressed, super.key});
+
+  final DuoJob job;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => TouchButton(
+    key: ValueKey('duo-kept-${job.id}'),
+    label: 'Ver o resultado',
+    padding: 8,
+    onPressed: onPressed,
+  );
 }
 
 /// Um traço por item da lista. Sem lista não há barra: progresso antes dela é
@@ -124,7 +141,8 @@ class _Bar extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: switch (item.state) {
                     DuoItemState.verified || DuoItemState.waived => c.success,
-                    DuoItemState.doing || DuoItemState.claimed => c.running,
+                    DuoItemState.doing => c.running,
+                    DuoItemState.claimed => c.running.withValues(alpha: 0.45),
                     DuoItemState.pending ||
                     DuoItemState.removed => c.steelActive,
                   },
@@ -136,6 +154,61 @@ class _Bar extends StatelessWidget {
       ),
     );
   }
+}
+
+/// O fundo do item em que a bancada está agora.
+class _Underway extends StatelessWidget {
+  const _Underway({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: context.eg.running.withValues(alpha: 0.12),
+      borderRadius: BorderRadius.circular(8),
+    ),
+    child: Padding(padding: const EdgeInsets.all(8), child: child),
+  );
+}
+
+/// O que a bancada faz agora, onde a lista não aparece.
+class JobUnderway extends StatelessWidget {
+  const JobUnderway(this.job, {super.key});
+
+  final DuoJob job;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    label: 'Em andamento',
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 4,
+      children: [
+        for (final item in job.underway)
+          _Underway(
+            key: ValueKey('duo-now-${job.id}-${item.id}'),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 12,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.only(top: 3),
+                  child: Spinner(size: 14),
+                ),
+                Expanded(
+                  child: Text(
+                    item.text,
+                    style: TouchType.hint.copyWith(fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    ),
+  );
 }
 
 /// Os itens da lista de pronto, com o que provou cada um.
@@ -169,9 +242,9 @@ class _Item extends StatelessWidget {
         EgIcon(EgIcons.check, color: c.textSecondary),
         'Aceito por você',
       ),
-      DuoItemState.doing => (const Spinner(size: 14), 'Fazendo'),
+      DuoItemState.doing => (const Spinner(size: 14), 'Fazendo agora'),
       DuoItemState.claimed => (
-        const Spinner(size: 14),
+        EgIcon(EgIcons.check, color: c.textSecondary),
         'Feito, falta conferir',
       ),
       DuoItemState.removed => (
@@ -195,9 +268,12 @@ class _Item extends StatelessWidget {
         item.state == DuoItemState.removed;
     final note = switch (item.state) {
       DuoItemState.waived => 'Aceito por você',
+      DuoItemState.doing => 'Fazendo agora',
+      DuoItemState.claimed => 'Feito, falta conferir',
       _ => item.note,
     };
-    return Semantics(
+    final now = item.state == DuoItemState.doing;
+    final row = Semantics(
       label: state,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -212,6 +288,7 @@ class _Item extends StatelessWidget {
                   item.text,
                   style: TouchType.hint.copyWith(
                     color: off ? c.textSecondary : c.textPrimary,
+                    fontWeight: now ? FontWeight.w600 : null,
                     decoration: item.state == DuoItemState.removed
                         ? TextDecoration.lineThrough
                         : null,
@@ -228,6 +305,8 @@ class _Item extends StatelessWidget {
         ],
       ),
     );
+    if (!now) return row;
+    return _Underway(key: ValueKey('duo-now-${item.id}'), child: row);
   }
 }
 

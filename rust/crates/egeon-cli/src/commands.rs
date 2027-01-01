@@ -185,6 +185,10 @@ fn duo(args: &[Vec<u8>], sock: &Path, io: &mut Streams) -> i32 {
             Some((path, summary)) => (path, Body::Bytes(summary)),
             None => return usage_error(io, DUO_USAGE),
         },
+        (Some(b"start"), Some(_)) => match started(rest(2)) {
+            Some(path) => (path, Body::Bytes(Vec::new())),
+            None => return usage_error(io, DUO_USAGE),
+        },
         (Some(b"done"), Some(item)) => (
             join(&[b"/duo?do=done&item=", enc(item).as_bytes()]),
             Body::Bytes(rest(3).join(&b' ')),
@@ -195,9 +199,23 @@ fn duo(args: &[Vec<u8>], sock: &Path, io: &mut Streams) -> i32 {
     said(io, sock, "POST", &path, Some(&body))
 }
 
-const DUO_USAGE: &str = "uso: egeon duo [items [--none] | done <item> [como conferir] | deliver \
-                         [--show <url|arquivo>] [resumo] | review] (itens e veredito no stdin, um \
+const DUO_USAGE: &str = "uso: egeon duo [items [--none] | start <item>… [--only] | done <item> \
+                         [como conferir] | deliver [--show <url|arquivo>] [resumo] | review] (itens e veredito no stdin, um \
                          por linha)";
+
+/// A rota dos itens em andamento. `None` sem nenhum número.
+fn started(args: &[Vec<u8>]) -> Option<Vec<u8>> {
+    let items: Vec<Vec<u8>> = args.iter().filter(|a| *a != b"--only").cloned().collect();
+    if items.is_empty() {
+        return None;
+    }
+    let mut path = b"/duo?do=start&item=".to_vec();
+    path.extend_from_slice(enc(&items.join(&b',')).as_bytes());
+    if items.len() < args.len() {
+        path.extend_from_slice(b"&only=1");
+    }
+    Some(path)
+}
 
 /// A rota da entrega e o resumo. `None` para um `--show` sem o que abrir.
 fn delivered(args: &[Vec<u8>]) -> Option<(Vec<u8>, Vec<u8>)> {

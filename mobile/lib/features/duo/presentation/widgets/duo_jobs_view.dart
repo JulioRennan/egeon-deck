@@ -96,7 +96,7 @@ class DuoJobsView extends StatelessWidget {
                     _Reveal(
                       key: ValueKey('duo-job-${job.id}'),
                       on: job.id == target,
-                      child: _PastJob(job),
+                      child: _PastJob(job, onResult: () => onResult(job)),
                     ),
                 ]),
               ),
@@ -248,23 +248,25 @@ class _OpenJob extends StatelessWidget {
 }
 
 class _PastJob extends StatelessWidget {
-  const _PastJob(this.job);
+  const _PastJob(this.job, {required this.onResult});
 
   final DuoJob job;
+  final VoidCallback onResult;
 
   @override
   Widget build(BuildContext context) {
     final c = context.eg;
-    final merged = job.state == DuoJobState.merged;
-    return Semantics(
+    final fine = job.state.isDone;
+    final said = job.delivery?.summary;
+    final row = Semantics(
       label: jobNow(job),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: touchTarget),
         child: Row(
           children: [
             EgIcon(
-              merged ? EgIcons.check : EgIcons.x,
-              color: merged ? c.success : c.textSecondary,
+              fine ? EgIcons.check : EgIcons.x,
+              color: fine ? c.success : c.textSecondary,
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -283,6 +285,26 @@ class _PastJob extends StatelessWidget {
           ],
         ),
       ),
+    );
+    if (job.state != DuoJobState.done) return row;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        row,
+        if (said != null)
+          Padding(
+            padding: const EdgeInsets.only(left: 26, bottom: 10),
+            child: Text(
+              said,
+              style: TouchType.small.copyWith(color: c.textSecondary),
+            ),
+          ),
+        if (job.result != null)
+          Padding(
+            padding: const EdgeInsets.only(left: 26, bottom: 12),
+            child: KeptButton(job, onPressed: onResult),
+          ),
+      ],
     );
   }
 }

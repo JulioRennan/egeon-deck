@@ -16,6 +16,7 @@ use super::store::ChatHistory;
 use super::thread::{ChatMessage, ChatParticipant, build};
 use super::time::utc;
 use crate::features::activity::model::Activity;
+use crate::features::dispatch::Hold;
 use crate::features::dispatch::marker::Marker;
 use crate::features::node::model::NodeConfig;
 use crate::features::queue::chat::ChatQueue;
@@ -29,7 +30,7 @@ struct Fake {
     mode: &'static str,
     activity: BTreeMap<String, Activity>,
     sources: BTreeMap<String, Source>,
-    held: Vec<String>,
+    held: Vec<(String, Hold)>,
 }
 
 impl Fake {
@@ -62,7 +63,7 @@ impl ChatHost for Fake {
         }]
     }
 
-    fn held(&self, _address: &str) -> Vec<String> {
+    fn held(&self, _address: &str) -> Vec<(String, Hold)> {
         self.held.clone()
     }
 
@@ -1122,9 +1123,9 @@ fn leitura_sem_novidade_nao_remonta_nem_publica() {
     );
 }
 
-/// Você manda com o agente trabalhando e pede "enviar agora": a bolha que
-/// espera diz que pode ir, a mensagem lida no meio do turno a confirma, e a
-/// fala de antes continua na conversa, acima dela.
+/// Você manda com o agente trabalhando: a bolha que ainda não pôde ir diz por
+/// quê, a mensagem lida no meio do turno a confirma, e a fala de antes continua
+/// na conversa, acima dela.
 #[test]
 fn a_mensagem_no_meio_do_turno_confirma_o_eco_e_parte_a_resposta() {
     let dir = tempfile::tempdir().expect("pasta");
@@ -1160,7 +1161,7 @@ fn a_mensagem_no_meio_do_turno_confirma_o_eco_e_parte_a_resposta() {
     std::fs::write(&transcript, first).expect("grava");
     let out = rt.tick(&host, at(10));
     run_jobs(&mut rt, &host, out, 10);
-    host.held = vec!["muda isso".into()];
+    host.held = vec![("muda isso".into(), Hold::Question)];
     rt.sent(&host, "w1", "front", "muda isso", false, at(11));
     let out = rt.tick(&host, at(12));
     run_jobs(&mut rt, &host, out, 12);
@@ -1168,7 +1169,7 @@ fn a_mensagem_no_meio_do_turno_confirma_o_eco_e_parte_a_resposta() {
         .into_iter()
         .find(|b| b["pending"] == true)
         .expect("eco");
-    assert_eq!(echo["held"], true);
+    assert_eq!(echo["waits"], "question");
     let key = echo["message_key"].as_str().expect("chave");
     assert_eq!(
         rt.pending_of("w1", key),
@@ -1178,7 +1179,7 @@ fn a_mensagem_no_meio_do_turno_confirma_o_eco_e_parte_a_resposta() {
     host.held.clear();
     let out = rt.tick(&host, at(13));
     run_jobs(&mut rt, &host, out, 13);
-    assert!(blocks(&rt).iter().all(|b| b.get("held").is_none()));
+    assert!(blocks(&rt).iter().all(|b| b.get("waits").is_none()));
 
     // O gancho do prompt novo vem antes da linha dele, e o arquivo já andou.
     let began = super::time::parse_iso("2026-08-25T17:00:13.000Z").expect("hora");

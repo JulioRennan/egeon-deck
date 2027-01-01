@@ -2,8 +2,8 @@
 //! como o veredito da revisora volta.
 
 use super::model::{
-    Author, Bond, Cast, Delivery, Item, ItemState, Place, Profile, Role, Site, Step, StepState,
-    Task,
+    Author, Bond, Cast, Delivery, Item, ItemState, Outcome, Place, Profile, Role, Site, Step,
+    StepState, Task,
 };
 use super::show;
 use crate::features::node::model::{NodeConfig, NodeKind};
@@ -98,6 +98,9 @@ const TALKING: &str = "Como você e o Duo se falam:\n\
      - Você responde a ele com `egeon duo`, nunca com `egeon send`. Sozinho, ele mostra a tarefa, a \
      lista de pronto e em que pé está.\n\
      - Não altere arquivo nenhum antes de a lista ser aprovada.\n\
+     - `egeon duo start <número>` diz em que item você está, antes de mexer nele: o usuário \
+     acompanha por aí. Um por vez; vários números, só quando andam mesmo em paralelo; com `--only`, os outros que você \
+     tinha começado voltam a ficar por fazer.\n\
      - `egeon duo done <número> \"como conferir\"` marca um item feito.\n\
      - `egeon duo deliver \"resumo\"` entrega o trabalho pronto. Com `--show <endereço ou \
      arquivo>`, o usuário abre o resultado com um clique.\n\
@@ -191,6 +194,12 @@ pub fn sheet(task: &Task, step: &Step) -> String {
             format!("Branch: {} (sai de {})\n", site.branch, site.base)
         });
     }
+    if task.apart.is_some() {
+        out.push_str(
+            "Destino: não vai para a principal, e ninguém pede o merge dela. Aceita, ela se conclui, e \
+             o que fez fica guardado\n",
+        );
+    }
     if let Some(delivery) = &step.delivery {
         let commit = if in_place {
             "sem commit ainda".to_owned()
@@ -230,7 +239,9 @@ pub fn sheet(task: &Task, step: &Step) -> String {
 }
 
 /// O primeiro recado: o pedido, e a lista para completar.
-pub fn brief(profile: &Profile, task: &Task, step: &Step) -> String {
+///
+/// `near` são as tarefas de que ela depende e que ficaram fora da principal.
+pub fn brief(profile: &Profile, task: &Task, step: &Step, near: &[&Task]) -> String {
     let terms = if task.bond == Bond::Adopted {
         terms(profile)
     } else {
@@ -246,8 +257,14 @@ pub fn brief(profile: &Profile, task: &Task, step: &Step) -> String {
     } else {
         format!("{}\n\n", task.brief.trim())
     };
+    let near = whereabouts(near);
+    let apart = if task.apart.is_some() {
+        format!("{APART}\n\n")
+    } else {
+        String::new()
+    };
     format!(
-        "{terms}Tarefa: {}\n\n{again}{brief}O que o usuário pediu: \"{}\"\n\n\
+        "{terms}Tarefa: {}\n\n{again}{brief}{near}{apart}O que o usuário pediu: \"{}\"\n\n\
          O que tem de estar pronto no fim:\n{}\n\n\
          Antes de alterar qualquer arquivo, leia o código e complete a lista com o que falta do \
          lado técnico, um item por linha:\n\n\
@@ -260,14 +277,51 @@ pub fn brief(profile: &Profile, task: &Task, step: &Step) -> String {
     )
 }
 
+/// O que a bancada de um plano, pesquisa, design ou protótipo precisa saber.
+const APART: &str = "Esta tarefa é um design, um plano, uma pesquisa ou um protótipo: ela não vai para \
+                     a principal. Não mude o que o projeto já tem; o que você fizer fica em arquivos \
+                     novos, em commit nesta branch, e é por ela que o usuário o abre depois.";
+
+/// Onde está o que ela precisa e não acha na principal.
+fn whereabouts(near: &[&Task]) -> String {
+    let lines: Vec<String> = near
+        .iter()
+        .filter(|t| t.outcome == Some(Outcome::Done))
+        .filter_map(|t| {
+            let site = t.site.as_ref()?;
+            let said = t.steps.iter().rev().find_map(|s| s.delivery.as_ref());
+            let said = said.and_then(|d| d.summary.as_deref());
+            let said = said.map_or_else(String::new, |s| format!(" O maestro dela disse: {s}"));
+            let place = if site.in_place() {
+                "está na pasta do projeto".to_owned()
+            } else {
+                format!("está na branch {}, e não na principal", site.branch)
+            };
+            Some(format!("O que \"{}\" fez {place}.{said}\n\n", t.title))
+        })
+        .collect();
+    lines.concat()
+}
+
 /// Quando entregar: a bancada sem branch própria só faz commit depois do sim.
-fn ending(site: Option<&Site>) -> String {
-    let when = if site.is_some_and(Site::in_place) {
+fn ending(task: &Task) -> String {
+    let site = task.site.as_ref();
+    let when = if task.apart.is_some() && site.is_some_and(Site::in_place) {
+        "Você trabalha direto na pasta do projeto: não faça commit. No fim: egeon duo deliver \
+         \"resumo em uma ou duas linhas\""
+    } else if site.is_some_and(Site::in_place) {
         "Você trabalha direto na pasta do projeto: não faça commit, ele vem depois do sim do \
          usuário. No fim: egeon duo deliver \"resumo em uma ou duas linhas\""
     } else {
         "No fim, com tudo em commit nesta branch: egeon duo deliver \"resumo em uma ou duas linhas\""
     };
+    if task.apart.is_some() {
+        return format!(
+            "{when}\n\n{APART} Se é um documento ou uma página, entregue com --show: é o que o botão \
+             de ver abre. O que só existe fora daqui, como uma prancheta, vai no resumo, com o link \
+             inteiro.\n\n{SHOWING}"
+        );
+    }
     format!("{when}\n\n{SHOWING}")
 }
 
@@ -282,9 +336,10 @@ const SHOWING: &str = "O usuário pode querer ver o resultado antes do sim dele.
 pub fn start(task: &Task, step: &Step) -> String {
     format!(
         "Lista aprovada, pode trabalhar.\n\n{}\n\n\
+         Ao começar cada item: egeon duo start <número>\n\
          A cada item feito: egeon duo done <número> \"como conferir\"\n{}",
         list(step),
-        ending(task.site.as_ref())
+        ending(task)
     )
 }
 
@@ -293,9 +348,9 @@ pub fn more(task: &Task, step: &Step, said: &str) -> String {
     format!(
         "Chegou mais um pedido para esta tarefa: {said}\n\nA lista agora:\n{}\n\n\
          O que já estava combinado continua valendo. Faltou algo do lado técnico? `egeon duo \
-         items`.\n{}",
+         items`. Ao começar cada item, `egeon duo start <número>`.\n{}",
         list(step),
-        ending(task.site.as_ref())
+        ending(task)
     )
 }
 
@@ -355,6 +410,13 @@ pub fn check(task: &Task, step: &Step, site: &Site, delivery: &Delivery) -> Stri
                 since.join(", ")
             )
         }
+    } else if task.apart.is_some() {
+        format!(
+            "commit {} da branch {}. Esta tarefa não vai para a principal: o que ela fez fica guardado \
+             nessa branch, então arquivo novo dela fora do git (`git status`) é falta. Se tudo foi \
+             feito fora daqui, confira pelo link do resumo",
+            delivery.commit, site.branch
+        )
     } else {
         let mut tips: Vec<String> = site.places.iter().map(Place::tip).collect();
         tips.dedup();
@@ -401,7 +463,7 @@ pub fn correct(step: &Step, why: &str, other_agent: bool) -> String {
     };
     format!(
         "A entrega voltou: {why}{last}\n\n{}\n\n\
-         Corrija, marque de novo com `egeon duo done` o que voltou e entregue com `egeon duo \
+         Ao retomar cada item, `egeon duo start <número>`. Corrija, marque de novo com `egeon duo done` o que voltou e entregue com `egeon duo \
          deliver`.",
         list(step)
     )
@@ -467,7 +529,7 @@ pub fn nudge(state: StepState, to: Role) -> &'static str {
         }
         (Role::Maestro, _) => {
             "Você parou sem entregar. Terminou? `egeon duo done` nos itens e `egeon duo deliver`. \
-             Senão, continue."
+             Senão, diga em que item está com `egeon duo start` e continue."
         }
     }
 }

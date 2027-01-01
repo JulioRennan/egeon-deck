@@ -7,7 +7,6 @@ use super::super::model::{DuoId, Wake};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum What {
     Talk {
-        heard: usize,
         /// As fotos que ele viu, na ordem dos números.
         photos: Vec<String>,
     },
@@ -68,6 +67,15 @@ impl Calls {
     pub fn has_errand(&self, duo: &DuoId, wanted: u32) -> bool {
         self.of(duo)
             .any(|w| matches!(w, What::Errand { errand, .. } if *errand == wanted))
+    }
+
+    /// Tira as respostas a você em curso e devolve quais eram.
+    pub fn drop_talk(&mut self, duo: &DuoId) -> Vec<u64> {
+        let talks = |(d, what): &(DuoId, What)| d == duo && matches!(what, What::Talk { .. });
+        let open = self.open.iter().filter(|(_, c)| talks(c));
+        let dropped: Vec<u64> = open.map(|(call, _)| *call).collect();
+        self.open.retain(|call, _| !dropped.contains(call));
+        dropped
     }
 
     pub fn forget_routine(&mut self, duo: &DuoId, routine: &str) {

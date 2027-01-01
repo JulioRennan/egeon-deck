@@ -111,6 +111,11 @@ pub enum StepState {
 }
 
 impl StepState {
+    /// A bancada mexe nos itens: é onde um deles pode estar em andamento.
+    pub fn is_making(self) -> bool {
+        matches!(self, Self::Working | Self::Fixing)
+    }
+
     /// A bancada está com o Duo e alguém deve avançar.
     pub fn is_active(self) -> bool {
         matches!(
@@ -212,6 +217,9 @@ pub struct Delivery {
     pub files: u32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub summary: Option<String>,
+    /// Mudou ou apagou código que o projeto já tinha.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub alters: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -463,7 +471,20 @@ impl Landing {
 #[serde(rename_all = "camelCase")]
 pub enum Outcome {
     Merged,
+    /// Concluída sem ir para a principal: o que ela fez fica guardado (D50).
+    Done,
     Abandoned,
+}
+
+/// Quem disse que a tarefa não vai para a principal (D50).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Apart {
+    /// O Duo, ao abrir: plano, pesquisa, design ou protótipo. Se a entrega
+    /// mexer no que o projeto já tinha, ela volta a pedir o seu sim.
+    Duo,
+    /// Você. Vale o que quer que ela tenha mudado.
+    You,
 }
 
 /// A bancada que nasceu com a tarefa sai quando ela entra na principal (D43).
@@ -501,6 +522,9 @@ pub struct Task {
     pub site: Option<Site>,
     #[serde(default, skip_serializing_if = "Bond::is_task")]
     pub bond: Bond,
+    /// Não vai para a principal.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub apart: Option<Apart>,
     /// Por que o último merge não saiu.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub merge_error: Option<String>,

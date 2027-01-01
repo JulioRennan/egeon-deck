@@ -44,6 +44,7 @@ use crate::features::agent::claude::slash_catalog;
 use crate::features::agent::claude::transcript::{self, Context, LIVE_TAIL_BYTES, LiveTurn};
 use crate::features::agent::model::AgentProfile;
 use crate::features::agent::slash::{SlashCommand, SlashSource};
+use crate::features::dispatch::Hold;
 use crate::features::node::model::NodeConfig;
 use crate::features::queue::chat::ChatQueue;
 use crate::features::usage::ledger::UsageLedger;
@@ -125,8 +126,8 @@ pub trait ChatHost {
     fn slash(&self, workbench: &str, node: &str) -> Option<SlashInputs>;
     /// A tabela de preços em vigor.
     fn prices(&self) -> PriceTable;
-    /// O que você mandou a `address` e espera o turno em curso acabar.
-    fn held(&self, _address: &str) -> Vec<String> {
+    /// O que você mandou a `address` e ainda não pôde ir, com o motivo.
+    fn held(&self, _address: &str) -> Vec<(String, Hold)> {
         Vec::new()
     }
     /// As filas da bancada, para a seção FILAS da coluna. Sem filas por padrão.
@@ -1477,7 +1478,7 @@ impl ChatRuntime {
         out
     }
 
-    /// Relê da fila de entrega os envios que esperam o turno acabar.
+    /// Relê da fila de entrega os envios que ainda não puderam ir.
     fn sync_held(&mut self, host: &dyn ChatHost, bench: &BenchInfo) -> bool {
         let read = |view: &mut super::view::ChatView| {
             let held = view
@@ -1486,7 +1487,7 @@ impl ChatRuntime {
                 .flat_map(|node| {
                     host.held(&format!("{}/{node}", bench.name))
                         .into_iter()
-                        .map(move |text| (node.clone(), text))
+                        .map(move |(text, hold)| ((node.clone(), text), hold))
                 })
                 .collect();
             view.set_held(&held)
